@@ -15,7 +15,7 @@ import {
   computeTextureEntry,
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
-import { moduleStageOver, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { moduleStageOver, stageOver, startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -704,28 +704,19 @@ function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker
       ? {
           list: stage(
             layouts.frontList,
-            device.createShaderModule({
-              label: 'Trillion3D sampled front tiles',
-              code: frontTileListWgsl(),
-            }),
+            frontTileListWgsl(),
             FRONT_TILE_LIST_ENTRY,
             'Trillion3D sampled front tiles',
           ),
           args: stage(
             layouts.args,
-            device.createShaderModule({
-              label: 'Trillion3D sampled front tiles args',
-              code: frontTileArgsWgsl(),
-            }),
+            frontTileArgsWgsl(),
             FRONT_TILE_ARGS_ENTRY,
             'Trillion3D sampled front tiles args',
           ),
           bitmask: stage(
             layouts.bitmaskListed,
-            device.createShaderModule({
-              label: 'Trillion3D sampled front tile bits',
-              code: tileBitmaskWgsl(true),
-            }),
+            tileBitmaskWgsl(true),
             TILE_BITMASK_ENTRY,
             'Trillion3D sampled front tile bits',
           ),
@@ -734,10 +725,7 @@ function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker
     fixed: {
       bitmask: stage(
         layouts.bitmask,
-        device.createShaderModule({
-          label: 'Trillion3D sampled tile bits',
-          code: tileBitmaskWgsl(),
-        }),
+        tileBitmaskWgsl(),
         TILE_BITMASK_ENTRY,
         'Trillion3D sampled tile bits',
       ),
@@ -751,24 +739,11 @@ function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker
         'Trillion3D sampled down tiles',
         { DOWNSAMPLED: 1 },
       ),
-      args: stage(
-        layouts.args,
-        device.createShaderModule({ label: 'Trillion3D sampled tiles args', code: tileArgsWgsl() }),
-        TILE_ARGS_ENTRY,
-        'Trillion3D sampled tiles args',
-      ),
-      hash: stage(
-        layouts.hash,
-        device.createShaderModule({ label: 'Trillion3D sampled hash', code: hashWgsl() }),
-        HASH_ENTRY,
-        'Trillion3D sampled hash',
-      ),
+      args: stage(layouts.args, tileArgsWgsl(), TILE_ARGS_ENTRY, 'Trillion3D sampled tiles args'),
+      hash: stage(layouts.hash, hashWgsl(), HASH_ENTRY, 'Trillion3D sampled hash'),
       filterHash: stage(
         layouts.filterHash,
-        device.createShaderModule({
-          label: 'Trillion3D sampled hash filter',
-          code: filterHashWgsl(),
-        }),
+        filterHashWgsl(),
         FILTER_HASH_ENTRY,
         'Trillion3D sampled hash filter',
       ),
@@ -787,21 +762,14 @@ function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker
     })),
     clearResolved: stage(
       layouts.clearResolved,
-      device.createShaderModule({
-        label: 'Trillion3D sampled clear resolved',
-        code: clearResolvedWgsl(),
-      }),
+      clearResolvedWgsl(),
       CLEAR_RESOLVED_ENTRY,
       'Trillion3D sampled clear resolved',
       { TILE_MODE: SAMPLED_TILE.empty },
     ),
-    clears: stage(
-      layouts.clear,
-      device.createShaderModule({ label: 'Trillion3D sampled clear', code: clearSamplesWgsl() }),
-      CLEAR_ENTRY,
-      'Trillion3D sampled clear',
-      { TILE_MODE: SAMPLED_TILE.empty },
-    ),
+    clears: stage(layouts.clear, clearSamplesWgsl(), CLEAR_ENTRY, 'Trillion3D sampled clear', {
+      TILE_MODE: SAMPLED_TILE.empty,
+    }),
   }
 }
 
@@ -867,10 +835,7 @@ function createTraceStages(
   const hairTrace = () =>
     (hairTraceStage ??= stage(
       layouts.hairTrace,
-      device.createShaderModule({
-        label: 'Trillion3D sampled hair voxel trace',
-        code: hairSurfaceTraceWgsl(),
-      }),
+      hairSurfaceTraceWgsl(),
       HAIR_SURFACE_TRACE_ENTRY,
       'Trillion3D sampled hair voxel trace',
     ))
@@ -1100,9 +1065,10 @@ function createSamplingCache(device: GPUDevice, stage: StageMaker, front: boolea
 }
 
 type Layouts = ReturnType<typeof makeLayouts>
+/** A stage's shader: a module shared between stages, or the code of its own, labelled as the stage. */
 type StageMaker = (
   layout: GPUBindGroupLayout,
-  module: GPUShaderModule,
+  source: GPUShaderModule | string,
   entry: string,
   label: string,
   constants?: Record<string, number>,
@@ -2448,8 +2414,11 @@ function encodeImage(
  *  swapped in by the images that bind them (`imageReady`), `failed` hearing a compile that failed. */
 const stageMakerOf =
   (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
-  (layout, module, entry, label, constants) => {
-    const made = moduleStageOver(device, [layout], module, entry, label, constants)
+  (layout, source, entry, label, constants) => {
+    const made =
+      typeof source === 'string'
+        ? stageOver(device, [layout], source, entry, label, constants)
+        : moduleStageOver(device, [layout], source, entry, label, constants)
     made.prepare().catch(failed)
     return made
   }
