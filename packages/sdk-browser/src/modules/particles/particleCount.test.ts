@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { entryPointsSet, passCommands } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { STEP } from './gpu/stepLayout.ts'
@@ -25,17 +26,11 @@ async function counting() {
     for (const pool of pools) pool.advance(1 / 60)
     const [commands, passes] = [gpu.commands.length, gpu.computePasses.length]
     const dispatches = particles.run(pools, gpu.device.createCommandEncoder())
-    const entries = gpu.computePasses
-      .slice(passes)
-      .flatMap(({ commands: taken }) =>
-        taken.flatMap(([name, [x]]) =>
-          name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-        ),
-      )
-    const windows = gpu.computePasses
-      .slice(passes)
-      .flatMap(({ commands: taken }) => taken)
-      .filter(([name]) => name === 'dispatchWorkgroupsIndirect').length
+    const taken = gpu.computePasses.slice(passes)
+    const entries = entryPointsSet(taken)
+    const windows = passCommands(taken, (name) =>
+      name === 'dispatchWorkgroupsIndirect' ? [name] : [],
+    ).length
     return { commands: gpu.commands.slice(commands), entries, dispatches, windows }
   }
   for (let i = 0; i < 4; i++, await tick()) frame()
