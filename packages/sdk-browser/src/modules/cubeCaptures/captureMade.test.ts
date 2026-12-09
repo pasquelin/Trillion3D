@@ -12,6 +12,7 @@ import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/c
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createCubeCaptures } from './capture.ts'
 
 const settings = resolveSettings(CUBE_CAPTURE_RULES, {})
@@ -35,7 +36,7 @@ async function capturesTold() {
     captured: () => void told.push('captured'),
     due: () => void told.push('due'),
   })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
+  await landUntil(land, () => !pipelinesCompiling(device))
   return { captures, told, failures }
 }
 

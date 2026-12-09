@@ -13,6 +13,7 @@ import {
   leastHeapGrowth,
 } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
@@ -199,7 +200,7 @@ test('whether a landed capture owes a still view frames is read with nothing mad
     DEFAULT_AIR_SHAPE,
     () => {},
   )
-  for (let tries = 0; tries < 5 && !capture.ready; tries++) await land()
+  await landUntil(land, () => capture.ready)
   assert.equal(capture.owed, true, 'landed: owed until a cube made with its programs is whole')
   assert.equal(capture.owed, true, 'read again, as an image reads it: the same answer')
   const least = leastHeapGrowth(() => void capture.owed)
