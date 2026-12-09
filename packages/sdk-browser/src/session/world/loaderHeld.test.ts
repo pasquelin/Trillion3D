@@ -17,6 +17,7 @@ import { LoadedModel } from './models/loadedModel.ts'
 import { worldModelLoader } from './loader.ts'
 import { Scene } from './scene.ts'
 import { compiledInPage } from './sceneCache.fixture.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 const repository = new URL('../../../../../', import.meta.url)
 
@@ -26,8 +27,7 @@ function sceneWithoutNetwork(t: TestContext) {
     throw new Error(`fetch asked for ${String(input)}`)
   })
   decodingImages(t)
-  Object.defineProperty(globalThis, 'location', { value: repository, configurable: true })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation(repository))
   const loader = worldModelLoader(Promise.resolve(), undefined, createPageCache())
   t.after(() => loader.dispose())
   return { scene: new Scene(loader), loader, before: heldFolders.size }

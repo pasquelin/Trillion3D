@@ -6,6 +6,7 @@ import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { decodingImages } from '../../../scene/host/prepared/decodedImages.fixture.ts'
 import { loadModel } from './modelLoad.ts'
 import { LoadedModel } from './loadedModel.ts'
+import { pageLocation } from '../../../../../../tests/kit/pageLocation.ts'
 
 const repository = new URL('../../../../../../', import.meta.url)
 
@@ -23,12 +24,7 @@ export function servedFromDisk(t: TestContext) {
     return new Response(await readFile(fileURLToPath(url)), { headers: { 'content-type': type } })
   })
   decodingImages(t)
-  const prior = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  Object.defineProperty(globalThis, 'location', { value: repository, configurable: true })
-  t.after(() => {
-    if (prior) Object.defineProperty(globalThis, 'location', prior)
-    else Reflect.deleteProperty(globalThis, 'location')
-  })
+  t.after(pageLocation(repository))
   return asked
 }
 

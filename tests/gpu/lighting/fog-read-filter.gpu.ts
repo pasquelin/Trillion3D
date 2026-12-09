@@ -19,7 +19,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { assertSoundProof, runPageProof } from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 /** What one filter's image of a scene measured (`jumps`, `fogReadFilterPage.ts`). */
 type Jumps = {
@@ -48,11 +48,10 @@ const UNCORNERED = 1.25
 const KEPT = 0.25
 
 test('a slanting edge of the fog’s volume turns no corner through the default read, a corner a cell through trilinear', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'fogReadFilterPage.ts'),
     'fogReadFilter',
-  )) as { readings?: Reading[] } & Parameters<typeof assertSoundProof>[0]
-  assertSoundProof(result)
+  )) as { readings?: Reading[] } & PageProofResult
   const readings = result.readings ?? []
   for (const reading of readings) console.log(JSON.stringify(reading))
   assert.equal(readings.length, 6, 'three angles at two distances')

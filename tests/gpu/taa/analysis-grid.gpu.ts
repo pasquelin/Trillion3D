@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { runPageProof, assertSoundProof } from '../../kit/device/enginePageProof.ts'
+import { runPageProof, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { VIEWPORT } from '../../kit/device/sharedSceneProof.ts'
 import { anyWithin } from '../../kit/device/imageShift.ts'
 
@@ -44,12 +44,11 @@ const nearRejected = (pixels: number[], x: number, y: number, width: number, hei
   anyWithin(x, y, width, height, REACH, (near) => keptAt(pixels, near) < KEPT)
 
 test('the analysis on its grid: the step 1 to the bit, the history kept under a pan, a held view idle', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'analysisGridPage.ts'),
     'analysisGrid',
     'run',
   )) as Result
-  assertSoundProof(result)
   const { fine, fineAgain, grid } = result
   assert.equal(fine.digests.length, 64)
   assert.deepEqual(fine.digests, fineAgain.digests, 'the step 1 twice: another image')

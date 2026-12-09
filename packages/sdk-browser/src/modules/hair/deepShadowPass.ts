@@ -3,6 +3,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView, depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -264,6 +265,8 @@ function makeDeepShadow(
     (resources) => {
       const frontView = resources.frontDepth.createView()
       const layersView = resources.layers.createView()
+      const frontPass = depthOnlyPass(`${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`, 0)
+      frontPass.depthStencilAttachment.view = frontView
       return {
         resolution,
         stride,
@@ -272,26 +275,10 @@ function makeDeepShadow(
         allocateGroup: allocateGroups(),
         frontGroups: [],
         layersGroups: [],
-        frontPass: {
-          label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
-          colorAttachments: [],
-          depthStencilAttachment: {
-            view: frontView,
-            depthClearValue: 0,
-            depthLoadOp: 'clear',
-            depthStoreOp: 'store',
-          },
-        },
+        frontPass,
         layersPass: {
           label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow layers`,
-          colorAttachments: [
-            {
-              view: layersView,
-              clearValue: { r: 0, g: 0, b: 0, a: 0 },
-              loadOp: 'clear',
-              storeOp: 'store',
-            },
-          ],
+          colorAttachments: [clearedView(layersView)],
         },
         drawn: undefined,
       }

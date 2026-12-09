@@ -65,7 +65,6 @@ test('its word turns the gate and is told; a turn no session heard is told to th
 
 test("the world's open session follows each turn, an image asked where that changed it", (t) => {
   const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
   world.modules.set('deformation', false)
   assert.deepEqual([told.followed, told.frames], [1, 1])
   world.modules.set('deformation', true)
@@ -77,7 +76,6 @@ test("the world's open session follows each turn, an image asked where that chan
 
 test('a stop written while a session opens is followed as it opens', (t) => {
   const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
   world.modules.set('deformation', false)
   assert.equal(told.followed, 0, 'no session open to follow it')
   opened()

@@ -7,11 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { assertJittered } from './underJitter.fixture.ts'
 import type { run } from './bounceUnderJitterPage.ts'
 
@@ -19,11 +15,10 @@ import type { run } from './bounceUnderJitterPage.ts'
 const BOUND = 0.01
 
 test('the view probes bounce as much light under the antialiasing’s jitter as in steady frames', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'bounceUnderJitterPage.ts'),
     'bounceUnderJitter',
   )) as PageProofResult & Awaited<ReturnType<typeof run>>
-  assertSoundProof(result)
   const { held, steady, jittered } = result
   console.log(JSON.stringify({ steady, jittered }))
   assertJittered(held, steady, jittered, 64)

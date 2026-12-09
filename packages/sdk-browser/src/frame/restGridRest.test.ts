@@ -8,7 +8,7 @@
 // The engine's frame entry on the fake device (`restGrid.fixture.ts`); every row from the rule
 // (`restGridRows.fixture.ts`), the whole table asserted once.
 import test from 'node:test'
-import { openGrid, type GridOptions } from './restGrid.fixture.ts'
+import { onGrid, type GridOptions } from './restGrid.fixture.ts'
 import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
 import { clockRow, clockedRows, openedRow } from './restGridCases.fixture.ts'
@@ -64,15 +64,12 @@ const STILL_SCENES: Record<
 /** The R1 rows of one still scene: its opening, then its clock running. */
 async function stillScene(rows: GridRow[], name: string) {
   const { members, options, distant = 0, capture } = STILL_SCENES[name]
-  const grid = await openGrid(gridScene(members()), options)
-  try {
+  await onGrid(gridScene(members()), options, async (grid) => {
     // A capture the scene holds before its first image, as a page adds it (`addCubeCapture`).
     if (capture) grid.session.captures.addCubeCapture({ id: capture, influenceRadius: 5 })
     await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
     await clockRow(rows, grid, `${name}: clock running, nothing in view reads it`)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 /** The rows of a member whose graph drives `output` by the world's time: at rest while the clock

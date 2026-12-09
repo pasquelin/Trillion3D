@@ -6,7 +6,7 @@
 // tick while the clock runs, then hidden while the clock still runs — nothing in view reads the time
 // any more — the view rests within K. A capture drawn aside under them draws its own view alone.
 import test from 'node:test'
-import { MAIN_KEY, addSide, openGrid, sideKey, type Grid } from './restGrid.fixture.ts'
+import { MAIN_KEY, addSide, onGrid, sideKey, type Grid } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, leftOut, observe, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
@@ -93,8 +93,7 @@ async function underLamp(
 /** Two views drawn in turn, each seeing a distant lamp of its own (`FRONT_LAMP`, `BACK_LAMP`). */
 async function twoLampRows(rows: GridRow[]) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()])
-  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP, BACK_LAMP], settings: DISTANT })
-  try {
+  await onGrid(scene, { lights: [SUN, FRONT_LAMP, BACK_LAMP], settings: DISTANT }, async (grid) => {
     await addSide(grid, { eye: backCamera() })
     const name = 'two views, a distant lamp each'
     await openedRow(rows, grid, `${name}: opened, clock standing`, 2)
@@ -121,9 +120,7 @@ async function twoLampRows(rows: GridRow[]) {
     await changeRow(rows, grid, `${name}: a capture drawn aside`, aside, ['aside:-1'], {
       distant: 2,
     })
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 /** A member whose `output` reads the time, under a distant lamp: drawn at every tick while the

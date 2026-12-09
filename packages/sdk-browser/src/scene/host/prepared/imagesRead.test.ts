@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pageLocation } from '../../../../../../tests/kit/pageLocation.ts'
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 import { unmetered } from '../../../geometry/cluster/byteMeter.ts'
 import { answering } from '../../../geometry/cluster/answers.fixture.ts'
@@ -76,11 +77,7 @@ test('an image a busy server refuses once (503) is asked again and decoded', asy
 
 test('an image whose address is cut off is no image, logged once, never read again: it would fail again', async (t) => {
   // An http image on an https page: the browser blocks it (mixed content), the address cut off.
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { protocol: 'https:', origin: 'https://page', href: 'https://page/' },
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation({ protocol: 'https:', origin: 'https://page', href: 'https://page/' }))
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
   const logged = t.mock.method(console, 'error', () => {})

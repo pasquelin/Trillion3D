@@ -1,9 +1,9 @@
 // The bench's timer reading passes the engine timed (`passTimer.test.ts`, `passTimer.fixture.ts`).
+import { readWords } from '../../../tests/kit/device/computeReadback.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSlotMemory } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/slotMemory.ts'
 import { stamp } from '../../../tests/kit/fakeDevice/fakeBuffers.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { SET_SLOTS, lay, ns, timed, timedDevice } from './passTimer.fixture.ts'
 
 test("a split pass the engine timed has the engine read its pieces' span, from the first's beginning to the last's end", async () => {
@@ -38,7 +38,7 @@ test("a split pass the engine timed has the engine read its pieces' span, from t
   encoder.copyBufferToBuffer(resolve, 8, readback, 64, 16)
   timer.heardCopy(encoder, resolve, 8, readback, 64, 16)
   device.queue.submit([encoder.finish()])
-  const read = new BigInt64Array((await readGpuBuffer(device, readback, 128))!.buffer)
+  const read = new BigInt64Array((await readWords(device, readback, 128)).buffer)
   assert.deepEqual([read[8], read[9]], [ns(10), ns(15)], 'the pieces’ span, over the stale pair')
   const gpu = (await timer.close())!
   assert.deepEqual(
@@ -68,7 +68,7 @@ test('a split pass that dispatched nothing has the engine read its pair unwritte
     encoder.copyBufferToBuffer(resolve, 0, readback, 0, 16)
     timer.heardCopy(encoder, resolve, 0, readback, 0, 16)
     device.queue.submit([encoder.finish()])
-    return [...new BigInt64Array((await readGpuBuffer(device, readback, 16))!.buffer)]
+    return [...new BigInt64Array((await readWords(device, readback, 16)).buffer)]
   }
   /** Which of its pair the engine reads as this image's, by its own rule (`sample.ts`): new to
    *  its slot (`slotMemory.ts`), and never zero. One alone is an invalid pair, neither a skip. */

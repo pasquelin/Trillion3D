@@ -105,7 +105,7 @@ async function bundled(root: string, files: Record<string, string>) {
 // path in the module tree, where the package ships its one copy: the core's chunks and each
 // worker, whatever the quotes and the lines of the call.
 test("the bundle names each module's own files where the module tree ships them", async (t) => {
-  const root = plantedTree(t, 't3d-urls-', {})
+  const root = plantedTree(t, 't3d-urls-')
   const worker = 'sdk-browser/src/w/aWorker.js'
   await bundled(root, {
     [CORE_ENTRY]: "export const u = () => new URL('./r.bin', import.meta.url).href;",
@@ -131,7 +131,7 @@ test("the bundle names each module's own files where the module tree ships them"
 // beside the bundle, where the package ships them, so a debugger reads them there; a copy in every
 // map doubled the package's weight.
 test('the source maps name the modules the package ships beside them, without a copy', async (t) => {
-  const root = plantedTree(t, 't3d-maps-', {})
+  const root = plantedTree(t, 't3d-maps-')
   await bundled(root, {
     [CORE_ENTRY]: "import { a } from './a.js'; export const open = () => a();",
     [join(dirname(CORE_ENTRY), 'a.js')]: 'export const a = () => "the module\'s own words";',
@@ -150,7 +150,7 @@ test('the source maps name the modules the package ships beside them, without a 
 // and its family chunks, each module's chunks and the chunk two modules share alone listed, the
 // renderer's family, the core and what it shares with a family never, and no source map.
 test('the bundle lists the chunks, workers and resources only modules ask, each with its modules', async (t) => {
-  const root = plantedTree(t, 't3d-modules-', {})
+  const root = plantedTree(t, 't3d-modules-')
   const [webgpu] = FAMILY_MODULES.webgpu,
     [physics] = FAMILY_MODULES.physics,
     [panel] = FAMILY_MODULES.statsPanel
@@ -211,7 +211,7 @@ test('two families whose modules share a base name each find their own chunk', a
   const [animation] = FAMILY_MODULES.animationGraph,
     [material] = FAMILY_MODULES.materialGraph
   assert.equal(basename(animation), basename(material), 'one base name')
-  const root = plantedTree(t, 't3d-graphs-', {})
+  const root = plantedTree(t, 't3d-graphs-')
   const metafile = await bundled(root, {
     [CORE_ENTRY]: `export const open = () => [import('${moduleSpecifier(CORE_ENTRY, animation)}'),
 import('${moduleSpecifier(CORE_ENTRY, material)}')];`,

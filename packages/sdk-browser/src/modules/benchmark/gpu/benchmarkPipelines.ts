@@ -1,4 +1,5 @@
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
+import { buildRenderPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { BENCHMARK_WGSL } from './benchmarkWgsl.ts'
 
 /** The targets' format: eight bits a channel, blue first. */
@@ -65,7 +66,7 @@ export async function createBenchmarkPipelines(device: GPUDevice) {
     topology: GPUPrimitiveTopology = 'triangle-list',
     colorTargets = targets,
   ) =>
-    device.createRenderPipelineAsync({
+    buildRenderPipeline(device, {
       label: `Trillion3D benchmark ${vertex} ${fragment}`,
       layout: vertex === 'rectangleVertex' ? withRectangle : bare,
       vertex: { module, entryPoint: vertex, buffers },

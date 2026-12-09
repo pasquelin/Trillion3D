@@ -1,4 +1,4 @@
-import { TRANSMIT } from '../../materials/surface/materialBlending.ts'
+import { STRAIGHT_OVER_TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import {
   lightShapeValues,
   readLightShapeSetting,
@@ -22,6 +22,7 @@ import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { listSwapped, preparedPipeline } from '../deferred/fullscreen.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 import { pagedShadowMapSettings } from '../shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { lightDrawViewOf, lightDrawn } from '../lightDrawRange.ts'
 import { edgeIndices, pointMesh, rectMesh, spotMesh, type LightShapeMesh } from './meshes.ts'
@@ -154,10 +155,7 @@ const pipelines = oncePerDevice((device: GPUDevice) => {
         targets: [
           {
             format: HDR_FORMAT,
-            blend: {
-              color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-              alpha: TRANSMIT,
-            },
+            blend: STRAIGHT_OVER_TRANSMIT,
           },
         ],
       },
@@ -363,7 +361,7 @@ export function encodeLightShapes(
   const geometry = meshes(device)
   const pass = encoder.beginRenderPass({
     label: LIGHT_SHAPE_PASS,
-    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(gpu.hdrView)],
   })
   pass.setBindGroup(0, group.bound)
   pass.setVertexBuffer(1, instances)

@@ -31,9 +31,9 @@ import {
   namesObjects,
   type Owners,
   rootOf,
-  skipCasts,
   valueType,
 } from './held-states.ts'
+import { skipCasts } from '../lib/tsNodes.ts'
 
 /** The engine's projects and the sources the gate reads in them: what a page runs. */
 const PROJECTS = ['tsconfig.browser.json', 'tsconfig.core.json'] as const

@@ -20,7 +20,6 @@ const ROWS = SLOT_MODULE_NAMES.flatMap((name) => {
 for (const [name] of ROWS)
   test(`the ${name} module's start draws the open session's views again once, its stop does not`, (t) => {
     const { world, told } = standInWorld(t)
-    t.after(() => world.dispose())
     if (world.modules.state(name).enabled) world.modules.set(name, false)
     assert.equal(told.started, 0, 'a stop marks nothing')
     world.modules.set(name, true)
@@ -35,7 +34,6 @@ for (const [name] of ROWS)
 for (const [name, family] of ROWS)
   test(`the ${name} module's stop has the open session give back its own row's family`, (t) => {
     const { world, told } = standInWorld(t)
-    t.after(() => world.dispose())
     world.modules.set(name, true)
     const said = told.said.length
     world.modules.set(name, false)
@@ -44,7 +42,6 @@ for (const [name, family] of ROWS)
 
 test("a slot module's stop marks the open session's views and asks an image even where it held nothing; a session opened while it is off, neither", (t) => {
   const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
   told.held = false
   // The water, on by default, switched off before any session opened.
   world.modules.set('water', false)

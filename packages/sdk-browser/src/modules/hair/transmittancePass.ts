@@ -6,6 +6,7 @@ import {
   preparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
@@ -122,8 +123,6 @@ function transmittanceBinds() {
 /** The usage of a multisampled target: drawn into, then read by the resolve. */
 const attachedUsage = () => GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
 
-const ZERO = { r: 0, g: 0, b: 0, a: 0 }
-
 /** The textures of an image, named to `allocator`, all of the size `width` by `height` the opaque depth
  *  was made at (a pass draws into them beside it), and what the transmittance of a device without
  *  32-bit float blending needs: the transmittance of the strands, a pixel's descriptor of its
@@ -189,7 +188,7 @@ export function extendHairImageTargets(targets: ReturnType<typeof allocateHairIm
       loadOp: 'load',
       storeOp: bits ? 'discard' : 'store',
     },
-    { view: hairOnlyDepthView, clearValue: ZERO, loadOp: 'clear', storeOp: 'store' },
+    clearedView(hairOnlyDepthView),
   ]
   const depthStencilAttachment: GPURenderPassDepthStencilAttachment = {
     view: undefined as never,

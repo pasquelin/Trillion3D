@@ -24,6 +24,7 @@ import { createGuideSet } from '../../modules/guides/engine.ts'
 import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
 import { useWebgpuView } from './state/viewSwitch.ts'
 import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -84,7 +85,7 @@ test('drawing another view every frame never resets the main view’s hold, nor 
   while (!(await frame())) assert.ok(frames++ < HOLD_WITHIN, 'the main view holds')
   // The side view's own pass is rigged in the background meanwhile: its targets come once, the
   // image after the visibility raster its targets span is compiled (`ensureGpuRaster`).
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
+  await turns(5)
   await frame()
   await frame()
   // The establishment ends on its final image, drawn before the hold.

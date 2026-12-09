@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pipelinesSetIn } from './device.fixture.ts'
+import { pipelinesSetIn } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'

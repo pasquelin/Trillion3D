@@ -6,6 +6,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { filesReading, readsBegun, readsInFlight } from './fileFetch.ts'
 import { settleWorkers, workerActivity } from './worker.ts'
+import { turns } from '../../tests/kit/turns.ts'
 
 /** The longest the answers asked before a frame may take, ms: a read still in flight past it, or a
  *  page that keeps asking files for so long, is stuck. */
@@ -14,8 +15,6 @@ const ANSWERS_MOST_MS = 30_000
 /** The turns of the event loop a landed read is given to hand its bytes on — its body read, the
  *  work it wakes —, which may ask the next read. */
 const LANDING_TURNS = 4
-
-const turn = () => new Promise<void>((done) => setImmediate(done))
 
 /** What moved among the page's answers so far: the reads begun, the messages its workers exchanged
  *  and the workers it started. Two equal readings: nothing was asked between them. */
@@ -46,7 +45,7 @@ export async function settleAnswers(mostMs = ANSWERS_MOST_MS, whole = false) {
       if (over()) throw stuck(mostMs)
       await sleep(1)
     }
-    for (let i = 0; i < LANDING_TURNS; i++) await turn()
+    await turns(LANDING_TURNS)
     if (whole) await settleWorkers(Math.max(0, mostMs - (performance.now() - start)), true)
     else await settleWorkers()
     if (readsInFlight() === 0 && readsBegun() === begun) return

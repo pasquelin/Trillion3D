@@ -8,13 +8,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
 import { dfaoPrograms, dfaoProgramsReady } from './pipelines.ts'
 
 /** An image that traces the cones against the global field alone: `dfaoProgramsReady`'s `global`, `objects`, `traverseMips`. */
@@ -39,12 +38,9 @@ test('after it no frame waits for them: the image goes without, their landing dr
     false,
     'drawn without the occlusion',
   )
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const landing = swapsSettled(device)
-  assert.ok(landing, "a page's read waits for them")
-  assert.deepEqual(told, [], 'not landed yet')
-  await landing
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded))
+  await swappedAfterFirstImage(device, told, async (read) => {
+    assert.deepEqual(told, [], 'not landed yet')
+    await read
+  })
   assert.equal(dfaoProgramsReady(device, programs, ...USE, gate), true)
 })

@@ -8,7 +8,7 @@ import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { EngineContext, Engine } from '../../session/engine/types.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import {
@@ -85,6 +85,25 @@ export function quadBackend(
   const fixture = quadScene(surface)
   const backend = backendOf({ ...fixture, gpuDevice, ...options })
   return { fixture, backend }
+}
+
+/** A surface wearing a white map of 2×2 texels: a textured surface, where only its texture's
+ *  presence matters. */
+export const whiteMapSurface = () =>
+  G.standardSurface({ map: G.dataTexture(new Uint8Array(16).fill(255), 2, 2) })
+
+/** `quadBackend` on a fresh kit device (the GPU globals installed), prepared and its first image
+ *  drawn and flushed. */
+export async function preparedQuad(
+  options: Parameters<typeof quadBackend>[1] = {},
+  surface?: PageSurface,
+) {
+  installGpuGlobals()
+  const gpu = fakeDevice(BACKEND)
+  const { fixture, backend } = quadBackend(gpu.device, options, surface)
+  await backend.prepare()
+  await flushedImage(backend)
+  return { gpu, fixture, backend: backend as Engine }
 }
 
 /** A pages backend over `scene` that reads its pages on demand: nothing resident at prepare,

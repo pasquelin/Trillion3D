@@ -5,6 +5,7 @@
  * cleared by `clearSamplesWgsl`) and sets the tiles' hashes of the lights they saw, which guide the next image (`hashWgsl`). It returns the
  * samples and the rays the later passes trace and shade.
  */
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -215,13 +216,7 @@ const texture = (
   label: string,
   size: readonly [number, number],
   format: GPUTextureFormat = 'r32uint',
-) =>
-  device.createTexture({
-    label,
-    size: [Math.max(1, size[0]), Math.max(1, size[1])],
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+) => storageTexture(device, label, [Math.max(1, size[0]), Math.max(1, size[1])], format)
 
 const resolvedTexture = (device: GPUDevice, label: string, size: readonly [number, number]) =>
   texture(device, label, size, 'rgba16float')

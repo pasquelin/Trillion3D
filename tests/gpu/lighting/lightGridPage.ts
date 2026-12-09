@@ -4,6 +4,7 @@
  * (`cellSlice`): its lights, or `null` where the pool had no room (every light of the scene), and
  * its count's shadow bit; and the walk of every light a pixel with no list makes (`TILE_NO_SLICE`), the ranks it takes.
  */
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { LIGHT_SETTINGS } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
 import { createGpuLightTiles } from '../../../packages/sdk-browser/src/lighting/tiles/tiles.ts'
@@ -13,7 +14,6 @@ import {
   uploadSceneLights,
 } from '../../../packages/sdk-browser/src/frame/backend/state/lightBuffer.ts'
 import { createWebgpuLightState } from '../../../packages/sdk-browser/src/frame/backend/state/lights.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import type { camera } from '../../../packages/sdk-browser/src/lighting/tiles/tileCamera.fixture.ts'
 import {
   GRID_HEAD_WORDS,
@@ -94,7 +94,7 @@ async function everyLightWalked(
   pass.dispatchWorkgroups(1)
   pass.end()
   device.queue.submit([encoder.finish()])
-  const words = (await readGpuBuffer(device, walked, walked.size))!
+  const words = await readWords(device, walked, walked.size)
   walked.destroy()
   return [...words.subarray(1, 1 + words[0])]
 }
@@ -136,7 +136,7 @@ export async function run({
     const encoder = device.createCommandEncoder()
     tiles.encode(encoder, 1)
     device.queue.submit([encoder.finish()])
-    const words = (await readGpuBuffer(device, tiles.buffer!, tiles.buffer!.size))!
+    const words = await readWords(device, tiles.buffer!, tiles.buffer!.size)
     const cells = []
     for (let cell = 0; cell < tiles.tilesX * tiles.tilesY * LIGHT_SETTINGS.gridSlices; cell++) {
       const at = GRID_HEAD_WORDS + cell * TILE_STRIDE_WORDS

@@ -1,6 +1,7 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { computeStorageTextureEntry } from '../../gpu/core/computeBindings.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 
 /** The pixels along a tile of the front layer's mask: the tiles of the sampled lighting's classification are the same eight. */
 export const FRONT_TILE_SIZE = 8
@@ -90,9 +91,7 @@ export function createFrontTiles(device: GPUDevice, width: number, height: numbe
     }),
     clearPass: {
       label: 'Trillion3D front layer tiles clear',
-      colorAttachments: [
-        { view: maskView, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
-      ],
+      colorAttachments: [clearedView(maskView)],
     },
     allocator,
     data,

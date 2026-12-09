@@ -1,10 +1,10 @@
-import { cross2 } from '../../../../math/src/vector/vector.ts'
+import { orient2 } from '../../../../math/src/vector/vector.ts'
 import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
 import { ringArea2 } from '../../../../math/src/geometry/ring.ts'
 
 type P = readonly [number, number]
 
-const orient = (a: P, b: P, c: P) => cross2(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1])
+const orient = (a: P, b: P, c: P) => orient2(a, b, c[0], c[1])
 const same = (a: P, b: P) => a[0] === b[0] && a[1] === b[1]
 
 /** True when segments `ab` and `cd` cross at a point inside both. */

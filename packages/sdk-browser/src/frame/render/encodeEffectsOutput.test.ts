@@ -21,9 +21,8 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { finishAnimated, finishedGroup, finishMoving } from '../../post/finish/frame.ts'
 import { FINISH } from '../../post/finish/finishLayout.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
@@ -120,12 +119,7 @@ test("the local exposure's programs compiling after the session's first image ho
   askLocalPrograms(device)
   assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
   assert.equal(framed(rt, device)?.local, false, 'compiling: finished without it, as with it off')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for them")
-  await read
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded))
+  await swappedAfterFirstImage(device, told, (read) => read)
   const landings = told.length
   assert.equal(framed(rt, device)?.local, true, 'drawn with it')
   assert.equal(told.length, landings, 'compiled programs are only read')

@@ -21,7 +21,6 @@ test('a world being disposed leaves the release to its session’s close', (t) =
 
 test("a world's own guides are its guides module's: switched off, it shows none of them", (t) => {
   const { world } = standInWorld(t)
-  t.after(() => world.dispose())
   world.guides.lines({ positions: segment })
   world.modules.set('guides', false)
   assert.equal(anyGuideShown(world.guides), false)

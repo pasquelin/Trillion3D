@@ -27,6 +27,7 @@ import { CLOUD_SHADOW_LAYOUT } from './shadowLayout.ts'
 import { skyOcclusionPlan } from './skyOcclusionFrame.ts'
 import { writeSkyOcclusionFilter, writeSkyOcclusionTrace } from './skyOcclusionLayout.ts'
 import { SKY_OCCLUSION_FILTER_LAYOUT } from './skyOcclusionWgsl.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const sky = resolveSky(
   mergeModuleParts(SKY_MODULE, [resolveModuleOption(SKY_MODULE, true) as never]),
@@ -142,7 +143,7 @@ async function runOver(options: SkyQualityOptions) {
     skyLight,
   })
   // The pipelines compile off the frame: the maps wait for them.
-  for (let tick = 0; tick < 5 && !run.ready; tick++) await new Promise((done) => setImmediate(done))
+  await turns(5)
   assert.ok(run.ready)
   return { kit, run, input }
 }
@@ -157,8 +158,7 @@ test('the run builds the sky occlusion where the sky light asks: the trace, then
   // The filter's pipeline compiles with the run, as the maps' own do (`cloudShadowStage`), and is
   // counted before the sky shows (`CloudShadowRun.settled`): landed, the first image that wants the
   // map builds it.
-  for (let tick = 0; tick < 5 && !run.settled; tick++)
-    await new Promise((done) => setImmediate(done))
+  await turns(5)
   assert.ok(run.settled, "the filter's compile ended with the run's")
   const before = kit.dispatches.length
   const set = run.encode(encoder, input(light()))
@@ -197,7 +197,7 @@ test('without the filter the trace’s map is the one read, and a light that doe
   const { kit, run, input } = await runOver({ cloudSkyAOFiltering: false })
   const encoder = kit.device.createCommandEncoder()
   run.encode(encoder, input(light()))
-  for (let tick = 0; tick < 5; tick++) await new Promise((done) => setImmediate(done))
+  await turns(5)
   const before = kit.dispatches.length
   const set = run.encode(encoder, input(light()))
   assert.deepEqual(

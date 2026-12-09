@@ -2,6 +2,7 @@ import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { pipelineGroup } from '../gpu/core/computeBindings.ts'
 import { fullscreenDescriptor, preparedPipeline } from './deferred/fullscreen.ts'
+import { loadedView } from '../gpu/core/passTargets.ts'
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
 import { BLIT_WGSL } from './overlayWgsl.ts'
 import { OVER_ALPHA_KEPT } from '../materials/surface/materialBlending.ts'
@@ -64,7 +65,7 @@ export function layOverlay(
   if (!at) return
   const pass = encoder.beginRenderPass({
     label,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(target)],
   })
   pass.setPipeline(overlayBlit(device).get()!)
   pass.setViewport(at.x, at.y, at.width, at.height, 0, 1)

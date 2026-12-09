@@ -24,7 +24,8 @@ import {
 } from '../../lighting/cubeCapture/layout.ts'
 import type { CubeCapturePipelines } from './pipelines.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
-import { cleared, distanceTargets } from './distances.ts'
+import { distanceTargets } from './distances.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { createSeenFold } from './seenRead.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 import { sequentialGroup } from '../../gpu/core/computeBindings.ts'
@@ -245,10 +246,10 @@ export function createCaptureTargets(
     /** The cube arrays the lighting reads: the colours and the distances. */
     read: { cube: wholeCubeArray(filtered), distance: distance.view },
     faceTargets,
-    /** The face copy's targets of face `f`: the face of the captured cube and of its distances. */
+    /** The face copy's targets of face `f`: the face of the captured cube and of its distances, cleared to zero. */
     copyTargets: Array.from({ length: CUBE_FACES }, (_, f) => [
-      cleared(faceTargets[f]),
-      cleared(distance.faceTargets[f]),
+      clearedView(faceTargets[f]),
+      clearedView(distance.faceTargets[f]),
     ]),
     /** The fold of what the capture saw, six faces' blocks (`seenRead.ts`). */
     seenFold,

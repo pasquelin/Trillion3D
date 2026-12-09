@@ -5,7 +5,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
-import { outcome, platform, server, violation } from './checked.fixture.ts'
+import { outcome, platform, refusedProbes, server, violation } from './checked.fixture.ts'
 import { forgetPolicy, listenPolicy, refusedByPolicy } from './policyRefusals.ts'
 import { probeOutcome } from './probe.ts'
 
@@ -204,14 +204,7 @@ test('the probes refused are bounded: the oldest let go once 256 more were refus
 
 test('an outage on an origin whose root the policy refuses to probe is still an outage: the read waits, never cut off', async (t) => {
   // `connect-src https://only-data.example/data/`: the reads' folder allowed, the origin's root not.
-  forgetPolicy()
-  const { fire } = platform(t)
-  const { run, fetched } = server(t, ['network'], 0)
-  fetched.mock.mockImplementation(async (url: string, init: RequestInit = {}) => {
-    if (init.cache === 'no-store' && new URL(String(url)).pathname === '/')
-      setTimeout(() => fire(violation(String(url))), 0)
-    throw new TypeError('Failed to fetch')
-  })
+  const { run } = refusedProbes(t, (probe) => probe.pathname === '/', 0)
   const read = outcome(checked('https://only-data.example/data/a.bin'))
   await run(60_000, () => read.done)
   assert.deepEqual([read.done, read.error], [false, undefined], 'it waits for the network')

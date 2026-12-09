@@ -8,8 +8,7 @@ import {
 import { PAGE_NORMAL_WGSL, PAGE_POINTS_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { visPageIndex } from '../../visibility/visWords.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
-import { wpoGraphWgsl } from '../../visibility/shader/wpoGraphWgsl.ts'
+import { wpoDecls } from '../../visibility/shader/wpoGraphWgsl.ts'
 import { TESS_BINDINGS, TESS_DECLARATIONS as D } from '../../visibility/tessellation/bindings.ts'
 import { ARG_END, ARG_START } from '../../visibility/tessellation/contract.ts'
 import { QUEUE_WGSL, occludePatchText } from './queueWgsl.ts'
@@ -69,5 +68,5 @@ export const splitSource = (clipping = false, wpo: WpoSet = NO_WPO) =>
     WORKGROUP_THREADS_WGSL,
     visPageIndex,
     patchSightWgsl(clipping),
-    ...(wpo.programs.length ? [materialTableWgsl(wpo.table), wpoGraphWgsl(wpo)] : []),
+    ...wpoDecls(wpo),
   ])

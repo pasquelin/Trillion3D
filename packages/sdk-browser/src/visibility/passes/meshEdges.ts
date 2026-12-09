@@ -1,9 +1,10 @@
-import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
+import { STRAIGHT_OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import {
   preparedPipeline,
   type PreparedPipeline,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { MESH_EDGES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -89,15 +90,7 @@ function programOf(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipp
       fragment: {
         module,
         entryPoint: VIS_EDGES_FRAGMENT,
-        targets: [
-          {
-            format: 'rgba8unorm',
-            blend: {
-              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-              alpha: KEEP_ALPHA,
-            },
-          },
-        ],
+        targets: [{ format: 'rgba8unorm', blend: STRAIGHT_OVER_ALPHA_KEPT }],
       },
       primitive: UNCULLED_TRIANGLES,
     })
@@ -147,11 +140,7 @@ export function disposeMeshEdges(rt: WebgpuPagesRuntime) {
 /** Both halves, the main pass's first. */
 const HALVES = [false, true] as const
 
-const edgesTarget = frameRecord({
-  loadOp: 'load',
-  storeOp: 'store',
-} as GPURenderPassColorAttachment)
-const EDGES: GPURenderPassDescriptor = { label: MESH_EDGES_PASS, colorAttachments: [edgesTarget] }
+const { target: edgesTarget, descriptor: EDGES } = frameRecord(loadedColourTarget(MESH_EDGES_PASS))
 
 /**
  * THE MESH EDGES over the display colour (`meshEdgesWgsl.ts`), after the composition and before the

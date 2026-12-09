@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -54,13 +55,13 @@ export function createHairTable(
     settings.roughnesses,
     hairLutAbsorptions(settings.absorptions),
   ]
-  const texture = device.createTexture({
-    label: `${HAIR_STRANDS_PASS_PREFIX}scattering table`,
-    dimension: '3d',
+  const texture = storageTexture(
+    device,
+    `${HAIR_STRANDS_PASS_PREFIX}scattering table`,
     size,
-    format: HAIR_LUT_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    HAIR_LUT_FORMAT,
+    { dimension: '3d' },
+  )
   const params = uniformBuffer(device, `${HAIR_STRANDS_PASS_PREFIX}scattering table parameters`, 16)
   device.queue.writeBuffer(
     params,

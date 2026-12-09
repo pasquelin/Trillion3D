@@ -19,6 +19,7 @@ import { createToonDataTargets, type ToonDataViews } from './toonData.ts'
 import { HDR_COMPOSITION_PASS, HDR_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { onRetryLanded, type LandingGate } from './compileLedger.ts'
 import { createRestingPrograms, type RestingPrograms } from './restingPrograms.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** Whether these resources light with the bounce program. */
 const bounceOf = ({ bounceGrid }: DirectLightResources) => !!bounceGrid
@@ -673,12 +674,8 @@ const AT_DISPLAY: ComposeSource = { drawn: [1, 1], shown: [1, 1] }
  *  (`plain`), into it and the canvas (`shown`) at once (`presented`), or into the canvas alone
  *  (`canvasOnly`). */
 function composeDescriptors() {
-  const target: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'clear',
-    storeOp: 'store',
-  }
-  const shown: GPURenderPassColorAttachment = { ...target }
+  const target = clearedAttachment()
+  const shown = clearedAttachment()
   const descriptor = (label: string, colorAttachments: GPURenderPassColorAttachment[]) => ({
     label,
     colorAttachments,
