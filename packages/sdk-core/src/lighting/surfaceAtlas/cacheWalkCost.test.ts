@@ -135,7 +135,7 @@ function finerPages(cache: SurfaceAtlas): Feedback {
   return { words, capacity: 41, bufferSize: 2000 }
 }
 
-/** The bytes the heap grows by, at the median of nine runs of twenty, an image of `walks` makes, the code as hot as a
+/** The bytes allocated (`bytesPerCall`), at the median of nine runs of twenty, an image of `walks` makes, the code as hot as a
  *  running engine's — its numbers in registers, not boxed. */
 const madeAnImage = (walks: () => void) => bytesPerCall(walks, 20, 2000)
 
