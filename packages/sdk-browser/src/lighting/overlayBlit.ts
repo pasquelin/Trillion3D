@@ -1,6 +1,7 @@
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from './deferred/fullscreen.ts'
+import { pipelineGroup } from '../gpu/core/computeBindings.ts'
+import { fullscreenDescriptor, preparedPipeline } from './deferred/fullscreen.ts'
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
 import { BLIT_WGSL } from './overlayWgsl.ts'
 import { OVER_ALPHA_KEPT } from '../materials/surface/materialBlending.ts'
@@ -11,22 +12,17 @@ const OVERLAY_BLIT_LABEL = 'Trillion3D debug overlay blit'
  *  Its caller swaps it in (`../debugOverlay.ts`), drawing nothing until it lands. */
 export const overlayBlit = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: OVERLAY_BLIT_LABEL, code: BLIT_WGSL })
-  return preparedPipeline(device, {
-    label: OVERLAY_BLIT_LABEL,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'fullscreen' },
-    fragment: {
+  return preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
       module,
-      entryPoint: 'blit',
-      targets: [
-        {
-          format: DISPLAY_FORMAT,
-          blend: OVER_ALPHA_KEPT,
-        },
-      ],
-    },
-    primitive: { topology: 'triangle-list' },
-  })
+      'auto',
+      'blit',
+      [{ format: DISPLAY_FORMAT, blend: OVER_ALPHA_KEPT }],
+      OVERLAY_BLIT_LABEL,
+    ),
+  )
 })
 
 /** A rectangle of display pixels: its corner and its size. */
@@ -39,13 +35,7 @@ export interface OverlayRect {
 
 /** The bindings of `overlay`, a texture of the size of the rectangle it is laid over, made again only when the texture is. */
 export const overlayGroup = (device: GPUDevice, overlay: GPUTextureView) =>
-  device.createBindGroup({
-    layout: overlayBlit(device).get()!.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: overlay },
-      { binding: 1, resource: postSamplers(device).clamped },
-    ],
-  })
+  pipelineGroup(device, overlayBlit(device).get()!, [overlay, postSamplers(device).clamped])
 
 /** The part of `rect` the display of `size` holds, none where it holds nothing: the rectangle itself where it fits whole. A picture drawn for the
  *  rectangle is drawn for this part alone, so a texel falls on a pixel. */

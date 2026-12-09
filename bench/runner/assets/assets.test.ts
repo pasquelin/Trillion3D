@@ -1,22 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { machineBudget, selectedScenes } from './assets.ts'
 import { SAMPLE_MODELS, kebab, sceneGltfFile, scenesOnDisk } from './assetsCatalogue.ts'
 import { missingModels } from './assetsFetch.ts'
-
-const sandbox = (build: (root: string) => void) => {
-  const root = mkdtempSync(join(tmpdir(), 'trillion3d-assets-'))
-  try {
-    build(root)
-    return root
-  } catch (error) {
-    rmSync(root, { recursive: true, force: true })
-    throw error
-  }
-}
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
 test('a repository model name becomes the scene folder name', () => {
   assert.equal(kebab('Sponza'), 'sponza')
@@ -34,25 +23,18 @@ test('every catalogue model says what it is kept for', () => {
   }
 })
 
-test('a scene folder is one that holds a glTF, and a derived cache is not one', () => {
-  const root = sandbox((dir) => {
-    mkdirSync(join(dir, 'duck'))
-    writeFileSync(join(dir, 'duck', 'Duck.gltf'), '{}')
-    mkdirSync(join(dir, 'duck-derived'))
-    writeFileSync(join(dir, 'duck-derived', 'Duck.gltf'), '{}')
-    mkdirSync(join(dir, 'facade-7'))
-    writeFileSync(join(dir, 'facade-7', 'facade.gltf'), '{}')
-    mkdirSync(join(dir, 'notes'))
+test('a scene folder is one that holds a glTF, and a derived cache is not one', (t) => {
+  const root = plantedTree(t, 'trillion3d-assets-', {
+    'duck/Duck.gltf': '{}',
+    'duck-derived/Duck.gltf': '{}',
+    'facade-7/facade.gltf': '{}',
   })
-  try {
-    // Catalogue order first, then whatever else was generated there.
-    assert.deepEqual(scenesOnDisk(root), ['duck', 'facade-7'])
-    assert.equal(sceneGltfFile(join(root, 'notes')), null)
-    assert.equal(sceneGltfFile(join(root, 'nowhere')), null)
-    assert.deepEqual(missingModels(root, ['Duck', 'Sponza']), ['Sponza'])
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
+  mkdirSync(join(root, 'notes'))
+  // Catalogue order first, then whatever else was generated there.
+  assert.deepEqual(scenesOnDisk(root), ['duck', 'facade-7'])
+  assert.equal(sceneGltfFile(join(root, 'notes')), null)
+  assert.equal(sceneGltfFile(join(root, 'nowhere')), null)
+  assert.deepEqual(missingModels(root, ['Duck', 'Sponza']), ['Sponza'])
 })
 
 test('--only limits both steps, its absence takes the catalogue and the disk', () => {

@@ -1,6 +1,8 @@
 //! A texture a DDS stores already in the stored family's codec keeps its blocks: the level files
 //! and the tail hold the file's own bytes, level by level — level 0 and the levels it stores below
 //! it —, never a second encode of their decoded texels (#51).
+use super::gate::scene_of;
+use super::gate_setting::with_setting;
 use super::*;
 
 /// A DX10 DDS of `side` × `side`, `levels` levels, its codec named by `dxgi`, `payload` its blocks.
@@ -59,15 +61,17 @@ fn level_file(dir: &Path, sha: &str, kind: AtlasKind, level: u32, file: &str) ->
     fs::read(native.join(level_path(sha, kind, level, file))).expect("level file")
 }
 
-/// The previews of a scene whose one material takes `leaf.dds` as its base colour.
+/// A scene whose one material takes `leaf.dds` as its base colour.
+fn leaf_scene() -> Value {
+    scene_of(
+        json!({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}),
+        "leaf.dds",
+    )
+}
+
+/// The previews of `leaf_scene`.
 fn stage_leaf(dir: &Path) -> Vec<TexturePreview> {
-    let g = json!({
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "leaf.dds"}],
-    });
-    stage_scene(dir, &g).0
+    stage_scene(dir, &leaf_scene()).0
 }
 
 #[test]
@@ -120,12 +124,7 @@ fn a_bc5_normal_map_keeps_its_stored_levels_down_to_the_tail() {
     let (level0, level1) = (noise(32 * 32, 11, false), noise(16 * 16, 13, false));
     let file = dds(83, 128, 2, &[level0.clone(), level1.clone()].concat());
     fs::write(dir.join("bump.dds"), file).expect("write");
-    let g = json!({
-        "materials": [{"normalTexture": {"index": 0}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "bump.dds"}],
-    });
+    let g = scene_of(json!({"normalTexture": {"index": 0}}), "bump.dds");
     let (previews, _) = stage_scene(&dir, &g);
     let preview = &previews[0];
     assert_eq!(preview.layouts[0], Some(Layout::TwoChannel));
@@ -141,12 +140,10 @@ fn a_bc4_texture_set_to_alpha_keeps_its_blocks_in_its_level_file() {
     // 32 × 32 blocks of eight bytes: two to each sixteen bytes of noise.
     let blocks = noise(32 * 32 / 2, 17, false);
     fs::write(dir.join("mask.dds"), dds(80, 128, 1, &blocks)).expect("write");
-    let g = json!({
-        "materials": [{"occlusionTexture": {"index": 0}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0, "extras": {"compression": "alpha"}}],
-        "images": [{"uri": "mask.dds"}],
-    });
+    let g = with_setting(
+        scene_of(json!({"occlusionTexture": {"index": 0}}), "mask.dds"),
+        "alpha",
+    );
     let (previews, _) = stage_scene(&dir, &g);
     assert_eq!(previews[0].layouts[0], Some(Layout::OneChannel));
     let written = level_file(&dir, &previews[0].sha256, AtlasKind::Data, 0, "bc4");
@@ -164,12 +161,7 @@ fn kept_blocks_share_the_chain_key() {
     let (level0, level1) = (noise(32 * 32, 19, true), noise(16 * 16, 21, true));
     let file = dds(98, 128, 2, &[level0.clone(), level1].concat());
     fs::write(dir.join("leaf.dds"), &file).expect("write");
-    let g = json!({
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "leaf.dds"}],
-    });
+    let g = leaf_scene();
     let sheet = crate::texture::gate::GateSheet {
         layout: Layout::Rgba,
         channels: [true, true, true, false],

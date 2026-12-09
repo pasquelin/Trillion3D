@@ -18,12 +18,8 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import {
-  REPOSITORY_ROOT,
-  filesUnder,
-  isTestModule,
-  underFolder,
-} from '../../../scripts/git/repository-files.ts'
+import { REPOSITORY_ROOT, underFolder } from '../../../scripts/git/repository-files.ts'
+import { engineModules } from '../../../scripts/git/engineModules.fixture.ts'
 import { moduleReferences } from '../../../scripts/check/import-facts.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
 import { benchEngine, commitEngine, engineRoot, exportCommit, sweepExports } from './engineRoot.ts'
@@ -70,16 +66,14 @@ test("a commit's engine is exported with the bench's kit, named by its commit, a
     // Every file the engine's sources name by a relative path outside its packages — the package's
     // manifest, which the engine reads its version in — is in the export, or the engine fails to load.
     const packages = join(into, 'packages')
-    const missing = filesUnder(packages, (_path, name) => name === 'target')
-      .filter((path) => /\.m?ts$/.test(path) && !path.endsWith('.d.ts') && !isTestModule(path))
-      .flatMap((path) =>
-        moduleReferences(path, readFileSync(path, 'utf8')).flatMap(({ specifier }) => {
-          if (!specifier?.startsWith('.')) return []
-          const target = resolve(dirname(path), specifier)
-          if (target.startsWith(packages) || existsSync(target)) return []
-          return [`${underFolder(into, path)}: ${specifier}`]
-        }),
-      )
+    const missing = engineModules(packages, (_path, name) => name === 'target').flatMap((path) =>
+      moduleReferences(path, readFileSync(path, 'utf8')).flatMap(({ specifier }) => {
+        if (!specifier?.startsWith('.')) return []
+        const target = resolve(dirname(path), specifier)
+        if (target.startsWith(packages) || existsSync(target)) return []
+        return [`${underFolder(into, path)}: ${specifier}`]
+      }),
+    )
     assert.deepEqual(missing, [])
     // A play reads the export as a checkout: named by the commit it holds — out of any repository
     // here —, never dirty.

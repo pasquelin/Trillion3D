@@ -3,7 +3,8 @@
 // its open session as a world does (`worldParts.ts`) — a row's start and stop (`slotTurned`), or
 // the follow of a module the renderer's own frame fills for (`followTurned`); and the proofs every
 // slot module's word shares — its gate turned and the world told, a session opened while off told
-// too; a stand-in session following the word. And a module's declaration as its tests read it.
+// too; a stand-in session following the word; and how a row's session is opened: while its module
+// runs, after its stop, served and prepared, turned on after its first image.
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Engine } from '../engine/types.ts'
@@ -113,6 +114,23 @@ export function openedAfterStop<S>(world: RowWorld<S>, name: RowModule) {
   return session
 }
 
+/** The session `world` opens while its module runs: its gate drawn, asserted. */
+export function openedRunning<S>(world: { gate: SlotGate; open(): S }) {
+  const session = world.open()
+  assert.equal(world.gate.drawn, true, 'the module runs')
+  return session
+}
+
+/** `session`, opened by `world`, its family served (`servedFamily`) and its preparation awaited. */
+export async function prepared<S extends { backend: { prepare(): Promise<unknown> } }>(
+  world: { served: { open(): void } },
+  session: S,
+) {
+  world.served.open()
+  await session.backend.prepare()
+  return session
+}
+
 /** `session`, prepared and drawn twice, then turned on by `turn` and drawn a millisecond apart until
  *  `drawn` or fifty images, asserted to hold no frame on any compile meanwhile: whether `drawn`
  *  holds. */
@@ -134,6 +152,21 @@ export async function turnedOnLater(
   })
   assert.deepEqual(held, [], 'no frame waited for any compile')
   return landed
+}
+
+/** The session `world` opens after the stop of its module `name` (`openedAfterStop`), its family
+ *  served, the module turned on again after its first image (`turnedOnLater`): asserted `drawn`
+ *  once its programs landed, no frame held meanwhile. */
+export async function turnedOnAfterStop<S extends Parameters<typeof turnedOnLater>[0]>(
+  world: RowWorld<S> & { served: { open(): void } },
+  name: RowModule,
+  drawn: (session: S) => boolean,
+) {
+  const session = openedAfterStop(world, name)
+  world.served.open()
+  const turn = () => world.modules.page.set(name, true)
+  assert.equal(await turnedOnLater(session, turn, () => drawn(session)), true, 'drawn once landed')
+  return session
 }
 
 /** A world over the slot module `name` the renderer's own frame fills for, its modules over the

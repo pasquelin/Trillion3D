@@ -8,7 +8,7 @@ import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
@@ -46,13 +46,17 @@ export type HairSkyAo = ReturnType<typeof allocateSkyAo> & SkyAoExtra & HeldSet
 const pipelineOf = oncePerDevice((device) => {
   const name = `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`
   const module = device.createShaderModule({ label: name, code: hairSkyAoWgsl })
-  return preparedPipeline(device, {
-    label: name,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'fullscreen' },
-    fragment: { module, entryPoint: 'hairSkyAoMain', targets: [{ format: AO_OCCLUSION_FORMAT }] },
-    primitive: UNCULLED_TRIANGLES,
-  })
+  return preparedPipeline(
+    device,
+    fullscreenDescriptor(
+      device,
+      module,
+      'auto',
+      'hairSkyAoMain',
+      [{ format: AO_OCCLUSION_FORMAT }],
+      name,
+    ),
+  )
 })
 
 /** Whether the strands darken the occlusion this image: the setting is on, the image holds strands and their voxels. */

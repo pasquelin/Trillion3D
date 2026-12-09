@@ -26,7 +26,7 @@ import {
   canStep,
   goesOn,
   heldAt,
-  RUN,
+  runOf,
   swingOn,
   ungainedWith,
   weightOf,
@@ -284,6 +284,5 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
  */
 export function edgeRunPlane(body: EdgeBody, edge: number, push: number) {
   const s = stanceOf(body, push)
-  for (let f = 1; f * STEP <= RUN && s.lost === undefined; f++) frame(body, s, edge, f * STEP)
-  return { teetered: s.teetered, lost: s.lost, steps: s.steps }
+  return runOf(s, (t) => frame(body, s, edge, t))
 }

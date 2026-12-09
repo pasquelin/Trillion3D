@@ -5,7 +5,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
@@ -22,24 +22,19 @@ import { CUBE_FACES } from './layout.ts'
 const GROUP = 8
 
 /** The conversion's kernel of a device, compiled off the frame once, and the layout it binds. */
-const kernel = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D cube half',
-    entries: [
+const kernel = oncePerDevice((device: GPUDevice) =>
+  startedComputeKernel(
+    device,
+    'Trillion3D cube half',
+    [
       computeTextureEntry(CUBE_HALF_BINDINGS.source, 'unfilterable-float', '2d-array'),
       computeStorageTextureEntry(CUBE_HALF_BINDINGS.half, 'rgba16float', 'write-only', '2d-array'),
       computeUniformEntry(CUBE_HALF_BINDINGS.fit),
     ],
-  })
-  const stages = startedComputeStages(
-    device,
-    'Trillion3D cube half',
-    device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    device.createShaderModule({ label: 'Trillion3D cube half', code: cubeHalfShader() }),
+    cubeHalfShader(),
     [CUBE_HALF_ENTRY],
-  )
-  return { layout, stages }
-})
+  ),
+)
 
 /** Asks the compiler for the conversion's kernel, so it is ready by the time a cube needs it. */
 export const prepareCubeHalf = (device: GPUDevice) => void kernel(device)

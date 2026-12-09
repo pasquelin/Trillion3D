@@ -14,7 +14,12 @@ import { planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 import { createPlanarReflectionsGate } from './world/engine.ts'
 import { planarMirrorInView } from './engine.ts'
-import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  prepared,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The scene holding the floor mirror under a world's gate on its planar reflections
@@ -36,9 +41,7 @@ test("the planar reflections' word turns its world's gate and tells the world; a
 
 test('on: the mirror drawn; off: all it holds given back, none drawn, the plane kept; on again: drawn', async (t) => {
   const world = planarWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await draw(session.backend, 2)
   assert.equal(session.views(), 1, 'its mirrored view held')
   assert.ok(session.alive() > 0, 'its image and blocks held')

@@ -8,6 +8,7 @@ import { tileLayout, TILE_PITCH, TILES_PER_LAYER, POOL_LAYER_SIDE } from '../../
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { poolEncoding } from '../../texture/blockFormats.ts'
 import { bytesTexture, textureDevice } from '../textureDevice.fixture.ts'
+import { levelZeroTile } from '../levelZeroTile.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
 installGpuGlobals()
@@ -41,7 +42,7 @@ test('shrinking the pool keeps surviving layers in one copy, slot for slot, and 
   atlas.pinTails({ writeTexture() {} } as never, () => {})
   // The whole of layer 0, then five tiles in layer 1: 2 queues + 903 tiles.
   for (let i = 0, placed = 0; placed < TILES_PER_LAYER + 3; i++)
-    if (atlas.place({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })) placed++
+    if (atlas.place(levelZeroTile(i))) placed++
   assert.equal(atlas.pools[0].resident, TILES_PER_LAYER + 5)
   const views = atlas.views
   const { evicted } = atlas.resize(gpu, lossless(1))
@@ -118,8 +119,7 @@ test('growing the pool keeps the resident count, and a pool full for the view re
     textures,
   })
   atlas.pinTails({ writeTexture() {} } as never, () => {})
-  for (let i = 0; i < TILES_PER_LAYER - 1; i++)
-    atlas.place({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })
+  for (let i = 0; i < TILES_PER_LAYER - 1; i++) atlas.place(levelZeroTile(i))
   assert.equal(atlas.pools[0].resident, TILES_PER_LAYER, 'full: one tail and 899 tiles')
   // No queue came back: every place was read of late — refusal counted, no slot taken, the lane
   // named once as short of places, until it is read.
