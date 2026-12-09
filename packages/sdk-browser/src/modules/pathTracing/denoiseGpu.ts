@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { DN_FINGERPRINT_BYTES } from './denoiseResolveWgsl.ts'
 import { destroyAll } from '../../gpu/core/errorScope.ts'
 import { DN_MIPS, DN_SLICES, denoiseMips } from './denoiseParams.ts'
@@ -177,11 +178,6 @@ export class DenoiseGpu {
     this.key = denoiseKey(size, needs)
     this.needs = needs
     const [width, height] = size
-    const usage =
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.COPY_SRC |
-      GPUTextureUsage.COPY_DST
     const texture = (
       label: string,
       format: GPUTextureFormat,
@@ -190,13 +186,16 @@ export class DenoiseGpu {
       w = width,
       h = height,
     ) => {
-      const made = device.createTexture({
-        label: `Trillion3D path tracer denoiser ${label}`,
-        size: [w, h, layers],
+      const made = storageTexture(
+        device,
+        `Trillion3D path tracer denoiser ${label}`,
+        [w, h, layers],
         format,
-        mipLevelCount: mips,
-        usage,
-      })
+        {
+          also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+          mips,
+        },
+      )
       this.made.push(made)
       return made
     }
