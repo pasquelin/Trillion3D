@@ -20,7 +20,12 @@ import { DISPLACEMENT_SLOT, displacementOn } from './engine.ts'
 import { loadDisplacementCode } from './kit.fixture.ts'
 import { createDisplacementGate } from './world/engine.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
-import { openedAfterStop, slotWorld, wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof displacedSession>
@@ -99,7 +104,6 @@ test('a session opened after the stop is told so, asks no code and tessellates n
 test('the module on, the setting off: nothing asked nor tessellated', async (t) => {
   // The session's settings are what the world's registry resolved from every layer.
   const world = displacementWorld(t, { tessellation: false } as Partial<EngineContext>)
-  const opened = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const opened = openedRunning(world)
   await drawnFlat(world, opened)
 })

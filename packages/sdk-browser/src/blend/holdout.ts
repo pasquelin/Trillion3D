@@ -1,4 +1,5 @@
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
+import { attachmentTexture } from '../gpu/core/attachmentTexture.ts'
 import { LIGHT_THROUGH, SCALED_BY_ALPHA } from '../materials/surface/materialBlending.ts'
 
 /**
@@ -21,13 +22,10 @@ export function holdoutTargetOf(
   },
 ) {
   if (!targets.holdout) {
-    const texture = device.createTexture({
-      label: 'Trillion3D alpha holdout',
-      size: { width: targets.color.width, height: targets.color.height },
-      format: HOLDOUT_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    targets.holdout = { texture, view: texture.createView(), pending: false }
+    const { width, height } = targets.color
+    const label = 'Trillion3D alpha holdout'
+    const { texture, view } = attachmentTexture(device, label, HOLDOUT_FORMAT, width, height)
+    targets.holdout = { texture, view, pending: false }
   }
   return targets.holdout.view
 }

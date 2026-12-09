@@ -4,7 +4,7 @@ import {
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
-import { buildComputeStage, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { buildComputeStage, startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
@@ -140,11 +140,11 @@ export function startedTracedKernel(
   entry: string,
   hitShaded = false,
 ) {
-  const stages = startedComputeStages(
+  const stages = startedComputeStagesOver(
     device,
     label,
-    device.createPipelineLayout({ bindGroupLayouts: layouts }),
-    device.createShaderModule({ label, code }),
+    layouts,
+    code,
     [entry],
     groupWidthConstants(groupWidth(device.limits)),
   )

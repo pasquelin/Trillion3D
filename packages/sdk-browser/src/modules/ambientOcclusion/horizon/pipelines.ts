@@ -4,7 +4,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { stageOver } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
@@ -91,12 +91,11 @@ export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
     label: labelOf('spatial layout'),
     entries: spatialLayoutEntries(),
   })
-  const spatial = preparedComputeStage(
+  const spatial = stageOver(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: [spatialLayout] }),
-    device.createShaderModule({ label: labelOf('spatial'), code: HORIZON_SPATIAL_WGSL }),
+    [spatialLayout],
+    HORIZON_SPATIAL_WGSL,
     'hzSpatialMain',
-    undefined,
     labelOf('spatial'),
   )
   return {

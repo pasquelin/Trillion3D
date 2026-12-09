@@ -6,6 +6,7 @@
 import { KEEP_ALPHA } from '../../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../../lighting/deferred/fullscreen.ts'
 import {
   SAMPLED_TILE,
@@ -141,15 +142,12 @@ const tileOverlayGroup = (
   counts: GPUBuffer,
   lists: GPUBuffer,
 ) =>
-  device.createBindGroup({
-    layout: draw.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: block } },
-      { binding: 1, resource: { buffer: counts } },
-      { binding: 2, resource: { buffer: lists } },
-      { binding: 3, resource: { buffer: displayBlock } },
-    ],
-  })
+  pipelineGroup(device, draw, [
+    { buffer: block },
+    { buffer: counts },
+    { buffer: lists },
+    { buffer: displayBlock },
+  ])
 
 /** The overlay's group and what it was made over: made again when one of them changes. */
 interface TileOverlayGroup {
