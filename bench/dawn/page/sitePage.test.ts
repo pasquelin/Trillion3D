@@ -101,6 +101,11 @@ test("the site's sources import the measured engine, never the site's pinned one
   readSiteOnEngine(site, engine)
   readSiteOnEngine(site, engine)
   assert.throws(() => readSiteOnEngine(site, join(engine, 'other')), /already read on the engine/)
+  assert.throws(
+    () => readSiteOnEngine(site, join(engine, 'other'), 'SITE_PLAY_RUNTIME'),
+    /^Error: SITE_PLAY_RUNTIME: .* is already read on the engine/,
+    'under the code its caller names',
+  )
   const { made } = (await import(kit)) as { made: string }
   assert.equal(made, 'the measured engine')
 })
