@@ -15,6 +15,7 @@ import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graph
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo } from '../../../../visibility/shader/wpoSets.ts'
 import {
+  depthOnlyPass,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
@@ -486,23 +487,11 @@ export interface AtlasPasses {
 }
 
 /** The clear's render pass of layer `at`, its view set at each frame. */
-const clearPass = (at: number): GPURenderPassDescriptor => ({
-  label: `${LABEL}.clear ${at}`,
-  colorAttachments: [],
-  depthStencilAttachment: {
-    view: undefined as never,
-    depthClearValue: 0,
-    depthLoadOp: 'clear',
-    depthStoreOp: 'store',
-  },
-})
+const clearPass = (at: number): GPURenderPassDescriptor => depthOnlyPass(`${LABEL}.clear ${at}`, 0)
 
 /** A raster call's render pass of layer `at`, labelled `label`, its view set at each frame. */
-const rasterPass = (label: string, at: number): GPURenderPassDescriptor => ({
-  label: `${label} ${at}`,
-  colorAttachments: [],
-  depthStencilAttachment: { view: undefined as never, depthLoadOp: 'load', depthStoreOp: 'store' },
-})
+const rasterPass = (label: string, at: number): GPURenderPassDescriptor =>
+  depthOnlyPass(`${label} ${at}`)
 
 /** Each of the atlas's layers (`layers` a page) cleared to zero in a render pass of its own, and a
  *  triangle drawn over each tile of its page the plan placed by its copy pipeline (the cached depths

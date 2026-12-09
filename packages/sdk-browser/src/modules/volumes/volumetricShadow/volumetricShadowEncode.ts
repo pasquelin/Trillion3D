@@ -1,5 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
+import { clearView } from '../../../lighting/deferred/fullscreen.ts'
 import { ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './adaptiveVolumeShadowParamsWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'
@@ -108,13 +109,8 @@ function parameters(
 }
 
 /** Clears a texture to transparent black by a render pass, as the clear of a storage texture the next pass writes (the texture is a render target too). */
-function clearTexture(encoder: GPUCommandEncoder, view: GPUTextureView) {
-  const pass = encoder.beginRenderPass({
-    label: 'Trillion3D density volume shadow map clear',
-    colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
-  })
-  pass.end()
-}
+const clearTexture = (encoder: GPUCommandEncoder, view: GPUTextureView) =>
+  clearView(encoder, 'Trillion3D density volume shadow map clear', view)
 
 /** A volumetric shadow map as a Beer shadow map: the strip cleared to transparent, then written, the faces side by side. */
 export function encodeConvertVolumetricToBeer(

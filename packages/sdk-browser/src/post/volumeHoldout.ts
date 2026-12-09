@@ -1,5 +1,6 @@
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { sizedImage } from './filters/sizedImage.ts'
+import { clearView } from '../lighting/deferred/fullscreen.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { viewState } from '../frame/backend/state/viewState.ts'
@@ -65,16 +66,8 @@ export function volumeHoldoutOf(
 }
 
 /** Clears the holdout to zero, once an image before the first volume adds to it. */
-export function clearVolumeHoldout(encoder: GPUCommandEncoder, target: VolumeHoldout) {
-  encoder
-    .beginRenderPass({
-      label: 'Trillion3D volume holdout clear',
-      colorAttachments: [
-        { view: target.view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
-      ],
-    })
-    .end()
-}
+export const clearVolumeHoldout = (encoder: GPUCommandEncoder, target: VolumeHoldout) =>
+  clearView(encoder, 'Trillion3D volume holdout clear', target.view)
 
 /**
  * `holdoutAdd(p, delta)`: adds `delta` — the opacity a step of a volume gained, the luminance of the

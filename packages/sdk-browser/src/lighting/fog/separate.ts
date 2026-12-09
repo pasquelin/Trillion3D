@@ -19,6 +19,7 @@ import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   listSwapped,
+  loadedColourTarget,
   startedFullscreenPipeline,
   type PreparedPipeline,
 } from '../deferred/fullscreen.ts'
@@ -187,20 +188,6 @@ function composePassOf() {
   return { composeAttachments, composePass }
 }
 
-/** The upsample's pass over the lit image it loads and keeps, its view set at each image. */
-function upsamplePassOf() {
-  const upsampleAttachment: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
-  const upsamplePass: GPURenderPassDescriptor = {
-    label: FOG_UPSAMPLE_PASS,
-    colorAttachments: [upsampleAttachment],
-  }
-  return { upsampleAttachment, upsamplePass }
-}
-
 /** The composition's group over the lit image `hdr` and the scattering's block `scatter`. */
 const composeGroupOf = (
   device: GPUDevice,
@@ -266,7 +253,9 @@ export function createFogSeparateGpu(
     stages.blend.pipeline,
   ]
   const { composeAttachments, composePass } = composePassOf()
-  const { upsampleAttachment, upsamplePass } = upsamplePassOf()
+  // The upsample's pass over the lit image it loads and keeps, its view set at each image.
+  const { target: upsampleAttachment, descriptor: upsamplePass } =
+    loadedColourTarget(FOG_UPSAMPLE_PASS)
   const scatter = uniformBlock(device, FOG_SEPARATE_PASS, 16)
   let targets: Targets | undefined
   let composeGroup: { hdr: GPUTextureView; group: GPUBindGroup } | undefined

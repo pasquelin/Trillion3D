@@ -7,7 +7,7 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DEFERRED_BINDINGS } from '../deferred/bindings.ts'
-import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
+import { loadedColourTarget, startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { fogBehindWaterLayoutEntries, heightFogLayoutEntries } from '../deferred/layoutEntries.ts'
 import { createPassGroup } from '../deferred/passGroup.ts'
 import { fogReadBindEntries, type FogRead } from './read.ts'
@@ -91,24 +91,8 @@ function fogEntries(
 function behindWaterPass(d: GPUDevice, local: boolean, failedWith: (error: unknown) => void) {
   const behindLayout = d.createBindGroupLayout({ entries: fogBehindWaterLayoutEntries(local) })
   const pipeline = fogPipelineOf(d, behindLayout, local, failedWith, true)(FOG_OVER)
-  const { attachment, descriptor } = colourPass()
+  const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
   return { pipeline, group: createPassGroup(d, behindLayout), attachment, descriptor }
-}
-
-/** A pass that loads and stores one colour attachment, its view set at each draw. */
-function colourPass() {
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
-  return {
-    attachment,
-    descriptor: {
-      label: HEIGHT_FOG_PASS,
-      colorAttachments: [attachment],
-    } as GPURenderPassDescriptor,
-  }
 }
 
 /** Lays the fog over `target` at the water's linear depths, once the program is compiled. */
@@ -179,7 +163,7 @@ export function createHeightFogPass(
   const group = createPassGroup(device, layout)
   // The fog behind the water: its own layout, program and group, made at the first image that asks.
   let behind: ReturnType<typeof behindWaterPass> | undefined
-  const { attachment, descriptor } = colourPass()
+  const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
   const groupOf = (r: FogPassResources) => fogGroup(group, bindings, view, r)
   return joined({
     /** The layout of the pass's group 0, `fogSphere` the project switch it was made for, and its group over `r`: a pass that lays the
