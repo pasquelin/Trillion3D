@@ -1,6 +1,7 @@
 import { uniformStride } from '../../session/memory/pools.ts'
 import { visBindEntries, type VisBindResources } from '../../gpu/bind/bindEntries.ts'
 import { liveResources } from '../../gpu/bind/liveEntries.ts'
+import { liveGraphFrame } from '../../gpu/bind/shadeBindings.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -20,7 +21,7 @@ export function visibilityEntries(rt: WebgpuPagesRuntime, slot = -1) {
       slotOffsets: () => (slot < 0 ? rt.vis.zeroRows : rt.vis.gpuBins?.slotOffsetBuffer),
       material: () => rt.vis.materialTable.view,
       normals: () => rt.vis.concatNrm,
-      frame: () => rt.gpu.device && rt.vis.graphFrame.bufferOn(rt.gpu.device),
+      frame: liveGraphFrame(rt),
       noise: () => rt.gpu.device && noiseViewOn(rt.gpu.device),
     }),
   )
