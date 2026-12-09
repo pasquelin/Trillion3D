@@ -2,7 +2,7 @@
 // open one (`runtime.explorer`), so no session opens on the kit: what the world's own releases
 // (`worldParts.ts`) reach, and the images they ask, counted.
 import type { TestContext } from 'node:test'
-import { pageWorld, quietPage, type PageWorldOptions } from './drawingWorld.fixture.ts'
+import { quietWorld, type PageWorldOptions } from './drawingWorld.fixture.ts'
 import { worldPartsOf } from './session.ts'
 
 /** A world whose open session is a stand-in: its engine's releases of the effects, the particles,
@@ -21,9 +21,8 @@ export function standInWorld(
   t: TestContext,
   { open = true, options = {} }: { open?: boolean; options?: PageWorldOptions } = {},
 ) {
-  const world = pageWorld(quietPage(t), options)
-  // Disposed once the test ends: a test that disposes it itself is answered nothing more.
-  t.after(() => world.dispose())
+  // Disposed once the test ends (`quietWorld`): a test that disposes it itself is answered nothing more.
+  const world = quietWorld(t, options)
   // `absent`: the rows whose code never arrived in the session, whose release holds nothing.
   const told = {
     held: true,
