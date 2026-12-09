@@ -168,6 +168,12 @@ test('the engine’s ways to compile are its helpers handed a text, each read at
   assert.deepEqual(way('modules/hair/voxelPass.ts', 'kernel'), [1, 0])
   // A maker of a way, read at the calls of what it makes (`stage(…)` in `sampledLights.ts`).
   assert.deepEqual(way('modules/sampledLights/stageMaker.ts', 'stageMakerOf'), [1, 2])
+  // Its calls are found where it is used: a form the reader misses fails here, never in silence.
+  const maker = WAYS.filter((w) => w.binding.startsWith('stageMakerOf@'))
+  for (const file of ['sampledLights', 'kitStages']) {
+    const href = new URL(`modules/sampledLights/${file}.ts`, SOURCE).href
+    assert.ok(reader.callsOf(href, maker).length > 0, file)
+  }
 })
 
 test('a function handed the text it compiles is a way, its calls read by binding, value and entry', () => {
