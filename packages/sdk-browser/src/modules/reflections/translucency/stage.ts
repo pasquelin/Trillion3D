@@ -131,44 +131,52 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
   ] as const
 })
 
+/** A kernel of the trace or the denoising named `label`, compiled off the frame from `entry` of `code`: over its own group of
+ *  `entries`, the reflections' group and, where given, a third of `scene`. */
+function kernelOver<E extends string>(
+  device: GPUDevice,
+  label: string,
+  entries: readonly GPUBindGroupLayoutEntry[],
+  code: string,
+  entry: E,
+  scene?: readonly GPUBindGroupLayoutEntry[],
+) {
+  const layouts = [
+    device.createBindGroupLayout({ label, entries }),
+    reflectionLayout(device),
+    ...(scene ? [device.createBindGroupLayout({ label, entries: scene })] : []),
+  ]
+  return { layouts, stages: startedComputeStagesOver(device, label, layouts, code, [entry]) }
+}
+
 /** The trace's kernel for the surface atlas's final light in `light`, over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns), compiled off the frame and not waited for: the raster draws the surfaces until it is. */
 const traceKernel = oncePerDeviceOverPrograms(
   (device: GPUDevice, light: LightAtlasFormat, programs) => {
     const label = `Trillion3D traced translucency trace ${light} ${sceneMaskKey(programs)}`
-    const layouts = [
-      device.createBindGroupLayout({ label, entries: tracedTranslucencyEntries(light) }),
-      reflectionLayout(device),
-      device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
-    ]
-    const stages = startedComputeStagesOver(
+    return kernelOver(
       device,
       label,
-      layouts,
+      tracedTranslucencyEntries(light),
       tracedTranslucencyProgram(light, programs),
-      [RTT_TRACE_ENTRY],
+      RTT_TRACE_ENTRY,
+      tracedTranslucencySceneEntries(),
     )
-    return { layouts, stages }
   },
 )
 const traceMaker = heldMakerOf(traceKernel)
 
 /** The denoising's three kernels (the resolve, the temporal accumulation, the spatial filter), compiled off the frame, each over its own layout. */
 const denoiseKernels = oncePerDevice((device: GPUDevice) =>
-  ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => {
-    const label = `Trillion3D traced translucency ${entry}`
-    const layouts = [
-      device.createBindGroupLayout({ label, entries: RTT_PASS_ENTRIES[entry]() }),
-      reflectionLayout(device),
-    ]
-    const stages = startedComputeStagesOver(
+  ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => ({
+    entry,
+    ...kernelOver(
       device,
-      label,
-      layouts,
+      `Trillion3D traced translucency ${entry}`,
+      RTT_PASS_ENTRIES[entry](),
       tracedTranslucencyDenoiseProgram(entry),
-      [entry],
-    )
-    return { entry, layouts, stages }
-  }),
+      entry,
+    ),
+  })),
 )
 
 /** The textures of one size: the trace's three (a texel a block of pixels), the resolved radiance, the history and its past, two each that take turns, and the radiance and throughput the composition reads. */
