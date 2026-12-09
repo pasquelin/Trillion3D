@@ -1,4 +1,5 @@
 import { readGpuBuffer, readGpuTextureR32F } from '../../gpu/core/readback.ts'
+import { unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { visLayerTop } from '../../visibility/passes/uniforms.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { BOX_CORNER_VALUES, pageCornersInto } from '../../visibility/hiz/corners.ts'
@@ -53,8 +54,10 @@ export async function readTransparentOcclusionAudit(
     compaction = blendState.compaction,
     frame = blendState.occlusion?.lastFrame
   if (run.lost || !device || !table || !compaction || !frame || !vis.gpuHiz) return null
-  const words = await readGpuBuffer(device, compaction.occludedBuffer, table.capacity * 4)
-  // A backend closed or lost while the read was in flight reads nothing more.
+  // A backend closed or lost while the read was in flight reads nothing more: its read refused
+  // (`unlessRefused`), the audit is none.
+  const occluded = readGpuBuffer(device, compaction.occludedBuffer, table.capacity * 4)
+  const words = await occluded.catch(unlessRefused)
   if (!words || run.lost || !vis.gpuHiz) return null
   const verdicts = new Uint32Array(words.buffer, words.byteOffset, table.capacity)
   const keep: number[] = []
@@ -64,7 +67,8 @@ export async function readTransparentOcclusionAudit(
     examined++
     if (verdicts[entry]) keep.push(entry)
   }
-  const depth = await readGpuTextureR32F(device, vis.gpuHiz.level0, frame.width, frame.height)
+  const hiz = readGpuTextureR32F(device, vis.gpuHiz.level0, frame.width, frame.height)
+  const depth = await hiz.catch(unlessRefused)
   if (!depth) return null
   const rejected = Uint32Array.from(keep)
   const corners = new Float64Array(rejected.length * BOX_CORNER_VALUES)
