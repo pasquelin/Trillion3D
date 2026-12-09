@@ -88,7 +88,7 @@ export function readSiteOnEngine(site: string, engineRoot: string, code = 'BENCH
   const held = hooked.get(site)
   if (held === engineRoot) return
   if (held)
-    throw new Error(`BENCH_SITE: ${site} is already read on the engine ${held}, not ${engineRoot}`)
+    throw new Error(`${code}: ${site} is already read on the engine ${held}, not ${engineRoot}`)
   hooked.set(site, engineRoot)
   // A module's address is its real path: a site reached through a link imports from there.
   const real = realpathSync(site)
