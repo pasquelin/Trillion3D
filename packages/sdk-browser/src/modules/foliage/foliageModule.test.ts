@@ -22,6 +22,7 @@ import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
 import { queriesOver, served } from './surface.fixture.ts'
+import { aMillisecond } from '../../../../../tests/kit/turns.ts'
 
 await families.modelCopies.load()
 
@@ -161,7 +162,7 @@ test('a read the stop cuts short is refused by the stop’s own word, naming who
   const world = foliageWorld(t, scene)
   world.held.add(loaded)
   const reading = modelSurface(loaded)
-  await new Promise((done) => setTimeout(done, 1))
+  await aMillisecond()
   world.modules.page.set('foliage', false)
   await assert.rejects(reading, { code: 'MODULE_OFF', details: { module: 'foliage' } })
 })
