@@ -167,7 +167,7 @@ async function withheld(built: ReturnType<typeof fixture>, why: RegExp) {
   assert.match(
     answer.withheld,
     new RegExp(
-      `^no ${WASM} built from the engine at .*${why.source}.*pnpm run build:compiler-wasm`,
+      `^no ${WASM.replaceAll('.', '\\.')} built from the engine at .*${why.source}.*pnpm run build:compiler-wasm`,
     ),
   )
   assert.equal(existsSync(join(built.out, WASM)), false, 'no foreign compiler served')
