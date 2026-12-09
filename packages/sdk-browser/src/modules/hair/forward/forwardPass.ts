@@ -113,6 +113,38 @@ const cullBinds = (f: ForwardMade, curves: GPUBuffer) =>
     ),
   )
 
+/** The binning's group (group 1): the compacted samples' points sorted into the tiles they cover, kept while the pipeline,
+ *  the view block and the compacted samples stay. */
+const binBinds = (f: ForwardMade) =>
+  boundGroups<GPUBuffer, HairNodes, undefined>(1, (device, pipeline, view, nodes) =>
+    pipelineGroup(device, pipeline, [
+      buf(f.params),
+      buf(view),
+      buf(f.points),
+      buf(nodes.nodeCounter),
+      buf(f.grid),
+      buf(f.prims),
+      buf(f.primDepths),
+      buf(f.tiles),
+      buf(f.counters),
+    ]),
+  )
+
+/** The gather's group (group 1): the binned tiles packed into the work the rasters walk, kept while the pipeline stays. */
+const gatherBinds = (f: ForwardMade) =>
+  boundGroups<undefined, undefined, undefined>(1, (device, pipeline) =>
+    pipelineGroup(device, pipeline, [
+      buf(f.params),
+      buf(f.tiles),
+      buf(f.prims),
+      buf(f.primDepths),
+      buf(f.gatheredTiles),
+      buf(f.gatheredPrims),
+      buf(f.work),
+      buf(f.counters),
+    ]),
+  )
+
 /**
  * The bind groups of the forward raster, made with its resources `f` and kept while the pipeline and what they name of the
  * image stay (`boundGroups`): the view block, the opaque depth, the compacted samples, the strands' targets — one set, made
@@ -136,31 +168,8 @@ function forwardBinds(f: ForwardMade) {
       (device, pipeline, sceneDepth) =>
         pipelineGroup(device, pipeline, [buf(f.params), sceneDepth, buf(f.grid)]),
     ),
-    bin: boundGroups<GPUBuffer, HairNodes, undefined>(1, (device, pipeline, view, nodes) =>
-      pipelineGroup(device, pipeline, [
-        buf(f.params),
-        buf(view),
-        buf(f.points),
-        buf(nodes.nodeCounter),
-        buf(f.grid),
-        buf(f.prims),
-        buf(f.primDepths),
-        buf(f.tiles),
-        buf(f.counters),
-      ]),
-    ),
-    gather: boundGroups<undefined, undefined, undefined>(1, (device, pipeline) =>
-      pipelineGroup(device, pipeline, [
-        buf(f.params),
-        buf(f.tiles),
-        buf(f.prims),
-        buf(f.primDepths),
-        buf(f.gatheredTiles),
-        buf(f.gatheredPrims),
-        buf(f.work),
-        buf(f.counters),
-      ]),
-    ),
+    bin: binBinds(f),
+    gather: gatherBinds(f),
     depth: boundGroups<GPUBuffer, GPUTextureView, HairImageTargets>(
       1,
       (device, pipeline, view, sceneDepth, targets) =>
