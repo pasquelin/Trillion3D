@@ -15,7 +15,7 @@ import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/pa
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
 import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
-import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { openedAfterStop, slotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
@@ -92,9 +92,7 @@ test('on: the view drawn; off: all given back, none drawn nor asked though the c
 
 test('a session opened after the stop honours it from its first image: no code fetched, no view drawn', async (t) => {
   const world = instrumentsWorld(t)
-  world.modules.page.set('instruments', false)
-  const session = await world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing')
+  const session = await openedAfterStop(world, 'instruments')
   await drawUntil(session, () => false)
   assert.deepEqual([world.served.tries(), views(session)], [0, 0])
   assert.equal(world.served.demand.arrived, false, 'its family never loaded')

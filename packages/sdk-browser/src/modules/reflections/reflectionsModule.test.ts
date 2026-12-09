@@ -142,8 +142,7 @@ test("a device that cannot make the trace's kernels refuses the scene at its pre
 
 test("refused after the first image: the trace's program made once and told once, asked again only by the module's next start", async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
+  const session = openedAfterStop(world, 'reflections')
   const made = refusingTrace(session)
   const told: string[] = []
   Object.assign(session.rt.diag, { diagnosticFailure: (code: string) => void told.push(code) })
@@ -171,8 +170,7 @@ test('opened with the module off, turned on after its first image: no frame held
 
 test("turned on after the first image: drawn as `reflectionQuality: 'off'` until the code is held and the kernels landed, no frame held, then traced", async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
+  const session = openedAfterStop(world, 'reflections')
   const { rt, backend } = session
   await backend.prepare()
   await draw(backend, 2)
