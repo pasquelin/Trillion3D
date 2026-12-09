@@ -32,6 +32,7 @@ import {
   OUT_TRANSPARENT_TRIANGLES,
 } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
+import { inTurn } from '../../kit/turns.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { bindCase, type SelectionCase } from './selectionCase.ts'
 import { workgroupCount } from '../../../packages/math/src/scalar/integers.ts'
@@ -209,8 +210,7 @@ async function openSelectionKernel(shader = DAG_SELECTION_SHADER) {
 export function runSelectionKernel(cases: SelectionCase[], shader = DAG_SELECTION_SHADER) {
   return runOnDawn(async () => {
     const kernel = await openSelectionKernel(shader)
-    const readings: SelectionReading[] = []
-    for (const selection of cases) readings.push(await kernel.cut(selection))
+    const readings = await inTurn(cases, kernel.cut)
     return { adapter: await kernel.close(), readings }
   }, undefined)
 }

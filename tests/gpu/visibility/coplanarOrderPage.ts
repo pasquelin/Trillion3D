@@ -13,7 +13,7 @@ import { createWorld } from '../../../packages/sdk-browser/src/session/world/wor
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
 import { proofWorld, settleBy } from '../world/proofWorld.ts'
-import { inTurn } from '../../../packages/math/src/sequence/lists.fixture.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 /** A world's case: its path, its sheets' cut, their orders (earlier, later), their tilt (radians about x, then y), and whether
  *  the later sheet takes the row of a mesh removed after the earlier was placed — a rank under the earlier's, a serial after. */
