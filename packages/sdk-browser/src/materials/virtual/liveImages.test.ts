@@ -4,20 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
-import { previewLevels } from '../../../../../tests/fixtures/manifest/manifestBinaryLevels.ts'
+import { bakedPreview } from '../../../../../tests/fixtures/manifest/manifestBinaryPreview.ts'
 import { tileCatalogue } from './catalogue.ts'
 import { pictureFits } from './live.ts'
 import { liveImages } from '../texture/liveImages.ts'
 import { poolEncoding } from '../texture/blockFormats.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
-/** A whole chain of `width` × `height`, `baked` levels of it filed past its tail. */
-const chainOf = (width: number, height: number, baked: number): TexturePreview => ({
-  ...{ texture: 0, image: 0, width, height, sourceKind: 0, sourceBufferView: -1 },
-  ...{ sha256: 'b'.repeat(64), atlas: 0, firstLevel: baked, bakedLevels: baked },
-  ...previewLevels(width, height, 5),
-})
 const reader = Object.assign(async () => new Uint8Array(0), { store: createPageCache(), key: 'k' })
 /** A texture whose picture is `side` × `side` raw texels: the stand-in a baked image leaves. */
 const record = (side = 1) =>
@@ -29,8 +22,8 @@ const catalogue = (maps: Texture[], chainFor: Parameters<typeof tileCatalogue>[1
   tileCatalogue(maps, chainFor, encoding, 'color')
 
 for (const [name, chain] of [
-  ['whole in the sidecar', chainOf(4, 4, 0)],
-  ['filed past its tail', chainOf(256, 128, 2)],
+  ['whole in the sidecar', bakedPreview(4, 4, 0, 5)],
+  ['filed past its tail', bakedPreview(256, 128, 2, 5)],
 ] as const)
   test(`a texture whose chain is ${name} is laid out from its picture while live, from its chain again given back`, () => {
     const map = record()
@@ -66,7 +59,7 @@ test('a texture no chain stands for is its picture, live or not, and says no cha
 
 test('a slot laid out from a chain no longer fits its record once live, nor a live one once given back', () => {
   const map = record()
-  const chained = () => ({ preview: chainOf(4, 4, 0), read: reader })
+  const chained = () => ({ preview: bakedPreview(4, 4, 0, 5), read: reader })
   const [, cooked] = catalogue([map], chained)
   assert.equal(pictureFits(cooked), true, 'a chain fits its record')
   liveImages.add(map)
