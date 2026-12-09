@@ -5,7 +5,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { PassCommands } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createHairBounds } from './boundsPass.ts'
 import {
   createHairVoxelState,
@@ -14,8 +13,7 @@ import {
   type HairVoxelState,
 } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
-import { boundFor } from './boundGroup.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { boundFor, compiledThen } from './boundGroup.fixture.ts'
 
 const fail = (error: unknown) => {
   throw error
@@ -49,13 +47,14 @@ test("after the instances' count changed, the pass that marks their pages valid 
       depthView: {} as GPUTextureView,
       fail,
     }
-    for (let round = 0; round < 8; round++) {
-      if (encodeHairVoxels(device, device.createCommandEncoder(), voxels, frame))
-        return gpu.computePasses.at(-1)!.commands
-      await pipelinesSettled(device)
-      await turns(1)
-    }
-    return assert.fail('the voxelization never compiled')
+    return compiledThen(
+      device,
+      'the voxelization',
+      8,
+      () =>
+        encodeHairVoxels(device, device.createCommandEncoder(), voxels, frame) &&
+        gpu.computePasses.at(-1)!.commands,
+    )
   }
   const before = boundsOf(2)
   const first = buffersFor(await voxelized(state, before), 'hairVoxelMarkValid')
