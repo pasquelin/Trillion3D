@@ -6,14 +6,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WORLD_GRID_MODULE } from '../../../../sdk-core/src/modules/worldGrid/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { worldGrid } from '../../api/partitionFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
 import { mainGrid, node } from './partitionCode.fixture.ts'
 import { partitionWorld } from './worldGridModule.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
+import { declared, ownedFamilies } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A model whose partition holds one main grid of a compiled range of 192 m. */
 function gridModel() {
@@ -23,8 +22,7 @@ function gridModel() {
 
 test('the world grid module is on by default, with its part hlod and no settings family', () => {
   assert.deepEqual(declared(WORLD_GRID_MODULE), ['worldGrid', true, [], ['hlod']])
-  const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'worldGrid')
-  assert.deepEqual(owned, [])
+  assert.deepEqual(ownedFamilies('worldGrid'), [])
 })
 
 test('off, world.partition() is refused before its family is fetched', async (t) => {
