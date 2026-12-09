@@ -6,14 +6,11 @@
 // stood in.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { adapterKey } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
-import { keptRecord, type runHardwareBenchmark } from '../../modules/benchmark/kit.fixture.ts'
-import { families } from '../host/families.ts'
+import { keptRecord } from '../../modules/benchmark/kit.fixture.ts'
+import { benchmarkStandIn, levelsOf } from '../../modules/benchmark/benchmarkStandIn.fixture.ts'
 import { boxWorld, compiled, preparedPage, programsOf } from './prepareEngine.fixture.ts'
 import { prepareEngine } from './prepareEngine.ts'
-import type { createWorld } from './world.ts'
 
 /** The adapter the mock device states, under which a result is kept. */
 const ADAPTER = { vendor: 'v', architecture: 'a', device: 'd', description: 'x' }
@@ -44,24 +41,8 @@ function pageStorage(t: TestContext) {
 
 /** The benchmark family's stand-in, its loads counted: a run answers `MEASURED` on `ADAPTER` at
  *  once, or never while `held.on` — until its test ends. */
-function benchmarkStandIn(t: TestContext) {
-  const ended = createDeferred<void>()
-  t.after(() => ended.resolve())
-  const held = { on: false }
-  const run: typeof runHardwareBenchmark = async (_options, signal) => {
-    if (held.on) await ended.promise
-    signal?.throwIfAborted()
-    return { result: MEASURED, adapter: adapterKey(ADAPTER) }
-  }
-  const loads = t.mock.method(families.benchmark, 'load', async () => ({
-    runHardwareBenchmark: run,
-  }))
-  return { loads, held }
-}
-
-/** The distinct levels of `world`'s groups. */
-const levelsOf = (world: ReturnType<typeof createWorld>) =>
-  new Set(QUALITY_GROUPS.map((group) => world.quality.get(group)))
+const measuredStandIn = (t: TestContext) =>
+  benchmarkStandIn(t, { result: MEASURED, adapter: adapterKey(ADAPTER) }, false)
 
 /** A world of the default options opened on the prepared device `gpu`, every compile it asked
  *  landed, none of them new. */
@@ -77,7 +58,7 @@ async function openedPrepared(t: TestContext, gpu: ReturnType<typeof preparedPag
 test('the default preparation, nothing kept, runs no benchmark and keeps nothing: it compiles what auto opens with', async (t) => {
   const { gpu, page } = preparedPage(t, ADAPTER)
   const stored = pageStorage(t)
-  const { loads, held } = benchmarkStandIn(t)
+  const { loads, held } = measuredStandIn(t)
   await prepareEngine().ready
   assert.equal(loads.mock.callCount(), 0, 'no benchmark run started')
   assert.deepEqual([...stored.keys()], [], 'nothing kept for the adapter')
@@ -93,7 +74,7 @@ test('a result kept for the adapter: the preparation compiles at its levels, mea
   const stored = pageStorage(t)
   const record = JSON.stringify(keptRecord(MEASURED, adapterKey(ADAPTER)))
   stored.set('trillion3d.hardwareBenchmark', record)
-  const { loads } = benchmarkStandIn(t)
+  const { loads } = measuredStandIn(t)
   await prepareEngine().ready
   const world = await openedPrepared(t, gpu)
   assert.deepEqual(levelsOf(world), new Set(['max', 'fine']), 'the kept result’s levels')
