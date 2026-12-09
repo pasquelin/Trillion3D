@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { createLentJitter } from '../backend/state/viewOverrides.ts'
+import { createLentJitter, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { scalesTargets, setMainRenderScale } from '../backend/state/renderScale.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
@@ -105,6 +105,37 @@ const SETTING_WORDS = {
   renderScale: 'render scale',
 } as const
 
+/** Stands the main view at render scale 1 — asked wherever the page has not asked 1 itself: bounds at 1 now may fall
+ *  below it as the canvas grows — with no temporal antialiasing. Returns what gives each back where the page wrote
+ *  nothing since (`mainWrites`): a scale or a level it wrote meanwhile stays, the very value the stand set included. */
+function standSettings(rt: WebgpuPagesRuntime) {
+  const { main } = rt.views
+  const scale = main.scale.asked
+  const scaled = scale !== 1
+  if (scaled) setMainRenderScale(rt, 1)
+  const level = viewGpu(rt, main).temporalLevel
+  setWebgpuTemporalAntialiasing(rt, 'off')
+  // The writes counted once the stand's own are: one past them is the page's, which the release keeps.
+  const writes = mainWrites(rt),
+    stood = { ...writes }
+  return () => {
+    if (scaled && writes.scale === stood.scale) setMainRenderScale(rt, scale)
+    if (writes.temporal === stood.temporal) setWebgpuTemporalAntialiasing(rt, level)
+  }
+}
+
+/** The main view's overrides `now` with only what the stand lent taken back, the jitter and the mean, the jitter `before`
+ *  it given back: what else they came to hold meanwhile stays. */
+function withoutLent(
+  now: ViewOverrides,
+  before: ViewOverrides,
+  lent: Pick<ViewOverrides, 'jitter' | 'mean'>,
+): ViewOverrides {
+  const { jitter, mean, ...rest } = now
+  const back = jitter === lent.jitter ? before.jitter : jitter
+  return { ...rest, ...(back && { jitter: back }), ...(mean !== lent.mean && mean && { mean }) }
+}
+
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page has not asked 1
  * itself, so a view the page asked at 1 keeps its hold — with no temporal antialiasing, the hold asking its standing terms
@@ -122,15 +153,7 @@ export function standReference(
   refuseMirror(rt, mirrorInView)
   const { main } = rt.views,
     { hold } = rt.run.gate
-  const { bounds, asked: scale } = main.scale
-  // Asked at 1 wherever the page has not asked it so: bounds at 1 now may fall below it as the canvas grows.
-  const scaled = scale !== 1
-  if (scaled) setMainRenderScale(rt, 1)
-  const level = viewGpu(rt, main).temporalLevel
-  setWebgpuTemporalAntialiasing(rt, 'off')
-  // The writes counted once the stand's own are: one past them is the page's, which its release keeps.
-  const writes = mainWrites(rt),
-    stood = { ...writes }
+  const releaseSettings = standSettings(rt)
   const { overrides } = main,
     jitter = createLentJitter()
   main.overrides = { ...overrides, jitter }
@@ -164,19 +187,9 @@ export function standReference(
       if (drawn !== 1) throw drawnBelowOne(drawn)
     },
     release() {
-      // What it set goes back where the page wrote nothing since: a scale or a level it wrote meanwhile stays, the
-      // very value the stand set included.
       hold.asks = asks
-      if (scaled && writes.scale === stood.scale) setMainRenderScale(rt, scale)
-      if (writes.temporal === stood.temporal) setWebgpuTemporalAntialiasing(rt, level)
-      // Only what it lent goes back, the jitter and the mean: what else the view's overrides came to hold meanwhile stays.
-      const { jitter: lent, mean: summed, ...rest } = main.overrides
-      const back = lent === jitter ? overrides.jitter : lent
-      main.overrides = {
-        ...rest,
-        ...(back && { jitter: back }),
-        ...(summed !== mean && summed && { mean: summed }),
-      }
+      releaseSettings()
+      main.overrides = withoutLent(main.overrides, overrides, { jitter, mean })
       mean?.destroy()
       releaseForced()
       releaseRings()
