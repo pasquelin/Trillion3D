@@ -83,12 +83,15 @@ function mapsShadeApart(
       shadeVisibility(ids, pages, identityRoots(), engineCamera(cam), size),
       shadeVisibility(ids, other, identityRoots(), engineCamera(cam), size),
     ).maxChannelError > 0
-  held(a)
-  geometry.dispose()
-  a.dispose()
-  b.dispose()
-  lowMap.dispose()
-  highMap.dispose()
+  try {
+    held(a)
+  } finally {
+    geometry.dispose()
+    a.dispose()
+    b.dispose()
+    lowMap.dispose()
+    highMap.dispose()
+  }
   return apart
 }
 
