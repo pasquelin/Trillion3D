@@ -29,6 +29,7 @@ import {
 import { CONVOLUTION_INPUT_BYTES, CONVOLUTION_INPUT_WGSL, INPUT_BINDINGS } from './inputWgsl.ts'
 import { planConvolution, type ConvolutionPlan } from './plan.ts'
 import { twiddleTable } from './twiddles.ts'
+import { writtenStorage } from '../../../../gpu/core/storageBuffer.ts'
 
 /** The longest line a transform holds: the largest power of two that two floats a value fit in the
  *  workgroup memory of a device with `bytes`, 4096 at most, and no fewer
@@ -96,14 +97,7 @@ function inputPass(device: GPUDevice) {
 
 /** The table of the transform's factors on the device, for lines of `line` values. */
 function factorsBuffer(device: GPUDevice, line: number) {
-  const table = twiddleTable(line)
-  const buffer = device.createBuffer({
-    label: BLOOM_PASS,
-    size: table.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(buffer, 0, table)
-  return buffer
+  return writtenStorage(device, BLOOM_PASS, twiddleTable(line))
 }
 
 /** The line a plan's transform is made for: the longer of its two sides, no shorter than a workgroup's
