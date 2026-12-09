@@ -16,6 +16,7 @@ import { cellPriority, PRIORITY_VISIBLE } from '../streaming/priority.ts'
 import { paged } from './paged.fixture.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
+import { eventually } from '../streaming/eventually.fixture.ts'
 
 const SIDE = 100,
   CELLS = SIDE * SIDE,
@@ -27,7 +28,7 @@ async function frame(world: Awaited<ReturnType<typeof gridWorld>>) {
   world.cells.frame([0, 0, 0], world.port, noBudget)
   await loopTurns(1)
   const busy = () => world.streamer.stats().loading + world.streamer.stats().queued > 0
-  while (busy()) await loopTurns(1)
+  await eventually(() => !busy())
 }
 
 /** The cells whose bundles the range `[from, to]` reads. */
@@ -141,7 +142,7 @@ test('the actors always loaded count among the cells loading while their reads w
   // Landed, they free it: the cells load one at a time, a file asked once the one before is placed.
   open()
   await loopTurns(1)
-  while (world.streamer.stats().loading + world.streamer.stats().queued > 0) await loopTurns(1)
+  await eventually(() => world.streamer.stats().loading + world.streamer.stats().queued === 0)
   for (let step = 0; step < 16 && world.cells.stats().held < 4; step++) {
     await settled(world.cells, [0, 0, 0], port, noBudget)
     assert.ok(files().length - world.cells.stats().held <= 1, 'one cell loads at a time')
