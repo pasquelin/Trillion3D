@@ -6,14 +6,13 @@ import { TAU } from '../../../../../../math/src/constants.ts'
 import { hypot3 } from '../../../../../../math/src/float/hypot.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { DebugLines } from '../../../../diagnostic/see/debugLines.ts'
+import { addScaledVector3 } from '../../../../../../math/src/vector/vector.ts'
 
 type Vec3 = readonly [number, number, number]
 
-const add = (a: Vec3, b: Vec3, scale = 1): Vec3 => [
-  a[0] + b[0] * scale,
-  a[1] + b[1] * scale,
-  a[2] + b[2] * scale,
-]
+/** `a + b · scale` in a fresh tuple. */
+const add = (a: Vec3, b: Vec3, scale = 1): Vec3 =>
+  addScaledVector3<[number, number, number]>([a[0], a[1], a[2]], b, scale)
 
 /** The unit right and up axes of the camera's view, from its world matrix. */
 export function cameraAxes(cam: Pick<EngineCamera, 'world'>): { right: Vec3; up: Vec3 } {

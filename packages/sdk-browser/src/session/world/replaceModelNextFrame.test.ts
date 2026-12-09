@@ -13,7 +13,6 @@
 // next one, and an image draws the model beside its copy.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as task } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -28,6 +27,7 @@ import {
   askedOn,
   drawingModel,
   drawnIn,
+  eachReadApart,
   handedOn,
   imagesOf,
   joinedIn,
@@ -110,15 +110,7 @@ type Order = (
 ) => Promise<void>
 
 const ORDERS: [string, Order][] = [
-  [
-    'each change read apart',
-    async (_, world, model, copy) => {
-      world.scene.add(copy)
-      await task()
-      world.scene.remove(model)
-      await task()
-    },
-  ],
+  ['each change read apart', (_, world, model, copy) => eachReadApart(world, model, copy)],
   [
     'the removal read after frames ran',
     async (t, world, model, copy, sources) => {

@@ -5,11 +5,10 @@
 // let go gives back its own share, and the start makes the same again. A turn of the word is told to
 // the world (`turned`, which a world binds to its open session's release and image, `slotTurned`),
 // and a session opened while the module is off is told so, as a stop is.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SUBSURFACE_MODULE } from '../../../../sdk-core/src/modules/subsurface/descriptor.ts'
-import { createWorldModules, type SlotGate } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
+import type { SlotGate } from '../../session/world/worldModules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassFrame } from '../../frame/slots/passSlot.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -24,23 +23,10 @@ import { createSubsurfaceGate } from './world/engine.ts'
 import { SUBSURFACE_SLOT } from './engine.ts'
 import { passSlot } from './subsurfaceCode.ts'
 import { loadSubsurfaceCode } from './kit.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 installGpuGlobals()
-
-/** A world's modules over its subsurface scattering's life (`createSlotLife`): the turns it told the
- *  world, each with the word it took. */
-function worldOf(t: TestContext) {
-  const gate = createSubsurfaceGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { subsurface: life },
-  })
-  t.after(() => modules.dispose())
-  return { gate, modules, told }
-}
 
 /** A view's GPU share on `device` holding the model's target. */
 const shareOf = (device: GPUDevice) => ({
@@ -85,21 +71,11 @@ function texturesOn(gpu: ReturnType<typeof fakeDevice>) {
 }
 
 test('the subsurface module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = SUBSURFACE_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['subsurface', true, [], []])
+  assert.deepEqual(declared(SUBSURFACE_MODULE), ['subsurface', true, [], []])
 })
 
-test("the scattering's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const world = worldOf(t)
-  const { enabled, by } = world.modules.page.state('subsurface')
-  assert.deepEqual([enabled, by, world.gate.drawn, world.told], [true, 'default', true, []])
-  world.modules.opened()
-  world.modules.page.set('subsurface', false)
-  world.modules.opened()
-  assert.deepEqual([world.gate.drawn, world.told], [false, [false, false]])
-  world.modules.page.set('subsurface', true)
-  assert.deepEqual([world.gate.drawn, world.told], [true, [false, false, true]])
-})
+test("the scattering's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'subsurface'))
 
 test('off, a surface of the model is lit as a plain one: no switch of the scattering, no image wants its code', () => {
   const gate = createSubsurfaceGate()

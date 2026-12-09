@@ -10,7 +10,7 @@
 // (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as task } from 'node:timers/promises'
+import { setImmediate as task, setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -19,8 +19,6 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
 import { askedOn, drawnIn, handedOn, imagesOf, meshSeen, pageFrames } from './replaced.fixture.ts'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** `world` drawing a mesh of `shape`. */
 async function drawing(world: World, shape: Geometry) {

@@ -25,12 +25,8 @@ fn folder(directory: &Path) -> BTreeMap<String, Vec<u8>> {
 
 /// The jobs the compile `result` built and those it kept, of its world's every job.
 fn cells(result: &Value) -> (u64, u64, usize) {
-    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
-    (
-        count("hlodCellsBuilt"),
-        count("hlodCellsKept"),
-        keys(result).len(),
-    )
+    let (built, kept) = hlod_cells(result);
+    (built, kept, keys(result).len())
 }
 
 /// The keys of the jobs of the compile `result`'s world.

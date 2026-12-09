@@ -7,7 +7,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { gcOf } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import {
   graphRastersOf,
   NO_RASTERS,
@@ -16,14 +15,10 @@ import {
 import { shadowPageLayout } from '../../../../lighting/shadows/casters/pageGroup.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { pagedShadowRasterPipe, pagedShadowSoftwarePipes } from './renderPipes.ts'
+import { cutOut } from '../../../../frame/loop/framePipelines.fixture.ts'
 
 /** The outputs of a session whose one surface is cut in stripes by its graph. */
-function cutOutputs() {
-  const g = material.graph('surface')
-  g.output('baseColor', g.constant(1, 0, 0))
-  g.output('opacityMask', g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(4))))
-  return graphRastersOf([{ graph: g }])
-}
+const cutOutputs = () => graphRastersOf([{ graph: cutOut(4) }])
 
 test("a session's shadow raster and software half are made once while it names its outputs; others make their own, none share the device's", async () => {
   const limits = { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27 }

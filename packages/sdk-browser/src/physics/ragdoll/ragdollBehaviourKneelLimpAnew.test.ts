@@ -18,6 +18,7 @@ import {
   curledOn,
   LET_GO,
   spentOn,
+  spentTwins,
   twinsApart,
 } from './ragdollBehaviourKneelLimp.fixture.ts'
 import { after, type StandingBody } from './ragdollBehaviourShot.fixture.ts'
@@ -41,10 +42,7 @@ function curlsTipping(body: StandingBody) {
 }
 
 test('gone limp tipping over on its knees, asked to curl, it curls at once', async () => {
-  const [spent, slack] = [
-    await spentOn(false, {}, undefined, curlsTipping),
-    await spentOn(true, {}, undefined, curlsTipping),
-  ]
+  const [spent, slack] = await spentTwins({}, undefined, curlsTipping)
   const curling = twinsApart(spent.body, slack.body)
   assert.ok(curling > LET_GO, `curling, a forearm's tip ${n(curling, 4)} m from its twin's`)
   const curled = curledOn(spent.body, slack.body)
@@ -78,10 +76,7 @@ function settings({ ragdoll }: StandingBody) {
 }
 
 test('gone limp, asked friction, health and a curl at no weight: limp till it weighs', async () => {
-  const [spent, slack] = [
-    await spentOn(false, {}, undefined, offKnees(settings)),
-    await spentOn(true, {}, undefined, offKnees(settings)),
-  ]
+  const [spent, slack] = await spentTwins({}, undefined, offKnees(settings))
   limpAsTwins(spent, slack)
   const curled = curledOn(spent.body, slack.body)
   assert.ok(curled > LET_GO, `the curl weighed, a forearm's tip ${n(curled, 4)} m from its twin's`)
@@ -89,11 +84,8 @@ test('gone limp, asked friction, health and a curl at no weight: limp till it we
 
 test('gone limp, pushed up at its chest by a force asked anew: moved, limp still', async () => {
   const pushed = offKnees(({ ragdoll }) => ragdoll.act('force', { toward: UP }))
-  const [spent, slack, left] = [
-    await spentOn(false, {}, undefined, pushed),
-    await spentOn(true, {}, undefined, pushed),
-    await spentOn(false, {}, undefined, offKnees()),
-  ]
+  const [spent, slack] = await spentTwins({}, undefined, pushed)
+  const left = await spentOn(false, {}, undefined, offKnees())
   limpAsTwins(spent, slack)
   const moved = twinsApart(spent.body, left.body)
   assert.ok(moved > LET_GO, `pushed, a forearm's tip ${n(moved, 4)} m from the body left alone`)
@@ -103,11 +95,8 @@ test('gone limp, pushed up at its chest by a force asked anew: moved, limp still
 const carriedAs = (value: number) => offKnees(({ ragdoll }) => ragdoll.act('carried', { value }))
 
 test('gone limp, carried limp: limp still, as its twin; carried awake: taken back', async () => {
-  const [spent, slack, awake] = [
-    await spentOn(false, {}, undefined, carriedAs(0)),
-    await spentOn(true, {}, undefined, carriedAs(0)),
-    await spentOn(false, {}, undefined, carriedAs(1)),
-  ]
+  const [spent, slack] = await spentTwins({}, undefined, carriedAs(0))
+  const awake = await spentOn(false, {}, undefined, carriedAs(1))
   limpAsTwins(spent, slack)
   // The same body asked the same but its wakefulness: apart only as that takes it back.
   const { most } = apart(awake.tips, spent.tips)

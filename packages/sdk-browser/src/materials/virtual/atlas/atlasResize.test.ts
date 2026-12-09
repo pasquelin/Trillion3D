@@ -7,7 +7,7 @@ import { tailId, tileId } from '../ids.ts'
 import { tileLayout, TILE_PITCH, TILES_PER_LAYER, POOL_LAYER_SIDE } from '../../texture/tiles.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { poolEncoding } from '../../texture/blockFormats.ts'
-import { textureDevice } from '../textureDevice.fixture.ts'
+import { bytesTexture, textureDevice } from '../textureDevice.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
 installGpuGlobals()
@@ -18,7 +18,6 @@ const options: Omit<TilePoolOptions, 'layers'> = {
   format: 'rgba8unorm',
   texelBytes: 4,
 }
-const empty = { levels: [], blocks: { bc7: [], astc: [], etc2: [] } }
 const atlasOptions = { kind: 'color' as const, encoding: poolEncoding(undefined) }
 /** Layers of the lossless lane alone: what a session without a block family opens. */
 const lossless = (layers: number) => ({
@@ -27,17 +26,11 @@ const lossless = (layers: number) => ({
   'two-channel': 0,
   hdr: 0,
 })
-const raw = (layout: ReturnType<typeof tileLayout>) => ({
-  layout,
-  lane: 'lossless' as const,
-  tap: 0,
-  source: { kind: 'bytes' as const, tail: empty },
-})
 
 test('shrinking the pool keeps surviving layers in one copy, slot for slot, and evicts the rest', () => {
   const { gpu, copies, destroyed } = textureDevice()
   const layout = tileLayout(4096, 4096)
-  const textures = [raw(layout), raw(layout)]
+  const textures = [bytesTexture(layout), bytesTexture(layout)]
   const atlas = createWebgpuTileAtlas(gpu, {
     ...atlasOptions,
     layers: lossless(2),
@@ -116,7 +109,7 @@ test('a tile from a vanished layer is moved into a free slot â€” queues first â€
 test('growing the pool keeps the resident count, and a pool full for the view refuses before any read', () => {
   const { gpu, copies } = textureDevice()
   const layout = tileLayout(4096, 4096)
-  const textures = [raw(layout)]
+  const textures = [bytesTexture(layout)]
   const atlas = createWebgpuTileAtlas(gpu, {
     ...atlasOptions,
     layers: lossless(1),

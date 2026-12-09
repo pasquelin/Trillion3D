@@ -8,25 +8,18 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { IDS_KEPT, isProgram, programOf } from './surfaceProgram.ts'
 import { graphClassKey } from './surfaceClasses.ts'
+import { tintedNoise } from './tinted.fixture.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-
-/** A surface graph of its own text: a tint times a noise of `seed`. */
-function surfaceGraph(seed: number) {
-  const g = material.graph('surface')
-  const tint = g.channel(g.vectorParameter('tint', [1, 1, 1, 1]), 'rgb')
-  g.output('baseColor', g.multiply(tint, g.noise({ scale: seed })))
-  return g
-}
 
 test('a program known by its text keeps none of the graph that first compiled it', async () => {
   const first = (() => {
-    const graph = surfaceGraph(917.25)
+    const graph = tintedNoise(917.25)
     const made = programOf({ graph })
     assert.ok(isProgram(made))
     return { id: made.id, graph: new WeakRef(graph) }
   })()
   assert.ok(await collectUntil(() => !first.graph.deref()), 'its first graph let go')
-  const again = programOf({ graph: surfaceGraph(917.25) })
+  const again = programOf({ graph: tintedNoise(917.25) })
   assert.ok(isProgram(again))
   assert.equal(again.id, first.id, 'a graph of the same text is the same program')
 })
@@ -50,7 +43,7 @@ test('a kept program and its class keep neither their first graph nor its textur
 
 test('the ids of the texts asked last are kept, a bound of them: one asked longest ago takes an id no program took', () => {
   const idOfShape = (seed: number) => {
-    const made = programOf({ graph: surfaceGraph(seed) })
+    const made = programOf({ graph: tintedNoise(seed) })
     assert.ok(isProgram(made))
     return made.id
   }

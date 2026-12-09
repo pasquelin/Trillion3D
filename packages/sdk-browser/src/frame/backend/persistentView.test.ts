@@ -13,7 +13,6 @@ import { flushWebgpuPages } from '../render/flush.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import {
   addWebgpuView,
-  placeMainView,
   removeWebgpuView,
   renderWebgpuView,
   resizeWebgpuView,
@@ -179,19 +178,6 @@ test('a persistent view draws at its own render scale and says what its image co
   assert.deepEqual(rt.gpu.targetSize, [32, 32], 'the main view keeps its scale')
   await removeWebgpuView(rt, side)
   assert.throws(() => renderWebgpuView(rt, side, camera(), 3), /VIEW_RELEASED/)
-})
-
-test('the main view placed at a rectangle presents there from its next image, a move breaking its hold once', async (t) => {
-  const { rt } = await drawnQuad()
-  const breaks = t.mock.method(rt.run.gate, 'breakView')
-  placeMainView(rt, { x: 1.4, y: 2.6, width: 10.2, height: 4 })
-  assert.deepEqual(rt.views.main.rect, { x: 1, y: 3, width: 10, height: 4 }, 'whole canvas pixels')
-  assert.equal(breaks.mock.callCount(), 1, 'its held image broken')
-  placeMainView(rt, { x: 1, y: 3, width: 10, height: 4 })
-  assert.equal(breaks.mock.callCount(), 1, 'the same rectangle breaks nothing')
-  placeMainView(rt, undefined)
-  assert.equal(rt.views.main.rect, undefined, 'the whole canvas again')
-  assert.equal(breaks.mock.callCount(), 2)
 })
 
 test('a view whose camera keeps its own shape is drawn at its picture, inside its frame or its own canvas', async () => {

@@ -11,23 +11,18 @@ import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePar
 import { worldGrid } from '../../api/partitionFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
-import { node } from './partitionCode.fixture.ts'
+import { mainGrid, node } from './partitionCode.fixture.ts'
 import { partitionWorld } from './worldGridModule.fixture.ts'
+import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A model whose partition holds one main grid of a compiled range of 192 m. */
 function gridModel() {
-  const grids: PartitionGrid[] = [
-    {
-      ...{ cell: 64, range: 192, priority: 0, level: 0, blocks: false, files: true },
-      ...{ main: true, flat: true, name: 'MainPartition' },
-    },
-  ]
+  const grids: PartitionGrid[] = [{ ...mainGrid(), name: 'MainPartition' }]
   return { grids, model: loadedModel([], { partitions: [{ grids }] }).loaded }
 }
 
 test('the world grid module is on by default, with its part hlod and no settings family', () => {
-  const { name, enabledByDefault, requires, parts } = WORLD_GRID_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['worldGrid', true, [], ['hlod']])
+  assert.deepEqual(declared(WORLD_GRID_MODULE), ['worldGrid', true, [], ['hlod']])
   const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'worldGrid')
   assert.deepEqual(owned, [])
 })

@@ -87,11 +87,7 @@ const columns3 = (world: number[]): Mat3 => [
 /** `mat3x3f(cross(b,c),cross(c,a),cross(a,b)) * v`, in WGSL order: the adjugate's product. */
 function adjugateTimes([a, b, c]: Mat3, v: Vec3): Vec3 {
   const [x, y, z] = [cross(b, c), cross(c, a), cross(a, b)]
-  return [0, 1, 2].map((k) =>
-    Math.fround(
-      Math.fround(Math.fround(x[k] * v[0]) + Math.fround(y[k] * v[1])) + Math.fround(z[k] * v[2]),
-    ),
-  )
+  return [0, 1, 2].map((k) => dot([x[k], y[k], z[k]], v))
 }
 
 /**

@@ -9,7 +9,7 @@ import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.
 import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts'
 import { f32Up } from '../../../../math/src/float/bits.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
 import { joinBox, posedBallBox } from './posedBox.ts'
 
 const f = Math.fround
@@ -48,7 +48,7 @@ function randomSkin(random: Random, joints: number, count: number) {
     const lo = [0, 1, 2].map((a) => minOf(held.map((v) => v[a])))
     const hi = [0, 1, 2].map((a) => maxOf(held.map((v) => v[a])))
     const c = lo.map((l, a) => f((l + hi[a]) / 2))
-    const r = maxOf(held.map((v) => length3(v[0] - c[0], v[1] - c[1], v[2] - c[2])))
+    const r = maxOf(held.map((v) => distanceVector3(v, c)))
     reach.set([c[0], c[1], c[2], f32Up(r * (1 + 2 ** -20))], j * 4)
   })
   return { vertices, influences, reach }

@@ -4,7 +4,7 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { replayWrites, type FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { createShadowMobility } from './mobility.ts'
+import { createShadowMobility, type ShadowMobility } from './mobility.ts'
 import { uploadRootWords } from './rootWords.ts'
 import { ROOT_SECTION } from './rowBuffers.ts'
 
@@ -67,4 +67,13 @@ export function rootWordsTwin(count: number, pages = 1) {
   const shape = () => [words().at(-1), roomOf(rt.lights.rootWords!)]
   const upload = () => uploadRootWords(rt, device)
   return { rt, roots, held, sent, reach, posed, shape, upload, writes, inWords }
+}
+
+/** The runs of roots `mobility` writes (`writeRoots`), each `[first, count]`, gathered into
+ *  `pushed` at each `write`, rank `r` casting `castFlags(r)`. */
+export function rootRuns(mobility: ShadowMobility, castFlags: (rank: number) => number) {
+  const pushed: number[][] = []
+  const write = () =>
+    mobility.writeRoots((first, count) => void pushed.push([first, count]), { castFlags })
+  return { pushed, write }
 }

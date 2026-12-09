@@ -28,10 +28,10 @@ import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { grown, NEVER, restRegions, wakeOf } from './wake.ts'
 import { apartByRegion, foldAfter, leftOver, type AfterFold } from './ghostReading.ts'
 import type { Blocks } from './blocks.ts'
-import { toleranceWords } from './tolerance.ts'
 import { capture, drawFrame, openChart, settle } from './ghostWorld.ts'
 import { SMOOTH_LEVELS, type CaseReads, type Reference, type ReferenceStore } from './references.ts'
 import {
+  readingHead,
   apartCount,
   boundsOf,
   HOLD_WITHIN,
@@ -108,20 +108,11 @@ async function playAgainst(ask: PresenceAsk, rt: WebgpuPagesRuntime, live: Opene
   const { moving, stop } = await presenceInMotion(ask, live, walk, bounds, taken, worst)
   const stopped = await presenceAfter(ask, live, walk, bounds, taken.rest, stop, worst)
   walk.written()
-  const { scale, forget, streak } = bounds
   return {
     reading: {
       law: 'presence' as const,
-      motion: ask.name,
-      speed: ask.speed,
-      cadence: ask.cadence,
-      instants: ask.instants,
-      frames: walk.frames,
-      scale,
-      forget,
-      streak,
+      ...readingHead(ask, walk, bounds),
       levels: bounds.tolerance.residue,
-      tolerance: toleranceWords(bounds.tolerance),
       smoothLevels: SMOOTH_LEVELS,
       restSmooth: sum(taken.rest.smooth),
       startHeld,

@@ -59,6 +59,18 @@ function askedAt(asked: Beside, frame: number) {
 export const freeOf = (share: number) =>
   PAGED_SHADOW_POOL_PAGES - Math.round(share * PAGED_SHADOW_POOL_PAGES)
 
+/** A cache whose pool overflowed at frame 1, raising the bias (`risen`), then whose asks dropped at
+ *  frame 2, at the overflow's own bias, to leave `free` pages: a real change, the band lets the bias
+ *  fall. */
+export function risenThenDropped(free: number) {
+  const cache = new PagedShadowCacheManager()
+  cache.frameStamp = 1
+  const risen = cache.readPoolFeedback(-PAGED_SHADOW_POOL_PAGES, 0)
+  cache.frameStamp = 2
+  cache.readPoolFeedback(free, 0)
+  return { cache, risen }
+}
+
 /**
  * `views` over `frames` frames. Each frame, every view that plans reads the bias the frame starts
  * with, and their feedbacks land after, in turn, each tagged with its view: views drawn for any

@@ -3,19 +3,14 @@
 use super::build::{humanoid_wearing, rotate};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
+use trillion3d_math::vector::vec3::{cross, normalize};
 
 /// The frame of `node` at rest: its origin and its unit axes, its scale left out.
 pub(super) fn frame(gltf: &Value, node: usize) -> ([f64; 3], [[f64; 3]; 3]) {
     let m = world_matrices(gltf).expect("worlds")[node];
-    let unit = |v: [f64; 3]| v.map(|e| e / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt());
-    let x = unit([m[0], m[1], m[2]]);
-    let y = unit([m[4], m[5], m[6]]);
-    let z = [
-        x[1] * y[2] - x[2] * y[1],
-        x[2] * y[0] - x[0] * y[2],
-        x[0] * y[1] - x[1] * y[0],
-    ];
-    ([m[12], m[13], m[14]], [x, y, z])
+    let x = normalize([m[0], m[1], m[2]]);
+    let y = normalize([m[4], m[5], m[6]]);
+    ([m[12], m[13], m[14]], [x, y, cross(x, y)])
 }
 
 /// The direction `v` of the bone frame `frame`, in the model.

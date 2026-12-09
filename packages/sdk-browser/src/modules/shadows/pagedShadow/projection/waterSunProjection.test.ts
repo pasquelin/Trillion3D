@@ -30,10 +30,20 @@ async function asked(shown: boolean) {
   return { ready, held, landed: waterSunProjectionReady(fake.device, res, gate), told: gate.told }
 }
 
-test("before the session's first image the program over the water is asked, the frames waiting for it", async () => {
-  assert.deepEqual(await asked(false), { ready: false, held: true, landed: true, told: 0 })
-})
-
-test('after it the program is started with no frame held, and its landing draws the view again', async () => {
-  assert.deepEqual(await asked(true), { ready: false, held: false, landed: true, told: 1 })
-})
+for (const { name, shown, held, told } of [
+  {
+    name: "before the session's first image the program over the water is asked, the frames waiting for it",
+    shown: false,
+    held: true,
+    told: 0,
+  },
+  {
+    name: 'after it the program is started with no frame held, and its landing draws the view again',
+    shown: true,
+    held: false,
+    told: 1,
+  },
+])
+  test(name, async () => {
+    assert.deepEqual(await asked(shown), { ready: false, held, landed: true, told })
+  })

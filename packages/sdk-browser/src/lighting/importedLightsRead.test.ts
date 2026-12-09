@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { loadImportedLights } from './importedLights.ts'
 import { answering, refusedWith } from '../geometry/cluster/answers.fixture.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
+import { sunLight } from '../../../sdk-core/src/scene/light/store.fixture.ts'
 
 const BASE = 'https://cache.test/model/'
 
@@ -38,11 +39,7 @@ test('a lights file the server refuses otherwise (a 503 at every quick try, a 40
 })
 
 test('a sun’s shadow distance the compiler wrote reaches its light, one the contract refuses is counted', async (t) => {
-  const sun = (id: string, extra: object) => ({
-    ...{ id, kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1] },
-    ...{ intensity: 1, castsShadow: true },
-    ...extra,
-  })
+  const sun = (id: string, extra: object) => sunLight({ id, castsShadow: true, ...extra })
   const file = {
     version: 4,
     lights: [

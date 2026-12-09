@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { readSortedList, sortCounted, SELECTION_HEADER_WORDS } from './readoutWords.ts'
-
-function randomOf(seed: number) {
-  let s = seed >>> 0
-  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32
-}
 
 /** Ranks shaped as the readouts are, and as they are not: the whole 32 bits, a few digits, one
  *  digit, many repeats, already sorted, reversed. */
@@ -25,7 +21,7 @@ const sizes = [0, 1, 2, 100, 4999, 5000, 5001, 19332, 60000]
 const nativeSort = (ranks: number[]) => Uint32Array.from(ranks).sort()
 
 test('the sorted lists of a readback equal the native sort, around the size where the radix takes over', () => {
-  const random = randomOf(1)
+  const random = lcgRandom(1)
   // One buffer is shared by every readback: sizes go up and down.
   for (const n of [...sizes, 7000, 300, 12000]) {
     for (const [name, make] of Object.entries(shapes)) {
@@ -62,7 +58,7 @@ test('a list read by its count is sorted without a view of it, whatever its coun
 })
 
 test('a list is read up to its cap, and a list longer than what was read is cut to what is there', () => {
-  const ranks = shapes['the whole 32 bits'](randomOf(2), 9000)
+  const ranks = shapes['the whole 32 bits'](lcgRandom(2), 9000)
   const ints = new Uint32Array(SELECTION_HEADER_WORDS + 9000)
   ints[0] = 20000
   ints.set(ranks, SELECTION_HEADER_WORDS)

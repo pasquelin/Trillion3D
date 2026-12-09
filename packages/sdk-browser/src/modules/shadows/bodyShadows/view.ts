@@ -1,7 +1,11 @@
 import { alignUp, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
-import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
-import { viewResources, type ViewTexture } from '../../../lighting/distanceField/viewResources.ts'
+import {
+  buffersBytes,
+  planeBytes,
+  viewResources,
+  type ViewTexture,
+} from '../../../lighting/distanceField/viewResources.ts'
 import {
   CAPSULE_BENT_NORMAL_FORMAT,
   CAPSULE_FACTORS_FORMAT,
@@ -137,12 +141,10 @@ function bufferSizes(shape: CapsuleShape) {
 }
 
 function capsuleViewBytes(shape: CapsuleShape) {
-  const texture = (size: readonly number[], format: GPUTextureFormat) =>
-    textureBytesOf({ size: [size[0], size[1]], format }) ?? 0
   return (
-    Object.values(bufferSizes(shape)).reduce((sum, bytes) => sum + bytes, 0) +
-    texture(factorsExtent(shape), CAPSULE_FACTORS_FORMAT) +
-    (shape.bent ? texture(shape.bent, CAPSULE_BENT_NORMAL_FORMAT) : 0)
+    buffersBytes(bufferSizes(shape)) +
+    planeBytes(factorsExtent(shape), CAPSULE_FACTORS_FORMAT) +
+    (shape.bent ? planeBytes(shape.bent, CAPSULE_BENT_NORMAL_FORMAT) : 0)
   )
 }
 

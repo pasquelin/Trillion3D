@@ -13,6 +13,16 @@ import {
 } from './encoder.ts'
 import { listedTimer, makerDevice, stubEncoder, submitting } from './encoder.fixture.ts'
 
+/** The steps after an image's submit on `rt`, its view the main one, written in `order`: the
+ *  lights' readback (`readback`) and the inspection (`inspect`); `device` answers its work done. */
+function afterSubmit(rt: ReturnType<typeof submitting>, device: GPUDevice, order: string[]) {
+  ;(rt.lights as { tiles?: unknown }).tiles = { submitted: () => void order.push('readback') }
+  ;(rt.run as { inspect?: unknown }).inspect = () => void order.push('inspect')
+  Object.assign(rt.views, { main: rt.views.active })
+  Object.assign(device.queue, { onSubmittedWorkDone: () => Promise.resolve() })
+  Object.assign(rt.run, { gpuFramesInFlight: 0 })
+}
+
 test('a part the queue took is never let go afterwards: abandoning it, or submitting it again, leaves the timer image as it is', () => {
   const calls: string[] = []
   const device = makerDevice('takes')
@@ -42,11 +52,7 @@ test('the timed image closes as soon as the queue took the image, before the rea
   ).gpuTiming
   const closed = timer.submitted
   timer.submitted = (encoder, metadata) => (order.push('closed'), closed(encoder, metadata))
-  ;(rt.lights as { tiles?: unknown }).tiles = { submitted: () => void order.push('readback') }
-  ;(rt.run as { inspect?: unknown }).inspect = () => void order.push('inspect')
-  Object.assign(rt.views, { main: rt.views.active })
-  Object.assign(device.queue, { onSubmittedWorkDone: () => Promise.resolve() })
-  Object.assign(rt.run, { gpuFramesInFlight: 0 })
+  afterSubmit(rt, device, order)
   submitColorCopy(rt, device, createImagePart(rt, device), 1, 1, true)
   assert.deepEqual(order, ['closed', 'readback', 'inspect'])
   assert.deepEqual(calls, ['marked', 'closed:1'], 'the image keeps the revision it takes')
@@ -88,11 +94,7 @@ test('a timed image whose closing throws still reads back, inspects and counts: 
   timer.submitted = () => {
     throw new Error('closing failed')
   }
-  ;(rt.lights as { tiles?: unknown }).tiles = { submitted: () => void order.push('readback') }
-  ;(rt.run as { inspect?: unknown }).inspect = () => void order.push('inspect')
-  Object.assign(rt.views, { main: rt.views.active })
-  Object.assign(device.queue, { onSubmittedWorkDone: () => Promise.resolve() })
-  Object.assign(rt.run, { gpuFramesInFlight: 0 })
+  afterSubmit(rt, device, order)
   assert.throws(
     () => submitColorCopy(rt, device, createImagePart(rt, device), 1, 1, true),
     /closing failed/,

@@ -4,36 +4,24 @@ import assert from 'node:assert/strict'
 import { SURFACE_ATLAS_RULES } from '../../contracts/surfaceAtlasOptions.ts'
 import { resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
 import { imprintLimits } from './imprintResolution.ts'
-import type { MeshImprints } from './imprintTypes.ts'
 import { applySceneOps, GROUP_WORDS, NO_MESH_IMPRINTS_WORD, writeGroupWords } from './gpuDriven.ts'
 import { followEyes } from './eyeTravel.ts'
 import { GROUP_FLAGS, writeRow } from './placementTable.ts'
+import { placementOf } from './placement.fixture.ts'
 import { createSurfaceAtlas, type Placement, type SurfaceAtlas } from './state.ts'
 import { updateSurfaceAtlas } from './update.ts'
 
 const defaults = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
 resolveSettingsInto(SURFACE_ATLAS_RULES, {}, defaults)
 
-const placement = (id: number, meshImprints = -1): Placement => ({
-  id,
-  order: id,
-  world: new Float64Array(16),
-  mesh: {
-    imprints: [],
-    min: [0, 0, 0],
-    max: [0, 0, 0],
-    mostlyTwoSided: false,
-  } as unknown as MeshImprints,
-  shareId: -1,
-  emissive: true,
-  opaqueOrMasked: false,
-  lightGroups: 1,
-  bounds: new Float64Array([-10, 0, 20, 30, 0, 60]),
-  extentMax: 20,
-  visible: false,
-  validMeshImprints: true,
-  meshImprints,
-})
+const placement = (id: number, meshImprints = -1) =>
+  placementOf([-10, 0, 20, 30, 0, 60], 20, {
+    id,
+    order: id,
+    emissive: true,
+    opaqueOrMasked: false,
+    meshImprints,
+  })
 
 const view = {
   origins: [[0, 0, 0]] as [number, number, number][],

@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
 import { layers, lit } from './materialTable.fixture.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { noiseGraph } from '../graph/tinted.fixture.ts'
 import { graphClassKey } from '../graph/surfaceClasses.ts'
 import type { SurfaceProgram } from '../graph/surfaceProgram.ts'
 
@@ -16,8 +16,7 @@ import type { SurfaceProgram } from '../graph/surfaceProgram.ts'
 const program = (name: string) => ({ compiled: { key: name } }) as unknown as SurfaceProgram
 
 test('a surface that wears a graph, read by the table, makes no class', () => {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.noise({ scale: 6.75 }))
+  const graph = noiseGraph(6.75)
   const before = graphClassKey(program('the class before'), 1)!
   const table = createMaterialTable()
   const seen = table.surface({ ...lit(), graph }, layers())

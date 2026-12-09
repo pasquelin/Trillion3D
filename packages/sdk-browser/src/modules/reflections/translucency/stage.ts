@@ -25,7 +25,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -138,11 +138,11 @@ const traceKernel = oncePerDeviceOverPrograms(
       reflectionLayout(device),
       device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
     ]
-    const stages = startedComputeStages(
+    const stages = startedComputeStagesOver(
       device,
       label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: tracedTranslucencyProgram(light, programs) }),
+      layouts,
+      tracedTranslucencyProgram(light, programs),
       [RTT_TRACE_ENTRY],
     )
     return { layouts, stages }
@@ -158,11 +158,11 @@ const denoiseKernels = oncePerDevice((device: GPUDevice) =>
       device.createBindGroupLayout({ label, entries: RTT_PASS_ENTRIES[entry]() }),
       reflectionLayout(device),
     ]
-    const stages = startedComputeStages(
+    const stages = startedComputeStagesOver(
       device,
       label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: tracedTranslucencyDenoiseProgram(entry) }),
+      layouts,
+      tracedTranslucencyDenoiseProgram(entry),
       [entry],
     )
     return { entry, layouts, stages }

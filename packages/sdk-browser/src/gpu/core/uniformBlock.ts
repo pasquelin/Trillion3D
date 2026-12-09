@@ -16,8 +16,12 @@ export const uniformBuffer = (device: GPUDevice, label: string, bytes: number, a
  * block fills the words it computes each image and sends them; an image allocates nothing. `also`
  * adds usage flags to the buffer's own (`COPY_SRC` for one a pass copies from).
  */
-export function uniformBlock(device: GPUDevice, label: string, bytes: number, also = 0) {
-  const buffer = uniformBuffer(device, label, bytes, also)
+export const uniformBlock = (device: GPUDevice, label: string, bytes: number, also = 0) =>
+  blockOver(device, uniformBuffer(device, label, bytes, also), bytes)
+
+/** The words of `bytes` bytes `buffer` is written from, and their `send` (`uniformBlock`): a
+ *  block over a buffer made elsewhere. */
+export function blockOver(device: GPUDevice, buffer: GPUBuffer, bytes: number) {
   const words = wordViews(new ArrayBuffer(bytes))
   return { buffer, words, send: () => writeChanged(device, buffer, words.u, 0, words.u.length) }
 }

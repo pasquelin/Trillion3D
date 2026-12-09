@@ -10,7 +10,7 @@ import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { createCookedSoftBodies } from './cookedSoft.ts'
 import { startModule } from '../module.fixture.ts'
 import { addSoft, at, settle, softWorld } from './soft.fixture.ts'
-import { cookedParts, reads } from '../tiles/tileShapes.fixture.ts'
+import { cookedParts, owners, reads } from '../tiles/tileShapes.fixture.ts'
 import {
   cellsOf,
   cooked,
@@ -102,17 +102,17 @@ test('a model opened again before its settings arrive holds its cooked cloth onc
 test('a late refusal of a cooked cloth its model opened again gives back no slot', async () => {
   const { model, writer, bodies } = await opened()
   const softs = createCookedSoftBodies(cookedParts(writer, bodies))
-  const owners = () => Array.from({ length: 8 }, (_, slot) => bodies.slots.at(slot)).filter(Boolean)
-  const streamers = owners()
+  const slotOwners = () => owners(bodies, 8)
+  const streamers = slotOwners()
   softs.open(model, [cookedCloth(1)], new AbortController().signal)
   await landed()
-  const [stale] = owners().filter((owner) => !streamers.includes(owner))
+  const [stale] = slotOwners().filter((owner) => !streamers.includes(owner))
   softs.open(model, [cookedCloth(1)], new AbortController().signal)
   await landed()
-  const held = owners()
+  const held = slotOwners()
   assert.ok(!held.includes(stale), 'opened again: the first cloth is out')
   softs.refused(stale as Parameters<typeof softs.refused>[0])
-  assert.deepEqual(owners(), held, 'every slot kept by its body')
+  assert.deepEqual(slotOwners(), held, 'every slot kept by its body')
   assert.equal(bodies.count.softVertices, 9 + 9)
 })
 

@@ -1,6 +1,9 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import {
+  preparedPipeline,
+  type PreparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'
@@ -24,7 +27,7 @@ export function screenPassPipeline(
     layout,
     vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint: entry, targets: [{ format: DISPLAY_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
   }).start()
 }
 
@@ -43,19 +46,6 @@ export function screenPassReady<P>(
   followLanding(device, pipeline, gate, CAUSE.programLanded)
   return undefined
 }
-
-/** The bind group of a pass whose layout the pipeline derives — a screen pass's, or any render or compute pass's —: `resources`
- *  at the bindings 0, 1, 2... of `pipeline`'s group `index`. */
-export const screenPassGroup = (
-  device: GPUDevice,
-  pipeline: GPUComputePipeline | GPURenderPipeline,
-  resources: readonly GPUBindingResource[],
-  index = 0,
-) =>
-  device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(index),
-    entries: sequentialEntries(resources),
-  })
 
 /** The display image a screen pass draws over, and its descriptor: written in place by each pass,
  *  the image let go once the pass is encoded — the record outlives the session. */

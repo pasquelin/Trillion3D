@@ -16,11 +16,9 @@ const FULL: [number, number] = [2496, 1404],
   HALF: [number, number] = [1248, 702]
 
 function camera() {
-  const cam = G.perspectiveCamera(55, FULL[0] / FULL[1], 0.05, 2000)
-  cam.position.set(3, 1.6, 7)
-  cam.lookAt(-4, 1, -20)
-  cam.updateMatrixWorld(true)
-  return engineCamera(cam)
+  return engineCamera(
+    G.aimed(G.perspectiveCamera(55, FULL[0] / FULL[1], 0.05, 2000), [3, 1.6, 7], [-4, 1, -20]),
+  )
 }
 
 /** Focal in pixels of the selection uniforms, the operand the kernel and the CPU cut project with. */

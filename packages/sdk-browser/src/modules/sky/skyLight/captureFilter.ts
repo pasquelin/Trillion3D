@@ -62,29 +62,45 @@ function filterSlot(stage: FilterStage, t: FilterTargets, mip: number, faceFirst
   return at
 }
 
-/** Mips `1` to the last, each from the one above, by `pipeline` over `groups[mip]`. */
-function downsampleMips(
+/** Mips `mipFirst` to `mipLast` in the pass `label`, each by `pipeline` over `groups[mip]`, faces
+ *  `faceFirst` for `faceCount`. */
+function encodeMips(
   stage: FilterStage,
   t: FilterTargets,
+  label: GPUComputePassDescriptor,
   pipeline: GPUComputePipeline | undefined,
   groups: readonly (GPUBindGroup | undefined)[],
+  mipFirst: number,
+  mipLast: number,
+  faceFirst: number,
+  faceCount: number,
 ) {
   if (!pipeline) return
-  const pass = stage.steps.pass(MIPS_PASS)
+  const pass = stage.steps.pass(label)
   pass.setPipeline(pipeline)
-  for (let mip = 1; mip < t.mips; mip++) {
-    pass.setBindGroup(0, groups[mip]!, [filterSlot(stage, t, mip, 0)])
+  for (let mip = mipFirst; mip <= mipLast; mip++) {
+    pass.setBindGroup(0, groups[mip]!, [filterSlot(stage, t, mip, faceFirst)])
     const side = groupsOver(t.width >> mip, FILTER_GROUP_SIDE)
-    pass.dispatchWorkgroups(side, side, CUBE_FACES)
+    pass.dispatchWorkgroups(side, side, faceCount)
   }
 }
 
 /** Mips `1` to the last of the captured cube, each from the one above. */
 export const mipChain = (stage: FilterStage, t: FilterTargets) =>
-  downsampleMips(stage, t, stage.pipelines.downsample.get(), t.groups.downsample)
+  encodeMips(
+    stage,
+    t,
+    MIPS_PASS,
+    stage.pipelines.downsample.get(),
+    t.groups.downsample,
+    1,
+    t.mips - 1,
+    0,
+    CUBE_FACES,
+  )
 
 /** Mips `mipFirst` to `mipLast` of filtered cube `w`, faces `faceFirst` for `faceCount`. */
-export function filter(
+export const filter = (
   stage: FilterStage,
   t: FilterTargets,
   w: number,
@@ -92,17 +108,18 @@ export function filter(
   mipLast: number,
   faceFirst: number,
   faceCount: number,
-) {
-  const pipeline = stage.pipelines.convolve.get()
-  if (!pipeline) return
-  const pass = stage.steps.pass(FILTER_PASS)
-  pass.setPipeline(pipeline)
-  for (let mip = mipFirst; mip <= mipLast; mip++) {
-    pass.setBindGroup(0, t.groups.convolve[w][mip], [filterSlot(stage, t, mip, faceFirst)])
-    const side = groupsOver(t.width >> mip, FILTER_GROUP_SIDE)
-    pass.dispatchWorkgroups(side, side, faceCount)
-  }
-}
+) =>
+  encodeMips(
+    stage,
+    t,
+    FILTER_PASS,
+    stage.pipelines.convolve.get(),
+    t.groups.convolve[w],
+    mipFirst,
+    mipLast,
+    faceFirst,
+    faceCount,
+  )
 
 /** The harmonics' sum over `group`, reading the cube at `mip`. */
 function sumHarmonics(

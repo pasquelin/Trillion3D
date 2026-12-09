@@ -1,4 +1,4 @@
-import { runtime, native, glassScene, glassTargetsScene } from './targets.fixture.ts'
+import { runtime, native, glassScene, glassTargetsScene, scaledAt } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -145,14 +145,7 @@ test("the layers' motion target is a member of the frame's target set: built bes
 // frame draws into, is drawn in meanwhile (`targetsHold`).
 test("frame targets whose layers' motion target is not the one their plan counts are asked again", () => {
   const { rt } = runtime()
-  const scaled = {
-    width: 64,
-    height: 32,
-    renderWidth: 32,
-    renderHeight: 16,
-    scale: 0.5,
-    apart: true,
-  }
+  const scaled = scaledAt(32)
   const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
   Object.assign(rt.gpu, {
     hdrTexture: {},

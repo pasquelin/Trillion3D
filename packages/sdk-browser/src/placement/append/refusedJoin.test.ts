@@ -9,9 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
-import { createPlacementRows } from '../rows/rows.ts'
-import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
+import { rowSource } from './classMove.fixture.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { primitive, session } from './appendSession.fixture.ts'
@@ -20,17 +18,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { VIS_MAX_PAGE_TRIANGLES } from '../../visibility/visWords.ts'
 
-/** A source of one row of mesh 8 worn with `surface`. */
-function sourceOf(surface: ReturnType<typeof G.basicSurface>) {
-  const rows = createPlacementRows(1)
-  rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-  rows.live[0] = 1
-  return drawSourceOf(G.mesh(triangleGeometry(), surface), {
-    meshes: 8,
-    primitives: 0,
-    placements: rows,
-  })
-}
+/** A source of one row of mesh 8 worn with `surface` (`rowSource`). */
+const sourceOf = (surface: ReturnType<typeof G.basicSurface>) => rowSource(surface, 1, 8)
 
 /** A source of one row worn with `surface`, bringing the primitive `fresh`, joins `rt` and is
  *  refused: the host gives no bytes for its cover. */

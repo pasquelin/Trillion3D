@@ -25,6 +25,7 @@ import {
   PAGED_SHADOW_TRACE_KINDS_SUN,
   pagedShadowTraceKindsOf,
 } from '../lighting/shadows/pagedShadow/trace/traceWgsl.ts'
+import { locationsOf } from './vertexLocations.fixture.ts'
 
 /** The cuts the contract adds beside the code paths, off. */
 const OFF_CUTS = Object.fromEntries(
@@ -180,10 +181,6 @@ const CLOUD_SHADE_CODE = ['cloudShadeAt', 'cloudShadeVertex', 'cloudShadowBlock'
 
 /** The transmissive stages of a program that reads the clouds per vertex: built with the same flag. */
 const shadedStage = transmitWgsl({}, false, undefined, { clouds: true, fog: false })
-
-/** The locations the vertex struct of `code` declares. */
-const locationsOf = (code: string) =>
-  /struct VSOut\{([^}]*)\}/.exec(code)![1].match(/@location\(\d+\)/g)
 
 /** The members the vertex struct of `code` declares, with the program's extras. */
 const structOf = (code: string) => /struct VSOut\{([^}]*)\}/.exec(code)![1]

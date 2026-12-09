@@ -5,18 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { flatRig, placeMachine, RELEASED, type Machine } from './vehicles.fixture.ts'
+import { axle, flatRig, placeMachine, RELEASED, TRUCK, type Machine } from './vehicles.fixture.ts'
 
-/** An axle of a truck's at `z`, its tyres 0.52 m in radius and `width` wide. */
-const truckAxle = (z: number, width: number) =>
-  [-1, 1].map((x) => [x, -0.9, z, 0.52, width] as const)
-/** A 4×2 rigid truck of 18 t laden, on 315/80 R22.5 tyres, 0.52 m rolling (the size's standard
- *  dimensions), its wheelbase 4.8 m, singles in front and twin tyres at the driven rear. */
-const TRUCK: Machine = {
-  size: [2.5, 1.2, 7],
-  mass: 18000,
-  wheels: [...truckAxle(-2.4, 0.32), ...truckAxle(2.4, 0.62)],
-}
 /** A wheel turning with `wheelInertia`, kg·m². */
 const turning = (wheelInertia: number) => ({ wheelInertia })
 /** Its engine and driveline. A 13-litre diesel of 2,500 N·m from 1,000 to 1,400 rpm, idling at 600
@@ -74,7 +64,7 @@ test('a 4×2 truck at full throttle grips on both driven tyres alike, and its ge
 })
 
 /** An axle of a 6×6's at `z`. */
-const sixAxle = (z: number) => [-1, 1].map((x) => [x, -0.7, z, 0.45, 0.4] as const)
+const sixAxle = (z: number) => axle(z, -0.7, 0.45, 0.4)
 /** A 6×6 of 3 t on three axles 2.5 m apart. */
 const SIX: Machine = {
   size: [2.5, 1, 7.5],

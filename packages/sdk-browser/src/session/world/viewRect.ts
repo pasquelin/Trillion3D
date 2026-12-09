@@ -1,15 +1,25 @@
 import { drawingSize } from '../../gpu/core/drawingSize.ts'
 import type { ViewRect } from './views.ts'
 
+/** The scale `canvas` is drawn at over its CSS box (`drawingSize`), across then down. */
+const scale: [number, number] = [1, 1]
+
+/** The scale `canvas` is drawn at over its CSS box, canvas pixels a CSS pixel, across then down,
+ *  written into `scale`: what turns a rectangle of the box into canvas pixels and back. */
+function canvasScale(canvas: HTMLCanvasElement) {
+  const drawn = drawingSize(canvas)
+  scale[0] = drawn.width / Math.max(1, canvas.clientWidth)
+  scale[1] = drawn.height / Math.max(1, canvas.clientHeight)
+  return scale
+}
+
 /**
  * `rect`, a rectangle of `canvas`'s CSS box, in its canvas pixels — at the scale the canvas is
  * drawn at over that box (`drawingSize`) —, written into `into`: where a view over that rectangle
  * presents (`world.addView({ viewport })`, `world.viewport`).
  */
 export function rectOnCanvas(canvas: HTMLCanvasElement, rect: ViewRect, into: ViewRect) {
-  const drawn = drawingSize(canvas)
-  const sx = drawn.width / Math.max(1, canvas.clientWidth),
-    sy = drawn.height / Math.max(1, canvas.clientHeight)
+  const [sx, sy] = canvasScale(canvas)
   into.x = rect.x * sx
   into.y = rect.y * sy
   into.width = rect.width * sx
@@ -99,10 +109,8 @@ export function drawnRect(
   into: ViewRect,
 ) {
   if (!camera.constrainAspectRatio) return rect
-  const drawn = drawingSize(canvas)
-  const sx = drawn.width / Math.max(1, canvas.clientWidth),
-    sy = drawn.height / Math.max(1, canvas.clientHeight)
   constrainedRect(canvasPixels(canvas, rect, into), camera.aspect, into)
+  const [sx, sy] = canvasScale(canvas)
   into.x /= sx
   into.y /= sy
   into.width /= sx

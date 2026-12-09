@@ -1,13 +1,11 @@
 //! Vertex attributes beside the texture: normals, colours and tangents, present or not.
 use super::attributes_colours::{every_attribute, tangents_present, vertex_colour_steps};
-use super::shapes::{amplitude, face_normal, Exploded, Sheet, NX, NY};
+use super::shapes::{face_normal, Exploded, Sheet, NX, NY};
 use super::*;
 
 /// Flat shading: every quad owns its vertices and carries its face normal.
 pub(super) fn hard_normals(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let quads = Exploded::new(&mut rng, NX, NY, amplitude);
+    let quads = Exploded::new(&mut seeded(seed));
     let normals = (0..quads.positions.len() / 3)
         .flat_map(|v| face_normal(&quads.positions, v / 4 * 4))
         .collect();
@@ -61,9 +59,7 @@ fn hard_normals_holed(seed: u64) -> Case {
 
 /// Smooth shading: one normal per shared vertex, from the relief's finite differences.
 pub(super) fn smooth_normals(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let sheet = Sheet::new(&mut rng, NX, NY, amplitude);
+    let sheet = Sheet::drawn(&mut seeded(seed), NX, NY);
     let z = |x: usize, y: usize| sheet.positions[sheet.vertex(x, y) as usize * 3 + 2];
     let normals = (0..sheet.positions.len() / 3)
         .flat_map(|v| {

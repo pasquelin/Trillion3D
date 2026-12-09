@@ -8,7 +8,7 @@ import { families } from './host/families.ts'
 import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { frameWaits, sessionFamilies } from './familyUse.ts'
 import { frameFamilies } from './frameFamilies.ts'
-import { startInteractiveExplorer } from './interactive.ts'
+import { queued, start } from './interactive.fixture.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 
 const turn = () => new Promise((wake) => setImmediate(wake))
@@ -41,37 +41,12 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
   const held = { particles: [new ParticleEmitter({ capacity: 4 }).pool] }
   const frames = frameQueue(),
     done: string[] = []
-  const listeners = { addEventListener() {}, removeEventListener() {} }
-  const view = {
-    ...listeners,
-    requestAnimationFrame: frames.request,
-    cancelAnimationFrame: frames.cancel,
-    matchMedia: () => listeners,
-    devicePixelRatio: 1,
-  }
-  const canvas = { clientWidth: 4, clientHeight: 4, ownerDocument: { defaultView: view } }
-  const runtime = {
-    canvas,
-    options: { width: 4, height: 4, pixelRatio: 1 },
-    ownedControls: [],
-    state: { disposed: false, drawing: true },
+  start({ render: () => (done.push('draw'), {}), resize() {} }, queued(frames), {
+    config: { manifestUrl: '', pixelRatio: 1, beforeFrame: () => done.push('step') },
     frameWaits: () => frameWaits(held),
-    engine: {
-      holdsFrame: () => false,
-      skipsFrame: () => false,
-      drawsApart: () => false,
-    },
     // As the host runtime answers (`sessionRuntime.ts`): the frame that waited draws on arrival.
     pendingFrame: async () => !!(await frameWaits(held)?.then(() => true)),
-  }
-  const explorer = { render: () => (done.push('draw'), {}), resize() {} }
-  const config = {
-    manifestUrl: '',
-    pixelRatio: 1,
-    beforeFrame: () => done.push('step'),
-  }
-  const events = { emit() {}, diagnose() {} }
-  startInteractiveExplorer(explorer as never, runtime as never, config, events)
+  })
   assert.deepEqual(done, [], 'the first frame waits')
   assert.ok(frames.run())
   assert.deepEqual(done, [], 'and the next one, the code still on its way')

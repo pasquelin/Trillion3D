@@ -2,6 +2,7 @@
 // and numbers drawn the same for one seed.
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { createWorldLoading, type FirstImageFields, type WorldLoading } from './state.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 
 /** A drawing world's loading, its frames' hook kept to be called, every state it told kept; `inputs`,
  *  the fields its first image waits for, its clock and whether it draws its frames now. */
@@ -32,6 +33,5 @@ export function drawing(
 
 /** A generator of numbers in [0, 1), the same for one `seed`. */
 export function seeded(seed: number) {
-  let at = seed >>> 0 || 1
-  return () => (at = (Math.imul(at, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  return lcgRandom(seed >>> 0 || 1)
 }

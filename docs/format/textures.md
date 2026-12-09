@@ -7,6 +7,15 @@ family name cooks BC and it, `all` every family), kept only where the quality ga
 gated: a BC7 chain is encoded once, every mode tried (`blocks.rs:bc7_settings`), figures in the report.
 A block whose read-back flips a texel across an alpha cutoff is encoded again
 (`blocks/quality/alike.rs:sided`).
+A DDS (every level it stores) or a KTX2 (its level 0) in the stored family's own codec — BC7 for
+RGBA, BC5 for a normal map, BC4 for `alpha` — keeps its blocks, not a second encode, for each
+level of whole blocks whose read-back is the level's texels exactly on what the layout shows
+(`blocks/quality.rs:reads_back_exactly`, `bake/kept.rs`); other levels are encoded. A gated
+chain keeps its key, shared by its families; its stored family's verdict is named
+`<file>-stored-blocks` (`gate.rs:verdict_name`), and a warm cook reads it to check the tail's
+blocks alone (`gate.rs:warm_keeps`). A BC4 chain's key is hashed from the image's fingerprint
+followed by `-stored-blocks` (`bake/kept.rs:chain_seed`). A two-channel chain is measured on X, Y
+and the Z the shader rebuilds from them (`blocks/quality.rs:shown`). Version 13.
 
 A level file opens on a head of one little-endian `u32` per tile record (where its compressed bytes
 end, counted from the head's end), then each record (tile's blocks and gutter) raw DEFLATE alone;
@@ -79,7 +88,7 @@ transparents' fragment stage (limit sixteen). Layout words 3 to 6 are new chains
 { "textures": [{ "source": 0, "extras": { "compression": "grayscale" } }] }
 ```
 
-- Version: `TEXTURE_PREVIEW_VERSION` 12 (`rust/texture.rs`, `core/contracts/writtenFormats.ts`).
+- Version: `TEXTURE_PREVIEW_VERSION` 13 (`rust/texture.rs`, `core/contracts/writtenFormats.ts`).
 - Writes `rust/texture/bake/write.rs:write_levels`, `rust/texture/levels.rs:tile_records`,
   `rust/manifest_binary/preview.rs:encode_previews`; gate `rust/texture/blocks/quality.rs`; half-float
   cook `rust/texture/bake/half.rs:cook`.

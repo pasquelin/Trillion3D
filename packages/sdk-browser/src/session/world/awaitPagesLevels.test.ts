@@ -7,6 +7,7 @@
 // (#1606).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -19,8 +20,6 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 /** A display frame's span, and the most frames a step of the proof is led over. */
 const FRAME_MS = 16,
   FRAMES = 60
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** A store in memory whose read of a cut waits for `release`; `asked` settles at the first. */
 function holdingStore() {

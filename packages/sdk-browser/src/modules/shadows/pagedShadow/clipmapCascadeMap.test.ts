@@ -1,18 +1,12 @@
 // A classic cascade's own map over a clipmap level (`pagedShadowClipmapCascadeMap`): the level's geometry by copy, a map, a page table place and a cache record of its own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPagedShadowClipmap, pagedShadowClipmapCascadeMap } from './clipmap.ts'
+import { pagedShadowClipmapCascadeMap } from './clipmap.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
-import { SUN, PROJECTION, VIEW, LEVELS, mapsOf } from './clipmap.fixture.ts'
+import { SUN, LEVELS, frame, mapsOf } from './clipmap.fixture.ts'
 
 const clipmapWith = (cascadeMaps: number) =>
-  createPagedShadowClipmap(
-    new PagedShadowCacheManager(),
-    { ...SUN, cascadeMaps },
-    { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
-    { width: 1024, height: 1024 },
-    mapsOf({}),
-  )
+  frame(new PagedShadowCacheManager(), [0, 0, 0], 1024, mapsOf({}), { ...SUN, cascadeMaps })
 
 test('the entry holds a map more for each cascade, past the levels', () => {
   const clipmap = clipmapWith(3)

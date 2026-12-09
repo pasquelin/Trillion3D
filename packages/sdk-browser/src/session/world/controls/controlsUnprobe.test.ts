@@ -4,7 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
+import { handWorld, linked, respawning } from './controlsHand.fixture.ts'
+import { told } from './avatarTold.fixture.ts'
 
 test('each avatar let go of gives its arm’s sweep back, however it is let go', () => {
   const unprobed: Object3D[] = []

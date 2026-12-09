@@ -8,6 +8,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { createWorldVolumes } from './volumes.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
 /** The fog volume calls a world makes, in order. */
 function calls(refuse = false) {
@@ -23,13 +24,19 @@ function calls(refuse = false) {
   }
 }
 
-test('a shown volume mesh is one object of the store, set while shown, removed once hidden', () => {
+/** `node` in a linked scene, taken by its members, and the objects of the fog's volume they keep
+ *  in a session's store, none refused. */
+function volumesOf(node: Object3D) {
   const { scene, members } = linkedScene()
-  const fog = object.mesh(geometry.box(1, 1, 1), material.volume())
-  scene.add(fog)
+  scene.add(node)
   members.take()
+  return createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
+}
+
+test('a shown volume mesh is one object of the store, set while shown, removed once hidden', () => {
+  const fog = object.mesh(geometry.box(1, 1, 1), material.volume())
   const api = calls()
-  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
+  const volumes = volumesOf(fog)
   volumes.sync(api)
   volumes.sync(api)
   fog.visible = false
@@ -43,21 +50,15 @@ test('a shown volume mesh is one object of the store, set while shown, removed o
 })
 
 test('a throw of the store leaves the sync, said to no one', () => {
-  const { scene, members } = linkedScene()
-  scene.add(object.mesh(geometry.box(1, 1, 1), material.volume()))
-  members.take()
-  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
+  const volumes = volumesOf(object.mesh(geometry.box(1, 1, 1), material.volume()))
   assert.throws(() => volumes.sync(calls(true)), /refused/)
 })
 
 test('an add the store refused leaves no identifier behind: the next sync adds, never sets it', () => {
-  const { scene, members } = linkedScene()
   const fog = object.instanced(geometry.box(1, 1, 1), material.volume(), 2)
   fog.count = 1
-  scene.add(fog)
-  members.take()
-  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
   const api = calls()
+  const volumes = volumesOf(fog)
   volumes.sync(api)
   fog.count = 2
   assert.throws(() => volumes.sync(calls(true)), /refused/)
@@ -70,12 +71,9 @@ test('an add the store refused leaves no identifier behind: the next sync adds, 
 })
 
 test('a removal the store refuses leaves the sync once every other is done', () => {
-  const { scene, members } = linkedScene()
   const fog = object.instanced(geometry.box(1, 1, 1), material.volume(), 3)
-  scene.add(fog)
-  members.take()
-  const volumes = createWorldVolumes(members.volumes, () => assert.fail('nothing refused'))
   const api = calls()
+  const volumes = volumesOf(fog)
   volumes.sync(api)
   api.removeFogVolume = (id: string) => {
     if (id === 'world-fog-volume-2') throw new RangeError('unknown')

@@ -6,7 +6,7 @@ import {
   WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION as CELLS,
   WORLD_FIELD_PAGE_RESOLUTION as PAGE_VOXELS,
 } from '../../../packages/sdk-core/src/lighting/worldField.ts'
-import { CENTIMETRES, meshesOf, triangleDistance, type RigClipmap } from './rigField.ts'
+import { boundsOf, CENTIMETRES, meshesOf, triangleDistance, type RigClipmap } from './rigField.ts'
 import type { RigFace } from './rigRuntime.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 
@@ -29,16 +29,10 @@ export function objectGrid({ centre, extent, pages }: RigClipmap, faces: readonl
   const reach = 1.44 * cellExtent + RANGE_VOXELS * half
   const stride = CELLS ** 3
   const grid = new Uint32Array(pages ** 3 * stride * 4).fill(0xffffffff)
-  const meshes = meshesOf(faces).map((triangles) => {
-    const low = [Infinity, Infinity, Infinity],
-      high = [-Infinity, -Infinity, -Infinity]
-    for (const point of triangles.flat())
-      point.forEach((c, a) => {
-        low[a] = Math.min(low[a], c * CENTIMETRES)
-        high[a] = Math.max(high[a], c * CENTIMETRES)
-      })
-    return { low, high, triangles }
-  })
+  const meshes = meshesOf(faces).map((triangles) => ({
+    ...boundsOf(triangles, CENTIMETRES),
+    triangles,
+  }))
   const world = (page: number, cell: number, axis: number) =>
     centre[axis] - extent + (page * PAGE_VOXELS + 2 * cell) * voxel + half
   const p: Vec3 = [0, 0, 0]

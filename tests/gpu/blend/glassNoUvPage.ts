@@ -13,6 +13,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { Texture } from '../../../packages/sdk-core/src/world/texture/texture.ts'
 import { changed, imageOf, open, row, type Image, type World } from '../world/appendProof.ts'
 import { crowdModel } from '../world/generatedModels.ts'
+import { texelsWhere } from '../../kit/device/patternImage.ts'
 
 const opaque = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
 const glass = () =>
@@ -29,11 +30,8 @@ const coveredAt = (pixels: Uint8Array, i: number) =>
   Math.abs(pixels[i] - pixels[0]) + Math.abs(pixels[i + 1] - pixels[1]) > 8
 
 /** The share of the captured pixels that are not the background's colour (`coveredAt`). */
-function covered(pixels: Uint8Array) {
-  let drawn = 0
-  for (let i = 0; i < pixels.length; i += 4) if (coveredAt(pixels, i)) drawn++
-  return drawn / (pixels.length / 4)
-}
+const covered = (pixels: Uint8Array) =>
+  texelsWhere(pixels.length, (i) => coveredAt(pixels, i)) / (pixels.length / 4)
 
 /** The largest channel step between the pixels at byte `i` of `a` and `b`. */
 function stepAt(a: Uint8Array, b: Uint8Array, i: number) {

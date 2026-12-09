@@ -1,3 +1,4 @@
+import { KEEP_ALPHA, OVER } from '../../materials/surface/materialBlending.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
@@ -21,11 +22,9 @@ import {
 const compositeTarget = (alpha: 'scene' | 'screen'): GPUColorTargetState => ({
   format: HDR_FORMAT,
   blend: {
-    color: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+    color: OVER,
     alpha:
-      alpha === 'scene'
-        ? { operation: 'max', srcFactor: 'one', dstFactor: 'one' }
-        : { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
+      alpha === 'scene' ? { operation: 'max', srcFactor: 'one', dstFactor: 'one' } : KEEP_ALPHA,
   },
 })
 

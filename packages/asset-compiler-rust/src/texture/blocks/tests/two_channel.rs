@@ -1,14 +1,11 @@
 //! The two-channel layouts — BC5 and the ASTC luminance-alpha block on two
 //! weight planes — proved on the same independent decoder: X comes back in R,
 //! Y in G, whichever the family, and Z as the shader rebuilds it.
-use super::{constant, psnr};
+use super::{constant, psnr, round_trip};
 use crate::texture::blocks::*;
 
 fn decoded(rgba: &[u8], width: u32, height: u32, format: BlockFormat) -> Vec<u8> {
-    let level = encode_level(rgba, width, height, format, Layout::TwoChannel);
-    assert_eq!(level.len(), level_block_bytes(width, height));
-    crate::texture::blocks::decode::decode_level(&level, width, height, format, Layout::TwoChannel)
-        .expect("decodable")
+    round_trip(rgba, (width, height), format, Layout::TwoChannel)
 }
 
 /// A normal map whose X and Y vary in directions of their own: what one RGBA

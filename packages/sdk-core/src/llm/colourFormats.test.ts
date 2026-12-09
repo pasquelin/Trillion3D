@@ -19,18 +19,10 @@ import {
   vectorSetting,
 } from '../contracts/settingRules.ts'
 import type { JsonSchemaProperty } from './types.ts'
+import { everyField } from './schemaFields.fixture.ts'
 
 const MEANT = { tint: 'A tint.', scale: 'A scale.', weights: 'Weights.' }
 
-/** Every property of `fields`, nested ones by their path, under `part`. */
-const everyField = (
-  fields: Record<string, JsonSchemaProperty>,
-  at: string,
-): [string, JsonSchemaProperty][] =>
-  Object.entries(fields).flatMap(([name, field]) => [
-    [`${at}${name}`, field] as [string, JsonSchemaProperty],
-    ...everyField(field.properties ?? {}, `${at}${name}.`),
-  ])
 const SKY_FIELDS = Object.entries(SKY_SCHEMA).flatMap(([part, fields]) =>
   everyField(fields, `${part}.`),
 )

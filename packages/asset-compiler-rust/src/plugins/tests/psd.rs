@@ -3,7 +3,7 @@
 //! below. Raw surface and run-length compressed lines are two ways of writing the same
 //! composite, in PSD as in PSB — the golden proves it by comparing them to the same reference.
 use super::super::image as registry;
-use super::{assert_claims, assert_refusals, fixture, rgba8_pixels};
+use super::{assert_ceiling, assert_claims, assert_refusals, fixture, rgba8_pixels};
 
 mod declarations;
 
@@ -110,11 +110,6 @@ fn a_header_outside_domain_is_refused_by_name() {
 // contract. An image that does not fit is a named refusal, never an allocation attempted.
 #[test]
 fn the_allocation_ceiling_counts_four_bytes_per_pixel() {
-    let bytes = fixture("psd", "rgb-raw.psd");
-    assert_eq!(
-        registry::decode(&bytes, 31).err(),
-        Some("psd-image-too-large"),
-        "eight RGBA8 pixels weigh thirty-two bytes"
-    );
-    assert!(registry::decode(&bytes, 32).is_ok(), "just enough room");
+    // Eight RGBA8 pixels weigh thirty-two bytes.
+    assert_ceiling("psd", "rgb-raw.psd", 32, "psd-image-too-large");
 }

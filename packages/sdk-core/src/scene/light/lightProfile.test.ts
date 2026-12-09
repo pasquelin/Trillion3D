@@ -19,6 +19,7 @@ import {
 import { iesBrightnessScaleOf, useIesBrightnessOf } from './iesBrightness.ts'
 import { createSceneLightStore } from './store.ts'
 import { validateSceneLight } from './validate.ts'
+import { sunLight } from './store.fixture.ts'
 
 const spot = (extra: Partial<SceneLight> = {}): SceneLight => ({
   id: 'lamp',
@@ -112,18 +113,7 @@ test('a sun and a rect have no profile', () => {
   for (const kind of ['directional', 'rect'] as const)
     assert.throws(() => refuseLightProfile(spot({ kind, iesProfile: 'p' })), /iesProfile/)
   refuseLightProfile(spot())
-  assert.throws(
-    () =>
-      validateSceneLight({
-        id: 'sun',
-        kind: 'directional',
-        direction: [0, -1, 0],
-        color: [1, 1, 1],
-        castsShadow: false,
-        iesProfile: 'p',
-      }),
-    /iesProfile/,
-  )
+  assert.throws(() => validateSceneLight(sunLight({ iesProfile: 'p' })), /iesProfile/)
 })
 
 test('the intensity is the profile brightness times the scale, in EV its logarithm', () => {
