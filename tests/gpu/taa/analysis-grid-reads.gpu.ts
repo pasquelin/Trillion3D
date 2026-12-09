@@ -28,6 +28,7 @@ import {
   sequentialEntries,
 } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 
 /** The drawn image, odd on both axes, inside textures larger than it whose extra texels hold
@@ -129,11 +130,9 @@ const ENTRIES: GPUBindGroupLayoutEntry[] = [
 async function reads(device: GPUDevice, name: string, grid: string, step: 1 | 2) {
   const p = pattern()
   const bytes = (data: ArrayBufferView) => new Uint8Array(data.buffer as ArrayBuffer)
-  const uniform = device.createBuffer({
-    size: viewWords([W, H], [AW, AH]).byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(uniform, 0, viewWords([W, H], [AW, AH]))
+  const view = viewWords([W, H], [AW, AH])
+  const uniform = uniformBuffer(device, 'analysis grid view', view.byteLength)
+  device.queue.writeBuffer(uniform, 0, view)
   const [gw, gh] = [Math.ceil(W / step), Math.ceil(H / step)]
   const out = device.createBuffer({
     size: gw * gh * 3 * 16,

@@ -27,6 +27,7 @@ import {
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { bufferWords, dispatchOnce, viewWords } from './analysisGridKit.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
 import { filledTexture } from '../../kit/device/computeReadback.ts'
 
 /** The render texels and the grid of 2×2 over them. */
@@ -99,10 +100,7 @@ async function mask(device: GPUDevice, name: string, asked: string) {
   const words = viewWords([W, H], [W, H])
   words.set([2, 0.5, GW, GH], TAA_VIEW.at.shadingStep)
   words.set([GW, GH, 1 / GW, 1 / GH], TAA_VIEW.at.shadingGrid)
-  const uniform = device.createBuffer({
-    size: words.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'anti-alias mask view', words.byteLength)
   device.queue.writeBuffer(uniform, 0, words)
   const luma = new Uint8Array(W * H),
     reprojected = new Uint32Array(W * H),
