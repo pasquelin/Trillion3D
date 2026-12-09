@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { computeStorageTextureEntry, sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import { compileKernels } from './kernels.ts'
@@ -62,12 +63,8 @@ export async function generateTexture<E extends string>(
     [computeStorageTextureEntry(0, 'rgba16float')],
     [entryPoint],
   )
-  const texture = device.createTexture({
-    label,
-    size: [...size],
-    format: 'rgba16float',
-    mipLevelCount: mips ? mipLevelsOf(size[0]) : 1,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+  const texture = storageTexture(device, label, [...size], 'rgba16float', {
+    mips: mips ? mipLevelsOf(size[0]) : 1,
   })
   const group = device.createBindGroup({
     label,
