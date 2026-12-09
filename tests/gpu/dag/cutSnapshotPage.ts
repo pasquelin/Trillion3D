@@ -4,7 +4,7 @@
 // per list, is measured on a buffer of that size, the kernels' encode unchanged, so the gap between
 // the two is the price of copying the worst case. The read is serialised here — copy, submit,
 // map, read — where the engine double-buffers it: a frame's total work, not its stall.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { createDagResources } from '../../../packages/sdk-browser/src/geometry/dag/resources.ts'
 import { encodeDagKernels } from '../../../packages/sdk-browser/src/geometry/dag/encode.ts'
 import { VIEW_BLOCK_WORDS } from '../../../packages/sdk-browser/src/geometry/dag/viewLayout.ts'
@@ -71,7 +71,7 @@ async function measure(
     encodeDagKernels(encoder, cut)
     device.queue.submit([encoder.finish()])
     if (!bytes) return void (await device.queue.onSubmittedWorkDone())
-    return (await readGpuBuffer(device, source, bytes))![0]
+    return (await readWords(device, source, bytes))[0]
   }
   const batch = async (bytes: number, source: GPUBuffer, count: number) => {
     const start = performance.now()

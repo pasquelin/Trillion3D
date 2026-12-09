@@ -6,9 +6,9 @@
 // GPU's appends taking any order. On most frames the walk lists fewer placements than the roots hold.
 //
 //   node bench/dawn/proofs.ts tests/gpu/paged-shadow/cast-walk.gpu.ts
+import { readWords } from '../../kit/device/computeReadback.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { bufferEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { f64WordsInto } from '../../../packages/math/src/float/bits.ts'
@@ -81,7 +81,7 @@ function gpuKernel(gpu: Gpu, pipelines: readonly GPUComputePipeline[]) {
   )
   const write = (buffer: GPUBuffer, at: number, words: Uint32Array<ArrayBuffer>) =>
     device.queue.writeBuffer(buffer, at, words)
-  const read = async (buffer: GPUBuffer) => [...(await readGpuBuffer(device, buffer, buffer.size))!]
+  const read = async (buffer: GPUBuffer) => [...(await readWords(device, buffer, buffer.size))]
   const countAt = (rootWordsLength(CAPACITY) - 1) * 4
   return {
     place: (r: number, box: number[] | null, word: number) => {
