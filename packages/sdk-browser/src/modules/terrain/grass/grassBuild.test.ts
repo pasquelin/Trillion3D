@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgFractions } from '../../../../../math/src/sequence/random.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 import { terrainGrid } from '../grid.ts'
 import { terrainSamples, type TerrainSamples } from '../samples.ts'
 import { growPiece, pieceCells, type GrassPiece } from './grassBuild.ts'
@@ -54,8 +55,8 @@ function grown(data: TerrainSamples, p: GrassPiece, v: CheckedVariety) {
 const column = (matrices: Float32Array, k: number, c: number) => [
   ...matrices.subarray(16 * k + 4 * c, 16 * k + 4 * c + 3),
 ]
-const near = (a: readonly number[], b: readonly number[], tolerance = 1e-5) =>
-  a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < tolerance)
+/** How near a copy's numbers lie to their own. */
+const NEAR = 1e-5
 
 test('the cells a side are the count of the density, cut into subsections past 65 536', () => {
   // 64 m a side at 400 a 100 m²: √(4096 · 4) = 128 a side, one piece.
@@ -90,10 +91,20 @@ test('each cell draws its jitter, then its keep; each kept copy its scale, its a
         angle = next() * 2 * Math.PI
       next()
       next()
-      assert.ok(near(column(matrices, k, 3), [x, 0, z]), `copy ${k} at its point`)
-      assert.ok(near(column(matrices, k, 0), [Math.cos(angle) * s, 0, -Math.sin(angle) * s]))
-      assert.ok(near(column(matrices, k, 1), [0, s, 0]), 'level ground: its up straight')
-      assert.ok(near(column(matrices, k, 2), [Math.sin(angle) * s, 0, Math.cos(angle) * s]))
+      near(column(matrices, k, 3), [x, 0, z], `copy ${k} at its point`, NEAR)
+      near(
+        column(matrices, k, 0),
+        [Math.cos(angle) * s, 0, -Math.sin(angle) * s],
+        `copy ${k} x`,
+        NEAR,
+      )
+      near(column(matrices, k, 1), [0, s, 0], 'level ground: its up straight', NEAR)
+      near(
+        column(matrices, k, 2),
+        [Math.sin(angle) * s, 0, Math.cos(angle) * s],
+        `copy ${k} z`,
+        NEAR,
+      )
     })
   }
 })
@@ -110,7 +121,7 @@ test('a cell whose weight is out of the range draws no number to keep it', () =>
     const angle = next() * 2 * Math.PI // a scale of [1, 1] draws none
     next()
     next()
-    assert.ok(near(column(matrices, k, 0), [Math.cos(angle), 0, -Math.sin(angle)]), `copy ${k}`)
+    near(column(matrices, k, 0), [Math.cos(angle), 0, -Math.sin(angle)], `copy ${k}`, NEAR)
   }
 })
 
@@ -133,20 +144,17 @@ test('a copy stands on the triangle of its quad, the quad cut from its first sam
   // In quad (0, 0): below its diagonal (x above z) the triangle of (0, 0), (1, 0), (1, 1).
   const below = at(0.75, 0.25),
     above = at(0.25, 0.75)
-  assert.ok(near([column(matrices, below, 3)[1]], [0.25]), 'its height the far corner’s share, z')
-  assert.ok(near([column(matrices, above, 3)[1]], [0.25]), 'and on the other triangle, x')
+  near(column(matrices, below, 3)[1], 0.25, 'its height the far corner’s share, z', NEAR)
+  near(column(matrices, above, 3)[1], 0.25, 'and on the other triangle, x', NEAR)
   // Their normals: the planes through (0,0,0), (1,0,0), (1,1,1) and (0,0,0), (0,0,1), (1,1,1).
   const unit = (v: number[]) => v.map((x) => x / Math.hypot(...v))
-  assert.ok(near(column(matrices, below, 1), unit([0, 1, -1])))
-  assert.ok(near(column(matrices, above, 1), unit([-1, 1, 0])))
+  near(column(matrices, below, 1), unit([0, 1, -1]), 'the normal below', NEAR)
+  near(column(matrices, above, 1), unit([-1, 1, 0]), 'the normal above', NEAR)
   const [x, y, z] = [0, 1, 2].map((c) => column(matrices, above, c))
   const dot = (a: number[], b: number[]) => a.reduce((sum, v, k) => sum + v * b[k], 0)
-  assert.ok(
-    near([dot(x, y), dot(y, z), dot(x, z), dot(x, x), dot(z, z)], [0, 0, 0, 1, 1]),
-    'square',
-  )
+  near([dot(x, y), dot(y, z), dot(x, z), dot(x, x), dot(z, z)], [0, 0, 0, 1, 1], 'square', NEAR)
   const flat = grown(tent, piece(32), variety({ alignToSurface: false, randomRotation: false }))
-  assert.ok(near(column(flat.matrices, above, 1), [0, 1, 0]), 'unaligned: straight up')
+  near(column(flat.matrices, above, 1), [0, 1, 0], 'unaligned: straight up', NEAR)
 })
 
 test('a copy on a quad’s diagonal leans as the triangle its height is read on', () => {
@@ -216,8 +224,11 @@ test('off the grid the copies stand at the Halton points from the piece’s base
     assert.equal(matrices.length, 16 * 16)
     assert.equal(pauses, 4, 'a pause after every four points')
     for (let k = 0; k < 16; k++)
-      assert.ok(
-        near(column(matrices, k, 3), [16 * halton(k + base, 2), 0, 16 * halton(k + base, 3)]),
+      near(
+        column(matrices, k, 3),
+        [16 * halton(k + base, 2), 0, 16 * halton(k + base, 3)],
+        `point ${k} of base ${base}`,
+        NEAR,
       )
   }
 })
@@ -232,9 +243,11 @@ test('a scale is drawn by its mode: every axis alike, x and z alike, or each its
     return [0, 1, 2].map((c) => Math.hypot(...column(matrices, 3, c)))
   }
   const [ux, uy, uz] = lengths('uniform')
-  assert.ok(near([uy, uz], [ux, ux]) && ux >= 0.5 && ux <= 1)
+  near([uy, uz], [ux, ux], 'uniform', NEAR)
+  assert.ok(ux >= 0.5 && ux <= 1)
   const [lx, ly, lz] = lengths('lockXZ')
-  assert.ok(near([lz], [lx]) && lx >= 0.5 && lx <= 1 && ly >= 2 && ly <= 3)
+  near(lz, lx, 'lockXZ', NEAR)
+  assert.ok(lx >= 0.5 && lx <= 1 && ly >= 2 && ly <= 3)
   const [fx, fy, fz] = lengths('free')
   assert.ok(fx >= 0.5 && fx <= 1 && fy >= 2 && fy <= 3 && fz >= 4 && fz <= 5)
 })
