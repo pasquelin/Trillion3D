@@ -81,14 +81,16 @@ export const airBytesOf = (airSide: number) =>
 const lightTableBytes = (capacity: number) =>
   (PT_LIGHT_TABLE_WORDS + capacity * PT_LIGHT_FLOATS) * 4
 
-/** What makes the tracer's resources on `device` for a view of `size`, each kept in `made` to be destroyed with the others: a
- *  texture (of the view's size unless `w` by `h`), the buffers of at least 16 bytes it holds — read and written by its kernels
- *  (`storage`), written by the host too (`written`), a uniform the host writes (`uniform`), the arguments of indirect dispatches
- *  (`indirect`) — and any other resource it keeps (`kept`). */
-function pathTracingMakers(
+/** What makes the tracer's resources on `device` for a view of `size`, each labelled after `owner` (the tracer's, or its
+ *  denoiser's) and kept in `made` to be destroyed with the others: a texture (of the view's size unless `w` by `h`, in `layers`
+ *  layers), the buffers of at least 16 bytes it holds — read and written by its kernels (`storage`), written by the host too
+ *  (`written`), a uniform the host writes (`uniform`), the arguments of indirect dispatches (`indirect`) — and any other resource
+ *  it keeps (`kept`). */
+export function pathTracingMakers(
   device: GPUDevice,
   made: { destroy(): void }[],
   [width, height]: readonly [number, number],
+  owner = 'Trillion3D path tracer',
 ) {
   const kept = <T extends { destroy(): void }>(resource: T) => {
     made.push(resource)
@@ -97,16 +99,23 @@ function pathTracingMakers(
   const buffer = (label: string, bytes: number, usage: GPUBufferUsageFlags) =>
     kept(
       device.createBuffer({
-        label: `Trillion3D path tracer ${label}`,
+        label: `${owner} ${label}`,
         size: Math.max(16, bytes),
         usage,
       }),
     )
   return {
     kept,
-    texture: (label: string, format: GPUTextureFormat, mips = 1, w = width, h = height) =>
+    texture: (
+      label: string,
+      format: GPUTextureFormat,
+      mips = 1,
+      w = width,
+      h = height,
+      layers = 1,
+    ) =>
       kept(
-        storageTexture(device, `Trillion3D path tracer ${label}`, [w, h], format, {
+        storageTexture(device, `${owner} ${label}`, [w, h, layers], format, {
           also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
           mips,
         }),
@@ -120,7 +129,7 @@ function pathTracingMakers(
       buffer(label, bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
   }
 }
-type PathTracingMakers = ReturnType<typeof pathTracingMakers>
+export type PathTracingMakers = ReturnType<typeof pathTracingMakers>
 
 /** The accumulated images of parity `parity`, their error chain of `levels` levels. */
 function imageSet(make: PathTracingMakers, parity: number, levels: number): PathTracingImages {
