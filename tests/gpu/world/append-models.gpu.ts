@@ -11,6 +11,7 @@ import {
   runPageProof,
   assertSoundProof,
   type PageProofResult,
+  soundPageProof,
 } from '../../kit/device/enginePageProof.ts'
 import { appendCases, assertApart, type Apart } from './appendCases.ts'
 
@@ -32,12 +33,11 @@ interface RemovedResult extends PageProofResult {
 }
 
 test('a model the scene loses is parked, drawn again where the scene takes it back, one session', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'appendModelsPage.ts'),
     'appendModels',
     'runRemoved',
   )) as RemovedResult
-  assertSoundProof(result)
   assert.notEqual(result.without, result.full, 'the crowd left the image')
   // The image is that of a world without it, and the crowd is drawn again as it was: each within
   // the bounds of the noise its feedback leaves.
