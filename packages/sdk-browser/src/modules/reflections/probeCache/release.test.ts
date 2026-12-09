@@ -12,12 +12,8 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { probeCacheKernels } from './kernels.ts'
@@ -73,10 +69,13 @@ test("the probe cache's kernels, compiling after the first image, hold no frame:
   const { told } = gate
   const { stage } = cacheView(device, gate)
   assert.equal(stage(), undefined, 'compiling: the image drawn without the cache')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'their landing draws the view again, once')
+  await swappedAfterFirstImage(
+    device,
+    told,
+    async () => {
+      for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
+    },
+    1,
+  )
   assert.ok(stage(), 'landed: the image reads the cache')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })

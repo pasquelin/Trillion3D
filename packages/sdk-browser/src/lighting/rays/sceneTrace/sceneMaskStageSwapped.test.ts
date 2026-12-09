@@ -6,13 +6,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice, tellingGate } from '../../deferred/gatedDevice.fixture.ts'
+import { swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
-  swapsSettled,
   type LandingGate,
 } from '../../deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { isSwapped } from './sceneMaskHold.ts'
 import { NO_SCENE_MASKS } from './sceneMaskPrograms.ts'
 import { sceneMaskStageOf } from './sceneMaskStage.ts'
@@ -34,13 +33,12 @@ test("a traced stage compiling after the session's first image holds no frame: a
   const { told } = gate
   const stage = stageOn(device)
   assert.equal(isSwapped(stage, gate), false, 'compiling: the image drawn without its rays')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  for (let tries = 0; tries < 5 && !stage.ready; tries++) await land()
-  await land()
-  assert.ok(stage.ready, 'landed')
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  const landed = async () => {
+    for (let tries = 0; tries < 5 && !stage.ready; tries++) await land()
+    await land()
+    assert.ok(stage.ready, 'landed')
+  }
+  await swappedAfterFirstImage(device, told, landed, 1)
   assert.equal(isSwapped(stage, gate), true)
   assert.ok(stage.pipelineOf('mainCs'), 'its pipeline read once it landed')
 })

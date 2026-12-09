@@ -16,6 +16,7 @@ import {
   swapsSettled,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
 import { cubePeak } from './cubePeak.ts'
 import { cubePeakKernel } from './cubePeak.fixture.ts'
@@ -45,15 +46,15 @@ test("the cube peak's kernels, compiling after the first image, hold no frame: a
   // The faces go up over the images; the reduction waits for its kernels.
   for (let image = 0; image < CUBE_FACES; image++)
     assert.equal(cubePeak(device, gate, cube, OWNER), undefined, 'compiling: no peak yet')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  for (let tries = 0; tries < 5 && told.length < 2; tries++) await land()
-  assert.deepEqual(
+  // The landing of each of its two kernels, once.
+  await swappedAfterFirstImage(
+    device,
     told,
-    [CAUSE.programLanded, CAUSE.programLanded],
-    'the landing of each of its two kernels draws the view again, once',
+    async () => {
+      for (let tries = 0; tries < 5 && told.length < 2; tries++) await land()
+    },
+    2,
   )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
   let peak: number | undefined
   for (let image = 0; image < 100 && peak === undefined; image++) {
     peak = cubePeak(device, gate, cube, OWNER)
@@ -105,11 +106,14 @@ test("the half cube's kernel, compiling after the first image, holds no frame: a
     false,
     'compiling: the cube written from the CPU meanwhile',
   )
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(
+    device,
+    told,
+    async () => {
+      for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
+    },
+    1,
+  )
   assert.equal(convertCubeHalf(device, floats, half, cube, 1, gate), true, 'landed: converted')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
   assert.deepEqual(told, [CAUSE.programLanded], 'a compiled kernel tells nothing more')
 })
