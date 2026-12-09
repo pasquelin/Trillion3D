@@ -5,6 +5,7 @@
 // scene's, the scene's else, the layer then told astray.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { reprojectShader } from './reprojectWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
@@ -101,12 +102,9 @@ const HOLDING = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68
 
 /** A render texel's motion in pixels as a device vector, `y` up (`screenVelocity`). */
 const device = ([x, y]: number[]) => [(2 * x) / W, (-2 * y) / W]
+/** Asserts `actual` is `expected` to 7 decimals (`near`). */
 const close = (actual: number[], expected: number[], what: string) =>
-  assert.deepEqual(
-    actual.map((v) => +v.toFixed(7)),
-    expected.map((v) => +v.toFixed(7)),
-    what,
-  )
+  near(actual, expected, what, 1e-7)
 
 /** The scene behind: still but for an opaque car moving 12 pixels an image right, three texels right
  *  of the pane's texel (7, 7). */
