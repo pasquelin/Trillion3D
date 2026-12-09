@@ -1,4 +1,4 @@
-import { moduleStageOver, type preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver, type preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -91,7 +91,7 @@ interface FogProgram {
   pipeline: ReturnType<typeof preparedComputeStage>
 }
 
-/** A program of the volume from its layout `entries` and its `module`: the layout, and the pipeline
+/** A program of the volume from its layout `entries` and its `code`: the layout, and the pipeline
  *  compiled off the frame from now, swapped in (`programSwapped`): asked while the session has shown
  *  no image — its first image waits for it —, started after it, no frame held, the image drawn
  *  without it until it lands (no volume, or the plain pass in place of a scatter or a voxelisation
@@ -103,11 +103,11 @@ function makeProgram(
   gate: LandingGate,
   label: string,
   entries: GPUBindGroupLayoutEntry[],
-  module: GPUShaderModule,
+  code: string,
   entryPoint: string,
 ): FogProgram {
   const layout = device.createBindGroupLayout({ entries })
-  const pipeline = moduleStageOver(device, [layout], module, entryPoint, label)
+  const pipeline = stageOver(device, [layout], code, entryPoint, label)
   programSwapped(device, pipeline, gate)
   pipeline.prepare().catch(failed)
   return { layout, pipeline }
@@ -127,18 +127,13 @@ function createFogPrograms(
 ) {
   const filterableMip = hasFloat32Filterable(device.features)
   const program = (name: FogProgramName): FogProgram => {
-    const label = `Trillion3D fog ${name}`
-    const module = device.createShaderModule({
-      label,
-      code: fogProgramsFor(local, filterableMip)[name],
-    })
     return makeProgram(
       device,
       failed,
       gate,
-      label,
+      `Trillion3D fog ${name}`,
       layoutEntries(name, filterableMip),
-      module,
+      fogProgramsFor(local, filterableMip)[name],
       ENTRY_POINT[name],
     )
   }
@@ -161,9 +156,9 @@ function createFogPrograms(
     }
     if (at >= 0) return graphs[0]!.program
     const label = 'Trillion3D fog voxelize graphs'
-    const module = device.createShaderModule({ label, code: fogGraphProgram(set) })
     const entries = graphLayoutEntries(set.textured)
-    const program = makeProgram(device, failed, gate, label, entries, module, ENTRY_POINT.voxelize)
+    const code = fogGraphProgram(set)
+    const program = makeProgram(device, failed, gate, label, entries, code, ENTRY_POINT.voxelize)
     graphs.unshift({ key: set.key, program })
     graphs.length = Math.min(graphs.length, 2)
     return program
