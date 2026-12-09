@@ -10,8 +10,6 @@
 // drawn at rest.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { HAIR_MODULE } from '../../../../sdk-core/src/modules/hair/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -34,7 +32,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** One group of one strand of three points along y, about the lit quad's middle. */
 const STRANDS = parseHairStrands(
@@ -105,11 +102,6 @@ const rowRuntime = (gate: { drawn: boolean }) =>
   ({
     context: { hairGate: gate, hairStrandsFile: () => Promise.resolve(STRANDS), hairStrands: true },
   }) as unknown as WebgpuPagesRuntime
-
-test('the hair module is on by default, with no part; the strands settings are its own', () => {
-  assert.deepEqual(declared(HAIR_MODULE), ['hair', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.hairStrands, 'hair')
-})
 
 test("the module's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'hair'))

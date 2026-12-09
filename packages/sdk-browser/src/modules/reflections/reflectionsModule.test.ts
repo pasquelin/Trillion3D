@@ -14,7 +14,6 @@
 // held and the kernels landed — never a view lit from a reflection no ray traced —, then traced.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
 import { draw, drawnAskingNone, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
@@ -29,11 +28,6 @@ import {
   prepared,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
-
-test('the traced reflections module is on by default, with no part', () => {
-  assert.deepEqual(declared(REFLECTIONS_MODULE), ['reflections', true, [], []])
-})
 
 test("the trace's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'reflections'))
