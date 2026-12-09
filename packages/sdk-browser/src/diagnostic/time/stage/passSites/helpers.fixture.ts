@@ -8,7 +8,7 @@ import { BEGIN_CALLS, isMethod, nameOf, type Tree } from './program.fixture.ts'
 import { calledOn, callsOf } from './callers.fixture.ts'
 import { declaredType, literalType, memberType, typeOf } from './types.fixture.ts'
 import { literalsOf, partsOf } from './literals.fixture.ts'
-import { ABSENT, filled, isWritten, text, type Key, type Value } from './value.fixture.ts'
+import { ABSENT, filled, holesOf, isWritten, text, type Key, type Value } from './value.fixture.ts'
 import { along, holeValues, valueOf } from './values.fixture.ts'
 import { gather, placeOf, type Gathered, type Waiting } from './labels.fixture.ts'
 
@@ -30,9 +30,16 @@ function typedHolders(tree: Tree, type: string, key: string): ts.Expression[] {
   })
 }
 
+/** Whether `v` is a text that waits on the parameters of another function than that of `param`
+ *  alone: a descriptor its objects are made with by a maker (`depthPass: depthOnlyPass(label)`),
+ *  whose label is read at the maker's calls. */
+const waitsElsewhere = (v: Value, param: ts.ParameterDeclaration) =>
+  v.kind === 'text' && holesOf(v).every((hole) => hole.param.parent !== param.parent)
+
 /** What the parameter `param`, read along `path`, gives where its declared type says: at the first
  *  property of the path the objects of its type are made with (`targets.pass` of `HairImageTargets`),
- *  the values they give, read on along the rest — all labels, else none. */
+ *  the values they give, read on along the rest — all labels or a maker's (`waitsElsewhere`), else
+ *  none. */
 function typedValues(tree: Tree, param: ts.ParameterDeclaration, path: readonly Key[]) {
   let type = param.type?.getText() ?? (param.initializer && declaredType(tree, param.initializer))
   for (let at = 0; at < path.length - 1 && type !== undefined; at++) {
@@ -44,7 +51,7 @@ function typedValues(tree: Tree, param: ts.ParameterDeclaration, path: readonly 
       path.slice(at + 1),
     )
     const given = values.filter((v) => v.kind !== 'absent')
-    if (given.length && given.every(isWritten)) return given
+    if (given.length && given.every((v) => isWritten(v) || waitsElsewhere(v, param))) return given
     const parts = partsOf(tree, type).map((part) => memberType(tree, part, key))
     type = parts.find((part) => part !== undefined)
   }
