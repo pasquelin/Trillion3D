@@ -102,14 +102,16 @@ const COLOURS=array<vec3f,${SAMPLED_TILE_MODES}>(${tileColourList});
 
 /** The words of the overlay's block (`Tiles`). */
 const BLOCK_WORDS = 8
+/** The words of the display's block: its size, then padding to a uniform's alignment. */
+const DISPLAY_WORDS = 4
 
-/** The overlay's pipeline and block, made when the view first shows. */
-export function createTileOverlay(device: GPUDevice) {
+/** The overlay's pipeline: a quad a listed tile, its edge drawn white and its inside in its mode's colour over the image. */
+function tileOverlayPipeline(device: GPUDevice) {
   const module = device.createShaderModule({
     label: 'Trillion3D sampled tile overlay',
     code: TILE_OVERLAY_WGSL,
   })
-  const pipeline = preparedPipeline(device, {
+  return preparedPipeline(device, {
     label: 'Trillion3D sampled tile overlay',
     layout: 'auto',
     vertex: { module, entryPoint: 'tileVs' },
@@ -128,21 +130,51 @@ export function createTileOverlay(device: GPUDevice) {
     },
     primitive: UNCULLED_TRIANGLES,
   }).ask()
-  const block = device.createBuffer({
+}
+
+/** The bind group of the overlay's `draw` over its blocks and the lists it reads. */
+const tileOverlayGroup = (
+  device: GPUDevice,
+  draw: GPURenderPipeline,
+  block: GPUBuffer,
+  displayBlock: GPUBuffer,
+  counts: GPUBuffer,
+  lists: GPUBuffer,
+) =>
+  device.createBindGroup({
+    layout: draw.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: block } },
+      { binding: 1, resource: { buffer: counts } },
+      { binding: 2, resource: { buffer: lists } },
+      { binding: 3, resource: { buffer: displayBlock } },
+    ],
+  })
+
+/** The overlay's group and what it was made over: made again when one of them changes. */
+interface TileOverlayGroup {
+  draw: GPURenderPipeline
+  counts: GPUBuffer
+  lists: GPUBuffer
+  group: GPUBindGroup
+}
+
+/** The overlay's two uniform blocks: the tiles' (`Tiles`) and the display's size. */
+const tileOverlayBlocks = (device: GPUDevice) => ({
+  block: device.createBuffer({
     label: 'Trillion3D sampled tile overlay block',
     size: BLOCK_WORDS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const displayBlock = device.createBuffer({
+  }),
+  displayBlock: device.createBuffer({
     label: 'Trillion3D sampled tile overlay display',
-    size: 16,
+    size: DISPLAY_WORDS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  // The block's words, the display's and the pass, written in place at each draw; the group over the
-  // lists, made again only when the pipeline or the lists it names change.
-  const floats = new Float32Array(BLOCK_WORDS)
-  const uints = new Uint32Array(floats.buffer)
-  const displayWords = new Float32Array(4)
+  }),
+})
+
+/** The overlay's render pass over the image it loads and keeps, its target set at each draw. */
+function tileOverlayPass() {
   const attachment: GPURenderPassColorAttachment = {
     view: undefined as unknown as GPUTextureView,
     loadOp: 'load',
@@ -152,9 +184,20 @@ export function createTileOverlay(device: GPUDevice) {
     label: 'Trillion3D sampled tile overlay',
     colorAttachments: [attachment],
   }
-  let held:
-    | { draw: GPURenderPipeline; counts: GPUBuffer; lists: GPUBuffer; group: GPUBindGroup }
-    | undefined
+  return { attachment, passDescriptor }
+}
+
+/** The overlay's pipeline and block, made when the view first shows. */
+export function createTileOverlay(device: GPUDevice) {
+  const pipeline = tileOverlayPipeline(device)
+  const { block, displayBlock } = tileOverlayBlocks(device)
+  // The block's words, the display's and the pass, written in place at each draw; the group over the
+  // lists, made again only when the pipeline or the lists it names change.
+  const floats = new Float32Array(BLOCK_WORDS)
+  const uints = new Uint32Array(floats.buffer)
+  const displayWords = new Float32Array(DISPLAY_WORDS)
+  const { attachment, passDescriptor } = tileOverlayPass()
+  let held: TileOverlayGroup | undefined
   return {
     /**
      * Draws the tiles of `lists` (`counts` a count per mode, `stride` the words of one mode's list) over `target`: a tile of `factor` times the classification's tile edge, the view's
@@ -186,15 +229,7 @@ export function createTileOverlay(device: GPUDevice) {
           draw,
           counts,
           lists,
-          group: device.createBindGroup({
-            layout: draw.getBindGroupLayout(0),
-            entries: [
-              { binding: 0, resource: { buffer: block } },
-              { binding: 1, resource: { buffer: counts } },
-              { binding: 2, resource: { buffer: lists } },
-              { binding: 3, resource: { buffer: displayBlock } },
-            ],
-          }),
+          group: tileOverlayGroup(device, draw, block, displayBlock, counts, lists),
         }
       attachment.view = target
       const pass = encoder.beginRenderPass(passDescriptor)
