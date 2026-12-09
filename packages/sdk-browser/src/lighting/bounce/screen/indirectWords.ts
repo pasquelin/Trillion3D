@@ -71,7 +71,7 @@ export interface IndirectSource {
   openReduction: number
   /** Whether the openness texture holds the bent normal's word (`spBentPack`) of the pixel's own texel, else an amount. */
   openBent: boolean
-  /** The pre-exposure the source's light is held under: 1 for the scene's light (the field's gather, the screen's), the image's for light traced under it (the reservoirs'). */
+  /** The pre-exposure the source's light is held under: 1 for the scene's light (the field's gather), the image's for light kept under it (the reservoirs', the screen's). */
   preExposure: number
   /** Whether the lighting applies the occlusion the words hold (the field's near occlusion), else it finds it applied already (the screen's own light). */
   appliesOcclusion: boolean
