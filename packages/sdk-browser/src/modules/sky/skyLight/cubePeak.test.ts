@@ -103,9 +103,9 @@ async function peakOf(
   owner: object = OWNER,
   keep = false,
 ) {
-  const peak: { value?: number } = {}
-  await until(() => (peak.value = cubePeak(device, NO_GATE, cube, owner, keep)) !== undefined)
-  return peak.value
+  let peak: number | undefined
+  await until(() => (peak = cubePeak(device, NO_GATE, cube, owner, keep)) !== undefined)
+  return peak
 }
 
 test('the peak is reduced on the GPU once for a cube’s texels: every mip, then the last, one float copied back', async () => {
