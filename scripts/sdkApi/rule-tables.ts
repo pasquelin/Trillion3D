@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import ts from 'typescript'
+import { skipCasts } from '../lib/tsNodes.ts'
 import { REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
 
 /** An entry of a table as written: a rule under its key — `field` the field its builder is given,
@@ -38,18 +39,6 @@ interface RuleTable {
 const isEngineSource = (file: string) =>
   /^packages\/[^/]+\/src\/.*\.ts$/.test(file) && !/\.(test|fixture)\.ts$/.test(file)
 
-/** `expression` without the parentheses and the type assertions around it. */
-function bare(expression: ts.Expression): ts.Expression {
-  let node = expression
-  while (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node)
-  )
-    node = node.expression
-  return node
-}
-
 /** The field a constant names, by its name: a string (`const VOXELIZE_EXTRA = 'shapePreservation'`)
  *  or a rule's (`const STENCIL_RULE = integerSetting('markedDepthStencilValue', …)`), read in
  *  `sources` and in the modules they import: what a computed key or a builder's first argument
@@ -72,7 +61,7 @@ function constantFields(sources: readonly ts.SourceFile[]): Map<string, string> 
     for (const statement of source.statements)
       if (ts.isVariableStatement(statement))
         for (const declaration of statement.declarationList.declarations) {
-          const value = declaration.initializer && bare(declaration.initializer)
+          const value = declaration.initializer && skipCasts(declaration.initializer)
           if (!ts.isIdentifier(declaration.name) || !value) continue
           const field = ts.isStringLiteralLike(value) ? value.text : fieldOf(value, new Map())
           if (field !== null) found.set(declaration.name.text, field)
@@ -84,14 +73,14 @@ function constantFields(sources: readonly ts.SourceFile[]): Map<string, string> 
  *  inside a rule widened in place (`{ ...builder('x', …), takes }`); none for another table's
  *  entry (`TABLE.x`). */
 function fieldOf(initializer: ts.Expression, strings: ReadonlyMap<string, string>): string | null {
-  let value = bare(initializer)
+  let value = skipCasts(initializer)
   if (ts.isObjectLiteralExpression(value)) {
     const spread = value.properties.find(ts.isSpreadAssignment)
-    if (spread) value = bare(spread.expression)
+    if (spread) value = skipCasts(spread.expression)
   }
   if (ts.isIdentifier(value)) return strings.get(value.text) ?? null
   if (!ts.isCallExpression(value) || !value.arguments.length) return null
-  const first = bare(value.arguments[0]!)
+  const first = skipCasts(value.arguments[0]!)
   if (ts.isStringLiteralLike(first)) return first.text
   return ts.isIdentifier(first) ? (strings.get(first.text) ?? null) : null
 }
@@ -100,7 +89,7 @@ function fieldOf(initializer: ts.Expression, strings: ReadonlyMap<string, string
  *  (`[NAME]`, `[RULE.field]`). */
 function keyOf(name: ts.PropertyName, strings: ReadonlyMap<string, string>): string {
   if (ts.isComputedPropertyName(name)) {
-    let value = bare(name.expression)
+    let value = skipCasts(name.expression)
     if (ts.isStringLiteralLike(value)) return value.text
     if (ts.isPropertyAccessExpression(value) && value.name.text === 'field')
       value = value.expression
@@ -142,11 +131,11 @@ function tablesIn(source: ts.SourceFile, file: string, strings: ReadonlyMap<stri
       ts.isIdentifier(node.expression) &&
       node.expression.text === 'rulesOf'
     ) {
-      const argument = node.arguments[0] && bare(node.arguments[0])
+      const argument = node.arguments[0] && skipCasts(node.arguments[0])
       const object = argument && ts.isObjectLiteralExpression(argument) ? argument : null
       const entries: RuleEntry[] = (object?.properties ?? []).map((property) => {
         if (ts.isSpreadAssignment(property)) {
-          const spread = bare(property.expression)
+          const spread = skipCasts(property.expression)
           const callee = ts.isCallExpression(spread) ? spread.expression : spread
           return { kind: 'spread', name: callee.getText(source), node: property }
         }

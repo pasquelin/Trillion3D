@@ -11,7 +11,7 @@ import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { standInView } from '../../gpu/core/standIns.ts'
 import { hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -149,11 +149,8 @@ function shapePrograms(device: GPUDevice, layouts: ProgramLayouts, tier1: boolea
 /** The stand-in textures and the sampler the groups bind where a pass reads none. */
 function standIns(device: GPUDevice, tier1: boolean) {
   const made: GPUTexture[] = []
-  const standIn = (name: string, format: GPUTextureFormat, storage = false) => {
-    const texture = standInTexture(device, label(name), format, { storage })
-    made.push(texture)
-    return texture.createView()
-  }
+  const standIn = (name: string, format: GPUTextureFormat, storage = false) =>
+    standInView(device, label(name), format, { storage }, made)
   return {
     black: standIn('black', SSS_COLOUR_FORMAT, true),
     sinks: [standIn('sink', SSS_COLOUR_FORMAT, true), standIn('sink', SSS_COLOUR_FORMAT, true)] as [

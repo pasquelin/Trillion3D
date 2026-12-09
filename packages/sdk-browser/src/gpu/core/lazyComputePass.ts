@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { isTimed, TIMED_APART } from '../../diagnostic/time/gpu/timedEncoder.ts'
 import { gpuPassBlockOf, gpuPassStageOf } from '../../diagnostic/time/stage/mapping.ts'
 
@@ -7,6 +8,24 @@ const sameRow = (a: string | undefined, b: string | undefined) => {
   const stage = a && gpuPassStageOf(a)
   // A label the profile does not name is its own row: two of them are two rows.
   return !!stage && stage === (b && gpuPassStageOf(b)) && gpuPassBlockOf(a!) === gpuPassBlockOf(b!)
+}
+
+/** `pipeline` over a `width` × `height` image into `compute`: its group 0 `group` — and its group 1
+ *  `second` where one is given —, a workgroup a tile of `tileX` × `tileY` texels. */
+export function dispatchTiled(
+  compute: GPUComputePassEncoder,
+  pipeline: GPUComputePipeline,
+  group: GPUBindGroup,
+  width: number,
+  height: number,
+  tileX: number,
+  tileY = tileX,
+  second?: GPUBindGroup,
+) {
+  compute.setPipeline(pipeline)
+  compute.setBindGroup(0, group)
+  if (second) compute.setBindGroup(1, second)
+  compute.dispatchWorkgroups(ceilDiv(width, tileX), ceilDiv(height, tileY))
 }
 
 /** What a module dispatches into: a compute pass opened when the module asks for it. */
@@ -91,6 +110,20 @@ export class ComputeRun {
       this.openLabel = descriptor.label
     }
     return this.open
+  }
+
+  /** The step `descriptor` names, dispatched by `dispatchTiled` into its pass. */
+  tiled(
+    descriptor: GPUComputePassDescriptor,
+    pipeline: GPUComputePipeline,
+    group: GPUBindGroup,
+    width: number,
+    height: number,
+    tileX: number,
+    tileY = tileX,
+    second?: GPUBindGroup,
+  ) {
+    dispatchTiled(this.pass(descriptor), pipeline, group, width, height, tileX, tileY, second)
   }
 
   /** The encoder, for a command that is not a dispatch (a copy, a clear, a render pass): the open

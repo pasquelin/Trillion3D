@@ -8,7 +8,9 @@ import assert from 'node:assert/strict'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { worldSwitches } from './switches.ts'
-import { FRAMES, regrantedDevice, turns, until, worldOn } from './worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
+import { FRAMES, regrantedDevice, turns, worldOn } from './worldOpening.fixture.ts'
 
 /** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
  *  it then; the world disposed after. */
@@ -90,11 +92,7 @@ test('a switch decided at the open is taken until a session reads the settings, 
       return session
     },
   }))
-  const warned = t.mock.method(console, 'warn', () => {})
-  const said = () =>
-    warned.mock.calls
-      .map(({ arguments: [text] }) => String(text))
-      .filter((text) => text.includes('cutClipPlane'))
+  const said = warningsAbout(t, 'cutClipPlane')
   const { cut } = (world.switches as ReturnType<typeof worldSwitches>).families
   // Opening, before its read: the device is waited for (a scene resolving, a hidden page alike).
   held.lose()

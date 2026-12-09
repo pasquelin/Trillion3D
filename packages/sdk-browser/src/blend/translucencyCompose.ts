@@ -1,6 +1,5 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
-import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
 import {
@@ -8,6 +7,7 @@ import {
   preparedPipeline,
   stageSwapped,
 } from '../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget, loadedAttachment } from '../gpu/core/passTargets.ts'
 import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
@@ -43,7 +43,6 @@ import { putDepthTerms } from '../post/taa/view.ts'
 import { TAA_VIEW } from '../post/taa/bindingsWgsl.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
-import { loaded } from './drawColour.ts'
 import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /**
@@ -249,18 +248,16 @@ export function upsampleGroup(
 
 /** The composition's colour attachments, one array for one target and one for two, their views set
  *  each image: no image allocates one. */
-const composeColour = frameRecord([[loaded()], [loaded(), loaded()]])
+const composeColour = frameRecord([[loadedAttachment()], [loadedAttachment(), loadedAttachment()]])
 /** The compose pass's descriptor, held: its attachments are those of the views composed onto. */
 const COMPOSE: GPURenderPassDescriptor = frameRecord({
   label: TRANSLUCENCY_COMPOSE_PASS,
   colorAttachments: [],
 })
 /** The late composition's, over a cleared image of its own. */
-const lateTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] })
-const LATE: GPURenderPassDescriptor = frameRecord({
-  label: TRANSLUCENCY_COMPOSE_PASS,
-  colorAttachments: [lateTarget],
-})
+const { target: lateTarget, descriptor: LATE } = frameRecord(
+  clearedColourTarget(TRANSLUCENCY_COMPOSE_PASS),
+)
 
 /** Composes the layers `set` drew onto the first `count` views of `onto`, in place:
  *  `colour·modulation·transmittance + light`, and the image's alpha times both — in one dual-source

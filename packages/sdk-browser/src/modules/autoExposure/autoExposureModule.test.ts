@@ -20,7 +20,7 @@ import {
   servedFamily,
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
-import { preparationWaiting } from '../../frame/slots/slotArrival.fixture.ts'
+import { preparedOnArrival } from '../../frame/slots/slotArrival.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { EXPOSURE_AT } from '../../post/exposure/frame.ts'
 import { EXPOSURE_BYTES, METER_LABEL } from '../../post/exposure/meterLayout.ts'
@@ -132,9 +132,7 @@ test('the row wants the measure of a view that may meter it: none of a raw view,
 test('the preparation of a world whose exposure is measured waits for the code, and its first image measures', async (t) => {
   const world = exposureWorld(t, {}, true)
   const session = world.open()
-  const { preparing } = await preparationWaiting(session, 'autoExposure code')
-  world.served.open()
-  await preparing
+  await preparedOnArrival(session, world.served, 'autoExposure code')
   // The first image alone, read as it is encoded: a flush after it may draw the view again as it
   // settles (`settlePose`), each of those images measured too.
   session.backend.render(cameraAt(0, 5))

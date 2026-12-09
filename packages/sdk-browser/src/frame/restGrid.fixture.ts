@@ -159,6 +159,21 @@ async function prepared(engine: { prepare(): Promise<void> }, said: readonly Eng
 /** An open grid (`openGrid`). */
 export type Grid = Awaited<ReturnType<typeof openGrid>>
 
+/** The grid of `scene` opened with `options` (`openGrid`), `play` given it, its session disposed
+ *  after, whether `play` passed or threw. */
+export async function onGrid(
+  scene: GridScene,
+  options: GridOptions,
+  play: (grid: Grid) => Promise<void>,
+) {
+  const grid = await openGrid(scene, options)
+  try {
+    await play(grid)
+  } finally {
+    await grid.engine.dispose()
+  }
+}
+
 /** A page view added to `grid` (`world.addView`) looking through `eye`: over `rect` of the main
  *  canvas, or on a canvas of its own (64 × 64) with `canvas`; drawn at each tick unless `drawn` is
  *  false; its temporal antialiasing the default level unless `temporal` says otherwise. */

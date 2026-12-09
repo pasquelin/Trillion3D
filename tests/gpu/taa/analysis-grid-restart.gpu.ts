@@ -33,8 +33,10 @@ import { TEMPORAL_DEFAULTS } from '../../../packages/sdk-core/src/contracts/temp
 import type { EngineCamera } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { readTexture } from '../../kit/device/computeReadback.ts'
-import { dispatchOnce, filledTexture } from './analysisGridKit.ts'
+import { filledTexture, readTexture } from '../../kit/device/computeReadback.ts'
+import { dispatchOnce } from './analysisGridKit.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** The render grid, the history at twice it, and the texel disoccluded: not its quad's first. */
 const RENDER = 4,
@@ -54,10 +56,7 @@ const filled = (count: number, value: number) => new Uint32Array(count).fill(val
 /** The pass uniform of a still view with a history, at the lowest level (no anti-aliaser), the
  *  reprojection field where `field` asks it, the analysis on a grid of `step`. */
 function uniformOf(device: GPUDevice, step: AnalysisStep, field: boolean) {
-  const uniform = device.createBuffer({
-    size: TAA_VIEW_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'analysis grid view', TAA_VIEW_BYTES)
   const state = createTaaFrameState()
   state.hasHistory = true
   state.before = {
@@ -125,32 +124,25 @@ async function update(
   const scene = new Uint32Array(RENDER * RENDER * SCENE_TEXEL_WORDS)
   for (let i = 0; i < RENDER * RENDER; i++)
     scene.set([...halves(0x3400, 0x3800, 0x3a00, 0x3c00), words[i]], i * SCENE_TEXEL_WORDS)
-  const sceneColor = device.createBuffer({
-    size: scene.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(sceneColor, 0, scene)
+  const sceneColor = writtenStorage(device, 'scene colour', scene)
   const history = filledTexture(
     device,
     'rgba16float',
-    HISTORY,
-    HISTORY,
+    [HISTORY, HISTORY],
     bytes(filled(HISTORY * HISTORY * 2, 0).map((_, k) => (k % 2 ? 0x3c000000 : 0x30003c00))),
     8,
   )
   const validity = filledTexture(
     device,
     'rgba8unorm',
-    HISTORY,
-    HISTORY,
+    [HISTORY, HISTORY],
     bytes(filled(HISTORY * HISTORY, 0xffffffff)),
     4,
   )
   const past = filledTexture(
     device,
     'rgba16float',
-    HISTORY,
-    HISTORY,
+    [HISTORY, HISTORY],
     bytes(filled(HISTORY * HISTORY * 2, 0x3c003c00)),
     8,
   )
@@ -158,13 +150,12 @@ async function update(
   // resurrected one's.
   const kept = filled(grid * grid, 0x0000ffff)
   if (resurrect >= 0) kept[resurrect] |= REJECTION_BITS.resurrected << 24
-  const rejection = filledTexture(device, 'rgba8unorm', grid, grid, bytes(kept), 4)
+  const rejection = filledTexture(device, 'rgba8unorm', [grid, grid], bytes(kept), 4)
   const render = (value: number, format: GPUTextureFormat = 'r32uint') =>
     filledTexture(
       device,
       format,
-      RENDER,
-      RENDER,
+      [RENDER, RENDER],
       bytes(filled(RENDER * RENDER, value)),
       4,
     ).createView()
@@ -195,7 +186,7 @@ async function update(
     historyResurrected: past.createView(),
     validityResurrected: validity.createView(),
     jacobian: render(ZERO_JACOBIAN),
-    boundary: filledTexture(device, 'r32uint', RENDER, RENDER, bytes(boundaries), 4).createView(),
+    boundary: filledTexture(device, 'r32uint', [RENDER, RENDER], bytes(boundaries), 4).createView(),
     historyOut: colorOut.createView(),
     validityOut: validityOut.createView(),
   })

@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import {
   computeBufferEntry,
   computeStorageEntry,
@@ -271,12 +272,12 @@ export function tracedImage(view: FieldView, size: readonly [number, number]) {
   const { traced: held, device } = view
   if (held && held.width === size[0] && held.height === size[1]) return held.view
   if (held) retire(device, held.texture)
-  const texture = device.createTexture({
-    label: `${FIELD_SHADOW_LABEL} factors`,
-    size: [size[0], size[1]],
-    format: FACTORS_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = storageTexture(
+    device,
+    `${FIELD_SHADOW_LABEL} factors`,
+    [size[0], size[1]],
+    FACTORS_FORMAT,
+  )
   return (view.traced = { texture, view: texture.createView(), width: size[0], height: size[1] })
     .view
 }

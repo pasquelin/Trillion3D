@@ -19,6 +19,7 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
   lightPatternDisabledOf,
@@ -507,16 +508,9 @@ function drawSunFog(
 }
 
 /** The colour attachment of the pass that draws the texture and its descriptor, rewritten in place by each draw. */
-const attachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [1, 1, 1, 1],
-}
-const passDescriptor = frameRecord<GPURenderPassDescriptor>({
-  label: FOG_SUN_LIGHT_PATTERN_PASS,
-  colorAttachments: [attachment],
-})
+const { target: attachment, descriptor: passDescriptor } = frameRecord(
+  clearedColourTarget(FOG_SUN_LIGHT_PATTERN_PASS, [1, 1, 1, 1]),
+)
 
 /** What the volume reads the sun's light pattern by this image (`sunFogResources`), rewritten in place. */
 const resources = frameRecord({} as { view: GPUTextureView; block: GPUBuffer })

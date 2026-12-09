@@ -4,11 +4,10 @@ import type { TestContext } from 'node:test'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
 
 /** A few turns of the event loop: what does not wait for a capture settles meanwhile. */
-export async function turns() {
-  for (let k = 0; k < 20; k++) await new Promise((done) => setImmediate(done))
-}
+export const turns = () => loopTurns(20)
 
 /** Each settle of a flush written in `order` (`settled`), at its step after the pose's
  *  (`bootstrapState.ensure`, which only a flush's settle asks once the session is open). */

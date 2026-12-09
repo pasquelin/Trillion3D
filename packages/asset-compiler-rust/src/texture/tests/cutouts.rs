@@ -19,12 +19,7 @@ fn blending_in(dir: &Path, alphas: &[u8], more: Value, scene: Value) -> Value {
     for (key, value) in more.as_object().expect("fields") {
         material[key] = value.clone();
     }
-    let mut g = json!({
-        "images": [{"uri": "base.png"}],
-        "textures": [{"source": 0}],
-        "materials": [material],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-    });
+    let mut g = super::gate::scene_of(material, "base.png");
     for (key, value) in scene.as_object().expect("fields") {
         g[key] = value.clone();
     }

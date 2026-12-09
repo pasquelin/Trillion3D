@@ -4,7 +4,6 @@
 // suns' and local lights' masks are read back word for word. The test's masks against the taps': every word the same.
 // Against the swapped answers': the pixels whose window the test answered, without a tap — the suns' alone, the local
 // lights' pass taking no test (`projectionWgsl.ts`, `traceDeps`).
-import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import {
@@ -17,7 +16,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
-import { openedSession, settleBy } from '../world/proofWorld.ts'
+import { openedSession, proofWorld, settleBy, type WorldSettings } from '../world/proofWorld.ts'
 import { MASK_CHANNELS, maskWords } from '../shadows/shadowMasks.ts'
 
 // The runtime of each world, read for its masks.
@@ -135,18 +134,14 @@ async function masksOf(mode: EdgeProof) {
   device.createShaderModule = function (descriptor) {
     return made.call(this, { ...descriptor, code: edgeProofText(descriptor.code, mode) })
   }
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = `width:${WIDTH}px;height:${HEIGHT}px;display:block`
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    exposureMethod: 'manual',
-    exposureApplyPhysicalCamera: false,
-    freezeTemporalSequences: true,
-  } as Parameters<typeof createWorld>[1])
+  const { world, close } = proofWorld(
+    {
+      exposureMethod: 'manual',
+      exposureApplyPhysicalCamera: false,
+      freezeTemporalSequences: true,
+    } as WorldSettings,
+    [WIDTH, HEIGHT],
+  )
   try {
     await world.ready
     world.exposure = 1
@@ -186,8 +181,7 @@ async function masksOf(mode: EdgeProof) {
     }
     return masks
   } finally {
-    world.dispose()
-    canvas.remove()
+    close()
     device.createShaderModule = made
   }
 }

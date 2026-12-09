@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { shiningSunSlot } from '../../../../frame/backend/state/lights.ts'
@@ -101,12 +102,12 @@ function waterMaskOf(
   )
     return mask.view
   if (mask) retire(device, mask.texture)
-  const texture = device.createTexture({
-    label: `${LABEL} water mask`,
-    size: [size[0], size[1], layers],
-    format: 'r32float',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = storageTexture(
+    device,
+    `${LABEL} water mask`,
+    [size[0], size[1], layers],
+    'r32float',
+  )
   const view = arrayView(texture)
   held.waterMask = { device, texture, view }
   return view

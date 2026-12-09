@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { constructGpuResources } from '../../../gpu/core/deviceLedger.ts'
@@ -20,12 +21,12 @@ export function createProbeStorage(
       size: queueBytes,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     })
-    const table = device.createTexture({
-      label: 'Trillion3D bounce cell table v1',
-      size: extent,
-      format: BOUNCE_ATLAS_FORMAT,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const table = storageTexture(
+      device,
+      'Trillion3D bounce cell table v1',
+      extent,
+      BOUNCE_ATLAS_FORMAT,
+    )
     return { uniform, queue, table, view: arrayView(table) }
   })
 }

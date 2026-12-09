@@ -18,7 +18,7 @@ const page = 'an-open-world-of-every-cost'
 
 /** A path's scenario file: a still view of 4 frames, then 40 frames captured by a plan. */
 function scenarioFile(t: TestContext, plan: object | null = { windows: [5], every: 10 }) {
-  const dir = plantedTree(t, 'ghost-', {})
+  const dir = plantedTree(t, 'ghost-')
   const file = join(dir, 'walk.json')
   const walk = { name: 'walk', frames: 40, capture: true, ...(plan ? { shots: plan } : {}) }
   writeFileSync(

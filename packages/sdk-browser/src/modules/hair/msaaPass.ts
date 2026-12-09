@@ -2,6 +2,7 @@ import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
@@ -125,9 +126,7 @@ export const hairMsaaPass = (
   vis: GPUTextureView,
 ): HairMsaaTargets['msaaPass'] => ({
   label: `${HAIR_STRANDS_PASS_PREFIX}visibility draw`,
-  colorAttachments: [
-    { view: vis, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' },
-  ],
+  colorAttachments: [clearedView(vis)],
   depthStencilAttachment: {
     view: depth,
     depthClearValue: 0,

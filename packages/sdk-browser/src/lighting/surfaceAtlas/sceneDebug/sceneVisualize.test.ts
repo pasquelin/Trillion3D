@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { GOLDEN_ANGLE } from '../../../../../math/src/constants.ts'
+import { goldenSpiral } from '../../../../../math/src/vector/goldenSpiral.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { EYE_MARK_SHADER } from './eyeMarker.ts'
 import { sceneVisualizeWgsl } from './sceneVisualizeWgsl.ts'
@@ -52,10 +52,7 @@ test('the view reads a probe of the cache as every ray reads it: along the way t
     fieldRadiance: (_slot: number, towards: number[]) => (ways.push(towards), [1, 1, 1]),
     visSky: () => 0,
   })
-  for (let k = 0; k < 32; k++) {
-    const z = 1 - (2 * (k + 0.5)) / 32
-    const r = Math.sqrt(1 - z * z)
-    const d = [r * Math.cos(k * GOLDEN_ANGLE), r * Math.sin(k * GOLDEN_ANGLE), z]
+  for (const d of goldenSpiral(32)) {
     const seen = sceneProbe(0, [1, 0, 0], [0.3, 0.4, 0.2], d, 0).radiance
     assert.ok(
       seen.every((c) => Math.abs(c - 1) < 1e-12),

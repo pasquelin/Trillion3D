@@ -21,6 +21,9 @@ import type { DeferredPlaceholders } from '../../../packages/sdk-browser/src/lig
 import type { RigFace } from './rigRuntime.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { subtract } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 export const CENTIMETRES = 100
 /** The pages along the rig's clipmap: 56 voxels across the faces' box, widened by a third. */
@@ -183,27 +186,10 @@ export function rigField(
     words: Uint32Array<ArrayBuffer> | Float32Array<ArrayBuffer>,
     format: GPUTextureFormat,
     side: number,
-  ) => {
-    const texture = device.createTexture({
-      size: [side, side, side * count],
-      dimension: '3d',
-      format,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    })
-    device.queue.writeTexture({ texture }, words, { bytesPerRow: side * 4, rowsPerImage: side }, [
-      side,
-      side,
-      side * count,
-    ])
-    return texture
-  }
+  ) => filledTexture(device, format, [side, side, side * count], words, 4, { dimension: '3d' })
   const read = volume(table, 'r32uint', pages)
   const mips = volume(mip, 'r32float', mipSide)
-  const pagesBuffer = device.createBuffer({
-    size: atlas.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(pagesBuffer, 0, atlas)
+  const pagesBuffer = writtenStorage(device, 'page atlas', atlas)
   // The page atlas is the buffer here (the coverage atlas past its pages), its texture and sampler stand-ins of one texel.
   const atlasTexture = device.createTexture({
     size: [1, 1, 1],
@@ -213,10 +199,7 @@ export function rigField(
   })
   const atlasSampler = device.createSampler()
   const block = gdfViewWords(view)
-  const viewBuffer = device.createBuffer({
-    size: block.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const viewBuffer = uniformBuffer(device, 'rig field view', block.byteLength)
   device.queue.writeBuffer(viewBuffer, 0, block)
   return {
     clipmap: { centre, extent, pages: PAGES },

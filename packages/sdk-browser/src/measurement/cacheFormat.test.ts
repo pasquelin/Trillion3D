@@ -8,19 +8,10 @@ import {
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { manifest } from '../../../../tests/fixtures/manifest/manifestBinary.ts'
 import { pagedManifest } from '../../../../tests/fixtures/manifest/pagedManifest.ts'
+import { pageLocation } from '../../../../tests/kit/pageLocation.ts'
 
 /** A page location for the test's lifetime, the previous one given back after. */
-function stubLocation(t: TestContext) {
-  const prior = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { href: 'http://localhost/' },
-  })
-  t.after(() => {
-    if (prior) Object.defineProperty(globalThis, 'location', prior)
-    else Reflect.deleteProperty(globalThis, 'location')
-  })
-}
+const stubLocation = (t: TestContext) => t.after(pageLocation({ href: 'http://localhost/' }))
 
 /** The file at `url` of a cache of no primitive at `version`: its pointer, root or one of its pages. */
 function cacheResponse(url: string, version: number) {

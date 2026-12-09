@@ -6,11 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import type { ReferenceDiff } from '../../../bench/runner/references/imageDiff.ts'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 interface AppendResult extends PageProofResult {
   before?: string
@@ -87,8 +83,7 @@ export function appendCases(
   const page = resolve(import.meta.dirname, file)
   for (const [name, method] of cases)
     test(title(name), async () => {
-      const result = (await runPageProof(page, global, method)) as AppendResult
-      assertSoundProof(result)
+      const result = (await soundPageProof(page, global, method)) as AppendResult
       if (moved) assert.notEqual(result.after, result.before, moved)
       assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
       assertApart(result.apart)

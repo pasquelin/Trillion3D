@@ -11,7 +11,7 @@ import { gpuHarness } from './contractLighting.fixture.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { indirectLayoutEntries } from './layoutEntries.ts'
 import { SCREEN_CLOSURES_GATHERED } from '../bounce/screen/viewProbeLayout.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslNames.fixture.ts'
+import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 import { TILE_CLASS } from './tileClass.ts'
 
 const PASSES = ['sun', 'local', 'indirect'] as const
@@ -102,9 +102,7 @@ test('the bounce pass of several closures reads the view probes’ history of th
   assert.doesNotMatch(one, /screenClosure|screenIndirectClosures|screenNearBounceClosures/)
   assert.equal(one, litPassShaders(true, { lobeless: true }).indirect)
   const text = litPassShaders(true, { lobeless: true, closures: true }).indirect
-  assert.deepEqual(unresolvedNames(text), [])
-  assert.deepEqual(reservedNames(text), [])
-  assert.equal(unbalanced(text), '')
+  valid(text)
   // The pass sets the closure on entering it, before the reads that follow.
   assert.match(text, /let coverage=closureWeightAt\(coord,closure\);\n {2}screenClosure=closure;/)
   assert.match(

@@ -13,7 +13,7 @@ const ROOT = repositoryRoot(import.meta.url)
 /** The crate folder of an installed package, removed after the test `t`: it carries no
  *  `Cargo.toml`. */
 const installed = (t: TestContext) =>
-  join(plantedTree(t, 'trillion3d-installed-', {}), 'packages/asset-compiler-rust')
+  join(plantedTree(t, 'trillion3d-installed-'), 'packages/asset-compiler-rust')
 
 // Behaviour: the crate is looked for from the repository root, so this module and its build under
 // `dist/` find the same crate; a path that climbs only to `packages/` sends the build to `dist/`,

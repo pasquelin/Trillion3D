@@ -3,7 +3,7 @@
 // it. The stage draws its vectors with the program it drew with until the flat one lands, which
 // then replaces it; where no program landed yet, it measures none (`velocityPass`).
 import test from 'node:test'
-import { pipelinesSetIn } from './device.fixture.ts'
+import { pipelinesSetIn } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import assert from 'node:assert/strict'
 import {
   noteFirstImage,

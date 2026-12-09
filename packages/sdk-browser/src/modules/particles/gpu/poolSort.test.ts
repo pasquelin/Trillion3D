@@ -7,7 +7,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  entryPointSet,
+  lastWrittenTo,
+  passCommands,
+  writtenBytes,
+} from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
@@ -23,12 +28,8 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 
 const target = {} as GPUTextureView
 /** A camera at (1, 2, 3) looking down −x: its world matrix's third column is +x. */
@@ -63,15 +64,9 @@ const listsBound = (gpu: ReturnType<typeof fakeDevice>) =>
 
 /** The entry points set and the dispatches of `gpu`'s last compute pass. */
 const lastPass = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.computePasses
-    .at(-1)!
-    .commands.flatMap(([name, [x]]) =>
-      name === 'setPipeline'
-        ? [(x as { entryPoint: string }).entryPoint]
-        : name === 'dispatchWorkgroupsIndirect'
-          ? ['window']
-          : [],
-    )
+  passCommands([gpu.computePasses.at(-1)!], (name, args) =>
+    name === 'dispatchWorkgroupsIndirect' ? ['window'] : entryPointSet(name, args),
+  )
 
 test('a sorted pool is sorted after the steps and drawn from its list; a plain one as before', async () => {
   const gpu = fakeDevice(),
@@ -216,14 +211,11 @@ test("a sorted pool met after the session's first image holds no frame: its sort
   const gate = tellingGate()
   const seen = { ...SEEN, gate }
   assert.equal(frame(gpu, step, sorted, seen).draws, 0, 'compiling: the pool waits')
-  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
   assert.deepEqual(gate.told, [], 'nothing landed yet')
-  const read = swapsSettled(gpu.device)
-  assert.ok(read, "a page's read waits for it")
-  await gpu.land()
-  await read
-  assert.ok(gate.told.length > 0, 'its landing draws the view again')
-  assert.ok(gate.told.every((cause) => cause === CAUSE.programLanded))
+  await swappedAfterFirstImage(gpu.device, gate.told, async (read) => {
+    await gpu.land()
+    await read
+  })
   let draws = 0
   for (let i = 0; i < 4 && !draws; i++, await gpu.land())
     draws = frame(gpu, step, sorted, seen).draws

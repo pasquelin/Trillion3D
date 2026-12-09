@@ -15,7 +15,7 @@ import { readAcrossReopens, worldPartsOf } from './session.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { capture } from '../../api/capture/index.ts'
 import { diagnostic } from '../../diagnostic/world/index.ts'
-import { until } from './worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
 
 /** A world on a box, drawn. */
 async function boxWorld(t: TestContext) {

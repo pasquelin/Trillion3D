@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { encodeErrorMips, encodeNormalSpace } from './imageStages.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
+import { idleEncoder } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 test('the error chain’s mips and the normals’ turn create nothing once their groups are made', () => {
   let groups = 0
@@ -15,8 +16,7 @@ test('the error chain’s mips and the normals’ turn create nothing once their
     createBindGroup: () => (groups++, {}),
     queue: { writeBuffer() {} },
   } as unknown as GPUDevice
-  const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }
-  const encoder = { beginComputePass: () => pass } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   // A pipeline made once, as the tracer's own is: a getter that made one at each call was the test's bytes.
   const pipeline = {}
   const ready = { get: () => pipeline }

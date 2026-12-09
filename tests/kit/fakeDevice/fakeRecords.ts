@@ -1,6 +1,7 @@
 /** What `fakeDevice()` records and the options it takes, apart so the device stays readable. */
 import type { PackedDag } from '../../../packages/sdk-browser/src/geometry/dag/types.ts'
 import { bytesOf } from './globals.ts'
+import type { PassCommands } from './fakeRenderPass.ts'
 
 export type Numbers =
   Float32Array | Float64Array | Int32Array | Uint32Array | Uint16Array | Uint8Array
@@ -78,6 +79,17 @@ export type FakeDispatch = {
 /** The entry points of `dispatches`, in order. */
 export const dispatchedEntries = (dispatches: readonly FakeDispatch[]) =>
   dispatches.map(({ entryPoint }) => entryPoint)
+/** What `pick` reads of each command `passes` took, in order: a pass's commands, then the next's. */
+export const passCommands = <T>(
+  passes: readonly { commands: PassCommands }[],
+  pick: (name: string, args: unknown[]) => readonly T[],
+): T[] => passes.flatMap(({ commands }) => commands.flatMap(([name, args]) => pick(name, args)))
+/** The entry point a command sets, its `setPipeline`'s; none for any other command. */
+export const entryPointSet = (name: string, [pipeline]: unknown[]) =>
+  name === 'setPipeline' ? [(pipeline as { entryPoint: string }).entryPoint] : []
+/** The entry points `passes` set, in order. */
+export const entryPointsSet = (passes: readonly { commands: PassCommands }[]) =>
+  passCommands(passes, entryPointSet)
 /** What a resource carries that `madeAlive` reads: the label it was made with. */
 type Labelled = { label?: string }
 /** The resources a test asks after (`madeAlive`): by a label they equal, a pattern their label
@@ -163,14 +175,29 @@ export const writtenBytes = (write: FakeWrite) => {
   return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
 }
 
+/** Applies `write` to `bytes`, its buffer's own copy. */
+function replayWrite(bytes: ArrayBuffer, write: FakeWrite) {
+  const data = written(write)
+  new Uint8Array(bytes, write.offset, data.byteLength).set(
+    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+  )
+}
+
 /** Applies the writes to `bytes`, the buffer's own copy, in order, then forgets them. */
 export function replayWrites(bytes: ArrayBuffer, writes: FakeWrite[]) {
-  for (const write of writes.splice(0)) {
-    const data = written(write)
-    new Uint8Array(bytes, write.offset, data.byteLength).set(
-      new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-    )
+  for (const write of writes.splice(0)) replayWrite(bytes, write)
+}
+
+/** Applies the writes, in order, each to `copies`' copy of its buffer — the GPU's, zero when its
+ *  first write comes —, then forgets them: the writes applied. */
+export function replayIntoCopies(copies: Map<GPUBuffer, ArrayBuffer>, writes: FakeWrite[]) {
+  const sent = writes.splice(0)
+  for (const write of sent) {
+    let copy = copies.get(write.buffer)
+    if (!copy) copies.set(write.buffer, (copy = new ArrayBuffer(write.buffer.size)))
+    replayWrite(copy, write)
   }
+  return sent
 }
 
 /** `data` as the numbers a queue's write counts in: a typed array's own elements, the bytes of

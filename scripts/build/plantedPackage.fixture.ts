@@ -13,12 +13,12 @@ export function writeTree(root: string, files: Record<string, string | Uint8Arra
   }
 }
 
-/** A new folder named from `prefix` holding `files` (path under the folder: content), removed after
- *  the test `t`: its real path. */
+/** A new folder named from `prefix` holding `files` (path under the folder: content; none by
+ *  default), removed after the test `t`: its real path. */
 export function plantedTree(
   t: Pick<TestContext, 'after'>,
   prefix: string,
-  files: Record<string, string | Uint8Array>,
+  files: Record<string, string | Uint8Array> = {},
 ) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
   t.after(() => rmSync(root, { recursive: true, force: true }))

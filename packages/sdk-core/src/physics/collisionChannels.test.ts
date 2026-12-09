@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../contracts/cache.ts'
+import { refusedAs } from '../../../../tests/kit/assert/refused.ts'
 import {
   channelIndex,
   channelsMeet,
@@ -10,15 +10,6 @@ import {
   filterKey,
   resolveCollision,
 } from './collisionChannels.ts'
-
-/** The check of an engine error of `code`, its message matching `message`, its details `details`. */
-const refusedAs = (code: string, message: RegExp, details: object) => (error: unknown) => {
-  assert.ok(error instanceof EngineError)
-  assert.equal(error.code, code)
-  assert.match(error.message, message)
-  assert.deepEqual(error.details, details)
-  return true
-}
 
 test('there are 64 channels: the engine eight, six reserved, fifty the game names', () => {
   assert.equal(COLLISION_CHANNELS.length, 64)

@@ -1,13 +1,14 @@
-import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
   fullscreenDescriptor,
   listSwapped,
+  preparedFullscreen,
   preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../gpu/core/passTargets.ts'
 import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { HOLDOUT_APPLY_PASS, HOLDOUT_START_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
@@ -37,10 +38,12 @@ const passes = oncePerDevice((device: GPUDevice) => {
     label: string,
     targets: GPUColorTargetState[],
   ) => preparedPipeline(device, fullscreenDescriptor(device, module, layout, entry, targets, label))
-  const start = made(
-    device.createShaderModule({ label: HOLDOUT_START_PASS, code: HOLDOUT_START_WGSL }),
-    'holdoutStart',
+  const start = preparedFullscreen(
+    device,
     HOLDOUT_START_PASS,
+    HOLDOUT_START_WGSL,
+    layout,
+    'holdoutStart',
     [{ format: HOLDOUT_FORMAT }],
   )
   const { apply, applyCovered } = applies(
@@ -60,7 +63,7 @@ export function askHoldoutPasses(device: GPUDevice) {
 export const holdoutPassesReady = (device: GPUDevice, gate: LandingGate) =>
   listSwapped(device, passes(device).chain, gate)
 
-const copyTarget = frameRecord(heldColour({ loadOp: 'clear', storeOp: 'store' }))
+const copyTarget = frameRecord(clearedAttachment())
 /** The full-screen passes' descriptor, held: its label, target and load are those of the pass. */
 const COPY: GPURenderPassDescriptor = { colorAttachments: [copyTarget] }
 

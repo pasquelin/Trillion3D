@@ -23,7 +23,7 @@ async function fakeCompiler(root: string, body: string): Promise<string> {
 /** `prepare` of a slice by the stand-in running `body`, refused with an error naming `code`, in a
  *  folder of its own removed after the test `t`. */
 async function preparedRefusing(t: TestContext, body: string, code: string) {
-  const root = plantedTree(t, 'trillion3d-refused-', {})
+  const root = plantedTree(t, 'trillion3d-refused-')
   const executable = await fakeCompiler(root, body)
   await assert.rejects(
     prepare(join(root, 'in'), join(root, 'out'), 'slice', 1, {
@@ -48,7 +48,7 @@ process.stderr.write(JSON.stringify({event:'complete',job:'job'})+'\\n');
 process.stdout.write(JSON.stringify({status:'ready',key:'k1',scope,url:'k1/clusters.json',pointer:path.join(output,'native',scope,'manifest.json'),cache:output})+'\\n');
 `
 test('prepare relays events, reads the pointer from stdout and the manifest from disk', async (t) => {
-  const root = plantedTree(t, 'trillion3d-prepare-', {})
+  const root = plantedTree(t, 'trillion3d-prepare-')
   const executable = await fakeCompiler(root, readyCompiler)
   await writeCache(join(root, 'out'))
   const events: string[] = []
@@ -109,7 +109,7 @@ const listed: CompiledNodeList = {
 // tree the compiler printed — each node's mesh, materials, `extras` and settings, or the refusal of
 // its settings —; a refusal of the list rejects with its code.
 test('listNodes asks the compiler for the tree and hands it back, its scratch cache removed', async (t) => {
-  const root = plantedTree(t, 'trillion3d-list-', {})
+  const root = plantedTree(t, 'trillion3d-list-')
   const listing = `
 const [flag,input,cache]=process.argv.slice(2);
 const fs=require('node:fs');
@@ -134,7 +134,7 @@ process.stdout.write(${JSON.stringify(JSON.stringify(listed))}+'\\n');
   )
 })
 test('compilation job progress always has a phase, including compiler lifecycle events', async (t) => {
-  const root = plantedTree(t, 'trillion3d-job-progress-', {})
+  const root = plantedTree(t, 'trillion3d-job-progress-')
   const executable = await fakeCompiler(root, readyCompiler)
   await writeCache(join(root, 'out'))
   const phases: string[] = []
@@ -161,7 +161,7 @@ test('prepare rejects a compiler line that never ends', (t) =>
     'COMPILER_LINE_LIMIT',
   ))
 test('prepare writes a cancel line on stdin when the signal aborts, then kills after the grace period', async (t) => {
-  const root = plantedTree(t, 'trillion3d-cancel-', {})
+  const root = plantedTree(t, 'trillion3d-cancel-')
   const seen = join(root, 'stdin.txt')
   const executable = await fakeCompiler(
     root,
@@ -180,7 +180,7 @@ test('prepare writes a cancel line on stdin when the signal aborts, then kills a
   assert.equal((await readFile(seen, 'utf8')).trim(), '{"cancel":"*"}')
 })
 test('prepareMany hands the compiler one batch file and returns its summary', async (t) => {
-  const root = plantedTree(t, 'trillion3d-batch-', {})
+  const root = plantedTree(t, 'trillion3d-batch-')
   const executable = await fakeCompiler(
     root,
     `

@@ -16,7 +16,8 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { bakedLightVolumeLayoutEntries } from '../bakedLightVolume/textures.ts'
 import type { BakedLightVolumeGpu } from '../../modules/bakedLight/engine.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
-import { clearedColourTarget, startedFullscreenPipeline } from './fullscreen.ts'
+import { startedFullscreenPipeline } from './fullscreen.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 import { createPassGroup } from './passGroup.ts'
 import {
   VOLUMETRIC_LIGHT_ENTRY,

@@ -8,12 +8,8 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import type { SettledImage } from './frameRun.ts'
@@ -40,25 +36,19 @@ test("the path tracer's denoiser compiling holds no frame: the samples shown und
   const plan = planOf(device, gate, image)
   assert.equal(plan.denoiser, undefined, 'compiling: the sample planned undenoised')
   assert.equal(plan.planned.pathTracingDenoiseKind, false)
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  planOf(device, gate, image)
-  assert.equal(
-    pipelinesCompiling(device),
-    false,
-    'asked again by the next image: still no frame held',
-  )
-  const { all } = denoisePipelinesOf(device)
-  for (let tries = 0; tries < 5 && !all.every((stage) => stage.ready); tries++) await land()
-  await land()
-  assert.ok(
-    all.every((stage) => stage.ready),
-    'the denoiser landed',
-  )
-  assert.ok(told.length > 0, 'its landing draws the view again')
-  assert.ok(
-    told.every((cause) => cause === CAUSE.programLanded),
-    'told as programs landed',
-  )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  await swappedAfterFirstImage(device, told, async () => {
+    planOf(device, gate, image)
+    assert.equal(
+      pipelinesCompiling(device),
+      false,
+      'asked again by the next image: still no frame held',
+    )
+    const { all } = denoisePipelinesOf(device)
+    for (let tries = 0; tries < 5 && !all.every((stage) => stage.ready); tries++) await land()
+    await land()
+    assert.ok(
+      all.every((stage) => stage.ready),
+      'the denoiser landed',
+    )
+  })
 })
