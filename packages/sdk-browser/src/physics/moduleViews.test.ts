@@ -6,8 +6,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_PHYSICS_BUDGET } from '../../../sdk-core/src/physics/options.ts'
-import { leastHeapGrowth } from '../../../sdk-core/src/runtime/collect.fixture.ts'
+import { allocatedBy, gcOf } from '../../../sdk-core/src/runtime/collect.fixture.ts'
 import { startJolt } from './joltModule.ts'
+
+const gc = gcOf()
 
 /** Where the fake module keeps the ragdolls' words, the vehicles', the soft bodies' and the
  *  character's state, and the words each of the first three holds. */
@@ -37,10 +39,17 @@ function fixed() {
   return { jolt, memory, words }
 }
 
-/** The bytes `read` makes a call: the least growth of twenty windows of 200 calls, each after
- *  1000 more calls and a collection (`leastHeapGrowth`) — a call that makes nothing fills no young
- *  space, and no collection cuts a window of one that makes a view. */
-const bytesPerRead = (read: () => unknown) => leastHeapGrowth(read, 200, 1_000, 20) / 200
+/** The bytes `read` makes a call, warmed first: the least of twenty windows of 200 calls, each
+ *  after a collection, each counting every byte made, a collection in it or not (`allocatedBy`). */
+function bytesPerRead(read: () => unknown) {
+  for (let i = 0; i < 20_000; i++) read()
+  let least = Infinity
+  for (let w = 0; w < 20; w++) {
+    gc()
+    least = Math.min(least, allocatedBy(read, 200) / 200)
+  }
+  return least
+}
 
 test('the records a step leaves, read after every step, make no view of the module memory', () => {
   const { jolt } = fixed()
