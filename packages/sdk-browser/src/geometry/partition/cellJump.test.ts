@@ -7,11 +7,10 @@ import { noBudget, opened, settled } from './cells.fixture.ts'
 import { gridWorld } from './cellReads.fixture.ts'
 import { createSourceVelocity } from './sourceVelocity.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The queue's transfers. */
 const K = 6
-/** A turn of the event loop: what a read takes, and every promise it settles. */
-const turn = () => new Promise(setImmediate)
 
 test('a step past 100 m is a jump, told for that step alone; a first sight, a walk or a clock that stood is none', () => {
   const velocity = createSourceVelocity()
@@ -35,7 +34,7 @@ async function filesAsked(t: TestContext, times?: readonly [number, number]) {
   const streaming = resolveWorldStreaming({ worldStreamingMaxLoadingCells: 1 })
   const port = (at?: number) => ({ ...world.port, streaming, time: at })
   await settled(world.cells, [1e9, 0, 0], port(times?.[0]), noBudget)
-  while (world.streamer.stats().loading + world.streamer.stats().queued > 0) await turn()
+  while (world.streamer.stats().loading + world.streamer.stats().queued > 0) await turns(1)
   await settled(world.cells, [0, 0, 0], port(times?.[1]), noBudget)
   return world.asked.filter((url) => /\/c\d+\.json$/.test(url)).length
 }
