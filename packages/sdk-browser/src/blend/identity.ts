@@ -6,6 +6,7 @@ import {
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { liveResources } from '../gpu/bind/liveEntries.ts'
+import { liveGraphFrame } from '../gpu/bind/shadeBindings.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 import type { ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
@@ -93,7 +94,7 @@ export function blendEntries(rt: WebgpuPagesRuntime) {
       cloudShade: () => rt.blendState.lighting?.cloudShade,
       cloudFog: () => rt.blendState.lighting?.cloudFog,
       material: () => rt.vis.materialTable.view,
-      frame: () => rt.gpu.device && rt.vis.graphFrame.bufferOn(rt.gpu.device),
+      frame: liveGraphFrame(rt),
     }),
     true,
     // The object shadow read's bindings, in the layouts of the programs in place when they read it on a device that grants it.
