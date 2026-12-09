@@ -7,7 +7,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { compiled as volumeGraph } from '../../gpu/core/engineShaders.densityVolumes.fixture.ts'
-import { composeOf, programOf, type SceneState, type State } from './liveShadingState.ts'
+import {
+  composeOf,
+  landedInto,
+  programOf,
+  type SceneState,
+  type State,
+} from './liveShadingState.ts'
+import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { pipelinesSettled, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
@@ -103,4 +110,29 @@ test('a pipeline refused for good is said once as the volumes’ and by the ledg
   assert.ok(world.failures.every((code) => code === 'density-volume-program-failed'))
   assert.equal(world.images(), 0, 'no image drawn for them')
   assert.deepEqual([world.program.cache, world.compose.pipeline], [undefined, undefined])
+})
+
+test('a refusal that may pass heard once the scene was dropped asks no further compile', async () => {
+  let asks = 0
+  let refuse!: (error: unknown) => void
+  // A stage refused in a way that may pass: never `unavailable`, each `prepare` an ask.
+  const stage = {
+    unavailable: false,
+    prepare: () => {
+      asks++
+      return new Promise<void>((_, reject) => (refuse = reject))
+    },
+    get: () => undefined,
+  } as unknown as PreparedPipeline<object>
+  const failures: string[] = []
+  const rt = {
+    diag: { diagnosticFailure: (code: string) => void failures.push(code) },
+  } as unknown as WebgpuPagesRuntime
+  const scene = { closed: false }
+  landedInto(rt, scene, stage, () => assert.fail('written for a dropped scene'))
+  scene.closed = true
+  refuse(new DOMException('memory short'))
+  await turns(1)
+  assert.equal(asks, 1, 'no retry kept for the dropped scene')
+  assert.deepEqual(failures, ['density-volume-program-failed'], 'the refusal still said')
 })

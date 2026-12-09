@@ -461,7 +461,7 @@ const kernelsOf = (variant: DensityVolumeVariant): readonly (readonly [PipelineS
  * A volume pipeline `stage`, compiled off the frame by the engine's one way (`PreparedPipeline.prepare`: the compile ledger, its
  * refusals said and those that may pass tried again), no frame waiting for it: handed to `into` once it lands — on the retry that
  * lands a refusal that may pass too — and the image drawn again, a held one included; none handed once `scene`, the part that holds
- * it, was dropped (a stop, a device replaced): written nowhere, it draws nothing. Its first refusal is said as the volumes'
+ * it, was dropped (a stop, a device replaced): written nowhere, it draws nothing, and a refusal heard then is tried no more. Its first refusal is said as the volumes'
  * (`density-volume-program-failed`); a retry refused again is the same refusal.
  */
 export function landedInto<P>(
@@ -479,8 +479,8 @@ export function landedInto<P>(
       },
       (error: unknown) => {
         if (!told) rt.diag.diagnosticFailure('density-volume-program-failed', error)
-        // Within the wait of a refusal that may pass, `prepare` holds the retry the stage scheduled.
-        if (!stage.unavailable) attempt(true)
+        // Within the wait of a refusal that may pass, `prepare` holds the retry the stage scheduled; none for a dropped scene.
+        if (!stage.unavailable && !scene?.closed) attempt(true)
       },
     )
   attempt(false)
