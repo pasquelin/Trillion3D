@@ -13,6 +13,7 @@ import assert from 'node:assert/strict'
 import {
   draw,
   drawnNeverLoading,
+  drawsOnRefused,
   readWaitsForCode,
   refusedRound,
   servedFamily,
@@ -79,13 +80,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
       session.backend.render(cameraAt(0.05, 5))
       gate.drawn = true
     })
-    await draw(session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(scatterings(session), 0)
-    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () => assert.equal(scatterings(session), 0))
   } finally {
     before()
     session.close()

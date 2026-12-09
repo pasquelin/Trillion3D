@@ -15,6 +15,7 @@ import {
   draw,
   drawnNeverLoading,
   drawnUntil as imagesUntil,
+  drawsOnRefused,
   litSession,
   preparationWaiting,
   readWaitsForCode,
@@ -130,13 +131,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
   const before = stillClock(1000)
   try {
     const drawn = await refusedRound(session, served, () => session.backend.setDiagnostic(VIEW))
-    await draw(session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(session.views(), 0)
-    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+    await drawsOnRefused(session, served, CODE, drawn, () => assert.equal(session.views(), 0))
   } finally {
     before()
     session.close()
