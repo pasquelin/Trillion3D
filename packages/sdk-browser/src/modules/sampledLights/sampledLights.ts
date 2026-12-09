@@ -16,6 +16,7 @@ import {
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
 import { moduleStageOver, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
@@ -298,13 +299,6 @@ const historySet = (device: GPUDevice, size: readonly [number, number], at: numb
     },
   }
 }
-
-const storageBuffer = (device: GPUDevice, label: string, bytes: number, extra = 0) =>
-  device.createBuffer({
-    label,
-    size: Math.max(16, bytes),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extra,
-  })
 
 /** The resources of one size of image: the tiles' bits, the lists by mode of the view's tiles and of the downsampled view's, the samples. */
 function makeResources(device: GPUDevice, g: SampledGeometry, lights: number) {
