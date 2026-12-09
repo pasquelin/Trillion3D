@@ -14,7 +14,7 @@ export const landUntil = (land: () => Promise<unknown>, done: () => unknown, tri
 
 /** A program still compiling asked again by the next image: drawn without it again (`drawn` what
  *  that image's ask gave, `without` what an image without it gives), and still no frame waits. */
-export function askedAgain(device: GPUDevice, drawn: unknown, without: unknown = false) {
+export function askedAgain(device: GPUDevice, drawn: unknown, without: unknown) {
   assert.equal(drawn, without, 'asked again by the next image: drawn without it')
   assert.equal(
     pipelinesCompiling(device),

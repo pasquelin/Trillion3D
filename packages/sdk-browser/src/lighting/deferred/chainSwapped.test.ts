@@ -24,7 +24,7 @@ test("a chain swapped in after the session's first image holds no frame: a page'
   )
   assert.ok(first.pending && second.pending, 'every program started, whatever the first answers')
   const landed = async () => {
-    askedAgain(device, listSwapped(device, [first, second], gate))
+    askedAgain(device, listSwapped(device, [first, second], gate), false)
     await landUntil(land, () => first.ready && second.ready)
     await land()
     assert.ok(first.ready && second.ready, 'landed')
