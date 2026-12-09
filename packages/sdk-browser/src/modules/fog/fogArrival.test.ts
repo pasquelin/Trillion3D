@@ -9,6 +9,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnAskingNone,
+  drawsOnRefused,
   litSession,
   preparationWaiting,
   readWaitsForCode,
@@ -78,13 +80,9 @@ test('a code refused keeps the session drawing without the fog’s passes, the r
     const made = (fog = fogSession(false))
     before = stillClock(1000)
     const drawn = await refusedRound(made.session, served, made.add)
-    await draw(made.session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(made.session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(made.published(), undefined)
-    assert.ok(made.session.drawnImages() > drawn, 'the session draws on after the refusal')
+    await drawsOnRefused(made.session, served, CODE, drawn, () =>
+      assert.equal(made.published(), undefined),
+    )
   } finally {
     before?.()
     fog?.session.close()
@@ -100,15 +98,12 @@ test('a session whose scene holds no fog never loads the fog’s code', async ()
     for (const make of [() => litSession(), () => fogSession(false).session]) {
       const session = make()
       try {
-        await session.backend.prepare()
-        await draw(session.backend, 3)
+        await drawnAskingNone(served, session)
         assert.equal(session.rt.gpu.fogSphere, undefined)
       } finally {
         session.close()
       }
     }
-    assert.equal(served.tries(), 0, 'the family never loaded')
-    assert.equal(served.demand.arrived, false)
   } finally {
     served.restore()
   }

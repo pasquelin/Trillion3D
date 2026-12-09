@@ -270,6 +270,27 @@ export async function refusedRound(
   return session.drawnImages()
 }
 
+/** After its round refused (`refusedRound`, which returned `drawn`), the session drawing on:
+ *  `images` more drawn (`draw`), no round asked while the family's pause runs, the refusal told
+ *  once for its round, no frame waiting for the round `code`, `absent` asserting nothing of the row
+ *  drawn, and more images composed than `drawn`. */
+export async function drawsOnRefused(
+  session: SlotSession,
+  served: ReturnType<typeof servedFamily>,
+  code: string,
+  drawn: number,
+  absent: () => void,
+  images = 3,
+) {
+  await draw(session.backend, images)
+  assert.equal(served.demand.arrived, false)
+  assert.equal(served.tries(), 1, 'no round asked while its pause runs')
+  assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
+  assert.equal(session.waitedFor().includes(code), false, 'no frame waits')
+  absent()
+  assert.ok(session.drawnImages() > drawn, 'the session draws on after the refusal')
+}
+
 /** A view that came to want the row after the preparation, its family behind the gate: `images`
  *  images rendered and never flushed — a page's read waits for the code a view wants, a flush would
  *  not return —, `absent` asserting after each that nothing of the row is drawn, and no frame
