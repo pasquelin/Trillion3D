@@ -59,7 +59,9 @@ function blobsAt(repository: string, commit: string, paths: readonly string[]) {
   let at = 0
   for (let n = 0; n < paths.length; n++) {
     const end = out.indexOf(10, at)
-    const [, type, size] = out.toString('utf8', at, end).split(' ')
+    // `<object> <type> <size>` for an object, `<name asked> missing` (or `ambiguous`) else: the
+    // name asked is the path, which may hold spaces, so only the object's form is read.
+    const [, type, size] = /^[0-9a-f]+ (\w+) (\d+)$/.exec(out.toString('utf8', at, end)) ?? []
     at = end + 1
     if (size === undefined) {
       blobs.push(null)
