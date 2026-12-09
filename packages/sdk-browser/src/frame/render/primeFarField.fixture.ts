@@ -7,7 +7,8 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { sameRange, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
+import { sameOptionalValues } from '../../../../math/src/matrix/optionalValues.ts'
 import { rootSource as engineSource } from '../../placement/hidden.ts'
 import {
   createPlacementRows,
@@ -35,8 +36,6 @@ const oracleSource = <T extends { drawSource?: { node?: Object3D } }>(
 const oracleReads = new WeakMap<object, FarField>()
 const rowFarField = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.farField?.[placement.index] === 1
-const sameBits = (a: Uint32Array | undefined, b: Uint32Array | undefined) =>
-  a === b || (!!a && !!b && sameValues(a, b))
 
 /** The oracle: every root read through `oracleSource` and its row at every read, whatever moved,
  *  new words each time; the record it read before where the set is the same. */
@@ -54,7 +53,9 @@ export function oracle(rt: WebgpuPagesRuntime): FarField {
   }
   const before = oracleReads.get(rt)
   const same =
-    before && before.count === count && sameBits(before.bits, count > 0 ? bits : undefined)
+    before &&
+    before.count === count &&
+    sameOptionalValues(before.bits, count > 0 ? bits : undefined)
   const held: FarField = same ? before : { bits: count > 0 ? bits : undefined, count }
   oracleReads.set(rt, held)
   return held
