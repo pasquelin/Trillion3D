@@ -89,8 +89,7 @@ export function publishAndVerify(
   assertSoundProof(result)
 }
 
-/** Runs `method` of a lobes page (`soundPageProof`), checks the run sound, and returns the page's
- *  readings by case. */
+/** Runs `method` of a lobes page (`soundPageProof`) and returns its readings by case. */
 export async function lobeReadings(page: string, name: string, method: string) {
   const result = await soundPageProof(page, name, method)
   return (result as PageProofResult & { readings: Record<string, LobeReading> }).readings
