@@ -19,7 +19,12 @@ import { FOG_PASS_SLOT } from './engine.ts'
 import { createFogGate } from './world/engine.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { drawnUntil as drawUntil, fogSession } from './fogSession.fixture.ts'
-import { openedAfterStop, openedRunning, slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  slotWorld,
+} from '../../session/world/slotWorld.fixture.ts'
 import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A height fog that builds a volume (`volumetric`). */
@@ -65,8 +70,7 @@ test('on, the row wants no image for local volumes the settings draw none of', (
 test('on: the volume and the local volume drawn; off: all given back, the block empty, the height fog drawn; on again: drawn', async (t) => {
   const world = fogWorld(t)
   const fog = world.open()
-  world.served.open()
-  await fog.session.backend.prepare()
+  await prepared(world, fog.session)
   assert.ok(await drawUntil(fog, () => fog.heightFog() > 0 && !!fog.liveTiles()), 'drawn')
   const { rt } = fog.session
   assert.ok(rt.gpu.fogVolume?.gpu, "the volume's work made by the code")
@@ -92,8 +96,7 @@ test('on: the volume and the local volume drawn; off: all given back, the block 
 test('a session opened after the stop is told so, asks no code and draws no fog volume, the height fog drawn', async (t) => {
   const world = fogWorld(t)
   const fog = openedAfterStop(world, 'fog')
-  world.served.open()
-  await fog.session.backend.prepare()
+  await prepared(world, fog.session)
   assert.ok(await drawUntil(fog, () => fog.heightFog() > 0), 'the height fog drawn')
   assert.equal(world.served.asked(), 0, 'its family never asked')
   assert.deepEqual([fog.held(), fog.inBlock(), fog.published()], [0, 0, undefined])
@@ -103,8 +106,7 @@ test('a session opened after the stop is told so, asks no code and draws no fog 
 test('the module on, the volume and the local volumes switched off by their settings — as a saved scene or a quality level writes them: none drawn, as before the module', async (t) => {
   const world = fogWorld(t, { volumetricFogQuality: 'off', fogSpheres: false })
   const fog = openedRunning(world)
-  world.served.open()
-  await fog.session.backend.prepare()
+  await prepared(world, fog.session)
   assert.ok(await drawUntil(fog, () => fog.heightFog() > 0), 'the height fog drawn')
   // The settings draw nothing of the fog's own: its row wants no image, so its code is never asked
   // and no view's local volumes are made — none published, nothing held.
