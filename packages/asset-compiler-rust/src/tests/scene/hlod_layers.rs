@@ -3,20 +3,8 @@
 //! sources' own materials let go and told, the distance field and the cluster DAG of the mesh a
 //! layer builds.
 use super::*;
+use crate::hlod::chain::tests::top_layer as top;
 use crate::hlod::options::HlodLayer;
-
-/// `layer`, named `top`, read in a chain where it stands above an HLOD 0 layer (`hlod0`, the
-/// default): the layer as a compile reads it.
-fn top(layer: Value) -> std::result::Result<HlodLayer, String> {
-    let chain = json!({
-        "layers": [{"name": "hlod0", "builder": "instanced", "parent": "top"}, layer],
-        "default": "hlod0"
-    });
-    crate::Hlod::read(Some(&chain)).map(|hlod| {
-        let found = hlod.layers.into_iter().find(|l| l.name == "top");
-        found.expect("the layer")
-    })
-}
 
 /// The one layer of a chain, named `only`, of `builder` with the fields `extra` names over it: the
 /// layer as a compile reads it.
