@@ -159,3 +159,27 @@ test("WebGPU: the step is made at the frame's entry on the particles' code the f
   )
   assert.ok(draws.length > 0 && draws.every((code) => code.includes('particleClipped')))
 })
+
+test('without the switch the pools’ draw cuts at a view’s plane all the same, the device’s way: a planar mirror’s view writes its plane', async () => {
+  const [smoke] = scene(),
+    main = {},
+    gpu: { particles?: object } = {},
+    rt = { context: { particles: [smoke] }, gpu, run: {}, views: { main }, setup: {} }
+  const kit = fakeDevice()
+  Object.assign(rt.views, { active: main })
+  await families.particles.load()
+  askParticles(rt as never, kit.device)
+  const made = gpu.particles as ReturnType<typeof createWebgpuParticles>,
+    encoder = kit.device.createCommandEncoder()
+  await tick()
+  smoke.advance(0.01)
+  made.run([smoke], encoder)
+  made.draw([smoke], frame(encoder))
+  await tick()
+  await tick()
+  const draws = kit.renderPipelines.map(
+    ({ vertex }) => (vertex.module as unknown as { code: string }).code,
+  )
+  // The kit's device has no `clip-distances`: each fragment leaves the pixel behind the plane.
+  assert.ok(draws.length > 0 && draws.every((code) => code.includes('particleClipped')))
+})
