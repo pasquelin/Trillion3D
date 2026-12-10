@@ -1,5 +1,5 @@
 import type { StatsSource } from '../collect.ts'
-import { capture, type CaptureRun, type Definition } from './capture.ts'
+import { capture, type Definition, type SnapRun } from './capture.ts'
 import {
   imageName,
   imageRecord,
@@ -26,7 +26,7 @@ export async function snap(
   world: StatsSource,
   definition: Definition,
   report: () => unknown,
-  { signal, loading }: Pick<CaptureRun, 'signal' | 'loading'> = {},
+  run: SnapRun = {},
 ) {
   const {
     taken: [one],
@@ -35,7 +35,7 @@ export async function snap(
     world,
     () => 'last',
     (_, canvas) => pictureOf(canvas, definition),
-    { signal, loading },
+    run,
   )
   const { made } = one,
     picture = made && pictured([one.metrics, 0], definition, made.size, await made.png)

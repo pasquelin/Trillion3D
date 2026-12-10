@@ -12,7 +12,7 @@ const QUIET_STEP_MS = 1_000
 /** How long a capture waits, before its first image, through a load that withholds the view's
  *  images (`withheld`), ms from the first of them, read at each step: past it, it is refused by
  *  name (`CAPTURE_LOADING`). */
-const LOAD_WAIT_MS = 60_000
+export const LOAD_WAIT_MS = 60_000
 
 /** Why a capture that kept no image is refused, as it ended (`how`): the load never ended
  *  (`CAPTURE_LOADING`), stopped (`signal`'s reason), or no image drawn (`CAPTURE_NO_IMAGE`). */

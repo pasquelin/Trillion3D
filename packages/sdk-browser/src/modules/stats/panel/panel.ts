@@ -31,6 +31,7 @@ import {
   DEFAULT_DEFINITION,
   type CaptureOptions,
   type CaptureRun,
+  type SnapRun,
   type Definition,
 } from './capture.ts'
 
@@ -171,10 +172,7 @@ export interface StatsInstruments {
   readonly report: StatsInstrumentsReport
   /** A snap of the next image (`snap.ts`), run as `run` says (stopped early, its wait for a load
    *  told): its zip, and its record to read at once. */
-  snap(
-    definition?: Definition,
-    run?: Pick<CaptureRun, 'signal' | 'loading'>,
-  ): ReturnType<typeof snap>
+  snap(definition?: Definition, run?: SnapRun): ReturnType<typeof snap>
   /** A series of snaps (`series.ts`; every image, `everyMs` 0: a record), run as `run` says
    *  (`CaptureRun`: stopped early, told, ended): its zip, and its index. */
   series(options: SeriesOptions, run?: CaptureRun): ReturnType<typeof series>
