@@ -10,8 +10,8 @@ import {
 import { stepRun } from './stepRun.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords, writeViewAxes } from '../drawWords.ts'
 import { transformHomogeneousPoint } from '../../../../../math/src/vector/vector.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const near = (a: number, b: number, tolerance = 1e-5) => Math.abs(a - b) <= tolerance
 /** A quarter turn about the up axis: x goes to −z. */
 const QUARTER = [0, Math.SQRT1_2, 0, Math.SQRT1_2] as const
