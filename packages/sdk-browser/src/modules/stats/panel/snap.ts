@@ -1,5 +1,5 @@
 import type { StatsSource } from '../collect.ts'
-import { capture, type Definition } from './capture.ts'
+import { capture, type CaptureRun, type Definition } from './capture.ts'
 import {
   imageName,
   imageRecord,
@@ -19,9 +19,15 @@ import {
  * the image and its time: `trillion3d-<image>-<mm-ss-mmm>.zip`, holding the PNG and the JSON.
  * Refused when the picture could not be made (`CAPTURE_NO_PICTURE`), the image not put on the
  * canvas while the snap ran included, said as its record says it (`shownOf`), and when the load
- * never ended (`CAPTURE_LOADING`).
+ * never ended (`CAPTURE_LOADING`). Through the load it tells its wait (`run.loading`), and
+ * `run.signal` stops it, refused with its reason.
  */
-export async function snap(world: StatsSource, definition: Definition, report: () => unknown) {
+export async function snap(
+  world: StatsSource,
+  definition: Definition,
+  report: () => unknown,
+  { signal, loading }: Pick<CaptureRun, 'signal' | 'loading'> = {},
+) {
   const {
     taken: [one],
     records: [records],
@@ -29,6 +35,7 @@ export async function snap(world: StatsSource, definition: Definition, report: (
     world,
     () => 'last',
     (_, canvas) => pictureOf(canvas, definition),
+    { signal, loading },
   )
   const { made } = one,
     picture = made && pictured([one.metrics, 0], definition, made.size, await made.png)
