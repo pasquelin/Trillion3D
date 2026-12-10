@@ -50,6 +50,14 @@ const voxelClass = (key: number) => key < FEATURE_CLASS_KEYS && (key & CLASS_FEA
  *  slots are walked only then. */
 export const voxelsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, voxelClass, voxelsSeen)
 
+/** Whether layer 0's slots may hold rows of coplanar units: the session draws one layer alone, and
+ *  the detector lifted a placement over another in one plane (`../../placement/coplanar/`) — its
+ *  slots asked, not in place yet (`grantDepthLayers`), its rows capped into layer 0 (`slotOf`).
+ *  Those slots then draw with the twins that write each row's key, its coplanar units in it: the
+ *  rasterizer's own depth would drop them, and the two faces would fight. */
+export const liftedOnLayerZero = (rt: Pick<WebgpuPagesRuntime, 'vis'>) =>
+  rt.vis.drawLayerSlots === 1 && (rt.vis.coplanar?.layers.deepest ?? 0) > 0
+
 /** Whether the scene holds a cutout cluster (`cutoutClass`): the software raster's plane of keys is
  *  seeded with the hardware depth only then (`../raster/depthSeed.ts`). */
 export const cutoutsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, cutoutClass, cutoutsSeen)
@@ -95,7 +103,8 @@ export function walkSlots(
   // No layout: no slot binds this frame, the key holding it.
   if (!vis.visBindGroupLayout) return walk
   // A voxel cluster draws on layer 0 alone (`../bins/binsWgsl.ts`).
-  const voxels = voxelsPresent(rt)
+  const voxels = voxelsPresent(rt),
+    lifted = liftedOnLayerZero(rt)
   for (let layer = 0; layer < vis.drawLayerSlots; layer++) {
     const start = layer * BASE_SLOTS + (rest ? HALF_SLOTS : 0)
     for (let bin = 0; bin < HALF_SLOTS; bin++) {
@@ -116,10 +125,11 @@ export function walkSlots(
         walk.complete = false
         continue
       }
-      // Layer 0 holds only rows of no coplanar units, which need no depth of their own: `slotOf`
+      // Layer 0 holds only rows of no coplanar units, which need no depth of their own — `slotOf`
       // caps a row's layer at the session's last, and a source's layers are granted before its
-      // pages draw (`grantDepthLayers`).
-      if (pipelineOf) encoder.setPipeline(voxel ?? pipelineOf(pipeline, binKind(bin), layer === 0))
+      // pages draw (`grantDepthLayers`) —, unless it is the last (`liftedOnLayerZero`).
+      if (pipelineOf)
+        encoder.setPipeline(voxel ?? pipelineOf(pipeline, binKind(bin), layer === 0 && !lifted))
       encoder.setBindGroup(0, group)
       encoder.drawIndirect(indirect, s * 16)
       walk.draws++
