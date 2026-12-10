@@ -23,10 +23,10 @@ function edited(from: string, to: string) {
 }
 
 /** The broken copies, by name: each refused by the device, on purpose. */
-const BROKEN = {
-  'syntax error': edited(SCALES, SCALES.slice(0, -1)),
-  'type error': edited(SCALES, SCALES.replace('placedScale=', 'placedScale=1u+')),
-}
+const BROKEN: KernelText[] = [
+  { name: 'syntax error', code: edited(SCALES, SCALES.slice(0, -1)) },
+  { name: 'type error', code: edited(SCALES, SCALES.replace('placedScale=', 'placedScale=1u+')) },
+]
 
 /** `texts` compiled on a device of their own (`compileKernels`), within the test that awaits them. */
 async function compiled(texts: KernelText[]) {
@@ -38,14 +38,14 @@ async function compiled(texts: KernelText[]) {
 }
 
 test('every DAG selection stage compiles and validates on the GPU', async () => {
-  const run = await compiled([{ name: 'shipped', code: DAG_SELECTION_SHADER }])
-  const verdicts = run.verdicts
+  const { adapter, verdicts, uncaptured } = await compiled([
+    { name: 'shipped', code: DAG_SELECTION_SHADER },
+  ])
   assert.equal(verdicts.length, 1)
   assert.deepEqual(
     verdicts.filter(({ errors }) => errors.length),
     [],
   )
-  const { adapter, uncaptured } = run
   assert.deepEqual(uncaptured, [])
   console.log(JSON.stringify({ adapter, verdicts: verdicts.length }))
 })
@@ -53,14 +53,13 @@ test('every DAG selection stage compiles and validates on the GPU', async () => 
 test('a WGSL syntax error or type error in the kernel is refused', async () => {
   // Provoked here: each copy's module and stages refused, by its label.
   expectGpuErrors(/"syntax error"/, /"type error"/)
-  const run = await compiled(Object.entries(BROKEN).map(([name, code]) => ({ name, code })))
-  for (const source of Object.keys(BROKEN)) {
-    const verdicts = run.verdicts.filter(({ name }) => name === source)
-    assert.equal(verdicts.length, 1, source)
-    for (const { name, errors } of verdicts)
-      assert.ok(
-        errors.some((error) => error.startsWith('module:')),
-        `${name}: not refused`,
-      )
+  const { verdicts } = await compiled(BROKEN)
+  for (const { name: source } of BROKEN) {
+    const of = verdicts.filter(({ name }) => name === source)
+    assert.equal(of.length, 1, source)
+    assert.ok(
+      of[0].errors.some((error) => error.startsWith('module:')),
+      `${source}: not refused`,
+    )
   }
 })
