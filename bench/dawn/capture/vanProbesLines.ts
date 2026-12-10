@@ -3,7 +3,7 @@
 // gives it, its light at each stage, and what its marches meet — the uniform probes of the window,
 // and the adaptive ones its tiles list —; then the face pixel's integration and history. Pure: what
 // it prints is held by its test.
-import { length2 } from '../../../packages/math/src/vector/vector.ts'
+import { dotVector3 as dot, length2 } from '../../../packages/math/src/vector/vector.ts'
 import {
   DIRECTION_NAMES,
   f32,
@@ -19,8 +19,6 @@ import {
 export const PREFIX = '[bench] van-pose   (s)'
 export const fixed = (v: readonly number[], digits: number) =>
   `(${v.map((x) => x.toFixed(digits)).join(', ')})`
-export const dot = (a: readonly number[], b: readonly number[]) =>
-  a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 /** A row of cells, each right-aligned in its width. */
 const row = (widths: readonly number[], cells: readonly string[]) =>
   `${PREFIX} ${cells.map((c, k) => c.padStart(widths[k])).join(' ')}`
