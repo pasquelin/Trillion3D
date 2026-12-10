@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
 import { changedAt, hall, landedCaptures, run } from './captureRedo.fixture.ts'
 import { touch, untouched } from './reach.ts'
-import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 const only = { ...run, captures: [hall] }
 
@@ -17,15 +17,7 @@ const only = { ...run, captures: [hall] }
  *  (`since`), and their failures. */
 async function drawn() {
   const { gpu, captures, failures } = await landedCaptures()
-  const image = (label: string) =>
-    gpu.device
-      .createTexture({
-        label,
-        size: { width: 64, height: 64 },
-        format: 'rgba16float',
-        usage: attachmentUsage(),
-      })
-      .createView()
+  const image = (label: string) => attachmentTexture(gpu.device, label, 'rgba16float', 64, 64).view
   const lit = image('lit'),
     depth = image('depth')
   const cameras: string[] = []

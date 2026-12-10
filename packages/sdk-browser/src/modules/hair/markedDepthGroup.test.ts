@@ -9,7 +9,7 @@ import type { HairNodes } from './compactionPass.ts'
 import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
-import { compiledThen } from './boundGroup.fixture.ts'
+import { compiledThen } from '../../lighting/deferred/swapIn.fixture.ts'
 
 test('after a dispose, the marked depth binds the rule made again, not the one given back', async () => {
   const gpu = fakeDevice()
