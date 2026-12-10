@@ -1,7 +1,7 @@
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { pipelineGroup } from '../gpu/core/computeBindings.ts'
-import { preparedFullscreen } from './deferred/fullscreen.ts'
+import { preparedFullscreenCode } from './deferred/fullscreen.ts'
 import { loadedView } from '../gpu/core/passTargets.ts'
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
 import { BLIT_WGSL } from './overlayWgsl.ts'
@@ -12,8 +12,7 @@ const OVERLAY_BLIT_LABEL = 'Trillion3D debug overlay blit'
 /** The pipeline that lays a debug texture over the display image, once a device: its colour taken as premultiplied by its alpha.
  *  Its caller swaps it in (`../debugOverlay.ts`), drawing nothing until it lands. */
 export const overlayBlit = oncePerDevice((device: GPUDevice) => {
-  const module = device.createShaderModule({ label: OVERLAY_BLIT_LABEL, code: BLIT_WGSL })
-  return preparedFullscreen(device, OVERLAY_BLIT_LABEL, module, 'auto', 'blit', [
+  return preparedFullscreenCode(device, OVERLAY_BLIT_LABEL, BLIT_WGSL, 'auto', 'blit', [
     { format: DISPLAY_FORMAT, blend: OVER_ALPHA_KEPT },
   ])
 })
