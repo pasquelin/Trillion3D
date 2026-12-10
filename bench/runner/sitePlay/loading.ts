@@ -27,14 +27,16 @@ export const LOADING_REASONS = [
   'residencyBusy',
 ] as const satisfies readonly UnsettledReason[]
 
-/** The cause a run-time field's landing names (`lighting/distanceField/runtime/sessionFields.ts`). */
+/** The cause a run-time field's landing names
+ *  (`lighting/distanceField/runtime/sessionFields.ts`). */
 const FIELD_BUILT: (typeof WHY_CAUSES)[number] = 'distanceFieldBuilt'
 
 /**
  * What the main view's images of `whys` within `span` (ms on the world's clock, `fromAtMs`
  * included, `toAtMs` not) say of the load: how many images there were, how many named each of the
- * `LOADING_REASONS`, how many named a run-time field built — a field or more landed since the image
- * before —, and whether the pass still loaded: any of them. An image read in two windows counts once.
+ * `LOADING_REASONS`, how many named a run-time field built — a field or more landed since the
+ * image before —, and whether the pass still loaded: any of them. An image read in two windows
+ * counts once.
  */
 export function loadingOf(
   whys: readonly KeptWhy[],
@@ -58,7 +60,8 @@ export function loadingOf(
   return { images: seen.size, reasons, fieldsBuilt, loading }
 }
 
-/** The one line of a pass's load (`loadingOf`), none or of no image where no why window was read. */
+/** The one line of a pass's load (`loadingOf`): none, or of no image, where no why window was
+ *  read. */
 export function loadingLine(pass: number | null, loading?: ReturnType<typeof loadingOf>) {
   if (!loading?.images) return `- pass ${pass}: load unread (no why window of the main view)`
   const { reasons, fieldsBuilt } = loading
