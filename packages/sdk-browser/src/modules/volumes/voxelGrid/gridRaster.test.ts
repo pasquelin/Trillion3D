@@ -27,7 +27,7 @@ import {
 } from './rasterTilesWgsl.ts'
 import { renderTransmittanceProgram, VG_TRANSMITTANCE_MODES } from './renderTransmittanceWgsl.ts'
 import { wgslComputeEntries } from '../../../gpu/core/wgslBindings.fixture.ts'
-import { declaredBindings } from '../kernelBindings.fixture.ts'
+import { assertKernelTexts, declaredBindings } from '../kernelBindings.fixture.ts'
 
 test('the pools hold a tile for each top-level cell (64 with the indirection grid), the megabytes asked of bottom-level cells and 64 indirection cells a cell, within a binding', () => {
   const big = 1 << 30
@@ -141,28 +141,15 @@ test("the grids' parameters hold the ortho grid and none for the frustum grid, a
 })
 
 test('each kernel declares its entry point over the bindings its layout lists, with no backtick', () => {
-  assert.deepEqual(wgslComputeEntries(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), ['allocateLowGrid'])
-  assert.deepEqual(wgslComputeEntries(VG_GENERATE_RASTER_TILES_WGSL), ['generateRasterTiles'])
-  assert.deepEqual(wgslComputeEntries(VG_RASTER_ARGS_WGSL), ['setRasterizeLowGridArgs'])
-  assert.deepEqual(wgslComputeEntries(VG_PREPARE_RASTER_SAMPLES_WGSL), ['prepareRasterSamples'])
-  assert.deepEqual(wgslComputeEntries(VG_RASTERIZE_BOTTOM_LEVEL_WGSL), ['rasterizeLowGrid'])
-  assert.deepEqual(declaredBindings(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), [0, 1, 2])
-  assert.deepEqual(declaredBindings(VG_GENERATE_RASTER_TILES_WGSL), [0, 1, 2, 3])
-  assert.deepEqual(declaredBindings(VG_RASTER_ARGS_WGSL), [0, 1, 2])
-  assert.deepEqual(
-    declaredBindings(VG_PREPARE_RASTER_SAMPLES_WGSL).sort((a, b) => a - b),
-    [0, 1, 2, 3, 4, 5],
-  )
-  assert.deepEqual(declaredBindings(VG_RASTERIZE_BOTTOM_LEVEL_WGSL), [0, 1, 2, 3, 4, 5, 6, 7])
-  for (const text of [
-    VG_ALLOCATE_BOTTOM_LEVEL_WGSL,
-    VG_GENERATE_RASTER_TILES_WGSL,
-    VG_RASTER_ARGS_WGSL,
-    VG_PREPARE_RASTER_SAMPLES_WGSL,
-    VG_RASTERIZE_BOTTOM_LEVEL_WGSL,
-    wgslModule(VG_TRAVERSAL_WGSL),
+  assertKernelTexts([
+    [VG_ALLOCATE_BOTTOM_LEVEL_WGSL, ['allocateLowGrid'], [0, 1, 2]],
+    [VG_GENERATE_RASTER_TILES_WGSL, ['generateRasterTiles'], [0, 1, 2, 3]],
+    [VG_RASTER_ARGS_WGSL, ['setRasterizeLowGridArgs'], [0, 1, 2]],
+    // The blue-noise mask it reads (binding 5) declared before the rest.
+    [VG_PREPARE_RASTER_SAMPLES_WGSL, ['prepareRasterSamples'], [5, 0, 1, 2, 3, 4]],
+    [VG_RASTERIZE_BOTTOM_LEVEL_WGSL, ['rasterizeLowGrid'], [0, 1, 2, 3, 4, 5, 6, 7]],
   ])
-    assert.equal(text.includes('`'), false)
+  assert.equal(wgslModule(VG_TRAVERSAL_WGSL).includes('`'), false)
 })
 
 test('the barriers of the folding kernel sit outside every branch, the sums are trees, and a full tile stays its cells', () => {
