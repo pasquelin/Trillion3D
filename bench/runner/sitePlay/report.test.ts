@@ -106,6 +106,29 @@ function reportOf(t: TestContext, reads: ReturnType<typeof read>[], setup = SETU
   return { text, json: JSON.parse(readFileSync(join(dir, 'play.json'), 'utf8')) }
 }
 
+// Each pass says in one line whether it still played the world's load, read from the panel's why
+// windows (`loading.ts`), so a cadence measured while fields build is not read as a steady one
+// (#1606). Mutant, red: the lines left out of the report.
+test('each pass says whether the world still loaded and how many fields it built', (t) => {
+  const same = drawn(LEVELS)
+  const loading = (fieldsBuilt: number) => ({
+    images: 30,
+    reasons: { fieldsBuilding: fieldsBuilt ? 30 : 0, cutPending: 0, residencyBusy: 0 },
+    fieldsBuilt,
+    loading: fieldsBuilt > 0,
+  })
+  const [first, last] = [read(1, 25, same), read(2, 25, same)]
+  Object.assign(first.numbers, { loading: loading(4) })
+  Object.assign(last.numbers, { loading: loading(0) })
+  const { text } = reportOf(t, [first, last])
+  assert.ok(
+    text.includes('\n- pass 1: still loading: yes, fields built: 4 (images naming one, of 30;'),
+  )
+  assert.ok(
+    text.includes('\n- pass 2: still loading: no, fields built: 0 (images naming one, of 30;'),
+  )
+})
+
 test("passes at one level are compared under their rows, the Node bench's line given", (t) => {
   const same = drawn(LEVELS)
   const { text, json } = reportOf(t, [read(1, 25, same), read(2, 25.5, same), read(3, 26, same)])

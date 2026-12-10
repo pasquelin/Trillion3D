@@ -11,7 +11,7 @@ interface TimeWindowLike {
 
 /** A why window of the panel (`StatsKeptWindows.why`), as far as the page side reads it. */
 interface WhyWindowLike {
-  images: { atMs: number; role: string; causes: string[] }[]
+  images: { atMs: number; role: string; causes: string[]; reasons: string[] }[]
 }
 
 /** The instruments the site's kit publishes, as far as the play uses them. */
@@ -39,6 +39,10 @@ interface Workbench {
 interface PlayState {
   windows: TimeWindowLike[]
   last: TimeWindowLike | null
+  /** The why windows landed since the path began, read for the load it still played
+   *  (`loading.ts`). */
+  whys: WhyWindowLike[]
+  lastWhy: WhyWindowLike | null
   startMs: number
   t0: number
   t1: number
@@ -86,6 +90,8 @@ export function keepWindows(pollMs: number) {
   const state: PlayState = {
     windows: [],
     last: null,
+    whys: [],
+    lastWhy: null,
     startMs: Number.POSITIVE_INFINITY,
     t0: 0,
     t1: 0,
@@ -102,7 +108,13 @@ export function keepWindows(pollMs: number) {
   }
   page.__sitePlay = state
   setInterval(() => {
-    const time = page.__workbench?.read()?.time ?? null
+    const read = page.__workbench?.read()
+    const why = read?.why ?? null
+    if (why && why !== state.lastWhy) {
+      state.lastWhy = why
+      state.whys.push(why)
+    }
+    const time = read?.time ?? null
     if (!time || time === state.last) return
     state.last = time
     state.windows.push(time)
@@ -142,6 +154,7 @@ export function beginPath({ label, series }: { label: string | null; series: Pag
     return `no control "${label}" among ${controls.map((b) => `"${b.textContent}"`).join(', ')}`
   reset.click()
   state.windows = []
+  state.whys = []
   state.t0 = performance.now()
   if (series) {
     const { name, ...options } = series
@@ -187,10 +200,10 @@ export function pathLanded() {
   return image !== undefined && state.startMs + image.atMs >= state.t1 + 50
 }
 
-/** What the path read: its windows, the world's start, the path's start and end. */
+/** What the path read: its time and why windows, the world's start, the path's start and end. */
 export function pathRead() {
-  const { windows, startMs, t0, t1 } = (globalThis as Globals).__sitePlay!
-  return { windows, startMs, t0, t1 }
+  const { windows, whys, startMs, t0, t1 } = (globalThis as Globals).__sitePlay!
+  return { windows, whys, startMs, t0, t1 }
 }
 
 /** The panel's report, as its JSON button saves it. */
