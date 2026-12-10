@@ -8,7 +8,7 @@ import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -47,7 +47,7 @@ export type HairSkyAo = ReturnType<typeof allocateSkyAo> & SkyAoExtra & HeldSet
 
 const pipelineOf = oncePerDevice((device) => {
   const name = `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`
-  return preparedFullscreen(device, name, hairSkyAoWgsl, 'auto', 'hairSkyAoMain', [
+  return preparedFullscreenCode(device, name, hairSkyAoWgsl, 'auto', 'hairSkyAoMain', [
     { format: AO_OCCLUSION_FORMAT },
   ])
 })

@@ -11,7 +11,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
-import { listSwapped, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, preparedFullscreenCode } from '../../../lighting/deferred/fullscreen.ts'
 import { SUBSURFACE_FORMAT } from '../../../materials/surface/subsurface.ts'
 import { hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { skyLightDiffuseLayoutEntries } from '../skyLight/read.ts'
@@ -144,7 +144,7 @@ export const skyLightTracedKit = oncePerDevice((device: GPUDevice) => {
     SKY_RAYS_ENTRY,
     'Trillion3D sky light directions',
   )
-  const additive = preparedFullscreen(
+  const additive = preparedFullscreenCode(
     device,
     'Trillion3D sky light composite',
     skyCompositeProgram(),
