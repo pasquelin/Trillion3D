@@ -57,10 +57,11 @@ function pillars(world: ReturnType<typeof createWorld>) {
     pillar(SHAPES.red, material.meshBasic({ color: 0xff0000 })),
     pillar(SHAPES.green, material.meshBasic({ color: 0x00ff00, transparent: true, opacity: 0.6 })),
   )
-  // A still column of blue particles: born in the pillar's box, at rest, living past the proof.
-  world.particles.add({
+  // A still column of blue particles: born at once in the pillar's box, at rest, living past the
+  // proof; the world's clock is paused once they are born (`bornAndStill`), so the image can hold.
+  const column = world.particles.add({
     capacity: 3000,
-    rate: 3000,
+    rate: 0,
     origin: [SHAPES.blue, (TOP + BOTTOM) / 2, FOOT_Z],
     shape: { kind: 'box', size: [2 * HALF, TOP - BOTTOM, 2 * HALF] },
     lifetime: [1000, 1000],
@@ -73,6 +74,17 @@ function pillars(world: ReturnType<typeof createWorld>) {
     ],
     seed: 7,
   })
+  column.burst(3000)
+}
+
+/** The world's particles born and its clock paused: a pool stands while its clock does, its
+ *  particles kept where they are — a live one otherwise ages, and the image never holds. */
+async function bornAndStill(made: ProofWorld) {
+  for (let frame = 0; frame < 4; frame++) {
+    made.world.render()
+    await sessionOf(made.world).engine.flush({ image: false })
+  }
+  made.world.clock.paused = true
 }
 
 /** The channel a pixel of `rgba` shows, where one stands out, else none. */
@@ -85,13 +97,19 @@ function colourAt(rgba: Uint8Array, at: number): Colour | null {
 }
 
 /** The pixels of each shape's colour the mirror adds to `twin` (the same pose, no mirror), on the
- *  floor behind its foot (`sunk`) and in front of it (`standing`), its columns only, the camera at `x`. */
+ *  floor behind its foot (`sunk`) and in front of it (`standing`), its columns only, the camera at `x`;
+ *  and, read only, the brightest of its channel in front of its foot in each image (`peak`): what
+ *  tells a reflection drawn too dim to count from none drawn. */
 function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
-  const out = {} as Record<Colour, { sunk: number; standing: number }>
+  const out = {} as Record<
+    Colour,
+    { sunk: number; standing: number; peak: { mirrored: number; twin: number } }
+  >
+  const channel = { red: 0, green: 1, blue: 2 } as const
   for (const [colour, px] of Object.entries(SHAPES) as [Colour, number][]) {
     const [left] = pixelOf(px - x - HALF, -1, FOOT_Z),
       [right, foot] = pixelOf(px - x + HALF, -1, FOOT_Z)
-    const counts = { sunk: 0, standing: 0 }
+    const counts = { sunk: 0, standing: 0, peak: { mirrored: 0, twin: 0 } }
     for (let row = 0; row < H; row++)
       for (
         let column = Math.max(0, Math.floor(left) - 2);
@@ -99,6 +117,11 @@ function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
         column++
       ) {
         const at = row * W + column
+        if (row > Math.ceil(foot) + 1) {
+          const c = channel[colour]
+          counts.peak.mirrored = Math.max(counts.peak.mirrored, mirrored[at * 4 + c]!)
+          counts.peak.twin = Math.max(counts.peak.twin, twin[at * 4 + c]!)
+        }
         if (colourAt(mirrored, at) !== colour || colourAt(twin, at) === colour) continue
         if (row < Math.floor(foot) - 1) counts.sunk++
         else if (row > Math.ceil(foot) + 1) counts.standing++
@@ -141,6 +164,7 @@ async function way(off: string | null) {
       worlds.push(made)
       if (mirror) addFloorMirror(made.world)
       flat(made.world)
+      await bornAndStill(made)
     }
     const pair = worlds as [ProofWorld, ProofWorld]
     // Held first: the mirror's own programs, made apart, land before any image is read.
