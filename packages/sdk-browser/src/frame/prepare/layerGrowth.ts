@@ -43,10 +43,7 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number) {
   // The bins for the new slots, compiled off the frames, no frame waiting for them: a refused one is
   // left to the frame entry, which asks them again (`../render/visibleTables.ts`).
   const stages = createBinStages(device, slots, false)
-  const compiled = stages.prepare().then(
-    () => true,
-    () => false,
-  )
+  const compiled = stages.prepare().catch(() => undefined)
   const uniform = await deviceMade(device, () => {
     const next = visUniformBuffer(device, visUniformSlots({ drawLayerSlots: slots }))
     return pendingBuffers(device, [next], () => {
@@ -55,14 +52,14 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number) {
       return [old]
     })
   })
-  const binsReady = await compiled
+  await compiled
   // The session was lost or disposed while these were made: nothing is changed.
   if (!uniform || stopped(rt)) {
     uniform?.destroy()
     return false
   }
   vis.drawLayerSlots = slots
-  if (binsReady) vis.binStages = stages
+  if (stages.ready) vis.binStages = stages
   uniform.commit()
   dropRaster(rt)
   // Origin of the resource change: the slots and the uniforms were replaced.

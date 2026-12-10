@@ -45,13 +45,8 @@ export function createBinStages(device: GPUDevice, layerSlots: number, held = tr
   })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
   const constants = groupWidthConstants(groupWidth(device.limits))
-  const stage = (entry: string, pass: RasterPass) => {
-    const made = preparedComputeStage(device, pipelineLayout, module, entry, {
-      PASS: pass,
-      ...constants,
-    })
-    return held ? made.ask() : made
-  }
+  const stage = (entry: string, pass: RasterPass) =>
+    preparedComputeStage(device, pipelineLayout, module, entry, { PASS: pass, ...constants })
   const stages = RASTER_PASSES.map((pass) => ({
     count: stage('binCount', pass),
     reserve: stage('binReserve', pass),
@@ -61,6 +56,7 @@ export function createBinStages(device: GPUDevice, layerSlots: number, held = tr
   // Each pass's stages in their order, made once (`chain`), and every one (`all`).
   const chains = stages.map((s) => [s.count, s.reserve, s.scatter, s.finalize] as const)
   const all = chains.flat()
+  if (held) for (const pipeline of all) pipeline.ask()
   return joined({
     layout,
     stages,
