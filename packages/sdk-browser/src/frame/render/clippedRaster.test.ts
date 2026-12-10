@@ -1,0 +1,84 @@
+// The raster's pipelines the drawn view draws with (`drawnRaster`): the session's for every view that cuts at its
+// plane as the session does — a scene with no mirror asks no other —; for a planar mirror's view while the session's
+// do not cut, a set made apart, asked once, drawn with once it landed, its landing drawing the views again, made again
+// when the graph outputs change, a refusal said by name; with the project switch on, the session's for the mirror too.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { drawnRaster } from './clippedRaster.ts'
+import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import type { visRasterOver } from '../prepare/lateGraphs.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+
+type Build = typeof visRasterOver
+type Made = Awaited<ReturnType<Build>>
+
+/** A session drawing a view of `role`, whose programs cut `clipping`; a build that hands its sets when told
+ *  (`land`, `refuse`), each ask kept with the way it was asked to cut. */
+function session(role: number, clipping?: 'distance' | 'pixel') {
+  const asked: (string | undefined)[] = [],
+    changed: number[] = [],
+    failed: string[] = []
+  let landing: ((made: Made) => void) | undefined, refusing: ((error: Error) => void) | undefined
+  const sessionSet = { visPipelineBack: {}, visPipelineNone: {}, visPipelineFront: {}, raster: {} }
+  const view = { role }
+  const rt = {
+    setup: { clipping },
+    views: { main: { role: VIEW_ROLE.main }, active: view },
+    gpu: { device: {} },
+    vis: { ...sessionSet, rasters: { set: 1 }, clipped: undefined },
+    run: { gate: { resourcesChanged: (cause: number) => void changed.push(cause) } },
+    diag: { diagnosticFailure: (code: string) => void failed.push(code) },
+  } as unknown as WebgpuPagesRuntime
+  const build: Build = (_rt, _device, _set, way) => {
+    asked.push(way)
+    return new Promise<Made>((resolve, reject) => ((landing = resolve), (refusing = reject)))
+  }
+  const land = async () => {
+    const made = {
+      visPipelineBack: { clipped: true },
+      visPipelineNone: {},
+      visPipelineFront: {},
+      raster: {},
+    }
+    landing!(made as unknown as Made)
+    await Promise.resolve()
+    return made
+  }
+  const refuse = async () => {
+    refusing!(new Error('refused'))
+    await Promise.resolve()
+  }
+  return { rt, view, build, asked, changed, failed, land, refuse }
+}
+
+test('a view that cuts as the session does draws with the session’s set, and a scene with no mirror asks none', () => {
+  const main = session(VIEW_ROLE.main)
+  assert.equal(drawnRaster(main.rt, main.build), main.rt.vis)
+  const switched = session(VIEW_ROLE.planarReflection, 'distance')
+  assert.equal(drawnRaster(switched.rt, switched.build), switched.rt.vis)
+  assert.deepEqual([...main.asked, ...switched.asked], [], 'nothing made apart')
+})
+
+test('a mirror’s view asks its set once, draws with the session’s until it lands, then with its own, the views drawn again', async () => {
+  const { rt, build, asked, changed, land } = session(VIEW_ROLE.planarReflection)
+  assert.equal(drawnRaster(rt, build), rt.vis, 'the session’s meanwhile')
+  assert.equal(drawnRaster(rt, build), rt.vis)
+  assert.deepEqual(asked, ['pixel'], 'asked once, the device’s way')
+  const made = await land()
+  assert.equal(drawnRaster(rt, build), made)
+  assert.deepEqual(changed, [CAUSE.reflectionPrograms])
+  // The main view, drawn next, keeps the session's.
+  ;(rt.views as { active: unknown }).active = rt.views.main
+  assert.equal(drawnRaster(rt, build), rt.vis)
+})
+
+test('new graph outputs make the mirror’s set again; a refusal is said by name', async () => {
+  const { rt, build, asked, failed, land, refuse } = session(VIEW_ROLE.planarReflection)
+  drawnRaster(rt, build)
+  await land()
+  ;(rt.vis as { rasters: unknown }).rasters = { set: 2 }
+  assert.equal(drawnRaster(rt, build), rt.vis, 'the old set let go, the session’s meanwhile')
+  assert.equal(asked.length, 2)
+  await refuse()
+  assert.deepEqual(failed, ['planar-reflection-failed'])
+})

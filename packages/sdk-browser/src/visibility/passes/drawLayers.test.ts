@@ -61,6 +61,9 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
     },
     gpu: { cache: { buffer: {} }, device },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: 0 } },
   } as unknown as WebgpuPagesRuntime
 
   drawVis(rt, device, pass, false)

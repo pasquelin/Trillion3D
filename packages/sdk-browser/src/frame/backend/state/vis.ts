@@ -32,6 +32,7 @@ import type { ShadeBins } from '../../../materials/classes/shadeBins.ts'
 import type { VoxelSteps } from '../../../visibility/passes/voxelSteps.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { VisRaster } from '../../../visibility/passes/pipelines.ts'
+import type { Clipping } from '../../../gpu/core/clipDistances.ts'
 import type { ClosureState } from '../../prepare/closures.ts'
 import type { ShadeCensus } from '../../../visibility/passes/shadeCensus.ts'
 import {
@@ -47,6 +48,19 @@ import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geomet
 
 /** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
  *  concatenated geometry, the page table and the material atlases. */
+/** The visibility raster's pipelines by face mode and what owns their twins: the session's set, or one made apart. */
+export type VisRasterSet = Pick<
+  WebgpuVisState,
+  'visPipelineBack' | 'visPipelineNone' | 'visPipelineFront' | 'raster'
+>
+
+/** A set of the raster's pipelines made apart to cut at a view's plane (`WebgpuVisState.clipped`). */
+export interface ClippedRaster {
+  readonly clipping: Clipping
+  readonly rasters: WebgpuVisState['rasters']
+  made?: VisRasterSet
+}
+
 export interface WebgpuVisState {
   /** Deformation's code, loaded by a session that deforms
    *  (`../../../modules/deformation/prepare.ts`). */
@@ -64,6 +78,10 @@ export interface WebgpuVisState {
   visPipelineFront: GPURenderPipeline | undefined
   /** What owns those pipelines and holds their twins, the session's own (`VisRaster`). */
   raster: VisRaster | undefined
+  /** The same pipelines made for a view that cuts at its plane while the session's do not — a planar
+   *  mirror's (`../../render/clippedRaster.ts`) —: how they cut, the graph outputs they were made over, and
+   *  the set once it landed; none before a mirror asks for them. */
+  clipped: ClippedRaster | undefined
   /** The resolve's pipeline of each class (`../../../visibility/passes/shadePipelines.ts`): the scene's
    *  classes at preparation, and any class a material changed into since, asked before the image
    *  that draws it. */
@@ -280,6 +298,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     visPipelineNone: undefined,
     visPipelineFront: undefined,
     raster: undefined,
+    clipped: undefined,
     shadeClasses: undefined,
     shadeCensus: undefined,
     ...classState(),

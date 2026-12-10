@@ -1,4 +1,5 @@
 import { visSlotPipeline } from '../../frame/prepare/pipelineFor.ts'
+import { drawnRaster } from '../../frame/render/clippedRaster.ts'
 import {
   BASE_SLOTS,
   BIN_KIND,
@@ -90,6 +91,7 @@ export function walkSlots(
   software = false,
 ): SlotWalk {
   const { vis } = rt,
+    { raster } = drawnRaster(rt),
     indirect = prepared(vis, 'gpuBins').indirectBuffer
   const walk = { draws: 0, complete: true }
   // No layout: no slot binds this frame, the key holding it.
@@ -106,9 +108,9 @@ export function walkSlots(
       // A voxel slot draws with the session's twin once it, asked now, landed — never its boxes as
       // triangles —, the walk walked again till then.
       const voxelSlot = !!pipelineOf && binKind(bin) === BIN_KIND.VOXEL
-      const voxel = voxelSlot ? voxelTwinOf(vis.raster, pipeline) : undefined
+      const voxel = voxelSlot ? voxelTwinOf(raster, pipeline) : undefined
       if (voxelSlot && !voxel) {
-        if (voxelTwinComing(vis.raster, pipeline)) walk.complete = false
+        if (voxelTwinComing(raster, pipeline)) walk.complete = false
         continue
       }
       const group = visGroupFor(rt, device, s)

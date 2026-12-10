@@ -152,6 +152,10 @@ async function drawn(rest: boolean) {
       visBundles: createWebgpuVisState().visBundles,
     },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: 0 } },
+    gpu: {},
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, rest)
   const stage = ({ fragment }: GPURenderPipelineDescriptor) =>
