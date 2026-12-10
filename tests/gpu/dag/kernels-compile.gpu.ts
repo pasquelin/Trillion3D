@@ -3,8 +3,9 @@
 // (`createDagStages`). The Node gate only parses the text; here the GPU's own WGSL compiler reads
 // it. The proof can fail: a copy with a WGSL syntax error in a placement's scales
 // (`primitiveWgsl.ts`), and one with a type error, must each be refused — compiled on a device of
-// their own, in the test that provokes them, which says so (`expectGpuErrors`): the shipped
-// kernel's test files every error its own device raises (`fileDeviceErrors`).
+// their own, in the test that provokes them. Every device `installProofGpu` grants files the errors
+// it raises against the running test (`fileDeviceErrors`): the broken copies' test declares the ones
+// it provokes (`expectGpuErrors`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -51,15 +52,24 @@ test('every DAG selection stage compiles and validates on the GPU', async () => 
 })
 
 test('a WGSL syntax error or type error in the kernel is refused', async () => {
-  // Provoked here: each copy's module and stages refused, by its label.
-  expectGpuErrors(/"syntax error"/, /"type error"/)
-  const { verdicts } = await compiled(BROKEN)
+  const { verdicts, uncaptured } = await compiled(BROKEN)
+  // Provoked here, once the run is done: each copy's module refused, and the stages built of it, by
+  // the device's naming of that module (`[ShaderModuleDescriptor "…"]`, `[Invalid ShaderModule "…"]`).
+  expectGpuErrors(
+    /ShaderModule(Descriptor)? "syntax error"/,
+    /ShaderModule(Descriptor)? "type error"/,
+  )
+  assert.deepEqual(uncaptured, [])
   for (const { name: source } of BROKEN) {
     const of = verdicts.filter(({ name }) => name === source)
     assert.equal(of.length, 1, source)
     assert.ok(
       of[0].errors.some((error) => error.startsWith('module:')),
       `${source}: not refused`,
+    )
+    assert.ok(
+      of[0].errors.some((error) => error.startsWith('stages:')),
+      `${source}: its stages not refused`,
     )
   }
 })
