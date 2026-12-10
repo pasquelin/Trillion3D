@@ -12,12 +12,14 @@ import {
 } from './captureZip.ts'
 
 /**
- * Snaps the next image `world` draws (`capture`): its picture at `definition` and its record —
+ * Snaps the next image `world` shows (`capture`) — waiting through a load that withholds its images
+ * from the screen, `LOAD_WAIT_MS` at most —: its picture at `definition` and its record —
  * its stamp (`#image · mm:ss.mmm`), its metrics, its time and why as the world's own readers file
  * them, open only while the snap is taken — beside the report shown (`report`), in one zip named by
  * the image and its time: `trillion3d-<image>-<mm-ss-mmm>.zip`, holding the PNG and the JSON.
  * Refused when the picture could not be made (`CAPTURE_NO_PICTURE`), the image not put on the
- * canvas while the snap ran included, said as its record says it (`shownOf`).
+ * canvas while the snap ran included, said as its record says it (`shownOf`), and when the load
+ * never ended (`CAPTURE_LOADING`).
  */
 export async function snap(world: StatsSource, definition: Definition, report: () => unknown) {
   const {
