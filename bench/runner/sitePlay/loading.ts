@@ -6,6 +6,7 @@ import type {
   UnsettledReason,
   WHY_CAUSES,
 } from '../../../packages/sdk-browser/src/diagnostic/why/names.ts'
+import type { WhyImage, WhyWindow } from '../../../packages/sdk-browser/src/diagnostic/why/types.ts'
 import { within, type Span } from './span.ts'
 
 /** A why window of the panel, as far as the play reads it (`WhyWindow`, kept by `keptWhy`): its main view's detailed images alone, each with the work still unsettled when
@@ -14,25 +15,22 @@ import { within, type Span } from './span.ts'
  *  last ones, 512 at most), and the times of the first and last of those (`detailedAtMs`, `null`
  *  with none). */
 export interface KeptWhy {
-  readonly images: readonly {
-    readonly atMs: number
-    readonly reasons: readonly string[]
-    readonly causes: readonly string[]
-  }[]
-  readonly frames: { readonly from: number; readonly to: number } | null
+  readonly images: readonly Readonly<Pick<WhyImage, 'atMs' | 'reasons' | 'causes'>>[]
+  readonly frames: Range | null
   readonly detailed: number
-  readonly detailedAtMs: { readonly from: number; readonly to: number } | null
+  readonly detailedAtMs: Range | null
+}
+
+/** The first and last of a run: image numbers, or times. */
+interface Range {
+  readonly from: number
+  readonly to: number
 }
 
 /** A why window of the panel (`StatsKeptWindows.why`), as far as the play reads it in the page. */
 export interface WhyWindowRead {
-  readonly frames: { readonly from: number; readonly to: number } | null
-  readonly images: readonly {
-    readonly atMs: number
-    readonly role: string
-    readonly causes: readonly string[]
-    readonly reasons: readonly string[]
-  }[]
+  readonly frames: WhyWindow['frames']
+  readonly images: readonly Readonly<Pick<WhyImage, 'atMs' | 'role' | 'reasons' | 'causes'>>[]
 }
 
 /** A why window as the play keeps it (`KeptWhy`): only what the load is read from — its main
@@ -78,12 +76,11 @@ function windowsOver(whys: readonly KeptWhy[], { fromAtMs, toAtMs }: Span) {
     lastTo: number | null = null
   for (const why of whys) {
     const { frames, detailedAtMs } = why
-    const firstAtMs = detailedAtMs?.from ?? Infinity,
-      endAtMs = detailedAtMs?.to ?? Infinity
+    const firstAtMs = detailedAtMs?.from ?? Infinity
     const unread = afterAtMs < toAtMs && firstAtMs > fromAtMs
     const undetailed = unread && frames ? frames.to - frames.from + 1 - why.detailed : 0
     const skipped = unread && frames && lastTo !== null ? Math.max(0, frames.from - lastTo - 1) : 0
-    if (undetailed || skipped || (firstAtMs < toAtMs && endAtMs >= fromAtMs))
+    if (undetailed || skipped || (firstAtMs < toAtMs && detailedAtMs!.to >= fromAtMs))
       over.push({ why, undetailed, skipped })
     if (frames) lastTo = frames.to
     if (detailedAtMs) afterAtMs = detailedAtMs.to
@@ -135,10 +132,10 @@ export function loadingLine(pass: number | null, loading: ReturnType<typeof load
   const part = partial
     ? `; partial: ${partial.undetailed} images undetailed, ${partial.skipped} skipped`
     : ''
-  if (!loading.images && partial)
-    return `- pass ${pass}: load unread (${read}, none detailed in the pass${part})`
-  if (!loading.images)
-    return `- pass ${pass}: load unread (${read}, no main-view image in the pass)`
+  if (!loading.images) {
+    const none = partial ? `none detailed in the pass${part}` : 'no main-view image in the pass'
+    return `- pass ${pass}: load unread (${read}, ${none})`
+  }
   const { reasons, fieldsBuilt } = loading
   const counts = LOADING_REASONS.map((name) => `${name} ${reasons[name]}`).join(', ')
   return (
