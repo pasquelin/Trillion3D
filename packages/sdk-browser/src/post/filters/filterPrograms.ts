@@ -44,6 +44,31 @@ function filterLayouts(device: GPUDevice) {
   }
 }
 
+/** Each filter's pipelines, made at the first ask and then found by the format they write within
+ *  their entry's table, over the module and layout of its kind (`down` or `blur`). */
+function filterTables(device: GPUDevice, layouts: ReturnType<typeof filterLayouts>) {
+  const downLabel = `${DOWNSAMPLE_PASS} down`,
+    blurLabel = `${DOWNSAMPLE_PASS} blur`
+  const modules = {
+    down: device.createShaderModule({ label: downLabel, code: DOWNSAMPLE_WGSL }),
+    blur: device.createShaderModule({ label: blurLabel, code: GAUSSIAN_WGSL }),
+  }
+  const tableOf = (entry: Entry) => {
+    const kind = entry === 'blurTaps' ? 'blur' : 'down'
+    const [module, layout] = [modules[kind], layouts[kind]]
+    return preparedPipelines((format: GPUTextureFormat) => {
+      const label = `${DOWNSAMPLE_PASS} ${entry} ${format}`
+      const targets = [{ format }]
+      return preparedFullscreen(device, label, module, layout, entry, targets)
+    })
+  }
+  return {
+    halve: tableOf('halve'),
+    halveWide: tableOf('halveWide'),
+    blurTaps: tableOf('blurTaps'),
+  }
+}
+
 /**
  * The filters of the post chain's programs once a device: the downsample (`halve`, `halveWide`)
  * and the Gaussian blur's pass (`blurTaps`), each a pipeline prepared off the thread
@@ -56,27 +81,7 @@ function filterLayouts(device: GPUDevice) {
  */
 export const filterPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = filterLayouts(device)
-  const downLabel = `${DOWNSAMPLE_PASS} down`,
-    blurLabel = `${DOWNSAMPLE_PASS} blur`
-  const modules = {
-    down: device.createShaderModule({ label: downLabel, code: DOWNSAMPLE_WGSL }),
-    blur: device.createShaderModule({ label: blurLabel, code: GAUSSIAN_WGSL }),
-  }
-  // Each pipeline made at the first ask, then found by its format within its entry's table.
-  const tableOf = (entry: Entry) => {
-    const kind = entry === 'blurTaps' ? 'blur' : 'down'
-    const [module, layout] = [modules[kind], layouts[kind]]
-    return preparedPipelines((format: GPUTextureFormat) => {
-      const label = `${DOWNSAMPLE_PASS} ${entry} ${format}`
-      const targets = [{ format }]
-      return preparedFullscreen(device, label, module, layout, entry, targets)
-    })
-  }
-  const tables = {
-    halve: tableOf('halve'),
-    halveWide: tableOf('halveWide'),
-    blurTaps: tableOf('blurTaps'),
-  }
+  const tables = filterTables(device, layouts)
   const empty = zeroImage(device, HDR_FORMAT)
   return {
     layouts,
