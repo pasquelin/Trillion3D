@@ -68,6 +68,7 @@ import { fogReadOf } from '../render/fogSphereGpu.ts'
 import { bakedLightVolumeOf } from '../../modules/bakedLight/engine.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { fillSlotResources } from '../slots/run.ts'
+import { planeProgramsClipping } from '../../gpu/core/clipDistances.ts'
 import { sortedTranslucencyRuns } from '../../modules/sortedTranslucency/world/engine.ts'
 
 /** Whether the image can hold an as-is pixel: a row showed a surface as-is, or a diagnostic view
@@ -187,7 +188,8 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
   return {
     ...rt.context,
     lit: lit('blend'),
-    clipping: rt.setup.clipping,
+    // Cut at a view's plane in every world: a planar mirror's view writes its plane (`planeProgramsClipping`).
+    clipping: planeProgramsClipping(rt.setup.clipping, rt.gpu.device),
     cloudShade: rt.blendState.cloudShade,
     translucentShadow: rt.setup.translucentShadow,
     translucentRectLights: rt.setup.translucentRectLights,

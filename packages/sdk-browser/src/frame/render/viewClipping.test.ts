@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewClipping, writeViewClipPlaneAtEye } from './viewClip.ts'
+import { planeProgramsClipping } from '../../gpu/core/clipDistances.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -40,4 +41,17 @@ test('a planar mirror’s view writes its plane for the raster and the fog witho
   assert.deepEqual(out, [0, 1, 0, 3])
   assert.equal(writeViewClipPlaneAtEye(drawing(VIEW_ROLE.main), cam, out, 0), false)
   assert.deepEqual(out, [0, 0, 0, 0])
+})
+
+test('the programs a mirror’s view may draw — the blends, the particles — cut the session’s way, else the device’s', () => {
+  const plain = fakeDevice().device,
+    granted = fakeDevice({ features: ['clip-distances'] }).device
+  assert.equal(planeProgramsClipping(undefined, plain), 'pixel')
+  assert.equal(planeProgramsClipping(undefined, granted), 'distance')
+  assert.equal(
+    planeProgramsClipping('pixel', granted),
+    'pixel',
+    'the session’s where its switch is on',
+  )
+  assert.equal(planeProgramsClipping(undefined, undefined), undefined, 'no device, no programs')
 })
