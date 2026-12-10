@@ -40,7 +40,8 @@ export class DepthOfField extends EffectPass {
   /** Holds `fields`, each checked already — no rule reads two of them —, as a new value: the engine
    *  tells a written one by its identity (`values`). */
   private put(fields: Partial<ResolvedDepthOfField>) {
-    this.held = this.hold(this.held, fields)
+    this.held = this.merged(this.held, fields)
+    this.changed()
   }
   // Each field's unchecked store (`definePassStores`) but the swirl box's, held as its two numbers:
   // what a bound animation writes.
