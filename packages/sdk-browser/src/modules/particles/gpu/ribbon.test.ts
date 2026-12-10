@@ -7,8 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope, rounded } from './drawScope.fixture.ts'
+import { drawScope, rounded, viewAxes } from './drawScope.fixture.ts'
 import { runPoolSort } from '../../../gpu/sort/sortRun.fixture.ts'
 import { POOL_SORT_WORDS, poolScratchWords } from '../../../gpu/sort/sortWords.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
@@ -75,12 +74,11 @@ function vertex(spec: Partial<ParticleEmitterSpec>, particles: ReturnType<typeof
   const { pool } = new ParticleEmitter({ capacity: 8, ribbon: {}, ...spec })
   const words = new Float32Array(DRAW_FLOATS)
   writeDrawWords(words, pool, IDENTITY)
-  const view = { clip: new Mat(IDENTITY), right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] }
   const total = particles.length
   const { vs } = shaderRun<{ vs: (v: number, i: number) => Out }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    drawScope({ ...structOf(DRAW, words.buffer), ...view }, particles, {
+    drawScope({ ...structOf(DRAW, words.buffer), ...viewAxes() }, particles, {
       sorted: { head: [2 * total, 1, 0, 0, 0, 0, 0, 0], slots: particles.map((_, i) => i) },
     }),
   )
