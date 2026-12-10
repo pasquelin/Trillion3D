@@ -32,7 +32,7 @@ import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { aMillisecond, turns } from '../../../../../tests/kit/turns.ts'
 
 /** One turn of the event loop. */
 export const turn = () => turns(1)
@@ -181,9 +181,6 @@ export type Drawing =
 /** `count` images of `session` drawn and flushed: by its own `draw` where it has one. */
 export const drawImages = (session: Drawing, count: number) =>
   'draw' in session ? session.draw(count) : draw(session.backend, count)
-
-/** A millisecond: what the images asked of the device lands meanwhile. */
-export const aMillisecond = () => new Promise<void>((land) => setTimeout(land, 1))
 
 /** Images of `session` drawn one by one (`drawImages`), `pause` after each — a millisecond, so what
  *  they asked lands —, until `done` or `most` of them: whether `done` holds. */
