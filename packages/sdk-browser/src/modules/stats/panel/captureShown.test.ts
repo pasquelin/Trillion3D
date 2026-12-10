@@ -3,7 +3,8 @@
 // —, paired with its record by its number and its world; none of an image not put there, its
 // record saying whether it never will or did not while the capture ran; an image of no number
 // pairs and passes none; nothing of a capture left hearing the canvas once it ended, nor following
-// it or watching for a stall once its world refused its hook; two captures at once, each its own;
+// it or watching for a stall once its world refused its hook; an image withheld while a load blocks taken
+// for none, the capture waiting through the load; two captures at once, each its own;
 // two worlds on one canvas, each its own; a world whose clock of images is not known refused,
 // saying so. The canvas and its bitmaps are stand-ins: Node draws none.
 import test from 'node:test'
@@ -31,6 +32,29 @@ test('an image put on the canvas with its frame, or drawn there by it, is taken 
     ['#0', '#1', '#2', '#3', '#4'],
     'each its own image, however it went on the canvas',
   )
+})
+
+test('images withheld while a load blocks are no pictures: a series waits through them and takes the first images shown', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null)
+  await settle()
+  // A view still loading draws its images and withholds them from the screen (`withheld`), then shows them.
+  for (let k = 0; k < 8; k++) {
+    draw(k, k * 16, k < 4 ? 'never' : 'frame', k < 4 ? 'withheld' : 'drawn')
+    await settle()
+  }
+  const { index, zip } = await running
+  assert.deepEqual(
+    index.images.map((one) => [one.image, one.shown]),
+    [
+      [4, 'on the canvas'],
+      [5, 'on the canvas'],
+      [6, 'on the canvas'],
+    ],
+    'none of the withheld images, the series counted from the first shown',
+  )
+  assert.deepEqual(await shownIn(zip, index.images), ['#4', '#5', '#6'])
 })
 
 test('an image never put on the canvas — replaced before its slot — has no picture, and its record says so', async (t) => {
