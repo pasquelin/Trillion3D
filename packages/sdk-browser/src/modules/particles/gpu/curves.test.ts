@@ -8,8 +8,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { PLAIN_LOOK } from '../../../gpu/core/engineShaders.particles.fixture.ts'
 import { drawModules } from './moduleSet.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { drawScope, viewAxes } from './drawScope.fixture.ts'
 import {
   ParticleEmitter,
   type ParticleSpawn,
@@ -72,9 +71,7 @@ function drawn(spawn: ParticleSpawn, life: number, corner = 3) {
   }
   const scope = drawScope(
     {
-      clip: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      right: [1, 0, 0],
-      up: [0, 1, 0],
+      ...viewAxes(),
       ending: [0, 0, 0, 0],
     },
     [particle],

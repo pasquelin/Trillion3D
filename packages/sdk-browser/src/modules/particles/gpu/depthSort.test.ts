@@ -15,10 +15,8 @@ import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+import { drawScope, viewAxes } from './drawScope.fixture.ts'
+import { IDENTITY } from './particleDraw.fixture.ts'
 
 const HOST = [
   'poolSlotCount',
@@ -151,12 +149,11 @@ test('a sort is none, viewDepth or viewDistance; its draw reads the list where i
   const { pool } = new ParticleEmitter({ capacity: 3, sort: 'viewDepth' })
   const words = new Float32Array(DRAW_FLOATS)
   writeDrawWords(words, pool, IDENTITY)
-  const axes = { clip: new Mat(IDENTITY), right: [1, 0, 0], up: [0, 1, 0] }
   const particles = [at([0, 0, -1]), at([0, 0, -2]), at([0, 0, -3])]
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[] } }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    drawScope({ ...structOf(DRAW, words.buffer), ...axes }, particles, {
+    drawScope({ ...structOf(DRAW, words.buffer), ...viewAxes() }, particles, {
       sorted: { slots: [2, 0, 1] },
     }),
   )
