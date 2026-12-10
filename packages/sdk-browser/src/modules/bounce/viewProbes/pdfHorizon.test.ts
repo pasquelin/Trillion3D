@@ -63,8 +63,12 @@ test('on a flat face the rays give no direction below its horizon, and every dir
   assert.equal(wanted(N.map((c) => -c) as Vec3), false)
   const along = unit([0.8, 0, -0.36])
   assert.ok(Math.abs(dotVector3(along, N)) < 1e-9)
-  assert.equal(wanted(unit(along.map((c, k) => c - 0.01 * N[k]!))), false, 'grazing under it')
-  assert.equal(wanted(unit(along.map((c, k) => c + 0.01 * N[k]!))), true, 'grazing over it')
+  assert.equal(
+    wanted(unit(along.map((c, k) => c - 0.01 * N[k]!) as Vec3)),
+    false,
+    'grazing under it',
+  )
+  assert.equal(wanted(unit(along.map((c, k) => c + 0.01 * N[k]!) as Vec3)), true, 'grazing over it')
   // The radius is held at or above the farthest normal's distance: a half rounded down would let that normal out.
   for (const x of [1e-4, 0.2017, Math.SQRT1_2, 1 / 3]) assert.ok(ball.spHalfUp(x) >= x, `${x}`)
 })
