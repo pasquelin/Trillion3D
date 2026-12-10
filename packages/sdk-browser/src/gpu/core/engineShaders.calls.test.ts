@@ -5,7 +5,7 @@
 // each helper a text is handed to as much as the device's own call.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
 import { shaderReader, textOf, type Read } from './shaderCalls.fixture.ts'
 import { PATH_TRACING_SHADERS_SOURCE } from '../../modules/pathTracing/kit.fixture.ts'
@@ -19,12 +19,8 @@ const texts = new Map<string, string>()
 const read: Read = (href) => {
   let text = texts.get(href)
   if (text === undefined) {
-    try {
-      text = readFileSync(new URL(href), 'utf8')
-    } catch {
-      text = ''
-    }
-    texts.set(href, text)
+    const url = new URL(href)
+    texts.set(href, (text = existsSync(url) ? readFileSync(url, 'utf8') : ''))
   }
   return text
 }
@@ -165,6 +161,7 @@ test('the engine’s ways to compile are its helpers handed a text, each read at
   assert.deepEqual(way('modules/bounce/cache/cacheKernels.ts', 'startedTracedKernel'), [3, 4])
   // A fullscreen pass handed a text is a way; handed a module compiled elsewhere, none.
   assert.deepEqual(way('lighting/deferred/fullscreen.ts', 'preparedFullscreenCode'), [2, 4])
+  assert.equal(way('lighting/deferred/fullscreen.ts', 'preparedFullscreen'), undefined)
   // A helper handed the program that builds its text, and a pass's own wrapper.
   assert.deepEqual(way('lighting/rays/sceneTrace/sceneMaskStage.ts', 'sceneMaskStageOf'), [2, 3])
   assert.deepEqual(way('modules/hair/voxelPass.ts', 'kernel'), [1, 0])
