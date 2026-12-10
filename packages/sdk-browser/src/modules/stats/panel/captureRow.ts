@@ -170,6 +170,13 @@ export function bindCapture(
   return () => ((gone = true), stop())
 }
 
+/** A running series' face (`series.running`: its pictures and the time since the first), or, before its first image, the
+ *  load it waits for (`series.loading`: the view draws its images and withholds them): its text and its title. */
+function progressFace(words: PanelWords, n: number, sinceMs: number, waiting?: 'load') {
+  const key = waiting ? 'series.loading' : 'series.running'
+  return [fill(words.labelOf(key), { n, time: clockOf(sinceMs) }), words.word(key, 'hint')] as const
+}
+
 /**
  * The series' button bound to `actions.series`: pressed, a series starts, its face counting the
  * pictures and the time since the first (`series.running`), and pressed again stops it — its zip is
@@ -197,11 +204,8 @@ function bindSeries(
     setAttr(button, 'aria-label', text === rest.text ? name : `${name}: ${text}`)
     setAttr(button, 'aria-disabled', String(busy))
   }
-  const running = (n: number, sinceMs: number) =>
-    wear(
-      fill(labelOf('series.running'), { n, time: clockOf(sinceMs) }),
-      word('series.running', 'hint'),
-    )
+  const running = (n: number, sinceMs: number, waiting?: 'load') =>
+    wear(...progressFace(words, n, sinceMs, waiting))
   let stopping: AbortController | null = null
   button.addEventListener('click', () => {
     if (stopping) return void stopping.abort(ABANDONED)
@@ -213,7 +217,10 @@ function bindSeries(
       stopping = null
       wear(fill(labelOf('series.saving'), { n: count }), word('series.saving', 'hint'), true)
     }
-    const progress = (n: number, sinceMs: number) => ((count = n), running(n, sinceMs))
+    const progress = (n: number, sinceMs: number, waiting?: 'load') => (
+      waiting || (count = n),
+      running(n, sinceMs, waiting)
+    )
     running(0, 0)
     whilePressed(
       button,

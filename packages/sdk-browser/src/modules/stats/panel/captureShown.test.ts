@@ -10,7 +10,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canvasFollowed, drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.ts'
-import { IMAGE_WAIT_MS } from './capture.ts'
+import { IMAGE_WAIT_MS, LOAD_WAIT_MS } from './capture.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
@@ -42,7 +42,7 @@ test('images withheld while a load blocks are no pictures: a series waits throug
   // A view still loading draws its images and withholds them from the screen (`withheld`), then
   // shows them.
   for (let k = 0; k < 8; k++) {
-    draw(k, k * 16, k < 4 ? 'never' : 'frame', k < 4 ? 'withheld' : 'drawn')
+    draw(k, k * 16, undefined, k < 4 ? 'withheld' : 'drawn')
     await settle()
   }
   const { index, zip } = await running
@@ -56,6 +56,48 @@ test('images withheld while a load blocks are no pictures: a series waits throug
     'none of the withheld images, the series counted from the first shown',
   )
   assert.deepEqual(await shownIn(zip, index.images), ['#4', '#5', '#6'])
+})
+
+test('a load that never ends ends the capture by name past its own wait, told meanwhile as the load’s', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const told: (string | undefined)[] = []
+  const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null, {
+    progress: (_n, _ms, waiting) => void told.push(waiting),
+  })
+  const refused = assert.rejects(running, /CAPTURE_LOADING/)
+  await pageTurns()
+  // Every image withheld, one a second: never a stall (images are drawn), never a first image.
+  for (let second = 0; second * 1000 <= LOAD_WAIT_MS; second++) {
+    draw(second, second * 1000, undefined, 'withheld')
+    await pageTurns()
+    t.mock.timers.tick(1000)
+  }
+  t.mock.timers.reset()
+  await refused
+  assert.ok(told.includes('load'), 'the wait told as the load’s')
+})
+
+test('images withheld once the series has begun are kept as records with no picture, the index whole', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  const running = series(world, { definition: 720, everyMs: 10, forMs: 80 }, () => null)
+  await settle()
+  for (let k = 0; k < 7; k++) {
+    draw(k, k * 16, undefined, k === 2 || k === 3 ? 'withheld' : 'drawn')
+    await settle()
+  }
+  const { index } = await running
+  assert.deepEqual(
+    index.images.map((one) => one.image),
+    [0, 1, 2, 3, 4],
+    'no image of the series left out',
+  )
+  assert.deepEqual(
+    index.images.map((one) => one.shown !== 'on the canvas'),
+    [false, false, true, true, false],
+  )
 })
 
 test('an image never put on the canvas — replaced before its slot — has no picture, and its record says so', async (t) => {

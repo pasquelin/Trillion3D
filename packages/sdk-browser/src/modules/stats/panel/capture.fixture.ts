@@ -169,13 +169,10 @@ export function drawnWorld({
     shown.ended()
   }
   /** Image `image` at `atMs` on the world's clock, its frame's verdict `verdict` (`withheld`: drawn
-   *  and not shown, a load blocking), going on the canvas as `goes` says. */
-  const draw = (
-    image: number,
-    atMs: number,
-    goes: Goes = paced ? 'slot' : 'frame',
-    verdict: FrameVerdict = 'drawn',
-  ) => {
+   *  and not shown, a load blocking), going on the canvas as `goes` says — by default never where
+   *  it is withheld, at its slot where the world is paced, else with its frame. */
+  const draw = (image: number, atMs: number, goes?: Goes, verdict: FrameVerdict = 'drawn') => {
+    goes ??= verdict === 'withheld' ? 'never' : paced ? 'slot' : 'frame'
     tick()
     views[0].gpuFrameMs = image
     Object.assign(metrics, {

@@ -48,6 +48,10 @@ export interface CaptureRun {
 export const IMAGE_WAIT_MS = 5_000
 const QUIET_STEP_MS = 1_000
 
+/** How long a capture waits, before its first image, through a load that withholds the view's images
+ *  (`withheld`), ms, in the same steps: past it, it is refused by name (`CAPTURE_LOADING`). */
+export const LOAD_WAIT_MS = 60_000
+
 /** How long a capture that ends waits for the frame after its last image and for the images it
  *  kept still due on the canvas (`followImages`), ms: `NEXT_IMAGE_INTERVALS` of the world's images
  *  as its last frame read them apart (`rafIntervalMs`) — a paced image goes there at its slot, no
@@ -145,11 +149,49 @@ function canvasImages<T>(
   }
 }
 
+/** Why a capture that kept no image is refused, as it ended (`how`): the load never ended (`CAPTURE_LOADING`), stopped
+ *  (`signal`'s reason), or no image drawn (`CAPTURE_NO_IMAGE`). */
+const keptNone = (how: 'ended' | 'stalled' | 'loading', signal?: AbortSignal): unknown =>
+  how === 'loading'
+    ? new Error(
+        `CAPTURE_LOADING: the view still loads, its images withheld for ${LOAD_WAIT_MS / 1000} s`,
+      )
+    : signal?.aborted
+      ? signal.reason
+      : new Error(`CAPTURE_NO_IMAGE: no image drawn in ${IMAGE_WAIT_MS / 1000} s`)
+
+/** The watch of a capture's images (`followImages`), told each image drawn (`drawn`) and each one withheld before the
+ *  first kept (`withheld`, while `none` says none is): at each step it ends the capture as a stall past `IMAGE_WAIT_MS`
+ *  with no image drawn, or, waiting for the load, past `LOAD_WAIT_MS` (`'loading'`), telling the wait meanwhile
+ *  (`loading`). */
+function watchImages(
+  none: () => boolean,
+  end: (how: 'stalled' | 'loading') => void,
+  loading?: (sinceMs: number) => void,
+) {
+  let quiet = 0,
+    waited = 0
+  const timer = setInterval(() => {
+    if (waited && none()) {
+      loading?.(waited * QUIET_STEP_MS)
+      if (++waited * QUIET_STEP_MS > LOAD_WAIT_MS) return end('loading')
+    }
+    if (++quiet * QUIET_STEP_MS >= IMAGE_WAIT_MS) end('stalled')
+  }, QUIET_STEP_MS)
+  return {
+    drawn: () => void ((quiet = 0), (waited = 0)),
+    withheld: () => void ((quiet = 0), (waited ||= 1)),
+    stop: () => clearInterval(timer),
+  }
+}
+
 /**
  * The images `world` draws while `pick` takes them, each kept (`KeptImage`, told to `chosen`) in
  * its frame's task, made by `keep` in the one task the canvas holds it in (`canvasImages`); a held
- * frame presents none and is not offered, nor is an image withheld while the view loads
- * (`withheld`), which never goes on the canvas: the capture waits through the load. Ends when
+ * frame presents none and is not offered, nor, before the first image kept, one withheld while the
+ * view loads (`withheld`), which never goes on the canvas: the capture waits through the load,
+ * telling it (`loading`, each step), for `LOAD_WAIT_MS` at most — past it refused by name
+ * (`CAPTURE_LOADING`); one withheld after is kept, its record saying it never went there. Ends when
  * `pick` says so, at the frame after the last one kept (`'last'`, `signal` aborted: that frame
  * makes the last row whole) once none waits for the canvas — within `lastWait`, else without
  * them —, or with what was kept once no image came for `IMAGE_WAIT_MS` (`stalled`); refused
@@ -164,6 +206,7 @@ function followImages<T>(
   keep: Keep<T>,
   chosen: (metrics: FrameMetrics) => void,
   signal?: AbortSignal,
+  loading?: (sinceMs: number) => void,
 ): Promise<{ kept: KeptImage<T>[]; stalled: boolean }> {
   const { canvas } = world
   if (!canvas) return Promise.reject(new Error('CAPTURE_NO_CANVAS: the world shows no canvas'))
@@ -171,19 +214,17 @@ function followImages<T>(
     const kept: KeptImage<T>[] = []
     let ending = false,
       framed = false,
-      quiet = 0,
       nextFrame: ReturnType<typeof setTimeout> | undefined
-    const finish = (how: 'ended' | 'stalled' | { error: unknown }) => {
+    const finish = (how: 'ended' | 'stalled' | 'loading' | { error: unknown }) => {
       ending = true
       stop()
       unfollow()
-      clearInterval(watch)
+      watch.stop()
       clearTimeout(nextFrame)
       signal?.removeEventListener('abort', aborted)
       if (typeof how === 'object') reject(how.error)
       else if (kept.length) resolve({ kept, stalled: how === 'stalled' })
-      else if (signal?.aborted) reject(signal.reason)
-      else reject(new Error(`CAPTURE_NO_IMAGE: no image drawn in ${IMAGE_WAIT_MS / 1000} s`))
+      else reject(keptNone(how, signal))
     }
     const shown = canvasImages(kept, keep, world, (error) => finish({ error }))
     const ended = () => void (framed && !shown.waits() && finish('ended'))
@@ -197,8 +238,9 @@ function followImages<T>(
     const stop = unprofiledOnFrame(world)(({ metrics }) => {
       if (ending) return void ((framed = true), ended())
       if (metrics.frameHeld || HELD_FRAME_VERDICTS.has(metrics.frameVerdict!)) return
-      quiet = 0
-      if (metrics.frameVerdict === 'withheld') return // drawn, never on the canvas: wait the load
+      // Drawn, never on the canvas: before the first image, the load is waited through.
+      if (metrics.frameVerdict === 'withheld' && !kept.length) return watch.withheld()
+      watch.drawn()
       const asked = pick(metrics, kept.length)
       if (asked === 'stop') return void ((framed = true), shown.waits() ? last(metrics) : ended())
       if (asked === 'skip') return
@@ -210,9 +252,7 @@ function followImages<T>(
         shown.heard(image, by)
         if (ending) ended()
       }),
-      watch = setInterval(() => {
-        if (++quiet * QUIET_STEP_MS >= IMAGE_WAIT_MS) finish('stalled')
-      }, QUIET_STEP_MS)
+      watch = watchImages(() => !kept.length, finish, loading)
     if (signal?.aborted) return aborted()
     signal?.addEventListener('abort', aborted)
     world.invalidate?.()
@@ -246,6 +286,7 @@ export async function capture<T>(
       keep,
       (metrics) => (readers.want(metrics), tell.kept(metrics)),
       signal,
+      (sinceMs) => progress?.(0, sinceMs, 'load'),
     ).finally(() => (tell.ended(), ended?.()))
     const stall = stalled && { kept: taken.length, sinceMs: spanOf(taken), by: 'stall' as const }
     const cut: CaptureCut | null = pick.cut ?? (stall || null)
