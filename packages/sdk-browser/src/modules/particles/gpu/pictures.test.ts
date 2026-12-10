@@ -11,7 +11,8 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame as drawn, poolOf, IDENTITY } from './particleDraw.fixture.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
+import { frame as drawn, poolOf } from './particleDraw.fixture.ts'
 import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'

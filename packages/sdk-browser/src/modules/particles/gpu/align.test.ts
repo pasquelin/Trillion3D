@@ -10,8 +10,7 @@ import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
-import { drawScope, viewAxes } from './drawScope.fixture.ts'
-import { IDENTITY } from './particleDraw.fixture.ts'
+import { IDENTITY, drawScope, viewAxes } from './drawScope.fixture.ts'
 
 /** The corner (+1, +1) of a particle of `spawn` moving at `velocity`, half size 0.5, under a view
  *  whose right is x and up is y: its place in the pool's frame. */

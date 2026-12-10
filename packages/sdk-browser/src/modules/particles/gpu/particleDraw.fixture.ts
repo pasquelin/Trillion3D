@@ -6,10 +6,9 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { PLAIN_LOOK } from '../../../gpu/core/engineShaders.particles.fixture.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
-/** The identity matrix, as the draws' view-projection and world. */
-export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** The device the pools' step states are made on. */
 const { device: states } = fakeDevice()
 

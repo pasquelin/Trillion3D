@@ -2,7 +2,10 @@
 // arena binds it (`webgpuParticleDraw.ts`): its words, its window its arena's first head, its
 // particles its arena's slots from the first; and what its stages give, rounded to read.
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { IDENTITY } from './particleDraw.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
+
+/** The identity matrix, as the draws' view-projection and world. */
+export const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** A view whose clip space is the world's: right x, up y, looking down −z — the draw words' axes. */
 export const viewAxes = () => ({
