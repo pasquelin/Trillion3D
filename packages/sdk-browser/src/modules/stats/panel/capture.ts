@@ -34,12 +34,14 @@ export interface CaptureOptions {
 }
 
 /** How a capture runs: stopped early by `signal` (refused with its reason, an `AbortError`, when
- *  no image was kept yet), told by `progress` (`telling`), and `ended` called
- *  once its images ended — whatever ended them, a failure too —, while what it makes of them is
- *  still being made. */
+ *  no image was kept yet), told by `progress` (`telling`), told before its first image of the
+ *  wait for a load that withholds the view's images (`loading`, the wait, ms, each step), and
+ *  `ended` called once its images ended — whatever ended them, a failure too —, while what it
+ *  makes of them is still being made. */
 export interface CaptureRun {
   readonly signal?: AbortSignal
   readonly progress?: Progress
+  readonly loading?: (sinceMs: number) => void
   readonly ended?: () => void
 }
 
@@ -161,18 +163,17 @@ const keptNone = (how: 'ended' | 'stalled' | 'loading', signal?: AbortSignal): u
       : new Error(`CAPTURE_NO_IMAGE: no image drawn in ${IMAGE_WAIT_MS / 1000} s`)
 
 /** The watch of a capture's images (`followImages`), told each image drawn (`drawn`) and each one withheld before the
- *  first kept (`withheld`, while `none` says none is): at each step it ends the capture as a stall past `IMAGE_WAIT_MS`
+ *  first kept (`withheld`): at each step it ends the capture as a stall past `IMAGE_WAIT_MS`
  *  with no image drawn, or, waiting for the load, past `LOAD_WAIT_MS` (`'loading'`), telling the wait meanwhile
  *  (`loading`). */
 function watchImages(
-  none: () => boolean,
   end: (how: 'stalled' | 'loading') => void,
   loading?: (sinceMs: number) => void,
 ) {
   let quiet = 0,
     waited = 0
   const timer = setInterval(() => {
-    if (waited && none()) {
+    if (waited) {
       loading?.(waited * QUIET_STEP_MS)
       if (++waited * QUIET_STEP_MS > LOAD_WAIT_MS) return end('loading')
     }
@@ -252,7 +253,7 @@ function followImages<T>(
         shown.heard(image, by)
         if (ending) ended()
       }),
-      watch = watchImages(() => !kept.length, finish, loading)
+      watch = watchImages(finish, loading)
     if (signal?.aborted) return aborted()
     signal?.addEventListener('abort', aborted)
     world.invalidate?.()
@@ -272,7 +273,7 @@ export async function capture<T>(
   world: StatsSource,
   pick: Picker,
   keep: Keep<T>,
-  { signal, progress, ended }: CaptureRun = {},
+  { signal, progress, loading, ended }: CaptureRun = {},
 ) {
   const readers = await openReaders(world).catch((error) => {
     ended?.()
@@ -286,7 +287,7 @@ export async function capture<T>(
       keep,
       (metrics) => (readers.want(metrics), tell.kept(metrics)),
       signal,
-      (sinceMs) => progress?.(0, sinceMs, 'load'),
+      loading,
     ).finally(() => (tell.ended(), ended?.()))
     const stall = stalled && { kept: taken.length, sinceMs: spanOf(taken), by: 'stall' as const }
     const cut: CaptureCut | null = pick.cut ?? (stall || null)

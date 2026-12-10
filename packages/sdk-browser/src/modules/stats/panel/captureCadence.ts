@@ -5,13 +5,12 @@ import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics
  * clock (`cadence`), where that choice cut it short (`CaptureCut`), and the progress it tells (`telling`).
  */
 
-/** How a capture tells it runs: the images kept so far, the time since the first, ms; or, before
- *  its first image, that it waits for the view's load (`waiting` `'load'`, `sinceMs` the wait). */
-export type Progress = (count: number, sinceMs: number, waiting?: 'load') => void
+/** How a capture tells it runs: the images kept so far, the time since the first, ms. */
+export type Progress = (count: number, sinceMs: number) => void
 
 /** What a capture does with a drawn image: keeps it, keeps it as its last, leaves it, or ends
  *  without it. */
-export type Pick = 'take' | 'last' | 'skip' | 'stop'
+type Pick = 'take' | 'last' | 'skip' | 'stop'
 
 /** Where a capture was cut short of what it was asked: the images it kept, the time since the
  *  first, ms, and by what — its `most` (`Cadence`), or no image drawn for `IMAGE_WAIT_MS` (`stall`:
