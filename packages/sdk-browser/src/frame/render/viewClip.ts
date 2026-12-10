@@ -3,16 +3,30 @@ import { readCutSetting as cutSetting } from '../../../../sdk-core/src/contracts
 import { hasClipPlane, NO_CLIP_PLANE } from '../../../../sdk-core/src/contracts/viewOptions.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { copyVector3, copyVector4 } from '../../../../math/src/vector/vector.ts'
+import { clippingOf, type Clipping } from '../../gpu/core/clipDistances.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
- * WHETHER THE DRAWN VIEW CLIPS, for every pass that draws geometry beside the cut: the project
- * switch is on (`cutClipPlane`, read once when the session opens, `WebgpuPagesSetup.clipping`) and
- * the view's camera has a plane (`Camera.clipPlane`,
- * `../../../../sdk-core/src/contracts/viewOptions.ts`). A view that does not clip holds a zero
- * plane, which the programs made for the switch keep whole.
+ * HOW THE DRAWN VIEW CUTS AT ITS PLANE, for every pass that draws geometry beside the cut: as the
+ * session's programs do where the project switch is on (`cutClipPlane`, read once when the session
+ * opens, `WebgpuPagesSetup.clipping`); without it, a planar mirror's view alone, the device's way
+ * (`clippingOf`), its programs made apart for it; any other view not at all. None for no device.
  */
+export function viewClipping(
+  rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu'>,
+): Clipping | undefined {
+  if (rt.setup.clipping) return rt.setup.clipping
+  const { device } = rt.gpu
+  return device && rt.views.active.role === VIEW_ROLE.planarReflection
+    ? clippingOf(device)
+    : undefined
+}
+
+/** Whether the drawn view clips: it cuts at its plane (`viewClipping`) and its camera has one
+ *  (`Camera.clipPlane`, `../../../../sdk-core/src/contracts/viewOptions.ts`). A view that does not
+ *  clip holds a zero plane, which the programs made to clip keep whole. */
 function viewClips(rt: WebgpuPagesRuntime, cam: EngineCamera) {
-  return viewHasPlane(cam) && !!rt.setup.clipping
+  return viewHasPlane(cam) && !!viewClipping(rt)
 }
 
 /** Whether the view's camera has a plane (`Camera.clipPlane`), whatever the project switch: what its cut culls by. */

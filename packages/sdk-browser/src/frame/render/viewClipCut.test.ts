@@ -5,11 +5,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { writeCutPlaneAtEye, writeViewClipPlaneAtEye } from './viewClip.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 
-/** A runtime whose session clips `clipping`, a camera at `(0, 2, 0)` whose view has the plane `y = -1` facing up. */
+/** A runtime drawing its main view, whose session clips `clipping`, a camera at `(0, 2, 0)` whose view has the plane `y = -1` facing up. */
 function viewOf(clipping: 'distance' | undefined) {
-  const rt = { setup: { clipping } } as unknown as WebgpuPagesRuntime
+  const main = { role: VIEW_ROLE.main }
+  const rt = {
+    setup: { clipping },
+    views: { main, active: main },
+    gpu: {},
+  } as unknown as WebgpuPagesRuntime
   const cam = { viewSet: { clipPlane: [0, 1, 0, -1] }, eye: [0, 2, 0] } as unknown as EngineCamera
   return { rt, cam }
 }
