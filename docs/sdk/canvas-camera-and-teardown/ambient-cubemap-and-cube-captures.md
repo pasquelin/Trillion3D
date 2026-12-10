@@ -158,14 +158,13 @@ Fields:
 
 Drawn only while the viewer is on the side the normal points to, the box meets the frustum, and the
 camera is perspective. What lies wholly under the plane, or rests on it within a millimetre (the
-floor or the water body whose top is the mirror), is always left out of the mirrored image. An
-opaque surface that crosses the plane is cut at it in every world: the mirrored view's programs are
-made apart to cut, the device's way (`clip-distances` where it has it, else each pixel), when the
-first mirror is drawn, the mirror showing its image uncut while they compile; a scene with no mirror
-makes none of them. A translucent surface or a particle that crosses the plane is cut at it only when
-the world has `cutClipPlane` on (`createWorld({ cutClipPlane: true })`: decided when the world opens,
-a later write refused by name); otherwise it is drawn whole, its part under the plane shown in the
-reflection. The fog of the mirrored image starts at the plane. Read
+floor or the water body whose top is the mirror), is always left out of the mirrored image. What
+crosses the plane is cut at it in every world, the device's way (`clip-distances` where it has it,
+else each pixel): an opaque surface by the mirrored view's own programs, made apart when the first
+mirror is drawn — the mirror shows its image uncut while they compile, and a scene with no mirror
+makes none of them —; a translucent surface or a particle by the scene's own, which hold the plane's
+test in every world, a view without a plane keeping all. The fog of the mirrored image starts at
+the plane. Read
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
 Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.
