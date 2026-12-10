@@ -4,28 +4,16 @@
 // panel's own controls in the document, and the play's state it keeps in `window.__sitePlay`. The
 // page's settings are given by `settings.ts`.
 
+import type { KeptWhy, keptWhy, WhyWindowRead } from './loading.ts'
+
 /** A time window of the panel (`StatsKeptWindows.time`), as far as the page side reads it. */
 interface TimeWindowLike {
   images: { atMs: number }[]
 }
 
-/** A why window of the panel (`StatsKeptWindows.why`), as far as the page side reads it. */
-interface WhyWindowLike {
-  frames: { from: number; to: number } | null
-  images: { atMs: number; role: string; causes: string[]; reasons: string[] }[]
-}
-
-/** A why window as the play keeps it (`KeptWhy`, `loading.ts`): its main view's images alone,
- *  three fields each, and how many images of every view it recorded and details. */
-interface KeptWhyLike {
-  images: { atMs: number; causes: string[]; reasons: string[] }[]
-  recorded: number
-  detailed: number
-}
-
 /** The instruments the site's kit publishes, as far as the play uses them. */
 interface Workbench {
-  read(): { time: TimeWindowLike | null; why: WhyWindowLike | null } | null
+  read(): { time: TimeWindowLike | null; why: WhyWindowRead | null } | null
   readonly report: {
     schema?: string
     fault: string | null
@@ -49,9 +37,9 @@ interface Workbench {
 interface PlayState {
   windows: TimeWindowLike[]
   last: TimeWindowLike | null
-  /** The why windows (`KeptWhyLike`), read for the load the path still played (`loading.ts`). */
-  whys: KeptWhyLike[]
-  lastWhy: WhyWindowLike | null
+  /** The why windows (`KeptWhy`), read for the load the path still played (`loading.ts`). */
+  whys: KeptWhy[]
+  lastWhy: WhyWindowRead | null
   startMs: number
   t0: number
   t1: number
@@ -93,8 +81,9 @@ export function panelNotReady(): string | null {
  * `pollMs`; each bounds the world's start on the page's clock from above: a window's last image
  * (`atMs`, ms since the world started, at its frame) was drawn before the poll that saw it, so
  * `now − atMs` is never below the start, and the least of them is within a frame or two of it.
+ * Each why window it keeps as `keep` makes it (`keptWhy`, `loading.ts`, handed in as its text: `driver.ts`).
  */
-export function keepWindows(pollMs: number) {
+export function keepWindows(pollMs: number, keep: typeof keptWhy) {
   const page = globalThis as Globals
   const state: PlayState = {
     windows: [],
@@ -121,14 +110,7 @@ export function keepWindows(pollMs: number) {
     const why = read?.why ?? null
     if (why && why !== state.lastWhy) {
       state.lastWhy = why
-      // Only what the load is read from: the main view's images — the one place their view is
-      // chosen —, three fields each, and how many of every view the window recorded and details.
-      const images = why.images.filter(({ role }) => role === 'main')
-      state.whys.push({
-        images: images.map(({ atMs, reasons, causes }) => ({ atMs, reasons, causes })),
-        recorded: why.frames ? why.frames.to - why.frames.from + 1 : 0,
-        detailed: why.images.length,
-      })
+      state.whys.push(keep(why))
     }
     const time = read?.time ?? null
     if (!time || time === state.last) return
