@@ -109,3 +109,32 @@ test('a load is waited for by the time since its first withheld image, however l
   t.mock.timers.reset()
   await running
 })
+
+test('an image withheld once a series has begun takes no step of its cadence: the first image shown after is taken at once', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  const running = series(world, { definition: 720, everyMs: 100, forMs: 130 }, () => null)
+  await settle()
+  const frames = [
+    [0, 0, 'drawn'],
+    [1, 50, 'drawn'],
+    [2, 100, 'withheld'],
+    [3, 108, 'withheld'],
+    [4, 116, 'drawn'],
+    [5, 140, 'drawn'],
+  ] as const
+  for (const [image, atMs, verdict] of frames) {
+    draw(image, atMs, undefined, verdict)
+    await settle()
+  }
+  const { index } = await running
+  assert.deepEqual(
+    index.images.map((one) => [one.image, one.shown]),
+    [
+      [0, 'on the canvas'],
+      [2, 'never on the canvas'],
+      [4, 'on the canvas'],
+    ],
+    'one withheld record a step, image 4 taken though it falls in the step of image 2',
+  )
+})
