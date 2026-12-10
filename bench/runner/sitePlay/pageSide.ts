@@ -11,7 +11,16 @@ interface TimeWindowLike {
 
 /** A why window of the panel (`StatsKeptWindows.why`), as far as the page side reads it. */
 interface WhyWindowLike {
+  frames: { from: number; to: number } | null
   images: { atMs: number; role: string; causes: string[]; reasons: string[] }[]
+}
+
+/** A why window as the play keeps it (`KeptWhy`, `loading.ts`): its main view's images alone,
+ *  three fields each, and how many images of every view it recorded and details. */
+interface KeptWhyLike {
+  images: { atMs: number; causes: string[]; reasons: string[] }[]
+  recorded: number
+  detailed: number
 }
 
 /** The instruments the site's kit publishes, as far as the play uses them. */
@@ -33,15 +42,15 @@ interface Workbench {
   }): Promise<{ zip: Blob; index: { count: number; cut: unknown } }>
 }
 
-/** What the play keeps in the page: the time windows landed since the path began, the world's
- *  start on the page's clock as the windows bound it (`startMs`), the path's start and end
- *  (`performance.now()`), and the pictures under way. */
+/** What the play keeps in the page: the time windows and the why windows landed since the path
+ *  began — both emptied at each path's start (`beginPath`) —, the world's start on the page's clock
+ *  as the windows bound it (`startMs`), the path's start and end (`performance.now()`), and the
+ *  pictures under way. */
 interface PlayState {
   windows: TimeWindowLike[]
   last: TimeWindowLike | null
-  /** The why windows landed since the path began, their main view's images alone, read for the
-   *  load it still played (`loading.ts`). */
-  whys: WhyWindowLike[]
+  /** The why windows (`KeptWhyLike`), read for the load the path still played (`loading.ts`). */
+  whys: KeptWhyLike[]
   lastWhy: WhyWindowLike | null
   startMs: number
   t0: number
@@ -112,10 +121,13 @@ export function keepWindows(pollMs: number) {
     const why = read?.why ?? null
     if (why && why !== state.lastWhy) {
       state.lastWhy = why
-      // Only what the load is read from: the main view's images, four fields each.
+      // Only what the load is read from: the main view's images — the one place their view is
+      // chosen —, three fields each, and how many of every view the window recorded and details.
       const images = why.images.filter(({ role }) => role === 'main')
       state.whys.push({
-        images: images.map(({ atMs, role, reasons, causes }) => ({ atMs, role, reasons, causes })),
+        images: images.map(({ atMs, reasons, causes }) => ({ atMs, reasons, causes })),
+        recorded: why.frames ? why.frames.to - why.frames.from + 1 : 0,
+        detailed: why.images.length,
       })
     }
     const time = read?.time ?? null

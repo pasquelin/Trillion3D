@@ -10,16 +10,11 @@ import { summaryOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 import { fieldsBeyond } from './fields.ts'
 import { loadingOf, type KeptWhy } from './loading.ts'
+import { within, type Span } from './span.ts'
 
 /** A time window as the panel keeps it (`StatsKeptWindows.time`): the engine's, the options its
  *  reader was opened with, and whatever the engine adds to it. */
 export type KeptWindow = TimeWindow & { readonly options?: unknown }
-
-/** A path's span on the world's clock (`TimeImage.atMs`), ms: from `fromAtMs`, before `toAtMs`. */
-interface Span {
-  readonly fromAtMs: number
-  readonly toAtMs: number
-}
 
 /** The fields of an image the play reads by name (`TimeImage`): the others are summarised as
  *  they come (`fieldsBeyond`). */
@@ -41,8 +36,6 @@ const WINDOW_FIELDS = new Set([
 /** The finite numbers of `values`: an unmeasured one (`null`) is left out, never read as 0. */
 const finite = (values: readonly (number | null | undefined)[]) =>
   values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
-
-const within = (atMs: number, { fromAtMs, toAtMs }: Span) => atMs >= fromAtMs && atMs < toAtMs
 
 /** The images of `windows` in `span`, each once by its number in the world. */
 function imagesIn(windows: readonly KeptWindow[], span: Span) {
@@ -129,8 +122,10 @@ export function pathNumbers(
     shares: frame.shares,
     stutters: frame.stutters,
     kinds: Object.fromEntries(kinds),
-    // Whether the world still loaded through the path (`loading.ts`): none read, of no image.
+    // Whether the world still loaded through the path (`loading.ts`): `null` where no main-view
+    // image of a why window fell in it, of `whyWindows` read.
     loading: loadingOf(whys, span),
+    whyWindows: whys.length,
     beyond: {
       images: fieldsBeyond(images, IMAGE_FIELDS),
       windows: fieldsBeyond(read, WINDOW_FIELDS),
