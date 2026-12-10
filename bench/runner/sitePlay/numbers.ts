@@ -122,10 +122,8 @@ export function pathNumbers(
     shares: frame.shares,
     stutters: frame.stutters,
     kinds: Object.fromEntries(kinds),
-    // Whether the world still loaded through the path (`loading.ts`): `null` where no main-view
-    // image of a why window fell in it, of `whyWindows` read.
+    // Whether the world still loaded through the path (`loading.ts`), of the why windows read.
     loading: loadingOf(whys, span),
-    whyWindows: whys.length,
     beyond: {
       images: fieldsBeyond(images, IMAGE_FIELDS),
       windows: fieldsBeyond(read, WINDOW_FIELDS),

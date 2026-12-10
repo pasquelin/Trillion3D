@@ -112,6 +112,7 @@ function reportOf(t: TestContext, reads: ReturnType<typeof read>[], setup = SETU
 test('each pass says whether the world still loaded and how many fields it built', (t) => {
   const same = drawn(LEVELS)
   const loading = (fieldsBuilt: number) => ({
+    windows: 1,
     images: 30,
     reasons: { fieldsBuilding: fieldsBuilt ? 30 : 0, cutPending: 0, residencyBusy: 0 },
     fieldsBuilt,
@@ -119,8 +120,8 @@ test('each pass says whether the world still loaded and how many fields it built
     partial: null,
   })
   const [first, last] = [read(1, 25, same), read(2, 25, same)]
-  Object.assign(first.numbers, { loading: loading(4), whyWindows: 1 })
-  Object.assign(last.numbers, { loading: loading(0), whyWindows: 1 })
+  Object.assign(first.numbers, { loading: loading(4) })
+  Object.assign(last.numbers, { loading: loading(0) })
   const { text } = reportOf(t, [first, last])
   assert.ok(
     text.includes('\n- pass 1: still loading: yes, fields built: 4 (images naming one, of 30;'),
