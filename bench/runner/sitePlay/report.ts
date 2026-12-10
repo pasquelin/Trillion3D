@@ -200,8 +200,7 @@ function pathLines(path: ReturnType<typeof pathsOf>[number]) {
     )
   if (path.passes.length) {
     lines.push('', "The load each pass still played (the panel's why windows, `loading.ts`):", '')
-    for (const { pass, numbers } of path.passes)
-      lines.push(loadingLine(pass, numbers.loading, numbers.whyWindows))
+    for (const { pass, numbers } of path.passes) lines.push(loadingLine(pass, numbers.loading))
   }
   lines.push('')
   appendAll(lines, beyondLines(path.passes))
