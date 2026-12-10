@@ -41,12 +41,11 @@ export abstract class EffectPass {
     this._chain?._touch()
   }
   /** `held` with `fields` over it, each checked already, frozen as a new value — the engine tells a
-   *  written one by its identity (`values`) —, the chain's image drawn again; `check`, where a rule
-   *  reads two fields, refuses it first, nothing held. */
-  protected hold<T extends object>(held: T, fields: Partial<T>, check?: (next: T) => void): T {
+   *  written one by its identity (`values`); `check`, where a rule reads two fields, refuses it
+   *  first. The caller holds it, then calls `changed`, so the chain is told of the value it reads. */
+  protected merged<T extends object>(held: T, fields: Partial<T>, check?: (next: T) => void): T {
     const next = { ...held, ...fields }
     check?.(next)
-    this.changed()
     return Object.freeze(next)
   }
   /** The `options` it is made with, each field checked as a write by name checks it, with its very

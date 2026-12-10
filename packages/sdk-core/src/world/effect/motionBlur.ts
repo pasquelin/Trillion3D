@@ -29,7 +29,8 @@ export class MotionBlur extends EffectPass {
   }
   /** Holds `fields`, each checked already: no rule reads two of them. */
   private put(fields: Partial<ResolvedMotionBlur>) {
-    this.held = this.hold(this.held, fields)
+    this.held = this.merged(this.held, fields)
+    this.changed()
   }
   // Each field's unchecked store (`definePassStores`): what a bound animation writes.
   static {
