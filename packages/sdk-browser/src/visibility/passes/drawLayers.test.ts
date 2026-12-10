@@ -85,7 +85,6 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
   assert.equal(rt.run.gpuDrawCalls, 2 * half.length)
 })
 
-// uniforms.ts
 /** The pipelines drawVis sets over a session of one granted coplanar layer, on a device without the
  *  64-bit word — each face mode's pipeline with its twins by kind, the own-depth ones of layer 0
  *  past them (`twinOf`) —, its detector's placements lifted as deep as `deepest`; and the own-depth
@@ -142,7 +141,7 @@ function drawnOnOneLayer(deepest: number) {
   return { set, ownDepth: set.filter((pipeline) => ownDepth.has(pipeline as object)) }
 }
 
-test('while a lifted placement waits for its slots, layer 0 draws with the twins that write each row its own depth', () => {
+test('while a lifted placement waits for its slots, layer 0 draws with the twins that write each row its key', () => {
   // No placement lifted: layer 0 holds rows of no coplanar units, drawn by the rasterizer's depth.
   assert.ok(drawnOnOneLayer(0).ownDepth.length > 0, 'layer 0 draws with its own-depth twins')
   // A placement lifted one layer, its slots not granted yet (`grantDepthLayers`): its rows are
@@ -153,6 +152,7 @@ test('while a lifted placement waits for its slots, layer 0 draws with the twins
   assert.deepEqual(lifted.ownDepth, [], 'no row drawn without its coplanar units')
 })
 
+// uniforms.ts
 test('visUniformSlots grows the visibility uniform slot count with the scene’s coplanar layers', () => {
   assert.equal(visUniformSlots({ drawLayerSlots: 1 } as WebgpuVisState), slotCount(1) + 1)
   assert.equal(visUniformSlots({ drawLayerSlots: 1 } as WebgpuVisState), BASE_SLOTS + 1)
