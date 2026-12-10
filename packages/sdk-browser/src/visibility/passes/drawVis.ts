@@ -65,7 +65,8 @@ const recordSlots: RecordBundle = (encoder): SlotWalk => {
  * half's bundles (the runtime, its device, the half): the indirect buffer, the layer
  * count, the group layout, the slot groups' revision (`visGroupsRevision`, moved where they are
  * voided), the visibility buffer's group, the six pipelines, whether a voxel cluster is held, the
- * voxel twins made and whether layer 0 holds lifted rows (`liftedOnLayerZero`) — a held frame compares these and replays; the walk runs only when one moved.
+ * voxel twins made and whether layer 0 holds lifted rows (`liftedOnLayerZero`) — a held frame
+ * compares these and replays; the walk runs only when one moved.
  * Each call counts on `rt.run.gpuDrawCalls`.
  */
 export function drawVis(
@@ -83,10 +84,8 @@ export function drawVis(
   key.word(vis.visPipelineBack).word(vis.visPipelineNone).word(vis.visPipelineFront)
   // The voxel twins are the session's preparation's own: a scene without voxels walks no new one.
   const voxels = voxelsPresent(rt)
-  key
-    .word(voxels)
-    .word(voxels ? vis.raster : undefined)
-    .word(liftedOnLayerZero(rt))
+  key.word(voxels).word(voxels ? vis.raster : undefined)
+  key.word(liftedOnLayerZero(rt))
   walking.rt = rt
   walking.device = device
   walking.rest = rest
