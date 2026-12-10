@@ -84,7 +84,7 @@ test('without the project switch a view’s plane reaches nothing, the fog’s s
   assert.equal(rt.setup.clipping, undefined)
 })
 
-test('the project switch picks every program’s text once, when the session opens: none of the raster’s or the blends’ plane code without it, theirs and the cut’s straddles with it, the cut’s cull either way', async () => {
+test('the project switch picks every program’s text once, when the session opens: none of the raster’s plane code without it, the blends’ and the cut’s either way', async () => {
   const texts = async (options: Parameters<typeof drawnQuad>[0]) => {
     const { rt, gpu } = await drawnQuad(options)
     const modules = [
@@ -106,12 +106,16 @@ test('the project switch picks every program’s text once, when the session ope
       .map(({ vertex }) => (vertex.module as unknown as { code: string }).code)
   }
   const [blendOff, blendOn] = [await blends({}), await blends({ cutClipPlane: true })]
-  assert.ok(blendOff.length > 0 && blendOff.every((code) => !code.includes('blendClipped')))
+  // The blends cut at a view's plane whatever the switch, the device's way (`planeProgramsClipping`): a planar mirror's
+  // view writes its plane, any other a zero one that keeps all — one text for every view.
+  assert.ok(blendOff.length > 0 && blendOff.some((code) => code.includes('blendClipped')))
   assert.ok(blendOn.length > 0 && blendOn.some((code) => code.includes('blendClipped')))
   // The kit's device has no `clip-distances`: each fragment leaves the pixel behind the plane.
   assert.equal(on.rt.setup.clipping, 'pixel')
-  for (const code of ['planeDistance(uni.clipPlane', 'in.clip<0.0'])
-    assert.ok(!off.code.includes(code), `${code} is not in a program without the switch`)
+  // The session's raster holds none of the plane's code without the switch (a mirror's own set is made apart:
+  // `clippedRaster.ts`); the blends hold theirs in every world (above).
+  for (const code of ['planeDistance(uni.clipPlane,world.xyz)', 'in.clip<0.0'])
+    assert.ok(!off.code.includes(code), `${code} is not in a raster program without the switch`)
   for (const code of ['planeDistance(uni.clipPlane', 'fn clipPlaneOn()', 'in.clip<0.0'])
     assert.ok(on.code.includes(code), `${code} is in a program with it`)
   // The cut culls by a view's plane either way (`clipPlaneWgsl.ts`): a planar mirror's view leaves out what lies under it.
