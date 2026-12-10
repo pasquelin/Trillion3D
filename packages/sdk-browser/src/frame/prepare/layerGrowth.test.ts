@@ -25,8 +25,11 @@ test('a source whose pages stack deeper than the session’s slots is granted th
     assert.equal(joined.refused, undefined)
     assert.ok(joined.same, 'the cut that drew the world draws it still')
     assert.equal(vis.drawLayerSlots, 3, 'the layers it stacks, and layer 0')
-    // The bins are made again for the new slots: by the grant, the next frame entry finding them.
+    // The bins are made again for the new slots and compiled by the grant, before they are put in
+    // place: the next frame entry finds them and asks no compile, so no frame is held on one.
+    assert.ok(vis.binStages?.ready, 'the bins for the new slots compiled with the grant')
     askVisibleStages(world.rt, device)
+    assert.equal(pipelinesCompiling(device), false, 'the frame after the grant waits for nothing')
     assert.notEqual(vis.binStages, stages, 'the bins made again for them')
     assert.equal(vis.binStages!.slots, slotCount(3))
     assert.equal(vis.binStages!.slots, 3 * BASE_SLOTS)
@@ -34,23 +37,6 @@ test('a source whose pages stack deeper than the session’s slots is granted th
       vis.visUniform!.size >= visUniformLayout(device.limits, visUniformSlots(vis)).bytes,
       'a uniform slot for each draw slot',
     )
-  } finally {
-    world.dispose()
-  }
-})
-
-test('slots granted between two frames hold neither: the bins for them are compiled before they are put in place', async () => {
-  const world = await session(1_000)
-  try {
-    const { vis } = world.rt
-    const device = world.rt.gpu.device!
-    assert.equal((await world.join(1)).refused, undefined)
-    assert.equal((await world.join(4, primitive(8, 'other', 2))).refused, undefined)
-    assert.equal(vis.drawLayerSlots, 3)
-    assert.ok(vis.binStages?.ready, 'the bins for the new slots compiled with the grant')
-    // The next frame entry finds them in place: it asks no compile, so no frame is held on one.
-    askVisibleStages(world.rt, device)
-    assert.equal(pipelinesCompiling(device), false, 'the frame after the grant waits for nothing')
   } finally {
     world.dispose()
   }
