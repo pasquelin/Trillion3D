@@ -17,7 +17,8 @@ import { readVec3, type Vec3Like } from '../../../math/src/vector/vec3Input.ts'
  * with the project switch `cutClipPlane` on (`./cutOptions.ts`), decided when the world opens (a
  * write after it is refused by name), off by default, every pass that draws the scene's geometry
  * also cuts what straddles it, and the fog starts at it; without it, what straddles the plane is
- * drawn whole, its part behind the plane included. A view with a plane is jittered like every other
+ * drawn whole, its part behind the plane included — but in a planar mirror's view, whose opaque
+ * surfaces are cut at the plane and whose fog starts at it in every world. A view with a plane is jittered like every other
  * projective view: the cut is tested in the world, not in the pixel the jitter moves. Shadows are not clipped: the light's views
  * carry none.
  *
