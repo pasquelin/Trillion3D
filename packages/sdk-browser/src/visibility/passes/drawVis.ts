@@ -6,13 +6,14 @@ import type { RecordBundle } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
 import { voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { drawnRaster } from '../../frame/render/clippedRaster.ts'
 
 /** `pipeline` for a slot of rows of kind `kind`, of coplanar layer 0 or not (`firstLayer`): its twin
- *  of that kind in the session's raster (`twinOf`) — the opaque one neither reads the page nor
+ *  of that kind in the drawn view's raster (`twinOf`, `drawnRaster`) — the opaque one neither reads the page nor
  *  cuts, `maskKeep` keeping every pixel of such a row; on layer 0, the one that writes no depth —,
  *  or itself. A voxel slot draws with the session's voxel twin (`voxelTwinOf`). */
 const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
-  twinOf(walking.rt?.vis.raster, pipeline, kind, firstLayer) ?? pipeline
+  twinOf(walking.rt && drawnRaster(walking.rt).raster, pipeline, kind, firstLayer) ?? pipeline
 
 /** The slot draws' bundle layout on a device with the 64-bit atomic maximum: the visibility raster's
  *  attachment, depth held read-only — its fragments write the visibility buffer (`VIS_DEPTH`). */
@@ -80,10 +81,12 @@ export function drawVis(
     key = bundles.keyed(raster.wide ? SLOT_BUNDLE_WIDE : SLOT_BUNDLE_SPLIT)
   key.word(prepared(vis, 'gpuBins').indirectBuffer).word(vis.drawLayerSlots)
   key.word(vis.visBindGroupLayout).word(vis.visGroupsRevision).word(raster.hardwareGroup)
-  key.word(vis.visPipelineBack).word(vis.visPipelineNone).word(vis.visPipelineFront)
-  // The voxel twins are the session's preparation's own: a scene without voxels walks no new one.
+  // The set the drawn view draws with: a mirror's own, made apart, keys bundles of its own (`drawnRaster`).
+  const drawn = drawnRaster(rt)
+  key.word(drawn.visPipelineBack).word(drawn.visPipelineNone).word(drawn.visPipelineFront)
+  // The voxel twins are the set's own: a scene without voxels walks no new one.
   const voxels = voxelsPresent(rt)
-  key.word(voxels).word(voxels ? vis.raster : undefined)
+  key.word(voxels).word(voxels ? drawn.raster : undefined)
   walking.rt = rt
   walking.device = device
   walking.rest = rest

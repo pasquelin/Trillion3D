@@ -171,6 +171,9 @@ function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: Ra
     },
     /** The graph outputs its modules were made with (`GraphRasters`): made again when a graph joins. */
     rasters,
+    /** Whether its modules cut at a view's plane: made again when the view that holds it cuts otherwise
+     *  (`viewClipping`, `../../frame/render/encodeVisSetup.ts`). */
+    clipping,
     /** Whether the visibility buffer holds a 64-bit pair a pixel (the device has the atomic maximum)
      *  and the hardware raster's fragments write it (`hardwareGroup`), or the hardware raster draws
      *  once, with the hardware depth test, into `hardwareIds` and the scene's depth. */
