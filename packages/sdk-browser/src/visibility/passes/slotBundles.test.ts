@@ -27,7 +27,14 @@ function slots() {
     gpuRaster: { hardwareGroup: {}, wide: true },
   })
   vis.visSlotGroups.fill({} as GPUBindGroup, 0, BASE_SLOTS)
-  const rt = { vis, run: { gpuDrawCalls: 0 } } as unknown as WebgpuPagesRuntime
+  // Drawing the main view, with the session's pipelines (`drawnRaster`).
+  const rt = {
+    vis,
+    run: { gpuDrawCalls: 0 },
+    setup: {},
+    views: { active: { role: 0 } },
+    gpu: {},
+  } as unknown as WebgpuPagesRuntime
   const offsets: number[] = []
   const pass = {
     setPipeline() {},

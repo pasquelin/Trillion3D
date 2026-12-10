@@ -80,6 +80,8 @@ test('the splitting of the patches follows the project switch: the plane’s tes
     const split = f.computePipelines.find((p) => p.compute.entryPoint === 'tessSplit')!
     const code = moduleCode(split.compute.module)
     assert.equal(code.includes('uni.clipRoute!=0u&&boxBehindPlane'), clipping, `held ${clipping}`)
+    // Said by the raster, which a view that cuts otherwise makes again (`ensureGpuRaster`).
+    assert.equal(raster.clipping, clipping)
   }
 })
 

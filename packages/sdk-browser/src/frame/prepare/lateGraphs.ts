@@ -476,17 +476,17 @@ function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error
 }
 
 /** The visibility raster over `set`: its module and its pipelines made aside
- *  (`rasterPipelinesOver`) — what holds the set's cutouts and offsets first. */
-async function visRasterOver(rt: WebgpuPagesRuntime, device: GPUDevice, set: GraphRasters) {
+ *  (`rasterPipelinesOver`) — what holds the set's cutouts and offsets first —, cutting at a view's
+ *  plane as `clipping` says, the session's way by default (a mirror's own: `../render/clippedRaster.ts`). */
+export async function visRasterOver(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  set: GraphRasters,
+  clipping = rt.setup.clipping,
+) {
   const variant = rt.context?.diagnosticGpuVariant,
     masks = cameraMasks(set)
-  const visModule = await createVisModule(
-    device,
-    variant,
-    rt.setup.clipping,
-    masks,
-    visibilityWpo(set),
-  )
+  const visModule = await createVisModule(device, variant, clipping, masks, visibilityWpo(set))
   return rasterPipelinesOver(
     rt,
     device,
@@ -494,6 +494,7 @@ async function visRasterOver(rt: WebgpuPagesRuntime, device: GPUDevice, set: Gra
     variant,
     maskMovesDepth(masks),
     set,
+    clipping,
   )
 }
 
