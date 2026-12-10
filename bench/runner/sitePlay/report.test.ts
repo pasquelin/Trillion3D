@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { benchEnvironment } from './quality.ts'
+import { loadingOf } from './loading.ts'
 import { inPlayFolder, writeReport } from './report.ts'
 
 type Setup = Parameters<typeof writeReport>[1]
@@ -45,6 +46,7 @@ const numbers = (p50: number) => ({
   refreshes: 3,
   waitMs: 5,
   kinds: { drawn: 100 },
+  loading: loadingOf([], { fromAtMs: 0, toAtMs: 1 }), // no why window read
   beyond: { images: { numbers: {}, words: {} }, windows: { numbers: {}, words: {} } },
 })
 
