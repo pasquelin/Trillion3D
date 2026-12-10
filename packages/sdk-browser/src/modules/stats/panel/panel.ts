@@ -169,8 +169,12 @@ export interface MountedStats {
 export interface StatsInstruments {
   read(): StatsWindows
   readonly report: StatsInstrumentsReport
-  /** A snap of the next image (`snap.ts`): its zip, and its record to read at once. */
-  snap(definition?: Definition): ReturnType<typeof snap>
+  /** A snap of the next image (`snap.ts`), run as `run` says (stopped early, its wait for a load
+   *  told): its zip, and its record to read at once. */
+  snap(
+    definition?: Definition,
+    run?: Pick<CaptureRun, 'signal' | 'loading'>,
+  ): ReturnType<typeof snap>
   /** A series of snaps (`series.ts`; every image, `everyMs` 0: a record), run as `run` says
    *  (`CaptureRun`: stopped early, told, ended): its zip, and its index. */
   series(options: SeriesOptions, run?: CaptureRun): ReturnType<typeof series>
@@ -232,7 +236,7 @@ function bindInstruments(
     parts.controls.capture,
     words,
     {
-      snap: (definition) => door.snap(definition).then(saved),
+      snap: (definition, run) => door.snap(definition, run).then(saved),
       series: (options, run) =>
         door.series(options, run).then((made) => (saved(made), made.index.cut)),
     },
@@ -277,7 +281,8 @@ const instrumentsOf = (collector: StatsCollector, state: PanelState): StatsInstr
     get report() {
       return reportOf(collector, state.fault)
     },
-    snap: (definition = DEFAULT_DEFINITION) => snap(collector.watched(), definition, shown),
+    snap: (definition = DEFAULT_DEFINITION, run) =>
+      snap(collector.watched(), definition, shown, run),
     series: (options, run) => series(collector.watched(), options, shown, run),
     record: (options, run) => record(collector.watched(), options, shown, run),
   }

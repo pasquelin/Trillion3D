@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.ts'
 import { series } from './series.ts'
+import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
 
 /** How long a capture waits through a load, ms (`LOAD_WAIT_MS`, `captureWatch.ts`): a minute. */
@@ -108,6 +109,27 @@ test('a load is waited for by the time since its first withheld image, however l
   stop.abort()
   t.mock.timers.reset()
   await running
+})
+
+test('a snap tells the load it waits through, and stops when asked, refused with that reason', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const told: number[] = [],
+    stop = new AbortController()
+  const snapped = snap(world, 720, () => null, {
+    signal: stop.signal,
+    loading: (sinceMs) => void told.push(sinceMs),
+  })
+  const refused = assert.rejects(snapped, (error) => error === stop.signal.reason)
+  await pageTurns()
+  draw(0, 0, undefined, 'withheld')
+  await pageTurns()
+  t.mock.timers.tick(1000)
+  assert.equal(told.length, 1, 'the load told')
+  stop.abort()
+  t.mock.timers.reset()
+  await refused
 })
 
 test('an image withheld once a series has begun takes no step of its cadence: the first image shown after is taken at once', async (t) => {

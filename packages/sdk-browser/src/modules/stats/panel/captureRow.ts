@@ -113,7 +113,7 @@ const chosenSeries = (rows: CaptureRows): SeriesOptions => ({
 /** What the capture's rows run: a snap, and a series run as `run` says (`CaptureRun`), which
  *  answers where it was cut short (`null`: it was not). */
 export interface CaptureActions {
-  snap(definition: Definition): Promise<void>
+  snap(definition: Definition, run: Pick<CaptureRun, 'signal' | 'loading'>): Promise<void>
   series(options: SeriesOptions, run: CaptureRun): Promise<CaptureCut | null>
 }
 
@@ -141,11 +141,11 @@ function whilePressed(
 }
 
 /**
- * The capture's rows bound to `actions`: the snap's button takes one at the definition chosen; the
- * series' starts one at the cadence and length chosen (`bindSeries`). Each button pressed while it
- * runs; a failure said (`said.failed`), but a series the viewer stopped before its first image (an
- * `AbortError`). What it returns stops a series running (the panel unmounted): its zip saved all
- * the same, nothing more said.
+ * The capture's rows bound to `actions`: the snap's button takes one at the definition chosen
+ * (`bindSnap`); the series' starts one at the cadence and length chosen (`bindSeries`). Each button
+ * pressed while it runs; a failure said (`said.failed`), but a snap or a series the viewer stopped
+ * before its first image (an `AbortError`). What it returns stops a snap or a series running (the
+ * panel unmounted): a series' zip saved all the same, nothing more said.
  */
 export function bindCapture(
   rows: CaptureRows,
@@ -161,13 +161,69 @@ export function bindCapture(
     },
     cut: (cut) => void (gone || said.cut(cut)),
   }
-  rows.snap.addEventListener('click', () => {
-    if (pressed(rows.snap)) return
+  const stops = [bindSnap(rows, words, actions, told), bindSeries(rows, words, actions, told)]
+  return () => ((gone = true), stops.forEach((stop) => stop()))
+}
+
+/** The faces `button` wears, `rest` its face at rest, `name` its name: `wear` puts one on — its
+ *  text and title, its name then what it says unless at rest, a press doing nothing while `busy`
+ *  (`aria-disabled`) —, `face` the one the word `key` says, filled with `values`; nothing written
+ *  once `unbind` was called (the panel went). */
+function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name: string) {
+  const { word, labelOf } = words
+  let unbound = false
+  const wear = (text: string, title: string, busy = false) => {
+    if (unbound) return
+    put(button, text)
+    setTitle(button, title)
+    setAttr(button, 'aria-label', text === rest.text ? name : `${name}: ${text}`)
+    setAttr(button, 'aria-disabled', String(busy))
+  }
+  const face = (key: string, values: Readonly<Record<string, string | number>>, busy = false) =>
+    wear(fill(labelOf(key), values), word(key, 'hint'), busy)
+  return {
+    wear,
+    face,
+    rest: () => wear(rest.text, rest.title),
+    unbind: () => void (unbound = true),
+  }
+}
+
+/**
+ * The snap's button bound to `actions.snap`: pressed, a snap at the definition chosen starts; while
+ * a load withholds the view's images, its face says how long the snap waited (`snap.loading`), and
+ * pressed again it stops the snap; at the end it wears its face at rest again. What it returns
+ * stops a snap running.
+ */
+function bindSnap(
+  rows: CaptureRows,
+  words: PanelWords,
+  actions: CaptureActions,
+  told: CaptureSaid,
+) {
+  const button = rows.snap,
+    faces = facesOf(button, words, faceOf(words, 'snap', CAMERA), words.labelOf('control.snap'))
+  const loading = (sinceMs: number) => faces.face('snap.loading', { time: clockOf(sinceMs) })
+  let stopping: AbortController | null = null
+  button.addEventListener('click', () => {
+    if (stopping) return void stopping.abort(ABANDONED)
+    if (pressed(button)) return
+    const { signal } = (stopping = new AbortController())
     told.started()
-    whilePressed(rows.snap, () => actions.snap(chosenDefinition(rows)), told.failed)
+    whilePressed(
+      button,
+      () =>
+        actions.snap(chosenDefinition(rows), { signal, loading }).finally(() => {
+          stopping = null
+          faces.rest()
+        }),
+      told.failed,
+    )
   })
-  const stop = bindSeries(rows, words, actions, told)
-  return () => ((gone = true), stop())
+  return () => {
+    faces.unbind()
+    stopping?.abort(ABANDONED)
+  }
 }
 
 /**
@@ -183,23 +239,9 @@ function bindSeries(
   actions: CaptureActions,
   told: CaptureSaid,
 ) {
-  const { word, labelOf } = words
   const button = rows.series,
-    rest = seriesFace(words),
-    name = labelOf('control.series')
-  let unbound = false
-  // Its face, title and name — the series' word, then what its face says unless at rest —; nothing
-  // written once the panel went.
-  const wear = (text: string, title: string, busy = false) => {
-    if (unbound) return
-    put(button, text)
-    setTitle(button, title)
-    setAttr(button, 'aria-label', text === rest.text ? name : `${name}: ${text}`)
-    setAttr(button, 'aria-disabled', String(busy))
-  }
-  // Its face as the word `key` says, filled with `values`.
-  const face = (key: string, values: Readonly<Record<string, string | number>>, busy = false) =>
-    wear(fill(labelOf(key), values), word(key, 'hint'), busy)
+    faces = facesOf(button, words, seriesFace(words), words.labelOf('control.series')),
+    { face } = faces
   const running = (n: number, sinceMs: number) =>
     face('series.running', { n, time: clockOf(sinceMs) })
   const loading = (sinceMs: number) => face('series.loading', { time: clockOf(sinceMs) })
@@ -223,7 +265,7 @@ function bindSeries(
           .series(chosenSeries(rows), { signal: controller.signal, progress, loading, ended })
           .finally(() => {
             stopping = null
-            wear(rest.text, rest.title)
+            faces.rest()
           })
         if (cut) told.cut(cut)
       },
@@ -231,7 +273,7 @@ function bindSeries(
     )
   })
   return () => {
-    unbound = true
+    faces.unbind()
     stopping?.abort(ABANDONED)
   }
 }

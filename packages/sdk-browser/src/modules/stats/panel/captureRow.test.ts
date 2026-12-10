@@ -1,7 +1,7 @@
 // The capture's rows: the series' button counts what it took while its images come, says its zip
 // is being made once they ended — a press then doing nothing —, wears its face again at the end,
 // says a cut apart from a fault; a stop of the viewer's is no fault; the panel going stops a series
-// running, and nothing more is said.
+// running, and nothing more is said; the snap's button tells a load and, pressed again, stops it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SeriesOptions } from './series.ts'
@@ -20,6 +20,7 @@ function boundRows(t: TestContext) {
   const words = panelWords(undefined)
   const rows = buildCapture(words)
   const runs: { run: CaptureRun; done: (cut: CaptureCut | null) => void }[] = []
+  const snaps: CaptureRun[] = []
   const faults: unknown[] = [],
     cuts: CaptureCut[] = []
   let refuse!: (error: Error) => void,
@@ -28,7 +29,12 @@ function boundRows(t: TestContext) {
     rows,
     words,
     {
-      snap: () => new Promise<void>((_, no) => (refuse = no)),
+      snap: (_, run) =>
+        new Promise<void>((_, no) => {
+          refuse = no
+          snaps.push(run)
+          run.signal?.addEventListener('abort', () => no(run.signal!.reason))
+        }),
       series: (_: SeriesOptions, run) =>
         new Promise<CaptureCut | null>((done, no) => {
           runs.push({ run, done })
@@ -45,6 +51,7 @@ function boundRows(t: TestContext) {
   return {
     rows,
     runs,
+    snaps,
     faults,
     cuts,
     stop,
@@ -101,4 +108,21 @@ test('a series the viewer stops before its first image is no fault; nothing is s
   refuse(new Error('CAPTURE_NO_IMAGE: no image drawn in 5 s'))
   await turn()
   assert.equal(faults.length, 0, String(faults))
+})
+
+test('a snap’s button tells the load its snap waits through, and pressed again stops it, no fault said', async (t) => {
+  const { rows, snaps, faults, press, started } = boundRows(t)
+  const button = rows.snap as unknown as FakeElement
+  const rest = button.textContent
+  press(rows.snap)
+  snaps[0].loading!(2000)
+  assert.equal(button.textContent, '⏳︎ load · 00:02.000', 'the load told')
+  assert.equal(button.getAttribute('aria-label'), 'Snap: ⏳︎ load · 00:02.000', 'named as it says')
+  press(rows.snap)
+  assert.equal(snaps[0].signal!.aborted, true, 'pressed again, it stops')
+  assert.equal(started(), 1, 'no second snap')
+  await turn()
+  assert.equal(faults.length, 0, String(faults))
+  assert.equal(button.textContent, rest, 'at rest again')
+  assert.equal(button.getAttribute('aria-label'), 'Snap')
 })

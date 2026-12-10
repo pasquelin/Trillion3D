@@ -363,7 +363,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.snap': word(
     'Snap',
-    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name.',
+    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name. While the view loads it waits for its first image shown; pressed again, it stops.',
   ),
   'control.definition': word(
     'Definition',
@@ -397,6 +397,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'series.loading': word(
     '⏳︎ load · {time}',
     'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown; pressed again, it stops.',
+  ),
+  'snap.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The snap takes the first one shown; pressed again, it stops.',
   ),
   'series.saving': word(
     '⏳︎ {n} · zip',
