@@ -62,9 +62,9 @@ test('a load that never ends ends the capture by name past its own wait, told me
   pictureStandIns(t)
   const { world, draw } = drawnWorld()
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  const told: (string | undefined)[] = []
+  const told: number[] = []
   const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null, {
-    progress: (_n, _ms, waiting) => void told.push(waiting),
+    loading: (sinceMs) => void told.push(sinceMs),
   })
   const refused = assert.rejects(running, /CAPTURE_LOADING/)
   await pageTurns()
@@ -76,7 +76,7 @@ test('a load that never ends ends the capture by name past its own wait, told me
   }
   t.mock.timers.reset()
   await refused
-  assert.ok(told.includes('load'), 'the wait told as the load’s')
+  assert.ok(told.length > 0, 'the wait told as the load’s')
 })
 
 test('images withheld once the series has begun are kept as records with no picture, the index whole', async (t) => {
