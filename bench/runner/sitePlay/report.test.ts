@@ -116,10 +116,11 @@ test('each pass says whether the world still loaded and how many fields it built
     reasons: { fieldsBuilding: fieldsBuilt ? 30 : 0, cutPending: 0, residencyBusy: 0 },
     fieldsBuilt,
     loading: fieldsBuilt > 0,
+    partial: null,
   })
   const [first, last] = [read(1, 25, same), read(2, 25, same)]
-  Object.assign(first.numbers, { loading: loading(4) })
-  Object.assign(last.numbers, { loading: loading(0) })
+  Object.assign(first.numbers, { loading: loading(4), whyWindows: 1 })
+  Object.assign(last.numbers, { loading: loading(0), whyWindows: 1 })
   const { text } = reportOf(t, [first, last])
   assert.ok(
     text.includes('\n- pass 1: still loading: yes, fields built: 4 (images naming one, of 30;'),
@@ -228,3 +229,9 @@ function outsideParentheses(text: string, separator: string) {
   }
   return count
 }
+
+// Mutant, red: the load's header written for a path of no pass.
+test('a path of no pass reads no load: its header is left out', (t) => {
+  const { text } = reportOf(t, [])
+  assert.ok(!text.includes('The load each pass still played'))
+})
