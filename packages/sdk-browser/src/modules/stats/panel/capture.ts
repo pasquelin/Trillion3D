@@ -207,21 +207,18 @@ function canvasImages<T>(
   }
 }
 
-/** Whether the frame drew an image and withheld it from the screen while the view loads (`withheld`): no picture of it ever
- *  reaches the canvas, and a capture waits through the load — no stall, its time counted from the first image shown. */
-const withheldImage = (metrics: FrameMetrics) => metrics.frameVerdict === 'withheld'
-
 /**
  * The images `world` draws while `pick` takes them, each kept (`KeptImage`, told to `chosen`) in
  * its frame's task, made by `keep` in the one task the canvas holds it in (`canvasImages`); a held
- * frame presents none and is not offered, nor is an image withheld while the view loads (`withheld`),
- * which never goes on the canvas: the capture waits through the load. Ends when `pick` says so, at the frame after the last
- * one kept (`'last'`, `signal` aborted: that frame makes the last row whole) once none waits for
- * the canvas — within `lastWait`, else without them —, or with what was kept once no image came
- * for `IMAGE_WAIT_MS` (`stalled`); refused when none was kept (stopped: `signal`'s reason; else
- * `CAPTURE_NO_IMAGE`), with no canvas or no clock of its images known (`canvasImages`), or as
- * `keep` throws or the world refuses its frame hook. It follows the canvas and watches for a stall
- * only once that hook is set: a hook refused leaves nothing of it.
+ * frame presents none and is not offered, nor is an image withheld while the view loads
+ * (`withheld`), which never goes on the canvas: the capture waits through the load. Ends when
+ * `pick` says so, at the frame after the last one kept (`'last'`, `signal` aborted: that frame
+ * makes the last row whole) once none waits for the canvas — within `lastWait`, else without
+ * them —, or with what was kept once no image came for `IMAGE_WAIT_MS` (`stalled`); refused
+ * when none was kept (stopped: `signal`'s reason; else `CAPTURE_NO_IMAGE`), with no canvas or no
+ * clock of its images known (`canvasImages`), or as `keep` throws or the world refuses its frame
+ * hook. It follows the canvas and watches for a stall only once that hook is set: a hook refused
+ * leaves nothing of it.
  */
 function followImages<T>(
   world: StatsSource,
@@ -263,7 +260,7 @@ function followImages<T>(
       if (ending) return void ((framed = true), ended())
       if (metrics.frameHeld || HELD_FRAME_VERDICTS.has(metrics.frameVerdict!)) return
       quiet = 0
-      if (withheldImage(metrics)) return
+      if (metrics.frameVerdict === 'withheld') return // drawn, never on the canvas: wait the load
       const asked = pick(metrics, kept.length)
       if (asked === 'stop') return void ((framed = true), shown.waits() ? last(metrics) : ended())
       if (asked === 'skip') return
