@@ -149,8 +149,9 @@ function canvasImages<T>(
  * frame presents none and is not offered, nor, before the first image kept, one withheld while the
  * view loads (`withheld`), which never goes on the canvas: the capture waits through the load,
  * telling it (`loading`, each step), `LOAD_WAIT_MS` from the first withheld at most
- * (`captureWatch.ts`) — past it refused by name (`CAPTURE_LOADING`); one withheld after is kept,
- * its record saying it never went there. Ends when
+ * (`captureWatch.ts`) — past it refused by name (`CAPTURE_LOADING`); one withheld after is kept as
+ * `pick` says of a withheld image — on a grid of its own, the cadence's left as it was —, its
+ * record saying it never went there. Ends when
  * `pick` says so, at the frame after the last one kept (`'last'`, `signal` aborted: that frame
  * makes the last row whole) once none waits for the canvas — within `lastWait`, else without
  * them —, or with what was kept once no image came for `IMAGE_WAIT_MS` (`stalled`); refused
@@ -200,7 +201,7 @@ function followImages<T>(
       // Drawn, never on the canvas: before the first image, the load is waited through.
       if (metrics.frameVerdict === 'withheld' && !kept.length) return watch.withheld()
       watch.drawn()
-      const asked = pick(metrics, kept.length)
+      const asked = pick(metrics, kept.length, metrics.frameVerdict === 'withheld')
       if (asked === 'stop') return void ((framed = true), shown.waits() ? last(metrics) : ended())
       if (asked === 'skip') return
       chosen(metrics)

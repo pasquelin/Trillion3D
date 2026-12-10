@@ -21,8 +21,9 @@ export interface CaptureCut {
   readonly by: 'most' | 'stall'
 }
 
-/** A capture's choice of each drawn image, and where it cut the capture short (`cut`). */
-export type Picker = ((metrics: FrameMetrics, kept: number) => Pick) & {
+/** A capture's choice of each drawn image — one withheld from the screen (`withheld`: a load
+ *  blocks) told apart —, and where it cut the capture short (`cut`). */
+export type Picker = ((metrics: FrameMetrics, kept: number, withheld?: boolean) => Pick) & {
   readonly cut?: CaptureCut | null
 }
 
@@ -42,21 +43,28 @@ export const clockAt = (metrics: FrameMetrics) => metrics.imageAtMs ?? performan
 /** The capture's choice of images on the world's clock (`imageAtMs`, `Cadence`): one every
  *  `everyMs` from the first — on that grid while on time, never two within half a step after a
  *  stall —, while less than `forMs` past the first; cut, said in `cut` (its time the last one
- *  kept's), at `most` kept. */
+ *  kept's), at `most` kept. An image withheld (`withheld`) is kept where the grid is due, at most
+ *  one a step on a grid of its own: the grid is left as it was, so the first image shown after a
+ *  load is taken at once. */
 export function cadence({ everyMs, forMs, most, busy }: Cadence) {
   let first: number | null = null,
     next = -Infinity,
+    nextWithheld = -Infinity,
     last = 0
-  const pick = (metrics: FrameMetrics, kept: number): Pick => {
+  const pick = (metrics: FrameMetrics, kept: number, withheld = false): Pick => {
     const at = clockAt(metrics)
     first ??= at
     if (forMs && at - first >= forMs) return 'stop'
-    if (at < next || busy?.()) return 'skip'
+    if (at < next || (withheld && at < nextWithheld) || busy?.()) return 'skip'
     if (kept >= most) {
       pick.cut = { kept, sinceMs: last - first, by: 'most' }
       return 'stop'
     }
     last = at
+    if (withheld) {
+      nextWithheld = at + everyMs
+      return 'take'
+    }
     // On the grid while on time; a full step from this image once the grid's next would come
     // within half a step of it (late after a stall): two pictures never closer than half a step.
     const onGrid = next + everyMs
