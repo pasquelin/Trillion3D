@@ -9,6 +9,7 @@ import {
 import type { StatsSource } from '../collect.ts'
 import { unprofiledOnFrame } from '../profile.ts'
 import { openReaders, recordsOf } from './captureRecords.ts'
+import { clockAt, telling, type CaptureCut, type Picker, type Progress } from './captureCadence.ts'
 
 /**
  * THE CAPTURE OF A WORLD'S IMAGES WITH THEIR RECORDS, which the snap (`snap.ts`), the series
@@ -25,9 +26,6 @@ export const DEFINITIONS = [360, 540, 720, 1080, 1440, 'native'] as const
 export type Definition = (typeof DEFINITIONS)[number]
 export const DEFAULT_DEFINITION: Definition = 720
 
-/** How a capture tells it runs: the images kept so far, the time since the first, ms. */
-export type Progress = (count: number, sinceMs: number) => void
-
 /** A capture of the view over a time: its pictures' definition and how long it runs, ms (`null`
  *  until it is stopped). */
 export interface CaptureOptions {
@@ -36,7 +34,7 @@ export interface CaptureOptions {
 }
 
 /** How a capture runs: stopped early by `signal` (refused with its reason, an `AbortError`, when
- *  no image was kept yet), told by `progress` at most every `TELL_EVERY_MS`, and `ended` called
+ *  no image was kept yet), told by `progress` (`telling`), and `ended` called
  *  once its images ended — whatever ended them, a failure too —, while what it makes of them is
  *  still being made. */
 export interface CaptureRun {
@@ -46,10 +44,9 @@ export interface CaptureRun {
 }
 
 /** How long a capture waits for a drawn image before it ends (a stall), ms, counted in steps of
- *  `QUIET_STEP_MS`; how often it tells. */
+ *  `QUIET_STEP_MS`. */
 export const IMAGE_WAIT_MS = 5_000
-const QUIET_STEP_MS = 1_000,
-  TELL_EVERY_MS = 100
+const QUIET_STEP_MS = 1_000
 
 /** How long a capture that ends waits for the frame after its last image and for the images it
  *  kept still due on the canvas (`followImages`), ms: `NEXT_IMAGE_INTERVALS` of the world's images
@@ -68,65 +65,6 @@ export function pictureOfCanvas(definition: Definition, canvas: HTMLCanvasElemen
   const { width, height } = drawingSize(canvas)
   if (definition === 'native' || definition >= height) return { width, height }
   return { width: Math.max(1, Math.round((width * definition) / height)), height: definition }
-}
-
-/** What a capture does with a drawn image: keeps it, keeps it as its last, leaves it, or ends
- *  without it. */
-type Pick = 'take' | 'last' | 'skip' | 'stop'
-
-/** Where a capture was cut short of what it was asked: the images it kept, the time since the
- *  first, ms, and by what — its `most` (`Cadence`), or no image drawn for `IMAGE_WAIT_MS` (`stall`:
- *  the page hidden, the view held). */
-export interface CaptureCut {
-  readonly kept: number
-  readonly sinceMs: number
-  readonly by: 'most' | 'stall'
-}
-
-/** A capture's choice of each drawn image, and where it cut the capture short (`cut`). */
-type Picker = ((metrics: FrameMetrics, kept: number) => Pick) & {
-  readonly cut?: CaptureCut | null
-}
-
-/** What a capture keeps: an image every `everyMs` (`0`: every image) for `forMs` (`null` or `0`:
- *  until stopped), `most` at most — past it, it is cut —, none while `busy`. */
-export interface Cadence {
-  readonly everyMs: number
-  readonly forMs: number | null
-  readonly most: number
-  readonly busy?: () => boolean
-}
-
-/** The time of the image `metrics` describe on the world's clock (`imageAtMs`), the page's
- *  without it. */
-const clockAt = (metrics: FrameMetrics) => metrics.imageAtMs ?? performance.now()
-
-/** The capture's choice of images on the world's clock (`imageAtMs`, `Cadence`): one every
- *  `everyMs` from the first — on that grid while on time, never two within half a step after a
- *  stall —, while less than `forMs` past the first; cut, said in `cut` (its time the last one
- *  kept's), at `most` kept. */
-export function cadence({ everyMs, forMs, most, busy }: Cadence) {
-  let first: number | null = null,
-    next = -Infinity,
-    last = 0
-  const pick = (metrics: FrameMetrics, kept: number): Pick => {
-    const at = clockAt(metrics)
-    first ??= at
-    if (forMs && at - first >= forMs) return 'stop'
-    if (at < next || busy?.()) return 'skip'
-    if (kept >= most) {
-      pick.cut = { kept, sinceMs: last - first, by: 'most' }
-      return 'stop'
-    }
-    last = at
-    // On the grid while on time; a full step from this image once the grid's next would come
-    // within half a step of it (late after a stall): two pictures never closer than half a step.
-    const onGrid = next + everyMs
-    next = onGrid - at >= everyMs / 2 ? onGrid : at + everyMs
-    return 'take'
-  }
-  pick.cut = null as CaptureCut | null
-  return pick
 }
 
 /** An image a capture kept: its metrics (a copy: the world writes its own in place, its views'
@@ -279,31 +217,6 @@ function followImages<T>(
     signal?.addEventListener('abort', aborted)
     world.invalidate?.()
   })
-}
-
-/** `progress` told of each image kept (`kept`), at most every `TELL_EVERY_MS` of the world's
- *  clock (the first always), and of the last once the images ended (`ended`): the count kept,
- *  the time since the first. */
-function telling(progress: Progress | undefined) {
-  let first: number | null = null,
-    at = 0,
-    told = -Infinity,
-    count = 0,
-    toldCount = 0
-  const tell = () => {
-    told = at
-    toldCount = count
-    progress?.(count, at - first!)
-  }
-  return {
-    kept(metrics: FrameMetrics) {
-      at = clockAt(metrics)
-      first ??= at
-      count++
-      if (at - told >= TELL_EVERY_MS || count === 1) tell()
-    },
-    ended: () => void (count > toldCount && tell()),
-  }
 }
 
 /** The time from the first image `taken` to the last, ms. */
