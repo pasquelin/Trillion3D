@@ -126,7 +126,8 @@ const evenSize = ({ width, height }: { width: number; height: number }) => ({
 
 /**
  * Records `world` (`CaptureOptions`): every image it shows from the first on (a still view drawn every
- * image meanwhile; a load that withholds its first images waited through, `LOAD_WAIT_MS` at most),
+ * image meanwhile; a load that withholds its first images waited through, `LOAD_WAIT_MS` at most;
+ * an image withheld after the first kept as a record with no frame of the video),
  * each one a frame of a video at the definition chosen, its size the canvas's at the
  * first image, even (a canvas resized after is fitted in it, its aspect kept) — each frame shows its
  * image's stamp (`#image · mm:ss.mmm`) in its top-left corner, the key to its record, since an
@@ -136,7 +137,7 @@ const evenSize = ({ width, height }: { width: number; height: number }) => ({
  * or its slot's tick where it is paced: the loop's either way, whose time holds that copy
  * (`video.copiedWhereShown`). One zip (`captureZip`): the video (`record.webm`, `record.mp4`
  * where the browser encodes no WebM), the PNG and `index.json` — the options, where it was cut, the
- * video's file, type, frames asked and the encoder's failure, and every image's record in time
+ * video's file, type, frames asked (the images copied into it) and the encoder's failure, and every image's record in time
  * order (its `clock` the stamp its frame shows).
  */
 export async function record(
@@ -147,6 +148,7 @@ export async function record(
 ) {
   let video: ReturnType<typeof videoOf> | undefined
   let first: { rank: number; picture: ReturnType<typeof pictureOf> } | undefined
+  let frames = 0
   const pick = cadence({ everyMs: 0, forMs: options.forMs, most: RECORD_MOST })
   // The video ends with the images, whatever ended them (`done` stops it once).
   const captured = await capture(
@@ -155,6 +157,7 @@ export async function record(
     (metrics, shown, rank) => {
       video ??= videoOf(evenSize(pictureOfCanvas(options.definition, shown)))
       video.frame(shown, metrics)
+      frames++
       first ??= { rank, picture: pictureOf(shown, options.definition) }
     },
     { ...run, ended: () => (void video?.done(), run.ended?.()) },
@@ -166,7 +169,7 @@ export async function record(
   const made = {
     file,
     type: encoded.blob.type,
-    frames: captured.taken.length,
+    frames,
     stamp: 'top-left',
     copiedWhereShown: true,
     error: encoded.error,
