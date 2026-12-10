@@ -394,6 +394,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     '⏹︎ {n} · {time}',
     'The pictures taken and the time since the first. Press to stop: the zip is made of what it took.',
   ),
+  'series.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown; pressed again, it stops.',
+  ),
   'series.saving': word(
     '⏳︎ {n} · zip',
     'The images ended: their zip is being made, saved once made.',
