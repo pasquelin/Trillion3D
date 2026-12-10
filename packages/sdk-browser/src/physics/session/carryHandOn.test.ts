@@ -12,6 +12,7 @@ import { idleTick } from '../worker.fixture.ts'
 import { cloth, heard, scene, typesOf, type World } from './budgetCarry.fixture.ts'
 import { crate, liveOptions } from './liveOptions.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 test('written again before its first step answered, a session hands on the carry it took in, whole', async () => {
   const world = await liveOptions({ budget: { bodies: 8 } })
@@ -187,12 +188,16 @@ test(
       heard(world, 0)
       const words = Uint32Array.of(5)
       // The ended worker answers while the page's thread stands still: its reply waits behind the
-      // bound (`CARRY_WAIT_MS`, 2 s), which runs first, late.
-      const reply = () =>
+      // bound (`CARRY_WAIT_MS`, 2 s), which runs first, late. The reply is awaited, not a time: a
+      // timer set after the stand may run in the same turn as the reply's, before it.
+      const replied = createDeferred<void>()
+      const reply = () => {
         workers[0].onmessage({ data: { type: 'carried', words, character: null } })
+        replied.resolve()
+      }
       setTimeout(() => setImmediate(reply), 2001)
       assert.ok(standStill(2500) > 0)
-      await new Promise((done) => setTimeout(done, 50))
+      await replied.promise
       assert.equal(physics.handle.error, null, 'no failure said')
       assert.deepEqual(world.ended(), [0], 'answered: ended')
       world.ready()
