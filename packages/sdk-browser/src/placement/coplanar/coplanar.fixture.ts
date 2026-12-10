@@ -96,19 +96,19 @@ export function tiledGround(tiles: number, spacing = 2) {
   // A flush spends so much (`FLUSH_COST`): the others wait for the next.
   while (layers.pending) layers.flush(none)
   const laidMs = performance.now() - start
-  /** The tile in the middle of the ground. */
-  const mover = 1 + (ROW / 2) * ROW + ROW / 2
+  /** A tile in the middle of the tiles' rows, away from the sheet: one of them however many. */
+  const mover = 1 + Math.floor(tiles / ROW / 2) * ROW + ROW / 2
   let step = 0
   return {
     layers,
     sheetRank,
     /** Milliseconds the first layout took: every placement placed, then one flush. */
     laidMs,
-    /** One tile slid by a centimetre, back and forth, and the layers found again. */
+    /** One tile slid by a centimetre, back and forth, and the layers found again: what the flush did. */
     move() {
       at[3 * mover] += step++ % 2 ? -0.01 : 0.01
       layers.move(mover)
-      layers.flush(none)
+      return layers.flush(none)
     },
     /** One tile lifted half a metre, into a plane of its own, or set back, and the layers found again. */
     lift() {
@@ -116,10 +116,11 @@ export function tiledGround(tiles: number, spacing = 2) {
       layers.move(mover)
       layers.flush(none)
     },
-    /** One tile placed again (seated anew: the latest placed), and the layers found again. */
+    /** One tile placed again (seated anew: the latest placed), and the layers found again: what the
+     *  flush did. */
     place() {
       layers.place(mover)
-      layers.flush(none)
+      return layers.flush(none)
     },
     /** The first tile, under the sheet, slid by a centimetre, back and forth, and the layers found
      *  again. */
