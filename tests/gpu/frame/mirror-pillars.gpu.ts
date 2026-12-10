@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof } from '../../kit/device/enginePageProof.ts'
 
-type Counts = Record<'red' | 'green' | 'blue', { sunk: number; standing: number }>
+type Counts = Record<'red' | 'green' | 'blue', { sunk: number; standing: number; peak: unknown }>
 type Way = { clipDistances: boolean; held: boolean[]; regimes: Record<string, Counts[]> }
 type Readings = Record<'device' | 'fallback', Way | { error: string }>
 
