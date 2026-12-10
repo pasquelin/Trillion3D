@@ -26,12 +26,10 @@ import { dagSelectionShader } from './shader.ts'
  *  tested, the post pass's held entries (`dagPostNodes`) and its held clusters (`dagPostClusters`). */
 const SELECTION_CUTS = ['drawn', 'wanted', 'levels', 'entry', 'open', 'post-nodes', 'post-clusters']
 
-const PROGRAMS = [false, true].flatMap((clipPlane) =>
-  [false, true].map((copies) => ({
-    code: dagSelectionShader(clipPlane, copies),
-    where: `clip plane ${clipPlane}, copies ${copies}`,
-  })),
-)
+const PROGRAMS = [false, true].map((copies) => ({
+  code: dagSelectionShader(copies),
+  where: `copies ${copies}`,
+}))
 
 test('every text of the camera cut carries its cuts in the module’s order, each variant building', () => {
   for (const { code, where } of PROGRAMS) {

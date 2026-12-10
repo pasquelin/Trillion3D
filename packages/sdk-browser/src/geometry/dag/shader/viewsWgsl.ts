@@ -26,13 +26,16 @@ export const DAG_UNIFORM_BYTES = VIEW_BLOCK_WORDS * 4
  *  (`cutDistanceCullToSphereEdge`), a test at the centre instead, and that no placement of the
  *  packing names a draw distance, which the packing says (`NO_DRAW_DISTANCES`, `../uniforms.ts`).
  *  The draw distance's switch (`CULL_DRAW_DISTANCE_OFF`) is that of the instances of an instanced
- *  mesh: an object of its own is always tested. None by default. */
+ *  mesh: an object of its own is always tested. None by default. `CLIP_PLANE_RASTER`, no cull but the view's own: its
+ *  raster cuts at its plane (`viewClipRoutes`, `../../../frame/render/viewClip.ts`), so what straddles the plane goes to
+ *  the hardware raster, which cuts it (`straddlesClipPlane`, `clipPlaneWgsl.ts`). */
 export const CULL_FRUSTUM_OFF = 1,
   CULL_MIN_LOD_OFF = 2,
   CULL_DRAW_DISTANCE_OFF = 4,
   CULL_CLIP_PLANE_OFF = 8,
   CULL_SPHERE_EDGE_OFF = 16,
-  CULL_NO_DRAW_DISTANCES = 32
+  CULL_NO_DRAW_DISTANCES = 32,
+  CLIP_PLANE_RASTER = 64
 
 export const DAG_VIEWS_WGSL = wgslBlock(
   'DAG_VIEWS_WGSL',
@@ -48,6 +51,7 @@ ${wgslConsts({
   CULL_CLIP_PLANE_OFF,
   CULL_SPHERE_EDGE_OFF,
   CULL_NO_DRAW_DISTANCES,
+  CLIP_PLANE_RASTER,
 })}
 /** Whether the host turned the cull \`bit\` off (\`cullOff\`). */
 fn cullOff(bit:u32)->bool{return (cutView.cullOff&bit)!=0u;}

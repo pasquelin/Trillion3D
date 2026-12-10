@@ -22,6 +22,7 @@ import { linearPartDeterminant } from '../../../../math/src/matrix/matrix4.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { buildTessellationTable, CHILDREN_WGSL } from '../../modules/displacement/kit.fixture.ts'
 import { TABLE_DATA_WORD } from '../tessellation/contract.ts'
+import { CLIP_PLANE_RASTER } from '../../geometry/dag/shader/viewsWgsl.ts'
 import { patternIndex } from '../tessellation/patternIndex.fixture.ts'
 
 // The cluster raster (`clusterWgsl.ts`) computes viewProj*world and the linear determinant once per
@@ -99,12 +100,17 @@ test('determinant hoisted once per page equals the linear part determinant, incl
 
 /** The cut's verdict for a cluster of box `centre` ± 1 (`needsClipping`, `../../geometry/dag/shader/visibleWgsl.ts`)
  *  under a view whose clip depth is a constant (every corner within the near and far planes), its
- *  plane `plane`, from the cut made for the project switch (`clipping`) or the plain one, `off`
+ *  plane `plane`, from the cut of a view whose raster cuts at its plane (`clipping`) or the plain one, `off`
  *  the host's switch of the plane's cull: whether the hardware raster takes it, which cuts it. */
 function needsClipping(centre: number[], plane: number[], off = false, clipping = true) {
   const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  // A view whose raster cuts at its plane hands what straddles it to the hardware raster (`CLIP_PLANE_RASTER`).
   const views = [
-    { viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1]), clipPlane: plane },
+    {
+      viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1]),
+      clipPlane: plane,
+      cullOff: clipping ? CLIP_PLANE_RASTER : 0,
+    },
   ]
   const run = shaderRun<{ needsClipping(w: number, c: number[], e: number[]): boolean }>(
     wgslBlock(
@@ -123,6 +129,7 @@ function needsClipping(centre: number[], plane: number[], off = false, clipping 
       placedT: identity,
       cullOff: () => off,
       CULL_CLIP_PLANE_OFF: 0,
+      CLIP_PLANE_RASTER,
       // The finite stand-in for infinity the cut's `INF` takes.
       FINITE_SENTINEL: 3.4e38,
     },
