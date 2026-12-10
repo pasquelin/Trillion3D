@@ -193,7 +193,8 @@ test('an image due at its slot is not shown by a canvas that holds another image
   assert.deepEqual(read()[0], ['notDrawn', 'owedDropped'], 'dropped')
 })
 
-test('what a frame tells shown is read alike by every reader of its metrics, at any time', async () => {
+/** A paced view whose first frame, drawn away, is told shown by the frame after the one presented. */
+async function toldOnce() {
   const { rt, tick, frame } = await pacedQuad(1)
   tick(0, false)
   const first = frame(awayCamera)
@@ -201,18 +202,17 @@ test('what a frame tells shown is read alike by every reader of its metrics, at 
   await turns(1)
   tick(2, false)
   assert.equal(frame(camera).told, first.image)
+  return { rt, first }
+}
+
+test('what a frame tells shown is read alike by every reader of its metrics, at any time', async () => {
+  const { rt, first } = await toldOnce()
   assert.equal(metricsOf(rt).owedShown, first.image, 'a second reader reads it too')
   assert.equal(metricsOf(rt).owedShownCount, 1)
 })
 
 test('a frame a capture holds tells nothing it told before: once a frame, whatever its path', async () => {
-  const { rt, tick, frame } = await pacedQuad(1)
-  tick(0, false)
-  const first = frame(awayCamera)
-  tick(1, true)
-  await turns(1)
-  tick(2, false)
-  assert.equal(frame(camera).told, first.image)
+  const { rt } = await toldOnce()
   // A capture draws aside: the frame the loop asks is not drawn, and published all the same.
   Object.assign(rt.capture, { capturing: true, surfaceRenderAllowed: false })
   try {
