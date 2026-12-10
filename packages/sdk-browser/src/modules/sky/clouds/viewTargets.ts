@@ -281,14 +281,8 @@ const emptyLast = () => ({
   drawnWith: undefined as CloudDrawn | undefined,
 })
 
-/**
- * A view's cloud images, with the reconstruction's state (`createCloudViewState`) they belong to
- * and what the last image left (`last`). `bytes` is what they hold; `release` gives every texture
- * back, `dispose` the blocks as well, each retired with its bytes: the image being encoded may still
- * name them.
- */
-export function createCloudViewGpu(device: GPUDevice) {
-  const resources = passResources(device)
+/** The slots of a view's cloud images, each made on its first ask, and the list of them all. */
+function cloudViewSlots(device: GPUDevice) {
   const range = rangeSlot(device)
   const traced = imageSlot(device, 'traced', STORAGE_BINDING | TEXTURE_BINDING, true)
   const raw = imageSlot(device, 'unhazed', STORAGE_BINDING | TEXTURE_BINDING, 'withSecondary')
@@ -299,6 +293,18 @@ export function createCloudViewGpu(device: GPUDevice) {
   const holdout = imageSlot(device, 'holdout', STORAGE_BINDING | TEXTURE_BINDING, false)
   const table = emptySpaceTableSlot(device)
   const all = [range, traced, raw, ...rebuilt, fogged, holdout, table]
+  return { range, traced, raw, rebuilt, fogged, holdout, table, all }
+}
+
+/**
+ * A view's cloud images, with the reconstruction's state (`createCloudViewState`) they belong to
+ * and what the last image left (`last`). `bytes` is what they hold; `release` gives every texture
+ * back, `dispose` the blocks as well, each retired with its bytes: the image being encoded may still
+ * name them.
+ */
+export function createCloudViewGpu(device: GPUDevice) {
+  const resources = passResources(device)
+  const { range, traced, raw, rebuilt, fogged, holdout, table, all } = cloudViewSlots(device)
   const release = () => {
     for (const slot of all) slot.release()
     resources.forgetGroups()
