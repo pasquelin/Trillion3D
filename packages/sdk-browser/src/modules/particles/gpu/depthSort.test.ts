@@ -15,8 +15,7 @@ import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
-import { drawScope, viewAxes } from './drawScope.fixture.ts'
-import { IDENTITY } from './particleDraw.fixture.ts'
+import { IDENTITY, drawScope, viewAxes } from './drawScope.fixture.ts'
 
 const HOST = [
   'poolSlotCount',
