@@ -163,6 +163,9 @@ test('the engine’s ways to compile are its helpers handed a text, each read at
   assert.deepEqual(way('lighting/surfaceAtlas/kernel.ts', 'createKernel'), [2, 3])
   assert.deepEqual(way('lighting/shadows/pagedShadow/passKit.ts', 'pagedShadowComputePipe'), [2, 3])
   assert.deepEqual(way('modules/bounce/cache/cacheKernels.ts', 'startedTracedKernel'), [3, 4])
+  // A fullscreen pass handed a text is a way; handed a module compiled elsewhere, it is none.
+  assert.deepEqual(way('lighting/deferred/fullscreen.ts', 'preparedFullscreenCode'), [2, 4])
+  assert.equal(way('lighting/deferred/fullscreen.ts', 'preparedFullscreen'), undefined)
   // A helper handed the program that builds its text, and a pass's own wrapper.
   assert.deepEqual(way('lighting/rays/sceneTrace/sceneMaskStage.ts', 'sceneMaskStageOf'), [2, 3])
   assert.deepEqual(way('modules/hair/voxelPass.ts', 'kernel'), [1, 0])

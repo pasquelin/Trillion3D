@@ -459,27 +459,34 @@ export function fullscreenDescriptor(
   }
 }
 
-/** The fullscreen pipeline (`fullscreenDescriptor`) named `label` of the fragment stage `entryPoint` of `source`: a module several
- *  pipelines share, or the code of one made here under that name. Prepared off the frame (`preparedPipeline`): the pass's owner asks
- *  or starts it. */
+/** The fullscreen pipeline (`fullscreenDescriptor`) named `label` of the fragment stage `entryPoint` of `module`, a module several
+ *  pipelines may share. Prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
 export const preparedFullscreen = (
   device: GPUDevice,
   label: string,
-  source: GPUShaderModule | string,
+  module: GPUShaderModule,
   bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
   entryPoint: string,
   targets: GPUColorTargetState[],
 ) =>
-  preparedPipeline(
+  preparedPipeline(device, fullscreenDescriptor(device, module, bind, entryPoint, targets, label))
+
+/** The same pipeline (`preparedFullscreen`) of `code`, compiled here into a module of its own under `label`. */
+export const preparedFullscreenCode = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedFullscreen(
     device,
-    fullscreenDescriptor(
-      device,
-      typeof source === 'string' ? device.createShaderModule({ label, code: source }) : source,
-      bind,
-      entryPoint,
-      targets,
-      label,
-    ),
+    label,
+    device.createShaderModule({ label, code }),
+    bind,
+    entryPoint,
+    targets,
   )
 
 /** A fullscreen-triangle pipeline on one bind group layout or one per group, at the targets given. */

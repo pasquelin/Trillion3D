@@ -4,7 +4,7 @@ import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import { preparedFullscreen } from '../../../deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../../deferred/fullscreen.ts'
 import { loadedColourTarget } from '../../../../gpu/core/passTargets.ts'
 import type { TileRect } from '../../visualizeModes.ts'
 import { HARDWARE_RADIANCE_FORMAT } from './answerWgsl.ts'
@@ -26,7 +26,7 @@ const blitOf = oncePerDevice((device: GPUDevice) => {
   })
   return {
     layout,
-    draw: preparedFullscreen(device, LABEL, TARGET_BLIT_WGSL, layout, 'hardwareBlit', [
+    draw: preparedFullscreenCode(device, LABEL, TARGET_BLIT_WGSL, layout, 'hardwareBlit', [
       { format: DISPLAY_FORMAT },
     ]).ask(),
   }

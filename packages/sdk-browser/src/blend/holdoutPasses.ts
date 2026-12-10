@@ -4,6 +4,7 @@ import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
   listSwapped,
   preparedFullscreen,
+  preparedFullscreenCode,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
 import { clearedAttachment } from '../gpu/core/passTargets.ts'
@@ -36,7 +37,7 @@ const passes = oncePerDevice((device: GPUDevice) => {
     label: string,
     targets: GPUColorTargetState[],
   ) => preparedFullscreen(device, label, module, layout, entry, targets)
-  const start = preparedFullscreen(
+  const start = preparedFullscreenCode(
     device,
     HOLDOUT_START_PASS,
     HOLDOUT_START_WGSL,
