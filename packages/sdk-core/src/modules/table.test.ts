@@ -103,9 +103,11 @@ test('each module runs by default but those named off, requires none and has no 
 })
 
 test("the settings families of one module's alone, each with it; the others no module's", () => {
-  // No module's, among others: the exposure, the volumetric fog, the foliage, the light patterns,
-  // the texture filtering, the rect light atlas and the view probes' light (`indirectLight`); and
-  // none is the instruments', the avatar's, the glTF export's nor the world grid's.
+  // No module's, among others: the exposure and the volumetric fog; the foliage (the grass grows by
+  // the family too); the light patterns (the cache's masks read its format); the rect light atlas
+  // (the sampled lighting picks its program by `sampledLightsTexturedRectLights`); the texture
+  // filtering (the headers every textured program reads by); and the view probes' light
+  // (`indirectLight`). None is the instruments', the avatar's, the glTF export's nor the world grid's.
   assert.deepEqual(MODULE_SETTING_FAMILIES, {
     skyQuality: 'sky',
     motionBlur: 'effects',
