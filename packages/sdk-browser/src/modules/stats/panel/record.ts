@@ -125,8 +125,9 @@ const evenSize = ({ width, height }: { width: number; height: number }) => ({
 })
 
 /**
- * Records `world` (`CaptureOptions`): every image it draws (a still view drawn every image
- * meanwhile), each one a frame of a video at the definition chosen, its size the canvas's at the
+ * Records `world` (`CaptureOptions`): every image it shows from the first on (a still view drawn every
+ * image meanwhile; a load that withholds its first images waited through, `LOAD_WAIT_MS` at most),
+ * each one a frame of a video at the definition chosen, its size the canvas's at the
  * first image, even (a canvas resized after is fitted in it, its aspect kept) — each frame shows its
  * image's stamp (`#image · mm:ss.mmm`) in its top-left corner, the key to its record, since an
  * encoder that falls behind may drop one —, with its record (`capture.ts`); the first image also
