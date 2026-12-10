@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createHairBounds } from './boundsPass.ts'
 import { createHairVoxelState, encodeHairVoxels, type HairVoxelFrame } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
-import { compiledThen } from './boundGroup.fixture.ts'
+import { compiledThen } from '../../lighting/deferred/swapIn.fixture.ts'
 
 test('an image whose kernels compile leaves its light no volume of an image before', async () => {
   const gpu = fakeDevice()

@@ -150,8 +150,10 @@ test('every entry point a way to compile is handed is a function of its text', (
 })
 
 test('the engine’s ways to compile are its helpers handed a text, each read at its own place', () => {
-  const way = (file: string, name: string, binding = `${name}@${new URL(file, SOURCE).href}`) =>
-    WAYS.filter((w) => w.binding === binding).map((w) => [w.text, w.entry])[0]
+  const way = (file: string, name: string) => {
+    const found = WAYS.find((w) => w.binding === `${name}@${new URL(file, SOURCE).href}`)
+    return found && [found.text, found.entry]
+  }
   assert.deepEqual(way('gpu/core/computeStages.ts', 'autoKernel'), [1, 2])
   assert.deepEqual(way('gpu/core/computeStages.ts', 'startedComputeStage'), [2, 3])
   assert.deepEqual(way('gpu/core/computeStages.ts', 'startedComputeProgram'), [4, 5])

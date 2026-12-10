@@ -1,11 +1,12 @@
 // The steps of a swap-in proof (`compileLedger.ts`), shared by the tests of every program swapped in
 // after the session's first image and waited for before it: each test keeps its own subject — what
 // its image draws compiling, and once landed —, these the ledger's and the gate's part, and the
-// landing of a gated device's compiles until what a test waits for holds (`landUntil`).
+// landing of a gated device's compiles until what a test waits for holds (`landUntil`), and what a
+// pass gives once the pipelines it asks compiled (`compiledThen`).
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { pipelinesCompiling, swapsSettled } from './compileLedger.ts'
-import { stepUntil } from '../../../../../tests/kit/turns.ts'
+import { pipelinesCompiling, pipelinesSettled, swapsSettled } from './compileLedger.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** Lands the compiles asked so far (`land`, a gated device's) until `done` holds, at most `tries`
  *  times: a program compiled in several rounds lands in as many. */
@@ -15,6 +16,26 @@ export const landUntil = (land: () => Promise<unknown>, done: () => unknown, tri
 /** Lands the compiles asked so far until none is left compiling on `device` (`landUntil`). */
 export const landCompiled = (land: () => Promise<unknown>, device: GPUDevice, tries?: number) =>
   landUntil(land, () => !pipelinesCompiling(device), tries)
+
+/** What `attempt` gives once the pipelines it asks of `device` compiled: tried `tries` times at
+ *  most, the compiles settled and a turn of the event loop let go before each try but the first;
+ *  a failure saying `what` never compiled where no try gave anything. */
+export async function compiledThen<T>(
+  device: GPUDevice,
+  what: string,
+  tries: number,
+  attempt: () => T | undefined,
+) {
+  for (let round = 0; round < tries; round++) {
+    if (round > 0) {
+      await pipelinesSettled(device)
+      await turns(1)
+    }
+    const got = attempt()
+    if (got) return got
+  }
+  return assert.fail(`${what} never compiled`)
+}
 
 /** A program still compiling asked again by the next image: drawn without it again (`drawn` what
  *  that image's ask gave, `without` what an image without it gives), and still no frame waits. */

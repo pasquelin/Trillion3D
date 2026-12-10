@@ -13,7 +13,8 @@ import {
   type HairVoxelState,
 } from './voxelPass.ts'
 import { macroGroups, settings } from './voxelFrame.fixture.ts'
-import { boundFor, compiledThen } from './boundGroup.fixture.ts'
+import { boundFor } from './boundGroup.fixture.ts'
+import { compiledThen } from '../../lighting/deferred/swapIn.fixture.ts'
 
 const fail = (error: unknown) => {
   throw error
