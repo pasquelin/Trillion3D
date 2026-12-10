@@ -61,8 +61,10 @@ test('only the windows that reach the pass are counted; none of the main view in
     '- pass 1: load unread (no why window read over the pass)',
   )
   // Its other views drew in the pass; its main view, before it.
-  const other = window(1, [image(80, ['cutPending'])], 80)
-  const reaching = { ...other, detailedAtMs: { from: 80, to: 200 } }
+  const reaching = {
+    ...window(1, [image(80, ['cutPending'])], 80),
+    detailedAtMs: { from: 80, to: 200 },
+  }
   const one = loadingOf([before, reaching], span)
   assert.deepEqual([one.windows, one.images], [1, 0])
   assert.equal(
@@ -99,9 +101,8 @@ test('a window skipped between two read makes the reading partial where its imag
     loadingLine(4, read),
     '- pass 4: load unread (1 why window, none detailed in the pass; partial: 0 images undetailed, 9 skipped)',
   )
-  const late = window(0, [image(420)], 410)
   assert.equal(
-    loadingOf([window(0, [image(50)]), { ...late, frames: { from: 2, to: 2 } }], {
+    loadingOf([window(0, [image(50)]), window(2, [image(420)], 410)], {
       fromAtMs: 0,
       toAtMs: 40,
     }).partial,
