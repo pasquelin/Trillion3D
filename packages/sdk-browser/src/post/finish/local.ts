@@ -10,7 +10,7 @@ import {
   computeUniformEntry,
   sequentialGroup,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   programSwapped,
@@ -59,7 +59,7 @@ const localPrograms = oncePerDevice((device: GPUDevice) => {
     gridLayout,
     lightLayout,
     grid: stageOver(device, [gridLayout], gridWgsl(gridFormat), 'grid', gridLabel),
-    light: preparedFullscreen(
+    light: preparedFullscreenCode(
       device,
       lightLabel,
       LOG_LIGHT_WGSL,
