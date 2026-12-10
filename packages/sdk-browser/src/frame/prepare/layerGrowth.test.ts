@@ -76,7 +76,10 @@ test('the bins of slots granted compile outside the growth queue: a growth queue
     const granted = grantDepthLayers(rt, rt.gpu.device!, [{ depthLayer: 2 }])
     // A texture atlas's lane, a pool's growth, a capture: the growths the grant queues with.
     const queued = queueTableGrowth(rt, async () => 'grown')
-    const first = await Promise.race([queued, pause(200).then(() => 'held behind the compile')])
+    const first = await Promise.race([
+      queued,
+      pause(200, undefined, { ref: false }).then(() => 'held behind the compile'),
+    ])
     assert.equal(first, 'grown', 'the queue is not held by the bins compiling')
     assert.equal(rt.vis.drawLayerSlots, 1, 'the slots wait for their bins')
     release()
