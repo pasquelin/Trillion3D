@@ -2,16 +2,13 @@
 // mirror's view (`modules/planarReflections`) culls what lies wholly behind its plane or rests on it,
 // within a millimetre (`CLIP_PLANE_REST_METRES`) — the slab under a mirror whose top is the plane,
 // whose underside would fill the mirrored image —, keeps what stands above it or crosses it, and
-// hands nothing to the hardware raster to clip; a view with no plane culls nothing.
+// hands what crosses it to the hardware raster only where the view's raster cuts at its plane
+// (`CLIP_PLANE_RASTER`, the view's own word); a view with no plane culls nothing. One text for all.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dagSelectionShader } from './shader.ts'
-import {
-  CLIP_PLANE_REST_METRES,
-  DAG_CLIP_PLANE_WGSL,
-  DAG_CULL_PLANE_WGSL,
-} from './clipPlaneWgsl.ts'
-import { CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
+import { CLIP_PLANE_REST_METRES, DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
+import { CLIP_PLANE_RASTER, CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -19,17 +16,23 @@ import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 /** The plane `y = -1` facing up, as the cut holds it: `dot(xyz, p) + w` at least 0 is kept. */
 const MIRROR = [0, 1, 0, 1]
 
-/** The cull of `block` for a placement at the render frame's origin, unscaled, and the view's `plane`. */
-function cull(block: typeof DAG_CLIP_PLANE_WGSL, plane: number[]) {
-  const view = { clipPlane: plane, occlusion: OCCLUSION_TWO_PASS, cullOff: 0 }
+/** The cut's plane for a placement at the render frame's origin, unscaled, and the view's `plane`, its raster cutting
+ *  at it where `rasterClips`. */
+function cull(plane: number[], rasterClips = false) {
+  const view = {
+    clipPlane: plane,
+    occlusion: OCCLUSION_TWO_PASS,
+    cullOff: rasterClips ? CLIP_PLANE_RASTER : 0,
+  }
   return shaderRun<{
     outsideClipPlane(w: number, lo: number[], hi: number[]): boolean
     outsideGroupClipPlane(t: number, lo: number[], hi: number[]): boolean
     straddlesClipPlane(w: number, c: number[], e: number[]): boolean
-  }>(block, ['outsideClipPlane', 'outsideGroupClipPlane', 'straddlesClipPlane'], {
+  }>(DAG_CLIP_PLANE_WGSL, ['outsideClipPlane', 'outsideGroupClipPlane', 'straddlesClipPlane'], {
     cutView: view,
     OCCLUSION_TWO_PASS,
     CULL_CLIP_PLANE_OFF,
+    CLIP_PLANE_RASTER,
     TREE_GROUP: 1,
     cullOff: (bit: number) => (view.cullOff & bit) !== 0,
     placedPlane: (_w: number, p: number[]) => p,
@@ -46,7 +49,7 @@ const slab = (top: number) => [
 ]
 
 test('a slab whose top is the mirror’s plane, or within a millimetre above it, is culled at every level', () => {
-  const kernel = cull(DAG_CULL_PLANE_WGSL, MIRROR)
+  const kernel = cull(MIRROR)
   for (const top of [-1, -1 + CLIP_PLANE_REST_METRES / 2, -1.5]) {
     const [lo, hi] = slab(top)
     assert.equal(kernel.outsideClipPlane(3, lo!, hi!), true, `top at ${top}`)
@@ -55,7 +58,7 @@ test('a slab whose top is the mirror’s plane, or within a millimetre above it,
 })
 
 test('a slab above the plane, and a shape that crosses it, are kept', () => {
-  const kernel = cull(DAG_CULL_PLANE_WGSL, MIRROR)
+  const kernel = cull(MIRROR)
   const above = slab(-1 + 2 * CLIP_PLANE_REST_METRES)
   assert.equal(kernel.outsideClipPlane(3, above[0]!, above[1]!), false, 'a hair above the margin')
   const card = [
@@ -73,12 +76,13 @@ test('a slab above the plane, and a shape that crosses it, are kept', () => {
 test('without the raster’s clip nothing is handed to the hardware raster for the plane; with it, a shape that crosses it is', () => {
   const centre = [0, -0.5, 0],
     half = [0.5, 2.5, 0.5]
-  assert.equal(cull(DAG_CULL_PLANE_WGSL, MIRROR).straddlesClipPlane(3, centre, half), false)
-  assert.equal(cull(DAG_CLIP_PLANE_WGSL, MIRROR).straddlesClipPlane(3, centre, half), true)
+  assert.equal(cull(MIRROR).straddlesClipPlane(3, centre, half), false)
+  assert.equal(cull(MIRROR, true).straddlesClipPlane(3, centre, half), true)
+  assert.equal(cull([0, 0, 0, 0], true).straddlesClipPlane(3, centre, half), false, 'no plane')
 })
 
 test('a view with no plane culls nothing', () => {
-  const kernel = cull(DAG_CULL_PLANE_WGSL, [0, 0, 0, 0])
+  const kernel = cull([0, 0, 0, 0])
   for (const top of [-1, -1.5, 3]) {
     const [lo, hi] = slab(top)
     assert.equal(kernel.outsideClipPlane(3, lo!, hi!), false)
@@ -86,10 +90,9 @@ test('a view with no plane culls nothing', () => {
   }
 })
 
-test('the cut culls by a view’s plane whatever the project switch; only with it does it send what crosses the plane to the raster', () => {
-  const off = dagSelectionShader(false),
-    on = dagSelectionShader(true)
-  for (const code of [off, on]) assert.ok(code.includes('fn clipPlaneOn()'))
-  assert.ok(off.includes('fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{return false;}'))
-  assert.ok(on.includes('let p=placedT*cutView.clipPlane;'))
+test('the cut holds one text whatever the project switch: the cull, and the hand-off a view’s own word gates', () => {
+  const code = dagSelectionShader()
+  assert.ok(code.includes('fn clipPlaneOn()'))
+  assert.ok(code.includes('(cutView.cullOff&CLIP_PLANE_RASTER)==0u'))
+  assert.ok(code.includes('let p=placedT*cutView.clipPlane;'))
 })

@@ -2,7 +2,6 @@
 // the box's own corners, whatever its placement's pose and scale, and the switches that skip it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dagSelectionShader } from './shader.ts'
 import { DAG_SELECTION_SHADER } from './selectionShader.fixture.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
@@ -208,19 +207,9 @@ test('a placement no camera culls is never culled, one that deforms is judged by
   assert.equal(deformed.outsideClipPlane(3, box[0], box[1]), false, 'its reach crosses z = 100')
 })
 
-test('the project switch picks the cut’s text once: its cull by the plane at every level either way, what straddles the plane sent to the raster with it alone', () => {
-  const on = dagSelectionShader(true)
-  // Both texts hold the same calls, and the cull's code: a view with no plane answers false.
+test('the cut’s text holds its cull by the plane at every level, the same in every world', () => {
+  // A view with no plane answers false: the calls are there in every session.
   for (const call of ['outsideClipPlane(w,', 'outsideGroupClipPlane(t,', 'fn clipPlaneOn()'])
-    assert.ok(DAG_SELECTION_SHADER.includes(call) && on.includes(call), call)
-  for (const code of [DAG_SELECTION_SHADER, on])
-    assert.ok(code.includes('placedPlane(w,cutView.clipPlane)'))
-  // What straddles the plane goes to the hardware raster only where the raster clips.
-  assert.ok(on.includes('let p=placedT*cutView.clipPlane;'))
-  assert.ok(!DAG_SELECTION_SHADER.includes('let p=placedT*cutView.clipPlane;'))
-  assert.ok(
-    DAG_SELECTION_SHADER.includes(
-      'fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{return false;}',
-    ),
-  )
+    assert.ok(DAG_SELECTION_SHADER.includes(call), call)
+  assert.ok(DAG_SELECTION_SHADER.includes('placedPlane(w,cutView.clipPlane)'))
 })

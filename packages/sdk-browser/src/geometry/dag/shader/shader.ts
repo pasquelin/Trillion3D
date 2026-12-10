@@ -13,7 +13,7 @@ import { DAG_LEVEL_WGSL } from './levelWgsl.ts'
 import { DAG_ASKING_WGSL } from './askingWgsl.ts'
 import { DAG_DRAW_DISTANCE_COPIES_WGSL, DAG_DRAW_DISTANCE_WGSL } from './drawDistanceWgsl.ts'
 import { DAG_ROOT_PARENT_WGSL } from './rootParentWgsl.ts'
-import { DAG_CLIP_PLANE_WGSL, DAG_CULL_PLANE_WGSL } from './clipPlaneWgsl.ts'
+import { DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
 import { DAG_VIEW_FILTER_WGSL } from './viewFilterWgsl.ts'
 import { DAG_LISTS_WGSL } from './listsWgsl.ts'
 import { DAG_POST_PASS_WGSL } from './postPassWgsl.ts'
@@ -136,13 +136,9 @@ const dagSelectionParts = (copies: boolean) => [
   markReachWgsl,
 ]
 
-/** The selection kernel, which culls by a view's plane whatever the switch; `clipPlane`, the project switch
- *  (`cutClipPlane`) is on: what straddles the plane then goes to the hardware raster, which cuts it
- *  (`DAG_CLIP_PLANE_WGSL`), else nothing does (`DAG_CULL_PLANE_WGSL`); `copies`, the session draws copies of models' instances
+/** The selection kernel, one text whatever the world: it culls by a view's plane, and hands what straddles it to the
+ *  hardware raster where the view's raster cuts at it (`DAG_CLIP_PLANE_WGSL`); `copies`, the session draws copies of models' instances
  *  (`WebgpuVisState.drawsCopies`): a copy that fades is then culled at its whole copy's centre
  *  (`DAG_DRAW_DISTANCE_COPIES_WGSL`), else the text holds no word of copies. */
-export const dagSelectionShader = (clipPlane: boolean, copies = false) =>
-  wgslProgram(DAG_SELECTION_TEXT, [
-    ...dagSelectionParts(copies),
-    clipPlane ? DAG_CLIP_PLANE_WGSL : DAG_CULL_PLANE_WGSL,
-  ])
+export const dagSelectionShader = (copies = false) =>
+  wgslProgram(DAG_SELECTION_TEXT, [...dagSelectionParts(copies), DAG_CLIP_PLANE_WGSL])

@@ -12,7 +12,6 @@ import { BEND_WGSL } from '../../modules/shadows/kit.fixture.ts'
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
 import { BENCHMARK_WGSL } from '../../modules/benchmark/gpu/kit.fixture.ts'
 import { transparentOcclusionShader } from './transparentOcclusionWgsl.ts'
-import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
 import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
@@ -280,5 +279,4 @@ export const ENGINE_SHADERS: Record<string, string> = {
   VIS_XRAY_CLIP: visXrayShader('distance'),
   VIS_XRAY_CLIP_PIXEL: visXrayShader('pixel'),
   VIS_VOXEL_CLIP: visVoxelShader('distance'),
-  DAG_SELECTION_CLIP: dagSelectionShader(true),
 }

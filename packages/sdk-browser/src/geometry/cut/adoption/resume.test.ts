@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { banc } from './resume.fixture.ts'
 import {
   CULL_CLIP_PLANE_OFF,
+  CLIP_PLANE_RASTER,
   CULL_DRAW_DISTANCE_OFF,
   CULL_SPHERE_EDGE_OFF,
 } from '../../dag/shader/viewsWgsl.ts'
@@ -141,9 +142,13 @@ test('a view’s clip plane reaches its cut in the render frame whatever the pro
   // `dot(xyz, p) + w` at least 0 is drawn: the world point z = 2 is at -3 from the eye. The cut culls by it with the
   // switch off too, what lies behind the plane or rests on it (`clipPlaneWgsl.ts`).
   assert.deepEqual(view.clipPlane, [0, 0, 1, 3], 'the switch off: the cut culls by it all the same')
+  // The main view's raster cuts nothing without the switch: what crosses the plane is drawn whole.
+  assert.equal((view.cullOff ?? 0) & CLIP_PLANE_RASTER, 0, 'no hand-off without the switch')
   Object.assign(b.rt.setup, { clipping: 'pixel' })
   b.image()
   assert.deepEqual(view.clipPlane, [0, 0, 1, 3])
+  // Its raster cuts at the plane now: what crosses it goes to the hardware raster (`straddlesClipPlane`).
+  assert.equal((view.cullOff ?? 0) & CLIP_PLANE_RASTER, CLIP_PLANE_RASTER, 'handed off with it')
   assert.equal((view.cullOff ?? 0) & CULL_CLIP_PLANE_OFF, 0)
   Object.assign(b.rt.context, { cutClipPlaneCulling: false })
   b.image()

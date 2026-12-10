@@ -9,9 +9,10 @@ import { NODE_KIND } from '../nodeLayout.ts'
  * its normal points to. The cut culls, at every level and whatever the project switch, what lies wholly behind it or
  * rests on it (`CLIP_PLANE_REST_METRES`): the objects whose root box does (`outsideClipPlane`, `testRoot`), the groups
  * of the placement tree (`outsideGroupClipPlane`, `testCell`), the nodes (`testNode`) and the clusters (`dagWanted`).
- * What straddles the plane is kept: with the project switch `cutClipPlane` on, it is handed to the hardware raster,
- * which cuts it (`straddlesClipPlane`, which `needsClipping` of `visibleWgsl.ts` asks, `DAG_CLIP_PLANE_WGSL`); without
- * it, the raster cuts nothing and it is drawn whole, its part behind the plane included (`DAG_CULL_PLANE_WGSL`).
+ * What straddles the plane is kept: where the view's raster cuts at its plane — the project switch `cutClipPlane`, or
+ * a planar mirror's view (`CLIP_PLANE_RASTER`) —, it is handed to the hardware raster, which cuts it
+ * (`straddlesClipPlane`, which `needsClipping` of `visibleWgsl.ts` asks); elsewhere it is drawn whole, its part behind
+ * the plane included.
  *
  * The plane is in the render frame, `dot(xyz, p) + w` at least 0 drawn, as the frustum's planes
  * are (`cutView.clipPlane`); a box is tested in the space of its placement, the plane brought
@@ -63,15 +64,16 @@ fn outsideGroupClipPlane(t:u32,lo:vec3f,hi:vec3f)->bool{
 `,
 )
 
-/** The cut of a session whose raster clips (the project switch `cutClipPlane`): the cull, and what straddles the plane
- *  handed to the hardware raster, which cuts it. */
+/** The cut's plane, one text for every view and every world: the cull, and what straddles the plane handed to the
+ *  hardware raster, which cuts it, where the view's raster cuts at its plane (`CLIP_PLANE_RASTER`, the view's own word:
+ *  the project switch, or a planar mirror's view, `viewClipRoutes`); elsewhere what crosses the plane is drawn whole. */
 export const DAG_CLIP_PLANE_WGSL = wgslBlock(
   'DAG_CLIP_PLANE_WGSL',
   [DAG_CLIP_PLANE_CULL_WGSL],
-  `/** Whether the box \`c\` ± \`e\` of placement \`w\`, in its space, reaches behind the plane: some
- *  corner lies on the wrong side, where the hardware raster has to cut it. */
+  `/** Whether the box \`c\` ± \`e\` of placement \`w\`, in its space, reaches behind the plane of a view whose raster
+ *  cuts at it: some corner lies on the wrong side, where the hardware raster has to cut it. */
 fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{
- if(!clipPlaneOn()){return false;}
+ if(!clipPlaneOn()||(cutView.cullOff&CLIP_PLANE_RASTER)==0u){return false;}
  placed(w);
  let p=placedT*cutView.clipPlane;
  return dot(p.xyz,c)-dot(abs(p.xyz),e)+p.w<0.0;
@@ -79,17 +81,8 @@ fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{
 `,
 )
 
-/** The cut of a session whose raster does not clip: the same cull, nothing handed to the hardware raster for the plane —
- *  it would cut nothing there —, so what crosses the plane is drawn whole, its part behind it included. */
-export const DAG_CULL_PLANE_WGSL = wgslBlock(
-  'DAG_CULL_PLANE_WGSL',
-  [DAG_CLIP_PLANE_CULL_WGSL],
-  `fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{return false;}
-`,
-)
-
 /** What a descent over views that carry no plane answers (the shadow maps', the surface atlas's imprints':
- *  `noGatesWgsl.ts`): nothing behind it. A program lists one of this, `DAG_CLIP_PLANE_WGSL` and `DAG_CULL_PLANE_WGSL`. */
+ *  `noGatesWgsl.ts`): nothing behind it. A program lists this or `DAG_CLIP_PLANE_WGSL`, never both. */
 export const DAG_NO_CLIP_PLANE_WGSL = wgslBlock(
   'DAG_NO_CLIP_PLANE_WGSL',
   [],
