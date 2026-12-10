@@ -9,6 +9,7 @@ import type { TimeImage, TimeWindow } from '../../../packages/sdk-core/src/diagn
 import { summaryOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 import { fieldsBeyond } from './fields.ts'
+import { loadingOf, type KeptWhy } from './loading.ts'
 
 /** A time window as the panel keeps it (`StatsKeptWindows.time`): the engine's, the options its
  *  reader was opened with, and whatever the engine adds to it. */
@@ -86,7 +87,11 @@ function boundsOf(windows: readonly KeptWindow[]) {
  * (`bounds`; `bound` the one most of them name); the images of each kind (`FrameVerdict`); and what
  * the images and windows hold beyond (`fieldsBeyond`). Every figure `null` where nothing measured it.
  */
-export function pathNumbers(windows: readonly KeptWindow[], span: Span) {
+export function pathNumbers(
+  windows: readonly KeptWindow[],
+  span: Span,
+  whys: readonly KeptWhy[] = [],
+) {
   const images = imagesIn(windows, span)
   const read = windows.filter((window) => window.images.some(({ atMs }) => within(atMs, span)))
   const drawn = images.filter(({ verdict }) => !HELD_FRAME_VERDICTS.has(verdict))
@@ -124,6 +129,8 @@ export function pathNumbers(windows: readonly KeptWindow[], span: Span) {
     shares: frame.shares,
     stutters: frame.stutters,
     kinds: Object.fromEntries(kinds),
+    // Whether the world still loaded through the path (`loading.ts`): none read, `null`.
+    loading: whys.length ? loadingOf(whys, span) : null,
     beyond: {
       images: fieldsBeyond(images, IMAGE_FIELDS),
       windows: fieldsBeyond(read, WINDOW_FIELDS),
