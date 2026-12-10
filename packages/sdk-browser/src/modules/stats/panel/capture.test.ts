@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
-import { cadence } from './capture.ts'
+import { cadence } from './captureCadence.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** The images `pick` takes of frames at `times`, ms. */

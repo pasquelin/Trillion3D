@@ -9,13 +9,8 @@ import {
   type Choice,
   type Face,
 } from './pick.ts'
-import {
-  DEFAULT_DEFINITION,
-  DEFINITIONS,
-  type CaptureCut,
-  type CaptureRun,
-  type Definition,
-} from './capture.ts'
+import { DEFAULT_DEFINITION, DEFINITIONS, type CaptureRun, type Definition } from './capture.ts'
+import type { CaptureCut } from './captureCadence.ts'
 import { RECORD_MOST } from './record.ts'
 import { SERIES_MOST, type SeriesOptions } from './series.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'

@@ -1,12 +1,7 @@
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { StatsSource } from '../collect.ts'
-import {
-  cadence,
-  capture,
-  pictureOfCanvas,
-  type CaptureOptions,
-  type CaptureRun,
-} from './capture.ts'
+import { capture, pictureOfCanvas, type CaptureOptions, type CaptureRun } from './capture.ts'
+import { cadence } from './captureCadence.ts'
 import { captureZip, noPicture, pictured, pictureOf, shownOf, stampOf } from './captureZip.ts'
 
 /** The video a record is encoded to, the first the browser offers (WebM; MP4 where it has no
