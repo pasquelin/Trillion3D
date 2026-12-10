@@ -168,18 +168,25 @@ export function drawnWorld({
     due = null
     shown.ended()
   }
-  const draw = (image: number, atMs: number, goes: Goes = paced ? 'slot' : 'frame') => {
+  /** Image `image` at `atMs` on the world's clock, its frame's verdict `verdict` (`withheld`: drawn
+   *  and not shown, a load blocking), going on the canvas as `goes` says. */
+  const draw = (
+    image: number,
+    atMs: number,
+    goes: Goes = paced ? 'slot' : 'frame',
+    verdict: FrameMetrics['frameVerdict'] = 'drawn',
+  ) => {
     tick()
     views[0].gpuFrameMs = image
     Object.assign(metrics, {
       image,
       imageAtMs: atMs,
       frame: image,
-      frameVerdict: 'drawn',
+      frameVerdict: verdict,
       views,
       rafIntervalMs: intervalMs,
     })
-    rows.push({ image, frame: image, verdict: 'drawn', atMs })
+    rows.push({ image, frame: image, verdict: verdict!, atMs })
     if (goes === 'frame' || goes === 'own') shown.put(image, goes === 'frame')
     else if (goes === 'slot') due = image
     for (const hook of [...hooks]) hook({ metrics })
