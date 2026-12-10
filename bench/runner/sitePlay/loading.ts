@@ -6,17 +6,20 @@ import type {
   UnsettledReason,
   WHY_CAUSES,
 } from '../../../packages/sdk-browser/src/diagnostic/why/names.ts'
+import { within, type Span } from './span.ts'
 
-/** A why window of the panel, as far as the play reads it (`WhyWindow`): its detailed images, each
- *  with its view's role, the work still unsettled when its hold decided (`reasons`) and what asked
- *  it (`causes`). */
+/** A why window of the panel, as far as the play reads it (`WhyWindow`, kept by `keepWindows` in
+ *  `pageSide.ts`): its main view's detailed images alone, each with the work still unsettled when
+ *  its hold decided (`reasons`) and what asked it (`causes`); how many images of every view it
+ *  recorded (`frames`, `to - from + 1`) and how many of them it details (at most its last 512). */
 export interface KeptWhy {
   readonly images: readonly {
     readonly atMs: number
-    readonly role: string
     readonly reasons: readonly string[]
     readonly causes: readonly string[]
   }[]
+  readonly recorded: number
+  readonly detailed: number
 }
 
 /** The work still unsettled that says the world loads (`UNSETTLED_REASONS`): run-time fields
@@ -32,42 +35,56 @@ export const LOADING_REASONS = [
 const FIELD_BUILT: (typeof WHY_CAUSES)[number] = 'distanceFieldBuilt'
 
 /**
- * What the main view's images of `whys` within `span` (ms on the world's clock, `fromAtMs`
- * included, `toAtMs` not) say of the load: how many images there were, how many named each of the
- * `LOADING_REASONS`, how many named a run-time field built — a field or more landed since the
- * image before —, and whether the pass still loaded: any of them. An image read in two windows
- * counts once.
+ * What the main view's images of `whys` within `span` say of the load: how many images there
+ * were, how many named each of the `LOADING_REASONS`, how many named a run-time field built — a
+ * field or more landed since the image before —, whether the pass still loaded (any of them), and,
+ * where a window details fewer images than it recorded, how many of how many (`partial`). The
+ * panel's why windows follow one another, never overlapping: an image is read once. `null` where
+ * no main-view image fell in the span.
  */
-export function loadingOf(
-  whys: readonly KeptWhy[],
-  span: { readonly fromAtMs: number; readonly toAtMs: number },
-) {
-  const seen = new Set<number>()
+export function loadingOf(whys: readonly KeptWhy[], span: Span) {
   const reasons = Object.fromEntries(LOADING_REASONS.map((name) => [name, 0])) as Record<
     (typeof LOADING_REASONS)[number],
     number
   >
-  let fieldsBuilt = 0
-  for (const why of whys)
+  let images = 0,
+    fieldsBuilt = 0,
+    recorded = 0,
+    detailed = 0
+  for (const why of whys) {
+    recorded += why.recorded
+    detailed += why.detailed
     for (const image of why.images) {
-      const { atMs, role } = image
-      if (role !== 'main' || atMs < span.fromAtMs || atMs >= span.toAtMs || seen.has(atMs)) continue
-      seen.add(atMs)
+      if (!within(image.atMs, span)) continue
+      images++
       for (const name of LOADING_REASONS) if (image.reasons.includes(name)) reasons[name]++
       if (image.causes.includes(FIELD_BUILT)) fieldsBuilt++
     }
+  }
+  if (!images) return null
   const loading = fieldsBuilt > 0 || LOADING_REASONS.some((name) => reasons[name] > 0)
-  return { images: seen.size, reasons, fieldsBuilt, loading }
+  const partial = detailed < recorded ? { detailed, recorded } : null
+  return { images, reasons, fieldsBuilt, loading, partial }
 }
 
-/** The one line of a pass's load (`loadingOf`): none, or of no image, where no why window was
- *  read. */
-export function loadingLine(pass: number | null, loading?: ReturnType<typeof loadingOf>) {
-  if (!loading?.images) return `- pass ${pass}: load unread (no why window of the main view)`
-  const { reasons, fieldsBuilt } = loading
+/** The one line of a pass's load (`loadingOf`), of the `windows` why windows read: none read, none
+ *  of the main view in the pass, or what they say — partial where they detail fewer images than
+ *  they recorded. */
+export function loadingLine(
+  pass: number | null,
+  loading: ReturnType<typeof loadingOf>,
+  windows: number,
+) {
+  if (!windows) return `- pass ${pass}: load unread (no why window read)`
+  if (!loading)
+    return `- pass ${pass}: load unread (${windows} why windows, no main-view image in the pass)`
+  const { reasons, fieldsBuilt, partial } = loading
   const counts = LOADING_REASONS.map((name) => `${name} ${reasons[name]}`).join(', ')
+  const part = partial
+    ? `; partial: ${partial.detailed} of ${partial.recorded} images detailed`
+    : ''
   return (
     `- pass ${pass}: still loading: ${loading.loading ? 'yes' : 'no'}, fields built: ` +
-    `${fieldsBuilt} (images naming one, of ${loading.images}; ${counts})`
+    `${fieldsBuilt} (images naming one, of ${loading.images}; ${counts}${part})`
   )
 }
