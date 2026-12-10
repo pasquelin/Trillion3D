@@ -14,7 +14,7 @@ import {
   SEPARATE_SIDE_FORMAT,
   SEPARATE_UPSAMPLE_BINDINGS as UPSAMPLE,
 } from './separateWgsl.ts'
-import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
+import { attachmentDescriptor } from '../../gpu/core/attachmentTexture.ts'
 
 /**
  * THE TEXTURES OF THE FOG DRAWN INTO TEXTURES OF ITS OWN (`separate.ts`), of the size the image's targets are
@@ -76,12 +76,9 @@ export function createSeparateTargets(
     also: GPUTextureUsage.RENDER_ATTACHMENT,
     mips,
   })
-  const side = device.createTexture({
-    label: FOG_SEPARATE_PASS,
-    size,
-    format: SEPARATE_SIDE_FORMAT,
-    usage: attachmentUsage(),
-  })
+  const side = device.createTexture(
+    attachmentDescriptor(FOG_SEPARATE_PASS, size, SEPARATE_SIDE_FORMAT),
+  )
   const textures = [colour, side]
   const steps = blurSteps(mips)
   const stepBuffer = uniformBuffer(device, FOG_BLUR_PASS, Math.max(1, steps.length) * STEP_STRIDE)
