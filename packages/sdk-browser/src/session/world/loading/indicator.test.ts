@@ -20,6 +20,8 @@ import {
   textOf,
   wordsOf,
 } from './indicator.fixture.ts'
+import { luminance } from '../../../../../math/src/color/luminance.fixture.ts'
+import { srgbToLinear } from '../../../../../math/src/color/color.ts'
 
 test('the veil over the canvas says the step, slides with no count, fills to its count said in figures, holds no timer, and is gone once nothing is waited for', (t) => {
   // Mutants: `show` keeps the elements when nothing is waited for; a timer of seconds waited.
@@ -131,13 +133,11 @@ function colourOf(text: string) {
 
 /** The WCAG contrast ratio of two opaque colours, by their relative luminance. */
 function contrast(a: number[], b: number[]) {
-  const luminance = (rgb: number[]) => {
-    const [r, g, b] = rgb.map((c) =>
-      c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4,
-    )
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const relative = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((c) => srgbToLinear(c / 255))
+    return luminance(r, g, b)
   }
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  const [hi, lo] = [relative(a), relative(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
 
