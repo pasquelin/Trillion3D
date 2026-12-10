@@ -1,7 +1,5 @@
 import {
-  fullscreenDescriptor,
-  preparedFullscreen,
-  preparedPipeline,
+  preparedFullscreenCode,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
@@ -82,15 +80,14 @@ function drawnPass(
 ): ReconstructPass {
   const layout = device.createBindGroupLayout({ label, entries: d.entries })
   const air = d.air && device.createBindGroupLayout({ entries: d.air })
-  const module = device.createShaderModule({ label, code: d.code })
   return {
     air,
     layout,
     pipeline: compiled(
-      preparedFullscreen(
+      preparedFullscreenCode(
         device,
         label,
-        module,
+        d.code,
         air ? [air, layout] : layout,
         d.fragmentEntry,
         d.targets,
@@ -148,15 +145,11 @@ function composePass(
   const label = 'Trillion3D cloud composition'
   const d = describeCompose(SIZE, setup, fogSphere, kind)
   const [air, layout] = d.groups.map((entries) => device.createBindGroupLayout({ entries }))
-  const module = device.createShaderModule({ label, code: d.code })
   return {
     air,
     layout,
     pipeline: compiled(
-      preparedPipeline(
-        device,
-        fullscreenDescriptor(device, module, [air, layout], d.fragmentEntry, [d.target]),
-      ),
+      preparedFullscreenCode(device, label, d.code, [air, layout], d.fragmentEntry, [d.target]),
     ),
   }
 }

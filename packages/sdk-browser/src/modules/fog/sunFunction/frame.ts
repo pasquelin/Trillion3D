@@ -14,7 +14,10 @@ import { attachmentTexture } from '../../../gpu/core/attachmentTexture.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
-import { preparedFullscreen, type PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import {
+  preparedFullscreenCode,
+  type PreparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
@@ -217,9 +220,9 @@ function programOf(device: GPUDevice, p: StandaloneMaskProgram) {
         computeUniformEntry(SUN_FOG_VIEW_BINDING, {}, GPUShaderStage.FRAGMENT),
       ],
     })
-    const module = device.createShaderModule({ label, code: sunFogRenderWgsl(p) })
+    const code = sunFogRenderWgsl(p)
     const targets = [{ format: SUN_FOG_FORMAT }]
-    const pipeline = preparedFullscreen(device, label, module, layout, 'sunTexel', targets)
+    const pipeline = preparedFullscreenCode(device, label, code, layout, 'sunTexel', targets)
     held.made = program = { layout, pipeline }
   }
   return program
