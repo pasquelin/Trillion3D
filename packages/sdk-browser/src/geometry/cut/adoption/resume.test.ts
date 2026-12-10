@@ -131,21 +131,18 @@ test('an object of its own takes the scale of the view’s horizontal field of v
   assert.equal(view.primitiveDistanceScale, 0.5)
 })
 
-test('a view’s clip plane reaches its cut in the render frame where the project switch is on, its cull on unless turned off', () => {
+test('a view’s clip plane reaches its cut in the render frame whatever the project switch, its cull on unless turned off', () => {
   const b = banc(),
     { selectionUniforms: view } = b.rt.run
   // The camera stands at z = 5; the world plane z = 2 keeps what lies above it.
   const plane = [0, 0, 1, 2] as const
   b.camera.viewSet = viewSetOf(plane)
   b.image()
-  assert.deepEqual(
-    view.clipPlane,
-    [0, 0, 0, 0],
-    'the switch is off by default: the view’s is ignored',
-  )
+  // `dot(xyz, p) + w` at least 0 is drawn: the world point z = 2 is at -3 from the eye. The cut culls by it with the
+  // switch off too, what lies behind the plane or rests on it (`clipPlaneWgsl.ts`).
+  assert.deepEqual(view.clipPlane, [0, 0, 1, 3], 'the switch off: the cut culls by it all the same')
   Object.assign(b.rt.setup, { clipping: 'pixel' })
   b.image()
-  // `dot(xyz, p) + w` at least 0 is drawn: the world point z = 2 is at -3 from the eye.
   assert.deepEqual(view.clipPlane, [0, 0, 1, 3])
   assert.equal((view.cullOff ?? 0) & CULL_CLIP_PLANE_OFF, 0)
   Object.assign(b.rt.context, { cutClipPlaneCulling: false })
