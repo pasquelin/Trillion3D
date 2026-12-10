@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { firstImageWaits, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
+import { firstImageWaits, landCompiled, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { createPlanarGpu, encodePlanarComposite, encodePlanarPrefilter } from './held.ts'
 import { planarPlane } from './mirror.ts'
@@ -79,5 +79,5 @@ test('made while the session loads, its programs are asked: the first image wait
     () => {},
     () => told.push(CAUSE.reflectionPrograms),
   )
-  await firstImageWaits(device, told, () => landUntil(land, () => !pipelinesCompiling(device)))
+  await firstImageWaits(device, told, () => landCompiled(land, device))
 })

@@ -18,8 +18,8 @@ import {
 import { createSlotLife } from './slotLife.ts'
 import { SLOT_MODULES, type FilledModule, type SlotModule } from './slotModules.ts'
 import { standInWorld } from './standInSession.fixture.ts'
+import { aMillisecond } from '../../../../../tests/kit/turns.ts'
 import {
-  aMillisecond,
   drawImages,
   drawnUntil,
   litSession,

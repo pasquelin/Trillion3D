@@ -10,8 +10,7 @@ import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/c
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
 import { faceViewCamera } from '../sky/skyLight/engine.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
+import { landCompiled } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createCubeCaptures, type CaptureRun } from './capture.ts'
 import { touch, untouched } from './reach.ts'
 
@@ -50,7 +49,7 @@ export async function landedCaptures() {
     captured: () => void told.push('captured'),
     due: () => void told.push('due'),
   })
-  await landUntil(gpu.land, () => !pipelinesCompiling(gpu.device))
+  await landCompiled(gpu.land, gpu.device)
   return { gpu, captures, told, failures }
 }
 

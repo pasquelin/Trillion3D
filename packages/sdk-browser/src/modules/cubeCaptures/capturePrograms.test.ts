@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice, holdApart } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { firstImageWaits, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
+import { firstImageWaits, landCompiled, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { createCubeCaptures } from './capture.ts'
@@ -53,7 +53,7 @@ test('a capture added after the first image holds no frame: none drawn while its
 test('made while the session loads, a capture’s programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
   const { captures, said } = telling(device)
-  await firstImageWaits(device, said.told, () => landUntil(land, () => !pipelinesCompiling(device)))
+  await firstImageWaits(device, said.told, () => landCompiled(land, device))
   captures.dispose((held) => held.destroy())
 })
 

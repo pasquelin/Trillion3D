@@ -12,6 +12,10 @@ import { stepUntil } from '../../../../../tests/kit/turns.ts'
 export const landUntil = (land: () => Promise<unknown>, done: () => unknown, tries = 5) =>
   stepUntil(done, tries, land)
 
+/** Lands the compiles asked so far until none is left compiling on `device` (`landUntil`). */
+export const landCompiled = (land: () => Promise<unknown>, device: GPUDevice, tries?: number) =>
+  landUntil(land, () => !pipelinesCompiling(device), tries)
+
 /** A program still compiling asked again by the next image: drawn without it again (`drawn` what
  *  that image's ask gave, `without` what an image without it gives), and still no frame waits. */
 export function askedAgain(device: GPUDevice, drawn: unknown, without: unknown) {
