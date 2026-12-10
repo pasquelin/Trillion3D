@@ -60,7 +60,8 @@ export class Bloom extends EffectPass {
   /** Holds `fields`, each checked already, the one rule across them read again: a convolution
    *  needs its kernel. */
   private put(fields: Partial<ResolvedBloom>) {
-    this.held = this.hold(this.held, fields, refuseKernelless)
+    this.held = this.merged(this.held, fields, refuseKernelless)
+    this.changed()
   }
   // Each field's unchecked store (`definePassStores`): what a bound animation writes.
   static {
