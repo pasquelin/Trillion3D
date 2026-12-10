@@ -79,7 +79,7 @@ test('a barrier out of uniform control flow, or a type error in the tile’s ind
   // Provoked here, once the run is done: each copy's module refused, by the device's naming of that
   // module (`[ShaderModuleDescriptor "…"]`, `[Invalid ShaderModule "…"]`).
   expectGpuErrors(
-    ...Object.keys(BROKEN).map((name) => new RegExp(`ShaderModule(Descriptor)? "${name}"`)),
+    ...Object.keys(BROKEN).map((name) => new RegExp(`ShaderModule(Descriptor)? "+${name}"+`)),
   )
   assert.deepEqual(uncaptured, [])
   for (const source of Object.keys(BROKEN)) {
