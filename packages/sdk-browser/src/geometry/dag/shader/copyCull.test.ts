@@ -155,13 +155,11 @@ test('the copies’ variants bind the placements’ records past every binding, 
   assert.deepEqual(at(dagBindEntries(true)), [...at(dagBindEntries()), DAG_COPIES_BINDING])
   assert.ok(maxOf(at(dagBindEntries())) < DAG_COPIES_BINDING)
   // The cut's module holds the arming kernel's variables too (`armWgsl.ts`): none shares a binding.
-  for (const clip of [false, true]) {
-    const bindings = Array.from(
-      dagSelectionShader(clip, true).matchAll(/@group\(0\)\s*@binding\((\d+)\)/g),
-      ([, binding]) => binding,
-    )
-    assert.equal(new Set(bindings).size, bindings.length, `bindings ${bindings}`)
-  }
+  const bindings = Array.from(
+    dagSelectionShader(true).matchAll(/@group\(0\)\s*@binding\((\d+)\)/g),
+    ([, binding]) => binding,
+  )
+  assert.equal(new Set(bindings).size, bindings.length, `bindings ${bindings}`)
   assert.ok(!at(pagedShadowCandidatesEntries()).includes(PAGED_SHADOW_RENDER_COPIES_BINDING))
   assert.deepEqual(at(pagedShadowCandidatesEntries(true)), [
     ...at(pagedShadowCandidatesEntries()),
