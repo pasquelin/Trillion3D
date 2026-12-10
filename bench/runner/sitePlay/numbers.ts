@@ -129,8 +129,8 @@ export function pathNumbers(
     shares: frame.shares,
     stutters: frame.stutters,
     kinds: Object.fromEntries(kinds),
-    // Whether the world still loaded through the path (`loading.ts`): none read, `null`.
-    loading: whys.length ? loadingOf(whys, span) : null,
+    // Whether the world still loaded through the path (`loading.ts`): none read, of no image.
+    loading: loadingOf(whys, span),
     beyond: {
       images: fieldsBeyond(images, IMAGE_FIELDS),
       windows: fieldsBeyond(read, WINDOW_FIELDS),

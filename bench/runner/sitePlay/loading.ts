@@ -2,6 +2,10 @@
 // kept beside its time windows, read for the main view's images within the pass. A pass that still
 // builds a run-time field, waits for a cut's pages or reads pages in is no steady reading: its
 // cadence carries that work (#1606, #1673).
+import type {
+  UnsettledReason,
+  WHY_CAUSES,
+} from '../../../packages/sdk-browser/src/diagnostic/why/names.ts'
 
 /** A why window of the panel, as far as the play reads it (`WhyWindow`): its detailed images, each
  *  with its view's role, the work still unsettled when its hold decided (`reasons`) and what asked
@@ -15,12 +19,16 @@ export interface KeptWhy {
   }[]
 }
 
-/** The work still unsettled that says the world loads (`frame/loop/unsettled.ts`): run-time fields
+/** The work still unsettled that says the world loads (`UNSETTLED_REASONS`): run-time fields
  *  building, a cut's pages pending, pages being read in. */
-export const LOADING_REASONS = ['fieldsBuilding', 'cutPending', 'residencyBusy'] as const
+export const LOADING_REASONS = [
+  'fieldsBuilding',
+  'cutPending',
+  'residencyBusy',
+] as const satisfies readonly UnsettledReason[]
 
 /** The cause a run-time field's landing names (`lighting/distanceField/runtime/sessionFields.ts`). */
-const FIELD_BUILT = 'distanceFieldBuilt'
+const FIELD_BUILT: (typeof WHY_CAUSES)[number] = 'distanceFieldBuilt'
 
 /**
  * What the main view's images of `whys` within `span` (ms on the world's clock, `fromAtMs`
@@ -50,8 +58,8 @@ export function loadingOf(
   return { images: seen.size, reasons, fieldsBuilt, loading }
 }
 
-/** The one line of a pass's load (`loadingOf`), `null` where no why window was read. */
-export function loadingLine(pass: number | null, loading: ReturnType<typeof loadingOf> | null) {
+/** The one line of a pass's load (`loadingOf`), none or of no image where no why window was read. */
+export function loadingLine(pass: number | null, loading?: ReturnType<typeof loadingOf>) {
   if (!loading?.images) return `- pass ${pass}: load unread (no why window of the main view)`
   const { reasons, fieldsBuilt } = loading
   const counts = LOADING_REASONS.map((name) => `${name} ${reasons[name]}`).join(', ')

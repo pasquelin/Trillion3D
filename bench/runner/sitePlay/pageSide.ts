@@ -39,8 +39,8 @@ interface Workbench {
 interface PlayState {
   windows: TimeWindowLike[]
   last: TimeWindowLike | null
-  /** The why windows landed since the path began, read for the load it still played
-   *  (`loading.ts`). */
+  /** The why windows landed since the path began, their main view's images alone, read for the
+   *  load it still played (`loading.ts`). */
   whys: WhyWindowLike[]
   lastWhy: WhyWindowLike | null
   startMs: number
@@ -112,7 +112,11 @@ export function keepWindows(pollMs: number) {
     const why = read?.why ?? null
     if (why && why !== state.lastWhy) {
       state.lastWhy = why
-      state.whys.push(why)
+      // Only what the load is read from: the main view's images, four fields each.
+      const images = why.images.filter(({ role }) => role === 'main')
+      state.whys.push({
+        images: images.map(({ atMs, role, reasons, causes }) => ({ atMs, role, reasons, causes })),
+      })
     }
     const time = read?.time ?? null
     if (!time || time === state.last) return
