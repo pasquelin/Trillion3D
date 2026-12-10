@@ -21,9 +21,8 @@ export interface CaptureCut {
   readonly by: 'most' | 'stall'
 }
 
-/** A capture's choice of each drawn image — one withheld from the screen (`withheld`: a load
- *  blocks) told apart —, and where it cut the capture short (`cut`). */
-export type Picker = ((metrics: FrameMetrics, kept: number, withheld?: boolean) => Pick) & {
+/** A capture's choice of each drawn image, and where it cut the capture short (`cut`). */
+export type Picker = ((metrics: FrameMetrics, kept: number) => Pick) & {
   readonly cut?: CaptureCut | null
 }
 
@@ -43,7 +42,7 @@ export const clockAt = (metrics: FrameMetrics) => metrics.imageAtMs ?? performan
 /** The capture's choice of images on the world's clock (`imageAtMs`, `Cadence`): one every
  *  `everyMs` from the first — on that grid while on time, never two within half a step after a
  *  stall —, while less than `forMs` past the first; cut, said in `cut` (its time the last one
- *  kept's), at `most` kept. An image withheld (`withheld`) is kept where the grid is due, at most
+ *  kept's), at `most` kept. An image withheld from the screen (`frameVerdict`, a load blocks) is kept where the grid is due, at most
  *  one a step on a grid of its own: the grid is left as it was, so the first image shown after a
  *  load is taken at once. */
 export function cadence({ everyMs, forMs, most, busy }: Cadence) {
@@ -51,8 +50,9 @@ export function cadence({ everyMs, forMs, most, busy }: Cadence) {
     next = -Infinity,
     nextWithheld = -Infinity,
     last = 0
-  const pick = (metrics: FrameMetrics, kept: number, withheld = false): Pick => {
-    const at = clockAt(metrics)
+  const pick = (metrics: FrameMetrics, kept: number): Pick => {
+    const at = clockAt(metrics),
+      withheld = metrics.frameVerdict === 'withheld'
     first ??= at
     if (forMs && at - first >= forMs) return 'stop'
     if (at < next || (withheld && at < nextWithheld) || busy?.()) return 'skip'

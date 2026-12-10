@@ -9,7 +9,13 @@ import {
   type Choice,
   type Face,
 } from './pick.ts'
-import { DEFAULT_DEFINITION, DEFINITIONS, type CaptureRun, type Definition } from './capture.ts'
+import {
+  DEFAULT_DEFINITION,
+  DEFINITIONS,
+  type CaptureRun,
+  type Definition,
+  type SnapRun,
+} from './capture.ts'
 import type { CaptureCut } from './captureCadence.ts'
 import { RECORD_MOST } from './record.ts'
 import { SERIES_MOST, type SeriesOptions } from './series.ts'
@@ -56,6 +62,9 @@ function makeValues<T extends number | string>(
   return select
 }
 
+/** The snap's face at rest: its icon and word. */
+const snapFace = (words: PanelWords): Face => faceOf(words, 'snap', CAMERA)
+
 /** The series' face at rest: its icon and word, its hint the most it keeps filled in. */
 const seriesFace = (words: PanelWords): Face => {
   const face = faceOf(words, 'series', RECORD)
@@ -65,7 +74,7 @@ const seriesFace = (words: PanelWords): Face => {
 /** Makes the capture's rows, the default definition, cadence and length chosen. */
 export function buildCapture(words: PanelWords): CaptureRows {
   const { word, labelOf } = words
-  const snap = makeAction(words, 'snap', faceOf(words, 'snap', CAMERA)),
+  const snap = makeAction(words, 'snap', snapFace(words)),
     series = makeAction(words, 'series', seriesFace(words))
   /** A word's label and hint, filled with `values`. */
   const said = (key: string, values: Readonly<Record<string, number>> = {}) =>
@@ -113,7 +122,7 @@ const chosenSeries = (rows: CaptureRows): SeriesOptions => ({
 /** What the capture's rows run: a snap, and a series run as `run` says (`CaptureRun`), which
  *  answers where it was cut short (`null`: it was not). */
 export interface CaptureActions {
-  snap(definition: Definition, run: Pick<CaptureRun, 'signal' | 'loading'>): Promise<void>
+  snap(definition: Definition, run: SnapRun): Promise<void>
   series(options: SeriesOptions, run: CaptureRun): Promise<CaptureCut | null>
 }
 
@@ -165,10 +174,10 @@ export function bindCapture(
   return () => ((gone = true), stops.forEach((stop) => stop()))
 }
 
-/** The faces `button` wears, `rest` its face at rest, `name` its name: `wear` puts one on — its
- *  text and title, its name then what it says unless at rest, a press doing nothing while `busy`
- *  (`aria-disabled`) —, `face` the one the word `key` says, filled with `values`; nothing written
- *  once `unbind` was called (the panel went). */
+/** The faces `button` wears, `rest` its face at rest, `name` its name: `face` puts on the one the
+ *  word `key` says, filled with `values` — its text and title, its name then what it says unless at
+ *  rest, a press doing nothing while `busy` (`aria-disabled`) —; nothing written once `unbind` was
+ *  called (the panel went). */
 function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name: string) {
   const { word, labelOf } = words
   let unbound = false
@@ -182,7 +191,6 @@ function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name:
   const face = (key: string, values: Readonly<Record<string, string | number>>, busy = false) =>
     wear(fill(labelOf(key), values), word(key, 'hint'), busy)
   return {
-    wear,
     face,
     rest: () => wear(rest.text, rest.title),
     unbind: () => void (unbound = true),
@@ -202,7 +210,7 @@ function bindSnap(
   told: CaptureSaid,
 ) {
   const button = rows.snap,
-    faces = facesOf(button, words, faceOf(words, 'snap', CAMERA), words.labelOf('control.snap'))
+    faces = facesOf(button, words, snapFace(words), words.labelOf('control.snap'))
   const loading = (sinceMs: number) => faces.face('snap.loading', { time: clockOf(sinceMs) })
   let stopping: AbortController | null = null
   button.addEventListener('click', () => {
