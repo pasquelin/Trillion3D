@@ -1,6 +1,16 @@
 // The scope the shipped draw program runs in on the processor (`shaderRun`), as a pool alone in its
 // arena binds it (`webgpuParticleDraw.ts`): its words, its window its arena's first head, its
 // particles its arena's slots from the first; and what its stages give, rounded to read.
+import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
+import { IDENTITY } from './particleDraw.fixture.ts'
+
+/** A view whose clip space is the world's: right x, up y, looking down −z — the draw words' axes. */
+export const viewAxes = () => ({
+  clip: new Mat(IDENTITY),
+  right: [1, 0, 0],
+  up: [0, 1, 0],
+  forward: [0, 0, -1],
+})
 
 /**
  * The scope of the one pool whose words are `draw` — its member, first slot and table rows 0 unless
