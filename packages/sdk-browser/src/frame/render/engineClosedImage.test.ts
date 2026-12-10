@@ -9,11 +9,12 @@ import { camera } from '../backend/testScenes.fixture.ts'
 import { renderWebgpuPages } from './render.ts'
 
 test('an engine disposed under a live session refuses its image as lost, not aborted', async () => {
-  const { rt } = await drawnQuad()
-  // The close aborts the engine's closer and reads the device as lost before its first wait.
-  const closed = disposeSession(rt, {})
+  const session = new AbortController()
+  const { rt } = await drawnQuad({ signal: session.signal })
+  // The engine fully disposed — nothing was still preparing — while the session's signal lives on.
+  await disposeSession(rt, {})
   assert.equal(rt.signal.aborted, true, "the engine's signal heard the close")
-  assert.equal(rt.context.signal?.aborted ?? false, false, "the session's did not")
+  assert.equal(session.signal.aborted, false, "the session's did not")
+  assert.equal(rt.context.signal, session.signal, 'the image reads the session’s own')
   assert.throws(() => renderWebgpuPages(rt, camera()), /WEBGPU_LOST/)
-  await closed.catch(() => undefined)
 })
