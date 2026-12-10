@@ -56,8 +56,8 @@ test('a WGSL syntax error or type error in the kernel is refused', async () => {
   // Provoked here, once the run is done: each copy's module refused, and the stages built of it, by
   // the device's naming of that module (`[ShaderModuleDescriptor "…"]`, `[Invalid ShaderModule "…"]`).
   expectGpuErrors(
-    /ShaderModule(Descriptor)? "syntax error"/,
-    /ShaderModule(Descriptor)? "type error"/,
+    /ShaderModule(Descriptor)? "+syntax error"+/,
+    /ShaderModule(Descriptor)? "+type error"+/,
   )
   assert.deepEqual(uncaptured, [])
   for (const { name: source } of BROKEN) {
