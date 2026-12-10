@@ -9,9 +9,7 @@ import { drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
-
-/** How long a capture waits through a load, ms (`LOAD_WAIT_MS`, `captureWatch.ts`): a minute. */
-const LOAD_WAIT_MS = 60_000
+import { LOAD_WAIT_MS } from './captureWatch.ts'
 
 test('images withheld while a load blocks are no pictures: a series waits through them and takes the first images shown', async (t) => {
   pictureStandIns(t)

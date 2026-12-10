@@ -46,6 +46,9 @@ export interface CaptureRun {
   readonly ended?: () => void
 }
 
+/** How a snap is run: stopped early (`signal`), its wait for a load told (`loading`). */
+export type SnapRun = Pick<CaptureRun, 'signal' | 'loading'>
+
 /** How long a capture that ends waits for the frame after its last image and for the images it
  *  kept still due on the canvas (`followImages`), ms: `NEXT_IMAGE_INTERVALS` of the world's images
  *  as its last frame read them apart (`rafIntervalMs`) — a paced image goes there at its slot, no
@@ -201,7 +204,7 @@ function followImages<T>(
       // Drawn, never on the canvas: before the first image, the load is waited through.
       if (metrics.frameVerdict === 'withheld' && !kept.length) return watch.withheld()
       watch.drawn()
-      const asked = pick(metrics, kept.length, metrics.frameVerdict === 'withheld')
+      const asked = pick(metrics, kept.length)
       if (asked === 'stop') return void ((framed = true), shown.waits() ? last(metrics) : ended())
       if (asked === 'skip') return
       chosen(metrics)
