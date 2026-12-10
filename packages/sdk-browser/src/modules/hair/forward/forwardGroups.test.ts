@@ -12,7 +12,8 @@ import type { HairViewGpu } from '../viewGpu.ts'
 import { encodeForwardVisibility, forwardPipelines, type Sources } from './forwardPass.ts'
 import { forwardLayout } from './forwardMath.ts'
 import { forwardSetOf } from './forwardVisibility.ts'
-import { boundFor, compiledThen } from '../boundGroup.fixture.ts'
+import { boundFor } from '../boundGroup.fixture.ts'
+import { compiledThen } from '../../../lighting/deferred/swapIn.fixture.ts'
 
 const size = [256, 128] as const
 
