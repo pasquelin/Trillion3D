@@ -11,10 +11,10 @@
  * a mesh that joins meanwhile is in its image. The bins compile before the grant is queued behind
  * the growths of the lanes (`queueTableGrowth`): a texture's growth or a capture queued meanwhile
  * waits for no compile. Until the slots are in place, a placement the detector lifted past them
- * draws in the last slot with its own depth (`../../visibility/passes/slotWalk.ts`).
+ * draws in the last slot with the twins that write its key (`../../visibility/passes/slotWalk.ts`).
  */
 import { deviceMade } from '../../gpu/core/errorScope.ts'
-import { createBinStages } from '../../visibility/bins/bins.ts'
+import { createBinStages, type BinStages } from '../../visibility/bins/bins.ts'
 import { visUniformBuffer } from '../../gpu/bind/bindLayout.ts'
 import { visUniformSlots } from '../../visibility/passes/uniforms.ts'
 import { pendingBuffers } from '../../gpu/core/tableGrowth.ts'
@@ -57,16 +57,11 @@ async function compiledThenGranted(rt: WebgpuPagesRuntime, device: GPUDevice, sl
   return queueTableGrowth(rt, () => grant(rt, device, slots, stages))
 }
 
-async function grant(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  slots: number,
-  stages: ReturnType<typeof createBinStages>,
-) {
+async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number, stages: BinStages) {
   const { vis, run } = rt
   // Granted meanwhile, by another source's growth ahead of this one in the queue.
   if (slots <= vis.drawLayerSlots) return true
-  if (run.lost) return false
+  if (stopped(rt)) return false
   const uniform = await deviceMade(device, () => {
     const next = visUniformBuffer(device, visUniformSlots({ drawLayerSlots: slots }))
     return pendingBuffers(device, [next], () => {
