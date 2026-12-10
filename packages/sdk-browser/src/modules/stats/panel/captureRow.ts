@@ -197,12 +197,9 @@ function bindSeries(
     setAttr(button, 'aria-label', text === rest.text ? name : `${name}: ${text}`)
     setAttr(button, 'aria-disabled', String(busy))
   }
-  // Its face running (`series.running`: its pictures, the time since the first), or before its
-  // first image waiting for the load (`series.loading`: the view draws its images, withholds them).
-  const face = (
-    key: 'series.running' | 'series.loading',
-    values: Readonly<Record<string, string | number>>,
-  ) => wear(fill(labelOf(key), values), word(key, 'hint'))
+  // Its face as the word `key` says, filled with `values`.
+  const face = (key: string, values: Readonly<Record<string, string | number>>, busy = false) =>
+    wear(fill(labelOf(key), values), word(key, 'hint'), busy)
   const running = (n: number, sinceMs: number) =>
     face('series.running', { n, time: clockOf(sinceMs) })
   const loading = (sinceMs: number) => face('series.loading', { time: clockOf(sinceMs) })
@@ -215,7 +212,7 @@ function bindSeries(
     let count = 0
     const ended = () => {
       stopping = null
-      wear(fill(labelOf('series.saving'), { n: count }), word('series.saving', 'hint'), true)
+      face('series.saving', { n: count }, true)
     }
     const progress = (n: number, sinceMs: number) => ((count = n), running(n, sinceMs))
     running(0, 0)
