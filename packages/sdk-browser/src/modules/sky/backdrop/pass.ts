@@ -15,6 +15,7 @@ import { backdropSampler } from './sampler.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { loadedAttachment } from '../../../gpu/core/passTargets.ts'
 
 const FRAGMENT = 2
 
@@ -184,9 +185,7 @@ const descriptor = frameRecord<
   }
 >({
   label: 'Trillion3D backdrop',
-  colorAttachments: [
-    { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
-  ],
+  colorAttachments: [loadedAttachment()],
   depthStencilAttachment: { view: undefined as unknown as GPUTextureView, depthReadOnly: true },
 })
 
