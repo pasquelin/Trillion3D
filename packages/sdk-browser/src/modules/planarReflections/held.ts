@@ -27,26 +27,18 @@ import {
   PLANAR_COMPOSITE_LAYOUT,
   PLANAR_PREFILTER_LAYOUT,
 } from './wgsl.ts'
+import { clearedAttachment, loadedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** The passes of a planar reflection, each drawing into one view, kept and their views rewritten by each image: written
  *  out whole, as the passes' label scan reads a descriptor (`passSites.fixture.ts`). */
 const planarPasses = () => ({
   prefilterPass: {
     label: 'Trillion3D planar reflection prefilter',
-    colorAttachments: [
-      {
-        view: undefined as unknown as GPUTextureView,
-        loadOp: 'clear',
-        storeOp: 'store',
-        clearValue: [0, 0, 0, 0],
-      },
-    ] as [GPURenderPassColorAttachment],
+    colorAttachments: [clearedAttachment()] as [GPURenderPassColorAttachment],
   },
   compositePass: {
     label: 'Trillion3D planar reflection composite',
-    colorAttachments: [
-      { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
-    ] as [GPURenderPassColorAttachment],
+    colorAttachments: [loadedAttachment()] as [GPURenderPassColorAttachment],
   },
 })
 
