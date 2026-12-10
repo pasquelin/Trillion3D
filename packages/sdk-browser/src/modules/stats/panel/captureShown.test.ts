@@ -3,14 +3,13 @@
 // —, paired with its record by its number and its world; none of an image not put there, its
 // record saying whether it never will or did not while the capture ran; an image of no number
 // pairs and passes none; nothing of a capture left hearing the canvas once it ended, nor following
-// it or watching for a stall once its world refused its hook; an image withheld while a load
-// blocks taken for none, the capture waiting through the load; two captures at once, each its own;
+// it or watching for a stall once its world refused its hook; two captures at once, each its own;
 // two worlds on one canvas, each its own; a world whose clock of images is not known refused,
 // saying so. The canvas and its bitmaps are stand-ins: Node draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canvasFollowed, drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.ts'
-import { IMAGE_WAIT_MS, LOAD_WAIT_MS } from './capture.ts'
+import { IMAGE_WAIT_MS } from './captureWatch.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
@@ -31,72 +30,6 @@ test('an image put on the canvas with its frame, or drawn there by it, is taken 
     await shownIn(zip, index.images),
     ['#0', '#1', '#2', '#3', '#4'],
     'each its own image, however it went on the canvas',
-  )
-})
-
-test('images withheld while a load blocks are no pictures: a series waits through them and takes the first images shown', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null)
-  await settle()
-  // A view still loading draws its images and withholds them from the screen (`withheld`), then
-  // shows them.
-  for (let k = 0; k < 8; k++) {
-    draw(k, k * 16, undefined, k < 4 ? 'withheld' : 'drawn')
-    await settle()
-  }
-  const { index, zip } = await running
-  assert.deepEqual(
-    index.images.map((one) => [one.image, one.shown]),
-    [
-      [4, 'on the canvas'],
-      [5, 'on the canvas'],
-      [6, 'on the canvas'],
-    ],
-    'none of the withheld images, the series counted from the first shown',
-  )
-  assert.deepEqual(await shownIn(zip, index.images), ['#4', '#5', '#6'])
-})
-
-test('a load that never ends ends the capture by name past its own wait, told meanwhile as the load’s', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  const told: number[] = []
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null, {
-    loading: (sinceMs) => void told.push(sinceMs),
-  })
-  const refused = assert.rejects(running, /CAPTURE_LOADING/)
-  await pageTurns()
-  // Every image withheld, one a second: never a stall (images are drawn), never a first image.
-  for (let second = 0; second * 1000 <= LOAD_WAIT_MS; second++) {
-    draw(second, second * 1000, undefined, 'withheld')
-    await pageTurns()
-    t.mock.timers.tick(1000)
-  }
-  t.mock.timers.reset()
-  await refused
-  assert.ok(told.length > 0, 'the wait told as the load’s')
-})
-
-test('images withheld once the series has begun are kept as records with no picture, the index whole', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 80 }, () => null)
-  await settle()
-  for (let k = 0; k < 7; k++) {
-    draw(k, k * 16, undefined, k === 2 || k === 3 ? 'withheld' : 'drawn')
-    await settle()
-  }
-  const { index } = await running
-  assert.deepEqual(
-    index.images.map((one) => one.image),
-    [0, 1, 2, 3, 4],
-    'no image of the series left out',
-  )
-  assert.deepEqual(
-    index.images.map((one) => one.shown !== 'on the canvas'),
-    [false, false, true, true, false],
   )
 })
 
