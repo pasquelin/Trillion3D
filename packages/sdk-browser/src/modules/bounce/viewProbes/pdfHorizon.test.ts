@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
+import { unit, type Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { raysShader } from './importanceWgsl.ts'
 import { screenDataShader } from './screenDataWgsl.ts'
 import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
@@ -26,10 +26,6 @@ type Wanted = { spPdfWanted: (index: number, d: Vec3) => boolean }
 type RayPdf = { spRayPdf: (...args: [number, number[], Vec3, boolean, number]) => number }
 
 const ball = shaderRun<Ball>(data, ['spPdfCentre', 'spHalfUp', 'spPdfBallWords'], {})
-const unit = (v: readonly number[]): Vec3 => {
-  const length = Math.hypot(...v)
-  return v.map((c) => c / length) as Vec3
-}
 
 /** Whether the rays take a direction along `d` from the record the screen data writes for pixels of normals `normals` (`spherical`:
  *  one asks every direction): their mean's centre, the farthest normal from it, the two words, read back as the rays read them. */
