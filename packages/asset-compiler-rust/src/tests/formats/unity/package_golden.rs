@@ -57,5 +57,5 @@ fn scene_digest(run: &GoldenRun) -> Value {
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_unitypackage_fixture() {
-    write_container_expected("unitypackage", "test.unitypackage", package_digest);
+    write_container_expected("unitypackage", "test.unitypackage", package_digest, "", "");
 }
