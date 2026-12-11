@@ -124,16 +124,17 @@ export function startedComputeProgram(
   return { layout, pipeline: startedComputeStage(device, [layout], code, entry, label, failed) }
 }
 
-/** Runs `stage` on `group`, over `x` × `y` workgroups, in the compute pass `pass`: the dispatches of
- *  one job — a transform's three passes, a kernel's preparation — share one pass, each seeing what the
- *  one before wrote; nothing while the stage is not compiled. A group of dynamic offsets binds at
- *  `offset`. */
+/** Runs `stage` on `group`, over `x` × `y` × `z` workgroups, in the compute pass `pass`: the
+ *  dispatches of one job — a transform's three passes, a kernel's preparation — share one pass, each
+ *  seeing what the one before wrote; nothing while the stage is not compiled. A group of dynamic
+ *  offsets binds at `offset`. */
 export function dispatchOn(
   pass: GPUComputePassEncoder,
   stage: { get(): GPUComputePipeline | undefined },
   group: GPUBindGroup,
   x: number,
   y = 1,
+  z = 1,
   offset?: number,
 ) {
   const pipeline = stage.get()
@@ -145,7 +146,7 @@ export function dispatchOn(
     dynamicOffset[0] = offset
     pass.setBindGroup(0, group, dynamicOffset)
   }
-  pass.dispatchWorkgroups(x, y)
+  pass.dispatchWorkgroups(x, y, z)
 }
 
 /** The one dynamic offset `dispatchOn` binds at, written at each dispatch: the call reads it as it is made. */

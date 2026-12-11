@@ -44,5 +44,5 @@ fn scene_digest(run: &GoldenRun) -> Value {
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_zip_fixture() {
-    write_container_expected("zip", "scene.zip", archive_digest);
+    write_container_expected("zip", "scene.zip", archive_digest, "", "");
 }
