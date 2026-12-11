@@ -54,11 +54,12 @@ test('a render pass and a bundle record each group set with the offsets of its o
   const { device, passes } = fakeDevice()
   const bundle = device.createRenderBundleEncoder({ colorFormats: ['rgba8unorm'] })
   const pass = device.createCommandEncoder().beginRenderPass({ colorAttachments: [] })
+  // A typed array, with its start and length: the form a Dawn device takes it in.
   const offsets = new Uint32Array(1)
   for (const offset of [0, 256]) {
     offsets[0] = offset
-    pass.setBindGroup(0, group, offsets)
-    bundle.setBindGroup(0, group, offsets)
+    pass.setBindGroup(0, group, offsets, 0, 1)
+    bundle.setBindGroup(0, group, offsets, 0, 1)
   }
   offsets[0] = 512
   pass.executeBundles([bundle.finish()])
