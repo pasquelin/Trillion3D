@@ -50,7 +50,7 @@ export type GlassContact = {
 
 /** The geometry of a surface's thickness the reflection's march takes, in this view. */
 const SLAB = [0, 0, 0, 0]
-screenSlabInto(SLAB, 0, Array.from(IDENTITY_MATRIX4), HEIGHT, [0, 0, 0])
+screenSlabInto(SLAB, 0, IDENTITY_MATRIX4, HEIGHT, [0, 0, 0])
 
 /** The march's cap is the reflections' iterations (`reflectionScreenSteps`): its floor level counts back from it. */
 const SHADER = (group: number) =>
@@ -94,9 +94,8 @@ export async function testGlassContact(): Promise<GlassContact> {
   const depth = hiz.depth()
   if (!depth) throw new Error('the Hi-Z has no depth')
 
-  const identity = Array.from(IDENTITY_MATRIX4)
   const view = new Float32Array(PAGED_SHADOW_PROJECTION_VIEW_BYTES / 4)
-  view.set(identity, PAGED_SHADOW_PROJECTION_VIEW_WORD.shiftedToClip)
+  view.set(IDENTITY_MATRIX4, PAGED_SHADOW_PROJECTION_VIEW_WORD.shiftedToClip)
   view.set([WIDTH, HEIGHT, 1 / WIDTH, 1 / HEIGHT], PAGED_SHADOW_PROJECTION_VIEW_WORD.viewPixels)
   const uniform = bufferHolding(device, view, GPUBufferUsage.UNIFORM)
   const result = device.createBuffer({

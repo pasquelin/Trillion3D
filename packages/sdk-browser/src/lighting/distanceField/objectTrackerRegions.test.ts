@@ -7,15 +7,10 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { AtlasState } from './atlasState.ts'
 import { measure } from './objectTable.ts'
 import { CACHE_FULL, CACHE_STATIC, createObjectTracker } from './objectTracker.ts'
-import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { atlas, elementsOf, field, rootAt, type Root } from './objectTracker.fixture.ts'
 
 /** A root of mesh `mesh` at `x`, `hidden` or shown. */
-const at = (x: number, mesh = 0, hidden = false) => ({
-  mesh,
-  hidden,
-  world: { elements: Float64Array.from(IDENTITY_MATRIX4, (v, k) => (k === 12 ? x : v)) },
-})
+const at = (x: number, mesh = 0, hidden = false) => ({ ...rootAt(x), mesh, hidden })
 
 /** A root at `x` metres, its box 2 metres wide, and the tracker that placed it, nothing left to take. */
 function placed(x = 0) {

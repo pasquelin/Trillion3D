@@ -20,7 +20,7 @@ import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** A camera at the origin looking along +z, 90 degrees, whose frustum is the clip box of the identity. */
 const planes = new Float64Array(24)
-frustumPlanesFromMatrix(planes, Array.from(IDENTITY_MATRIX4))
+frustumPlanesFromMatrix(planes, IDENTITY_MATRIX4)
 const VIEW: GridView = {
   origin: [0, 0, 0],
   right: [1, 0, 0],
@@ -136,7 +136,7 @@ test('the frustum grid has a cell for each shading-rate square of the view and s
 test('the grid view space is x right, y up, z along the view, and the planes face outward round the frustum', () => {
   const m = frustumGridViewToWorld({ ...VIEW, origin: [1, 2, 3] })
   assert.deepEqual(Array.from(m), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1])
-  const corners = viewFrustumCorners(Array.from(IDENTITY_MATRIX4))
+  const corners = viewFrustumCorners(IDENTITY_MATRIX4)
   assert.equal(corners.length, 8)
   assert.deepEqual(corners[0], [-1, -1, 1])
   const outward = outwardFrustumPlanes(corners)
