@@ -1,6 +1,7 @@
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { wholeBuffer } from '../../../gpu/core/computeBindings.ts'
-import { cellsOf, groupsOf, run, type Encoding } from './gridBuild.ts'
+import { dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { cellsOf, groupsOf, type Encoding } from './gridBuild.ts'
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
 import type { GridVolume } from './gridPlan.ts'
 import { packArgsParams, packRasterParams, packTileParams, type RasterGrid } from './rasterPack.ts'
@@ -126,8 +127,8 @@ export function encodeRasterTiles(
   const pass = c.encoder.beginComputePass({
     label: 'Trillion3D density volume grid raster tiles',
   })
-  run(pass, passes.tiles.pipeline, tilesGroup, groupsOf(c.resolution))
-  run(pass, passes.args.pipeline, argsGroup, [1, 1, 1])
+  dispatchOn(pass, passes.tiles.pipeline, tilesGroup, ...groupsOf(c.resolution))
+  dispatchOn(pass, passes.args.pipeline, argsGroup, 1)
   pass.end()
   return { tiles, samples, args }
 }

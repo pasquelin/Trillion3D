@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { VG_PARAMS_STRIDE, type VoxelGridPasses } from './gridPasses.ts'
 import { topLevelBitmaskEntries } from './topLevelBitmaskWgsl.ts'
 import { VG_CLEAR_ROW_WORDS } from './clearTopLevelWgsl.ts'
@@ -33,21 +34,6 @@ export function majorantChain(resolution: Vec3): Vec3[] {
   return chain
 }
 
-/** Runs `stage` over `counts` workgroups on `group` (its dynamic offsets `offsets`); nothing while the stage is not compiled, the frame is held for it. */
-export function run(
-  pass: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
-  group: GPUBindGroup,
-  counts: Vec3,
-  offsets?: number[],
-) {
-  const pipeline = stage.get()
-  if (!pipeline) return
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group, offsets)
-  pass.dispatchWorkgroups(...counts)
-}
-
 export interface Encoding {
   readonly device: GPUDevice
   readonly encoder: GPUCommandEncoder
@@ -62,7 +48,7 @@ export function encodeClearTopLevel(c: Encoding & { topLevel: GPUBuffer; resolut
     entries: [{ binding: 0, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } }],
   })
   const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid clear' })
-  run(pass, c.passes.clear.pipeline, group, [256, rows, 1])
+  dispatchOn(pass, c.passes.clear.pipeline, group, 256, rows)
   pass.end()
 }
 
@@ -89,9 +75,11 @@ export function encodePerVolume(
       { binding: 1, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } },
     ],
   })
-  const counts = groupsOf(c.resolution)
+  const [x, y, z] = groupsOf(c.resolution)
   const pass = c.encoder.beginComputePass({ label: c.label })
-  c.params.forEach((_, i) => run(pass, c.stage.pipeline, group, counts, [i * VG_PARAMS_STRIDE]))
+  c.params.forEach((_, i) =>
+    dispatchOn(pass, c.stage.pipeline, group, x, y, z, i * VG_PARAMS_STRIDE),
+  )
   pass.end()
 }
 
@@ -111,7 +99,7 @@ export function encodeTopLevelBitmask(
     ],
   })
   const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid bitmask' })
-  run(pass, c.passes.bitmask.pipeline, group, groupsOf(c.resolution))
+  dispatchOn(pass, c.passes.bitmask.pipeline, group, ...groupsOf(c.resolution))
   pass.end()
 }
 
@@ -178,14 +166,14 @@ export function encodeMajorantGrid(
     label: 'Trillion3D density volume grid majorant',
   })
   // The build reads no input grid; a scratch one stands in, as a buffer may not be read and written by the same dispatch.
-  run(
+  dispatchOn(
     pass,
     passes.buildMajorant.pipeline,
     bind(passes.buildMajorant, 0, c.chain[0], c.majorant),
-    groupsOf(c.resolution),
+    ...groupsOf(c.resolution),
   )
   sizes.forEach((size, k) =>
-    run(
+    dispatchOn(
       pass,
       passes.downsampleMajorant.pipeline,
       bind(
@@ -194,15 +182,15 @@ export function encodeMajorantGrid(
         k === 0 ? c.majorant : c.chain[(k - 1) % 2],
         c.chain[k % 2],
       ),
-      size,
+      ...size,
     ),
   )
   if (sizes.length)
-    run(
+    dispatchOn(
       pass,
       passes.copyMaximum.pipeline,
       bind(passes.copyMaximum, 0, c.chain[(sizes.length - 1) % 2], c.majorant),
-      [1, 1, 1],
+      1,
     )
   pass.end()
 }
