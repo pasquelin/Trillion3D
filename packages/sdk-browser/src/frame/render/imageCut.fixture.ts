@@ -1,7 +1,7 @@
 // Devices, frames and cut images shared by the image cut's tests (`imageCut.test.ts`).
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 import { openFrameEncoder } from './encoder.ts'
-import { submitting } from './encoder.fixture.ts'
+import { selecting, type submitting } from './encoder.fixture.ts'
 import { cutAtFill } from './imageCut.ts'
 
 /** A device whose encoders are named by the order they were made (`part 0`, `part 1`, …) and whose
@@ -31,11 +31,9 @@ export function partsDevice(refused: readonly number[] = []) {
   return { device, sent }
 }
 
-/** The frame's encoder opened with a selection riding in it, its settles listed in `settled`. */
+/** The frame's encoder opened with a selection riding in it (`selecting`). */
 export function openedFrame(device: GPUDevice) {
-  const rt = submitting(device)
-  const settled: boolean[] = []
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
+  const { rt, settled } = selecting(device)
   return { rt, settled, first: openFrameEncoder(rt, device) }
 }
 
