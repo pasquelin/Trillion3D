@@ -213,8 +213,8 @@ export function packRenderParams(c: {
 }
 
 /**
- * The volumetric shadow map of a light or of the camera from the voxel grids: for a light the debug strip cleared first and the
- * allocator of its linked lists set to one sample a texel, for the camera the allocator alone; then one dispatch over the faces' groups.
+ * The volumetric shadow map of a light or of the camera from the voxel grids: for a light the debug strip cleared first; then one
+ * dispatch over the faces' groups.
  * `grids` is the grid parameters' uniform and `storage` the grids' buffers in the order the kernel binds them (the ortho grid's top
  * level, indirection and extinction cells, the frustum grid's top level and extinction cells).
  */
@@ -229,13 +229,11 @@ export function encodeRenderVolumetricShadowMap(
     gridUniform: GPUBuffer
     storage: readonly [GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer]
     lists: GPUBuffer
-    allocator: GPUBuffer
     debugView: GPUTextureView
     noiseView: GPUTextureView
   },
 ) {
   if (c.kind === 'light') clearTexture(c.encoder, c.debugView)
-  c.device.queue.writeBuffer(c.allocator, 0, new Uint32Array([c.resolution[0] * c.resolution[1]]))
   c.device.queue.writeBuffer(c.gridUniform, 0, c.gridParams)
   computePassOnce(
     c.device,

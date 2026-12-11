@@ -198,7 +198,6 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
       grids.frustum?.extinction ?? stand,
     ],
     lists,
-    allocator: bufferOf(held, device, 'grid shadow allocator', 4, STORAGE),
     debugView: debugStripOf(c, resolution),
     noiseView: noiseViewOn(device),
   })
