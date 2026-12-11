@@ -53,7 +53,7 @@ test('the trace draws the frustum, one bound for each sun and two boxes for each
   hairReachedByLight(GROOM, reach)
   const lines = createDebugLines()
   lines.begin([0, 0, 0])
-  drawHairCull(lines, reach.trace, Float64Array.from(IDENTITY_MATRIX4))
+  drawHairCull(lines, reach.trace, IDENTITY_MATRIX4)
   // 12 of the frustum, 12 of the bound, 24 of each of the two grooms.
   assert.equal(lines.count, 12 + 12 + 2 * 24)
   const empty = createDebugLines()

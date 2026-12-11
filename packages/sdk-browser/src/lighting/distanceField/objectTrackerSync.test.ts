@@ -56,9 +56,7 @@ test('another list, a list grown or another epoch read the roots at the same rev
   assert.equal(tracker.objects.length, 1, 'another list')
   sync(0, roots)
   assert.equal(tracker.objects.length, 2)
-  const elements = Float64Array.from(IDENTITY_MATRIX4)
-  elements[12] = 500
-  roots.push({ mesh: 0, world: { elements } })
+  roots.push(rootAt(500))
   sync(0)
   assert.equal(tracker.objects.length, 3, 'grown in place')
   roots.pop()
@@ -68,9 +66,7 @@ test('another list, a list grown or another epoch read the roots at the same rev
 
 test('a root replaced at its rank is read again once the revision moves', () => {
   const { roots, tracker, sync } = placedMany(2)
-  const elements = Float64Array.from(IDENTITY_MATRIX4)
-  elements[12] = 500
-  roots[0] = { mesh: 0, world: { elements } }
+  roots[0] = rootAt(500)
   sync(1)
   assert.equal(tracker.objects.length, 2)
   assert.deepEqual(

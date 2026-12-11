@@ -6,9 +6,7 @@ import { recordLayout } from './layout.ts'
 import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
-import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
-
-const IDENTITY = { elements: Float64Array.from(IDENTITY_MATRIX4) }
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 const measured = { deformation: { joints: [0, 0.5, 0, 0.5, 0, 1.5, 0, 0.5], targets: [2] } }
 
 /** Placements of every kind, `count` of each: a skin with a morph, waves, and one that deforms nothing. */
@@ -26,9 +24,9 @@ function placements(count: number) {
   for (let i = 0; i < count; i++) {
     const body = { skeleton: animation.skeleton([hip, knee]), morphTargetInfluences: [0.25 * i] }
     made.push(
-      deformedOf(body, measured, IDENTITY),
+      deformedOf(body, measured, IDENTITY_WORLD),
       null,
-      deformedOf({ waves: sea }, undefined, IDENTITY),
+      deformedOf({ waves: sea }, undefined, IDENTITY_WORLD),
     )
   }
   return made
