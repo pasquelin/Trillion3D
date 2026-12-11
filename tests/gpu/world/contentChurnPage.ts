@@ -68,9 +68,18 @@ export async function churned() {
     const device = sessionOf(world).gpuDevice!
     const shared = sharedGpuDevice(device)
     const engine = (
-      sessionOf(world) as unknown as { engine: { metrics(): { gpuAllocatedBytes?: number } } }
+      sessionOf(world) as unknown as {
+        engine: {
+          metrics(): {
+            gpuAllocatedBytes?: number
+            gpuAllocatedByLabel?: Record<string, number> | null
+          }
+        }
+      }
     ).engine
     const reads: Read[] = []
+    /** The device's bytes by label after the warm rounds and after the last: what grew between. */
+    const byLabel: Record<string, number>[] = []
     for (let round = 1; round <= ROUNDS; round++) {
       const given = content(shape, paint)
       for (const node of given) world.scene.add(node)
@@ -87,8 +96,10 @@ export async function churned() {
         modules: programModulesLive(shared),
         heap: process.memoryUsage().heapUsed,
       })
+      if (round === WARM || round === ROUNDS)
+        byLabel.push({ ...(engine.metrics().gpuAllocatedByLabel ?? {}) })
     }
-    return { reads, warm: WARM }
+    return { reads, warm: WARM, byLabel }
   } finally {
     world.dispose()
     canvas.remove()
