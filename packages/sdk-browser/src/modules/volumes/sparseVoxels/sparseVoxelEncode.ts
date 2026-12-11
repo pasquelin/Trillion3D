@@ -4,6 +4,7 @@ import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import type { SparseVoxelPasses } from './sparseVoxelPasses.ts'
 import { mipVolumeResolution } from './sparseVoxelPlan.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import type { ComputeStage } from '../../../gpu/core/computeStages.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -49,7 +50,7 @@ export const sparseVoxelParameterSlots = (mipCount: number) => mipCount + 1
 /** One compute pass of a stage over `counts` workgroups on `entries`, or, with `indirect`, over the groups the buffer names. */
 export function dispatch(
   c: Encoding,
-  stage: { layout: GPUBindGroupLayout; pipeline: { get(): GPUComputePipeline | undefined } },
+  stage: { layout: GPUBindGroupLayout; pipeline: ComputeStage },
   label: string,
   entries: GPUBindGroupEntry[],
   size: Vec3 | { indirect: GPUBuffer },
