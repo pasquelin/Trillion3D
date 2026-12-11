@@ -15,9 +15,12 @@ const LEVEL0 = 'Trillion3D Hi-Z level 0'
 const PYRAMID = 'Trillion3D Hi-Z pyramid'
 const VIEW = 'Trillion3D reflection view'
 
+/** A texture a device made, and its label. */
+export type Made = { texture: GPUTexture; label: string }
+
 /** What a device made since `followDump` last emptied it: the textures kept by label, and the view uniform with its bytes. */
 type Followed = {
-  textures: { texture: GPUTexture; label: string }[]
+  textures: Made[]
   view?: GPUBuffer
   bytes?: Uint8Array
 }
@@ -32,14 +35,27 @@ function sent(data: GPUAllowSharedBufferSource, offset = 0, size?: number) {
   return new Uint8Array(view.buffer, start, length)
 }
 
+/** Hooks `device` so that every texture it makes whose label `keeps` passes is pushed, with its label, on the list `list`
+ *  answers at that moment (none: not kept). */
+export function keepTextures(
+  device: GPUDevice,
+  keeps: (label: string) => boolean,
+  list: () => Made[] | undefined,
+) {
+  hookAfter(device as unknown as Proto, 'createTexture', (_self, [descriptor], texture) => {
+    const label = (descriptor as GPUTextureDescriptor).label ?? ''
+    if (keeps(label)) list()?.push({ texture: texture as GPUTexture, label })
+  })
+}
+
 /** Keeps what `device` makes from now on for a dump (`dumpOf`): the list emptied, the next engine's alone. */
 export function followDump(device: GPUDevice) {
   if (!followed.has(device)) {
-    hookAfter(device as unknown as Proto, 'createTexture', (_self, [descriptor], texture) => {
-      const label = (descriptor as GPUTextureDescriptor).label ?? ''
-      if (FRONT.test(label) || label === LEVEL0 || label === PYRAMID)
-        followed.get(device)?.textures.push({ texture: texture as GPUTexture, label })
-    })
+    keepTextures(
+      device,
+      (label) => FRONT.test(label) || label === LEVEL0 || label === PYRAMID,
+      () => followed.get(device)?.textures,
+    )
     hookAfter(device as unknown as Proto, 'createBuffer', (_self, [descriptor], buffer) => {
       const { label, size } = descriptor as GPUBufferDescriptor
       const into = followed.get(device)
