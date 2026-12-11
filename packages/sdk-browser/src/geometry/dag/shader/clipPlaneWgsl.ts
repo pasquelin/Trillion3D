@@ -33,7 +33,7 @@ import { NODE_KIND } from '../nodeLayout.ts'
  * underside would otherwise fill the mirrored image. What lies within a millimetre of the plane is in it: the mirror
  * shows it on itself, at no depth, never as an object of the reflection.
  */
-export const CLIP_PLANE_REST_METRES = 1e-3
+const CLIP_PLANE_REST_METRES = 1e-3
 
 /** The cut's cull by the view's plane: what lies wholly behind it, or rests on it within `CLIP_PLANE_REST_METRES`, at
  *  every level (`DAG_CLIP_PLANE_WGSL`). Held by the cut whatever the project switch: a view with no plane is one branch. */
