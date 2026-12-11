@@ -1,8 +1,8 @@
 import { wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import { BOX_HEADER_WORDS, boxHeader, type boxLayout } from './boxHierarchyPlan.ts'
+import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 import {
-  dispatch,
   encodeGenerateSparseVoxels,
   encodeSparseVoxelBoxes,
   type Encoding,
@@ -54,10 +54,11 @@ export function encodeBoxHierarchy(
       level * VG_PARAMS_STRIDE,
       packMinParams(size, level > 0),
     )
-    dispatch(
-      c,
+    computePassOnce(
+      c.device,
+      c.encoder,
       c.passes.minLevel,
-      'min level',
+      'Trillion3D density volume sparse voxels min level',
       [
         {
           binding: 0,
@@ -88,10 +89,11 @@ export function encodeBoxHierarchy(
   })
   c.device.queue.writeBuffer(c.boxes, 0, boxHeader(c.resolution, c.layout))
   c.encoder.clearBuffer(c.boxes, BOX_HEADER_WORDS * 4, (c.layout.nodesEnd - BOX_HEADER_WORDS) * 4)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.hierarchy,
-    'box hierarchy',
+    'Trillion3D density volume sparse voxels box hierarchy',
     [
       { binding: 0, resource: { buffer: c.boxParameters, size: SV_PARAMS_BYTES } },
       { binding: 1, resource: wholeBuffer(c.numVoxels) },
