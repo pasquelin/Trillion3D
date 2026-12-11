@@ -1,6 +1,6 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
+import { askLiftedSlots } from '../../frame/prepare/layerGrowth.ts'
 import { depthLayerSlots } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
@@ -118,7 +118,7 @@ const said = new WeakSet<object>()
 /**
  * The layers the session's changes moved, written: each placement whose layer changed marked in the records
  * (`placementInfo.mark`), a group deeper than the layers said once through the engine's diagnostics; then the indirect slots
- * of a layer deeper than the session's granted asked (`grantDepthLayers`), at each entry until they are.
+ * of a layer deeper than the session's granted asked (`askLiftedSlots`), until they are.
  */
 export function flushCoplanarLayers(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const coplanar = (rt.vis.coplanar ??= createSessionCoplanar(rt))
@@ -135,9 +135,7 @@ export function flushCoplanarLayers(rt: WebgpuPagesRuntime, device: GPUDevice) {
       )
     }
   }
-  // The slots the lifted placements lack, asked at each entry while they lack them — a grant the
-  // device refused asked anew, one at a time and its bins compiled once (`grantDepthLayers`).
-  const { deepest } = coplanar.layers
-  if (deepest + 1 > rt.vis.drawLayerSlots)
-    void grantDepthLayers(rt, device, [{ depthLayer: deepest }])
+  // The slots the lifted placements lack, asked while they lack them — a refusal asked again once
+  // its wait is out (`askLiftedSlots`).
+  askLiftedSlots(rt, device, coplanar.layers.deepest)
 }
