@@ -42,7 +42,7 @@ function createAirTables(device: GPUDevice, shape: AirShape) {
 }
 
 /** A compute pass of the air: the program it runs, its layout and its pipeline. */
-export interface AirPass {
+interface AirPass {
   readonly program: AirProgram
   readonly layout: GPUBindGroupLayout
   readonly pipeline: ReturnType<typeof startedComputeStage>
