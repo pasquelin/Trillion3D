@@ -44,7 +44,7 @@ async function hold(
 
 async function draw(index: number, limit: number) {
   const c = familyCase(index)
-  const { errors: worldErrors, textures } = listenToWorldDevices()
+  const { errors: worldErrors, textures } = await listenToWorldDevices()
   const canvas = proofCanvas(`runtime-family-${index}`) as unknown as Canvas
   canvas.readable = true
   const { world, moved } = familyWorld(canvas, c)
