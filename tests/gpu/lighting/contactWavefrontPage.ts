@@ -21,6 +21,7 @@ import {
   type BendIntensityMode,
 } from '../../../packages/sdk-browser/src/modules/shadows/kit.fixture.ts'
 import { bendTargetFor } from '../../../packages/sdk-browser/src/lighting/contactShadow/bendTarget.ts'
+import { attachmentUsage } from '../../../packages/sdk-browser/src/gpu/core/attachmentTexture.ts'
 
 /** The image's side, in pixels: two wavefronts. */
 export const SIDE = 128
@@ -42,7 +43,7 @@ export async function run() {
   const depth = device.createTexture({
     size: [SIDE, SIDE],
     format: DEPTH_FORMAT,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    usage: attachmentUsage(),
   })
   const words = device.createTexture({
     size: [SIDE, SIDE, SURFACE_WORD_LAYERS],

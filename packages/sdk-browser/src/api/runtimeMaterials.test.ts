@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runtimeMaterials } from './runtimeMaterials.ts'
 import { bitmapFixture } from './bitmap.fixture.ts'
-import { refusal } from './materialApi.fixture.ts'
+import { coded } from '../../../sdk-core/src/contracts/cache.fixture.ts'
 import type { Engine } from '../session/engine/types.ts'
 import type { PageSurface } from '../geometry/pages/surface.ts'
 import { RUNTIME_MAP_BYTES_CEILING } from './runtimeMapCeiling.ts'
@@ -33,7 +33,7 @@ test('map admission reserves bytes before allocation, publishes only after readi
   const pending = api.createMaterial({ map: image })
   assert.equal(api.mapBytes(), RUNTIME_MAP_BYTES_CEILING)
   assert.equal(api.created.size, 0, 'not assignable before admission')
-  assert.throws(() => api.createMaterial({ map: bitmap() }), refusal('TEXTURE_BUDGET'))
+  assert.throws(() => api.createMaterial({ map: bitmap() }), coded('TEXTURE_BUDGET'))
   assert.equal(api.mapBytes(), RUNTIME_MAP_BYTES_CEILING)
   resume()
   const made = await pending

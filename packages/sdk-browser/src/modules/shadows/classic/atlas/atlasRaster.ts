@@ -67,6 +67,7 @@ import {
   pagedShadowAtlasBinWgsl,
 } from './atlasBinWgsl.ts'
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
+import { attachmentDescriptor } from '../../../../gpu/core/attachmentTexture.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 
@@ -436,12 +437,9 @@ function atlasTexture(atlas: AtlasRaster, width: number, height: number, layers:
   if (held) retire(atlas.device, held.texture)
   const w = Math.max(width, held?.width ?? 0)
   const h = Math.max(height, held?.height ?? 0)
-  const texture = atlas.device.createTexture({
-    label: `${LABEL}.depth`,
-    size: [w, h, layers],
-    format: ATLAS_DEPTH_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = atlas.device.createTexture(
+    attachmentDescriptor(`${LABEL}.depth`, [w, h, layers], ATLAS_DEPTH_FORMAT),
+  )
   return (atlas.texture = {
     texture,
     layers: eachLayerView(texture, layers),

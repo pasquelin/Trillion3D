@@ -5,8 +5,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createReadbackRing, ReadbackRefused, watchRingGrowth } from './readbackRing.ts'
-
-const settled = () => new Promise((resolve) => setImmediate(resolve))
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a buffer maps after its submit, is read in place and returns to the ring', async () => {
   const { device, buffers } = fakeDevice()
@@ -25,7 +24,7 @@ test('a buffer maps after its submit, is read in place and returns to the ring',
   ring.submitted()
   assert.notEqual(a, b)
   assert.equal(ring.take(), undefined, 'both in flight: nothing this frame')
-  await settled()
+  await turns(1)
   assert.deepEqual(
     seen.map(([, bytes]) => bytes),
     [
@@ -93,7 +92,7 @@ test('a take that asks more than a free buffer holds makes it again at its size'
   )
   const small = ring.take()!
   ring.submitted()
-  await settled()
+  await turns(1)
   const large = ring.take(0, 64)!
   assert.notEqual(large, small)
   assert.equal(large.size, 64)
@@ -132,7 +131,7 @@ test('a chained ring maps each copy in its caller’s chain, in order; a refusal
     Promise.reject(new Error('lost'))
   ring.submitted(c)
   await chain
-  await settled()
+  await turns(1)
   assert.deepEqual(seen, [2], 'read in the order submitted, the refused one read never')
   assert.ok(errors[0] instanceof ReadbackRefused)
   assert.equal(ring.held(), 0, 'every buffer back')
@@ -160,7 +159,7 @@ test('a chained ring that maps only the range a read needs reads that range, the
   assert.notEqual(a, b)
   ring.submitted(b)
   await chain
-  await settled()
+  await turns(1)
   assert.deepEqual(
     seen,
     [16, 8],
@@ -178,19 +177,19 @@ test('the buffers a ring made while a reference capture drew are let go at its r
   const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 4 }, () => {})
   const frame = () => void (ring.take() && ring.submitted())
   frame()
-  await settled()
+  await turns(1)
   const release = watchRingGrowth(device)
   // The samples drawn back to back: three in flight at once, two of them made for it.
   for (let sample = 0; sample < 3; sample++) frame()
-  await settled()
+  await turns(1)
   frame()
   assert.deepEqual([buffers.length, ring.bytes], [3, 48], 'the ring grew, one in flight')
   release()
   assert.equal(ring.bytes, 32, 'a free one made for it let go at once')
-  await settled()
+  await turns(1)
   assert.deepEqual([ring.bytes, destroyed.length], [16, 2], 'the one in flight as it came home')
   for (let burst = 0; burst < 3; burst++) frame()
-  await settled()
+  await turns(1)
   assert.equal(ring.bytes, 48, 'a burst outside a capture is kept, as ever')
   assert.equal(destroyed.length, 2)
 })
@@ -204,7 +203,7 @@ test('an eager ring made while a capture draws keeps what it made at its release
     () => {},
   )
   if (ring.take()) ring.submitted()
-  await settled()
+  await turns(1)
   release()
   assert.equal(ring.bytes, 32)
 })

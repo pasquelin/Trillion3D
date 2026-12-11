@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
 import { meshes } from '../scene/meshes.ts'
 import { drawSourceOf } from '../geometry/selection/drawSource.ts'
-import { refusal, scene } from './materialApi.fixture.ts'
+import { scene } from './materialApi.fixture.ts'
+import { coded } from '../../../sdk-core/src/contracts/cache.fixture.ts'
 import type { AlphaChange, SurfaceAssignment } from '../placement/engineSceneUpdates.ts'
 import type { PageSurface } from '../geometry/pages/surface.ts'
 
@@ -94,10 +95,10 @@ test('an assignment is refused by name before any write, and builds nothing', as
   const worn = meshes(source).map((mesh) => mesh.material)
   // WebGPU joins no node of the graph again — no rows place it —: none enters the blended pass,
   // none drawn blended takes another surface.
-  assert.throws(() => api.assignMaterial('0/0', blended), refusal('MATERIAL_CLASS_CHANGE'))
-  assert.throws(() => api.assignMaterial('5/0', opaque), refusal('MATERIAL_CLASS_CHANGE'))
-  assert.throws(() => api.assignMaterial('0/0', '0'), refusal('UNKNOWN_MATERIAL'))
-  assert.throws(() => api.assignMaterial('9/0', opaque), refusal('UNKNOWN_SCENE_NODE'))
+  assert.throws(() => api.assignMaterial('0/0', blended), coded('MATERIAL_CLASS_CHANGE'))
+  assert.throws(() => api.assignMaterial('5/0', opaque), coded('MATERIAL_CLASS_CHANGE'))
+  assert.throws(() => api.assignMaterial('0/0', '0'), coded('UNKNOWN_MATERIAL'))
+  assert.throws(() => api.assignMaterial('9/0', opaque), coded('UNKNOWN_SCENE_NODE'))
   assert.deepEqual(
     meshes(source).map((mesh) => mesh.material),
     worn,

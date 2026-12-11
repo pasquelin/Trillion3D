@@ -11,9 +11,9 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { preparedComputePipeline, type PreparedPipeline } from './deferred/fullscreen.ts'
-import { pipelinesCompiling, pipelinesSettled, swapsSettled } from './deferred/compileLedger.ts'
-import { gatedDevice, NO_GATE } from './deferred/gatedDevice.fixture.ts'
-import { CAUSE } from '../diagnostic/why/names.ts'
+import { pipelinesSettled } from './deferred/compileLedger.ts'
+import { gatedDevice, NO_GATE, tellingGate } from './deferred/gatedDevice.fixture.ts'
+import { askedAgain, landUntil, swappedAfterFirstImage } from './deferred/swapIn.fixture.ts'
 import { createDebugOverlay } from './debugOverlay.ts'
 
 /** A pass that never compiles (refused, no compile in flight): the overlay makes nothing for it. */
@@ -112,7 +112,7 @@ test("an overlay whose programs compile holds no frame, the first included: the 
     blitLabel: 'test overlay blit',
     program: () => program,
   })
-  const told: number[] = []
+  const gate = tellingGate()
   const displayView = device
     .createTexture({
       size: [32, 32],
@@ -122,7 +122,7 @@ test("an overlay whose programs compile holds no frame, the first included: the 
     .createView()
   const rt = {
     gpu: { device, displayView, displaySize: [32, 32] },
-    run: { gate: { resourcesChanged: (cause: number) => void told.push(cause) } },
+    run: { gate },
   } as unknown as WebgpuPagesRuntime
   const cam = {
     eye: [0, 0, 0],
@@ -133,23 +133,14 @@ test("an overlay whose programs compile holds no frame, the first included: the 
     overlay.encode(rt, device, device.createCommandEncoder(), cam, () => (drawn++, { rows: [] }))
   draw()
   assert.equal(drawn, 0, 'compiling: the image drawn without the overlay')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it, the first image included')
-  assert.ok(swapsSettled(device), "a page's read waits for its programs")
-  draw()
-  assert.equal(
-    pipelinesCompiling(device),
-    false,
-    'asked again by the next image: still no frame held',
-  )
-  for (let tries = 0; tries < 5 && !program.ready; tries++) await land()
-  await land()
-  assert.ok(program.ready, 'the pass landed')
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(
-    told.every((cause) => cause === CAUSE.programLanded),
-    'told as programs landed',
-  )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  // No frame waits for it, the first image included: a page's read does.
+  await swappedAfterFirstImage(device, gate.told, async () => {
+    draw()
+    askedAgain(device, drawn, 0)
+    await landUntil(land, () => program.ready)
+    await land()
+    assert.ok(program.ready, 'the pass landed')
+  })
   draw()
   assert.equal(drawn, 1, 'landed: the overlay drawn')
 })

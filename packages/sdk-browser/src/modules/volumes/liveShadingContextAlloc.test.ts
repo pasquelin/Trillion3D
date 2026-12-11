@@ -21,6 +21,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { beginFrame } from './liveShadingContext.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -86,7 +87,7 @@ test('an image of the volumes begins allocating nothing once its records stand, 
   const cam = defaultEngineCamera()
   const begin = (phase: 'shadows' | 'image') => beginFrame(rt, device, encoder, cam, phase)
   assert.equal(begin('image'), undefined, 'none while the file is read')
-  await new Promise((land) => setImmediate(land))
+  await turns(1)
   const c = begin('image')
   assert.ok(c, 'the file read')
   const [near, far] = c.placed
