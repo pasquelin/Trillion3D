@@ -137,7 +137,7 @@ export function askLiftedSlots(rt: WebgpuPagesRuntime, device: GPUDevice, deepes
     const refusal = deviceRefusal(refusalNow(), liftRefusals.get(rt))
     liftRefusals.set(rt, refusal)
     later(() => {
-      if (!stopped(rt)) rt.run.gate.resourcesChanged(CAUSE.layersGrown)
+      if (!stopped(rt)) rt.run.gate.resourcesChanged(CAUSE.layersRetried)
     }, refusal.wait)
     if (refusal.refusals === 1 && liftedOnLayerZero(rt)) sayRefused(rt, slots)
   })
