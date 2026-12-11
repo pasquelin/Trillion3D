@@ -83,7 +83,7 @@ const drawsAny = ({ blendGpu, retiredItems }: WebgpuPagesRuntime['blendState']) 
 /** The scene buffers mounted over the items that stay once the lists follow a compaction that let
  *  some go (`items`), as a growth mounts them; let go where none stays drawn, the pass's switches with
  *  them (`refreshBlendScene`) — where retired items stay alone, parked generations no image draws,
- *  noted, so that one drawn again mounts them anew (`followParkedItems`). None where none were mounted. */
+ *  noted, so that one drawn again mounts them anew (`followDrawnItems`). None where none were mounted. */
 export function followItemRanks(rt: WebgpuPagesRuntime, items: Renumbering) {
   const { blendState } = rt,
     device = rt.gpu.device
@@ -94,11 +94,19 @@ export function followItemRanks(rt: WebgpuPagesRuntime, items: Renumbering) {
   refreshBlendScene(rt, device)
 }
 
-/** At an image's entry: the scene buffers a compaction let go under parked items alone
- *  (`followItemRanks`) mounted again over every item once one is drawn again. */
-export function followParkedItems(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/** At an image's entry: the scene buffers let go once every item standing is retired — removed or
+ *  parked, none drawn, their ranks held till a compaction —, as a compaction that keeps such items
+ *  alone lets them go (`followItemRanks`), and mounted again over every item once one is drawn again. */
+export function followDrawnItems(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { blendState } = rt
-  if (!blendState.parkedUnmounted || !drawsAny(blendState)) return
+  const drawn = drawsAny(blendState)
+  if (blendState.itemBuffer && !drawn && blendState.blendGpu.length) {
+    disposeBlendResources(blendState)
+    blendState.parkedUnmounted = true
+    refreshBlendScene(rt, device)
+    return
+  }
+  if (!blendState.parkedUnmounted || !drawn) return
   blendState.parkedUnmounted = false
   mountBlendResources(rt, device)
 }
