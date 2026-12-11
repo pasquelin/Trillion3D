@@ -36,6 +36,7 @@ function prefilter(
     view,
     size,
     size,
+    undefined,
   )
 }
 

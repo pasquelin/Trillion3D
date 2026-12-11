@@ -14,17 +14,21 @@ import { SCREEN_SPACE_GROUP } from '../../lighting/screenSpaceTracing/screenSpac
  * `1 / prefilter.kernel.y` metres), the samples above the pixel refused where their surface lies more than twice as far behind the plane as the
  * pixel's own (the background the clip plane uncovered) and those outside the image; the sum divided by its weights. The alpha it writes is the share
  * of the kernel that held a drawn surface: the image carries no alpha of its own, so a sample counts as drawn where its depth is (the sky is left to
- * the sky light, which holds it). Two texels are read at a time with one bilinear fetch where the samples are all accepted. The distance to the plane
+ * the sky light, which holds it) — but for the layers the mirrored view composed over its sky, the transparents and the particles, which write no
+ * depth: a sample of the sky holds their light alone and counts the share of it they cover (`planarLayers`, the targets' transmittance), so the
+ * image is the reflection's light premultiplied by what it covers. Two texels are read at a time with one bilinear fetch where the samples are all accepted. The distance to the plane
  * is measured along the view depth, which differs off the axis from the distance along the ray.
  *
  * THE COMPOSITE (`planarCompositeMain`), one pixel of the main view at a time: the fades of the distance to the plane, to the box's edges, of the
  * surface's angle to the plane and of its roughness; then the mirrored reflection direction off the surface's normal, a point of the sphere that
  * stands for the scene along it, projected with the mirrored view's projection and read from the image. The image is the mirrored view flipped left to
  * right (`mirror.ts`), so the horizontal is flipped back. The colour is laid over the reflection (one, one minus source alpha); the alpha is the largest of the two, or left alone
- * where the reflection already holds the environment (`screen`).
+ * where the reflection already holds the environment (`screen`). A pixel of light that covers nothing — an additive layer over the sky — is
+ * laid all the same.
  */
 
-/** The block of the prefilter: the image's size, the lit image's, the kernel, the plane, and the mirrored camera's frame (its eye, axes and tangents). */
+/** The block of the prefilter: the image's size, the lit image's, the kernel, the plane, the mirrored camera's frame (its eye, axes and tangents),
+ *  and what a coordinate of the lit image is multiplied by to read the layers composed over it (`layers`: the first set's, then the late one's). */
 export const PLANAR_PREFILTER_LAYOUT = fieldLayout('PlanarPrefilterBlock', [
   ['size', 'vec4f'],
   ['source', 'vec4f'],
@@ -34,6 +38,7 @@ export const PLANAR_PREFILTER_LAYOUT = fieldLayout('PlanarPrefilterBlock', [
   ['right', 'vec4f'],
   ['up', 'vec4f'],
   ['forward', 'vec4f'],
+  ['layers', 'vec4f'],
 ] as const)
 
 /** The block of the composite: the plane, its origin and axes with their reaches, the fades, and the mirrored view's projection. */
@@ -55,11 +60,19 @@ const PREFILTER_TEXT = `${PLANAR_PREFILTER_LAYOUT.wgsl}
 @group(0) @binding(1) var sceneSampler:sampler;
 @group(0) @binding(2) var sceneDepth:texture_depth_2d;
 @group(0) @binding(3) var<uniform> prefilter:PlanarPrefilterBlock;
+@group(0) @binding(4) var layersImage:texture_2d<f32>;
+@group(0) @binding(5) var lateLayersImage:texture_2d<f32>;
 const PLANAR_FAR:f32=1.0e30;
 fn planarDeviceDepth(uv:vec2f)->f32{
  return textureLoad(sceneDepth,vec2i(floor(uv*prefilter.source.xy)),0);
 }
 fn planarViewDepth(z:f32)->f32{return select(prefilter.kernel.z/z,PLANAR_FAR,z<=0.0);}
+// The layers composed over the lit image at \`uv\`: the light they add, and in alpha the share of the scene behind them that shows through.
+fn planarLayers(uv:vec2f)->vec4f{
+ let first=textureSampleLevel(layersImage,sceneSampler,uv*prefilter.layers.xy,0.0);
+ let late=textureSampleLevel(lateLayersImage,sceneSampler,uv*prefilter.layers.zw,0.0);
+ return vec4f(first.rgb*late.a+late.rgb,first.a*late.a);
+}
 fn gaussianWeight1d(u:f32,radius:f32)->f32{
  let twoRadiusSq=2.0*radius*radius;
  return exp(-u*u/twoRadiusSq)/sqrt(PI*twoRadiusSq);
@@ -83,7 +96,9 @@ fn verticalSample(uv:vec2f,y:f32,centerDistance:f32,centerReflection:f32,searchU
   weight*=select(0.0,1.0,yPosition<prefilter.size.y-0.5);
  }
  var color=textureSampleLevel(sceneColor,sceneSampler,sampleUV+vec2f(0.0,halfTexel),0.0);
- color.a=select(0.0,1.0,sampleZ<=0.0);
+ // A surface covers its sample; the sky leaves it to the sky light but for the layers over it, their light and what they cover.
+ color.a=0.0;
+ if(sampleZ<=0.0){let layers=planarLayers(sampleUV);color=layers;}
  (*sum).color+=-min(-color,vec4f(0.0))*weight;
  (*sum).weight+=weight;
 }
@@ -102,8 +117,9 @@ fn verticalSample(uv:vec2f,y:f32,centerDistance:f32,centerReflection:f32,searchU
   let color=sum.color/max(sum.weight,0.0001);
   return vec4f(color.rgb,1.0-color.a);
  }
- let color=textureSampleLevel(sceneColor,sceneSampler,uv,0.0);
- return vec4f(color.rgb,select(1.0,0.0,planarDeviceDepth(uv)<=0.0));
+ let z=planarDeviceDepth(uv);
+ if(z<=0.0){let layers=planarLayers(uv);return vec4f(layers.rgb,1.0-layers.a);}
+ return vec4f(textureSampleLevel(sceneColor,sceneSampler,uv,0.0).rgb,1.0);
 }`
 
 const COMPOSITE_TEXT = `${PLANAR_COMPOSITE_LAYOUT.wgsl}
@@ -144,7 +160,8 @@ fn planarReflection(P:vec3f,N:vec3f,rough:f32)->vec4f{
  if(ssFarDepth(z)||!surface.valid){discard;}
  let P=ssWorldAt(ssScreenOfPixel(vec2f(pixel)+vec2f(0.5)),z);
  let result=planarReflection(P,surface.N,surface.roughness);
- if(result.a<=0.0){discard;}
+ // Nothing to lay: no coverage and no light.
+ if(result.a<=0.0&&all(result.rgb<=vec3f(0.0))){discard;}
  return result;
 }`
 
