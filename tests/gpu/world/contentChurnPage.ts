@@ -1,11 +1,14 @@
 // Page of the content churn proof (`content-churn.gpu.ts`): a lit world — a floor and a box under a
-// sun that casts its shadow — is given, `ROUNDS` times, lights of each kind that shines on it (points,
-// one casting its shadow, a spot casting its shadow, a rectangle), a sprite, a fog sphere, a
+// sun that casts its shadow — is given, round after round, lights of each kind that shines on it
+// (points, one casting its shadow, a spot casting its shadow, a rectangle), a sprite, a fog sphere, a
 // cube capture and another box of the first's shape and material, each drawn until its image
-// settled, then taken all away and drawn again until it settled. After each round, the collector run,
-// the page reads the bytes its device allocated (`gpuAllocatedBytes`), the pipelines it keeps and
-// holds (`pipelinesKept`), its modules that hold a material's program (`programModulesLive`) and the
-// heap in use. A generated scene.
+// settled, then taken all away and drawn again until it settled. The roots each round lets go keep
+// their ranks until the session's ranks are compacted (`compactionDue`): the rounds go on until
+// `COMPACTIONS` compactions passed and `PAST` rounds more. After each round, the collector run, the
+// page reads the bytes its device allocated (`gpuAllocatedBytes`), the pipelines it keeps and holds
+// (`pipelinesKept`), its modules that hold a material's program (`programModulesLive`), the heap in
+// use, and the round's times and compactions (`roundTimer`). `churned(rule)` draws the rounds under
+// another compaction rule (`compactionRule`), which it puts back. A generated scene.
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
@@ -16,20 +19,33 @@ import {
   programModulesLive,
 } from '../../../packages/sdk-browser/src/gpu/core/pipelineCache.ts'
 import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sessionHandle.ts'
+import { compactionRule } from '../../../packages/sdk-browser/src/placement/growth/grownCutStart.ts'
 import { gcOf } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { changed, flatWorld, HELD_LIGHT, settled, type Look } from './appendProof.ts'
+import { roundTimer, type RoundTimes } from './contentChurnMeasure.ts'
 
-/** The rounds of content given and taken away. */
-const ROUNDS = 12
-/** The rounds that fill what keeps a round's content a while: the classes, pipelines and pages
- *  two censuses keep, the pools grown to the round's peak. */
-const WARM = 4
+/** The compactions the rounds pass, the rounds drawn past the last, and the rounds at most. */
+const COMPACTIONS = 2
+const PAST = 4
+const ROUNDS_MAX = 160
 /** Before and above the box. */
 const LOOK: Look = { eye: [0, 3, 5], at: [0, 0, 0] }
 
 /** What a round reads once its content was taken away. */
-type Read = { gpu: number; kept: number; held: number; modules: number; heap: number }
+export type Read = {
+  gpu: number
+  kept: number
+  held: number
+  modules: number
+  heap: number
+} & RoundTimes
+
+/** A compaction rule (`compactionRule`). */
+export type Rule = { leftMin: number; perKept: number }
+
+type Metrics = { gpuAllocatedBytes?: number; gpuAllocatedByLabel?: Record<string, number> | null }
 
 /** One round's content: a light of each kind that shines on the box, a sprite, a fog sphere,
  *  a cube capture and another box worn as the first. */
@@ -51,57 +67,85 @@ function content(
   return [point, plain, spot, rect, sprite, fog, capture, box]
 }
 
-/** The reads after each round of content given and taken away. */
-export async function churned() {
-  const opened = flatWorld('#000000', HELD_LIGHT)
-  const { world, canvas } = opened
-  await opened.ready
+/** `world` lit, its floor and box added and drawn once: its image, and the box's shape and paint. */
+async function staged(world: ReturnType<typeof flatWorld>['world']) {
+  world.scene.add(light.directional({ intensity: 3, position: [3, 8, 5], castShadow: true }))
+  const floor = object.mesh(geometry.plane(8, 8), material.meshStandard({ color: '#808080' }))
+  floor.rotation.x = -HALF_PI
+  floor.position.y = -0.6
+  const shape = geometry.box(0.8, 0.8, 0.8),
+    paint = material.meshStandard({ color: '#c08040' })
+  world.scene.add(floor, object.mesh(shape, paint))
+  return { image: await changed(world, '', LOOK), shape, paint }
+}
+
+/** The rounds drawn under `rule` — the engine's own when none —, until `COMPACTIONS` compactions
+ *  and `PAST` rounds more, `ROUNDS_MAX` at most: each round's reads, and the device's bytes by
+ *  label after the round of the first compaction and after the last round. */
+export async function churned(rule?: Rule) {
+  const own = { ...compactionRule }
+  if (rule) Object.assign(compactionRule, rule)
+  const runtime = keepWorldRuntime()
+  const { world, canvas, ready } = flatWorld('#000000', HELD_LIGHT)
+  const timer = roundTimer(world, runtime)
   try {
-    world.scene.add(light.directional({ intensity: 3, position: [3, 8, 5], castShadow: true }))
-    const floor = object.mesh(geometry.plane(8, 8), material.meshStandard({ color: '#808080' }))
-    floor.rotation.x = -HALF_PI
-    floor.position.y = -0.6
-    const shape = geometry.box(0.8, 0.8, 0.8),
-      paint = material.meshStandard({ color: '#c08040' })
-    world.scene.add(floor, object.mesh(shape, paint))
-    let image = await changed(world, '', LOOK)
+    await ready
+    const lit = await staged(world)
+    let image = lit.image
     const device = sessionOf(world).gpuDevice!
     const shared = sharedGpuDevice(device)
-    const engine = (
-      sessionOf(world) as unknown as {
-        engine: {
-          metrics(): {
-            gpuAllocatedBytes?: number
-            gpuAllocatedByLabel?: Record<string, number> | null
-          }
-        }
-      }
-    ).engine
-    const reads: Read[] = []
-    /** The device's bytes by label after the warm rounds and after the last: what grew between. */
-    const byLabel: Record<string, number>[] = []
-    for (let round = 1; round <= ROUNDS; round++) {
-      const given = content(shape, paint)
+    const engine = (sessionOf(world) as unknown as { engine: { metrics(): Metrics } }).engine
+    const reads: Read[] = [],
+      byLabel: Record<string, number>[] = []
+    timer.round()
+    let compactions = 0,
+      since = 0
+    for (
+      let round = 1;
+      round <= ROUNDS_MAX && (compactions < COMPACTIONS || since < PAST);
+      round++
+    ) {
+      const given = content(lit.shape, lit.paint)
       for (const node of given) world.scene.add(node)
       image = await settled(world, device, image, LOOK)
       for (const node of given) world.scene.remove(node)
       image = await settled(world, device, image, LOOK)
+      const times = timer.round()
       for (let turn = 0; turn < 4; turn++) {
         await new Promise((done) => setTimeout(done, 30))
         gcOf()()
       }
+      const metrics = engine.metrics()
       reads.push({
-        gpu: engine.metrics().gpuAllocatedBytes ?? 0,
+        gpu: metrics.gpuAllocatedBytes ?? 0,
         ...pipelinesKept(shared),
         modules: programModulesLive(shared),
         heap: process.memoryUsage().heapUsed,
+        ...times,
       })
-      if (round === WARM || round === ROUNDS)
-        byLabel.push({ ...(engine.metrics().gpuAllocatedByLabel ?? {}) })
+      if (times.compactions && !compactions) byLabel.push({ ...metrics.gpuAllocatedByLabel })
+      compactions += times.compactions
+      since = compactions >= COMPACTIONS ? since + 1 : 0
     }
-    return { reads, warm: WARM, byLabel }
+    byLabel.push({ ...engine.metrics().gpuAllocatedByLabel })
+    return { reads, byLabel, rule: { ...compactionRule } }
   } finally {
+    timer.release()
+    runtime.release()
+    Object.assign(compactionRule, own)
     world.dispose()
     canvas.remove()
   }
+}
+
+/** The rules `TRILLION3D_COMPACTION_RULES` names, comma separated — `<leftMin>` (one per root kept)
+ *  or `<leftMin>x<perKept>` —, each drawn in a world of its own (`churned`): their rounds by name. */
+export async function rules() {
+  const named = (process.env.TRILLION3D_COMPACTION_RULES ?? '').split(',').filter(Boolean)
+  const drawn: Record<string, Awaited<ReturnType<typeof churned>>> = {}
+  for (const name of named) {
+    const [leftMin, perKept = '1'] = name.split('x')
+    drawn[name] = await churned({ leftMin: Number(leftMin), perKept: Number(perKept) })
+  }
+  return { drawn }
 }
