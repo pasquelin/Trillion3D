@@ -7,7 +7,9 @@ import {
   objectShadowLocalShader,
   objectShadowSunShader,
 } from './objectShadowProjectWgsl.ts'
-import { writeParams, writeSubject } from './objectShadowProject.ts'
+import { drawOffset, writeParams, writeSubject } from './objectShadowProject.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 
 const subject = {
@@ -70,4 +72,20 @@ test('the programs name their entries and hold no product name', () => {
   assert.match(sun, /fn objectShadowMeets/)
   assert.match(sun, /var<workgroup> tileSubjects:array<u32,TILE_SUBJECTS>/)
   for (const text of [local, sun]) assert.doesNotMatch(text, /unreal|epic|`/i)
+})
+
+// The depths' and the projection's passes bind each draw at `drawOffset` alone: a typed array there
+// matched no overload of a Dawn device, which dropped every image drawing the shadows (#1679).
+test("a pass of the object shadows binds its draw's offset as a Dawn device takes it", () => {
+  const { device } = fakeDevice(BACKEND)
+  const encoder = device.createCommandEncoder()
+  const layout = { entries: [{ binding: 0, buffer: { type: 'uniform', hasDynamicOffset: true } }] }
+  const group = { layout } as unknown as GPUBindGroup
+  drawOffset[0] = 256
+  const render = encoder.beginRenderPass({ colorAttachments: [] })
+  render.setBindGroup(1, group, drawOffset)
+  render.end()
+  const compute = encoder.beginComputePass()
+  compute.setBindGroup(0, group, drawOffset)
+  compute.end()
 })

@@ -133,11 +133,18 @@ export function createUsageScope(kind: 'compute' | 'render') {
   const writableIn = (groups: readonly unknown[], buffer: unknown) =>
     groups.some((group) => writableBuffers(group).includes(buffer))
   return filingRefusals({
-    setBindGroup(index: number, group: unknown, offsets: readonly number[] = []) {
+    setBindGroup(index: number, group: unknown, offsets: readonly number[] = [], taken?: number) {
+      // Dawn takes a typed array of offsets only with its start and length; alone, it matches no
+      // overload, where a browser would read it as a sequence.
+      if (!Array.isArray(offsets) && taken === undefined)
+        throw new TypeError(
+          'no overload matched for setBindGroup: a typed array of dynamic offsets without its start and length',
+        )
+      const count = taken ?? offsets.length
       const dynamic = dynamicBuffers(group)
-      if (dynamic !== undefined && dynamic !== offsets.length)
+      if (dynamic !== undefined && dynamic !== count)
         throw new Error(
-          `The number of dynamic offsets (${offsets.length}) does not match the number of dynamic ` +
+          `The number of dynamic offsets (${count}) does not match the number of dynamic ` +
             `buffers (${dynamic}) in [BindGroupLayout "${(group as Group).layout?.label ?? ''}"]`,
         )
       set[index] = group

@@ -93,6 +93,20 @@ test('a group set with other dynamic offsets than its layout’s dynamic buffers
   )
 })
 
+// Dawn reads a list of dynamic offsets from an array, or from a typed array with its start and
+// length; a typed array alone matched no overload, and lost every image that drew the translucent
+// object shadows (#1679).
+test('a typed array of dynamic offsets is refused without its start and length, as Dawn refuses it', () => {
+  const pass = fakeDevice(BACKEND).device.createCommandEncoder().beginComputePass()
+  const bound = { layout } as unknown as GPUBindGroup
+  assertRefused(
+    () => pass.setBindGroup(0, bound, new Uint32Array(0)),
+    /no overload matched for setBindGroup/,
+  )
+  pass.setBindGroup(0, bound, new Uint32Array(1), 0, 0)
+  pass.setBindGroup(0, bound, [])
+})
+
 test('an indirect buffer without the INDIRECT usage, an unset or other group are refused', () => {
   const scope = createUsageScope('compute')
   const plain = { label: 'plain', usage: 0x80 }
