@@ -21,6 +21,7 @@ import { ringOf } from './poolStep.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { WorldClock } from '../../../session/world/frames/worldClock.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
 
 /** A share of each level but `max`'s. */
 const SHARE = { smooth: 0.25, balanced: 0.5, fine: 0 }
@@ -34,7 +35,7 @@ async function birthsOver(spec: Partial<ParticleEmitterSpec>, effects: QualityLe
   const { pool } = new ParticleEmitter({ capacity: 1000, rate: 100, lifetime: 9, ...spec })
   pool.effects = effects
   const view = {
-    viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    viewProj: IDENTITY,
     eye: [0, 0, 0],
     gate: NO_GATE,
   }
