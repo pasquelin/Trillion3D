@@ -24,7 +24,7 @@ import {
   SCENE_CULL_WGSL,
 } from './sceneCullWgsl.ts'
 import { SCENE_CULL_MOVED, SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
-import { dotN } from '../../../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../../../math/src/vector/vectorTuple.fixture.ts'
 
 /** What a culling is asked: the mode, the radius in metres, the angle in degrees, the switches, the view's direction, the
  *  scale of the instances' draw distances and whether they are tested. */

@@ -32,7 +32,7 @@ import {
   weightOf,
   type EdgeBody,
 } from './ragdollEdgeWindow.fixture.ts'
-import { dotVector2 } from '../../../../math/src/vector/vector.fixture.ts'
+import { dotVector2 } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 /** A point or a way on the ground: along the shove, across it. */
 type P = readonly [number, number]

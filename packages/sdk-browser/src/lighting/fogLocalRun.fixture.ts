@@ -25,7 +25,7 @@ import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 import { subVector3 } from '../../../math/src/vector/vector.ts'
 import { quadsOf } from '../../../math/src/sequence/lists.fixture.ts'
-import { dotN } from '../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../math/src/vector/vectorTuple.fixture.ts'
 
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
