@@ -12,6 +12,7 @@ import {
 } from '../../../../lighting/deferred/compileLedger.ts'
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { waterSunProjectionReady } from './waterSunProjection.ts'
+import { turns } from '../../../../../../../tests/kit/turns.ts'
 
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 10 } }
 
@@ -26,7 +27,7 @@ async function asked(shown: boolean) {
   const ready = waterSunProjectionReady(fake.device, res, gate)
   const held = pipelinesCompiling(fake.device)
   await pipelinesSettled(fake.device)
-  await new Promise((settled) => setImmediate(settled))
+  await turns(1)
   return { ready, held, landed: waterSunProjectionReady(fake.device, res, gate), told: gate.told }
 }
 

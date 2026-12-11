@@ -23,6 +23,7 @@ import {
   type DrawRanks,
 } from '../geometry/selection/drawSource.ts'
 import type { PageSurface } from '../geometry/pages/surface.ts'
+import { componentBounds } from '../../../math/src/geometry/componentBounds.ts'
 
 /** A member of a grid's scene: its name, its triangle's three corners, its surface, and whether it
  *  draws in the blended pass. */
@@ -31,17 +32,6 @@ export interface GridMember {
   corners: readonly number[]
   surface: PageSurface
   blend?: boolean
-}
-
-/** The box a member's corners span, as its root cluster's bounds. */
-function boundsOf(corners: readonly number[]) {
-  const min = [Infinity, Infinity, Infinity],
-    max = [-Infinity, -Infinity, -Infinity]
-  for (let at = 0; at < corners.length; at++) {
-    min[at % 3] = Math.min(min[at % 3], corners[at])
-    max[at % 3] = Math.max(max[at % 3], corners[at])
-  }
-  return { min, max }
 }
 
 /** The scene of `members`, as a session is handed it: its graph, its manifest of one primitive a
@@ -55,7 +45,8 @@ export function gridScene(members: readonly GridMember[]) {
     return mesh
   })
   const primitives = members.map(({ corners, blend }, k) => {
-    const { min, max } = boundsOf(corners)
+    // The box the member's corners span, as its root cluster's bounds.
+    const { min, max } = componentBounds(corners, 3)
     const primitive = exactPrimitive(dagRoots([rootPage(String(k), min, max)]), k)
     return blend ? { ...primitive, pass: 'clustered-blend' } : primitive
   })

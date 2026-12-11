@@ -6,6 +6,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
 import type { WorldOptions } from './options.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** Each frame lives 10 ms, whatever the wall clock. */
 export const STEP_MS = 10
@@ -47,6 +48,6 @@ export async function framed(
 ) {
   const heard = log.length
   world.render()
-  for (let turn = 0; log.length === heard && turn < 500; turn++) await new Promise(setImmediate)
+  await stepUntil(() => log.length !== heard, 500, turns, 1)
   assert.ok(log.length > heard, message)
 }

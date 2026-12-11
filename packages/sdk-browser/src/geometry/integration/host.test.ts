@@ -16,6 +16,7 @@ import { WORKER_IDLE_MS } from '../pages/workerLatch.ts'
 import { PortEvent } from '../../../../../bench/kit/worker.ts'
 import { withNodeWorkerShim } from '../../../../../bench/oracles/browser/pageWorkNodeWorker.ts'
 import type { PageIntegrationRequest } from '../../../../sdk-core/src/page/integrationContracts.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Handler = ((event: PortEvent) => void) | null
 
@@ -37,7 +38,7 @@ async function laneSent(url: string, specs: Int32Array) {
   for (let turn = 0; turn < 10; turn++) {
     const planned = planArrival(url, 3, specs)
     if (planned instanceof Promise) return planned
-    await new Promise(setImmediate)
+    await turns(1)
   }
   throw new Error('the lane never served')
 }

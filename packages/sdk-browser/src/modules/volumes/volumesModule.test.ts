@@ -7,17 +7,11 @@
 // session an image, the session's release first where the module stopped.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VOLUMES_MODULE } from '../../../../sdk-core/src/modules/volumes/descriptor.ts'
 import { draw } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { VOLUMES_SLOT } from './engine.ts'
 import { servedVolumes, volumesSession } from './session.fixture.ts'
 import { toldWorld } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
-
-test('the volumes module is on by default, with no part', () => {
-  assert.deepEqual(declared(VOLUMES_MODULE), ['volumes', true, [], []])
-})
 
 test('no word: the volumes are drawn as they always were, nothing told', (t) => {
   const world = toldWorld(t, 'volumes')

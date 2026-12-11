@@ -10,8 +10,7 @@ import { flushWebgpuPages } from './flush.ts'
 import { followLanding, swapsLanded } from '../../lighting/deferred/compileLedger.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { HOLD_WITHIN } from '../loop/hold.fixture.ts'
-
-const drained = () => new Promise((next) => setImmediate(next))
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The blend-only quad, its temporal pass off, its main view drawn until it is held: a view whose
  *  temporal pass runs draws every image (`taaRuns`), so the quad's two images leave it drawing. */
@@ -41,7 +40,7 @@ test('a held image leaves the mark of a program landed for the barrier; a main i
   // Told no gate: the still view is not woken by it.
   followLanding(device, { pending: true, label: 'swap', prepare: () => landing }, NO_GATE, 1)
   settle()
-  await drained()
+  await turns(1)
   renderWebgpuPages(rt, camera())
   assert.equal(rt.run.frameHeld, true, 'the still view held')
   assert.ok(swapsLanded(device), 'held: the barrier draws the view again for it')
@@ -51,7 +50,7 @@ test('a held image leaves the mark of a program landed for the barrier; a main i
     NO_GATE,
     1,
   )
-  await drained()
+  await turns(1)
   renderWebgpuPages(rt, awayCamera())
   assert.equal(rt.run.frameHeld, false, 'drawn')
   assert.equal(swapsLanded(device), undefined, 'a main image drawn draws it')

@@ -1,4 +1,5 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 
@@ -6,8 +7,8 @@ import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
  *  of their declaration: the identity placement, the refusal that names the object, the check of
  *  its placement and the comparison of two resolved ones. */
 
-/** The placement an object names none of: sixteen numbers, column-major. */
-export const IDENTITY_MATRIX = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const
+/** The placement an object names none of: the identity, as the plain numbers a declaration gives. */
+export const IDENTITY_MATRIX: readonly number[] = Array.from(IDENTITY_MATRIX4)
 
 /** A refusal of one object of the volume, by its id. */
 export type VolumeRefusal = (id: unknown, message: string) => never

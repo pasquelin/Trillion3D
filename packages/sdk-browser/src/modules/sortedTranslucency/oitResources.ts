@@ -10,7 +10,7 @@ import { dualSource } from '../../blend/stagePipelines.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   firstImageShown,
@@ -23,7 +23,7 @@ import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from './oitCombineWgsl.ts'
 import { oitLayouts, sayOnce } from '../../blend/oit/oitDevice.ts'
-import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { hdrTarget } from '../../scene/targetFormats.ts'
 import {
   OIT_GLOBAL_DEMAND,
   OIT_PARAMS,
@@ -57,17 +57,9 @@ const ADDED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation
  */
 export const oitCombinePipelines = oncePerDevice((device: GPUDevice) => {
   const made = (module: GPUShaderModule, entry: string, blend: GPUBlendState, writeMask?: number) =>
-    preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        module,
-        oitLayouts(device).combine,
-        entry,
-        [{ format: HDR_FORMAT, blend, ...(writeMask !== undefined && { writeMask }) }],
-        OIT_COMBINE_PASS,
-      ),
-    )
+    preparedFullscreen(device, OIT_COMBINE_PASS, module, oitLayouts(device).combine, entry, [
+      hdrTarget(blend, writeMask),
+    ])
   if (dualSource(device)) {
     const module = device.createShaderModule({
       label: OIT_COMBINE_PASS,

@@ -19,6 +19,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { handingOf, type ImageWait } from './readiness.ts'
 import { LIVE_MS } from './residentWait.ts'
 import type { WorldRuntimeParts } from './runtimeParts.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const fail = (error: unknown) => assert.fail(String(error))
 
@@ -56,7 +57,7 @@ test('world.awaitPages waits for a model still loading, the session opened on it
   void load.finally(() => (flying = undefined))
   let answered = false
   const waited = awaitViewPages(runtime, viewOf(runtime)).then(() => (answered = true))
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual([answered, steps], [false, []], 'no answer while the model loads')
   landing.resolve(loadedModel(meshLinks(2)).loaded)
   await waited

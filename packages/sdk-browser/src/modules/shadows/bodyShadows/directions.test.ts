@@ -7,6 +7,7 @@ import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { directionsLightmap, indirectProgramsReady, type CapsuleSources } from './frame.ts'
 import { CAPSULE_KEYS } from './pipelines.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A program compiled (`ready`) or compiling until `land`, counting its asks and starts. */
 function program(ready: boolean, label: string) {
@@ -69,7 +70,7 @@ test('a lightmap arriving after the first image: the sky light derives the direc
   assert.equal(over.pipe.started, 1, "the lightmap's program started off the frame")
   assert.equal(indirectProgramsReady(device, programs, KEY, undefined, job), true, 'drawn again')
   over.land()
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   assert.deepEqual(told, [CAUSE.programLanded], 'its landing told once')
   assert.equal(directionsLightmap(programs, sources), lightmap, 'swapped in')
   assert.equal(indirectProgramsReady(device, programs, KEY, undefined, job), true)

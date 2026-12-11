@@ -15,6 +15,7 @@ import {
 import { packRenderParams } from './volumetricShadowEncode.ts'
 import { transformProjectivePoint } from '../../../../../math/src/vector/vector.ts'
 import { near } from '../../../../../math/src/float/near.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** The world point the face matrix `m` gives `(u, v, z, 1)`, divided through. */
 const shadowPointToWorld = (m: ArrayLike<number>, u: number, v: number, z: number) =>
@@ -44,7 +45,7 @@ test('an orthographic face: a box of the radius across, the length deep, the nea
 })
 
 test('the render parameters are laid out as the kernel reads them', () => {
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const bytes = packRenderParams({
     resolution: [512, 256],
     maxSampleCount: 8,
