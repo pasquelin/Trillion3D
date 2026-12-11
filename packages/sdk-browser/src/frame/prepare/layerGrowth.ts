@@ -30,23 +30,29 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  *  (`flushCoplanarLayers`), a grant the device refused among them. */
 const granting = new WeakMap<WebgpuPagesRuntime, { slots: number; granted: Promise<boolean> }>()
 /** The bins each session compiled last for slots not granted yet: a request asked again for as many
- *  compiles none anew. */
+ *  compiles none anew. Let go once granted or the session stopped (`ended`). */
 const compiledBins = new WeakMap<WebgpuPagesRuntime, BinStages>()
 /** The sessions whose lasting refusal was said (`coplanar-layers-refused`): once a session. */
 const refusalSaid = new WeakSet<WebgpuPagesRuntime>()
 
 /** Whether the session draws every coplanar layer `pages` carry, granting the slots it lacks;
  *  false when the device refuses them, or the session stopped. */
-export function grantDepthLayers(
+export const grantDepthLayers = (
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   pages: readonly { depthLayer: number }[],
-): Promise<boolean> {
-  const slots = depthLayerSlots(pages)
+) => grantSlots(rt, device, depthLayerSlots(pages))
+
+/** Whether the session draws `slots` slots, granting them: a request for as many as the grant in
+ *  flight joins it; one for fewer waits for it and, once it is refused, asks alone — the device may
+ *  hold fewer. */
+function grantSlots(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number): Promise<boolean> {
   if (slots <= rt.vis.drawLayerSlots) return Promise.resolve(true)
-  if (stopped(rt)) return Promise.resolve(false)
+  if (ended(rt)) return Promise.resolve(false)
   const flying = granting.get(rt)
-  if (flying && flying.slots >= slots) return orAlone(rt, device, slots, flying.granted)
+  if (flying && flying.slots === slots) return flying.granted
+  if (flying && flying.slots > slots)
+    return flying.granted.then((ok) => ok || grantSlots(rt, device, slots))
   const granted = compiledThenGranted(rt, device, slots).finally(() => {
     if (granting.get(rt)?.granted === granted) granting.delete(rt)
   })
@@ -54,28 +60,18 @@ export function grantDepthLayers(
   return granted
 }
 
-/** `slots` that came with a larger grant, `larger`: once it is refused, asked alone — the device
- *  may hold fewer. */
-const orAlone = (
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  slots: number,
-  larger: Promise<boolean>,
-) => larger.then((ok) => ok || grantDepthLayers(rt, device, [{ depthLayer: slots - 1 }]))
-
 /** The bins for `slots`, compiled off the frames and outside the growth queue, no frame waiting for
- *  them; then the grant, queued — none where a larger request overtook it meanwhile, whose grant
- *  brings its slots. A refused compile is left to the frame entry, which asks them again
- *  (`../render/visibleTables.ts`). */
+ *  them; then the grant, queued — none where the slots came meanwhile or a larger request overtook
+ *  it, whose grant brings them (`grantSlots`). A refused compile is left to the frame entry, which
+ *  asks them again (`../render/visibleTables.ts`). */
 async function compiledThenGranted(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number) {
   const kept = compiledBins.get(rt)
   const stages = kept?.layerSlots === slots ? kept : createBinStages(device, slots, false)
-  compiledBins.set(rt, stages)
+  if (stages !== kept) compiledBins.set(rt, stages)
   await stages.prepare().catch(() => undefined)
-  if (stopped(rt)) return false
-  if (slots <= rt.vis.drawLayerSlots) return true
-  const larger = granting.get(rt)
-  if (larger && larger.slots > slots) return orAlone(rt, device, slots, larger.granted)
+  if (ended(rt)) return false
+  if (slots <= rt.vis.drawLayerSlots || (granting.get(rt)?.slots ?? 0) > slots)
+    return grantSlots(rt, device, slots)
   return queueTableGrowth(rt, () => grant(rt, device, slots, stages))
 }
 
@@ -83,7 +79,7 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number, s
   const { vis, run } = rt
   // Granted meanwhile, by another source's growth ahead of this one in the queue.
   if (slots <= vis.drawLayerSlots) return true
-  if (stopped(rt)) return false
+  if (ended(rt)) return false
   const uniform = await deviceMade(device, () => {
     const next = visUniformBuffer(device, visUniformSlots({ drawLayerSlots: slots }))
     return pendingBuffers(device, [next], () => {
@@ -93,9 +89,12 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number, s
     })
   })
   // The session was lost or disposed while these were made: nothing is changed.
-  if (!uniform || stopped(rt)) {
+  if (ended(rt)) {
     uniform?.destroy()
-    if (!uniform && !stopped(rt)) sayRefused(rt, slots)
+    return false
+  }
+  if (!uniform) {
+    sayRefused(rt, slots)
     return false
   }
   compiledBins.delete(rt)
@@ -108,6 +107,13 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number, s
   rt.diag.engineDiagnostic('coplanar-layers-grown', 'Coplanar layers granted in place', {
     layers: slots - 1,
   })
+  return true
+}
+
+/** Whether the session stopped: the bins it kept let go. */
+function ended(rt: WebgpuPagesRuntime) {
+  if (!stopped(rt)) return false
+  compiledBins.delete(rt)
   return true
 }
 
