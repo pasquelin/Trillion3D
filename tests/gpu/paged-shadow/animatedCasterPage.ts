@@ -36,6 +36,7 @@ import {
 } from './animatedCasterReading.ts'
 import { residueOf, type SceneCut } from './animatedCasterResidue.ts'
 import { apartOnLamp, atReadOf, masksApart, readWorld, stateOf } from './animatedCasterWorld.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
@@ -51,6 +52,7 @@ type World = ReturnType<typeof createWorld>
  *  first frame on. */
 async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) {
   const world = createWorld(canvas, {
+    quality: PROOF_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,

@@ -19,6 +19,7 @@ import { animationFrame } from '../../kit/device/frame.ts'
 import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { CAMERA, SHEET, SPOT, heightAt } from './tessShadowScene.ts'
 import { compiling, landingWatch, programs, restOf, whyRuns, type Rest } from './tessShadowRest.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 export { SHEET, CAMERA, heightAt }
 
@@ -77,6 +78,7 @@ function plane(baked: boolean) {
  *  integrates over the images), the same sun and spot, at the held image's phase. */
 async function open(canvas: HTMLCanvasElement) {
   const world = createWorld(canvas, {
+    quality: PROOF_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,
