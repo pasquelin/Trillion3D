@@ -35,6 +35,7 @@ import {
 } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 import '../../../wasm/sdkWasm.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** One page of the capture atlas, drawn whole from the identity's view of placement 0. */
 const RECT = { minX: 0, minY: 0, maxX: PAGE_SIZE, maxY: PAGE_SIZE }
@@ -48,7 +49,7 @@ const PAGE = {
 } as unknown as CapturePage
 const VIEW: ImprintView = {
   anchor: [0, 0, 0],
-  viewProjection: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+  viewProjection: Float64Array.from(IDENTITY_MATRIX4),
   rect: RECT,
 }
 

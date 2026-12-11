@@ -7,8 +7,9 @@ import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
+const IDENTITY = { elements: Float64Array.from(IDENTITY_MATRIX4) }
 
 /** A skinned, morphed placement on two bones, and a plane the waves carry, scaled by two. */
 function scene() {

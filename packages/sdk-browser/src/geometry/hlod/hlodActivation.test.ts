@@ -21,8 +21,9 @@ import type { LeafWish } from '../partition/plan.ts'
 import type { SourceRecord } from '../partition/sourceFeed.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 /** An eye far from every cell. */
 const FAR = [1e6, 0, 0]
 
