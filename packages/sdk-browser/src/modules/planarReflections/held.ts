@@ -21,6 +21,8 @@ import { writeCompositeBlock, writePrefilterBlock, type PrefilterView } from './
 import type { PlanarPlane } from './mirror.ts'
 import type { PlanarPipelines } from './pipelines.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import type { TranslucencyTargets } from '../../blend/translucency.ts'
+import { noLayersImage, prefilterLayers } from './layers.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
   PLANAR_COMPOSITE_LAYOUT,
@@ -49,6 +51,21 @@ const planarPasses = () => ({
   },
 })
 
+/** The entries of the prefilter's group: the mirrored view's lit image, its sampler and depth, the block, the layers composed over the
+ *  image and the late ones (`input`, written by each image). */
+const prefilterEntries = (
+  device: GPUDevice,
+  input: Record<'lit' | 'depth' | 'layers' | 'lateLayers', GPUTextureView>,
+  block: GPUBuffer,
+): GPUBindGroupEntry[] => [
+  { binding: 0, resource: input.lit },
+  { binding: 1, resource: postSamplers(device).clamped },
+  { binding: 2, resource: input.depth },
+  { binding: 3, resource: { buffer: block } },
+  { binding: 4, resource: input.layers },
+  { binding: 5, resource: input.lateLayers },
+]
+
 /**
  * WHAT A PLANAR REFLECTION HOLDS ON THE GPU: the reflection image its mirrored view's lit image is prefiltered into, the blocks of the prefilter and of the
  * composite, and the bind groups over them. The image is `drawn` once the mirrored view has drawn an image and the prefilter has made it from it.
@@ -73,6 +90,8 @@ export function createPlanarGpu(device: GPUDevice) {
     /** The projection of the prefilter last encoded, taken as `projection` once its encoder is submitted (`commit`). */
     encoded: new Float64Array(16),
     drawn: false,
+    /** The image of no layers the prefilter reads where the mirrored view composed none (`prefilterLayers`). */
+    noLayers: noLayersImage(device),
     /** What each pass's group depends on, written in place by each image. */
     prefilterDeps: [] as unknown[],
     compositeDeps: [] as unknown[],
@@ -80,17 +99,14 @@ export function createPlanarGpu(device: GPUDevice) {
     prefilterInput: {
       lit: undefined as unknown as GPUTextureView,
       depth: undefined as unknown as GPUTextureView,
+      layers: undefined as unknown as GPUTextureView,
+      lateLayers: undefined as unknown as GPUTextureView,
     },
     compositeInput: {
       inputs: undefined as unknown as ScreenSpaceInputs,
       image: undefined as unknown as GPUTextureView,
     },
-    prefilterEntries: (): GPUBindGroupEntry[] => [
-      { binding: 0, resource: gpu.prefilterInput.lit },
-      { binding: 1, resource: postSamplers(device).clamped },
-      { binding: 2, resource: gpu.prefilterInput.depth },
-      { binding: 3, resource: { buffer: gpu.prefilterBlock.buffer } },
-    ],
+    prefilterEntries: () => prefilterEntries(device, gpu.prefilterInput, gpu.prefilterBlock.buffer),
     // The image is read through a bilinear sampler in the place of the inputs' nearest one.
     compositeEntries: (): GPUBindGroupEntry[] => [
       ...inputGroupEntries(gpu.compositeInput.inputs, gpu.compositeInput.image).map((entry) =>
@@ -134,8 +150,8 @@ function imageOf(device: GPUDevice, gpu: PlanarGpu, size: readonly [number, numb
 
 /**
  * The prefilter, encoded as the mirrored view hands its lit image over: the reflection image of `drawn` pixels made from `lit` (a target of `allocated`
- * pixels) and `depth` by the program of `pipelines`, over the block of `reflection` for the mirrored camera `view`. Nothing while the pipeline compiles or the view
- * hands no depth.
+ * pixels), `depth` and the layers the view composed over its image (`translucency`, `prefilterLayers`) by the program of `pipelines`, over the block
+ * of `reflection` for the mirrored camera `view`. Nothing while the pipeline compiles or the view hands no depth.
  */
 export function encodePlanarPrefilter(
   device: GPUDevice,
@@ -149,12 +165,20 @@ export function encodePlanarPrefilter(
   depth: GPUTextureView | undefined,
   drawn: readonly number[],
   allocated: readonly number[],
+  translucency: TranslucencyTargets | undefined,
 ) {
   const pipeline = landedOf(pipelines.prefilter)
   if (!pipeline || !depth) return
   const image = imageOf(device, gpu, drawn as readonly [number, number])
   if (!image) return
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
+  const [layers, lateLayers] = prefilterLayers(
+    gpu.noLayers.view,
+    gpu.prefilterBlock.words.f,
+    translucency,
+    drawn,
+    allocated,
+  )
   gpu.prefilterBlock.send()
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
@@ -162,9 +186,13 @@ export function encodePlanarPrefilter(
   deps[0] = lit
   deps[1] = depth
   deps[2] = gpu.prefilterBlock.buffer
-  if (deps.length !== 3) deps.length = 3
+  deps[3] = layers
+  deps[4] = lateLayers
+  if (deps.length !== 5) deps.length = 5
   gpu.prefilterInput.lit = lit
   gpu.prefilterInput.depth = depth
+  gpu.prefilterInput.layers = layers
+  gpu.prefilterInput.lateLayers = lateLayers
   const group = groupFor(
     device,
     gpu.groups,
@@ -229,4 +257,5 @@ export function destroyPlanarGpu(gpu: PlanarGpu, ended = false) {
   if (gpu.image) retire(gpu.device, gpu.image.texture, ended)
   retire(gpu.device, gpu.prefilterBlock.buffer, ended)
   retire(gpu.device, gpu.compositeBlock.buffer, ended)
+  retire(gpu.device, gpu.noLayers.texture, ended)
 }
