@@ -11,8 +11,9 @@ import type { HairFrameInputs } from './inputs.ts'
 import { createHairShadowPlan } from './shadowCasters.ts'
 import { planHairView, type HairInstance, type HairViewLists } from './scene.ts'
 import type { HairShadowInputs } from './shadowCasters.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 /** The six planes of a view that sees everything: each at a distance of 1e9 in front of any point. */
 const SEES_ALL = Float64Array.from([
   1, 0, 0, 1e9, -1, 0, 0, 1e9, 0, 1, 0, 1e9, 0, -1, 0, 1e9, 0, 0, 1, 1e9, 0, 0, -1, 1e9,
@@ -138,7 +139,7 @@ test('an orthographic view takes its pixel size from its width over the pixels a
   // A width of 2 / 0.01 = 200 units over 64 pixels; never held to 1, as a width in metres is not.
   assert.equal(update.camera.words.f[16], 3.125)
   assert.equal(update.camera.words.u[20], 0, 'an orthographic projection')
-  const wide = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const wide = Float64Array.from(IDENTITY_MATRIX4)
   planHairView([instance(0, 10, true)], update, lists(), inputs(SEES_ALL, wide))
   assert.equal(update.camera.words.f[16], 0.03125)
 })
