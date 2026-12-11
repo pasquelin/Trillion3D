@@ -1,8 +1,8 @@
 // Pillars across a mirror (`mirrorPillarsPage.ts`): a planar mirror's image cuts every shape at its
 // plane — an opaque pillar, a transparent one and a column of particles, each sunk under the plane and
-// standing over it —, read pixel by pixel against a twin world with no mirror: no pixel of a shape's
-// colour is added on the floor behind its foot (its sunk part reflected), some are in front of it (its
-// standing part reflected). On the device as it is (`clip-distances` where it grants it) and with that
+// standing over it —, read pixel by pixel against a twin world with no mirror, where each shape is
+// seen over its foot: no pixel of a shape's colour is added on the floor behind its foot (its sunk
+// part reflected), some are in front of it (its standing part reflected). On the device as it is (`clip-distances` where it grants it) and with that
 // feature taken off its device (each pixel cut instead), the camera still, moving slowly and very fast.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/mirror-pillars.gpu.ts
@@ -11,7 +11,10 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof } from '../../kit/device/enginePageProof.ts'
 
-type Counts = Record<'red' | 'green' | 'blue', { sunk: number; standing: number; peak: unknown }>
+type Counts = Record<
+  'red' | 'green' | 'blue',
+  { sunk: number; standing: number; seen: number; peak: unknown }
+>
 type Way = { clipDistances: boolean; held: boolean[]; regimes: Record<string, Counts[]> }
 type Readings = Record<'device' | 'fallback', Way | { error: string }>
 
@@ -35,7 +38,9 @@ function assertCut(name: string, way: Way) {
   assert.deepEqual(way.held, [true, true], `${name}: both worlds hold`)
   for (const [regime, poses] of Object.entries(way.regimes))
     poses.forEach((counts, k) => {
-      for (const [colour, { sunk, standing }] of Object.entries(counts)) {
+      for (const [colour, { sunk, standing, seen }] of Object.entries(counts)) {
+        // What the mirror must reflect is drawn: the shape itself, seen in the twin over its foot.
+        assert.ok(seen > 0, `${name}, ${regime} ${k}: ${colour} shape not drawn in the twin`)
         assert.equal(sunk, 0, `${name}, ${regime} ${k}: ${colour} sunk part reflected, ${sunk} px`)
         assert.ok(standing > 0, `${name}, ${regime} ${k}: ${colour} standing part not reflected`)
       }
