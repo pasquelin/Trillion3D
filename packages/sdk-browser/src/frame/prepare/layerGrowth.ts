@@ -25,21 +25,28 @@ import { queueTableGrowth } from './growthQueue.ts'
 import { depthLayerSlots } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
-/** The grant each session has in flight, and the slots it grants: a flush that asks no more joins it
- *  (`flushCoplanarLayers` asks at each frame entry until the slots are in place). */
+/** The grant each session has in flight, and the slots it grants: a request for no more joins it.
+ *  One at a time: a flush asks again at each frame entry while a lifted placement lacks its slots
+ *  (`flushCoplanarLayers`), a grant the device refused among them. */
 const granting = new WeakMap<WebgpuPagesRuntime, { slots: number; granted: Promise<boolean> }>()
+/** The bins each session compiled last for slots not granted yet: a request asked again for as many
+ *  compiles none anew. */
+const compiledBins = new WeakMap<WebgpuPagesRuntime, BinStages>()
+/** The sessions whose lasting refusal was said (`coplanar-layers-refused`): once a session. */
+const refusalSaid = new WeakSet<WebgpuPagesRuntime>()
 
 /** Whether the session draws every coplanar layer `pages` carry, granting the slots it lacks;
- *  false when the device refuses them. */
+ *  false when the device refuses them, or the session stopped. */
 export function grantDepthLayers(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   pages: readonly { depthLayer: number }[],
-) {
+): Promise<boolean> {
   const slots = depthLayerSlots(pages)
   if (slots <= rt.vis.drawLayerSlots) return Promise.resolve(true)
+  if (stopped(rt)) return Promise.resolve(false)
   const flying = granting.get(rt)
-  if (flying && flying.slots >= slots) return flying.granted
+  if (flying && flying.slots >= slots) return orAlone(rt, device, slots, flying.granted)
   const granted = compiledThenGranted(rt, device, slots).finally(() => {
     if (granting.get(rt)?.granted === granted) granting.delete(rt)
   })
@@ -47,13 +54,28 @@ export function grantDepthLayers(
   return granted
 }
 
+/** `slots` that came with a larger grant, `larger`: once it is refused, asked alone — the device
+ *  may hold fewer. */
+const orAlone = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  slots: number,
+  larger: Promise<boolean>,
+) => larger.then((ok) => ok || grantDepthLayers(rt, device, [{ depthLayer: slots - 1 }]))
+
 /** The bins for `slots`, compiled off the frames and outside the growth queue, no frame waiting for
- *  them; then the grant, queued. A refused compile is left to the frame entry, which asks them again
+ *  them; then the grant, queued — none where a larger request overtook it meanwhile, whose grant
+ *  brings its slots. A refused compile is left to the frame entry, which asks them again
  *  (`../render/visibleTables.ts`). */
 async function compiledThenGranted(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number) {
-  const stages = createBinStages(device, slots, false)
+  const kept = compiledBins.get(rt)
+  const stages = kept?.layerSlots === slots ? kept : createBinStages(device, slots, false)
+  compiledBins.set(rt, stages)
   await stages.prepare().catch(() => undefined)
   if (stopped(rt)) return false
+  if (slots <= rt.vis.drawLayerSlots) return true
+  const larger = granting.get(rt)
+  if (larger && larger.slots > slots) return orAlone(rt, device, slots, larger.granted)
   return queueTableGrowth(rt, () => grant(rt, device, slots, stages))
 }
 
@@ -73,8 +95,10 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number, s
   // The session was lost or disposed while these were made: nothing is changed.
   if (!uniform || stopped(rt)) {
     uniform?.destroy()
+    if (!uniform && !stopped(rt)) sayRefused(rt, slots)
     return false
   }
+  compiledBins.delete(rt)
   vis.drawLayerSlots = slots
   if (stages.ready) vis.binStages = stages
   uniform.commit()
@@ -85,4 +109,17 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number, s
     layers: slots - 1,
   })
   return true
+}
+
+/** The device refused the uniforms of `slots`: said once a session — layer 0 draws with the twins
+ *  that write each row's key, without its early depth rejection, until the slots are granted
+ *  (`../../visibility/passes/slotWalk.ts`, `liftedOnLayerZero`), asked again at each frame entry. */
+function sayRefused(rt: WebgpuPagesRuntime, slots: number) {
+  if (refusalSaid.has(rt)) return
+  refusalSaid.add(rt)
+  rt.diag.engineDiagnostic(
+    'coplanar-layers-refused',
+    'The device refused the slots of coplanar layers: the lifted objects draw on the first, its early depth test off, until they are granted',
+    { kind: 'warning', layers: slots - 1 },
+  )
 }
