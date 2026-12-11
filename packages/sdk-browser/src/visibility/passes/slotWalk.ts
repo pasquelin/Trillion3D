@@ -54,7 +54,9 @@ export const voxelsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, voxelC
  *  the detector lifted a placement over another in one plane (`../../placement/coplanar/`) — its
  *  slots asked, not in place yet (`grantDepthLayers`), its rows capped into layer 0 (`slotOf`).
  *  Those slots then draw with the twins that write each row's key, its coplanar units in it: the
- *  rasterizer's own depth would drop them, and the two faces would fight. */
+ *  rasterizer's own depth would drop them, and the two faces would fight. Layer 0 draws without its
+ *  early depth rejection meanwhile: slots the device refused are asked again at each frame entry
+ *  (`flushCoplanarLayers`), the refusal said once (`coplanar-layers-refused`). */
 export const liftedOnLayerZero = (rt: Pick<WebgpuPagesRuntime, 'vis'>) =>
   rt.vis.drawLayerSlots === 1 && (rt.vis.coplanar?.layers.deepest ?? 0) > 0
 
@@ -78,8 +80,9 @@ export type SlotWalk = { draws: number; complete: boolean }
 /**
  * Walks a half's slots (`rest` false the main pass's half, true the post pass's) into `encoder`:
  * each slot with a pipeline is set its pipeline — `pipelineOf` of its raster pipeline, the kind of
- * rows its bin holds and whether it is of coplanar layer 0, or the one its caller set for every
- * slot —, binds its group and draws its indirect command; a slot with a pipeline whose group cannot
+ * rows its bin holds and whether its rows carry no coplanar units (`ownDepth`: a slot of layer 0,
+ * unless a lifted placement waits for its slots, `liftedOnLayerZero`), or the one its caller set
+ * for every slot —, binds its group and draws its indirect command; a slot with a pipeline whose group cannot
  * be made yet leaves the walk incomplete. A coplanar layer
  * is one more set of slots, drawn in the same order with the same pipelines: its clusters carry
  * their layer in their row (`page.depthBias`). The raster's halves (`recordSlots`) and the x-ray
@@ -90,11 +93,7 @@ export function walkSlots(
   device: GPUDevice,
   encoder: RenderCommands,
   rest: boolean,
-  pipelineOf?: (
-    pipeline: GPURenderPipeline,
-    kind: BinKind,
-    firstLayer: boolean,
-  ) => GPURenderPipeline,
+  pipelineOf?: (pipeline: GPURenderPipeline, kind: BinKind, ownDepth: boolean) => GPURenderPipeline,
   software = false,
 ): SlotWalk {
   const { vis } = rt,
