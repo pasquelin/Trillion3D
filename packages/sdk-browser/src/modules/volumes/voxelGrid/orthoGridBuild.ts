@@ -1,4 +1,4 @@
-import { dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 import {
   chainBytes,
   cellsOf,
@@ -149,19 +149,18 @@ export function encodeOrthoGrid(
       indirectionPool: pools.indirection,
     }),
   )
-  const allocateGroup = device.createBindGroup({
-    layout: passes.allocate.layout,
-    entries: [
+  computePassOnce(
+    device,
+    c.encoder,
+    passes.allocate,
+    'Trillion3D density volume grid bottom level',
+    [
       { binding: 0, resource: { buffer: allocate, size: 48 } },
       { binding: 1, resource: { buffer: topLevel, size: cells * 4 } },
       { binding: 2, resource: { buffer: allocators } },
     ],
-  })
-  const sizing = c.encoder.beginComputePass({
-    label: 'Trillion3D density volume grid bottom level',
-  })
-  dispatchOn(sizing, passes.allocate.pipeline, allocateGroup, ...groupsOf(resolution))
-  sizing.end()
+    groupsOf(resolution),
+  )
 
   const raster = encodeRasterTiles({
     ...c,

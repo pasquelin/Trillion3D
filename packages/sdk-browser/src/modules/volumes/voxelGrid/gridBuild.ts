@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { computePassOnce, dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { VG_PARAMS_STRIDE, type VoxelGridPasses } from './gridPasses.ts'
 import { topLevelBitmaskEntries } from './topLevelBitmaskWgsl.ts'
 import { VG_CLEAR_ROW_WORDS } from './clearTopLevelWgsl.ts'
@@ -90,17 +90,18 @@ export function encodeTopLevelBitmask(
 ) {
   c.encoder.clearBuffer(c.bitmask, 0, topLevelBitmaskEntries(c.resolution) * 8)
   c.device.queue.writeBuffer(c.uniform, 0, new Int32Array([...c.resolution, 0]))
-  const group = c.device.createBindGroup({
-    layout: c.passes.bitmask.layout,
-    entries: [
+  computePassOnce(
+    c.device,
+    c.encoder,
+    c.passes.bitmask,
+    'Trillion3D density volume grid bitmask',
+    [
       { binding: 0, resource: { buffer: c.uniform, size: 16 } },
       { binding: 1, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } },
       { binding: 2, resource: { buffer: c.bitmask } },
     ],
-  })
-  const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid bitmask' })
-  dispatchOn(pass, c.passes.bitmask.pipeline, group, ...groupsOf(c.resolution))
-  pass.end()
+    groupsOf(c.resolution),
+  )
 }
 
 /** The bytes of each of the two scratch grids the majorant's chain ping-pongs between: the first, the largest, of the chain (256 at least). */
