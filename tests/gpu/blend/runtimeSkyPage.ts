@@ -7,6 +7,7 @@ import { texture } from '../../../packages/sdk-browser/src/materials/live/index.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { changed, imageOf, flatWorld } from '../world/appendProof.ts'
 import type { ModuleOption } from '../../../packages/sdk-core/src/modules/descriptor.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** The two pictures the dome shows, linear bytes. */
 export const GREEN = [40, 200, 60, 255],
@@ -143,7 +144,7 @@ async function heldAfter(...steps: Step[]) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
-  const world = createWorld(canvas, { interactive: false, pixelRatio: 1 })
+  const world = createWorld(canvas, { quality: PROOF_QUALITY, interactive: false, pixelRatio: 1 })
   try {
     await world.ready
     world.exposure = 1
