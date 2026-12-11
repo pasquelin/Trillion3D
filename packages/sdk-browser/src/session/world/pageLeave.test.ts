@@ -15,6 +15,7 @@ import {
 } from './pageLeave.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
+import { handTimers } from '../../lighting/deferred/fullscreen.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A world's loading as a test drives it: whether a person waits on it, told to its listeners. */
@@ -57,14 +58,14 @@ function watched(
   return { page, said, stop }
 }
 
-/** `watched`, on mocked timers: `tick` moves them on. */
+/** `watched`, on timers held by hand (`handTimers`): `tick` moves them on. */
 function timed(
   t: TestContext,
   loading?: ReturnType<typeof drivenLoading>,
   leases?: ReturnType<typeof sessionLeases>,
 ) {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  return { ...watched(t, loading, leases), tick: (ms: number) => t.mock.timers.tick(ms) }
+  const tick = handTimers(t)
+  return { ...watched(t, loading, leases), tick }
 }
 
 test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
