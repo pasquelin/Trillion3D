@@ -25,6 +25,7 @@ import {
 } from '../../lighting/deferred/compileLedger.ts'
 import { BLOOM_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 /** A complete frame encoding the chain. */
 function drawImage(rt: ReturnType<typeof drawing>, device: GPUDevice) {
@@ -227,7 +228,7 @@ test('an idle loop waits for the programs, then draws the image with the chain o
   assert.equal(requested.size, 1, 'the loop keeps its pace while they compile')
   assert.notEqual(rt.gpu.effectsRevision, chain.revision, 'the image lacks the chain meanwhile')
   arrive()
-  while (rt.gpu.effects!.loading) await turns(1)
+  await eventually(() => !rt.gpu.effects!.loading)
   await turns(1)
   assert.equal(requested.size, 1, 'their arrival asks the image with the chain')
   requested.run()

@@ -6,6 +6,7 @@ import { directionalLight } from '../../../packages/sdk-browser/src/scene/host/g
 import { Color } from '../../../packages/sdk-core/src/world/math/color.ts'
 import { cameraFace } from '../../kit/device/sharedSceneProof.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { inTurn } from '../../kit/turns.ts'
 import { fixtures } from './materialFixtures.ts'
 import { SUN, type Fixture } from './materialFixtureShape.ts'
 import { truthOf, type TruthReading } from './materialTruth.ts'
@@ -86,8 +87,7 @@ export async function run() {
   // The engine is asked for an exposure of 1 with no display curve and no vignette.
   stores.sun.setEnvironment({ exposure: 1, toneMapping: 'none', vignette: 0 })
   const sides: Sides = { device, camera: cameraFace(), sun, stores }
-  const results: Comparison[] = []
-  for (const fixture of fixtures) results.push(await compare(fixture, sides))
+  const results = await inTurn(fixtures, (fixture) => compare(fixture, sides))
   const info = await gpu.fermer()
   return { results, errors, gpu: info.court }
 }

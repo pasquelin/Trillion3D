@@ -5,18 +5,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { storageIndirect } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import { RASTER_PASS_MAIN } from '../raster/contract.ts'
 import { decodeOf } from '../passes/binning.ts'
 import { createGpuDecode, type DecodeInputs, type GpuDecode } from './decode.ts'
 
 /** The buffers a decode reads and writes, each its own, the fade groups' among them. */
 function inputsOf(device: GPUDevice): DecodeInputs {
-  const buffer = (label: string) =>
-    device.createBuffer({
-      label,
-      size: 256,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    })
+  const buffer = (label: string) => storageIndirect(device, label)
   return {
     visible: buffer('visible'),
     info: buffer('info'),

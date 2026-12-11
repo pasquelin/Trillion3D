@@ -3,6 +3,7 @@ import { keptTwice } from './holdFrame.fixture.ts'
 import { startProgramsAhead } from './framePipelines.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { landUntil as landUntilDone } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
 import type { ClassKeys, ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
@@ -111,9 +112,8 @@ export const rebuilt = (armedRt: ReturnType<typeof armed>) =>
   landUntil(armedRt, () => !armedRt.rt.vis.rasterRebuild)
 
 /** The compiles landed until `done` holds, twenty rounds at most. */
-export async function landUntil({ land }: ReturnType<typeof armed>, done: () => boolean) {
-  for (let round = 0; round < 20 && !done(); round++) await land()
-}
+export const landUntil = ({ land }: ReturnType<typeof armed>, done: () => boolean) =>
+  landUntilDone(land, done, 20)
 
 /** What `rt` says it failed at, by name, in turn (`diagnosticFailure`); the sets put aside unsaid. */
 export function failures(rt: ReturnType<typeof armed>['rt']) {

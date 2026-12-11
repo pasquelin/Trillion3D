@@ -36,6 +36,7 @@ import {
   writeLightDirection,
 } from '../../../lighting/bodyShadows/shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
+import { attachmentDescriptor } from '../../../gpu/core/attachmentTexture.ts'
 import { frameRecord, type Written } from '../../../frame/frameRecord.ts'
 import { clearedColourTarget, loadedAttachment } from '../../../gpu/core/passTargets.ts'
 import { drawn } from '../../../lighting/bodyShadows/indirectRead.ts'
@@ -551,12 +552,13 @@ function layersFor(h: Held, device: GPUDevice, extent: readonly [number, number]
   if (kept?.width === extent[0] && kept.height === extent[1] && kept.each.length === count)
     return kept
   if (h.layers) retire(device, h.layers.texture)
-  const texture = device.createTexture({
-    label: 'Trillion3D body shadows local layers',
-    size: [extent[0], extent[1], count],
-    format: LAYER_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = device.createTexture(
+    attachmentDescriptor(
+      'Trillion3D body shadows local layers',
+      [extent[0], extent[1], count],
+      LAYER_FORMAT,
+    ),
+  )
   return (h.layers = {
     texture,
     width: extent[0],

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createReadWatch } from './readWatch.ts'
 import { PRIORITY_VISIBLE } from './priority.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A watch over reads that settle when the test says: `land` or `drop` each url. */
 function watchedReads() {
@@ -14,7 +15,7 @@ function watchedReads() {
     })
   const settle = async (url: string, how: 'land' | 'drop') => {
     pending.get(url)!.shift()![how]()
-    await new Promise(setImmediate)
+    await turns(1)
   }
   return { ...createReadWatch(subscribe), settle }
 }

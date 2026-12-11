@@ -8,6 +8,7 @@ import { lightPatternIdOf } from '../../../../sdk-core/src/world/material/lightP
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { standaloneLightPatterns } from './frame.ts'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The collector, made once: the measure below counts bytes. */
 const collect = gcOf()
@@ -36,7 +37,7 @@ test('lamps apart found again at each image the store moved create nothing', asy
   } as unknown as Parameters<typeof standaloneLightPatterns>[0]
   // A turn of its own, the collector run in it, as a busy machine's may: the lamps find their
   // material while what wears it holds it, never for the test's own scope.
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   collect()
   const image = () => {
     store.epoch++

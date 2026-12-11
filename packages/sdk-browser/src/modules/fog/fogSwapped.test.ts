@@ -9,11 +9,16 @@ import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { noteFirstImage, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
-import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
+import {
+  firstImageWaits,
+  landUntil,
+  swappedAfterFirstImage,
+} from '../../lighting/deferred/swapIn.fixture.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { createFogVolumeGpu } from './gpu.ts'
 import { localCullOf } from './localCull.ts'
 import { localSkyOf } from './localSky.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Diagnostics that keep the refusals said. */
 const said = () => {
@@ -33,7 +38,7 @@ test("the volume's programs made after the session's first image hold no frame: 
   // Was: every program asked at its making, the frames held on them.
   assert.equal(volume.ready, false, 'compiling: the image builds no volume')
   await swappedAfterFirstImage(device, told, async () => {
-    for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
+    await landUntil(land, () => volume.ready)
     await land()
     assert.equal(volume.ready, true, 'landed: the volume is built')
     assert.deepEqual(failed, [])
@@ -46,7 +51,7 @@ test("the session's first image waits for the volume's programs", async () => {
   const { told } = gate
   const volume = createFogVolumeGpu(device, () => {}, createFogStandIns(device).read, gate)
   await firstImageWaits(device, told, async () => {
-    for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
+    await landUntil(land, () => volume.ready)
   })
 })
 
@@ -64,7 +69,7 @@ test("the fog spheres' kernels made after the session's first image hold no fram
   const steps = new ComputeRun().begin(device.createCommandEncoder())
   sky.encode(steps, gate, undefined as never, undefined as never)
   const landed = async () => {
-    for (let tries = 0; tries < 5 && !cull.ready(gate); tries++) await land()
+    await landUntil(land, () => cull.ready(gate))
     await land()
     assert.equal(cull.ready(gate), true, 'landed: the spheres are tiled')
     assert.deepEqual(failures, [])
@@ -72,9 +77,6 @@ test("the fog spheres' kernels made after the session's first image hold no fram
   // The cull's and the sky's landing, each once.
   await swappedAfterFirstImage(device, told, landed, 2)
 })
-
-/** A turn of the loop the compiles settle in. */
-const settle = () => new Promise((done) => setImmediate(done))
 
 // The culling's two kernels over the depth pyramid are swapped in together: both followed at the
 // image that first asks them, whatever the first answers, so a page's read waits for both and they
@@ -93,10 +95,10 @@ test("the fog spheres' kernels over the depth pyramid are followed together: a p
   noteFirstImage(device)
   const cull = localCullOf(device, diag)
   // Started in turn at the making: the plain kernel, then the pyramid's tiles' and volumes'.
-  for (let tries = 0; tries < 20 && held.length < 3; tries++) await settle()
+  await stepUntil(() => held.length >= 3, 20, turns, 1)
   assert.equal(held.length, 3, 'the three kernels started')
   held[0]!()
-  for (let tries = 0; tries < 20 && !cull.ready(gate); tries++) await settle()
+  await stepUntil(() => cull.ready(gate), 20, turns, 1)
   assert.equal(cull.ready(gate), true, 'the plain kernel landed')
   const buffer = () => device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE })
   const steps = new ComputeRun().begin(device.createCommandEncoder())
@@ -105,7 +107,7 @@ test("the fog spheres' kernels over the depth pyramid are followed together: a p
   cull.encode(steps, gate, buffer(), buffer(), tiling, 1, hiz)
   // The tiles' kernel over the pyramid lands; the volumes' compiles on.
   held[1]!()
-  await settle()
+  await turns(1)
   const read = swapsSettled(device)
   assert.ok(read, "a page's read waits for the volumes' kernel too")
   held[2]!()

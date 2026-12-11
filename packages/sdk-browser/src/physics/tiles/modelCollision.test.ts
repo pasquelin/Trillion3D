@@ -55,14 +55,14 @@ test('a model that does not collide reads no cook and makes no ground; set back,
 })
 
 test('model.collision, written live, reaches the physics: its cook let go of, then read again', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { ready, restore } = fakeWorkers()
   const fetched = stubFetch(cooked([], []), new Uint8Array(0))
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
     const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     await loaded()
-    workers[0].onmessage({ data: { type: 'ready' } })
+    ready()
     const model = loadedModel([]).loaded
     scene.add(model)
     physics.frame()
@@ -80,7 +80,7 @@ test('model.collision, written live, reaches the physics: its cook let go of, th
 })
 
 test('model.collision written in a resting world asks the frame that lets its cook go', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { ready, restore } = fakeWorkers()
   stubFetch(cooked([], []), new Uint8Array(0))
   try {
     const scene = new Group()
@@ -88,7 +88,7 @@ test('model.collision written in a resting world asks the frame that lets its co
     const runtime = { invalidate: () => void asked++, explorer: null }
     const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     await loaded()
-    workers[0].onmessage({ data: { type: 'ready' } })
+    ready()
     const model = loadedModel([]).loaded
     scene.add(model)
     physics.frame()

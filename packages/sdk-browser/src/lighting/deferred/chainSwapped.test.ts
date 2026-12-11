@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { listSwapped, preparedPipeline, stageSwapped } from './fullscreen.ts'
 import { noteFirstImage, pipelinesCompiling } from './compileLedger.ts'
 import { gatedDevice, tellingGate } from './gatedDevice.fixture.ts'
-import { firstImageWaits, swappedAfterFirstImage } from './swapIn.fixture.ts'
+import { askedAgain, firstImageWaits, landUntil, swappedAfterFirstImage } from './swapIn.fixture.ts'
 import { triangle } from './fullscreen.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
@@ -24,13 +24,8 @@ test("a chain swapped in after the session's first image holds no frame: a page'
   )
   assert.ok(first.pending && second.pending, 'every program started, whatever the first answers')
   const landed = async () => {
-    assert.equal(listSwapped(device, [first, second], gate), false)
-    assert.equal(
-      pipelinesCompiling(device),
-      false,
-      'asked again by the next image: still no frame held',
-    )
-    for (let tries = 0; tries < 5 && !(first.ready && second.ready); tries++) await land()
+    askedAgain(device, listSwapped(device, [first, second], gate), false)
+    await landUntil(land, () => first.ready && second.ready)
     await land()
     assert.ok(first.ready && second.ready, 'landed')
   }
@@ -67,7 +62,7 @@ test('one stage swapped in: an absent one compiled, each of a run of them follow
   assert.equal(ready, false, 'compiling: the pass draws without them')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   assert.ok(first.pending && second.pending, 'both started, whatever the first answered')
-  for (let tries = 0; tries < 5 && !(first.ready && second.ready); tries++) await land()
+  await landUntil(land, () => first.ready && second.ready)
   await land()
   assert.deepEqual(gate.told, [CAUSE.programLanded, CAUSE.programLanded], 'each landing told once')
   assert.equal(stageSwapped(device, first, gate), true, 'landed: only read')

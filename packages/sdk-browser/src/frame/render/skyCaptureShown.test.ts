@@ -13,6 +13,7 @@ import type { SkyLightBackdrop } from '../../modules/sky/kit.fixture.ts'
 import { airShapeOfRuntime } from './airState.ts'
 import { encodeSkyCapture } from '../../modules/sky/kit.fixture.ts'
 import { readyLight } from './skyFollow.fixture.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** The light of `readyLight`, captured in real time or taken from a specified cubemap, the frame's
  *  gate recording what it is asked: the causes of the views drawn again, `drawn`. */
@@ -83,7 +84,7 @@ test('a backdrop picture written again begins the bounce’s light once, as its 
   const frame = async (backdrop?: SkyLightBackdrop) => {
     state.source = { ...state.source!, backdrop }
     encodeSkyCapture(rt, device, device.createCommandEncoder())
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   /** Forty images at rest on the picture of `version`, or on none, each handed a copy of it — the
    *  cube reads its fields, never the object —: the bounce's light begun again at none. */
@@ -96,11 +97,15 @@ test('a backdrop picture written again begins the bounce’s light once, as its 
   const write = async (...versions: number[]) => {
     for (const version of versions) await frame(shown(version))
     const last = shown(versions[versions.length - 1])
-    for (let n = 0; n < 100 && state.capture!.owed; n++) await frame(last)
+    await stepUntil(() => !state.capture!.owed, 100, frame, last)
     assert.equal(state.capture!.owed, false, `the cubes ${versions.join(', ')} owed are whole`)
   }
   const start = rt.bounce.skyEpoch
-  for (let tries = 0; tries < 40 && rt.bounce.skyEpoch === start; tries++) await frame(shown(1))
+  await stepUntil(
+    () => rt.bounce.skyEpoch !== start,
+    40,
+    () => frame(shown(1)),
+  )
   assert.equal(rt.bounce.skyEpoch - start, 1, 'the picture’s cube landed: one beginning')
   const landed = rt.bounce.skyEpoch
   const begun = () => rt.bounce.skyEpoch - landed

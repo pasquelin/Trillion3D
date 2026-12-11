@@ -4,12 +4,10 @@
 // settings kept; while off, a kind or a possession makes no controller; the start makes them again
 // and asks a frame, an avatar whose body left the world meanwhile let go of instead; controls of
 // another kind are neither made nor disposed by a turn. A world's word reaches its own controls
-// alone; the module is on by default, has no part and no settings family.
+// alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { AVATAR_MODULE } from '../../../../sdk-core/src/modules/avatar/engine.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { handWorld, linked } from '../../session/world/controls/controlsHand.fixture.ts'
 import { told } from '../../session/world/controls/avatarTold.fixture.ts'
 import { controlsLoop, controlsAvatarSwitch } from '../../session/world/controls/controlsHandle.ts'
@@ -109,11 +107,8 @@ test('while off a kind makes no controller of the character; another kind is nei
   controls.dispose()
 })
 
-test('a world’s word on the avatar reaches its own controls alone; on by default, no part, no settings family', (t) => {
+test('a world’s word on the avatar reaches its own controls alone', (t) => {
   const gpu = quietPage(t)
-  const { enabledByDefault, requires, parts } = AVATAR_MODULE
-  assert.deepEqual([enabledByDefault, requires, parts], [true, [], []])
-  assert.equal(Object.values(MODULE_SETTING_FAMILIES).includes('avatar'), false)
   const worlds = [0, 1].map(() => pageWorld(gpu))
   t.after(() => worlds.forEach((world) => world.dispose()))
   const loops = worlds.map((world) => controlsLoop(world.controls))

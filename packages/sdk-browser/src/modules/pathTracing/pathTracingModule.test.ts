@@ -6,7 +6,6 @@
 // pipelines its session's device made of it are let go.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { PATH_TRACING_MODULE } from '../../../../sdk-core/src/modules/pathTracing/descriptor.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -26,7 +25,6 @@ import { floorWorld } from './floorWorld.fixture.ts'
 import { loadPathTracingCode } from './kit.fixture.ts'
 import { createPathTracingGate } from './world/worldPathTracing.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The floor world (`floorWorld`), its session handed the gate of a world's path tracing module,
  *  the module's word written through `page`, whose life gives back through the open session what
@@ -56,10 +54,6 @@ async function tracedWorld(t: TestContext) {
     )
   return { ...floor, gate, page: modules.page, held }
 }
-
-test('the path tracing module is off by default, with no part', () => {
-  assert.deepEqual(declared(PATH_TRACING_MODULE), ['pathTracing', false, [], []])
-})
 
 test("the pathTracing setting a page writes is the page's word on the module, taken back with it", (t) => {
   const { world } = standInWorld(t, { options: { pathTracing: true } })

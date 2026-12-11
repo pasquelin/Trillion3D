@@ -9,7 +9,9 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import {
+  askedAgain,
   firstImageWaits,
+  landUntil,
   swappedAfterFirstImage,
 } from '../../../lighting/deferred/swapIn.fixture.ts'
 import {
@@ -23,10 +25,11 @@ import { SKY_TRACE_ENTRY } from './skyLightTracedWgsl.ts'
 
 installGpuGlobals()
 
-/** The kit of `device` and an image's plan of its programs as the frame makes it: the trace's stage
- *  over the hold's set, the chain beside it, both asked whatever the other answers; the trace's
- *  pipeline once all landed. `told` keeps what the gate hears. */
-function planner(device: GPUDevice) {
+/** The kit of the gated `device` and an image's plan of its programs as the frame makes it: the
+ *  trace's stage over the hold's set, the chain beside it, both asked whatever the other answers;
+ *  the trace's pipeline once all landed. `told` keeps what the gate hears; `landed` lands the
+ *  programs until the plan reads the trace's pipeline. */
+function planner({ device, land }: ReturnType<typeof gatedDevice>) {
   const kit = skyLightTracedKit(device)
   const gate = tellingGate()
   const { told } = gate
@@ -38,30 +41,28 @@ function planner(device: GPUDevice) {
     const chain = kit.chainSwapped(gate)
     return stage?.ready && chain ? stage.pipelineOf(SKY_TRACE_ENTRY) : undefined
   }
-  return { plan, told }
+  const landed = async () => {
+    await landUntil(land, () => plan() !== undefined, 10)
+    assert.ok(plan(), 'landed: the rays light the sky')
+  }
+  return { plan, told, landed }
 }
 
 test("the traced sky light's programs compiling after the session's first image hold no frame: a page's read waits for them, and their landing draws the view again", async () => {
-  const { device, land } = gatedDevice()
-  noteFirstImage(device)
-  const { plan, told } = planner(device)
+  const kit = gatedDevice()
+  noteFirstImage(kit.device)
+  const { plan, told, landed } = planner(kit)
   assert.equal(plan(), undefined, 'compiling: the sky lit by the harmonics')
-  assert.equal(plan(), undefined, 'asked again by the next image')
-  await swappedAfterFirstImage(device, told, async () => {
-    for (let tries = 0; tries < 10 && plan() === undefined; tries++) await land()
-    assert.ok(plan(), 'landed: the rays light the sky')
-  })
+  askedAgain(kit.device, plan(), undefined)
+  await swappedAfterFirstImage(kit.device, told, landed)
   const heard = told.length
   plan()
   assert.equal(told.length, heard, 'compiled programs are only read')
 })
 
 test("the session's first image waits for the traced sky light's programs", async () => {
-  const { device, land } = gatedDevice()
-  const { plan, told } = planner(device)
+  const kit = gatedDevice()
+  const { plan, told, landed } = planner(kit)
   assert.equal(plan(), undefined)
-  await firstImageWaits(device, told, async () => {
-    for (let tries = 0; tries < 10 && plan() === undefined; tries++) await land()
-    assert.ok(plan(), 'landed')
-  })
+  await firstImageWaits(kit.device, told, landed)
 })

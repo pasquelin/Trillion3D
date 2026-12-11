@@ -24,6 +24,7 @@ import {
   running,
   type World,
 } from './restyle.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Frames led from the add: past the compiles of its join and those of the frames after. */
 const FRAMES = 4 * COMPILE_FRAMES
@@ -99,8 +100,11 @@ test("the capture of the first mesh's imprints draws nothing while the twins it 
   assert.ok(twins.held > 0, 'the capture started its twins')
   assert.equal(rasters(world), before, 'no imprint drawn while they compile')
   twins.land()
-  for (let frame = 0; frame < 40 && rasters(world) === before; frame++)
-    await running(world, () => true)
+  await stepUntil(
+    () => rasters(world) !== before,
+    40,
+    () => running(world, () => true),
+  )
   assert.ok(rasters(world) > before, 'the imprints are drawn once they landed')
   assert.deepEqual([world.said.refused, world.said.failed], [[], []])
 })

@@ -17,10 +17,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { abandonFrameEncoder } from './encoder.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
-
-/** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
-const display = () =>
-  GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
+import { display } from '../loop/presentedWhole.fixture.ts'
 
 /** A canvas as a browser keeps it: the texture taken within a task is the one handed again until
  *  the task ends (`endTask`); each texture taken, and every view made of it, listed (`taken`). */

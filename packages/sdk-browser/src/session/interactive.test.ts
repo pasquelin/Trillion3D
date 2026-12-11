@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decided, frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { queued, start } from './interactive.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 test('the first image is drawn at start even for a host with no frame hook', async () => {
   let frames = 0
@@ -89,16 +90,16 @@ test('a capture, colour or surface, leaves the loop drawing a frame every tick',
   }
   start(explorer, queued(frames))
   assert.ok(frames.run())
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   assert.equal(frames.size, 1, 'the loop never idles')
   await explorer.captureView()
   assert.equal(frames.size, 1, 'a colour capture leaves one frame asked')
   assert.ok(frames.run())
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   await explorer.captureSurfaceView()
   assert.equal(frames.size, 1, 'a surface capture leaves one frame asked')
   assert.ok(frames.run())
-  await new Promise((wake) => setImmediate(wake))
+  await turns(1)
   taken = Promise.reject(new Error('CAPTURE_NOT_READY'))
   await assert.rejects(explorer.captureView(), /CAPTURE_NOT_READY/)
   assert.equal(frames.size, 1, 'a failed capture too')
@@ -107,7 +108,6 @@ test('a capture, colour or surface, leaves the loop drawing a frame every tick',
 test('the frame a capture asks waits while the next capture draws', async (t) => {
   const logged = t.mock.method(console, 'error', () => {})
   const frames = frameQueue()
-  const turn = () => new Promise((wake) => setImmediate(wake))
   // An image drawn during a capture is refused, as the engines refuse it.
   let busy = false,
     drawn = 0,
@@ -130,7 +130,7 @@ test('the frame a capture asks waits while the next capture draws', async (t) =>
   }
   start(explorer, queued(frames))
   assert.ok(frames.run())
-  await turn()
+  await turns(1)
   const first = explorer.captureView()
   finish()
   await first
@@ -138,7 +138,7 @@ test('the frame a capture asks waits while the next capture draws', async (t) =>
   const second = explorer.captureSurfaceView()
   const during = drawn
   assert.ok(frames.run())
-  await turn()
+  await turns(1)
   assert.equal(logged.mock.callCount(), 0, 'the loop still runs')
   assert.equal(drawn, during, 'nothing is drawn while the capture draws')
   finish()
@@ -171,7 +171,7 @@ test('the loop holds its frames while the engine captures aside, and draws once 
   capturing = true
   for (let tick = 0; tick < 3; tick++) {
     assert.ok(frames.run(), 'a frame is asked at every tick')
-    await new Promise((wake) => setImmediate(wake))
+    await turns(1)
   }
   assert.equal(drawn, before, 'nothing drawn while the capture draws')
   assert.equal(logged.mock.callCount(), 0, 'the loop never stopped')
@@ -201,24 +201,23 @@ test('a frame held for a family on its way asks the engine nothing of its pace: 
 
 test('in reference mode the loop draws no frame while the capture draws its own, and draws again once it is over', async () => {
   const frames = frameQueue()
-  const turn = () => new Promise((wake) => setImmediate(wake))
   let drawn = 0,
     give = (_: Uint8Array) => {}
   const capture = () => new Promise<Uint8Array>((taken) => (give = taken))
   const explorer = { render: () => (drawn++, {}), resize() {}, capture }
   start(explorer, queued(frames), { reference: { factor: 2 } })
   assert.ok(frames.run())
-  await turn()
+  await turns(1)
   const before = drawn
   const taken = explorer.capture()
   for (let tick = 0; tick < 4; tick++) {
     frames.run()
-    await turn()
+    await turns(1)
   }
   assert.equal(drawn, before, 'held while the reference draws')
   give(new Uint8Array(4))
   await taken
-  await turn()
+  await turns(1)
   assert.ok(frames.run(), 'a frame asked once it is over')
   assert.equal(drawn, before + 1, 'drawn again')
 })
