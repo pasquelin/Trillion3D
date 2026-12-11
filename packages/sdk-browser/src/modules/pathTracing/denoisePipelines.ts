@@ -5,7 +5,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { layoutStagesOf } from '../../gpu/core/computeStages.ts'
+import { layoutStagesOf, type ComputeProgram } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   fullscreenDescriptor,
@@ -21,10 +21,7 @@ import { DN_VISUALIZE_ENTRIES, DN_VISUALIZE_PROGRAMS } from './denoiseVisualizeW
 const F32 = 'rgba32float' as const
 
 /** One compute kernel of the denoiser: its layout (the parameters at 0, then what the kernel reads and writes) and its pipeline, prepared off the frame. */
-export interface DenoiseKernel {
-  readonly layout: GPUBindGroupLayout
-  readonly pipeline: PreparedPipeline<GPUComputePipeline>
-}
+export type DenoiseKernel = Readonly<ComputeProgram<PreparedPipeline<GPUComputePipeline>>>
 
 type Entry = GPUBindGroupLayoutEntry
 const tex = (binding: number, dimension: GPUTextureViewDimension = '2d') =>
