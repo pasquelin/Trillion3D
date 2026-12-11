@@ -7,6 +7,7 @@ import {
   shadowsOn,
   shadowsWanted,
 } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import { readShadowSetting } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
 import { castsIntoMaps } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowCasters.ts'
 import { castingLights } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 
@@ -25,6 +26,9 @@ export function shadowSetOf(rt: WebgpuPagesRuntime) {
   const { lights } = rt
   return {
     wanted: shadowsWanted(rt),
+    // The two words `shadowsWanted` folds: the world's shadows module, and the quality.
+    module: rt.context.shadowsGate?.drawn ?? null,
+    quality: readShadowSetting(rt, 'shadowQuality'),
     landed: shadowsLanded(lights),
     on: shadowsOn(rt),
     pageGroup: !!lights.pageLayout,

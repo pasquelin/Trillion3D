@@ -43,8 +43,13 @@ test('content given and taken away round after round holds the device on one pla
   assert.ok(compacted.length >= 2, `${reads.length} rounds compacted ${compacted.length} times`)
   const first = compacted[0]!,
     last = reads.at(-1)!
-  for (const plateau of compacted.slice(1))
-    assert.ok(plateau.gpu <= first.gpu, `${says('gpu')}; grown: ${grown(...byLabel)}`)
+  // Each plateau against the first, what grew named from one compaction's labels to the next's.
+  compacted.forEach((plateau, k) =>
+    assert.ok(
+      plateau.gpu <= first.gpu,
+      `${says('gpu')}; grown at compaction ${k + 1}: ${grown(byLabel[k - 1], byLabel[k])}`,
+    ),
+  )
   assert.ok(last.kept <= first.kept && last.held <= first.held, says('held'))
   assert.ok(last.modules <= first.modules, says('modules'))
 })

@@ -81,7 +81,7 @@ async function staged(world: ReturnType<typeof flatWorld>['world']) {
 
 /** The rounds drawn under `rule` — the engine's own when none —, until `COMPACTIONS` compactions
  *  and `PAST` rounds more, `ROUNDS_MAX` at most: each round's reads, and the device's bytes by
- *  label after the round of the first compaction and after the last round. */
+ *  label after each round that compacted, then after the last round. */
 export async function churned(rule?: Rule) {
   const own = { ...compactionRule }
   if (rule) Object.assign(compactionRule, rule)
@@ -123,7 +123,7 @@ export async function churned(rule?: Rule) {
         heap: process.memoryUsage().heapUsed,
         ...times,
       })
-      if (times.compactions && !compactions) byLabel.push({ ...metrics.gpuAllocatedByLabel })
+      if (times.compactions) byLabel.push({ ...metrics.gpuAllocatedByLabel })
       compactions += times.compactions
       since = compactions >= COMPACTIONS ? since + 1 : 0
     }
