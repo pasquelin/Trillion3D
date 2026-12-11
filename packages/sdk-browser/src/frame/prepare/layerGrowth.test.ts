@@ -14,6 +14,7 @@ import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { setTimeout as pause } from 'node:timers/promises'
 import { grantDepthLayers, layerGrowthHeld } from './layerGrowth.ts'
 import { MAX_RETRY_MS } from '../../gpu/core/backoff.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { queueTableGrowth } from './growthQueue.ts'
 import { flushCoplanarLayers } from '../../placement/coplanar/sessionCoplanar.ts'
 
@@ -209,12 +210,10 @@ test('slots the device refused for a lifted placement are asked again once the r
     // Within the wait: the frame entries ask nothing.
     for (let frame = 0; frame < 3; frame++) flushCoplanarLayers(rt, device)
     assert.equal(layerGrowthHeld(rt).granted, undefined, 'nothing asked within the wait')
-    const resources = rt.run.gate.revisions.resources
+    const woke: number[] = []
+    t.mock.method(rt.run.gate, 'resourcesChanged', (cause: number) => void woke.push(cause))
     t.mock.timers.tick(MAX_RETRY_MS)
-    assert.ok(
-      rt.run.gate.revisions.resources > resources,
-      'the wait over, its timer wakes the gate',
-    )
+    assert.deepEqual(woke, [CAUSE.layersRetried], 'the wait over, its timer wakes the gate')
     clock = now + MAX_RETRY_MS
     flushCoplanarLayers(rt, device)
     assert.equal(await layerGrowthHeld(rt).granted, false)
