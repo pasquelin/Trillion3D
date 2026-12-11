@@ -30,13 +30,19 @@ const throwing = {
   },
 } as unknown as GPUDevice
 
+/** A frame encoder on a runtime submitting to `device`, its selection recording how it settled. */
+function framed(device: GPUDevice) {
+  const rt = submitting(device)
+  const frame = stubEncoder()
+  const settled: boolean[] = []
+  rt.timing.frameEncoder = frame
+  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
+  return { rt, frame, settled }
+}
+
 test('the frame encoder the queue refused or whose submit threw leaves the frame, and its selection settles as not submitted', () => {
   for (const device of [refusing, throwing]) {
-    const frame = stubEncoder()
-    const rt = submitting(device)
-    const settled: boolean[] = []
-    rt.timing.frameEncoder = frame
-    rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
+    const { rt, frame, settled } = framed(device)
     try {
       submitColorCopy(rt, device, frame, 1, 1, true)
     } catch {
@@ -51,11 +57,7 @@ test('the frame encoder the queue refused or whose submit threw leaves the frame
 test('the frame encoder the queue took leaves the frame and its selection settles as submitted', () => {
   const queue = { submits: 0, submit: () => void queue.submits++ }
   const device = { queue } as unknown as GPUDevice
-  const rt = submitting(device)
-  const frame = stubEncoder()
-  const settled: boolean[] = []
-  rt.timing.frameEncoder = frame
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
+  const { rt, frame, settled } = framed(device)
   submitColorCopy(rt, device, frame, 1, 1, true)
   assert.equal(rt.timing.frameEncoder, undefined)
   assert.deepEqual(settled, [true])
