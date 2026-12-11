@@ -8,6 +8,7 @@ import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.t
 import type { ExplorerSession } from './session.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /**
  * Behaviour: the reader of baked texture levels follows the CACHE: a cache that files levels hands
@@ -150,7 +151,7 @@ test('a failed preparation is thrown without waiting for the release, still diag
   }
   const probe = { id: 'webgpu-page-raster', prepare, dispose: failing }
   await assert.rejects(run({}, undefined, probe, { diagnose } as never), /prepare failed/)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(phases, [
     'engine-preparation-start',
     'engine-preparation-error',

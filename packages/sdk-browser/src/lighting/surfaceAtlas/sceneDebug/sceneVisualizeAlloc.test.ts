@@ -18,6 +18,7 @@ import { createToneLut } from '../../toneLut.ts'
 import { viewProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import { probeDebugOf } from './probeTables.ts'
 import { createSceneVisualize } from './sceneVisualize.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 test("the scene view's encode creates nothing at an image whose draws keep their size", async () => {
   installGpuGlobals()
@@ -71,7 +72,7 @@ test("the scene view's encode creates nothing at an image whose draws keep their
     // The view's kernel compiles off the frame: it draws once it is.
     for (let turn = 0; turn < 100 && !drawn; turn++) {
       scene.encode(rt, encoder, target, size, view)
-      await new Promise((resolve) => setImmediate(resolve))
+      await turns(1)
     }
     assert.ok(drawn > 0, 'drawn by the march, no scene trace this image')
     // The tests' device keeps every write it is given: past the first images, the view's own work

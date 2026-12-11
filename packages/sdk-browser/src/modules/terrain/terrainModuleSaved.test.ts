@@ -18,7 +18,7 @@ import {
   familyLoads,
   savedLand,
 } from './terrainModule.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 // The terrain's family, as a page that made a terrain holds it: what grows on it reads its state
 // there (`createGrass`), and a terrain declared while the module was off is built in the turn its
@@ -138,7 +138,7 @@ async function heldRead(
   const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
   const asked = t.mock.method(reader.scene, 'load', late as never)
   const reading = reader.scene.fromJSON(saved)
-  for (let k = 0; k < 100 && !asked.mock.callCount(); k++) await turns(1)
+  await stepUntil(() => asked.mock.callCount(), 100, turns, 1)
   return { asked, reading, arrive: () => arrive() }
 }
 

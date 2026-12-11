@@ -7,6 +7,7 @@ import { createRecordTexture, type RecordTexture } from '../../../gpu/core/recor
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { presentClassKeys } from '../../../gpu/core/presentClasses.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
+import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { noiseViewOn } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { LEVEL_LANES } from '../../../geometry/dag/shader/levelWgsl.ts'
@@ -143,11 +144,7 @@ export function imprintRasterBytes(side: number, views: number) {
 function createBuffers(device: GPUDevice, side: number, views: number) {
   const rows = rowsFor(views)
   const make = (label: string, size: number, usage: GPUBufferUsageFlags) =>
-    device.createBuffer({
-      label: `Trillion3D imprint capture ${label}`,
-      size: Math.max(16, size),
-      usage,
-    })
+    bindableBuffer(device, `Trillion3D imprint capture ${label}`, size, usage)
   const atlas = uniformBuffer(device, 'Trillion3D imprint capture atlas', 16)
   device.queue.writeBuffer(atlas, 0, Uint32Array.of(side, 0, 0, 0))
   const uniform = uniformBuffer(device, 'Trillion3D imprint capture uniform', VIS_UNIFORM.words * 4)

@@ -13,6 +13,7 @@ import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
 import { compilerForFit } from './fitGate.ts'
 import { compilerWorld } from './kit.fixture.ts'
+import { stepUntil, turns } from '../../../../tests/kit/turns.ts'
 
 /** A model's sources the fit is handed, the file to compile among them. */
 const source = { files: new Map([['body.gltf', new Uint8Array(1)]]), main: 'body.gltf' }
@@ -94,8 +95,7 @@ test('switched off while the host runs, the host is told to stop, let go, and th
   const { fitRagdollInPage } = await compilerForFit(root)
   const fit = fitRagdollInPage(source, job, [])
   // The module fetched and compiled, the host starts: a few turns of the event loop.
-  for (let turn = 0; !HostWorker.started.length && turn < 1000; turn++)
-    await new Promise(setImmediate)
+  await stepUntil(() => HostWorker.started.length, 1000, turns, 1)
   const [host] = HostWorker.started
   assert.ok(host, 'the host started')
   modules.set('compiler', false)
@@ -164,7 +164,7 @@ test('switched off while the run goes on, the fit is refused at once, the run en
   let ended: unknown = null
   void fitRagdollInPage(source, {}, []).catch((error: unknown) => (ended = error))
   modules.set('compiler', false)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(
     (ended as { code?: string } | null)?.code,
     'MODULE_OFF',

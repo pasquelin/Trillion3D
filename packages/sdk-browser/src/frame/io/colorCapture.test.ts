@@ -16,7 +16,8 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { captureAside } from './captureAside.ts'
 import { captureSurfaceView } from './surfaceCapture.ts'
-import { servedFamily, turn } from '../slots/passSlot.fixture.ts'
+import { servedFamily } from '../slots/passSlot.fixture.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
 
@@ -120,7 +121,7 @@ test('a capture aside whose session closes while a code its view wants still loa
       (error: unknown) => error,
     )
     // The capture's view made active: it waits for the code, its last wait before drawing.
-    while (rt.views.active === rt.views.main) await turn()
+    await eventually(() => rt.views.active !== rt.views.main)
     const closed = disposeSession(rt, {})
     let stall: ReturnType<typeof setTimeout> | undefined
     const late = new Promise((still) => (stall = setTimeout(() => still('still waiting'), 1000)))

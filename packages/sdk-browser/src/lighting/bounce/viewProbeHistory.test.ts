@@ -10,6 +10,7 @@ import { spHistory } from './screen/historyWgsl.ts'
 import { traceScreenShader } from '../../modules/bounce/kit.fixture.ts'
 import { spVectors } from './screen/vectorsWgsl.ts'
 import { VIEW_PROBE_FLAGS } from './screen/viewProbeLayout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** The history of a 64 by 64 image run on the shipped text, seen at a perspective whose device depth is `A + B / w` (`slab` `[1, A, B, 1]`, the
  *  view-projection adding `A + B` to the clip depth, and the last image's jitter, the `zw` of `jitter`, to its position; this image's, `xy`):
@@ -201,7 +202,7 @@ test('a pixel with backface diffuse light takes the history of such pixels alone
 })
 
 test('a pixel the camera alone moves keeps its exact reprojection and no speed, a dynamic one the vector it names, however small', () => {
-  const identity = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+  const identity = builtins.mat4x4f(...IDENTITY_MATRIX4)
   let vector = [0, 0]
   let own = false
   const { encodeOwnVector, spMotionOf } = shaderRun<{

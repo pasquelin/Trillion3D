@@ -9,7 +9,7 @@
 // read the same arithmetic, instead of each holding a copy.
 import { DIVISOR_FLOOR } from '../../../packages/math/src/matrix/singular.ts'
 import type { Vec3, Mat3 } from '../../kit/device/vecTypes.ts'
-import { cross, dot } from './f32Vec3.ts'
+import { cross, dot } from '../../../packages/math/src/vector/f32Vec3.fixture.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { RAD2DEG } from '../../../packages/math/src/constants.ts'
 

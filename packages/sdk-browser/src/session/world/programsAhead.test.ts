@@ -19,6 +19,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { BEHIND, COMPOSE, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
 import { ROOT_BOXES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** The compositions that drop a test the frame answers false — the source drawn at the display's size,
  *  no colour fringe — (`droppingPipelines`, `../../lighting/deferred/compositions.ts`): started by the
@@ -122,7 +123,7 @@ test('a world opened on nothing, shown, then given its first mesh holds no frame
   const cube = object.mesh(geometry.box(1, 1, 1), material.meshStandard({ color: '#3c8ce0' }))
   cube.position.set(0, 0.5, 0)
   await frame(() => world.scene.add(cube))
-  for (let step = 0; step < 60 && !world.draws(cube); step++) await frame()
+  await stepUntil(() => world.draws(cube), 60, frame)
   assert.ok(world.draws(cube), 'the mesh is drawn')
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
   assert.deepEqual(

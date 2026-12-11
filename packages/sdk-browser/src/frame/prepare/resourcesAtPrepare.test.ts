@@ -14,6 +14,7 @@ import {
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 test('trace failure diagnostics retain bounded stack and cause context', async () => {
   installGpuGlobals()
@@ -155,8 +156,7 @@ test('texture pools are allocated at the first map, copy destinations at the siz
   const map = G.dataTexture(new Uint8Array(64), 4, 4)
   await (backend as Engine).appendTexture(map, 'color')
   assert.equal(pools().length, 1, 'its colour pool alone, the data atlas still has no map')
-  const need =
-    GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
+  const need = GPUTextureUsage.COPY_DST | attachmentUsage()
   const [pool] = pools()
   assert.equal((pool.usage ?? 0) & need, need)
   assert.deepEqual([pool.depthOrArrayLayers, pool.format], [1, 'rgba8unorm-srgb'])

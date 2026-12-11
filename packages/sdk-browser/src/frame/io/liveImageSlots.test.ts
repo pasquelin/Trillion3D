@@ -27,6 +27,7 @@ import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
 import { beforeEnsureLevels, turnsRun } from './textureCaches.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The chain the cook baked for the quad's map: 4 × 4, whole in the sidecar. */
 const chain: TexturePreview = {
@@ -224,7 +225,7 @@ test("a picture given live as its session's device is lost is drawn by the sessi
   showLive(map)
   map.image = square(8)
   lost.lose({ reason: 'unknown', message: 'device-lost' })
-  await new Promise((settle) => setImmediate(settle))
+  await turns(1)
   await lost.close()
   const again = await session(map)
   try {

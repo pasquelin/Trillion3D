@@ -30,6 +30,7 @@ import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.
 import type { PostFrame } from '../../post/finish/finish.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { atImage } from '../loop/imageCount.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a view left as it is and an empty chain make nothing and hand the input on', () => {
   const { device, textures } = fakeDevice()
@@ -178,7 +179,7 @@ test('an outline draws over the display only with objects, in the beauty view, o
   const outline = effect.outline()
   const rt = drawing(chain.add(outline))
   const node = new Object3D()
-  const world = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+  const world = { elements: Array.from(IDENTITY_MATRIX4) }
   const view = device.createTexture({ size: [8, 4], format: 'r32uint', usage: 0x14 }).createView()
   Object.assign(rt.gpu, { displayView: view })
   Object.assign(rt, { setup: joined(rt.setup, { pixelRatio: () => 1 }) })
