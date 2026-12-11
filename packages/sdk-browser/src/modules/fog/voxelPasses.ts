@@ -11,6 +11,7 @@ import { FOG_BINDING, type FogProgramName } from '../../lighting/fog/bindings.ts
 import type { LazyProgram } from './resources.ts'
 import type { VoxelBuffers } from './voxelGpu.ts'
 import type { FogAtlas } from './voxelGraph.ts'
+import type { ComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** What the voxelisation's passes are made over (a part of `FogPassContext`): the device, the
  *  layout and pipeline of each program, the groups, the voxelisation's buffers, how many objects
@@ -33,7 +34,7 @@ export interface VoxelPassContext {
     frame: { buffer: GPUBuffer }
     programs: Record<
       Exclude<FogProgramName, LazyProgram>,
-      { layout: GPUBindGroupLayout; pipeline: { get(): GPUComputePipeline | undefined } }
+      { layout: GPUBindGroupLayout; pipeline: ComputeStage }
     >
   }
   groups: { prepare: ProgramGroups; voxelize: ProgramGroups; voxelizeGraph: ProgramGroups }

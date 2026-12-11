@@ -13,7 +13,7 @@ import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { preparedComputeStage, type ComputeStage } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
@@ -83,7 +83,7 @@ function exportEntries(
 
 const dispatchExport = (
   compute: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
+  stage: ComputeStage,
   width: number,
   height: number,
 ) => {
@@ -144,7 +144,7 @@ export function createRasterExport(
   const exported = (
     steps: ComputeRun,
     descriptor: GPUComputePassDescriptor,
-    stage: { get(): GPUComputePipeline | undefined },
+    stage: ComputeStage,
     input: GpuRasterInput,
   ) => {
     const compute = steps.pass(descriptor)

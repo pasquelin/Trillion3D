@@ -4,6 +4,7 @@ import { clearView } from '../../../gpu/core/passTargets.ts'
 import { ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './adaptiveVolumeShadowParamsWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'
+import type { ComputeStage } from '../../../gpu/core/computeStages.ts'
 
 type Size = readonly [number, number]
 
@@ -58,7 +59,7 @@ const groupsOf = (resolution: Size, faces: number): [number, number, number] => 
 /** One compute pass of a stage over `groups`, on a bind group of `entries`. Nothing while the stage is not compiled. */
 function dispatch(
   c: Encoding,
-  stage: { layout: GPUBindGroupLayout; pipeline: { get(): GPUComputePipeline | undefined } },
+  stage: { layout: GPUBindGroupLayout; pipeline: ComputeStage },
   label: string,
   entries: GPUBindGroupEntry[],
   groups: [number, number, number],

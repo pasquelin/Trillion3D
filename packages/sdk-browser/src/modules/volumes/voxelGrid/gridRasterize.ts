@@ -1,6 +1,6 @@
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { wholeBuffer } from '../../../gpu/core/computeBindings.ts'
-import { dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { dispatchOn, type ComputeStage } from '../../../gpu/core/computeStages.ts'
 import { cellsOf, groupsOf, type Encoding } from './gridBuild.ts'
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
 import type { GridVolume } from './gridPlan.ts'
@@ -60,7 +60,7 @@ export function gridPools(c: {
 /** Runs `stage` over the groups an indirect buffer holds. */
 function runIndirect(
   pass: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
+  stage: ComputeStage,
   group: GPUBindGroup,
   args: GPUBuffer,
   offsets: number[],

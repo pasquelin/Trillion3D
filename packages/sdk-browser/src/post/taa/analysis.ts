@@ -38,6 +38,7 @@ import {
   programSwapped,
   type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
+import type { ComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The analysis's pipelines (`createAnalysisPipelines`). */
 type Pipelines = Awaited<ReturnType<typeof createAnalysisPipelines>>
@@ -192,7 +193,7 @@ function measureGroups(
 }
 
 /** The measures' pipelines, the flicker luma's and the thin coverage's. */
-type MeasurePipelines = Record<'luma' | 'coverage', { get(): GPUComputePipeline | undefined }>
+type MeasurePipelines = Record<'luma' | 'coverage', ComputeStage>
 
 /** Whether the measures' uniform already holds `scale`, the `render` size and the shading `range`. */
 function measureViewHeld(
