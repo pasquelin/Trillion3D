@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { fromZUp, quatToZUp, toZUp, zUpRotationLag, rotatorOfZUp } from './zUpRotator.fixture.ts'
-import { dotN } from '../../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 const near = (a: ArrayLike<number>, b: ArrayLike<number>, tolerance = 1e-12) =>
   Array.from(a).every((value, k) => Math.abs(value - b[k]) <= tolerance)

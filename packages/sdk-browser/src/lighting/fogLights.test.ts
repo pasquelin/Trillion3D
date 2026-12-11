@@ -8,7 +8,7 @@ import { near } from '../../../math/src/float/near.fixture.ts'
 import { cross, subtract, unit, type Vec3 } from '../../../math/src/vector/vectorTuple.ts'
 import { EYE, phase, pointOf, type V3 } from './fogVolumeRun.fixture.ts'
 import { CELL, EXTINCTION, G, lampOf, scatter, type Light } from './fogScatterRun.fixture.ts'
-import { dotN } from '../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../math/src/vector/vectorTuple.fixture.ts'
 
 test('a lamp scatters its colour over the squared distance, a cell’s size added to it; the sky its radiance', () => {
   const lamp = lampOf([1, 4, -6])

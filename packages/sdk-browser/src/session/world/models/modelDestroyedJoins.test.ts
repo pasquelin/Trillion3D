@@ -7,14 +7,12 @@ import { cells, joined, joinedTwice, joinSecond, joinWorld, openedOn } from './m
 import { loadedModel, meshLinks } from './models.fixture.ts'
 import { turns } from '../../../../../../tests/kit/turns.ts'
 
-/** A world `joined` holds, its second placement joining (`joinSecond`) then destroyed and gone from
- *  its members in that turn: its join still in flight. */
-async function destroyedJoining() {
-  const world = await joined()
+/** `world`'s second placement joining (`joinSecond`) then destroyed and gone from its members, all
+ *  in the caller's turn: its join still in flight, nothing of it resumed yet. */
+function destroySecond(world: Awaited<ReturnType<typeof joined>>) {
   const second = joinSecond(world)
   second.destroy()
   world.members.delete(second)
-  return world
 }
 
 /** No row of `world`'s second placement written, its rank the next placement's. */
@@ -25,7 +23,8 @@ function assertGivenBack({ models, first }: Awaited<ReturnType<typeof joined>>, 
 
 test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
   // Its record's join awaited first: it is destroyed before its rows are written.
-  const world = await destroyedJoining()
+  const world = await joined()
+  destroySecond(world)
   const { joins, session, members, first, said } = world
   await joins.flying
   assert.deepEqual(said, [], 'nothing refused: no world of it read')
@@ -37,7 +36,8 @@ test('a placement destroyed while it joins writes nothing, and is forgotten by t
 
 test('a join forgotten before it resumes places nothing of the model', async () => {
   // Destroyed and forgotten while its join awaits its record's.
-  const world = await destroyedJoining()
+  const world = await joined()
+  destroySecond(world)
   const { joins, session, members, first, calls } = world
   joins.reconcile(members, session)
   await joins.flying
