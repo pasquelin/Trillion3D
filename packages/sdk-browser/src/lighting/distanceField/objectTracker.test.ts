@@ -14,7 +14,8 @@ import type { AtlasState } from './atlasState.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
 import { imprintRootVisible, rootVisible } from './objectTable.ts'
 import { createObjectTracker } from './objectTracker.ts'
-import { atlas, field, IDENTITY, tracked, type Root } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { atlas, field, tracked, type Root } from './objectTracker.fixture.ts'
 
 const CASTS = F.castShadow | F.visible
 
@@ -43,7 +44,7 @@ test('a root that leaves the distance fields’ scene is neither shown nor casti
 test('a root left out of the distance fields’ scene keeps its imprints where the rays are traced in hardware', () => {
   const root = {
     mesh: 0,
-    world: { elements: new Float64Array(IDENTITY) },
+    world: { elements: Float64Array.from(IDENTITY_MATRIX4) },
     mark: NO_DISTANCE_FIELD_ROOT,
   }
   assert.deepEqual(
@@ -89,7 +90,7 @@ test('a root cut at run time is placed as the field built for it, once there is 
   const built = { ...field, mesh: -1 } as MeshField
   let given: MeshField | undefined
   const tracker = createObjectTracker(new Map(), atlas, () => given)
-  const root: Root = { runtime: true, world: { elements: new Float64Array(IDENTITY) } }
+  const root: Root = { runtime: true, world: { elements: Float64Array.from(IDENTITY_MATRIX4) } }
   const roots = [root]
   tracker.sync(roots, () => false, 0, 1e9)
   assert.equal(tracker.objects.length, 0, 'none while its field is built')
@@ -110,7 +111,12 @@ test('a compiled mesh keeps its compiled field whatever the run-time resolver sa
     atlas,
     () => ({ ...field, mesh: -1 }) as MeshField,
   )
-  tracker.sync([{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }], () => false, 0, 1e9)
+  tracker.sync(
+    [{ mesh: 0, world: { elements: Float64Array.from(IDENTITY_MATRIX4) } }],
+    () => false,
+    0,
+    1e9,
+  )
   assert.equal(tracker.sourceOf(0).field, field)
 })
 
@@ -137,7 +143,7 @@ test('a mesh of two tiles is placed as two objects, each with its own field, and
   ] as unknown as MeshField[]
   const { atlas, ids, held } = countingAtlas()
   const tracker = createObjectTracker(new Map([[0, tiles]]), atlas)
-  const roots: Root[] = [{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }]
+  const roots: Root[] = [{ mesh: 0, world: { elements: Float64Array.from(IDENTITY_MATRIX4) } }]
   tracker.sync(roots, () => false, 0, 1e9)
   assert.equal(tracker.objects.length, 2)
   assert.deepEqual(
@@ -164,7 +170,12 @@ test('a mesh of two tiles is placed as two objects, each with its own field, and
 test('a mesh of a record of no tile and one of tile 0 is placed as one object, the first', () => {
   const tileZero = { ...field, tile: 0 } as MeshField
   const tracker = createObjectTracker(new Map([[0, [field, tileZero]]]), atlas)
-  tracker.sync([{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }], () => false, 0, 1e9)
+  tracker.sync(
+    [{ mesh: 0, world: { elements: Float64Array.from(IDENTITY_MATRIX4) } }],
+    () => false,
+    0,
+    1e9,
+  )
   assert.equal(tracker.objects.length, 1, 'a record of no tile and one of tile 0: one placement')
   assert.equal(tracker.objects[0].field, field, 'the first of them')
 })
