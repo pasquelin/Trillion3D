@@ -22,6 +22,13 @@ import {
   programsAsked,
 } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import {
+  shadowsLanded,
+  shadowsOn,
+  shadowsWanted,
+} from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import { castsIntoMaps } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowCasters.ts'
+import { castingLights } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 
 type World = ReturnType<typeof createWorld>
 
@@ -207,6 +214,30 @@ function programsAtRest(
   }
 }
 
+/** Why a world holds a paged shadow set or none, each gate the frame's plan passes in its order
+ *  (`planPagedShadowFrame`): the module's word and the quality (`shadowsWanted`), the maps' programs
+ *  landed (`shadowsLanded`), the gate they make (`shadowsOn`), the page group the preparation
+ *  decided, the shadowed lights the store counts, a root that casts (`castsIntoMaps`), the lights
+ *  the plan takes (`castingLights`); then the reason its lights read none, the set, its refusal. */
+function shadowSetOf(rt: WebgpuPagesRuntime) {
+  const { lights } = rt
+  return {
+    wanted: shadowsWanted(rt),
+    landed: shadowsLanded(lights),
+    on: shadowsOn(rt),
+    pageGroup: !!lights.pageLayout,
+    suns: lights.store.shadowedSuns,
+    locals: lights.store.shadowedLocals,
+    unlit: lights.store.unlit,
+    roots: rt.layout.selectionRoots.length,
+    casts: castsIntoMaps(rt),
+    casting: castingLights(rt),
+    reason: lights.shadowReason,
+    made: !!lights.pagedShadow,
+    refusal: lights.pagedShadowRefusal ?? null,
+  }
+}
+
 /**
  * What the world opened last rests on at its held image, `held` that image's metrics: the image's numbers, the noise's clock (the final
  * image `anchor`, the last change `changedAt`, so `anchor - changedAt - 1` images drawn at the noise's phases 1, 2, … before it), the
@@ -235,11 +266,7 @@ export function restOf(
     ...histories(rt),
     shadows: shadowPages(held),
     // Why a world may hold no paged shadow set: the reason its lights read none, its set, its refusal.
-    shadowSet: {
-      reason: rt.lights.shadowReason,
-      made: !!rt.lights.pagedShadow,
-      refusal: rt.lights.pagedShadowRefusal ?? null,
-    },
+    shadowSet: shadowSetOf(rt),
     programs: programsAtRest(held, why, asked, handed),
     why: {
       dropped: why.dropped(),
