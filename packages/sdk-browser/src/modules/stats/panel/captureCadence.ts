@@ -42,8 +42,9 @@ export const clockAt = (metrics: FrameMetrics) => metrics.imageAtMs ?? performan
 /** The capture's choice of images on the world's clock (`imageAtMs`, `Cadence`): one every
  *  `everyMs` from the first — on that grid while on time, never two within half a step after a
  *  stall —, while less than `forMs` past the first; cut, said in `cut` (its time the last one
- *  kept's), at `most` kept. An image withheld from the screen (`frameVerdict`, a load blocks) is kept where the grid is due, at most
- *  one a step on a grid of its own: the grid is left as it was, so the first image shown after a
+ *  kept's), at `most` kept, none while `busy`. An image withheld from the screen (`frameVerdict`,
+ *  a load blocks) is kept where the grid is due, at most one a step on a grid of its own, `busy`
+ *  or not (it makes no picture): the grid is left as it was, so the first image shown after a
  *  load is taken at once. */
 export function cadence({ everyMs, forMs, most, busy }: Cadence) {
   let first: number | null = null,
@@ -55,7 +56,8 @@ export function cadence({ everyMs, forMs, most, busy }: Cadence) {
       withheld = metrics.frameVerdict === 'withheld'
     first ??= at
     if (forMs && at - first >= forMs) return 'stop'
-    if (at < next || (withheld && at < nextWithheld) || busy?.()) return 'skip'
+    // A withheld image makes no picture: what keeps the pictures busy does not hold its record.
+    if (at < next || (withheld ? at < nextWithheld : busy?.())) return 'skip'
     if (kept >= most) {
       pick.cut = { kept, sinceMs: last - first, by: 'most' }
       return 'stop'

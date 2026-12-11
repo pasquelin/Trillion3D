@@ -1,5 +1,6 @@
 // The capture's choice of images on the world's clock: on its grid while on time, never two at
-// once after a stall, cut short at its most or once there is no room for the next, and said so.
+// once after a stall, cut short at its most or once there is no room for the next, and said so;
+// a withheld image's record taken while busy, as it makes no picture.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
@@ -55,4 +56,7 @@ test('a cadence is cut at its most, said so, and takes none while busy', () => {
   busy = true
   assert.equal(waiting({ imageAtMs: 16 } as FrameMetrics, 1), 'skip')
   assert.equal(waiting.cut, null)
+  // A withheld image makes no picture: kept as its record whatever keeps the pictures busy.
+  const withheld = { imageAtMs: 100, frameVerdict: 'withheld' } as FrameMetrics
+  assert.equal(waiting(withheld, 1), 'take', 'a withheld record taken while busy')
 })
