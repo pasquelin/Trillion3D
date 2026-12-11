@@ -6,6 +6,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { releaseClipped } from '../render/clippedRelease.ts'
 import { forgetGraphClassWearer } from '../../materials/graph/surfaceClasses.ts'
+import { disposeDisplacedResolve } from '../../visibility/tessellation/prismFrame.ts'
 
 /** The previous image's occluders no longer describe this one. */
 export function invalidateOccluderHistory(run: WebgpuRunState) {
@@ -114,6 +115,7 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   vis.visUniform?.destroy()
   vis.zeroRows?.destroy()
   vis.graphFrame.dispose()
+  disposeDisplacedResolve(vis)
   vis.textures?.destroy()
   vis.textures = undefined
   vis.vertexPool = undefined
