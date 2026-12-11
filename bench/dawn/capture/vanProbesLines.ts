@@ -3,11 +3,10 @@
 // gives it, its light at each stage, and what its marches meet — the uniform probes of the window,
 // and the adaptive ones its tiles list —; then the face pixel's integration and history. Pure: what
 // it prints is held by its test.
-import { length2 } from '../../../packages/math/src/vector/vector.ts'
+import { dotVector3 as dot, length2 } from '../../../packages/math/src/vector/vector.ts'
 import {
   DIRECTION_NAMES,
   f32,
-  luminance,
   NEAR_CM,
   NONE,
   type Face,
@@ -15,12 +14,11 @@ import {
   type ProbeBlock,
   type ProbeWindow,
 } from './vanProbesReport.ts'
+import { luminanceOf } from '../../../packages/math/src/color/luminance.fixture.ts'
 
 export const PREFIX = '[bench] van-pose   (s)'
 export const fixed = (v: readonly number[], digits: number) =>
   `(${v.map((x) => x.toFixed(digits)).join(', ')})`
-export const dot = (a: readonly number[], b: readonly number[]) =>
-  a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 /** A row of cells, each right-aligned in its width. */
 const row = (widths: readonly number[], cells: readonly string[]) =>
   `${PREFIX} ${cells.map((c, k) => c.padStart(widths[k])).join(' ')}`
@@ -64,11 +62,11 @@ export function probeRow(face: Face, b: Block, label: string, scale: number) {
     b.depth.toFixed(2),
     b.speed.toFixed(3),
     b.moving.toFixed(2),
-    luminance(b.rays.light).toFixed(3),
+    luminanceOf(b.rays.light).toFixed(3),
     b.rays.black.toFixed(2),
     b.rays.moving.toFixed(2),
     b.rays.end.toFixed(1),
-    luminance(b.gather.light).toFixed(3),
+    luminanceOf(b.gather.light).toFixed(3),
     planeWeight(face, b, scale).toFixed(3),
     `${counts.join('/')} [${instances.join(' ')}]`,
   ])
@@ -123,7 +121,7 @@ export function probeLines(
   const centre = texels.integrated[4]
   const state = centre.noise < 0 ? ' (estimated)' : centre.read ? '' : ' (read nothing)'
   const lums = (rows: readonly (readonly number[])[]) =>
-    rows.map((c) => luminance(c).toFixed(3)).join(' ')
+    rows.map((c) => luminanceOf(c).toFixed(3)).join(' ')
   const history = texels.history[4].irradiance
   lines.push(
     `${PREFIX} face pixel integrated: light ${fixed(centre.light, 3)}, moving` +

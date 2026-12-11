@@ -46,9 +46,8 @@ import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
 import {
-  fullscreenDescriptor,
   pipelineLayoutOf,
-  preparedPipeline,
+  preparedFullscreen,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
@@ -584,16 +583,13 @@ export function composeOf(
     landedInto(
       rt,
       scene,
-      preparedPipeline(
+      preparedFullscreen(
         device,
-        fullscreenDescriptor(
-          device,
-          module,
-          layouts[layout],
-          fragment,
-          [target],
-          `Trillion3D density volume ${label}`,
-        ),
+        `Trillion3D density volume ${label}`,
+        module,
+        layouts[layout],
+        fragment,
+        [target],
       ),
       (pipeline) => (compose[slot] = pipeline),
     )

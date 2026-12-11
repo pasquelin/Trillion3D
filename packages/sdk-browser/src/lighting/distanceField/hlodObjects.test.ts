@@ -8,6 +8,7 @@ import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, isWorldRoot, movingOf, type HlodDraws } from './hlodObjects.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const box = { min: [-1, -1, -1], max: [1, 1, 1], mostlyTwoSided: false }
 // A compiled mesh's field and the fields of two HLOD cells; cell 0 shares its number with mesh 0.
@@ -16,10 +17,9 @@ const cellField = { ...box, mesh: 0, hlodCell: true } as unknown as MeshField
 const farCell = { ...box, mesh: 3, hlodCell: true } as unknown as MeshField
 const fields = [meshField, cellField, farCell]
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 type Root = { -readonly [K in keyof TrackedRoot]: TrackedRoot[K] }
 const at = (x: number) => ({
-  elements: Float64Array.from(IDENTITY.map((v, k) => (k === 12 ? x : v))),
+  elements: Float64Array.from(IDENTITY_MATRIX4, (v, k) => (k === 12 ? x : v)),
 })
 const rootAt = (x: number, extra: Partial<Root> = {}): Root => ({ world: at(x), ...extra })
 // The host's root of the world DAG carries no mark of its own: the packing adds the world's bit.

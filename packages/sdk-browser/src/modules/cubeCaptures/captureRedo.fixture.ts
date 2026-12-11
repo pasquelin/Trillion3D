@@ -1,6 +1,8 @@
-// The cube captures' redo's tests' shared pieces (`captureRedo.test.ts`, `captureRedoTurns.test.ts`):
-// two captures made on a gated device, the cameras each run asks, the times the cube the lighting
-// reads was written, and an image drawn under a given look.
+// The cube captures' tests' shared pieces (`captureRedo.test.ts`, `captureRedoTurns.test.ts`,
+// `captureMade.test.ts`, `captureCopyGroups.test.ts`, `capturePrograms.test.ts`,
+// `captureRedoSame.test.ts`): a run of one hall, captures landed on a gated device, two made, the
+// cameras each run asks, the times the cube the lighting reads was written, and an image drawn
+// under a given look.
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
@@ -8,7 +10,7 @@ import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/c
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
 import { faceViewCamera } from '../sky/skyLight/engine.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { landCompiled } from '../../lighting/deferred/swapIn.fixture.ts'
 import { createCubeCaptures, type CaptureRun } from './capture.ts'
 import { touch, untouched } from './reach.ts'
 
@@ -21,6 +23,12 @@ export const porch = resolveCubeCapture({
   matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1],
 })
 export const run: CaptureRun = { revision: 1, captures: [hall, porch], settings }
+/** A run of one hall, of the default reach. */
+export const oneHall: CaptureRun = {
+  revision: 1,
+  captures: [resolveCubeCapture({ id: 'hall' })],
+  settings,
+}
 
 /** A change in a box of a metre around `x` on the x axis. */
 export function changedAt(x: number) {
@@ -29,9 +37,9 @@ export function changedAt(x: number) {
   return t
 }
 
-/** Captures on a gated device, their programs landed, both made whole; what they tell, the cameras
- *  each run asks, and how many times the cube the lighting reads was written. */
-export async function madeCaptures() {
+/** Captures on a gated device, their programs landed; what they tell written down in order, and
+ *  their failures. */
+export async function landedCaptures() {
   const gpu = gatedDevice()
   const told: string[] = []
   const failures: unknown[] = []
@@ -41,7 +49,14 @@ export async function madeCaptures() {
     captured: () => void told.push('captured'),
     due: () => void told.push('due'),
   })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(gpu.device); tries++) await gpu.land()
+  await landCompiled(gpu.land, gpu.device)
+  return { gpu, captures, told, failures }
+}
+
+/** Captures on a gated device, their programs landed, both made whole; what they tell, the cameras
+ *  each run asks, and how many times the cube the lighting reads was written. */
+export async function madeCaptures() {
+  const { gpu, captures, told, failures } = await landedCaptures()
   const asked: Array<ReturnType<typeof faceViewCamera>[]> = []
   /** What the host refuses the next face with, none where it draws it. */
   const refuse = { next: undefined as string | undefined }

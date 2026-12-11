@@ -9,7 +9,7 @@ import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hostScene, scansAlike } from './hostWrite.fixture.ts'
 import { setWebgpuTransforms } from './transform.ts'
 import { noteNodeWrite } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
-import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { IDENTITY_MATRIX4, copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** Each of `meshes` frozen on storage of its own, its first image read; the storages. */
 function frozenOnOwn(meshes: readonly Object3D[], image: () => void) {
@@ -67,7 +67,7 @@ test('two thousand one hundred twins moved an image scan the nodes moved alone, 
   scansAlike(
     4,
     ({ meshes, image }) => {
-      const pose = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+      const pose = Float64Array.from(IDENTITY_MATRIX4)
       // The twins frozen once, as their first move freezes them; then four moves are counted.
       for (let k = 0; k < 2100; k++) meshes[k].matrixAutoUpdate = false
       image()

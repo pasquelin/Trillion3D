@@ -8,8 +8,12 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
+import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
+import {
+  askedAgain,
+  landUntil,
+  swappedAfterFirstImage,
+} from '../../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import type { SettledImage } from './frameRun.ts'
@@ -37,14 +41,9 @@ test("the path tracer's denoiser compiling holds no frame: the samples shown und
   assert.equal(plan.denoiser, undefined, 'compiling: the sample planned undenoised')
   assert.equal(plan.planned.pathTracingDenoiseKind, false)
   await swappedAfterFirstImage(device, told, async () => {
-    planOf(device, gate, image)
-    assert.equal(
-      pipelinesCompiling(device),
-      false,
-      'asked again by the next image: still no frame held',
-    )
+    askedAgain(device, planOf(device, gate, image).denoiser, undefined)
     const { all } = denoisePipelinesOf(device)
-    for (let tries = 0; tries < 5 && !all.every((stage) => stage.ready); tries++) await land()
+    await landUntil(land, () => all.every((stage) => stage.ready))
     await land()
     assert.ok(
       all.every((stage) => stage.ready),

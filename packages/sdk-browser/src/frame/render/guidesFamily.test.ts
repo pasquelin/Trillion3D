@@ -32,7 +32,13 @@ test('a world whose guides are all hidden makes its pass as their code lands, ne
   await families.guides.settled()
   assert.equal(families.guides.arrived, false, 'a pick of none shown asks nothing')
   const { device } = fakeDevice()
-  const rt = { gpu: { device }, run: {}, context: { guides } } as unknown as WebgpuPagesRuntime
+  const signal = new AbortController().signal
+  const rt = {
+    gpu: { device },
+    run: {},
+    signal,
+    context: { guides },
+  } as unknown as WebgpuPagesRuntime
   askGuidePass(rt, device)
   assert.equal(rt.gpu.guides, undefined, 'its code on its way')
   await families.guides.settled()

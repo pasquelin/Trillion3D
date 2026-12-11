@@ -41,7 +41,7 @@ const REACH = 8
 
 /** Whether the rejection view `pixels` shows a pixel not kept within `REACH` of `(x, y)`. */
 const nearRejected = (pixels: number[], x: number, y: number, width: number, height: number) =>
-  anyWithin(x, y, width, height, REACH, (near) => keptAt(pixels, near) < KEPT)
+  anyWithin(y * width + x, width, height, REACH, (near) => keptAt(pixels, near) < KEPT)
 
 test('the analysis on its grid: the step 1 to the bit, the history kept under a pan, a held view idle', async () => {
   const result = (await soundPageProof(

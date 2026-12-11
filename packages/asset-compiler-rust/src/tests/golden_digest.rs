@@ -81,6 +81,18 @@ pub(super) fn assert_container_golden(
     );
 }
 
+/// Rewrites the expected of the container golden under `relative`: what `digest` fixes of the
+/// compile from the container `inside` of it.
+pub(super) fn write_container_expected(
+    relative: &str,
+    inside: &str,
+    digest: fn(&Path, &GoldenRun) -> Value,
+) {
+    let dir = golden_dir(relative);
+    let packed = compile_golden_source(&dir.join(inside), inside);
+    write_expected(&dir, digest(&dir, &packed), "", "");
+}
+
 /// `scene_digest` of a driver that writes its own intermediate scene, plus the tables it wrote
 /// and what the compiler kept of them; `files` gives the per-file record as the family fixes it.
 /// Returns the digest and the driver's manifest.

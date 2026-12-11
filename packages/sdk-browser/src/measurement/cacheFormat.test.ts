@@ -5,7 +5,7 @@ import {
   CLUSTERED_BLEND_FORMAT_VERSION,
   FORMAT_VERSION,
 } from '../../../sdk-core/src/contracts/base.ts'
-import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { coded } from '../../../sdk-core/src/contracts/cache.fixture.ts'
 import { manifest } from '../../../../tests/fixtures/manifest/manifestBinary.ts'
 import { pagedManifest } from '../../../../tests/fixtures/manifest/pagedManifest.ts'
 import { pageLocation } from '../../../../tests/kit/pageLocation.ts'
@@ -30,7 +30,7 @@ function assertOpenRejects(code: string) {
       manifestUrl: 'http://localhost/manifest.json',
       scope: 'full',
     }),
-    (error: unknown) => error instanceof EngineError && error.code === code,
+    coded(code),
   )
 }
 

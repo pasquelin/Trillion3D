@@ -7,8 +7,6 @@
 // session's `virtualTexturesSession.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VIRTUAL_TEXTURES_MODULE } from '../../../../sdk-core/src/modules/virtualTextures/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsFeedback } from '../../frame/prepare/feedbackVariant.ts'
 import { followVirtualTextures } from './follow/engine.ts'
@@ -19,7 +17,6 @@ import {
   wordFollowed,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A runtime under the world's word `gate` whose scene wears one colour texture, its seat letting go
  *  of what it asked (`held`) and its programs writing the feedback or not (`writes`). */
@@ -34,15 +31,6 @@ const runtime = (gate: { drawn: boolean } | undefined, held = false, writes = fa
       textures: { rest: () => held },
     },
   }) as unknown as WebgpuPagesRuntime
-
-test('the virtual textures module is on by default, with no part; the texture filtering is no module’s', () => {
-  assert.deepEqual(declared(VIRTUAL_TEXTURES_MODULE), ['virtualTextures', true, [], []])
-  assert.equal(
-    MODULE_SETTING_FAMILIES.textureFiltering,
-    undefined,
-    'the headers every textured program reads by',
-  )
-})
 
 test("the virtual textures' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'virtualTextures'))

@@ -16,6 +16,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { MeshProbesCase, MeshProbesReading } from './meshProbesPage.ts'
 
@@ -28,8 +29,7 @@ const WORLDS: MeshProbesCase[] = [
   { fields: false, trace: true, turn: true, invalidate: true },
 ]
 /** The luminance, in the levels of the capture, of the pixel at byte `i`. */
-const luminance = (p: readonly number[], i: number) =>
-  0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]
+const luminanceAt = (p: readonly number[], i: number) => luminance(p[i], p[i + 1], p[i + 2])
 
 /** Two images differ at a pixel by more than `STEP` levels in some channel: two renderings round to the nearest level each, so a difference of one or two levels is one rounding or two. */
 const STEP = 2
@@ -41,7 +41,7 @@ function compare(a: readonly number[], b: readonly number[]) {
   for (let i = 0; i < a.length; i += 4) {
     if (![0, 1, 2].some((c) => Math.abs(a[i + c] - b[i + c]) > STEP)) continue
     differing++
-    change += luminance(b, i) - luminance(a, i)
+    change += luminanceAt(b, i) - luminanceAt(a, i)
   }
   return { differing, change: differing ? change / differing : 0 }
 }
@@ -85,7 +85,7 @@ test('the view probes trace the meshes’ distance fields: the first compaction 
   // No hole.
   let holes = 0
   for (let i = 0; i < plain.pixels.length; i += 4)
-    if (luminance(plain.pixels, i) >= LIT && luminance(traced.pixels, i) < HOLE) holes++
+    if (luminanceAt(plain.pixels, i) >= LIT && luminanceAt(traced.pixels, i) < HOLE) holes++
   assert.equal(holes, 0, `${holes} pixels that world 1 lights are dark in world 0`)
 
   // The light changes where the block is near, and not toward more light. The witness is how much two identical worlds differ; a change must exceed it by `TILE` pixels, a

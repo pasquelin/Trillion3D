@@ -8,7 +8,8 @@ import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { settleRoot } from '../../placement/hidden.ts'
 import { markCasting, NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/castingMark.ts'
 import { createShadowMobility } from '../shadows/casters/mobility.ts'
-import { atlas, elementsOf, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { atlas, elementsOf, field, rootAt, type Root } from './objectTracker.fixture.ts'
 import { createObjectTracker } from './objectTracker.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
@@ -39,7 +40,7 @@ function writeOne(
   if (kind === 0) elements[12] += 0.25
   else if (kind === 1) elements[13] += 900
   else if (kind === 2) elements.fill(0, 0, 3)
-  else if (kind === 3) elements.set(IDENTITY.slice(0, 3))
+  else if (kind === 3) elements.set(IDENTITY_MATRIX4.subarray(0, 3))
   if (kind <= 3) worldMoved(root, rank)
   else if (kind === 4) mobility.move(rank, elements, true)
   else if (kind === 5) mobility.park(rank)

@@ -11,6 +11,7 @@ import { createTouchedRows, placedMesh, type RowLink } from './rows.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { holdPrimitiveGroup, SHADOWLESS_ROOT } from '../../visibility/shader/castingMark.ts'
 import { CASTING_CASES, castingTitleSuffix } from '../../visibility/shader/castingCases.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** Two boxes: the host meshes of the cells' two primitives. */
 const twoBoxes = () => [0, 1].map(() => object.mesh(geometry.box(1, 1, 1)))
@@ -71,7 +72,7 @@ test('the frame that opens the parents’ slots rewrites the rows of a host mesh
 test('the rows under a core parent follow its world on the GPU: the first rows are written and linked whole, each frame sends each parent its world alone, never a row', async () => {
   const { cells, bytes, core } = world(0, null)
   cells.pose(() => frame)
-  const frame = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const frame = Float64Array.from(IDENTITY_MATRIX4)
   await opened(cells, bytes, false, between)
   const calls: { parent: object; links: number; whole: boolean; world: number[] }[] = []
   const { port, updates } = io(bytes)
@@ -120,7 +121,7 @@ test('the rows under a core parent follow its world on the GPU: the first rows a
 
 test('a placement that poses a core parent of its own moves the rows under it, the graph left', async () => {
   const { cells, bytes, core } = world(0, null)
-  const frame = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const frame = Float64Array.from(IDENTITY_MATRIX4)
   const posed: { core?: Float64Array } = {}
   // The model's placement poses the core node (`placementPose.ts`): its world in the scene's frame.
   cells.pose(
@@ -165,7 +166,7 @@ test('a row drawn from a placement’s own object of a streamed mesh is hidden a
 })
 
 test('a core parent the composition refuses a slot while its kernels compile has its rows written at its world times their local, each frame, until a frame makes its slot', () => {
-  const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const outer = Float64Array.from(IDENTITY_MATRIX4)
   let compiled = false
   const slots: object[] = []
   // The session's composition, which takes a parent's first links once its kernels landed.
@@ -241,7 +242,7 @@ test('a refused core parent whose rows all left, then given a cell, has that cel
 
 test('a frame move reaches every slot even when a row is linked before the next follow', () => {
   const host = object.mesh(geometry.box(1, 1, 1))
-  const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const outer = Float64Array.from(IDENTITY_MATRIX4)
   const sent = new Map<object, number[]>()
   const frame: CellFrame = {
     world: () => outer,
@@ -252,7 +253,7 @@ test('a frame move reaches every slot even when a row is linked before the next 
     mesh: placedMesh([{}], [host]),
     row: 0,
     parent,
-    local: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    local: Float64Array.from(IDENTITY_MATRIX4),
   })
   const held = [[placement(a)], [placement(b)]]
   const writes = createPlacementWrites(createTouchedRows(), frame, () => held)

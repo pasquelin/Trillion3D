@@ -15,6 +15,7 @@ import { NO_TALLY } from './gpu/stateWgsl.ts'
 import { particleSetOf } from './particleSet.fixture.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY } from './gpu/drawScope.fixture.ts'
 
 /** Two pools stepping on the fake device, the first counted, their pipelines landed. */
 async function counting() {
@@ -149,7 +150,7 @@ test('WebGPU: an effect made past its culling distance is culled before its firs
   const near = new ParticleEmitter({ capacity: 8, rate: 60 }).pool,
     far = new ParticleEmitter({ capacity: 8, rate: 60, cull: { distance: 10 } }).pool
   const seen = {
-    viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    viewProj: IDENTITY,
     eye: [0, 0, 50],
     time: 0,
     gate: NO_GATE,

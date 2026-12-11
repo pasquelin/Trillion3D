@@ -35,6 +35,7 @@ import { NO_GATE } from '../../../packages/sdk-browser/src/lighting/deferred/gat
 import { readTexture, readWords } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 const IMAGES = 40
 /** The image's side, its view a reversed-depth perspective from (0, 0, 5) down −z, 28° wide — a
@@ -122,8 +123,7 @@ async function together() {
   const gpu = await openGpuDevice()
   if (!gpu) throw new Error('no WebGPU adapter')
   const all = await stepped(gpu.device, BATCHED)
-  const alone = []
-  for (const spec of BATCHED) alone.push(await stepped(gpu.device, [spec]))
+  const alone = await inTurn(BATCHED, (spec) => stepped(gpu.device, [spec]))
   const adapter = (await gpu.fermer()).court
   return { adapter, all, alone, errors: gpu.errors }
 }

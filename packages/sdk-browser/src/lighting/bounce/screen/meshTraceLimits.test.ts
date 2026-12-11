@@ -37,6 +37,7 @@ import {
 } from '../../../modules/bounce/kit.fixture.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { layoutEntriesOf } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const LIMITS = {
   limits: { maxStorageBuffersPerShaderStage: REFLECTION_MESH_TRACE_STORAGE_BUFFERS },
@@ -176,7 +177,7 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
       {} as never,
     )
     assert.equal(stage, undefined)
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   meshStageOf(
     rt,

@@ -10,16 +10,16 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { fakeWorkers, loaded } from '../worker.fixture.ts'
 import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A world's physics on fake workers, on, its session loaded: what its workers were sent; `ready`
  *  says the last worker is, `answer` has it answer its last query. */
 async function physicsOn() {
   const sent: { type: string; id?: number }[] = []
-  const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
+  const { workers, ready, restore } = fakeWorkers((message) => sent.push(message as never))
   const runtime = { invalidate() {}, explorer: null }
   const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), true)
   await loaded()
-  const ready = () => workers.at(-1)!.onmessage({ data: { type: 'ready' } })
   const answer = (hits: Uint32Array) => {
     const { type, id } = sent.at(-1)!
     workers.at(-1)!.onmessage({ data: { type, id, hits } })
@@ -65,9 +65,9 @@ test('a query waiting for its worker when the session opens again is asked of th
     const old = physics.session()!
     const waiting = old.cast(new Uint32Array(CAST_WORDS))
     physics.handle.budget.bodies = 8
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     ready()
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     const hits = new Uint32Array(CAST_WORDS)
     answer(hits)
     assert.equal(await waiting, hits, 'answered by the session opened again')
@@ -110,7 +110,7 @@ test('a query asked of a running session when it opens again, its worker failing
     workers[0].onmessage({ data: fatal })
     assert.equal(workers[0].ended, true, 'failed: ended')
     ready()
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     const hits = new Uint32Array(CAST_WORDS)
     answer(hits)
     assert.equal(await ray, hits, 'answered by the session opened again, never refused')

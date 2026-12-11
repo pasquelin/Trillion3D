@@ -7,6 +7,7 @@
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { dotScalar3 } from '../../../../math/src/vector/vector.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import {
   DEFAULT_PENETRATION_SLOP,
@@ -42,6 +43,7 @@ import { capsulePart } from './ragdollModel.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
 import { commandsOf, type Written } from './ragdollWords.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 export type World = Awaited<ReturnType<typeof ragdollWorld>>
 /** Seconds of a frame. */
@@ -197,7 +199,7 @@ export function until(world: World, done: () => boolean, most: number) {
 export async function waitUntil(world: World, done: () => boolean, most: number) {
   for (let f = 0; f < most / STEP && !done(); f++) {
     world.run(1)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   return done()
 }
@@ -261,7 +263,7 @@ export function landingSink(ragdoll: Ragdoll, k: number, slop = DEFAULT_PENETRAT
   return Math.max(slop, castFrom * radius - ahead)
 }
 
-export const dot = (a: XYZLike, b: XYZLike) => a.x * b.x + a.y * b.y + a.z * b.z
+export const dot = (a: XYZLike, b: XYZLike) => dotScalar3(a.x, a.y, a.z, b.x, b.y, b.z)
 export const minus = (a: XYZLike, b: XYZLike) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z)
 export const cross = (a: XYZLike, b: XYZLike) =>
   new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)

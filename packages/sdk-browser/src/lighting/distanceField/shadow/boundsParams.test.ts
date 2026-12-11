@@ -4,8 +4,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxBounds } from './bounds.ts'
 import { DFSH_CUBE, DFSH_FLAG, DFSH_PARAMS, DFSH_STEPS, shadowTileSide } from './layout.ts'
-import { SETTINGS, dot, placed } from './boundsParams.fixture.ts'
+import { SETTINGS, placed } from './boundsParams.fixture.ts'
 import { nearRelative as near } from '../../../../../math/src/float/near.fixture.ts'
+import { dotVector3 as dot } from '../../../../../math/src/vector/vector.ts'
 
 test('the cube a mesh is drawn as has outward faces, each corner on three', () => {
   assert.equal(DFSH_CUBE.length, 36)

@@ -18,6 +18,7 @@ import type { World } from '../session/world/world.ts'
 import { another } from './anotherSetting.fixture.ts'
 import { fields, type Fields } from './fieldsFamily.ts'
 import { headless, type Headless } from './headlessFamily.ts'
+import { warningsAbout } from '../../../../tests/kit/assert/warnings.ts'
 
 let byName: Fields, createWorld: Headless['createWorld']
 before(async () => {
@@ -64,7 +65,7 @@ test('the table renames settings the families hold', () => {
 })
 
 test('an old name and its new one both given: the new one holds, the old one said', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
+  const said = warningsAbout(t)
   const [family, old, name] = ROWS[0]!
   const fresh = createWorld()
   const rule = ruleOf(family, name)
@@ -72,10 +73,9 @@ test('an old name and its new one both given: the new one holds, the old one sai
   const second = another(rule, first)
   const world = createWorld(null, { [old]: first, [name]: second })
   assert.deepEqual(byName.settings.get(world, family, name), second, `${name} holds`)
-  assert.deepEqual(
-    warned.mock.calls.map(({ arguments: [text] }) => String(text)),
-    [`[trillion3d] "${old}" is now "${name}", given too: "${name}" holds and "${old}" is left out`],
-  )
+  assert.deepEqual(said(), [
+    `[trillion3d] "${old}" is now "${name}", given too: "${name}" holds and "${old}" is left out`,
+  ])
   for (const made of [fresh, world]) made.dispose()
 })
 

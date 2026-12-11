@@ -11,6 +11,7 @@ import {
 } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { skyLightOcclusionWgsl } from './occlusionWgsl.ts'
 import { NO_SKY_LIGHT_OCCLUSION, SKY_LIGHT_READ_WORDS, writeSkyLightRead } from './read.ts'
+import { dotVector3 as dot } from '../../../../../math/src/vector/vector.ts'
 
 const BINDINGS = { group: 0, cube: 1, sampler: 2, harmonics: 3, params: 4 }
 type Vec3 = [number, number, number]
@@ -18,7 +19,6 @@ type Visibility = { scale: number; add: Vec3; normal: Vec3 }
 type Specular = { specular: number; add: Vec3 }
 
 const length = (v: Vec3) => Math.hypot(...v)
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const saturate = (x: number) => Math.min(Math.max(x, 0), 1)
 const smoothstep = (x: number) => x * x * (3 - 2 * x)

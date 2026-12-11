@@ -10,6 +10,7 @@ import {
   type SizedTextureSpec,
 } from '../../gpu/core/sizedTexture.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import {
   inputDepsInto,
@@ -26,26 +27,18 @@ import {
   PLANAR_COMPOSITE_LAYOUT,
   PLANAR_PREFILTER_LAYOUT,
 } from './wgsl.ts'
+import { clearedAttachment, loadedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** The passes of a planar reflection, each drawing into one view, kept and their views rewritten by each image: written
  *  out whole, as the passes' label scan reads a descriptor (`passSites.fixture.ts`). */
 const planarPasses = () => ({
   prefilterPass: {
     label: 'Trillion3D planar reflection prefilter',
-    colorAttachments: [
-      {
-        view: undefined as unknown as GPUTextureView,
-        loadOp: 'clear',
-        storeOp: 'store',
-        clearValue: [0, 0, 0, 0],
-      },
-    ] as [GPURenderPassColorAttachment],
+    colorAttachments: [clearedAttachment()] as [GPURenderPassColorAttachment],
   },
   compositePass: {
     label: 'Trillion3D planar reflection composite',
-    colorAttachments: [
-      { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
-    ] as [GPURenderPassColorAttachment],
+    colorAttachments: [loadedAttachment()] as [GPURenderPassColorAttachment],
   },
 })
 
@@ -121,7 +114,7 @@ const planarImageSpec = () =>
   (imageSpec ??= {
     label: 'Trillion3D planar reflection image',
     format: HDR_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
 
 /** The reflection image of `gpu` at `size` pixels, made again where it is not that size (`sizedTexture`); a new image holds nothing

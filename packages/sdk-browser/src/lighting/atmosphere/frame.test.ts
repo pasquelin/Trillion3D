@@ -8,8 +8,9 @@ import { coefficientsOf } from '../../../../sdk-core/src/scene/core/atmosphereOp
 import { AIR_RAY_WGSL } from './airRayWgsl.ts'
 import { FRAME_FLOATS, writeAirFrame } from './frame.ts'
 import { FRAME_LAYOUT } from './frameLayout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = Float32Array.from(IDENTITY_MATRIX4)
 const AIR = validateSceneAtmosphere(true)
 
 /** The frame written for an eye `y` metres over the planet's ground at the origin: its place read

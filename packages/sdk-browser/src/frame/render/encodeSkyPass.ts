@@ -10,6 +10,7 @@ import { setSkyDrawn } from './skyRoots.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { frameRecord } from '../frameRecord.ts'
+import { loadedAttachment } from '../../gpu/core/passTargets.ts'
 
 /**
  * THE SKY PASS: the sky module's backdrop where no surface is (`backdropDrawOf`, the sky's code's: none while it is absent), then the surfaces whose material is a sky material
@@ -24,11 +25,7 @@ import { frameRecord } from '../frameRecord.ts'
  * drew this image (`skyDrawn`): the atmosphere leaves the pixels of the dome alone only when it did (`encodeSkyAndClouds`), the sky pass and
  * the atmosphere of one image taking the same relevance; a backdrop drawn is the sky of every pixel no surface covers.
  */
-const colour: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-})
+const colour = frameRecord(loadedAttachment())
 const drawPass = skyPass(SKY_SURFACES_PASS, colour, blendDepth)
 
 export function encodeSkyPass(

@@ -10,6 +10,7 @@ import { SAMPLE_TRANSFORMED } from './sampling.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { cross, unit, type Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 type V2 = [number, number]
 type Frame = { T: Vec3; B: Vec3 }
@@ -36,7 +37,6 @@ const { dataMapFrame, bendNormal } = shaderRun<{
   dataUvTransform: () => transform,
 })
 
-const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i]!, 0)
 /** `a * x + b * y`. */
 const mix = (a: Vec3, x: number, b: Vec3, y: number): Vec3 =>
   [0, 1, 2].map((i) => a[i]! * x + b[i]! * y) as Vec3
@@ -46,22 +46,22 @@ const apply = ([c0, c1]: Transform, d: V2): V2 => [
 ]
 /** The longer of two vectors unit, the other scaled alike: a cotangent frame's rule. */
 function longerUnit(T: Vec3, B: Vec3): Frame {
-  const s = 1 / Math.sqrt(Math.max(dot(T, T), dot(B, B)))
+  const s = 1 / Math.sqrt(Math.max(dotVector3(T, T), dotVector3(B, B)))
   return { T: mix(T, s, B, 0), B: mix(T, 0, B, s) }
 }
 /** The gradient in the plane of `e1`, `e2` of the function rising by `a` along `e1` and `b`
  *  along `e2`. */
 function gradient(e1: Vec3, e2: Vec3, a: number, b: number): Vec3 {
-  const g11 = dot(e1, e1),
-    g12 = dot(e1, e2),
-    g22 = dot(e2, e2),
+  const g11 = dotVector3(e1, e1),
+    g12 = dotVector3(e1, e2),
+    g22 = dotVector3(e2, e2),
     det = g11 * g22 - g12 * g12
   return mix(e1, (a * g22 - b * g12) / det, e2, (b * g11 - a * g12) / det)
 }
 /** The cotangent frame about `N` of the deltas `d1`, `d2` along `e1`, `e2`: each coordinate's
  *  gradient, on the side of `N` the edges turn about, the longer unit. */
 function cotangent(N: Vec3, e1: Vec3, e2: Vec3, d1: V2, d2: V2): Frame {
-  const side = Math.sign(dot(N, cross(e1, e2)))
+  const side = Math.sign(dotVector3(N, cross(e1, e2)))
   const [u, v] = [gradient(e1, e2, d1[0], d2[0]), gradient(e1, e2, d1[1], d2[1])]
   return longerUnit(mix(u, side, u, 0), mix(v, side, v, 0))
 }

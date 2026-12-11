@@ -45,20 +45,6 @@ test('the layers are kept a view: one view asking or letting go leaves the other
   assert.equal(merger.layersFor(b, device, [4, 4], 2) === other, false)
 })
 
-test('the layers shrink to the most lights asked once a keeping window passes', () => {
-  const { device } = deviceOf()
-  const merger = mergeOfNothing()
-  const view = {} as Gpu
-  const big = merger.layersFor(view, device, [4, 4], 8, false, 0)
-  assert.equal(merger.layersFor(view, device, [4, 4], 2, false, 10), big)
-  assert.equal(merger.layersFor(view, device, [4, 4], 2, false, 119), big)
-  // The window that began at 0 asked 8 at most: it ends holding that, and the next asks 2.
-  assert.equal(merger.layersFor(view, device, [4, 4], 2, false, 120), big)
-  const shrunk = merger.layersFor(view, device, [4, 4], 2, false, 240)
-  assert.notEqual(shrunk, big)
-  assert.equal(shrunk.capacity, 2)
-})
-
 test('layers made on another device are destroyed at once and made again on the new one', () => {
   const old = deviceOf('old '),
     renewed = deviceOf('new ')
@@ -70,17 +56,34 @@ test('layers made on another device are destroyed at once and made again on the 
   assert.deepEqual([old.destroyed, renewed.destroyed], [['old merge'], []])
 })
 
-test('the blockers’ distances stay while a window asks them and go when one ends without', () => {
-  const { device } = deviceOf()
-  const merger = mergeOfNothing()
-  const view = {} as Gpu
-  const withHits = merger.layersFor(view, device, [4, 4], 2, true, 0)
-  assert.ok(withHits.hits)
-  // Asked once in the window: kept without being asked again.
-  assert.equal(merger.layersFor(view, device, [4, 4], 2, false, 50), withHits)
-  // The window ended having asked them: the next one starts without.
-  assert.equal(merger.layersFor(view, device, [4, 4], 2, false, 120), withHits)
-  const dropped = merger.layersFor(view, device, [4, 4], 2, false, 240)
-  assert.notEqual(dropped, withHits)
-  assert.equal(dropped.hits, undefined)
-})
+type Layers = ReturnType<ReturnType<typeof localMaskMerge>['layersFor']>
+
+// A keeping window holds the most a view asked in it, kept while it runs and at its end (the one
+// that began at 0 ends at 120); the next window, which asks less, makes the layers again at 240.
+for (const { name, lights, hits, kept, after } of [
+  {
+    name: 'the layers shrink to the most lights asked once a keeping window passes',
+    lights: 8,
+    hits: false,
+    kept: [10, 119, 120],
+    after: (layers: Layers) => assert.equal(layers.capacity, 2),
+  },
+  {
+    name: 'the blockers’ distances stay while a window asks them and go when one ends without',
+    lights: 2,
+    hits: true,
+    kept: [50, 120],
+    after: (layers: Layers) => assert.equal(layers.hits, undefined),
+  },
+])
+  test(name, () => {
+    const { device } = deviceOf()
+    const merger = mergeOfNothing()
+    const view = {} as Gpu
+    const first = merger.layersFor(view, device, [4, 4], lights, hits, 0)
+    if (hits) assert.ok(first.hits)
+    for (const at of kept) assert.equal(merger.layersFor(view, device, [4, 4], 2, false, at), first)
+    const made = merger.layersFor(view, device, [4, 4], 2, false, 240)
+    assert.notEqual(made, first)
+    after(made)
+  })

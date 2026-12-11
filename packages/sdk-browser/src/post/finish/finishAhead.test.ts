@@ -7,6 +7,7 @@ import { askFinish } from './frame.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const LABEL = 'finishing compositions'
 
@@ -30,6 +31,6 @@ test('the finishing compositions hold the first image at prepare, and are only s
   assert.equal(heldCompiles(gpu.device).includes(LABEL), true, 'prepare waits for them')
   land()
   await finishing
-  await new Promise((settled) => setImmediate(settled))
+  await turns(1)
   assert.equal(heldCompiles(gpu.device).includes(LABEL), false, 'landed, nothing waits')
 })

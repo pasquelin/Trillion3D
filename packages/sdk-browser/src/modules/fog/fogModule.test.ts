@@ -9,8 +9,6 @@
 // opened while the module is off is told so, and draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { FOG_MODULE } from '../../../../sdk-core/src/modules/fog/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
@@ -25,7 +23,6 @@ import {
   prepared,
   slotWorld,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A height fog that builds a volume (`volumetric`). */
 const VOLUMETRIC = { baseDensity: 0.01, volumetric: true }
@@ -37,11 +34,6 @@ const fogWorld = (t: TestContext, context: Partial<EngineContext> = {}) =>
   slotWorld(t, 'fog', servedFamily('fog', loadFogCode), (gate) =>
     fogSession(true, { ...context, fogGate: gate }, VOLUMETRIC),
   )
-
-test('the fog module is on by default, with no part; the fog’s settings family is no module’s', () => {
-  assert.deepEqual(declared(FOG_MODULE), ['fog', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.volumetricFog, undefined)
-})
 
 test('off, the row wants no image whatever the scene holds', () => {
   const gate = createFogGate()

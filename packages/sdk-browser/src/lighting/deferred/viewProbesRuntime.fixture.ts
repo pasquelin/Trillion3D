@@ -15,6 +15,7 @@ import { createScreenReflection } from '../reflections/gpu.ts'
 import { placeViewProbes, traceViewProbes } from '../../modules/bounce/kit.fixture.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A whole image of the view probes, the pool's pass between the placement and the trace left out: placed, then traced. */
 export function encodeProbeImage(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
@@ -66,7 +67,7 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       const before = h.dispatches.length
       encodeProbeImage(rt, h.encoder)
       if (h.dispatches.length > before) return h
-      await new Promise((done) => setImmediate(done))
+      await turns(1)
     }
     throw new Error(rt.bounce.screen?.reason ?? 'the view probes never cast')
   }
