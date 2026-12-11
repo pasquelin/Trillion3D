@@ -14,6 +14,7 @@ import {
   DISTANCE_FIELD_KERNEL_PULLBACK,
 } from './distanceFieldKernel.ts'
 import type { Scene } from './distanceFieldScene.ts'
+import { cross, dot } from '../../../../tests/gpu/math/f32Vec3.ts'
 
 const f = Math.fround
 const PULLBACK = f(DISTANCE_FIELD_KERNEL_PULLBACK)
@@ -30,18 +31,10 @@ const HEIGHT_ROUNDING = f(1e-6)
 /** The walk's stack: past the kernel's (`STACK`, 73 for four children and 24 levels). */
 const STACK = 128
 
-/** `a · b` in single precision. */
-const dot = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) =>
-  f(f(f(ax * bx) + f(ay * by)) + f(az * bz))
-const dot3 = (a: Float32Array, b: Float32Array) => dot(a[0], a[1], a[2], b[0], b[1], b[2])
-
 /** How far inside the edge `edge` the corner-relative point `start` lies, in the plane of `normal` (`inside_edge`). */
 function insideEdge(edge: Float32Array, start: Float32Array, normal: Float32Array) {
-  const x = f(f(edge[1] * start[2]) - f(edge[2] * start[1]))
-  const y = f(f(edge[2] * start[0]) - f(edge[0] * start[2]))
-  const z = f(f(edge[0] * start[1]) - f(edge[1] * start[0]))
-  const length = Math.max(f(Math.sqrt(dot3(edge, edge))), LEAST_LENGTH)
-  return f(dot(x, y, z, normal[0], normal[1], normal[2]) / length)
+  const length = Math.max(f(Math.sqrt(dot(edge, edge))), LEAST_LENGTH)
+  return f(dot(cross(edge, start), normal) / length)
 }
 
 /** What a ray meets (`Meeting`, `Hit`): whether a meeting is kept, its `t` (-1 for none), a back face, whether it is in doubt, and how
@@ -126,8 +119,8 @@ export function kernelField(words: Uint32Array, scene: Scene) {
       normal[k] = floats[record + 4 * k + 3]
       offset[k] = start[k] - corner[k]
     }
-    const height = dot3(offset, normal)
-    const closing = dot3(ray, normal)
+    const height = dot(offset, normal)
+    const closing = dot(ray, normal)
     // A ray nearly along the plane: doubtful when it runs within the doubt of it.
     if (Math.abs(closing) < f(ALONG_PLANE * length)) {
       const end = f(height + closing)
@@ -168,7 +161,7 @@ export function kernelField(words: Uint32Array, scene: Scene) {
   /** The nearest triangle the ray from `start` along `ray` meets for 0 < t < 1, either face, the ray in doubt where a meeting is or two
    *  meetings lie too near each other to tell which is first (`first_hit`): the nearer boxes along the ray walked first. */
   function firstHit() {
-    const length = f(Math.sqrt(dot3(ray, ray)))
+    const length = f(Math.sqrt(dot(ray, ray)))
     const tie = f(doubt / length)
     met(hit, false, 1, false, false, tie)
     const root = slab(nodesAt, start, 0, 1)

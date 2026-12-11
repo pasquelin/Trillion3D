@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { fromZUp, quatToZUp, toZUp, zUpRotationLag, rotatorOfZUp } from './zUpRotator.fixture.ts'
+import { dotN } from '../../../../math/src/vector/vector.fixture.ts'
 
 const near = (a: ArrayLike<number>, b: ArrayLike<number>, tolerance = 1e-12) =>
   Array.from(a).every((value, k) => Math.abs(value - b[k]) <= tolerance)
@@ -27,7 +28,7 @@ test('a rotator is a yaw about +y, then a pitch looking up, then a roll; its qua
   const back = quaternionRotator(new Float64Array(3), pole)
   assert.equal(back[2], 0)
   const again = rotatorQuaternion(new Float64Array(4), back)
-  assert.ok(Math.abs(Math.abs(again.reduce((sum, v, k) => sum + v * pole[k], 0)) - 1) < 1e-12)
+  assert.ok(Math.abs(Math.abs(dotN(again, pole)) - 1) < 1e-12)
 })
 
 test('the eased turn takes the target at once with no speed or once within 1e-4, else slerps the shorter way', () => {
