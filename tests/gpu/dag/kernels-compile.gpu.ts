@@ -53,8 +53,9 @@ test('every DAG selection stage compiles and validates on the GPU', async () => 
 
 test('a WGSL syntax error or type error in the kernel is refused', async () => {
   const { verdicts, uncaptured } = await compiled(BROKEN)
-  // Provoked here, once the run is done: each copy's module refused, and the stages built of it, by
-  // the device's naming of that module (`[ShaderModuleDescriptor "…"]`, `[Invalid ShaderModule "…"]`).
+  // Provoked here, once the run is done: each copy's module refused, by the device's naming of that
+  // module (`[ShaderModuleDescriptor "…"]`, `[Invalid ShaderModule "…"]`); the stages built of it are
+  // refused through their own build's promise, read below from the verdict (`stages:`).
   expectGpuErrors(...BROKEN.map(({ name }) => new RegExp(`ShaderModule(Descriptor)? "+${name}"+`)))
   assert.deepEqual(uncaptured, [])
   for (const { name: source } of BROKEN) {
