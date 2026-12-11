@@ -8,7 +8,7 @@ import {
   computeBufferEntry,
   computeStorageTextureEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeProgram } from '../../../../gpu/core/computeStages.ts'
 import { swappedPipeline, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { variantLabel, type ContractKey } from '../../../../lighting/deferred/contractCuts.ts'
@@ -80,25 +80,22 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     size: COMPLEXITY_MAX_LIGHTS * COMPLEXITY_ENTRY_WORDS * 4,
     usage: GPUBufferUsage.STORAGE,
   })
-  const costLayout = device.createBindGroupLayout({ entries: costLayoutEntries() })
-  const costStage = startedComputeStage(
+  const costProgram = startedComputeProgram(
     device,
-    [costLayout],
+    failed,
+    'Trillion3D light complexity cost',
+    costLayoutEntries(),
     costWgsl(),
     COST_ENTRY,
-    'Trillion3D light complexity cost',
-    failed,
   )
-  const costGroup = createPassGroup(device, costLayout)
+  const costGroup = createPassGroup(device, costProgram.layout)
   // The cursor's words, rewritten for each replay.
   const requestWords = new Uint32Array(4)
   let replay:
-    | {
+    | (ReturnType<typeof startedComputeProgram> & {
         label: string
-        layout: GPUBindGroupLayout
-        stage: ReturnType<typeof startedComputeStage>
         group: ReturnType<typeof createPassGroup>
-      }
+      })
     | undefined
 
   /** The replay's pipeline for the image, made again when the program it is cut for changes. */
@@ -106,27 +103,20 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     const label = `${variantLabel(image.key)}${image.front ? '_FRONT' : ''}${image.textured ? '' : '_PLAIN'}`
     if (replay?.label === label) return replay
     replay?.group.release()
-    const layout = device.createBindGroupLayout({
-      entries: [
+    const program = startedComputeProgram(
+      device,
+      failed,
+      `Trillion3D light complexity replay ${label}`,
+      [
         ...image.layoutEntries,
         computeBufferEntry(B.complexityRequest, 'uniform'),
         computeBufferEntry(B.complexityEntries, 'storage'),
         computeBufferEntry(B.complexity, 'storage'),
       ],
-    })
-    return (replay = {
-      label,
-      layout,
-      stage: startedComputeStage(
-        device,
-        [layout],
-        wgslModule(replayWgsl(image.key, image.front, image.textured)),
-        REPLAY_ENTRY,
-        `Trillion3D light complexity replay ${label}`,
-        failed,
-      ),
-      group: createPassGroup(device, layout),
-    })
+      wgslModule(replayWgsl(image.key, image.front, image.textured)),
+      REPLAY_ENTRY,
+    )
+    return (replay = { label, ...program, group: createPassGroup(device, program.layout) })
   }
 
   return {
@@ -142,7 +132,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
       const { result, cost } = request
       if (result) {
         const made = replayFor(image)
-        const stage = swappedPipeline(device, made.stage, gate)
+        const stage = swappedPipeline(device, made.pipeline, gate)
         if (stage) {
           requestWords[0] = request.cursor[0]
           requestWords[1] = request.cursor[1]
@@ -159,7 +149,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
           request.encoded('replay')
         }
       }
-      const costPipeline = cost && swappedPipeline(device, costStage, gate)
+      const costPipeline = cost && swappedPipeline(device, costProgram.pipeline, gate)
       if (cost && costPipeline) {
         const c = image.cost
         const group = costGroup.get(

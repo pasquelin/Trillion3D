@@ -2,7 +2,7 @@ import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { SkyLightReadSet } from '../sky/read/engine.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { dispatchOn, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, startedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
   LOCAL_SKY_BINDING as BINDING,
@@ -17,22 +17,19 @@ const SKY_PASS: GPUComputePassDescriptor = { label: 'Trillion3D fog local volume
  *  in by the images that run it (`encode`), and the bind group of the buffers it last ran over (made again
  *  only when one moved). A refusal to compile is said to the diagnostics last given (`localSkyOf`). */
 function createLocalSky(device: GPUDevice) {
-  const layout = device.createBindGroupLayout({
-    entries: [
+  const failed = (error: unknown): void =>
+    sky.diag?.diagnosticFailure('fog-local-sky-failed', error)
+  const { layout, pipeline: stage } = startedComputeProgram(
+    device,
+    failed,
+    'Trillion3D fog local volumes sky',
+    [
       computeBufferEntry(BINDING.air, 'storage'),
       computeUniformEntry(BINDING.harmonics),
       computeUniformEntry(BINDING.params),
     ],
-  })
-  const failed = (error: unknown): void =>
-    sky.diag?.diagnosticFailure('fog-local-sky-failed', error)
-  const stage = startedComputeStage(
-    device,
-    [layout],
     LOCAL_SKY_PROGRAM,
     'localSkyMain',
-    'Trillion3D fog local volumes sky',
-    failed,
   )
   const held = heldGroup()
   const sky = {
