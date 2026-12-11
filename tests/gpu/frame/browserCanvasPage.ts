@@ -194,7 +194,7 @@ async function glassPlay(world: World, tableMade: () => boolean) {
 
 /** The glass case (`GlassPlay`), the errors its device raised beside. */
 export async function glass() {
-  const { errors, textures } = listenToWorldDevices()
+  const { errors, textures } = await listenToWorldDevices()
   const tableMade = () => latestMade(textures, (label) => TABLE_LABEL.test(label)) !== undefined
   const { world, canvas } = glassWorld()
   try {
@@ -243,7 +243,7 @@ async function splitPlay(world: FacingWorld, side: EngineView) {
 
 /** The split case (`SplitPlay`), the errors its device raised beside. */
 export async function split() {
-  const { errors } = listenToWorldDevices()
+  const { errors } = await listenToWorldDevices()
   const world = await openFacingWorld('three-stack', FIXED_EXPOSURE)
   try {
     ;(world.canvas as unknown as FakeCanvas).freshTextureEachFrame = true

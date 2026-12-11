@@ -66,7 +66,7 @@ export async function drawCase({
   turn,
   invalidate,
 }: MeshProbesCase): Promise<MeshProbesReading> {
-  const sink = listenToWorldDevices()
+  const sink = await listenToWorldDevices()
   const { openMeasuredWorld } = await measurementSdk()
   const { factory, runtime } = runtimeKeepingEngine()
   const canvas = proofCanvas('mesh-probes')
