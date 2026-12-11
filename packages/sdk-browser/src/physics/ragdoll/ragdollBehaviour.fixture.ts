@@ -7,6 +7,7 @@
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { dotScalar3 } from '../../../../math/src/vector/vector.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import {
   DEFAULT_PENETRATION_SLOP,
@@ -262,7 +263,7 @@ export function landingSink(ragdoll: Ragdoll, k: number, slop = DEFAULT_PENETRAT
   return Math.max(slop, castFrom * radius - ahead)
 }
 
-export const dot = (a: XYZLike, b: XYZLike) => a.x * b.x + a.y * b.y + a.z * b.z
+export const dot = (a: XYZLike, b: XYZLike) => dotScalar3(a.x, a.y, a.z, b.x, b.y, b.z)
 export const minus = (a: XYZLike, b: XYZLike) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z)
 export const cross = (a: XYZLike, b: XYZLike) =>
   new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)

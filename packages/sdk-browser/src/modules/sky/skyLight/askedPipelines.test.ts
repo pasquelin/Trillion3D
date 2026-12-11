@@ -107,14 +107,24 @@ function telling() {
   return { device, made, told }
 }
 
+/** A program `made` starts (`compile`). */
+function start(made: ReturnType<typeof askedPipelines>) {
+  const started = compile()
+  made.compiled(started.pipeline)
+  return started
+}
+
+/** A program `made` starts and that lands, a turn given to its settling. */
+async function landLater(made: ReturnType<typeof askedPipelines>) {
+  start(made).land()
+  await turns(1)
+}
+
 test('the programs started after the first image are told once they all settled, landed or refused; those asked before it never', async () => {
   const { device, made, told } = telling()
-  const asked = compile()
-  made.compiled(asked.pipeline)
+  const asked = start(made)
   noteFirstImage(device)
-  const [first, second] = [compile(), compile()]
-  made.compiled(first.pipeline)
-  made.compiled(second.pipeline)
+  const [first, second] = [start(made), start(made)]
   asked.land()
   first.land()
   await turns(1)
@@ -122,27 +132,19 @@ test('the programs started after the first image are told once they all settled,
   second.refuse()
   await turns(1)
   assert.equal(told.count, 1, 'all settled: told once, every view drawn again')
-  const later = compile()
-  made.compiled(later.pipeline)
-  later.land()
-  await turns(1)
+  await landLater(made)
   assert.equal(told.count, 2, 'one started later: told as it lands')
 })
 
 test('a group of programs wholly refused tells nothing — its passes draw on as they drew while it compiled —; one that lands later is told', async () => {
   const { device, made, told } = telling()
   noteFirstImage(device)
-  const [first, second] = [compile(), compile()]
-  made.compiled(first.pipeline)
-  made.compiled(second.pipeline)
+  const [first, second] = [start(made), start(made)]
   first.refuse()
   second.refuse()
   await turns(1)
   assert.equal(told.count, 0, 'refused, all: no view drawn for nothing')
-  const later = compile()
-  made.compiled(later.pipeline)
-  later.land()
-  await turns(1)
+  await landLater(made)
   assert.equal(told.count, 1, 'a landing is told')
 })
 
@@ -151,8 +153,7 @@ test("a program started after the first image holds no frame, and a page's read 
     const { device } = gatedDevice()
     const made = askedPipelines(device, () => {}, true, told ? () => {} : undefined)
     noteFirstImage(device)
-    const started = compile()
-    made.compiled(started.pipeline)
+    const started = start(made)
     assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
     const read = swapsSettled(device)
     assert.ok(read, `a page's read waits for it (${told ? 'told' : 'read'} by its caller)`)
@@ -178,8 +179,7 @@ test('a caller told of its programs keeps none of them once they settled', async
   noteFirstImage(device)
   // Started, landed and dropped by the test: what still names it is the caller's.
   const dropped = (() => {
-    const { pipeline, land } = compile()
-    made.compiled(pipeline)
+    const { pipeline, land } = start(made)
     land()
     return new WeakRef(pipeline)
   })()
