@@ -4,7 +4,7 @@
 //   0. the meshes' fields built, the probes tracing them;      1. the same, the probes not tracing them;
 //   2. the same world as 1 again — the witness of how much two identical worlds differ (the probes' noise follows the frames drawn before the view is held);
 //   3, 4. the scene with its fields and built with none, the setting on, then turned off in the same world, its temporal
-//   sequences frozen; the world with none first drawn again after an invalidate alone, the setting untouched.
+//   sequences frozen; the world with none first asked again by the world's own invalidate alone (`world.invalidate`, no revision moved), the setting untouched.
 // Asserted: no error of the devices, every world held; the first compaction listed rays in world 0 and none in the others (so the stage traced, and only where it should); no pixel that
 // world 1 lights is black in world 0 (a ray lost, an unwritten texel, a NaN, would be); the probes' light differs between 0 and 1 by more than 2 and 1 differ, on the pixels the block
 // occults, and not toward more light (the global field is coarse near a surface, so a ray passes the block it cannot see; the meshes' fields see it);
