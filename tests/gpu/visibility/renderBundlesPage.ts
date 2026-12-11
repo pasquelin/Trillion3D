@@ -21,12 +21,12 @@ type Counts = ReturnType<typeof countBundles>['counts']
 async function heldPose(backend: Engine, x: number, counts?: Counts) {
   const recorded: number[] = []
   let before = counts?.recorded ?? 0
-  const { settled: held } = await untilHeld(backend, cameraFace(x), () => {
+  const { settled, held } = await untilHeld(backend, cameraFace(x), () => {
     const now = counts?.recorded ?? 0
     recorded.push(now - before)
     before = now
   })
-  return { pixels: held, recorded }
+  return { pixels: held ? settled : null, recorded }
 }
 
 /** The witness: one engine whose bundles are encoded as their commands, built at its first pose
