@@ -7,6 +7,7 @@ import { MOBILITY_CACHE_STATIC, MOBILITY_MOVING, MOBILITY_SHADOWLESS } from '../
 import { createShadowMobility } from './mobility.ts'
 import { MOVE_MOVING, MOVE_NONE, MOVE_PROMOTED } from '../../../placement/update.ts'
 import { rootRuns } from './rootWords.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** Placements that say nothing of how they cast: the words hold their mobility alone. */
 const none = () => 0
@@ -95,7 +96,7 @@ test('a placement touched as shadowless marks its word, and clears it when it ca
 // row taken or parked, or a new pose, does.
 test('a placement posed where it already stands does not move', () => {
   const mobility = createShadowMobility()
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   mobility.ensure(2, () => identity)
   mobility.move(0, identity)
   assert.equal(mobility.moves(0), false, 'same pose: still')

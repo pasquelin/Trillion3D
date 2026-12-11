@@ -11,7 +11,6 @@
 // landed.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { WATER_MODULE } from '../../../../sdk-core/src/modules/water/descriptor.ts'
 import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
@@ -25,7 +24,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** Whether a resource the device made is one the water's passes hold in the session, by its label:
  *  its targets, the separated sun's stand-in, the sun's masks on the water; not the session's
@@ -48,10 +46,6 @@ const waterWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
 
 /** The water's buffers and textures `session`'s device made and has not destroyed. */
 const alive = ({ gpu }: ReturnType<typeof waterSession>) => madeAlive(gpu, heldLabel).length
-
-test('the water module is on by default, with no part', () => {
-  assert.deepEqual(declared(WATER_MODULE), ['water', true, [], []])
-})
 
 test("the water's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'water'))

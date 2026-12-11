@@ -13,6 +13,7 @@ import type { Material } from '../../../packages/sdk-core/src/world/material/mat
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { watchDevices, type Heard } from '../../kit/device/deviceWatch.ts'
+import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, imageOf, type World } from '../world/appendProof.ts'
 import { rgbAt } from '../rgba.fixture.ts'
 import { BACKGROUND, CASES, FLOOR, PANE, VOLUME, WATER, type WaterCase } from './thinWaterCases.ts'
@@ -146,7 +147,5 @@ async function drawCase(
 /** Every case, one world each. The water's, the front's and the object shadow's stages are counted whole. */
 export async function run() {
   const watch = watchDevices((name) => /fsWater|fsFront|fsObjectShadow/.test(name))
-  const cases: CaseReading[] = []
-  for (const kase of CASES) cases.push(await drawCase(kase, watch))
-  return { cases }
+  return { cases: await inTurn(CASES, (kase) => drawCase(kase, watch)) }
 }

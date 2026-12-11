@@ -13,6 +13,7 @@ import { freshDisplay } from '../io/displayRead.ts'
 import { captureImage } from '../io/hostApi.ts'
 import { awaitsSlot, holdsImage } from './slot.ts'
 import { holding, regime, settled, slottedQuad } from './slot.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a read of the display colour while a frame holds its submit sends it first, the image owed drawn aside before its work and put on the canvas at its slot: the canvas never goes back', async () => {
   const { rt, tick, received, asides } = await holding()
@@ -99,7 +100,7 @@ test('a frame drawn into the display colour holds its submit for the last imageâ
   assert.equal(tick(2, true).length, 1, 'the owed image at refresh 2')
   // The device ran the image of refresh 0 by its refresh 3: its answer lands, else the loop reads a
   // miss there and moves the next slot a refresh on (`../framePaceFlight.ts` `behind`).
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
 })
 

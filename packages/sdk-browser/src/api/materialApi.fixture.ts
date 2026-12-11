@@ -114,6 +114,3 @@ export async function scene(materialClassRefusal?: (alpha: AlphaChange) => strin
   const bark = drawSourceOf(G.mesh(undefined, barkSurface), { meshes: 9 })
   return { api, associations, draws, floor, textures, refreshes, source, bark, barkSurface }
 }
-
-export const refusal = (code: string) => (error: unknown) =>
-  (error as { code?: string }).code === code

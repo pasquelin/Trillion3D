@@ -5,7 +5,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import type { HairNodes } from '../compactionPass.ts'
 import { HAIR_RASTER_DEFAULTS } from '../rasterModes.ts'
 import type { HairImageTargets } from '../transmittancePass.ts'
@@ -14,6 +13,7 @@ import { encodeForwardVisibility, forwardPipelines, type Sources } from './forwa
 import { forwardLayout } from './forwardMath.ts'
 import { forwardSetOf } from './forwardVisibility.ts'
 import { boundFor } from '../boundGroup.fixture.ts'
+import { compiledThen } from '../../../lighting/deferred/swapIn.fixture.ts'
 
 const size = [256, 128] as const
 
@@ -47,14 +47,9 @@ test("the forward raster's groups are kept by what they name, made again for the
     nodes,
     targets: targetsOf(),
   }
-  let pipelines = forwardPipelines(device)
-  for (let round = 0; !pipelines && round < 8; round++) {
-    await pipelinesSettled(device)
-    await new Promise((resolve) => setImmediate(resolve))
-    pipelines = forwardPipelines(device)
-  }
-  if (!pipelines) return assert.fail('the forward raster never compiled')
-  const compiled = pipelines
+  const compiled = await compiledThen(device, 'the forward raster', 9, () =>
+    forwardPipelines(device),
+  )
   /** The commands of the visibility's pass of an image over `sources`. */
   const visibility = () => {
     const pass = device.createCommandEncoder().beginComputePass()

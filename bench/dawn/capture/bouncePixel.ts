@@ -11,10 +11,8 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { CaptureGpu } from './captureGpu.ts'
 import { BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
-import { seenRuntime } from './instrumentSegments.ts'
 import { pixelImages } from './pixelImages.ts'
 import { imageGroupsOf, integrationOf, pickOver } from './vanPick.ts'
-import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { loadEngine, type Engine } from './vanPoseProbe.ts'
 import type { InstrumentAsk } from './vanPoseReport.ts'
@@ -157,19 +155,12 @@ function readBounce(
 /** The bounce pixel read at each image of the segments `ask` names (`armInstrument` before the page opened): `segment` says the segment
  *  that plays, `null` between two; `done` waits for the reads still landing and stops. */
 export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
-  const rt = seenRuntime(watched.runtime)
   const engine = await loadEngine(root)
   const io = { gpu: rig.gpu, device: rig.device }
-  return pixelImages(
-    rig,
-    'bounce-pixel',
-    ask.at,
-    () => engine.slot.releaseHeld(rt),
-    (head, canvas) => {
-      const read = readBounce(io, engine, rt, ask.pixel, canvas)
-      return typeof read === 'string'
-        ? read
-        : read.then((words) => bounceLines(head, ask.pixel, words).join('\n'))
-    },
-  )
+  return pixelImages(rig, 'bounce-pixel', ask.at, engine.slot, (rt, head, canvas) => {
+    const read = readBounce(io, engine, rt, ask.pixel, canvas)
+    return typeof read === 'string'
+      ? read
+      : read.then((words) => bounceLines(head, ask.pixel, words).join('\n'))
+  })
 }

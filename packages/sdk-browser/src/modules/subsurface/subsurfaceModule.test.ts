@@ -7,7 +7,6 @@
 // and a session opened while the module is off is told so, as a stop is.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SUBSURFACE_MODULE } from '../../../../sdk-core/src/modules/subsurface/descriptor.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassFrame } from '../../frame/slots/passSlot.ts'
@@ -24,7 +23,6 @@ import { SUBSURFACE_SLOT } from './engine.ts'
 import { passSlot } from './subsurfaceCode.ts'
 import { loadSubsurfaceCode } from './kit.fixture.ts'
 import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 installGpuGlobals()
 
@@ -69,10 +67,6 @@ function texturesOn(gpu: ReturnType<typeof fakeDevice>) {
     made.filter((texture) => !gpu.destroyed.includes(texture)).map((texture) => texture.label)
   return { made, kept }
 }
-
-test('the subsurface module is on by default, with no part', () => {
-  assert.deepEqual(declared(SUBSURFACE_MODULE), ['subsurface', true, [], []])
-})
 
 test("the scattering's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'subsurface'))

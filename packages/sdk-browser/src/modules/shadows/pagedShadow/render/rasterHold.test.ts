@@ -16,6 +16,7 @@ import { shadowPageLayout } from '../../../../lighting/shadows/casters/pageGroup
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { pagedShadowRasterPipe, pagedShadowSoftwarePipes } from './renderPipes.ts'
 import { cutOut } from '../../../../frame/loop/framePipelines.fixture.ts'
+import { turns } from '../../../../../../../tests/kit/turns.ts'
 
 /** The outputs of a session whose one surface is cut in stripes by its graph. */
 const cutOutputs = () => graphRastersOf([{ graph: cutOut(4) }])
@@ -39,7 +40,7 @@ test("a session's shadow raster and software half are made once while it names i
   assert.ok(ask(named) > 0)
   const gc = gcOf()
   for (let turn = 0; turn < 3; turn++) {
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     gc()
   }
   assert.equal(ask(named), 0, 'the outputs the session names hold their raster')

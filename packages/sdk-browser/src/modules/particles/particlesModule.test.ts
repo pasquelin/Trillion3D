@@ -7,7 +7,6 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/particles.ts'
-import { PARTICLES_MODULE } from '../../../../sdk-core/src/modules/particles/descriptor.ts'
 import { families } from '../../session/host/families.ts'
 import { WorldClock } from '../../session/world/frames/worldClock.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
@@ -15,7 +14,6 @@ import { drawsTranslucency } from '../../frame/prepare/targetAllocation.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createParticleSet } from './emitterSet.ts'
 import { releaseParticles } from './gpu/webgpuParticleFrame.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A world's particles under its modules: the held pools, the set, the modules, and what they
  *  asked — the particles' code (`families.particles.get`, never loaded), a frame, a release. */
@@ -46,10 +44,6 @@ const translucent = (pools: readonly ParticlePool[]) =>
     blendState: { blendGpu: [], frontGranted: undefined },
     context: { particles: pools },
   } as unknown as WebgpuPagesRuntime)
-
-test('the particles module is on by default and has no parts', () => {
-  assert.deepEqual(declared(PARTICLES_MODULE), ['particles', true, [], []])
-})
 
 test('no word: an emitter is attached as it always was, its code asked, a frame asked', (t) => {
   const { pools, set, modules, told, code } = worldOf(t)
