@@ -34,6 +34,7 @@ import {
   type Turn,
   type World,
 } from './soakReading.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 export type { Phase, Reading } from './soakReading.ts'
 
@@ -270,6 +271,7 @@ export const run = () =>
     const canvas = boxed(document.createElement('canvas'), SIZES[0])
     document.body.append(canvas)
     const world = createWorld(canvas, {
+      quality: PROOF_QUALITY,
       ...{ device, interactive: false, pixelRatio: 1, renderScale: 1 },
       ...{ temporalAntialiasing: true, fixedTimeStep: 1000 / 60 },
     })
