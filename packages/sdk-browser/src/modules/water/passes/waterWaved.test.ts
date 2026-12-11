@@ -9,6 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
@@ -127,7 +128,7 @@ test('a program the device refused for good leaves the set never landed: no wate
   gpu.device.createComputePipelineAsync = refused
   const stages = waterScenePipelines(gpu.device)
   void stages.prepare().catch(() => undefined)
-  for (let turn = 0; turn < 10 && !stages.depthCopy.pipeline.unavailable; turn++) await gpu.land()
+  await landUntil(gpu.land, () => stages.depthCopy.pipeline.unavailable, 10)
   assert.equal(stages.depthCopy.pipeline.unavailable, true, 'refused for good')
   const rt = waterRt(true)
   assert.equal(landedFor(rt, gpu.device), false, 'the set never lands')

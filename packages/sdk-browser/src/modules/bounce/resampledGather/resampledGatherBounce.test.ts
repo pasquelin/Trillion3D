@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { gatherRuntime } from '../gatherRuntime.fixture.ts'
 import { encodeResampledGather } from './frame.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const RESERVOIRS = {
   finalGatherAlgorithm: 'reservoirs',
@@ -24,7 +25,7 @@ async function kernelsAsked(wanted: boolean) {
     gpu.device,
     gpu.device.createCommandEncoder(),
   )
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   return gpu.computePipelines.length
 }
 

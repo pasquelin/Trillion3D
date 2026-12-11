@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { toSpherical, fromSpherical } from './spherical.ts'
+import { toSpherical, fromSpherical, writeSpherePoint } from './spherical.ts'
 import { clamp } from '../scalar/reals.ts'
 import { HALF_PI } from '../constants.ts'
 
@@ -53,4 +53,13 @@ test('a vanishing offset keeps the prior camera angles; a resolvable one sets th
   assert.deepEqual([...out], [0, 0.3, 0.8])
   toSpherical(out, [1e-3, 0, 0])
   assert.deepEqual([...out], [1e-3, HALF_PI, HALF_PI])
+})
+
+test('writeSpherePoint writes the point at a height and a turn about +Z at its offset, the rest untouched', () => {
+  const out = new Float64Array(5).fill(9)
+  writeSpherePoint(out, 1, 0.6, Math.PI / 2)
+  assert.deepEqual([out[0], out[4]], [9, 9])
+  assert.equal(out[1], 0.8 * Math.cos(Math.PI / 2))
+  assert.equal(out[2], 0.8)
+  assert.equal(out[3], 0.6)
 })

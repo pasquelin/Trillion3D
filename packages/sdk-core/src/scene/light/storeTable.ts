@@ -425,20 +425,24 @@ export function setTableRangeView(table: LightTable, view: LightRangeView) {
   )
 }
 
+/** Writes the kind word of the light at `slot` again in place, with `index` for its light pattern's and `lane` for its profile's
+ *  (`writeKind`, each the slot's where not given), and publishes it: nothing else of the light moves. */
+function rewriteKind(table: LightTable, slot: number, index?: number, lane?: number) {
+  writeKind(table, slot, table.records.get(table.ids[slot])!, index, lane)
+  publishInPlace(table, slot)
+}
+
 /** Records the index of the light pattern table entry a light reads, 0 for none, in its kind
  *  word, as `assignSlice` does its slice: nothing else of the light moves. */
 export function assignLightPattern(table: LightTable, slot: number, index: number) {
-  if (lightPatternOf(table, slot) === index) return
-  writeKind(table, slot, table.records.get(table.ids[slot])!, index)
-  publishInPlace(table, slot)
+  if (lightPatternOf(table, slot) !== index) rewriteKind(table, slot, index)
 }
 
 /** Records the atlas slice of the profile a light names, −1 for none, in its kind word, as `assignLightPattern` does the
  *  index of its light pattern: nothing else of the light moves. */
 export function assignLightProfile(table: LightTable, slot: number, slice: number) {
-  if (lightProfileSliceOf(table, slot) === slice) return
-  writeKind(table, slot, table.records.get(table.ids[slot])!, undefined, profileLaneOf(slice))
-  publishInPlace(table, slot)
+  if (lightProfileSliceOf(table, slot) !== slice)
+    rewriteKind(table, slot, undefined, profileLaneOf(slice))
 }
 
 /** Records the atlas slice a light occupies, without touching the rest of its fields. The store

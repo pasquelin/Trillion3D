@@ -5,10 +5,10 @@ import { settledRt } from './hold.fixture.ts'
 import { heldImage } from './holdFrame.fixture.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
-export const display = () =>
-  GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
+export const display = () => attachmentUsage() | GPUTextureUsage.COPY_SRC
 
 /** A settled runtime on `device` whose last frame was drawn and presented whole, into a canvas
  *  that counts in `counts.taken` the textures taken from it; the presenter's program compiled, as

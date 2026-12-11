@@ -14,7 +14,7 @@ import {
   type TileView,
   type Vec3,
 } from './gpuLightGridOracle.ts'
-import { dot } from '../../../tests/gpu/math/f32Vec3.ts'
+import { dot } from '../../../packages/math/src/vector/f32Vec3.fixture.ts'
 
 /** `columnFrame`: the column's axes — across, down, into the view — and, along each lateral
  *  axis, its low and high edge as `edge + slope · t`, `t` the depth along the view axis, read from

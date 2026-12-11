@@ -9,6 +9,7 @@ import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { createMarkedDepthEmit, type MarkedDepthInputs } from './markedDepthEmit.ts'
 import { createMarkedDepthTargets } from './markedDepthTargets.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** A session's inputs on `device`: its identifiers, the depth its view drew and its records. */
 function inputsOf(device: GPUDevice): MarkedDepthInputs {
@@ -17,7 +18,7 @@ function inputsOf(device: GPUDevice): MarkedDepthInputs {
       .createTexture({
         size: { width: 4, height: 4 },
         format,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+        usage: attachmentUsage(),
       })
       .createView()
   const buffer = () =>

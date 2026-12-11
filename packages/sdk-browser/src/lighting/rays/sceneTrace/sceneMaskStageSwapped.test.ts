@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice, tellingGate } from '../../deferred/gatedDevice.fixture.ts'
-import { swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
+import { landUntil, swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
@@ -34,7 +34,7 @@ test("a traced stage compiling after the session's first image holds no frame: a
   const stage = stageOn(device)
   assert.equal(isSwapped(stage, gate), false, 'compiling: the image drawn without its rays')
   const landed = async () => {
-    for (let tries = 0; tries < 5 && !stage.ready; tries++) await land()
+    await landUntil(land, () => stage.ready)
     await land()
     assert.ok(stage.ready, 'landed')
   }

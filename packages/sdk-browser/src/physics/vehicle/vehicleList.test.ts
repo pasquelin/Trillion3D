@@ -17,7 +17,7 @@ import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { fourAt, rig } from '../../../../sdk-core/src/physics/vehicle/vehicle.fixture.ts'
 
 test('world.physics.add makes the vehicle with its body; driving it, its state and its removal reach both sides', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { workers, ready, restore } = fakeWorkers()
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
@@ -28,7 +28,7 @@ test('world.physics.add makes the vehicle with its body; driving it, its state a
     physics.handle.add(car)
     await loaded()
     const [worker] = workers
-    worker.onmessage({ data: { type: 'ready' } })
+    ready()
     physics.frame()
     assert.equal(car._id, -1, 'no body yet: no vehicle')
     body.physics = { mass: 1400 }

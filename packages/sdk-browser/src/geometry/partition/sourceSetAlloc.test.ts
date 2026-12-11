@@ -16,12 +16,13 @@ import { createStreamingSource, type StreamingSource } from './source.ts'
 import { createSourceSet } from './sourceSet.ts'
 import type { LoadingCell } from './loadOrder.ts'
 import type { PartitionFeed } from './sourceFeed.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const grids = [
   { range: 100, level: 0, main: true, flat: true },
   { range: 50, level: 1, main: false, flat: true },
 ]
-const WORLD = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const WORLD = Float64Array.from(IDENTITY_MATRIX4)
 const box = [10, 0, 10, 11, 1, 11]
 const EYE = [0, 0, 0],
   AXIS = [0, 0, -1]

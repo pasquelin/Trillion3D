@@ -1,5 +1,6 @@
 //! What a world leaves out of its actors, telling it, and the few things that stop it.
 use super::*;
+use trillion3d_math::matrix::IDENTITY;
 
 /// The models the cases place: a robot whose skin bends by a node its scene does not reach, a body,
 /// a model declaring factor animation over a material blending an image, one requiring an extension
@@ -55,7 +56,6 @@ fn an_actor_that_does_not_read_is_left_out_told() {
     odd_models(&dir);
     let cache = scratch("world", "left-out-cache");
     let chair = "Models/Chair/chair.gltf";
-    let identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     let cases = [
         (json!({"id":"b","source":"../chair.gltf"}), "\"b\""),
         (
@@ -64,7 +64,7 @@ fn an_actor_that_does_not_read_is_left_out_told() {
         ),
         (json!({"id":"e","source":chair,"scale":[1,1]}), "\"e\""),
         (
-            json!({"id":"f","source":chair,"matrix":identity,"scale":[1,1,1]}),
+            json!({"id":"f","source":chair,"matrix":IDENTITY,"scale":[1,1,1]}),
             "\"f\"",
         ),
         (json!({"source":chair}), "actors[0].id"),

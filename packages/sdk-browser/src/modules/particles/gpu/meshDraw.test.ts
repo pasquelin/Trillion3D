@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope, rounded } from './drawScope.fixture.ts'
+import { IDENTITY, drawScope, rounded } from './drawScope.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
@@ -20,9 +20,10 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame as drawn, IDENTITY } from './particleDraw.fixture.ts'
+import { frame as drawn } from './particleDraw.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 /** A triangle in the xy plane, and its corners as the draw reads them. */
 const TRIANGLE = { positions: [1, 0, 0, 0, 1, 0, 0, 0, 0] }
@@ -155,7 +156,7 @@ test('on the device its corners take rows of its arena’s tables, its heads hol
   // pool gone, its arena goes with it.
   const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn, true)
-  for (let i = 0; i < 6 && !frame(); i++) await tick()
+  await stepUntil(frame, 6, tick)
   const corners = lastWrittenTo(gpu, ' arena tables')!
   assert.deepEqual(
     [corners.offset, lastFloats(gpu, ' arena tables')],
