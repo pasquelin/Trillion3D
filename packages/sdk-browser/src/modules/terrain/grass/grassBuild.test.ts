@@ -11,6 +11,7 @@ import { terrainGrid } from '../grid.ts'
 import { terrainSamples, type TerrainSamples } from '../samples.ts'
 import { growPiece, pieceCells, type GrassPiece } from './grassBuild.ts'
 import type { CheckedVariety } from './grassOptions.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 
 /** A terrain of one component of 16 quads of a metre, one layer, at `height`, the layer weighing
  *  `weight(i, j)` (a byte) at each sample. */
@@ -151,8 +152,12 @@ test('a copy stands on the triangle of its quad, the quad cut from its first sam
   near(column(matrices, below, 1), unit([0, 1, -1]), 'the normal below', NEAR)
   near(column(matrices, above, 1), unit([-1, 1, 0]), 'the normal above', NEAR)
   const [x, y, z] = [0, 1, 2].map((c) => column(matrices, above, c))
-  const dot = (a: number[], b: number[]) => a.reduce((sum, v, k) => sum + v * b[k], 0)
-  near([dot(x, y), dot(y, z), dot(x, z), dot(x, x), dot(z, z)], [0, 0, 0, 1, 1], 'square', NEAR)
+  near(
+    [dotVector3(x, y), dotVector3(y, z), dotVector3(x, z), dotVector3(x, x), dotVector3(z, z)],
+    [0, 0, 0, 1, 1],
+    'square',
+    NEAR,
+  )
   const flat = grown(tent, piece(32), variety({ alignToSurface: false, randomRotation: false }))
   near(column(flat.matrices, above, 1), [0, 1, 0], 'unaligned: straight up', NEAR)
 })
