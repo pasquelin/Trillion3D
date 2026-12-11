@@ -25,7 +25,8 @@ export const POSE: CameraPose = {
 }
 
 /** A world of the scene: its meshes built with their distance fields or not (`fields`), the view probes tracing them or not (`trace`: `meshFieldTrace` and
- *  `viewProbeMeshFieldTrace` both); `invalidate`, the settled view drawn again after an invalidate alone, the setting untouched, before the turn (`turn`). */
+ *  `viewProbeMeshFieldTrace` both); `invalidate`, the settled view asked again by the world's own invalidate alone (`world.invalidate`), the setting
+ *  untouched, before the turn (`turn`). */
 export type MeshProbesCase = {
   fields: boolean
   trace: boolean
@@ -109,7 +110,10 @@ export async function drawCase({
     reading.sceneRays = await wordOf(device, probes.resources.sceneRays, 3)
     reading.meshRays = await wordOf(device, probes.resources.meshRays, 3)
     if (invalidate) {
-      rt!.run.gate.resourcesChanged(CAUSE.invalidate)
+      // The world's own invalidate (`world.invalidate`), which moves no revision: a page asks a frame, and
+      // the settled view holds its image. A revision moved by hand would be a change of the view, which
+      // every temporal history follows again (`imagesSinceChange`), the reflections' among them.
+      world.invalidate()
       reading.held &&= (await settle(world, POSE)) !== null
       reading.invalidated = Array.from(new Uint8Array(await world.capture()))
     }
