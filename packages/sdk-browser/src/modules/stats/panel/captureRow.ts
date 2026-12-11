@@ -201,6 +201,35 @@ function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name:
   }
 }
 
+/** The runs `faces`' button starts (`start`: its signal), the one under way kept until its images
+ *  ended or it settled: `abort` stops it — `false` where none runs —, `ended` puts on the face the
+ *  word `key` says, a press doing nothing, `run` wears the face at rest once `work` settled, and
+ *  `stop` stops the one under way, nothing more written (the panel went). */
+function runsOf(faces: ReturnType<typeof facesOf>) {
+  let stopping: AbortController | null = null
+  return {
+    start: () => (stopping = new AbortController()).signal,
+    abort() {
+      if (!stopping) return false
+      stopping.abort(ABANDONED)
+      return true
+    },
+    ended(key: string, values: Readonly<Record<string, string | number>>) {
+      stopping = null
+      faces.face(key, values, true)
+    },
+    run: <T>(work: Promise<T>) =>
+      work.finally(() => {
+        stopping = null
+        faces.rest()
+      }),
+    stop() {
+      faces.unbind()
+      stopping?.abort(ABANDONED)
+    },
+  }
+}
+
 /**
  * The snap's button bound to `actions.snap`: pressed, a snap at the definition chosen starts, its
  * face saying so at once (`snap.running`); while a load withholds the view's images its face says
@@ -216,39 +245,29 @@ function bindSnap(
   told: CaptureSaid,
 ) {
   const button = rows.snap,
-    faces = facesOf(button, words, snapFace(words), words.labelOf('control.snap'))
+    faces = facesOf(button, words, snapFace(words), words.labelOf('control.snap')),
+    runs = runsOf(faces)
   // What a press stops: the snap, while its face tells a load.
-  let stopping: AbortController | null = null,
-    loads = false
+  let loads = false
   const loading = (sinceMs: number) => {
     loads = true
     faces.face('snap.loading', loadFace(sinceMs))
   }
-  const ended = () => {
-    stopping = null
-    faces.face('snap.saving', {}, true)
-  }
+  const ended = () => runs.ended('snap.saving', {})
   button.addEventListener('click', () => {
-    if (stopping && loads) return void stopping.abort(ABANDONED)
+    if (loads && runs.abort()) return
     if (pressed(button)) return
-    const { signal } = (stopping = new AbortController())
+    const signal = runs.start()
     loads = false
     told.started()
     faces.face('snap.running', {})
     whilePressed(
       button,
-      () =>
-        actions.snap(chosenDefinition(rows), { signal, loading, ended }).finally(() => {
-          stopping = null
-          faces.rest()
-        }),
+      () => runs.run(actions.snap(chosenDefinition(rows), { signal, loading, ended })),
       told.failed,
     )
   })
-  return () => {
-    faces.unbind()
-    stopping?.abort(ABANDONED)
-  }
+  return runs.stop
 }
 
 /**
@@ -266,39 +285,30 @@ function bindSeries(
 ) {
   const button = rows.series,
     faces = facesOf(button, words, seriesFace(words), words.labelOf('control.series')),
-    { face } = faces
+    { face } = faces,
+    runs = runsOf(faces)
   const running = (n: number, sinceMs: number) =>
     face('series.running', { n, time: clockOf(sinceMs) })
   const loading = (sinceMs: number) => face('series.loading', loadFace(sinceMs))
-  let stopping: AbortController | null = null
   button.addEventListener('click', () => {
-    if (stopping) return void stopping.abort(ABANDONED)
+    if (runs.abort()) return
     if (pressed(button)) return // Its images ended: its zip is being made.
-    const controller = (stopping = new AbortController())
+    const signal = runs.start()
     told.started()
     let count = 0
-    const ended = () => {
-      stopping = null
-      face('series.saving', { n: count }, true)
-    }
+    const ended = () => runs.ended('series.saving', { n: count })
     const progress = (n: number, sinceMs: number) => ((count = n), running(n, sinceMs))
     running(0, 0)
     whilePressed(
       button,
       async () => {
-        const cut = await actions
-          .series(chosenSeries(rows), { signal: controller.signal, progress, loading, ended })
-          .finally(() => {
-            stopping = null
-            faces.rest()
-          })
+        const cut = await runs.run(
+          actions.series(chosenSeries(rows), { signal, progress, loading, ended }),
+        )
         if (cut) told.cut(cut)
       },
       told.failed,
     )
   })
-  return () => {
-    faces.unbind()
-    stopping?.abort(ABANDONED)
-  }
+  return runs.stop
 }
