@@ -1,6 +1,5 @@
 import {
-  fullscreenDescriptor,
-  preparedPipeline,
+  preparedFullscreenCode,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
@@ -69,18 +68,12 @@ export function programOf(
   let program = programs.get(key)
   if (!program) {
     const label = `Trillion3D light pattern ${format}|${at.slot}|${mapped}`
-    const module = device.createShaderModule({
-      label,
-      code: graph
-        ? graphSlotWgsl(at.slot, format, graph)
-        : lightPatternRenderWgsl(at.slot, format, mapped),
-    })
+    const code = graph
+      ? graphSlotWgsl(at.slot, format, graph)
+      : lightPatternRenderWgsl(at.slot, format, mapped)
     const layout = layoutOf(set, graph?.bytes ?? GIVEN_BYTES, mapped)
     const targets = [{ format: ATLAS_TEXTURE_FORMAT }]
-    program = preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, layout, 'slotTexel', targets, label),
-    )
+    program = preparedFullscreenCode(device, label, code, layout, 'slotTexel', targets)
     programs.set(key, program)
   }
   return program

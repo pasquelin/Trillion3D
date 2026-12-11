@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { coded } from '../../../../sdk-core/src/contracts/cache.fixture.ts'
 import { PREVIEW_STORED_LAYOUTS } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import { POOL_LANES, type ChannelPool, type PoolSettings } from './blockFormats.ts'
 import { poolTail, tailReadsLevels } from './poolTail.ts'
@@ -62,7 +63,7 @@ test('a tail whose levels were not loaded is refused where it would read them, n
         poolTail(settings, tail, lane, SIZE)
         return false
       } catch (error) {
-        return error instanceof EngineError && error.code === 'INVALID_CACHE'
+        return coded('INVALID_CACHE')(error)
       }
     })()
     assert.equal(refused, tailReadsLevels(settings, tail, lane), label)

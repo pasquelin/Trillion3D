@@ -9,11 +9,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import {
-  fullscreenDescriptor,
-  preparedPipeline,
-  type PreparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { loadedAttachment, loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { sizedImage } from '../filters/sizedImage.ts'
@@ -40,17 +36,9 @@ export function postPipelines(device: GPUDevice, layout: GPUBindGroupLayout) {
   const formatsOf = (program: PostProgram) => {
     const module = device.createShaderModule({ label: POST_MATERIAL_PASS, code: program.wgsl })
     return preparedPipelines((format: GPUTextureFormat) =>
-      preparedPipeline(
-        device,
-        fullscreenDescriptor(
-          device,
-          module,
-          layout,
-          POST_MATERIAL_ENTRY,
-          [{ format }],
-          POST_MATERIAL_PASS,
-        ),
-      ),
+      preparedFullscreen(device, POST_MATERIAL_PASS, module, layout, POST_MATERIAL_ENTRY, [
+        { format },
+      ]),
     )
   }
   const pipelines = new WeakMap<PostProgram, ReturnType<typeof formatsOf>>()

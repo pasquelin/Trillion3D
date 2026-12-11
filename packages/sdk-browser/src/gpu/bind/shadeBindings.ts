@@ -2,6 +2,7 @@ import { shadeBindEntries, type ShadeBindResources } from './bindEntries.ts'
 import { entriesReady } from './bindIdentity.ts'
 import { liveResources } from './liveEntries.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { liveGraphFrame } from '../../frame/render/graphFrame.ts'
 
 /** The resolve's resources, each read live from its owner when the group is made or compared. */
 export const shadeResources = (rt: WebgpuPagesRuntime) =>
@@ -18,7 +19,7 @@ export const shadeResources = (rt: WebgpuPagesRuntime) =>
     material: () => rt.vis.materialTable.view,
     lobes: () => rt.gpu.surfaces?.lobesView,
     voxelSteps: () => rt.vis.voxelSteps?.buffer,
-    frame: () => rt.gpu.device && rt.vis.graphFrame.bufferOn(rt.gpu.device),
+    frame: liveGraphFrame(rt),
   })
 
 /** The resolve reads the same live descriptors for invalidation and group construction. */

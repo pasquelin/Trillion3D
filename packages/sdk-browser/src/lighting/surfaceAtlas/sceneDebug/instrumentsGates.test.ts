@@ -12,6 +12,7 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { eyeMarker } from './eyeMarker.ts'
 import { eyeMarkAsked, sceneVisualizeTraced } from '../../../modules/instruments/engine.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A runtime of the main view under the mode `diagnostic`, its world's gate `gate`, its view
  *  probes' options `values` (in its context, which the view's settings reader reads,
@@ -83,7 +84,7 @@ test("the eye's mark lets its group go once the view no longer asks it, and make
   // The kernel compiles off the frame: the mark waits for it.
   for (let turn = 0; turn < 50 && !dispatched; turn++) {
     marker.mark(pass, grid, marks)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   assert.equal(dispatched, 1, 'marked once the kernel is compiled')
   const groups = () => gpu.bindGroups.length

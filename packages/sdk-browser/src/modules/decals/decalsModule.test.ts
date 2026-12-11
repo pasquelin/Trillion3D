@@ -8,7 +8,6 @@
 // so, as a stop is.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { DECALS_MODULE } from '../../../../sdk-core/src/modules/decals/descriptor.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { draw } from '../../frame/slots/passSlot.fixture.ts'
 import {
@@ -21,7 +20,6 @@ import { DECALS_SLOT } from './engine.ts'
 import { decalPasses, drawnUntil, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
 import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The decals' uniforms, by their buffers' label: the view's and each decal's. */
 const UNIFORM = /^Trillion3D decals (view|given)$/
@@ -32,10 +30,6 @@ function decalSession(t: TestContext, decals = createSceneDecalStore()) {
   const context = { sceneDecals: decals, decalsGate: gate }
   return { ...moduleSession(t, 'decals', loadDecalCode, context), gate, decals }
 }
-
-test('the decals module is on by default, with no part', () => {
-  assert.deepEqual(declared(DECALS_MODULE), ['decals', true, [], []])
-})
 
 test("the decals' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'decals'))

@@ -6,6 +6,7 @@ import test from 'node:test'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { unmetered } from '../../../geometry/cluster/byteMeter.ts'
 import { sparseVolumesReader } from './sparseVolumeLoad.ts'
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 const FILE = 'sparseVolumes.bin'
 
@@ -61,8 +62,7 @@ test('a read let go while it downloads is aborted, and the read asked after it i
     unmetered,
   )!
   const stopped = reader()
-  for (let turn = 0; turn < 200 && !signals.length; turn++)
-    await new Promise<void>((done) => setImmediate(done))
+  await stepUntil(() => signals.length, 200, turns, 1)
   assert.equal(signals.length, 1, 'its download under way')
   reader.forget()
   await assert.rejects(stopped)

@@ -1,5 +1,6 @@
 import {
   fullscreenDescriptor,
+  preparedFullscreenCode,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
@@ -81,21 +82,17 @@ function drawnPass(
 ): ReconstructPass {
   const layout = device.createBindGroupLayout({ label, entries: d.entries })
   const air = d.air && device.createBindGroupLayout({ entries: d.air })
-  const module = device.createShaderModule({ label, code: d.code })
   return {
     air,
     layout,
     pipeline: compiled(
-      preparedPipeline(
+      preparedFullscreenCode(
         device,
-        fullscreenDescriptor(
-          device,
-          module,
-          air ? [air, layout] : layout,
-          d.fragmentEntry,
-          d.targets,
-          label,
-        ),
+        label,
+        d.code,
+        air ? [air, layout] : layout,
+        d.fragmentEntry,
+        d.targets,
       ),
     ),
   }
@@ -150,6 +147,8 @@ function composePass(
   const label = 'Trillion3D cloud composition'
   const d = describeCompose(SIZE, setup, fogSphere, kind)
   const [air, layout] = d.groups.map((entries) => device.createBindGroupLayout({ entries }))
+  // Its pipeline unlabelled, as the frame census holds it (`census.golden.json`, S7): labelled
+  // through `preparedFullscreenCode` once the branches that write that census have merged.
   const module = device.createShaderModule({ label, code: d.code })
   return {
     air,

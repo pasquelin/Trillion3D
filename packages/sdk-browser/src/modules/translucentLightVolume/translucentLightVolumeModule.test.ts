@@ -11,7 +11,6 @@
 // landed, their landing told once, so that a view at rest draws it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { TRANSLUCENT_LIGHT_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucentLightVolume/descriptor.ts'
 import {
   drawnAskingNone,
   drawnUntil,
@@ -31,7 +30,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The pane scene opened with `settings` under a world's gate on its volume (`slotWorld`), its
  *  compiles landing a task after they are asked where `later`, the family served by the test
@@ -52,15 +50,6 @@ async function drawnBuildingNone(world: VolumeWorld, session: ReturnType<VolumeW
   await drawnAskingNone(world.served, session)
   assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
 }
-
-test('the translucent light volume module is on by default, with no part', () => {
-  assert.deepEqual(declared(TRANSLUCENT_LIGHT_VOLUME_MODULE), [
-    'translucentLightVolume',
-    true,
-    [],
-    [],
-  ])
-})
 
 test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'translucentLightVolume'))

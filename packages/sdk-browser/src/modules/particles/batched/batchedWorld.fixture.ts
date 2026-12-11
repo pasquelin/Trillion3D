@@ -24,9 +24,9 @@ import { ARENA_HEAD_BYTES, WINDOW_BYTES } from '../gpu/stateWgsl.ts'
 import { PARTICLE_BYTES } from '../gpu/arena.ts'
 import { STEP } from '../gpu/stepLayout.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY } from '../gpu/drawScope.fixture.ts'
 
 /** The view every image of the world sees: the identity, from the origin. */
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const SEEN = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY, gate: NO_GATE }
 
 /** Emitters of several sets of modules — a drag and a wind, a curl noise, a speed curve, a mesh

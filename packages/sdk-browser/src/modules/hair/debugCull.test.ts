@@ -5,6 +5,7 @@ import { armHairCullTrace, drawHairCull } from './debugCull.ts'
 import { createDebugLines } from '../../diagnostic/see/debugLines.ts'
 import { createHairShadowPlan, hairReachedByLight, hairShadowPlan } from './shadowCasters.ts'
 import { GROOM, VIEW, sunAlong } from './shadowView.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('an armed trace asks every sun and keeps what each found; a quiet one stops at the first that reaches', () => {
   const lights = [sunAlong([0, -1, 0]), sunAlong([1, 0, 0]), sunAlong([0, -1, 0])]
@@ -52,11 +53,7 @@ test('the trace draws the frustum, one bound for each sun and two boxes for each
   hairReachedByLight(GROOM, reach)
   const lines = createDebugLines()
   lines.begin([0, 0, 0])
-  drawHairCull(
-    lines,
-    reach.trace,
-    Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-  )
+  drawHairCull(lines, reach.trace, IDENTITY_MATRIX4)
   // 12 of the frustum, 12 of the bound, 24 of each of the two grooms.
   assert.equal(lines.count, 12 + 12 + 2 * 24)
   const empty = createDebugLines()

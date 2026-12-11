@@ -10,6 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import {
   buildBackdropPicture,
   makeBackdropPicture,
@@ -89,7 +90,7 @@ test('the same backdrop given before the first image holds the frames for its pa
   const map = floatPicture()
   assert.equal(kit.follow({ map }), undefined, 'its programs compiling')
   assert.equal(pipelinesCompiling(kit.device), true, 'the first image waits for it')
-  for (let tries = 0; tries < 8 && !kit.follow({ map }); tries++) await kit.land()
+  await landUntil(kit.land, () => kit.follow({ map }), 8)
   assert.equal(pipelinesCompiling(kit.device), false)
   assert.ok(kit.follow({ map }), 'shown once it landed')
   releaseSkyBackdrop(kit.rt)
