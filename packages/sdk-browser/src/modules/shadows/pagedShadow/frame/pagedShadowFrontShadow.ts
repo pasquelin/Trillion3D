@@ -1,7 +1,8 @@
 // The nearest translucent layer's sun shadow of the image (#1679), after the opaque projection: projected onto the front layer the
 // transparents' front pass wrote (`../projection/frontSunProjection.ts`), where the project traces the translucent surfaces' shadow
 // and a sun casts (`projectsFrontSuns`), into a mask apart, then denoised as the opaque suns' mask is, by the same kernel and passes
-// on the layer's depth and normals (`denoiseFrontSuns`); given back where the image projects none.
+// on the layer's depth and normals (`denoiseFrontSuns`), then packed into the band its fragments read (`../projection/frontShadowPack.ts`);
+// given back where the image projects none.
 //
 // Cost of the denoise: the opaque suns' passes once more — the tile pass over the view, the filter passes over the tiles a penumbra
 // reaches, the copy —, on the scratch, tile buffers and uniform ring the opaque one keeps (the same kind and size): no byte more.
@@ -14,6 +15,7 @@ import {
   encodeFrontSunProjection,
   releaseFrontSunProjection,
 } from '../projection/frontSunProjection.ts'
+import { encodeFrontShadowPack, type FrontShadowPackInputs } from '../projection/frontShadowPack.ts'
 import type { PagedShadowFrame } from './pagedShadowProject.ts'
 import type { ProjectionImage } from './projectionImage.ts'
 import type { MaskDenoise } from './maskContributors.ts'
@@ -34,8 +36,9 @@ const frontSource: PagedShadowProjectionSource = frameRecord({
  * The suns' shadow on the nearest translucent layer of the image `image` projected (`encodeFrontSunProjection`) where the
  * project traces the translucent surfaces' shadow and a sun casts (`projectsFrontSuns`), and this image's front pass wrote the
  * layer and its normals (`front.drawn`): its depth, normals, flags and lobes, the opaque surfaces' thin transmission (read where
- * the flags say, which a reflecting layer's never do); denoised as the opaque suns' mask is (`denoiseFrontSuns`). Its mask is given
- * back where the image projects none.
+ * the flags say, which a reflecting layer's never do); denoised as the opaque suns' mask is (`denoiseFrontSuns`) and packed into
+ * the band of the layer's traced radiance its fragments read (`encodeFrontShadowPack`, `front.shaded`). Its mask is given back where
+ * the image projects none.
  */
 export function encodeFrontSunShadow(
   { rt, device, pagedShadow }: PagedShadowFrame,
@@ -62,8 +65,28 @@ export function encodeFrontSunShadow(
   )
   if (made && image.denoise)
     denoiseFrontSuns(device, pagedShadow, steps, image.denoise, views, made, image.suns)
+  // Its fragments read it in the band of the traced radiance the front pass made for it: packed, the image's stamp noted.
+  if (!made || front.shadowRow < 0) return made
+  frontPack.mask = made.view
+  frontPack.depth = views.depth
+  frontPack.flags = views.flags
+  frontPack.traced = views.traced
+  frontPack.width = image.context.width
+  frontPack.height = image.context.height
+  if (encodeFrontShadowPack(device, steps, frontPack, rt.run.gate))
+    front.shaded = frontStamp(rt.run.frame)
   return made
 }
+
+/** What the pack of the layer's shares reads and writes (`FrontShadowPackInputs`), written in place by each image that packs it. */
+const frontPack: FrontShadowPackInputs = frameRecord({
+  mask: undefined as never,
+  depth: undefined as never,
+  flags: undefined as never,
+  traced: undefined as never,
+  width: 0,
+  height: 0,
+})
 
 /** The denoise of the front layer's mask (`denoiseFrontSuns`): the image's camera and size over the layer's depth and normals, its
  *  suns' passes alone, written in place by each image that denoises it. */

@@ -74,7 +74,7 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
   // (`coatLayerNormal`), in the gap before the clip plane, in the struct's 16-byte alignment.
   assert.match(
     wgslSource(BLEND_VIEW_WGSL),
-    /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,coatLayerNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,\}/,
+    /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,coatLayerNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,frontShadow:u32,\}/,
   )
   // The clip plane of the view's, a vec4 behind them at the next 16 bytes (`clipPlane`): 240 bytes, the
   // clock in the gap the plane's alignment left, then the copy of the tone table's baking words, then the translucent
@@ -82,8 +82,10 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
   // slices' law), then the holdout word (`holdout`), the density volumes' camera map's switch and factor (`volumeCamera`, `volumeCameraFactor`:
   // they take two of the three words the holdout leaves before the next 16-byte boundary, so the size does not move), the normal curvature's three
   // words on their 16-byte boundary, then the pair of the size a reduced translucent layer draws at (`reduced`), past the vec3's 16 bytes,
-  // and the view of the lit image the layers show a term of (`lightView`) in the word after it, which the struct's 16-byte alignment pads to 48 bytes.
-  assert.equal(BLEND_VIEW_SIZE, 240 + BAKE_BYTES + 7 * 16 + 48)
+  // and the view of the lit image the layers show a term of (`lightView`) and the row of the sampled light's band (`frontLit`) in the words
+  // after it, then the row of the band of the nearest translucent layer's suns' shadow (`frontShadow`), which the struct's 16-byte alignment
+  // pads to 64 bytes.
+  assert.equal(BLEND_VIEW_SIZE, 240 + BAKE_BYTES + 7 * 16 + 64)
 })
 
 /** The kind of resource a layout holds at each of `bindings`: a sampler, a texture by its dimension,

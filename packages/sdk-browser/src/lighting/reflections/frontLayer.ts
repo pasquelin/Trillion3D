@@ -120,6 +120,9 @@ type FrontHeld = {
   normals: GPUTexture
   lobes: GPUTexture
   traced: GPUTexture
+  /** Whether the traced radiance holds the sampled lighting's band, and the band of the suns' shadow, −1 for none (`growFrontBands`). */
+  lit: boolean
+  shadowBand: number
   /** The front surface's own resolved pixels (`resolvedView`), made at the view's size with its normals: the opaque surface's accumulation reads its own after the front's resolve ran. */
   resolved?: GPUTexture
   /** The surface buffer the sampled lighting reads the layer as (`FrontSurface`), made at the view's size the first time a pass writes the base colour. */
@@ -194,6 +197,8 @@ function createFrontHeld(
     normals,
     lobes,
     traced,
+    lit: false,
+    shadowBand: -1,
     grids: createReflectionGrids(device, LABEL, one),
     views,
   }
@@ -236,34 +241,54 @@ function growFront(
   return { texture: remake(), bytes }
 }
 
-/** The front layer's traced radiance, resolved pixels and grids made at the view's size, the first time `outputs` ask for them,
- *  their bytes added to `bytes`. */
+/** The front layer's resolved pixels and grids made at the view's size, the first time a pass whose surface the trace reads asks
+ *  for them, their bytes added to `bytes`. */
 function growFrontTraced(
   device: GPUDevice,
   size: { width: number; height: number },
   held: FrontHeld,
-  outputs: FrontOutputs,
   bytes: { targetBytes: number },
 ) {
-  const { width, height } = size,
-    { views } = held
-  // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`modules/sampledLights/frontLightWgsl.ts`).
-  const tracedSize = { width, height: outputs > 2 ? height * 2 : height },
-    t = growFront(device, tracedSize, held.traced, () =>
-      createFrontTraced(device, [tracedSize.width, tracedSize.height]),
-    )
+  const { width, height } = size
   if (!held.resolved) {
     held.resolved = storageTexture(device, LABEL, [width, height], REFLECTION_GRID_FORMAT)
-    views.resolved = held.resolved.createView()
+    held.views.resolved = held.resolved.createView()
     bytes.targetBytes += resolvedBytes(width, height)
   }
-  if (t.texture !== held.traced) views.traced = (held.traced = t.texture).createView()
-  bytes.targetBytes += t.bytes
   if (held.grids.pixels[0] < width || held.grids.pixels[1] < height) {
     retire(device, held.grids)
     held.grids = createReflectionGrids(device, LABEL, [width, height])
     bytes.targetBytes += gridBytes(width, height) - gridBytes(1, 1)
   }
+}
+
+/**
+ * THE BANDS OF THE FRONT'S TRACED RADIANCE, the one texture the forward programs read of the layer (`FRONT_TRACED_FORMAT`, their
+ * stage holds no binding to spare), a view tall each, in their order: the reflections' (a pass whose surface the trace reads:
+ * `outputs` past 0, not `normalsOnly`), the sampled lighting's light (`outputs` 3, `modules/sampledLights/frontLightWgsl.ts`), the
+ * suns' shadow on the layer (`shaded`, `modules/shadows/pagedShadow/projection/frontShadowPack.ts`). The texture made at their
+ * height where it is not, its bytes added to `bytes`; held as it is by a pass of none.
+ */
+function growFrontBands(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  outputs: FrontOutputs,
+  normalsOnly: boolean,
+  shaded: boolean,
+  bytes: { targetBytes: number },
+) {
+  const before = (outputs > 0 && !normalsOnly ? 1 : 0) + (outputs > 2 ? 1 : 0)
+  const count = before + (shaded ? 1 : 0)
+  if (!count) return
+  held.lit = outputs > 2
+  held.shadowBand = shaded ? before : -1
+  const tracedSize = { width: size.width, height: size.height * count },
+    t = growFront(device, tracedSize, held.traced, () =>
+      createFrontTraced(device, [tracedSize.width, tracedSize.height]),
+    )
+  if (t.texture !== held.traced) held.views.traced = (held.traced = t.texture).createView()
+  bytes.targetBytes += t.bytes
 }
 
 /** The front layer's normals, radiance and grids made at the view's size, the first time `outputs` ask for them, and its lobes
@@ -276,6 +301,7 @@ function growFrontHeld(
   outputs: FrontOutputs,
   bytes: { targetBytes: number },
   normalsOnly = false,
+  shaded = false,
 ) {
   const { width, height } = size,
     { views } = held
@@ -285,8 +311,9 @@ function growFrontHeld(
     )
     if (n.texture !== held.normals) views.normals = (held.normals = n.texture).createView()
     bytes.targetBytes += n.bytes
-    if (!normalsOnly) growFrontTraced(device, size, held, outputs, bytes)
+    if (!normalsOnly) growFrontTraced(device, size, held, bytes)
   }
+  growFrontBands(device, size, held, outputs, normalsOnly, shaded, bytes)
   if (outputs > 1) {
     const l = growFront(
       device,
@@ -314,7 +341,7 @@ function growFrontHeld(
   }
 }
 
-/** The traced radiance `held` holds past the view's `size` (`growFrontHeld`, the sampled lighting's half) made a texel again, retired
+/** The traced radiance `held` holds with the sampled lighting's band (`growFrontBands`) made a texel again, the band of the suns' shadow with it, retired
  *  with the image that may still name it, its bytes taken off `bytes` (`FrontLayer.releaseLit`). Whether it held it. */
 function releaseFrontLit(
   device: GPUDevice,
@@ -323,7 +350,10 @@ function releaseFrontLit(
   bytes: { targetBytes: number },
 ) {
   const { traced } = held
-  if (traced.height <= size.height) return false
+  if (!held.lit || traced.height <= size.height) return false
+  // The band of the suns' shadow goes with it: the next pass that writes a band makes them again.
+  held.lit = false
+  held.shadowBand = -1
   retire(device, traced)
   held.traced = createFrontTraced(device, [1, 1])
   held.views.traced = held.traced.createView()
@@ -391,10 +421,11 @@ function beginFrontOutputs(
   bytes: { targetBytes: number },
   split: boolean,
   normalsOnly: boolean,
+  shaded: boolean,
 ) {
   const { out, colours, surface, pass } = targets
   pass.colorAttachments = split ? surface : colours[outputs]
-  growFrontHeld(device, size, held, outputs, bytes, normalsOnly)
+  growFrontHeld(device, size, held, outputs, bytes, normalsOnly, shaded)
   if (outputs > 0) out.normal.view = held.views.normals
   if (outputs > 1) out.lobes.view = held.views.lobes
   if (outputs > 2) out.base.view = held.surface!.baseView
@@ -447,6 +478,16 @@ export function createFrontLayer(
       /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
        *  before any. */
       surfaced: 0,
+      /** The stamp of the last image that wrote the suns' shadow into its band of the traced radiance
+       *  (`modules/shadows/pagedShadow/projection/frontShadowPack.ts`): zero before any. */
+      shaded: 0,
+      /** The first row of the traced radiance's sampled-lighting band (`growFrontBands`): the view's height. */
+      litRow: height,
+      /** The first row of the band of the suns' shadow in the traced radiance (`growFrontBands`), −1
+       *  where it holds none. */
+      get shadowRow() {
+        return held.shadowBand < 0 ? -1 : held.shadowBand * height
+      },
       /** The layer as a surface buffer's layers, once a pass wrote it: the views the lighting reads,
        *  and the base colour's the front pass draws into. */
       get surface():
@@ -485,7 +526,8 @@ function frontPasses(
      *  time they are written, their bytes added to `bytes`. With `split`, a lit layer a device draws
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
      *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 whose normals alone are read — the
-     *  projection of the suns' shadow on the layer —: the trace's targets are not made. */
+     *  projection of the suns' shadow on the layer —: the trace's targets are not made. With `shaded`,
+     *  the traced radiance holds the band of the suns' shadow (`growFrontBands`, `shadowRow`). */
     begin(
       this: { drawn: number; reflected: number },
       stamp: number,
@@ -494,11 +536,22 @@ function frontPasses(
       bytes: { targetBytes: number },
       split = false,
       normalsOnly = false,
+      shaded = false,
     ) {
       this.drawn = stamp
       targets.out.front.view = front
       if (outputs > 0) this.reflected = stamp
-      return beginFrontOutputs(device, size, held, targets, outputs, bytes, split, normalsOnly)
+      return beginFrontOutputs(
+        device,
+        size,
+        held,
+        targets,
+        outputs,
+        bytes,
+        split,
+        normalsOnly,
+        shaded,
+      )
     },
     /** The second pass of a lit layer drawn in two, after the first `begin` gave (`split`): the base
      *  colour alone, over the depth the first wrote, which it tests and keeps. A method, as `begin`
@@ -518,7 +571,7 @@ function frontPasses(
       return held.views.lobes
     },
     /** The sampled lighting's light of the layer given back (its module's stop): the traced radiance,
-     *  twice the view tall while that lighting lights the layer (`growFrontHeld`), made a texel again,
+     *  holding that lighting's band while it lights the layer (`growFrontBands`), made a texel again,
      *  retired with the image that may still name it and its bytes taken off `bytes` — the next pass
      *  that writes the lit layer makes it again, read from nothing, so no light of before the stop is
      *  read after a start. Whether it held it. */
