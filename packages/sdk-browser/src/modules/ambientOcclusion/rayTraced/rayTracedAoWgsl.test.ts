@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
+import { entriesLabelled, layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { rayTracedAoKit } from './rayTracedAoMethod.ts'
 import { RAY_TRACED_AO_ENTRY, RAY_TRACED_AO_FORMAT, rayTracedAoProgram } from './rayTracedAoWgsl.ts'
@@ -62,8 +62,7 @@ test('the kernel binds what its text declares: each binding it reaches is in the
   const gpu = device as unknown as GPUDevice
   const kit = rayTracedAoKit(gpu)
   reflectionLayout(gpu)
-  const entriesOf = (label: string) =>
-    bindGroupLayouts.find((layout) => layout.label === label)!.entries as GPUBindGroupLayoutEntry[]
+  const entriesOf = (label: string) => entriesLabelled(bindGroupLayouts, label)
   const groups = [
     entriesOf('Trillion3D ray traced ambient occlusion'),
     entriesOf((reflectionLayout(gpu) as unknown as { label: string }).label),

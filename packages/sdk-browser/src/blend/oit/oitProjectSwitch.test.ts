@@ -12,6 +12,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
 import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { paneScene } from '../blendItems.fixture.ts'
 import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
@@ -92,7 +93,7 @@ test('a barrier after the switch is written waits for the programs built for it:
   assert.ok(blendCompiles.length > 0, 'the programs built for the switch compile through the gate')
   assert.equal(rt.vis.blendPipelines, opened, 'held: the programs in place draw meanwhile')
   assert.equal(atEnd, 'not ended', 'held while the programs compile')
-  for (let tries = 0; tries < 20 && atEnd === 'not ended'; tries++) await land()
+  await landUntil(land, () => atEnd !== 'not ended', 20)
   await flushed
   assert.ok(atEnd, 'the image it ends on is drawn with them: in place as the barrier ended')
 })

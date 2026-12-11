@@ -5,6 +5,7 @@ import { TAU } from '../../../math/src/constants.ts'
 import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
 import { unorm16Pair } from '../../../math/src/color/color.ts'
 import { GLASS_ENERGY_SIZE, glassEnergyEta } from './glassEnergy.ts'
+import { dotVector3 as dot } from '../../../math/src/vector/vector.ts'
 
 /** Points of the sequence a texel is the mean of. */
 export const GLASS_ENERGY_SAMPLES = 1 << 14
@@ -26,8 +27,6 @@ function visibleHalf(e0: number, e1: number, alpha: number, v: Vec3): Vec3 {
   const length = Math.hypot(h[0], h[1], h[2])
   return length > 0 ? [h[0] / length, h[1] / length, h[2] / length] : [0, 0, 1]
 }
-
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /** The weight of the light leaving to `l` of cosine `noL` seen from `v` of cosine `noV`, both
  *  past 0, at roughness `alpha`, without Fresnel: the masking of the light over that of the view. */

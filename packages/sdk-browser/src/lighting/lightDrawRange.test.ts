@@ -30,6 +30,7 @@ import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import { createDrawnLights, drawLights, lightDrawViewOf, lightDrawn } from './lightDrawRange.ts'
 import { pagedShadowLightSeen, pagedShadowSeenPlanes } from './shadows/pagedShadow/seenLights.ts'
 import { pointLight } from '../../../sdk-core/src/scene/light/store.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 
 const SETTINGS: LightRangeView = { lightMinScreenRadius: 0.03, lightCutoffDistanceScale: 1 }
 const eye = new Float64Array(3)
@@ -262,7 +263,7 @@ test('a spot is left out from the centre of its cone sphere, not from its positi
 })
 
 test('the shadow plan keeps a light the view leaves out from its maps', () => {
-  const identity = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = Float64Array.from(IDENTITY_MATRIX4)
   const planes = pagedShadowSeenPlanes(
     new Float64Array(24),
     identity,

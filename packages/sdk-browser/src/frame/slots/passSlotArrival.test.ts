@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 import {
   draw,
   drawnNeverLoading,
@@ -92,7 +92,7 @@ test('a capture of a view that wants the occlusion waits for its code, and its i
     const rastered = session.rastered()
     // A surface capture draws the lit image: its view wants the occlusion.
     const capturing = session.backend.captureSurfaceView(cameraAt(0, 5), { width: 16, height: 16 })
-    for (let waited = 0; waited < 2000 && !served.asked(); waited++) await turn()
+    await stepUntil(() => served.asked(), 2000, turn)
     assert.ok(served.asked() > 0, 'the capture asks the code')
     await turns(50)
     assert.equal(

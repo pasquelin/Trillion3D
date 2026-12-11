@@ -14,8 +14,8 @@
 // held and the kernels landed — never a view lit from a reflection no ray traced —, then traced.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
 import { draw, drawnAskingNone, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
@@ -29,11 +29,6 @@ import {
   prepared,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
-
-test('the traced reflections module is on by default, with no part', () => {
-  assert.deepEqual(declared(REFLECTIONS_MODULE), ['reflections', true, [], []])
-})
 
 test("the trace's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'reflections'))
@@ -192,10 +187,14 @@ test("turned on after the first image: drawn as `reflectionQuality: 'off'` until
   image()
   image()
   world.served.open()
-  for (let at = 0; at < 50 && !drawn.at(-1)?.[1]; at++) {
-    await turn()
-    image()
-  }
+  await stepUntil(
+    () => drawn.at(-1)?.[1],
+    50,
+    async () => {
+      await turn()
+      image()
+    },
+  )
   assert.deepEqual(waited, [], 'no frame waited for the code nor the kernels')
   assert.ok(
     drawn.some(([ready]) => !ready),

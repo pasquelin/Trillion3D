@@ -16,6 +16,7 @@ import { rejectShadingShader } from './rejectionWgsl.ts'
 import { grantSubgroups, resolveLabelsOf, shapeFor } from './programVariants.fixture.ts'
 import { taaExecutionOf, type Wave } from './waveOps.ts'
 import { updateTileOf } from './updateTile.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A device that grants `features`, with the subgroup sizes its adapter states where given. */
 const featuresDevice = (features: string[], min?: number, max?: number) =>
@@ -169,7 +170,7 @@ test('another execution compiles off the frame, the pass’s own serving meanwhi
     plain,
   )
   assert.deepEqual(modules(), ['TAA_UPDATE false true wave 32'], 'the base serves')
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   temporal.encode(
     encoder,
     taaInputs(),

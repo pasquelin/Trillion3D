@@ -1,5 +1,5 @@
 import { computeStorageEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import { BC6H_ENCODE_CODE, BC6H_ENCODE_ENTRY } from './bc6hWgsl.ts'
@@ -24,7 +24,5 @@ const encoderOf = oncePerDevice((device: GPUDevice) => {
     label: LABEL,
     entries: [computeTextureEntry(0, 'unfilterable-float'), computeStorageEntry(1, true)],
   })
-  const module = device.createShaderModule({ label: LABEL, code: BC6H_ENCODE_CODE })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  return { layout, stage: preparedComputeStage(device, pipelineLayout, module, BC6H_ENCODE_ENTRY) }
+  return { layout, stage: stageOver(device, [layout], BC6H_ENCODE_CODE, BC6H_ENCODE_ENTRY, LABEL) }
 })

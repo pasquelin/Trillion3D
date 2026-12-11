@@ -5,35 +5,44 @@ import assert from 'node:assert/strict'
 import { modelPartitions, placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
 import { cells, joined, joinedTwice, joinSecond, joinWorld, openedOn } from './modelJoin.fixture.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
+
+/** `world`'s second placement joining (`joinSecond`) then destroyed and gone from its members, all
+ *  in the caller's turn: its join still in flight, nothing of it resumed yet. */
+function destroySecond(world: Awaited<ReturnType<typeof joined>>) {
+  const second = joinSecond(world)
+  second.destroy()
+  world.members.delete(second)
+}
+
+/** No row of `world`'s second placement written, its rank the next placement's. */
+function assertGivenBack({ models, first }: Awaited<ReturnType<typeof joined>>, why: string) {
+  assert.equal(models.drawsOf(first).rowed[0]!.rows.live[1] ?? 0, 0)
+  assert.equal(placementIndex(placeModel(first)), 1, why)
+}
 
 test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
-  const world = await joined()
-  const second = joinSecond(world)
-  const { models, joins, session, members, first, said } = world
   // Its record's join awaited first: it is destroyed before its rows are written.
-  second.destroy()
-  members.delete(second)
+  const world = await joined()
+  destroySecond(world)
+  const { joins, session, members, first, said } = world
   await joins.flying
   assert.deepEqual(said, [], 'nothing refused: no world of it read')
   const held = placeModel(first)
   assert.equal(placementIndex(held), 2, 'its rank kept until its world forgets it')
   joins.reconcile(members, session)
-  assert.equal(models.drawsOf(first).rowed[0]!.rows.live[1] ?? 0, 0)
-  assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back')
+  assertGivenBack(world, 'its rank given back')
 })
 
 test('a join forgotten before it resumes places nothing of the model', async () => {
-  const world = await joined()
-  const second = joinSecond(world)
-  const { models, joins, session, members, first, calls } = world
   // Destroyed and forgotten while its join awaits its record's.
-  second.destroy()
-  members.delete(second)
+  const world = await joined()
+  destroySecond(world)
+  const { joins, session, members, first, calls } = world
   joins.reconcile(members, session)
   await joins.flying
   assert.ok(!calls.includes('prepare under growth'), 'no cell of it primed')
-  assert.equal(models.drawsOf(first).rowed[0]!.rows.live[1] ?? 0, 0)
-  assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back once')
+  assertGivenBack(world, 'its rank given back once')
   assert.equal(placementIndex(placeModel(first)), 2)
 })
 
@@ -43,7 +52,7 @@ async function primingJoin(world: ReturnType<typeof joinWorld>, model: LoadedMod
   world.session.preparePartitions = () => new Promise<void>((done) => (prime.done = done))
   world.add(model)
   world.joins.reconcile(world.members, world.session)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   return () => prime.done()
 }
 
@@ -90,7 +99,7 @@ test('a join ending while a session opens hands its cells to that session, the r
   const second = placeModel(first)
   add(second)
   joins.reconcile(members, older)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   // The world opens again on another session; the placement is destroyed, and its old join ends
   // before the next session reconciles.
   joins.opened(members)
@@ -115,15 +124,15 @@ test('two joins of a placement across an opening hold its rank until both end', 
   const second = placeModel(first)
   add(second)
   joins.reconcile(members, session)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   // It leaves, the world opens again without it, and it comes back: a second join begins.
   members.delete(second)
   joins.opened(members)
   members.add(second)
   joins.reconcile(members, session)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   gates.shift()!()
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   second.destroy()
   joins.reconcile(members, session)
   assert.equal(placementIndex(placeModel(first)), 2, 'a join still primes at its rank')

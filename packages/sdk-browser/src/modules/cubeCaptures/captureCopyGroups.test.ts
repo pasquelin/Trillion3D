@@ -3,28 +3,16 @@
 // no group of the copy's block.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
-import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { CUBE_FACES } from '../sky/read/engine.ts'
-import { createCubeCaptures } from './capture.ts'
-
-const settings = resolveSettings(CUBE_CAPTURE_RULES, {})
-const run = { revision: 1, captures: [resolveCubeCapture({ id: 'hall' })], settings }
+import { landedCaptures, oneHall as run } from './captureRedo.fixture.ts'
 
 test("a capture's six faces, and a capture drawn again, copy through the one group of the copy's block", async () => {
-  const { device, land, bindGroups } = gatedDevice()
-  const failures: unknown[] = []
-  const captures = createCubeCaptures(device, {
-    failed: (error) => failures.push(error),
-    landed: () => {},
-    captured: () => {},
-    due: () => {},
-  })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
+  const {
+    gpu: { device, bindGroups },
+    captures,
+    failures,
+  } = await landedCaptures()
   const lit = device
     .createTexture({
       size: [8, 8],

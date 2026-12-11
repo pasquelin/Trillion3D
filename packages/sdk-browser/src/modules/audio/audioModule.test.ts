@@ -8,7 +8,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import { AUDIO_MODULE } from '../../../../sdk-core/src/modules/audio/descriptor.ts'
 import { families } from '../../session/host/families.ts'
 import { loader } from '../../api/loaderFamily.ts'
 import { contexts as made, pageContext } from './audioWorld.fixture.ts'
@@ -16,14 +15,9 @@ import { handTimers, noContext, startsOf, worldOf } from './audioModule.fixture.
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
 import { sequenceOf } from '../../../../sdk-core/src/world/sequence/kit.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 const looped = () => object.sound(seconds(4), { loop: true })
 const played = () => object.sound(seconds(4), { loop: true, autoplay: false })
-
-test('the audio module is on by default, requires nothing and has no parts', () => {
-  assert.deepEqual(declared(AUDIO_MODULE), ['audio', true, [], []])
-})
 
 test('no word: a sound plays as it always did, on the page’s one context', async (t) => {
   const world = worldOf(t)

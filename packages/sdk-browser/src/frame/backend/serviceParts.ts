@@ -113,7 +113,7 @@ export function createBootstrapFor(
     // The pool the device granted, read when said: prepare grants it after the services exist.
     getSlots: () => rt.setup.slots,
     tracking: rt.setup.tracking,
-    signal: context.signal,
+    signal: rt.signal,
     readPage: context.readPage,
     acceptPage: (key, data) => acceptPage(rt, key, data),
     getCache: () => gpu.cache,
@@ -207,7 +207,7 @@ export function createResidencyFor(
     invalid,
     coverRank: coverRankOf(context),
     refusalMoved: (pages) => refusalMoved(rt, pages),
-    signal: context.signal,
+    signal: rt.signal,
     markLost: (error) => markWebgpuLost(rt, { reason: 'residency', message: String(error) }),
     traceEnabled: diag.traceEnabled,
     traceDiagnostic: diag.traceDiagnostic,

@@ -18,6 +18,7 @@ import {
 } from './layout.ts'
 import type { SubsurfaceViewSpec } from './plan.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** The textures a view holds: the setup (every mip, and one view of each), the two scattering targets, the quality history's pair, the
  *  profile ids and the recombined image. */
@@ -70,12 +71,7 @@ function texturesOf(
   const { sub } = spec
   const stored = (name: string, mips = 1) =>
     make(name, sub, SSS_COLOUR_FORMAT, loadOnlyUsage(), mips)
-  const recombined = make(
-    'recombined',
-    spec.scene,
-    SSS_COLOUR_FORMAT,
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  )
+  const recombined = make('recombined', spec.scene, SSS_COLOUR_FORMAT, attachmentUsage())
   const setup = stored('setup', spec.mips)
   const history = spec.history ? ([stored('history 0'), stored('history 1')] as const) : undefined
   const ids = spec.ids ? make('ids', sub, SSS_IDS_FORMAT(spec.tier1), loadOnlyUsage()) : undefined

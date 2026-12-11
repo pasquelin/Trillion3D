@@ -4,7 +4,7 @@
  */
 import { packDagSelection } from '../dag/pack/pack.ts'
 import { cameraSelectionUniforms } from '../../gpu/core/selection.ts'
-import { createEngineCamera, writeEngineCamera } from '../../camera/engineCamera.ts'
+import { engineCameraAt } from '../../camera/engineCamera.ts'
 import { ruleResidency } from '../dag/readiness.fixture.ts'
 import type { RuleDag } from './cutRule.fixture.ts'
 import { dagViewFrames } from '../dag/oracle/math.fixture.ts'
@@ -34,9 +34,13 @@ export function stripCamera(dag: RuleDag) {
   const xl = Math.hypot(back[2], back[0]),
     right = [back[2] / xl, 0, -back[0] / xl]
   const up = crossVector3([0, 0, 0], back, right)
-  const cam = createEngineCamera()
-  cam.world.set([...right, 0, ...up, 0, ...back, 0, ...eye, 1])
-  return writeEngineCamera(cam, { fov: 70, aspect: 16 / 9, near: 0.1, far: 4000, zoom: 1 })
+  return engineCameraAt([...right, 0, ...up, 0, ...back, 0, ...eye, 1], {
+    fov: 70,
+    aspect: 16 / 9,
+    near: 0.1,
+    far: 4000,
+    zoom: 1,
+  })
 }
 
 /** The kernel uniforms of the strip camera, the packing's worlds brought to its render frame. */

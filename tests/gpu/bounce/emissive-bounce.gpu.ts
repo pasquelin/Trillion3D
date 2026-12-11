@@ -6,22 +6,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { Floor } from './emissiveBouncePage.ts'
 
 test('a world lit by an emissive panel alone lights its floor by the bounce, and follows the panel', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'emissiveBouncePage.ts'),
     'emissiveBounce',
     'run',
   )) as PageProofResult & {
     floors: Record<'lit' | 'dark' | 'dimmed' | 'brightened' | 'low' | 'lowered', Floor>
   }
-  assertSoundProof(result)
   console.log(JSON.stringify(result.floors))
   const { lit, dark, dimmed, brightened, low, lowered } = result.floors
   for (const [name, floor] of Object.entries(result.floors)) assert.ok(floor.held, `${name} holds`)

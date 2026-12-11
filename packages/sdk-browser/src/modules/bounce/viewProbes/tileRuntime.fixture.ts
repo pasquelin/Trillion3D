@@ -8,6 +8,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** One turn of the event loop, a compile's landing among what it lets run. */
 export const turn = () => new Promise<void>((done) => setTimeout(done, 0))
@@ -39,7 +40,7 @@ export function tileRuntime(context: Record<string, unknown>) {
   const reflectionGroup = { label: 'reflection' } as unknown as GPUBindGroup
   const hizDepth = {}
   const lobes = { skylightLeakColor: [0, 0, 0], maxRoughnessEvaluateFoliage: 1, hit: {} }
-  const viewProjection = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const viewProjection = Float64Array.from(IDENTITY_MATRIX4)
   const reflection = {
     device,
     lit: {

@@ -18,9 +18,9 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
-import { poolOf, IDENTITY } from './particleDraw.fixture.ts'
+import { poolOf } from './particleDraw.fixture.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
-import { rounded } from './drawScope.fixture.ts'
+import { IDENTITY, rounded } from './drawScope.fixture.ts'
 import { POOL_SORT_STAGES } from '../../../gpu/sort/sort.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import {

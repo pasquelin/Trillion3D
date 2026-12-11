@@ -7,7 +7,7 @@ import {
   encodedManifest,
   refused,
 } from '../../../../tests/fixtures/manifest/manifestBinaryPreviewSidecar.ts'
-import type { EngineError } from '../contracts/cache.ts'
+import { coded } from '../contracts/cache.fixture.ts'
 
 /** The oldest manifest binary version read: its previews' pixels inline in the head sidecar. */
 const INLINE_PIXELS_VERSION = READ_MANIFEST_VERSIONS.at(-1)!
@@ -42,9 +42,6 @@ test('a sidecar written before the geometry bundles is refused before it is read
   for (const version of Array.from({ length: INLINE_PIXELS_VERSION - 7 }, (_, at) => 7 + at)) {
     const { slim, buffer } = encoded()
     new Uint32Array(buffer, 4, 1)[0] = version
-    assert.throws(
-      () => decodeManifestBinary(slim, buffer),
-      (error: EngineError) => error.code === 'UNSUPPORTED_FORMAT',
-    )
+    assert.throws(() => decodeManifestBinary(slim, buffer), coded('UNSUPPORTED_FORMAT'))
   }
 })

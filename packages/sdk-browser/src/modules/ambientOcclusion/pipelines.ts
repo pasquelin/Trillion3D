@@ -3,7 +3,7 @@ import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { zeroImage } from '../../gpu/core/standIns.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
 import { AO_OCCLUSION_FORMAT } from '../../lighting/deferred/ambientOcclusionWgsl.ts'
 import { AO_BINDINGS, AO_PARAMS_BYTES, AO_SETUP_FORMAT } from './layout.ts'
 import { aoOcclusionShader, aoShapeKey, type AoShape } from './occlusionWgsl.ts'
@@ -38,7 +38,7 @@ export const aoPrograms = oncePerDevice((device: GPUDevice) => {
     entries: aoLayoutEntries(),
   })
   const make = (code: string, entry: string, format: GPUTextureFormat, label: string) =>
-    preparedFullscreen(device, label, code, layout, entry, [{ format }])
+    preparedFullscreenCode(device, label, code, layout, entry, [{ format }])
   const setup = make(AO_SETUP_WGSL, 'aoSetup', AO_SETUP_FORMAT, `${AMBIENT_OCCLUSION_PASS} setup`)
   const smooth = make(
     AO_SMOOTH_WGSL,

@@ -105,6 +105,9 @@ const device = ([x, y]: number[]) => [(2 * x) / W, (-2 * y) / W]
 /** Asserts `actual` is `expected` to 7 decimals (`near`). */
 const close = (actual: number[], expected: number[], what: string) =>
   near(actual, expected, what, 1e-7)
+/** Asserts the vector `followed` is `vector` as the vectors' texture stores it (`close`). */
+const closeStored = (run: Run, followed: Followed, vector: number[], what: string) =>
+  close(followed.vector, run.decodeVector(run.encodeVector(vector)), what)
 
 /** The scene behind: still but for an opaque car moving 12 pixels an image right, three texels right
  *  of the pane's texel (7, 7). */
@@ -123,7 +126,7 @@ test('in an image where nothing moves the history follows the dilated vector at 
     [10, 7],
   ]) {
     const followed = run.followedVector(n)
-    close(followed.vector, run.decodeVector(run.encodeVector(behind(n[0], n[1]))), `${n}`)
+    closeStored(run, followed, behind(n[0], n[1]), `${n}`)
     assert.deepEqual([followed.seen, followed.layered, followed.astray], [n, false, false])
   }
 })
@@ -137,7 +140,7 @@ test('through a refracting layer the history follows the scene the distortion mo
   })
   const followed = run.followedVector([7, 7])
   assert.deepEqual(followed.seen, [10, 7], 'the texel the scene is seen at')
-  close(followed.vector, run.decodeVector(run.encodeVector(device([12, 0]))), 'the car behind')
+  closeStored(run, followed, device([12, 0]), 'the car behind')
   assert.deepEqual([followed.layered, followed.astray], [false, false])
   // An offset that takes the pixel past the image leaves it where it is, as the distortion does.
   const out = followedIn({
@@ -169,12 +172,12 @@ test("a cabin moving 8 pixels an image over a still background is followed where
     ...faint,
   })
   const through = thin.followedVector([7, 7])
-  close(through.vector, thin.decodeVector(thin.encodeVector([0, 0])), "the background's")
+  closeStored(thin, through, [0, 0], "the background's")
   assert.deepEqual([through.layered, through.astray], [false, true])
   // Beside the cabin no layer drew a motion (a particle's light, which draws none): the background's,
   // nothing more.
   const beside = held.followedVector([8, 7])
-  close(beside.vector, held.decodeVector(held.encodeVector([0, 0])), "the background's")
+  closeStored(held, beside, [0, 0], "the background's")
   assert.deepEqual([beside.layered, beside.astray], [false, false])
 })
 
@@ -203,7 +206,7 @@ test('a layer moving with the scene behind it is neither followed apart nor astr
     ...HOLDING,
   })
   const followed = run.followedVector([7, 7])
-  close(followed.vector, run.decodeVector(run.encodeVector(device([8, 0]))), "the scene's")
+  closeStored(run, followed, device([8, 0]), "the scene's")
   assert.deepEqual([followed.layered, followed.astray], [false, false])
 })
 

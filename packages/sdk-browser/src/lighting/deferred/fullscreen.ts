@@ -290,10 +290,7 @@ export function startedFullscreenPipeline(
   failed: (error: unknown) => void,
   asked = false,
 ) {
-  const made = preparedPipeline(
-    device,
-    fullscreenDescriptor(device, module, bind, entryPoint, targets, label),
-  )
+  const made = preparedFullscreen(device, label, module, bind, entryPoint, targets)
   if (asked) made.ask()
   made.prepare().catch(failed)
   return made
@@ -462,9 +459,20 @@ export function fullscreenDescriptor(
   }
 }
 
-/** The fullscreen pipeline (`fullscreenDescriptor`) of the fragment stage `entryPoint` of `code`, its module and pipeline named `label`,
- *  prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
+/** The fullscreen pipeline (`fullscreenDescriptor`) named `label` of the fragment stage `entryPoint` of `module`, a module several
+ *  pipelines may share. Prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
 export const preparedFullscreen = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedPipeline(device, fullscreenDescriptor(device, module, bind, entryPoint, targets, label))
+
+/** The same pipeline (`preparedFullscreen`) of `code`, compiled here into a module of its own under `label`. */
+export const preparedFullscreenCode = (
   device: GPUDevice,
   label: string,
   code: string,
@@ -472,16 +480,13 @@ export const preparedFullscreen = (
   entryPoint: string,
   targets: GPUColorTargetState[],
 ) =>
-  preparedPipeline(
+  preparedFullscreen(
     device,
-    fullscreenDescriptor(
-      device,
-      device.createShaderModule({ label, code }),
-      bind,
-      entryPoint,
-      targets,
-      label,
-    ),
+    label,
+    device.createShaderModule({ label, code }),
+    bind,
+    entryPoint,
+    targets,
   )
 
 /** A fullscreen-triangle pipeline on one bind group layout or one per group, at the targets given. */

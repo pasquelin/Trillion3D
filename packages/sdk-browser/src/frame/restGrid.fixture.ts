@@ -30,6 +30,7 @@ import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import { createWhyRecord } from '../diagnostic/why/record.ts'
 import { openWhy } from '../diagnostic/why/window.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** The ticks a second of the real clock holds: a 60 Hz display's frames. */
 export const TICK_RATE = 60
@@ -220,7 +221,7 @@ export async function tick(grid: Grid) {
   ticked.count++
   drawFrame(grid)
   for (const other of grid.beside) other.draw()
-  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setImmediate(next))
+  await turns(ANSWER_TURNS)
   forgetLogs(grid.device.gpu)
   return grid.why.read()?.images ?? []
 }

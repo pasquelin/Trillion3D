@@ -4,7 +4,7 @@
 // asks none never fetches.
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
+import { sessionTextOverlays, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import {
   OIT_PASS_MAIN,
@@ -62,13 +62,10 @@ export function oitDebugLines(
 }
 
 /** The text of each session's figures, made at the first image that writes them. */
-const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
+const overlays = sessionTextOverlays()
 
 /** Gives the figures' text of a session back; whether it held one. */
-export function disposeOitDebugView(rt: WebgpuPagesCore) {
-  overlays.get(rt)?.dispose(rt.gpu.device)
-  return overlays.delete(rt)
-}
+export const disposeOitDebugView = (rt: WebgpuPagesCore) => overlays.dispose(rt)
 
 /** The figures, written over the display image where the render-size pixel of the cursor lies, when this image sorted layers; where they are not asked,
  *  their text and the sorted pass's readback given back. */
@@ -101,8 +98,7 @@ export function encodeOitDebug(
     state.figures,
     (z) => oitSceneDepth(cam.projection, z),
   )
-  let overlay = overlays.get(rt)
-  if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device, rt.run.gate)))
+  const overlay = overlays.of(rt, device)
   overlay.begin(cam)
   global.forEach((line, at) =>
     overlay.lines.text(line, GLOBAL_LEFT, GLOBAL_TOP + at * TEXT_LINE, DEBUG_COLORS.yellow),

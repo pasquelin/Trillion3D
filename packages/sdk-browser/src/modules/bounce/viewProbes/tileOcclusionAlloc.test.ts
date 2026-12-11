@@ -9,11 +9,12 @@ import assert from 'node:assert/strict'
 import { encodeFieldOcclusion } from './frame.ts'
 import { tileRuntime, turn } from './tileRuntime.fixture.ts'
 import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 test('an image of the occlusion alone creates nothing', async () => {
   const { rt, silence } = tileRuntime({ viewProbes: 'ultra' })
   const encoder = idleEncoder()
-  for (let wait = 0; wait < 50 && !encodeFieldOcclusion(rt, encoder); wait++) await turn()
+  await stepUntil(() => encodeFieldOcclusion(rt, encoder), 50, turn)
   const answer = encodeFieldOcclusion(rt, encoder)
   assert.ok(answer, 'the kernel landed, the occlusion drawn')
   silence()

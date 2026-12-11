@@ -15,6 +15,7 @@ import { stageOfCulls } from './radianceMarkStage.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { encodeFrontPass } from './frontPass.ts'
 import { unusedEncoder } from './blendItems.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** A front stage that compiles until `land` is called: its asks and starts counted. */
 function compilingSet() {
@@ -73,7 +74,7 @@ test('after it the front stage is started with no frame held, no front pass draw
   assert.equal(encodeFrontPass(frontRt(set, gate), device, unusedEncoder()), undefined)
   assert.deepEqual([set.asked, set.started], [0, 1], 'started, not asked')
   land()
-  await new Promise((settled) => setImmediate(settled))
+  await turns(1)
   assert.equal(gate.told, 1, 'landed: the view drawn again')
 })
 
@@ -89,7 +90,7 @@ test("a stage of real culls still compiling after the first image is followed: a
   assert.ok(read, 'a read right after the switch waits for the stage')
   let settled = false
   void read.then(() => (settled = true))
-  await new Promise((turn) => setImmediate(turn))
+  await turns(1)
   assert.equal(settled, false, 'not before it landed')
   await gpu.land()
   await read
