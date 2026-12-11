@@ -12,19 +12,22 @@ import { visUniformSlots } from '../../visibility/passes/uniforms.ts'
 import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { setTimeout as pause } from 'node:timers/promises'
-import { grantDepthLayers } from './layerGrowth.ts'
+import { grantDepthLayers, layerGrowthHeld } from './layerGrowth.ts'
+import { MAX_RETRY_MS } from '../../gpu/core/backoff.ts'
 import { queueTableGrowth } from './growthQueue.ts'
 import { flushCoplanarLayers } from '../../placement/coplanar/sessionCoplanar.ts'
 
 /** A session whose device answers the compiles of the bins' stages asked from now on as `answer`
  *  says: `held`, each one waiting for `release`; `refused`, rejected. It refuses, out of memory, the
- *  visibility uniforms of more slots than `uniformSlots`; `modules` counts the bins' modules made,
- *  `said` the engine's diagnostics by phase. */
+ *  visibility uniforms of more slots than `uniformSlots`, counting those asked and refused;
+ *  `modules` counts the bins' modules made, `said` the engine's diagnostics by phase. */
 async function binsAnswered() {
   const bins = {
     answer: 'given' as 'given' | 'held' | 'refused',
     waiting: [] as (() => void)[],
     uniformSlots: Infinity,
+    uniformsAsked: 0,
+    uniformsRefused: 0,
     modules: 0,
     said: [] as string[],
   }
@@ -40,13 +43,13 @@ async function binsAnswered() {
     const most = (slots: number) =>
       visUniformLayout(device.limits, visUniformSlots({ drawLayerSlots: slots })).bytes
     device.createBuffer = (descriptor) => {
-      const { uniformSlots } = bins
-      if (
-        descriptor.label === 'Trillion3D visibility uniforms' &&
-        Number.isFinite(uniformSlots) &&
-        descriptor.size > most(uniformSlots)
-      )
+      const { uniformSlots } = bins,
+        uniform = descriptor.label === 'Trillion3D visibility uniforms'
+      if (uniform) bins.uniformsAsked++
+      if (uniform && Number.isFinite(uniformSlots) && descriptor.size > most(uniformSlots)) {
         refuse = true
+        bins.uniformsRefused++
+      }
       return buffer(descriptor)
     }
     // The scope that made a refused uniform answers out of memory.
@@ -168,13 +171,18 @@ test('a request that joined a larger grant the device refused asks its own slots
     assert.equal(await four, false, 'the uniforms of four slots refused')
     assert.equal(await two, true, 'two slots granted')
     assert.equal(rt.vis.drawLayerSlots, 2)
+    assert.deepEqual(
+      bins.said.filter((phase) => phase === 'coplanar-layers-refused'),
+      [],
+      'a join refused says nothing of lifted placements',
+    )
   } finally {
     release()
     world.dispose()
   }
 })
 
-test('slots the device refused are asked again at the next frame entry while a placement is lifted past them, and the lasting refusal is said once', async () => {
+test('slots the device refused for a lifted placement are asked again once the refusal’s wait is out, its timer waking the gate, never at each frame entry; the refusal said once while layer 0 holds the lifted rows', async (t) => {
   const { world, bins, release } = await binsAnswered()
   try {
     const { rt } = world,
@@ -183,22 +191,88 @@ test('slots the device refused are asked again at the next frame entry while a p
     // A placement lifted two layers up by the detector, none waiting to be looked at.
     rt.vis.coplanar = { layOut() {}, layers: { pending: false, deepest: 2 }, compiled: 0 } as never
     bins.uniformSlots = 1
-    assert.equal(await grantDepthLayers(rt, device, [{ depthLayer: 2 }]), false)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const now = performance.now()
+    let clock = now
+    t.mock.method(performance, 'now', () => clock)
+    // The uniforms the session opened with counted out: those asked for the lifted slots alone.
+    const opened = bins.uniformsAsked
+    const refused = (count: number) =>
+      assert.deepEqual(
+        [bins.uniformsAsked - opened, bins.uniformsRefused],
+        [count, count],
+        'the uniforms asked for the lifted slots, each refused',
+      )
     flushCoplanarLayers(rt, device)
-    await pause(50)
-    assert.equal(rt.vis.drawLayerSlots, 1, 'refused again')
+    assert.equal(await layerGrowthHeld(rt).granted, false)
+    refused(1)
+    // Within the wait: the frame entries ask nothing.
+    for (let frame = 0; frame < 3; frame++) flushCoplanarLayers(rt, device)
+    assert.equal(layerGrowthHeld(rt).granted, undefined, 'nothing asked within the wait')
+    const resources = rt.run.gate.revisions.resources
+    t.mock.timers.tick(MAX_RETRY_MS)
+    assert.ok(
+      rt.run.gate.revisions.resources > resources,
+      'the wait over, its timer wakes the gate',
+    )
+    clock = now + MAX_RETRY_MS
+    flushCoplanarLayers(rt, device)
+    assert.equal(await layerGrowthHeld(rt).granted, false)
+    refused(2)
     assert.deepEqual(
       bins.said.filter((phase) => phase === 'coplanar-layers-refused'),
       ['coplanar-layers-refused'],
       'the refusal said once',
     )
     bins.uniformSlots = Infinity
+    clock = now + 3 * MAX_RETRY_MS
     flushCoplanarLayers(rt, device)
-    await pause(50)
+    assert.equal(await layerGrowthHeld(rt).granted, true)
     assert.equal(rt.vis.drawLayerSlots, 3, 'asked again and granted')
   } finally {
     release()
     world.dispose()
+  }
+})
+
+test('the bins a request compiled are kept by their slot count while a larger grant overtakes it, and let go once the slots stand or the session stops', async () => {
+  const { world, bins, release } = await binsAnswered()
+  let stopping = false
+  try {
+    const { rt } = world,
+      device = rt.gpu.device!
+    assert.equal((await world.join(1)).refused, undefined)
+    bins.answer = 'held'
+    bins.uniformSlots = 2
+    const modules = bins.modules
+    const two = grantDepthLayers(rt, device, [{ depthLayer: 1 }]),
+      four = grantDepthLayers(rt, device, [{ depthLayer: 3 }])
+    release()
+    assert.deepEqual([await four, await two], [false, true])
+    assert.equal(bins.modules - modules, 2, 'the bins of two slots compiled once, kept')
+    bins.answer = 'held'
+    const three = grantDepthLayers(rt, device, [{ depthLayer: 2 }])
+    await pause(0)
+    assert.deepEqual(layerGrowthHeld(rt).kept, [3, 4], 'each count its own bins')
+    release()
+    assert.equal(await three, false, 'three slots refused')
+    assert.deepEqual(layerGrowthHeld(rt).kept, [3, 4], 'kept for the next ask')
+    // No placement lifted past the slots in place: the flush lets them go.
+    rt.vis.coplanar = { layOut() {}, layers: { pending: false, deepest: 1 }, compiled: 0 } as never
+    flushCoplanarLayers(rt, device)
+    assert.deepEqual(layerGrowthHeld(rt).kept, [], 'let go once the lifted placements lack none')
+    bins.uniformSlots = 3
+    bins.answer = 'held'
+    const five = grantDepthLayers(rt, device, [{ depthLayer: 4 }])
+    await pause(0)
+    stopping = true
+    world.dispose()
+    release()
+    assert.equal(await five, false)
+    assert.deepEqual(layerGrowthHeld(rt).kept, [], 'let go at the stop')
+  } finally {
+    release()
+    if (!stopping) world.dispose()
   }
 })
 
