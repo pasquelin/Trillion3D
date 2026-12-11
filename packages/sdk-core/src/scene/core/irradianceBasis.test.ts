@@ -7,7 +7,7 @@ import { IRRADIANCE_TERMS } from './irradianceTerms.ts'
 import { IRRADIANCE_BAND } from './environment.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
 import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
-import { dotN } from '../../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 type Vector = { x: number; y: number; z: number }
 

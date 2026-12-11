@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { screenDataShader } from '../../modules/bounce/kit.fixture.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
-import { dotN } from '../../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 type Vector = [number, number, number]
 

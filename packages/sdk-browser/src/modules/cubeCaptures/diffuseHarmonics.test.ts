@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { IRRADIANCE_TERMS } from '../../../../sdk-core/src/scene/core/irradianceTerms.ts'
 import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
-import { dotN } from '../../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 type V3 = readonly [number, number, number]
 /** A radiance with a constant, a linear and a quadratic part: within the nine terms. */

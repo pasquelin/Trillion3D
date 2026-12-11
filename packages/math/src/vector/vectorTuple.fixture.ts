@@ -14,3 +14,14 @@ export const reflect = (d: ArrayLike<number>, n: ArrayLike<number>): Vec3 => {
   const k = 2 * dotVector3(d, n)
   return [d[0] - k * n[0], d[1] - k * n[1], d[2] - k * n[2]]
 }
+
+/** `a · b` over every component of `a`, summed from zero in index order: a reduction's start and
+ *  order (a lone `-0` term sums to `+0`). */
+export function dotN(a: ArrayLike<number>, b: ArrayLike<number>) {
+  let sum = 0
+  for (let k = 0; k < a.length; k++) sum += a[k] * b[k]
+  return sum
+}
+
+/** `a · b` on two components: `a[0]·b[0] + a[1]·b[1]`. */
+export const dotVector2 = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1]

@@ -9,7 +9,7 @@ import { CAM, EYE, pointOf } from './fogVolumeRun.fixture.ts'
 import { CELL, EXTINCTION, G, lit, scatter } from './fogScatterRun.fixture.ts'
 import { IRRADIANCE_TERMS } from '../../../sdk-core/src/scene/core/irradianceTerms.ts'
 import { SRGB_LUMINANCE } from '../../../math/src/color/color.ts'
-import { dotN } from '../../../math/src/vector/vector.fixture.ts'
+import { dotN } from '../../../math/src/vector/vectorTuple.fixture.ts'
 
 test('the sky light scatters only where the scene has one, with the fog’s colours too', () => {
   const sky = [3, 3, 3]
