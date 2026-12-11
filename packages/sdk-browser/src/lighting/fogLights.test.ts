@@ -8,6 +8,7 @@ import { near } from '../../../math/src/float/near.fixture.ts'
 import { cross, subtract, unit, type Vec3 } from '../../../math/src/vector/vectorTuple.ts'
 import { EYE, phase, pointOf, type V3 } from './fogVolumeRun.fixture.ts'
 import { CELL, EXTINCTION, G, lampOf, scatter, type Light } from './fogScatterRun.fixture.ts'
+import { dotN } from '../../../math/src/vector/vector.fixture.ts'
 
 test('a lamp scatters its colour over the squared distance, a cell’s size added to it; the sky its radiance', () => {
   const lamp = lampOf([1, 4, -6])
@@ -69,7 +70,7 @@ test('a lamp’s bias is a cell’s radius, a square centimetre at least; a lamp
   const axis = half.map((v) => v / halfLength)
   const [p0, p1] = [subtract(offset, half), offset.map((v, i) => v + half[i])]
   const [r0, r1] = [Math.hypot(...p0), Math.hypot(...p1)]
-  const c = p0.reduce((s, v, i) => s + v * p1[i], 0) / (r0 * r1)
+  const c = dotN(p0, p1) / (r0 * r1)
   const falloff = 1 / (((1 + c) / 2) * r0 * r1 + 1e-4)
   const tube = 50 * window(Math.sqrt(d2)) * falloff
   // The phase function reads the direction to the lamp's centre, as the lamp's own light does.
@@ -111,10 +112,7 @@ test('a rectangle scatters half the length of its vector form factor, each edge 
         const q = ring[(k + 1) % 4]
         const c = cross(p, q)
         const length = Math.hypot(...c)
-        const angle = Math.atan2(
-          length,
-          p.reduce((s, v, i) => s + v * q[i], 0),
-        )
+        const angle = Math.atan2(length, dotN(p, q))
         return sum.map((v, i) => v + (c[i] / length) * angle)
       },
       [0, 0, 0],
