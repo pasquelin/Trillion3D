@@ -66,6 +66,9 @@ function pillars(world: ReturnType<typeof createWorld>) {
     shape: { kind: 'box', size: [2 * HALF, TOP - BOTTOM, 2 * HALF] },
     lifetime: [1000, 1000],
     speed: 0,
+    // At rest: no gravity (the default acceleration), which the first images' long steps — the
+    // world's loading — would drop the column under the floor by before the clock is paused.
+    acceleration: [0, 0, 0],
     blend: 'additive',
     size: 0.05,
     colorOverLife: [
