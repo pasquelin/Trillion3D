@@ -3,8 +3,8 @@
 // loads (#1606), and how the play keeps a window (`keptWhy`). Mutants, each red: one image past the
 // pass counted; a pass of fields built alone said not loading; a pass of no main-view image given a
 // figure; a window detailing fewer images than it recorded, or one skipped, not said partial where
-// those images fall in the pass, or said so where they fall outside it; a window wholly outside the
-// pass counted; no window read told as none in the pass; a window kept with another view's images,
+// those images fall in the pass, or said so where they fall outside it, or all of them counted
+// where only a share of their time falls in it; a window wholly outside the pass counted; no window read told as none in the pass; a window kept with another view's images,
 // or without its count of images recorded or detailed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -91,16 +91,32 @@ test('images a window recorded and did not detail make the reading partial only 
   assert.equal(loadingOf([cut(50), later], span).partial, null, 'the window before it ends first')
 })
 
+test('a window that lands after the pass counts only the share of its unread images drawn in it, by time', () => {
+  // The window before ends at 300, in the pass; this one's 388 undetailed images are drawn from
+  // then to its first detailed one at 1300: a tenth of that time falls in the pass (300 to 400).
+  const before = window(0, [image(300)])
+  const landed: KeptWhy = {
+    ...window(1, [image(1310)], 1300),
+    frames: { from: 1, to: 900 },
+    detailed: 512,
+  }
+  const read = loadingOf([before, landed], span)
+  assert.deepEqual(read.partial, { undetailed: 39, skipped: 0 }, 'a tenth of 388, rounded up')
+  const after: KeptWhy = { ...landed, frames: { from: 2, to: 901 } }
+  const past = loadingOf([window(0, [image(450)]), after], span)
+  assert.deepEqual([past.windows, past.partial], [0, null], 'its unread images all after the pass')
+})
+
 test('a window skipped between two read makes the reading partial where its images fall in the pass, said before no image', () => {
   const first = window(0, [image(50)]),
-    // Windows 1 to 9 never read: their images fall between the first's last and its first; its
-    // main view's after the pass.
+    // Windows 1 to 9 never read: their images fall between the first's last (50) and its first
+    // (380), 8 of them (rounded up) after the pass began at 100; its main view's after the pass.
     gap = window(10, [image(410)], 380)
   const read = loadingOf([first, gap], span)
-  assert.deepEqual([read.images, read.partial], [0, { undetailed: 0, skipped: 9 }])
+  assert.deepEqual([read.images, read.partial], [0, { undetailed: 0, skipped: 8 }])
   assert.equal(
     loadingLine(4, read),
-    '- pass 4: load unread (1 why window, none detailed in the pass; partial: 0 images undetailed, 9 skipped)',
+    '- pass 4: load unread (1 why window, no main-view image in the pass; partial: 0 images undetailed, 8 skipped)',
   )
   assert.equal(
     loadingOf([window(0, [image(50)]), window(2, [image(420)], 410)], {
