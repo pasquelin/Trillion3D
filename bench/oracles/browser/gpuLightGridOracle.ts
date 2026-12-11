@@ -6,7 +6,7 @@
  * (`toTileFrame`); `depthRows` are the render matrix's depth and w rows in that frame.
  */
 import { LIGHT_SETTINGS } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
-import { cross, dot } from '../../../tests/gpu/math/f32Vec3.ts'
+import { cross, dot } from '../../../packages/math/src/vector/f32Vec3.fixture.ts'
 import { DEPTH_NEAR } from '../../../packages/sdk-browser/src/camera/depthConvention.ts'
 import { GRID_MAP } from '../../../packages/sdk-browser/src/lighting/tiles/tileCamera.fixture.ts'
 

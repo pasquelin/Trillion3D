@@ -25,6 +25,7 @@ import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 import { subVector3 } from '../../../math/src/vector/vector.ts'
 import { quadsOf } from '../../../math/src/sequence/lists.fixture.ts'
+import { dotN } from '../../../math/src/vector/vectorTuple.fixture.ts'
 
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
@@ -169,8 +170,8 @@ export function coverageOracle(
   const length = Math.hypot(...toward)
   const dir = unit([...toward])
   const origin = EYE.map((c, i) => c - centre[i])
-  const b = dir.reduce((s, c, i) => s + c * origin[i], 0)
-  const c = origin.reduce((s, x) => s + x * x, 0) - radius * radius
+  const b = dotN(dir, origin)
+  const c = dotN(origin, origin) - radius * radius
   const h = b * b - c
   if (h < 0) return 0
   const first = Math.max(-b - Math.sqrt(h), start, excluded, 0)

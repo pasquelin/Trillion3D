@@ -9,6 +9,7 @@ import { CAM, EYE, pointOf } from './fogVolumeRun.fixture.ts'
 import { CELL, EXTINCTION, G, lit, scatter } from './fogScatterRun.fixture.ts'
 import { IRRADIANCE_TERMS } from '../../../sdk-core/src/scene/core/irradianceTerms.ts'
 import { SRGB_LUMINANCE } from '../../../math/src/color/color.ts'
+import { dotN } from '../../../math/src/vector/vectorTuple.fixture.ts'
 
 test('the sky light scatters only where the scene has one, with the fog’s colours too', () => {
   const sky = [3, 3, 3]
@@ -43,7 +44,7 @@ test('where the image made a translucent light volume, the cells take its light 
   }
   // The ambient light times the luminance-normalised colour on the bands: the harmonics' constant term, then the linear bands
   // `weight · colour / luminance` dotted with `(y, z, x)` of the camera vector times the distribution `G`.
-  const luminance = ambient.reduce((sum, c, k) => sum + c * SRGB_LUMINANCE[k], 0)
+  const luminance = dotN(ambient, SRGB_LUMINANCE)
   const along =
     G * (weights[0] * cameraVector[1] + weights[1] * cameraVector[2] + weights[2] * cameraVector[0])
   const want = ambient.map((c) => Math.max(c + (c / (luminance + 1e-5)) * along, 0))
