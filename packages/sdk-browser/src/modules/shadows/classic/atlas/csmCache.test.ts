@@ -7,8 +7,9 @@ import {
   type CascadeRecord,
   type CascadeRoots,
 } from './csmCache.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
-const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const identity = Array.from(IDENTITY_MATRIX4)
 const light = { direction: [0, 0, -1] as [number, number, number], rotation: identity }
 const settings = { enabled: true, overlapAreaThrottle: 0.75, maxExtraStaticSubjects: 5 }
 const none: CascadeRoots = { count: 0, objectAt: () => ({}), staticBox: () => undefined }

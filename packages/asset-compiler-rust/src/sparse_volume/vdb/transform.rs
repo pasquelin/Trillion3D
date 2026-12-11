@@ -3,11 +3,7 @@
 use super::cursor::Cursor;
 use super::{invalid, unsupported};
 use crate::Result;
-
-/// The identity.
-const IDENTITY: [f64; 16] = [
-    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-];
+use trillion3d_math::matrix::IDENTITY;
 
 /// The matrix of a scale and a translation.
 fn scale_translate(scale: [f64; 3], translation: [f64; 3]) -> [f64; 16] {

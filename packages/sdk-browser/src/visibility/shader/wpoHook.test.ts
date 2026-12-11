@@ -15,6 +15,7 @@ import { GRAPH_HEADER } from '../../materials/table/materialLayout.ts'
 import { visibilityWpo, voxelWpo } from './wpoSets.ts'
 import { visVoxelShader } from './visVoxelWgsl.ts'
 import { followingProgram, held, offsetAt, slides } from './wpoHook.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a vertex moves by its surface’s offset, brought from the world into the primitive’s space', () => {
   const program = slides()
@@ -212,7 +213,7 @@ fn offsetOf(page:PageInfo,vertex:u32)->vec3f{return pageOffset(page,pageHeader(p
     },
   )
   const page = { flags: FLAG_VOXEL, wpo: WPO_ROW_MOVES, deformOutput: 0, pageOffset: 0 }
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   // The offset is asked once at the centre of the box of the brick: corner 0 and corner 7 average.
   for (let corner = 0; corner < 8; corner++)
     assert.deepEqual(run.offsetOf(page, 8 + corner), [0.5, 0, 0], `corner ${corner}`)

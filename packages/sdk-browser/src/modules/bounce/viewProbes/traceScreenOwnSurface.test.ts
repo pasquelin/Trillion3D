@@ -13,9 +13,10 @@ import { unit, type Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { VIEW_PROBE_FLAGS as F } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { traceScreenShader } from './traceWgsl.ts'
 import { traceSceneShader } from './traceSceneWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 const screen = traceScreenShader(8, [4, 4])
-const IDENTITY = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+const IDENTITY = builtins.mat4x4f(...IDENTITY_MATRIX4)
 
 type Probe = { P: Vec3; depth: number; N: Vec3; speed: number; foliage: boolean; hair: boolean }
 type Marching = { spMarch: (...args: unknown[]) => unknown }
