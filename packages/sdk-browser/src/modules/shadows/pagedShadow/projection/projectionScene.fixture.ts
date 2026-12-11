@@ -1,9 +1,10 @@
 import type { PagedShadowProjectionLight } from './projectionPass.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 /** The identity view under a perspective projection, one sun straight down and a point light on
  *  the view axis (`point`): what the projection pass tests encode their frames with. */
 export const camera = {
-  view: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  view: Array.from(IDENTITY_MATRIX4),
   projection: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
   perspective: true,
 }

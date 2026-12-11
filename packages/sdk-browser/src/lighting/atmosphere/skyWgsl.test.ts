@@ -12,6 +12,7 @@ import { airProgram } from './programs.ts'
 import { SKY_MAX_RADIANCE } from './layout.ts'
 import { DEFAULT_AIR_SHAPE } from './shape.ts'
 import { skyProgram } from './skyWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** The direction of the pixel the run reads (the clip point (-1, 1, 0.5) of an identity camera at the origin). */
 const TOWARD = (() => {
@@ -44,7 +45,7 @@ function skyRun(
   holdout = 0,
   transmittance = 1,
 ) {
-  const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = new Mat(Array.from(IDENTITY_MATRIX4))
   return shaderRun<{
     skyMain: (pixel: number[]) => number[]
     lightDisks: (p: number[], dir: number[]) => number[]

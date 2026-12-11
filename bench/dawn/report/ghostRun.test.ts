@@ -12,6 +12,7 @@ import type { CameraRecord } from '../capture/cameraRecord.ts'
 import { writeDepth } from '../truth/depthView.ts'
 import type { TruthRecord } from '../truth/record.ts'
 import { ghostBlock, ghostFails, type GhostRun } from './ghostRun.ts'
+import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 /** The block of a run, its captures judged on two threads, said to no one. */
 const judge = (...[report, run, references]: Parameters<typeof ghostBlock>) =>
@@ -20,7 +21,7 @@ const judge = (...[report, run, references]: Parameters<typeof ghostBlock>) =>
 const [W, H] = [4, 2]
 const grey = () => new Uint8Array(W * H * 4).fill(128)
 const camera: CameraRecord = {
-  matrixWorld: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  matrixWorld: Array.from(IDENTITY_MATRIX4),
   fov: 60,
   near: 0.1,
   zoom: 1,

@@ -9,6 +9,7 @@ import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { dagOracleDescent } from '../oracle/descent.fixture.ts'
 import { dagViewFrames } from '../oracle/math.fixture.ts'
 import { refitTree } from '../tree/treeRefitRun.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** `side`² placements of the strip, `gap` apart on x and z, the first at the origin. A view has no
  *  far plane, so a far world bounds nothing of what it holds: with `drawn`, each placement is drawn
@@ -18,7 +19,7 @@ export function placementField(side: number, gap: number, drawn?: number) {
   const [root] = collectFixture(fixture).roots
   const roots: DagRoot[] = []
   for (let k = 0; k < side * side; k++) {
-    const elements = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    const elements = Float64Array.from(IDENTITY_MATRIX4)
     elements[12] = (k % side) * gap
     elements[14] = -Math.floor(k / side) * gap
     roots.push({

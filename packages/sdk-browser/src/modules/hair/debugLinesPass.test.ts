@@ -18,9 +18,10 @@ import { gatedDevice, NO_GATE, tellingGate } from '../../lighting/deferred/gated
 import { createDebugLines, DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { createDebugLinesGpu } from './debugLinesPass.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** The clip from the world relative to the eye: none. */
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** The lines pass on a gated device (`gatedDevice`), its landings told `gate`, and `draw`: one image
  *  of a text pixel and the boxes `boxes`, encoded into an 8×8 display and submitted. */

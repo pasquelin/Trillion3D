@@ -7,8 +7,9 @@ import assert from 'node:assert/strict'
 import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
+const IDENTITY = { elements: Float64Array.from(IDENTITY_MATRIX4) }
 
 /** A placement morphed by one target, and the weights that move it. */
 function morphed() {

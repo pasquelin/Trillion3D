@@ -9,6 +9,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { createCadence } from '../../time/gpu/cadence.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 test('same-device toggle changes only feedback allocation and selected pipelines', async () => {
   installGpuGlobals()
@@ -109,7 +110,7 @@ test('forced full renders run the temporal pass and never replace the held frame
     context: {},
   } as unknown as WebgpuPagesRuntime
   const camera = {
-    viewProjection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    viewProjection: Float64Array.from(IDENTITY_MATRIX4),
   } as Parameters<typeof beginTaaFrame>[1]
   beginTaaFrame(rt, camera)
   keepWebgpuFrame(rt)

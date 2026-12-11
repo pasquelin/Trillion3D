@@ -10,8 +10,9 @@ import { deformedOf } from './source.ts'
 import { recordLayout } from './layout.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const WORLD = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
+const WORLD = { elements: Float64Array.from(IDENTITY_MATRIX4) }
 
 test('the drawn surface stands within a centimetre of the physics surface, now and a frame ago', () => {
   const surface = new WaterSurface({
@@ -84,7 +85,7 @@ test('a sheared placement reaches its crest over its least singular value, past 
     `the shortest column bounds ${crest / column}, not ${farthest}`,
   )
   // A matrix moved in place is read again.
-  elements.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  elements.set(IDENTITY_MATRIX4)
   frame.update()
   assert.equal(frame.reach[0], crest)
 })

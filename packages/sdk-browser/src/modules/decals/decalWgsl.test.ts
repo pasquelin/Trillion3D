@@ -10,8 +10,9 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { decalWgsl } from './decalWgsl.ts'
 import { decalProgramOf, decalMasks, type DecalProgram } from './decalProgram.ts'
 import { decalTargets } from './decalGpu.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = new Mat(Array.from(IDENTITY_MATRIX4))
 type Out = { base: number[]; normal: number[] }
 
 /** The plain program's stages and helpers, run with the decal `given` at the point `point`. */
