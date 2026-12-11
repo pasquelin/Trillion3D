@@ -58,6 +58,7 @@ function listMeshes(programs: DfshPrograms, view: DfshView, groups: DfshGroups, 
     groups.cull,
     ceilDiv(objects, DFSH_CULL_GROUP),
     1,
+    1,
     offset,
   )
   if (compactTiles) {
@@ -80,6 +81,7 @@ function listMeshes(programs: DfshPrograms, view: DfshView, groups: DfshGroups, 
       groups.offsets,
       ceilDiv(side, DFSH_OFFSET_GROUP),
       ceilDiv(side, DFSH_OFFSET_GROUP),
+      1,
       offset,
     )
     steps.apart().clearBuffer(view.tileCounts, 0, tiles)
