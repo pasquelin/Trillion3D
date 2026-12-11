@@ -11,6 +11,7 @@ import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import type { PagedShadowBindingSpec } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowComputePipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import { bufferEntries } from '../../../../gpu/core/computeBindings.ts'
 import { FROXEL_SCENE_BINDING } from './froxelBuildWgsl.ts'
 import {
   FROXEL_LIST_HEADER_WORDS,
@@ -149,11 +150,7 @@ function argsGroup(device: GPUDevice, st: FroxelState, sizing: PagedShadowComput
   return (st.argsGroup ??= device.createBindGroup({
     label: FROXEL_ARGS_LABEL,
     layout: sizing.groups[0],
-    entries: [
-      { binding: 0, resource: { buffer: st.grid } },
-      { binding: 1, resource: { buffer: st.list } },
-      { binding: 2, resource: { buffer: st.args } },
-    ],
+    entries: bufferEntries([st.grid, st.list, st.args]),
   }))
 }
 

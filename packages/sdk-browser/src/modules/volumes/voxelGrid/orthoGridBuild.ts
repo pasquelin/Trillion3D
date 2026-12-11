@@ -1,3 +1,4 @@
+import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import {
   chainBytes,
   cellsOf,
@@ -7,7 +8,6 @@ import {
   encodeTopLevelBitmask,
   groupsOf,
   gridBytes,
-  run,
 } from './gridBuild.ts'
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
 import {
@@ -160,7 +160,7 @@ export function encodeOrthoGrid(
   const sizing = c.encoder.beginComputePass({
     label: 'Trillion3D density volume grid bottom level',
   })
-  run(sizing, passes.allocate.pipeline, allocateGroup, groupsOf(resolution))
+  dispatchOn(sizing, passes.allocate.pipeline, allocateGroup, ...groupsOf(resolution))
   sizing.end()
 
   const raster = encodeRasterTiles({
