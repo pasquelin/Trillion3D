@@ -228,6 +228,8 @@ export function encodeFrontPass(
     gpu,
     !!set.base,
     normalsOnly,
+    // The band of the suns' shadow on the layer, which the shadow projection writes after this pass (`projectsFrontSuns`).
+    normalsOnly || projectsFrontSuns(rt),
   )
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0
