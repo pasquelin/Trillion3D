@@ -6,9 +6,10 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { BEND_MAX_LAYERS } from '../../../lighting/contactShadow/bendDispatches.ts'
 import { bendTargetFor } from '../../../lighting/contactShadow/bendTarget.ts'
 import { bendStages, encodeBendContactShadow, type BendInputs } from './bendPass.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 const SIZE = 64
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** A device whose kernels are compiled, and the inputs of a light in the middle of a `SIZE`² view
  *  marched into the first layer of a view's array. */

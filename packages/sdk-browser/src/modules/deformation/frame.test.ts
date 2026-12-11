@@ -7,8 +7,7 @@ import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
-
-const IDENTITY = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 
 /** A skinned, morphed placement on two bones, and a plane the waves carry, scaled by two. */
 function scene() {
@@ -27,7 +26,11 @@ function scene() {
   })
   const sea = { waves: water }
   const doubled = { elements: new Float64Array([2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1]) }
-  const placed = [deformedOf(body, measured, IDENTITY), null, deformedOf(sea, undefined, doubled)]
+  const placed = [
+    deformedOf(body, measured, IDENTITY_WORLD),
+    null,
+    deformedOf(sea, undefined, doubled),
+  ]
   return { root, knee, water, placed }
 }
 
@@ -61,7 +64,7 @@ test('an unchanged pose uploads its previous state once after movement stops', (
   const placed = deformedOf(
     { morphTargetInfluences: weights },
     { deformation: { joints: [], targets: [2] } },
-    IDENTITY,
+    IDENTITY_WORLD,
   )!
   const frame = createDeformationFrame([placed])
   assert.equal(frame.revision, 0)
@@ -92,7 +95,7 @@ test('a reused owner uploads and dirties shadows with equal previous/current pos
       return weights
     },
   }
-  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [3] } }, IDENTITY)!
+  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [3] } }, IDENTITY_WORLD)!
   const frame = createDeformationFrame([placed])
   assert.equal(frame.update(), true)
   assert.equal(frame.moving[0], 0)
@@ -130,7 +133,7 @@ function morphedOnBone(joints: number[] = [0, 0, 0, 0]) {
   return {
     bone,
     mesh,
-    placed: deformedOf(mesh, { deformation: { joints, targets: [1] } }, IDENTITY)!,
+    placed: deformedOf(mesh, { deformation: { joints, targets: [1] } }, IDENTITY_WORLD)!,
   }
 }
 
@@ -251,9 +254,17 @@ for (const lengths of [
     const next = morphedOnBone()
     const filler = { morphTargetInfluences: [0] }
     const frame = createDeformationFrame([
-      deformedOf(mesh, { deformation: { joints: [], targets: [], softVertices: 3 } }, IDENTITY),
+      deformedOf(
+        mesh,
+        { deformation: { joints: [], targets: [], softVertices: 3 } },
+        IDENTITY_WORLD,
+      ),
       next.placed,
-      deformedOf(filler, { deformation: { joints: [], targets: new Array(80).fill(1) } }, IDENTITY),
+      deformedOf(
+        filler,
+        { deformation: { joints: [], targets: new Array(80).fill(1) } },
+        IDENTITY_WORLD,
+      ),
     ])
     frame.update()
     assert.equal(frame.reach[1], 1)

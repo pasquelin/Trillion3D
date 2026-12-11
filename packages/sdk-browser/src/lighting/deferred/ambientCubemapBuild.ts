@@ -36,13 +36,6 @@ import { CUBE_FILTER, CUBE_FILTER_BINDINGS } from './ambientCubemapFilterText.ts
  * The chain is the cube's only once the last chunk is run; the source chain and the records are then handed to the retire list.
  */
 
-/** `GPUTextureUsage`'s and `GPUBufferUsage`'s flags, written in the clear. */
-const COPY_DST = 2,
-  TEXTURE_BINDING = 4,
-  STORAGE_BINDING = 8,
-  UNIFORM = 64,
-  BUFFER_COPY_DST = 8
-
 /** The texels the angular filter writes in one image, at most, past the first chunk. A texel is a walk over the cone's blocks of the source. */
 const TEXELS_PER_IMAGE = 1 << 18
 
@@ -169,7 +162,7 @@ export function openCubeBuild(
     size: { width: size, height: size, depthOrArrayLayers: CUBE_FACES },
     mipLevelCount: count,
     format: 'rgba16float',
-    usage: TEXTURE_BINDING | STORAGE_BINDING,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
   })
   const source =
     uploaded ??
@@ -178,18 +171,21 @@ export function openCubeBuild(
       size: { width: size, height: size, depthOrArrayLayers: CUBE_FACES },
       mipLevelCount: count,
       format: 'rgba32float',
-      usage: TEXTURE_BINDING | STORAGE_BINDING | COPY_DST,
+      usage:
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.COPY_DST,
     })
   const faces = device.createBuffer({
     label: `${label} faces`,
     size: CUBE_FACES_WORDS * 4,
-    usage: UNIFORM | BUFFER_COPY_DST,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   device.queue.writeBuffer(faces, 0, facesWords())
   const records = device.createBuffer({
     label: `${label} records`,
     size: uniformStride(device.limits) * SLOTS,
-    usage: UNIFORM | BUFFER_COPY_DST,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const recordInts = new Uint32Array(CUBE_FILTER.words)
   return {
