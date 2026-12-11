@@ -22,7 +22,10 @@ import { WATER_GROUP, waterFrontOf, waterTableGroup } from '../modules/water/eng
 import { emptyGroup } from './transmission/distortionGroups.ts'
 import { REFLECTION_GROUP } from '../lighting/rays/view/viewLayout.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
-import { tracesTranslucent } from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import {
+  projectsFrontSuns,
+  tracesTranslucent,
+} from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/wanted.ts'
 import { frontStageOf } from './frontStage.ts'
 import { drawnBlendItems } from './drawnItems.ts'
@@ -40,7 +43,7 @@ import { translucentLightVolumeAhead } from '../modules/translucentLightVolume/e
 const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
-const frontRead = { outputs: 0 as FrontOutputs, traced: false }
+const frontRead = { outputs: 0 as FrontOutputs, traced: false, normalsOnly: false }
 
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
@@ -51,7 +54,9 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false }
  * front layer (`ReflectionSettings.frontLayer`) or the sampled lighting lights it
  * (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the
  * covering depth alone, which the depth pyramid folds in. The traced translucency's denoiser reads
- * the layer's normal and roughness.
+ * the layer's normal and roughness. Where nothing else reads the surface, the projection of the
+ * suns' shadow on the layer (`projectsFrontSuns`) reads its normals alone (`normalsOnly`: 8 bytes a
+ * pixel, none of the trace's targets).
  */
 function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blendState)) {
   const { gpu, blendState } = rt
@@ -75,12 +80,16 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   )
     return
   frontRead.traced = frontLayer
-  frontRead.outputs =
-    lit && sampledFront
-      ? 3
-      : frontLayer || tracedTranslucencyTraced(rt)
-        ? (Math.max(stage, 1) as FrontOutputs)
-        : 0
+  frontRead.normalsOnly = false
+  if (lit && sampledFront) frontRead.outputs = 3
+  else if (frontLayer || tracedTranslucencyTraced(rt))
+    frontRead.outputs = Math.max(stage, 1) as FrontOutputs
+  else {
+    // The translucent layer's sun shadow alone reads its surface: its normals, the receiver's and
+    // the denoise's (`projectsFrontSuns`), none of the reflecting surface's other targets.
+    frontRead.normalsOnly = projectsFrontSuns(rt)
+    frontRead.outputs = frontRead.normalsOnly ? 1 : 0
+  }
   return frontRead
 }
 
@@ -192,7 +201,7 @@ export function encodeFrontPass(
   if (reflection?.front.drawn === frontStamp(run.frame)) return
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
-  const { outputs, traced } = read
+  const { outputs, traced, normalsOnly } = read
   // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is
   // swapped in (`compiledOrSwapped`): asked, the frames held, before the session's first image, and
   // after it started with no frame held — no front pass until it lands, as while none is wanted —,
@@ -212,7 +221,14 @@ export function encodeFrontPass(
     front.depth.width,
     front.depth.height,
   ])
-  const descriptor = front.begin(frontStamp(run.frame), hizFront, outputs, gpu, !!set.base)
+  const descriptor = front.begin(
+    frontStamp(run.frame),
+    hizFront,
+    outputs,
+    gpu,
+    !!set.base,
+    normalsOnly,
+  )
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0
   // The tiles the layer lights start empty where the pass that marks them begins.
