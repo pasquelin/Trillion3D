@@ -1,7 +1,7 @@
 import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
-import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedComputeStage, type ComputeProgram } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { AirBindingName } from './binding.ts'
 import { FRAME_FLOATS } from './frame.ts'
@@ -42,10 +42,8 @@ function createAirTables(device: GPUDevice, shape: AirShape) {
 }
 
 /** A compute pass of the air: the program it runs, its layout and its pipeline. */
-interface AirPass {
+interface AirPass extends Readonly<ComputeProgram<ReturnType<typeof startedComputeStage>>> {
   readonly program: AirProgram
-  readonly layout: GPUBindGroupLayout
-  readonly pipeline: ReturnType<typeof startedComputeStage>
 }
 
 /** The compute passes, each made when first wanted: its layout, and its entry's pipeline started
