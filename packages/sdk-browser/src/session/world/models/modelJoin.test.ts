@@ -9,8 +9,7 @@ import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { keepWorldRoots } from './loadedModel.ts'
 import { joinWorld, model } from './modelJoin.fixture.ts'
 import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
-
-const flush = () => new Promise((resolve) => setImmediate(resolve))
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 test('a model the scene gains is handed to the session, its cells first, then each source', async () => {
   const { joins, session, calls, members, add } = joinWorld()
@@ -85,7 +84,7 @@ test('a model none of whose sources the session takes is refused by name, not ha
   assert.match(said[0][0], /^the model file:\/\/\/cache\/manifest\.json/)
   assert.equal(said[0][1], 'an address of two pages')
   joins.reconcile(members, session)
-  await flush()
+  await turns(1)
   assert.equal(calls.length, 2, 'refused models wait for the next opening, not for each frame')
   assert.equal(said.length, 1, 'said once')
 })
@@ -110,7 +109,7 @@ test('a source the session refuses is said by name and left out: the rest of the
   ])
   assert.equal(await joins.record(loaded.record), true, 'the session holds it')
   joins.reconcile(members, session)
-  await flush()
+  await turns(1)
   assert.equal(calls.length, 6, 'joined once: not handed again')
 })
 

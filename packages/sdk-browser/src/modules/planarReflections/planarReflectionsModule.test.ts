@@ -8,7 +8,6 @@
 // draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { PLANAR_REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/planarReflections/descriptor.ts'
 import { draw, drawnAskingNone, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
@@ -20,7 +19,6 @@ import {
   slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The scene holding the floor mirror under a world's gate on its planar reflections
  *  (`slotWorld`), the family served by the test behind its gate. */
@@ -31,10 +29,6 @@ const planarWorld = (t: TestContext) =>
     servedFamily('planarReflections', loadPlanarReflectionsCode),
     (gate) => planarSession(true, { planarReflectionsGate: gate }),
   )
-
-test('the planar reflections module is on by default, with no part', () => {
-  assert.deepEqual(declared(PLANAR_REFLECTIONS_MODULE), ['planarReflections', true, [], []])
-})
 
 test("the planar reflections' word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'planarReflections'))

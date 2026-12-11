@@ -11,6 +11,7 @@ import { listSink, frameGpu, record } from './frameLog.fixture.ts'
 import type { FrameGpu } from './frameGpu.ts'
 import { envFor } from '../env.fixture.ts'
 import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
+import { turns } from '../../../tests/kit/turns.ts'
 
 /** A world and a browser whose every `frame()` draws one frame, its metrics holding `extra`. */
 function drawingWorld(extra: Record<string, unknown>) {
@@ -129,7 +130,7 @@ test('a device lost while a fed frame is out writes the frames read back behind 
   })
   void run()
   await landed
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   assert.deepEqual(
     lines.map((line) => JSON.parse(line).n),
     [0],

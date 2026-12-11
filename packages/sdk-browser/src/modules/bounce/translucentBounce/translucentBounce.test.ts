@@ -32,6 +32,7 @@ import {
   volumeExtent,
 } from '../../../lighting/translucentBounce/layout.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { luminanceOf } from '../../../../../math/src/color/luminance.fixture.ts'
 
 const values = resolveSettings(TRANSLUCENT_BOUNCE_RULES, {})
 
@@ -124,9 +125,8 @@ test('a constant radiance projected on the harmonics gives its irradiance back: 
   const sh = run.giProject([0, 0, 0])
   // The constant band is exact: π times the radiance times the band’s basis, the sum the fog reads.
   assert.ok(Math.abs(sh.c[0][0] - Math.PI * radiance * 0.282095) < 1e-4)
-  const luminance = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
   // The volume the surfaces read holds four times that sum, the factor the reading takes out.
-  const light = [sh.c[0].map((c) => 4 * c), [1, 2, 3].map((k) => 4 * luminance(sh.c[k]))]
+  const light = [sh.c[0].map((c) => 4 * c), [1, 2, 3].map((k) => 4 * luminanceOf(sh.c[k]))]
   // The nine cones of a cell stand at the centres of the texels of the equal-area octahedron, one of them on the pole +z and none on -z: their
   // linear bands do not cancel along z. Across the horizon they do, and the irradiance is π times the radiance.
   for (const N of [

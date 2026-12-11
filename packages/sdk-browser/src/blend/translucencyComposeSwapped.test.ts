@@ -4,9 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../lighting/deferred/gatedDevice.fixture.ts'
-import { noteFirstImage, pipelinesCompiling } from '../lighting/deferred/compileLedger.ts'
-import { swappedAfterFirstImage } from '../lighting/deferred/swapIn.fixture.ts'
+import { gatedDevice, tellingGate } from '../lighting/deferred/gatedDevice.fixture.ts'
+import { noteFirstImage } from '../lighting/deferred/compileLedger.ts'
+import {
+  askedAgain,
+  landUntil,
+  swappedAfterFirstImage,
+} from '../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { composePipelinesOf, composeTranslucency } from './translucencyCompose.ts'
 
@@ -14,25 +18,20 @@ test("the translucency's composition compiling holds no frame: nothing composed,
   installGpuGlobals()
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const told: number[] = []
+  const gate = tellingGate()
   const rt = {
     gpu: { translucency: { phase: 'drawn' } },
-    run: { gate: { resourcesChanged: (cause: number) => void told.push(cause) } },
+    run: { gate },
     context: {},
   } as unknown as Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'context'>
   // Two views: the scale and add pair of two targets, whether or not the device grants dual-source blending.
   const onto = [{} as GPUTextureView, {} as GPUTextureView]
   const compose = () => composeTranslucency(rt, device, device.createCommandEncoder(), onto)
   assert.equal(compose(), 0, 'compiling: nothing composed')
-  await swappedAfterFirstImage(device, told, async () => {
-    assert.equal(compose(), 0)
-    assert.equal(
-      pipelinesCompiling(device),
-      false,
-      'asked again by the next image: still no frame held',
-    )
+  await swappedAfterFirstImage(device, gate.told, async () => {
+    askedAgain(device, compose(), 0)
     const [, , scale, add] = composePipelinesOf(device, false)
-    for (let tries = 0; tries < 5 && !(scale!.ready && add!.ready); tries++) await land()
+    await landUntil(land, () => scale!.ready && add!.ready)
     await land()
     assert.ok(scale!.ready && add!.ready, 'the pair landed')
   })

@@ -14,6 +14,7 @@ import { FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import { linked } from '../../session/world/linkedNode.fixture.ts'
+import { microtaskTurns } from '../../../../../tests/kit/turns.ts'
 
 /** Every context the page made, in the order made: the page's one is the last, while open. */
 export const contexts: FakeContext[] = []
@@ -81,7 +82,7 @@ export function audioWorld(given: WorldGiven = {}) {
      *  world's sound is made once both did — and their promises settled. */
     async settled() {
       await Promise.all([families.audio.load(), families.pageAudio.load()])
-      for (let turn = 0; turn < 4; turn++) await Promise.resolve()
+      await microtaskTurns(4)
     },
     /** How many frame hooks the world runs: the audio's own once it was made. */
     hooks: () => hooks.length,

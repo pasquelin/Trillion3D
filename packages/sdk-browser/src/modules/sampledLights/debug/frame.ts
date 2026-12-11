@@ -7,6 +7,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { standInTexture } from '../../../gpu/core/standIns.ts'
 import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
@@ -156,12 +157,11 @@ const visualizeLayout = oncePerDevice((device: GPUDevice) => {
 
 /** The stand-in texture bound for the rays' hits, and its view. */
 function idleHitsOf(device: GPUDevice) {
-  const idleHits = device.createTexture({
-    label: 'Trillion3D sampled visualize idle hits',
-    size: [1, 1],
-    format: CASTER_HITS_FORMAT,
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const idleHits = standInTexture(
+    device,
+    'Trillion3D sampled visualize idle hits',
+    CASTER_HITS_FORMAT,
+  )
   return { idleHits, idleHitsView: idleHits.createView() }
 }
 

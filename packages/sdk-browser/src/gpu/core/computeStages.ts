@@ -278,17 +278,24 @@ export function startedKernels<E extends string>(
   }
 }
 
-/** `startedComputeStagesOver` on one bind-group layout made from `entries`, labelled `label`; the
- *  layout comes with the stages, for the groups they run over. */
+/** `startedComputeStagesOver` on a bind-group layout made from `entries`, labelled `label`, its
+ *  group 0, followed by the layouts `after` of the groups 1 on; the layout and the whole list
+ *  (`layouts`) come with the stages, for the groups they run over. */
 export function startedComputeKernel<E extends string>(
   device: GPUDevice,
   label: string,
-  entries: GPUBindGroupLayoutEntry[],
+  entries: readonly GPUBindGroupLayoutEntry[],
   code: string,
   entryPoints: readonly E[],
+  after: readonly GPUBindGroupLayout[] = [],
 ) {
   const layout = device.createBindGroupLayout({ label, entries })
-  return { layout, stages: startedComputeStagesOver(device, label, [layout], code, entryPoints) }
+  const layouts = [layout, ...after]
+  return {
+    layout,
+    layouts,
+    stages: startedComputeStagesOver(device, label, layouts, code, entryPoints),
+  }
 }
 
 /** Compute stages started together (`startedComputeStages`). */

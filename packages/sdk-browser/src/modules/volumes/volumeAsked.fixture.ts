@@ -12,6 +12,7 @@ import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { State } from './liveShadingState.ts'
 import { volumeResourcesOf } from './liveShadingResources.ts'
 import { NO_LOD, type LodValue } from './volumeLod.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A frame of one level and no tile: its page table of one page, no attribute texture. */
 const frame = {
@@ -94,7 +95,7 @@ export async function askedVolumes() {
   const ask = (id = 'smoke', lod: LodValue = NO_LOD) =>
     volumeResourcesOf(c, placedOf(id), lod, false, 'plain')
   assert.equal(ask(), undefined, 'none while its kernels compile')
-  for (let turn = 0; turn < 5; turn++) await new Promise((land) => setImmediate(land))
+  await turns(5)
   const volumeOf = (id: string) => placedOf(id).volume
   return { device, destroyed, held, ask, volumeOf, textures: () => textures }
 }

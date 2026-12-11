@@ -16,16 +16,14 @@ import type { SkyLightBackdrop } from './captureInputs.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
 
 test('a picture turned about the up axis is copied turned: each face’s block carries its turn, which the copy reads its directions by', async () => {
   const { device, land, draws } = gatedDevice()
   const made = createCubemapPipelines(device, () => {})
   made.copyPanorama.ask()
   await land()
-  const view = () =>
-    halfView(device, {
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-    })
+  const view = () => halfView(device, { usage: attachmentUsage() })
   const copy = device.createBuffer({
     size: BLOCK_STRIDE * CUBE_FACES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,

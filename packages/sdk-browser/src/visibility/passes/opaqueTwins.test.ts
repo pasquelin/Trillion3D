@@ -27,6 +27,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
 /** A fake device that keeps the code of every module it makes, in order. */
@@ -194,7 +195,7 @@ test('the project switch picks the raster’s modules once: the voxel twins’ t
     )
     // The voxel twins' module is made at the first ask.
     voxelTwinOf(raster.raster, raster.visPipelineFront)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     return codes.filter((code) => code.includes('vis_vs') || code.includes('VisVoxelIn'))
   }
   const [off, pixel, distance] = [
@@ -247,7 +248,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
       { wpo },
     )
     voxelTwinOf(raster.raster, raster.visPipelineFront)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     return codes.find((code) => code.includes('VisVoxelIn'))!
   }
   const moved = await voxelModule(voxelWpo(graphRastersOf([{ graph: g }])))

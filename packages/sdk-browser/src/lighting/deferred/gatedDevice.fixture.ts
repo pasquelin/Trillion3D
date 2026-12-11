@@ -1,5 +1,6 @@
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelineLabel } from './compileLedger.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 export { NO_GATE } from './compileLedger.ts'
 
@@ -35,7 +36,7 @@ export function gateCompiles(device: GPUDevice, { auto = false } = {}) {
   /** Lands every compile asked so far, and lets them settle. */
   const land = async () => {
     for (const done of waiting.splice(0)) done()
-    await new Promise((settled) => setImmediate(settled))
+    await turns(1)
   }
   return { compiled, land }
 }

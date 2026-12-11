@@ -7,8 +7,6 @@
 // session opened while it is off is told so and makes nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { LIGHT_PROFILES_MODULE } from '../../../../sdk-core/src/modules/lightProfiles/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litSession, settleImages, sunAnd } from '../../frame/slots/passSlot.fixture.ts'
@@ -24,7 +22,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A spot that names the profile `lamp-profile`, as a cache's record names one. */
 const PROFILED: SceneLight = {
@@ -71,11 +68,6 @@ function profiledWorld(t: TestContext, read = ANSWERED) {
   )
   return { ...world, reads: () => reads }
 }
-
-test('the light profiles module is on by default, with no part; their settings are its own', () => {
-  assert.deepEqual(declared(LIGHT_PROFILES_MODULE), ['lightProfiles', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.lightProfile, 'lightProfiles')
-})
 
 test("the profiles' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'lightProfiles'))

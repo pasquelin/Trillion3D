@@ -11,7 +11,7 @@ import { plane, sphere } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { coded } from '../../../../sdk-core/src/contracts/cache.fixture.ts'
 import { flatRig, placeVehicle } from '../vehicle/vehicles.fixture.ts'
 
 /** A car on flat stone, a bouncing cube, a cloth hung by two corners, declared rigid — its bends
@@ -79,11 +79,7 @@ test('a fixed step the module cannot take is refused, nothing changed: a fall go
     rig.run(0)
     rig.jolt.step(rig.writer.take(), 0)
     for (const step of wrong)
-      assert.throws(
-        () => rig.jolt.restep(step),
-        (error: unknown) => error instanceof EngineError && error.code === 'PHYSICS_FAILED',
-        `${step}`,
-      )
+      assert.throws(() => rig.jolt.restep(step), coded('PHYSICS_FAILED'), `${step}`)
     rig.run(30)
     return [...rig.at(cube), ...rig.turn(cube)]
   }

@@ -7,7 +7,7 @@ import { decodeManifestBinary } from './binaryDecode.ts'
 import { fillTexturePreviewLevels } from './binaryPreview.ts'
 import { assertManifestBinary, READ_MANIFEST_VERSIONS } from './binaryTypes.ts'
 import { MANIFEST_BINARY_VERSION } from '../contracts/writtenFormats.ts'
-import { EngineError } from '../contracts/cache.ts'
+import { coded } from '../contracts/cache.fixture.ts'
 import { previewBlockBytes } from '../texture/previewLevels.ts'
 import {
   PREVIEW_FIRST_LEVEL,
@@ -28,10 +28,7 @@ test('a version 3 sidecar (the fixed-length preview entries) is refused, never r
   const { slim, buffer } = encode([preview(0, 32, 16, 1)])
   const header = new Uint32Array(buffer, 0, 2)
   header[1] = 3
-  assert.throws(
-    () => decodeManifestBinary(slim, buffer),
-    (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
-  )
+  assert.throws(() => decodeManifestBinary(slim, buffer), coded('UNSUPPORTED_FORMAT'))
 })
 
 // Behaviour 5: declared geometry is recomputed from the dimensions, never trusted — a
@@ -155,7 +152,7 @@ test('the descriptor of a pixel file is checked before any byte is fetched', () 
   ])
     assert.throws(
       () => assertManifestBinary({ ...slim.binary, texturePreviewPixels: bad }),
-      (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
+      coded('UNSUPPORTED_FORMAT'),
     )
 })
 

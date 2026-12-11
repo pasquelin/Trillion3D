@@ -14,6 +14,7 @@ import { clock, physicsState, stands } from './worldPhysicsState.ts'
 import type { PhysicsSession } from './session/session.ts'
 import { createStepClock } from './step/stepClock.ts'
 import { families } from '../session/host/families.ts'
+import { turns, stepUntil } from '../../../../tests/kit/turns.ts'
 
 /** A physics state over a session that keeps the clock it is handed and the steps it is asked. */
 function held() {
@@ -72,7 +73,7 @@ test("the world's physics hears the world's pause, a session started later too: 
   physics.hold(true)
   assert.equal(frames, before + 1, 'a frame asked')
   physics.handle.enabled = true
-  for (let turn = 0; turn < 20 && !told.length; turn++) await new Promise(setImmediate)
+  await stepUntil(() => told.length, 20, turns, 1)
   assert.deepEqual(told, [[true, 1]], 'the session starts standing, the world being paused')
   physics.hold(false)
   assert.deepEqual(told.at(-1), [false, 1], 'and runs once it resumes')
@@ -100,7 +101,7 @@ test("waves a mesh holds ask no frame while the world's clock stands", async (t)
   root.add(held)
   held.waves = physics.handle.waterSurface!
   physics.handle.enabled = true
-  for (let turn = 0; turn < 20 && !physics.session(); turn++) await new Promise(setImmediate)
+  await stepUntil(() => physics.session(), 20, turns, 1)
   assert.equal(physics.frame(), true, 'its waves move: the next frame asked')
   physics.hold(true)
   assert.equal(physics.frame(), false, 'the world paused: they stand, no frame asked')
