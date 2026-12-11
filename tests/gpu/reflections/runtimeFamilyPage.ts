@@ -48,30 +48,29 @@ async function draw(index: number, limit: number) {
   const canvas = proofCanvas(`runtime-family-${index}`) as unknown as Canvas
   canvas.readable = true
   const { world, moved } = familyWorld(canvas, c)
-  await world.ready
-  const holds = [await hold(world, limit)]
-  if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
-    moved()
-    await animationFrame()
-    await animationFrame()
-    holds.push(await hold(world, limit))
-  }
-  const frames = holds.reduce((sum, [n]) => sum + n, 0)
-  const target = latestMade(textures, (label) => /^Trillion3D reflection( @t3d:\d+)?$/.test(label))
-  if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
-  const { width, height } = target
-  const raw = await readTexture(canvasDevice(canvas), target, texelBytesOf(target.format))
-  const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
-  const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
-  world.dispose()
-  canvas.remove()
-  return {
-    width,
-    height,
-    samples,
-    frames,
-    holds,
-    worldErrors,
+  // Disposed whatever the case met: a world left drawing keeps its loop, and the proof's process, alive.
+  try {
+    await world.ready
+    const holds = [await hold(world, limit)]
+    if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
+      moved()
+      await animationFrame()
+      await animationFrame()
+      holds.push(await hold(world, limit))
+    }
+    const frames = holds.reduce((sum, [n]) => sum + n, 0)
+    const target = latestMade(textures, (label) =>
+      /^Trillion3D reflection( @t3d:\d+)?$/.test(label),
+    )
+    if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
+    const { width, height } = target
+    const raw = await readTexture(canvasDevice(canvas), target, texelBytesOf(target.format))
+    const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
+    const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
+    return { width, height, samples, frames, holds, worldErrors }
+  } finally {
+    world.dispose()
+    canvas.remove()
   }
 }
 
