@@ -8,8 +8,8 @@ import type { Guides } from '../../modules/guides/engine.ts'
 
 /** A world's raycast over an engine that records what it is asked and answers `answer` (none by
  *  default), its scene holding the loaded `models`, its guides `guides`; no engine at all when
- *  `engine` is false. Its view is 400 pixels square, through a 50° camera at the origin or an
- *  orthographic one, overscanned by `overscan` (none by default). */
+ *  `engine` is false. Its view is `canvas` (400 pixels square unless given), through a 50° camera
+ *  at the origin or an orthographic one, overscanned by `overscan` (none by default). */
 export function recordedRaycast({
   engine = true,
   answer = null,
@@ -19,6 +19,7 @@ export function recordedRaycast({
   overscan = 0,
   leftBehind,
   guides,
+  canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 },
 }: {
   engine?: boolean
   answer?: EngineHit | null
@@ -31,13 +32,14 @@ export function recordedRaycast({
   leftBehind?: RootTarget[]
   /** The world's guides (`world.guides`). */
   guides?: Guides
+  /** The canvas the view is drawn on: its CSS size and its pixels. */
+  canvas?: { clientWidth: number; clientHeight: number; width: number; height: number }
 } = {}) {
   const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
   const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
     asked.push({ ray, filter, bounds }),
     Promise.resolve(answer)
   )
-  const canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 }
   const box = { left: -2, right: 2, top: 2, bottom: -2, overscan }
   const raycast = createWorldRaycast(
     () =>
