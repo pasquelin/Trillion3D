@@ -7,7 +7,6 @@ import { TILE_REQUEST_WGSL } from './requestWgsl.ts'
 import { tileKindWgsl } from './kindWgsl.ts'
 import { upscaleMipBias } from '../../post/taa/jitter.ts'
 import { type WgslSource, wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { dotVector2 } from '../../../../math/src/vector/vector.fixture.ts'
 
 type Vec = { x: number; y: number }
 type Lod = { atlasLod: (px: Vec, py: Vec) => number }
@@ -22,7 +21,7 @@ const body = (input: WgslSource, name: string) => {
 
 // A frame drawn below the display reads its textures at the display's texel density.
 test('every texture level, read or asked, adds the frame offset: zero at native size', () => {
-  const dot = (a: Vec, b: Vec) => dotVector2([a.x, a.y], [b.x, b.y])
+  const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y
   const lodAt = (bias: number) =>
     shaderFunctions<Lod>(atlasLodWgsl('bias'), ['atlasLod'], { dot, log2: Math.log2, bias })
       .atlasLod
