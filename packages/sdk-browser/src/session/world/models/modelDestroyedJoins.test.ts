@@ -7,34 +7,42 @@ import { cells, joined, joinedTwice, joinSecond, joinWorld, openedOn } from './m
 import { loadedModel, meshLinks } from './models.fixture.ts'
 import { turns } from '../../../../../../tests/kit/turns.ts'
 
-test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
+/** A world `joined` holds, its second placement joining (`joinSecond`) then destroyed and gone from
+ *  its members in that turn: its join still in flight. */
+async function destroyedJoining() {
   const world = await joined()
   const second = joinSecond(world)
-  const { models, joins, session, members, first, said } = world
-  // Its record's join awaited first: it is destroyed before its rows are written.
   second.destroy()
-  members.delete(second)
+  world.members.delete(second)
+  return world
+}
+
+/** No row of `world`'s second placement written, its rank the next placement's. */
+function assertGivenBack({ models, first }: Awaited<ReturnType<typeof joined>>, why: string) {
+  assert.equal(models.drawsOf(first).rowed[0]!.rows.live[1] ?? 0, 0)
+  assert.equal(placementIndex(placeModel(first)), 1, why)
+}
+
+test('a placement destroyed while it joins writes nothing, and is forgotten by the next reconcile', async () => {
+  // Its record's join awaited first: it is destroyed before its rows are written.
+  const world = await destroyedJoining()
+  const { joins, session, members, first, said } = world
   await joins.flying
   assert.deepEqual(said, [], 'nothing refused: no world of it read')
   const held = placeModel(first)
   assert.equal(placementIndex(held), 2, 'its rank kept until its world forgets it')
   joins.reconcile(members, session)
-  assert.equal(models.drawsOf(first).rowed[0]!.rows.live[1] ?? 0, 0)
-  assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back')
+  assertGivenBack(world, 'its rank given back')
 })
 
 test('a join forgotten before it resumes places nothing of the model', async () => {
-  const world = await joined()
-  const second = joinSecond(world)
-  const { models, joins, session, members, first, calls } = world
   // Destroyed and forgotten while its join awaits its record's.
-  second.destroy()
-  members.delete(second)
+  const world = await destroyedJoining()
+  const { joins, session, members, first, calls } = world
   joins.reconcile(members, session)
   await joins.flying
   assert.ok(!calls.includes('prepare under growth'), 'no cell of it primed')
-  assert.equal(models.drawsOf(first).rowed[0]!.rows.live[1] ?? 0, 0)
-  assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back once')
+  assertGivenBack(world, 'its rank given back once')
   assert.equal(placementIndex(placeModel(first)), 2)
 })
 
