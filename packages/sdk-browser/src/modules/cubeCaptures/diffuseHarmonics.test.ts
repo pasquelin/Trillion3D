@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { IRRADIANCE_TERMS } from '../../../../sdk-core/src/scene/core/irradianceTerms.ts'
 import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { dotN } from '../../../../math/src/vector/vector.fixture.ts'
 
 type V3 = readonly [number, number, number]
 /** A radiance with a constant, a linear and a quadratic part: within the nine terms. */
@@ -45,8 +46,8 @@ function evaluatePacked(d: V3) {
   const p = packed()
   const v = [d[0], d[1], d[2], 1]
   const quadratic = [v[0] * v[1], v[1] * v[2], v[2] * v[2], v[2] * v[0]]
-  const first = p.first.reduce((s, c, i) => s + c * v[i], 0)
-  const second = p.second.reduce((s, c, i) => s + c * quadratic[i], 0)
+  const first = dotN(p.first, v)
+  const second = dotN(p.second, quadratic)
   return Math.max(0, first + second + p.last * (v[0] * v[0] - v[1] * v[1]))
 }
 
@@ -65,7 +66,7 @@ test('the packed harmonics give the cosine-weighted mean radiance, the harmonics
     const expected = cosineMean(n)
     // Within the three bands' truncation of the cosine lobe and the quadrature.
     assert.ok(Math.abs(evaluatePacked(n) - expected) < 0.02 * expected, `along ${n}`)
-    const reconstructed = basis(n).reduce((sum, b, k) => sum + b * coefficients[k], 0)
+    const reconstructed = dotN(basis(n), coefficients)
     // The radiance itself differs from the light of the hemisphere wherever the radiance is not constant.
     differs ||= Math.abs(reconstructed - expected) > 0.05
   }
