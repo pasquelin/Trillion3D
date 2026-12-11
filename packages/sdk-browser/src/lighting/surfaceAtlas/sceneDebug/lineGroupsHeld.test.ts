@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { storageIndirect } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ViewProbeResources } from '../../../modules/bounce/engine.ts'
 import type { ViewProbeGeometry } from '../../bounce/screen/viewProbeLayout.ts'
@@ -13,16 +14,13 @@ import { createGpuLines } from './gpuLines.ts'
 import { encodeTileQuads } from './tileQuads.ts'
 import { encodeProbePlacement } from './probePlacement.ts'
 import { createMaterialProperties } from './materialProperties.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A device of the tests, a storage buffer of it and a view of a texture of it. */
 function kit() {
   installGpuGlobals()
   const gpu = fakeDevice()
-  const buffer = () =>
-    gpu.device.createBuffer({
-      size: 256,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    })
+  const buffer = () => storageIndirect(gpu.device)
   const view = () =>
     gpu.device
       .createTexture({
@@ -39,7 +37,7 @@ function kit() {
 async function groupsMade(gpu: ReturnType<typeof fakeDevice>, image: () => void, move: () => void) {
   for (let turn = 0; turn < 100 && gpu.bindGroups.length === 0; turn++) {
     image()
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   assert.ok(gpu.bindGroups.length > 0, 'the kernel compiled and bound its group')
   const first = gpu.bindGroups.length

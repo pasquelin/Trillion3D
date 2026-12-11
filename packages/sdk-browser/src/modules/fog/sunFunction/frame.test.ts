@@ -30,6 +30,7 @@ import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
 import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { gcOf } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** The collector, run where a busy machine's may run it. */
 const collect = gcOf()
@@ -77,7 +78,7 @@ function sunUnderFog() {
   // A camera at the origin looking down -z, a perspective of 90°.
   const cam = {
     eye: new Float64Array(3),
-    world: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    world: Float64Array.from(IDENTITY_MATRIX4),
     projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0]),
     perspective: 1,
   } as unknown as EngineCamera

@@ -25,6 +25,7 @@ import { frontStamp } from '../../lighting/reflections/frontLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { translucencyPassBit as bit } from '../../blend/translucencyPasses.ts'
 import { unusedEncoder } from '../../blend/blendItems.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** A runtime drawing a pool of each of `passes`, 20 m ahead of the camera, whose draw records the pass
  *  it was asked. */
@@ -37,7 +38,7 @@ function drawingPool(chain: EffectChain, passes: readonly TranslucencyPass[]) {
     return pool
   })
   const sides: unknown[] = []
-  const cam = { eye: [0, 0, 0], world: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+  const cam = { eye: [0, 0, 0], world: Array.from(IDENTITY_MATRIX4) }
   Object.assign(rt.context, { particles: pools })
   Object.assign(rt.run, { lastCamera: cam, gate: { cam }, graphClocks: { time: 0, realTime: 0 } })
   Object.assign(rt.gpu, {

@@ -9,6 +9,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { SLOPE, lastViewAt as lastWords } from '../../lighting/reflections/lastView.fixture.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 type Vec2 = [number, number]
 type Read = { radiance: number[]; moment: number; count: number; valid: boolean; still: boolean }
@@ -142,16 +143,15 @@ test('a texel is kept where it holds the surface the read expects: none of an oc
 })
 
 const lastViewAt = (eye: number[]) => ({ ...VIEW, ...lastWords(eye) })
-const dot = (a: number[], b: number[]) => a.reduce((sum, v, k) => sum + v * b[k]!, 0)
 /** The depth, down −z from `eye`, at which its line of sight through the device position `at` crosses the plane through `P` of normal
  *  `N`: built from the projection's slopes, apart from the shipped algebra. */
 function crossingDepth(eye: number[], at: number[], P: number[], N: number[]) {
   const direction = [at[0]! * SLOPE * 2, at[1]! * SLOPE, -1]
   const t =
-    dot(
+    dotVector3(
       N,
       P.map((p, k) => p - eye[k]!),
-    ) / dot(N, direction)
+    ) / dotVector3(N, direction)
   return t > 0 ? t : 0
 }
 

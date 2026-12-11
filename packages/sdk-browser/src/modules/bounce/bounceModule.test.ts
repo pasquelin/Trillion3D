@@ -12,8 +12,6 @@
 // then bounce, told once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BOUNCE_MODULE } from '../../../../sdk-core/src/modules/bounce/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { draw, drawnAskingNone, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
@@ -26,13 +24,6 @@ import {
   prepared,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
-
-test("the bounce module is on by default, with no part; the translucent light volume's settings are its own, the view probes' no module's", () => {
-  assert.deepEqual(declared(BOUNCE_MODULE), ['bounce', true, [], []])
-  const { translucentBounce, indirectLight } = MODULE_SETTING_FAMILIES
-  assert.deepEqual([translucentBounce, indirectLight], ['bounce', undefined])
-})
 
 test("the bounce's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'bounce'))

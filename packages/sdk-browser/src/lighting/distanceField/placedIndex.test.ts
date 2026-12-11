@@ -10,7 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { TrackedRoot } from './objectTable.ts'
-import { IDENTITY } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { keyAt } from './objectTrackerHead.fixture.ts'
 import {
   beginRead,
@@ -22,6 +22,9 @@ import {
   rootsOfPlaced,
   type PlacedIndex,
 } from './placedIndex.ts'
+
+/** The identity as a plain array: the worlds told apart are arrays and typed arrays both. */
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** A `NaN` of another payload, as a buffer may hold one. */
 const OTHER_NAN = new Float64Array(Uint32Array.of(1, 0x7ff00000).buffer)[0]

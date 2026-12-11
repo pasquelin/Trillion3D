@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createKinds } from './effectKinds.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { landCompiled, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
@@ -17,7 +18,7 @@ test('the chain’s kinds asked at prepare hold the frames until each and its ow
   const kinds = createKinds(gpu.device, fail)
   kinds.ask(passes, true)
   assert.equal(pipelinesCompiling(gpu.device), true, 'the first image waits for them')
-  for (let round = 0; round < 50 && pipelinesCompiling(gpu.device); round++) await gpu.land()
+  await landCompiled(gpu.land, gpu.device, 50)
   assert.equal(pipelinesCompiling(gpu.device), false)
   assert.equal(kinds.loading, false, 'every kind arrived whole once the frames are let go')
   kinds.dispose()
@@ -29,6 +30,6 @@ test('the chain’s kinds asked by a frame entry are started, no frame held', as
   kinds.ask(passes, false)
   assert.equal(kinds.loading, true, 'they load')
   assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for them')
-  for (let round = 0; round < 50 && kinds.loading; round++) await gpu.land()
+  await landUntil(gpu.land, () => !kinds.loading, 50)
   kinds.dispose()
 })

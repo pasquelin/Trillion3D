@@ -14,7 +14,7 @@ import {
   computeUniformEntry,
   sequentialEntries,
 } from '../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../gpu/core/computeStages.ts'
+import { stageOver } from '../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from './deferred/compileLedger.ts'
 import { ledgerAdmitted, ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import {
@@ -52,14 +52,7 @@ const bakePrograms = oncePerDevice((device: GPUDevice) => {
   })
   return {
     layout,
-    stage: preparedComputeStage(
-      device,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      device.createShaderModule({ label: TONE_TABLE_PASS, code: toneBakeShader(format) }),
-      'bakeTable',
-      undefined,
-      TONE_TABLE_PASS,
-    ),
+    stage: stageOver(device, [layout], toneBakeShader(format), 'bakeTable', TONE_TABLE_PASS),
   }
 })
 

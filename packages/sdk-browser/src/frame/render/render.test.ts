@@ -4,6 +4,7 @@ import { invalidateOccluderHistory } from '../io/drops.ts'
 import { moveRootRows } from './movedRoot.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { RootWorlds } from '../../placement/roots/rootWorlds.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 // "Occluder history" lever: the history names pages only, so only what changes the pages drawn
 // drops it.
@@ -22,7 +23,7 @@ test('invalidateOccluderHistory drops the occluder history', () => {
 
 /** A root of `count` clusters, all placed by the same world, its winding held. */
 function root(name: string, count: number, transparent = false): ClusterRoot<PageRec> {
-  const world = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
+  const world = { elements: Float64Array.from(IDENTITY_MATRIX4) }
   const pages = Array.from(
     { length: count },
     (_, i) => ({ url: `${name}${i}`, transparent }) as unknown as PageRec,
