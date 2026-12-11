@@ -19,7 +19,7 @@ const SKY_PASS: GPUComputePassDescriptor = { label: 'Trillion3D fog local volume
 function createLocalSky(device: GPUDevice) {
   const failed = (error: unknown): void =>
     sky.diag?.diagnosticFailure('fog-local-sky-failed', error)
-  const { layout, pipeline: stage } = startedComputeProgram(
+  const { layout, pipeline } = startedComputeProgram(
     device,
     failed,
     'Trillion3D fog local volumes sky',
@@ -40,7 +40,7 @@ function createLocalSky(device: GPUDevice) {
      *  first image, which waits for it, started after it, no frame held — the volumes lit without the sky's
      *  term until it lands —, a page's read waiting for it and its landing telling `gate`. */
     encode(steps: ComputeRun, gate: LandingGate, lights: GPUBuffer, reads: SkyLightReadSet) {
-      if (!programSwapped(device, stage, gate)) return
+      if (!programSwapped(device, pipeline, gate)) return
       const { next } = held.identity
       next[0] = lights
       next[1] = reads.harmonics
@@ -56,7 +56,7 @@ function createLocalSky(device: GPUDevice) {
           ],
         })
       const pass = steps.pass(SKY_PASS)
-      dispatchOn(pass, stage, held.group!, 1)
+      dispatchOn(pass, pipeline, held.group!, 1)
     },
   }
   return sky
