@@ -14,7 +14,7 @@ import {
   DISTANCE_FIELD_KERNEL_PULLBACK,
 } from './distanceFieldKernel.ts'
 import type { Scene } from './distanceFieldScene.ts'
-import { cross, dot } from '../../../../tests/gpu/math/f32Vec3.ts'
+import { cross, dot } from '../../../math/src/vector/f32Vec3.fixture.ts'
 
 const f = Math.fround
 const PULLBACK = f(DISTANCE_FIELD_KERNEL_PULLBACK)
