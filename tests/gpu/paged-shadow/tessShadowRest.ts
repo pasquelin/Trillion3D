@@ -234,6 +234,12 @@ export function restOf(
     ...surfaceLight(rt),
     ...histories(rt),
     shadows: shadowPages(held),
+    // Why a world may hold no paged shadow set: the reason its lights read none, its set, its refusal.
+    shadowSet: {
+      reason: rt.lights.shadowReason,
+      made: !!rt.lights.pagedShadow,
+      refusal: rt.lights.pagedShadowRefusal ?? null,
+    },
     programs: programsAtRest(held, why, asked, handed),
     why: {
       dropped: why.dropped(),
