@@ -44,7 +44,9 @@ export interface PagedShadowProjectionState {
   /** What the paged shadow map views hold (`visualizePass.ts`), made at the first frame a view is on. */
   visualize?: PagedShadowVisualizeState
   /** What the thin water's sun projection holds (`waterSunProjection.ts`), made at the first frame that takes it. */
-  water?: PagedShadowWaterProjectionState
+  water?: PagedShadowSunMaskState
+  /** What the suns' projection on the nearest translucent layer holds (`frontSunProjection.ts`), made at the first frame that takes it. */
+  front?: PagedShadowSunMaskState
 }
 
 /** What a set's paged shadow map views hold: the colour targets (the suns' sum, then the lights'), the words of the view, and the targets' size. */
@@ -58,8 +60,9 @@ interface PagedShadowVisualizeState {
   result?: { view: GPUTextureView; request: PagedShadowVisualizeRequest }
 }
 
-/** The thin water's sun projection's mask, a layer a sun of the frame at the target's size, and its pass group. */
-export interface PagedShadowWaterProjectionState {
+/** A sun projection's mask past the opaque one's — the thin water's, the nearest translucent layer's —, a layer a sun of the frame
+ *  at the target's size, and its pass group. */
+export interface PagedShadowSunMaskState {
   mask?: GPUTexture
   view?: GPUTextureView
   group: HeldGroup
@@ -117,6 +120,10 @@ export const projectionReady = (state: PagedShadowProjectionState) => !!state.bl
 /** The water's sun projection state of `state`, made at its first ask. */
 export const pagedShadowWaterState = (state: PagedShadowProjectionState) =>
   (state.water ??= { group: heldGroup() })
+
+/** The nearest translucent layer's sun projection state of `state`, made at its first ask. */
+export const pagedShadowFrontState = (state: PagedShadowProjectionState) =>
+  (state.front ??= { group: heldGroup() })
 
 function projectionState(res: PagedShadowResources) {
   if (res.projection) return res.projection
