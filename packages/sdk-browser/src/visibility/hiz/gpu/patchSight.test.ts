@@ -9,6 +9,7 @@ import {
   SIGHT_HIDDEN,
 } from '../../../modules/displacement/kit.fixture.ts'
 import { OCCLUSION_MAIN, OCCLUSION_NONE, OCCLUSION_POST } from '../../tessellation/contract.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** What `patchSight` answers for a box the view sees. */
 const SIGHT_SEEN = 1
@@ -54,7 +55,7 @@ test('a patch is gone from the image, seen, or hidden by the pyramid of the pass
       hizMip: (level: number) => [0, hizLevels.level[level]![1]],
     },
   )
-  const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = new Mat(Array.from(IDENTITY_MATRIX4))
   const at = (z: number, half = 0.5, x = 0) => ({
     lo: [x - half, -half, z - half],
     hi: [x + half, half, z + half],

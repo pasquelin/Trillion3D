@@ -22,6 +22,7 @@ import {
 import { AIR_CLOUD_SHADOW } from './binding.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { cloudHazeProgram, skyFaceProgram } from '../../modules/sky/kit.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** A map's texel the lookups below read: the front depth, the mean extinction, the greatest optical depth. */
 const TEXEL = [0, 1, Math.LN2, 1]
@@ -159,7 +160,7 @@ test('the block holds the sky occlusion map’s matrix and far depth, an identit
   writeCloudShadowBlock(words, [undefined, undefined], [1, 2, 3])
   assert.deepEqual(
     Array.from(words.subarray(at.clipSky, at.clipSky + 16)),
-    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    Array.from(IDENTITY_MATRIX4),
   )
   assert.equal(words[at.far + 2], 0)
 })

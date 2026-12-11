@@ -22,10 +22,11 @@ import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { beginFrame } from './liveShadingContext.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 installGpuGlobals()
 
-const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const identity = Array.from(IDENTITY_MATRIX4)
 
 /** A session of the kit's device whose store holds two volumes of one sparse volume, one near the
  *  eye and one far before it; no light declared, the image unlit; every setting its default. */

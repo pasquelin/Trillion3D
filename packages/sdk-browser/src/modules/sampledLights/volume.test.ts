@@ -9,10 +9,11 @@ import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampled
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { createSampledVolume, type SampledVolumeImage } from './volume.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 installGpuGlobals()
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** A device that keeps nothing of what it makes, so that what the volume lets go of is collected. */
 function bareDevice() {

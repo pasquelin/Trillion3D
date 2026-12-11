@@ -14,6 +14,7 @@ import { opaqueHazeProgram } from './opaqueHazeWgsl.ts'
 import { airProgram } from './programs.ts'
 import { DEFAULT_AIR_SHAPE } from './shape.ts'
 import { skyProgram } from './skyWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** The camera's place on the planet (kilometres from its centre) and in the scene (metres). */
 const CAMERA = [0, 6361, 0, 6361]
@@ -150,7 +151,7 @@ function viewBlock(orthographic: boolean) {
       frame: {
         eye: [...EYE, orthographic ? 0 : 1],
         lift: lift(orthographic),
-        viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+        viewProj: new Mat(Array.from(IDENTITY_MATRIX4)),
         hidden: [0, 0, 0, 0],
       },
       directLights: { atmosphereView },

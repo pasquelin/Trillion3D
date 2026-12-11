@@ -6,11 +6,12 @@ import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 import { lcgRandom } from '../../../math/src/sequence/random.ts'
 import { spliceAll } from '../../../math/src/sequence/lists.ts'
+import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 
 type Corner = readonly [x: number, y: number, z: number, w: number]
 type Triangle = readonly [Corner, Corner, Corner]
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = new Mat(Array.from(IDENTITY_MATRIX4))
 /** What the shipped functions read: the triangle's clip-space corners as its page positions, the
  *  world and the view-projection the identity, and the target's size in pixels. */
 const drawn = { triangle: [] as unknown as Triangle, viewport: [0, 0] }
