@@ -9,7 +9,7 @@ import { createWebgpuBlendState, type BlendGpuItem } from './state.ts'
 import { createTransparentTable } from './transparent/table.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import { renumberHeld, renumberingOf } from '../placement/ranks/rankMap.ts'
-import { followItemRanks, followParkedItems, holdItemRanks } from './itemRanks.ts'
+import { followItemRanks, followDrawnItems, holdItemRanks } from './itemRanks.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 test('the items let go leave the pass and their copies the list, those that stay at the first ranks', () => {
@@ -71,6 +71,27 @@ test('a compaction that keeps parked items alone lets the scene buffers go until
   assert.equal(blendState.itemBuffer, undefined)
   assert.equal(blendState.parkedUnmounted, true, 'noted for the move back')
   // Still parked: nothing mounted.
-  followParkedItems(rt, {} as GPUDevice)
+  followDrawnItems(rt, {} as GPUDevice)
   assert.equal(blendState.parkedUnmounted, true)
+})
+
+// Every transparent of a round taken away leaves its items retired, their ranks held till a
+// compaction: the scene buffers stayed held for them, a whole set no image draws (#1679).
+test('the scene buffers are let go once every item standing is retired, and mounted again for none still retired', () => {
+  const blendState = createWebgpuBlendState()
+  blendState.blendGpu.push({ retired: true } as unknown as BlendGpuItem)
+  const destroyed: string[] = []
+  const buffer = (name: string) => ({ destroy: () => void destroyed.push(name) }) as GPUBuffer
+  Object.assign(blendState, {
+    retiredItems: 1,
+    itemBuffer: buffer('items'),
+    viewBuffer: buffer('view'),
+  })
+  const rt = { blendState, gpu: { device: {} }, vis: {} } as never
+  followDrawnItems(rt, {} as GPUDevice)
+  assert.deepEqual(destroyed.sort(), ['items', 'view'])
+  assert.equal(blendState.parkedUnmounted, true)
+  // Nothing more while none is drawn.
+  followDrawnItems(rt, {} as GPUDevice)
+  assert.deepEqual(destroyed.length, 2)
 })
