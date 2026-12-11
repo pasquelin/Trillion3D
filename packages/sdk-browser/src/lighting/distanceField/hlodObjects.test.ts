@@ -17,10 +17,9 @@ const cellField = { ...box, mesh: 0, hlodCell: true } as unknown as MeshField
 const farCell = { ...box, mesh: 3, hlodCell: true } as unknown as MeshField
 const fields = [meshField, cellField, farCell]
 
-const IDENTITY = Array.from(IDENTITY_MATRIX4)
 type Root = { -readonly [K in keyof TrackedRoot]: TrackedRoot[K] }
 const at = (x: number) => ({
-  elements: Float64Array.from(IDENTITY.map((v, k) => (k === 12 ? x : v))),
+  elements: Float64Array.from(IDENTITY_MATRIX4, (v, k) => (k === 12 ? x : v)),
 })
 const rootAt = (x: number, extra: Partial<Root> = {}): Root => ({ world: at(x), ...extra })
 // The host's root of the world DAG carries no mark of its own: the packing adds the world's bit.

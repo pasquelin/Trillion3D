@@ -41,7 +41,7 @@ test('the rotation takes the direction to +X, orthonormal and level, to a few ul
 
 test('the world axes give exact matrices: +X the identity, a vertical direction world Y level', () => {
   pagedShadowWorldToLightRotation(m, [1, 0, 0])
-  assert.deepEqual([...m], Array.from(IDENTITY_MATRIX4))
+  assert.deepEqual(m, IDENTITY_MATRIX4)
   for (const z of [1, -1]) {
     pagedShadowWorldToLightRotation(m, [0, 0, z])
     // Rows: (0, 0, z), (0, 1, 0), (−z, 0, 0).

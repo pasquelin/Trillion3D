@@ -11,8 +11,7 @@ import { recordLayout } from './layout.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
-
-const WORLD = { elements: Float64Array.from(IDENTITY_MATRIX4) }
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 
 test('the drawn surface stands within a centimetre of the physics surface, now and a frame ago', () => {
   const surface = new WaterSurface({
@@ -23,7 +22,7 @@ test('the drawn surface stands within a centimetre of the physics surface, now a
       { direction: [0.7, -0.7], wavelength: 2.5, amplitude: 0.05, steepness: 0.4 },
     ],
   })
-  const placed = deformedOf({ waves: surface }, undefined, WORLD)!
+  const placed = deformedOf({ waves: surface }, undefined, IDENTITY_WORLD)!
   const frame = createDeformationFrame([placed])
   surface.setTime(3.2)
   frame.update()
