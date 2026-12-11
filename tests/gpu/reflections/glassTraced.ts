@@ -4,8 +4,7 @@
 // surface that reflects), each a pixel of the proof's image. One run then tells where a pane's reflection is lost:
 // never written as a reflecting surface, written but not answered by the trace, answered without meeting the other
 // pane, or answered and not read by the pane's own fragment (`glass.gpu.ts`).
-import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
-import { layerOf } from './glassDump.ts'
+import { keepTextures, layerOf, type Made } from './glassDump.ts'
 import { FRONT_TRACED_FORMAT } from '../../../packages/sdk-browser/src/lighting/reflections/frontLayer.ts'
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { HEIGHT, WIDTH } from './glassView.ts'
@@ -16,19 +15,17 @@ import type { ReflectionFrameMetrics } from '../../../packages/sdk-core/src/cont
 const FRONT_LABEL = /^Trillion3D reflection front layer( traced)?( @t3d:\d+)?$/
 const TRACED_LABEL = /^Trillion3D reflection front layer traced( @t3d:\d+)?$/
 
-/** A texture of the front layer and its label. */
-type Made = { texture: GPUTexture; label: string }
-
 /** The front layer's textures each device made since `followFront` last emptied its list, oldest first. */
 const made = new WeakMap<GPUDevice, Made[]>()
 
 /** Keeps the front layer's textures `device` makes from now on: the list emptied, the next engine's alone. */
 export function followFront(device: GPUDevice) {
   if (!made.has(device))
-    hookAfter(device as unknown as Proto, 'createTexture', (_self, [descriptor], texture) => {
-      const label = (descriptor as GPUTextureDescriptor).label ?? ''
-      if (FRONT_LABEL.test(label)) made.get(device)?.push({ texture: texture as GPUTexture, label })
-    })
+    keepTextures(
+      device,
+      (label) => FRONT_LABEL.test(label),
+      () => made.get(device),
+    )
   made.set(device, [])
 }
 

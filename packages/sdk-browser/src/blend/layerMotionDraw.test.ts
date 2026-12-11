@@ -11,6 +11,7 @@ import { noLayerMotion } from './layerMotionHeld.ts'
 import { disposeViewStates } from '../frame/backend/state/viewState.ts'
 import { destroyAllRetired } from '../gpu/core/frameRetire.ts'
 import { holdDeviceTenure } from '../gpu/core/deviceTenure.ts'
+import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 
 /** The motion's three culls as a program makes them (`startedRanked`), on the stand-in device. */
 const compiledOn = (device: GPUDevice) => {
@@ -61,7 +62,7 @@ test('a still image under the temporal pass starts the motion pipelines, so the 
 })
 
 /** The view-projections the fixture's camera and temporal pass hold: the identity. */
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 test('a draw whose translucency the temporal pass does not read draws no motion', () => {
   const { image } = layerMotionScene([layerAt(0)])

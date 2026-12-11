@@ -9,6 +9,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
 import { REFLECTION_RESOLVE_WGSL, REFLECTION_REUSE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_SAMPLE_WGSL } from './sampleWgsl.ts'
+import { dotVector3 as dot } from '../../../../math/src/vector/vector.ts'
 
 type Vec3 = [number, number, number]
 type Frame = { T: Vec3; B: Vec3 }
@@ -38,8 +39,6 @@ const run = shaderRun<{
   ],
   {},
 )
-
-const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const near = (a: number, b: number, what: string, relative = 2e-4) =>
   assert.ok(Math.abs(a - b) <= relative * Math.abs(b), `${what}: ${a} against ${b}`)
 

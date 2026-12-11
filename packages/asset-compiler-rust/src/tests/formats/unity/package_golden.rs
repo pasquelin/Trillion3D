@@ -57,7 +57,5 @@ fn scene_digest(run: &GoldenRun) -> Value {
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_unitypackage_fixture() {
-    let dir = golden_dir("unitypackage");
-    let inside = compile_golden_source(&dir.join("test.unitypackage"), "test.unitypackage");
-    write_expected(&dir, package_digest(&dir, &inside), "", "");
+    write_container_expected("unitypackage", "test.unitypackage", package_digest);
 }

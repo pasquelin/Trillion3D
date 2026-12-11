@@ -1,6 +1,6 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
 import { clearedView } from '../../../gpu/core/passTargets.ts'
 import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
@@ -17,6 +17,7 @@ import {
   SKY_MESH_LAYOUT,
 } from './skyMeshWgsl.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { attachmentDescriptor } from '../../../gpu/core/attachmentTexture.ts'
 
 /**
  * THE SKY MESHES' CUBE: the image of the sky meshes (the surfaces of a sky material), drawn alone from the sky light's place through the
@@ -82,16 +83,13 @@ function copyStage(
   target: GPUColorTargetState,
   groups: number,
 ) {
-  const prepared = preparedPipeline(
+  const prepared = preparedFullscreen(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      'auto',
-      entryPoint,
-      [target],
-      `Trillion3D sky meshes ${entryPoint}`,
-    ),
+    `Trillion3D sky meshes ${entryPoint}`,
+    module,
+    'auto',
+    entryPoint,
+    [target],
   )
   askedWhileLoading(device, prepared)
   return {
@@ -106,12 +104,9 @@ type CopyStage = ReturnType<typeof copyStage>
  *  its copies and the words they are written from, and which faces hold an image (`written`, a bit each). */
 function cubeOf(device: GPUDevice, width: number, depthBuffer: boolean) {
   const cube = (label: string, format: GPUTextureFormat) =>
-    device.createTexture({
-      label,
-      size: { width, height: width, depthOrArrayLayers: CUBE_FACES },
-      format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    device.createTexture(
+      attachmentDescriptor(label, { width, height: width, depthOrArrayLayers: CUBE_FACES }, format),
+    )
   const texture = cube('Trillion3D sky meshes', SKY_LIGHT_CUBE_FORMAT)
   const depthTexture = depthBuffer
     ? cube('Trillion3D sky meshes depth', SKY_MESH_DEPTH_FORMAT)

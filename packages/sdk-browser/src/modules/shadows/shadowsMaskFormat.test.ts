@@ -21,6 +21,7 @@ import { heard, shadowedLights, type Session } from './shadowedWorld.fixture.ts'
 import { levelThree } from './shadowsSetMove.fixture.ts'
 import { localsPipeline, pipelinesFor } from './pagedShadow/projection/projectionPipelines.ts'
 import { denoiseStages } from './pagedShadow/denoise/denoisePass.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Whether the denoise's kernels over the mask `format` of `session` are compiled. */
 const denoiseReady = ({ rt }: Session, format: Parameters<typeof denoiseStages>[1]) =>
@@ -79,7 +80,7 @@ test('a mask format changed alone keeps every light shadowed on every image whil
   for (let at = 0; at < 3; at++) await image(at)
   assert.deepEqual(planned, [16, 16, 16], 'the format compiled, while the narrow one compiles')
   land()
-  for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
+  await stepUntil(() => causes.includes(CAUSE.programLanded), 200, turn)
   assert.equal(narrow.ready, true, 'swapped in ahead, its landing told')
   for (let at = 3; at < 5; at++) await image(at)
   assert.deepEqual(
@@ -110,13 +111,13 @@ test('a mask format changed alone waits for its denoise as well as its projectio
   const { planned, image } = imagesOf(session, held, lights, true)
   for (let at = 0; at < 2; at++) await image(at)
   land()
-  for (let waited = 0; waited < 200 && !narrow.ready; waited++) await turn()
+  await stepUntil(() => narrow.ready, 200, turn)
   assert.equal(narrow.ready, true, 'the projection landed')
   assert.equal(denoiseReady(session, 'r32uint'), false, 'the denoise held')
   for (let at = 2; at < 5; at++) await image(at)
   assert.deepEqual(planned, [16, 16, 16, 16, 16], 'no swap while its denoise compiles')
   landApart()
-  for (let waited = 0; waited < 200 && !denoiseReady(session, 'r32uint'); waited++) await turn()
+  await stepUntil(() => denoiseReady(session, 'r32uint'), 200, turn)
   assert.equal(denoiseReady(session, 'r32uint'), true, 'the denoise asked ahead, landed')
   for (let at = 5; at < 7; at++) await image(at)
   assert.deepEqual(

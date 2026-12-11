@@ -24,6 +24,7 @@ import { composeKernels } from '../../placement/compose/gpuComposeFrame.ts'
 import { ROOT_WORLD_WORDS } from '../../placement/roots/rootWorldSends.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { BEHIND, COMPOSE, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 type World = ReturnType<typeof engineWorld>
 
@@ -150,8 +151,11 @@ test('a parent brought after the first image and moved holds no frame and asks n
   assert.ok(frames.read.first >= 0, 'the first image is drawn')
   const { body, wheel } = car()
   await frames.frame(() => world.scene.add(body))
-  for (let step = 0; step < 30 && !(world.draws(body) && world.draws(wheel)); step++)
-    await frames.frame()
+  await stepUntil(
+    () => world.draws(body) && world.draws(wheel),
+    30,
+    () => frames.frame(),
+  )
   assert.ok(world.draws(body) && world.draws(wheel), 'the car joins')
   const rt = kept.rt!
   await drive(frames, rt, { world, body, wheel }, 4)

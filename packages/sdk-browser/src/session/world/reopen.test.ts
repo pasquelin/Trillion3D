@@ -12,6 +12,7 @@ import type { MeasuredWorld } from '../explorer.ts'
 import { Scene } from './scene.ts'
 import { awaitViewPages } from './session.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A canvas that says what it shows: `blank` once configured or unconfigured, as WebGPU blanks
  *  it, else the label of the last image presented into it. */
@@ -106,12 +107,12 @@ test('a lost device reopens the session, every frame between shows the last imag
   }
   release()
   await runtime.settled()
-  await new Promise(setImmediate)
+  await turns(1)
   // The frames asked while it opened are one frame, drawn by the session opened.
   assert.deepEqual([seen.shown, seen.blanks], ['session 2', blanks + 1], 'blank only in its task')
   assert.equal(redrawn, 1, 'drawn once, however many frames were asked meanwhile')
   frames.run()
-  await new Promise(setImmediate)
+  await turns(1)
   runtime.dispose()
   frames.restore()
   reopens.stop()
@@ -155,7 +156,7 @@ test('awaitPages settles after scene adds, and across a reopen, never rejected b
   await awaitViewPages(runtime, view)
   assert.equal(opened, 1, 'the scene added, its pages resident')
   const waiting = awaitViewPages(runtime, view)
-  await new Promise(setImmediate)
+  await turns(1)
   runtime.renew('option') // the first session's wait is still on its pages
   await waiting
   runtime.dispose()

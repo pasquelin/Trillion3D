@@ -13,6 +13,7 @@ import { createBloomComposite } from './bloomComposite.ts'
 import { createBloomPrograms } from './bloomPrograms.ts'
 import { BLOOM_LOOK_BYTES, COMPOSITE_BINDINGS } from './bloomWgsl.ts'
 import { wordsOf } from '../webgpuEffects.fixture.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
 
 /** The look buffer a composite's group binds (`COMPOSITE_BINDINGS.look`). */
 function lookOf(group: unknown) {
@@ -35,7 +36,7 @@ async function twoBlooms() {
       .createTexture({
         size: { width: 8, height: 8 },
         format: HDR_FORMAT,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+        usage: attachmentUsage(),
       })
       .createView()
   const tinted: FusedBlend = {

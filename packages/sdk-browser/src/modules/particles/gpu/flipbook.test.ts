@@ -15,9 +15,8 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { IDENTITY, drawScope } from './drawScope.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const PICTURE = { width: 64, height: 32 }
 type Out = { frames: number[]; blend: number; corner: number[]; color: number[] }
 type Program = {

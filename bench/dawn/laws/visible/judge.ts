@@ -51,10 +51,8 @@ export function pixelsNear(
   for (let k = 0; k < drawn.length; k++) {
     const id = drawn[k]
     if (!id) continue
-    const r = reach(id),
-      x = k % width,
-      y = (k - x) / width
-    if (anyWithin(x, y, width, height, r, (near) => reference[near] === id)) countBy(counts, id, 1)
+    if (anyWithin(k, width, height, reach(id), (near) => reference[near] === id))
+      countBy(counts, id, 1)
   }
   return counts
 }

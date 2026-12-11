@@ -12,6 +12,7 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { heardOn } from '../../diagnostic/world/worldNotices.fixture.ts'
 import { createWorldCuts } from './cuts.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A mesh named `name` of one triangle, its first vertex weighing joint `joint`: past 65535, a
  *  joint no page holds, which the module's cut refuses (`PAGE_SKIN_ATTRIBUTES`). */
@@ -35,7 +36,7 @@ test('a mesh whose cut fails is said by name and kept in the census', async () =
     { heard, stop } = heardOn('content-refused')
   assert.equal(await cuts.of(weighing('banner', 70000)), null, 'nothing drawn')
   assert.notEqual(await cuts.of(weighing('flag', 3)), null, 'a cut that succeeds')
-  await new Promise(setImmediate)
+  await turns(1)
   stop()
   const refused = notices.refused.slice()
   cuts.dispose()

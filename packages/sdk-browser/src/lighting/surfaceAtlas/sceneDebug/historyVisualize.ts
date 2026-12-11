@@ -6,7 +6,7 @@ import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
-import { preparedFullscreen } from '../../deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../deferred/fullscreen.ts'
 import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { VISUALIZE_MODE } from '../visualizeModes.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
@@ -56,9 +56,14 @@ const pipelineOf = oncePerDevice((device: GPUDevice) => {
   })
   return {
     layout,
-    draw: preparedFullscreen(device, LABEL, HISTORY_VISUALIZE_WGSL, layout, 'historyVisualizeFs', [
-      { format: DISPLAY_FORMAT },
-    ]).ask(),
+    draw: preparedFullscreenCode(
+      device,
+      LABEL,
+      HISTORY_VISUALIZE_WGSL,
+      layout,
+      'historyVisualizeFs',
+      [{ format: DISPLAY_FORMAT }],
+    ).ask(),
   }
 })
 
