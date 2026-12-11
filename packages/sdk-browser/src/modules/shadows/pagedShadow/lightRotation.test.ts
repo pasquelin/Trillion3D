@@ -10,6 +10,7 @@ import {
   transformAffinePoint,
 } from '../../../../../math/src/vector/vector.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 const m = new Float64Array(16)
 const ULPS = 8 * 2 ** -52
@@ -40,7 +41,7 @@ test('the rotation takes the direction to +X, orthonormal and level, to a few ul
 
 test('the world axes give exact matrices: +X the identity, a vertical direction world Y level', () => {
   pagedShadowWorldToLightRotation(m, [1, 0, 0])
-  assert.deepEqual([...m], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  assert.deepEqual([...m], Array.from(IDENTITY_MATRIX4))
   for (const z of [1, -1]) {
     pagedShadowWorldToLightRotation(m, [0, 0, z])
     // Rows: (0, 0, z), (0, 1, 0), (−z, 0, 0).

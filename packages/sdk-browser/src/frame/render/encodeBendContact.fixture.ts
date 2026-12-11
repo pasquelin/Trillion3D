@@ -7,8 +7,9 @@ import { families } from '../../session/host/families.ts'
 import type { ShadowsCode } from '../../modules/shadows/engine.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = Float64Array.from(IDENTITY_MATRIX4)
 
 /** The lights, by id, and their ranks in the light buffer. */
 const LIGHTS: Record<string, object> = {
