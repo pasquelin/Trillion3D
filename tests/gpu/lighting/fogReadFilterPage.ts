@@ -14,6 +14,7 @@ import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { held } from '../frame/referenceWorld.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** The canvas: 24 × 16 cells of the `low` level. */
 const SIZE = { width: 384, height: 256 }
@@ -114,6 +115,7 @@ async function scene(angle: number, distance: number) {
   const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
   document.body.append(canvas)
   const world = createWorld(canvas, {
+    quality: PROOF_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,

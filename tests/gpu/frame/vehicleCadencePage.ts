@@ -24,6 +24,7 @@ import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferre
 import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { driveScene } from './vehicleCadenceScene.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 // Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
 const runtime = keepWorldRuntime()
@@ -91,6 +92,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       const display = (opened.display = played.playDisplay())
       const canvas = (opened.canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`))
       const world = (opened.world = sdk.createWorld(canvas, {
+        quality: PROOF_QUALITY,
         physics: true,
         pixelRatio,
         renderScale: 1,
