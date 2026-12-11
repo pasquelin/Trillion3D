@@ -7,8 +7,7 @@ import { DRAW, DRAW_FLOATS, writeDrawWords, writePlaceDraw, writeViewAxes } from
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { particleDrawShader } from './gpu/particlesWgsl.ts'
 import { PLAIN_LOOK } from '../../gpu/core/engineShaders.particles.fixture.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+import { IDENTITY } from './gpu/drawScope.fixture.ts'
 
 test('a pool 10 km out is drawn from its origin: the words hold to the millimetre', () => {
   const pool = new ParticleEmitter({ capacity: 8, origin: [1e4, 0, 1e4], size: 0.5 }).pool,

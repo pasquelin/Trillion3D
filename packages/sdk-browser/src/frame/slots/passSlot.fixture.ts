@@ -32,9 +32,10 @@ import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { aMillisecond, turns } from '../../../../../tests/kit/turns.ts'
 
 /** One turn of the event loop. */
-export const turn = () => new Promise<void>((done) => setImmediate(done))
+export const turn = () => turns(1)
 
 /** A store of the scene's lights: the sun the lit quad stands under, then `lights`, in that order. */
 export function sunAnd(...lights: SceneLight[]) {
@@ -45,7 +46,7 @@ export function sunAnd(...lights: SceneLight[]) {
 }
 
 /** The module the family `N` loads (`families[N].load`). */
-type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
+export type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
 
 /** The family `name` as the test serves it: what `load` resolves to once the gate is open — `code`'s
  *  module, the part of the family's own the test reads (a pass slot's `passSlot`) or the whole —,
@@ -180,9 +181,6 @@ export type Drawing =
 /** `count` images of `session` drawn and flushed: by its own `draw` where it has one. */
 export const drawImages = (session: Drawing, count: number) =>
   'draw' in session ? session.draw(count) : draw(session.backend, count)
-
-/** A millisecond: what the images asked of the device lands meanwhile. */
-export const aMillisecond = () => new Promise<void>((land) => setTimeout(land, 1))
 
 /** Images of `session` drawn one by one (`drawImages`), `pause` after each — a millisecond, so what
  *  they asked lands —, until `done` or `most` of them: whether `done` holds. */

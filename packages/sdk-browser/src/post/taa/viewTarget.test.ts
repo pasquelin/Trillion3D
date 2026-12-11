@@ -22,6 +22,7 @@ import { createTaaResolves } from './resolve.ts'
 import { taaResolveShader, type UpdateOptions } from './resolveWgsl.ts'
 import { taaExecutionOf } from './waveOps.ts'
 import { gridTexture, SIDE } from './gridTexture.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Texel = number[]
 
@@ -212,7 +213,7 @@ test("the beauty's group is the one it was; a shown view's binds the view's targ
   assert.equal(madeGroups(), groups, 'no group made')
   assert.equal(history.bytes, bytes)
   assert.equal(history.uncounted(), 0)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
 
   const shown = encode(true)
   const viewed = set.at(-1)!

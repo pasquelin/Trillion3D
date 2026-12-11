@@ -1,7 +1,7 @@
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../../lighting/deferred/fullscreen.ts'
 import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
@@ -12,17 +12,13 @@ import { CURVE_DRAWING_COMPOSE_WGSL } from './rasterWgsl.ts'
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}curve raster compose`
 
 const pipeline = oncePerDevice((device) => {
-  const module = device.createShaderModule({ label: LABEL, code: CURVE_DRAWING_COMPOSE_WGSL })
-  return preparedPipeline(
+  return preparedFullscreenCode(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      'auto',
-      'composeCurves',
-      [{ format: HDR_FORMAT, blend: { color: OVER, alpha: OVER } }],
-      LABEL,
-    ),
+    LABEL,
+    CURVE_DRAWING_COMPOSE_WGSL,
+    'auto',
+    'composeCurves',
+    [{ format: HDR_FORMAT, blend: { color: OVER, alpha: OVER } }],
   )
 })
 

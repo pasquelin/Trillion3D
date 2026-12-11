@@ -26,6 +26,7 @@ import {
   pagedShadowTraceKindsOf,
 } from '../lighting/shadows/pagedShadow/trace/traceWgsl.ts'
 import { locationsOf } from './vertexLocations.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** The cuts the contract adds beside the code paths, off. */
 const OFF_CUTS = Object.fromEntries(
@@ -62,7 +63,6 @@ const KEYS: ContractKey[] = [false, true].flatMap((rectless) =>
 const RECTLESS = KEYS.find(
   (key) => key.rectless && !key.unshadowed && !key.sunless && !key.localless,
 )!
-const settled = () => new Promise((resolve) => setImmediate(resolve))
 /** Variants whose programs are their keys, recording each compile. The first frame's key is
  *  narrow, as a scene's of few lights (`contractKey`): a forward pass reads no narrow list. */
 async function keyed(first: ContractKey, refuse?: (key: ContractKey) => boolean) {
@@ -88,7 +88,7 @@ test('prepare compiles the first frame’s program alone; a frame takes the one 
     for (const key of KEYS) {
       // Asked now: no stand-in lacking code the frame needs is lent meanwhile.
       programOf(key)
-      await settled()
+      await turns(1)
       assert.deepEqual(programOf(key), key, 'its own program, once compiled off the frame')
     }
     assert.equal(built.length, KEYS.length, 'each key compiled once')
@@ -101,7 +101,7 @@ test('a lobeless first frame compiles no lobe code; a lobed frame compiles its o
   assert.deepEqual(built, [lobeless])
   // None while its own compiles: the first program lacks the lobe code the frame needs.
   assert.equal(programOf(RECTLESS), undefined)
-  await settled()
+  await turns(1)
   assert.deepEqual(programOf(RECTLESS), RECTLESS)
   assert.deepEqual(built, [lobeless, RECTLESS])
 })
@@ -150,7 +150,7 @@ test('the translucent layers draw with the program of the frame’s key', async 
     )
     for (const key of [first, ...KEYS]) {
       blendPipelines.lit(key, true)
-      await settled()
+      await turns(1)
       const loop = loopOf(
         blendPipelines.lit(key, true)?.at(0) as unknown as GPURenderPipelineDescriptor,
       )

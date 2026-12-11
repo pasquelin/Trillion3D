@@ -2,6 +2,7 @@
 // a headless world dressed by the chart, the meshes and triangles under a node, and — for the
 // district compiled in the page — a compile the page answers with a compiled test scene, the
 // district made by code, the compiled one once the scene holds it, and which of them the scene shows.
+import { setTimeout as pause } from 'node:timers/promises'
 import type { TestContext } from 'node:test'
 import type { BrowserSource } from '../../../packages/sdk-browser/src/compiler/index.ts'
 import { decodingImages } from '../../../packages/sdk-browser/src/scene/host/prepared/decodedImages.fixture.ts'
@@ -11,6 +12,7 @@ import { ENGINE, headlessWorld, panelled } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
 import { pageLocation } from '../../../tests/kit/pageLocation.ts'
 import { compiledInPage } from '../../../packages/sdk-browser/src/session/world/sceneCache.fixture.ts'
+import { turns, stepUntil } from '../../../tests/kit/turns.ts'
 
 /** A headless world dressed by the far district with `engine`, its panel declared; `before` told
  *  the world first, before the chart dresses it. */
@@ -62,10 +64,9 @@ export const madeByCode = (world: World) =>
 /** The compiled district once the scene holds it, waited for. */
 export async function compiledIn(world: World) {
   const loaded = () => world.scene.children.find((child) => child.type === 'LoadedModel')
-  for (let wait = 0; wait < 400 && !loaded(); wait++)
-    await new Promise((done) => setTimeout(done, 25))
+  await stepUntil(loaded, 400, pause, 25)
   // The chart's own turn after the load, before any frame.
-  await new Promise(setImmediate)
+  await turns(1)
   return loaded() as Object3D
 }
 

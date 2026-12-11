@@ -28,10 +28,10 @@ export type World = ReturnType<typeof engineWorld>
 export const shown = (metrics: FrameMetrics | null) =>
   !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
 
-/** One image of `world` led as a display leads it: drawn, then a frame's span and its work
- *  settled; its metrics. */
-export async function ledImage(world: World) {
-  const metrics = world.runtime.render() as FrameMetrics | null
+/** One image of `world` led as a display leads it, `ahead` stepping first: drawn, then a frame's span
+ *  and its work settled; its metrics. */
+export async function ledImage(world: World, ahead?: () => void) {
+  const metrics = world.runtime.render(ahead) as FrameMetrics | null
   await Promise.all([pause(FRAME_MS), world.runtime.settled()])
   return metrics
 }
@@ -56,11 +56,8 @@ const REST_FRAMES = 240
  *  stage its opening started done, no compile in flight —, so that the frames led after a change
  *  count that change's work alone. Fails once `REST_FRAMES` drew on. */
 export async function rested(world: World) {
-  for (let frame = 0; frame < REST_FRAMES; frame++) {
-    const metrics = world.runtime.render() as FrameMetrics | null
-    await Promise.all([pause(FRAME_MS), world.runtime.settled()])
-    if (metrics?.frameVerdict === 'still') return
-  }
+  for (let frame = 0; frame < REST_FRAMES; frame++)
+    if ((await ledImage(world))?.frameVerdict === 'still') return
   assert.fail(`the world rests within ${REST_FRAMES} frames`)
 }
 

@@ -8,7 +8,7 @@ import { Matrix3 } from '../../../packages/sdk-core/src/world/math/matrix3.ts'
 import type { Vec3 } from '../../kit/device/vecTypes.ts'
 import { DROPOUT_DEG, normalVerdict } from './inverseTransposeF32.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
-import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
+import { luminanceOf } from '../../../packages/math/src/color/luminance.fixture.ts'
 
 /** The `scale ∘ rotation` pose `worldPose` and `lightingCase` take. */
 export interface PoseParams {
@@ -41,9 +41,6 @@ export interface GpuRow {
   litRendered: number[]
   litTrue: number[]
 }
-
-/** Rec. 709 luminance: a lit colour compared by a single number. */
-const luminanceOf = ([r, g, b]: number[]): number => luminance(r, g, b)
 
 /** The light and material every case is lit with. */
 export const LIT_MATERIAL = { light: [0.3, 0.8, 0.5, 3], metal: 0.1, roughness: 0.4 }

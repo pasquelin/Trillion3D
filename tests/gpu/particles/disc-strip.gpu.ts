@@ -30,6 +30,7 @@ import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 import { bufferHolding, readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { attachmentUsage } from '../../../packages/sdk-browser/src/gpu/core/attachmentTexture.ts'
 
 const SIDE = 128,
   DISCS = 400
@@ -81,10 +82,10 @@ async function draw(blends: Blend[]) {
   const module = device.createShaderModule({ code: particleDrawShader(PLAIN_LOOK) })
   const state = bufferHolding(device, stateWords(), GPUBufferUsage.STORAGE),
     indices = bufferHolding(device, LIST, GPUBufferUsage.INDEX)
-  const { RENDER_ATTACHMENT, COPY_SRC, TEXTURE_BINDING } = GPUTextureUsage
+  const { RENDER_ATTACHMENT, COPY_SRC } = GPUTextureUsage
   const texture = (format: GPUTextureFormat, usage: number) =>
     device.createTexture({ size: [SIDE, SIDE], format, usage })
-  const depth = texture('depth32float', RENDER_ATTACHMENT | TEXTURE_BINDING).createView()
+  const depth = texture('depth32float', attachmentUsage()).createView()
   const images: Uint8Array[][] = []
   for (const blend of blends) {
     const { pool } = new ParticleEmitter({ capacity: DISCS, emitPerFrame: 1, blend, size: 0.15 })

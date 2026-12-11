@@ -27,6 +27,7 @@ import {
 import type { SceneDebug } from './views.ts'
 import { visualizeTonemapBindings, type VisualizeTonemapBindings } from './visualizeTonemap.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { loadedAttachment } from '../../../gpu/core/passTargets.ts'
 
 /**
  * THE SPHERES AT THE RADIOSITY'S PROBES over the display image (`radiosityProbesWgsl.ts`): the listing of the probes of every page, then the draw of a sphere at each, coloured by the
@@ -184,11 +185,7 @@ function listProbes(
 }
 
 /** The draw's pass, its attachments rewritten at each image: no descriptor made at a draw. */
-const colourAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
+const colourAttachment = loadedAttachment()
 const depthAttachment: GPURenderPassDepthStencilAttachment = {
   view: undefined as unknown as GPUTextureView,
   depthClearValue: DEPTH_CLEAR,

@@ -19,6 +19,7 @@ import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test("the debug views' panels and the marked depth's rule are retired with the image that may name them", () => {
   installGpuGlobals()
@@ -64,7 +65,7 @@ async function drawnImage(device: GPUDevice, curves: CurveDrawing) {
     hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
   )
   const scene = createHairScene(device, strands)
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const source = {
     scene,
     viewProjection: identity,

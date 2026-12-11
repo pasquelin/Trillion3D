@@ -16,7 +16,7 @@ import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakePhysicsWorld, fakeWorkers, idleTick, loaded, poseRecord } from '../worker.fixture.ts'
 
 test('world.physics.add sends the joint once its body is simulated; a break reply breaks it', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { workers, ready, restore } = fakeWorkers()
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
@@ -26,7 +26,7 @@ test('world.physics.add sends the joint once its body is simulated; a break repl
     physics.handle.add(hinge)
     await loaded()
     const [worker] = workers
-    worker.onmessage({ data: { type: 'ready' } })
+    ready()
     physics.frame()
     assert.equal(hinge._id, -1, 'no body yet: no joint')
     door.physics = 'dynamic'
@@ -155,7 +155,7 @@ test('a body merely asleep keeps its joints; a joint removed before its decorati
 })
 
 test('a distance joint given only limits.min keeps a maximum no shorter than it', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { workers, ready, restore } = fakeWorkers()
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
@@ -167,7 +167,7 @@ test('a distance joint given only limits.min keeps a maximum no shorter than it'
     physics.handle.add(joint.distance(bob, null, { anchorB: [0, 2, 0], limits: { min: 3 } }))
     await loaded()
     const [worker] = workers
-    worker.onmessage({ data: { type: 'ready' } })
+    ready()
     physics.frame()
     const sent = worker.words.at(-1)!
     const at = sent.indexOf(OP.joint),

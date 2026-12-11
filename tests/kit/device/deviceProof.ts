@@ -51,6 +51,13 @@ export function runPasses(
   })
 }
 
+/** A proof of one reading: `sequence(device, events)`, reported under `reading`. */
+export function runReading<T>(sequence: (device: GPUDevice, events: unknown[]) => Promise<T>) {
+  return runOnDevice<{ reading: T }>(async (device, events, result) => {
+    result.reading = await sequence(device, events)
+  })
+}
+
 /** A proof without temporal accumulation (`sans`), with it (`with`), then with it again — the A/A
  *  witness (`witness`): `sequence(device, events, temporal)` for each. */
 export function runAccumulation(

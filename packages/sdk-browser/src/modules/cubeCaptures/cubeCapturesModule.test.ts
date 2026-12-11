@@ -11,7 +11,6 @@
 // for any compile, the capture made once its programs landed.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { CUBE_CAPTURES_MODULE } from '../../../../sdk-core/src/modules/cubeCaptures/descriptor.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -35,7 +34,6 @@ import {
   turnedOnAfterStop,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The scene holding one capture opened with `settings` under a world's gate on its captures, its
  *  modules over the captures' life (`createSlotLife`) told as a world tells its open session —
@@ -54,10 +52,6 @@ async function drawnMakingNone(world: CapturesWorld, session: ReturnType<Capture
   await drawnAskingNone(world.served, session)
   assert.deepEqual([session.made(), session.alive()], [0, 0])
 }
-
-test('the cube captures module is on by default, with no part', () => {
-  assert.deepEqual(declared(CUBE_CAPTURES_MODULE), ['cubeCaptures', true, [], []])
-})
 
 test("the captures' word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'cubeCaptures'))

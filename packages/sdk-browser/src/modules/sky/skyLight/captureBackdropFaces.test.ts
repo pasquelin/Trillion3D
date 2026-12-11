@@ -21,16 +21,14 @@ import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
-
-/** A turn of the loop the programs compile in. */
-const settle = () => new Promise((done) => setImmediate(done))
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
 
 function setUp() {
   const kit = fakeDevice()
   const { device } = kit
   const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
-  const view = (usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT) =>
-    halfView(device, { width: 8, usage })
+  const view = (usage = attachmentUsage()) => halfView(device, { width: 8, usage })
   const UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   const face = device.createBuffer({ size: BLOCK_STRIDE * CUBE_FACES, usage: UNIFORM })
   const t = {
@@ -67,7 +65,7 @@ test('a backdrop handed is the sky of every face, its turn and intensity in the 
   const shown = picture(3)
   const encoder = () => kit.device.createCommandEncoder()
   assert.equal(skyCompiled(made, input(shown)), false, 'its program asked: the capture waits')
-  for (let tries = 0; tries < 20 && !skyCompiled(made, input(shown)); tries++) await settle()
+  await stepUntil(() => skyCompiled(made, input(shown)), 20, turns, 1)
   assert.equal(skyCompiled(made, input(shown)), true)
   kit.draws.length = 0
   faces.draw(encoder(), t, 0, CUBE_FACES, true, true, input(shown))
@@ -93,17 +91,22 @@ test('the sky meshes are laid over the backdrop in each face, letting through wh
   const { device } = kit
   const meshes = createSkyMeshes(device, 4, false)
   const lit = view()
-  for (let tries = 0; tries < 20 && !meshes.ready; tries++) {
-    const encoder = device.createCommandEncoder()
-    for (let face = 0; face < CUBE_FACES; face++) meshes.copyIn(encoder, face, lit, [4, 4], [4, 4])
-    commitSubmitted(encoder)
-    await settle()
-  }
+  await stepUntil(
+    () => meshes.ready,
+    20,
+    async () => {
+      const encoder = device.createCommandEncoder()
+      for (let face = 0; face < CUBE_FACES; face++)
+        meshes.copyIn(encoder, face, lit, [4, 4], [4, 4])
+      commitSubmitted(encoder)
+      await turns(1)
+    },
+  )
   assert.equal(meshes.ready, true, 'every face held, its draw compiled')
   const shown = picture(3)
   const meshed = (backdrop?: SkyLightBackdrop) =>
     ({ ...input(backdrop), skyMeshes: meshes }) as unknown as SkyLightInputs
-  for (let tries = 0; tries < 20 && !skyCompiled(made, meshed(shown)); tries++) await settle()
+  await stepUntil(() => skyCompiled(made, meshed(shown)), 20, turns, 1)
   /** Each face's pass: its load and the programs it draws, in order. */
   const facePasses = (backdrop?: SkyLightBackdrop) => {
     kit.draws.length = 0
@@ -167,7 +170,7 @@ test('a backdrop handed or moved owes the view the cube that shows it, its inten
   )
   /** `count` frames of `backdrop`, or fewer once `until` holds. */
   const frames = async (backdrop: SkyLightBackdrop, count: number, until = () => false) => {
-    for (let at = 0; at < count && !until(); at++) await frame(backdrop)
+    await stepUntil(until, count, frame, backdrop)
   }
   await frames(shown, 40, () => capture.ready)
   // Two whole cubes, then sliced ones of twelve steps: the first owed cubes made long since.
