@@ -3,6 +3,7 @@
 // scope of a checkerboard and the one of a rough lobe's reconstruction.
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { REFLECTION_COUNTS } from './constants.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** What every run of the resolve reads: a surface that reflects and traces at each pixel, a grid of 16 × 16 texels with no jitter, each
  *  ray traced at depth 1, the light denoised and made linear as it is, the fresh texels a stand-in the test loads. */
@@ -40,7 +41,7 @@ export const reconstruction = (weights: Record<string, number> = {}) => ({
   reflectionView: {
     spread: [4, 0, 0.5, 0],
     reconstructionScale: 1,
-    viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    viewProj: new Mat(Array.from(IDENTITY_MATRIX4)),
     taps: [2, 0, 0, 0],
   },
   reflectingPixelAt: () => ({ P: [0, 0, 0], V: [0, 0, 1], top: 0.3, topN: [0, 0, 1] }),

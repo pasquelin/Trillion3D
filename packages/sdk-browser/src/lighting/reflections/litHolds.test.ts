@@ -9,9 +9,10 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const SIZE = [96, 64]
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = new Mat(Array.from(IDENTITY_MATRIX4))
 
 /** What the hit at the centre of the screen takes, the last image having shown its surface as `shown` says, its place in texel
  *  (48, 32), its surface moving by itself where `moving`; the texels the lit image was read at, the screen points asked whether

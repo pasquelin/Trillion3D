@@ -9,6 +9,7 @@ import { FOG_TEMPORAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { createFogTemporalGpu, type TemporalInput } from './separateTemporal.ts'
 import { TEMPORAL_LAYOUT } from './separateTemporalWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a history remade by an image dropped is fresh for its retry', () => {
   const { device, buffers } = fakeDevice()
@@ -21,7 +22,7 @@ test('a history remade by an image dropped is fresh for its retry', () => {
     })
     .createView()
   const input: TemporalInput = {
-    ...{ clipToPrevClip: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], currentWeight: 0.1 },
+    ...{ clipToPrevClip: Array.from(IDENTITY_MATRIX4), currentWeight: 0.1 },
     ...{ shown: 1, preExposure: 1, cut: false, slot: 0, depth: view, vectors: undefined },
     packed: false,
   }

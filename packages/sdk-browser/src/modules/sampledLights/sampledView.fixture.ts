@@ -6,8 +6,9 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { createSampledLights, type SampledLightsInputs } from './sampledLights.ts'
 import { idleEncoder } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = Float64Array.from(IDENTITY_MATRIX4)
 
 /**
  * A kit on a device whose programs compile — but the kernel of entry point `held`, which compiles once

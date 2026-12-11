@@ -8,8 +8,9 @@ import { perspectiveProjection } from '../../../../../../math/src/projection/cam
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { castingLights, frameLights } from './pagedShadowCastingLights.ts'
 import { pointLight, sunLight } from '../../../../../../sdk-core/src/scene/light/store.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
-const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const view = Float64Array.from(IDENTITY_MATRIX4)
 const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
 const cam = { view, projection, eye: [0, 0, 0], near: 0.1, viewTarget: new Float64Array(3) }
 
