@@ -9,7 +9,7 @@ import { createWebgpuBlendState, type BlendGpuItem } from './state.ts'
 import { createTransparentTable } from './transparent/table.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import { renumberHeld, renumberingOf } from '../placement/ranks/rankMap.ts'
-import { holdItemRanks } from './itemRanks.ts'
+import { followItemRanks, followParkedItems, holdItemRanks } from './itemRanks.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 test('the items let go leave the pass and their copies the list, those that stay at the first ranks', () => {
@@ -46,4 +46,31 @@ test('the items let go leave the pass and their copies the list, those that stay
   assert.equal(rewritten, 1, 'the table’s rows written again')
   assert.equal(blendState.occlusionEpoch, -1, 'every corner derived again')
   assert.equal(blendState.blendIndex.revision, 1, 'the index by node made again')
+})
+
+// A compaction that keeps only parked items — generations a removal parked for their source's move
+// back, which no image draws — held a whole set of the pass's scene buffers for them: the content
+// churn proof found it staying from the second compaction on (#1679). They are let go, and noted.
+test('a compaction that keeps parked items alone lets the scene buffers go until one is drawn again', () => {
+  const blendState = createWebgpuBlendState()
+  blendState.blendGpu.push({ retired: true } as unknown as BlendGpuItem)
+  const destroyed: string[] = []
+  const buffer = (name: string) => ({ destroy: () => void destroyed.push(name) }) as GPUBuffer
+  Object.assign(blendState, {
+    retiredItems: 1,
+    itemBuffer: buffer('items'),
+    viewBuffer: buffer('view'),
+    reducedBuffer: buffer('reduced'),
+  })
+  const rt = { blendState, gpu: { device: {} }, vis: {} } as never
+  followItemRanks(
+    rt,
+    renumberingOf(2, (old) => old === 0),
+  )
+  assert.deepEqual(destroyed.sort(), ['items', 'reduced', 'view'], 'the set given back')
+  assert.equal(blendState.itemBuffer, undefined)
+  assert.equal(blendState.parkedUnmounted, true, 'noted for the move back')
+  // Still parked: nothing mounted.
+  followParkedItems(rt, {} as GPUDevice)
+  assert.equal(blendState.parkedUnmounted, true)
 })

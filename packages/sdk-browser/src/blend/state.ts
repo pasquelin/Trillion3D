@@ -102,6 +102,10 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
     /** How many of `blendGpu` a class move retired (`BlendGpuItem.retired`): the others are those
      *  the pass draws (`drawnItems.ts`). */
     retiredItems: 0,
+    /** Whether the scene buffers were let go at a compaction that kept only retired items — parked
+     *  generations no image draws (`followItemRanks`) —: an item drawn again mounts them anew
+     *  (`followParkedItems`). */
+    parkedUnmounted: false,
     /** Moves at each park and each move back of a class move (`classMoveParked.ts`): what the walks
      *  that skip retired items and roots are found again by (the object shadows' casters and ranges),
      *  where a count stays the same through a swap. */
