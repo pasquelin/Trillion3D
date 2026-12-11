@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canvasFollowed, drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.ts'
-import { IMAGE_WAIT_MS } from './capture.ts'
+import { IMAGE_WAIT_MS } from './captureWatch.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'

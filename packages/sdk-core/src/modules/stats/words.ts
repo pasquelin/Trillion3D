@@ -363,7 +363,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.snap': word(
     'Snap',
-    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name.',
+    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name. While the view loads it waits for its first image shown; pressed again, it stops.',
   ),
   'control.definition': word(
     'Definition',
@@ -394,6 +394,16 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     '⏹︎ {n} · {time}',
     'The pictures taken and the time since the first. Press to stop: the zip is made of what it took.',
   ),
+  'series.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
+  ),
+  'snap.running': word('⏳︎ snap', 'The snap waits for the next image the view shows.'),
+  'snap.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The snap takes the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
+  ),
+  'snap.saving': word('⏳︎ zip', 'The image is taken: its zip is being made, saved once made.'),
   'series.saving': word(
     '⏳︎ {n} · zip',
     'The images ended: their zip is being made, saved once made.',
