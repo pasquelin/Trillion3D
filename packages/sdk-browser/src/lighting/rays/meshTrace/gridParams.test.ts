@@ -16,6 +16,7 @@ import {
   writeMeshGridParams,
 } from './gridParams.ts'
 import { MESH_GRID_FLAG, MESH_GRID_PARAMS } from './layout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 const defaults = () => resolveSettings(MESH_FIELD_TRACE_RULES, {}) as MeshFieldTraceValues
 const settings = (values: Partial<MeshFieldTraceValues> = {}) =>
@@ -56,7 +57,7 @@ test('the uniform holds the grid, the distances and the trace settings', () => {
   const shape = meshGridShape([1920, 1080], 10, 4000, settings())
   const floats = new Float32Array(MESH_GRID_PARAMS.words)
   const words = new Uint32Array(floats.buffer)
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   writeMeshGridParams(floats, words, {
     image: {
       view: [1920, 1080],

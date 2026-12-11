@@ -13,6 +13,7 @@ import type { Batch } from './batches.ts'
 import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
 import { families } from '../host/families.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a copy held hidden merges in no cell; let go, it merges once quiet', async (t) => {
   // The merge's code there before the first seat, its family's (`worldAssemblies.ts`): else the
@@ -59,7 +60,7 @@ test('a copy held hidden merges in no cell; let go, it merges once quiet', async
     for (let k = 0; k < count; k++) {
       now[0] += 100
       t.mock.timers.tick(100)
-      for (let turn = 0; turn < 5; turn++) await new Promise((go) => setImmediate(go))
+      await turns(5)
       await contents.resolve()
       contents.seat(session)
       contents.handOver(session)

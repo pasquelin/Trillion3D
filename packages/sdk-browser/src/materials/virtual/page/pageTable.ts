@@ -9,6 +9,7 @@ import {
   type TilePlace,
 } from '../../texture/tiles.ts'
 import { createPageUploads } from './pageUploads.ts'
+import { storageBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { descendTile } from './pageDescent.ts'
 import { TRANSFORM_WORDS, samplingWords } from '../../texture/sampling.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
@@ -313,11 +314,7 @@ export function createWebgpuTilePageTable(
 ): WebgpuTilePageTable {
   const table = pageTable(layouts, options.feedbackOffset),
     { words, entries, entriesAt } = table
-  const buffer = device.createBuffer({
-    label: `Trillion3D texture pages ${options.kind}`,
-    size: Math.max(16, words.byteLength),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
+  const buffer = storageBuffer(device, `Trillion3D texture pages ${options.kind}`, words.byteLength)
   if (options.upload !== false) device.queue.writeBuffer(buffer, 0, words)
   return {
     words,

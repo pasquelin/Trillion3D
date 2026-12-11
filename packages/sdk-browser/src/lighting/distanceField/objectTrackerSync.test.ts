@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
-import { atlas, field, IDENTITY, rootAt, tracked, type Root } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { atlas, field, rootAt, tracked, type Root } from './objectTracker.fixture.ts'
 
 /** Roots at `count` places, the tracker that placed them, how many times it asked whether one moves. */
 function placedMany(count: number) {
@@ -55,9 +56,7 @@ test('another list, a list grown or another epoch read the roots at the same rev
   assert.equal(tracker.objects.length, 1, 'another list')
   sync(0, roots)
   assert.equal(tracker.objects.length, 2)
-  const elements = new Float64Array(IDENTITY)
-  elements[12] = 500
-  roots.push({ mesh: 0, world: { elements } })
+  roots.push(rootAt(500))
   sync(0)
   assert.equal(tracker.objects.length, 3, 'grown in place')
   roots.pop()
@@ -67,9 +66,7 @@ test('another list, a list grown or another epoch read the roots at the same rev
 
 test('a root replaced at its rank is read again once the revision moves', () => {
   const { roots, tracker, sync } = placedMany(2)
-  const elements = new Float64Array(IDENTITY)
-  elements[12] = 500
-  roots[0] = { mesh: 0, world: { elements } }
+  roots[0] = rootAt(500)
   sync(1)
   assert.equal(tracker.objects.length, 2)
   assert.deepEqual(
@@ -187,7 +184,7 @@ test('a source is read before the next is asked: the tracker keeps one', () => {
     { ...field, tile: 0 },
     { ...field, tile: 1 },
   ] as unknown as MeshField[]
-  const elements = new Float64Array(IDENTITY)
+  const elements = Float64Array.from(IDENTITY_MATRIX4)
   const drawDistance = { min: 1, max: 2 }
   const tracker = createObjectTracker(new Map([[0, tiles]]), atlas)
   tracker.sync([{ mesh: 0, world: { elements }, drawDistance, standsFor: 7 }], () => true, 0, 1e9)

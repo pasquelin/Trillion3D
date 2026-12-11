@@ -10,7 +10,7 @@ import {
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
-import { startedComputeStagesOver } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../../gpu/core/lightAtlasFormat.ts'
 import { skyLightReadBindEntries } from '../../../../modules/sky/read/engine.ts'
@@ -70,36 +70,27 @@ const LABEL = 'Trillion3D debug scene visualization triangles'
 const MIN_TRACE = 0.01
 const MAX_TRACE = 1048576
 
-const listStages = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: `${LABEL} lists`,
-    entries: rayListLayoutEntries(),
-  })
-  return {
-    layout,
-    stages: startedComputeStagesOver(
-      device,
-      `${LABEL} lists`,
-      [layout],
-      rayListWgsl,
-      RAY_LIST_ENTRIES,
-    ),
-  }
-})
+const listStages = oncePerDevice((device: GPUDevice) =>
+  startedComputeKernel(
+    device,
+    `${LABEL} lists`,
+    rayListLayoutEntries(),
+    rayListWgsl,
+    RAY_LIST_ENTRIES,
+  ),
+)
 
 /** The trace's kernel over the graph masks `programs` its rays cut the surfaces by. */
 const traceStages = oncePerDeviceOverPrograms((device: GPUDevice, _key: 'trace', programs) => {
   const label = `${LABEL} trace ${sceneMaskKey(programs)}`
-  const layouts = [
-    device.createBindGroupLayout({ label, entries: hardwareTraceEntries() }),
-    device.createBindGroupLayout({ label, entries: hardwareTraceSceneEntries() }),
-  ]
-  return {
-    layouts,
-    stages: startedComputeStagesOver(device, label, layouts, hardwareTraceWgsl(programs), [
-      HARDWARE_TRACE_ENTRY,
-    ]),
-  }
+  return startedComputeKernel(
+    device,
+    label,
+    hardwareTraceEntries(),
+    hardwareTraceWgsl(programs),
+    [HARDWARE_TRACE_ENTRY],
+    [device.createBindGroupLayout({ label, entries: hardwareTraceSceneEntries() })],
+  )
 })
 
 /** The maker of the trace's kernel for a device, as the mask hold takes it (`maskHold.use`): one function a device, not one an image. */
@@ -108,21 +99,13 @@ const traceMaker = heldMakerOf(traceStages)
 /** The shading kernel for the format the light is stored in, the mode, and whether the draw writes the cache's feedback and the emission is compressed, by their key (`sceneKernelKey`). */
 const answerStages = oncePerDeviceKey((device: GPUDevice, key: number) => {
   const { light, mode, feedback, compressed } = sceneKernelOf(key)
-  const label = `${LABEL} answer ${light}|${mode}|${feedback}|${compressed}`
-  const layout = device.createBindGroupLayout({
-    label,
-    entries: hardwareAnswerEntries(mode, light, feedback, compressed),
-  })
-  return {
-    layout,
-    stages: startedComputeStagesOver(
-      device,
-      label,
-      [layout],
-      hardwareAnswerWgsl(light, mode, feedback, compressed),
-      [HARDWARE_ANSWER_ENTRY],
-    ),
-  }
+  return startedComputeKernel(
+    device,
+    `${LABEL} answer ${light}|${mode}|${feedback}|${compressed}`,
+    hardwareAnswerEntries(mode, light, feedback, compressed),
+    hardwareAnswerWgsl(light, mode, feedback, compressed),
+    [HARDWARE_ANSWER_ENTRY],
+  )
 })
 
 /** A group a draw binds, kept while the resources it names stand (`createWebgpuBindIdentity`). */

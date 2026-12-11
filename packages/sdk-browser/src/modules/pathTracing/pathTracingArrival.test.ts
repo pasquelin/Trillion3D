@@ -10,7 +10,7 @@ import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { floorWorld } from './floorWorld.fixture.ts'
 import { loadPathTracingCode } from './kit.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('a session that wants the path tracer ends its preparation once its code arrived, and traces', async (t) => {
   const served = servedFamily('pathTracing', loadPathTracingCode)
@@ -18,7 +18,7 @@ test('a session that wants the path tracer ends its preparation once its code ar
     const { world, traced } = floorWorld(t, { pathTracing: true })
     let opened = false
     const opening = world.runtime.drawable().then(() => void (opened = true))
-    for (let waited = 0; waited < 2000 && served.asked() === 0; waited++) await turn()
+    await stepUntil(() => served.asked() !== 0, 2000, turn)
     assert.ok(served.asked() > 0, 'the preparation asked the code')
     await turns(50)
     assert.equal(opened, false, 'the preparation waits for the code')

@@ -92,6 +92,7 @@ import { createTileStages, createTraceStages } from './kitStages.ts'
 import type { FrontTiles } from '../../lighting/reflections/frontTiles.ts'
 import { geometryLayoutEntries } from './geometryLayout.ts'
 import { madeOnce as lazily } from '../../gpu/core/madeOnce.ts'
+import { standInTexture } from '../../gpu/core/standIns.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -1903,12 +1904,7 @@ function releaseKit(k: Kit, state: SampledKitState) {
 
 /** The one-texel stand-in for the motion vectors of an input that has none. */
 function noVectorsOf(device: GPUDevice) {
-  const texture = device.createTexture({
-    label: 'Trillion3D sampled no vectors',
-    size: [1, 1],
-    format: 'rg32uint',
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = standInTexture(device, 'Trillion3D sampled no vectors', 'rg32uint')
   return { texture, view: texture.createView() }
 }
 

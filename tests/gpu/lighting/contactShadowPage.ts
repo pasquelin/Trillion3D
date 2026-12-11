@@ -49,6 +49,7 @@ import {
   type ContactCase,
 } from './contactShadowProgram.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { attachmentUsage } from '../../../packages/sdk-browser/src/gpu/core/attachmentTexture.ts'
 
 const B = DEFERRED_BINDINGS
 
@@ -101,7 +102,7 @@ export async function run(cases: ContactCase[]) {
   const depthTexture = device.createTexture({
     size: [SIDE, SIDE],
     format: 'depth32float',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
   const wordsTexture = device.createTexture({
     size: [SIDE, SIDE, 1],

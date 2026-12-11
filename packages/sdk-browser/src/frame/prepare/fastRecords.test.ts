@@ -20,6 +20,7 @@ import { createImprintRaster } from '../../lighting/surfaceAtlas/capture/imprint
 import { createGuidePacking, createVertexPair } from '../../modules/guides/kit.fixture.ts'
 import { world } from './sharedPages.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 saturateEmptyShape()
@@ -96,7 +97,7 @@ test('a readback ring keeps fast properties, its bytes those of the buffers it h
   ring.take()
   ring.submitted()
   assert.equal(ring.bytes, 16)
-  await new Promise((settle) => setImmediate(settle))
+  await turns(1)
   ring.take(0, 64)
   assert.equal(ring.bytes, 64, 'the free one too small, made again at the size asked')
   ring.destroy()

@@ -14,6 +14,7 @@ import type {
   TimeWindow,
 } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const stat = (mean: number, p50 = mean) => ({ n: 3, mean, p50, p95: p50, max: p50, boundMs: 0.1 })
 
@@ -83,7 +84,7 @@ test('the stats report reads the frame time of the engine, its rate beside its m
   hook!({ metrics: { rafIntervalMs: 25, cpuFrameMs: 9, frameHeld: false } as FrameMetrics })
   const collector = collectStats(filed, parts)
   collector.report()
-  await new Promise(setImmediate)
+  await turns(1)
   now = 1000
   const { summary, sections } = collector.report()!
   collector.stop()
@@ -129,11 +130,11 @@ test('a panel no report asks for closes its reader of the engine, the next repor
   }
   const reader = timeReader(world)
   reader.keepOpen(0)
-  await new Promise(setImmediate)
+  await turns(1)
   t.mock.timers.tick(3000)
   assert.deepEqual(closed, [1], 'hidden: closed once idle')
   reader.keepOpen(5000)
-  await new Promise(setImmediate)
+  await turns(1)
   reader.stop()
   assert.deepEqual(closed, [1, 2], 'opened again by the next report, and closed by the stop')
 })

@@ -2,8 +2,8 @@
 // the session holds of the trace: read by the module's tests (`reflectionsModule.test.ts`,
 // `reflectionsStop.test.ts`).
 import type { TestContext } from 'node:test'
-import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
-import { slotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { drawnUntil, type litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSlotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
@@ -15,14 +15,9 @@ export const GRID = 'Trillion3D reflection grid'
 export const TRACE = 'Trillion3D reflection trace (subgroups'
 
 /** The lit quad's session opened with `settings` under a world's gate on its reflections
- *  (`slotWorld`), the family served by the test behind its gate. */
+ *  (`litSlotWorld`), the family served by the test behind its gate. */
 export const tracedWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
-  slotWorld(
-    t,
-    'reflections',
-    servedFamily('reflections', () => import('./reflectionsCode.ts')),
-    (gate) => litSession({ ...settings, reflectionsGate: gate }),
-  )
+  litSlotWorld(t, 'reflections', () => import('./reflectionsCode.ts'), settings)
 
 /** What `session` holds of the trace: the grids of its view's opaque surface not destroyed, whether
  *  its kernels are made, and whether its reflections' settings trace. */

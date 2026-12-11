@@ -9,17 +9,9 @@
 // one whose exposure the settings later ask measured fetches the code with no frame held.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { AUTO_EXPOSURE_MODULE } from '../../../../sdk-core/src/modules/autoExposure/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import {
-  draw,
-  drawnAskingNone,
-  litSession,
-  servedFamily,
-  turn,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, type litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { preparedOnArrival } from '../../frame/slots/slotArrival.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { EXPOSURE_AT } from '../../post/exposure/frame.ts'
@@ -30,13 +22,12 @@ import { AUTO_EXPOSURE_SLOT } from './engine.ts'
 import { loadAutoExposureCode } from './kit.fixture.ts'
 import { createAutoExposureGate } from './world/engine.ts'
 import {
+  litSlotWorld,
   openedAfterStop,
   openedRunning,
-  slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof litSession>
 /** A buffer or a texture the device made, as its label and size tell it. */
@@ -60,20 +51,13 @@ const exposureBuffers = ({ gpu }: Session) =>
 const measures = ({ gpu }: Session) =>
   gpu.commands.filter((command) => command === 'compute Trillion3D exposure').length
 
-/** The lit quad opened with `context` under a world's gate on its exposure (`slotWorld`), the
+/** The lit quad opened with `context` under a world's gate on its exposure (`litSlotWorld`), the
  *  family served by the test, its gate open unless `closed`. */
 function exposureWorld(t: TestContext, context: Partial<EngineContext> = {}, closed = false) {
-  const served = servedFamily('autoExposure', loadAutoExposureCode)
-  if (!closed) served.open()
-  return slotWorld(t, 'autoExposure', served, (gate) =>
-    litSession({ ...context, autoExposureGate: gate }),
-  )
+  const world = litSlotWorld(t, 'autoExposure', loadAutoExposureCode, context)
+  if (!closed) world.served.open()
+  return world
 }
-
-test('the automatic exposure module is on by default, with no part; the exposure settings are no module’s', () => {
-  assert.deepEqual(declared(AUTO_EXPOSURE_MODULE), ['autoExposure', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.exposure, undefined)
-})
 
 test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) =>
   wordTurnsGate(t, 'autoExposure'))

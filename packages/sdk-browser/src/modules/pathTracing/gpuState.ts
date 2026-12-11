@@ -1,4 +1,5 @@
 import { storageTexture } from '../../gpu/core/storageTexture.ts'
+import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
@@ -81,32 +82,36 @@ export const airBytesOf = (airSide: number) =>
 const lightTableBytes = (capacity: number) =>
   (PT_LIGHT_TABLE_WORDS + capacity * PT_LIGHT_FLOATS) * 4
 
-/** What makes the tracer's resources on `device` for a view of `size`, each kept in `made` to be destroyed with the others: a
- *  texture (of the view's size unless `w` by `h`), the buffers of at least 16 bytes it holds — read and written by its kernels
- *  (`storage`), written by the host too (`written`), a uniform the host writes (`uniform`), the arguments of indirect dispatches
- *  (`indirect`) — and any other resource it keeps (`kept`). */
-function pathTracingMakers(
+/** What makes the tracer's resources on `device` for a view of `size`, each labelled after `owner` (the tracer's, or its
+ *  denoiser's) and kept in `made` to be destroyed with the others: a texture (of `mips` levels, of the view's size unless
+ *  `size`, in `layers` layers), the buffers of at least 16 bytes it holds — read and written by its kernels (`storage`),
+ *  written by the host too (`written`), a uniform the host writes (`uniform`), the arguments of indirect dispatches (`indirect`) — and any other resource
+ *  it keeps (`kept`). */
+export function pathTracingMakers(
   device: GPUDevice,
   made: { destroy(): void }[],
   [width, height]: readonly [number, number],
+  owner = 'Trillion3D path tracer',
 ) {
   const kept = <T extends { destroy(): void }>(resource: T) => {
     made.push(resource)
     return resource
   }
   const buffer = (label: string, bytes: number, usage: GPUBufferUsageFlags) =>
-    kept(
-      device.createBuffer({
-        label: `Trillion3D path tracer ${label}`,
-        size: Math.max(16, bytes),
-        usage,
-      }),
-    )
+    kept(bindableBuffer(device, `${owner} ${label}`, bytes, usage))
   return {
     kept,
-    texture: (label: string, format: GPUTextureFormat, mips = 1, w = width, h = height) =>
+    texture: (
+      label: string,
+      format: GPUTextureFormat,
+      {
+        mips = 1,
+        size: [w, h] = [width, height],
+        layers = 1,
+      }: { mips?: number; size?: readonly [number, number]; layers?: number } = {},
+    ) =>
       kept(
-        storageTexture(device, `Trillion3D path tracer ${label}`, [w, h], format, {
+        storageTexture(device, `${owner} ${label}`, [w, h, layers], format, {
           also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
           mips,
         }),
@@ -120,11 +125,11 @@ function pathTracingMakers(
       buffer(label, bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
   }
 }
-type PathTracingMakers = ReturnType<typeof pathTracingMakers>
+export type PathTracingMakers = ReturnType<typeof pathTracingMakers>
 
 /** The accumulated images of parity `parity`, their error chain of `levels` levels. */
 function imageSet(make: PathTracingMakers, parity: number, levels: number): PathTracingImages {
-  const variance = make.texture(`variance ${parity}`, PT_VARIANCE_FORMAT, levels)
+  const variance = make.texture(`variance ${parity}`, PT_VARIANCE_FORMAT, { mips: levels })
   const varianceLevels = Array.from({ length: levels }, (_, level) => levelView(variance, level))
   const radiance = make.texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
     albedo = make.texture(`albedo ${parity}`, PT_AOV_FORMAT),
@@ -166,13 +171,12 @@ const lightGridCells = (device: GPUDevice, resolution: number) =>
 /** The light grid's lists: room for `capacity` lights in each cell of a grid `resolution` a side in three layers, in rows of
  *  `PT_GRID_DATA_WIDTH`. */
 const lightGridLists = (make: PathTracingMakers, resolution: number, capacity: number) =>
-  make.texture(
-    'light grid lists',
-    PT_GRID_FORMAT,
-    1,
-    PT_GRID_DATA_WIDTH,
-    Math.max(1, ceilDiv(capacity * 3 * resolution * resolution, PT_GRID_DATA_WIDTH)),
-  )
+  make.texture('light grid lists', PT_GRID_FORMAT, {
+    size: [
+      PT_GRID_DATA_WIDTH,
+      Math.max(1, ceilDiv(capacity * 3 * resolution * resolution, PT_GRID_DATA_WIDTH)),
+    ],
+  })
 
 /** The uniforms of the error chain's levels past the first, one at least: each level's size with the next's (`writeLevelSizes`). */
 const errorLevelsOf = (make: PathTracingMakers, levels: number) =>
@@ -354,7 +358,9 @@ export class PathTracingGpu {
     this.atmosphere = make.uniform('atmosphere', PT_AIR_BYTES)
     // The table and its parameters are made with the rest, so that the budget's admission of the tracer covers them whole.
     const airTexels = Math.max(airSide, 1)
-    this.airDepth = make.texture('air optical depth', PT_AIR_DEPTH_FORMAT, 1, airTexels, airTexels)
+    this.airDepth = make.texture('air optical depth', PT_AIR_DEPTH_FORMAT, {
+      size: [airTexels, airTexels],
+    })
     this.airDepthView = this.airDepth.createView()
     if (airSide > 0)
       this.airParameters = make.uniform('air optical depth parameters', airParameterBytes(airSide))

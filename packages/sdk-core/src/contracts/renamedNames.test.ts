@@ -4,29 +4,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { currentKeys, RENAMED } from './renamedNames.ts'
-
-/** What `console.warn`, mocked as `warned`, was told, in order. */
-const saidOf = (warned: { mock: { calls: readonly { arguments: readonly unknown[] }[] } }) =>
-  warned.mock.calls.map(({ arguments: [text] }) => String(text))
+import { warningsAbout } from '../../../../tests/kit/assert/warnings.ts'
 
 test('an old name given beside its new one is said so, even once said as a plain rename', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
+  const said = warningsAbout(t)
   const [old, name] = Object.entries(RENAMED.key)[0]!
   assert.deepEqual(currentKeys({ [old]: 1 }), { [name]: 1 })
   assert.deepEqual(currentKeys({ [old]: 2, [name]: 3 }), { [name]: 3 })
   assert.deepEqual(currentKeys({ [old]: 4, [name]: 5 }), { [name]: 5 })
-  assert.deepEqual(saidOf(warned), [
+  assert.deepEqual(said(), [
     `[trillion3d] "${old}" is now "${name}": read as "${name}"`,
     `[trillion3d] "${old}" is now "${name}", given too: "${name}" holds and "${old}" is left out`,
   ])
 })
 
 test('the value of an old name left out beside its new one is never said renamed', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
+  const said = warningsAbout(t)
   assert.deepEqual(currentKeys({ translucencyLighting: 'volume', litFrom: 'lights' }), {
     litFrom: 'lights',
   })
-  assert.deepEqual(saidOf(warned), [
+  assert.deepEqual(said(), [
     '[trillion3d] "translucencyLighting" is now "litFrom", given too: "litFrom" holds and "translucencyLighting" is left out',
   ])
 })

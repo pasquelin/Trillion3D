@@ -20,7 +20,7 @@ import {
   shadowedWorld,
   type Session,
 } from './shadowedWorld.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
 const asksPrograms = (session: Session) => session.waitedFor().includes('shadows maps programs')
@@ -38,7 +38,7 @@ async function firstImageAsking(world: ReturnType<typeof shadowedWorld>) {
   await world.served.demand.load()
   hold()
   session.backend.render(cameraAt(0.1, 5))
-  for (let waited = 0; waited < 200 && !asksPrograms(session); waited++) await turn()
+  await stepUntil(() => asksPrograms(session), 200, turn)
   return { session, land }
 }
 
@@ -54,7 +54,7 @@ test("started after the first image: drawn as off, never held, while the maps' p
   hold()
   world.modules.page.set('shadows', true)
   session.backend.render(cameraAt(0.1, 5))
-  for (let waited = 0; waited < 2000 && !world.served.demand.arrived; waited++) await turn()
+  await stepUntil(() => world.served.demand.arrived, 2000, turn)
   assert.equal(world.served.demand.arrived, true, 'the code fetched once the module started')
   const causes = heard(session)
   for (let image = 0; image < 3; image++) {
@@ -68,7 +68,7 @@ test("started after the first image: drawn as off, never held, while the maps' p
   }
   assert.equal(session.waitedFor().includes('shadows maps programs'), false, 'no frame waits')
   land()
-  for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
+  await stepUntil(() => shadowsLanded(session.rt.lights), 200, turn)
   assert.equal(shadowsLanded(session.rt.lights), true, 'landed')
   const told = causes.filter((cause) => cause === CAUSE.programLanded).length
   assert.equal(told, 1, 'told once, however many images asked')
@@ -80,7 +80,7 @@ test("turned on while the session loads, its code arrived before the first image
   const { session, land } = await firstImageAsking(shadowedWorld(t))
   assert.equal(asksPrograms(session), true, 'the first image waits for them')
   land()
-  for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
+  await stepUntil(() => shadowsLanded(session.rt.lights), 200, turn)
   assert.equal(shadowsLanded(session.rt.lights), true, 'landed by the first image')
   await draw(session.backend, 1)
   for (let image = 0; image < 3; image++) {
@@ -136,7 +136,7 @@ test("started after the first image, maps' programs all refused: no landing in t
   hold()
   world.modules.page.set('shadows', true)
   session.backend.render(cameraAt(0.1, 5))
-  for (let waited = 0; waited < 2000 && !world.served.demand.arrived; waited++) await turn()
+  await stepUntil(() => world.served.demand.arrived, 2000, turn)
   session.backend.render(cameraAt(0.12, 5))
   await turn()
   assert.equal(shadowsLanded(session.rt.lights), false, 'the programs compile')
@@ -146,7 +146,7 @@ test("started after the first image, maps' programs all refused: no landing in t
   refuse()
   // Every compile the refusal ends out of the ledger first: the read below is of their outcome.
   await swapsSettled(device)
-  for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
+  await stepUntil(() => shadowsLanded(session.rt.lights), 200, turn)
   assert.equal(
     shadowsLanded(session.rt.lights),
     true,

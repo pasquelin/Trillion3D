@@ -7,6 +7,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { lastWordsAt, probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeAmbientOcclusion } from './frame.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The frames of a view with no global illumination on (the bounce off) unless `bounce` says so, drawn until the occlusion's
  *  programs have compiled. */
@@ -39,7 +40,7 @@ export async function occlusionRuntime(options: Record<string, unknown> = {}, bo
       // Submitted as the frame entry submits it: the histories it wrote are the next image's.
       commitSubmitted(made.h.encoder)
       if (made.h.draws.length > before) return made.h
-      await new Promise((done) => setImmediate(done))
+      await turns(1)
     }
     throw new Error('the occlusion never drew')
   }

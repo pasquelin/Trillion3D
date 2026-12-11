@@ -7,7 +7,8 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { AtlasState } from './atlasState.ts'
 import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
-import { field, IDENTITY, type Root } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { field, type Root } from './objectTracker.fixture.ts'
 import { readTo, type Fields } from './runtime/fieldLine.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
@@ -98,7 +99,7 @@ export function world(seed: number, trees: number, each: number) {
   // here opens.
   const twins = new Set<Root>()
   const at = (x: number, z: number, scale = 1) => {
-    const elements = new Float64Array(IDENTITY)
+    const elements = Float64Array.from(IDENTITY_MATRIX4)
     for (const k of [0, 5, 10]) elements[k] = scale
     elements[12] = x
     elements[14] = z

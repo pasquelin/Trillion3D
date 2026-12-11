@@ -31,7 +31,7 @@ import {
 import { localPassWgsl, sunPassWgsl } from './lightPassWgsl.ts'
 import {
   buildRenderPipeline,
-  fullscreenDescriptor,
+  preparedFullscreen,
   preparedPipeline,
   type PreparedPipeline,
 } from './fullscreen.ts'
@@ -594,16 +594,13 @@ function furnacePipelines(p: LitState, samples: number) {
   let sky = p.furnace?.sky
   if (!sky) {
     const module = moduleOfClass(modules, TILE_CLASS.complex)
-    sky = preparedPipeline(
+    sky = preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layouts.sun,
-        FURNACE_SKY_ENTRY,
-        targets,
-        `${label}_FURNACE_SKY`,
-      ),
+      `${label}_FURNACE_SKY`,
+      module,
+      layouts.sun,
+      FURNACE_SKY_ENTRY,
+      targets,
     )
   }
   return (p.furnace = { samples, modules, tiles, sky })

@@ -16,7 +16,7 @@ import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
 import { diceWpo, shadowSplitWpo, tessellationWpo } from '../shader/wpoSets.ts'
 import { offsetting } from './offsetting.fixture.ts'
 import { moduleCode } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
+import { entryBindingNumbers, wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { shadowLodScale } from '../../modules/shadows/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/pagedShadow/layout.fixture.ts'
@@ -37,14 +37,16 @@ const TESSELLATION_PROGRAMS = {
 test('each tessellation program binds what it declares, whatever offsets it holds, and only the arguments’ kernels bind the dispatch buffer', () => {
   for (const [name, [plain, offset]] of Object.entries(TESSELLATION_PROGRAMS)) {
     const program = name as TessProgram
-    const bindings = (code: string) =>
-      [...code.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1])).sort((a, b) => a - b)
     const entries = tessLayoutEntries(program)
-    const layout = entries.map((entry) => entry.binding).sort((a, b) => a - b)
+    const layout = entryBindingNumbers(entries)
     // With every offset resource a kernel can read, it declares the layout's whole; without, a part.
-    assert.deepEqual(bindings(offset()), layout, `${name}: the declared bindings are the layout's`)
+    assert.deepEqual(
+      wgslBindingNumbers(offset()),
+      layout,
+      `${name}: the declared bindings are the layout's`,
+    )
     assert.ok(
-      bindings(plain()).every((binding) => layout.includes(binding)),
+      wgslBindingNumbers(plain()).every((binding) => layout.includes(binding)),
       `${name}: the plain module declares nothing past the layout`,
     )
     // The compute stage of the poorest device WebGPU guarantees binds eight storage buffers.

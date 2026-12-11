@@ -8,6 +8,7 @@ import { paceFrame } from './queueInstalls.ts'
 import { limitsOf } from './queueState.ts'
 import { frame, keysOf, rec, scene, world } from './sets.fixture.ts'
 import { startedOver, unplaced } from './startedQueue.fixture.ts'
+import { microtaskTurns } from '../../../../../tests/kit/turns.ts'
 
 test('what the image draws is held even when the cut never asked for it', () => {
   const world = scene()
@@ -108,10 +109,8 @@ test('a prefetch asks its pages ahead of the views’, the nearer its deadline t
   )
 })
 
-/** Microtask turns: the install loop's awaits settle on them, never on a task. */
-const turns = async (count = 12) => {
-  for (let turn = 0; turn < count; turn++) await Promise.resolve()
-}
+/** Microtask turns the install loop's awaits settle in, never a task. */
+const INSTALL_TURNS = 12
 
 /** The queue over pages of `bytes` each, 1 MB a second the simulated bandwidth, the CPU clock in
  *  the test's hands (`clock`, ms; `pace(ms)` moves it and paces the frame); `arrive()` brings every
@@ -147,7 +146,7 @@ test(
     const frame = async (ms: number) => {
       if (ms > 0) s.gate.frame()
       pace(ms)
-      await turns()
+      await microtaskTurns(INSTALL_TURNS)
       return [installed.length, s.pending[0]?.bytesLeft]
     }
     assert.deepEqual(await frame(0), [0, 40001], 'no time behind the first frame: no byte')
@@ -160,14 +159,14 @@ test(
     const big = slowLink(t, ['q0', 'q1'], 150000)
     big.arrive()
     big.pace(0)
-    await turns()
+    await microtaskTurns(INSTALL_TURNS)
     big.s.gate.frame()
     big.pace(100)
-    await turns()
+    await microtaskTurns(INSTALL_TURNS)
     assert.deepEqual([big.installed, big.s.pending[0].bytesLeft], [[], 150000 - 104857])
     big.s.gate.frame()
     big.pace(200)
-    await turns()
+    await microtaskTurns(INSTALL_TURNS)
     assert.deepEqual(big.installed, ['q0'], 'its second share ends it; the next page waits its own')
   },
 )
@@ -181,10 +180,10 @@ test(
     s.pacing.bandwidthAt = clock.now
     s.pacing.share = 0
     arrive()
-    await turns()
+    await microtaskTurns(INSTALL_TURNS)
     s.gate.frame()
     clock.now += 1
-    await turns()
+    await microtaskTurns(INSTALL_TURNS)
     assert.equal(s.pacing.bandwidthFrame, s.gate.count, 'paced by the first page that asked')
     assert.equal(s.pacing.share, Math.floor(0.001 * 1048576), 'the millisecond of its frame')
     assert.deepEqual(installed, [], 'the link holds')
@@ -204,7 +203,7 @@ test(
     pace(0)
     s.gate.frame()
     pace(1000)
-    await turns()
+    await microtaskTurns(INSTALL_TURNS)
     assert.deepEqual(installed, ['r/p0'], 'the root page is not slowed, the other never comes')
     Object.assign(s.o.settings, { streamingByteRateLimit: -1 })
     s.limits = limitsOf(s.o.settings)
@@ -241,7 +240,7 @@ test('a page whose object went invalid counts as one of its frame’s installs, 
   failures.record('a/p1', new Error('404'))
   settle.get('a/p1')!.done()
   settle.get('b/p2')!.done()
-  await turns()
+  await microtaskTurns(INSTALL_TURNS)
   assert.deepEqual(
     [installed, [...s.refused]],
     [[], [unit('a/p1')]],
@@ -249,6 +248,6 @@ test('a page whose object went invalid counts as one of its frame’s installs, 
   )
   assert.deepEqual(unloaded, ['b/p2'], 'the victim is given up, not kept')
   s.gate.frame()
-  await turns()
+  await microtaskTurns(INSTALL_TURNS)
   assert.deepEqual(installed, ['b/p2'], 'the next frame installs the next page')
 })

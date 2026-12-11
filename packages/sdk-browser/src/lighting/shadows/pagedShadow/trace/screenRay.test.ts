@@ -16,8 +16,9 @@ import {
 } from '../../../reflections/depthField.fixture.ts'
 import { CODE, constructors } from '../../../../modules/shadows/programs/kit.fixture.ts'
 import { HIZ_DEPTH_LAYERS } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 const W = 128,
   H = 64
 

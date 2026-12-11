@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { summaryOf } from '../../packages/math/src/scalar/quantile.ts'
+import { turns } from '../kit/turns.ts'
 
 /** An open in the time a page leaves: a world's opening is synchronous and asks nothing, so the
  *  median of fifty is the cost of one. */
@@ -87,6 +88,6 @@ test('a headless world from the package’s module opens at once, takes its fiel
     `each open at once: median ${p50.toFixed(2)} ms, ${opened.map(Math.round)}`,
   )
   assert.ok(max < HELD_UP_MS, `no open that works: ${max.toFixed(1)} ms, ${opened.map(Math.round)}`)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(asked, { gpu: 0, workers: 0 })
 })

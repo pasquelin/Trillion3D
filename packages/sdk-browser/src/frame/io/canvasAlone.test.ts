@@ -19,6 +19,7 @@ import type { ComposedImage } from '../../lighting/deferred/program.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 type Recomposed = { color: GPUTextureView | undefined; hdr: GPUTextureView; own: GPUBuffer }
 
@@ -29,7 +30,7 @@ function canvasAlone() {
   const display = device.createTexture({
     size: [4, 4],
     format: 'rgba8unorm',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
   const composes: Recomposed[] = []
   const recompose = (_: unknown, __: unknown, kept: KeptComposition) =>

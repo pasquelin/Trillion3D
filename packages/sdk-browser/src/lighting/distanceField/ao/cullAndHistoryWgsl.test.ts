@@ -9,8 +9,9 @@ import { BEHIND, Mat, STILL } from '../../../materials/texture/shaderRunMatrix.f
 import { DFAO_CULL_OBJECTS_WGSL } from './cullWgsl.ts'
 import { DFAO_UPDATE_HISTORY_WGSL } from './historyWgsl.ts'
 import { DFAO_FLAG } from './layout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** `dfCullDistanceSquared` (the shared cull's) of the vector `v` from a mesh to the eye, the view looking along +z. */
 function distanceSquared(v: number[], perspective: boolean) {

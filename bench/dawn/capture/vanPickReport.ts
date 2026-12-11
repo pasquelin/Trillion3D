@@ -6,9 +6,9 @@
 // surface at that pixel, the readback's block against the integration's record); a line for each
 // adaptive probe the tiles list, with its rays, its gather and its marches. Pure: held by its test.
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
-import { distanceVector3 } from '../../../packages/math/src/vector/vector.ts'
+import { distanceVector3, dotVector3 as dot } from '../../../packages/math/src/vector/vector.ts'
 import { f32, type AdaptiveBlock, type Face, type ProbeWindow } from './vanProbesReport.ts'
-import { dot, fixed, marchesLine, offFace, PREFIX, probeHead, probeRow } from './vanProbesLines.ts'
+import { fixed, marchesLine, offFace, PREFIX, probeHead, probeRow } from './vanProbesLines.ts'
 
 /** The words of the pixel's part, and of each rank of each tile of the window (`PICK_WGSL`). */
 export const PICK_HEAD = 64

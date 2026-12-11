@@ -28,6 +28,7 @@ import {
   traced,
   untilShown,
 } from './session/kit.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('turned on after the first image: no part of the sky while its programs compile, then every part in one image, told once', async () => {
   const { served, gate, session } = skySession()
@@ -38,7 +39,7 @@ test('turned on after the first image: no part of the sky while its programs com
     hold()
     start(session, gate)
     session.backend.render(cameraAt(0.1, 5))
-    for (let waited = 0; waited < 2000 && !served.demand.arrived; waited++) await turn()
+    await stepUntil(() => served.demand.arrived, 2000, turn)
     assert.equal(served.demand.arrived, true, 'the code fetched once the module started')
     // The word taken in at the entry of the image after the code arrived.
     session.backend.render(cameraAt(0.11, 5))

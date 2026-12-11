@@ -19,6 +19,7 @@ import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** A canvas of `width` × `height` pixels shown at `css`, whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or an avatar listens
@@ -174,6 +175,6 @@ export const MOST_FRAMES = 300
 /** A wait that leads `frame` till `done` holds — asserted, `what` named, within `MOST_FRAMES`. */
 export const framesUntil =
   (frame: () => Promise<void>) => async (done: () => boolean, what: string) => {
-    for (let k = 0; k < MOST_FRAMES && !done(); k++) await frame()
+    await stepUntil(done, MOST_FRAMES, frame)
     assert.ok(done(), `${what}, within ${MOST_FRAMES} frames`)
   }

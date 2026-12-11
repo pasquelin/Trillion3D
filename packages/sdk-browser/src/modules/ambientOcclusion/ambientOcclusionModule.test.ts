@@ -9,8 +9,6 @@
 // while the module is off is told so, as a stop is, and draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { AMBIENT_OCCLUSION_MODULE } from '../../../../sdk-core/src/modules/ambientOcclusion/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -19,8 +17,7 @@ import {
   draw,
   drawnAskingNone,
   drawnUntil,
-  litSession,
-  servedFamily,
+  type litSession,
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
@@ -29,14 +26,13 @@ import { occlusionRuntime } from './occlusion.fixture.ts'
 import { AMBIENT_OCCLUSION_SLOT, rayTracedAoTraced } from './engine.ts'
 import { createAmbientOcclusionGate } from './world/engine.ts'
 import {
+  litSlotWorld,
   openedAfterStop,
   openedRunning,
   prepared,
-  slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The occlusion's code, as its family loads it. */
 const loadCode = () => import('./aoCode.ts')
@@ -77,12 +73,10 @@ function toldOf({ rt }: { rt: WebgpuPagesRuntime }) {
   return told
 }
 
-/** The lit quad opened with `context` under a world's gate on its occlusion (`slotWorld`), the
+/** The lit quad opened with `context` under a world's gate on its occlusion (`litSlotWorld`), the
  *  family served by the test behind its gate. */
 const occlusionWorld = (t: TestContext, context: Partial<EngineContext> = {}) =>
-  slotWorld(t, 'ambientOcclusion', servedFamily('ambientOcclusion', loadCode), (gate) =>
-    litSession({ ...context, ambientOcclusionGate: gate }),
-  )
+  litSlotWorld(t, 'ambientOcclusion', loadCode, context)
 
 /** A runtime as the row reads it — the settings `context`, the bounce off, a lit store and view —
  *  under the world's word `gate`. */
@@ -94,11 +88,6 @@ const rowRuntime = (gate: { drawn: boolean }, context: Record<string, unknown> =
     lights: { store: { unlit: false } },
     views: { active: { overrides: { lighting: true } } },
   }) as unknown as WebgpuPagesRuntime
-
-test('the ambient occlusion module is on by default, with no part; its settings are its own', () => {
-  assert.deepEqual(declared(AMBIENT_OCCLUSION_MODULE), ['ambientOcclusion', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.ambientOcclusion, 'ambientOcclusion')
-})
 
 test("the occlusion's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'ambientOcclusion'))

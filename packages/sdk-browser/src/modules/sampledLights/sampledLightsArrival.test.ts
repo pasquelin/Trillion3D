@@ -14,9 +14,8 @@ import {
   heldDirectLightResources,
 } from '../../frame/prepare/contractLight.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { aMillisecond, turns } from '../../../../../tests/kit/turns.ts'
 import {
-  aMillisecond,
   draw,
   drawnNeverLoading,
   drawnUntil,

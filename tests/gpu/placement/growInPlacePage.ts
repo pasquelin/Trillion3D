@@ -10,7 +10,7 @@ import type { Engine } from '../../../packages/sdk-browser/src/session/engine/ty
 import { cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
 import { sizeRows } from '../../../packages/sdk-browser/src/geometry/partition/rows.ts'
 import { drawnPixels, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { runReading } from '../../kit/device/deviceProof.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 /** Half-width of the tile, and the three places its rows put it. */
@@ -88,7 +88,4 @@ async function sequence(device: GPUDevice, events: unknown[]) {
 }
 
 /** The growth and the reference, on one device. */
-export const run = () =>
-  runOnDevice<{ reading: Awaited<ReturnType<typeof sequence>> }>(async (device, events, result) => {
-    result.reading = await sequence(device, events)
-  })
+export const run = () => runReading(sequence)

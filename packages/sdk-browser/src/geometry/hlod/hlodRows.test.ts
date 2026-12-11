@@ -24,6 +24,7 @@ import {
   type PackedWorld,
 } from '../dag/worlds/worldLinks.ts'
 import { cellRowsOf, createActorRows } from './hlodRows.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Row = { mesh: number; track?: number; parent?: number; source?: boolean; y: number }
 
@@ -121,16 +122,13 @@ function scene() {
   return { root, core, rows, frame, held, sent, placed, rowOf, at }
 }
 
-/** The actor's reads land: each answers at once (`actorOf`). */
-const landed = () => new Promise((done) => setImmediate(done))
-
 /** `s` with the rows of an object that moves placed: its own cell's — cell file 0 of HLOD 0 cell
  *  0, under core node 0 as its file hangs it — and HLOD cell 0's actor's, a still object's beside. */
 async function moverPlaced(s: ReturnType<typeof scene>) {
   assert.ok(s.rows.place(0, cellRowsOf(laid([RIDER], 4), 1), 'cell 0', 0), 'its cell placed')
   const actors = createActorRows(actorOf(WORLD_ROOTS_VERSION, 2, laid([STILL, RIDER], 4)), s.rows)
   actors.hold(0)
-  await landed()
+  await turns(1)
   const moved: number[] = []
   actors.turn(true, (cell) => moved.push(cell))
   assert.deepEqual(moved, [0], 'its actor’s rows placed')
@@ -185,7 +183,7 @@ test('an actor’s rows short past the growth asked for them wait for refused ro
   const placer = { placeActor: () => room, leaveActor() {} }
   const actors = createActorRows(actorOf(WORLD_ROOTS_VERSION, 1, laid([STILL], 4)), placer)
   actors.hold(0)
-  await landed()
+  await turns(1)
   const moved: number[] = []
   const tell = (cell: number) => void moved.push(cell)
   actors.turn(true, tell)
@@ -208,7 +206,7 @@ test('a table of 39 places its actor’s rows under the scene root, at their wor
   const s = scene()
   const actors = createActorRows(actorOf(39, 2, laid([STILL, { mesh: 7, y: 12 }], 2)), s.rows)
   actors.hold(0)
-  await landed()
+  await turns(1)
   actors.turn(true, () => {})
   const [still, other] = [s.rowOf(2, true), s.rowOf(7, true)]
   assert.equal(s.rows.parentOf(rowCell(s.placed(2), still)!, still), s.root)
