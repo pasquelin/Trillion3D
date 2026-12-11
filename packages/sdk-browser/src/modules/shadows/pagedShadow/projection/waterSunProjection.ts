@@ -19,7 +19,11 @@ import {
 import { PAGED_SHADOW_PROJECTION_BINDING } from './projectionWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
-import { pagedShadowProjectionReserve, pagedShadowWaterState } from './projectionStore.ts'
+import {
+  pagedShadowProjectionReserve,
+  pagedShadowWaterState,
+  type PagedShadowSunMaskState,
+} from './projectionStore.ts'
 import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { sunCount } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import type { PagedShadowProjectionFrame } from './projectionPass.ts'
@@ -52,24 +56,21 @@ export function waterSunProjectionReady(
   return compiledOrSwapped(device, sunsPipeline(p, 'water'), gate, CAUSE.programLanded)
 }
 
-/** The mask of the water's sun shadow for `layers` suns at `width` × `height`, made again when its size moved. */
-function ensureMask(
+/** The view of the sun mask `held` holds (the water's, the nearest translucent layer's, `PagedShadowSunMaskState`) for `layers`
+ *  layers at `width` × `height`, made again, labelled `label`, when its size moved. */
+export function ensureSunMask(
   device: GPUDevice,
-  held: NonNullable<ReturnType<typeof pagedShadowWaterState>>,
+  held: PagedShadowSunMaskState,
   width: number,
   height: number,
   layers: number,
+  label: string,
 ) {
   const mask = held.mask
   if (mask && mask.width === width && mask.height === height && mask.depthOrArrayLayers === layers)
     return held.view!
   if (mask) retire(device, mask)
-  held.mask = storageTexture(
-    device,
-    'pagedShadow.projection.water.mask',
-    [width, height, layers],
-    PAGED_SHADOW_SUN_MASK_FORMAT,
-  )
+  held.mask = storageTexture(device, label, [width, height, layers], PAGED_SHADOW_SUN_MASK_FORMAT)
   return (held.view = arrayView(held.mask))
 }
 
@@ -93,7 +94,7 @@ export function encodeWaterSunProjection(
   const compiled = sunsPipeline(p, 'water').get()
   if (!compiled) return undefined
   const held = pagedShadowWaterState(state)
-  const mask = ensureMask(device, held, width, height, suns)
+  const mask = ensureSunMask(device, held, width, height, suns, 'pagedShadow.projection.water.mask')
   const group = held.group
   const { next } = group.identity
   next[0] = p.water!.sunsLayout

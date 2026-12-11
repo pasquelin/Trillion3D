@@ -20,6 +20,7 @@ import {
   onePassMaskFormat,
 } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
+import { encodeFrontSunShadow } from './pagedShadowFrontShadow.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import {
   encodePagedShadowVisualize,
@@ -952,4 +953,7 @@ function holdPagedShadowProjection(rt: WebgpuPagesRuntime, steps: ComputeRun) {
     scratch,
     held.views,
   )
+  // The nearest translucent layer's sun shadow, each image the context was made for: the layer moves apart from the opaque surfaces,
+  // and is projected again whether or not their projection was held.
+  if (scratch.projecting) encodeFrontSunShadow(held.frame, steps, projectionImage)
 }
