@@ -136,6 +136,8 @@ function createHeld(
         depth,
         drawn,
         allocated,
+        // The layers it composed over its image: their light reaches the reflection where its sky lies behind them.
+        rt.gpu.translucency,
       )
     }, jitter),
   })
