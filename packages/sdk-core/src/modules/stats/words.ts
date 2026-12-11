@@ -396,12 +396,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'series.loading': word(
     '⏳︎ load · {time}',
-    'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown; pressed again, it stops.',
+    'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
   ),
+  'snap.running': word('⏳︎ snap', 'The snap waits for the next image the view shows.'),
   'snap.loading': word(
     '⏳︎ load · {time}',
-    'The view still loads: it draws its images and withholds them from the screen. The snap takes the first one shown; pressed again, it stops.',
+    'The view still loads: it draws its images and withholds them from the screen. The snap takes the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
   ),
+  'snap.saving': word('⏳︎ zip', 'The image is taken: its zip is being made, saved once made.'),
   'series.saving': word(
     '⏳︎ {n} · zip',
     'The images ended: their zip is being made, saved once made.',

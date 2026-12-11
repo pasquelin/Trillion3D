@@ -17,6 +17,7 @@ import {
   type SnapRun,
 } from './capture.ts'
 import type { CaptureCut } from './captureCadence.ts'
+import { LOAD_WAIT_MS } from './captureWatch.ts'
 import { RECORD_MOST } from './record.ts'
 import { SERIES_MOST, type SeriesOptions } from './series.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
@@ -64,6 +65,9 @@ function makeValues<T extends number | string>(
 
 /** The snap's face at rest: its icon and word. */
 const snapFace = (words: PanelWords): Face => faceOf(words, 'snap', CAMERA)
+
+/** What a face of a load says: the time waited, and how long a capture waits at most, s. */
+const loadFace = (sinceMs: number) => ({ time: clockOf(sinceMs), s: LOAD_WAIT_MS / 1000 })
 
 /** The series' face at rest: its icon and word, its hint the most it keeps filled in. */
 const seriesFace = (words: PanelWords): Face => {
@@ -119,8 +123,8 @@ const chosenSeries = (rows: CaptureRows): SeriesOptions => ({
   forMs: Number(rows.for.value) * 1000 || null,
 })
 
-/** What the capture's rows run: a snap, and a series run as `run` says (`CaptureRun`), which
- *  answers where it was cut short (`null`: it was not). */
+/** What the capture's rows run: a snap run as `run` says (`SnapRun`), and a series run as `run`
+ *  says (`CaptureRun`), which answers where it was cut short (`null`: it was not). */
 export interface CaptureActions {
   snap(definition: Definition, run: SnapRun): Promise<void>
   series(options: SeriesOptions, run: CaptureRun): Promise<CaptureCut | null>
@@ -189,7 +193,7 @@ function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name:
     setAttr(button, 'aria-disabled', String(busy))
   }
   const face = (key: string, values: Readonly<Record<string, string | number>>, busy = false) =>
-    wear(fill(labelOf(key), values), word(key, 'hint'), busy)
+    wear(fill(labelOf(key), values), fill(word(key, 'hint'), values), busy)
   return {
     face,
     rest: () => wear(rest.text, rest.title),
@@ -198,10 +202,12 @@ function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name:
 }
 
 /**
- * The snap's button bound to `actions.snap`: pressed, a snap at the definition chosen starts; while
- * a load withholds the view's images, its face says how long the snap waited (`snap.loading`), and
- * pressed again it stops the snap; at the end it wears its face at rest again. What it returns
- * stops a snap running.
+ * The snap's button bound to `actions.snap`: pressed, a snap at the definition chosen starts, its
+ * face saying so at once (`snap.running`); while a load withholds the view's images its face says
+ * how long the snap waited (`snap.loading`), and pressed then — only then: a double click keeps the
+ * snap — it stops the snap; once its image is taken its face says the zip is being made
+ * (`snap.saving`), a press doing nothing (`aria-disabled`); at the end it wears its face at rest
+ * again. What it returns stops a snap running.
  */
 function bindSnap(
   rows: CaptureRows,
@@ -211,17 +217,28 @@ function bindSnap(
 ) {
   const button = rows.snap,
     faces = facesOf(button, words, snapFace(words), words.labelOf('control.snap'))
-  const loading = (sinceMs: number) => faces.face('snap.loading', { time: clockOf(sinceMs) })
-  let stopping: AbortController | null = null
+  // What a press stops: the snap, while its face tells a load.
+  let stopping: AbortController | null = null,
+    loads = false
+  const loading = (sinceMs: number) => {
+    loads = true
+    faces.face('snap.loading', loadFace(sinceMs))
+  }
+  const ended = () => {
+    stopping = null
+    faces.face('snap.saving', {}, true)
+  }
   button.addEventListener('click', () => {
-    if (stopping) return void stopping.abort(ABANDONED)
+    if (stopping && loads) return void stopping.abort(ABANDONED)
     if (pressed(button)) return
     const { signal } = (stopping = new AbortController())
+    loads = false
     told.started()
+    faces.face('snap.running', {})
     whilePressed(
       button,
       () =>
-        actions.snap(chosenDefinition(rows), { signal, loading }).finally(() => {
+        actions.snap(chosenDefinition(rows), { signal, loading, ended }).finally(() => {
           stopping = null
           faces.rest()
         }),
@@ -252,7 +269,7 @@ function bindSeries(
     { face } = faces
   const running = (n: number, sinceMs: number) =>
     face('series.running', { n, time: clockOf(sinceMs) })
-  const loading = (sinceMs: number) => face('series.loading', { time: clockOf(sinceMs) })
+  const loading = (sinceMs: number) => face('series.loading', loadFace(sinceMs))
   let stopping: AbortController | null = null
   button.addEventListener('click', () => {
     if (stopping) return void stopping.abort(ABANDONED)

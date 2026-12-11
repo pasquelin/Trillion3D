@@ -158,3 +158,14 @@ test('an image withheld once a series has begun takes no step of its cadence: th
     'one withheld record a step, image 4 taken though it falls in the step of image 2',
   )
 })
+
+test('a snap says its images ended once it took its image, while its zip is still being made', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  let ended = 0
+  const snapped = snap(world, 720, () => null, { ended: () => void ended++ })
+  await settle()
+  draw(0, 0)
+  await snapped
+  assert.equal(ended, 1, 'told once')
+})

@@ -170,8 +170,8 @@ export interface MountedStats {
 export interface StatsInstruments {
   read(): StatsWindows
   readonly report: StatsInstrumentsReport
-  /** A snap of the next image (`snap.ts`), run as `run` says (stopped early, its wait for a load
-   *  told): its zip, and its record to read at once. */
+  /** A snap of the next image (`snap.ts`), run as `run` says (`SnapRun`: stopped early, its wait
+   *  for a load told, told once its image is taken): its zip, and its record to read at once. */
   snap(definition?: Definition, run?: SnapRun): ReturnType<typeof snap>
   /** A series of snaps (`series.ts`; every image, `everyMs` 0: a record), run as `run` says
    *  (`CaptureRun`: stopped early, told, ended): its zip, and its index. */
@@ -216,7 +216,7 @@ const stateOver = (area: HTMLElement): PanelState => ({
  *  next tick says a fault again if it stands) and draws again with a report read at once
  *  (`reread`); the download saves the instruments' report, its time the panel's own (`timed`); a
  *  capture saves its zip, a failure the panel's fault, a capture cut short its notice. Returns
- *  what stops a series running as the panel goes. */
+ *  what stops a snap or a series running as the panel goes. */
 function bindInstruments(
   parts: PanelParts,
   { state, collector, words, reread, timed }: DetailsHost,
