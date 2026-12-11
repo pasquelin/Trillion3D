@@ -11,15 +11,12 @@ import { FOG_BINDING, type FogProgramName } from '../../lighting/fog/bindings.ts
 import type { LazyProgram } from './resources.ts'
 import type { VoxelBuffers } from './voxelGpu.ts'
 import type { FogAtlas } from './voxelGraph.ts'
-import type { ComputeStage } from '../../gpu/core/computeStages.ts'
+import type { ComputeProgram, ComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The voxelisation of the graphs of this image's objects, where it is made: its program, the groups
  *  it keeps, the buffer of the graphs' values and, where a graph reads a texture, the colour atlas. */
 export interface VoxelGraphPass {
-  program: {
-    layout: GPUBindGroupLayout
-    pipeline: ComputeStage & { ready: boolean }
-  }
+  program: ComputeProgram<ComputeStage & { ready: boolean }>
   groups: ProgramGroups
   values: GPUBuffer
   atlas?: FogAtlas
@@ -32,10 +29,7 @@ export interface VoxelPassContext {
   device: GPUDevice
   resources: {
     frame: { buffer: GPUBuffer }
-    programs: Record<
-      Exclude<FogProgramName, LazyProgram>,
-      { layout: GPUBindGroupLayout; pipeline: ComputeStage }
-    >
+    programs: Record<Exclude<FogProgramName, LazyProgram>, ComputeProgram>
   }
   groups: { prepare: ProgramGroups; voxelize: ProgramGroups; voxelizeGraph: ProgramGroups }
   voxel: VoxelBuffers
