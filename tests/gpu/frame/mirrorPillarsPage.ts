@@ -98,18 +98,19 @@ function colourAt(rgba: Uint8Array, at: number): Colour | null {
 
 /** The pixels of each shape's colour the mirror adds to `twin` (the same pose, no mirror), on the
  *  floor behind its foot (`sunk`) and in front of it (`standing`), its columns only, the camera at `x`;
- *  and, read only, the brightest of its channel in front of its foot in each image (`peak`): what
- *  tells a reflection drawn too dim to count from none drawn. */
+ *  the twin's pixels of its colour over its foot (`seen`): the shape itself, which the mirror can
+ *  reflect only where it is drawn; and, read only, the brightest of its channel in front of its foot
+ *  in each image (`peak`): what tells a reflection drawn too dim to count from none drawn. */
 function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
   const out = {} as Record<
     Colour,
-    { sunk: number; standing: number; peak: { mirrored: number; twin: number } }
+    { sunk: number; standing: number; seen: number; peak: { mirrored: number; twin: number } }
   >
   const channel = { red: 0, green: 1, blue: 2 } as const
   for (const [colour, px] of Object.entries(SHAPES) as [Colour, number][]) {
     const [left] = pixelOf(px - x - HALF, -1, FOOT_Z),
       [right, foot] = pixelOf(px - x + HALF, -1, FOOT_Z)
-    const counts = { sunk: 0, standing: 0, peak: { mirrored: 0, twin: 0 } }
+    const counts = { sunk: 0, standing: 0, seen: 0, peak: { mirrored: 0, twin: 0 } }
     for (let row = 0; row < H; row++)
       for (
         let column = Math.max(0, Math.floor(left) - 2);
@@ -122,6 +123,7 @@ function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
           counts.peak.mirrored = Math.max(counts.peak.mirrored, mirrored[at * 4 + c]!)
           counts.peak.twin = Math.max(counts.peak.twin, twin[at * 4 + c]!)
         }
+        if (row < Math.floor(foot) - 1 && colourAt(twin, at) === colour) counts.seen++
         if (colourAt(mirrored, at) !== colour || colourAt(twin, at) === colour) continue
         if (row < Math.floor(foot) - 1) counts.sunk++
         else if (row > Math.ceil(foot) + 1) counts.standing++
