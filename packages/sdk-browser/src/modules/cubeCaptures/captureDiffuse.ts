@@ -1,4 +1,4 @@
-import { dispatchOn } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, type ComputeStage } from '../../gpu/core/computeStages.ts'
 import { groupsOver, CUBE_FACES } from '../sky/read/engine.ts'
 import type { CubeCapturePipelines } from './pipelines.ts'
 import type { CaptureTargets } from './targets.ts'
@@ -17,8 +17,7 @@ export function encodeCaptureDiffuse(
   reference: boolean,
 ) {
   const pass = encoder.beginComputePass({ label: 'Trillion3D cube capture diffuse' })
-  type Stage = Parameters<typeof dispatchOn>[1]
-  const run = (stage: Stage, group: GPUBindGroup, side: number) =>
+  const run = (stage: ComputeStage, group: GPUBindGroup, side: number) =>
     dispatchOn(pass, stage, group, groupsOver(side), groupsOver(side), CUBE_FACES)
   if (reference) {
     run(own.reference, t.groups.reference, 1 << (t.resultMips.length - 1))

@@ -115,8 +115,7 @@ test("a series' button counts, says its zip is made once its images ended, says 
 })
 
 test('a series the viewer stops before its first image is no fault; nothing is said once the panel is gone', async (t) => {
-  const { rows, runs, faults, stop, press, refuse } = boundRows(t)
-  press(rows.series)
+  const { rows, runs, faults, stop, press, refuse } = pressed(t, 'series')
   press(rows.series)
   assert.equal(runs[0].run.signal!.aborted, true)
   await turn()

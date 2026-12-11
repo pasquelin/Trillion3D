@@ -202,7 +202,7 @@ export function drawnWorld({
 }
 
 /** A frame of a stand-in world, as its `draw` takes it: image, time, where it goes, verdict. */
-type Frame = readonly [image: number, atMs: number, goes?: Goes, verdict?: FrameVerdict]
+type Frame = Readonly<Parameters<ReturnType<typeof drawnWorld>['draw']>>
 
 /** A series at 720 lines every `everyMs` for `forMs` of a world drawn as `drawn` says
  *  (`drawnWorld`, its pictures stood in for), each of `frames` drawn in a few turns of its own. */
