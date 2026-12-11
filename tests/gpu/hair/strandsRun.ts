@@ -24,6 +24,7 @@ import {
   MAX_MACRO_GROUPS,
   planHairView,
 } from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 /** The camera of the proof: at (0, 0.5, 3) looking down −z, a vertical field of 60 degrees, an image
  *  of 640 by 360. The strands sit about the point (0, 0.5, 0). */
@@ -31,7 +32,7 @@ const EYE = [0, 0.5, 3]
 const WIDTH = 640
 const HEIGHT = 360
 const FOCAL = 1 / Math.tan(30 * DEG2RAD)
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 const PROJECTION = [FOCAL / (WIDTH / HEIGHT), 0, 0, 0, 0, FOCAL, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]
 const SIZE_IN_PIXEL = 1
 const PAGE_RESOLUTION = 32

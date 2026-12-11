@@ -8,6 +8,7 @@ import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import type { ImprintRoot } from './placements.ts'
 import { cacheOf, disposeMade, MESH_SEVEN, placementsOf } from './placements.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 type Root = { -readonly [K in keyof ImprintRoot]: ImprintRoot[K] }
 
@@ -34,7 +35,7 @@ function placed(roots: readonly Root[]) {
 }
 
 test('the placement follows the drawn generation where it moves, not the retired one before it', () => {
-  const row = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+  const row = Float64Array.from(IDENTITY_MATRIX4)
   const live = primitive(row)
   const { cache, placements, sync, id } = placed([primitive(row, true), live])
   assert.equal(cache.placements.size, 1)
@@ -46,7 +47,7 @@ test('the placement follows the drawn generation where it moves, not the retired
 })
 
 test('the move back hands the placement to the generation drawn again, its number kept', () => {
-  const row = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+  const row = Float64Array.from(IDENTITY_MATRIX4)
   const first = primitive(row),
     second = primitive(row, true)
   const { cache, placements, sync, id } = placed([first, second])

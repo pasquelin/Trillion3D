@@ -16,6 +16,7 @@ import {
 } from './objectRecords.ts'
 import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const CM = 100
 const BOUNDS = OBJECT_BOUNDS_STRIDE * 4
@@ -87,7 +88,7 @@ test('a plain placement: the words its centre, volume and draw distance make', (
 })
 
 test('no draw distance, or one with no farthest end, culls nothing far', () => {
-  const world = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const world = Array.from(IDENTITY_MATRIX4)
   const field = fieldOf([-1, -1, -1], [1, 1, 1])
   const source = { world, field, asset: 0, instance: 0, flags: 0 }
   assert.deepEqual([...written(source, 0).data.f32.subarray(20, 22)], [0, Infinity])

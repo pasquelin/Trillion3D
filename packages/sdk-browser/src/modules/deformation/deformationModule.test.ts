@@ -16,6 +16,7 @@ import { createWorldAnimation } from '../animation/engine.ts'
 import { createDeformationGate, createDeformationLife } from './world/engine.ts'
 import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 
 /** A world's modules over its deformation's life and its animation: the words the life told the
  *  world, a session open to hear them while `open.now`. */
@@ -94,8 +95,7 @@ test('deformation on, animation off: a pose written by hand is drawn', (t) => {
   root.updateMatrixWorld(true)
   const body = { skeleton: animation.skeleton([hip, knee]) }
   const measured = { deformation: { joints: [0, 0.5, 0, 0.5, 0, 1.5, 0, 0.5], targets: [] } }
-  const identity = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
-  const frame = createDeformationFrame([deformedOf(body, measured, identity)])
+  const frame = createDeformationFrame([deformedOf(body, measured, IDENTITY_WORLD)])
   frame.update()
   knee.quaternion.setFromAxisAngle({ x: 0, y: 0, z: 1 }, HALF_PI)
   root.updateMatrixWorld(true)
