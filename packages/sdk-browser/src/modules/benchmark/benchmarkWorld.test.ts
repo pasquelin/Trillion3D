@@ -24,7 +24,7 @@ import { worldPartsOf } from '../../session/world/session.ts'
 import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { KEPT } from './benchmark.fixture.ts'
 import { benchmarkStandIn, levelsOf } from './benchmarkStandIn.fixture.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** What the stand-in's run answers by default: a result on an adapter the device does not state,
  *  kept for none. */
@@ -102,7 +102,7 @@ test('auto: the measure’s answer, once it lands, draws its levels from the nex
   await loaded()
   assert.deepEqual(levelsOf(world.quality), new Set(['balanced']))
   ended.resolve()
-  for (let turn = 0; !world.quality.hardware && turn < 500; turn++) await new Promise(setImmediate)
+  await stepUntil(() => world.quality.hardware, 500, turns, 1)
   assert.equal(world.quality.hardware?.gpuIndex, 200, 'the answer landed')
   assert.deepEqual(levelsOf(world.quality), new Set(['max', 'fine']), 'its levels drawn')
   assert.equal(world.quality.get('textures'), 'max')

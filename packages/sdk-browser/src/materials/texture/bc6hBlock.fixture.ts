@@ -4,12 +4,12 @@ import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { clamp as clampTo } from '../../../../math/src/scalar/reals.ts'
+import { dotVector3 as dot } from '../../../../math/src/vector/vector.ts'
 
 type Rgb = readonly [number, number, number]
 
 const halfBits = (x: number) => toHalf(clampTo(x, 0, HALF_MAX))
 const quantised = (c: Rgb) => c.map((x) => Math.floor((halfBits(x) * 1024) / 31744)) as number[]
-const dot = (a: Rgb, b: Rgb) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 function indexOf(c: Rgb, axis: Rgb, p0: number, p1: number) {
   if (p1 === p0) return 0

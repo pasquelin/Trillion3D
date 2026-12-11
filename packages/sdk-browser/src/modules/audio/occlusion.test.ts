@@ -16,13 +16,11 @@ import type { Engine } from '../../session/engine/types.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { audioWorld, loopingAt } from './audioWorld.fixture.ts'
 import { seconds } from './fakeAudio.fixture.ts'
+import { microtaskTurns } from '../../../../../tests/kit/turns.ts'
 
 type Param = { value: number; calls: { seconds?: number }[] }
 const nodesOf = (sound: Sound) =>
   sound._voice as unknown as { level: { gain: Param }; filter: { frequency: Param } }
-const settle = async () => {
-  for (let turn = 0; turn < 8; turn++) await Promise.resolve()
-}
 
 /** An engine whose ray query answers `hits` in turn, the rays it was cast kept. */
 function engineAnswering(...hits: ({ object: Object3D; distance: number } | null)[]) {
@@ -54,7 +52,7 @@ async function firstFrame(engine: Engine) {
   world.add(sound)
   await world.settled()
   world.frame()
-  await settle()
+  await microtaskTurns(8)
   return { world, sound }
 }
 
@@ -69,7 +67,7 @@ test('a sound behind a wall is lowered and muffled once its trace answers, eased
   assert.ok(Math.abs(eased() - 0.03) < 1e-9, 'the first answer is not eased in')
   sound.occlusionInterval = 0
   world.frame()
-  await settle()
+  await microtaskTurns(8)
   assert.equal(level.gain.value, 1 - 6 / 36, 'clear again')
   assert.ok(Math.abs(eased() - 0.1) < 1e-9, 'eased over a third of the interpolation')
 })
@@ -94,7 +92,7 @@ test('the traces of a frame stay within the budget, the sounds due taken in turn
   const traced = [3, 6, 9, 10]
   for (const count of traced) {
     world.frame()
-    await settle()
+    await microtaskTurns(8)
     assert.equal(rays.length, count)
   }
   const origins = new Set(rays.map((ray) => ray.origin[0]))
@@ -130,7 +128,7 @@ test('on the physics, every line of a tick goes in one query on the sight channe
   })
   await world.settled()
   world.frame()
-  await settle()
+  await microtaskTurns(8)
   assert.equal(asked.length, 1, 'one message')
   assert.equal(asked[0].length, 3 * CAST_WORDS)
   const channel = new Uint32Array(CAST_WORDS)
@@ -165,7 +163,7 @@ test("on the physics, a sound on a part of a body's mesh passes through that bod
   knob.add(object.sound(seconds(4), { loop: true, attenuation: muffled }))
   await world.settled()
   world.frame()
-  await settle()
+  await microtaskTurns(8)
   assert.equal(asked[0][CAST_AT.ignored], 3, 'the body of the radio, the nearest above it')
 })
 
@@ -177,7 +175,7 @@ test('frame after frame on the audio clock, a sound is traced again each of its 
   await world.settled()
   for (let frame = 0; frame < 9; frame++) {
     world.frame(1 / 16)
-    await settle()
+    await microtaskTurns(8)
   }
   assert.equal(rays.length, 5, 'half a second of frames 1/16 s apart: a trace each other frame')
 })

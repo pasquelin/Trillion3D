@@ -1,6 +1,6 @@
 // The small stand-ins a test builds without the whole fake device (`fakeDevice.ts`): an encoder
-// that records nothing, a device that lists the buffers it makes, and the pipelines an encoder's
-// passes set.
+// that records nothing, a device that lists the buffers it makes, the pipelines an encoder's
+// passes set, and a buffer a kernel lists into and an indirect dispatch reads.
 
 /** A pass whose every command is dropped: one for every pass begun, made once. */
 const IDLE_PASS = {
@@ -76,3 +76,9 @@ export function pipelinesSetIn<Made = MadePipeline>(encoder: GPUCommandEncoder) 
   }
   return seen
 }
+
+/** A buffer of 256 bytes on `device`, labelled `label` where given, that a kernel writes and an
+ *  indirect dispatch reads (`STORAGE | INDIRECT`): what a test binds where a kernel's lists or
+ *  dispatch arguments go. */
+export const storageIndirect = (device: GPUDevice, label?: string) =>
+  device.createBuffer({ label, size: 256, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT })

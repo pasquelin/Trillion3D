@@ -9,6 +9,7 @@ import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { f32 } from './vanProbesReport.ts'
+import { luminanceOf } from '../../../packages/math/src/color/luminance.fixture.ts'
 
 /** Where each read leaves its words: the pick's (`bouncePick`, to `shadingNow` less one) and the history's (`bounceHistory`). */
 export const BOUNCE_AT = {
@@ -89,7 +90,6 @@ export function occlusionVerdict(now: FramesWord, last: FramesWord, longest: num
   )
 }
 
-const luminance = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
 const said = (w: FramesWord) =>
   `held ${n(w.frames, 1)} (moving ${n(w.amount, 2)}, occlusion ${n(w.occlusion, 1)}${w.aside ? ', set aside' : ''})`
 
@@ -161,9 +161,9 @@ export function bounceLines(head: string, display: readonly number[], read: Boun
   const [a, mark] = [fromHalf(at(A.fresh + 1) & 0xffff), fromHalf(at(A.fresh + 1) >>> 16)]
   lines.push(
     say(
-      `fresh: luminance ${n(luminance(unpackLightWord(at(A.fresh))))}${mark < 0 ? ' (an estimate)' : ''}, ` +
+      `fresh: luminance ${n(luminanceOf(unpackLightWord(at(A.fresh))))}${mark < 0 ? ' (an estimate)' : ''}, ` +
         `moving share ${n(a)} (it cuts the light's count, and the occlusion's where no clamp holds it, by ${n(fastAmount(Math.abs(a), inverse, most), 2)}); ` +
-        `the light kept ${n(luminance(unpackLightWord(at(A.kept))))}`,
+        `the light kept ${n(luminanceOf(unpackLightWord(at(A.kept))))}`,
     ),
   )
   const now = framesWord(at(A.shadingNow), longest)

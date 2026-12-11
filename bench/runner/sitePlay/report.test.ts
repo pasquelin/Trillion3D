@@ -10,30 +10,11 @@ import { join } from 'node:path'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { benchEnvironment } from './quality.ts'
 import { loadingOf } from './loading.ts'
+import { drawn, LEVELS } from './quality.fixture.ts'
 import { inPlayFolder, writeReport } from './report.ts'
 
 type Setup = Parameters<typeof writeReport>[1]
 type Result = Parameters<typeof writeReport>[2]
-
-const LEVELS = {
-  viewDistance: 'balanced',
-  edgeSmoothing: 'fine',
-  imageEffects: 'fine',
-  shadows: 'balanced',
-  textures: 'fine',
-  effects: 'balanced',
-  indirectLight: 'fine',
-  foliage: 'fine',
-} as const
-
-/** A quality under `auto` at `groups`, the engine's own resolution. */
-const drawn = (groups: NonNullable<DrawnQuality['groups']>): DrawnQuality => ({
-  preset: 'auto',
-  groups,
-  hardware: null,
-  resolution: { mode: 'native', scale: null, dynamic: false, standard: true },
-  render: { width: 1317, height: 886, scale: 0.5 },
-})
 
 /** The numbers of a pass whose interval's median is `p50`, every other figure fixed. */
 const numbers = (p50: number) => ({

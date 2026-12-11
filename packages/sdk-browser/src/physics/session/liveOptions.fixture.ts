@@ -19,13 +19,12 @@ import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
  *  back to its workers; `sentTo` the messages of a type worker `to` was sent. */
 export async function liveOptions(options: WorldPhysicsOptions = {}) {
   const sent: { to: number; message: ToPhysics }[] = []
-  const { workers, restore } = fakeWorkers((message) =>
+  const { workers, ready, restore } = fakeWorkers((message) =>
     sent.push({ to: workers.length - 1, message: message as ToPhysics }),
   )
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
   const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), options)
-  const ready = () => workers.at(-1)!.onmessage({ data: { type: 'ready' } })
   await loaded()
   ready()
   const sentTo = <T extends ToPhysics['type']>(to: number, type: T) =>

@@ -26,6 +26,16 @@ import { adoptLitImage, type LitImage } from '../../lighting/reflections/litImag
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
+/** A view of a 4 × 4 texture of `format` on `device`, drawn into and read. */
+const viewOn = (device: GPUDevice, format: GPUTextureFormat) =>
+  device
+    .createTexture({
+      size: [4, 4],
+      format,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    })
+    .createView()
+
 test('the frame uniform names the size of the image written where it is not the one read', () => {
   const out = new Float32Array(POST_VIEW.words)
   const frame = { projection: new Float64Array(16), perspective: true, custom: [1, 1] as const }
@@ -39,9 +49,7 @@ test('the frame uniform names the size of the image written where it is not the 
 test('a chain written at the display’s size reads the input first, then the image the one before wrote', async () => {
   const { device, passes, textures, writes } = fakeDevice()
   const materials = createPostMaterials(device)
-  const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
-  const view = (format: GPUTextureFormat) =>
-    device.createTexture({ size: [4, 4], format, usage }).createView()
+  const view = (format: GPUTextureFormat) => viewOn(device, format)
   const chain = new Blendables()
   const [first, second] = [material.postProcess(), material.postProcess()]
   chain.add(first)
@@ -102,10 +110,7 @@ test('a chain written at the display’s size reads the input first, then the im
 
 test('a materials’ image is copied back over the target it drew over, once its pipeline landed', async () => {
   const { device, passes } = fakeDevice()
-  const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
-  const made = () =>
-    device.createTexture({ size: [4, 4], format: 'rgba16float', usage }).createView()
-  const [source, target] = [made(), made()]
+  const [source, target] = [viewOn(device, 'rgba16float'), viewOn(device, 'rgba16float')]
   const copy = () =>
     copyBack(device, device.createCommandEncoder(), source, target, 'rgba16float', [3, 2])
   assert.equal(copy(), false)
@@ -138,9 +143,7 @@ test('the display image is written where a material replaces the tone mapper, th
  *  records. */
 function placedFrame(location: 'translucencyAfterDof' | 'ssrInput' | 'replacingTonemapper') {
   const made = fakeDevice()
-  const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
-  const view = (format: GPUTextureFormat) =>
-    made.device.createTexture({ size: [4, 4], format, usage }).createView()
+  const view = (format: GPUTextureFormat) => viewOn(made.device, format)
   const chain = new Blendables()
   chain.add(material.postProcess({ blendableLocation: location }))
   const layers = {

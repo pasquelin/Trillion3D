@@ -1,4 +1,5 @@
 import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
+import { attachmentDescriptor } from '../../gpu/core/attachmentTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { GaussianBlurValues } from '../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -9,7 +10,7 @@ import {
   computeUniformEntry,
   sequentialGroup,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   programSwapped,
@@ -58,7 +59,7 @@ const localPrograms = oncePerDevice((device: GPUDevice) => {
     gridLayout,
     lightLayout,
     grid: stageOver(device, [gridLayout], gridWgsl(gridFormat), 'grid', gridLabel),
-    light: preparedFullscreen(
+    light: preparedFullscreenCode(
       device,
       lightLabel,
       LOG_LIGHT_WGSL,
@@ -111,12 +112,8 @@ const gridTexture =
     )
 
 /** The texture of the log luminance, one channel, `width × height` texels. */
-const lightTexture = (width: number, height: number): GPUTextureDescriptor => ({
-  label: LOCAL_EXPOSURE_PASS,
-  size: { width, height },
-  format: 'r16float',
-  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-})
+const lightTexture = (width: number, height: number) =>
+  attachmentDescriptor(LOCAL_EXPOSURE_PASS, { width, height }, 'r16float')
 
 type LocalPrograms = ReturnType<typeof localPrograms>
 

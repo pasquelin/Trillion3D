@@ -12,8 +12,7 @@ import { families } from '../host/families.ts'
 import { quietWorld, type PageWorldOptions } from './drawingWorld.fixture.ts'
 import type { World } from './world.ts'
 import { createWorldModules } from './worldModules.ts'
-
-const turn = () => new Promise((wake) => setImmediate(wake))
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A world on a mock device, its physics' code a load that never ends (`load`, counted): no worker
  *  and no module are made, and a simulation switched on stays on its way. */
@@ -141,7 +140,7 @@ for (const [by, switchOn] of Object.entries(SWITCHED_ON))
     let asked = 0
     const load = () => (++asked === 1 ? Promise.reject(REFUSED) : new Promise(() => {}))
     const { world } = worldOf(t, { physics: true }, load)
-    await turn()
+    await turns(1)
     assert.equal(world.physics.error, REFUSED)
     assert.deepEqual(
       [world.physics.enabled, said(world)],
@@ -162,9 +161,9 @@ test('a clear that leaves the physics on starts again a simulation a fatal failu
   let asked = 0
   const load = () => (++asked <= 2 ? Promise.reject(REFUSED) : new Promise(() => {}))
   const { world } = worldOf(t, { physics: true }, load)
-  await turn()
+  await turns(1)
   world.modules.editor.set('physics', true)
-  await turn()
+  await turns(1)
   assert.deepEqual(
     [world.physics.enabled, said(world), asked],
     [false, { enabled: true, by: 'editor' }, 2],

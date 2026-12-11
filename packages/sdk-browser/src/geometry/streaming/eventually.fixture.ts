@@ -1,8 +1,9 @@
+import { turns } from '../../../../../tests/kit/turns.ts'
 /** Waits, turn after turn, till `done()` holds: the event itself — a request sent, a refusal said,
  *  a page landed —, however slow the machine, never a fixed count of turns. The test's timeout
  *  bounds it, whatever clock the test mocks. */
 export async function eventually(done: () => boolean) {
-  while (!done()) await new Promise(setImmediate)
+  while (!done()) await turns(1)
 }
 
 /** How long a wait for what must come holds before it fails: the work takes more turns of the event

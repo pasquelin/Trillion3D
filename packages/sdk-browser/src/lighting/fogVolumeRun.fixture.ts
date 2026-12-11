@@ -23,6 +23,7 @@ import { writeFogViewBlock } from './fog/viewBlock.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOTS } from './fog/viewSlots.ts'
 import { FOG_SPHERE_SLOTS } from './fog/localLayout.ts'
 import { writeFogVolumeFrame, type FogVolumeImage, type FogVolumePrevious } from './fog/frame.ts'
+import { quadsOf } from '../../../math/src/sequence/lists.fixture.ts'
 
 type FogVolumeCamera = FogVolumeImage['camera']
 
@@ -189,9 +190,7 @@ export function viewBlockOf(img: FogVolumeImage, built = true) {
   const words = built ? writeFogVolumeFrame(newFogVolumeFrame(), img) : undefined
   const look = { perspective: true, eyeHeight: img.camera.eye[1], fog: {} as ResolvedHeightFog }
   const out = writeFogViewBlock(new Float32Array(FOG_VIEW_FLOATS), words, img.settings, look)
-  return Array.from({ length: FOG_VIEW_SLOTS }, (_, k) =>
-    Array.from(out.subarray(4 * k, 4 * k + 4)),
-  )
+  return quadsOf(out)
 }
 
 /** A texture the programs load from and store to: a table by cell, `value` giving a cell its first

@@ -10,6 +10,7 @@ import { modelInstancing } from '../../../../sdk-core/src/world/object/instances
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { isModelInstances } from './models/modelInstances.ts'
 import { families } from '../host/families.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a compiled model is read by the manifest’s family, fetched by the first load of one', async () => {
   assert.equal(families.manifestLoad.arrived, false, 'nothing loaded, nothing fetched')
@@ -85,12 +86,12 @@ test('every load flies until its model is in the scene or its load failed, a ses
     const after = load('http://cache.test/after/manifest.json', {}).catch(() => {})
     gated.refuse('before')
     await before
-    await new Promise(setImmediate)
+    await turns(1)
     assert.equal(load.loading(), undefined, 'the first session waited for the load before it')
     assert.ok(load.flying(), 'the load asked after it still flies')
     gated.refuse('after')
     await after
-    await new Promise(setImmediate)
+    await turns(1)
     assert.equal(load.flying(), undefined, 'failed: none flies')
   } finally {
     globalThis.fetch = original

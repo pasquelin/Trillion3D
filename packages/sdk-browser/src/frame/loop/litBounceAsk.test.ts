@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -25,14 +26,14 @@ test('asking the bounce program starts its compile with no probe grid, and the p
   const before = started.filter((label) => label.startsWith('BOUNCE')).length
   lighting.askBounce(direct)
   // The program is built off the frame: its pipeline is asked a few tasks later.
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   assert.ok(
     started.filter((label) => label.startsWith('BOUNCE')).length > before,
     'the bounce variant compiles at once, with no grid',
   )
   const asked = started.length
   const pending = lighting.awaited({ ...direct, bounceGrid: {} as GPUBuffer })
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   assert.equal(started.length, asked, 'a grid asking the same program starts no second compile')
   h.finishCompilation()
   await pending
@@ -41,7 +42,7 @@ test('asking the bounce program starts its compile with no probe grid, and the p
 test('asking the bounce program warms the one with no toon data too, where the decision says toon', async () => {
   const { h, started, lighting } = await recordingLighting()
   lighting.askBounce({ lights: {} as GPUBuffer, toonUnified: true })
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   const bounce = started.filter((label) => label.startsWith('BOUNCE'))
   assert.ok(
     bounce.some((label) => !label.includes('TOON')),

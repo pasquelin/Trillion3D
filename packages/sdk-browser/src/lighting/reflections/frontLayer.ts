@@ -57,6 +57,7 @@ import { storageTextureLayout } from '../../gpu/core/computeBindings.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { createFrontTiles, frontTileBytes, type FrontTiles } from './frontTiles.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** The format of the front's traced radiance: the base's and the coat's words, then the bits of the front pass's depth at the pixel (`z`, written by
  *  the last pass, which the forward programs match a fragment's depth against: the front depth needs no texture of its own in their group), a word spare. */
@@ -148,8 +149,6 @@ interface FrontSurface {
   readonly baseView: GPUTextureView
 }
 
-/** The usage of a texture the front pass draws into and a program reads (read where made: the globals are the device's). */
-const attached = () => GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
 const frontTexture = (
   device: GPUDevice,
   format: GPUTextureFormat,
@@ -169,12 +168,12 @@ function createFrontHeld(
   const depth = frontTexture(
       device,
       DEPTH_FORMAT,
-      attached() | GPUTextureUsage.COPY_DST,
+      attachmentUsage() | GPUTextureUsage.COPY_DST,
       blends ? full : one,
     ),
-    flags = frontTexture(device, FRONT_OUTPUT.flags.format, attached(), blends ? full : one),
-    normals = frontTexture(device, FRONT_OUTPUT.normal.format, attached(), one),
-    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, attached(), one),
+    flags = frontTexture(device, FRONT_OUTPUT.flags.format, attachmentUsage(), blends ? full : one),
+    normals = frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), one),
+    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), one),
     traced = createFrontTraced(device, one)
   const views = {
     depth: depth.createView(),
@@ -199,7 +198,7 @@ function createFrontSurface(device: GPUDevice, width: number, height: number): F
     label: LABEL,
     size: [width, height, 2],
     format: SURFACE_FORMATS[0]!,
-    usage: attached() | GPUTextureUsage.COPY_DST,
+    usage: attachmentUsage() | GPUTextureUsage.COPY_DST,
   })
   const words = device.createTexture({
     label: LABEL,
@@ -244,7 +243,7 @@ function growFrontHeld(
     { views } = held
   if (outputs > 0) {
     const n = growFront(device, size, held.normals, () =>
-        frontTexture(device, FRONT_OUTPUT.normal.format, attached(), [width, height]),
+        frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), [width, height]),
       ),
       // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`modules/sampledLights/frontLightWgsl.ts`).
       tracedSize = { width, height: outputs > 2 ? height * 2 : height },
@@ -270,7 +269,7 @@ function growFrontHeld(
       device,
       size,
       held.lobes,
-      () => frontTexture(device, FRONT_OUTPUT.lobes.format, attached(), [width, height]),
+      () => frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), [width, height]),
       // The lobes target's own accounting (`PHYSICAL_LOBES_TARGET`), as the surface buffer's.
       PHYSICAL_LOBES_TARGET.bytes(width, height, true) -
         PHYSICAL_LOBES_TARGET.bytes(width, height, false),

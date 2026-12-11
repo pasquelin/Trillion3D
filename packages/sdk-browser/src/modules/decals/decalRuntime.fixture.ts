@@ -10,6 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
 import { encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** What a frame of the decals is drawn under besides its decals. */
 type Under = { diagnostic?: string; targets?: boolean; gate?: SlotGate }
@@ -20,7 +21,7 @@ export function decalRuntime(
   { diagnostic = 'beauty', targets = true, gate }: Under = {},
 ) {
   const made = fakeDevice()
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const usage = attachmentUsage()
   const colours = made.device.createTexture({ size: [4, 4, 4], format: 'rgba16float', usage })
   const depth = made.device.createTexture({ size: [4, 4], format: 'depth32float', usage })
   const lit = made.device.createTexture({ size: [4, 4], format: 'rgba16float', usage })

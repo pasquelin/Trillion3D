@@ -215,7 +215,7 @@ test('a step stands a running world still, then takes its steps at the next fram
 
 test('steps asked before the physics runs are taken once it does; running again drops them', async () => {
   const sent: { type: string; to?: number; steps?: number }[] = []
-  const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
+  const { ready, restore } = fakeWorkers((message) => sent.push(message as never))
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
@@ -223,7 +223,7 @@ test('steps asked before the physics runs are taken once it does; running again 
     physics.handle.step(2)
     physics.handle.enabled = true
     await loaded()
-    workers[0].onmessage({ data: { type: 'ready' } })
+    ready()
     const advances = () =>
       sent.splice(0).flatMap((m) => (m.type === 'advance' ? [`${m.to}/${m.steps}`] : []))
     physics.time(0)

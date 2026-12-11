@@ -8,8 +8,9 @@ const REACH = 2
 
 /** Whether, in `pixels`, a pixel within `REACH` of `(x, y)` has another colour: an edge. */
 export function nearEdge(pixels: number[], x: number, y: number, width: number, height: number) {
-  const i = (y * width + x) * 4
-  return anyWithin(x, y, width, height, REACH, (near) => {
+  const pixel = y * width + x,
+    i = pixel * 4
+  return anyWithin(pixel, width, height, REACH, (near) => {
     const j = near * 4
     return (
       pixels[i] !== pixels[j] || pixels[i + 1] !== pixels[j + 1] || pixels[i + 2] !== pixels[j + 2]

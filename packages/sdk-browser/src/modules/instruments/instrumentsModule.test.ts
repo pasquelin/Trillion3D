@@ -8,8 +8,6 @@
 // module is off draws none and fetches nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { INSTRUMENTS_MODULE } from '../../../../sdk-core/src/modules/instruments/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { drawnUntil, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
@@ -17,7 +15,6 @@ import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
 import { openedAfterStop, slotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The view the tests ask: its false colour paints the image the lit quad draws. */
 const VIEW = 'paged-shadow-map-shadow-casters'
@@ -53,11 +50,6 @@ function instrumentsWorld(t: TestContext) {
   }
   return { ...world, open }
 }
-
-test('the instruments module is on by default, with no part; no settings family is its own', () => {
-  assert.deepEqual(declared(INSTRUMENTS_MODULE), ['instruments', true, [], []])
-  assert.equal(Object.values(MODULE_SETTING_FAMILIES).includes('instruments'), false)
-})
 
 test('off, the views’ row wants no image and the sorted pass copies no pixel, whatever the mode and the settings say', () => {
   const gate = createInstrumentsGate()

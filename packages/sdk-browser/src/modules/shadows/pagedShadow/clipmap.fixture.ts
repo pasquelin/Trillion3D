@@ -13,11 +13,12 @@ import {
 } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { transformAffinePoint } from '../../../../../math/src/vector/vector.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 export const SUN = { id: 'sun', direction: [0.3, -0.9, 0.2] }
 /** A 90° perspective camera (x_clip = x_view); its kind is the camera's `perspective`. */
 export const PROJECTION = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.1, 0]
-export const VIEW = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+export const VIEW = Array.from(IDENTITY_MATRIX4)
 /** The tests' clipmap starts at level 6, whatever the default (`shadowClipmapFirstLevel`): the numbers of its mechanics
  *  — snaps, page shifts, depth ranges — are written for it. */
 const SHADOWS = { ...PAGED_SHADOW_DEFAULT_SHADOWS, shadowClipmapFirstLevel: 6 }

@@ -1,5 +1,6 @@
 // The waits a request is watched by (`activityWatch.ts`), in the test's hands.
 import { mock, type TestContext } from 'node:test'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The watch's wait, 30 s. */
 const WAIT_MS = 30_000
@@ -52,7 +53,7 @@ export function activityWaits(t: TestContext) {
       let ran: number
       do {
         ran = runOut(performance.now() + 1)
-        await new Promise((wake) => setImmediate(wake))
+        await turns(1)
       } while (ran)
     },
   }

@@ -29,6 +29,7 @@ import {
   type Display,
 } from './paceGridQueue.fixture.ts'
 import { owedDue, SIDE, type Load, type Sim, type Stage } from './paceGridStage.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** `load` played on `shown` through the loop, its pace the engine's own (the main view's scale
  *  control) or `pacer`'s. */
@@ -63,7 +64,7 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Sca
   }
   showAll(s.shots, shown.vsyncs)
   // The device's answers the run's submits left (`countInFlight`) land on its own runtime.
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   return { shots: s.shots, vsyncs: shown.vsyncs, failures: s.failures }
 }
 

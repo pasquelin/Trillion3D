@@ -7,9 +7,14 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
+import {
+  firstImageWaits,
+  landUntil,
+  swappedAfterFirstImage,
+} from '../../lighting/deferred/swapIn.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { startedComputeStages } from './computeStages.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -27,7 +32,7 @@ test("started stages wanted before the session's first image hold it until they 
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits for them yet')
   assert.equal(stages.swapped(gate), false, 'compiling: the pass waits')
   await firstImageWaits(device, gate.told, async () => {
-    for (let tries = 0; tries < 5 && !stages.ready; tries++) await land()
+    await landUntil(land, () => stages.ready)
     assert.equal(stages.swapped(gate), true, 'landed: the pass runs')
   })
 })
@@ -43,9 +48,9 @@ test("started stages compiling after the first image hold no frame: a page's rea
   const landed = async (read: Promise<undefined>) => {
     let settled = false
     void read.then(() => (settled = true))
-    await new Promise((tick) => setImmediate(tick))
+    await turns(1)
     assert.equal(settled, false, 'the read does not end before they land')
-    for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
+    await landUntil(land, () => told.length > 0)
     assert.equal(settled, true, 'the read ends once they landed')
     assert.equal(stages.swapped(gate), true, 'landed: the pass runs')
   }

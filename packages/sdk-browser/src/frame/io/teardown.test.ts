@@ -32,6 +32,7 @@ import { word } from '../render/skyFollow.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { clearGlass } from '../../../../../tests/kit/device/backdropScene.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -157,7 +158,7 @@ async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
     const made = ledger.snapshot().byLabel
     return kinds.filter((kind) => !(kind in made))
   }
-  for (let k = 0; k < 16 && unmade().length; k++) await drawFrames(rt, 1)
+  await stepUntil(() => !unmade().length, 16, drawFrames, rt, 1)
   const never = unmade()
   const refused = await disposeWebgpuPages(rt).then(
     () => undefined,
