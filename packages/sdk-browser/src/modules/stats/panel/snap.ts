@@ -20,7 +20,7 @@ import {
  * Refused when the picture could not be made (`CAPTURE_NO_PICTURE`), the image not put on the
  * canvas while the snap ran included, said as its record says it (`shownOf`), and when the load
  * never ended (`CAPTURE_LOADING`). Through the load it tells its wait (`run.loading`), and
- * `run.signal` stops it, refused with its reason.
+ * `run.signal` stops it, refused with its reason; `run.ended` is told once its image is taken.
  */
 export async function snap(
   world: StatsSource,

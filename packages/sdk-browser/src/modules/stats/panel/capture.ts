@@ -46,8 +46,9 @@ export interface CaptureRun {
   readonly ended?: () => void
 }
 
-/** How a snap is run: stopped early (`signal`), its wait for a load told (`loading`). */
-export type SnapRun = Pick<CaptureRun, 'signal' | 'loading'>
+/** How a snap is run: stopped early (`signal`), its wait for a load told (`loading`), and told once
+ *  its image is taken (`ended`), while its PNG and its zip are still being made. */
+export type SnapRun = Pick<CaptureRun, 'signal' | 'loading' | 'ended'>
 
 /** How long a capture that ends waits for the frame after its last image and for the images it
  *  kept still due on the canvas (`followImages`), ms: `NEXT_IMAGE_INTERVALS` of the world's images
