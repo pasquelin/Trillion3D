@@ -5,24 +5,23 @@
 // cadence's. The canvas and its bitmaps are stand-ins: Node draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.ts'
+import { drawnWorld, pictureStandIns, seriesDrawn, settle, shownIn } from './capture.fixture.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
 import { LOAD_WAIT_MS } from './captureWatch.ts'
 
 test('images withheld while a load blocks are no pictures: a series waits through them and takes the first images shown', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null)
-  await settle()
   // A view still loading draws its images and withholds them from the screen (`withheld`), then
   // shows them.
-  for (let k = 0; k < 8; k++) {
-    draw(k, k * 16, undefined, k < 4 ? 'withheld' : 'drawn')
-    await settle()
-  }
-  const { index, zip } = await running
+  const { index, zip } = await seriesDrawn(
+    t,
+    { everyMs: 10, forMs: 40 },
+    Array.from(
+      { length: 8 },
+      (_, k) => [k, k * 16, undefined, k < 4 ? 'withheld' : 'drawn'] as const,
+    ),
+  )
   assert.deepEqual(
     index.images.map((one) => [one.image, one.shown]),
     [
@@ -60,15 +59,14 @@ test('a load that never ends ends the capture by name past its own wait, told me
 })
 
 test('images withheld once the series has begun are kept as records with no picture, the index whole', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 80 }, () => null)
-  await settle()
-  for (let k = 0; k < 7; k++) {
-    draw(k, k * 16, undefined, k === 2 || k === 3 ? 'withheld' : 'drawn')
-    await settle()
-  }
-  const { index } = await running
+  const { index } = await seriesDrawn(
+    t,
+    { everyMs: 10, forMs: 80 },
+    Array.from(
+      { length: 7 },
+      (_, k) => [k, k * 16, undefined, k === 2 || k === 3 ? 'withheld' : 'drawn'] as const,
+    ),
+  )
   assert.deepEqual(
     index.images.map((one) => one.image),
     [0, 1, 2, 3, 4],
@@ -131,23 +129,14 @@ test('a snap tells the load it waits through, and stops when asked, refused with
 })
 
 test('an image withheld once a series has begun takes no step of its cadence: the first image shown after is taken at once', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  const running = series(world, { definition: 720, everyMs: 100, forMs: 130 }, () => null)
-  await settle()
-  const frames = [
-    [0, 0, 'drawn'],
-    [1, 50, 'drawn'],
-    [2, 100, 'withheld'],
-    [3, 108, 'withheld'],
-    [4, 116, 'drawn'],
-    [5, 140, 'drawn'],
-  ] as const
-  for (const [image, atMs, verdict] of frames) {
-    draw(image, atMs, undefined, verdict)
-    await settle()
-  }
-  const { index } = await running
+  const { index } = await seriesDrawn(t, { everyMs: 100, forMs: 130 }, [
+    [0, 0, undefined, 'drawn'],
+    [1, 50, undefined, 'drawn'],
+    [2, 100, undefined, 'withheld'],
+    [3, 108, undefined, 'withheld'],
+    [4, 116, undefined, 'drawn'],
+    [5, 140, undefined, 'drawn'],
+  ])
   assert.deepEqual(
     index.images.map((one) => [one.image, one.shown]),
     [

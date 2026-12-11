@@ -12,6 +12,18 @@ import { bindCapture, buildCapture } from './captureRow.ts'
 import { installDocument, type FakeElement } from './dom.fixture.ts'
 import { panelWords } from './panelWords.ts'
 
+/** A capture the test runs by hand: `held` given what ends and refuses it, then refused with
+ *  `run`'s signal's reason once stopped, as a capture is. */
+function byHand<T>(
+  run: CaptureRun,
+  held: (done: (value: T) => void, no: (error: unknown) => void) => void,
+) {
+  return new Promise<T>((done, no) => {
+    held(done, no)
+    run.signal?.addEventListener('abort', () => no(run.signal!.reason))
+  })
+}
+
 /** The capture's rows on a document, bound to a series the test runs by hand (`runs`: refused
  *  with its signal's reason once stopped, as a capture is) and a snap it refuses (`refuse`), what
  *  they say kept (`faults`, `cuts`). */
@@ -32,17 +44,13 @@ function boundRows(t: TestContext) {
     words,
     {
       snap: (_, run) =>
-        new Promise<void>((done, no) => {
+        byHand<void>(run, (done, no) => {
           refuse = no
           snapped.push(done)
           snaps.push(run)
-          run.signal?.addEventListener('abort', () => no(run.signal!.reason))
         }),
       series: (_: SeriesOptions, run) =>
-        new Promise<CaptureCut | null>((done, no) => {
-          runs.push({ run, done })
-          run.signal?.addEventListener('abort', () => no(run.signal!.reason))
-        }),
+        byHand<CaptureCut | null>(run, (done) => void runs.push({ run, done })),
     },
     {
       started: () => void (started += 1),
@@ -65,13 +73,20 @@ function boundRows(t: TestContext) {
   }
 }
 
+/** The capture's rows bound (`boundRows`), `row`'s button and its face at rest (`rest`), then that
+ *  button pressed. */
+function pressed(t: TestContext, row: 'snap' | 'series') {
+  const bound = boundRows(t)
+  const button = bound.rows[row] as unknown as FakeElement
+  const rest = button.textContent
+  bound.press(bound.rows[row])
+  return { ...bound, button, rest }
+}
+
 const turn = () => new Promise((done) => setTimeout(done, 0))
 
 test("a series' button counts, says its zip is made once its images ended, says a cut, and stops as the panel goes", async (t) => {
-  const { rows, runs, cuts, faults, stop, press, started } = boundRows(t)
-  const button = rows.series as unknown as FakeElement
-  const rest = button.textContent
-  press(rows.series)
+  const { rows, runs, cuts, faults, stop, press, started, button, rest } = pressed(t, 'series')
   assert.equal(started(), 1, 'what was said of the last capture no longer stands')
   assert.equal(button.textContent, '⏹︎ 0 · 00:00.000', 'its stop face at once')
   runs[0].run.progress!(3, 1500)
@@ -115,10 +130,7 @@ test('a series the viewer stops before its first image is no fault; nothing is s
 })
 
 test('a snap’s button tells the load its snap waits through, and pressed again stops it, no fault said', async (t) => {
-  const { rows, snaps, faults, press, started } = boundRows(t)
-  const button = rows.snap as unknown as FakeElement
-  const rest = button.textContent
-  press(rows.snap)
+  const { rows, snaps, faults, press, started, button, rest } = pressed(t, 'snap')
   snaps[0].loading!(2000)
   assert.equal(button.textContent, '⏳︎ load · 00:02.000', 'the load told')
   assert.equal(button.getAttribute('aria-label'), 'Snap: ⏳︎ load · 00:02.000', 'named as it says')
@@ -132,9 +144,7 @@ test('a snap’s button tells the load its snap waits through, and pressed again
 })
 
 test('a snap’s button says its snap runs at once, and a press before a load stops nothing', async (t) => {
-  const { rows, snaps, press, started } = boundRows(t)
-  const button = rows.snap as unknown as FakeElement
-  press(rows.snap)
+  const { rows, snaps, press, started, button } = pressed(t, 'snap')
   assert.equal(button.textContent, '⏳︎ snap', 'its running face at once')
   assert.equal(button.getAttribute('aria-label'), 'Snap: ⏳︎ snap')
   press(rows.snap)
@@ -143,10 +153,7 @@ test('a snap’s button says its snap runs at once, and a press before a load st
 })
 
 test('a snap’s button says its zip is made once its image is taken, a press doing nothing, then rests', async (t) => {
-  const { rows, snaps, snapped, faults, press } = boundRows(t)
-  const button = rows.snap as unknown as FakeElement
-  const rest = button.textContent
-  press(rows.snap)
+  const { rows, snaps, snapped, faults, press, button, rest } = pressed(t, 'snap')
   snaps[0].loading!(1000)
   snaps[0].ended!()
   assert.equal(button.textContent, '⏳︎ zip', 'no longer the load')
@@ -161,9 +168,7 @@ test('a snap’s button says its zip is made once its image is taken, a press do
 })
 
 test('a load’s face says how long a capture waits at most, and a snap after one that loaded keeps a double click', async (t) => {
-  const { rows, snaps, snapped, press } = boundRows(t)
-  const button = rows.snap as unknown as FakeElement
-  press(rows.snap)
+  const { rows, snaps, snapped, press, button } = pressed(t, 'snap')
   snaps[0].loading!(1000)
   assert.match(button.getAttribute('title') ?? '', /60 s at most/, 'the limit in its hint')
   snaps[0].ended!()
