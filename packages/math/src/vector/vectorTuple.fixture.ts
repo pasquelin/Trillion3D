@@ -1,5 +1,6 @@
-// Tuple arithmetic the tests and the GPU proofs build their expectations with (`vectorTuple.ts`
-// holds the engine's own).
+// Tuple arithmetic and dot products the tests and the GPU proofs build their expectations with
+// (`vectorTuple.ts`, and `vector.ts`'s `dotVector3`/`dotScalar3`, hold the engine's own): each sums
+// its terms in a fixed order, hence the same bits at every caller.
 import { addVector3, dotVector3 } from './vector.ts'
 import type { Vec3 } from './vectorTuple.ts'
 
