@@ -13,7 +13,11 @@ import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
-import { preparedComputeStage, type ComputeStage } from '../../gpu/core/computeStages.ts'
+import {
+  dispatchOn,
+  preparedComputeStage,
+  type ComputeStage,
+} from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
@@ -81,18 +85,6 @@ function exportEntries(
   ]
 }
 
-const dispatchExport = (
-  compute: GPUComputePassEncoder,
-  stage: ComputeStage,
-  width: number,
-  height: number,
-) => {
-  const pipeline = stage.get()
-  if (!pipeline) return
-  compute.setPipeline(pipeline)
-  compute.dispatchWorkgroups(ceilDiv(width, EXPORT_SIDE), ceilDiv(height, EXPORT_SIDE))
-}
-
 /** The shading masks, written with the identifiers at the image's allocated size. */
 const createShadingMasks = (device: GPUDevice, width: number, height: number) =>
   storageTexture(device, 'Trillion3D shading masks', [width, height], 'r32uint')
@@ -147,9 +139,13 @@ export function createRasterExport(
     stage: ComputeStage,
     input: GpuRasterInput,
   ) => {
-    const compute = steps.pass(descriptor)
-    compute.setBindGroup(0, grouped(input))
-    dispatchExport(compute, stage, width, height)
+    dispatchOn(
+      steps.pass(descriptor),
+      stage,
+      grouped(input),
+      ceilDiv(width, EXPORT_SIDE),
+      ceilDiv(height, EXPORT_SIDE),
+    )
   }
   return {
     /** The shading masks of the closed image (`packShadingMask`), the bins' kernels' input. */
