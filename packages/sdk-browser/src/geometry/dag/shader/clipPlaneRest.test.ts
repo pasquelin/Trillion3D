@@ -7,11 +7,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dagSelectionShader } from './shader.ts'
-import { CLIP_PLANE_REST_METRES, DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
+import { DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
 import { CLIP_PLANE_RASTER, CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
+
+/** How near the plane a box rests on it, m (`CLIP_PLANE_REST_METRES`, `clipPlaneWgsl.ts`): a millimetre. */
+const CLIP_PLANE_REST_METRES = 1e-3
 
 /** The plane `y = -1` facing up, as the cut holds it: `dot(xyz, p) + w` at least 0 is kept. */
 const MIRROR = [0, 1, 0, 1]
