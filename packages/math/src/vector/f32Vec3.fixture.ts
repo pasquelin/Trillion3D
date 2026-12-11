@@ -3,12 +3,17 @@
 
 type Vec3 = ArrayLike<number>
 
+/** The cross product of `a` and `b`, written into `out` (each component already f32: a
+ *  `Float32Array` keeps it exactly). */
+export function crossInto<T extends { [k: number]: number }>(out: T, a: Vec3, b: Vec3): T {
+  out[0] = Math.fround(Math.fround(a[1] * b[2]) - Math.fround(a[2] * b[1]))
+  out[1] = Math.fround(Math.fround(a[2] * b[0]) - Math.fround(a[0] * b[2]))
+  out[2] = Math.fround(Math.fround(a[0] * b[1]) - Math.fround(a[1] * b[0]))
+  return out
+}
+
 /** The cross product of `a` and `b`. */
-export const cross = (a: Vec3, b: Vec3): [number, number, number] => [
-  Math.fround(Math.fround(a[1] * b[2]) - Math.fround(a[2] * b[1])),
-  Math.fround(Math.fround(a[2] * b[0]) - Math.fround(a[0] * b[2])),
-  Math.fround(Math.fround(a[0] * b[1]) - Math.fround(a[1] * b[0])),
-]
+export const cross = (a: Vec3, b: Vec3) => crossInto<[number, number, number]>([0, 0, 0], a, b)
 
 /** The dot product of `a` and `b`. */
 export const dot = (a: Vec3, b: Vec3): number =>

@@ -14,7 +14,7 @@ import {
   DISTANCE_FIELD_KERNEL_PULLBACK,
 } from './distanceFieldKernel.ts'
 import type { Scene } from './distanceFieldScene.ts'
-import { cross, dot } from '../../../math/src/vector/f32Vec3.fixture.ts'
+import { crossInto, dot } from '../../../math/src/vector/f32Vec3.fixture.ts'
 
 const f = Math.fround
 const PULLBACK = f(DISTANCE_FIELD_KERNEL_PULLBACK)
@@ -31,10 +31,13 @@ const HEIGHT_ROUNDING = f(1e-6)
 /** The walk's stack: past the kernel's (`STACK`, 73 for four children and 24 levels). */
 const STACK = 128
 
+/** `insideEdge`'s cross product, reused: no array made per edge tested. */
+const across = new Float32Array(3)
+
 /** How far inside the edge `edge` the corner-relative point `start` lies, in the plane of `normal` (`inside_edge`). */
 function insideEdge(edge: Float32Array, start: Float32Array, normal: Float32Array) {
   const length = Math.max(f(Math.sqrt(dot(edge, edge))), LEAST_LENGTH)
-  return f(dot(cross(edge, start), normal) / length)
+  return f(dot(crossInto(across, edge, start), normal) / length)
 }
 
 /** What a ray meets (`Meeting`, `Hit`): whether a meeting is kept, its `t` (-1 for none), a back face, whether it is in doubt, and how
