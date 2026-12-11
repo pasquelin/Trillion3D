@@ -124,13 +124,16 @@ export function startedComputeProgram(
   return { layout, pipeline: startedComputeStage(device, [layout], code, entry, label, failed) }
 }
 
+/** A compute stage as a dispatch reads it: its pipeline, none while it is not compiled. */
+export type ComputeStage = { get(): GPUComputePipeline | undefined }
+
 /** Runs `stage` on `group`, over `x` × `y` × `z` workgroups, in the compute pass `pass`: the
  *  dispatches of one job — a transform's three passes, a kernel's preparation — share one pass, each
  *  seeing what the one before wrote; nothing while the stage is not compiled. A group of dynamic
  *  offsets binds at `offset`. */
 export function dispatchOn(
   pass: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
+  stage: ComputeStage,
   group: GPUBindGroup,
   x: number,
   y = 1,

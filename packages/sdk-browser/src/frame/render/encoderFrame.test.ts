@@ -185,14 +185,12 @@ test('a throw at encode leaves the frame’s own encoder open for its owner, not
 
 test('abandoning the frame encoder settles the selection and cancels the timer whatever a release threw, the first error winning', () => {
   const device = makerDevice('takes')
-  const rt = submitting(device)
-  const settled: boolean[] = []
+  const { rt, settled } = selecting(device)
   const timer = cancellingTimer(rt, { createEncoder: () => device.createCommandEncoder() })
   const frame = openFrameEncoder(rt, device)
   onSettled(frame, () => {
     throw new Error('first release')
   })
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   assert.throws(() => abandonFrameEncoder(rt), /first release/)
   assert.deepEqual(settled, [false])
   assert.equal(timer.cancelled, 1)
