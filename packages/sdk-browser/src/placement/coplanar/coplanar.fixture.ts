@@ -110,11 +110,12 @@ export function tiledGround(tiles: number, spacing = 2) {
       layers.move(mover)
       return layers.flush(none)
     },
-    /** One tile lifted half a metre, into a plane of its own, or set back, and the layers found again. */
+    /** One tile lifted half a metre, into a plane of its own, or set back, and the layers found again:
+     *  what the flush did. */
     lift() {
       at[3 * mover + 1] = at[3 * mover + 1] ? 0 : 0.5
       layers.move(mover)
-      layers.flush(none)
+      return layers.flush(none)
     },
     /** One tile placed again (seated anew: the latest placed), and the layers found again: what the
      *  flush did. */
@@ -123,11 +124,11 @@ export function tiledGround(tiles: number, spacing = 2) {
       return layers.flush(none)
     },
     /** The first tile, under the sheet, slid by a centimetre, back and forth, and the layers found
-     *  again. */
+     *  again: what the flush did. */
     cover() {
       at[3] = at[3] ? 0 : 0.01
       layers.move(1)
-      layers.flush(none)
+      return layers.flush(none)
     },
     /** The ground's `renderOrder` set to `order`, and one flush: what it did. */
     orderGround(order: number) {
