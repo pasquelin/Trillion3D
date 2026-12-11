@@ -10,8 +10,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { createGuideSet, type Guides } from '../../modules/guides/engine.ts'
 import type { EngineHit, GuideIntersection, Intersection } from '../../api/query/types.ts'
-import type { Engine } from '../engine/types.ts'
-import { createWorldRaycast, type RaycastOptions } from './raycast.ts'
+import type { RaycastOptions } from './raycast.ts'
 import { recordedRaycast } from './raycast.fixture.ts'
 import type { ViewRect, WorldView } from './views.ts'
 
@@ -86,28 +85,13 @@ test('options read as RaycastOptions that ask guides say a guide may answer; alo
   assert.equal(alongRay?.distance, 2, 'a ray passes the guides by: the mesh')
 })
 
-/** A world's raycast over `canvas`, its camera at the origin, its guides `guides`, its engine
- *  meeting nothing. */
-const castOver = (canvas: object, guides: Guides) =>
-  createWorldRaycast(
-    () => new Camera('perspective', { fov: 50 }),
-    canvas as HTMLCanvasElement,
-    () => null,
-    () => ({ castRay: async () => null }) as unknown as Engine,
-    () => [],
-    async () => true,
-    () => undefined,
-    () => undefined,
-    guides,
-  )
-
 test('a line is met within the tolerance in CSS pixels, whatever the pixel ratio and the size', async () => {
   const guides = createGuideSet()
   const line = bone(guides, true)
   // A 400 × 300 canvas at one and two device pixels a CSS pixel: the bone at y = 150, 32 px a unit.
   for (const ratio of [1, 2]) {
     const canvas = { clientWidth: 400, clientHeight: 300, width: 400 * ratio, height: 300 * ratio }
-    const raycast = castOver(canvas, guides)
+    const { raycast } = recordedRaycast({ canvas, guides })
     const at = (y: number) => raycast({ x: 220, y }, { guides: true, linePixels: 5 })
     assert.equal(guideOf(await at(156)), line, `${ratio}: five pixels past its edge`)
     assert.equal(guideOf(await at(156.5)), undefined, `${ratio}: past them`)
@@ -123,7 +107,7 @@ test('a canvas point is read in the view asked, through its camera over its rect
   side.position.set(5, 0, 0)
   const viewport: ViewRect = { x: 200, y: 0, width: 200, height: 400 }
   const view = { camera: side, canvas, viewport } as unknown as WorldView
-  const raycast = castOver(canvas, guides)
+  const { raycast } = recordedRaycast({ canvas, guides })
   assert.equal(guideOf(await raycast({ x: 300, y: 200 }, { guides: true })), undefined, 'main view')
   assert.equal(
     guideOf(await raycast({ x: 300, y: 200 }, { guides: true, view })),

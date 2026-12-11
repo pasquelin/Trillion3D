@@ -19,18 +19,18 @@ import {
 import { HALF_PI } from '../../../../math/src/constants.ts'
 
 const stuff = () => new Material('meshStandard')
-/** A wheel of radius 0.3 and width 0.2 added to `body` at `[x, z]`, 0.3 below its centre. */
-function wheelOn(body: Mesh, [x, z]: readonly number[]) {
-  const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), stuff())
-  wheel.position.set(x, -0.3, z)
+/** A wheel of `radius` and `width` added to `body` at `at` from its centre, its axle across it. */
+export function wheelOn(body: Mesh, at: readonly number[], radius: number, width: number) {
+  const wheel = new Mesh(cylinder(radius, radius, width), stuff())
+  wheel.position.set(at[0], at[1], at[2])
   wheel.rotation.z = HALF_PI
   body.add(wheel)
   return wheel
 }
-/** `body` — a box 2 wide, 0.5 high and 4 long unless given — with a wheel (`wheelOn`) at each
- *  `[x, z]`. */
+/** `body` — a box 2 wide, 0.5 high and 4 long unless given — with a wheel (`wheelOn`) of radius
+ *  0.3 and width 0.2 at each `[x, z]`, 0.3 below its centre. */
 export function rig(at: readonly (readonly number[])[], body = new Mesh(box(2, 0.5, 4), stuff())) {
-  return { body, wheels: at.map((place) => wheelOn(body, place)) }
+  return { body, wheels: at.map(([x, z]) => wheelOn(body, [x, -0.3, z], 0.3, 0.2)) }
 }
 /** `rig` at `at` whose wheels stand as bare hubs: a group at each wheel's place, no geometry to
  *  size it. */
