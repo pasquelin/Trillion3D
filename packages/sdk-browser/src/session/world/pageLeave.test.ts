@@ -5,7 +5,7 @@
 // flight (a lease) keeps a hidden world's session till it ends, at most its bound: a page hidden for
 // good gives its GPU back all the same.
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import {
   HIDDEN_LEASE_MS,
   HIDDEN_RELEASE_MS,
@@ -57,16 +57,25 @@ function watched(
   return { page, said, stop }
 }
 
-test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
+/** `watched`, on mocked timers: `tick` moves them on. */
+function timed(
+  t: TestContext,
+  loading?: ReturnType<typeof drivenLoading>,
+  leases?: ReturnType<typeof sessionLeases>,
+) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const { page, said, stop } = watched(t)
+  return { ...watched(t, loading, leases), tick: (ms: number) => t.mock.timers.tick(ms) }
+}
+
+test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
+  const { page, said, stop, tick } = timed(t)
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS / 2)
+  tick(HIDDEN_RELEASE_MS / 2)
   page.show('visible')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS)
+  tick(HIDDEN_RELEASE_MS)
   assert.deepEqual(said, [], 'a glance at another tab keeps the session')
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS)
+  tick(HIDDEN_RELEASE_MS)
   assert.deepEqual(said, ['release'])
   stop()
 })
@@ -83,60 +92,57 @@ test('unloaded, the world is disposed; kept for a back navigation, released; sto
 })
 
 test('hidden the whole delay while its first image is awaited, the world keeps its session', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
   const loading = drivenLoading(true)
-  const { page, said, stop } = watched(t, loading)
+  const { page, said, stop, tick } = timed(t, loading)
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS * 3)
+  tick(HIDDEN_RELEASE_MS * 3)
   assert.deepEqual(said, [], 'the opening a person waits for is not thrown away')
   page.show('visible')
   assert.equal(loading.heard, 0, 'shown, its loading is no longer heard')
   loading.set(false)
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS)
+  tick(HIDDEN_RELEASE_MS)
   assert.deepEqual(said, ['release'], 'its image shown, hidden the whole delay, it is released')
   stop()
 })
 
 test('an image shown while the page is hidden is released the whole delay after it', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
   const loading = drivenLoading(true)
-  const { page, said, stop } = watched(t, loading)
+  const { page, said, stop, tick } = timed(t, loading)
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS + 1)
+  tick(HIDDEN_RELEASE_MS + 1)
   loading.set(false)
   assert.equal(loading.heard, 0, 'nobody waits: its loading is no longer heard')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS - 1)
+  tick(HIDDEN_RELEASE_MS - 1)
   assert.deepEqual(said, [], 'the delay starts again once nobody waits')
   loading.set(true) // a session opening again, waited on anew
-  t.mock.timers.tick(1)
+  tick(1)
   assert.deepEqual(said, [], 'a wait read as the delay ends keeps it again')
   loading.set(false)
-  t.mock.timers.tick(HIDDEN_RELEASE_MS)
+  tick(HIDDEN_RELEASE_MS)
   assert.deepEqual(said, ['release'])
   stop()
   assert.equal(loading.heard, 0)
 })
 
 test('an operation in flight keeps a hidden world its session till it ends, then the whole delay', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
   const leases = sessionLeases()
-  const { page, said, stop } = watched(t, drivenLoading(false), leases)
+  const { page, said, stop, tick } = timed(t, drivenLoading(false), leases)
   const end = leases.take()
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS * 3)
+  tick(HIDDEN_RELEASE_MS * 3)
   assert.deepEqual(said, [], 'a path running while the page is hidden keeps its session')
   end()
   end() // a lease ends once
   assert.equal(leases.held, false)
-  t.mock.timers.tick(HIDDEN_RELEASE_MS - 1)
+  tick(HIDDEN_RELEASE_MS - 1)
   assert.deepEqual(said, [], 'the delay starts again once no lease holds it')
-  t.mock.timers.tick(1)
+  tick(1)
   assert.deepEqual(said, ['release'])
   page.show('visible')
   const again = leases.take()
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_RELEASE_MS)
+  tick(HIDDEN_RELEASE_MS)
   page.show('visible')
   again()
   assert.deepEqual(said, ['release'], 'shown before its bound, the session is kept')
@@ -144,38 +150,36 @@ test('an operation in flight keeps a hidden world its session till it ends, then
 })
 
 test('a page hidden for good gives its session back past the lease bound, a lease held or not', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
   const leases = sessionLeases()
-  const { page, said, stop } = watched(t, drivenLoading(false), leases)
+  const { page, said, stop, tick } = timed(t, drivenLoading(false), leases)
   leases.take() // an operation that never ends
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_LEASE_MS - 1)
+  tick(HIDDEN_LEASE_MS - 1)
   assert.deepEqual(said, [], 'kept up to its bound')
-  t.mock.timers.tick(1)
+  tick(1)
   assert.deepEqual(said, ['release'], 'released at the bound')
-  t.mock.timers.tick(HIDDEN_LEASE_MS * 2)
+  tick(HIDDEN_LEASE_MS * 2)
   assert.deepEqual(said, ['release'], 'once')
   // Shown and hidden again, the bound counts from the new hiding.
   page.show('visible')
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_LEASE_MS - 1)
+  tick(HIDDEN_LEASE_MS - 1)
   assert.deepEqual(said, ['release'])
-  t.mock.timers.tick(1)
+  tick(1)
   assert.deepEqual(said, ['release', 'release'])
   stop()
 })
 
 test('a person waiting on the world keeps it past the lease bound, as ever', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
   const loading = drivenLoading(true)
   const leases = sessionLeases()
-  const { page, said, stop } = watched(t, loading, leases)
+  const { page, said, stop, tick } = timed(t, loading, leases)
   leases.take()
   page.show('hidden')
-  t.mock.timers.tick(HIDDEN_LEASE_MS * 2)
+  tick(HIDDEN_LEASE_MS * 2)
   assert.deepEqual(said, [], 'its opening is not thrown away')
   loading.set(false)
-  t.mock.timers.tick(HIDDEN_RELEASE_MS)
+  tick(HIDDEN_RELEASE_MS)
   assert.deepEqual(said, ['release'], 'the lease past its bound no longer keeps it')
   stop()
 })
