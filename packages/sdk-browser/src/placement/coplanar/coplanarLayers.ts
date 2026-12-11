@@ -44,13 +44,15 @@ export const DEEPEST_PLACED_LAYER = MAX_DEPTH_LAYER - LINE_DEPTH_LAYER
 /** What a flush did: the deepest layer a placement holds now, how many wanted one deeper than
  *  `DEEPEST_PLACED_LAYER`, how many faces it walked (`neighbours`) and how many placements it laid
  *  out in order (`findLayer`) — none of either for placements whose faces are alone in their
- *  planes —, and how many cells and tiers it probed and entries it met (`Detector.visits`). */
+ *  planes —, how many cells and tiers it probed and entries it met (`Detector.visits`), and the
+ *  rest of its work, step by step (`RankWords.steps`): what the visits leave out. */
 export type CoplanarFlush = {
   deepest: number
   clamped: number
   walked: number
   laid: number
   visited: number
+  steps: number
 }
 
 /** Told of each placement whose layer changed. */
@@ -234,6 +236,7 @@ export function unplace(s: Detector, r: number) {
     s.levelCount[level]--
     s.visits += 2
     faces.release(e)
+    ranks.steps++
   }
   ranks.head[r] = -1
 }
@@ -296,6 +299,7 @@ function place(s: Detector, r: number) {
     for (let sign = 1; sign >= -1; sign -= 2)
       if (shown === 0 || shown === sign) {
         link(s, r, s.faces.place(table, k, world, sign))
+        s.ranks.steps++
         placed++
       }
   return placed
@@ -306,6 +310,7 @@ const setLayer = (s: Detector, r: number, layer: number, changed: Changed) => {
   if (ranks.layer[r]) holding[ranks.layer[r]]--
   if (layer) holding[layer]++
   ranks.layer[r] = layer
+  ranks.steps++
   changed(r)
 }
 
@@ -384,7 +389,11 @@ function holdOver(s: Detector, r: number, changed: Changed) {
   if (over) {
     s.overRanks = grownWords(s.overRanks, s.overCount + 1)
     s.overRanks[s.overCount++] = r
-  } else s.overRanks[s.overRanks.indexOf(r)] = s.overRanks[--s.overCount]
+  } else {
+    s.ranks.steps += s.overCount
+    s.overRanks[s.overRanks.indexOf(r)] = s.overRanks[--s.overCount]
+  }
+  s.ranks.steps++
   changed(r)
 }
 
@@ -449,14 +458,16 @@ const lookMore = (s: Detector, spent: number) => spent < FLUSH_COST || s.faceCos
  *  the placements drawn over the faces reach over it too. */
 function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
   const out = s.done
-  out.deepest = out.clamped = out.walked = out.laid = out.visited = 0
+  out.deepest = out.clamped = out.walked = out.laid = out.visited = out.steps = 0
   s.faceCost = 0
   if (!s.dirtyCount) return out
   const { ranks, dirty } = s
   const now = s.queue.flush,
-    start = s.visits
+    start = s.visits,
+    stepsBefore = ranks.steps
   let spent = 0,
     kept = 0
+  ranks.steps += s.dirtyCount
   for (let i = 0; i < s.dirtyCount; i++) {
     const r = dirty[i]
     if (lookMore(s, spent) && ranks.mark[MARK_WORDS * r + 4] !== now)
@@ -473,15 +484,19 @@ function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
   for (let r = s.queue.pop(s.ranks); r >= 0; r = s.queue.pop(s.ranks)) findLayer(s, r, changed, out)
   s.queue.close()
   out.visited = s.visits - start
-  for (let layer = DEEPEST_PLACED_LAYER; layer > 0 && !out.deepest; layer--)
+  for (let layer = DEEPEST_PLACED_LAYER; layer > 0 && !out.deepest; layer--) {
+    ranks.steps++
     if (s.holding[layer] > 0) out.deepest = layer
+  }
   // The placements drawn over the faces take the deepest layer a face is drawn on, placed or compiled, their own step left
   // free above it: each told when it moves.
   const over = clamp(out.deepest, compiled, DEEPEST_PLACED_LAYER)
   if (over !== s.overLayer) {
     s.overLayer = over
     for (let i = 0; i < s.overCount; i++) changed(s.overRanks[i])
+    ranks.steps += s.overCount
   }
+  out.steps = ranks.steps - stepsBefore
   return out
 }
 
@@ -571,6 +586,7 @@ function detectorOf(source: CoplanarSource): Detector {
       mark: new Uint32Array(0),
       look: 0,
       walk: 0,
+      steps: 0,
     },
     entry: {
       owner: new Int32Array(0),
@@ -598,7 +614,7 @@ function detectorOf(source: CoplanarSource): Detector {
     overLayer: 0,
     visits: 0,
     faceCost: 0,
-    done: { deepest: 0, clamped: 0, walked: 0, laid: 0, visited: 0 },
+    done: { deepest: 0, clamped: 0, walked: 0, laid: 0, visited: 0, steps: 0 },
   }
 }
 
