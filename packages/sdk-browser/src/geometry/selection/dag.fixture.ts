@@ -135,6 +135,14 @@ export function dagFixture() {
   }
 }
 
+/** The test DAG (`dagFixture`) worn as a sprite that keeps its size on screen or not
+ *  (`sizeAttenuation`), its material's sprite facts written in place. */
+export function spriteDag(sizeAttenuation: boolean) {
+  const fixture = dagFixture()
+  Object.assign(fixture.mesh.material, { sprite: { rotation: 0, sizeAttenuation } })
+  return fixture
+}
+
 /** The pages the collector reads of `fixture`'s scene under `options`: its roots, its pages. */
 export const collectFixture = (
   fixture: Pick<ReturnType<typeof dagFixture>, 'source' | 'associations' | 'metadata' | 'indices'>,
