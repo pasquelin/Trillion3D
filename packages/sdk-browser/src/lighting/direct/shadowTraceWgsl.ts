@@ -10,6 +10,7 @@ import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { pagedShadowReceiverTraceWgsl } from '../shadows/pagedShadow/trace/receiverTraceWgsl.ts'
 import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
+import { frontShadowWgsl } from './frontShadowWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_VIEW_STRUCT } from '../shadows/pagedShadow/projection/projectionView.ts'
 import { pagedShadowTraceLightWgsl } from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import { pagedShadowSampleLightWgsl } from '../shadows/pagedShadow/sampleLightWgsl.ts'
@@ -34,6 +35,10 @@ export const pagedShadowTraceViewWgsl = (binding: number, kinds: number, group =
 ${PAGED_SHADOW_PROJECTION_VIEW_STRUCT}
 @group(${group}) @binding(${binding}) var<uniform> pagedShadowView:PagedShadowProjectionView;`,
   )
+
+/** What the trace's doc says of a fragment that reads its sun's share in the nearest translucent layer's band first. */
+const FRONT_SHARE_DOC =
+  "a sun's in the band of the nearest translucent layer where the\n *  fragment is that layer's (pagedShadowFrontShare), else "
 
 /**
  * A blended surface's trace (`pagedShadowTraceFactor`): the receiver's trace of the
@@ -82,14 +87,22 @@ export const pagedShadowFragmentTraceWgsl = (
         edge: edges !== undefined,
       }),
       PAGED_SHADOW_MAP_FILTER_WGSL,
+      ...(t.front === undefined ? [] : [frontShadowWgsl(t.front)]),
     ],
     `
 var<private> pagedShadowTracePixel:vec2u=vec2u(0u);
-/** The fragment the lights that follow are traced at (pixel, its framebuffer position). */
-fn pagedShadowTraceAt(pixel:vec2f){pagedShadowTracePixel=vec2u(pixel);}
-/** Light channel's share at P, of normal N: the share of its rays that missed, dithered
+var<private> pagedShadowTraceDepth:f32=0.0;
+/** The fragment the lights that follow are traced at (pixel, its framebuffer position; z, its depth). */
+fn pagedShadowTraceAt(pixel:vec2f,z:f32){pagedShadowTracePixel=vec2u(pixel);pagedShadowTraceDepth=z;}
+/** Light channel's share at P, of normal N: ${t.front === undefined ? '' : FRONT_SHARE_DOC}the share of its rays that missed, dithered
  *  (pagedShadowFilterShadow), or its filtered read where it takes no ray, as it is. */
-fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
+fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{${
+      t.front === undefined
+        ? ''
+        : `
+ let front=pagedShadowFrontShare(channel);
+ if(front>=0.0){return front;}`
+    }
  var r:PagedShadowPixel;
  r.pos=pagedShadowTracePixel;
  r.inRect=true;
@@ -110,7 +123,7 @@ fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
 export const PAGED_SHADOW_NO_PIXEL_WGSL = wgslFn(
   'pagedShadowTraceAt',
   [],
-  'fn pagedShadowTraceAt(pixel:vec2f){}',
+  'fn pagedShadowTraceAt(pixel:vec2f,z:f32){}',
 )
 
 /**

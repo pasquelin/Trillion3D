@@ -1,6 +1,6 @@
 /**
  * THE NEAREST TRANSLUCENT LAYER'S LIGHT, WHERE ITS FRAGMENTS READ IT: one thread a pixel of the view copies the light the sampled lighting left for the layer
- * (the composite of its image, `spatialWgsl.ts`) into the second half of the front's traced radiance (twice the view tall while the layer is lit by the sampled lighting,
+ * (the composite of its image, `spatialWgsl.ts`) into its band of the front's traced radiance, the second, a view tall (`growFrontBands`,
  * `lighting/reflections/frontLayer.ts`): the colour's red and green as two half floats in the first word, its blue and a one as two in the second, which is zero where
  * the layer holds no lit surface (its flags are zero) — the mark a fragment tests (`blend/fragmentWgsl.ts`). The blend stage has no binding to spare for a texture of its own.
  */
