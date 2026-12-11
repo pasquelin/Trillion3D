@@ -1,44 +1,64 @@
 // Content given to a lit world and taken away again, round after round — lights of each kind, a
 // sprite, a fog sphere, a cube capture, another box of a shape and material the world
-// draws already —, leaves its device no larger after the last round than after the
-// warm ones (`contentChurnPage.ts`): what each joins is let go once it leaves. The heap is logged.
+// draws already — (`contentChurnPage.ts`): the roots each round lets go keep their ranks until a
+// compaction of the session's ranks lets them go (`compactionDue`), so its device's bytes climb
+// between two compactions and fall back after each. The rounds pass two compactions at least, and
+// after each compaction the device holds no more than after the first: what each round joins is let
+// go once it leaves, bounded by the rule. Its pipelines kept and held and its modules after the last
+// round, no more than after the first compaction. The heap is logged, and what grew by label.
+//
+// `TRILLION3D_COMPACTION_RULES=16,32,64,8x0.5` draws the same rounds once a rule (`compactionRule`:
+// `<least let go>` or `<least let go>x<per root kept>`), the engine's put back after, and prints
+// each rule's weight (`weighed`): the device's peak and plateaus, the compactions per hundred
+// rounds, the main thread's time a round, the slowest frame of a round that compacted.
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/content-churn.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
+import type { churned, Read, rules } from './contentChurnPage.ts'
+import { weighed } from './contentChurnMeasure.ts'
 
-type Churned = {
-  reads: { gpu: number; kept: number; held: number; modules: number; heap: number }[]
-  /** The rounds past which nothing grows (`WARM`). */
-  warm: number
-  /** The device's bytes by label after the warm rounds, then after the last. */
-  byLabel: [Record<string, number>, Record<string, number>]
-}
+const PAGE = resolve(import.meta.dirname, 'contentChurnPage.ts')
+type Churned = Awaited<ReturnType<typeof churned>>
 
-/** The labels that hold more bytes in `last` than in `warm`, with the bytes they grew by: where a
- *  round's content was not let go. */
-const grown = (warm: Record<string, number>, last: Record<string, number>) =>
+/** The labels that hold more bytes in `last` than in `first`, with the bytes they grew by. */
+const grown = (first: Record<string, number> = {}, last: Record<string, number> = {}) =>
   Object.entries(last)
-    .map(([label, bytes]) => [label, bytes - (warm[label] ?? 0)] as const)
+    .map(([label, bytes]) => [label, bytes - (first[label] ?? 0)] as const)
     .filter(([, bytes]) => bytes > 0)
     .map(([label, bytes]) => `${label} +${bytes}`)
     .join(', ')
 
-test('content given and taken away round after round leaves the device no larger', async () => {
-  const result = (await soundPageProof(
-    resolve(import.meta.dirname, 'contentChurnPage.ts'),
+test('content given and taken away round after round holds the device on one plateau after each compaction', async () => {
+  const { reads, byLabel } = (await soundPageProof(
+    PAGE,
     'contentChurn',
     'churned',
   )) as PageProofResult & Churned
-  const { reads, warm, byLabel } = result
-  console.log(JSON.stringify({ reads }))
-  const after = reads[warm - 1],
+  const compacted = reads.filter((read) => read.compactions > 0)
+  const says = (key: keyof Read) => `${key}: ${reads.map((read) => read[key]).join(', ')}`
+  console.log(JSON.stringify({ weight: weighed(reads), reads }))
+  assert.ok(compacted.length >= 2, `${reads.length} rounds compacted ${compacted.length} times`)
+  const first = compacted[0]!,
     last = reads.at(-1)!
-  const says = (key: keyof (typeof reads)[number]) =>
-    `${key}: ${reads.map((read) => read[key]).join(', ')}`
-  assert.ok(last.gpu <= after.gpu, `${says('gpu')}; grown: ${grown(...byLabel)}`)
-  assert.ok(last.kept <= after.kept && last.held <= after.held, says('held'))
-  assert.ok(last.modules <= after.modules, says('modules'))
+  for (const plateau of compacted.slice(1))
+    assert.ok(plateau.gpu <= first.gpu, `${says('gpu')}; grown: ${grown(...byLabel)}`)
+  assert.ok(last.kept <= first.kept && last.held <= first.held, says('held'))
+  assert.ok(last.modules <= first.modules, says('modules'))
 })
+
+test(
+  'each compaction rule asked weighs its memory against its frames',
+  { skip: !process.env.TRILLION3D_COMPACTION_RULES },
+  async () => {
+    const { drawn } = (await soundPageProof(PAGE, 'contentChurn', 'rules')) as PageProofResult &
+      Awaited<ReturnType<typeof rules>>
+    const table = Object.fromEntries(
+      Object.entries(drawn).map(([name, { reads, rule }]) => [name, { rule, ...weighed(reads) }]),
+    )
+    console.log(JSON.stringify({ rules: table }))
+    assert.ok(Object.keys(table).length > 0, 'no rule drawn')
+  },
+)

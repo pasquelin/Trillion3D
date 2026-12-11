@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { session } from '../append/appendSession.fixture.ts'
 import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
 import { askNodeRoom } from './growthOf.ts'
-import { compactionDue, startGrownCut } from './grownCutStart.ts'
+import { compactionDue, compactionRule, startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { ranksHeldBy, type Renumbering } from '../ranks/rankMap.ts'
@@ -144,6 +144,24 @@ test('a refused cut is asked again 64 roots let go later, not at each one', () =
   assert.equal(due(99), false, 'one more let go since the refusal')
   assert.equal(due(37), false, '63 more')
   assert.equal(due(36), true, '64 more')
+})
+
+// The rule the content churn proof measures (`compactionRule`): its default is 64 and one per root
+// that stays; another asks a cut at its own count, and the default put back asks as before.
+test('the compaction asks a cut at the rule’s count, 64 and one per root kept by default', () => {
+  const layout = { rootsLeft: 20, selectionRoots: { length: 30 } }
+  const due = () => compactionDue({ layout, growth: {} } as never)
+  assert.deepEqual(compactionRule, { leftMin: 64, perKept: 1 })
+  assert.equal(due(), false, '20 let go, 10 kept: under 64')
+  compactionRule.leftMin = 16
+  try {
+    assert.equal(due(), true, 'at least 16 and the 10 kept')
+    compactionRule.perKept = 3
+    assert.equal(due(), false, 'under three per root kept')
+  } finally {
+    Object.assign(compactionRule, { leftMin: 64, perKept: 1 })
+  }
+  assert.equal(due(), false, 'the default put back')
 })
 
 test('the roots’ offset rows, the streaming’s readbacks and the descents’ requests follow every compaction', async () => {
