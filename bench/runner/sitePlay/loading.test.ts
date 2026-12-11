@@ -8,6 +8,7 @@
 // or without its count of images recorded or detailed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { WhyViewRole } from '../../../packages/sdk-browser/src/diagnostic/why/types.ts'
 import { keptWhy, loadingLine, loadingOf, type KeptWhy } from './loading.ts'
 
 const image = (atMs: number, reasons: string[] = [], causes: string[] = []) => ({
@@ -112,7 +113,7 @@ test('a window skipped between two read makes the reading partial where its imag
 })
 
 test('the play keeps of a why window its main view’s images, three fields each, its images recorded and how many of them it details, and when', () => {
-  const shown = (atMs: number, role: string) => ({
+  const shown = (atMs: number, role: WhyViewRole) => ({
     atMs,
     role,
     reasons: ['cutPending'],
@@ -123,7 +124,7 @@ test('the play keeps of a why window its main view’s images, three fields each
   const inPage = new Function(`return ${keptWhy}`)() as typeof keptWhy
   const kept = inPage({
     frames: { from: 7, to: 906 },
-    images: [shown(10, 'page'), shown(12, 'main'), shown(30, 'engine')],
+    images: [shown(10, 'pageView'), shown(12, 'main'), shown(30, 'planarReflection')],
   })
   assert.deepEqual(kept, {
     images: [{ atMs: 12, reasons: ['cutPending'], causes: ['viewMoved'] }],
