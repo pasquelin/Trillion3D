@@ -4,7 +4,7 @@ import { clearView } from '../../../gpu/core/passTargets.ts'
 import { ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './adaptiveVolumeShadowParamsWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'
-import type { ComputeStage } from '../../../gpu/core/computeStages.ts'
+import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 
 type Size = readonly [number, number]
 
@@ -55,25 +55,6 @@ const groupsOf = (resolution: Size, faces: number): [number, number, number] => 
   ceilDiv(resolution[1], 8),
   faces,
 ]
-
-/** One compute pass of a stage over `groups`, on a bind group of `entries`. Nothing while the stage is not compiled. */
-function dispatch(
-  c: Encoding,
-  stage: { layout: GPUBindGroupLayout; pipeline: ComputeStage },
-  label: string,
-  entries: GPUBindGroupEntry[],
-  groups: [number, number, number],
-) {
-  const pipeline = stage.pipeline.get()
-  if (!pipeline) return
-  const pass = c.encoder.beginComputePass({
-    label: `Trillion3D density volume shadow map ${label}`,
-  })
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, c.device.createBindGroup({ layout: stage.layout, entries }))
-  pass.dispatchWorkgroups(...groups)
-  pass.end()
-}
 
 /** The binding of the parameters of a pass that keeps every sample (no compression, no error bound), written at slot 0 of `uniform`. */
 const plainParameters = (
@@ -128,10 +109,11 @@ export function encodeConvertVolumetricToBeer(
 ) {
   if (c.clear !== false) clearTexture(c.encoder, c.beerView)
   const params = plainParameters(c, c.uniform, c.resolution, c.maxSampleCount)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.convertToBeer,
-    'convert to Beer',
+    'Trillion3D density volume shadow map convert to Beer',
     [params, { binding: 1, resource: { buffer: c.lists } }, { binding: 2, resource: c.beerView }],
     groupsOf(c.resolution, c.faces),
   )
@@ -152,10 +134,11 @@ export function encodeCompressVolumetricShadowMap(
 ) {
   c.encoder.clearBuffer(c.allocator, 0, 4)
   const params = plainParameters(c, c.uniform, c.resolution, c.maxSampleCount)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.compress,
-    'compress',
+    'Trillion3D density volume shadow map compress',
     [
       params,
       { binding: 1, resource: { buffer: c.lists } },
@@ -183,10 +166,11 @@ export function encodeCombineVolumetricShadowMaps(
   },
 ) {
   const params = parameters(c, c.uniform, 0, packAdaptiveVolumeShadowParams(c))
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.combine,
-    'combine',
+    'Trillion3D density volume shadow map combine',
     [
       params,
       { binding: 1, resource: { buffer: c.listA } },
@@ -253,10 +237,13 @@ export function encodeRenderVolumetricShadowMap(
   if (c.kind === 'light') clearTexture(c.encoder, c.debugView)
   c.device.queue.writeBuffer(c.allocator, 0, new Uint32Array([c.resolution[0] * c.resolution[1]]))
   c.device.queue.writeBuffer(c.gridUniform, 0, c.gridParams)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.render,
-    c.kind === 'light' ? 'render for a light' : 'render for the camera',
+    c.kind === 'light'
+      ? 'Trillion3D density volume shadow map render for a light'
+      : 'Trillion3D density volume shadow map render for the camera',
     [
       parameters(c, c.uniform, 0, c.params),
       { binding: 1, resource: { buffer: c.gridUniform, size: c.gridParams.byteLength } },

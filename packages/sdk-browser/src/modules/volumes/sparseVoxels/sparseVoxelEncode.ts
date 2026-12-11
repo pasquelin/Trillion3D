@@ -4,7 +4,7 @@ import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import type { SparseVoxelPasses } from './sparseVoxelPasses.ts'
 import { mipVolumeResolution } from './sparseVoxelPlan.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import type { ComputeStage } from '../../../gpu/core/computeStages.ts'
+import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -47,27 +47,6 @@ export interface SparseVoxelScratch {
 /** The uniform slots a generation takes over a texture of `mipCount` levels: the first step, each level of the refinement, its end. */
 export const sparseVoxelParameterSlots = (mipCount: number) => mipCount + 1
 
-/** One compute pass of a stage over `counts` workgroups on `entries`, or, with `indirect`, over the groups the buffer names. */
-export function dispatch(
-  c: Encoding,
-  stage: { layout: GPUBindGroupLayout; pipeline: ComputeStage },
-  label: string,
-  entries: GPUBindGroupEntry[],
-  size: Vec3 | { indirect: GPUBuffer },
-) {
-  const pipeline = stage.pipeline.get()
-  if (!pipeline) return
-  const group = c.device.createBindGroup({ layout: stage.layout, entries })
-  const pass = c.encoder.beginComputePass({
-    label: `Trillion3D density volume sparse voxels ${label}`,
-  })
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  if ('indirect' in size) pass.dispatchWorkgroupsIndirect(size.indirect, 0)
-  else pass.dispatchWorkgroups(...size)
-  pass.end()
-}
-
 /**
  * The sparse voxels of a min texture: every voxel whose value is not zero, appended to `voxels` with its level, their count in `numVoxels`. With
  * `refine`, the voxels whose block of eight is filled are merged level by level into one voxel of the next, as far as the texture's levels go.
@@ -108,15 +87,23 @@ export function encodeGenerateSparseVoxels(
     }
   }
   const clear = (counter: GPUBuffer) =>
-    dispatch(c, passes.clear, 'clear', [{ binding: 0, resource: wholeBuffer(counter) }], [1, 1, 1])
+    computePassOnce(
+      c.device,
+      c.encoder,
+      passes.clear,
+      'Trillion3D density volume sparse voxels clear',
+      [{ binding: 0, resource: wholeBuffer(counter) }],
+      [1, 1, 1],
+    )
   const groups = (resolution: Vec3) => resolution.map((n) => ceilDiv(n, 4)) as unknown as Vec3
 
   clear(c.numVoxels)
   if (!c.refine) {
-    dispatch(
-      c,
+    computePassOnce(
+      c.device,
+      c.encoder,
       passes.allocate,
-      'allocate',
+      'Trillion3D density volume sparse voxels allocate',
       [
         slot(0, c.minResolution, c.mipLevel),
         { binding: 1, resource: c.minViewOf(0) },
@@ -131,10 +118,11 @@ export function encodeGenerateSparseVoxels(
   let input = 0
   let output = 1
   clear(s.counters[output])
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     passes.allocateToRefine,
-    'allocate to refine',
+    'Trillion3D density volume sparse voxels allocate to refine',
     [
       slot(0, c.minResolution, c.mipLevel),
       { binding: 1, resource: c.minViewOf(0) },
@@ -148,10 +136,11 @@ export function encodeGenerateSparseVoxels(
   ;[input, output] = [output, input]
   const levels = c.mipCount
   const groupArgs = (counter: GPUBuffer) =>
-    dispatch(
-      c,
+    computePassOnce(
+      c.device,
+      c.encoder,
       passes.groupArgs,
-      'group arguments',
+      'Trillion3D density volume sparse voxels group arguments',
       [
         { binding: 0, resource: wholeBuffer(counter) },
         { binding: 1, resource: wholeBuffer(s.args) },
@@ -161,10 +150,11 @@ export function encodeGenerateSparseVoxels(
   for (let level = 1; level < levels; level++) {
     clear(s.counters[output])
     groupArgs(s.counters[input])
-    dispatch(
-      c,
+    computePassOnce(
+      c.device,
+      c.encoder,
       passes.refine,
-      'refine',
+      'Trillion3D density volume sparse voxels refine',
       [
         slot(level, mipVolumeResolution(c.minResolution, level), c.mipLevel + level),
         { binding: 1, resource: c.minViewOf(level) },
@@ -181,10 +171,11 @@ export function encodeGenerateSparseVoxels(
   }
   // What the last level merged up is final.
   groupArgs(s.counters[input])
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     passes.flush,
-    'flush',
+    'Trillion3D density volume sparse voxels flush',
     [
       slot(levels, c.minResolution, c.mipLevel),
       { binding: 1, resource: wholeBuffer(s.counters[input]) },
@@ -223,20 +214,22 @@ export function encodeSparseVoxelBoxes(
       boundsExtent: c.boundsExtent,
     }),
   )
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.groupArgs,
-    'group arguments',
+    'Trillion3D density volume sparse voxels group arguments',
     [
       { binding: 0, resource: wholeBuffer(c.numVoxels) },
       { binding: 1, resource: wholeBuffer(c.args) },
     ],
     [1, 1, 1],
   )
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.blas,
-    'boxes',
+    'Trillion3D density volume sparse voxels boxes',
     [
       { binding: 0, resource: { buffer: c.parameters, size: SV_PARAMS_BYTES } },
       { binding: 1, resource: wholeBuffer(c.numVoxels) },
