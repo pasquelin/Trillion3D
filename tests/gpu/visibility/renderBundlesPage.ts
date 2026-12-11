@@ -7,7 +7,7 @@
 import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 import { cameraFace } from '../../kit/device/sharedSceneProof.ts'
-import { untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { countBundles, withDirectBundles } from '../../kit/device/directBundles.ts'
 import { occluderEngine, onOccluderScene } from '../hiz/occluderScene.ts'
@@ -16,16 +16,22 @@ const options = { stageProfile: true, temporalAntialiasing: true }
 
 type Counts = ReturnType<typeof countBundles>['counts']
 
-/** Renders `x` until held (`untilHeld`): the held pixels (null if never), and the bundles each
- *  image recorded when `counts` counts them. */
+/** Renders `x` until held (`untilHeld`), `HELD_WITHIN` images at most since the images are compared
+ *  to the bit: the held pixels (null if never), and the bundles each image recorded when `counts`
+ *  counts them. */
 async function heldPose(backend: Engine, x: number, counts?: Counts) {
   const recorded: number[] = []
   let before = counts?.recorded ?? 0
-  const { settled, held } = await untilHeld(backend, cameraFace(x), () => {
-    const now = counts?.recorded ?? 0
-    recorded.push(now - before)
-    before = now
-  })
+  const { settled, held } = await untilHeld(
+    backend,
+    cameraFace(x),
+    () => {
+      const now = counts?.recorded ?? 0
+      recorded.push(now - before)
+      before = now
+    },
+    HELD_WITHIN,
+  )
   return { pixels: held ? settled : null, recorded }
 }
 
