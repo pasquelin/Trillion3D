@@ -81,7 +81,8 @@ export function panelNotReady(): string | null {
  * `pollMs`; each bounds the world's start on the page's clock from above: a window's last image
  * (`atMs`, ms since the world started, at its frame) was drawn before the poll that saw it, so
  * `now − atMs` is never below the start, and the least of them is within a frame or two of it.
- * Each why window it keeps as `keep` makes it (`keptWhy`, `loading.ts`, handed in as its text: `driver.ts`).
+ * Each why window it keeps as `keep` makes it (`keptWhy`, `loading.ts`, handed in as its text:
+ * `driver.ts`).
  */
 export function keepWindows(pollMs: number, keep: typeof keptWhy) {
   const page = globalThis as Globals
