@@ -63,6 +63,33 @@ export const under = (ranks: RankWords, a: number, b: number) =>
   ranks.order[a] < ranks.order[b] ||
   (ranks.order[a] === ranks.order[b] && ranks.serial[a] < ranks.serial[b])
 
+/** `r` set in `heap` from its slot `i` up, past each placement over it (`under`), each step
+ *  counted (`RankWords.steps`). */
+function siftUp(ranks: RankWords, heap: Int32Array, i: number, r: number) {
+  while (i > 0) {
+    ranks.steps++
+    const up = (i - 1) >> 1
+    if (!under(ranks, r, heap[up])) break
+    heap[i] = heap[up]
+    i = up
+  }
+  heap[i] = r
+}
+
+/** `last` set in the first `count` slots of `heap` from its top down, past each placement under it
+ *  (`under`), each step counted (`RankWords.steps`). */
+function siftDown(ranks: RankWords, heap: Int32Array, count: number, last: number) {
+  let i = 0
+  for (let child = 1; child < count; child = 2 * i + 1) {
+    ranks.steps++
+    if (child + 1 < count && under(ranks, heap[child + 1], heap[child])) child++
+    if (!under(ranks, heap[child], last)) break
+    heap[i] = heap[child]
+    i = child
+  }
+  heap[i] = last
+}
+
 /**
  * THE QUEUE OF A FLUSH (`coplanarLayers.ts`): the placements whose layer is to be found, each once a flush (`flush` is its
  * mark), kept aside while the dirty placements take their new orders, then a binary heap by order (`under`) once every order
@@ -76,16 +103,8 @@ export function createCoplanarQueue() {
     open = false
   const insert = (ranks: RankWords, r: number) => {
     heap = grownWords(heap, count + 1)
-    let i = count++
     ranks.steps++
-    while (i > 0) {
-      ranks.steps++
-      const up = (i - 1) >> 1
-      if (!under(ranks, r, heap[up])) break
-      heap[i] = heap[up]
-      i = up
-    }
-    heap[i] = r
+    siftUp(ranks, heap, count++, r)
   }
   const queue = {
     /** The flush's mark. */
@@ -111,15 +130,7 @@ export function createCoplanarQueue() {
       if (!count) return -1
       const top = heap[0],
         last = heap[--count]
-      let i = 0
-      for (let child = 1; child < count; child = 2 * i + 1) {
-        ranks.steps++
-        if (child + 1 < count && under(ranks, heap[child + 1], heap[child])) child++
-        if (!under(ranks, heap[child], last)) break
-        heap[i] = heap[child]
-        i = child
-      }
-      heap[i] = last
+      siftDown(ranks, heap, count, last)
       return top
     },
     /** The flush is over: the next marks are new. */
