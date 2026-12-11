@@ -36,17 +36,6 @@ export interface LightPowerImage {
   gate: LandingGate
 }
 
-const powerLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
-  computeUniformEntry(POWER_BINDING.frame),
-  computeBufferEntry(POWER_BINDING.lights, 'read-only-storage'),
-  lightPatternLayoutEntry(POWER_BINDING.atlas),
-  computeBufferEntry(POWER_BINDING.before, 'read-only-storage'),
-  computeBufferEntry(POWER_BINDING.now, 'storage'),
-  computeBufferEntry(POWER_BINDING.ratios, 'storage'),
-  computeBufferEntry(POWER_BINDING.exposureBefore, 'read-only-storage'),
-  computeBufferEntry(POWER_BINDING.previous, 'read-only-storage'),
-]
-
 /** The frame uniform of an image, written into `floats` and the words over the same bytes: the eye, the exposures and the switches. */
 function writePowerFrame(
   floats: Float32Array,
@@ -207,7 +196,16 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
     device,
     failed,
     'Trillion3D sampled light power',
-    powerLayoutEntries(),
+    [
+      computeUniformEntry(POWER_BINDING.frame),
+      computeBufferEntry(POWER_BINDING.lights, 'read-only-storage'),
+      lightPatternLayoutEntry(POWER_BINDING.atlas),
+      computeBufferEntry(POWER_BINDING.before, 'read-only-storage'),
+      computeBufferEntry(POWER_BINDING.now, 'storage'),
+      computeBufferEntry(POWER_BINDING.ratios, 'storage'),
+      computeBufferEntry(POWER_BINDING.exposureBefore, 'read-only-storage'),
+      computeBufferEntry(POWER_BINDING.previous, 'read-only-storage'),
+    ],
     powerDeltaWgsl(),
     POWER_DELTA_ENTRY,
   )
