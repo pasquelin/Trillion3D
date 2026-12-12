@@ -36,7 +36,7 @@ test("a blended fragment reads its sun's share in the front layer's band before 
     share,
     /let at=vec2i\(pagedShadowTracePixel\)\+vec2i\(0,i32\(uni\.frontShadow-1u\)\);/,
   )
-  assert.match(share, /if\(!frontDepthMatches\(at,pagedShadowTraceDepth\)\)\{return -1\.0;\}/)
+  assert.match(share, /if\(!frontDepthIs\(t\.z,pagedShadowTraceDepth\)\)\{return -1\.0;\}/)
   assert.equal(share.match(/textureLoad\(frontTraced/g)?.length, 1, 'one load of the band')
   // A program of no band traces every fragment, as before.
   assert.doesNotMatch(traced(), /pagedShadowFrontShare/)

@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { startFrontStages } from './frontPass.ts'
 import { blendFrontShader } from './frontStageWgsl.ts'
+import { frontLayerRig } from '../lighting/reflections/frontDepth.fixture.ts'
 
 /** The test that keeps or discards a front fragment, its line of the stage. */
 const frontKeep = (code: string) => code.match(/ if\(!blendFragmentKept[^\n]*/)?.[0]
-import { frontLayerRig } from '../lighting/reflections/frontDepth.fixture.ts'
 
 installGpuGlobals()
 
