@@ -19,7 +19,7 @@ import { encodeAfterWater, encodeCloudDebugView } from './encodeClouds.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { drawParticles, encodeParticles } from '../../modules/particles/gpu/engine.ts'
-import { forget } from '../../blend/translucency.ts'
+import { beginImage, forget } from '../../blend/translucency.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'
 import { layerDraws } from '../../blend/translucencyPhase.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
@@ -317,11 +317,7 @@ export function encodeBlend(
   const { timing, gpu } = rt
   // The translucency targets hold nothing of this image until a pass draws (`drawBlendPass`).
   const main = gpu.translucency
-  if (main) forget(main)
-  if (main?.late) forget(main.late)
-  // Nothing of this image composed yet (`TranslucencyTargets.composed`).
-  if (main) main.composed = false
-  if (main?.late) main.late.composed = false
+  if (main) beginImage(main)
   // Every image reaches this stage: the particles step here.
   encodeParticles(rt, encoder)
   const prepared = cpuNow()

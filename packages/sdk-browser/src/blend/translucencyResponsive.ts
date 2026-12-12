@@ -4,7 +4,8 @@ import { programSwapped, type LandingGate } from '../lighting/deferred/compileLe
 import { RESPONSIVE_FORMAT, RESPONSIVE_TARGET } from './responsive.ts'
 import { FEEDBACK_FORMAT } from '../scene/targetFormats.ts'
 import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
-import type { ReducedLayers, TranslucencyTargets } from './translucency.ts'
+import type { TranslucencyTargets } from './translucency.ts'
+import type { ReducedLayers } from './translucencyReduced.ts'
 import {
   pointGroup,
   pointPass,
