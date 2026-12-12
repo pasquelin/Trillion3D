@@ -17,10 +17,14 @@ import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 export function viewClipping(
   rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu'>,
 ): Clipping | undefined {
-  return rt.views.active.role === VIEW_ROLE.planarReflection
+  return inMirrorView(rt)
     ? rt.setup.planeClipping
     : rt.setup.clipping
 }
+
+/** Whether the drawn view is a planar mirror's. */
+const inMirrorView = (rt: Pick<WebgpuPagesRuntime, 'views'>) =>
+  rt.views.active.role === VIEW_ROLE.planarReflection
 
 /** Whether the drawn view clips: it cuts at its plane (`viewClipping`) and its camera has one
  *  (`Camera.clipPlane`, `../../../../sdk-core/src/contracts/viewOptions.ts`). A view that does not
@@ -39,7 +43,7 @@ function viewHasPlane(cam: EngineCamera) {
 /** Whether the drawn view's cut culls by its plane: as the host says (`cutClipPlaneCulling`), but in a planar mirror's
  *  view, which always does — its slab, under its plane, would fill its image (`CLIP_PLANE_RESTING`). */
 export const planeCullOn = (rt: Pick<WebgpuPagesRuntime, 'views' | 'context'>) =>
-  rt.views.active.role === VIEW_ROLE.planarReflection || cutSetting(rt, 'cutClipPlaneCulling')
+  inMirrorView(rt) || cutSetting(rt, 'cutClipPlaneCulling')
 
 /** Whether the cut culls by the view's plane (`planeCullOn`) while it clips: the cut's cull then
  *  hands a cluster that reaches behind it to the hardware raster
@@ -54,7 +58,7 @@ export const viewClipRoutes = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
  *  section's face lying on its plane is drawn. */
 export const viewClipFlags = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
   (viewClipRoutes(rt, cam) ? CLIP_PLANE_RASTER : 0) |
-  (rt.views.active.role === VIEW_ROLE.planarReflection ? CLIP_PLANE_RESTING : 0)
+  (inMirrorView(rt) ? CLIP_PLANE_RESTING : 0)
 
 /**
  * The view's plane written as four words at `at` of `out`, in the world, for a shader that keeps

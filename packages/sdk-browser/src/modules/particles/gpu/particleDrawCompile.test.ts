@@ -1,13 +1,13 @@
 // The CPU half of the WebGPU particle draw (#755), the compile side: a routed draw compiling after
 // the first image, the project switch's text, a draw that cannot compile, and the step at the
 // frame's entry.
-import { planeClippingFor } from '../../../gpu/core/clipDistances.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
 import { emptyBuffer } from './poolBuffers.ts'
+import { planeClippingFor } from '../../../gpu/core/clipDistances.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
