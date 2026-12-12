@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { planeCullOn, viewClipFlags, viewClipping, writeViewClipPlaneAtEye } from './viewClip.ts'
 import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING } from '../../geometry/dag/shader/viewsWgsl.ts'
-import { planeProgramsClipping } from '../../gpu/core/clipDistances.ts'
+import { clippingOf, planeClippingFor } from '../../gpu/core/clipDistances.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -21,12 +21,13 @@ function drawing(
   features: GPUFeatureName[] = [],
   context: Record<string, unknown> = {},
 ) {
-  const view = { role }
+  const view = { role },
+    device = fakeDevice({ features }).device
   return {
     context,
-    setup: { clipping },
+    setup: { clipping, planeClipping: clippingOf(device) },
     views: { main: { role: VIEW_ROLE.main }, active: view },
-    gpu: { device: fakeDevice({ features }).device },
+    gpu: { device },
   } as unknown as WebgpuPagesRuntime
 }
 
@@ -52,17 +53,12 @@ test('a planar mirror’s view writes its plane for the raster and the fog witho
   assert.deepEqual(out, [0, 0, 0, 0])
 })
 
-test('the programs a mirror’s view may draw — the blends, the particles — cut the session’s way, else the device’s', () => {
+test('the programs a mirror’s view may draw — the blends, the particles — cut the device’s way, none without one', () => {
   const plain = fakeDevice().device,
     granted = fakeDevice({ features: ['clip-distances'] }).device
-  assert.equal(planeProgramsClipping(undefined, plain), 'pixel')
-  assert.equal(planeProgramsClipping(undefined, granted), 'distance')
-  assert.equal(
-    planeProgramsClipping('pixel', granted),
-    'pixel',
-    'the session’s where its switch is on',
-  )
-  assert.equal(planeProgramsClipping(undefined, undefined), undefined, 'no device, no programs')
+  assert.equal(planeClippingFor({ gpuDevice: plain }), 'pixel')
+  assert.equal(planeClippingFor({ gpuDevice: granted }), 'distance')
+  assert.equal(planeClippingFor({}), undefined, 'no device, no programs')
 })
 
 test('a planar mirror’s view culls by its plane and hands what crosses it to the raster whatever the host’s switch of the cull', () => {

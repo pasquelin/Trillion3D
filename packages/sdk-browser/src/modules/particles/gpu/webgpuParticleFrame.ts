@@ -12,7 +12,6 @@ import { anyDrawn } from '../drawOrder.ts'
 import { holdoutOn, holdoutPassOn } from '../../../frame/prepare/alphaHoldout.ts'
 import type { SeenView } from './webgpuParticles.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { planeProgramsClipping } from '../../../gpu/core/clipDistances.ts'
 import { NO_GATE } from '../../../lighting/deferred/compileLedger.ts'
 
 /** True while one of the world's pools moves: the image changes, and is not held. */
@@ -76,12 +75,8 @@ export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const fail = (error: unknown) => rt.diag.diagnosticFailure('particles-unavailable', error)
     const code = particleCode()
     if (!code) return
-    // Cut at a view's plane in every world: a planar mirror's view writes its plane (`planeProgramsClipping`).
-    rt.gpu.particles = code.createWebgpuParticles(
-      device,
-      fail,
-      planeProgramsClipping(rt.setup.clipping, device),
-    )
+    // Cut at a view's plane in every world: a planar mirror's view writes its plane (`planeClippingFor`).
+    rt.gpu.particles = code.createWebgpuParticles(device, fail, rt.setup.planeClipping)
   }
   if (!drawsParticles(rt)) return
   const pools = rt.context.particles

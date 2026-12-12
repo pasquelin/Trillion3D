@@ -46,7 +46,6 @@ import { layerView } from '../../gpu/core/textureViews.ts'
 import { planarReflectionsRun } from './world/gate.ts'
 import { drawnMirrorView, followMainJitter } from './jitter.ts'
 import { clippedRasterReady } from '../../frame/render/clippedRaster.ts'
-import { planeProgramsClipping } from '../../gpu/core/clipDistances.ts'
 
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
@@ -200,8 +199,7 @@ function drawMirrored(
   if (held.failed) return
   // Nothing rather than wrong: drawn only with the raster cut at its plane, none laid meanwhile — its landing draws
   // the views again (`clippedRasterReady`).
-  if (!clippedRasterReady(rt, planeProgramsClipping(rt.setup.clipping, rt.gpu.device)))
-    return void (held.gpu.drawn = false)
+  if (!clippedRasterReady(rt, rt.setup.planeClipping)) return void (held.gpu.drawn = false)
   followMainJitter(rt, held, width, height)
   mirroredCameraMatrix(camera.matrix.elements as Float64Array, main.world, plane)
   const fov = widenedField(main.projection, main.aspect, reflection.extraFov)
