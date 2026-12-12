@@ -33,9 +33,9 @@ test('the images after a sun comes to cast its shadow each draw the pane’s ref
     if (Math.abs(pixelLuminance(held, i) - pixelLuminance(bare, i)) > 20) pane.push(i)
   assert.ok(pane.length > held.length / 4 / 20, `the pane shows: ${pane.length} pixels`)
   const gaps = after.map((pixels) => {
-    const after = Uint8Array.from(pixels)
+    const image = Uint8Array.from(pixels)
     let sum = 0
-    for (const i of pane) sum += Math.abs(pixelLuminance(after, i) - pixelLuminance(held, i))
+    for (const i of pane) sum += Math.abs(pixelLuminance(image, i) - pixelLuminance(held, i))
     return Math.round((sum / pane.length) * 10) / 10
   })
   console.log(JSON.stringify({ pane: pane.length, gaps }))
