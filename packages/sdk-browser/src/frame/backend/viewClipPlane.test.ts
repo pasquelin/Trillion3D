@@ -101,7 +101,7 @@ test('the project switch picks every program’s text once, when the session ope
       .map(({ vertex }) => (vertex.module as unknown as { code: string }).code)
   }
   const [blendOff, blendOn] = [await blends({}), await blends({ cutClipPlane: true })]
-  // The blends cut at a view's plane whatever the switch, the device's way (`planeProgramsClipping`): a planar mirror's
+  // The blends cut at a view's plane whatever the switch, the device's way (`planeClippingFor`): a planar mirror's
   // view writes its plane, any other a zero one that keeps all — one text for every view.
   for (const blend of [blendOff, blendOn])
     assert.ok(blend.length > 0 && blend.some((code) => code.includes('blendClipped')))

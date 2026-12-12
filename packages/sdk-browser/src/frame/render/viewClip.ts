@@ -3,7 +3,7 @@ import { readCutSetting as cutSetting } from '../../../../sdk-core/src/contracts
 import { hasClipPlane, NO_CLIP_PLANE } from '../../../../sdk-core/src/contracts/viewOptions.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { copyVector3, copyVector4 } from '../../../../math/src/vector/vector.ts'
-import { planeProgramsClipping, type Clipping } from '../../gpu/core/clipDistances.ts'
+import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING } from '../../geometry/dag/shader/viewsWgsl.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
@@ -11,14 +11,14 @@ import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
  * HOW THE DRAWN VIEW CUTS AT ITS PLANE, for every pass that draws geometry beside the cut: as the
  * session's programs do where the project switch is on (`cutClipPlane`, read once when the session
  * opens, `WebgpuPagesSetup.clipping`); without it, a planar mirror's view alone, the device's way
- * (`planeProgramsClipping`, as its blends and particles cut), its programs made apart for it; any
+ * (`WebgpuPagesSetup.planeClipping`, as its blends and particles cut), its programs made apart for it; any
  * other view not at all. None for no device.
  */
 export function viewClipping(
   rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu'>,
 ): Clipping | undefined {
   return rt.views.active.role === VIEW_ROLE.planarReflection
-    ? planeProgramsClipping(rt.setup.clipping, rt.gpu.device)
+    ? rt.setup.planeClipping
     : rt.setup.clipping
 }
 

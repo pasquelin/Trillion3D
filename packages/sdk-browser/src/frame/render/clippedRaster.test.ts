@@ -23,7 +23,7 @@ function session(role: number, clipping?: 'distance' | 'pixel') {
   const sessionSet = { visPipelineBack: {}, visPipelineNone: {}, visPipelineFront: {}, raster: {} }
   const view = { role }
   const rt = {
-    setup: { clipping },
+    setup: { clipping, planeClipping: clipping ?? 'pixel' },
     views: { main: { role: VIEW_ROLE.main }, active: view },
     gpu: { device: {} },
     vis: { ...sessionSet, rasters: { set: 1 }, clipped: undefined },
