@@ -10,7 +10,6 @@ import {
   breakHeldFrame,
   breakMainHeld,
   createWebgpuView,
-  viewGpu,
   type WebgpuView,
 } from '../../frame/backend/state/view.ts'
 import { viewRenderer } from '../../frame/backend/state/viewRenderer.ts'
@@ -40,6 +39,7 @@ import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
 import { planarReflectionsRun } from './world/gate.ts'
 import { clippedRasterReady } from '../../frame/render/clippedRaster.ts'
+import { aheadImageSize } from '../../frame/prepare/aheadSize.ts'
 import { releaseClipped } from '../../frame/render/clippedRelease.ts'
 
 /**
@@ -257,6 +257,9 @@ function park(view: WebgpuView, parked: boolean) {
   view.parked = parked
 }
 
+/** The size the main image about to be drawn takes, written in place by each image (`renderPlanarReflections`). */
+const mainSize = [0, 0]
+
 /**
  * The mirrored views drawn before the main view of this image (`camera` is what the main view is drawn from): the reflections added since are made,
  * the ones removed given up, and each that is seen draws its image. Nothing for a camera that is not a perspective one, nor while a capture holds the engine.
@@ -290,7 +293,9 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
   })()
   const { viewport } = rt.setup
   const main = readCameraWorld(state.main, camera, viewport[0] / viewport[1], rt.context, viewport)
-  const drawn = viewGpu(rt, rt.views.main).targetSize
+  // The size the main image is about to take, not the image before's (`aheadImageSize`): a mirror drawn at the size
+  // of the image it is laid on from the first image after the render scale moved.
+  aheadImageSize(rt, mainSize)
   const sweep = ++state.sweep
   let index = 0
   for (const reflection of store.values) {
@@ -304,7 +309,7 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
     // Parked while it draws nothing or has failed: its cut and targets are kept, its per-view passes
     // given back (`park`); every sweep over the persistent views still reaches it.
     park(held.view, !held.active || held.failed)
-    if (held.active) drawMirrored(rt, held, main, drawn[0] > 0 ? drawn : viewport, index++)
+    if (held.active) drawMirrored(rt, held, main, mainSize[0]! > 0 ? mainSize : viewport, index++)
   }
   // A reflection the store no longer holds was not swept by this image: its view is given up.
   for (const held of state.held.values())
