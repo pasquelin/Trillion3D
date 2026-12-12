@@ -18,9 +18,9 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { addFloorMirror, flat, held, openWorld, SIZE } from './referenceWorld.ts'
+import { addFloorMirror, flat, held, openWorld } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
-import { shown } from './referenceReads.ts'
+import { shown, W } from './referenceReads.ts'
 import { shownAtPose } from './shownAtPose.ts'
 import { added, BOTTOM, FOOT_Z, HALF, SHAPES, TOP } from './mirrorPillarsCount.ts'
 
@@ -94,7 +94,7 @@ function pillars(world: ReturnType<typeof createWorld>) {
  *  world holds and the other does not. */
 function behind(x: number, counts: ReturnType<typeof added>, images: Uint8Array[]) {
   const rgb = (image: Uint8Array, [row, column]: [number, number]) => {
-    const at = (row * SIZE.width + column) * 4
+    const at = (row * W + column) * 4
     return [...image.subarray(at, at + 3)].join(',')
   }
   for (const [colour, { sunkAt, apartAt }] of Object.entries(counts))
