@@ -1,7 +1,7 @@
 import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
-import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { AirBindingName } from './binding.ts'
 import { FRAME_FLOATS } from './frame.ts'
@@ -42,10 +42,8 @@ function createAirTables(device: GPUDevice, shape: AirShape) {
 }
 
 /** A compute pass of the air: the program it runs, its layout and its pipeline. */
-export interface AirPass {
+interface AirPass extends Readonly<ReturnType<typeof startedComputeProgram>> {
   readonly program: AirProgram
-  readonly layout: GPUBindGroupLayout
-  readonly pipeline: ReturnType<typeof startedComputeStage>
 }
 
 /** The compute passes, each made when first wanted: its layout, and its entry's pipeline started
@@ -68,12 +66,18 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
     let pass = made.get(name)
     if (!pass) {
       const program = AIR_PROGRAM_MAKERS[name](shape)
-      const layout = device.createBindGroupLayout({
-        entries: airLayoutEntries(program.bindings, GPUShaderStage.COMPUTE, shape),
-      })
       const [entry, label] = entries[name]
-      const pipeline = startedComputeStage(device, [layout], program.code, entry, label, failed)
-      pass = { program, layout, pipeline }
+      pass = {
+        program,
+        ...startedComputeProgram(
+          device,
+          failed,
+          label,
+          airLayoutEntries(program.bindings, GPUShaderStage.COMPUTE, shape),
+          program.code,
+          entry,
+        ),
+      }
       made.set(name, pass)
     }
     return pass

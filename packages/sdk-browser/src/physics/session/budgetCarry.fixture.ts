@@ -7,7 +7,7 @@ import { VEHICLE_MASSES } from '../../../../sdk-core/src/physics/vehicle/vehicle
 import { box, plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { wheelOn } from '../vehicle/vehicles.fixture.ts'
+import { wheelOn } from '../../../../sdk-core/src/physics/vehicle/vehicle.fixture.ts'
 import { crate, type liveOptions } from './liveOptions.fixture.ts'
 
 export type World = Awaited<ReturnType<typeof liveOptions>>
