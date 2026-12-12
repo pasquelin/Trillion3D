@@ -3,9 +3,11 @@
 // through `SCALES` at every pose, beside a twin world with no mirror posed and scaled alike. A planar mirror's image is
 // laid only for the mirrored camera it was drawn from (`drawnFor`, `modules/planarReflections/held.ts`): where its view
 // is not drawn again for an image, that image shows no reflection. At each image the page reads the mirror's own word —
-// whether the frame that put it on the canvas encoded its composite pass — and the red it adds to the twin on the floor
+// whether the frame that drew the image shown encoded its composite pass (`shownFrame`: a frame that held the image
+// before still encodes none) — and the red it adds to the twin on the floor
 // in front of the pillar's foot (`addedAt`): the main view's traced reflections of the floor, which hold red too, are
-// in both images and add none.
+// in both images and add none: the red it adds is only where its exact image and their trace differ, so the pillar is
+// wide.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -16,13 +18,14 @@ import { addFloorMirror, flat, held, openWorld, pixelOf, SIZE } from './referenc
 import type { ProofWorld } from './referenceWorld.ts'
 import { shown } from './referenceReads.ts'
 import { shownAtPose } from './shownAtPose.ts'
+import { shownFrame } from './poseShown.ts'
 import { addedAt, colourAt } from './mirrorPillarsCount.ts'
 
 const { width: W, height: H } = SIZE
 
 /** The pillar's foot behind the scene's centre, its half width, its place along x, and where it reaches. */
 const FOOT_Z = -1.5,
-  HALF = 0.2,
+  HALF = 0.6,
   PILLAR_X = 0,
   BOTTOM = -1,
   TOP = 0.2
@@ -79,22 +82,37 @@ async function posed(made: ProofWorld, x: number, scale: number, before?: () => 
   return shown(made)
 }
 
-/** One regime's images: at each, whether the frame shown encoded the mirror's composite (`laid`) and the red the mirror
- *  adds (`red`); counted, with the scales of the images the mirror laid none at (`notLaidAt`) and of those it added no
- *  red to (`noneAt`). */
+/** One regime's images: at each, whether the frame that drew the image shown encoded the mirror's composite (`laid`)
+ *  and the red the mirror adds (`red`); counted, with the scale and the pose's verdicts of each image the mirror laid
+ *  none on (`notLaid`) and the scales of those it added no red to (`noneAt`). */
 async function regime(pair: [ProofWorld, ProofWorld], xs: readonly number[]) {
   const [mirror, twin] = pair
   const { labels, restore } = recordPassLabels(sessionOf(mirror.world).gpuDevice!)
-  const counts = { images: 0, laid: 0, none: 0, notLaidAt: [] as number[], noneAt: [] as number[] }
+  const counts = {
+    images: 0,
+    laid: 0,
+    none: 0,
+    notLaid: [] as { scale: number; verdicts: (string | null)[] }[],
+    noneAt: [] as number[],
+  }
   try {
     for (let k = 0; k < xs.length; k++) {
       const scale = SCALES[k % SCALES.length]!
-      const image = await posed(mirror, xs[k]!, scale, () => labels.clear())
-      const laid = labels.has(COMPOSITE)
+      // The labels each frame of the pose encoded, in the order of its frames.
+      const from = mirror.frames.length,
+        passes: Set<string>[] = []
+      const image = await posed(mirror, xs[k]!, scale, () => {
+        if (mirror.frames.length > from) passes.push(new Set(labels))
+        labels.clear()
+      })
+      passes.push(new Set(labels))
+      const frames = mirror.frames.slice(from),
+        drew = shownFrame(frames)
+      const laid = drew >= 0 && passes[drew]!.has(COMPOSITE)
       const red = reflected(image, await posed(twin, xs[k]!, scale), xs[k]!)
       counts.images++
       if (laid) counts.laid++
-      else counts.notLaidAt.push(scale)
+      else counts.notLaid.push({ scale, verdicts: frames.map((frame) => frame.verdict) })
       if (red === 0) counts.none = counts.noneAt.push(scale)
     }
   } finally {
