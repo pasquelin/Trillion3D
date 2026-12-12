@@ -139,19 +139,7 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
     adaptiveVolumeShadow.maxSampleCount,
   )
   if (bytes > device.limits.maxStorageBufferBindingSize) return
-  const sphere = boundingSphere(c.placed)
   const { position, direction } = lightOf(c, light.rank)
-  const near = settings('densityVolumesShadowsNearClippingDistance')
-  const shadowToWorld = Array.from({ length: light.faces }, (_, face) => {
-    const basis = beerFaceBasis(
-      { directional: light.directional, position, direction },
-      face,
-      sphere,
-    )
-    return light.directional
-      ? orthographicShadowToWorld(basis, sphere[3], 2 * sphere[3])
-      : perspectiveShadowToWorld(basis, [1, 1], near, settings('densityVolumesMaxTraceDistance'))
-  })
   const lists = shadow.adaptive
     ? bufferOf(held, device, `adaptiveVolumeShadow ${light.rank} list 0`, bytes, STORAGE)
     : bufferOf(held, device, 'grid shadow lists', mostBytes, STORAGE)
@@ -179,7 +167,7 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
       // The rays go through the texels' centres, as the beer map's do.
       temporalJitter: [0.5, 0.5],
       distanceFrom: light.directional ? undefined : position,
-      shadowToWorld,
+      shadowToWorld: shadowToWorldOf(c, light, position, direction),
     }),
     gridParams: gridParamsOf(grids.ortho, grids.frustum),
     uniform: bufferOf(
@@ -190,39 +178,71 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
       UNIFORM,
     ),
     gridUniform: bufferOf(held, device, 'grid shadow grids', VG_GRID_PARAMS_BYTES, UNIFORM),
-    storage: [
-      grids.ortho?.topLevel ?? stand,
-      grids.ortho?.indirectionGrid ?? stand,
-      grids.ortho?.extinction ?? stand,
-      grids.frustum?.topLevel ?? stand,
-      grids.frustum?.extinction ?? stand,
-    ],
+    storage: gridStorageOf(grids, stand),
     lists,
     debugView: debugStripOf(c, resolution),
     noiseView: noiseViewOn(device),
   })
   if (!shadow.adaptive)
-    encodeConvertVolumetricToBeer({
-      device,
-      encoder,
-      passes,
-      beerView: shadow
-        .imageOf(`beer ${light.rank} 0`, [resolution * light.faces, resolution])
-        .createView(),
-      resolution: [resolution, resolution],
-      faces: light.faces,
-      maxSampleCount: adaptiveVolumeShadow.maxSampleCount,
-      lists,
-      uniform: bufferOf(
-        held,
-        device,
-        `grid shadow convert ${light.rank}`,
-        VG_PARAMS_STRIDE,
-        UNIFORM,
-      ),
-      clear: false,
-    })
+    encodeConvertToBeer(c, light, passes, lists, adaptiveVolumeShadow.maxSampleCount)
   shadow.built.set(light.rank, 1)
+}
+
+/** The shadow-to-world matrix of each face of `light`'s map, the faces of its Beer map (`beerFaceBasis`). */
+function shadowToWorldOf(
+  c: FrameContext,
+  light: ShadowLight,
+  position: readonly [number, number, number],
+  direction: readonly [number, number, number],
+) {
+  const { settings } = c
+  const sphere = boundingSphere(c.placed)
+  const near = settings('densityVolumesShadowsNearClippingDistance')
+  return Array.from({ length: light.faces }, (_, face) => {
+    const basis = beerFaceBasis(
+      { directional: light.directional, position, direction },
+      face,
+      sphere,
+    )
+    return light.directional
+      ? orthographicShadowToWorld(basis, sphere[3], 2 * sphere[3])
+      : perspectiveShadowToWorld(basis, [1, 1], near, settings('densityVolumesMaxTraceDistance'))
+  })
+}
+
+/** The grids' buffers the render binds, in its order; `stand` for those of a grid not built. */
+const gridStorageOf = (grids: VoxelGrids, stand: GPUBuffer) => [
+  grids.ortho?.topLevel ?? stand,
+  grids.ortho?.indirectionGrid ?? stand,
+  grids.ortho?.extinction ?? stand,
+  grids.frustum?.topLevel ?? stand,
+  grids.frustum?.extinction ?? stand,
+]
+
+/** `light`'s Beer map made of the first and last sample of each texel's list in `lists`. */
+function encodeConvertToBeer(
+  c: FrameContext,
+  light: ShadowLight,
+  passes: ReturnType<typeof volumetricShadowPassesOf>,
+  lists: GPUBuffer,
+  maxSampleCount: number,
+) {
+  const { device, held, shadow, encoder } = c
+  const { resolution } = shadow
+  encodeConvertVolumetricToBeer({
+    device,
+    encoder,
+    passes,
+    beerView: shadow
+      .imageOf(`beer ${light.rank} 0`, [resolution * light.faces, resolution])
+      .createView(),
+    resolution: [resolution, resolution],
+    faces: light.faces,
+    maxSampleCount,
+    lists,
+    uniform: bufferOf(held, device, `grid shadow convert ${light.rank}`, VG_PARAMS_STRIDE, UNIFORM),
+    clear: false,
+  })
 }
 
 /**

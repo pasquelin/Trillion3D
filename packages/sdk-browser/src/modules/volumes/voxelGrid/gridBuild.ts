@@ -110,59 +110,29 @@ export const chainBytes = (resolution: Vec3) => {
   return Math.max(256, first ? cellsOf(first) * 8 : 0)
 }
 
+/** What `encodeMajorantGrid` reads. */
+type MajorantEncoding = Encoding & {
+  topLevel: GPUBuffer
+  indirection: GPUBuffer
+  extinction: GPUBuffer
+  majorant: GPUBuffer
+  chain: readonly [GPUBuffer, GPUBuffer]
+  parameters: GPUBuffer
+  resolution: Vec3
+  indirectionGrid: boolean
+  maximum: boolean
+}
+
 /**
  * The majorant grid in `majorant` (a cell of two words per top-level cell): the greatest extinction of each cell's bottom level; and,
  * with `maximum`, the chain of grids four times coarser down to one cell, folded by the greatest, whose one value is then written into the
  * first cell of the majorant grid. `parameters` holds the uniform slots of the passes (`VG_PARAMS_STRIDE` apart, written now) and `chain` the
  * two scratch grids (`chainBytes` each) the folds take turns in.
  */
-export function encodeMajorantGrid(
-  c: Encoding & {
-    topLevel: GPUBuffer
-    indirection: GPUBuffer
-    extinction: GPUBuffer
-    majorant: GPUBuffer
-    chain: readonly [GPUBuffer, GPUBuffer]
-    parameters: GPUBuffer
-    resolution: Vec3
-    indirectionGrid: boolean
-    maximum: boolean
-  },
-) {
-  const { device, passes } = c
+export function encodeMajorantGrid(c: MajorantEncoding) {
+  const { passes } = c
   const sizes = c.maximum ? majorantChain(c.resolution) : []
-  const inputSizes = [c.resolution, ...sizes.slice(0, -1)]
-  ;[c.resolution, ...inputSizes].forEach((input, slot) =>
-    device.queue.writeBuffer(
-      c.parameters,
-      slot * VG_PARAMS_STRIDE,
-      packMajorantParams(c.resolution, c.indirectionGrid, input),
-    ),
-  )
-  const bind = (
-    stage: VoxelGridPasses['buildMajorant'],
-    slot: number,
-    input: GPUBuffer,
-    output: GPUBuffer,
-  ) =>
-    device.createBindGroup({
-      layout: stage.layout,
-      entries: [
-        {
-          binding: 0,
-          resource: {
-            buffer: c.parameters,
-            offset: slot * VG_PARAMS_STRIDE,
-            size: VG_MAJORANT_PARAMS_BYTES,
-          },
-        },
-        { binding: 1, resource: { buffer: c.topLevel } },
-        { binding: 2, resource: { buffer: c.indirection } },
-        { binding: 3, resource: { buffer: c.extinction } },
-        { binding: 4, resource: { buffer: input } },
-        { binding: 5, resource: { buffer: output } },
-      ],
-    })
+  writeMajorantParameters(c, sizes)
   const pass = c.encoder.beginComputePass({
     label: 'Trillion3D density volume grid majorant',
   })
@@ -170,14 +140,15 @@ export function encodeMajorantGrid(
   dispatchOn(
     pass,
     passes.buildMajorant.pipeline,
-    bind(passes.buildMajorant, 0, c.chain[0], c.majorant),
+    majorantGroup(c, passes.buildMajorant, 0, c.chain[0], c.majorant),
     ...groupsOf(c.resolution),
   )
   sizes.forEach((size, k) =>
     dispatchOn(
       pass,
       passes.downsampleMajorant.pipeline,
-      bind(
+      majorantGroup(
+        c,
         passes.downsampleMajorant,
         1 + k,
         k === 0 ? c.majorant : c.chain[(k - 1) % 2],
@@ -190,8 +161,47 @@ export function encodeMajorantGrid(
     dispatchOn(
       pass,
       passes.copyMaximum.pipeline,
-      bind(passes.copyMaximum, 0, c.chain[(sizes.length - 1) % 2], c.majorant),
+      majorantGroup(c, passes.copyMaximum, 0, c.chain[(sizes.length - 1) % 2], c.majorant),
       1,
     )
   pass.end()
 }
+
+/** The uniform slots of the majorant's passes: the build's, then one a fold of the chain `sizes`, each over the grid the fold before wrote. */
+function writeMajorantParameters(c: MajorantEncoding, sizes: readonly Vec3[]) {
+  const inputSizes = [c.resolution, ...sizes.slice(0, -1)]
+  ;[c.resolution, ...inputSizes].forEach((input, slot) =>
+    c.device.queue.writeBuffer(
+      c.parameters,
+      slot * VG_PARAMS_STRIDE,
+      packMajorantParams(c.resolution, c.indirectionGrid, input),
+    ),
+  )
+}
+
+/** The bind group of a majorant pass of `stage` reading uniform slot `slot`, the grid `input` and writing `output`. */
+const majorantGroup = (
+  c: MajorantEncoding,
+  stage: VoxelGridPasses['buildMajorant'],
+  slot: number,
+  input: GPUBuffer,
+  output: GPUBuffer,
+) =>
+  c.device.createBindGroup({
+    layout: stage.layout,
+    entries: [
+      {
+        binding: 0,
+        resource: {
+          buffer: c.parameters,
+          offset: slot * VG_PARAMS_STRIDE,
+          size: VG_MAJORANT_PARAMS_BYTES,
+        },
+      },
+      { binding: 1, resource: { buffer: c.topLevel } },
+      { binding: 2, resource: { buffer: c.indirection } },
+      { binding: 3, resource: { buffer: c.extinction } },
+      { binding: 4, resource: { buffer: input } },
+      { binding: 5, resource: { buffer: output } },
+    ],
+  })
