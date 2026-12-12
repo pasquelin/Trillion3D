@@ -22,7 +22,8 @@ import { SCREEN_SPACE_GROUP } from '../../lighting/screenSpaceTracing/screenSpac
  * THE COMPOSITE (`planarCompositeMain`), one pixel of the main view at a time: the fades of the distance to the plane, to the box's edges, of the
  * surface's angle to the plane and of its roughness; then the mirrored reflection direction off the surface's normal, a point of the sphere that
  * stands for the scene along it, projected with the mirrored view's projection and read from the image. The image is the mirrored view flipped left to
- * right (`mirror.ts`), so the horizontal is flipped back. The colour is laid over the reflection (one, one minus source alpha); the alpha is the largest of the two, or left alone
+ * right (`mirror.ts`), so the horizontal is flipped back. The colour, premultiplied by its coverage, and the coverage are both weighed by
+ * the fades, then laid over the reflection (one, one minus source alpha); the alpha is the largest of the two, or left alone
  * where the reflection already holds the environment (`screen`). A pixel of light that covers nothing — an additive layer over the sky — is
  * laid all the same.
  */
@@ -138,8 +139,8 @@ fn planarReflection(P:vec3f,N:vec3f,rough:f32)->vec4f{
  fade*=saturate((planar.yAxis.w-abs(dot(fromOrigin,planar.yAxis.xyz)))*planar.params.x);
  let angleFade=saturate(dot(n,N)*planar.params2.x+planar.params2.y);
  let roughFade=1.0-saturate((rough-0.2)*10.0);
- var finalFade=fade*angleFade*roughFade;
- if(finalFade<=0.0){return vec4f(0.0);}
+ let k=fade*angleFade*roughFade;
+ if(k<=0.0){return vec4f(0.0);}
  // The view vector of the main view reflected into the mirrored space, then off the surface's normal in that space.
  let mirroredCamera=reflect(ssCameraVector(P),-n);
  let mirroredNormal=N-2.0*dot(n,N)*n;
@@ -152,9 +153,9 @@ fn planarReflection(P:vec3f,N:vec3f,rough:f32)->vec4f{
  // The image is the mirrored view flipped left to right.
  ndc.x=-ndc.x;
  let seen=textureSampleLevel(colorImage,colorSampler,ndc*vec2f(0.5,-0.5)+vec2f(0.5),0.0);
- // Fade out where the image was not written, so the other reflections show there.
- finalFade*=seen.a;
- return vec4f(seen.rgb*roughFade,finalFade);
+ // The image is premultiplied by its coverage (none where it was not written, the other reflections showing there): the fades weigh its light and its coverage alike, a light that covers
+ // nothing (an additive layer over the sky) fading at the box's edge as a surface does.
+ return vec4f(seen.rgb*k,k*seen.a);
 }
 @fragment fn planarCompositeMain(@builtin(position) at:vec4f)->@location(0) vec4f{
  let pixel=vec2i(at.xy);
