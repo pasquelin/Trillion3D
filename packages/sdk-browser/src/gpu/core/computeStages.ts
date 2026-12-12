@@ -70,7 +70,7 @@ export const moduleStageOver = (
 ) =>
   preparedComputeStage(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    device.createPipelineLayout({ label, bindGroupLayouts: layouts }),
     module,
     entry,
     constants,
