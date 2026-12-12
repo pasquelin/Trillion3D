@@ -127,11 +127,13 @@ const FRONT_BASE = 'vec4f(s.rgb,s.metal)'
  *  reflect its depth and zeros, one that reflects the surface its lighting would reflect from — the physical model's flag, its normal
  *  and roughness (a water's none), with `outputs` two its lobes texel, with three its own model's flag, its base colour where its
  *  targets `written` hold it (not in the first of the two passes a split layer is drawn in, `FRONT_SPLIT_OUTPUTS`) and the tile it
- *  marks for the sampled lighting. */
+ *  marks for the sampled lighting. With `shaded` (`outputs` one or two, where the suns' shadow is projected onto the layer), a lit
+ *  fragment that does not reflect writes its normal and roughness under the diffuse model's flag, its lobes zero. */
 const frontWritesText = (
   outputs: FrontOutputs,
   graphs: readonly SurfaceProgram[],
   written: (typeof FRONT_OUTPUTS)[number],
+  shaded = false,
 ) => {
   if (outputs === 0) return ' return FrontOut(depth,0u);'
   const lobes = outputs >= 2,
@@ -141,9 +143,14 @@ const frontWritesText = (
     rough = waterOf(graphs)
       ? `select(s.rough,0.0,(g.graph.flags&${GRAPH_FLAG.water}u)!=0u)`
       : 's.rough'
-  return ` if(!reflects){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
+  // The shaded variant: a lit fragment that does not reflect writes its normal under the diffuse model's flag, which no reflection reads
+  // (\`surfaceReflects\`) and the suns' projection shades (\`modules/shadows/pagedShadow/projection/frontSunProjection.ts\`).
+  const unreflecting = shaded
+    ? `\n if(!reflects){return FrontOut(depth,${MODEL_FLAG.diffuse}u,vec4f(s.N,${rough})${lobes ? `,${fragmentZeros(written.slice(3))}` : ''});}`
+    : ''
+  return ` if(!${shaded ? `(reflects||blendLit(${flags}))` : 'reflects'}){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
  blendPhysicalBegin(in,g);
-${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);${
+${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);${unreflecting}${
     lights
       ? `\n textureStore(frontTileMask,vec2u(in.position.xy)/${FRONT_TILE_SIZE}u,vec4u(1u,0u,0u,0u));\n let model=modelFlag(${flags})|pixelModelFlag(pixelModelOf(${flags}));`
       : ''
@@ -218,13 +225,14 @@ const frontStageWgsl = (
   graphs: readonly SurfaceProgram[],
   cut: CloudVertexText | undefined,
   split: boolean,
+  shaded: boolean,
 ) => {
   const lobes = outputs >= 2,
     // With the base colour (outputs 3) the surface is written wherever the sampled lighting lights the layer, whatever the model.
     lights = outputs === 3,
     written = split ? FRONT_SPLIT_OUTPUTS[0] : FRONT_OUTPUTS[outputs]
   return wgslBlock(
-    `frontStageWgsl(${outputs}${graphs.length ? ', graphs' : ''}${cut ? ', exclusion volumes' : ''}${split ? ', split' : ''})`,
+    `frontStageWgsl(${outputs}${graphs.length ? ', graphs' : ''}${cut ? ', exclusion volumes' : ''}${split ? ', split' : ''}${shaded ? ', shaded' : ''})`,
     [
       stageSurface(lobes, graphs),
       materialTableWgsl(BLEND_BINDINGS.material),
@@ -242,7 +250,7 @@ const frontStageWgsl = (
     `${cut ? WATER_CUT_TEXT : ''}${frontTestsText(written, lights)}
 ${frontKeptText('fsFront', 'FrontOut', written, outputs, graphs, !!cut)}
  let depth=vec4f(select(0.0,in.position.z*FRONT_BEHIND,covers),0.0,0.0,0.0);
-${frontWritesText(outputs, graphs, written)}
+${frontWritesText(outputs, graphs, written, shaded)}
 }${split ? frontBaseText(graphs, !!cut) : ''}`,
   )
 }
@@ -275,6 +283,7 @@ function frontShader(
   offsets: WpoSet,
   cut: boolean,
   split: boolean,
+  shaded = false,
 ) {
   // The variant that cuts the water's surface takes the body's lane in its vertex stage (`withWaterBody`).
   const words = cut
@@ -283,7 +292,7 @@ function frontShader(
   const code = wgslModule(
     blendVertexWgsl(outputs >= 2, clipping, withCopies(words, graphs), offsets, graphs.length > 0),
     BLEND_MAPS_WGSL,
-    frontStageWgsl(outputs, graphs, cut ? words : undefined, split),
+    frontStageWgsl(outputs, graphs, cut ? words : undefined, split, shaded),
     ...clipDirective(clipping),
   )
   return cutBlendByPixel(split ? invariantPosition(code) : code, clipping)
@@ -291,14 +300,16 @@ function frontShader(
 
 /** The front stage's module (`fsFront`) of `outputs`: the blend's vertex stage, its maps, and the stage;
  *  with `graphs`, the programs of the graphs its items wear, `offsets` those that move their vertices; with `cut`, the variant for the water's items that
- *  cuts the surface inside a volume that excludes it. */
+ *  cuts the surface inside a volume that excludes it; with `shaded`, the variant whose lit fragments that do not reflect write their normal too
+ *  (`frontWritesText`). */
 export const blendFrontShader = (
   outputs: FrontOutputs,
   clipping?: Clipping,
   graphs: readonly SurfaceProgram[] = [],
   offsets: WpoSet = NO_WPO,
   cut = false,
-) => frontShader(outputs, clipping, graphs, offsets, cut, false)
+  shaded = false,
+) => frontShader(outputs, clipping, graphs, offsets, cut, false, shaded)
 
 /** The module of the lit layer (`FrontOutputs` 3) a device that holds fewer colour bytes a sample than its five targets take draws
  *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's stage (`fsFront`: the covering depth, the surface, its lobes, the lit tiles) and
