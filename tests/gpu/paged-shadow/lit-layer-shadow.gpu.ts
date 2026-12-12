@@ -2,7 +2,8 @@
 // as the opaque surface does (#1679): its front pass writes its own model's flags — a thin layer's transmission mark among them —,
 // and the suns' projection onto the layer reads its model and its lobes' mark alone (`PAGED_SHADOW_FRONT_FLAGS`), never the
 // opaque surface's thin transmission under it. The share of the sun a pixel keeps under the slats — its image under them over its
-// image without them — is the opaque receiver's, its mean within two hundredths. Red where the projection read the layer's thin
+// image without them — is the opaque receiver's, its mean within two hundredths; and the band its fragments read that share from
+// is made (the traced radiance three bands tall). Red too where no band is made: the fragments trace their own share. Red where the projection read the layer's thin
 // mark over the opaque surface's target, which lets the whole light through: the slats leave no shadow (before 2674a4e417).
 //
 //   node bench/dawn/proofs.ts tests/gpu/paged-shadow/lit-layer-shadow.gpu.ts
@@ -46,7 +47,13 @@ test("the lit front layer keeps the opaque surface's share of its sun under the 
     lit: meanShare(lit.pixels, litOpen.pixels),
     opaque: meanShare(opaque.pixels, opaqueOpen.pixels),
   }
-  console.log(JSON.stringify({ shaded, pixels, shares }))
+  console.log(JSON.stringify({ shaded, pixels, shares, bands: result.bands }))
+  // The band its fragments read the sun's share from is made, the last of the three: without it they trace their own.
+  assert.equal(
+    result.bands,
+    3,
+    'the reflections’, the sampled lighting’s and the suns’ shadow’s bands',
+  )
   assert.ok(shaded > pixels / 2, `the slats shade the lit layer: ${shaded} of ${pixels}`)
   assert.ok(
     Math.abs(shares.lit - shares.opaque) <= 0.02,
