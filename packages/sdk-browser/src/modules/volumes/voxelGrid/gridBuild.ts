@@ -28,7 +28,7 @@ export function majorantChain(resolution: Vec3): Vec3[] {
   const chain: Vec3[] = []
   let size = resolution
   while (maxOf(size) > 1) {
-    size = size.map((n) => ceilDiv(n, 4)) as unknown as Vec3
+    size = groupsOf(size)
     chain.push(size)
   }
   return chain
@@ -167,10 +167,11 @@ export function encodeMajorantGrid(c: MajorantEncoding) {
   pass.end()
 }
 
-/** The uniform slots of the majorant's passes: the build's, then one a fold of the chain `sizes`, each over the grid the fold before wrote. */
+/** The uniform slots of the majorant's passes, and only those: the build's (the copy of the maximum reads it too), then one a fold of the
+ *  chain `sizes`, each over the grid the fold before wrote (the top level for the first). */
 function writeMajorantParameters(c: MajorantEncoding, sizes: readonly Vec3[]) {
-  const inputSizes = [c.resolution, ...sizes.slice(0, -1)]
-  ;[c.resolution, ...inputSizes].forEach((input, slot) =>
+  const inputs = [c.resolution, c.resolution, ...sizes].slice(0, 1 + sizes.length)
+  inputs.forEach((input, slot) =>
     c.device.queue.writeBuffer(
       c.parameters,
       slot * VG_PARAMS_STRIDE,
