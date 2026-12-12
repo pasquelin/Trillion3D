@@ -30,7 +30,7 @@ import type { DenoiseHolder } from '../../../../lighting/shadows/pagedShadow/den
 /**
  * The suns' shadow on the nearest translucent layer of the image `image` projected (`encodeFrontSunProjection`) where the
  * project traces the translucent surfaces' shadow and a sun casts (`projectsFrontSuns`), and this image's front pass wrote the
- * layer and its normals (`front.drawn`): its depth, normals, flags and lobes, its pixel the receiver its fragment's own trace makes
+ * layer and its normals (`front.drawn`): its depth, normals and flags, its pixel the receiver its fragment's own trace makes
  * (`PAGED_SHADOW_FRONT_LAYER`), no thin transmission's opacity read from the opaque surfaces' target bound in its place; denoised as the opaque suns'
  * mask is (`denoiseFrontSuns`) and packed into the band of the layer's traced radiance its fragments read (`encodeFrontShadowPack`,
  * `front.shaded`). Held where the opaque
@@ -55,6 +55,7 @@ export function encodeFrontSunShadow(
   frontNow.traced = views.traced
   frontNow.flags = views.flags
   frontNow.row = front.shadowRow
+  frontNow.shaded = front.drawnShaded
   // Held as the opaque projection is: its mask, denoised, and the band packed from it stand.
   if (frontShadowStands(image.standing, held, frontNow, image.mask.suns)) {
     front.shaded = frontStamp(rt.run.frame)
@@ -67,7 +68,10 @@ export function encodeFrontSunShadow(
     return
   }
   frontNow.mask = packed
-  const kept = held ?? { mask: undefined, traced: undefined, flags: undefined, row: -1 }
+  const kept = held ?? {
+    ...{ mask: undefined, traced: undefined, flags: undefined },
+    ...{ row: -1, shaded: false },
+  }
   Object.assign(kept, frontNow)
   if (!held) frontHeld.set(front, kept)
   front.shaded = frontStamp(rt.run.frame)
@@ -79,8 +83,9 @@ const frontHeld = new WeakMap<object, FrontShadowHeld>()
 /**
  * @internal Whether the front layer's shadow stands as its last projection packed it (`held`), the image's `now`: the opaque
  * projection stands (`standing`: the view, the scene, the lights and the settings as the last projection's, the pages settled —
- * the front pass draws the same layer then), and the layer's mask, its traced radiance, the band's row and its flags are the ones
- * packed, the mask of the opaque suns' mask's size and layers (`like`): none made again since.
+ * the front pass draws the same layer then), the layer drawn by the same stage variant (a band packed from an image the plain one
+ * drew while the shaded one compiled stands no longer once that one draws), and the layer's mask, its traced radiance, the band's
+ * row and its flags are the ones packed, the mask of the opaque suns' mask's size and layers (`like`): none made again since.
  */
 export const frontShadowStands = (
   standing: boolean,
@@ -94,6 +99,7 @@ export const frontShadowStands = (
   held.traced === now.traced &&
   held.flags === now.flags &&
   held.row === now.row &&
+  held.shaded === now.shaded &&
   held.mask.width === like.width &&
   held.mask.height === like.height &&
   held.mask.depthOrArrayLayers === like.depthOrArrayLayers
@@ -113,7 +119,8 @@ function projectFront(
   frontSource.normalRough = views.normals
   frontSource.flags = views.flags
   frontSource.subsurface = image.source.subsurface
-  frontSource.lobes = front.lobesView
+  // No coat is read on the layer (`PAGED_SHADOW_FRONT_LAYER`): the opaque surfaces' lobes stand in its binding, never read.
+  frontSource.lobes = image.source.lobes
   const made = encodeFrontSunProjection(
     steps,
     pagedShadow.res,

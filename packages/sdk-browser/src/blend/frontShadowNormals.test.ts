@@ -51,10 +51,11 @@ function session(quality: number, suns: number, frontLayer = false, frontOutputs
 test("the front pass writes the layer's normals where the translucent surfaces' sun shadow is traced", () => {
   // The stage of the normals, and the other variant compiled ahead where a sun casts: the depth alone, for the sun that stops.
   assert.deepEqual(session(1, 1), ['1 shaded', '0'], 'the stage of the normals')
-  // No sun casts: the covering depth alone, nothing more compiled (a sun that comes to cast falls back on the plain set meanwhile).
-  assert.deepEqual(session(1, 0), ['0'])
-  // A transparent carries a lobe: its normals and its lobes, a clear coat's back spared by the cull as an opaque one is.
-  assert.deepEqual(session(1, 1, false, 2), ['2 shaded', '0'])
+  // No sun casts: the covering depth alone, and the shaded stage compiled ahead — the layer read for its shadow alone has no plain
+  // set to fall back on while it compiles.
+  assert.deepEqual(session(1, 0), ['0', '1 shaded'])
+  // A transparent carries a lobe: its normals alone still, the projection reading no coat on the layer.
+  assert.deepEqual(session(1, 1, false, 2), ['1 shaded', '0'])
   assert.deepEqual(session(0, 1), [], 'one sample of the map: no front pass for the shadow')
   // A reflecting layer's pass: the shaded variant where the sun's shadow is traced, the plain one ahead for the sun that stops.
   assert.deepEqual(session(1, 1, true), ['1 shaded', '1'])
@@ -68,11 +69,16 @@ test("the shaded front stage writes a lit fragment's normal under the diffuse fl
   assert.match(shaded, /if\(!\(reflects\|\|blendLit\(in\.ids\.y\)\)\)\{return FrontOut\(/)
   assert.match(
     shaded,
-    /let thinMark=select\(0u,32u,any\(s\.subsurface!=vec3f\(0\.0\)\)\);\n if\(!reflects\)\{return FrontOut\(depth,4u\|thinMark,vec4f\(s\.N,s\.rough\),vec4u\(0u\)\);\}/,
+    /let thinMark=select\(0u,1073741824u,any\(s\.subsurface!=vec3f\(0\.0\)\)\);\n if\(!reflects\)\{return FrontOut\(depth,4u\|thinMark,vec4f\(s\.N,s\.rough\),vec4u\(0u\)\);\}/,
   )
   // A thin fragment is marked thin where it reflects too, as its own trace reads it (`PAGED_SHADOW_FRONT_LAYER`).
   assert.match(shaded, /lobed\.on\)\|thinMark,vec4f\(s\.N,s\.rough\)/)
   assert.equal(frontKeep(shaded), frontKeep(plain), 'the same fragments kept')
+  // The lit layer's shaded stage marks its thin fragments too, under its own flags, and widens nothing: the sampled lighting lights
+  // the same fragments.
+  const lit = blendFrontShader(3, undefined, [], undefined, false, true)
+  assert.match(lit, /lobed\.on&&surfaceReflects\(model\)\)\|thinMark,/)
+  assert.doesNotMatch(lit, /reflects\|\|blendLit/)
   assert.doesNotMatch(plain, /blendLit\(in\.ids\.y\)\)\)/, 'the plain stage writes as before')
 })
 

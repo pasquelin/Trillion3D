@@ -76,7 +76,7 @@ export function createFrontStages(
     const module = moduleOf(() =>
       device.createShaderModule({
         label: 'Trillion3D front stage',
-        code: blendFrontSplitShader(clipping, graphs, offsets, cut),
+        code: blendFrontSplitShader(clipping, graphs, offsets, cut, shaded),
       }),
     )
     const [surface, base] = FRONT_SPLIT_OUTPUTS
@@ -86,9 +86,9 @@ export function createFrontStages(
     )
   }
   // The set of the variant that cuts the water's surface exists where the programs are the variant for a world with exclusion volumes;
-  // the shaded variant (`blendFrontShader`'s `shaded`) of a layer that writes its surface without lighting it (`outputs` one or two).
+  // the shaded variant (`blendFrontShader`'s `shaded`) of a layer that writes its surface (`outputs` past zero).
   return (outputs: FrontOutputs, cut = false, shaded = false) => {
-    const at = shaded && (outputs === 1 || outputs === 2) ? outputs + 4 : outputs
+    const at = shaded && outputs > 0 ? outputs + 4 : outputs
     return cut && world.exclusion
       ? (cutSets[at] ??= setOf(outputs, true, at > 3))
       : (sets[at] ??= setOf(outputs, false, at > 3))

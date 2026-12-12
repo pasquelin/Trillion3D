@@ -1,9 +1,9 @@
 /**
  * THE NEAREST TRANSLUCENT LAYER'S SUN SHADOW (#1679): the suns' projection of the opaque surfaces (`projectionWgsl.ts`, input
  * `gbuffer`, the same module) run once more over the view, on the front layer the transparents' front pass wrote
- * (`lighting/reflections/frontLayer.ts`) in the place of the opaque surfaces: its depth, its normals, its flags and its lobes, its
+ * (`lighting/reflections/frontLayer.ts`) in the place of the opaque surfaces: its depth, its normals and its flags, its
  * pixel the receiver its fragment's own trace makes (`PAGED_SHADOW_FRONT_LAYER`: thin where its front pass marked it thin, no
- * thin transmission's opacity read). The front pass writes its flags where a lit transparent covers the opaque surface, none
+ * thin transmission's opacity nor coat read). The front pass writes its flags where a lit transparent covers the opaque surface, none
  * elsewhere, so the kernel traces those pixels alone and writes the others lit: the same receiver, bias, rays and noise as an
  * opaque pixel's, into a mask of the opaque suns' format and layers (`PAGED_SHADOW_SUN_MASK_FORMAT`, a share a sun and, for suns of
  * no ray, their occluders' distances), which the shadow mask denoise then filters as the opaque one (`../denoise/denoisePass.ts`).
@@ -32,7 +32,7 @@ const FRONT_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_PROJECTION_PA
 
 /**
  * Projects the frame's suns (`frame`, `writePagedShadowProjectionFrame`, written this frame) onto the front layer `source` — its
- * depth, normals, flags and lobes, a thin transmission's target the flags it reads never name —, into a mask of the opaque suns'
+ * depth, normals and flags, the opaque surfaces' thin transmission's and lobes' targets in the places it never reads —, into a mask of the opaque suns'
  * mask's size and layers
  * (`like`), returned with it; none, and nothing encoded, where the frame has no sun, the blue noise is not made or the suns' program
  * still compiles (the opaque projection is held then too).

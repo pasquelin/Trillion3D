@@ -9,7 +9,6 @@ import { translucencyMedium } from '../lighting/translucency/modeWgsl.ts'
 import { surfaceReflects } from '../materials/surface/surfaceModel.ts'
 import { pixelModelFlag, pixelModelOf, shadingReflects } from '../materials/surface/pixelModel.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../materials/surface/physicalLobes.ts'
-import { SUBSURFACE_FLAG } from '../materials/surface/subsurface.ts'
 import { LINE_DASH_WGSL } from '../visibility/shader/lineWgsl.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
@@ -18,6 +17,7 @@ import { REFLECTION_CONSTANTS_WGSL } from '../lighting/reflections/constantsWgsl
 import {
   FRONT_OUTPUTS,
   FRONT_SPLIT_OUTPUTS,
+  FRONT_THIN_FLAG,
   type FrontOutputs,
 } from '../lighting/reflections/frontLayer.ts'
 import {
@@ -128,8 +128,9 @@ const FRONT_BASE = 'vec4f(s.rgb,s.metal)'
  *  reflect its depth and zeros, one that reflects the surface its lighting would reflect from — the physical model's flag, its normal
  *  and roughness (a water's none), with `outputs` two its lobes texel, with three its own model's flag, its base colour where its
  *  targets `written` hold it (not in the first of the two passes a split layer is drawn in, `FRONT_SPLIT_OUTPUTS`) and the tile it
- *  marks for the sampled lighting. With `shaded` (`outputs` one or two, where the suns' shadow is projected onto the layer), a lit
- *  fragment that does not reflect writes its normal and roughness under the diffuse model's flag, its lobes zero. */
+ *  marks for the sampled lighting. With `shaded` (where the suns' shadow is projected onto the layer), every fragment written carries
+ *  the front layer's thin mark where it is thin (`FRONT_THIN_FLAG`), and, past the lit layer, a lit fragment that does not reflect
+ *  writes its normal and roughness under the diffuse model's flag, its lobes zero. */
 const frontWritesText = (
   outputs: FrontOutputs,
   graphs: readonly SurfaceProgram[],
@@ -144,17 +145,21 @@ const frontWritesText = (
     rough = waterOf(graphs)
       ? `select(s.rough,0.0,(g.graph.flags&${GRAPH_FLAG.water}u)!=0u)`
       : 's.rough'
-  // The shaded variant: a lit fragment that does not reflect writes its normal under the diffuse model's flag, which no reflection reads
-  // (\`surfaceReflects\`) and the suns' projection shades (\`modules/shadows/pagedShadow/projection/frontSunProjection.ts\`); every
-  // fragment it writes carries the thin mark where it is thin (its subsurface colour, the fragment's \`thinSurface\`), which the
-  // projection reads as its own trace does (\`PAGED_SHADOW_FRONT_LAYER\`) and no reflection reads.
-  const thin = shaded ? '|thinMark' : ''
-  const unreflecting = shaded
-    ? `\n let thinMark=select(0u,${SUBSURFACE_FLAG}u,any(s.subsurface!=vec3f(0.0)));\n if(!reflects){return FrontOut(depth,${MODEL_FLAG.diffuse}u${thin},vec4f(s.N,${rough})${lobes ? `,${fragmentZeros(written.slice(3))}` : ''});}`
+  // The shaded variant: every fragment it writes carries the front layer's thin mark where it is thin (its subsurface colour, the
+  // fragment's \`thinSurface\`: \`FRONT_THIN_FLAG\`, a bit the suns' projection onto the layer alone reads, never a reflection), and,
+  // past the lit layer, a lit fragment that does not reflect writes its normal under the diffuse model's flag, which no reflection
+  // reads (\`surfaceReflects\`) and that projection shades (\`modules/shadows/pagedShadow/projection/frontSunProjection.ts\`).
+  const thin = shaded ? '|thinMark' : '',
+    widened = shaded && !lights
+  const marked = shaded
+    ? `\n let thinMark=select(0u,${FRONT_THIN_FLAG}u,any(s.subsurface!=vec3f(0.0)));`
     : ''
-  return ` if(!${shaded ? `(reflects||blendLit(${flags}))` : 'reflects'}){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
+  const unreflecting = widened
+    ? `\n if(!reflects){return FrontOut(depth,${MODEL_FLAG.diffuse}u${thin},vec4f(s.N,${rough})${lobes ? `,${fragmentZeros(written.slice(3))}` : ''});}`
+    : ''
+  return ` if(!${widened ? `(reflects||blendLit(${flags}))` : 'reflects'}){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
  blendPhysicalBegin(in,g);
-${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);${unreflecting}${
+${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);${marked}${unreflecting}${
     lights
       ? `\n textureStore(frontTileMask,vec2u(in.position.xy)/${FRONT_TILE_SIZE}u,vec4u(1u,0u,0u,0u));\n let model=modelFlag(${flags})|pixelModelFlag(pixelModelOf(${flags}));`
       : ''
@@ -164,7 +169,7 @@ ${
     ? ` let lobed=blendLobedTexel(s);
  return FrontOut(depth,${
    lights
-     ? `select(model,model|${PHYSICAL_SURFACE_FLAG}u,lobed.on&&surfaceReflects(model))`
+     ? `select(model,model|${PHYSICAL_SURFACE_FLAG}u,lobed.on&&surfaceReflects(model))${thin}`
      : `select(${MODEL_FLAG.physical}u,${MODEL_FLAG.physical | PHYSICAL_SURFACE_FLAG}u,lobed.on)${thin}`
  },vec4f(s.N,${rough}),lobed.texel${based ? `,${FRONT_BASE}` : ''});`
     : ` return FrontOut(depth,${MODEL_FLAG.physical}u${thin},vec4f(s.N,${rough}));`
@@ -324,4 +329,5 @@ export const blendFrontSplitShader = (
   graphs: readonly SurfaceProgram[] = [],
   offsets: WpoSet = NO_WPO,
   cut = false,
-) => frontShader(3, clipping, graphs, offsets, cut, true)
+  shaded = false,
+) => frontShader(3, clipping, graphs, offsets, cut, true, shaded)

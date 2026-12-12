@@ -38,7 +38,7 @@
  *
  * Bytes: 4 + 4 a pixel (depth, flags) with blends; 8 + 8 + 23 more (normals, radiance, the grid's 28
  * a texel and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
- * lobes target's once one carries a lobe; the normals' 8 and the lobes' alone where only the projection of the suns'
+ * lobes target's once one carries a lobe; the normals' 8 alone where only the projection of the suns'
  * shadow on the layer reads it (`normalsOnly`, `../shadows/pagedShadow/frame/pagedShadowGates.ts`'s
  * `projectsFrontSuns`).
  */
@@ -76,6 +76,10 @@ const FRONT_OUTPUT = {
   lobes: { wgsl: 'vec4u', format: PHYSICAL_LOBES_FORMAT, from: 2 },
   base: { wgsl: 'vec4f', format: SURFACE_FORMATS[0], from: 3 },
 } as const
+/** The front layer's thin mark (`blend/frontStageWgsl.ts`, its shaded variant): a fragment whose surface is thin (a subsurface colour,
+ *  its \`thinSurface\`) where the suns' shadow is projected onto the layer, a bit of the layer's flags that projection alone reads
+ *  (\`PAGED_SHADOW_FRONT_LAYER\`) — no reflection, no sampled lighting, no surface flag of the opaque surfaces holds it. */
+export const FRONT_THIN_FLAG = 1 << 30
 /** What a front pass writes past the depth and the flags: nothing, the surface, it and its lobes, or those and the base colour and metalness (what the sampled lighting of the layer reads). */
 export type FrontOutputs = (typeof FRONT_OUTPUT)[keyof typeof FRONT_OUTPUT]['from']
 /** Each `FrontOutputs`' outputs in order: the stage's targets, `FrontOut` and attachments read them. */
@@ -162,10 +166,6 @@ const frontTexture = (
   size: GPUExtent3D,
 ) => device.createTexture({ label: LABEL, size, format, usage })
 
-/** The usage of the layer's lobes: drawn by the front pass, read by the lit layer's passes, and read by load as the shadow projection
- *  reads the opaque surfaces' (`modules/shadows/pagedShadow/projection/frontSunProjection.ts`: a clear-coated receiver). */
-const frontLobesUsage = () => attachmentUsage() | GPUTextureUsage.STORAGE_BINDING
-
 /** The textures of a front layer at `width × height`, `blends` sizing its depth and flags. */
 function createFrontHeld(
   device: GPUDevice,
@@ -183,7 +183,7 @@ function createFrontHeld(
     ),
     flags = frontTexture(device, FRONT_OUTPUT.flags.format, attachmentUsage(), blends ? full : one),
     normals = frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), one),
-    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, frontLobesUsage(), one),
+    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), one),
     traced = createFrontTraced(device, one)
   const views = {
     depth: depth.createView(),
@@ -293,7 +293,7 @@ function growFrontBands(
 }
 
 /** The front layer's normals, radiance and grids made at the view's size, the first time `outputs` ask for them, and its lobes
- *  the first time they ask for those, their bytes added to `bytes`; with `normalsOnly`, its normals and its lobes alone (`growFrontTraced` not
+ *  the first time they ask for those, their bytes added to `bytes`; with `normalsOnly`, its normals alone (`growFrontTraced` not
  *  asked): what the projection of the suns' shadow on the layer reads where nothing else reads its surface. */
 function growFrontHeld(
   device: GPUDevice,
@@ -320,7 +320,7 @@ function growFrontHeld(
       device,
       size,
       held.lobes,
-      () => frontTexture(device, FRONT_OUTPUT.lobes.format, frontLobesUsage(), [width, height]),
+      () => frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), [width, height]),
       // The lobes target's own accounting (`PHYSICAL_LOBES_TARGET`), as the surface buffer's.
       PHYSICAL_LOBES_TARGET.bytes(width, height, true) -
         PHYSICAL_LOBES_TARGET.bytes(width, height, false),
@@ -411,7 +411,7 @@ function frontPassTargets(views: FrontHeld['views']) {
 }
 
 /** The front pass's attachments for `outputs` — with `split`, the lit layer's first pass's (`FRONT_SPLIT_OUTPUTS`) —: its normals, radiance and lobes made at the view's size
- *  the first time they are written, their bytes added to `bytes`; with `normalsOnly`, its normals and its lobes alone (`growFrontHeld`). */
+ *  the first time they are written, their bytes added to `bytes`; with `normalsOnly`, its normals alone (`growFrontHeld`). */
 function beginFrontOutputs(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -478,6 +478,9 @@ export function createFrontLayer(
       /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
        *  before any. */
       surfaced: 0,
+      /** Whether the last front pass drew with the shaded stage variant (`blend/frontStageWgsl.ts`): the layer's flags and normals
+       *  as the suns' projection onto it reads them (`modules/shadows/pagedShadow/frame/pagedShadowFrontShadow.ts`). */
+      drawnShaded: false,
       /** The stamp of the last image that wrote the suns' shadow into its band of the traced radiance
        *  (`modules/shadows/pagedShadow/projection/frontShadowPack.ts`): zero before any. */
       shaded: 0,
@@ -527,7 +530,7 @@ function frontPasses(
      *  `outputs` (`FrontOutputs`): its normals, radiance and lobes made at the view's size the first
      *  time they are written, their bytes added to `bytes`. With `split`, a lit layer a device draws
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
-     *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 or 2 whose normals and lobes alone are read — the
+     *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 whose normals alone are read — the
      *  projection of the suns' shadow on the layer —: the trace's targets are not made. With `shaded`,
      *  the traced radiance holds the band of the suns' shadow (`growFrontBands`, `shadowRow`). */
     begin(
