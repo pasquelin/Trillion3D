@@ -56,6 +56,11 @@ export interface TranslucencyTargets {
    *  what its image was composed with, which the temporal pass reads (`shownTranslucency`) until the
    *  next image draws. Moved by `markDrawn`, `markFused`, `settle` and `forget` only. */
   phase: 'idle' | 'drawn' | 'fused' | 'shown'
+  /** Whether the image the targets were drawn for composed them onto a view of it: set by each composition
+   *  (`composeSet`), cleared as an image begins its layers (`encodeBlend`), which `forget` leaves as it is — the
+   *  layers composed under the water at once, then forgotten, are still the image's (a planar mirror's prefilter
+   *  reads them, `../modules/planarReflections/layers.ts`). */
+  composed: boolean
   /** The targets of the layers drawn after the motion blur, made while the scene holds some; they
    *  have no `late` of their own. */
   late?: TranslucencyTargets
@@ -193,6 +198,7 @@ function createTargets(
     extent: [size.width, size.height],
     drawn: [size.width, size.height],
     phase: 'idle',
+    composed: false,
   }
 }
 

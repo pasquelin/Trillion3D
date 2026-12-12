@@ -7,7 +7,7 @@ import { PLANAR_PREFILTER_LAYOUT } from './wgsl.ts'
  * THE LAYERS A MIRRORED VIEW COMPOSED, AS ITS PREFILTER READS THEM (`wgsl.ts`, `planarLayers`): the transparents and the particles write no
  * depth, so where they lie over the mirrored view's sky the prefilter takes their light and what they cover from the translucency targets they
  * were drawn into (`TranslucencyTargets`: the light in red, green and blue, the transmittance in alpha), the first set and the late one — read
- * once the view composed them, before its next image draws into them.
+ * once the view composed them (`composed`), before its next image draws into them.
  */
 
 /** An image of no layers: one texel of no light that lets the whole scene through, `(0, 0, 0, 1)`; its holder gives it back. */
@@ -18,9 +18,10 @@ export function noLayersImage(device: GPUDevice) {
   return { texture, view: texture.createView() }
 }
 
-/** Whether the view composed the layers of `set` this image (`phase` shown): else what the targets hold is another image's. */
+/** Whether the view composed the layers of `set` this image (`TranslucencyTargets.composed`) — under the water too,
+ *  where they are composed at once and forgotten after —: else what the targets hold is another image's. */
 const composed = (set: TranslucencyTargets | undefined): set is TranslucencyTargets =>
-  set?.phase === 'shown'
+  set?.composed === true
 
 /** What a coordinate `k` of the lit image (`image` pixels drawn in a target of `allocated`) is multiplied by to read the layers of `set`,
  *  drawn at `drawn` pixels of their `extent`; 0 where the view composed none (`composed`). */
