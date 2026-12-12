@@ -66,19 +66,17 @@ function askClipped(
     },
     (error: unknown) => {
       if (rt.vis.clipped !== held) return
-      const row = rowOf(rt.vis)
-      if (refusedFinal(error, device)) {
-        held.refused = { final: true }
+      // One for good stays held: asked again only over other graph outputs (`clippedRasterReady`).
+      if (refusedFinal(error, device))
         return rt.diag.diagnosticFailure('planar-reflection-failed', error)
-      }
       // Let go, the next draw asks it again; the wait over, the views are drawn again to ask it.
       const retry = () => {
         if (rt.vis.clipped !== held) return
         rt.vis.clipped = undefined
         rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms)
       }
-      held.refused = { final: false, retry }
-      if (row.refused(retry, () => {})) rt.diag.diagnosticFailure('planar-reflection-failed', error)
+      held.retry = retry
+      if (rowOf(rt.vis).refused(retry, () => {})) rt.diag.diagnosticFailure('planar-reflection-failed', error)
     },
   )
 }
