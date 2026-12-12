@@ -12,10 +12,7 @@ fn accessor_cannot_read_past_its_buffer_view() {
 }
 #[test]
 fn compile_rejects_local_accessor_overflow_before_publication() {
-    let (_root, options) = fixture_named("mesh.gltf", "mesh.bin");
-    let mut gltf = read_gltf(&options);
-    gltf["bufferViews"][0]["byteLength"] = json!(24);
-    write_gltf(&options, &gltf, None);
+    let (_root, options) = edited_fixture(|gltf| gltf["bufferViews"][0]["byteLength"] = json!(24));
     assert_eq!(
         compile(&options, |_| {}).expect_err("accessor").code,
         "INVALID_GLTF"
