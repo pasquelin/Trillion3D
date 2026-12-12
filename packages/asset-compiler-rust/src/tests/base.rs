@@ -241,10 +241,7 @@ pub(super) fn wear(gltf: &mut Value, image: &str, material: Value) {
 /// The fixture, its glTF changed by `edit`, compiled: the answer, or the refusal. Its throwaway root
 /// is erased.
 pub(super) fn compile_edited(edit: impl FnOnce(&mut Value)) -> crate::Result<Value> {
-    let (_root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    edit(&mut gltf);
-    write_gltf(&options, &gltf, None);
+    let (_root, options) = edited_fixture(edit);
     compile(&options, |_| {})
 }
 /// The glTF the compiler copied into the cache slice it wrote under `key`.
