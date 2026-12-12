@@ -21,7 +21,7 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { addFloorMirror, flat, held, openWorld, pixelOf, SIZE } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 import { shown } from './referenceReads.ts'
-import { SHOWN_FRAME_VERDICTS } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import { shownAtItsPose } from './poseShown.ts'
 
 const { width: W, height: H } = SIZE
 
@@ -137,15 +137,12 @@ function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
   return out
 }
 
-/** The verdicts of an image put on the canvas at its frame (`SHOWN_FRAME_VERDICTS`), or at its slot,
- *  which the capture sends before it reads (`drawnOwed`). */
-const ON_CANVAS = new Set<string>([...SHOWN_FRAME_VERDICTS, 'drawnOwed'])
 /** Frames a pose is drawn again for while its image is not put on the canvas. */
 const SHOWN_TRIES = 30
 
-/** One image of `made` at its camera put on the canvas: drawn again at the same pose while the
- *  engine withholds it — a load blocking on streaming after a jump — or holds the one before, as
- *  the capture would read the image before, of another pose; refused by name past `SHOWN_TRIES`.
+/** One image of `made` of its camera's pose on the canvas (`shownAtItsPose`): drawn again at the
+ *  same pose while the engine withholds it — a load blocking on streaming after a jump — or holds
+ *  an image of another pose, which the capture would read; refused by name past `SHOWN_TRIES`.
  *  Where it took more than one frame, the verdicts are said. */
 async function shownAtPose(made: ProofWorld, x: number) {
   const verdicts: (string | null)[] = []
@@ -153,7 +150,7 @@ async function shownAtPose(made: ProofWorld, x: number) {
     made.world.render()
     await sessionOf(made.world).engine.flush({ image: false })
     verdicts.push(made.frames.at(-1)?.verdict ?? null)
-    if (ON_CANVAS.has(verdicts.at(-1)!)) {
+    if (shownAtItsPose(made.frames)) {
       if (k > 0) console.log(`[pillars] x ${x}: shown after ${verdicts.join(', ')}`)
       return
     }
