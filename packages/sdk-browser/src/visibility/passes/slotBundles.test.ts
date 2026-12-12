@@ -7,7 +7,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { replayBundles } from '../../../../../tests/kit/fakeDevice/fakeBundles.ts'
 import { BASE_SLOTS, BIN_KIND, CULL_BINS } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { drawVis } from './drawVis.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 
