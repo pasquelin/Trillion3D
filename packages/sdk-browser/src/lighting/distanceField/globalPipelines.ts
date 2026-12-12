@@ -6,7 +6,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
 import { ProgramSet } from '../deferred/programSet.ts'
@@ -175,15 +175,7 @@ const stagesOf = (
   code: string,
   entries: string[],
   constants?: Record<string, number>,
-) =>
-  startedComputeStages(
-    device,
-    `${LABEL} ${label}`,
-    device.createPipelineLayout({ bindGroupLayouts: groups }),
-    device.createShaderModule({ label: `${LABEL} ${label}`, code }),
-    entries,
-    constants,
-  )
+) => startedComputeStagesOver(device, `${LABEL} ${label}`, groups, code, entries, constants)
 
 /** The stages of every pass but the object grid's. */
 function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) {
