@@ -953,7 +953,7 @@ function holdPagedShadowProjection(rt: WebgpuPagesRuntime, steps: ComputeRun) {
     scratch,
     held.views,
   )
-  // The nearest translucent layer's sun shadow, each image the context was made for: the layer moves apart from the opaque surfaces,
-  // and is projected again whether or not their projection was held.
+  // The nearest translucent layer's sun shadow, each image the context was made for: held where the opaque projection is held and
+  // the layer's targets are the ones it last packed from (`frontShadowStands`), projected again otherwise.
   if (scratch.projecting) encodeFrontSunShadow(held.frame, steps, projectionImage)
 }
