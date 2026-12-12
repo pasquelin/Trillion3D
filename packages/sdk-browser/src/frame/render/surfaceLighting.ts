@@ -48,13 +48,8 @@ import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeBakedLightVolumeVisualize } from '../../modules/bakedLight/samples/engine.ts'
 import { viewProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
-import {
-  bindBlend,
-  composeOnto,
-  encodeBlend,
-  encodeMarkedLayers,
-  prepareBlend,
-} from './encodeBlend.ts'
+import { bindBlend, encodeBlend, prepareBlend } from './encodeBlend.ts'
+import { composeOnto, encodeMarkedLayers } from './composeLayers.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
 import {
