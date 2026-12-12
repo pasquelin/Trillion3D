@@ -67,6 +67,13 @@ export interface HairTiles {
   readonly binds: ReturnType<typeof tileBinds>
 }
 
+/** The entries of a pass over the tiles with strands from binding 0: the image block `image`, then the
+ *  lists' counts and words (`HAIR_TILE_LISTS_WGSL`). */
+export const tileListHeadEntries = (
+  image: GPUBuffer,
+  tiles: Pick<HairTiles, 'counts' | 'data'>,
+): GPUBindingResource[] => [{ buffer: image }, { buffer: tiles.counts }, { buffer: tiles.data }]
+
 /** The buffers of tiles with room for `capacity` in a list, named to `allocator`: the counts (also a
  *  uniform, the shadow maps' marking reading them as one, `pagedShadowHairPageMarkingWgsl`) and the lists, and the
  *  arguments of the draws and the dispatches; `readback` is the usage a proof that reads them back adds
