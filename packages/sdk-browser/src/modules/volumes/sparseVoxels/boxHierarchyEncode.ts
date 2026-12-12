@@ -4,12 +4,12 @@ import { BOX_HEADER_WORDS, boxHeader, type boxLayout } from './boxHierarchyPlan.
 import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 import {
   encodeGenerateSparseVoxels,
+  encodeOverVoxels,
   encodeSparseVoxelBoxes,
   type Encoding,
   type SparseVoxelScratch,
 } from './sparseVoxelEncode.ts'
 import { mipCountOf, mipVolumeResolution, voxelCountOf } from './sparseVoxelPlan.ts'
-import { SV_PARAMS_BYTES } from './voxelDataWgsl.ts'
 import { groupsOf } from '../voxelGrid/gridBuild.ts'
 
 type Vec3 = readonly [number, number, number]
@@ -105,17 +105,12 @@ function encodeMinLevels(c: BoxHierarchyEncoding, levels: number) {
 function encodeHierarchy(c: BoxHierarchyEncoding) {
   c.device.queue.writeBuffer(c.boxes, 0, boxHeader(c.resolution, c.layout))
   c.encoder.clearBuffer(c.boxes, BOX_HEADER_WORDS * 4, (c.layout.nodesEnd - BOX_HEADER_WORDS) * 4)
-  computePassOnce(
-    c.device,
-    c.encoder,
+  encodeOverVoxels(
+    c,
     c.passes.hierarchy,
     'Trillion3D density volume sparse voxels box hierarchy',
-    [
-      { binding: 0, resource: { buffer: c.boxParameters, size: SV_PARAMS_BYTES } },
-      { binding: 1, resource: wholeBuffer(c.numVoxels) },
-      { binding: 2, resource: wholeBuffer(c.voxels) },
-      { binding: 3, resource: wholeBuffer(c.boxes) },
-    ],
-    { indirect: c.scratch.args },
+    c.boxParameters,
+    wholeBuffer(c.boxes),
+    c.scratch.args,
   )
 }
