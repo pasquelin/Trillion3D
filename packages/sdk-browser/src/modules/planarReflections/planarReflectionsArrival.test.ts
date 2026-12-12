@@ -60,6 +60,22 @@ test('a mirror draws and lays nothing while its raster cut at its plane has not 
   })
 })
 
+// The raster cut at a mirror's plane is the mirrors' alone: the last one gone, it goes, and no change of the graph makes
+// it again. Before, it was held for good and made again at each change of the graph, no mirror in the scene.
+test('the last mirror gone, its raster cut at the plane is let go', async () => {
+  const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
+  const session = planarSession()
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
+    await draw(session.backend, 6)
+    const { rt } = session
+    assert.ok(rt.vis.clipped?.made, 'held while the mirror draws')
+    session.store.remove(FLOOR_MIRROR.id)
+    await draw(session.backend, 2)
+    assert.equal(rt.vis.clipped, undefined, 'let go with the last mirror')
+  })
+})
+
 test('a scene that comes to hold a planar reflection draws on without the code, and a read waits for it', async () => {
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
   const session = planarSession(false)
