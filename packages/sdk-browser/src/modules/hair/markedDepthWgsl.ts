@@ -1,22 +1,14 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { HAIR_FLAG } from './materialMath.ts'
-import { hairTileQuadVs } from './tilesWgsl.ts'
+import { HAIR_TILE_SAMPLES_WGSL, hairTileQuadVs } from './tilesWgsl.ts'
 import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
 } from './visibilityMath.ts'
 
-/** The bindings of the marked depth's group 0 (binding 0 is the image block, `HAIR_IMAGE_WGSL`). */
-const HAIR_MARKED_DEPTH_BINDINGS = {
-  tiles: 1,
-  nodeIndex: 2,
-  nodeData: 3,
-  coverage: 4,
-  rule: 5,
-} as const
-
-const B = HAIR_MARKED_DEPTH_BINDINGS
+/** The binding of the marked depth's rule, after those of the samples (`HAIR_TILE_SAMPLES_WGSL`). */
+const RULE_BINDING = 5
 
 /**
  * THE STRANDS' MARKED DEPTH, drawn over the tiles with strands: where the strands cover a pixel to `rule.coverage` and the first
@@ -25,11 +17,7 @@ const B = HAIR_MARKED_DEPTH_BINDINGS
  */
 export const HAIR_MARKED_DEPTH_WGSL = wgslProgram(
   `struct HairMarkedDepthRule{coverage:f32,pad0:f32,pad1:f32,pad2:f32}
-@group(0) @binding(${B.tiles}) var<storage,read> tiles:array<u32>;
-@group(0) @binding(${B.nodeIndex}) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(${B.nodeData}) var<storage,read> nodeData:array<u32>;
-@group(0) @binding(${B.coverage}) var coverage:texture_2d<f32>;
-@group(0) @binding(${B.rule}) var<uniform> rule:HairMarkedDepthRule;
+@group(0) @binding(${RULE_BINDING}) var<uniform> rule:HairMarkedDepthRule;
 @fragment fn hairMarkedDepthFs(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
  let pixel=vec2i(position.xy);
  let desc=textureLoad(nodeIndex,pixel,0).x;
@@ -38,5 +26,5 @@ export const HAIR_MARKED_DEPTH_WGSL = wgslProgram(
  if((((nodeData[at+4u]>>16u)&0xffu)&${HAIR_FLAG.renderMarkedDepth}u)==0u){discard;}
  return bitcast<f32>(nodeData[at]);
 }`,
-  [hairTileQuadVs],
+  [HAIR_TILE_SAMPLES_WGSL, hairTileQuadVs],
 )
