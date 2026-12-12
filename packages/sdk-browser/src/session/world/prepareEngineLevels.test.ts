@@ -63,7 +63,7 @@ test('the default preparation, nothing kept, runs no benchmark and keeps nothing
   assert.deepEqual([...stored.keys()], [], 'nothing kept for the adapter')
   held.on = true // the world's own run measures beside it, never answering
   const world = await openedPrepared(t, gpu)
-  assert.deepEqual(levelsOf(world), new Set(['balanced']), 'auto’s level while it measures')
+  assert.deepEqual(levelsOf(world.quality), new Set(['balanced']), 'auto’s level while it measures')
   world.dispose()
   page.show('hidden')
 })
@@ -76,7 +76,7 @@ test('a result kept for the adapter: the preparation compiles at its levels, mea
   const { loads } = measuredStandIn(t)
   await prepareEngine().ready
   const world = await openedPrepared(t, gpu)
-  assert.deepEqual(levelsOf(world), new Set(['max', 'fine']), 'the kept result’s levels')
+  assert.deepEqual(levelsOf(world.quality), new Set(['max', 'fine']), 'the kept result’s levels')
   assert.equal(loads.mock.callCount(), 0, 'nothing measured')
   assert.equal(stored.get('trillion3d.hardwareBenchmark'), record, 'the kept result untouched')
   world.dispose()

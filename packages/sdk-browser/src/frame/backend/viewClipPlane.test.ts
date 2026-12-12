@@ -13,6 +13,7 @@ import { flushWebgpuPages } from '../render/flush.ts'
 import { LIGHT_BUFFER_AT } from './state/lightBufferLayout.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from '../../lighting/fog/viewSlots.ts'
 import { familyWriters } from '../../api/familyWriters.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 /** A lit quad under a height fog alone — no volume, no cubemap: nothing else writes the fog's view
  *  block —, its camera, and the planes each write of the block carried. */
@@ -57,25 +58,19 @@ test('the fog starts at the view’s clip plane where the project switch is on: 
   ])
 })
 
-test('without the project switch a view’s plane reaches nothing, the fog’s slot included; the switch written later is refused by name', async () => {
+test('without the project switch a view’s plane reaches nothing, the fog’s slot included; the switch written later is refused by name', async (t) => {
   const { rt, cam, planes, draw } = await foggedQuad()
   cam.clipPlane = { base: [0, 0, 5], normal: [0, 0, 1] }
   await draw()
   assert.deepEqual(planes(), [], 'the plane is ignored')
   // Decided when the world opened (`atOpen`): the session's setter refuses the write by name, once, the value left as it was.
-  const warnings: string[] = [],
-    warn = console.warn
-  console.warn = (text: string) => void warnings.push(text)
-  try {
-    const writers = familyWriters(rt.context, () => {}) as {
-      setCut(field: string, value: unknown): void
-    }
-    writers.setCut('cutClipPlane', true)
-    writers.setCut('cutClipPlane', true)
-  } finally {
-    console.warn = warn
+  const warned = warningsAbout(t)
+  const writers = familyWriters(rt.context, () => {}) as {
+    setCut(field: string, value: unknown): void
   }
-  assert.deepEqual(warnings, [
+  writers.setCut('cutClipPlane', true)
+  writers.setCut('cutClipPlane', true)
+  assert.deepEqual(warned(), [
     '[trillion3d] cutClipPlane: decided when the world opens; the write is refused, the value stays false',
   ])
   assert.equal(rt.context.cutClipPlane, undefined, 'the value left as it was')

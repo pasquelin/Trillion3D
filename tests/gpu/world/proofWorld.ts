@@ -15,6 +15,7 @@ import {
   untilFound,
 } from '../../kit/device/frame.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 
 /** Frames a pose gets to be held before the proof gives up on it: the surface atlas's light
@@ -127,3 +128,30 @@ export const openedSession = (
  *  (`drawnUntil`). */
 export const openedDevice = (world: { render(): void }, what = 'the world') =>
   drawnUntil(world, (session) => session.gpuDevice, what, false)
+
+/** What a world of the proofs is opened with besides (`proofWorld`). */
+export type WorldSettings = Parameters<typeof createWorld>[1]
+
+/** The CSS size of a proof's canvas where it names none: 320 × 240. */
+const PROOF_CANVAS = [320, 240] as const
+
+/** A canvas of its own, `width` × `height` CSS pixels, appended to the page, and a world of the
+ *  proofs on it (`createWorld`): drawn when the proof draws, one image pixel a CSS pixel, no
+ *  temporal pass, at a scale of one — `settings` beside, over them. `close` disposes of the world
+ *  and removes the canvas. */
+export function proofWorld(
+  settings: WorldSettings = {},
+  [width, height]: readonly [number, number] = PROOF_CANVAS,
+) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = `width:${width}px;height:${height}px;display:block`
+  document.body.append(canvas)
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    temporalAntialiasing: false,
+    renderScale: 1,
+    ...settings,
+  })
+  return { canvas, world, close: () => (world.dispose(), canvas.remove()) }
+}

@@ -32,9 +32,10 @@ import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { aMillisecond, turns } from '../../../../../tests/kit/turns.ts'
 
 /** One turn of the event loop. */
-export const turn = () => new Promise<void>((done) => setImmediate(done))
+export const turn = () => turns(1)
 
 /** A store of the scene's lights: the sun the lit quad stands under, then `lights`, in that order. */
 export function sunAnd(...lights: SceneLight[]) {
@@ -45,7 +46,7 @@ export function sunAnd(...lights: SceneLight[]) {
 }
 
 /** The module the family `N` loads (`families[N].load`). */
-type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
+export type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
 
 /** The family `name` as the test serves it: what `load` resolves to once the gate is open — `code`'s
  *  module, the part of the family's own the test reads (a pass slot's `passSlot`) or the whole —,
@@ -83,6 +84,29 @@ export function servedFamily<N extends FamilyName>(
     /** The rounds refused so far, each told once (`onDemand`'s `refused`). */
     refusals: () => told,
     restore: () => void (table[name] = kept),
+  }
+}
+
+/** The family `name` served as a refused round (`servedFamily`), its gate open: every load of its
+ *  first round refused — its one import —, the rounds after never answered. */
+export function refusedFamily(name: FamilyName) {
+  const served = servedFamily(name, () => new Promise(() => {}), 1)
+  served.open()
+  return served
+}
+
+/** `body` run over `session` and its family `served`: the session closed and the family put back
+ *  whatever happens. */
+export async function servedRun(
+  served: ReturnType<typeof servedFamily>,
+  session: { close(): unknown },
+  body: () => Promise<unknown>,
+) {
+  try {
+    await body()
+  } finally {
+    await session.close()
+    served.restore()
   }
 }
 
@@ -158,9 +182,6 @@ export type Drawing =
 export const drawImages = (session: Drawing, count: number) =>
   'draw' in session ? session.draw(count) : draw(session.backend, count)
 
-/** A millisecond: what the images asked of the device lands meanwhile. */
-export const aMillisecond = () => new Promise<void>((land) => setTimeout(land, 1))
-
 /** Images of `session` drawn one by one (`drawImages`), `pause` after each — a millisecond, so what
  *  they asked lands —, until `done` or `most` of them: whether `done` holds. */
 export async function drawnUntil(
@@ -204,13 +225,10 @@ export async function drawnNeverLoading(
   session: Parameters<typeof drawnAskingNone>[1] & { close(): unknown },
   absent: () => void = () => {},
 ) {
-  try {
+  await servedRun(served, session, async () => {
     await drawnAskingNone(served, session)
     absent()
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 }
 
 /** `count` images of `backend` drawn and flushed under the still main camera (`camera`). */

@@ -10,7 +10,6 @@
 // compile, the layers sorted once the programs, the code, the combination and the buffers landed.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { SORTED_TRANSLUCENCY_MODULE } from '../../../../sdk-core/src/modules/sortedTranslucency/descriptor.ts'
 import { drawnAskingNone, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
@@ -24,7 +23,6 @@ import {
   turnedOnAfterStop,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** The pane's session opened with `settings` under a world's gate on its sorting (`slotWorld`),
  *  the family served by the test behind its gate. */
@@ -35,10 +33,6 @@ const sortedWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
     servedFamily('sortedTranslucency', loadSortedTranslucencyCode),
     (gate) => sortedSession({ ...settings, sortedTranslucencyGate: gate }),
   )
-
-test('the sorted translucency module is on by default, with no part', () => {
-  assert.deepEqual(declared(SORTED_TRANSLUCENCY_MODULE), ['sortedTranslucency', true, [], []])
-})
 
 test("the sorting's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'sortedTranslucency'))

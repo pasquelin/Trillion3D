@@ -1,6 +1,7 @@
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { retire, retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock, uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
@@ -39,6 +40,7 @@ import {
   CURVE_DRAWING_SCENE_TILE_DEPTH_WGSL,
   CURVE_DRAWING_TILE_DEPTH_FORMAT,
 } from './sceneTileDepthWgsl.ts'
+import { clearedView } from '../../../gpu/core/passTargets.ts'
 
 const PREFIX = `${HAIR_STRANDS_PASS_PREFIX}curve raster `
 const kernel = (name: string, code: string, entry: string) =>
@@ -75,24 +77,22 @@ type StagePipelines = NonNullable<ReturnType<typeof stagePipelines>>
 
 /** The texture of the scene's depth per bin tile of an image (`CURVE_DRAWING_TILE_DEPTH_FORMAT`): one texel a tile. */
 const curveDrawingTileDepthTexture = (device: GPUDevice, common: CurveDrawingCommon) =>
-  device.createTexture({
-    label: `${PREFIX}scene tile depth`,
-    size: { width: common.binTileRes[0], height: common.binTileRes[1] },
-    format: CURVE_DRAWING_TILE_DEPTH_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  storageTexture(
+    device,
+    `${PREFIX}scene tile depth`,
+    { width: common.binTileRes[0], height: common.binTileRes[1] },
+    CURVE_DRAWING_TILE_DEPTH_FORMAT,
+  )
 
 /** The image the raster draws (`CURVE_DRAWING_OUTPUT_FORMAT`), the size of the image, cleared before it is drawn. */
 const curveDrawingOutputTexture = (device: GPUDevice, common: CurveDrawingCommon) =>
-  device.createTexture({
-    label: `${PREFIX}output`,
-    size: { width: common.resolution[0], height: common.resolution[1] },
-    format: CURVE_DRAWING_OUTPUT_FORMAT,
-    usage:
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.RENDER_ATTACHMENT,
-  })
+  storageTexture(
+    device,
+    `${PREFIX}output`,
+    { width: common.resolution[0], height: common.resolution[1] },
+    CURVE_DRAWING_OUTPUT_FORMAT,
+    { also: GPUTextureUsage.RENDER_ATTACHMENT },
+  )
 
 /** What an image of the curve raster reads: the scene (its strands cut into clusters), and the view. */
 export interface CurveDrawingSource extends CurveDrawingView {
@@ -290,7 +290,7 @@ function sizedTargets(
     outputView,
     clearOutput: {
       label: `${PREFIX}clear output`,
-      colorAttachments: [{ view: outputView, loadOp: 'clear', storeOp: 'store' }],
+      colorAttachments: [clearedView(outputView)],
     },
     levelBlocks: levelBlocksOf(device, common),
   }

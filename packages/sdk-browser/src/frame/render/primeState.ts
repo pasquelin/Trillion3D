@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import type { AsideCut } from '../../gpu/core/aside.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import { notePrimeBuilt } from './primeBuilt.ts'
@@ -104,14 +105,8 @@ function makePrime(
   const primed = attachmentTexture(device, 'Trillion3D primed depth', DEPTH_FORMAT, width, height)
   const depth = primed.texture
   // The identifiers are written by the export of the visibility buffer, a compute pass.
-  const ids = device.createTexture({
-    label: 'Trillion3D primed visibility',
-    size: { width, height },
-    format: 'r32uint',
-    usage:
-      GPUTextureUsage.RENDER_ATTACHMENT |
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.STORAGE_BINDING,
+  const ids = storageTexture(device, 'Trillion3D primed visibility', { width, height }, 'r32uint', {
+    also: GPUTextureUsage.RENDER_ATTACHMENT,
   })
   view.gpu.depthTexture = depth
   view.gpu.depthView = primed.view

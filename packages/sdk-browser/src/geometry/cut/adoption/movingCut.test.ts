@@ -4,6 +4,7 @@ import { fixturePages, mountCutAdopter } from './adopter.fixture.ts'
 import { fixtureSelection } from '../../dag/selection/selectionHelpers.fixture.ts'
 import { moveRoot } from '../../dag/pack/pack.fixture.ts'
 import { pageResidency } from '../../dag/readiness.fixture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 // A loaded model moved on every frame. A move that dropped the cut in hand and
 // every readback in flight would adopt no cut, leave `selectedTriangles` at 0 and the terrain
@@ -27,7 +28,7 @@ async function bench() {
     selection.updateWorlds(worlds)
     const adopted = adopter.adopt()
     selection.dispatch(uniforms)
-    await new Promise(setImmediate)
+    await turns(1)
     return adopted
   }
   const dispose = () => (selection.dispose(), fixture.geometry.dispose())

@@ -143,16 +143,19 @@ function writeViewPoint(into: EngineCamera, perspective: number) {
   into.viewPoint[3] = perspective
 }
 
+/** A new engine camera of the world matrix `world` (column-major) and the optics `optics`, everything a frame reads derived
+ *  (`writeEngineCamera`). */
+export function engineCameraAt(world: ArrayLike<number>, optics: CameraOptics): EngineCamera {
+  const camera = createEngineCamera()
+  camera.world.set(world)
+  return writeEngineCamera(camera, optics)
+}
+
 let defaultEngine: EngineCamera | undefined
 /** Engine camera at the origin with `DEFAULT_OPTICS`: the fallback of oracles the host calls
  *  before the first frame, where the engine has not yet copied any camera. */
 export function defaultEngineCamera() {
-  if (!defaultEngine) {
-    defaultEngine = createEngineCamera()
-    defaultEngine.world.set(IDENTITY_MATRIX4)
-    writeEngineCamera(defaultEngine, DEFAULT_OPTICS)
-  }
-  return defaultEngine
+  return (defaultEngine ??= engineCameraAt(IDENTITY_MATRIX4, DEFAULT_OPTICS))
 }
 
 /**

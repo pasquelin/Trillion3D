@@ -13,6 +13,7 @@ import { encodePagedShadowHairProjection, pagedShadowHairMasks } from './hairPro
 import { projectionKit } from './projectionKit.fixture.ts'
 import { storageBufferCount } from '../../../../gpu/core/stageLimits.fixture.ts'
 import { functionBody } from '../../../../materials/texture/shaderRule.fixture.ts'
+import { storageIndirect } from '../../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import {
   writePagedShadowProjectionFrame,
   type PagedShadowProjectionFrame,
@@ -136,11 +137,7 @@ test('both passes dispatch over the list of all the tiles, into the strands’ m
     hairDepth: view,
     counts: buffer(GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM),
     tiles: storage(),
-    dispatchArgs: device.createBuffer({
-      label: 'dispatch',
-      size: 256,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    }),
+    dispatchArgs: storageIndirect(device, 'dispatch'),
   }
   const frame: PagedShadowProjectionFrame = {
     device,

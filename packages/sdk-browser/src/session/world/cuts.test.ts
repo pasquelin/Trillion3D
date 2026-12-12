@@ -11,6 +11,7 @@ import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fi
 import { served } from '../../geometry/streaming/served.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 // A cut encodes its pages in the SDK module (`runtimeCut.ts`), which the fixture instantiates from
 // the bytes the repository ships.
@@ -54,11 +55,6 @@ function countingStore() {
   return { store: counting, asked: () => asked }
 }
 
-/** Turns of the event loop: room for any cut a resource asks after it landed. */
-const turns = async (count = 40) => {
-  for (let turn = 0; turn < count; turn++) await new Promise((done) => setImmediate(done))
-}
-
 // A static surface is cut once, with its coarser levels, as a compiled scene's pages are: coarse
 // roots, finer pages streamed under the budget, its tree for the rays and the triangles its roots
 // draw (what a run-time assembly climbs from) made with them (#1606). Where it was cut first on one
@@ -77,7 +73,7 @@ test('a static mesh is cut once, with its levels, its tree and its roots: no sec
     assert.ok(primitive.pages.some((page) => (page.level ?? 0) > 0))
     assert.ok(primitive.rayTracing, 'its tree for the rays')
     assert.ok(roots, 'the triangles its roots draw')
-    await turns()
+    await turns(40)
     assert.equal(asked(), 1, 'one cut asked, never a second')
     assert.equal(await cuts.of(mesh), cut, 'worn again: the same resource')
     const twin = object.mesh(mesh.geometry, mesh.material)
@@ -97,7 +93,7 @@ test('a cube is cut once: one page, its roots with it', () => {
     assert.equal(cut.runtime.primitive.pages.length, 1)
     assert.equal(cut.runtime.primitive.structure!.groups.length, 0)
     assert.ok(cut.runtime.roots, 'its roots with its one cut')
-    await turns()
+    await turns(40)
     assert.equal(asked(), 1, 'one cut asked')
     cuts.dispose()
   })
@@ -116,7 +112,7 @@ test('a blended mesh is cut once, on one level', () => {
     mesh._link = link
     const first = (await cuts.of(mesh))!
     assert.equal(first.runtime.primitive.structure!.groups.length, 0, 'no coarser level')
-    await turns()
+    await turns(40)
     assert.equal(asked(), 1, 'one cut asked')
     assert.deepEqual(heard, [])
     assert.equal(await cuts.of(mesh), first)

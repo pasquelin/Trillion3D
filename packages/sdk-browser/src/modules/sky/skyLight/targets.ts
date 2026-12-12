@@ -26,6 +26,7 @@ import {
 } from './cubeViews.ts'
 import type { SkyLightPipelines } from './pipelines.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 
 /** The dispatches of one capture frame that read a block at a dynamic offset: the whole capture
  *  runs the mips and the filter of every level, never more than twice the levels of the largest
@@ -72,12 +73,12 @@ function createBlocks(device: GPUDevice) {
 /** The sky table the faces' sky is read from, of the size the quality settings give the sky's
  *  own: written by the table's builder, then sampled by the faces. */
 function createSkyView(device: GPUDevice, { skyView }: SkyLightPipelines['shape']) {
-  return device.createTexture({
-    label: 'Trillion3D sky light sky table',
-    size: { width: skyView.width, height: skyView.height },
-    format: 'rgba16float',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  return storageTexture(
+    device,
+    'Trillion3D sky light sky table',
+    { width: skyView.width, height: skyView.height },
+    'rgba16float',
+  )
 }
 
 /** The textures of the faces' clouds: the traced colour at `cloudSide`, a layer a face (the faces

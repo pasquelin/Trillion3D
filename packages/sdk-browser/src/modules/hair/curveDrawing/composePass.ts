@@ -1,7 +1,8 @@
 import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -11,27 +12,19 @@ import { CURVE_DRAWING_COMPOSE_WGSL } from './rasterWgsl.ts'
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}curve raster compose`
 
 const pipeline = oncePerDevice((device) => {
-  const module = device.createShaderModule({ label: LABEL, code: CURVE_DRAWING_COMPOSE_WGSL })
-  return preparedPipeline(
+  return preparedFullscreenCode(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      'auto',
-      'composeCurves',
-      [{ format: HDR_FORMAT, blend: { color: OVER, alpha: OVER } }],
-      LABEL,
-    ),
+    LABEL,
+    CURVE_DRAWING_COMPOSE_WGSL,
+    'auto',
+    'composeCurves',
+    [{ format: HDR_FORMAT, blend: { color: OVER, alpha: OVER } }],
   )
 })
 
 /** The lit image the pass lays the curves on, written in place by each image and let go once its
  *  pass is encoded: the record outlives the session. */
-const composeTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const COMPOSE: GPURenderPassDescriptor = frameRecord({
-  label: LABEL,
-  colorAttachments: [composeTarget],
-})
+const { target: composeTarget, descriptor: COMPOSE } = frameRecord(loadedColourTarget(LABEL))
 
 /** The bind group of the compose over the image the curve raster drew, kept while that image
  *  stays (`boundGroups`): held by the view's curve raster (`createCurveDrawing`). */

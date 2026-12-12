@@ -5,6 +5,8 @@
 // `TRILLION3D_PROOF_PROFILE=mobile` asks them.
 
 import { requestExplorerDevice } from '../../../packages/sdk-browser/src/session/gpuDevice.ts'
+import { shaderErrors } from '../../../packages/sdk-browser/src/gpu/core/shaderModule.ts'
+import { validationScope } from '../../../packages/sdk-browser/src/gpu/core/errorScope.ts'
 
 /**
  * Opens the engine's device, hooks collection of uncaptured errors, and returns what is needed to
@@ -89,4 +91,50 @@ export async function openGpuModule(
   const { module, compilation } = await gpu.compile(code)
   if (compilation.length) return { compilation, errors: gpu.errors }
   return { gpu, module }
+}
+
+/** One text to compile, under its name. */
+export type NamedText = { name: string; code: string }
+
+/** What the device refused of `make`, under a validation scope of its own: `label`, then the
+ *  error's message; none where it was made. A build off the thread is refused by its promise, not
+ *  in the scope: both are read. */
+export async function refusal(device: GPUDevice, label: string, make: () => unknown) {
+  const { error } = await validationScope(device, make).catch((refused: Error) => ({
+    error: refused,
+  }))
+  return error ? `${label}: ${error.message}` : undefined
+}
+
+/**
+ * Each of `texts` compiled on the engine's device under its own error scope, so a refused text
+ * leaves nothing to the device's uncaptured errors: its errors are the compiler's (`module: …`),
+ * then what `checks` refuses of its module. `checks` is made once on the device, with what its
+ * checks build beside, given back by its `dispose` once every text is read. Answers the GPU
+ * reading (`fermer`), each text's verdict, and the device's uncaptured errors.
+ */
+export async function compiledTexts<T extends NamedText>(
+  texts: readonly T[],
+  checks: (device: GPUDevice) => {
+    check: (module: GPUShaderModule, text: T) => Promise<(string | undefined)[]>
+    dispose?: () => void
+  },
+) {
+  const gpu = await openGpuDevice()
+  if (!gpu) throw new Error('WebGPU must be available')
+  const { device } = gpu
+  const { check, dispose } = checks(device)
+  const verdicts: { name: string; errors: string[] }[] = []
+  for (const text of texts) {
+    const { name, code } = text
+    const { value: module } = await validationScope(device, () =>
+      device.createShaderModule({ label: name, code }),
+    )
+    const compiled = (await shaderErrors(module)).map((message) => `module: ${message.message}`)
+    const refused = (await check(module, text)).filter((error) => error !== undefined)
+    verdicts.push({ name, errors: [...compiled, ...refused] })
+  }
+  dispose?.()
+  const { complet: adapter } = await gpu.fermer()
+  return { adapter, verdicts, uncaptured: gpu.errors }
 }

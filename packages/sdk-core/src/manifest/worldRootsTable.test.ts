@@ -3,7 +3,7 @@
 // 4 GiB named whole, and a file that breaks its contract refused whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../contracts/cache.ts'
+import { coded } from '../contracts/cache.fixture.ts'
 import {
   worldRootsDag,
   worldRootsFixture,
@@ -12,7 +12,7 @@ import { encodeWorldRoots, encodeWorldRootsDag } from './worldRootsRecords.fixtu
 import { readWorldRoots, readWorldRootsDag } from './worldRootsTable.ts'
 import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
 
-const refused = (error: unknown) => error instanceof EngineError && error.code === 'INVALID_CACHE'
+const refused = coded('INVALID_CACHE')
 
 test('the table reads every bundle, page and HLOD 0 cell back at its record', () => {
   const { spec, bytes } = worldRootsFixture((page) => page[0].toString(16).padStart(64, 'a'))

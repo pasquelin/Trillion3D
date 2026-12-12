@@ -5,11 +5,12 @@
 // its runtime holds, what they hold on its device, the images its prefilter drew, and the wait for
 // what a stop retired. For the planar reflections' pass slot's and module's tests.
 import { createScenePlanarReflectionStore } from '../../../../sdk-core/src/scene/planarReflection/store.ts'
-import { litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The mirror the scene holds: the plane y = -1, facing up, under the camera at y = 0. */
 export const FLOOR_MIRROR = {
@@ -42,7 +43,7 @@ export function planarSession(mirror = true, context: Partial<EngineContext> = {
     /** The views a stop gave up let go once the device answered them, and what they retired
      *  destroyed (`destroyAllRetired`), as a frame after them would. */
     async givenBack() {
-      for (let waited = 0; waited < 50; waited++) await turn()
+      await turns(50)
       if (rt.gpu.device) destroyAllRetired(rt.gpu.device)
     },
   }

@@ -16,6 +16,7 @@ import { airProgramsOf } from './airPrograms.fixture.ts'
 import { DEFAULT_AIR_SHAPE } from './shape.ts'
 import { createSkyDraw } from './sky.ts'
 import { skyProgram } from './skyWgsl.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The buffers a light buffer's passes bind over the kit's device: the usages, and the shadow maps' five. */
 function airBuffers(device: GPUDevice) {
@@ -94,7 +95,7 @@ test('the sky’s draw and the haze marched on the opaque surfaces bind the sky 
     () => {},
   )!
   await resources.skyPipeline.prepare()
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   const sampled = GPUTextureUsage.TEXTURE_BINDING
   const hdr = view('rgba16float', GPUTextureUsage.RENDER_ATTACHMENT | sampled)
   const flags = view('rg32uint', sampled)

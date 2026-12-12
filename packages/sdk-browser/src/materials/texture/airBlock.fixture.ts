@@ -18,7 +18,3 @@ export const airLight = (toward: number[], lux: number): AtmosphereSun => ({
 /** The block of an Earth-like atmosphere lit by these lights, by index of the air. */
 export const airBlock = (...lights: AtmosphereSun[]) =>
   packAtmosphere(validateSceneAtmosphere(true), lights, new Float32Array(ATMOSPHERE_FLOATS))
-
-/** The atmosphere's block `block` (`packAtmosphere`) as the `vec4` rows the shaders index. */
-export const blockRows = (block: Float32Array) =>
-  Array.from({ length: block.length / 4 }, (_, i) => Array.from(block.subarray(i * 4, i * 4 + 4)))

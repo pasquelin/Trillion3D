@@ -8,6 +8,7 @@ import type { ModelSession } from '../models/modelJoin.ts'
 import { createWorldAssemblies } from './assemblies.ts'
 import { fakeBatch, fakeMesh } from './assemblies.fixture.ts'
 import { assignOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const [batch, mesh] = [fakeBatch, fakeMesh]
 
@@ -187,14 +188,14 @@ test('a cell whose request throws gives up and frees its build', async (t) => {
   advance(1000)
   const woken = calls.wake
   assert.doesNotThrow(() => assemblies.step(sourceResident))
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   assert.equal(calls.wake, woken + 1, 'the build is let go')
   assert.equal(calls.seat, 0, 'nothing merged')
   assert.equal(assemblies.step(sourceResident), false, 'given up, it waits on nothing')
   // A session opens: the cell given up is merged again.
   assemblies.reopened()
   assemblies.step(sourceResident)
-  await new Promise((resolve) => setImmediate(resolve))
+  await turns(1)
   assert.equal(calls.wake, woken + 2, 'built again once a session opened')
 })
 

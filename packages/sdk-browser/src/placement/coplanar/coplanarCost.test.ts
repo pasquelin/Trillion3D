@@ -3,15 +3,17 @@ import assert from 'node:assert/strict'
 import { summaryOf } from '../../../../math/src/scalar/quantile.ts'
 import { TILES, tiledGround } from './coplanar.fixture.ts'
 
-/** The middle of 21 timings of 100 runs of `run`, in milliseconds a run. */
-function msPerRun(run: () => void) {
-  const times: number[] = []
-  for (let sample = 0; sample < 21; sample++) {
-    const start = performance.now()
-    for (let i = 0; i < 100; i++) run()
-    times.push((performance.now() - start) / 100)
-  }
-  return summaryOf(times)!.p50
+/** The middle of 21 timings of 100 runs of each of `runs`, in milliseconds a run: their samples taken in turn, so that a load
+ *  the machine takes on meanwhile weighs on each alike, and their comparison holds on a busy machine as on a calm one. */
+function msPerRun(...runs: (() => void)[]) {
+  const times = runs.map((): number[] => [])
+  for (let sample = 0; sample < 21; sample++)
+    runs.forEach((run, at) => {
+      const start = performance.now()
+      for (let i = 0; i < 100; i++) run()
+      times[at].push((performance.now() - start) / 100)
+    })
+  return times.map((each) => summaryOf(each)!.p50)
 }
 
 test('ten thousand tiles on one ground: each one layer up, a sheet laid over them two, all laid out at once in well under a second; one placement and one move take well under a millisecond, and no longer than among a thousand', () => {
@@ -26,8 +28,8 @@ test('ten thousand tiles on one ground: each one layer up, a sheet laid over the
   for (let r = 1; r <= TILES; r++) assert.equal(touching.layers.layerOf(r), 1, `tile ${r}`)
   assert.ok(touching.laidMs < 500, `${TILES} tiles laid out in ${touching.laidMs} ms`)
   const cost = {
-    place: [msPerRun(many.place), msPerRun(few.place)],
-    move: [msPerRun(many.move), msPerRun(few.move)],
+    place: msPerRun(many.place, few.place),
+    move: msPerRun(many.move, few.move),
   }
   console.log(
     `laid out in ${touching.laidMs} ms; ms a run, among ${TILES} and ${TILES / 10}: ${JSON.stringify(cost)}`,

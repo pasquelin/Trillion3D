@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { KEY } from '../clouds/trace.fixture.ts'
 import { createSkyLightCapture } from './capture.ts'
@@ -35,7 +36,7 @@ function shownBackdrop(shown: boolean) {
   } as SkyLightInputs['part'])
   /** Lands what compiles, as many times as the programs ask. */
   const landAll = async () => {
-    for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
+    await landUntil(kit.land, () => capture.ready)
     await kit.land()
   }
   return { ...kit, capture, landAll }
@@ -70,7 +71,7 @@ test('the capture’s tracing of the clouds, first wanted after the first image,
     if (shown) noteFirstImage(device)
     const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
     const compiling = () => pipelinesCompiling(device) || made.compiling()
-    for (let tries = 0; tries < 5 && compiling(); tries++) await land()
+    await landUntil(land, () => !compiling())
     // The capture's own programs landed: told, before the clouds' program is wanted.
     made.landed()
     const { pipeline } = made.cloudTrace(KEY)
@@ -134,7 +135,7 @@ async function slicedAtRest(landed = () => {}) {
   const kit = gatedDevice()
   const { device } = kit
   const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, landed)
-  for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
+  await landUntil(kit.land, () => capture.ready)
   noteFirstImage(device)
   const input = slicedInput(device)
   const frame = (shaded = false) => capture.encode(device.createCommandEncoder(), input(shaded))

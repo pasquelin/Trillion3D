@@ -12,9 +12,7 @@ import { createSkyLightCapture } from './capture.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import { CUBE_FACES, TIME_SLICE_COUNT } from './layout.ts'
-
-/** A turn of the loop the programs compile in. */
-const settle = () => new Promise((done) => setImmediate(done))
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 /** A capture of a light of `light` over the backdrop, sliced a face a frame (or whole at each,
  *  `sliced` false; `quality`'s settings over these), on a recording device; `landed` hears the
@@ -54,7 +52,7 @@ export function capturing(
       backdrop,
       ...over,
     } as unknown as SkyLightInputs)
-    await settle()
+    await turns(1)
   }
   /** What the device was asked to do: draws and dispatches. */
   const work = () => kit.draws.length + kit.dispatches.length
@@ -98,7 +96,7 @@ export async function drifting() {
   let time = 0
   const image = (backdrop = shown, lit = 1) =>
     frame(backdrop, { ...(over(clouds, (time += 1 / 60)) as object), lit })
-  for (let tries = 0; tries < 40 && !capture.ready; tries++) await image()
+  await stepUntil(() => capture.ready, 40, image)
   for (let at = 0; at < 120; at++) await image()
   assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
   assert.equal(capture.awaited(new Map()), false, 'the drift alone: no barrier image')

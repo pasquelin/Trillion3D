@@ -19,6 +19,7 @@ import { gridWorld } from './cellReads.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a partition framed keeps nothing of the frame once it is over: its io is collected', async () => {
   const whole = await sizedWhole(world())
@@ -127,7 +128,7 @@ async function gridAt(t: TestContext, placed: number) {
   await opened(world.cells, world.bytes, false, [1e9, 0, 0])
   return world
 }
-const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = Float64Array.from(IDENTITY_MATRIX4)
 
 test('a partition closed clears what it told the cut, at its instance, whatever its close lends', async (t) => {
   const world = await gridAt(t, 1)

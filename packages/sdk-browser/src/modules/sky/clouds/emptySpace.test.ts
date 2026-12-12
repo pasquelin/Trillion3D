@@ -26,9 +26,10 @@ import { TIMED_APART, TIMED_ENCODER } from '../../../diagnostic/time/gpu/timedEn
 import { createCloudViewGpu } from './viewTargets.ts'
 import { cloudProgramsReady } from './viewResolve.ts'
 import type { CloudViewFrame } from './viewGroups.ts'
+import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 
-// The buffer usage flags a browser declares and the view's blocks are made with.
-globalThis.GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 } as never
+// The usage flags a browser declares and the view's images and blocks are made with.
+installGpuGlobals()
 
 const QUALITY = resolveSettings(SKY_QUALITY_RULES, {})
 const SEEN = { reflection: false, skyCapture: false, sunShadowsOnClouds: false, airless: false }

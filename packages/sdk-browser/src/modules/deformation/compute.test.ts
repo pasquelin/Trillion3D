@@ -2,17 +2,15 @@ import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { passCommands } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { storageIndirect } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import { createDeformationCompute } from './compute.ts'
 import { deformationStages, deformationStagesAhead } from './stages.ts'
 
 test('float-pool and cluster deformation are passes of their own and reuse stable bindings', async () => {
   const gpu = fakeDevice()
   const compute = await createDeformationCompute(gpu.device)
-  const buffer = () =>
-    gpu.device.createBuffer({
-      size: 256,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    })
+  const buffer = () => storageIndirect(gpu.device)
   // Binding 2 is the normal atlas: a view of an unfilterable 2D array, as the layout declares it.
   const normals = gpu.device
     .createTexture({ size: [1, 1, 1], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING })
@@ -28,7 +26,7 @@ test('float-pool and cluster deformation are passes of their own and reuse stabl
   steps.end()
   assert.equal(gpu.computePasses.length, 2)
   const names = (pass: (typeof gpu.computePasses)[number]) =>
-    pass.commands.flatMap(([name, [x, y]]) =>
+    passCommands([pass], (name, [x, y]) =>
       name === 'dispatchWorkgroups'
         ? [`${x}:${y}`]
         : name === 'dispatchWorkgroupsIndirect'

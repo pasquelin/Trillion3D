@@ -140,7 +140,6 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowL
       ],
     }),
   ]
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: groupLayouts })
   const code = clipmapVirtualSpaceWgsl(layout)
   states.set(
     rt,
@@ -152,14 +151,14 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowL
         PASS_DESATURATE,
         code,
         'fsClipmapDesaturate',
-        pipelineLayout,
+        groupLayouts,
       ),
       clipmap: screenPassPipeline(
         device,
         PASS_CLIPMAP,
         code,
         'fsClipmapVirtualSpace',
-        pipelineLayout,
+        groupLayouts,
       ),
       params: uniformBuffer(device, `${PASS_CLIPMAP} parameters`, 16),
     }),

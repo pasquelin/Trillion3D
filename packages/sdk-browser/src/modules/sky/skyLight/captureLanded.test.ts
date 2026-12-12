@@ -7,10 +7,12 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { gatedDevice, holdApart } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverride.ts'
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightBackdrop } from './captureInputs.ts'
+import { stepUntil, turns } from '../../../../../../tests/kit/turns.ts'
 
 function capturing(sourceType: string, gpu = fakeDevice()) {
   const { device } = gpu
@@ -92,7 +94,7 @@ test('a captured scene is not due while the surface rewrite its faces draw with 
   const kit = gatedDevice()
   const release = holdApart(kit.device, 'Trillion3D surface rewrite')
   const { device, capture, input } = capturing('capturedScene', kit)
-  for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
+  await landUntil(kit.land, () => capture.ready)
   await kit.land()
   noteFirstImage(device)
   assert.equal(capture.sceneDue(input), false, 'its programs asked at this look: not due yet')
@@ -101,7 +103,7 @@ test('a captured scene is not due while the surface rewrite its faces draw with 
   for (let tries = 0; tries < 5; tries++) await kit.land()
   assert.equal(capture.sceneDue(input), false, 'its copy landed, the rewrite not: not due')
   release()
-  for (let tries = 0; tries < 5 && !capture.sceneDue(input); tries++) await kit.land()
+  await landUntil(kit.land, () => capture.sceneDue(input))
   assert.equal(capture.sceneDue(input), true, 'due once the rewrite landed')
   capture.dispose()
 })
@@ -137,9 +139,13 @@ test('a captured scene is captured again for another backdrop picture alone, nev
   // A frame: the look, the capture where one is due, and a turn of the loop the programs compile in.
   const frame = async (seen: ReturnType<typeof at>) => {
     if (capture.sceneDue(seen)) await capture.captureScene(host as never, seen)
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
-  for (let tries = 0; !drawn && tries < 20; tries++) await frame(at(0))
+  await stepUntil(
+    () => drawn,
+    20,
+    () => frame(at(0)),
+  )
   assert.equal(drawn, 1, 'the first look captures, once its programs are compiled')
   for (let n = 1; n <= 40; n++) await frame(at(n))
   assert.equal(drawn, 1, 'its writes, turns and intensities capture nothing')
@@ -163,9 +169,9 @@ test('a specified cubemap given no cube takes the backdrop’s picture: copied o
   const copies = () => gpu.draws.filter((draw) => draw.fragment === 'copyPanoramaFaceMain').length
   const frame = async (backdrop?: SkyLightBackdrop) => {
     capture.encode(device.createCommandEncoder(), { ...input, backdrop })
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
-  for (let tries = 0; !landings() && tries < 20; tries++) await frame(shown)
+  await stepUntil(landings, 20, frame, shown)
   assert.equal(landings(), 1, 'its cube made once its copy is compiled')
   assert.equal(copies(), 6)
   for (let n = 0; n < 3; n++) await frame(shown)
@@ -204,9 +210,9 @@ test('a picture taken back in the image its cube is begun again for another side
   const backdrop: SkyLightBackdrop = { view, version: 1, turn: [0, 1], scale: 1 }
   const frame = async (seen: typeof input) => {
     capture.encode(device.createCommandEncoder(), seen)
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
-  for (let tries = 0; !landings() && tries < 20; tries++) await frame({ ...input, backdrop })
+  await stepUntil(landings, 20, () => frame({ ...input, backdrop }))
   assert.equal(landings(), 1, 'its cube made once its copy is compiled')
   await frame({ ...input, width: 32 })
   assert.equal(landings(), 2, 'taken back as its side changed: told')

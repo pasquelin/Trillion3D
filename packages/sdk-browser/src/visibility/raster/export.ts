@@ -12,8 +12,10 @@ import {
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import {
   RASTER_DEPTH_EXPORT_PASS,
@@ -79,18 +81,6 @@ function exportEntries(
   ]
 }
 
-/** The render pass that writes the scene's depth into `view`. */
-const depthExportPass = (view: GPUTextureView): GPURenderPassDescriptor => ({
-  label: RASTER_DEPTH_EXPORT_PASS,
-  colorAttachments: [],
-  depthStencilAttachment: {
-    view,
-    depthClearValue: DEPTH_CLEAR,
-    depthLoadOp: 'clear',
-    depthStoreOp: 'store',
-  },
-})
-
 const dispatchExport = (
   compute: GPUComputePassEncoder,
   stage: { get(): GPUComputePipeline | undefined },
@@ -105,12 +95,7 @@ const dispatchExport = (
 
 /** The shading masks, written with the identifiers at the image's allocated size. */
 const createShadingMasks = (device: GPUDevice, width: number, height: number) =>
-  device.createTexture({
-    label: 'Trillion3D shading masks',
-    size: [width, height],
-    format: 'r32uint',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  storageTexture(device, 'Trillion3D shading masks', [width, height], 'r32uint')
 
 const DEPTH_PASS: GPUComputePassDescriptor = { label: RASTER_OCCLUDER_HIZ_PASS }
 const RESOLVE_PASS: GPUComputePassDescriptor = { label: RASTER_RESOLVE_PASS }
@@ -188,8 +173,9 @@ export function createRasterExport(
 }
 
 /** What draws the scene's depth attachment of a closed image over its viewport, in a render pass
- *  of its own (`depthExportShader`): its group and its pass held, made again when the resources
- *  they name moved. With the 64-bit word the depth is the buffer's, else level zero's. */
+ *  of its own (`depthExportShader`): its group held, made again when the resources it names moved,
+ *  and its pass held, its depth view the image's. With the 64-bit word the depth is the buffer's,
+ *  else level zero's. */
 function sceneDepthOf(
   device: GPUDevice,
   z: ReturnType<typeof exportPipelines>,
@@ -197,9 +183,9 @@ function sceneDepthOf(
   wide: boolean,
 ) {
   const identity = createWebgpuBindIdentity()
-  let group: GPUBindGroup | undefined,
-    depthFor: GPUTextureView | undefined,
-    pass: GPURenderPassDescriptor | undefined
+  let group: GPUBindGroup | undefined
+  // The render pass that writes the scene's depth, its view the image's.
+  const pass = depthOnlyPass(RASTER_DEPTH_EXPORT_PASS, DEPTH_CLEAR)
   return (steps: ComputeRun, input: GpuRasterInput, width: number, height: number) => {
     identity.next[0] = wide ? work : input.hizView
     identity.next[1] = wide ? input.uniform : undefined
@@ -213,11 +199,8 @@ function sceneDepthOf(
             ])
           : sequentialEntries([input.hizView]),
       })
-    if (depthFor !== input.depthView) {
-      depthFor = input.depthView
-      pass = depthExportPass(input.depthView)
-    }
-    drawFullscreenTriangle(steps.apart(), pass!, z.sceneDepth.get(), group!, width, height)
+    pass.depthStencilAttachment.view = input.depthView
+    drawFullscreenTriangle(steps.apart(), pass, z.sceneDepth.get(), group!, width, height)
   }
 }
 

@@ -95,12 +95,8 @@ fn a_sixteen_bit_png_is_chained_from_its_samples_in_the_bake() {
     )
     .expect("fixture");
     fs::write(dir.join("deep.png"), &bytes).expect("write");
-    let g = json!({
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "deep.png"}],
-    });
+    let base = json!({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}});
+    let g = super::gate::scene_of(base, "deep.png");
     let (previews, _) = stage_scene(&dir, &g);
     let decoded = crate::plugins::image::decode(&bytes, PREVIEW_MAX_ALLOC).expect("decode");
     let wide = decoded.wide.expect("16-bit samples");

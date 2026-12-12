@@ -10,6 +10,7 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import type { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { madeBytesOf, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
+import { storageTextureDescriptor } from '../../../../gpu/core/storageTexture.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { PAGED_SHADOW_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 
@@ -128,12 +129,12 @@ export const scratchDescriptor = (
   height: number,
   layers: number,
   name: 'a' | 'b',
-) => ({
-  label: `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.${name}`,
-  size: [width, height, sunsArray(kind) ? layers : 1],
-  format: DENOISE_FORMAT[kind],
-  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-})
+) =>
+  storageTextureDescriptor(
+    `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.${name}`,
+    [width, height, sunsArray(kind) ? layers : 1],
+    DENOISE_FORMAT[kind],
+  )
 /** The bytes of a kind's two images over a mask of `width` × `height`, `layers` of a suns' array. */
 const scratchBytes = (kind: DenoiseKind, width: number, height: number, layers: number) =>
   2 * textureBytesOf(scratchDescriptor(kind, width, height, layers, 'a'))!

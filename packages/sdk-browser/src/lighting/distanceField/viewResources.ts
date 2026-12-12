@@ -1,4 +1,5 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { sum } from '../../../../math/src/scalar/quantile.ts'
 
@@ -23,11 +24,7 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
 ) {
   const made: { destroy(): void }[] = []
   const buffer = (name: string, bytes: number, usage: number) => {
-    const gpu = device.createBuffer({
-      label: `${label} ${name}`,
-      size: Math.max(bytes, 16),
-      usage,
-    })
+    const gpu = bindableBuffer(device, `${label} ${name}`, bytes, usage)
     made.push(gpu)
     return gpu
   }

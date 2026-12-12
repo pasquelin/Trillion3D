@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import {
@@ -68,13 +69,13 @@ const volume = (
   size: readonly number[],
   format: GPUTextureFormat,
 ) =>
-  device.createTexture({
+  storageTexture(
+    device,
     label,
-    dimension: '3d',
-    size: { width: size[0], height: size[1], depthOrArrayLayers: size[2] },
+    { width: size[0], height: size[1], depthOrArrayLayers: size[2] },
     format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    { dimension: '3d' },
+  )
 
 /** A storage buffer of the field (`storageBuffer`), copied from as well. */
 const storage = (device: GPUDevice, label: string, bytes: number, extra = 0) =>

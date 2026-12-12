@@ -2,6 +2,7 @@
 // name before any write, or, refused as its source joins again, leaves the old class drawn and is
 // said on the engine's diagnostic channel; a source let go while its move is in flight is moved no
 // more; and a session no move reached holds nothing of one and walks nothing for one.
+import { setTimeout as pause } from 'node:timers/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -22,6 +23,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { AlphaChange, SurfaceAssignment } from '../engineSceneUpdates.ts'
 import { webgpuMaterialClassRefusal } from '../../frame/io/refreshMaterials.ts'
 import { VIS_TRIANGLE_MASK } from '../../visibility/visWords.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('a move into a blend pass the session was refused is refused by name, nothing written', async () => {
   const surface = surfaceOf()
@@ -71,8 +73,7 @@ test('a move the catalogue refuses as its source joins again keeps the old class
     wide = most + 3
   page.count = wide
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken before any join')
-  for (let turn = 0; turn < 50 && pendingClassMoves(rt)?.size; turn++)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+  await stepUntil(() => !pendingClassMoves(rt)?.size, 50, pause, 0)
   page.count = count
   await imagesUntil(rt, () => still(rt))
   assert.deepEqual(census(rt), before, 'the opaque generation drawn, nothing joined')

@@ -7,7 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  entryPointSet,
+  passCommands,
+  writtenBytes,
+} from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
@@ -28,28 +32,17 @@ async function stepper() {
   const frame = (pools: ParticlePool[]) => {
     const [writes, passes] = [gpu.writes.length, gpu.computePasses.length]
     const dispatches = particles.run(pools, gpu.device.createCommandEncoder())
-    const log = gpu.computePasses
-      .slice(passes)
-      .flatMap(({ commands }) =>
-        commands.flatMap(([name, [x]]) =>
-          name === 'setPipeline'
-            ? [(x as { entryPoint: string }).entryPoint]
-            : name.startsWith('dispatch')
-              ? ['•']
-              : [],
-        ),
-      )
+    const taken = gpu.computePasses.slice(passes)
+    const log = passCommands(taken, (name, args) =>
+      name.startsWith('dispatch') ? ['•'] : entryPointSet(name, args),
+    )
     const labels = gpu.writes
       .slice(writes)
       .map(({ buffer }) => buffer.label.replace(`${PARTICLES_PASS} `, ''))
     // The dynamic offset each group is set at: its step's slot.
-    const offsets = gpu.computePasses
-      .slice(passes)
-      .flatMap(({ commands }) =>
-        commands.flatMap(([name, args]) =>
-          name === 'setBindGroup' ? [(args[2] as number[])[0]] : [],
-        ),
-      )
+    const offsets = passCommands(taken, (name, args) =>
+      name === 'setBindGroup' ? [(args[2] as number[])[0]] : [],
+    )
     return { dispatches, labels, log, offsets, writes: gpu.writes.slice(writes) }
   }
   const warm = async (pools: ParticlePool[]) => {

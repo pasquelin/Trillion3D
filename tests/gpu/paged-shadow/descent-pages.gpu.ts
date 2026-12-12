@@ -13,20 +13,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { DescentPagesProof } from './descentPagesPage.ts'
 import { assertSameSteps } from './descentSteps.fixture.ts'
 
 test('the shadow pages hold the same depths whether a view visits every cell or those its pages need', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'descentPagesPage.ts'),
     'pagedShadowDescentPages',
   )) as PageProofResult & DescentPagesProof
-  assertSoundProof(result)
   console.log(JSON.stringify(result))
   const { cells: shipped, untested: other } = result
   assert.ok(shipped && other, 'both plays ran')

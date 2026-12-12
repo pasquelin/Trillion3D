@@ -3,7 +3,7 @@
 // shadow and resolve stages call — `pageHeader`, `pageCorner`, `pagePosition`, `pageUv` over a
 // page-table row —, then a readback. The page sits at a non-zero word offset, as in the engine's
 // pool: the addressing is proved too, not only the arithmetic.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { MAX_UV_SETS } from '../../../packages/sdk-core/src/page/format.ts'
 import { COTANGENT_FRAME_WGSL } from '../../../packages/sdk-browser/src/geometry/cluster/cotangentFrameWgsl.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../../packages/sdk-browser/src/visibility/shader/pageGeometryWgsl.ts'
@@ -120,7 +120,7 @@ async function decodePages(pages: ClusterPage[]) {
     pass.dispatchWorkgroups(ceilDiv(Math.max(vertexCount, indexCount / 3), 64))
     pass.end()
     device.queue.submit([encoder.finish()])
-    words.push((await readGpuBuffer(device, output, outputBytes))!)
+    words.push(await readWords(device, output, outputBytes))
     for (const buffer of [pool, output]) buffer.destroy()
   }
   for (const buffer of [table, positions, uvs]) buffer.destroy()

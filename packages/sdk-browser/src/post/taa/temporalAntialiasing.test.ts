@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pipelinesSetIn } from './device.fixture.ts'
+import { pipelinesSetIn } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
@@ -9,6 +9,7 @@ import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 // Each history carries its colour and, beside it, its metadata — the history's validity alone,
 // since the as-is pixels are composed after the temporal pass (it held the as-is share beside the
@@ -133,7 +134,7 @@ test('histories with layers store within the stage limit and release every histo
   temporal.encode(encoder, { ...frame, filter: [view(), view()] }, [8, 4], taaSlices())
   const layered = () =>
     computePipelines.filter(({ compute }) => / true (true|false) /.test(compute.module.label ?? ''))
-  while (!layered().length) await new Promise((done) => setImmediate(done))
+  await eventually(() => layered().length > 0)
   // The updates: the layered one stores the colour, the validity and the two layers, at the
   // four storage textures WebGPU guarantees a stage; the one that stores the half-size image too
   // is made only where the device binds a fifth.

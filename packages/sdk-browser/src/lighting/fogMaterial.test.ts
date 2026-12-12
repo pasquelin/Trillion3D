@@ -39,6 +39,7 @@ import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/st
 import { assertProgramAssembles } from '../gpu/core/wgslNames.fixture.ts'
 import { NO_GATE } from './deferred/gatedDevice.fixture.ts'
 import { mismatchedGraph } from '../materials/graph/graphBody.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 
 test('a fog-free material reaches both the opaque flag and transparent shader', () => {
   const material = G.familySurface('standard', { fog: false })
@@ -240,7 +241,7 @@ test('the voxelisation reads the image’s clocks, the world’s time and the wa
   const { device, writes } = fakeDevice()
   const store = createSceneFogVolumeStore()
   store.add({ id: 'smoke' })
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const camera = { depthViewProj: identity, world: identity, eye: [0, 0, 0] }
   const settings = {
     volumetricFogVoxelizationSlicesPerPass: 8,

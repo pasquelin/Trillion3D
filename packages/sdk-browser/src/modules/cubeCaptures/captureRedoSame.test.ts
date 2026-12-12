@@ -6,34 +6,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { createCubeCaptures } from './capture.ts'
-import { changedAt, hall, run } from './captureRedo.fixture.ts'
+import { changedAt, hall, landedCaptures, run } from './captureRedo.fixture.ts'
 import { touch, untouched } from './reach.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 const only = { ...run, captures: [hall] }
 
-/** Captures of `hall` alone on a gated device whose host draws each camera — a lit image and a depth
- *  handed to the copy —, and what a run of them encodes from a mark on (`since`). */
+/** Captures on a gated device, their programs landed (`landedCaptures`), whose host draws each
+ *  camera — a lit image and a depth handed to the copy —, what a run of them encodes from a mark on
+ *  (`since`), and their failures. */
 async function drawn() {
-  const gpu = gatedDevice()
-  const captures = createCubeCaptures(gpu.device, {
-    failed: (error) => assert.fail(String(error)),
-    landed: () => {},
-    captured: () => {},
-    due: () => {},
-  })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(gpu.device); tries++) await gpu.land()
-  const image = (label: string) =>
-    gpu.device
-      .createTexture({
-        label,
-        size: { width: 64, height: 64 },
-        format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-      })
-      .createView()
+  const { gpu, captures, failures } = await landedCaptures()
+  const image = (label: string) => attachmentTexture(gpu.device, label, 'rgba16float', 64, 64).view
   const lit = image('lit'),
     depth = image('depth')
   const cameras: string[] = []
@@ -77,7 +61,7 @@ async function drawn() {
       .map((c) => JSON.stringify([c.to.origin, c.size])),
     computes: gpu.computePasses.slice(from.computes).map((p) => p.label),
   })
-  return { captures, host, mark, since }
+  return { captures, host, mark, since, failures }
 }
 
 test('a capture redone a face per image makes the cube a capture made whole does', async () => {
@@ -106,6 +90,7 @@ test('a capture redone a face per image makes the cube a capture made whole does
   assert.deepEqual(again.blocks, made.blocks, 'the same copy blocks')
   assert.deepEqual(again.distances, made.distances, 'the distances into the same layer')
   assert.deepEqual(again.computes, made.computes, 'the same mips, filter and diffuse light')
+  assert.deepEqual([...whole.failures, ...redone.failures], [], 'no capture failed')
   whole.captures.dispose((held) => held.destroy())
   redone.captures.dispose((held) => held.destroy())
 })
@@ -137,6 +122,7 @@ test('two captures redone a face per image each make their own cube, into their 
   assert.deepEqual(again.copies, made.copies)
   assert.deepEqual(again.distances, made.distances, 'each into its own layer')
   assert.deepEqual(again.computes, made.computes)
+  assert.deepEqual([...whole.failures, ...redone.failures], [], 'no capture failed')
   whole.captures.dispose((held) => held.destroy())
   redone.captures.dispose((held) => held.destroy())
 })

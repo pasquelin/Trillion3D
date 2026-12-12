@@ -21,7 +21,7 @@ import {
 import { gridSlice } from '../../../bench/oracles/browser/gpuLightGridOracle.ts'
 import { gridLists, reaches } from '../../../bench/runner/lighting/lightGridWalk.ts'
 import { lightDrawn } from '../../../packages/sdk-browser/src/lighting/lightDrawRange.ts'
-import { runOnDawn, loadPage } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 import { storeOf, type GridLamp } from './lightGridPage.ts'
 
 /** The view: cut cells on both axes. */
@@ -56,15 +56,12 @@ const drawn = sets.map((set, s) => {
 })
 
 test('the grid pass lists every lamp reaching its cells, as its oracle does, on the GPU', async () => {
-  const page = (await loadPage(
+  const { runs } = await runPageOnDawn(
     resolve(import.meta.dirname, 'lightGridPage.ts'),
     'lightGridPage',
-  )) as typeof import('./lightGridPage.ts')
-  const pageErrors: string[] = []
-  const result = await runOnDawn(page.run, { view, sets, drawn }, pageErrors)
-  assert.ok(!('unavailable' in result), 'WebGPU must be available')
-  const { errors, runs } = result
-  assert.deepEqual([...errors, ...pageErrors], [])
+    (page: typeof import('./lightGridPage.ts'), input) => page.run(input),
+    { view, sets, drawn },
+  )
   sets.forEach((set, s) => {
     const { columnsX, cells, walked } = runs[s]
     // The lamps' records, as the page fills them.

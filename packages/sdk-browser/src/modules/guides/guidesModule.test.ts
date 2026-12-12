@@ -7,7 +7,6 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import { helper } from '../../api/helperFamily.ts'
-import { GUIDES_MODULE } from '../../../../sdk-core/src/modules/guides/descriptor.ts'
 import { frameFamilies } from '../../session/frameFamilies.ts'
 import { families } from '../../session/host/families.ts'
 import { recordedRaycast } from '../../session/world/raycast.fixture.ts'
@@ -19,7 +18,6 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { anyGuideShown, createGuideSet, type GuideSet } from './guideSet.ts'
 import { modulesOver, segment, worldOf, type Gpu } from './guidesModule.fixture.ts'
 import * as guideCode from './guideCode.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 // The packing a pass and a pick read is the guides' code, a family on demand: loaded as a frame
 // that shows a guide loads it. What each test counts is what is asked of it.
@@ -35,10 +33,6 @@ function asksOf(t: TestContext) {
 /** A runtime whose session draws `guides` on `gpu`. */
 const runtimeOf = (guides: GuideSet, gpu: object = {}) =>
   ({ gpu, run: {}, context: { guides } }) as unknown as WebgpuPagesRuntime
-
-test('the guides module is on by default, the transform controls its one part', () => {
-  assert.deepEqual(declared(GUIDES_MODULE), ['guides', true, [], ['transform']])
-})
 
 test('no word: the guides draw, ask their frames and their code as they always did', (t) => {
   const { guides, asked, page, released } = worldOf(t)

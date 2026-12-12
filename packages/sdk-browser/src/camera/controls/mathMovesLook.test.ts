@@ -18,7 +18,8 @@ import { orbitOrientation } from './math.ts'
 import { HEAD_DEFAULTS } from './look.ts'
 import { createFirstPersonCameraControls } from './firstPersonControls.ts'
 import { fixtureCamera, fixtureDrag, fixtureSurface } from './controls.fixture.ts'
-import { NEW, OLD, quaternion, type Lengths } from './mathMoves.fixture.ts'
+import { NEW, OLD, type Lengths } from './mathMoves.fixture.ts'
+import { haltonQuaternion } from '../../../../math/src/quaternion/quaternion.fixture.ts'
 
 type Head = { yaw: number; pitch: number }
 
@@ -58,7 +59,7 @@ test('look: a host orientation read back keeps the head in float32', () => {
     surface = fixtureSurface(400),
     controls = createFirstPersonCameraControls(camera, surface.element)
   for (let i = 1; i <= HALTON_SWEEP; i++) {
-    const q = quaternion(i),
+    const q = haltonQuaternion(i),
       dx = Math.round(haltonSpan(i, 11, -40, 40)),
       dy = Math.round(haltonSpan(i, 13, -40, 40))
     camera.quaternion.set(q[0], q[1], q[2], q[3])
@@ -78,7 +79,7 @@ test('look: a chain of 24 gestures keeps the head in float32 at every step', () 
     surface = fixtureSurface(400),
     controls = createFirstPersonCameraControls(camera, surface.element)
   for (let i = 1; i <= HALTON_SWEEP; i++) {
-    const q = quaternion(i)
+    const q = haltonQuaternion(i)
     camera.quaternion.set(q[0], q[1], q[2], q[3])
     const ours = readHead(NEW, q),
       old = readHead(OLD, q)

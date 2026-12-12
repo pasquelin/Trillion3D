@@ -10,8 +10,7 @@ import { frameWaits, sessionFamilies } from './familyUse.ts'
 import { frameFamilies } from './frameFamilies.ts'
 import { queued, start } from './interactive.fixture.ts'
 import type { MeasuredWorldOptions } from './options.ts'
-
-const turn = () => new Promise((wake) => setImmediate(wake))
+import { turns } from '../../../../tests/kit/turns.ts'
 
 test('a plain frame draws with no family; pools, passes and guides name theirs', () => {
   const guides = createGuideSet()
@@ -51,7 +50,7 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
   assert.ok(frames.run())
   assert.deepEqual(done, [], 'and the next one, the code still on its way')
   await families.particles.settled()
-  await turn()
+  await turns(1)
   assert.ok(frames.run(), 'its arrival asks the frame')
   assert.deepEqual(done, ['step', 'draw'], 'stepped from nothing, then drawn with its pools')
 })

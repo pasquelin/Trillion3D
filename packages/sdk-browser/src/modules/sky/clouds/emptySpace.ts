@@ -62,10 +62,6 @@ export const createCloudEmptySpacePass = (
     CLOUD_EMPTY_SPACE_ENTRY,
   )
 
-/** `GPUTextureUsage`'s flags, written in the clear. */
-const TEXTURE_BINDING = 4,
-  STORAGE_BINDING = 8
-
 /** Bytes of a texel of the table: one 32-bit float. */
 const TABLE_TEXEL_BYTES = 4
 
@@ -80,7 +76,7 @@ export function emptySpaceTableSlot(device: GPUDevice) {
           label: 'Trillion3D cloud empty space table',
           size: { width: CLOUD_EMPTY_SPACE_SIDE, height: CLOUD_EMPTY_SPACE_SIDE },
           format: CLOUD_EMPTY_SPACE_FORMAT,
-          usage: STORAGE_BINDING | TEXTURE_BINDING,
+          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
         })
         held = { texture, view: texture.createView() }
       }

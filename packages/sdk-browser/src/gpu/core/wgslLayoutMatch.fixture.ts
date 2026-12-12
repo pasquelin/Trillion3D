@@ -179,6 +179,11 @@ export function autoLayoutGroups(stages: readonly { code: string; entryPoint: st
   return Array.from(groups, (group) => ({ entries: group ? [...group.values()] : [] }))
 }
 
+/** The entries of the layout labelled `label` among the layouts a fake device made
+ *  (`bindGroupLayouts`): a group `layoutProblems` reads. */
+export const entriesLabelled = (layouts: readonly GPUBindGroupLayoutDescriptor[], label: string) =>
+  layouts.find((layout) => layout.label === label)!.entries as GPUBindGroupLayoutEntry[]
+
 /**
  * What a layout (the entries of each group) fails to give the bindings the entries of a WGSL text use: a binding missing, of another
  * kind, type, format or dimension, or not visible to the stage that uses it. One line each; none where the layout fits the text.

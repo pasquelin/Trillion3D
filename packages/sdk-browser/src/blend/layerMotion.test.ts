@@ -13,18 +13,13 @@ import { LAYER_MOTION_WGSL } from './layerMotionWgsl.ts'
 import { NO_PLACEMENT } from './items.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
 import { near } from '../../../math/src/float/near.fixture.ts'
+import { yawPose as pose } from '../../../math/src/matrix/matrix4.fixture.ts'
 
 type Run = {
   layerBefore: (placement: number, view: number[]) => number[]
   layerMotionOf: (view: number[], before: number[]) => number[]
 }
 
-/** A column-major pose: turned by `angle` about y, then moved to `t`. */
-const pose = (angle: number, t: number[]) => {
-  const c = Math.cos(angle),
-    s = Math.sin(angle)
-  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, t[0], t[1], t[2], 1]
-}
 /** `m` (column-major) times the column `v`. */
 const times = (m: ArrayLike<number>, v: number[]) =>
   [0, 1, 2, 3].map((r) => v.reduce((sum, value, c) => sum + m[c * 4 + r]! * value, 0))

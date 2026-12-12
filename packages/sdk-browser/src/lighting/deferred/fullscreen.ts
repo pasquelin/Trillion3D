@@ -290,10 +290,7 @@ export function startedFullscreenPipeline(
   failed: (error: unknown) => void,
   asked = false,
 ) {
-  const made = preparedPipeline(
-    device,
-    fullscreenDescriptor(device, module, bind, entryPoint, targets, label),
-  )
+  const made = preparedFullscreen(device, label, module, bind, entryPoint, targets)
   if (asked) made.ask()
   made.prepare().catch(failed)
   return made
@@ -462,6 +459,36 @@ export function fullscreenDescriptor(
   }
 }
 
+/** The fullscreen pipeline (`fullscreenDescriptor`) named `label` of the fragment stage `entryPoint` of `module`, a module several
+ *  pipelines may share. Prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
+export const preparedFullscreen = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedPipeline(device, fullscreenDescriptor(device, module, bind, entryPoint, targets, label))
+
+/** The same pipeline (`preparedFullscreen`) of `code`, compiled here into a module of its own under `label`. */
+export const preparedFullscreenCode = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedFullscreen(
+    device,
+    label,
+    device.createShaderModule({ label, code }),
+    bind,
+    entryPoint,
+    targets,
+  )
+
 /** A fullscreen-triangle pipeline on one bind group layout or one per group, at the targets given. */
 export function makeFullscreenPipeline(
   device: GPUDevice,
@@ -474,21 +501,4 @@ export function makeFullscreenPipeline(
     device,
     fullscreenDescriptor(device, module, bind, entryPoint, targets),
   )
-}
-
-/** A colour attachment cleared to `clearValue`, its view set at each draw. */
-export const clearedAttachment = (
-  clearValue: GPUColor = [0, 0, 0, 0],
-): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue,
-})
-
-/** A fullscreen pass's colour target named `label`, cleared before the first draw writes every pixel of it; its view is set at each draw. */
-export function clearedColourTarget(label: string) {
-  const target = clearedAttachment()
-  const descriptor: GPURenderPassDescriptor = { label, colorAttachments: [target] }
-  return { target, descriptor }
 }

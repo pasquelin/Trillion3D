@@ -26,7 +26,6 @@ export function benchmarkStandIn(t: TestContext, found: Found, holds: boolean) {
   return { ended, loads, held }
 }
 
-/** The distinct levels of `world`'s quality groups. */
-export const levelsOf = (world: {
-  quality: { get(group: (typeof QUALITY_GROUPS)[number]): unknown }
-}) => new Set(QUALITY_GROUPS.map((group) => world.quality.get(group)))
+/** The distinct levels of a world's quality groups (`quality`). */
+export const levelsOf = (quality: { get(group: (typeof QUALITY_GROUPS)[number]): unknown }) =>
+  new Set(QUALITY_GROUPS.map((group) => quality.get(group)))

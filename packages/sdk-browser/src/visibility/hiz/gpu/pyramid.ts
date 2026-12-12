@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import { HIZ_BUILD_SIDE, hizBuildPasses, hizBuildWords, type HizBuildPass } from './uniforms.ts'
 import type { UniformSlots } from '../../../session/memory/pools.ts'
@@ -112,16 +113,13 @@ export function allocPyramid(
   const level0 = level0Of(device, usage, width, height)
   // `COPY_DST` and `COPY_SRC` serve only the proof tools, which lay a pyramid of their own and
   // reread it; no frame copies.
-  const pyramid = device.createTexture({
-    label: 'Trillion3D Hi-Z pyramid',
-    size: hizTextureSize(pyramidBytes(width, height)),
-    format: HIZ_FORMAT,
-    usage:
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.COPY_DST |
-      GPUTextureUsage.COPY_SRC,
-  })
+  const pyramid = storageTexture(
+    device,
+    'Trillion3D Hi-Z pyramid',
+    hizTextureSize(pyramidBytes(width, height)),
+    HIZ_FORMAT,
+    { also: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC },
+  )
   const made: Pyramid = {
     width,
     height,

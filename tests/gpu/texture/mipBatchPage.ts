@@ -4,6 +4,7 @@ import { generateMaterialMips } from '../../../packages/sdk-browser/src/material
 import { materialMipTexture } from '../../../packages/sdk-browser/src/materials/texture/mips.ts'
 import { chainTexture, mipDevice, readLevels } from './pageMipsPage.ts'
 import type { ChainCase } from './pageMipsReference.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 /** Each case's levels reduced in one batch with all the others, then alone, then alone again. */
 export async function run(cases: ChainCase[]) {
@@ -23,9 +24,8 @@ export async function run(cases: ChainCase[]) {
   const batched = cases.map(make),
     alone = cases.map(make)
   generateMaterialMips(device, batched)
-  const once: Uint8Array[][] = []
   for (const chain of alone) generateMaterialMips(device, [chain])
-  for (const { texture } of alone) once.push(await readLevels(device, texture))
+  const once = await inTurn(alone, ({ texture }) => readLevels(device, texture))
   for (const chain of alone) generateMaterialMips(device, [chain])
   const results = []
   for (let n = 0; n < cases.length; n++)

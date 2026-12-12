@@ -11,6 +11,7 @@ import { MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { LIT_PIXEL_WGSL } from './litSurfaceWgsl.ts'
 import { retryLanded } from './compileLedger.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const CLEAR = clearValueOf(0x204060)
 
@@ -85,7 +86,7 @@ test('diagnostic composition retains the display-space flag and unbound calls fa
     assert.equal(h.passes.length, 0)
   }
   unbound()
-  const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const matrix = Array.from(IDENTITY_MATRIX4)
   lighting.update(matrix, [1, 2, 3], 800, 600, CLEAR, true)
   assert.deepEqual([...h.viewWrites[0].slice(20, 24)], [800, 600, 1, 0])
   lighting.update(matrix, [1, 2, 3], 800, 600, CLEAR, false)

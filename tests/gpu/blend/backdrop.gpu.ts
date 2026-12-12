@@ -7,11 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { Image } from '../world/appendProof.ts'
 import { BYTES_GREEN, EXPOSURE, GREEN, MAGENTA, QUARTERS, REWRITTEN } from './backdropPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
@@ -41,8 +37,7 @@ const seen = (rgb: readonly number[], exposure = EXPOSURE) => shownAt(rgb, expos
 
 test('the backdrop is drawn at infinity, turned, followed, and lights the scene', async () => {
   const page = resolve(import.meta.dirname, 'backdropPage.ts')
-  const result = (await runPageProof(page, 'backdrop')) as PageProofResult & { images: Images }
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'backdrop')) as PageProofResult & { images: Images }
   const read = Object.fromEntries(
     Object.entries(result.images).map(([name, image]) => [
       name,

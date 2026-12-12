@@ -15,10 +15,10 @@ import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import {
-  fullscreenDescriptor,
-  preparedPipeline,
+  preparedFullscreenCode,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
   lightPatternDisabledOf,
@@ -220,12 +220,9 @@ function programOf(device: GPUDevice, p: StandaloneMaskProgram) {
         computeUniformEntry(SUN_FOG_VIEW_BINDING, {}, GPUShaderStage.FRAGMENT),
       ],
     })
-    const module = device.createShaderModule({ label, code: sunFogRenderWgsl(p) })
+    const code = sunFogRenderWgsl(p)
     const targets = [{ format: SUN_FOG_FORMAT }]
-    const pipeline = preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, layout, 'sunTexel', targets, label),
-    )
+    const pipeline = preparedFullscreenCode(device, label, code, layout, 'sunTexel', targets)
     held.made = program = { layout, pipeline }
   }
   return program
@@ -507,16 +504,9 @@ function drawSunFog(
 }
 
 /** The colour attachment of the pass that draws the texture and its descriptor, rewritten in place by each draw. */
-const attachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [1, 1, 1, 1],
-}
-const passDescriptor = frameRecord<GPURenderPassDescriptor>({
-  label: FOG_SUN_LIGHT_PATTERN_PASS,
-  colorAttachments: [attachment],
-})
+const { target: attachment, descriptor: passDescriptor } = frameRecord(
+  clearedColourTarget(FOG_SUN_LIGHT_PATTERN_PASS, [1, 1, 1, 1]),
+)
 
 /** What the volume reads the sun's light pattern by this image (`sunFogResources`), rewritten in place. */
 const resources = frameRecord({} as { view: GPUTextureView; block: GPUBuffer })

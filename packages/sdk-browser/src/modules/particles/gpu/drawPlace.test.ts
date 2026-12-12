@@ -14,12 +14,11 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { structOf } from './stepRun.fixture.ts'
-import { drawScope, rounded } from './drawScope.fixture.ts'
+import { IDENTITY, drawScope, rounded, viewAxes } from './drawScope.fixture.ts'
 import { headAt } from './arena.ts'
 import { SORT_STEP, SORTED_HEAD } from './depthSortWgsl.ts'
 import {
@@ -31,7 +30,6 @@ import {
   type World,
 } from '../batched/batchedWorld.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** Two triangles: the leaving pool's mesh, twice the size, and the mesh pool's. */
 const BIG = { positions: [2, 0, 0, 0, 2, 0, 0, 0, 0] },
   TRIANGLE = { positions: [1, 0, 0, 0, 1, 0, 0, 0, 0] }
@@ -108,8 +106,6 @@ const at = (x: number) => ({
 })
 /** The arena's slots before the pool's: 64 of the member before it, at −9. */
 const BEFORE = Array.from({ length: 64 }, () => at(-9))
-const AXES = { clip: new Mat(IDENTITY), right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] }
-
 /** The vertex stage of a pool of `spec` at member 1 of its arena from slot 64, its slots holding
  *  `own`, its window from its slot 2 — the member before it holding slots 0 to 63 —, its corners
  *  from row 3 after three at (9, 9, 9), its list `slots` where it has one. */
@@ -121,17 +117,21 @@ function placedVertex(spec: Partial<ParticleEmitterSpec>, own: unknown[], slots?
   return shaderRun<{ vs: (v: number, i: number) => { local: number[] } }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    drawScope({ ...structOf(DRAW, words.buffer), ...AXES, member: 1, base: 64, corners: 3 }, [], {
-      state: {
-        heads: [
-          { first: 0, instances: 64 },
-          { first: 2, instances: 2 },
-        ],
-        particles,
+    drawScope(
+      { ...structOf(DRAW, words.buffer), ...viewAxes(), member: 1, base: 64, corners: 3 },
+      [],
+      {
+        state: {
+          heads: [
+            { first: 0, instances: 64 },
+            { first: 2, instances: 2 },
+          ],
+          particles,
+        },
+        tables: [...new Array(3).fill([9, 9, 9, 1]), [1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 0, 1]],
+        ...(slots && { sorted: { head: [2 * slots.length, 1, 0, 0, 0, 0, 0, 0], slots } }),
       },
-      tables: [...new Array(3).fill([9, 9, 9, 1]), [1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 0, 1]],
-      ...(slots && { sorted: { head: [2 * slots.length, 1, 0, 0, 0, 0, 0, 0], slots } }),
-    }),
+    ),
   ).vs
 }
 

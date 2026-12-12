@@ -15,6 +15,7 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
@@ -270,13 +271,7 @@ function stateOf(
   })
   if (state.width !== width || state.height !== height) {
     for (const texture of [state.suns, state.locals]) if (texture) retire(device, texture)
-    const make = (label: string) =>
-      device.createTexture({
-        label,
-        size: [width, height],
-        format: VIEW_FORMAT,
-        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-      })
+    const make = (label: string) => storageTexture(device, label, [width, height], VIEW_FORMAT)
     state.suns = make('pagedShadow.visualize.suns')
     state.locals = make('pagedShadow.visualize.locals')
     state.width = width

@@ -9,6 +9,7 @@
 // of nodes whatever the counts before: a shape or a block written from what another capture or
 // count left fails here. The groups the last capture made bind each the resource its pass named for
 // that binding, the entries made of the names alone (`bound`).
+import { setTimeout as pause } from 'node:timers/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -32,7 +33,9 @@ import {
   type FakeWrite,
   layoutEntriesOf,
 } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 import '../../../wasm/sdkWasm.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** One page of the capture atlas, drawn whole from the identity's view of placement 0. */
 const RECT = { minX: 0, minY: 0, maxX: PAGE_SIZE, maxY: PAGE_SIZE }
@@ -46,7 +49,7 @@ const PAGE = {
 } as unknown as CapturePage
 const VIEW: ImprintView = {
   anchor: [0, 0, 0],
-  viewProjection: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+  viewProjection: Float64Array.from(IDENTITY_MATRIX4),
   rect: RECT,
 }
 
@@ -96,8 +99,7 @@ test('an imprint capture draws through the engine’s path, each group binding w
   assert.deepEqual(lacking(rt), [], 'the world holds what a capture reads')
   const raster = createImprintRaster(rt, gpu.device, () => [0])
   // Its pipelines compile off the frame: it draws once they all landed.
-  for (let tick = 0; tick < 50 && !raster.ready(0); tick++)
-    await new Promise((settle) => setTimeout(settle, 0))
+  await stepUntil(() => raster.ready(0), 50, pause, 0)
   assert.equal(raster.failure, undefined, 'every pipeline of the capture compiles')
   assert.ok(raster.ready(0), 'the placement the cut holds can be drawn')
   // Compiled, its readiness reads its pipes no more, nor lists them (the list is made only to read

@@ -2,8 +2,8 @@
 // the engine (`blendExpandBindEntries`, `EXPAND_BINDING`), dispatched as the engine dispatches them
 // (`BLEND_EXPAND_ENTRIES`, `blendExpandDispatch`), then its two outputs read back — the expanded
 // instance list and each run's indirect arguments.
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { WORKGROUP_THREADS } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import assert from 'node:assert/strict'
 import {
   BLEND_EXPAND_ENTRIES,
@@ -92,8 +92,8 @@ async function expand(input: ExpansionInput) {
   pass.end()
   device.queue.submit([encoder.finish()])
   const [expanded, args] = [
-    (await readGpuBuffer(device, buffers.expanded.buffer, input.instanceWords * 4))!,
-    (await readGpuBuffer(device, buffers.args.buffer, input.argsWords * 4))!,
+    await readWords(device, buffers.expanded.buffer, input.instanceWords * 4),
+    await readWords(device, buffers.args.buffer, input.argsWords * 4),
   ]
   const { court: adapter } = await gpu.fermer()
   assert.deepEqual(gpu.errors, [], 'the device reports no error')

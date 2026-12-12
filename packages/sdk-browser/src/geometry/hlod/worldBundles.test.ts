@@ -23,6 +23,7 @@ import { createPageStreamer } from '../streaming/pageStreamer.ts'
 import { createPageCache } from '../streaming/pageCache.ts'
 import { createWorldBundles, type BundleMove } from './worldBundles.ts'
 import type { PageQueue } from '../streaming/types.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Dag = ReturnType<typeof worldRootsDag>
 
@@ -177,7 +178,7 @@ test('a cell held before its world is bound waits for the bind, then reads', asy
   const queue = createPageStreamer([], 'http://world/', { cache: createPageCache() })
   t.after(() => queue.dispose())
   const held = roots.hold(1)
-  await new Promise(setImmediate)
+  await turns(1)
   roots.bind(queue)
   await held
   assert.deepEqual(ranges, [rangeOf(table, 2, 4)])
