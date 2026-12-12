@@ -32,7 +32,8 @@ export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
 }
 
 /** The held image of the penumbra scene's `receiver` under its wide sun, the slats taken away where `open`
- *  (`shotOf`: every open the same image, the blended receiver traced as the opaque one), with `more`. */
+ *  (`shotOf`: every open the same image, the blended receiver traced as the opaque one), with `more`; an opaque receiver casts
+ *  no shadow into the maps (`receiverCasts`). */
 const shot = (
   device: GPUDevice,
   events: unknown[],
@@ -40,7 +41,16 @@ const shot = (
   open: boolean,
   more: Partial<EngineContext> = {},
   kept?: () => Promise<void>,
-) => shotOf(device, events, penumbraScene(receiver, { open }), WIDE_SUN, more, kept)
+) =>
+  // The opaque receiver casts nothing into the maps, as the blended one never does: the two are shaded by the same casters.
+  shotOf(
+    device,
+    events,
+    penumbraScene(receiver, { open, receiverCasts: false }),
+    WIDE_SUN,
+    more,
+    kept,
+  )
 
 export const run = () =>
   runOnDevice<Shots>(async (device, events, result) => {
