@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { DAG_SELECTION_SHADER } from './selectionShader.fixture.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { CLIP_PLANE_REST_METRES, DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
-import { CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
+import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING, CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat, matrixProduct } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -41,9 +41,12 @@ function clipKernel(
     outsideClipPlane(w: number, lo: number[], hi: number[]): boolean
     outsideGroupClipPlane(t: number, lo: number[], hi: number[]): boolean
   }>(DAG_CLIP_PLANE_WGSL, ['outsideClipPlane', 'outsideGroupClipPlane'], {
-    cutView: view,
+    // A planar mirror's view: what rests on the plane is culled with what lies behind it (`CLIP_PLANE_RESTING`).
+    cutView: { clipFlags: CLIP_PLANE_RESTING, ...view },
     OCCLUSION_TWO_PASS,
     CULL_CLIP_PLANE_OFF,
+    CLIP_PLANE_RASTER,
+    CLIP_PLANE_RESTING,
     TREE_GROUP: 1,
     cullOff: (bit: number) => (view.cullOff & bit) !== 0,
     // The plane in the placement's space, as `primitiveWgsl.ts` makes it.

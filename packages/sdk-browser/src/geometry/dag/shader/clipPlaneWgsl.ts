@@ -28,7 +28,8 @@ import { NODE_KIND } from '../nodeLayout.ts'
  * as it is by the frustum: its box bounds none of what it draws.
  */
 /**
- * How far above a view's plane a box may reach and still be culled with what lies behind it: one millimetre. A slab
+ * @internal Read by the plane's tests beside its kernel.
+ * How far above a planar mirror's plane a box may reach and still be culled with what lies behind it: one millimetre. A slab
  * whose top IS the plane — the floor or the water body under a planar mirror — reaches exactly 0, and a hair either way
  * once its corners are rounded to single precision in the render frame (about 0.1 mm at a kilometre from the eye); its
  * underside would otherwise fill the mirrored image. What lies within a millimetre of the plane is in it: the mirror

@@ -554,9 +554,12 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
 function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
   const compiles: Promise<unknown>[] = compilesOf(rasterStagesOf(device, next)) ?? []
   if (tessellationDrawable(rt)) {
-    appendAll(compiles, compilesOf(tessellationPrograms(device, !!rt.setup.clipping, next) ?? []))
+    appendAll(
+      compiles,
+      compilesOf(tessellationPrograms(device, !!rt.setup.clipping, next) ?? []) ?? [],
+    )
     // A planar mirror's, cut at its plane, made beside them while it holds its raster (`mirrorKernels`).
-    appendAll(compiles, compilesOf(mirrorKernels(rt, device, next) ?? []))
+    appendAll(compiles, compilesOf(mirrorKernels(rt, device, next) ?? []) ?? [])
   }
   appendAll(compiles, shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
   return compiles
