@@ -24,7 +24,7 @@ import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/eng
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
 /** The camera's field, degrees, and its distance to the plane `z = 0` it faces. */
-const FOV = 40
+export const FOV = 40
 const DISTANCE = 6
 
 /** What one frame left in the runtime. */
