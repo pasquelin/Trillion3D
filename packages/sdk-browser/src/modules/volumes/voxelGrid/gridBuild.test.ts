@@ -107,14 +107,16 @@ test('the majorant chain folds four cells a side at a time down to one cell, and
   assert.equal(chainBytes([1, 1, 1]), 256)
 })
 
-/** The uniform slots `encodeMajorantGrid` writes over a top level of `resolution`, its passes' pipelines not compiled. */
+/** The uniform slots `encodeMajorantGrid` writes over a top level of `resolution`, each with the input grid's resolution it
+ *  packs (`packMajorantParams`, words 4 to 6), its passes' pipelines not compiled. */
 function majorantSlotsWritten(resolution: readonly [number, number, number], maximum: boolean) {
-  const slots: number[] = []
+  const slots: [number, number[]][] = []
   const stage = { layout: {}, pipeline: { get: () => undefined } }
   encodeMajorantGrid({
     device: {
       queue: {
-        writeBuffer: (_: GPUBuffer, offset: number) => slots.push(offset / VG_PARAMS_STRIDE),
+        writeBuffer: (_: GPUBuffer, offset: number, data: ArrayBuffer) =>
+          slots.push([offset / VG_PARAMS_STRIDE, [...new Int32Array(data).slice(4, 7)]]),
       },
       createBindGroup: () => ({}),
     },
@@ -129,9 +131,14 @@ function majorantSlotsWritten(resolution: readonly [number, number, number], max
 }
 
 test('the majorant writes only the uniform slots its passes read: the build, then one a fold of the chain', () => {
-  assert.deepEqual(majorantSlotsWritten([8, 8, 8], false), [0])
-  assert.deepEqual(majorantSlotsWritten([1, 1, 1], true), [0])
-  assert.deepEqual(majorantSlotsWritten([8, 8, 8], true), [0, 1, 2])
+  assert.deepEqual(majorantSlotsWritten([8, 8, 8], false), [[0, [8, 8, 8]]])
+  assert.deepEqual(majorantSlotsWritten([1, 1, 1], true), [[0, [1, 1, 1]]])
+  // Slot 0 the build over the top level, slot 1 the first fold reading it, slot 2 the next fold reading its output.
+  assert.deepEqual(majorantSlotsWritten([8, 8, 8], true), [
+    [0, [8, 8, 8]],
+    [1, [8, 8, 8]],
+    [2, [2, 2, 2]],
+  ])
 })
 
 test('the bitmask has the Morton extent of the 4-cell blocks, and the buffers hold their cells', () => {
