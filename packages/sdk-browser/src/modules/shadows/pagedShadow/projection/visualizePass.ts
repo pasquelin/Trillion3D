@@ -19,11 +19,8 @@ import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
-import {
-  compilesOf,
-  preparedComputePipeline,
-  type PreparedPipeline,
-} from '../../../../lighting/deferred/fullscreen.ts'
+import { compilesOf, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import { moduleStageOver } from '../../../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import {
   pagedShadowBindGroupLayoutEntries,
@@ -133,20 +130,6 @@ const localsEntries = () => [
   computeBufferEntry(PAGED_SHADOW_PROJECTION_BINDING.lightGrid, 'read-only-storage'),
 ]
 
-function pipelineOf(
-  device: GPUDevice,
-  pagedShadowLayout: GPUBindGroupLayout,
-  groupLayout: GPUBindGroupLayout,
-  module: GPUShaderModule,
-  entryPoint: string,
-) {
-  return preparedComputePipeline(device, {
-    label: VISUALIZE_PASS,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [pagedShadowLayout, groupLayout] }),
-    compute: { module, entryPoint },
-  })
-}
-
 /** The kernels of a device by what their programs read of a pool layout (`visualizeKey`), and each
  *  layout's found once: a set made again over a layout of the same programs — the set a move swaps
  *  in (`pagedShadowVisualizeCompiles`) — finds the kernels compiled for it, no text made at a frame. */
@@ -191,41 +174,41 @@ function pipelinesFor(device: GPUDevice, layout: PagedShadowLayout, locals: Visu
         label: 'pagedShadow.visualize.perLight',
         entries: perLightEntries(),
       }),
-      suns: pipelineOf(
+      suns: moduleStageOver(
         device,
-        pagedShadowLayout,
-        sunsLayout,
+        [pagedShadowLayout, sunsLayout],
         device.createShaderModule({
           label: `pagedShadow.visualize.suns`,
           code: pagedShadowVisualizeSunsWgsl(layout),
         }),
         'pagedShadowVisualizeSuns',
+        VISUALIZE_PASS,
       ),
     }
     byKey.set(visualizeKey(layout), made)
     byLayout.set(layout, made)
   }
   if (locals === 'grid')
-    made.locals = pipelineOf(
+    made.locals = moduleStageOver(
       device,
-      made.pagedShadowLayout,
-      made.localsLayout,
+      [made.pagedShadowLayout, made.localsLayout],
       device.createShaderModule({
         label: `pagedShadow.visualize.locals`,
         code: pagedShadowVisualizeLocalsWgsl(layout),
       }),
       'pagedShadowVisualizeLocals',
+      VISUALIZE_PASS,
     )
   else if (locals === 'each')
-    made.perLight = pipelineOf(
+    made.perLight = moduleStageOver(
       device,
-      made.pagedShadowLayout,
-      made.perLightLayout,
+      [made.pagedShadowLayout, made.perLightLayout],
       device.createShaderModule({
         label: `pagedShadow.visualize.perLight`,
         code: pagedShadowVisualizePerLightWgsl(layout),
       }),
       'pagedShadowVisualizeLocals',
+      VISUALIZE_PASS,
     )
   return made
 }
