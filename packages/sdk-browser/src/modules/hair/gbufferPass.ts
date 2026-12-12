@@ -11,8 +11,28 @@ import type { HairTiles } from './tilesPass.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { HAIR_ALL_TILES_DISPATCH, HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 
+/** A pipeline of the strands that writes no colour, its depth alone at most: `module`'s `vertex` then
+ *  its `fragment`, both sides of a triangle drawn, `depthStencil` how the depth is tested and written. */
+export const colourlessPipeline = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  layout: GPUPipelineLayout | 'auto',
+  vertex: string,
+  fragment: string,
+  depthStencil: GPUDepthStencilState,
+) =>
+  preparedPipeline(device, {
+    label,
+    layout,
+    vertex: { module, entryPoint: vertex },
+    fragment: { module, entryPoint: fragment, targets: [] },
+    primitive: UNCULLED_TRIANGLES,
+    depthStencil,
+  })
+
 /** A pipeline that draws the tiles with strands (`hairTileQuadVs` of `module`) and writes their depth
- *  alone: `fragment` the entry that gives it, `depthStencil` how it is tested and written. */
+ *  alone (`colourlessPipeline`): `fragment` the entry that gives it, `depthStencil` how it is tested and written. */
 export const tileQuadDepthPipeline = (
   device: GPUDevice,
   label: string,
@@ -20,15 +40,7 @@ export const tileQuadDepthPipeline = (
   layout: GPUPipelineLayout | 'auto',
   fragment: string,
   depthStencil: GPUDepthStencilState,
-) =>
-  preparedPipeline(device, {
-    label,
-    layout,
-    vertex: { module, entryPoint: 'hairTileQuadVs' },
-    fragment: { module, entryPoint: fragment, targets: [] },
-    primitive: UNCULLED_TRIANGLES,
-    depthStencil,
-  })
+) => colourlessPipeline(device, label, module, layout, 'hairTileQuadVs', fragment, depthStencil)
 
 /** The entries of the bindings `HAIR_TILE_SAMPLES_WGSL` declares, after the image block `image`. */
 export const tileSampleEntries = (
@@ -44,19 +56,31 @@ export const tileSampleEntries = (
   targets.coverageView,
 ]
 
+/** The entries of the lists of the tiles with strands, after the image block `image`: the lists' counts
+ *  and words, the descriptors `nodeIndex` and the samples — the bindings `SAMPLE_COVERAGE_WGSL` reads,
+ *  and the first `hairGbufferWgsl` reads (`tileWalkEntries`). */
+export const tileListEntries = (
+  image: GPUBuffer,
+  tiles: HairTiles,
+  nodes: HairNodes,
+  nodeIndex: GPUTextureView,
+): GPUBindingResource[] => [
+  { buffer: image },
+  { buffer: tiles.counts },
+  { buffer: tiles.data },
+  nodeIndex,
+  { buffer: nodes.nodeData },
+]
+
 /** The entries the walk over the tiles with strands binds first (`hairGbufferWgsl`), after the image
- *  block `image`: the lists, the descriptors, the samples and the hair-only depth. */
+ *  block `image`: the lists, the descriptors, the samples (`tileListEntries`) and the hair-only depth. */
 export const tileWalkEntries = (
   image: GPUBuffer,
   tiles: HairTiles,
   nodes: HairNodes,
   targets: { readonly nodeIndexView: GPUTextureView; readonly hairOnlyDepthView: GPUTextureView },
 ): GPUBindingResource[] => [
-  { buffer: image },
-  { buffer: tiles.counts },
-  { buffer: tiles.data },
-  targets.nodeIndexView,
-  { buffer: nodes.nodeData },
+  ...tileListEntries(image, tiles, nodes, targets.nodeIndexView),
   targets.hairOnlyDepthView,
 ]
 
