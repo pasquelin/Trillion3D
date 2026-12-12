@@ -34,6 +34,10 @@ export type RankWords = {
   mark: Uint32Array
   look: number
   walk: number
+  /** The detector's work its visits leave out, counted over its life: the queue's moves, the marks
+   *  a stamp's round clears, the faces placed and let go, the layers scanned, the placements told
+   *  changed (`CoplanarFlush.steps`). */
+  steps: number
 }
 
 /** The stamp after `last` of the marks' word `word`, counted within the range of the words, never
@@ -44,6 +48,7 @@ function stampAfter(ranks: RankWords, word: number, last: number) {
   const next = (last + 1) >>> 0
   if (next) return next
   for (let at = word; at < ranks.mark.length; at += MARK_WORDS) ranks.mark[at] = 0
+  ranks.steps += ranks.mark.length / MARK_WORDS
   return 1
 }
 
@@ -58,6 +63,33 @@ export const under = (ranks: RankWords, a: number, b: number) =>
   ranks.order[a] < ranks.order[b] ||
   (ranks.order[a] === ranks.order[b] && ranks.serial[a] < ranks.serial[b])
 
+/** `r` set in `heap` from its slot `i` up, past each placement over it (`under`), each step
+ *  counted (`RankWords.steps`). */
+function siftUp(ranks: RankWords, heap: Int32Array, i: number, r: number) {
+  while (i > 0) {
+    ranks.steps++
+    const up = (i - 1) >> 1
+    if (!under(ranks, r, heap[up])) break
+    heap[i] = heap[up]
+    i = up
+  }
+  heap[i] = r
+}
+
+/** `last` set in the first `count` slots of `heap` from its top down, past each placement under it
+ *  (`under`), each step counted (`RankWords.steps`). */
+function siftDown(ranks: RankWords, heap: Int32Array, count: number, last: number) {
+  let i = 0
+  for (let child = 1; child < count; child = 2 * i + 1) {
+    ranks.steps++
+    if (child + 1 < count && under(ranks, heap[child + 1], heap[child])) child++
+    if (!under(ranks, heap[child], last)) break
+    heap[i] = heap[child]
+    i = child
+  }
+  heap[i] = last
+}
+
 /**
  * THE QUEUE OF A FLUSH (`coplanarLayers.ts`): the placements whose layer is to be found, each once a flush (`flush` is its
  * mark), kept aside while the dirty placements take their new orders, then a binary heap by order (`under`) once every order
@@ -71,20 +103,15 @@ export function createCoplanarQueue() {
     open = false
   const insert = (ranks: RankWords, r: number) => {
     heap = grownWords(heap, count + 1)
-    let i = count++
-    while (i > 0) {
-      const up = (i - 1) >> 1
-      if (!under(ranks, r, heap[up])) break
-      heap[i] = heap[up]
-      i = up
-    }
-    heap[i] = r
+    ranks.steps++
+    siftUp(ranks, heap, count++, r)
   }
   const queue = {
     /** The flush's mark. */
     flush: 1,
     /** `r` queued, once a flush. */
     push(ranks: RankWords, r: number) {
+      ranks.steps++
       if (ranks.mark[MARK_WORDS * r + 1] === queue.flush) return
       ranks.mark[MARK_WORDS * r + 1] = queue.flush
       if (open) return insert(ranks, r)
@@ -99,17 +126,11 @@ export function createCoplanarQueue() {
     },
     /** The lowest placement queued, -1 for none. */
     pop(ranks: RankWords) {
+      ranks.steps++
       if (!count) return -1
       const top = heap[0],
         last = heap[--count]
-      let i = 0
-      for (let child = 1; child < count; child = 2 * i + 1) {
-        if (child + 1 < count && under(ranks, heap[child + 1], heap[child])) child++
-        if (!under(ranks, heap[child], last)) break
-        heap[i] = heap[child]
-        i = child
-      }
-      heap[i] = last
+      siftDown(ranks, heap, count, last)
       return top
     },
     /** The flush is over: the next marks are new. */
