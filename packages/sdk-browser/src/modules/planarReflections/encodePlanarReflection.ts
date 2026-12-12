@@ -312,8 +312,6 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
       release(rt, held)
       state.held.delete(held.reflection.id)
     }
-  // The last one given up: its raster cut at the plane with it (`releaseAll`).
-  if (!state.held.size) releaseClipped(rt.vis)
 }
 
 /** The id of a planar reflection whose mirrored view the main view's last image drew — the viewer faces its plane and its
