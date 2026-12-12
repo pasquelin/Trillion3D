@@ -43,6 +43,8 @@ export interface ProjectionImage {
   grid: ReturnType<typeof pagedShadowProjectionReserve>['lightGrid'] | undefined
   /** The shadow mask denoise of the image, where a kind of light has passes (`projectionDenoise`). */
   denoise: MaskDenoise | undefined
+  /** Whether the image's projection stands as the last one drew it (`projectionStanding`): its inputs the same, the pages settled. */
+  standing: boolean
 }
 
 /** What the image's opaque projection is made of, the one record every image writes in place, made by one literal naming every
@@ -66,6 +68,7 @@ export const projectionImage = frameRecord<ProjectionImage>({
   gridWords: 0,
   grid: undefined,
   denoise: undefined,
+  standing: false,
 })
 
 /** The image's shadow mask denoise (`ProjectionImage.denoise`), the one record every image that denoises writes in place

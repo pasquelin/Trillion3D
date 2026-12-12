@@ -8,7 +8,7 @@
 // reaches, the copy —, on the scratch, tile buffers and uniform ring the opaque one keeps (the same kind and size): no byte more.
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
-import { frontStamp } from '../../../../lighting/reflections/frontLayer.ts'
+import { frontStamp, type FrontLayer } from '../../../../lighting/reflections/frontLayer.ts'
 import { projectsFrontSuns } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import type { PagedShadowProjectionSource } from '../projection/projectionPass.ts'
 import {
@@ -37,19 +37,93 @@ const frontSource: PagedShadowProjectionSource = frameRecord({
  * project traces the translucent surfaces' shadow and a sun casts (`projectsFrontSuns`), and this image's front pass wrote the
  * layer and its normals (`front.drawn`): its depth, normals, flags and lobes, the opaque surfaces' thin transmission (read where
  * the flags say, which a reflecting layer's never do); denoised as the opaque suns' mask is (`denoiseFrontSuns`) and packed into
- * the band of the layer's traced radiance its fragments read (`encodeFrontShadowPack`, `front.shaded`). Its mask is given back where
- * the image projects none.
+ * the band of the layer's traced radiance its fragments read (`encodeFrontShadowPack`, `front.shaded`). Held where the opaque
+ * projection is held and the layer's targets are the ones its last projection packed (`frontShadowStands`): no pass then. Its mask
+ * is given back where the image projects none.
  */
 export function encodeFrontSunShadow(
-  { rt, device, pagedShadow }: PagedShadowFrame,
+  frame: PagedShadowFrame,
   steps: ComputeRun,
   image: ProjectionImage,
 ) {
+  const { rt, device, pagedShadow } = frame
   const front = rt.gpu.reflection?.front
+  const held = front && frontHeld.get(front)
   if (!front || front.drawn !== frontStamp(rt.run.frame) || !image.suns || !projectsFrontSuns(rt)) {
     releaseFrontSunProjection(pagedShadow.res, device)
-    return undefined
+    if (held) held.mask = held.traced = held.flags = undefined
+    return
   }
+  const { views } = front
+  frontNow.mask = pagedShadow.res.projection?.front?.mask
+  frontNow.traced = views.traced
+  frontNow.flags = views.flags
+  frontNow.row = front.shadowRow
+  // Held as the opaque projection is: its mask, denoised, and the band packed from it stand.
+  if (frontShadowStands(image.standing, held, frontNow, image.mask.suns)) {
+    front.shaded = frontStamp(rt.run.frame)
+    return
+  }
+  const packed = projectFront(frame, steps, image, front)
+  if (!packed) {
+    if (held) held.mask = undefined
+    return
+  }
+  const kept = held ?? { mask: undefined, traced: undefined, flags: undefined, row: -1 }
+  Object.assign(kept, frontNow)
+  if (!held) frontHeld.set(front, kept)
+  front.shaded = frontStamp(rt.run.frame)
+}
+
+/** What a front layer's last projection packed from (`FrontShadowHeld`): its mask, its traced radiance and the band's row, its
+ *  flags. */
+interface FrontShadowHeld {
+  mask: GPUTexture | undefined
+  traced: GPUTextureView | undefined
+  flags: GPUTextureView | undefined
+  row: number
+}
+
+/** Each front layer's last projection that packed its band (`FrontShadowHeld`), its mask none where the last did not. */
+const frontHeld = new WeakMap<object, FrontShadowHeld>()
+
+/** What this image would project and pack from, written in place by each image. */
+const frontNow: FrontShadowHeld = frameRecord({
+  mask: undefined,
+  traced: undefined,
+  flags: undefined,
+  row: -1,
+})
+
+/**
+ * @internal Whether the front layer's shadow stands as its last projection packed it (`held`), the image's `now`: the opaque
+ * projection stands (`standing`: the view, the scene, the lights and the settings as the last projection's, the pages settled —
+ * the front pass draws the same layer then), and the layer's mask, its traced radiance, the band's row and its flags are the ones
+ * packed, the mask of the opaque suns' mask's size and layers (`like`): none made again since.
+ */
+export const frontShadowStands = (
+  standing: boolean,
+  held: FrontShadowHeld | undefined,
+  now: FrontShadowHeld,
+  like: GPUTexture,
+) =>
+  standing &&
+  !!held?.mask &&
+  held.mask === now.mask &&
+  held.traced === now.traced &&
+  held.flags === now.flags &&
+  held.row === now.row &&
+  held.mask.width === like.width &&
+  held.mask.height === like.height &&
+  held.mask.depthOrArrayLayers === like.depthOrArrayLayers
+
+/** The suns' shadow on the front layer `front` projected, denoised and packed into its band; whether it was packed. */
+function projectFront(
+  { rt, device, pagedShadow }: PagedShadowFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  front: FrontLayer,
+) {
   const { views } = front
   frontSource.depth = views.depth
   frontSource.normalRough = views.normals
@@ -65,17 +139,15 @@ export function encodeFrontSunShadow(
   )
   if (made && image.denoise)
     denoiseFrontSuns(device, pagedShadow, steps, image.denoise, views, made, image.suns)
-  // Its fragments read it in the band of the traced radiance the front pass made for it: packed, the image's stamp noted.
-  if (!made || front.shadowRow < 0) return made
+  // Its fragments read it in the band of the traced radiance the front pass made for it.
+  if (!made || front.shadowRow < 0) return false
   frontPack.mask = made.view
   frontPack.depth = views.depth
   frontPack.flags = views.flags
   frontPack.traced = views.traced
   frontPack.width = image.context.width
   frontPack.height = image.context.height
-  if (encodeFrontShadowPack(device, steps, frontPack, rt.run.gate))
-    front.shaded = frontStamp(rt.run.frame)
-  return made
+  return encodeFrontShadowPack(device, steps, frontPack, rt.run.gate)
 }
 
 /** What the pack of the layer's shares reads and writes (`FrontShadowPackInputs`), written in place by each image that packs it. */
