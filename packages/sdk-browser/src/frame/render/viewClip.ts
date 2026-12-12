@@ -29,18 +29,23 @@ function viewClips(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   return viewHasPlane(cam) && !!viewClipping(rt)
 }
 
-/** Whether the view's camera has a plane (`Camera.clipPlane`), whatever the project switch: what its cut culls by. */
+/** Whether the view's camera has a plane (`Camera.clipPlane`). */
 function viewHasPlane(cam: EngineCamera) {
   // A stand-in camera no frame entry made (a bench's) carries no set, hence no plane.
   const set = cam.viewSet as EngineCamera['viewSet'] | undefined
   return !!set && hasClipPlane(set.clipPlane)
 }
 
-/** Whether the cut culls by the view's plane (`cutClipPlaneCulling`) while it clips: the cut's cull then
+/** Whether the drawn view's cut culls by its plane: as the host says (`cutClipPlaneCulling`), but in a planar mirror's
+ *  view, which always does — its slab, under its plane, would fill its image (`CLIP_PLANE_RESTING`). */
+export const planeCullOn = (rt: Pick<WebgpuPagesRuntime, 'views' | 'context'>) =>
+  rt.views.active.role === VIEW_ROLE.planarReflection || cutSetting(rt, 'cutClipPlaneCulling')
+
+/** Whether the cut culls by the view's plane (`planeCullOn`) while it clips: the cut's cull then
  *  hands a cluster that reaches behind it to the hardware raster
  *  (`../../geometry/dag/shader/clipPlaneWgsl.ts`, `straddlesClipPlane`, `clipRoute`). */
 export const viewClipRoutes = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
-  viewClips(rt, cam) && cutSetting(rt, 'cutClipPlaneCulling')
+  viewClips(rt, cam) && planeCullOn(rt)
 
 /** What the drawn view does with its plane beside the cut's cull (the block's `clipFlags`,
  *  `../../geometry/dag/shader/viewsWgsl.ts`): what straddles it goes to the hardware raster where its raster cuts at it
@@ -82,7 +87,8 @@ export function viewClipPlane(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayL
  *  eye)` added to the offset `writeViewClipPlane` writes, in double precision, so that a reader
  *  measures from the eye whatever the distance to the world's origin: the fog's
  *  (`../../lighting/fog/viewSlots.ts`) and the cut's, whose frame the eye is the origin of
- *  (`cutViewSet.ts`). Four zeros for a view that does not clip; returns whether it clips. */
+ *  (`cutViewSet.ts`): a view that does not clip neither cuts nor culls by its plane. Four zeros for a view that
+ *  does not clip; returns whether it clips. */
 export function writeViewClipPlaneAtEye(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
@@ -97,13 +103,3 @@ export function writeViewClipPlaneAtEye(
   copyVector4(out, scratch, at)
   return clips
 }
-
-/** The plane the view's cut culls by, as `writeViewClipPlaneAtEye` writes it, written wherever the camera has one, the
- *  project switch on or off: a planar mirror's view culls what lies under its plane even where the raster cuts nothing
- *  (`../../geometry/dag/shader/clipPlaneWgsl.ts`). Returns whether the view has a plane. */
-export const writeCutPlaneAtEye = (
-  rt: WebgpuPagesRuntime,
-  cam: EngineCamera,
-  out: { [index: number]: number },
-  at: number,
-) => writeViewClipPlaneAtEye(rt, cam, out, at, viewHasPlane(cam))
