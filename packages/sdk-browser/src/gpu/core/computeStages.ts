@@ -281,7 +281,7 @@ export const startedComputeStagesOver = <E extends string>(
   startedComputeStages(
     device,
     label,
-    device.createPipelineLayout({ label, bindGroupLayouts: layouts }),
+    device.createPipelineLayout({ bindGroupLayouts: layouts }),
     device.createShaderModule({ label, code }),
     entryPoints,
     constants,
