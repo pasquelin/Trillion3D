@@ -300,8 +300,8 @@ function growFrontHeld(
   held: FrontHeld,
   outputs: FrontOutputs,
   bytes: { targetBytes: number },
-  normalsOnly = false,
-  shaded = false,
+  normalsOnly: boolean,
+  shaded: boolean,
 ) {
   const { width, height } = size,
     { views } = held

@@ -21,7 +21,8 @@ import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/
 import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
 import {
   pagedShadowProjectionReserve,
-  pagedShadowWaterState,
+  pagedShadowSunMaskState,
+  type PagedShadowSunMaskKey,
   type PagedShadowSunMaskState,
 } from './projectionStore.ts'
 import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
@@ -93,7 +94,7 @@ export function encodeWaterSunProjection(
   const p = pipelinesFor(device, res.layout)
   const compiled = sunsPipeline(p, 'water').get()
   if (!compiled) return undefined
-  const held = pagedShadowWaterState(state)
+  const held = pagedShadowSunMaskState(state, 'water')
   const mask = ensureSunMask(device, held, width, height, suns, 'pagedShadow.projection.water.mask')
   const group = held.group
   const { next } = group.identity
@@ -136,16 +137,23 @@ export function encodeWaterSunProjection(
   return mask
 }
 
-/** The water module stopped: the mask of the water's sun shadow of `res` given back, retired with the image that may still name it, the
- *  pass's group with it; made again by the first image that projects the suns onto the water. Whether it held one. */
-export function releaseWaterSunProjection(
+/** The sun mask `key` of `res` given back, retired with the image that may still name it, the pass's group with it; made again by
+ *  the first image that projects the suns there. Whether it held one. */
+export function releaseSunMask(
   res: PagedShadowResources | undefined,
   device: GPUDevice,
+  key: PagedShadowSunMaskKey,
 ) {
   const state = res?.projection
-  const mask = state?.water?.mask
+  const mask = state?.[key]?.mask
   if (!state || !mask) return false
   retire(device, mask)
-  state.water = undefined
+  state[key] = undefined
   return true
 }
+
+/** The water module stopped: the mask of the water's sun shadow given back (`releaseSunMask`). */
+export const releaseWaterSunProjection = (
+  res: PagedShadowResources | undefined,
+  device: GPUDevice,
+) => releaseSunMask(res, device, 'water')

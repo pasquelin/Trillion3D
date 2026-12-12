@@ -27,13 +27,14 @@ export const frontDepthWgsl = (traced: number) =>
     [],
     `${loadOnlyTarget(traced, FRONT_TRACED_FORMAT, 'frontTraced').wgsl}
 const FRONT_DEPTH_THRESHOLD:u32=${FRONT_DEPTH_THRESHOLD}u;
-/** Whether the depth \`z\` is the front pass's at texel \`at\` of a band: the bit patterns of two depths of
- *  the view, never negative, within \`FRONT_DEPTH_THRESHOLD\` units. */
-fn frontDepthMatches(at:vec2i,z:f32)->bool{
- let a=textureLoad(frontTraced,at).z;
+/** Whether the depth \`z\` is the front pass's depth bits \`a\` (a band texel's third word): the bit
+ *  patterns of two depths of the view, never negative, within \`FRONT_DEPTH_THRESHOLD\` units. */
+fn frontDepthIs(a:u32,z:f32)->bool{
  let b=bitcast<u32>(z);
  return max(a,b)-min(a,b)<=FRONT_DEPTH_THRESHOLD;
-}`,
+}
+/** Whether the depth \`z\` is the front pass's at texel \`at\` of a band. */
+fn frontDepthMatches(at:vec2i,z:f32)->bool{return frontDepthIs(textureLoad(frontTraced,at).z,z);}`,
   )
 
 /**

@@ -17,7 +17,7 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { stageOver } from '../../../../gpu/core/computeStages.ts'
+import { dispatchOn, stageOver } from '../../../../gpu/core/computeStages.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { compiledOrSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
@@ -110,9 +110,12 @@ export function encodeFrontShadowPack(
     ],
     `${PAGED_SHADOW_PROJECTION_PASS}.frontShadowPack`,
   )
-  const pass = steps.pass(PACK_PASS)
-  pass.setPipeline(stage.get()!)
-  pass.setBindGroup(0, bound)
-  pass.dispatchWorkgroups(ceilDiv(inputs.width, SIDE), ceilDiv(inputs.height, SIDE), 1)
+  dispatchOn(
+    steps.pass(PACK_PASS),
+    stage,
+    bound,
+    ceilDiv(inputs.width, SIDE),
+    ceilDiv(inputs.height, SIDE),
+  )
   return true
 }
