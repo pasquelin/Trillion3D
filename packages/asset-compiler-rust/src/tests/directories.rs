@@ -12,8 +12,8 @@ static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 pub(crate) struct Scratch(PathBuf);
 
 impl Deref for Scratch {
-    type Target = PathBuf;
-    fn deref(&self) -> &PathBuf {
+    type Target = Path;
+    fn deref(&self) -> &Path {
         &self.0
     }
 }
@@ -74,8 +74,7 @@ fn concurrent_fixtures_at_the_same_timestamp_own_distinct_directories() {
             .flat_map(|worker| worker.join().expect("fixture worker"))
             .collect::<Vec<_>>()
     });
-    let unique: std::collections::HashSet<&Path> =
-        roots.iter().map(|root| root.as_path()).collect();
+    let unique: std::collections::HashSet<&Path> = roots.iter().map(|root| &**root).collect();
     assert_eq!(
         unique.len(),
         roots.len(),
