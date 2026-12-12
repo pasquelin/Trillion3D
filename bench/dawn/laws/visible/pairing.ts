@@ -18,7 +18,7 @@
 // world.
 import { Buffer } from 'node:buffer'
 import {
-  SHOWN_FRAME_VERDICTS,
+  CANVAS_FRAME_VERDICTS,
   type FrameVerdict,
 } from '../../../../packages/sdk-core/src/contracts/metrics.ts'
 
@@ -30,8 +30,8 @@ export type FrameEnding = {
   owedShown?: number | null
 }
 
-/** The verdicts whose image is drawn at the frame's pose; held ones that leave the canvas as it is. */
-const DRAWN = new Set<FrameVerdict>([...SHOWN_FRAME_VERDICTS, 'drawnOwed'])
+/** The verdicts of a frame held that leaves the canvas as it is; those whose image, drawn at the frame's pose,
+ *  goes on it are `CANVAS_FRAME_VERDICTS`. */
 const KEPT = new Set<FrameVerdict>(['still', 'heldOnAnswer', 'targetsAwaited', 'withheld'])
 /** The paced images kept at most, waiting to be told shown: past it the oldest is given up. */
 const OWED_MOST = 64
@@ -69,7 +69,7 @@ export function createPairing(samePose: (a: number, b: number) => boolean = (a, 
       if (verdict === 'drawnOwed' && typeof image === 'number') {
         posesOf.set(image, state.posing)
         if (posesOf.size > OWED_MOST) posesOf.delete(posesOf.keys().next().value!)
-      } else if (DRAWN.has(verdict)) {
+      } else if (CANVAS_FRAME_VERDICTS.has(verdict)) {
         state.shown = state.posing
         state.count++
       } else if (KEPT.has(verdict) && state.shown >= 0 && samePose(state.shown, state.posing))
