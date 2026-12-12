@@ -26,6 +26,7 @@ test('the front stages are started ahead where the scene holds a transparent, th
     vis: { blendPipelines },
     blendState: { blendGpu, retiredItems: 0, frontLit: false, frontOutputs: 1, waterItems: [] },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   } as unknown as Parameters<typeof startFrontStages>[0]
   startFrontStages(rt)
   assert.equal(sets.size, 0, 'a scene without a transparent: none')
@@ -48,6 +49,7 @@ const joining = (
     vis: { blendPipelines },
     blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   }) as unknown as Parameters<typeof prepareJoiningStages>[0]
 
 test('the stages the first image of a layer about to join binds are compiled before it joins — the front stage its scene reaches, the object shadows’ where the programs cast them —, none started nor asked', async () => {
@@ -91,6 +93,7 @@ test('the stages a layer names of its own, started at the first step of its join
     gpu: { device: {} },
     blendState: {},
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   } as unknown as Parameters<typeof prepareLayerStages>[0]
   let started: Promise<unknown> | undefined
   assert.doesNotThrow(() => {

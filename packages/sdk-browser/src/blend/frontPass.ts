@@ -43,7 +43,7 @@ import { translucentLightVolumeAhead } from '../modules/translucentLightVolume/e
 const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
-const frontRead = { outputs: 0 as FrontOutputs, traced: false, normalsOnly: false }
+const frontRead = { outputs: 0 as FrontOutputs, traced: false, normalsOnly: false, shaded: false }
 
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
@@ -80,18 +80,29 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   )
     return
   frontRead.traced = frontLayer
+  // The suns' shadow projected onto the layer (`projectsFrontSuns`): its band of the traced radiance, and its normals.
+  frontRead.shaded = projectsFrontSuns(rt)
   frontRead.normalsOnly = false
   if (lit && sampledFront) frontRead.outputs = 3
   else if (frontLayer || tracedTranslucencyTraced(rt))
     frontRead.outputs = Math.max(stage, 1) as FrontOutputs
   else {
     // The translucent layer's sun shadow alone reads its surface: its normals, the receiver's and
-    // the denoise's (`projectsFrontSuns`), none of the reflecting surface's other targets.
-    frontRead.normalsOnly = projectsFrontSuns(rt)
-    frontRead.outputs = frontRead.normalsOnly ? 1 : 0
+    // the denoise's, none of the reflecting surface's other targets.
+    frontRead.normalsOnly = frontRead.shaded
+    frontRead.outputs = frontRead.shaded ? 1 : 0
   }
   return frontRead
 }
+
+/** The front stage set a pass writing `read` draws with (`createFrontStages`), the water's cut one with `cut`: the shaded variant
+ *  where the suns' shadow is projected onto a layer whose pass writes its surface without lighting it — its lit fragments that do not
+ *  reflect write their normal too. */
+const frontStageSet = (
+  pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
+  read: typeof frontRead,
+  cut = false,
+) => pipelines.front(read.outputs, cut, read.shaded)
 
 /** The blended `layers` as the records will read them (`writeBlendRecords`): a sky surface is a
  *  layer of none. */
@@ -147,11 +158,11 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     // A water surface among them asks the front layer from their join on (`waterFrontOf`): the
     // plan holds it only then, and the stage their first image binds is made before it.
     water = drawn.some((layer) => layer.surface.water === true)
-  const outputs = frontOutputsFor(rt, lit, stage, water)?.outputs,
-    front = outputs === undefined ? undefined : pipelines.front(outputs)
+  const read = frontOutputsFor(rt, lit, stage, water),
+    front = read && frontStageSet(pipelines, read)
   return Promise.all([
     front?.prepare(),
-    front && pipelines.water?.exclusion && pipelines.front(outputs!, true).prepare(),
+    read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareLayerStages(rt, layers),
   ])
@@ -163,11 +174,11 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
  *  retired count: the move back draws them at the next image, which finds the stages of the lights
  *  and settings of now made, as the lit program is (`askBlendReach`). */
 export function startFrontStages(rt: WebgpuPagesRuntime) {
-  const outputs = frontOutputsOf(rt, rt.blendState.blendGpu.length)?.outputs,
+  const read = frontOutputsOf(rt, rt.blendState.blendGpu.length),
     pipelines = rt.vis.blendPipelines
-  if (outputs === undefined || !pipelines) return
-  pipelines.front(outputs).start()
-  if (pipelines.water?.exclusion) pipelines.front(outputs, true).start()
+  if (!read || !pipelines) return
+  frontStageSet(pipelines, read).start()
+  if (pipelines.water?.exclusion) frontStageSet(pipelines, read, true).start()
 }
 
 /**
@@ -201,17 +212,17 @@ export function encodeFrontPass(
   if (reflection?.front.drawn === frontStamp(run.frame)) return
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
-  const { outputs, traced, normalsOnly } = read
+  const { outputs, traced, normalsOnly, shaded } = read
   // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is
   // swapped in (`compiledOrSwapped`): asked, the frames held, before the session's first image, and
   // after it started with no frame held — no front pass until it lands, as while none is wanted —,
   // its landing drawing the view again. A world that comes to want another stage later (the water
   // turned on) never freezes for its compile.
-  const set = vis.blendPipelines.front(outputs)
+  const set = frontStageSet(vis.blendPipelines, read)
   if (!compiledOrSwapped(device, set, run.gate, CAUSE.programLanded)) return
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
   const cutSet = vis.blendPipelines.water?.exclusion
-    ? vis.blendPipelines.front(outputs, true)
+    ? frontStageSet(vis.blendPipelines, read, true)
     : undefined
   if (cutSet && !compiledOrSwapped(device, cutSet, run.gate, CAUSE.programLanded)) return
   const hizFront = hiz.front(true)
@@ -229,7 +240,7 @@ export function encodeFrontPass(
     !!set.base,
     normalsOnly,
     // The band of the suns' shadow on the layer, which the shadow projection writes after this pass (`projectsFrontSuns`).
-    normalsOnly || projectsFrontSuns(rt),
+    shaded,
   )
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0

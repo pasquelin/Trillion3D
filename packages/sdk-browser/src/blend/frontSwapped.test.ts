@@ -57,6 +57,7 @@ const frontRt = (set: object, gate: object) =>
       waterItems: [],
     },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   }) as unknown as WebgpuPagesRuntime
 
 test("before the session's first image the front stage is asked, the first image waiting for it", () => {
