@@ -103,6 +103,12 @@ fn compiled_twice(
     (before, after)
 }
 
+/// The graphs the compile `result` read and those it compiled on the device to check them.
+fn graphs_read_and_checked(result: &Value) -> (u64, u64) {
+    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
+    (count("hlodGraphsRead"), count("hlodGraphsChecked"))
+}
+
 /// The world of one actor per item of `worn` in `dir` — the first one `rusty`, in the HLOD layer
 /// `layer`, the next ones `apart` units after each other along `x`, in the default —, each placing
 /// its own model of one triangle wearing the material of that name and base colour.
@@ -234,8 +240,7 @@ fn a_graph_no_layer_bakes_is_never_checked() {
         Some(graph),
         (kept, "plain"),
     );
-    assert_eq!(result["metrics"]["hlodGraphsRead"], 0);
-    assert_eq!(result["metrics"]["hlodGraphsChecked"], 0);
+    assert_eq!(graphs_read_and_checked(&result), (0, 0));
     assert!(result["worldRoots"].get("graphWarnings").is_none());
 }
 

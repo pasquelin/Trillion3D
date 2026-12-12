@@ -116,11 +116,11 @@ fn the_cells_of_a_program_of_graphs_that_does_not_compile_are_built_again() {
         (2, all - 2),
         "the graphs' cells built again"
     );
-    let counted = [
-        &result["metrics"]["hlodGraphsRead"],
-        &result["metrics"]["hlodGraphsChecked"],
-    ];
-    assert_eq!(counted, [2, 0], "both read, each known to compile alone");
+    assert_eq!(
+        graphs_read_and_checked(&result),
+        (2, 0),
+        "both read, each known to compile alone"
+    );
     assert_eq!(
         result["worldRoots"]["graphsLeftOut"],
         json!([MATERIAL, TWIN])
