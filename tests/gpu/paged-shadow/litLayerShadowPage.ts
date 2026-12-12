@@ -4,10 +4,13 @@
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { keepTextures, type Made } from '../reflections/glassDump.ts'
-
-/** The label of the front's traced radiance (`frontLayer.ts`), with the suffix a view's resources may carry. */
-const TRACED = /^Trillion3D reflection front layer traced( @t3d:\d+)?$/
 import { gratingScene, shotOf, sunOf, thinReceiver, type Shot } from './frontLayerProof.ts'
+import { DEPTH_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
+
+/** The labels of the front layer's textures (`frontLayer.ts`) — its traced radiance's apart —, with the suffix a view's resources
+ *  may carry. */
+const FRONT = /^Trillion3D reflection front layer( traced)?( @t3d:\d+)?$/
+const TRACED = /^Trillion3D reflection front layer traced( @t3d:\d+)?$/
 
 export type Shots = Record<'lit' | 'litOpen' | 'opaque' | 'opaqueOpen', Shot> & {
   /** The bands the front's traced radiance of the lit layer's session held at its last make, a view tall each: the reflections',
@@ -39,17 +42,19 @@ export const run = () =>
         sun,
         LIT_LAYER,
       )
-    // The traced radiance each make of the lit layer's session made, its last one's height read.
-    const traced: Made[] = []
+    // The front layer's textures the lit layer's session made, kept while it draws: its last traced radiance's height over its depth's,
+    // the view's height the layer is made at. None kept past it.
+    let kept: Made[] | undefined = []
     keepTextures(
       device,
-      (label) => TRACED.test(label),
-      () => traced,
+      (label) => FRONT.test(label),
+      () => kept,
     )
     result.lit = await lit(false)
-    const side = Math.sqrt(result.lit.pixels.length / 4)
-    result.bands = (traced.at(-1)?.texture.height ?? 0) / side
-    traced.length = 0
+    const traced = kept.findLast(({ label }) => TRACED.test(label))?.texture
+    const depth = kept.findLast(({ texture }) => texture.format === DEPTH_FORMAT)?.texture
+    result.bands = traced && depth ? traced.height / depth.height : 0
+    kept = undefined
     result.litOpen = await lit(true)
     result.opaque = await opaque(false)
     result.opaqueOpen = await opaque(true)
