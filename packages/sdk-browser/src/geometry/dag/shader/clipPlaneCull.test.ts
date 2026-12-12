@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAG_SELECTION_SHADER } from './selectionShader.fixture.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
-import { DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
+import { CLIP_PLANE_REST_METRES, DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
 import { CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -102,7 +102,7 @@ test('a box is out of the plane where every corner lies behind it, whatever its 
     const reach = cornersBehind(plane, pose, lo, hi)
     // A corner within a hair of the plane, or of the margin a box resting on it is culled within
     // (`CLIP_PLANE_REST_METRES`), could go either way in single precision: not judged.
-    if (reach > -1e-3 && reach < 2e-3) continue
+    if (reach > -CLIP_PLANE_REST_METRES && reach < 2 * CLIP_PLANE_REST_METRES) continue
     assert.equal(kernel.outsideClipPlane(3, lo, hi), reach < 0, `case ${n}`)
     if (reach < 0) culled++
     else kept++

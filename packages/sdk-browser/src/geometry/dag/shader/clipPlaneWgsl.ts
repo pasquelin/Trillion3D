@@ -33,7 +33,7 @@ import { NODE_KIND } from '../nodeLayout.ts'
  * underside would otherwise fill the mirrored image. What lies within a millimetre of the plane is in it: the mirror
  * shows it on itself, at no depth, never as an object of the reflection.
  */
-const CLIP_PLANE_REST_METRES = 1e-3
+export const CLIP_PLANE_REST_METRES = 1e-3
 
 /** The cut's plane, one text for every view and every world: the cull of what lies wholly behind it, or rests on it
  *  within `CLIP_PLANE_REST_METRES`, at every level, and what straddles the plane handed to the hardware raster, which
