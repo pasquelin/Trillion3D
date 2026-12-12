@@ -62,18 +62,22 @@ export function frontEngine(
   return { backend, canvas, sceneLights, done: () => release(backend, canvas, scene) }
 }
 
-/** The held image of `scene` under `sun`, looked at straight down (`penumbraCamera`), with `more`. */
+/** The held image of `scene` under `sun`, looked at straight down (`penumbraCamera`), with `more`; `kept` run once it is held,
+ *  before the engine gives its targets back. */
 export async function shotOf(
   device: GPUDevice,
   events: unknown[],
   scene: ScenePreparee,
   sun: SceneLight,
   more: Partial<EngineContext> = {},
+  kept?: () => Promise<void>,
 ): Promise<Shot> {
   const { backend, done } = frontEngine(device, events, scene, sun, more)
   try {
     await backend.prepare()
     const { settled: held, rendered } = await untilHeld(backend, penumbraCamera())
+    // What the caller reads of the engine's targets while it still holds them.
+    await kept?.()
     return { held: held !== null, pixels: held ?? rendered ?? [] }
   } finally {
     await done()
