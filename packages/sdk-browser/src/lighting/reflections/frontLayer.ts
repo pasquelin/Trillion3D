@@ -166,6 +166,10 @@ const frontTexture = (
   size: GPUExtent3D,
 ) => device.createTexture({ label: LABEL, size, format, usage })
 
+/** The usage of the layer's flags and normals: drawn by the front pass, read by the passes that read the layer, and copied into the
+ *  lit layer's surface next to its base colour (`copyIntoSurface`), which a copy's source must allow. */
+const copiedUsage = () => attachmentUsage() | GPUTextureUsage.COPY_SRC
+
 /** The textures of a front layer at `width × height`, `blends` sizing its depth and flags. */
 function createFrontHeld(
   device: GPUDevice,
@@ -181,8 +185,8 @@ function createFrontHeld(
       attachmentUsage() | GPUTextureUsage.COPY_DST,
       blends ? full : one,
     ),
-    flags = frontTexture(device, FRONT_OUTPUT.flags.format, attachmentUsage(), blends ? full : one),
-    normals = frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), one),
+    flags = frontTexture(device, FRONT_OUTPUT.flags.format, copiedUsage(), blends ? full : one),
+    normals = frontTexture(device, FRONT_OUTPUT.normal.format, copiedUsage(), one),
     lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), one),
     traced = createFrontTraced(device, one)
   const views = {
@@ -308,7 +312,7 @@ function growFrontHeld(
     { views } = held
   if (outputs > 0) {
     const n = growFront(device, size, held.normals, () =>
-      frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), [width, height]),
+      frontTexture(device, FRONT_OUTPUT.normal.format, copiedUsage(), [width, height]),
     )
     if (n.texture !== held.normals) views.normals = (held.normals = n.texture).createView()
     bytes.targetBytes += n.bytes
