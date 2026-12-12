@@ -1,10 +1,10 @@
-// A sun that comes to cast its shadow during a session never costs an image its front pass (#1679): the front stage the pass
-// draws with once the sun's shadow is projected onto the nearest translucent layer (its shaded variant) is compiled ahead wherever
-// the translucent surfaces' shadow is traced (`shadedAhead`), so the image the sun's shadow is first projected in draws the front
-// layer, and the pane it holds keeps the reflection the trace answers there. Each image after the sun casts shows the pane as the
-// session at rest after them does, its mean within four steps over the pane's pixels. Red where that stage was first asked by the
-// image that projects the sun's shadow: swapped in, the front pass drawn in none of the images it compiles over, the pane
-// reflects the black environment alone in them (before 7967a38f47).
+// A sun that comes to cast its shadow during a session never costs an image its front pass (#1679): while the front stage the pass
+// draws with once the sun's shadow is projected onto the nearest translucent layer (its shaded variant) compiles, the pass draws
+// with the plain one of the same outputs (`drawnSet`), so the image the sun's shadow is first projected in draws the front layer,
+// and the pane it holds keeps the reflection the trace answers there. Each image after the sun casts shows the pane as the session
+// at rest after them does, its mean within four steps over the pane's pixels. Red where that stage was first asked by the image
+// that projects the sun's shadow and nothing stood in for it: swapped in, the front pass drawn in none of the images it compiles
+// over, the pane reflects the black environment alone in them (before 7967a38f47).
 //
 //   node bench/dawn/proofs.ts tests/gpu/paged-shadow/sun-lit-front-pass.gpu.ts
 import test from 'node:test'

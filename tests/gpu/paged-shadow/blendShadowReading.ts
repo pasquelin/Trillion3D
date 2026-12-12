@@ -51,6 +51,8 @@ type Tone = {
  *  gaps, the shift of its profile that matches the other's best and the gaps left there. */
 type Pair = {
   meanGap: number
+  /** The pixels two steps or more apart: where a dithered share (a fragment's own trace) parts from an undithered one. */
+  apart: number
   steps: number[]
   blocks: number
   worstBlock: number
@@ -202,16 +204,19 @@ function profileMatch(a: readonly number[], b: readonly number[]) {
 /** How `b` departs from `a` (`Pair`). */
 function pair(a: Uint8Array, b: Uint8Array): Pair {
   const steps = STEPS.map(() => 0).concat(0)
-  let gap = 0
+  let gap = 0,
+    apart = 0
   for (let i = 0; i < a.length / 4; i++) {
     const d = pixelLuminance(b, i) - pixelLuminance(a, i)
     gap += d
+    if (Math.abs(d) > 2) apart++
     const within = STEPS.findIndex((step) => Math.abs(d) <= step)
     steps[within < 0 ? STEPS.length : within]++
   }
   const gaps = blockGaps(a, b)
   return {
     meanGap: tenth(gap / (a.length / 4)),
+    apart,
     steps,
     blocks: gaps.filter((m) => m > 2).length,
     worstBlock: tenth(maxOf(gaps)),
