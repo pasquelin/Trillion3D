@@ -19,7 +19,7 @@ installGpuGlobals()
  *  `frontLayer` says, the translucent surfaces' shadow traced (`quality`), a sun casting (`suns`),
  *  and the stages it starts — `shaded` the variant whose lit fragments that do not reflect write their
  *  normal too. */
-function session(quality: number, suns: number, frontLayer = false) {
+function session(quality: number, suns: number, frontLayer = false, frontOutputs = 0) {
   const started: string[] = []
   const rt = {
     gpu: { reflection: { front: { wanted: true }, settings: () => ({ frontLayer }) } },
@@ -35,7 +35,7 @@ function session(quality: number, suns: number, frontLayer = false) {
       blendGpu: [{}],
       retiredItems: 0,
       frontLit: false,
-      frontOutputs: 0,
+      frontOutputs,
       waterItems: [],
     },
     setup: { translucentShadow: { quality } },
@@ -50,7 +50,10 @@ function session(quality: number, suns: number, frontLayer = false) {
 
 test("the front pass writes the layer's normals where the translucent surfaces' sun shadow is traced", () => {
   assert.deepEqual(session(1, 1), ['1 shaded'], 'the stage of the normals')
-  assert.deepEqual(session(1, 0), ['0'], 'no sun casts: the covering depth alone')
+  // No sun casts: the covering depth alone, and the shaded stage compiled ahead, for a sun lit later finds it made.
+  assert.deepEqual(session(1, 0), ['0', '1 shaded'])
+  // A transparent carries a lobe: its normals and its lobes, a clear coat's back spared by the cull as an opaque one is.
+  assert.deepEqual(session(1, 1, false, 2), ['2 shaded'])
   assert.deepEqual(session(0, 1), [], 'one sample of the map: no front pass for the shadow')
   // A reflecting layer's pass: the shaded variant where the sun's shadow is traced, the plain one else.
   assert.deepEqual(session(1, 1, true), ['1 shaded'])

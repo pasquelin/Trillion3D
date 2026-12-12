@@ -43,7 +43,15 @@ import { translucentLightVolumeAhead } from '../modules/translucentLightVolume/e
 const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
-const frontRead = { outputs: 0 as FrontOutputs, traced: false, normalsOnly: false, shaded: false }
+const frontRead = {
+  outputs: 0 as FrontOutputs,
+  traced: false,
+  normalsOnly: false,
+  shaded: false,
+  /** The outputs a pass would write once a sun's shadow is projected onto the layer, where the translucent surfaces' shadow is
+   *  traced (`tracesTranslucent`); −1 where none would: what is compiled ahead of a sun lit later (`shadedAhead`). */
+  shadedOutputs: -1,
+}
 
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
@@ -55,8 +63,8 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false, normalsOnly: fals
  * (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the
  * covering depth alone, which the depth pyramid folds in. The traced translucency's denoiser reads
  * the layer's normal and roughness. Where nothing else reads the surface, the projection of the
- * suns' shadow on the layer (`projectsFrontSuns`) reads its normals alone (`normalsOnly`: 8 bytes a
- * pixel, none of the trace's targets).
+ * suns' shadow on the layer (`projectsFrontSuns`) reads its normals and its lobes alone (`normalsOnly`:
+ * 8 bytes a pixel, the lobes' where one carries them, none of the trace's targets).
  */
 function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blendState)) {
   const { gpu, blendState } = rt
@@ -82,18 +90,28 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   frontRead.traced = frontLayer
   // The suns' shadow projected onto the layer (`projectsFrontSuns`): its band of the traced radiance, and its normals.
   frontRead.shaded = projectsFrontSuns(rt)
-  frontRead.normalsOnly = false
-  if (lit && sampledFront) frontRead.outputs = 3
-  else if (frontLayer || tracedTranslucencyTraced(rt))
-    frontRead.outputs = Math.max(stage, 1) as FrontOutputs
-  else {
-    // The translucent layer's sun shadow alone reads its surface: its normals, the receiver's and
-    // the denoise's, none of the reflecting surface's other targets.
-    frontRead.normalsOnly = frontRead.shaded
-    frontRead.outputs = frontRead.shaded ? 1 : 0
-  }
+  const own =
+    lit && sampledFront ? 3 : frontLayer || tracedTranslucencyTraced(rt) ? Math.max(stage, 1) : -1
+  // The translucent layer's sun shadow alone reads its surface: its normals — its lobes where one carries them, a clear coat's back
+  // spared by the cull as an opaque one is —, the receiver's and the denoise's, none of the reflecting surface's other targets.
+  const shadedOutputs = own < 0 ? Math.max(stage, 1) : own
+  frontRead.normalsOnly = own < 0 && frontRead.shaded
+  frontRead.outputs = (own >= 0 ? own : frontRead.shaded ? shadedOutputs : 0) as FrontOutputs
+  frontRead.shadedOutputs = tracesTranslucent(rt) ? shadedOutputs : -1
   return frontRead
 }
+
+/** The shaded stage set a pass writing `read` would draw with once a sun's shadow is projected onto the layer, where `read` draws
+ *  another now (`frontRead.shadedOutputs`): compiled ahead, so that a sun lit later, shadows turned on again or a shadow set made
+ *  later find it made — no image drawn without its front pass while it compiles. None where `read` draws it already. */
+const shadedAhead = (
+  pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
+  read: typeof frontRead,
+  cut = false,
+) =>
+  read.shaded || read.shadedOutputs < 0
+    ? undefined
+    : pipelines.front(read.shadedOutputs as FrontOutputs, cut, true)
 
 /** The front stage set a pass writing `read` draws with (`createFrontStages`), the water's cut one with `cut`: the shaded variant
  *  where the suns' shadow is projected onto a layer whose pass writes its surface without lighting it — its lit fragments that do not
@@ -160,9 +178,12 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     water = drawn.some((layer) => layer.surface.water === true)
   const read = frontOutputsFor(rt, lit, stage, water),
     front = read && frontStageSet(pipelines, read)
+  const cut = !!pipelines.water?.exclusion
   return Promise.all([
     front?.prepare(),
-    read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
+    read && cut && frontStageSet(pipelines, read, true).prepare(),
+    read && shadedAhead(pipelines, read)?.prepare(),
+    read && cut && shadedAhead(pipelines, read, true)?.prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareLayerStages(rt, layers),
   ])
@@ -178,7 +199,10 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
     pipelines = rt.vis.blendPipelines
   if (!read || !pipelines) return
   frontStageSet(pipelines, read).start()
-  if (pipelines.water?.exclusion) frontStageSet(pipelines, read, true).start()
+  shadedAhead(pipelines, read)?.start()
+  if (!pipelines.water?.exclusion) return
+  frontStageSet(pipelines, read, true).start()
+  shadedAhead(pipelines, read, true)?.start()
 }
 
 /**
