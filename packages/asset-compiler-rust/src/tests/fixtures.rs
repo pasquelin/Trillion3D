@@ -136,6 +136,11 @@ pub(crate) fn options_in(source: &Path) -> Options {
     options(source.to_path_buf(), source.join("cache"))
 }
 
+/// `options` for a folder that is both the source and the cache.
+pub(crate) fn options_at(dir: &Path) -> Options {
+    options(dir.to_path_buf(), dir.to_path_buf())
+}
+
 /// The JSON document at `path`.
 pub(crate) fn read_json(path: &Path) -> Value {
     serde_json::from_slice(&fs::read(path).expect("read")).expect("json")

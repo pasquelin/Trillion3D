@@ -24,7 +24,7 @@ fn kept(
     (hlod, format): (crate::Hlod, Format),
     (cache, edit, threads): Run,
 ) -> Made {
-    let mut o = crate::tests::fixtures::options(cache.to_path_buf(), cache.to_path_buf());
+    let mut o = crate::tests::fixtures::options_at(&cache);
     o.hlod = Ok(hlod.clone());
     edit(&mut o);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
