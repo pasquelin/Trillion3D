@@ -80,4 +80,13 @@ fn concurrent_fixtures_at_the_same_timestamp_own_distinct_directories() {
         roots.len(),
         "fixtures must never share a directory"
     );
+    let paths: Vec<PathBuf> = roots.iter().map(|root| root.to_path_buf()).collect();
+    drop(roots);
+    for path in &paths {
+        assert!(
+            !path.exists(),
+            "each guard erases its own folder: {}",
+            path.display()
+        );
+    }
 }
