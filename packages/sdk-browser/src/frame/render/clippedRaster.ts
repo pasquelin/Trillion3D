@@ -13,7 +13,7 @@ import { viewClipping } from './viewClip.ts'
  * do not — a planar mirror's (`viewClipping`) —, a set made apart for it (`WebgpuVisState.clipped`), asked by its first
  * image, compiled behind the images, made again with the session's when the graph outputs change and swapped in with it
  * (`../prepare/lateGraphs.ts`, `rastersOver`), asked again here when the way to cut changes or that making refused it.
- * Until one lands the view draws with the session's, uncut, and its landing draws the views again
+ * Until one lands a mirror's view draws nothing (`clippedRasterReady`), and its landing draws the views again
  * (`CAUSE.reflectionPrograms`). A scene with no mirror never asks one: its programs are the session's alone.
  */
 export function drawnRaster(
@@ -22,10 +22,24 @@ export function drawnRaster(
 ): VisRasterSet {
   const clipping = viewClipping(rt)
   if (clipping === rt.setup.clipping) return rt.vis
-  const held = rt.vis.clipped
-  if (clipping && (held?.clipping !== clipping || held.rasters !== rt.vis.rasters))
-    askClipped(rt, clipping, build)
+  clippedRasterReady(rt, clipping, build)
   return rt.vis.clipped?.made ?? rt.vis
+}
+
+/** Whether a view that cuts at its plane as `clipping` says draws with a set cut so: the session's where it cuts
+ *  so (none asked: any), else the set made apart over the graph outputs in place once it landed — asked here where
+ *  none is held for them. A planar mirror's view draws nothing until it is (`drawMirrored`): nothing rather than
+ *  an image of what lies under its plane. */
+export function clippedRasterReady(
+  rt: Pick<WebgpuPagesRuntime, 'setup' | 'gpu' | 'vis' | 'run' | 'diag'>,
+  clipping: Clipping | undefined,
+  build: typeof visRasterOver = visRasterOver,
+) {
+  if (!clipping || clipping === rt.setup.clipping) return true
+  const held = rt.vis.clipped
+  if (held?.clipping !== clipping || held.rasters !== rt.vis.rasters)
+    askClipped(rt, clipping, build)
+  return !!rt.vis.clipped?.made
 }
 
 /** The set made apart for `clipping` over the session's graph outputs, asked of `build`: the one it replaces let go,

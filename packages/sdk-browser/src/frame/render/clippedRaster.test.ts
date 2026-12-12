@@ -4,7 +4,7 @@
 // when the graph outputs change, a refusal said by name; with the project switch on, the session's for the mirror too.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnRaster } from './clippedRaster.ts'
+import { clippedRasterReady, drawnRaster } from './clippedRaster.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import type { visRasterOver } from '../prepare/lateGraphs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -81,4 +81,27 @@ test('new graph outputs make the mirror’s set again; a refusal is said by name
   assert.equal(asked.length, 2)
   await refuse()
   assert.deepEqual(failed, ['planar-reflection-failed'])
+})
+
+test('a view that cuts apart is ready only once its set made over the outputs in place landed; one that cuts as the session does always is', async () => {
+  const { rt, build, asked, land } = session(VIEW_ROLE.planarReflection)
+  assert.equal(clippedRasterReady(rt, undefined, build), true, 'no cut asked: the session’s')
+  assert.equal(clippedRasterReady(rt, 'pixel', build), false, 'asked, not landed')
+  assert.equal(clippedRasterReady(rt, 'pixel', build), false)
+  assert.deepEqual(asked, ['pixel'], 'asked once')
+  await land()
+  assert.equal(clippedRasterReady(rt, 'pixel', build), true, 'landed')
+  ;(rt.vis as { rasters: unknown }).rasters = { set: 2 }
+  assert.equal(
+    clippedRasterReady(rt, 'pixel', build),
+    false,
+    'new outputs: not ready until made over them',
+  )
+  assert.equal(asked.length, 2)
+  const switched = session(VIEW_ROLE.planarReflection, 'distance')
+  assert.equal(
+    clippedRasterReady(switched.rt, 'distance', switched.build),
+    true,
+    'the session cuts so',
+  )
 })
