@@ -61,8 +61,7 @@ fn declaring(mut light: Value, radius: f64) -> Value {
 /// `radius_and_counts` of `light` beside an emissive body.
 fn radius_beside_emissive(light: Value) -> (Option<f64>, Value) {
     let (_root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
-    let measured = radius_and_counts(&options);
-    measured
+    radius_and_counts(&options)
 }
 
 // Behaviour: a light that declares no radius carries none, whatever emissive body sits beside or

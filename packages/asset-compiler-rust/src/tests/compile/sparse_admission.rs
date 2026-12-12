@@ -22,8 +22,7 @@ fn sparse_position_refusal(count: u64) -> crate::CompilerError {
     write_gltf(&options, &gltf, Some(&bin));
     options.scope = "full".into();
     options.triangle_budget = 150000;
-    let error = compile(&options, |_| {}).expect_err("the sparse must be refused");
-    error
+    compile(&options, |_| {}).expect_err("the sparse must be refused")
 }
 
 /// `count = 2^61` fits in a `usize`, so neither admission nor validation

@@ -10,8 +10,7 @@ pub(super) fn compiled(bytes: &[u8], tag: &str) -> (Value, Value) {
     let (_root, directory) = converted(bytes, tag, RAM_BUDGET);
     let directory = directory.expect("conversion");
     let read = |name: &str| read_json(&directory.join(name));
-    let pair = (read("model.gltf"), read("manifest.json"));
-    pair
+    (read("model.gltf"), read("manifest.json"))
 }
 
 /// Converts these bytes through the driver under this RAM budget, in a throwaway directory the

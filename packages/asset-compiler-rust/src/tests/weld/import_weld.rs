@@ -3,7 +3,6 @@
 //! by index, a quad came out as six vertices for two triangles, none shared.
 //! Deduplicated by value, it keeps four — the shape of an indexed glTF, the one
 //! the DAG simplifier knows how to reduce.
-use super::*;
 use crate::tests::formats::import_opacity::{fbx_fixture, import_of};
 
 #[test]
