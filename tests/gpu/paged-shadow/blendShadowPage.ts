@@ -68,12 +68,12 @@ export const run = () =>
     const opaque = (result.opaque = await shot(device, events, 'opaque', false))
     const blend = (result.blend = await shot(device, events, 'blend', false))
     const open = (result.open = await shot(device, events, 'opaque', true))
-    // The opaque receiver's trace as the projection stored it, its mask not denoised: the denoise
-    // filters an opaque pixel's mask, never a blended fragment's share. And the blended receiver's
-    // own lit plateau, with no slats.
+    // The opaque receiver's trace as the projection stored it, its mask not denoised. And the blended
+    // receiver's own lit plateau, with no slats.
     const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false })
     const openBlend = await shot(device, events, 'blend', true)
-    // The blended receiver's front mask undenoised, against the opaque one's (#1679).
+    // The blended receiver's front mask undenoised, against the opaque one's (#1679), and the opaque
+    // one's again from another open: the floor two opens of one scene part by.
     const rawBlend = await shot(device, events, 'blend', false, { shadowDenoise: false })
     const rawAgain = await shot(device, events, 'opaque', false, { shadowDenoise: false })
     const bytes = (taken: Shot) => Uint8Array.from(taken.pixels)

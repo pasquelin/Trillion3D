@@ -59,8 +59,15 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
   // would part the opaque and the blended receivers by itself.
   const again = readings?.pairs['raw/rawAgain']
   assert.equal(again?.blocks, 0, `two opens of one scene part by ${again?.blocks} blocks`)
-  // The blended receiver dithers its share of the shadow and the opaque one does not dither the sun's:
-  // pixel for pixel they differ in the penumbra, while the dither averages out over a block.
+  // Undenoised, the front layer's mask is the opaque one's: the same receiver, rays and noise, no block apart past the floor of two
+  // opens.
+  const front = readings?.pairs['raw/rawBlend']
+  assert.ok(
+    front && again && front.blocks <= again.blocks,
+    `the front layer's undenoised mask parts from the opaque one by ${front?.blocks} blocks`,
+  )
+  // The blended receiver reads its sun's share where the front layer's projection packed it, denoised as the opaque mask is
+  // (#1679): the same share, block for block.
   assert.ok(
     blocks && blocks.worstBlock <= 2,
     `${blocks?.blocks} blocks differ by more than two steps`,
