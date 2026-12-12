@@ -26,13 +26,12 @@ fn compiled_with_options(
     edit: impl FnOnce(&mut Value),
     set: impl FnOnce(&mut Options),
 ) -> (Scratch, Options, Value, PathBuf) {
-    let (root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    with_bounds(&mut gltf);
-    gltf["nodes"] = json!(nodes);
-    gltf["scenes"] = json!([{"nodes": roots}]);
-    edit(&mut gltf);
-    write_gltf(&options, &gltf, None);
+    let (root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        gltf["nodes"] = json!(nodes);
+        gltf["scenes"] = json!([{"nodes": roots}]);
+        edit(gltf);
+    });
     set(&mut options);
     let (options, tables, directory) = compiled_full(options);
     (root, options, tables, directory)
