@@ -68,7 +68,7 @@ fn terrain(tag: &str) -> (Value, Vec<u8>) {
 
 /// Cooks the terrain on `simplification` and checks every page of every tile: none may carry a
 /// defect. Then holds the engine's test scenes to the same. Returns the cooked terrain, whose
-/// folder the caller removes.
+/// folder goes with it.
 fn cook_and_check(simplification: &str) -> CookedScene {
     let tag = format!("tiled-terrain-{simplification}");
     let (gltf, bin) = terrain(&tag);
@@ -121,7 +121,7 @@ fn every_page_of_a_tiled_terrain_cooked_on_qem_endpoints_decodes_onto_its_source
 
 #[test]
 fn every_page_of_a_tiled_terrain_cooked_on_none_decodes_onto_its_source() {
-    let _scene = cook_and_check("none");
+    cook_and_check("none");
 }
 
 /// The defects the checker finds once the first page at `level` of the first tile is written
