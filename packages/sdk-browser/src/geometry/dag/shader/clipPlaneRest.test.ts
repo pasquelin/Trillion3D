@@ -1,13 +1,13 @@
-// The cut's cull by a view's plane where the raster does not clip (`cutClipPlane` off): a planar
-// mirror's view (`modules/planarReflections`) culls what lies wholly behind its plane or rests on it,
-// within a millimetre (`CLIP_PLANE_REST_METRES`) — the slab under a mirror whose top is the plane,
-// whose underside would fill the mirrored image —, keeps what stands above it or crosses it, and
-// hands what crosses it to the hardware raster only where the view's raster cuts at its plane
-// (`CLIP_PLANE_RASTER`, the view's own word); a view with no plane culls nothing. One text for all.
+// The cut's cull by a view's plane (`clipPlaneWgsl.ts`): a planar mirror's view (`CLIP_PLANE_RESTING`) culls what
+// lies wholly behind its plane or rests on it, within a millimetre (`CLIP_PLANE_REST_METRES`) — the slab under a mirror
+// whose top is the plane, whose underside would fill the mirrored image —; any other view culls what lies wholly behind
+// it alone, a section's face lying on its plane kept; each keeps what stands above it or crosses it, and hands what
+// crosses it to the hardware raster only where its raster cuts at its plane (`CLIP_PLANE_RASTER`); a view with no
+// plane culls nothing. One text for all, the view's flags apart from the culls turned off (`clipFlags`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CLIP_PLANE_REST_METRES, DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
-import { CLIP_PLANE_RASTER, CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
+import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING, CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -16,12 +16,13 @@ import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 const MIRROR = [0, 1, 0, 1]
 
 /** The cut's plane for a placement at the render frame's origin, unscaled, and the view's `plane`, its raster cutting
- *  at it where `rasterClips`. */
-function cull(plane: number[], rasterClips = false) {
+ *  at it where `rasterClips`, a planar mirror's where `mirror`. */
+function cull(plane: number[], rasterClips = false, mirror = true) {
   const view = {
     clipPlane: plane,
     occlusion: OCCLUSION_TWO_PASS,
-    cullOff: rasterClips ? CLIP_PLANE_RASTER : 0,
+    cullOff: 0,
+    clipFlags: (rasterClips ? CLIP_PLANE_RASTER : 0) | (mirror ? CLIP_PLANE_RESTING : 0),
   }
   return shaderRun<{
     outsideClipPlane(w: number, lo: number[], hi: number[]): boolean
@@ -32,6 +33,7 @@ function cull(plane: number[], rasterClips = false) {
     OCCLUSION_TWO_PASS,
     CULL_CLIP_PLANE_OFF,
     CLIP_PLANE_RASTER,
+    CLIP_PLANE_RESTING,
     TREE_GROUP: 1,
     cullOff: (bit: number) => (view.cullOff & bit) !== 0,
     placedPlane: (_w: number, p: number[]) => p,
@@ -87,4 +89,15 @@ test('a view with no plane culls nothing', () => {
     assert.equal(kernel.outsideClipPlane(3, lo!, hi!), false)
     assert.equal(kernel.outsideGroupClipPlane(5, lo!, hi!), false)
   }
+})
+
+test('outside a mirror’s view a face lying on the plane is kept, what lies wholly behind it culled', () => {
+  const kernel = cull(MIRROR, false, false)
+  for (const top of [-1, -1 + CLIP_PLANE_REST_METRES / 2]) {
+    const [lo, hi] = slab(top)
+    assert.equal(kernel.outsideClipPlane(3, lo!, hi!), false, `top at ${top}: on the plane, kept`)
+    assert.equal(kernel.outsideGroupClipPlane(5, lo!, hi!), false, `group, top at ${top}`)
+  }
+  const [lo, hi] = slab(-1.5)
+  assert.equal(kernel.outsideClipPlane(3, lo!, hi!), true, 'wholly behind it: culled')
 })

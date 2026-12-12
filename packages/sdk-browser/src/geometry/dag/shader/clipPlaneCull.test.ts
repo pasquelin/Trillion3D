@@ -213,5 +213,5 @@ test('the cut’s text holds its cull by the plane at every level, the same in e
     assert.ok(DAG_SELECTION_SHADER.includes(call), call)
   assert.ok(DAG_SELECTION_SHADER.includes('placedPlane(w,cutView.clipPlane)'))
   // What straddles the plane goes to the hardware raster only where the view's own word says its raster cuts at it.
-  assert.ok(DAG_SELECTION_SHADER.includes('(cutView.cullOff&CLIP_PLANE_RASTER)==0u'))
+  assert.ok(DAG_SELECTION_SHADER.includes('(cutView.clipFlags&CLIP_PLANE_RASTER)==0u'))
 })
