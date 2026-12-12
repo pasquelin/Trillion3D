@@ -110,17 +110,15 @@ fn a_material_s_extensions_the_image_does_not_show_are_told_by_rank_and_in_words
         gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
     });
     options.scope = "full".into();
-    let told = std::sync::Mutex::new(Vec::new());
-    compile(&options, |event| {
-        if event["phase"] == "tables" {
-            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
-            told.lock().expect("told").extend(warnings);
-        }
-    })
-    .expect("compile");
+    let told: Vec<Value> = announced(&options)
+        .1
+        .into_iter()
+        .filter(|event| event["phase"] == "tables")
+        .flat_map(|event| event["warnings"].as_array().cloned().unwrap_or_default())
+        .collect();
     let glass = |code: &str, what: &str| json!({"code": code, "material": 0, "message": format!("material glass: {what}")});
     assert_eq!(
-        told.into_inner().expect("told"),
+        told,
         [
             glass(
                 "gltf-specular-color-not-drawn",
