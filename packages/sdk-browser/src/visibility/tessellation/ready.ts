@@ -70,17 +70,19 @@ export const mirrorKernels = (
 ) =>
   rt.vis.clipped && !rt.setup.clipping ? tessellationPrograms(device, true, rasters) : undefined
 
-/** A planar mirror's kernels as one set, and whether it landed (`mirrorKernelsReady`), for the kernels it was made of. */
+/** A planar mirror's kernels as one set, whether it landed (`mirrorKernelsReady`), for the kernels it was made of, and
+ *  whether a kernel of them the device refused for good was said. */
 type MirrorWaited = {
   kernels: readonly PreparedPipeline<unknown>[]
   set: ProgramSet
   landed: boolean
+  said: boolean
 }
 const mirrorWaited = new WeakMap<WebgpuPagesRuntime, MirrorWaited>()
 
 /**
  * Whether a planar mirror's view may draw its displaced surfaces: none drawn in this image, or the kernels cut at its
- * plane its raster binds landed (`mirrorKernels`). A set of their own, apart from the main view's: their compile holds
+ * plane its raster binds landed (`mirrorKernels`), one refused for good said once. A set of their own, apart from the main view's: their compile holds
  * back the mirror's view alone (`clippedRasterReady`, `../../frame/render/clippedRaster.ts`) — nothing drawn rather than
  * a hole —, never the main view's tessellation, which goes on drawing its displaced surfaces; asked here, compiled
  * ahead with the session's where the graph outputs change (`../../frame/prepare/lateGraphs.ts`, `readerCompiles`), its
@@ -96,11 +98,21 @@ export function mirrorKernelsReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
       kernels,
       set: new ProgramSet('Trillion3D mirror tessellation', kernels),
       landed: false,
+      said: false,
     }
     mirrorWaited.set(rt, held)
   }
   if (!held.landed)
     held.landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.reflectionPrograms)
+  // Nothing rather than wrong: a kernel the device refused for good keeps the mirror's displaced surfaces from it for
+  // the session, said once, as the refusal of its cut raster is (`../../frame/render/clippedRaster.ts`).
+  if (!held.landed && !held.said && kernels.some(({ unavailable }) => unavailable)) {
+    held.said = true
+    rt.diag.diagnosticFailure(
+      'planar-reflection-failed',
+      new Error('PLANAR_MIRROR_TESSELLATION_REFUSED: a kernel cut at its plane refused for good'),
+    )
+  }
   return held.landed
 }
 
