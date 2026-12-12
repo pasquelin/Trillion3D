@@ -8,7 +8,7 @@ import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { DENOISE_BINDING } from '../denoise/denoiseWgsl.ts'
 import { SHADOW_MAP_DEFAULTS_FOR_TEST } from '../denoise/denoise.fixture.ts'
-import { denoiseFrontSuns } from './pagedShadowFrontShadow.ts'
+import { denoiseFrontSuns, frontShadowStands } from './pagedShadowFrontShadow.ts'
 
 installGpuGlobals()
 
@@ -65,4 +65,41 @@ test('suns of no denoise pass leave the front mask as projected', () => {
   const steps = { pass: () => assert.fail('a pass was opened') } as never
   const denoise = { view: SHADOW_MAP_DEFAULTS_FOR_TEST.view, iterations: { suns: 0, locals: 2 } }
   denoiseFrontSuns({} as GPUDevice, {}, steps, denoise, {} as never, {} as never, 1)
+})
+
+test("the front layer's shadow is held as the opaque projection is, while its targets are the ones it packed from", () => {
+  const like = { width: 12, height: 12, depthOrArrayLayers: 2 } as GPUTexture
+  const mask = { ...like } as GPUTexture
+  const [traced, flags] = [{}, {}] as GPUTextureView[]
+  const held = { mask, traced, flags, row: 12 }
+  const now = { ...held }
+  assert.equal(
+    frontShadowStands(true, held, now, like),
+    true,
+    'the opaque projection held, nothing made again',
+  )
+  assert.equal(
+    frontShadowStands(false, held, now, like),
+    false,
+    'the opaque projection runs: so does the layer’s',
+  )
+  assert.equal(frontShadowStands(true, undefined, now, like), false, 'none packed before')
+  assert.equal(
+    frontShadowStands(true, { ...held, mask: undefined }, now, like),
+    false,
+    'the last one packed none',
+  )
+  assert.equal(
+    frontShadowStands(true, held, { ...now, traced: {} as GPUTextureView }, like),
+    false,
+    'its band made again',
+  )
+  assert.equal(
+    frontShadowStands(true, held, { ...now, flags: {} as GPUTextureView }, like),
+    false,
+    'the layer made again',
+  )
+  assert.equal(frontShadowStands(true, held, { ...now, row: 24 }, like), false, 'the band moved')
+  const wider = { ...like, depthOrArrayLayers: 4 } as GPUTexture
+  assert.equal(frontShadowStands(true, held, now, wider), false, 'a sun more')
 })

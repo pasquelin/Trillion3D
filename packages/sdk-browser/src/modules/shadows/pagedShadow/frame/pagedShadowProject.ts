@@ -904,7 +904,7 @@ function encodePagedShadowProjection(
   denoiseIterationsOf(frame, image)
   fillProjectionInputs(frame, scratch, image, views)
   const perLight = perLightPathOf(frame, image, views)
-  const standing = projectionStanding(frame, image)
+  const standing = (image.standing = projectionStanding(frame, image))
   // The per-light path is held with the projection: its lights are traced again where it is not.
   if (!standing) perLight?.markStale()
   const hair = rt.gpu.hair?.visible?.shadow
