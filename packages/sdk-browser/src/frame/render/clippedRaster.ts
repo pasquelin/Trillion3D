@@ -11,9 +11,10 @@ import { viewClipping } from './viewClip.ts'
  * THE RASTER'S PIPELINES THE DRAWN VIEW DRAWS WITH: the session's (`WebgpuVisState`), made with its project switch
  * (`cutClipPlane`), for every view that cuts at its plane as the session does; for a view that cuts while the session's
  * do not — a planar mirror's (`viewClipping`) —, a set made apart for it (`WebgpuVisState.clipped`), asked by its first
- * image, compiled behind the images and made again when the graph outputs or the way to cut change. Until it lands the
- * view draws with the session's, uncut, and its landing draws the views again (`CAUSE.reflectionPrograms`). A scene with
- * no mirror never asks one: its programs are the session's alone.
+ * image, compiled behind the images, made again with the session's when the graph outputs change and swapped in with it
+ * (`../prepare/lateGraphs.ts`, `rastersOver`), asked again here when the way to cut changes or that making refused it.
+ * Until one lands the view draws with the session's, uncut, and its landing draws the views again
+ * (`CAUSE.reflectionPrograms`). A scene with no mirror never asks one: its programs are the session's alone.
  */
 export function drawnRaster(
   rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu' | 'vis' | 'run' | 'diag'>,
