@@ -17,7 +17,7 @@ import {
   type HairTilePipelines,
 } from './binnedRasterPass.ts'
 import type { HairRasterList, HairRasterPlan } from './rasterModes.ts'
-import type { HairTiles } from './tilesPass.ts'
+import { tileListHeadEntries, type HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DISPATCH, type HairSampleCount } from './visibilityMath.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 
@@ -203,15 +203,13 @@ export interface HairBandBuffers {
 }
 
 /** The entries of a pass over the tiles with strands in one band (`clearWgsl`, `msaaResolveWgsl`), from
- *  binding 0: the image block, the tiles' counts and lists, the band's samples and window. */
+ *  binding 0: the image block and the tiles' lists (`tileListHeadEntries`), the band's samples and window. */
 export const bandTileEntries = (
   image: GPUBuffer,
   tiles: Pick<HairTiles, 'counts' | 'data'>,
   band: HairBandBuffers,
 ): GPUBindingResource[] => [
-  { buffer: image },
-  { buffer: tiles.counts },
-  { buffer: tiles.data },
+  ...tileListHeadEntries(image, tiles),
   { buffer: band.samples },
   { buffer: band.window },
 ]
