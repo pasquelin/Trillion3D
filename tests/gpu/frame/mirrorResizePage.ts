@@ -54,21 +54,29 @@ function standing(world: ReturnType<typeof createWorld>) {
   world.scene.add(floor, pillar)
 }
 
-/** The red pixels the mirror adds to `twin` on the floor in front of the pillar's foot, its columns only, the camera
- *  at `x`: its reflection. */
+/** On the floor in front of the pillar's foot, its columns only, the camera at `x`: the red pixels the mirror adds to
+ *  `twin` (`added`, its reflection), and, read only, the red pixels each image holds there and the brightest red of
+ *  each (`red`, `peak`) — what tells a reflection laid where the twin's trace shows the same red, which adds none, from
+ *  one missing, which leaves the mirror's image darker than the twin's. */
 function reflected(mirrored: Uint8Array, twin: Uint8Array, x: number) {
   const [left] = pixelOf(PILLAR_X - x - HALF, -1, FOOT_Z),
     [right, foot] = pixelOf(PILLAR_X - x + HALF, -1, FOOT_Z)
-  const light = new Uint8Array(4)
-  let red = 0
+  const light = new Uint8Array(4),
+    read = { added: 0, red: { mirrored: 0, twin: 0 }, peak: { mirrored: 0, twin: 0 } }
   for (let row = Math.ceil(foot) + 2; row < H; row++)
     for (
       let column = Math.max(0, Math.floor(left));
       column <= Math.min(W - 1, Math.ceil(right));
       column++
-    )
-      if (colourAt(addedAt(mirrored, twin, row * W + column, light), 0) === 'red') red++
-  return red
+    ) {
+      const at = row * W + column
+      if (colourAt(addedAt(mirrored, twin, at, light), 0) === 'red') read.added++
+      if (colourAt(mirrored, at) === 'red') read.red.mirrored++
+      if (colourAt(twin, at) === 'red') read.red.twin++
+      read.peak.mirrored = Math.max(read.peak.mirrored, mirrored[at * 4]!)
+      read.peak.twin = Math.max(read.peak.twin, twin[at * 4]!)
+    }
+  return read
 }
 
 /** `made` at camera `x` and render scale `scale`, drawn till its image of that pose is on the canvas (`before` run
@@ -83,8 +91,8 @@ async function posed(made: ProofWorld, x: number, scale: number, before?: () => 
 }
 
 /** One regime's images: at each, whether the frame that drew the image shown encoded the mirror's composite (`laid`)
- *  and the red the mirror adds (`red`); counted, with the scale and the pose's verdicts of each image the mirror laid
- *  none on (`notLaid`) and the scales of those it added no red to (`noneAt`). */
+ *  and the red the mirror adds (`reflected`); counted, with the scale and the pose's verdicts of each image the mirror laid
+ *  none on (`notLaid`) and the image, scale and readings of those it added no red to (`noneAt`). */
 async function regime(pair: [ProofWorld, ProofWorld], xs: readonly number[]) {
   const [mirror, twin] = pair
   const { labels, restore } = recordPassLabels(sessionOf(mirror.world).gpuDevice!)
@@ -93,7 +101,7 @@ async function regime(pair: [ProofWorld, ProofWorld], xs: readonly number[]) {
     laid: 0,
     none: 0,
     notLaid: [] as { scale: number; verdicts: (string | null)[] }[],
-    noneAt: [] as number[],
+    noneAt: [] as ({ image: number; scale: number } & ReturnType<typeof reflected>)[],
   }
   try {
     for (let k = 0; k < xs.length; k++) {
@@ -109,11 +117,11 @@ async function regime(pair: [ProofWorld, ProofWorld], xs: readonly number[]) {
       const frames = mirror.frames.slice(from),
         drew = shownFrame(frames)
       const laid = drew >= 0 && passes[drew]!.has(COMPOSITE)
-      const red = reflected(image, await posed(twin, xs[k]!, scale), xs[k]!)
+      const read = reflected(image, await posed(twin, xs[k]!, scale), xs[k]!)
       counts.images++
       if (laid) counts.laid++
       else counts.notLaid.push({ scale, verdicts: frames.map((frame) => frame.verdict) })
-      if (red === 0) counts.none = counts.noneAt.push(scale)
+      if (read.added === 0) counts.none = counts.noneAt.push({ image: k, scale, ...read })
     }
   } finally {
     restore()
