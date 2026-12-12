@@ -202,5 +202,4 @@ fn an_archive_of_empty_curves_alone_is_refused_as_empty() {
         refused_golden_source(&source, "groom-empty"),
         "IMPORT_EMPTY"
     );
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

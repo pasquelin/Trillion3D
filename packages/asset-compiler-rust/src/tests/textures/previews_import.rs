@@ -14,7 +14,7 @@ use crate::tests::formats::import_opacity::fbx_fixture;
 /// The golden FBX fixture, copied into a throwaway folder with real images beside
 /// it: 40×24 PNGs, large enough for their pyramids to carry several levels. The FBX
 /// names `albedo.png` as `DiffuseColor`: that is the colour texture whose preview is expected.
-fn fbx_with_external_images() -> (PathBuf, Options) {
+fn fbx_with_external_images() -> (Scratch, Options) {
     let (root, options) = fbx_fixture(false);
     for (name, tint) in [("albedo.png", 0u8), ("opacite.png", 128u8)] {
         fs::write(options.source.with_file_name(name), gradient(|_, _| tint)).expect("png");
@@ -26,7 +26,7 @@ fn fbx_with_external_images() -> (PathBuf, Options) {
 // under the cache folder where the driver wrote the intermediate scene.
 #[test]
 fn previews_of_converted_scene_read_images_remaining_at_source() {
-    let (root, options) = fbx_with_external_images();
+    let (_root, options) = fbx_with_external_images();
     let result = compile(&options, |_| {}).expect("compile fbx");
     let report = &result["texturePreviews"];
     assert_eq!(
@@ -41,5 +41,4 @@ fn previews_of_converted_scene_read_images_remaining_at_source() {
         report["previews"], 1,
         "the colour texture carries its preview: {report}"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

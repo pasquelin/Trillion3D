@@ -62,7 +62,7 @@ pub(crate) fn wrist(tag: &str) -> (Value, Vec<u8>) {
 #[test]
 fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_once() {
     let (gltf, bin) = wrist("wrist");
-    let (root, mut options) = gltf_fixture("wrist", &gltf, &bin);
+    let (_root, mut options) = gltf_fixture("wrist", &gltf, &bin);
     options.ragdoll = crate::RagdollOptions::read(Some(&json!(false)));
     let told = std::sync::Mutex::new(Vec::new());
     let result = compile(&options, |event| {
@@ -96,5 +96,4 @@ fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_
     assert!(weighed > 0, "the joints the skin has weigh");
     let still = primitive["deformation"]["still"].as_array();
     assert_eq!(still.map(Vec::len), Some(6), "{}", primitive["deformation"]);
-    fs::remove_dir_all(root).expect("cleanup");
 }

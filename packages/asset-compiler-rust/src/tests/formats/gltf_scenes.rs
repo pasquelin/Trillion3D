@@ -11,7 +11,7 @@ fn selected(
     scene: Option<usize>,
     edit: impl FnOnce(&mut Value),
 ) -> (u64, u64, u64) {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     let mut gltf = read_gltf(&options);
     let lamp = json!({"type":"point","color":[1.0,1.0,1.0],"intensity":10.0});
     gltf["nodes"] = json!([
@@ -37,7 +37,6 @@ fn selected(
     options.scope = "full".into();
     let (result, directory) = compiled_folder(&options);
     let lights = read_json(&directory.join("lights.json"));
-    fs::remove_dir_all(root).expect("cleanup");
     (
         result["selectedNodes"].as_u64().expect("nodes"),
         result["selectedTriangles"].as_u64().expect("triangles"),

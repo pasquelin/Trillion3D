@@ -7,7 +7,6 @@ use super::{baked, Behind, Read};
 use crate::hlod::flatten::bake::sources::Library;
 use crate::hlod::flatten::bake::Maps;
 use serde_json::{json, Value};
-use std::fs;
 
 mod capture;
 
@@ -102,7 +101,6 @@ fn a_curtain_wall_before_its_core_bakes_each_channel_at_the_share_its_pane_cover
     }
     assert!((metal - 0.18).abs() < 0.02, "metallic {metal}");
     assert!((rough - 0.27).abs() < 0.02, "roughness {rough}");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 /// Whether a frosted pane's texel before the core, of linear base colour `colour` and roughness
@@ -128,5 +126,4 @@ fn a_frosted_pane_before_its_core_bakes_its_channels_at_the_share_its_roughness_
     let library = crate::tests::graphs::library(&dir, (&[], frosted_pane([0.0; 3])), &[]);
     let (colour, rough, _) = merged_texel(&library);
     assert_frosted(colour, rough);
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

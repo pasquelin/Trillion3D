@@ -22,7 +22,7 @@ pub(in crate::tests) fn push(
 
 #[test]
 fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
     let mut gltf = read_gltf(&options);
@@ -105,7 +105,6 @@ fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
         json!(0.70710677),
         "the shortest decimal of the f32"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// The table of a clip's events both sides read, the compiler here and the glTF export
@@ -129,7 +128,7 @@ fn clip_events_table() -> Value {
 #[test]
 fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() {
     let table = clip_events_table();
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
     let mut gltf = read_gltf(&options);
@@ -202,7 +201,6 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
         warnings, expected,
         "each entry left out told, the null list untold"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // A channel of no node (glTF's `target.node` undefined, what the engine's glTF export writes for a
@@ -210,7 +208,7 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
 // bound of its events; a clip of a channel on a node, as ever.
 #[test]
 fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
     let mut gltf = read_gltf(&options);
@@ -242,7 +240,6 @@ fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
     );
     assert!(moving.get("length").is_none(), "as long as its last key");
     assert_eq!(moving["events"], events);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // A key time that is no number, in a channel that moves a node, refuses the job by the name of what
@@ -250,7 +247,7 @@ fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
 // position —; no clip is tabled whose length would read 0 and pull its events there.
 #[test]
 fn a_key_time_that_is_no_number_is_refused_by_its_name() {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
     let mut gltf = read_gltf(&options);
@@ -268,5 +265,4 @@ fn a_key_time_that_is_no_number_is_refused_by_its_name() {
         error.message.contains("sampler.input is not finite"),
         "{error:?}"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

@@ -3,17 +3,12 @@
 use super::*;
 
 pub(super) struct Written {
-    pub root: PathBuf,
+    /// The scratch tree, erased with the document that wrote it, whether the case passes or panics.
+    _root: Scratch,
     pub options: Options,
     pub bin: Vec<u8>,
     /// Offset and length of every view, in the order the document declares them.
     pub views: Vec<(usize, usize)>,
-}
-/// The scratch tree goes with the document that wrote it, whether the case passes or panics.
-impl Drop for Written {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
 }
 
 #[derive(Default)]
@@ -148,7 +143,7 @@ pub(super) fn write(case: &Case) -> Written {
         &json!({ "distanceField": false, "maxMeshImprints": 0 }),
     ));
     Written {
-        root,
+        _root: root,
         options,
         bin: buffer.bin,
         views: buffer.ranges,
