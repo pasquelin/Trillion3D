@@ -7,7 +7,6 @@ import {
   encodePerVolume,
   encodeTopLevelBitmask,
   groupsOf,
-  type Encoding,
   gridBytes,
 } from './gridBuild.ts'
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
@@ -117,33 +116,26 @@ export function encodeOrthoGrid(c: OrthoBuild): OrthoGrid | undefined {
     min: bounds.origin.map((o, i) => o - bounds.extent[i]) as unknown as Vec3,
     max: bounds.origin.map((o, i) => o + bounds.extent[i]) as unknown as Vec3,
   }
-  const shared = { device: c.device, encoder: c.encoder, passes: c.passes }
-  encodeTopLevel(c, shared, grid, pools, allocators)
-  encodeAllocateBottom(c, grid, box, pools, allocators)
+  encodeTopLevel(c, grid, pools, allocators)
+  encodeAllocateBottom(c, grid, cells, box, pools, allocators)
   encodeRasterizeSources(c, grid, box, pools, allocators)
-  encodeOccupancy(c, shared, grid)
+  encodeOccupancy(c, grid)
   return grid
 }
 
 /** The top level and the indirection grid cleared to the empty cell, the allocators to zero, then the size of voxel each top-level cell
  *  a volume's box meets takes. */
-function encodeTopLevel(
-  c: OrthoBuild,
-  shared: Encoding,
-  grid: Built,
-  pools: Pools,
-  allocators: GPUBuffer,
-) {
+function encodeTopLevel(c: OrthoBuild, grid: Built, pools: Pools, allocators: GPUBuffer) {
   const { resolution, topLevel } = grid
-  encodeClearTopLevel({ ...shared, topLevel, resolution })
+  encodeClearTopLevel({ ...c, topLevel, resolution })
   encodeClearTopLevel({
-    ...shared,
+    ...c,
     topLevel: grid.indirectionGrid,
     resolution: [pools.indirection, 1, 1],
   })
   c.encoder.clearBuffer(allocators)
   encodePerVolume({
-    ...shared,
+    ...c,
     stage: c.passes.voxelSize,
     topLevel,
     uniform: c.bufferOf('grid ortho sizes', c.sources.length * VG_PARAMS_STRIDE, UNIFORM),
@@ -164,10 +156,11 @@ function encodeTopLevel(
   })
 }
 
-/** The bottom level sized: from the voxel size, the cells along a side, or the indirection cells. */
+/** The bottom level of the top level's `cells` sized: from the voxel size, the cells along a side, or the indirection cells. */
 function encodeAllocateBottom(
   c: OrthoBuild,
   grid: Built,
+  cells: number,
   box: Box,
   pools: Pools,
   allocators: GPUBuffer,
@@ -192,7 +185,7 @@ function encodeAllocateBottom(
     'Trillion3D density volume grid bottom level',
     [
       { binding: 0, resource: { buffer: allocate, size: 48 } },
-      { binding: 1, resource: { buffer: grid.topLevel, size: cellsOf(grid.resolution) * 4 } },
+      { binding: 1, resource: { buffer: grid.topLevel, size: cells * 4 } },
       { binding: 2, resource: { buffer: allocators } },
     ],
     groupsOf(grid.resolution),
@@ -255,13 +248,13 @@ function encodeRasterizeSources(
 
 /** Where the settings ask, the bitmask of the occupied top-level cells (set on `grid`) and the majorants; the majorant grid cleared
  *  otherwise. */
-function encodeOccupancy(c: OrthoBuild, shared: Encoding, grid: Built) {
+function encodeOccupancy(c: OrthoBuild, grid: Built) {
   const { settings } = c
   const { resolution, topLevel } = grid
   if (settings.topLevelBitmask) {
     const bitmask = c.bufferOf('grid ortho bitmask', gridBytes(resolution).bitmask, STORAGE)
     encodeTopLevelBitmask({
-      ...shared,
+      ...c,
       topLevel,
       bitmask,
       uniform: c.bufferOf('grid ortho bitmask resolution', 16, UNIFORM),
@@ -271,7 +264,7 @@ function encodeOccupancy(c: OrthoBuild, shared: Encoding, grid: Built) {
   }
   if (settings.majorantGrid)
     encodeMajorantGrid({
-      ...shared,
+      ...c,
       topLevel,
       indirection: grid.indirectionGrid,
       extinction: grid.extinction,
