@@ -30,7 +30,7 @@ export function drawnRaster(
  *  none is held for them. A planar mirror's view draws nothing until it is (`drawMirrored`): nothing rather than
  *  an image of what lies under its plane. */
 export function clippedRasterReady(
-  rt: Pick<WebgpuPagesRuntime, 'setup' | 'gpu' | 'vis' | 'run' | 'diag'>,
+  rt: WebgpuPagesRuntime,
   clipping: Clipping | undefined,
   build: typeof visRasterOver = visRasterOver,
 ) {
@@ -39,25 +39,21 @@ export function clippedRasterReady(
   if (held?.clipping !== clipping || held.rasters !== rt.vis.rasters)
     askClipped(rt, clipping, build)
   // Its displaced surfaces' kernels, cut at the plane, a set of their own (`mirrorKernelsReady`).
-  return !!rt.vis.clipped?.made && mirrorKernelsReady(rt as WebgpuPagesRuntime, rt.gpu.device!)
+  return !!rt.vis.clipped?.made && mirrorKernelsReady(rt, rt.gpu.device!)
 }
 
 /** The set made apart for `clipping` over the session's graph outputs, asked of `build`: the one it replaces let go,
  *  a set that lands once another was asked let go too, a refusal said once in a row as the mirror's — one that may
  *  pass asked again once its wait is over (`RetryRow`, its landing drawing the views again), one for good held as it
  *  is, asked again only over other graph outputs. */
-function askClipped(
-  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'vis' | 'run' | 'diag'>,
-  clipping: Clipping,
-  build: typeof visRasterOver,
-) {
+function askClipped(rt: WebgpuPagesRuntime, clipping: Clipping, build: typeof visRasterOver) {
   const device = rt.gpu.device
   if (!device) return
   // The one asked before let go, the row of its refusals kept (`refusalRow`).
   letClippedGo(rt.vis)
   const held: ClippedRaster = { clipping, rasters: rt.vis.rasters }
   rt.vis.clipped = held
-  build(rt as WebgpuPagesRuntime, device, held.rasters, clipping).then(
+  build(rt, device, held.rasters, clipping).then(
     (made) => {
       if (rt.vis.clipped !== held) return releasePipelines(made.raster)
       clippedLanded(rt.vis)
