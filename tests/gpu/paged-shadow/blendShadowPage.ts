@@ -66,10 +66,12 @@ export const run = () =>
     // own lit plateau, with no slats.
     const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false })
     const openBlend = await shot(device, events, 'blend', true)
+    // The blended receiver's front mask undenoised, against the opaque one's (#1679).
+    const rawBlend = await shot(device, events, 'blend', false, { shadowDenoise: false })
     const bytes = (taken: Shot) => Uint8Array.from(taken.pixels)
     result.blocks = difference(bytes(opaque), bytes(blend))
     result.readings = readings({
       ...{ opaque: bytes(opaque), blend: bytes(blend), open: bytes(open) },
-      ...{ raw: bytes(raw), openBlend: bytes(openBlend) },
+      ...{ raw: bytes(raw), openBlend: bytes(openBlend), rawBlend: bytes(rawBlend) },
     })
   })
