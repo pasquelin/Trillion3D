@@ -5,7 +5,7 @@ use crate::tests::scene::scene_tables::{published, tables_of};
 
 /// The humanoid `rig` names, written as a source in a throwaway root, and the options of a
 /// full-scope job reading it, its `ragdoll` `job`.
-pub(super) fn humanoid_source(rig: Rig, job: Option<Value>) -> (PathBuf, Options) {
+pub(super) fn humanoid_source(rig: Rig, job: Option<Value>) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     options.scope = "full".into();
     options.ragdoll = crate::RagdollOptions::read(job.as_ref());
@@ -18,9 +18,8 @@ pub(super) fn humanoid_source(rig: Rig, job: Option<Value>) -> (PathBuf, Options
 /// A full-scope compile of the humanoid `rig` names, its job's `ragdoll` `job`: the tables it
 /// publishes.
 pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
-    let (root, options) = humanoid_source(rig, job);
+    let (_root, options) = humanoid_source(rig, job);
     let tables = tables_of(&options);
-    fs::remove_dir_all(root).expect("cleanup");
     tables
 }
 
@@ -63,8 +62,7 @@ fn a_compiled_skinned_model_carries_its_ragdoll_in_its_tables() {
 
 #[test]
 fn a_model_with_no_skin_or_a_job_asking_none_publishes_a_null_ragdoll() {
-    let (root, tables) = published(|_| {});
-    fs::remove_dir_all(root).expect("cleanup");
+    let (_root, tables) = published(|_| {});
     assert_eq!(tables["version"], json!(12));
     assert_eq!(tables["ragdoll"], Value::Null, "a model with no skin");
     let tables = compiled(Rig::Mannequin, Some(json!(false)));

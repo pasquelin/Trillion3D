@@ -15,7 +15,6 @@ fn placed(name: &str, gltf: &Value) -> (Value, Value) {
     fs::write(dir.join(&archive), zip_bytes(&entries, false)).expect("zip");
     let cache = scratch("world", &format!("{name}-cache"));
     let told = told(&dir, &cache, json!([{"id":"a","source":archive}]));
-    clean([dir, cache]);
     told
 }
 

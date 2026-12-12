@@ -20,12 +20,12 @@ pub(in crate::tests) fn tables_of(options: &Options) -> Value {
     read_json(&directory.join("scene-tables.json"))
 }
 /// A full-scope compilation of the fixture, altered by the case before it is written back.
-pub(in crate::tests) fn published(alter: impl FnOnce(&mut Value)) -> (PathBuf, Value) {
+pub(in crate::tests) fn published(alter: impl FnOnce(&mut Value)) -> (Scratch, Value) {
     let (root, directory) = published_folder(alter);
     (root, read_json(&directory.join("scene-tables.json")))
 }
 /// The same compilation, answering the folder it wrote: its other products are read beside.
-pub(in crate::tests) fn published_folder(alter: impl FnOnce(&mut Value)) -> (PathBuf, PathBuf) {
+pub(in crate::tests) fn published_folder(alter: impl FnOnce(&mut Value)) -> (Scratch, PathBuf) {
     let (root, mut options) = fixture();
     let mut gltf = read_gltf(&options);
     with_bounds(&mut gltf);

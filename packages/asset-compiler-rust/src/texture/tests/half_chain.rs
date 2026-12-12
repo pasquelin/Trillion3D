@@ -180,7 +180,7 @@ fn an_hdr_compressed_texture_is_cooked_in_bc6h() {
 
 /// A Radiance image of 256 × 256 texels all of one value, read by `material` as a glTF texture whose
 /// setting is `compression`.
-fn float_scene(name: &str, compression: &str, material: Value) -> (std::path::PathBuf, Value) {
+fn float_scene(name: &str, compression: &str, material: Value) -> (Scratch, Value) {
     let dir = scratch("texture-preview", name);
     let g = sky_scene(
         &dir,

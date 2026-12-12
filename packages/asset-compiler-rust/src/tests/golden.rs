@@ -5,8 +5,8 @@
 //! fixture are two truths.
 use super::*;
 
-/// A compiled golden fixture. The throwaway cache is erased with the structure,
-/// including when the assertion that follows fails and takes the test with it.
+/// A compiled golden fixture. The throwaway cache is erased with the structure (its root a
+/// [`Scratch`]), including when the assertion that follows fails and takes the test with it.
 pub(super) struct GoldenRun {
     pub result: Value,
     pub slim: Value,
@@ -19,12 +19,7 @@ pub(super) struct GoldenRun {
     pub reports: Vec<Value>,
     /// Throwaway cache: a driver's intermediate scene and products published by the compiler.
     pub(super) cache: PathBuf,
-    root: PathBuf,
-}
-impl Drop for GoldenRun {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
+    _root: Scratch,
 }
 
 /// Folder of a golden fixture, named by its path under `tests/fixtures/formats/`.
@@ -58,21 +53,19 @@ pub(super) fn compile_golden_source(source: &Path, name: &str) -> GoldenRun {
         pixels,
         reports,
         cache: options.cache.clone(),
-        root,
+        _root: root,
     }
 }
 
 /// What compiling `source` with the golden options answers, for a scene that has no mesh page to
 /// reread — a groom alone. Its throwaway root is erased at once.
 pub(super) fn compile_golden_answer(source: &Path, name: &str) -> Value {
-    let (result, _, _, root) = compiled(source, name);
-    let _ = fs::remove_dir_all(&root);
-    result
+    compiled(source, name).0
 }
 
 /// The one compile of the goldens: the answer, the reports it published, its options and the
 /// throwaway root that carries them.
-fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, PathBuf) {
+fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, Scratch) {
     let (options, root) = golden_options(source, name);
     let reports = std::sync::Mutex::new(Vec::new());
     let result = compile(&options, |report| {
@@ -91,11 +84,10 @@ fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, PathBuf) 
 /// as a golden: what a driver refuses is fixed like what it produces, and by the
 /// same path.
 pub(super) fn refused_golden_source(source: &Path, name: &str) -> String {
-    let (options, root) = golden_options(source, name);
+    let (options, _root) = golden_options(source, name);
     let refusal = compile(&options, |_| {})
         .err()
         .unwrap_or_else(|| panic!("{name}: this source had to be refused"));
-    let _ = fs::remove_dir_all(&root);
     refusal.code.to_string()
 }
 
@@ -116,14 +108,12 @@ pub(super) fn throwaway_source<T>(
         fs::create_dir_all(file.parent().expect("a folder")).expect("folder");
         fs::write(&file, bytes).expect("file");
     }
-    let answer = read(&dir.join(files[0].0), tag);
-    fs::remove_dir_all(&dir).ok();
-    answer
+    read(&dir.join(files[0].0), tag)
 }
 
 /// Common options, and the throwaway root that carries them; the compute bench compiles
 /// its fixtures with them too.
-pub(crate) fn golden_options(source: &Path, name: &str) -> (Options, PathBuf) {
+pub(crate) fn golden_options(source: &Path, name: &str) -> (Options, Scratch) {
     let root = scratch("golden", name);
     let options = Options {
         resource_base: "/assets".into(),
