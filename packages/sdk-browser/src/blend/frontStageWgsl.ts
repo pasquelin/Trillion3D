@@ -9,6 +9,7 @@ import { translucencyMedium } from '../lighting/translucency/modeWgsl.ts'
 import { surfaceReflects } from '../materials/surface/surfaceModel.ts'
 import { pixelModelFlag, pixelModelOf, shadingReflects } from '../materials/surface/pixelModel.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../materials/surface/physicalLobes.ts'
+import { SUBSURFACE_FLAG } from '../materials/surface/subsurface.ts'
 import { LINE_DASH_WGSL } from '../visibility/shader/lineWgsl.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
@@ -144,9 +145,12 @@ const frontWritesText = (
       ? `select(s.rough,0.0,(g.graph.flags&${GRAPH_FLAG.water}u)!=0u)`
       : 's.rough'
   // The shaded variant: a lit fragment that does not reflect writes its normal under the diffuse model's flag, which no reflection reads
-  // (\`surfaceReflects\`) and the suns' projection shades (\`modules/shadows/pagedShadow/projection/frontSunProjection.ts\`).
+  // (\`surfaceReflects\`) and the suns' projection shades (\`modules/shadows/pagedShadow/projection/frontSunProjection.ts\`); every
+  // fragment it writes carries the thin mark where it is thin (its subsurface colour, the fragment's \`thinSurface\`), which the
+  // projection reads as its own trace does (\`PAGED_SHADOW_FRONT_LAYER\`) and no reflection reads.
+  const thin = shaded ? '|thinMark' : ''
   const unreflecting = shaded
-    ? `\n if(!reflects){return FrontOut(depth,${MODEL_FLAG.diffuse}u,vec4f(s.N,${rough})${lobes ? `,${fragmentZeros(written.slice(3))}` : ''});}`
+    ? `\n let thinMark=select(0u,${SUBSURFACE_FLAG}u,any(s.subsurface!=vec3f(0.0)));\n if(!reflects){return FrontOut(depth,${MODEL_FLAG.diffuse}u${thin},vec4f(s.N,${rough})${lobes ? `,${fragmentZeros(written.slice(3))}` : ''});}`
     : ''
   return ` if(!${shaded ? `(reflects||blendLit(${flags}))` : 'reflects'}){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
  blendPhysicalBegin(in,g);
@@ -161,9 +165,9 @@ ${
  return FrontOut(depth,${
    lights
      ? `select(model,model|${PHYSICAL_SURFACE_FLAG}u,lobed.on&&surfaceReflects(model))`
-     : `select(${MODEL_FLAG.physical}u,${MODEL_FLAG.physical | PHYSICAL_SURFACE_FLAG}u,lobed.on)`
+     : `select(${MODEL_FLAG.physical}u,${MODEL_FLAG.physical | PHYSICAL_SURFACE_FLAG}u,lobed.on)${thin}`
  },vec4f(s.N,${rough}),lobed.texel${based ? `,${FRONT_BASE}` : ''});`
-    : ` return FrontOut(depth,${MODEL_FLAG.physical}u,vec4f(s.N,${rough}));`
+    : ` return FrontOut(depth,${MODEL_FLAG.physical}u${thin},vec4f(s.N,${rough}));`
 }`
 }
 
