@@ -68,6 +68,26 @@ const costLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
   computeStorageTextureEntry(B.complexityCost, COMPLEXITY_COST_FORMAT, 'write-only'),
 ]
 
+/** The replay's pipeline for an image, cut for its program, with the label it was cut for and its groups. */
+type ReplayProgram = ReturnType<typeof startedComputeProgram> & {
+  label: string
+  group: ReturnType<typeof createPassGroup>
+}
+
+/** What the view holds on a device, made once: the request's buffer and words, the entries, the cost's program and groups, and the
+ *  replay's, cut for the last image's program. */
+interface ComplexityHeld {
+  readonly device: GPUDevice
+  readonly failed: (error: unknown) => void
+  readonly requestBuffer: GPUBuffer
+  readonly entries: GPUBuffer
+  /** The cursor's words, rewritten for each replay. */
+  readonly requestWords: Uint32Array
+  readonly costProgram: ReturnType<typeof startedComputeProgram>
+  readonly costGroup: ReturnType<typeof createPassGroup>
+  replay: ReplayProgram | undefined
+}
+
 /** The replay's and the cost's pipelines and resources of a device, made when the view first asks. */
 export function createLightComplexity(device: GPUDevice, failed: (error: unknown) => void) {
   const requestBuffer = device.createBuffer({
@@ -88,37 +108,16 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     costWgsl(),
     COST_ENTRY,
   )
-  const costGroup = createPassGroup(device, costProgram.layout)
-  // The cursor's words, rewritten for each replay.
-  const requestWords = new Uint32Array(4)
-  let replay:
-    | (ReturnType<typeof startedComputeProgram> & {
-        label: string
-        group: ReturnType<typeof createPassGroup>
-      })
-    | undefined
-
-  /** The replay's pipeline for the image, made again when the program it is cut for changes. */
-  function replayFor(image: ComplexityImage) {
-    const label = `${variantLabel(image.key)}${image.front ? '_FRONT' : ''}${image.textured ? '' : '_PLAIN'}`
-    if (replay?.label === label) return replay
-    replay?.group.release()
-    const program = startedComputeProgram(
-      device,
-      failed,
-      `Trillion3D light complexity replay ${label}`,
-      [
-        ...image.layoutEntries,
-        computeBufferEntry(B.complexityRequest, 'uniform'),
-        computeBufferEntry(B.complexityEntries, 'storage'),
-        computeBufferEntry(B.complexity, 'storage'),
-      ],
-      wgslModule(replayWgsl(image.key, image.front, image.textured)),
-      REPLAY_ENTRY,
-    )
-    return (replay = { label, ...program, group: createPassGroup(device, program.layout) })
+  const held: ComplexityHeld = {
+    device,
+    failed,
+    requestBuffer,
+    entries,
+    requestWords: new Uint32Array(4),
+    costProgram,
+    costGroup: createPassGroup(device, costProgram.layout),
+    replay: undefined,
   }
-
   return {
     /** Encodes what `request` asks of `image` into the compute pass `pass`: nothing for a part whose pipeline compiles, swapped in
      *  meanwhile (`programSwapped`): asked for the session's first image, which waits for it, started after it, no frame held, a page's
@@ -129,57 +128,96 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
       request: ComplexityRequest,
       gate: LandingGate,
     ) {
-      const { result, cost } = request
-      if (result) {
-        const made = replayFor(image)
-        const stage = swappedPipeline(device, made.pipeline, gate)
-        if (stage) {
-          requestWords[0] = request.cursor[0]
-          requestWords[1] = request.cursor[1]
-          device.queue.writeBuffer(requestBuffer, 0, requestWords)
-          const group = made.group.get([...image.groupKeys, requestBuffer, entries, result], () => [
-            ...image.groupEntries(),
-            { binding: B.complexityRequest, resource: { buffer: requestBuffer } },
-            { binding: B.complexityEntries, resource: { buffer: entries } },
-            { binding: B.complexity, resource: { buffer: result } },
-          ])
-          pass.setPipeline(stage)
-          pass.setBindGroup(0, group)
-          pass.dispatchWorkgroups(1)
-          request.encoded('replay')
-        }
-      }
-      const costPipeline = cost && swappedPipeline(device, costProgram.pipeline, gate)
-      if (cost && costPipeline) {
-        const c = image.cost
-        const group = costGroup.get(
-          [c.words, c.depth, c.view, c.lights, c.tiles, c.sunRanks, c.params, cost],
-          () => [
-            { binding: D.words, resource: c.words },
-            { binding: D.depth, resource: c.depth },
-            { binding: D.view, resource: { buffer: c.view } },
-            { binding: D.lights, resource: { buffer: c.lights } },
-            { binding: D.tiles, resource: { buffer: c.tiles } },
-            { binding: D.sunRanks, resource: { buffer: c.sunRanks } },
-            { binding: B.params, resource: { buffer: c.params } },
-            { binding: B.complexityCost, resource: cost },
-          ],
-        )
-        pass.setPipeline(costPipeline)
-        pass.setBindGroup(0, group)
-        pass.dispatchWorkgroups(
-          ceilDiv(c.size[0], SAMPLED_GROUP),
-          ceilDiv(c.size[1], SAMPLED_GROUP),
-        )
-        request.encoded('cost')
-      }
+      encodeReplay(held, pass, image, request, gate)
+      encodeCost(held, pass, image, request, gate)
     },
     /** Gives the buffers back, each retired with the image that may still name it, and forgets the groups. */
     release() {
       retire(device, requestBuffer)
       retire(device, entries)
-      replay?.group.release()
-      costGroup.release()
+      held.replay?.group.release()
+      held.costGroup.release()
     },
   }
+}
+
+/** The replay's pipeline for the image, made again when the program it is cut for changes. */
+function replayFor(held: ComplexityHeld, image: ComplexityImage) {
+  const label = `${variantLabel(image.key)}${image.front ? '_FRONT' : ''}${image.textured ? '' : '_PLAIN'}`
+  if (held.replay?.label === label) return held.replay
+  held.replay?.group.release()
+  const program = startedComputeProgram(
+    held.device,
+    held.failed,
+    `Trillion3D light complexity replay ${label}`,
+    [
+      ...image.layoutEntries,
+      computeBufferEntry(B.complexityRequest, 'uniform'),
+      computeBufferEntry(B.complexityEntries, 'storage'),
+      computeBufferEntry(B.complexity, 'storage'),
+    ],
+    wgslModule(replayWgsl(image.key, image.front, image.textured)),
+    REPLAY_ENTRY,
+  )
+  return (held.replay = { label, ...program, group: createPassGroup(held.device, program.layout) })
+}
+
+/** The weighing replayed for the pixel under the cursor into `request.result`, one group, where asked and compiled. */
+function encodeReplay(
+  held: ComplexityHeld,
+  pass: GPUComputePassEncoder,
+  image: ComplexityImage,
+  request: ComplexityRequest,
+  gate: LandingGate,
+) {
+  const { result } = request
+  if (!result) return
+  const made = replayFor(held, image)
+  const stage = swappedPipeline(held.device, made.pipeline, gate)
+  if (!stage) return
+  const { requestBuffer, entries, requestWords } = held
+  requestWords[0] = request.cursor[0]
+  requestWords[1] = request.cursor[1]
+  held.device.queue.writeBuffer(requestBuffer, 0, requestWords)
+  const group = made.group.get([...image.groupKeys, requestBuffer, entries, result], () => [
+    ...image.groupEntries(),
+    { binding: B.complexityRequest, resource: { buffer: requestBuffer } },
+    { binding: B.complexityEntries, resource: { buffer: entries } },
+    { binding: B.complexity, resource: { buffer: result } },
+  ])
+  pass.setPipeline(stage)
+  pass.setBindGroup(0, group)
+  pass.dispatchWorkgroups(1)
+  request.encoded('replay')
+}
+
+/** The cost of sampling every pixel into `request.cost`, a thread a pixel, where asked and compiled. */
+function encodeCost(
+  held: ComplexityHeld,
+  pass: GPUComputePassEncoder,
+  image: ComplexityImage,
+  request: ComplexityRequest,
+  gate: LandingGate,
+) {
+  const { cost } = request
+  const costPipeline = cost && swappedPipeline(held.device, held.costProgram.pipeline, gate)
+  if (!cost || !costPipeline) return
+  const c = image.cost
+  const group = held.costGroup.get(
+    [c.words, c.depth, c.view, c.lights, c.tiles, c.sunRanks, c.params, cost],
+    () => [
+      { binding: D.words, resource: c.words },
+      { binding: D.depth, resource: c.depth },
+      { binding: D.view, resource: { buffer: c.view } },
+      { binding: D.lights, resource: { buffer: c.lights } },
+      { binding: D.tiles, resource: { buffer: c.tiles } },
+      { binding: D.sunRanks, resource: { buffer: c.sunRanks } },
+      { binding: B.params, resource: { buffer: c.params } },
+      { binding: B.complexityCost, resource: cost },
+    ],
+  )
+  pass.setPipeline(costPipeline)
+  pass.setBindGroup(0, group)
+  pass.dispatchWorkgroups(ceilDiv(c.size[0], SAMPLED_GROUP), ceilDiv(c.size[1], SAMPLED_GROUP))
+  request.encoded('cost')
 }
