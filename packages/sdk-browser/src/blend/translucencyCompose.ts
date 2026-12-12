@@ -280,6 +280,7 @@ function composeSet(
   }
   settle(set)
   if (!count) return 0
+  set.composed = true
   const colour = composeColour[count - 1]
   for (let k = 0; k < count; k++) colour[k].view = onto[k]
   COMPOSE.colorAttachments = colour
