@@ -230,7 +230,7 @@ pub(crate) fn built_with<T>(
     run: impl FnOnce(&builds::Builder) -> T,
 ) -> T {
     let cache = crate::tests::directories::scratch("world-roots", "atlas");
-    let o = crate::tests::fixtures::options(cache.to_path_buf(), cache.to_path_buf());
+    let o = crate::tests::fixtures::options_at(&cache);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
     let library = Library::new(source, &materials, (&o, 0)).expect("the library");
