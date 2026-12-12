@@ -11,6 +11,8 @@ import { length3 } from '../../../packages/math/src/vector/vector.ts'
 /** The labels of the opaque surfaces' colours and of the front layer's targets, with the suffix a view's resources may carry. */
 const COLOURS = /^Trillion3D surface colours( @t3d:\d+)?$/
 const FRONT = /^Trillion3D reflection front layer( @t3d:\d+)?$/
+/** The depth pyramid's level 0: its opaque depth (layer 0) and its transparents' front depth (layer 1, a step behind). */
+const LEVEL0 = /^Trillion3D Hi-Z level 0( @t3d:\d+)?$/
 /** The surface colours' normal layer (`SURFACE_COLOUR_LAYERS.normal`). */
 const NORMAL_LAYER = 1
 
@@ -24,7 +26,7 @@ export function followNormals(device: GPUDevice) {
   let on = false
   keepTextures(
     device,
-    (label) => COLOURS.test(label) || FRONT.test(label),
+    (label) => COLOURS.test(label) || FRONT.test(label) || LEVEL0.test(label),
     () => (on ? made : undefined),
   )
   return {
@@ -33,9 +35,13 @@ export function followNormals(device: GPUDevice) {
       made.length = 0
       on = true
     },
-    /** The normals of the newest target `test` names, at layer `layer`: three floats a texel. */
-    async read(test: (made: Made) => boolean, layer: number) {
+    /** Keeps nothing more. */
+    stop() {
+      made.length = 0
       on = false
+    },
+    /** The floats of the newest target `test` names, at layer `layer`: three a texel. */
+    async read(test: (made: Made) => boolean, layer: number) {
       const texture = made.findLast(test)?.texture
       if (!texture) return undefined
       const words = await layerOf(device, texture, layer, 'f32')
@@ -49,6 +55,36 @@ export function followNormals(device: GPUDevice) {
 export const OPAQUE_NORMALS = (m: Made) => COLOURS.test(m.label)
 export const OPAQUE_LAYER = NORMAL_LAYER
 export const FRONT_NORMALS = (m: Made) => FRONT.test(m.label) && m.texture.format === 'rgba16float'
+/** The depth pyramid's level 0 (its opaque depth in layer 0, its front depth in layer 1). */
+export const DEPTHS = (m: Made) => LEVEL0.test(m.label)
+
+/** How far behind its surface the front pass writes the front depth into the pyramid (`frontStageWgsl.ts`'s `FRONT_BEHIND`). */
+const FRONT_BEHIND = 1 - 1 / 1024
+
+/** A float's bits. */
+const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]
+
+/** At each pixel `at`, the opaque receiver's depth (`opaque`: the opaque image's pyramid, layer 0) and the front layer's (`front`:
+ *  the blended image's, layer 1, brought back from its step behind), and their gap in the last place of a float (ulps). */
+export function depthsApart(at: number[][], opaque: Normals, front: Normals) {
+  return at.map(([x, y]) => {
+    const a = opaque ? opaque.at(y * opaque.width + x)[0] : 0
+    const b = front ? Math.fround(front.at(y * front.width + x)[0] / FRONT_BEHIND) : 0
+    return { at: [x, y], opaque: a, front: b, ulps: Math.abs(bitsOf(a) - bitsOf(b)) }
+  })
+}
+
+/** The pixels two images part at by more than two steps of luminance. */
+export function apartCount(
+  a: Uint8Array,
+  b: Uint8Array,
+  luminance: (p: Uint8Array, i: number) => number,
+) {
+  let apart = 0
+  for (let i = 0; i < a.length / 4; i++)
+    if (Math.abs(luminance(a, i) - luminance(b, i)) > 2) apart++
+  return apart
+}
 
 /** A half float's steps between two floats of it (their bit patterns' gap, the sign apart). */
 function halfSteps(a: number, b: number) {
