@@ -45,8 +45,8 @@ function session(role: number, clipping?: 'distance' | 'pixel') {
     await Promise.resolve()
     return made
   }
-  const refuse = async () => {
-    refusing!(new Error('refused'))
+  const refuse = async (error: Error = new Error('refused')) => {
+    refusing!(error)
     await Promise.resolve()
   }
   return { rt, view, build, asked, changed, failed, land, refuse }
@@ -106,4 +106,30 @@ test('a view that cuts apart is ready only once its set made over the outputs in
     true,
     'the session cuts so',
   )
+})
+
+test('a refusal that may pass is asked again once its wait is over, said once; one for good never again over the same outputs', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { rt, build, asked, failed, changed, refuse, land } = session(VIEW_ROLE.planarReflection)
+  assert.equal(clippedRasterReady(rt, 'pixel', build), false)
+  await refuse(new DOMException('memory short', 'OperationError'))
+  assert.equal(clippedRasterReady(rt, 'pixel', build), false, 'refused: not asked again at once')
+  assert.equal(asked.length, 1)
+  t.mock.timers.tick(60_000)
+  assert.deepEqual(changed, [CAUSE.reflectionPrograms], 'its wait over: the views drawn again')
+  assert.equal(clippedRasterReady(rt, 'pixel', build), false, 'asked again')
+  assert.equal(asked.length, 2)
+  await refuse(new DOMException('memory short', 'OperationError'))
+  assert.deepEqual(failed, ['planar-reflection-failed'], 'said once in a row')
+  t.mock.timers.tick(120_000)
+  clippedRasterReady(rt, 'pixel', build)
+  await land()
+  assert.equal(clippedRasterReady(rt, 'pixel', build), true, 'landed on a try')
+  // Refused for good: held as it is, however long, until other graph outputs.
+  ;(rt.vis as { rasters: unknown }).rasters = { set: 2 }
+  clippedRasterReady(rt, 'pixel', build)
+  await refuse(new Error('validation'))
+  t.mock.timers.tick(600_000)
+  assert.equal(clippedRasterReady(rt, 'pixel', build), false)
+  assert.equal(asked.length, 4, 'never asked again over the same outputs')
 })

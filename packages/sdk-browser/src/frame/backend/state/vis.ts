@@ -57,6 +57,9 @@ export interface ClippedRaster {
   readonly clipping: Clipping
   readonly rasters: WebgpuVisState['rasters']
   made?: VisRasterSet
+  /** Its refusal, where the device refused it: for good (`final`: asked again only over other graph outputs), or the
+   *  try again its wait calls (held here: the wait holds it weakly, `retryAfter`). */
+  refused?: { readonly final: boolean; readonly retry?: () => void }
 }
 
 /** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
