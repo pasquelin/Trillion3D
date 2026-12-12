@@ -82,7 +82,7 @@ interface ComplexityHeld {
   readonly requestBuffer: GPUBuffer
   readonly entries: GPUBuffer
   /** The cursor's words, rewritten for each replay. */
-  readonly requestWords: Uint32Array
+  readonly requestWords: Uint32Array<ArrayBuffer>
   readonly costProgram: ReturnType<typeof startedComputeProgram>
   readonly costGroup: ReturnType<typeof createPassGroup>
   replay: ReplayProgram | undefined
