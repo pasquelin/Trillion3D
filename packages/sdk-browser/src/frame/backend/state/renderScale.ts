@@ -179,8 +179,9 @@ export function scaleOfImage(rt: WebgpuPagesRuntime, bypass: boolean) {
 }
 const chosen = { scale: 1, steered: false }
 
-/** The frame each runtime's main view was counted ahead for (`countMainImage`). */
-const countedAhead = new WeakMap<WebgpuPagesRuntime, number>()
+/** The runtimes whose main image about to be drawn was counted ahead and has not entered yet (`countMainImage`): a
+ *  mark, not the frame's start, which a page with no document reads from the CPU clock, another at each read. */
+const countedAhead = new WeakSet<WebgpuPagesRuntime>()
 
 /** Each runtime's main view on the image's own clock (`imageTimeMs`), ms: when its last image began
  *  (`countMainImage`), and the interval from the one before (`imageIntervalMs`), NaN after the first. */
@@ -213,17 +214,18 @@ function imageBegins(rt: WebgpuPagesRuntime, now: number) {
 /**
  * Counts the main view's image about to be drawn: its scale controller reads the display's cadence at the frame's start, the image's own
  * clock moves the interval between images on (`imageIntervalMs`), and the image is numbered among the main view's. The image's entry does
- * it (`ahead` false); a pass that must know the size of the image before then (the marked depth) does it first (`ahead`), and the entry of
- * the same frame leaves it as done. An image withheld while the view loads (`../../loop/firstImage.ts`, read as the last image left it)
+ * it (`ahead` false); the frame does it first (`ahead`), before the views it draws ahead of the main one for its image — a mirror's, the
+ * marked depth's —, which read the scale the controller chose at that tick (`aheadImageSize`): once a frame, a second ask ahead moving
+ * nothing, and the entry of the same frame leaves it as done. An image withheld while the view loads (`../../loop/firstImage.ts`, read as the last image left it)
  * paces nothing.
  */
 export function countMainImage(rt: WebgpuPagesRuntime, ahead = false) {
-  const at = frameStart()
-  if (!ahead && countedAhead.get(rt) === at) {
-    countedAhead.delete(rt)
+  if (countedAhead.has(rt)) {
+    if (!ahead) countedAhead.delete(rt)
     return
   }
-  if (ahead) countedAhead.set(rt, at)
+  if (ahead) countedAhead.add(rt)
+  const at = frameStart()
   rt.views.main.scale.tick(at, rt.timing.gpuTiming?.supported === true, rt.run.imageWithheld)
   imageBegins(rt, imageTimeMs(rt))
   rt.views.mainImages++
