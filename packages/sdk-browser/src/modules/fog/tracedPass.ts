@@ -1,8 +1,7 @@
 import { dagReadGroupEntries, dagReadLayoutEntries } from '../../geometry/dag/shader/bindings.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
-import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { startedKernels } from '../../gpu/core/computeStages.ts'
 import { dispatchCubes } from '../../gpu/dispatch/grid.ts'
 import { sceneMaskedLayoutEntries } from '../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -37,26 +36,10 @@ const fogTracedKernel = oncePerDeviceOverPrograms((device: GPUDevice, _key: 'tra
       entries: sceneMaskedLayoutEntries(FOG_TRACED_SCENE.first),
     }),
   ]
-  const stages = startedComputeStages(
-    device,
-    label,
-    device.createPipelineLayout({ bindGroupLayouts: layouts }),
-    device.createShaderModule({ label, code: fogTracedProgram(programs) }),
-    [FOG_TRACED_ENTRY],
-  )
-  return {
-    layouts,
-    get ready() {
-      return stages.ready
-    },
-    get pending() {
-      return stages.pending
-    },
-    /** Whether the pass is compiled, swapped in while it is not (`ComputeStages.swapped`): what the hold asks (`isSwapped`). */
-    swapped: (gate: LandingGate) => stages.swapped(gate),
-    pipeline: () => stages.pipelineOf(FOG_TRACED_ENTRY),
-    sceneGroup: sceneTraceGroupBinder(device),
-  }
+  const kernel = startedKernels(device, label, layouts, fogTracedProgram(programs), [
+    FOG_TRACED_ENTRY,
+  ])
+  return Object.assign(kernel, { sceneGroup: sceneTraceGroupBinder(device) })
 })
 
 /** The maker of the pass for a device, as the mask hold takes it (`maskHold.use`): one function a device, not one an image. */
