@@ -46,6 +46,7 @@ import { layerView } from '../../gpu/core/textureViews.ts'
 import { planarReflectionsRun } from './world/gate.ts'
 import { drawnMirrorView, followMainJitter } from './jitter.ts'
 import { clippedRasterReady } from '../../frame/render/clippedRaster.ts'
+import { releaseClipped } from '../../frame/render/clippedRelease.ts'
 
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
@@ -171,6 +172,8 @@ function release(rt: WebgpuPagesRuntime, held: Held) {
 function releaseAll(rt: WebgpuPagesRuntime, state: PlanarState) {
   for (const held of state.held.values()) release(rt, held)
   state.held.clear()
+  // No mirror left: its raster cut at the plane goes too, and no change of the graph makes it again.
+  releaseClipped(rt.vis)
 }
 
 /** The clip plane and the hidden objects of a mirrored `camera`: the plane keeps the viewer's side, and `hidden` are the objects the reflection leaves out. */
@@ -327,6 +330,8 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
       release(rt, held)
       state.held.delete(held.reflection.id)
     }
+  // The last one given up: its raster cut at the plane with it (`releaseAll`).
+  if (!state.held.size) releaseClipped(rt.vis)
 }
 
 /** The id of a planar reflection whose mirrored view the main view's last image drew — the viewer faces its plane and its
