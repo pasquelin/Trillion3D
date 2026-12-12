@@ -1,8 +1,9 @@
 /**
  * THE NEAREST TRANSLUCENT LAYER'S SUN SHADOW (#1679): the suns' projection of the opaque surfaces (`projectionWgsl.ts`, input
- * `gbuffer`, the same program and pipeline) run once more over the view, on the front layer the transparents' front pass wrote
- * (`lighting/reflections/frontLayer.ts`) in the place of the opaque surfaces: its depth, its normals, its flags and its lobes. The
- * front pass writes its flags where a transparent covers the opaque surface and reflects (a lit surface of the physical model), none
+ * `gbuffer`, the same module) run once more over the view, on the front layer the transparents' front pass wrote
+ * (`lighting/reflections/frontLayer.ts`) in the place of the opaque surfaces: its depth, its normals, its flags and its lobes, its
+ * flags read as its fragments' own trace reads them (`PAGED_SHADOW_FRONT_FLAGS`: the model and the lobes' mark alone, so no thin
+ * transmission's target is read). The front pass writes its flags where a lit transparent covers the opaque surface, none
  * elsewhere, so the kernel traces those pixels alone and writes the others lit: the same receiver, bias, rays and noise as an
  * opaque pixel's, into a mask of the opaque suns' format and layers (`PAGED_SHADOW_SUN_MASK_FORMAT`, a share a sun and, for suns of
  * no ray, their occluders' distances), which the shadow mask denoise then filters as the opaque one (`../denoise/denoisePass.ts`).
@@ -33,7 +34,7 @@ const FRONT_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_PROJECTION_PA
 
 /**
  * Projects the frame's suns (`frame`, `writePagedShadowProjectionFrame`, written this frame) onto the front layer `source` — its
- * depth, normals, flags and lobes, the opaque surfaces' thin transmission —, into a mask of the opaque suns' mask's size and layers
+ * depth, normals, flags and lobes, a thin transmission's target the flags it reads never name —, into a mask of the opaque suns' mask's size and layers
  * (`like`), returned with it; none, and nothing encoded, where the frame has no sun, the blue noise is not made or the suns' program
  * still compiles (the opaque projection is held then too).
  */
@@ -48,8 +49,9 @@ export function encodeFrontSunProjection(
   const state = pagedShadowProjectionReserve(device, res)
   if (!sunCount(frame.lights) || !state.blueNoiseView || !state.uniform) return undefined
   const p = pipelinesFor(device, res.layout)
-  // The opaque pass's program, swapped in as it swaps it (`stageSwapped`): none while it compiles.
-  const stage = sunsPipeline(p)
+  // The opaque pass's program, its flags read as the layer's (`PAGED_SHADOW_FRONT_FLAGS`), swapped in (`stageSwapped`): none while
+  // it compiles.
+  const stage = sunsPipeline(p, 'gbuffer', true)
   const compiled = stageSwapped(device, stage, frame.gate) ? stage.get() : undefined
   if (!compiled) return undefined
   const held = pagedShadowSunMaskState(state, 'front')

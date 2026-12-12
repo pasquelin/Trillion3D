@@ -100,7 +100,7 @@ fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{${
       t.front === undefined
         ? ''
         : `
- let front=pagedShadowFrontShare(channel);
+ let front=pagedShadowFrontShare(channel,P,N);
  if(front>=0.0){return front;}`
     }
  var r:PagedShadowPixel;

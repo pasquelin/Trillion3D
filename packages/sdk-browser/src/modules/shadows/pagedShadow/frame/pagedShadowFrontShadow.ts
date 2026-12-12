@@ -35,8 +35,8 @@ const frontSource: PagedShadowProjectionSource = frameRecord({
 /**
  * The suns' shadow on the nearest translucent layer of the image `image` projected (`encodeFrontSunProjection`) where the
  * project traces the translucent surfaces' shadow and a sun casts (`projectsFrontSuns`), and this image's front pass wrote the
- * layer and its normals (`front.drawn`): its depth, normals, flags and lobes, the opaque surfaces' thin transmission (read where
- * the flags say, which a reflecting layer's never do); denoised as the opaque suns' mask is (`denoiseFrontSuns`) and packed into
+ * layer and its normals (`front.drawn`): its depth, normals, flags and lobes, its flags read without the thin transmission's mark
+ * (`PAGED_SHADOW_FRONT_FLAGS`), so the opaque surfaces' target bound in its place is never read; denoised as the opaque suns' mask is (`denoiseFrontSuns`) and packed into
  * the band of the layer's traced radiance its fragments read (`encodeFrontShadowPack`, `front.shaded`). Held where the opaque
  * projection is held and the layer's targets are the ones its last projection packed (`frontShadowStands`): no pass then. Its mask
  * is given back where the image projects none.

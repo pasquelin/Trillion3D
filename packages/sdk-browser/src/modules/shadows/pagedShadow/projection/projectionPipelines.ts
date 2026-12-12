@@ -36,6 +36,7 @@ import {
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
+import { PAGED_SHADOW_FRONT_FLAGS } from './projectionPixelWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { moduleStageOver, preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
 
@@ -61,7 +62,11 @@ export interface Pipelines extends InputPipelines {
 interface InputPipelines {
   sunsLayout: GPUBindGroupLayout
   sunsPipelineLayout: GPUPipelineLayout
+  /** The suns' module, made at the first ask of a pipeline of it. */
+  sunsModule?: GPUShaderModule
   suns?: PreparedPipeline<GPUComputePipeline>
+  /** The suns' pipeline over the nearest translucent layer: the same module, its flags read as `PAGED_SHADOW_FRONT_FLAGS` says. */
+  sunsFront?: PreparedPipeline<GPUComputePipeline>
   /** The suns' pass of the `hair` cut: a pass that reads the strands' shadow on the surfaces (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`), made at its first ask. */
   sunsHair?: LocalsPass
   locals: Map<string, LocalsPass>
@@ -260,18 +265,32 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   })
 }
 
-/** The suns' pipeline of `p` over the pixels of `input`, made at its first ask. */
-export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer') {
+/** The suns' module of `p` over the pixels of `input`, made at its first ask. */
+function sunsModuleOf(p: Pipelines, input: PagedShadowInputType) {
   const passes = passesOf(p, input)
   const label = `${inputLabel('pagedShadow.projection.suns', input)}`
-  return (passes.suns ??= preparedComputeStage(
-    p.device,
-    passes.sunsPipelineLayout,
-    p.device.createShaderModule({ label, code: pagedShadowSunsProjectionWgsl(p.layout, input) }),
-    'pagedShadowProjectSuns',
-    undefined,
-    PAGED_SHADOW_PROJECTION_PASS,
-  ))
+  return (passes.sunsModule ??= p.device.createShaderModule({
+    label,
+    code: pagedShadowSunsProjectionWgsl(p.layout, input),
+  }))
+}
+
+/** The suns' pipeline of `p` over the pixels of `input`, made at its first ask; with `front`, over the nearest translucent layer
+ *  (`frontSunProjection.ts`): the surfaces' module, its flags read as `PAGED_SHADOW_FRONT_FLAGS` says. */
+export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer', front = false) {
+  const passes = passesOf(p, input)
+  const stage = (constants?: Record<string, number>) =>
+    preparedComputeStage(
+      p.device,
+      passes.sunsPipelineLayout,
+      sunsModuleOf(p, input),
+      'pagedShadowProjectSuns',
+      constants,
+      PAGED_SHADOW_PROJECTION_PASS,
+    )
+  return front
+    ? (passes.sunsFront ??= stage({ PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS }))
+    : (passes.suns ??= stage())
 }
 
 /** The local lights' pipeline of `p` over the pixels of `input` writing a mask of `format`, made at its
