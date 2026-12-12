@@ -21,9 +21,9 @@ export type CutViewField = Extract<
 /** What each of them means (`../contracts/cutOptions.ts`). */
 export const CUT_VIEW_MEANINGS: Readonly<Record<CutViewField, string>> = {
   cutClipPlane:
-    "The project switch of the clip plane, decided when the world opens (a write after it is refused by name, the value left as it was): a camera's clipPlane — a point of the plane and the normal toward the side that is drawn — clips what its view draws: the cut leaves out what lies wholly behind it, every pass that draws the scene's geometry cuts what straddles it, the fog starts at it; off, clipPlane is read by nothing but in a planar mirror's own view. Shadows are not clipped. false, the default, only the cut, the blends, the particles and a mirror's own programs hold that code.",
+    "The project switch of the clip plane, decided when the world opens (a write after it is refused by name, the value left as it was): a camera's clipPlane — a point of the plane and the normal toward the side that is drawn — clips what its view draws: the cut leaves out what lies behind it, the passes cut what straddles it, the fog starts at it; off, only a planar mirror's own view reads it. Shadows are not clipped. false, the default, only the cut, the blends, the particles and a mirror's own programs hold that code.",
   cutClipPlaneCulling:
-    "Whether the cut culls an object, a node or a cluster that lies wholly behind a view's clip plane, and flags the ones that straddle it for the raster's cut, where the view clips (cutClipPlane on); false, the cut tests nothing against the plane. A planar mirror's own view culls by its plane and flags what straddles it whatever this says.",
+    "Whether the cut culls what lies wholly behind a view's clip plane and flags what straddles it for the raster's cut, where the view clips (cutClipPlane on), a planar mirror's own view always; false, the cut tests nothing against the plane.",
   cutViewFiltering:
     "Whether a view's lists apply: the objects a camera hides (hidden) are not drawn by its view, with everything under them, and, when it names showOnly, only the objects that list names, with what is under them, are — an empty list draws none; false, every view draws every object.",
   cutViewOrthoAutoPlanes:

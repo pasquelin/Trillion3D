@@ -42,7 +42,7 @@ function clipKernel(
     outsideGroupClipPlane(t: number, lo: number[], hi: number[]): boolean
   }>(DAG_CLIP_PLANE_WGSL, ['outsideClipPlane', 'outsideGroupClipPlane'], {
     // A planar mirror's view: what rests on the plane is culled with what lies behind it (`CLIP_PLANE_RESTING`).
-    cutView: { clipFlags: CLIP_PLANE_RESTING, ...view },
+    cutView: Object.assign(view, { clipFlags: CLIP_PLANE_RESTING }),
     OCCLUSION_TWO_PASS,
     CULL_CLIP_PLANE_OFF,
     CLIP_PLANE_RASTER,
