@@ -293,7 +293,7 @@ function growFrontBands(
 }
 
 /** The front layer's normals, radiance and grids made at the view's size, the first time `outputs` ask for them, and its lobes
- *  the first time they ask for those, their bytes added to `bytes`; with `normalsOnly`, its normals alone (`growFrontTraced` not
+ *  the first time they ask for those, their bytes added to `bytes`; with `normalsOnly`, its normals and its lobes alone (`growFrontTraced` not
  *  asked): what the projection of the suns' shadow on the layer reads where nothing else reads its surface. */
 function growFrontHeld(
   device: GPUDevice,
@@ -411,7 +411,7 @@ function frontPassTargets(views: FrontHeld['views']) {
 }
 
 /** The front pass's attachments for `outputs` — with `split`, the lit layer's first pass's (`FRONT_SPLIT_OUTPUTS`) —: its normals, radiance and lobes made at the view's size
- *  the first time they are written, their bytes added to `bytes`; with `normalsOnly`, its normals alone (`growFrontHeld`). */
+ *  the first time they are written, their bytes added to `bytes`; with `normalsOnly`, its normals and its lobes alone (`growFrontHeld`). */
 function beginFrontOutputs(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -527,7 +527,7 @@ function frontPasses(
      *  `outputs` (`FrontOutputs`): its normals, radiance and lobes made at the view's size the first
      *  time they are written, their bytes added to `bytes`. With `split`, a lit layer a device draws
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
-     *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 whose normals alone are read — the
+     *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 or 2 whose normals and lobes alone are read — the
      *  projection of the suns' shadow on the layer —: the trace's targets are not made. With `shaded`,
      *  the traced radiance holds the band of the suns' shadow (`growFrontBands`, `shadowRow`). */
     begin(

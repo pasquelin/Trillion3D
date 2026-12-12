@@ -72,7 +72,8 @@ function holdFrameEnd(pagedShadow: EnginePagedShadow, encoder: GPUCommandEncoder
  *  lights its raster drew and what the raster's frame named, the lights its view passes were taken
  *  in (`letGoViewPassLights`), what the projection's image named — its context, masks, source, grid,
  *  the strands', the self shadow's and the rays' inputs, the denoise and the depth and normals its
- *  view read (`letGoProjectionImage`), the scene trace of the rays' plan (`letGoRayTracedPlan`) —, what the per-light layers' callbacks of its frame were handed —
+ *  view read (`letGoProjectionImage`), the views, mask, camera and gate the nearest translucent layer's shadow named
+ *  (`letGoFrontSunShadow`), the scene trace of the rays' plan (`letGoRayTracedPlan`) —, what the per-light layers' callbacks of its frame were handed —
  *  the lights, the rays' plan, the surfaces' views and the added shadows' callbacks (`letGoAfterMasks`,
  *  `letGoSelfShadowLayers`, `letGoRayTracedLayers`) —, the image's targets, light lists and masks the
  *  projection's source and target and the marking's view read (`letGoImageInputs`) — is let go,
