@@ -55,8 +55,10 @@ const liveDevice = () =>
 function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice) {
   const live = liveDevice()
   if (live) return wakeDevice(live)
-  // One asked under another switch of features off: given back where no world draws on it, else left to its worlds.
-  if (current && !current.refused && current.worlds.size === 0) letGo(current)
+  // One asked under another switch of features off: given back where no world draws on it, else left to its worlds;
+  // one a preparation still runs on, given back once the last settles (`keepWorldDevice`'s `preparing`).
+  if (current && !current.refused && current.worlds.size === 0 && current.preparing === 0)
+    letGo(current)
   const worlds: SharedDevice['worlds'] = new Set()
   const shared: SharedDevice = {
     off: featuresOff(),
@@ -122,7 +124,8 @@ function wakeDevice(shared: SharedDevice) {
  * settles with its first grant; `preparing` holds the device while the preparation it is handed
  * runs: the last world disposed meanwhile rests it kept (`shareWorldDevice`), never given back
  * under it, and kept it stays once the preparation settled, as a prepared device is — until a
- * world takes it or the page hides. `hold` stands for the engine's holder.
+ * world takes it or the page hides. A world asked under another switch of features off meanwhile
+ * asks a device of its own, this one given back once the last preparation on it settled. `hold` stands for the engine's holder.
  */
 export function keepWorldDevice(
   hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
@@ -140,7 +143,11 @@ export function keepWorldDevice(
     },
     preparing(settled: Promise<void>) {
       shared.preparing++
-      void settled.finally(() => void shared.preparing--)
+      void settled.finally(() => {
+        // The engine's device is another now, asked under another switch: this one, no world on it, goes.
+        if (--shared.preparing === 0 && current !== shared && shared.worlds.size === 0)
+          letGo(shared)
+      })
     },
   }
 }
