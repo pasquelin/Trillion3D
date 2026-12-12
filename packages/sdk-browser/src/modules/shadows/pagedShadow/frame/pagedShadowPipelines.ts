@@ -139,7 +139,10 @@ function compilePagedShadowPipelines(
     ...(pagedShadowThrottled(shadows)
       ? throttledPipelines(rt, device, layout, marking).map(compileOf)
       : []),
-    ...pagedShadowProjectionStages(device, layout, maskFormat).map(compileOf),
+    // The suns' pass over the nearest translucent layer where its shadow is traced: compiled with the opaque one, never a frame's.
+    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt)).map(
+      compileOf,
+    ),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.

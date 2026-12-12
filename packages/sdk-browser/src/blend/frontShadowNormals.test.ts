@@ -67,8 +67,10 @@ test("the shaded front stage writes a lit fragment's normal under the diffuse fl
   assert.match(shaded, /if\(!\(reflects\|\|blendLit\(in\.ids\.y\)\)\)\{return FrontOut\(/)
   assert.match(
     shaded,
-    /if\(!reflects\)\{return FrontOut\(depth,4u,vec4f\(s\.N,s\.rough\),vec4u\(0u\)\);\}/,
+    /let thinMark=select\(0u,32u,any\(s\.subsurface!=vec3f\(0\.0\)\)\);\n if\(!reflects\)\{return FrontOut\(depth,4u\|thinMark,vec4f\(s\.N,s\.rough\),vec4u\(0u\)\);\}/,
   )
+  // A thin fragment is marked thin where it reflects too, as its own trace reads it (`PAGED_SHADOW_FRONT_LAYER`).
+  assert.match(shaded, /lobed\.on\)\|thinMark,vec4f\(s\.N,s\.rough\)/)
   assert.equal(frontKeep(shaded), frontKeep(plain), 'the same fragments kept')
   assert.doesNotMatch(plain, /blendLit\(in\.ids\.y\)\)\)/, 'the plain stage writes as before')
 })

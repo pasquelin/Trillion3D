@@ -36,7 +36,7 @@ import {
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
-import { PAGED_SHADOW_FRONT_FLAGS } from './projectionPixelWgsl.ts'
+import { PAGED_SHADOW_FRONT_CONSTANTS } from './projectionPixelWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { moduleStageOver, preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
 
@@ -65,7 +65,7 @@ interface InputPipelines {
   /** The suns' module, made at the first ask of a pipeline of it. */
   sunsModule?: GPUShaderModule
   suns?: PreparedPipeline<GPUComputePipeline>
-  /** The suns' pipeline over the nearest translucent layer: the same module, its flags read as `PAGED_SHADOW_FRONT_FLAGS` says. */
+  /** The suns' pipeline over the nearest translucent layer: the same module, its pixel the receiver its fragment's own trace makes (`PAGED_SHADOW_FRONT_LAYER`). */
   sunsFront?: PreparedPipeline<GPUComputePipeline>
   /** The suns' pass of the `hair` cut: a pass that reads the strands' shadow on the surfaces (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`), made at its first ask. */
   sunsHair?: LocalsPass
@@ -276,7 +276,6 @@ function sunsModuleOf(p: Pipelines, input: PagedShadowInputType) {
 }
 
 /** The constants of the suns' pipeline over the nearest translucent layer. */
-const FRONT_CONSTANTS = { PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS }
 
 /** A suns' pipeline of `p` over the pixels of `input`, of `constants`. */
 const sunsStage = (p: Pipelines, input: PagedShadowInputType, constants?: Record<string, number>) =>
@@ -290,11 +289,11 @@ const sunsStage = (p: Pipelines, input: PagedShadowInputType, constants?: Record
   )
 
 /** The suns' pipeline of `p` over the pixels of `input`, made at its first ask; with `front`, over the nearest translucent layer
- *  (`frontSunProjection.ts`): the surfaces' module, its flags read as `PAGED_SHADOW_FRONT_FLAGS` says. */
+ *  (`frontSunProjection.ts`): the surfaces' module, its pixel the receiver its fragment's own trace makes (`PAGED_SHADOW_FRONT_LAYER`). */
 export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer', front = false) {
   const passes = passesOf(p, input)
   return front
-    ? (passes.sunsFront ??= sunsStage(p, input, FRONT_CONSTANTS))
+    ? (passes.sunsFront ??= sunsStage(p, input, PAGED_SHADOW_FRONT_CONSTANTS))
     : (passes.suns ??= sunsStage(p, input))
 }
 
@@ -362,12 +361,18 @@ export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
 
 /** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
  *  of the mask's `format` — prepared by the prepare step (`preparePagedShadowPipelines`), asked with the
- *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`). */
+ *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`) —, and with `front` the suns' over the nearest translucent layer
+ *  (`frontSunProjection.ts`), which the prepare step compiles where the translucent surfaces' shadow is traced. */
 export const pagedShadowProjectionStages = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   format: MaskFormat,
+  front = false,
 ) => {
   const p = pipelinesFor(device, layout)
-  return [sunsPipeline(p), localsPipeline(p, format).pipeline]
+  return [
+    sunsPipeline(p),
+    localsPipeline(p, format).pipeline,
+    ...(front ? [sunsPipeline(p, 'gbuffer', true)] : []),
+  ]
 }

@@ -12,7 +12,8 @@ import { projectionKit } from './projectionKit.fixture.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
 import { encodeFrontSunProjection, releaseFrontSunProjection } from './frontSunProjection.ts'
 import type { PagedShadowProjectionFrame } from './projectionPass.ts'
-import { PAGED_SHADOW_FRONT_FLAGS } from './projectionPixelWgsl.ts'
+import { PAGED_SHADOW_FRONT_CONSTANTS } from './projectionPixelWgsl.ts'
+import { pagedShadowProjectionStages, pipelinesFor, sunsPipeline } from './projectionPipelines.ts'
 import { SUNS } from './projectionPasses.fixture.ts'
 
 test("the suns' projection runs over the front layer into a mask apart, of the opaque suns' format and layers", async () => {
@@ -74,10 +75,14 @@ test("the suns' projection runs over the front layer into a mask apart, of the o
   assert.equal(bound(B.flags), source.flags, "the layer's flags")
   assert.equal(bound(B.lobes), source.lobes, "the layer's lobes")
   assert.equal(bound(B.mask), made.view, 'the mask apart')
-  // The layer's flags read as its fragments' own trace reads them: its model and lobes, no pixel model nor thin transmission.
+  // The layer's pixel the receiver its fragment's own trace makes: thin where marked thin, no coat, hair, toon, first-person
+  // receiver nor thin transmission's opacity.
   const [pipeline] = commandArgs(pass.commands, 'setPipeline')[0] as [{ constants?: object }]
-  assert.deepEqual(pipeline.constants, { PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS })
-  assert.match(SUNS, /let flag=textureLoad\(pagedShadowFlags,coord,0\)\.r&PAGED_SHADOW_FLAGS_READ;/)
+  assert.deepEqual(pipeline.constants, PAGED_SHADOW_FRONT_CONSTANTS)
+  assert.match(
+    SUNS,
+    /if\(PAGED_SHADOW_FRONT_LAYER\)\{\n  r\.subsurface=\(flag&32u\)!=0u;\n  r\.coated=false;r\.hair=false;r\.toon=false;r\.firstPerson=false;r\.opacity=-1\.0;/,
+  )
   assert.equal(releaseFrontSunProjection(res, device), true, 'given back')
   assert.equal(releaseFrontSunProjection(res, device), false, 'nothing more to give back')
 })
@@ -88,4 +93,12 @@ test('no sun, no projection onto the front layer', () => {
   const steps = new ComputeRun().begin(kit.encoder)
   assert.equal(encodeFrontSunProjection(steps, kit.res, frame, {} as never, {} as never), undefined)
   steps.end()
+})
+
+test("the front layer's suns' pass is compiled with the opaque one's where the translucent surfaces' shadow is traced", () => {
+  const { device, res } = projectionKit()
+  const p = pipelinesFor(device, res.layout)
+  const front = sunsPipeline(p, 'gbuffer', true)
+  assert.ok(pagedShadowProjectionStages(device, res.layout, 'rg32uint', true).includes(front))
+  assert.ok(!pagedShadowProjectionStages(device, res.layout, 'rg32uint').includes(front))
 })

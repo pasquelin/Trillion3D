@@ -14,7 +14,7 @@ export const FRONT_SHADOW_SUNS = 3
 
 /** The share of sun channel `channel` (its record, the suns first) at the fragment the trace is at (`pagedShadowTracePixel`,
  *  `pagedShadowTraceDepth`), at the shifted position `shifted` along `N`, read from the band of the front's traced radiance at
- *  binding `traced` where `N` is the face the band was projected on (the one the view sees: `PAGED_SHADOW_FRONT_FLAGS`); −1 where
+ *  binding `traced` where `N` is the face the band was projected on: the one the view sees (the test of the face, `toEye`); −1 where
  *  the fragment reads none there.
  *  The host declares the blend's view (`uni`) and the trace's view (`pagedShadowView`). */
 export const frontShadowWgsl = (traced: number) =>
