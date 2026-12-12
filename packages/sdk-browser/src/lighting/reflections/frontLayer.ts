@@ -170,6 +170,10 @@ const frontTexture = (
  *  lit layer's surface next to its base colour (`copyIntoSurface`), which a copy's source must allow. */
 const copiedUsage = () => attachmentUsage() | GPUTextureUsage.COPY_SRC
 
+/** The usage of the layer's lobes: drawn by the front pass, sampled by the trace, and read by load by the sampled lighting of the lit
+ *  layer as it reads the opaque surfaces' (`PHYSICAL_LOBES_TARGET`: a read-only storage texture). */
+const lobesUsage = () => attachmentUsage() | GPUTextureUsage.STORAGE_BINDING
+
 /** The textures of a front layer at `width × height`, `blends` sizing its depth and flags. */
 function createFrontHeld(
   device: GPUDevice,
@@ -187,7 +191,7 @@ function createFrontHeld(
     ),
     flags = frontTexture(device, FRONT_OUTPUT.flags.format, copiedUsage(), blends ? full : one),
     normals = frontTexture(device, FRONT_OUTPUT.normal.format, copiedUsage(), one),
-    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), one),
+    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, lobesUsage(), one),
     traced = createFrontTraced(device, one)
   const views = {
     depth: depth.createView(),
@@ -324,7 +328,7 @@ function growFrontHeld(
       device,
       size,
       held.lobes,
-      () => frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), [width, height]),
+      () => frontTexture(device, FRONT_OUTPUT.lobes.format, lobesUsage(), [width, height]),
       // The lobes target's own accounting (`PHYSICAL_LOBES_TARGET`), as the surface buffer's.
       PHYSICAL_LOBES_TARGET.bytes(width, height, true) -
         PHYSICAL_LOBES_TARGET.bytes(width, height, false),
