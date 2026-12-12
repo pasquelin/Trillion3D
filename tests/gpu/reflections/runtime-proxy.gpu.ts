@@ -20,7 +20,7 @@ import { writeFileSync } from 'node:fs'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { FAMILY_SIZE, familyCase } from './runtimeFamilyCases.ts'
 import { expectedFloor, judge, TOLERANCE, tracedShare } from './runtimeFamilyExpect.ts'
-import { minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const PASS_RATE = 0.95
 /** Cases that must reach the pass rate: all of them. */
@@ -49,7 +49,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
         assert.equal(result.error, undefined, result.error)
         assert.deepEqual(result.errors, [])
         assert.deepEqual(result.worldErrors, [], "the world's own device raised no error")
-        const { width = 0, height = 0, target, samples = [], frames = 0, holds = [] } = result
+        const { width = 0, height = 0, drawn, samples = [], frames = 0, holds = [] } = result
         if (process.env.TRILLION3D_DUMP)
           writeFileSync(
             `${process.env.TRILLION3D_DUMP}-${index}.json`,
@@ -57,7 +57,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
           )
         const decided = expectedFloor(c, width, height)
         const ms = [played - started, performance.now() - played].map(Math.round)
-        const { passed, rate, worst, kinds, byFirst } = judge(decided, samples, c)
+        const { passed, rate, worst, kinds, byFirst, byShape } = judge(decided, samples, c)
         rates.push(rate)
         console.log(
           JSON.stringify({
@@ -68,14 +68,22 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             traced: tracedShare(c.floor.roughness),
             taa: c.temporal,
             frames,
-            drawn: [width, height],
-            target,
+            drawn,
+            target: [width, height],
             holds,
             ms,
             decided: decided.length,
             passed,
             kinds,
             byFirst,
+            // Each shape with a failing pixel: its tally, kind, and largest axis distance from the eye.
+            lost: Object.entries(byShape)
+              .filter(([, [failed]]) => failed > 0)
+              .map(([k, tally]) => {
+                const s = c.shapes[Number(k)]
+                const far = maxOf(s.centre.map((v, m) => Math.abs(v - c.eye[m])))
+                return [Number(k), ...tally, s.kind, Number(far.toFixed(1))]
+              }),
             rate: Number(rate.toFixed(3)),
             worst: { ...worst, off: Number(worst.off.toFixed(2)) },
           }),

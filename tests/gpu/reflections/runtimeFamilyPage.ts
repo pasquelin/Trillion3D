@@ -7,18 +7,17 @@ import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/ses
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.ts'
-import { familyCase, gridTexels } from './runtimeFamilyCases.ts'
+import { familyCase, gridPixels } from './runtimeFamilyCases.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import { familyWorld } from './runtimeFamilyWorld.ts'
 import { rgbAt } from './rigFrame.ts'
 
 type FamilyReading = {
-  /** The size the last image was drawn at (`FrameMetrics.renderWidth`, `renderHeight`): in the target's corner
-   *  under a render scale below 1. */
+  /** The reflection target's size, the grid's. */
   width: number
   height: number
-  /** The reflection target's own size, its row stride. */
-  target: [width: number, height: number]
+  /** The size the last image was drawn at (`FrameMetrics.renderWidth`, `renderHeight`), the target's under a render scale of 1. */
+  drawn: [width: number, height: number]
   /** The reflection target's RGB at each grid pixel, row by row, `GRID` pixels apart from the middle of a cell. */
   samples: number[]
   frames: number
@@ -67,15 +66,13 @@ async function draw(index: number, limit: number) {
       /^Trillion3D reflection( @t3d:\d+)?$/.test(label),
     )
     if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
-    // The grid is the drawn image's: under a render scale below 1 it lies in the target's corner, at its row stride.
-    const last = lastFrameOf(world)
-    const width = last?.renderWidth || target.width,
-      height = last?.renderHeight || target.height
+    const { width, height } = target
     const raw = await readTexture(canvasDevice(canvas), target, texelBytesOf(target.format))
     const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
-    const samples = gridTexels(target.width, width, height).flatMap((p) => rgbAt(half, p))
-    const size: [number, number] = [target.width, target.height]
-    return { width, height, target: size, samples, frames, holds, worldErrors }
+    const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
+    const last = lastFrameOf(world)
+    const drawn: [number, number] = [last?.renderWidth ?? 0, last?.renderHeight ?? 0]
+    return { width, height, drawn, samples, frames, holds, worldErrors }
   } finally {
     world.dispose()
     canvas.remove()
