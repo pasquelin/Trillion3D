@@ -6,7 +6,7 @@ import {
   computeStorageTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { keptOrMade } from '../../../gpu/core/keptOrMade.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -36,28 +36,19 @@ import {
 const usage = () => GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST
 
 /** The builder, once a device: its layout and its pipeline (compiled off the frame). */
-const builderOf = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D light grid build',
-    entries: [
+const builderOf = oncePerDevice((device: GPUDevice) =>
+  startedComputeKernel(
+    device,
+    'Trillion3D light grid build',
+    [
       computeUniformEntry(B.params),
       computeBufferEntry(B.lights, 'read-only-storage'),
       computeStorageTextureEntry(B.grid, 'r32uint', 'write-only'),
     ],
-  })
-  const module = device.createShaderModule({
-    label: 'Trillion3D light grid build',
-    code: lightGridBuildProgram(),
-  })
-  const stages = startedComputeStages(
-    device,
-    'Trillion3D light grid build',
-    device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    module,
+    lightGridBuildProgram(),
     [LIGHT_GRID_ENTRY],
-  )
-  return { layout, stages }
-})
+  ),
+)
 
 /** The texture a lookup reads where the grid is not kept: a header that says every light is looped over. */
 const looseOf = oncePerDevice((device: GPUDevice) => {

@@ -52,7 +52,7 @@ const depthPipeline = oncePerDevice((device) =>
     device,
     DEPTH_LABEL,
     device.createShaderModule({ label: DEPTH_LABEL, code: HAIR_DEPTH_OVERRIDE_WGSL }),
-    device.createPipelineLayout({ bindGroupLayouts: [depthLayout(device)] }),
+    device.createPipelineLayout({ label: DEPTH_LABEL, bindGroupLayouts: [depthLayout(device)] }),
     'hairDepthOverrideFs',
     DEPTH_WRITTEN_WHOLE,
   ),
