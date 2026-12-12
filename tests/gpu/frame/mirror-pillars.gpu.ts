@@ -33,7 +33,9 @@ async function wayOf(name: keyof Readings) {
 
 /** Every pose of every regime of `way`: no sunk part reflected, every standing part reflected. */
 function assertCut(name: string, way: Way) {
-  assert.deepEqual(way.held, [true, true], `${name}: both worlds hold`)
+  for (const [world, holds] of Object.entries(way.held))
+    assert.ok(holds, `${name}: the world ${world} holds`)
+  assert.equal(Object.keys(way.held).length, 4, `${name}: the four worlds read`)
   for (const [regime, poses] of Object.entries(way.regimes))
     poses.forEach((counts, k) => {
       for (const [colour, { sunk, standing, seen }] of Object.entries(counts)) {
