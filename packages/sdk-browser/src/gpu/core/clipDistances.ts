@@ -36,7 +36,7 @@ export type Clipping = 'distance' | 'pixel'
 const hasClipDistances = (device: GPUDevice) => gpuCapsOf(device).clipDistances
 
 /** The way `device` cuts at a plane (`Clipping`). */
-export const clippingOf = (device: GPUDevice): Clipping =>
+const clippingOf = (device: GPUDevice): Clipping =>
   hasClipDistances(device) ? 'distance' : 'pixel'
 
 /** How the programs of a session cut at a view's plane: none while the project switch
