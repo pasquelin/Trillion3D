@@ -8,7 +8,8 @@
 // stage's displaced program waited for by none of it. Its swap after the first image is
 // `../../modules/displacement/displacementSwap.test.ts`'s. A planar mirror's raster cut at its plane binds the kernels cut
 // so, a set of their own: the main view tessellates on while they compile, the mirror's view waiting for them; one
-// the device refused for good leaves the mirror's displaced surfaces undrawn, said once.
+// the device refused for good leaves the mirror's displaced surfaces undrawn, said once; their set is held on the
+// mirror's raster cut at its plane, and goes with it (`releaseClipped`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -30,6 +31,7 @@ import { velocityProgram } from '../../post/taa/velocity.ts'
 import { velocityWpo } from '../../post/taa/velocityWpo.ts'
 import { followTessellationReady, mirrorKernels, mirrorKernelsReady } from './ready.ts'
 import { tessellationPrograms } from '../../modules/displacement/engine.ts'
+import { releaseClipped } from '../../frame/render/clippedRelease.ts'
 import { tessellationWanted } from './wanted.ts'
 
 installGpuGlobals()
@@ -268,4 +270,23 @@ test('a planar mirror’s kernel the device refused for good leaves its view wai
   )
   assert.equal(mirrorKernelsReady(rt, device), false)
   assert.deepEqual(failures, ['planar-reflection-failed'], 'said once')
+})
+
+test('a planar mirror’s kernels are held with its raster cut at its plane, and go with it', async () => {
+  const { device } = fakeDevice()
+  const rt = displacedRuntime({})
+  followTessellationReady(rt, device)
+  await pipelinesSettled(device, true)
+  noteFirstImage(device)
+  const vis = rt.vis as { clipped?: { kernels?: object } }
+  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as never
+  mirrorKernelsReady(rt, device)
+  const held = vis.clipped!.kernels
+  assert.ok(held, 'held with the mirror’s set')
+  releaseClipped(rt.vis)
+  assert.equal(rt.vis.clipped, undefined, 'the set let go')
+  // A set asked again starts its own wait: nothing of the one let go is read.
+  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as never
+  mirrorKernelsReady(rt, device)
+  assert.notEqual(vis.clipped!.kernels, held, 'made again with the new set')
 })
