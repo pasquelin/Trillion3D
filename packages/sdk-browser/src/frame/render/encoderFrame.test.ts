@@ -88,46 +88,37 @@ test('a timed part beside the frame that the queue refused or whose submit threw
   }
 })
 
-test('a throw at encode leaves no open encoder, whichever path made it', () => {
-  // withRenderEncoder, an encoder of its own and the frame's.
-  let device = makerDevice('takes')
-  assert.throws(
-    () =>
-      withRenderEncoder(submitting(device), device, () => {
-        throw new Error('encode failed')
-      }),
-    /encode failed/,
-  )
-  assert.equal(nothingOpen(device), true)
-  device = makerDevice('takes')
-  let rt = submitting(device)
-  openFrameEncoder(rt, device)
-  assert.throws(
-    () =>
-      withRenderEncoder(rt, device, () => {
-        throw new Error('encode failed')
-      }),
-    /encode failed/,
-  )
-  abandonFrameEncoder(rt)
-  assert.equal(nothingOpen(device), true)
-  // The frame encoder opened and abandoned.
-  device = makerDevice('takes')
-  rt = submitting(device)
-  openFrameEncoder(rt, device)
-  abandonFrameEncoder(rt)
-  assert.equal(nothingOpen(device), true)
-})
-
-test('an encoder withRenderEncoder made and its encode left unsubmitted is dropped, the frame’s own is left to its owner', () => {
-  let device = makerDevice('takes')
-  withRenderEncoder(submitting(device), device, () => undefined)
-  assert.equal(nothingOpen(device), true)
-  device = makerDevice('takes')
+/** A taking device whose runtime opened its frame encoder (`frame`). */
+function frameOpened() {
+  const device = makerDevice('takes')
   const rt = submitting(device)
-  openFrameEncoder(rt, device)
-  withRenderEncoder(rt, device, () => undefined)
-  assert.equal(nothingOpen(device), false)
+  return { device, rt, frame: openFrameEncoder(rt, device) }
+}
+
+/** `withRenderEncoder` on `rt` over an encode that throws (`encode failed`, asserted) or returns. */
+function encoded(rt: ReturnType<typeof submitting>, device: GPUDevice, throws: boolean) {
+  const run = () =>
+    withRenderEncoder(rt, device, () => {
+      if (throws) throw new Error('encode failed')
+    })
+  if (throws) assert.throws(run, /encode failed/)
+  else run()
+}
+
+test('an encoder withRenderEncoder made is dropped whether its encode threw or returned; the frame’s own is left to its owner till abandoned', () => {
+  for (const throws of [true, false]) {
+    const encode = throws ? 'threw' : 'returned'
+    const device = makerDevice('takes')
+    encoded(submitting(device), device, throws)
+    assert.equal(nothingOpen(device), true, `its own encoder dropped: its encode ${encode}`)
+    const framed = frameOpened()
+    encoded(framed.rt, framed.device, throws)
+    assert.equal(nothingOpen(framed.device), false, `the frame’s own kept: its encode ${encode}`)
+    abandonFrameEncoder(framed.rt)
+    assert.equal(nothingOpen(framed.device), true)
+  }
+  // The frame encoder opened and abandoned.
+  const { device, rt } = frameOpened()
   abandonFrameEncoder(rt)
   assert.equal(nothingOpen(device), true)
 })
@@ -167,16 +158,8 @@ test('a part already settled is refused with a diagnostic and submits nothing', 
 })
 
 test('a throw at encode leaves the frame’s own encoder open for its owner, not dropped by withRenderEncoder', () => {
-  const device = makerDevice('takes')
-  const rt = submitting(device)
-  const frame = openFrameEncoder(rt, device)
-  assert.throws(
-    () =>
-      withRenderEncoder(rt, device, () => {
-        throw new Error('encode failed')
-      }),
-    /encode failed/,
-  )
+  const { device, rt, frame } = frameOpened()
+  encoded(rt, device, true)
   assert.equal(rt.timing.frameEncoder, frame)
   assert.equal(isSettledEncoder(frame), false)
   abandonFrameEncoder(rt)
