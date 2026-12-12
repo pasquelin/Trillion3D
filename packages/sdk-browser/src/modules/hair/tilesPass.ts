@@ -3,8 +3,6 @@ import { autoKernel } from '../../gpu/core/computeStages.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { uniformSubgroupLanes } from '../../gpu/core/subgroups.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
-import type { HairNodes } from './compactionPass.ts'
 import { ARGS_WGSL, SUBGROUP_TILES_WGSL, WORKGROUP_TILES_WGSL } from './tilesWgsl.ts'
 import {
   HAIR_DISPATCH_ARGS_WORDS,
@@ -112,39 +110,6 @@ export function tilePipelines(device: GPUDevice) {
   const args = argsKernel(device).get()
   return classify && args ? { classify, args } : undefined
 }
-
-/** A pipeline that draws the tiles with strands (`hairTileQuadVs` of `module`) and writes their depth
- *  alone: `fragment` the entry that gives it, `depthStencil` how it is tested and written. */
-export const tileQuadDepthPipeline = (
-  device: GPUDevice,
-  label: string,
-  module: GPUShaderModule,
-  layout: GPUPipelineLayout | 'auto',
-  fragment: string,
-  depthStencil: GPUDepthStencilState,
-) =>
-  preparedPipeline(device, {
-    label,
-    layout,
-    vertex: { module, entryPoint: 'hairTileQuadVs' },
-    fragment: { module, entryPoint: fragment, targets: [] },
-    primitive: UNCULLED_TRIANGLES,
-    depthStencil,
-  })
-
-/** The entries of the bindings `HAIR_TILE_SAMPLES_WGSL` declares, after the image block `image`. */
-export const tileSampleEntries = (
-  image: GPUBuffer,
-  tiles: HairTiles,
-  nodes: HairNodes,
-  targets: { readonly nodeIndexView: GPUTextureView; readonly coverageView: GPUTextureView },
-): GPUBindingResource[] => [
-  { buffer: image },
-  { buffer: tiles.data },
-  targets.nodeIndexView,
-  { buffer: nodes.nodeData },
-  targets.coverageView,
-]
 
 /** Empties the lists of `tiles`, outside any pass of `encoder`. */
 export const clearHairTiles = (encoder: GPUCommandEncoder, tiles: HairTiles) =>

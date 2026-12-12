@@ -1,5 +1,5 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { tileQuadDepthPipeline } from './tilesPass.ts'
+import { tileQuadDepthPipeline } from './gbufferPass.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'

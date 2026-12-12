@@ -9,7 +9,8 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 import type { HairNodes } from './compactionPass.ts'
 import { HAIR_MARKED_DEPTH_WGSL } from './markedDepthWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import { tileQuadDepthPipeline, tileSampleEntries, type HairTiles } from './tilesPass.ts'
+import type { HairTiles } from './tilesPass.ts'
+import { tileQuadDepthPipeline, tileSampleEntries } from './gbufferPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}marked depth`
