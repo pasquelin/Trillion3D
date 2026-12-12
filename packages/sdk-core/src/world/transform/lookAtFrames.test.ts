@@ -28,22 +28,27 @@ const direction = (tree: ReturnType<typeof createTransformTree>, node: number, v
 /** Whether `d` points along -z. */
 const alongMinusZ = (d: number[]) => nearly(d[0], 0) && nearly(d[1], 0) && nearly(d[2], -1)
 
-test('camera lookAt: the view direction (-z) points toward the target', () => {
-  const tree = createTransformTree(4)
-  const camera = addTransformNode(tree)
-  updateNodeMatrixWorld(tree, camera, true) // pose the camera at the origin first
-  lookAtNode(tree, camera, 0, 0, -10, UP, true)
-  const d = direction(tree, camera, true)
-  assert.ok(alongMinusZ(d))
-})
+/** Aims `node` at `(0, 0, -10)` and reads its world direction. */
+const aimAtMinusZ = (
+  tree: ReturnType<typeof createTransformTree>,
+  node: number,
+  viewer: boolean,
+) => {
+  lookAtNode(tree, node, 0, 0, -10, UP, viewer)
+  return direction(tree, node, viewer)
+}
 
-test('object lookAt: the presented direction (+z) points toward the target, opposite the camera for the same aim', () => {
-  const tree = createTransformTree(4)
-  const target = addTransformNode(tree)
-  lookAtNode(tree, target, 0, 0, -10, UP, false)
-  const d = direction(tree, target, false)
-  assert.ok(alongMinusZ(d))
-})
+for (const [name, viewer] of [
+  ['camera lookAt: the view direction (-z) points toward the target', true],
+  [
+    'object lookAt: the presented direction (+z) points toward the target, opposite the camera for the same aim',
+    false,
+  ],
+] as const)
+  test(name, () => {
+    const tree = createTransformTree(4)
+    assert.ok(alongMinusZ(aimAtMinusZ(tree, addTransformNode(tree), viewer)))
+  })
 
 test('lookAt: the eye already on the target does not throw, the z axis falls back to (0,0,1)', () => {
   const tree = createTransformTree(4)
@@ -51,23 +56,12 @@ test('lookAt: the eye already on the target does not throw, the z axis falls bac
   assert.doesNotThrow(() => lookAtNode(tree, node, 0, 0, 0, UP, true))
 })
 
-test('lookAt: aim collinear with up does not throw and yields a non-zero view axis', () => {
-  const tree = createTransformTree(4)
-  const node = addTransformNode(tree)
-  updateNodeMatrixWorld(tree, node, true)
-  lookAtNode(tree, node, 0, -10, 0, UP, true) // target straight under up (0,1,0)
-  const d = direction(tree, node, true)
-  const norm = Math.hypot(d[0], d[1], d[2])
-  assert.ok(nearly(norm, 1), `direction not normalised: ${d}`)
-})
-
 test("lookAt under a rotated parent: the local rotation removes the parent's", () => {
   const tree = createTransformTree(4)
   const parent = addTransformNode(tree)
   setNodeQuaternion(tree, parent, 0, 1, 0, 0) // parent half-turn around y
   const child = addTransformNode(tree, parent)
-  lookAtNode(tree, child, 0, 0, -10, UP, true)
-  const d = direction(tree, child, true)
+  const d = aimAtMinusZ(tree, child, true)
   // Despite the parent's half-turn, the camera world direction still aims at -z.
   assert.ok(alongMinusZ(d), `direction: ${d}`)
 })
@@ -104,7 +98,7 @@ function assertFrameAlongUp(
       )
 }
 
-test('lookAt: degenerate branch (aim collinear with up) takes the frame across the line of sight, camera and object', () => {
+test('lookAt: degenerate branch (aim collinear with up) does not throw and takes the unit frame across the line of sight, camera and object', () => {
   for (const viewer of [true, false]) {
     const tree = createTransformTree(4)
     const node = addTransformNode(tree)
