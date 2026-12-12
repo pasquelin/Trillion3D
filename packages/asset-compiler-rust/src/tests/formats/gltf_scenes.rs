@@ -11,30 +11,25 @@ fn selected(
     scene: Option<usize>,
     edit: impl FnOnce(&mut Value),
 ) -> (u64, u64, u64) {
-    let (_root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    let lamp = json!({"type":"point","color":[1.0,1.0,1.0],"intensity":10.0});
-    gltf["nodes"] = json!([
-        {"mesh":0},
-        {"mesh":0},
-        {"mesh":0},
-        {"mesh":0,"extensions":{"KHR_lights_punctual":{"light":0}}},
-        {"mesh":0},
-    ]);
-    gltf["extensions"] = json!({"KHR_lights_punctual":{"lights":[lamp]}});
-    gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
-    if let Some(scenes) = scenes {
-        gltf["scenes"] = scenes;
-    }
-    if let Some(scene) = scene {
-        gltf["scene"] = json!(scene);
-    }
-    edit(&mut gltf);
-    write_gltf(&options, &gltf, None);
-    // Without a manifest, the folder is read as a direct glTF source: it is the
-    // document itself, not a record written beside it, that says how many nodes it carries.
-    fs::remove_file(options.source.join("manifest.json")).expect("source directe");
-    options.scope = "full".into();
+    let (_root, options) = direct_source(|gltf| {
+        let lamp = json!({"type":"point","color":[1.0,1.0,1.0],"intensity":10.0});
+        gltf["nodes"] = json!([
+            {"mesh":0},
+            {"mesh":0},
+            {"mesh":0},
+            {"mesh":0,"extensions":{"KHR_lights_punctual":{"light":0}}},
+            {"mesh":0},
+        ]);
+        gltf["extensions"] = json!({"KHR_lights_punctual":{"lights":[lamp]}});
+        gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
+        if let Some(scenes) = scenes {
+            gltf["scenes"] = scenes;
+        }
+        if let Some(scene) = scene {
+            gltf["scene"] = json!(scene);
+        }
+        edit(gltf);
+    });
     let (result, directory) = compiled_folder(&options);
     let lights = read_json(&directory.join("lights.json"));
     (

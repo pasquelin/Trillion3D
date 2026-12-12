@@ -22,11 +22,8 @@ pub(in crate::tests) fn png_sized(side: u32, colour: [u8; 4]) -> Vec<u8> {
 
 /// The fixture, whose only material carries a base colour linked to `color.png`.
 pub(in crate::tests) fn source_texturee() -> (Scratch, Options, PathBuf) {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
     let material = json!({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}});
-    wear(&mut gltf, "color.png", material);
-    write_gltf(&options, &gltf, None);
+    let (root, options) = edited_fixture(|gltf| wear(gltf, "color.png", material));
     let image = options.source.join("color.png");
     (root, options, image)
 }
