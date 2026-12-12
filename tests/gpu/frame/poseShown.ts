@@ -2,10 +2,10 @@
 // a proof's engine recorded (`referenceWorld.ts`, `FrameProbe`): what a proof reads after a pose it
 // did not hold (`mirrorPillarsPage.ts`).
 import { CANVAS_FRAME_VERDICTS } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import { sameRange } from '../../../packages/math/src/matrix/matrixElements.ts'
 
 /** The verdicts of a frame whose image of its pose the canvas holds, read as text. */
 const ON_CANVAS: ReadonlySet<string> = CANVAS_FRAME_VERDICTS
-import { sameRange } from '../../../packages/math/src/matrix/matrixElements.ts'
 
 /** A frame as a proof's engine recorded it: its verdict and its camera's view-projection. */
 export interface FrameSeen {
