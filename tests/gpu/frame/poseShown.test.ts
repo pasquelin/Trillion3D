@@ -5,7 +5,7 @@
 // taken whatever camera drew the image before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shownAtItsPose, type FrameSeen } from './poseShown.ts'
+import { shownAtItsPose, shownFrame, type FrameSeen } from './poseShown.ts'
 
 const A = [1, 0, 0, 1],
   B = [2, 0, 0, 1]
@@ -33,4 +33,11 @@ test('a frame that withheld, held or drew no image shows no pose of its own', ()
     assert.equal(shownAtItsPose([at('drawn', A), at(verdict, B)]), false, verdict)
   assert.equal(shownAtItsPose([]), false, 'no frame')
   assert.equal(shownAtItsPose([at('still', A)]), false, 'no image put on the canvas')
+})
+
+test('the frame that drew the image shown: the last where it put its own, the one a still frame held', () => {
+  assert.equal(shownFrame([at('drawn', A), at('drawn', B)]), 1)
+  assert.equal(shownFrame([at('withheld', A), at('drawn', A), at('still', A), at('still', A)]), 1)
+  assert.equal(shownFrame([at('drawn', A), at('still', B)]), -1, 'another camera drew it')
+  assert.equal(shownFrame([at('drawn', A), at('withheld', A)]), -1)
 })

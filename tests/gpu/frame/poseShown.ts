@@ -18,17 +18,21 @@ const sameCamera = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && sameRange(a, b, a.length)
 
 /**
- * Whether the canvas holds the pose of the last of `frames`: that frame put its image there; or it
- * held the image before to the bit (`still`) and the last frame that put one there was drawn from
- * the same camera. Any other verdict leaves the image of another frame — withheld, not drawn, held
- * on the device —, which may be of another pose: none.
+ * The frame of `frames` that drew the image the canvas holds at the pose of the last of them: the last
+ * frame, where it put its image there; or, where it held the image before to the bit (`still`), the
+ * last frame that put one there, drawn from the same camera. Any other verdict leaves the image of
+ * another frame — withheld, not drawn, held on the device —, which may be of another pose: none, -1.
  */
-export function shownAtItsPose(frames: readonly FrameSeen[]): boolean {
+export function shownFrame(frames: readonly FrameSeen[]): number {
   const last = frames.at(-1)
-  if (!last) return false
-  if (ON_CANVAS.has(last.verdict ?? '')) return true
-  if (last.verdict !== 'still') return false
+  if (!last) return -1
+  if (ON_CANVAS.has(last.verdict ?? '')) return frames.length - 1
+  if (last.verdict !== 'still') return -1
   for (let k = frames.length - 2; k >= 0; k--)
-    if (ON_CANVAS.has(frames[k]!.verdict ?? '')) return sameCamera(frames[k]!.camera, last.camera)
-  return false
+    if (ON_CANVAS.has(frames[k]!.verdict ?? ''))
+      return sameCamera(frames[k]!.camera, last.camera) ? k : -1
+  return -1
 }
+
+/** Whether the canvas holds the pose of the last of `frames` (`shownFrame`). */
+export const shownAtItsPose = (frames: readonly FrameSeen[]) => shownFrame(frames) >= 0
