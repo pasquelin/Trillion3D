@@ -32,7 +32,8 @@ const FRONT_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_PROJECTION_PA
 
 /**
  * Projects the frame's suns (`frame`, `writePagedShadowProjectionFrame`, written this frame) onto the front layer `source` — its
- * depth, normals, flags and lobes, a thin transmission's target the flags it reads never name —, into a mask of the opaque suns' mask's size and layers
+ * depth, normals, flags and lobes, a thin transmission's target the flags it reads never name —, into a mask of the opaque suns'
+ * mask's size and layers
  * (`like`), returned with it; none, and nothing encoded, where the frame has no sun, the blue noise is not made or the suns' program
  * still compiles (the opaque projection is held then too).
  */

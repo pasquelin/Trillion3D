@@ -282,7 +282,7 @@ function growFrontBands(
   const before = (outputs > 0 && !normalsOnly ? 1 : 0) + (outputs > 2 ? 1 : 0)
   const count = before + (shaded ? 1 : 0)
   if (!count) return
-  held.litBand = outputs > 2 ? 1 : -1
+  held.litBand = outputs > 2 ? before - 1 : -1
   held.shadowBand = shaded ? before : -1
   const tracedSize = { width: size.width, height: size.height * count },
     t = growFront(device, tracedSize, held.traced, () =>
