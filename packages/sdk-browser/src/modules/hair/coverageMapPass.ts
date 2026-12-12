@@ -1,7 +1,7 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { sceneDepthState } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { colourlessPipeline } from './gbufferPass.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -25,18 +25,18 @@ const MAP_PASS: GPUComputePassDescriptor = { label: `${HAIR_STRANDS_PASS_PREFIX}
 const countModule = oncePerDevice((device) =>
   device.createShaderModule({ code: HAIR_COVERAGE_COUNT_WGSL }),
 )
-const countPipeline = oncePerDevice((device) => {
-  const module = countModule(device)
-  return preparedPipeline(device, {
-    label: `${HAIR_STRANDS_PASS_PREFIX}coverage count`,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'hairTransmittanceVs' },
-    fragment: { module, entryPoint: 'hairCoverageCount', targets: [] },
-    primitive: UNCULLED_TRIANGLES,
+const countPipeline = oncePerDevice((device) =>
+  colourlessPipeline(
+    device,
+    `${HAIR_STRANDS_PASS_PREFIX}coverage count`,
+    countModule(device),
+    'auto',
+    'hairTransmittanceVs',
+    'hairCoverageCount',
     // The fragments behind the opaque depth are dropped by the depth unit and by the shader: a fragment that writes a buffer is not dropped before it runs.
-    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
-  })
-})
+    sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
+  ),
+)
 const mapKernel = autoKernel(
   `${HAIR_STRANDS_PASS_PREFIX}coverage mapping`,
   HAIR_COVERAGE_MAP_WGSL,
