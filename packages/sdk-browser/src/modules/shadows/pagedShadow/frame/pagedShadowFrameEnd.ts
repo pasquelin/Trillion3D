@@ -12,6 +12,7 @@ import { pagedShadowDescentRequestsSubmitted } from '../../../../lighting/shadow
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
 import { letGoViewPassLights } from '../../../../lighting/shadows/pagedShadow/render/renderViewPasses.ts'
 import { letGoAfterMasks, letGoProjectionImage } from './projectionImage.ts'
+import { letGoFrontSunShadow } from './frontShadowRecords.ts'
 import { letGoRayTracedLayers, letGoRayTracedPlan } from './pagedShadowRayTraced.ts'
 import { letGoSelfShadowLayers } from './pagedShadowSelfShadow.ts'
 import { endCapsuleImage } from '../../bodyShadows/host.ts'
@@ -89,6 +90,7 @@ function endFrameScratch(
   // The view passes' lists and the projection's image are the modules', whichever set drew.
   letGoViewPassLights()
   letGoProjectionImage()
+  letGoFrontSunShadow()
   letGoRayTracedPlan()
   const raster = pagedShadow?.rasterScene?.frame
   if (raster) {

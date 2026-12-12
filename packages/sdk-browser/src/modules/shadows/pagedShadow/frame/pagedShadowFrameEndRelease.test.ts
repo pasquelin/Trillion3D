@@ -20,6 +20,11 @@ import { resolveSettings } from '../../../../../../sdk-core/src/contracts/settin
 import { perLightSelfShadow } from './pagedShadowSelfShadow.ts'
 import type { PagedShadowFrame } from './pagedShadowProject.ts'
 import { drawnScratch } from './pagedShadowFrameEnd.fixture.ts'
+import { denoiseFrontSuns } from './pagedShadowFrontShadow.ts'
+import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuGlobals } from '../../../../../../../tests/kit/fakeDevice/globals.ts'
+
+installGpuGlobals()
 
 /** Whether each of `named` is collected once the frame end of a session with no shadows ran. */
 function letGoAtFrameEnd(named: readonly WeakRef<object>[]) {
@@ -138,4 +143,36 @@ function tracedImage() {
 // trace past the frame's end: a stretch of images without rays, or a session closed, kept it alive.
 test('a frame end lets go the scene trace the rays’ plan named', async () => {
   assert.ok(await letGoAtFrameEnd([tracedImage()]), 'the scene trace collected')
+})
+
+test('a frame end lets go of what the front layer’s shadow named: the layer’s depth and normals, and the camera and gate its denoise read (#1679)', async () => {
+  const named = (() => {
+    const { device } = fakeDevice()
+    const texture = () =>
+      device.createTexture({
+        size: [4, 4, 1],
+        format: 'r32float',
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+      })
+    const mask = texture()
+    const layer = { depth: texture().createView(), normals: texture().createView() }
+    const view = { view: [1], projection: [1], width: 4, height: 4, ...layer, gate: {} } as never
+    const steps = { pass: () => ({}) } as never
+    denoiseFrontSuns(
+      device,
+      {},
+      steps,
+      { view, iterations: { suns: 1, locals: 0 } },
+      layer,
+      {
+        mask,
+        view: mask.createView(),
+      },
+      1,
+    )
+    const { view: v } = view as { view: object }
+    return [layer.depth, layer.normals, v].map((held) => new WeakRef(held))
+  })()
+  finishPagedShadowFrame({ lights: {} } as never, {} as GPUCommandEncoder)
+  assert.ok(await collectUntil(() => named.every((held) => !held.deref())), 'every one collected')
 })
