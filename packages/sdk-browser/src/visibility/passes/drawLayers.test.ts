@@ -27,6 +27,26 @@ import { SHADING } from '../../materials/surface/pixelModel.ts'
 // layer lot was reapplied too. The layer a cluster carries is its record's, covered by
 // `../../geometry/rows/page/pageRowDepthBias.test.ts`.
 
+/** The resources drawVis binds into each slot's group, stand-ins alike for every session below. */
+function boundResources() {
+  return {
+    visBindGroupLayout: {},
+    concatPos: {},
+    concatUv: {},
+    // The float pool's normal atlas, which every slot's group binds (`VIS_BINDINGS.normals`).
+    concatNrm: {},
+    pageTable: {},
+    visUniform: {},
+    textures: { color: { views: [{}, {}, {}], pages: { buffer: {} } } },
+    mapsSampler: {},
+    zeroRows: {},
+    gpuHiz: undefined,
+    visSlotGroups: new Array(MAX_DRAW_SLOTS).fill(undefined),
+    gpuBins: { indirectBuffer: {}, instanceBuffer: {}, slotOffsetBuffer: {} },
+    presentClasses: createPresentClasses(),
+  }
+}
+
 // drawVis.ts
 test("drawVis draws each coplanar layer's slots by their own indirect command", () => {
   const drawCalls: number[] = []
@@ -46,20 +66,7 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
       visPipelineBack: {},
       visPipelineNone: {},
       visPipelineFront: {},
-      visBindGroupLayout: {},
-      concatPos: {},
-      concatUv: {},
-      // The float pool's normal atlas, which every slot's group binds (`VIS_BINDINGS.normals`).
-      concatNrm: {},
-      pageTable: {},
-      visUniform: {},
-      textures: { color: { views: [{}, {}, {}], pages: { buffer: {} } } },
-      mapsSampler: {},
-      zeroRows: {},
-      gpuHiz: undefined,
-      visSlotGroups: new Array(MAX_DRAW_SLOTS).fill(undefined),
-      gpuBins: { indirectBuffer: {}, instanceBuffer: {}, slotOffsetBuffer: {} },
-      presentClasses: createPresentClasses(),
+      ...boundResources(),
       gpuRaster: { hardwareGroup: {}, wide: true },
       visBundles,
       // The surfaces' records a slot's group binds (`../../materials/table/materialTable.ts`).
@@ -116,19 +123,7 @@ function drawnOnOneLayer(deepest: number) {
       visPipelineFront: pipelines[2],
       raster: { twins },
       coplanar: { layers: { deepest } },
-      visBindGroupLayout: {},
-      concatPos: {},
-      concatUv: {},
-      concatNrm: {},
-      pageTable: {},
-      visUniform: {},
-      textures: { color: { views: [{}, {}, {}], pages: { buffer: {} } } },
-      mapsSampler: {},
-      zeroRows: {},
-      gpuHiz: undefined,
-      visSlotGroups: new Array(MAX_DRAW_SLOTS).fill(undefined),
-      gpuBins: { indirectBuffer: {}, instanceBuffer: {}, slotOffsetBuffer: {} },
-      presentClasses: createPresentClasses(),
+      ...boundResources(),
       gpuRaster: { hardwareGroup: {}, wide: false },
       visBundles,
       materialTable,
