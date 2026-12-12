@@ -8,17 +8,14 @@ use crate::tests::scene::motion_tables::push;
 
 /// The tables a compilation of `options` published, and the warnings told on its `tables` step.
 pub(super) fn tables_told(options: &Options) -> (Value, Vec<Value>) {
-    let told = std::sync::Mutex::new(Vec::new());
-    let result = compile(options, |event| {
-        if event["phase"] == "tables" {
-            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
-            told.lock().expect("told").extend(warnings);
-        }
-    })
-    .expect("compile");
+    let (result, events) = announced(options);
+    let told = (events.into_iter())
+        .filter(|event| event["phase"] == "tables")
+        .flat_map(|event| event["warnings"].as_array().cloned().unwrap_or_default())
+        .collect();
     let directory = options.key_directory(result["key"].as_str().expect("key"));
     let tables = read_json(&directory.join("scene-tables.json"));
-    (tables, told.into_inner().expect("told"))
+    (tables, told)
 }
 
 /// The channel moving node 0 for a second (sampler 0).
