@@ -21,6 +21,7 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { addFloorMirror, flat, held, openWorld, pixelOf, SIZE } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 import { shown } from './referenceReads.ts'
+import { SHOWN_FRAME_VERDICTS } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 
 const { width: W, height: H } = SIZE
 
@@ -136,7 +137,34 @@ function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
   return out
 }
 
-/** Both worlds placed at camera `x`, one image drawn — till each holds, where `hold` —, and read. */
+/** The verdicts of an image put on the canvas at its frame (`SHOWN_FRAME_VERDICTS`), or at its slot,
+ *  which the capture sends before it reads (`drawnOwed`). */
+const ON_CANVAS = new Set<string>([...SHOWN_FRAME_VERDICTS, 'drawnOwed'])
+/** Frames a pose is drawn again for while its image is not put on the canvas. */
+const SHOWN_TRIES = 30
+
+/** One image of `made` at its camera put on the canvas: drawn again at the same pose while the
+ *  engine withholds it — a load blocking on streaming after a jump — or holds the one before, as
+ *  the capture would read the image before, of another pose; refused by name past `SHOWN_TRIES`.
+ *  Where it took more than one frame, the verdicts are said. */
+async function shownAtPose(made: ProofWorld, x: number) {
+  const verdicts: (string | null)[] = []
+  for (let k = 0; k < SHOWN_TRIES; k++) {
+    made.world.render()
+    await sessionOf(made.world).engine.flush({ image: false })
+    verdicts.push(made.frames.at(-1)?.verdict ?? null)
+    if (ON_CANVAS.has(verdicts.at(-1)!)) {
+      if (k > 0) console.log(`[pillars] x ${x}: shown after ${verdicts.join(', ')}`)
+      return
+    }
+  }
+  throw new Error(
+    `MIRROR_PILLARS: no image shown at x ${x} in ${SHOWN_TRIES} frames: ${verdicts.join(', ')}`,
+  )
+}
+
+/** Both worlds placed at camera `x`, its image drawn and put on the canvas — till each holds, where
+ *  `hold` —, and read. */
 async function pose(worlds: [ProofWorld, ProofWorld], x: number, hold: boolean) {
   const images: Uint8Array[] = []
   for (const made of worlds) {
@@ -144,10 +172,7 @@ async function pose(worlds: [ProofWorld, ProofWorld], x: number, hold: boolean) 
     made.world.camera.lookAt(x, 0, 0)
     made.world.camera.updateMatrixWorld(true)
     if (hold) await held(made.world)
-    else {
-      made.world.render()
-      await sessionOf(made.world).engine.flush({ image: false })
-    }
+    else await shownAtPose(made, x)
     images.push(await shown(made))
   }
   return added(images[0]!, images[1]!, x)
