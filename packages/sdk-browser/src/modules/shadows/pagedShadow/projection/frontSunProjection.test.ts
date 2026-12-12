@@ -12,6 +12,9 @@ import { projectionKit } from './projectionKit.fixture.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
 import { encodeFrontSunProjection, releaseFrontSunProjection } from './frontSunProjection.ts'
 import type { PagedShadowProjectionFrame } from './projectionPass.ts'
+import { PAGED_SHADOW_FRONT_FLAGS } from './projectionPixelWgsl.ts'
+import { SUNS } from './projectionPasses.fixture.ts'
+import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
 
 test("the suns' projection runs over the front layer into a mask apart, of the opaque suns' format and layers", async () => {
   const kit = projectionKit()
@@ -42,10 +45,17 @@ test("the suns' projection runs over the front layer into a mask apart, of the o
     ...{ width: 64, height: 32, camera, frameIndex: 1, integrates: true },
     lights: [sun],
   }
+  const project = () => {
+    const steps = new ComputeRun().begin(encoder)
+    const projected = encodeFrontSunProjection(steps, res, frame, source, like)
+    steps.end()
+    return projected
+  }
+  // The layer's pipeline, its flags read apart, is asked by the first image that projects onto it.
+  project()
+  await pipelinesSettled(device)
   const passes = kit.computePasses.length
-  const steps = new ComputeRun().begin(encoder)
-  const made = encodeFrontSunProjection(steps, res, frame, source, like)
-  steps.end()
+  const made = project()
   assert.ok(made, 'the front layer projected')
   const { width, height, depthOrArrayLayers, format, label } = made.mask
   assert.deepEqual([width, height, depthOrArrayLayers, format], [64, 32, 2, 'r32float'])
@@ -65,6 +75,11 @@ test("the suns' projection runs over the front layer into a mask apart, of the o
   assert.equal(bound(B.flags), source.flags, "the layer's flags")
   assert.equal(bound(B.lobes), source.lobes, "the layer's lobes")
   assert.equal(bound(B.mask), made.view, 'the mask apart')
+  // The layer's flags read as its fragments' own trace reads them: its model and lobes, no pixel model nor thin transmission.
+  const [pipeline] = commandArgs(pass.commands, 'setPipeline')[0] as [{ constants?: object }]
+  assert.deepEqual(pipeline.constants, { PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS })
+  assert.equal(PAGED_SHADOW_FRONT_FLAGS & SUBSURFACE_FLAG, 0)
+  assert.match(SUNS, /let flag=textureLoad\(pagedShadowFlags,coord,0\)\.r&PAGED_SHADOW_FLAGS_READ;/)
   assert.equal(releaseFrontSunProjection(res, device), true, 'given back')
   assert.equal(releaseFrontSunProjection(res, device), false, 'nothing more to give back')
 })
