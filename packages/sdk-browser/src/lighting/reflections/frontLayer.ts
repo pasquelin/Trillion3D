@@ -120,8 +120,9 @@ type FrontHeld = {
   normals: GPUTexture
   lobes: GPUTexture
   traced: GPUTexture
-  /** Whether the traced radiance holds the sampled lighting's band, and the band of the suns' shadow, −1 for none (`growFrontBands`). */
-  lit: boolean
+  /** The bands of the traced radiance (`growFrontBands`, the one rule of their places): the sampled lighting's and the suns'
+   *  shadow's, −1 for none. */
+  litBand: number
   shadowBand: number
   /** The front surface's own resolved pixels (`resolvedView`), made at the view's size with its normals: the opaque surface's accumulation reads its own after the front's resolve ran. */
   resolved?: GPUTexture
@@ -197,7 +198,7 @@ function createFrontHeld(
     normals,
     lobes,
     traced,
-    lit: false,
+    litBand: -1,
     shadowBand: -1,
     grids: createReflectionGrids(device, LABEL, one),
     views,
@@ -281,7 +282,7 @@ function growFrontBands(
   const before = (outputs > 0 && !normalsOnly ? 1 : 0) + (outputs > 2 ? 1 : 0)
   const count = before + (shaded ? 1 : 0)
   if (!count) return
-  held.lit = outputs > 2
+  held.litBand = outputs > 2 ? 1 : -1
   held.shadowBand = shaded ? before : -1
   const tracedSize = { width: size.width, height: size.height * count },
     t = growFront(device, tracedSize, held.traced, () =>
@@ -350,10 +351,9 @@ function releaseFrontLit(
   bytes: { targetBytes: number },
 ) {
   const { traced } = held
-  if (!held.lit || traced.height <= size.height) return false
+  if (held.litBand < 0 || traced.height <= size.height) return false
   // The band of the suns' shadow goes with it: the next pass that writes a band makes them again.
-  held.lit = false
-  held.shadowBand = -1
+  held.litBand = held.shadowBand = -1
   retire(device, traced)
   held.traced = createFrontTraced(device, [1, 1])
   held.views.traced = held.traced.createView()
@@ -481,10 +481,12 @@ export function createFrontLayer(
       /** The stamp of the last image that wrote the suns' shadow into its band of the traced radiance
        *  (`modules/shadows/pagedShadow/projection/frontShadowPack.ts`): zero before any. */
       shaded: 0,
-      /** The first row of the traced radiance's sampled-lighting band (`growFrontBands`): the view's height. */
-      litRow: height,
+      /** The first row of the traced radiance's sampled-lighting band (`growFrontBands`), −1 where it holds none. */
+      get litRow() {
+        return held.litBand < 0 ? -1 : held.litBand * height
+      },
       /** The first row of the band of the suns' shadow in the traced radiance (`growFrontBands`), −1
-       *  where it holds none. */
+       *  where it holds none: the last band, `traced.height - height` (`frontShadowPack.ts` reads it so). */
       get shadowRow() {
         return held.shadowBand < 0 ? -1 : held.shadowBand * height
       },

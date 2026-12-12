@@ -42,20 +42,25 @@ test("a blended fragment reads its sun's share in the front layer's band before 
   assert.doesNotMatch(traced(), /pagedShadowFrontShare/)
 })
 
-test("the traced radiance holds the band of the suns' shadow last, a view tall", () => {
+test("the traced radiance holds the band of the suns' shadow last, a view tall: one rule of the bands' places", () => {
   const { layer, bytes, front } = frontLayerRig()
   const height = (view: GPUTextureView) =>
     (view as unknown as { texture: GPUTexture }).texture.height
+  /** The traced radiance's height and the bands' rows after a pass of `outputs`, `normalsOnly` and `shaded`; the shadow's band
+   *  the last, as the pack finds it (`traced.height - height`, the layer 4 tall). */
+  const bands = (outputs: 0 | 1 | 3, normalsOnly: boolean, shaded: boolean) => {
+    layer.begin(1, front, outputs, bytes, false, normalsOnly, shaded)
+    const traced = height(layer.views.traced)
+    if (shaded) assert.equal(layer.shadowRow, traced - 4, 'the shadow band last')
+    return [traced, layer.shadowRow, layer.litRow]
+  }
   // The shadow alone reads the layer: its normals, and the band the only one.
-  layer.begin(1, front, 1, bytes, false, true, true)
-  assert.deepEqual([height(layer.views.traced), layer.shadowRow], [4, 0])
+  assert.deepEqual(bands(1, true, true), [4, 0, -1])
   // The reflections' band, then the shadow's.
-  layer.begin(2, front, 1, bytes, false, false, true)
-  assert.deepEqual([height(layer.views.traced), layer.shadowRow], [8, 4])
+  assert.deepEqual(bands(1, false, true), [8, 4, -1])
   // The sampled lighting's band between them.
-  layer.begin(3, front, 3, bytes, false, false, true)
-  assert.deepEqual([height(layer.views.traced), layer.shadowRow, layer.litRow], [12, 8, 4])
+  assert.deepEqual(bands(3, false, true), [12, 8, 4])
   // No shadow: no band, the lit layer's two as before.
-  layer.begin(4, front, 3, bytes)
-  assert.deepEqual([height(layer.views.traced), layer.shadowRow], [8, -1])
+  assert.deepEqual(bands(3, false, false), [8, -1, 4])
+  assert.deepEqual(bands(1, false, false), [4, -1, -1])
 })
