@@ -15,6 +15,7 @@ import {
   cancellingTimer,
   makerDevice,
   nothingOpen,
+  selecting,
   stubEncoder,
   submitting,
 } from './encoder.fixture.ts'
@@ -30,13 +31,12 @@ const throwing = {
   },
 } as unknown as GPUDevice
 
-/** A frame encoder on a runtime submitting to `device`, its selection recording how it settled. */
+/** A frame encoder on a runtime submitting to `device`, its selection recording how it settled
+ *  (`selecting`). */
 function framed(device: GPUDevice) {
-  const rt = submitting(device)
+  const { rt, settled } = selecting(device)
   const frame = stubEncoder()
-  const settled: boolean[] = []
   rt.timing.frameEncoder = frame
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   return { rt, frame, settled }
 }
 
@@ -185,14 +185,12 @@ test('a throw at encode leaves the frame’s own encoder open for its owner, not
 
 test('abandoning the frame encoder settles the selection and cancels the timer whatever a release threw, the first error winning', () => {
   const device = makerDevice('takes')
-  const rt = submitting(device)
-  const settled: boolean[] = []
+  const { rt, settled } = selecting(device)
   const timer = cancellingTimer(rt, { createEncoder: () => device.createCommandEncoder() })
   const frame = openFrameEncoder(rt, device)
   onSettled(frame, () => {
     throw new Error('first release')
   })
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   assert.throws(() => abandonFrameEncoder(rt), /first release/)
   assert.deepEqual(settled, [false])
   assert.equal(timer.cancelled, 1)
