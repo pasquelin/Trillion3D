@@ -71,8 +71,13 @@ test("the front layer's shadow is held as the opaque projection is, while its ta
   const like = { width: 12, height: 12, depthOrArrayLayers: 2 } as GPUTexture
   const mask = { ...like } as GPUTexture
   const [traced, flags] = [{}, {}] as GPUTextureView[]
-  const held = { mask, traced, flags, row: 12 }
+  const held = { mask, traced, flags, row: 12, shaded: true }
   const now = { ...held }
+  assert.equal(
+    frontShadowStands(true, held, { ...now, shaded: false }, like),
+    false,
+    'the other stage variant drew the layer',
+  )
   assert.equal(
     frontShadowStands(true, held, now, like),
     true,

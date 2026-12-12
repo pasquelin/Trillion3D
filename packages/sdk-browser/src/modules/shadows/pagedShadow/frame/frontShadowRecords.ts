@@ -23,6 +23,8 @@ export interface FrontShadowHeld {
   traced: GPUTextureView | undefined
   flags: GPUTextureView | undefined
   row: number
+  /** Whether the front pass that drew the layer drew with the shaded stage variant (`FrontLayer.drawnShaded`). */
+  shaded: boolean
 }
 
 /** What this image would project and pack from, written in place by each image. */
@@ -31,6 +33,7 @@ export const frontNow: FrontShadowHeld = frameRecord({
   traced: undefined,
   flags: undefined,
   row: -1,
+  shaded: false,
 })
 
 /** What the pack of the layer's shares reads and writes (`FrontShadowPackInputs`), written in place by each image that packs it. */
