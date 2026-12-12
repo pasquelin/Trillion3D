@@ -10,7 +10,7 @@ import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { stageBindingCounts } from '../../../../tests/kit/fakeDevice/limitRules.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../gpu/core/wgslNames.fixture.ts'
+import { valid } from '../gpu/core/wgslNames.fixture.ts'
 import { CLOUD_FOG_MODEL_BIT, MODEL_SHIFT } from '../materials/surface/surfaceModelWord.ts'
 import { cloudFogStandIn, CLOUD_FOG_BLOCK } from '../modules/sky/read/engine.ts'
 import type { CloudShown } from '../modules/sky/kit.fixture.ts'
@@ -96,9 +96,7 @@ test('the fragment stage lays the layer over the fog of the surfaces that wear t
 })
 
 test('the program that reads the clouds names what it uses, declares nothing twice and is balanced', () => {
-  assert.deepEqual(unresolvedNames(read), [])
-  assert.deepEqual(reservedNames(read), [])
-  assert.equal(unbalanced(read), '')
+  valid(read)
   assert.equal(read.match(/fn cloudFogOver\(/g)!.length, 1)
 })
 

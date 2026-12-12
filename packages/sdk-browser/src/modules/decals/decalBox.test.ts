@@ -7,8 +7,9 @@ import { decalScreenExtent, decalToWorld } from './decalBox.ts'
 import { decalsWaiting, encodeDecals } from './decalFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { transformAffinePoint } from '../../../../math/src/vector/vector.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** The point `p` of the unit cube under the column-major `m`. */
 const apply = (m: ArrayLike<number>, p: number[]) =>

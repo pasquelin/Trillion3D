@@ -157,11 +157,12 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
  *  ended — the code arrived or refused —; none where none is on its way (`familiesArriving`, the
  *  families' one wait). What a capture waits for before its first image: it knows its view at its
  *  call, and draws its images with the rows its view wants, or without them where the code was
- *  refused within its pause, or once the refusal is told; the wait ends with the session's signal. */
+ *  refused within its pause, or once the refusal is told; the wait ends with the session closed or
+ *  let go (`rt.signal`, which `disposeSession` aborts). */
 export const passSlotsArrived = (rt: WebgpuPagesRuntime) =>
   familiesArriving(
     PASS_SLOTS.filter((slot) => wantedAbsent(slot, rt)).map(({ family }) => family),
-    { signal: rt.context.signal },
+    { signal: rt.signal },
   )
 
 /** The lit program's resources the rows fill (`PassSlot.fills`): each none, then filled by the

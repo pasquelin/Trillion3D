@@ -9,8 +9,6 @@
 // nothing from its first image.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { DISPLACEMENT_MODULE } from '../../../../sdk-core/src/modules/displacement/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -26,7 +24,6 @@ import {
   slotWorld,
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 type Session = ReturnType<typeof displacedSession>
 
@@ -52,11 +49,6 @@ async function drawnFlat(world: ReturnType<typeof displacementWorld>, opened: Se
   assert.equal(tessellates(opened), false, 'drawn flat')
   assert.deepEqual([opened.held(), opened.live()], [undefined, 0])
 }
-
-test('the displacement module is on by default, with no part, and the tessellation family is its own', () => {
-  assert.deepEqual(declared(DISPLACEMENT_MODULE), ['displacement', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.tessellation, 'displacement')
-})
 
 test('its word turns its world’s gate and tells the world; a session opened while off is told too', (t) =>
   wordTurnsGate(t, 'displacement'))

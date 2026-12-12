@@ -14,20 +14,21 @@ import {
   heldDirectLightResources,
 } from '../../frame/prepare/contractLight.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { aMillisecond, turns } from '../../../../../tests/kit/turns.ts'
 import {
   draw,
   drawnNeverLoading,
   drawnUntil,
   litSession,
+  refusedFamily,
   servedFamily,
+  servedRun,
 } from '../../frame/slots/passSlot.fixture.ts'
 import {
-  drawsOnRefused,
-  preparationWaiting,
-  readWaitsForCode,
-  refusedRound,
+  preparedOnArrival,
+  refusedDrawingOn,
+  wantedLater,
 } from '../../frame/slots/slotArrival.fixture.ts'
-import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { findRecord } from './release.ts'
@@ -71,32 +72,33 @@ test('a session that wants the sampled lighting ends its preparation once its co
   const served = servedFamily('sampledLights', loadSampledLightsCode)
   const session = sampledSession()
   session.gate.drawn = true
-  try {
-    const { preparing } = await preparationWaiting(session, CODE)
-    served.open()
-    await preparing
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
     await draw(session.backend, 3)
     assert.ok(session.sampled() > 0, 'the sampled lighting is drawn')
     assert.equal(heldDirectLightResources().sampled, true, 'the local lights left to it')
     assertNoCutWithoutLight()
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a view that comes to want it draws on without it, its lights walked, and lights with it once the code lit a pass', async () => {
   const served = servedFamily('sampledLights', loadSampledLightsCode)
   const session = sampledSession()
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    assert.equal(served.tries(), 0, 'the gate shut: nothing fetched')
-    session.gate.drawn = true
-    await readWaitsForCode(session, served, CODE, () => {
-      assert.equal(heldDirectLightResources().sampled, false, 'its code absent: the lights walked')
-      assert.equal(session.sampled(), 0, 'drawn without it while it is on its way')
-    })
+  await servedRun(served, session, async () => {
+    await wantedLater(
+      session,
+      served,
+      CODE,
+      () => void (session.gate.drawn = true),
+      () => {
+        assert.equal(
+          heldDirectLightResources().sampled,
+          false,
+          'its code absent: the lights walked',
+        )
+        assert.equal(session.sampled(), 0, 'drawn without it while it is on its way')
+      },
+    )
     for (let image = 0; image < 3; image++) {
       session.backend.render(cameraAt(0.2 + image * 0.02, 5))
       await session.backend.flush()
@@ -104,10 +106,7 @@ test('a view that comes to want it draws on without it, its lights walked, and l
     }
     assert.ok(session.sampled() > 0, 'the image read is drawn with it')
     assert.equal(heldDirectLightResources().sampled, true, 'the local lights left to it')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 // Fails where the lit pass took the sampled cuts from the last image: the first image a lighting
@@ -119,7 +118,7 @@ test('an image the sampled lighting could not light walks its local lights, neve
   const session = sampledSession()
   session.gate.drawn = true
   const { rt, backend } = session
-  try {
+  await servedRun(served, session, async () => {
     await backend.prepare()
     await draw(backend, 3)
     const drawn = litDraws(rt.gpu.deferred!)
@@ -140,10 +139,7 @@ test('an image the sampled lighting could not light walks its local lights, neve
       'no image binds the cut without the light',
     )
     assert.ok(drawn.at(-1)!.cut, 'lit with it again once it lights an image')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 // Fails where the image after the first one the sampled lighting lit bound the cut its program
@@ -163,56 +159,59 @@ test('the image after the first one the sampled lighting lit walks its lights wh
     if (/^(DIRECT|BOUNCE)\w*_SAMPLED_/.test(pipelineLabel(descriptor))) await apart
     return gpu.device.createRenderPipeline(descriptor)
   }
-  try {
-    await backend.prepare()
-    const drawn = litDraws(rt.gpu.deferred!)
-    // Images drawn from a camera that moves, never flushed (a page's read waits for the program
-    // held apart), until two follow the first the sampled lighting lit, or forty of them.
-    const firstLit = () => drawn.findIndex(({ light }) => light)
-    for (let at = 0; at < 40 && (firstLit() < 0 || drawn.length - firstLit() < 3); at++) {
-      backend.render(cameraAt(at * 0.02, 5))
-      await new Promise((land) => setTimeout(land, 1))
+  await servedRun(served, session, async () => {
+    try {
+      await backend.prepare()
+      const drawn = litDraws(rt.gpu.deferred!)
+      // Images drawn from a camera that moves, never flushed (a page's read waits for the program
+      // held apart), until two follow the first the sampled lighting lit, or forty of them.
+      const firstLit = () => drawn.findIndex(({ light }) => light)
+      for (let at = 0; at < 40 && (firstLit() < 0 || drawn.length - firstLit() < 3); at++) {
+        backend.render(cameraAt(at * 0.02, 5))
+        await aMillisecond()
+      }
+      assert.ok(firstLit() >= 0, 'the sampled lighting lit an image')
+      assert.ok(drawn.length - firstLit() >= 3, 'images drawn after it')
+      assert.equal(rt.run.imagesHeldEmpty, 0, 'no frame held empty on its compile')
+      assert.deepEqual(
+        drawn.filter(({ lit, cut }) => !lit || cut),
+        [],
+        'every image lit, its lights walked, while the program with the cut compiles',
+      )
+      // A page's read waits for it, and ends on the image lit with it.
+      let ended = false
+      const read = backend.flush().then(() => void (ended = true))
+      await turns(100)
+      assert.equal(ended, false, 'the read waits for the program with the cut')
+      release()
+      await read
+      assert.deepEqual(
+        drawn.at(-1),
+        { lit: true, cut: true, light: true },
+        'lit with it once landed',
+      )
+      assert.equal(rt.run.imagesHeldEmpty, 0, 'none held empty after it either')
+    } finally {
+      release()
     }
-    assert.ok(firstLit() >= 0, 'the sampled lighting lit an image')
-    assert.ok(drawn.length - firstLit() >= 3, 'images drawn after it')
-    assert.equal(rt.run.imagesHeldEmpty, 0, 'no frame held empty on its compile')
-    assert.deepEqual(
-      drawn.filter(({ lit, cut }) => !lit || cut),
-      [],
-      'every image lit, its lights walked, while the program with the cut compiles',
-    )
-    // A page's read waits for it, and ends on the image lit with it.
-    let ended = false
-    const read = backend.flush().then(() => void (ended = true))
-    for (let turn = 0; turn < 100 && !ended; turn++) await new Promise((next) => setImmediate(next))
-    assert.equal(ended, false, 'the read waits for the program with the cut')
-    release()
-    await read
-    assert.deepEqual(drawn.at(-1), { lit: true, cut: true, light: true }, 'lit with it once landed')
-    assert.equal(rt.run.imagesHeldEmpty, 0, 'none held empty after it either')
-  } finally {
-    release()
-    session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a code refused keeps the view drawing with its lights walked, the refusal told once per round', async () => {
-  const served = servedFamily('sampledLights', () => new Promise(() => {}), 1)
-  served.open()
+  const served = refusedFamily('sampledLights')
   const session = sampledSession()
-  const before = stillClock(1000)
-  try {
-    const drawn = await refusedRound(session, served, () => void (session.gate.drawn = true))
-    await drawsOnRefused(session, served, CODE, drawn, () => {
-      assert.equal(session.sampled(), 0)
-      assert.equal(heldDirectLightResources().sampled, false, 'the lights walked')
-    })
-  } finally {
-    before()
-    session.close()
-    served.restore()
-  }
+  await servedRun(served, session, () =>
+    refusedDrawingOn(
+      session,
+      served,
+      CODE,
+      () => void (session.gate.drawn = true),
+      () => {
+        assert.equal(session.sampled(), 0)
+        assert.equal(heldDirectLightResources().sampled, false, 'the lights walked')
+      },
+    ),
+  )
 })
 
 test('a view that never wants it runs its frames and never loads its code', async () => {
@@ -231,7 +230,7 @@ test('a stop gives back every history it holds, and the first image after a star
   const stateOf = () => findRecord(rt.gpu, rt.gpu.device!)?.surface?.state
   /** The sampled lighting's textures the device made, in order. */
   const made = () => gpu.textures.filter((texture) => texture.label?.includes('Trillion3D sampled'))
-  try {
+  await servedRun(served, session, async () => {
     await backend.prepare()
     await draw(backend, 3)
     const lit = stateOf()
@@ -275,8 +274,5 @@ test('a stop gives back every history it holds, and the first image after a star
     assert.ok(made().length > held.length, 'its histories made again')
     await draw(backend, 2)
     assert.equal(heldDirectLightResources().sampled, true, 'lit with it again once it lit a pass')
-  } finally {
-    session.close()
-    served.restore()
-  }
+  })
 })

@@ -34,11 +34,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { KINDS, type Kind, type ScreenReading } from './screenBytesPage.ts'
 
 /** Allocations that are no frame target: the bench canvas stands for the window's, the held
@@ -62,11 +58,10 @@ const BUDGET = {
 } satisfies Record<Kind, number>
 
 test('what a world holds per screen pixel is the formula', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'screenBytesPage.ts'),
     'screenBytes',
   )) as PageProofResult & { perPixel: ScreenReading }
-  assertSoundProof(result)
   for (const kind of KINDS) {
     const expected = BUDGET[kind],
       { labels, total } = screenBytes(result.perPixel[kind])

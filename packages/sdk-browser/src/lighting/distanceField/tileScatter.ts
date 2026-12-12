@@ -1,4 +1,3 @@
-import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import { preparedPipeline, type PreparedPipeline } from '../deferred/fullscreen.ts'
 import type { BoundingSphere } from './ao/sphere.ts'
 
@@ -47,7 +46,11 @@ export const tileScatterPipeline = (device: GPUDevice, spec: TileScatterSpec) =>
 /** The scatter's target held by its call site, and the descriptors of its two passes, the count and the write: the target's `view`
  *  is set before each (`encodeTileScatter`'s `descriptor`). */
 export function tileScatterTargets(label: string) {
-  const target = heldColour({ loadOp: 'clear', storeOp: 'discard' })
+  const target: GPURenderPassColorAttachment = {
+    view: undefined as never,
+    loadOp: 'clear',
+    storeOp: 'discard',
+  }
   const pass = (which: string): GPURenderPassDescriptor => ({
     label: `${label} ${which} tiles`,
     colorAttachments: [target],

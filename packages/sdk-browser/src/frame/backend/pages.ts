@@ -48,7 +48,7 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   // A frame asked while a capture draws aside draws nothing, its views drawn aside before the
   // main one included: owed, drawn by the first frame after the capture (`captureDrawing`). A
   // closed or lost session's is refused as ever, by its image (`render.ts`).
-  if (rt.capture.capturing && !rt.run.lost && !rt.context.signal?.aborted)
+  if (rt.capture.capturing && !rt.run.lost && !rt.signal.aborted)
     return void captureDrawing(rt.capture)
   // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
   stampMainImage(rt)

@@ -1,8 +1,8 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { madeBytesOf, texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { CLOSURE_FLAGS_FORMAT, CLOSURE_LOBES_FORMAT } from './closureFlags.ts'
 import {
   REFLECTION_GRID_FORMAT,
-  createKernelTexture,
   gridBytes,
   heldGrids,
   resolvedBytes,
@@ -66,23 +66,18 @@ export const closureSideBytes = (width: number, height: number) =>
 /** The textures and buffers of the side of the closure `closure` at `width × height`: its flags,
  *  lobes and resolved pixels, the marks of its tracing tiles and the list of the marked ones. */
 function closureSideResources(device: GPUDevice, width: number, height: number, closure: number) {
-  const storage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
-  const make = (name: string, format: GPUTextureFormat, usage: GPUTextureUsageFlags) =>
-    device.createTexture({
-      label: `Trillion3D reflection closure ${closure} ${name}`,
-      size: [width, height],
+  const make = (name: string, format: GPUTextureFormat, also?: GPUTextureUsageFlags) =>
+    storageTexture(
+      device,
+      `Trillion3D reflection closure ${closure} ${name}`,
+      [width, height],
       format,
-      usage,
-    })
+      { also },
+    )
   // The flags are emptied by a render pass before their kernel writes them; the lobes are written only over the closure's overflow tiles (the kernel of `closureFlags.ts` writes the tiles it lists), the readers going through the flags, which say whether a lobe is there.
-  const flags = make('flags', CLOSURE_FLAGS_FORMAT, storage | GPUTextureUsage.RENDER_ATTACHMENT)
-  const lobes = make('lobes', CLOSURE_LOBES_FORMAT, storage)
-  const resolved = createKernelTexture(
-    device,
-    `Trillion3D reflection closure ${closure} resolved`,
-    [width, height],
-    REFLECTION_GRID_FORMAT,
-  )
+  const flags = make('flags', CLOSURE_FLAGS_FORMAT, GPUTextureUsage.RENDER_ATTACHMENT)
+  const lobes = make('lobes', CLOSURE_LOBES_FORMAT)
+  const resolved = make('resolved', REFLECTION_GRID_FORMAT)
   const marks = device.createBuffer({
     label: `Trillion3D reflection closure ${closure} marks`,
     size: 4 * tilesOf(width, height),

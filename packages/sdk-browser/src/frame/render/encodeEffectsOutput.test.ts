@@ -21,9 +21,8 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { finishAnimated, finishedGroup, finishMoving } from '../../post/finish/frame.ts'
 import { FINISH } from '../../post/finish/finishLayout.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
@@ -31,6 +30,7 @@ import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.
 import type { PostFrame } from '../../post/finish/finish.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { atImage } from '../loop/imageCount.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a view left as it is and an empty chain make nothing and hand the input on', () => {
   const { device, textures } = fakeDevice()
@@ -120,12 +120,7 @@ test("the local exposure's programs compiling after the session's first image ho
   askLocalPrograms(device)
   assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
   assert.equal(framed(rt, device)?.local, false, 'compiling: finished without it, as with it off')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for them")
-  await read
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded))
+  await swappedAfterFirstImage(device, told, (read) => read)
   const landings = told.length
   assert.equal(framed(rt, device)?.local, true, 'drawn with it')
   assert.equal(told.length, landings, 'compiled programs are only read')
@@ -184,7 +179,7 @@ test('an outline draws over the display only with objects, in the beauty view, o
   const outline = effect.outline()
   const rt = drawing(chain.add(outline))
   const node = new Object3D()
-  const world = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+  const world = { elements: Array.from(IDENTITY_MATRIX4) }
   const view = device.createTexture({ size: [8, 4], format: 'r32uint', usage: 0x14 }).createView()
   Object.assign(rt.gpu, { displayView: view })
   Object.assign(rt, { setup: joined(rt.setup, { pixelRatio: () => 1 }) })

@@ -1,6 +1,7 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -116,13 +117,8 @@ export function encodeHairGbuffer(
 
 /** The pass that writes the depth of the surfaces the strands cover wholly: its descriptor, its depth
  *  view set in place for each image. */
-export const gbufferDepthPass = (): GPURenderPassDescriptor & {
-  depthStencilAttachment: GPURenderPassDepthStencilAttachment
-} => ({
-  label: `${HAIR_STRANDS_PASS_PREFIX}depth under full coverage`,
-  colorAttachments: [],
-  depthStencilAttachment: { view: undefined as never, depthLoadOp: 'load', depthStoreOp: 'store' },
-})
+export const gbufferDepthPass = () =>
+  depthOnlyPass(`${HAIR_STRANDS_PASS_PREFIX}depth under full coverage`)
 
 /** Draws the tiles with strands in `pass`, a render pass of `gbufferDepthPass`, over an image of `size`:
  *  the depth of the surfaces under full coverage becomes the strands' (`HAIR_DEPTH_WGSL`). */

@@ -12,12 +12,8 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import { landUntil, swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { probeCacheKernels } from './kernels.ts'
@@ -52,7 +48,7 @@ function cacheView(device: GPUDevice, gate = NO_GATE) {
 test("the module's stop forgets the probe cache's group and stage of the view; the next image makes them again", async () => {
   const { device, land, bindGroups } = gatedDevice()
   const kernels = probeCacheKernels(device, WORD_LIGHT_FORMAT)
-  for (let tries = 0; tries < 5 && !kernels.stages.ready; tries++) await land()
+  await landUntil(land, () => kernels.stages.ready)
   assert.equal(kernels.stages.ready, true, 'the kernels landed')
   const { trace, stage: drawn } = cacheView(device)
   const stage = drawn()
@@ -73,10 +69,6 @@ test("the probe cache's kernels, compiling after the first image, hold no frame:
   const { told } = gate
   const { stage } = cacheView(device, gate)
   assert.equal(stage(), undefined, 'compiling: the image drawn without the cache')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'their landing draws the view again, once')
+  await swappedAfterFirstImage(device, told, () => landUntil(land, () => told.length > 0), 1)
   assert.ok(stage(), 'landed: the image reads the cache')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })

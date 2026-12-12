@@ -4,7 +4,7 @@
 use super::actors::{merged_bytes, merged_side, merged_sides, simplified_bytes};
 use super::measures::gathered;
 use super::*;
-use crate::hlod::chain::tests::{built, merged_covers, world};
+use crate::hlod::chain::tests::{built, merged_covers, top_layer, world};
 use crate::hlod::flatten::merge::{self, MAX_HLOD_ATLAS_BYTES};
 use crate::hlod::flatten::{captured_side, Sides};
 
@@ -13,15 +13,7 @@ fn top(layer: Value) -> crate::HlodLayer {
     let mut layer = layer;
     layer["name"] = json!("top");
     layer["spatiallyLoaded"] = json!(false);
-    let chain = json!({
-        "layers": [{"name": "hlod0", "builder": "instanced", "parent": "top"}, layer],
-        "default": "hlod0"
-    });
-    let hlod = crate::Hlod::read(Some(&chain)).expect("the chain reads");
-    hlod.layers
-        .into_iter()
-        .find(|l| l.name == "top")
-        .expect("the layer")
+    top_layer(layer).expect("the chain reads")
 }
 
 /// A merged layer merging its materials into an atlas of the base colour alone, sized as `sizing`

@@ -22,7 +22,8 @@ const list = (values: number[], width: number, name = '') => {
 /** `values` less `rest`, element by element, as a float list holds the difference. */
 const less = (values: ArrayLike<number>, rest: ArrayLike<number>) =>
   asFloats(Array.from(values, (value, i) => value - rest[i]))
-/** The lowest and highest of each of three components over `values`. */
+/** The lowest and highest of each of three components over `values`, reduced here and not by the
+ *  writer's own `componentBounds`: the test checks it. */
 function bounds(values: number[]) {
   const min = values.slice(0, 3),
     max = values.slice(0, 3)

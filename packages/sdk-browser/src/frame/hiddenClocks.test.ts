@@ -9,7 +9,7 @@
 // Played on the engine's own frame on the kit's device, as the rest grid plays it (`restGrid.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAIN_KEY, openGrid, type Grid } from './restGrid.fixture.ts'
+import { MAIN_KEY, onGrid, type Grid } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { REST_TICKS, observe, type GridRow, type Seen } from './restGridRows.fixture.ts'
 import { judgeMoving, judgeNoOp, judgeStood } from './restGridJudges.fixture.ts'
@@ -79,15 +79,12 @@ async function played(
   play: (grid: Grid, reader: Object3D) => Promise<void>,
 ) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)])
-  const grid = await openGrid(scene, { lights, settings })
-  try {
+  await onGrid(scene, { lights, settings }, async (grid) => {
     // Opened, nothing drawn yet, the clock standing: every view rests, as the grid's opening row
     // judges it.
     green(await openingJudged(grid, 'opened, clock standing', distant))
     await play(grid, memberOf(scene, `clocked-${output}`))
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 const OUTPUTS = ['worldPositionOffset', 'opacityMask'] as const

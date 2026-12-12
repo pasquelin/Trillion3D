@@ -7,8 +7,13 @@
 // the compile ledger of the session's own handle of the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, drawnNeverLoading, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
-import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
+import {
+  draw,
+  drawnNeverLoading,
+  servedFamily,
+  servedRun,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { preparedOnArrival, wantedLater } from '../../frame/slots/slotArrival.fixture.ts'
 import { FLOOR_MIRROR, planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 
@@ -18,37 +23,29 @@ const CODE = 'planarReflections code'
 test('a session whose scene holds a planar reflection ends its preparation once the code arrived, and draws its mirror', async () => {
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
   const session = planarSession()
-  try {
-    const { preparing } = await preparationWaiting(session, CODE)
-    served.open()
-    await preparing
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
     await draw(session.backend, 3)
     assert.equal(session.views(), 1, 'its mirrored view held')
     assert.ok(session.alive() > 0, 'its image and blocks held')
     assert.ok(session.prefiltered() > 0, 'its image prefiltered')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a scene that comes to hold a planar reflection draws on without the code, and a read waits for it', async () => {
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
   const session = planarSession(false)
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    assert.equal(served.tries(), 0, 'no planar reflection: nothing fetched')
-    session.store.add(FLOOR_MIRROR)
-    await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(session.views(), 0, 'no mirrored view while its code is on its way'),
+  await servedRun(served, session, async () => {
+    await wantedLater(
+      session,
+      served,
+      CODE,
+      () => session.store.add(FLOOR_MIRROR),
+      () => assert.equal(session.views(), 0, 'no mirrored view while its code is on its way'),
     )
     await draw(session.backend, 2)
     assert.equal(session.views(), 1, 'its mirrored view made once its code arrived')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a scene with no planar reflection runs its frames and never loads their code', async () => {
@@ -63,7 +60,7 @@ test("the code's release gives back every mirrored view and all it holds; the cl
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
   served.open()
   const session = planarSession()
-  try {
+  await servedRun(served, session, async () => {
     await session.backend.prepare()
     await draw(session.backend, 2)
     assert.equal(session.views(), 1, 'its mirrored view held')
@@ -74,9 +71,6 @@ test("the code's release gives back every mirrored view and all it holds; the cl
     assert.equal(session.backend.releasePassSlot('planarReflections'), false, 'nothing left')
     await draw(session.backend, 2)
     assert.equal(session.views(), 1, 'the next image makes it again')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
   assert.equal(session.alive(), 0, 'the close gives back what they held')
 })

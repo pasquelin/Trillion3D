@@ -9,30 +9,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { benchEnvironment } from './quality.ts'
+import { drawn, LEVELS } from './quality.fixture.ts'
 import { inPlayFolder, writeReport } from './report.ts'
 
 type Setup = Parameters<typeof writeReport>[1]
 type Result = Parameters<typeof writeReport>[2]
-
-const LEVELS = {
-  viewDistance: 'balanced',
-  edgeSmoothing: 'fine',
-  imageEffects: 'fine',
-  shadows: 'balanced',
-  textures: 'fine',
-  effects: 'balanced',
-  indirectLight: 'fine',
-  foliage: 'fine',
-} as const
-
-/** A quality under `auto` at `groups`, the engine's own resolution. */
-const drawn = (groups: NonNullable<DrawnQuality['groups']>): DrawnQuality => ({
-  preset: 'auto',
-  groups,
-  hardware: null,
-  resolution: { mode: 'native', scale: null, dynamic: false, standard: true },
-  render: { width: 1317, height: 886, scale: 0.5 },
-})
 
 /** The numbers of a pass whose interval's median is `p50`, every other figure fixed. */
 const numbers = (p50: number) => ({
@@ -79,7 +60,10 @@ const SETUP = {
     display: { width: 1566, height: 1054, dpr: 2 },
     ...{ lang: 'en', isolation: true, warmSeconds: 10, passes: 3, reload: false, details: false },
   },
-  engine: { kind: 'site', root: '/engine', commit: 'abc', subject: 'a commit', dirty: [] },
+  engine: {
+    ...{ kind: 'site', root: '/engine', commit: 'abc', subject: 'a commit' },
+    ...{ dirty: [], compilers: [] },
+  },
   site: { dir: '/site', commit: 'def' },
   machine: { power: 'AC Power', driver: null, busy: null },
   turnHeights: 1,
@@ -89,7 +73,7 @@ const SETUP = {
 
 /** The report of `reads` written under a folder of the test's own, removed after it: its
  *  Markdown, and its JSON read back. */
-function reportOf(t: TestContext, reads: ReturnType<typeof read>[]) {
+function reportOf(t: TestContext, reads: ReturnType<typeof read>[], setup = SETUP) {
   const dir = mkdtempSync(join(tmpdir(), 'trillion3d-site-play-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const result = {
@@ -99,7 +83,7 @@ function reportOf(t: TestContext, reads: ReturnType<typeof read>[]) {
     stopped: null,
     console: [],
   }
-  const text = writeReport(join(dir, 'play'), SETUP, result as unknown as Result)
+  const text = writeReport(join(dir, 'play'), setup, result as unknown as Result)
   return { text, json: JSON.parse(readFileSync(join(dir, 'play.json'), 'utf8')) }
 }
 
@@ -164,3 +148,41 @@ test('a play’s folder is made for it, and removed again where the play throws'
   assert.equal(await inPlayFolder(files, async () => 'read'), 'read')
   assert.ok(existsSync(files), 'kept with what the play wrote')
 })
+
+// Mutant: the compiler served, or the reason none is, left unsaid, red on the engine's line.
+test('the compiler served is said on the engine’s line: where it was taken, and its hash', (t) => {
+  const compiler = { name: 'trillion3d-compiler.wasm', from: "the built site's runtime" }
+  const engine = { ...SETUP.engine, compilers: [{ ...compiler, hash: 'd94e46e0' }] }
+  const reads = [read(1, 25, drawn(LEVELS))]
+  const { text } = reportOf(t, reads, { ...SETUP, engine })
+  assert.match(
+    text,
+    /^- engine: .*; trillion3d-compiler\.wasm d94e46e0 from the built site's runtime$/m,
+  )
+  assert.doesNotMatch(reportOf(t, reads).text, /trillion3d-compiler/)
+  // A reason as `compilerOf` writes it — two candidates, each with its hash in parentheses, `; `
+  // between them, then the command in parentheses —: held in parentheses of its own, the line's
+  // `; ` outside every parenthesis separating the compilers alone.
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((digit) => digit.repeat(64))
+  const why =
+    'no trillion3d-compiler.wasm built from the engine at /engine: ' +
+    `the engine played's (${a}): the sources hash to ${b}; ` +
+    `the built site's runtime's (${c}): the sources hash to ${d}; ` +
+    'build it in the engine played (pnpm run build:compiler-wasm)'
+  const none = { ...SETUP.engine, compilers: [{ name: compiler.name, withheld: why }] }
+  const line = reportOf(t, reads, { ...SETUP, engine: none }).text.match(/^- engine: .*$/m)![0]
+  assert.equal(outsideParentheses(line, '; '), 1, 'one `; ` outside every parenthesis')
+  assert.ok(line.endsWith(`, from /engine; trillion3d-compiler.wasm not served (${why})`), line)
+})
+
+/** How many times `text` holds `separator` outside every parenthesis, followed by depth. */
+function outsideParentheses(text: string, separator: string) {
+  let depth = 0,
+    count = 0
+  for (let at = 0; at < text.length; at++) {
+    if (text[at] === '(') depth++
+    else if (text[at] === ')') depth--
+    else if (depth === 0 && text.startsWith(separator, at)) count++
+  }
+  return count
+}

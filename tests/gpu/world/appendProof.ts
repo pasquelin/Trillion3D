@@ -12,7 +12,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { settleBy } from './proofWorld.ts'
+import { proofWorld, settleBy, type WorldSettings } from './proofWorld.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { flat } from '../frame/referenceWorld.ts'
 
@@ -96,24 +96,15 @@ export async function frame(world: World, look = LOOK_DOWN) {
  *  mean, so two worlds that reach the same mean from two sides keep exposures a hair apart and every
  *  pixel one or two steps apart. */
 export function open(lit = true) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:240px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    // A fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
-    fixedTimeStep: 1000 / 60,
-  })
+  // A fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
+  const { world, close } = proofWorld({ fixedTimeStep: 1000 / 60 })
   world.exposure = 1
   if (lit)
     world.scene.add(
       light.ambient({ intensity: 0.6 }),
       light.directional({ intensity: 2, position: [4, 9, 6] }),
     )
-  return { world, close: () => (world.dispose(), canvas.remove()) }
+  return { world, close }
 }
 
 /** The image `world` holds once a change made to it has appeared, seen from `look` — drawn until it
@@ -155,17 +146,8 @@ export const HELD_LIGHT = {
  *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
  *  resolves, which the caller awaits in the `try` whose `finally` disposes of the world and removes
  *  the canvas. `settings` are the world's besides. */
-export function flatWorld(background: string, settings: Parameters<typeof createWorld>[1] = {}) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:240px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    ...settings,
-  })
+export function flatWorld(background: string, settings: WorldSettings = {}) {
+  const { world, canvas } = proofWorld(settings)
   const ready = world.ready.then(() => {
     flat(world)
     world.scene.background = math.color(background)

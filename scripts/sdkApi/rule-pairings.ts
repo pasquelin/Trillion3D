@@ -13,16 +13,13 @@
 // can expose it.
 import { join, relative } from 'node:path'
 import ts from 'typescript'
+import { skipCasts } from '../lib/tsNodes.ts'
 import { REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
 import { MATERIAL_PARAMETERS, OBJECT_DECLARATIONS } from './object-fields.ts'
 import { ruleTables } from './rule-tables.ts'
 
 const LLM = /^packages\/sdk-core\/src\/llm\/[^/]+\.ts$/
 export const rel = (file: string) => relative(REPOSITORY_ROOT, file)
-export const bare = (node: ts.Expression): ts.Expression =>
-  ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
-    ? bare(node.expression)
-    : node
 
 /** A value read at run time: a module's constant (exported for the tool where its module
  *  keeps it), called where it is a function, merged where an object spreads several, or one of
@@ -141,7 +138,7 @@ function constantOf(node: ts.Node): Reading | null {
 /** `expression` as a reading: a constant, a call of one with no argument, an object spreading
  *  readings; none for anything else. */
 function readingOf(expression: ts.Expression): Reading | null {
-  const node = bare(expression)
+  const node = skipCasts(expression)
   if (ts.isIdentifier(node)) return constantOf(node)
   if (ts.isCallExpression(node) && !node.arguments.length) {
     const of = readingOf(node.expression)
@@ -209,7 +206,7 @@ export function holderOf(node: ts.Node): Reading | null {
 
 /** The rule entry and its description of one rule's schema (`key: ruleSchema(rules.x, '…')`). */
 function pairOne(call: ts.CallExpression, into: Map<string, Mirror[]>) {
-  const rule = bare(call.arguments[0]!)
+  const rule = skipCasts(call.arguments[0]!)
   const entry = namedEntry(rule)
   const property = call.parent
   if (!entry || !ts.isPropertyAccessExpression(rule) || !ts.isPropertyAssignment(property)) return
@@ -255,8 +252,8 @@ function pairings(): Map<string, Mirror[]> {
         if (names[0] === 'rule' && names[1] === 'description' && node.arguments.length >= 2)
           pairOne(node, into)
         const parts = node.arguments[names.indexOf('parts')]
-        if (parts && ts.isObjectLiteralExpression(bare(parts)))
-          for (const part of (bare(parts) as ts.ObjectLiteralExpression).properties)
+        if (parts && ts.isObjectLiteralExpression(skipCasts(parts)))
+          for (const part of (skipCasts(parts) as ts.ObjectLiteralExpression).properties)
             if (ts.isPropertyAssignment(part) && ts.isArrayLiteralExpression(part.initializer))
               pair(part.initializer.elements[0]!, part.initializer.elements[1]!, into)
       }
@@ -269,7 +266,7 @@ function pairings(): Map<string, Mirror[]> {
 
 /** The rule entry a property's initializer names (`TABLE.field`), if it names one. */
 export function namedEntry(initializer: ts.Expression): string | null {
-  const symbol = checker.getSymbolAtLocation(bare(initializer))
+  const symbol = checker.getSymbolAtLocation(skipCasts(initializer))
   const declaration = symbol?.declarations?.[0]
   const key =
     declaration && `${rel(declaration.getSourceFile().fileName)}:${declaration.getStart()}`

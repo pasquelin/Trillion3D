@@ -21,6 +21,7 @@ import {
   say,
   spent,
 } from './restGridRun.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** The ticks a settled world is stepped to prove it rests (R1). */
 export const REST_TICKS = 300
@@ -221,7 +222,7 @@ export async function gridRow(
   { before = true } = {},
 ) {
   heldByRunner(`before the row "${id}" (after ${rows.length} rows)`)
-  await new Promise((next) => setImmediate(next))
+  await turns(1)
   const left = notPlayed(id, grid, before)
   if (left) return told(rows, left)
   begun(id)

@@ -218,6 +218,7 @@ export async function previewGraphNode(
   device.queue.submit([encoder.finish()])
   try {
     // Read back through the device's capture ring (`readGpuBuffer`): no staging buffer of its own.
+    // Sixteen bytes at least, never under its four; a read cut short rejects by name (`captureRead`).
     const read = (await readGpuBuffer(device, out, bytes))!
     const computed = new Float32Array(read.buffer, read.byteOffset, bytes / 4)
     return { width, height, values: computed, data: displayBytes(computed) }

@@ -6,7 +6,8 @@ import { decodeManifestBinary } from './binaryDecode.ts'
 import { MANIFEST_BINARY_MAGIC, MANIFEST_BINARY_VERSION } from '../contracts/writtenFormats.ts'
 
 import { encodeManifestBinary } from '../../../../tests/fixtures/manifest/manifestBinaryEncode.ts'
-import { assertCacheIdentity, EngineError } from '../contracts/cache.ts'
+import { assertCacheIdentity } from '../contracts/cache.ts'
+import { coded } from '../contracts/cache.fixture.ts'
 import type { ClusterManifest } from '../contracts/geometry.ts'
 import { MAX_DEPTH_LAYER } from '../lod/depthLayer.ts'
 
@@ -55,7 +56,7 @@ test('a manifest survives the binary columns unchanged, field by field', () => {
   assertCacheIdentity(decoded)
   assert.throws(
     () => assertCacheIdentity(slim as unknown as ClusterManifest),
-    (error: EngineError) => error.code === 'INVALID_CACHE',
+    coded('INVALID_CACHE'),
   )
 })
 
@@ -65,41 +66,26 @@ test('a binary from another version, or shorter than it claims, is refused', () 
   const buffer = ownBuffer(binary)
   const bumped = buffer.slice(0)
   new Uint32Array(bumped, 4, 1)[0] = MANIFEST_BINARY_VERSION + 1
-  assert.throws(
-    () => decodeManifestBinary(slim, bumped),
-    (error: EngineError) => error.code === 'UNSUPPORTED_FORMAT',
-  )
+  assert.throws(() => decodeManifestBinary(slim, bumped), coded('UNSUPPORTED_FORMAT'))
   const unsigned = buffer.slice(0)
   new Uint32Array(unsigned, 0, 1)[0] = 0
-  assert.throws(
-    () => decodeManifestBinary(slim, unsigned),
-    (error: EngineError) => error.code === 'INVALID_CACHE',
-  )
+  assert.throws(() => decodeManifestBinary(slim, unsigned), coded('INVALID_CACHE'))
   assert.throws(
     () => decodeManifestBinary(slim, buffer.slice(0, buffer.byteLength - 8)),
-    (error: EngineError) => error.code === 'INVALID_CACHE',
+    coded('INVALID_CACHE'),
   )
   const wrongCounts = structuredClone(slim)
   wrongCounts.primitives[0].binary.pages = 3
-  assert.throws(
-    () => decodeManifestBinary(wrongCounts, buffer),
-    (error: EngineError) => error.code === 'INVALID_CACHE',
-  )
+  assert.throws(() => decodeManifestBinary(wrongCounts, buffer), coded('INVALID_CACHE'))
   const wrongVersion = structuredClone(slim)
   wrongVersion.binary.version = MANIFEST_BINARY_VERSION + 1
-  assert.throws(
-    () => decodeManifestBinary(wrongVersion, buffer),
-    (error: EngineError) => error.code === 'UNSUPPORTED_FORMAT',
-  )
+  assert.throws(() => decodeManifestBinary(wrongVersion, buffer), coded('UNSUPPORTED_FORMAT'))
 })
 
 test('a bundle that lies in no geometry file of the manifest is refused at encoding', () => {
   const source = manifest()
   source.primitives[0].streams!.pages[0].range = { file: 'elsewhere.bin', offset: 0 }
-  assert.throws(
-    () => encodeManifestBinary(source, BINARY),
-    (error: EngineError) => error.code === 'INVALID_CACHE',
-  )
+  assert.throws(() => encodeManifestBinary(source, BINARY), coded('INVALID_CACHE'))
 })
 
 // Behaviour 10: TypeScript encoding rejects a depthLayer that exceeds four bits (> 15)
@@ -107,10 +93,7 @@ test('a bundle that lies in no geometry file of the manifest is refused at encod
 test('encodeManifestBinary rejects a depth layer above 15 and accepts the four-bit limit', () => {
   const tooDeep = manifest()
   tooDeep.primitives[0].pages[0].depthLayer = MAX_DEPTH_LAYER + 1
-  assert.throws(
-    () => encodeManifestBinary(tooDeep, BINARY),
-    (error: unknown) => error instanceof EngineError && error.code === 'INVALID_CACHE',
-  )
+  assert.throws(() => encodeManifestBinary(tooDeep, BINARY), coded('INVALID_CACHE'))
   const atLimit = manifest()
   atLimit.primitives[0].pages[0].depthLayer = MAX_DEPTH_LAYER
   assert.doesNotThrow(() => encodeManifestBinary(atLimit, BINARY))
@@ -154,7 +137,7 @@ test('assertManifestBinary accepts this version and refuses every other one', ()
   for (const version of [0, 1, 2, 3, 999])
     assert.throws(
       () => assertManifestBinary({ ...descriptor, version }),
-      (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
+      coded('UNSUPPORTED_FORMAT'),
     )
 })
 
@@ -167,13 +150,10 @@ test('assertManifestBinary rejects a descriptor with no texture preview count', 
     sha256: 'a'.repeat(64),
     bytes: 8,
   }
-  assert.throws(
-    () => assertManifestBinary(descriptor),
-    (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
-  )
+  assert.throws(() => assertManifestBinary(descriptor), coded('UNSUPPORTED_FORMAT'))
   assert.throws(
     () => assertManifestBinary({ ...descriptor, texturePreviews: -1 }),
-    (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
+    coded('UNSUPPORTED_FORMAT'),
   )
 })
 test('encodeManifestBinary and decodeManifestBinary round-trip the texture preview section', () => {

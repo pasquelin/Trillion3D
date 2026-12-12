@@ -7,8 +7,13 @@
 // a frame. What waits is read on the compile ledger of the session's own handle of the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnNeverLoading, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
-import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
+import {
+  drawnNeverLoading,
+  drawnUntil,
+  servedFamily,
+  servedRun,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { preparedOnArrival, wantedLater } from '../../frame/slots/slotArrival.fixture.ts'
 import { TRANSPARENTS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { VOLUME_COMMAND, volumeSession } from './volumeSession.fixture.ts'
@@ -23,10 +28,8 @@ const untilBuilt = (session: ReturnType<typeof volumeSession>) =>
 test('a session whose pane is lit from the volume ends its preparation once the code arrived, and builds the volume', async () => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
   const session = volumeSession()
-  try {
-    const { preparing } = await preparationWaiting(session, CODE)
-    served.open()
-    await preparing
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
     await session.draw(3)
     assert.ok(session.volumeCommands() > 0, 'the volume is built')
     assert.ok(session.alive() > 0, 'its textures held')
@@ -37,37 +40,31 @@ test('a session whose pane is lit from the volume ends its preparation once the 
       commands.lastIndexOf(VOLUME_COMMAND) < commands.lastIndexOf(`render ${TRANSPARENTS_PASS}`),
       'built before the transparents',
     )
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a world that comes to make the volume draws on without its code, and a read waits for the code', async () => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
   // The volume switched off: the preparation ends with no code asked.
   const session = volumeSession({ translucentLightVolume: false })
-  try {
-    await session.backend.prepare()
-    await session.draw(2)
-    assert.equal(served.tries(), 0, 'switched off: nothing fetched')
-    session.switchVolume(true)
-    await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(session.volumeCommands(), 0, 'no volume while its code is on its way'),
+  await servedRun(served, session, async () => {
+    await wantedLater(
+      session,
+      served,
+      CODE,
+      () => session.switchVolume(true),
+      () => assert.equal(session.volumeCommands(), 0, 'no volume while its code is on its way'),
     )
     await untilBuilt(session)
     assert.ok(session.volumeCommands() > 0, 'the volume is built once its code arrived')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test('the cells the surfaces read are marked through the call the code lends the light step, its marks emptied each image', async () => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
   served.open()
   const session = volumeSession({ translucentLightVolumeMarkVoxels: true })
-  try {
+  await servedRun(served, session, async () => {
     await session.backend.prepare()
     await untilBuilt(session)
     await drawnUntil(session, () => session.dispatched('clearMain') > 0)
@@ -75,10 +72,7 @@ test('the cells the surfaces read are marked through the call the code lends the
       session.dispatched('clearMain') > 0,
       'the marks prepared (`translucentLightVolumeMarks`)',
     )
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test("a scene with no surface lit from the volume runs its frames and never loads the volume's code", async () => {
@@ -93,7 +87,7 @@ test('the release gives back every view’s volume, destroyed at once outside a 
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)
   served.open()
   const session = volumeSession()
-  try {
+  await servedRun(served, session, async () => {
     await session.backend.prepare()
     await session.draw(3)
     assert.ok(session.alive() > 0, 'held')
@@ -101,8 +95,5 @@ test('the release gives back every view’s volume, destroyed at once outside a 
     assert.equal(session.alive(), 0, 'all given back')
     assert.equal(session.rt.gpu.translucentLightVolume, undefined, 'the view holds none')
     assert.equal(session.backend.releasePassSlot('translucentLightVolume'), false, 'nothing left')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })

@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { coded } from '../../../../sdk-core/src/contracts/cache.fixture.ts'
 import { poseOf, startModule, type Module } from '../module.fixture.ts'
 import { body, id } from '../records.fixture.ts'
 
@@ -47,10 +47,7 @@ test('the threshold written live is the next step’s, the bodies kept; one the 
   jolt.restitution(0)
   assert.equal(land(), SPEED, 'the same box bounces at the next step')
   for (const wrong of [-1, NaN, Infinity])
-    assert.throws(
-      () => jolt.restitution(wrong),
-      (error: unknown) => error instanceof EngineError && error.code === 'PHYSICS_FAILED',
-    )
+    assert.throws(() => jolt.restitution(wrong), coded('PHYSICS_FAILED'))
   assert.equal(land(), SPEED, 'a refused one changes nothing')
   jolt.restitution(DEAD)
   assert.equal(land(), 0, 'and dead again')

@@ -4,7 +4,7 @@
 // sun: no light of its own tells the image it moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAIN_KEY, openGrid } from '../restGrid.fixture.ts'
+import { MAIN_KEY, onGrid } from '../restGrid.fixture.ts'
 import { assertGrid, type GridRow } from '../restGridRows.fixture.ts'
 import { changeRow, noOpRow } from '../restGridCases.fixture.ts'
 import { MEMBERS, SUN, gridScene } from '../restGridScenes.fixture.ts'
@@ -18,20 +18,17 @@ test('a sunless sky word at rest: another word draws the view and rests, the wor
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   const rows: GridRow[] = []
-  const grid = await openGrid(gridScene([MEMBERS.floor(), MEMBERS.caster()]), { lights: [SUN] })
-  // Two words of a module whose parts are all off: what no GPU part of the fake device draws.
-  const first: ResolvedSky = {},
-    second: ResolvedSky = {}
-  const given = (sky: ResolvedSky | undefined) => () => grid.engine.applySky(sky)
-  try {
+  await onGrid(gridScene([MEMBERS.floor(), MEMBERS.caster()]), { lights: [SUN] }, async (grid) => {
+    // Two words of a module whose parts are all off: what no GPU part of the fake device draws.
+    const first: ResolvedSky = {},
+      second: ResolvedSky = {}
+    const given = (sky: ResolvedSky | undefined) => () => grid.engine.applySky(sky)
     await changeRow(rows, grid, 'the sky module given its word', given(first), MAIN)
     await noOpRow(rows, grid, 'the word held given again (the lights written)', given(first))
     await changeRow(rows, grid, 'the module resolved other parts', given(second), MAIN)
     await changeRow(rows, grid, 'the module turned off', given(undefined), MAIN)
     await noOpRow(rows, grid, 'the module off, given again', given(undefined))
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
   assertGrid('the sky module word', rows)
 })
 

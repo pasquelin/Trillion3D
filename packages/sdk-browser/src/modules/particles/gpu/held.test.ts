@@ -19,8 +19,8 @@ import { CURVE_ROWS } from './curveTable.ts'
 import { lastEntries } from '../batched/batchedWorld.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const TRIANGLE = [0, 0, 0, 1, 0, 0, 0, 1, 0]
 
 /** The fake device's step, and `frame(pools, seen)`: the world's frame of each pool, then its image

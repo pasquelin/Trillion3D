@@ -4,8 +4,8 @@
 // one) and its local box carried by that world. A root apart is drawn, culled and shadowed on the GPU at a place the scene
 // no longer holds; none apart, what a world draws differently is not where its roots stand. The count of roots tells the
 // merged cells' meshes too (`session/world/assemblies/`): each is a root of its own.
+import { readWords } from '../../kit/device/computeReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import {
   ROOT_BOX_WORDS,
   ROOT_LOCAL_WORDS,
@@ -72,7 +72,7 @@ export async function rootsOf(
   const read: RootsRead = { roots: roots.length, held, worldsApart: 0, boxesApart: 0, farthest: [] }
   if (!held) return read
   const words = async (buffer: GPUBuffer, perRoot: number) =>
-    (await readGpuBuffer(device, buffer, held * perRoot * 4))!
+    await readWords(device, buffer, held * perRoot * 4)
   const worlds = await words(tables.worlds, ROOT_WORLD_WORDS),
     boxes = await words(tables.boxes, ROOT_BOX_WORDS),
     locals = await words(tables.locals, ROOT_LOCAL_WORDS)

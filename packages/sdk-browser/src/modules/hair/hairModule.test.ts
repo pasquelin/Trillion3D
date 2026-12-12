@@ -10,8 +10,6 @@
 // drawn at rest.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { HAIR_MODULE } from '../../../../sdk-core/src/modules/hair/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -34,7 +32,7 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** One group of one strand of three points along y, about the lit quad's middle. */
 const STRANDS = parseHairStrands(
@@ -106,11 +104,6 @@ const rowRuntime = (gate: { drawn: boolean }) =>
     context: { hairGate: gate, hairStrandsFile: () => Promise.resolve(STRANDS), hairStrands: true },
   }) as unknown as WebgpuPagesRuntime
 
-test('the hair module is on by default, with no part; the strands settings are its own', () => {
-  assert.deepEqual(declared(HAIR_MODULE), ['hair', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.hairStrands, 'hair')
-})
-
 test("the module's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'hair'))
 
@@ -156,7 +149,7 @@ test('a stop while their file is read tells no failure of the read it let go, an
   const pending = () => new Promise<never>((_, reject) => (abandon = reject))
   const world = hairWorld(t, true, {}, pending)
   const groom = await preparedGroom(world)
-  for (let image = 0; image < 50 && !groom.reads(); image++) await draw(groom.session.backend, 1)
+  await stepUntil(groom.reads, 50, draw, groom.session.backend, 1)
   assert.equal(groom.reads(), 1, 'their file asked')
   const failed = t.mock.method(groom.session.rt.diag, 'diagnosticFailure', () => {})
   world.modules.page.set('hair', false)

@@ -15,3 +15,13 @@ export function assertBits(actual: ArrayLike<number>, expected: ArrayLike<number
         : `${label}[${i}] : ${actual[i]} !== ${expected[i]}`,
     )
 }
+
+const double = new Float64Array(1),
+  doubleBits = new BigUint64Array(double.buffer)
+
+/** The 64 bits of the double `value` as sixteen hexadecimal digits, as the tables and the golden
+ *  files write an `f64`; `fromF64Hex` (`bits.ts`) reads them back. */
+export const f64Hex = (value: number) => (
+  (double[0] = value),
+  doubleBits[0].toString(16).padStart(16, '0')
+)

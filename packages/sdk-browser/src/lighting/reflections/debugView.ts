@@ -53,9 +53,8 @@ const programs = oncePerDevice((device: GPUDevice) => {
     label: `${LABEL} view`,
     entries: [uniform(REFLECTION_VIEW_BINDING), uniform(REFLECTION_LIGHT_VIEW_BINDING)],
   })
-  const layout = device.createPipelineLayout({ bindGroupLayouts: [own, view] })
   const pipeline = (entry: string) =>
-    screenPassPipeline(device, `${LABEL} ${entry}`, REFLECTION_DEBUG_WGSL, entry, layout)
+    screenPassPipeline(device, `${LABEL} ${entry}`, REFLECTION_DEBUG_WGSL, entry, [own, view])
   return {
     own,
     view,

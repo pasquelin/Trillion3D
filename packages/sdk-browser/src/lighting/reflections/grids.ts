@@ -1,10 +1,10 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { madeBytesOf, madeTextureBytes, texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { REFLECTION_SIDE } from './constants.ts'
 import { LIT_BOUNCE_VECS } from '../rays/hit/constants.ts'
 import { createList, resetList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
-import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
 import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
@@ -138,21 +138,6 @@ function createEmptyMarks(device: GPUDevice, label: string, pixels: readonly [nu
   }
 }
 
-/** A texture of the reflections' kernels, `format` at `size`: written by one as storage, read by the
- *  next. */
-export const createKernelTexture = (
-  device: GPUDevice,
-  label: string,
-  size: GPUExtent3D,
-  format: GPUTextureFormat,
-) =>
-  device.createTexture({
-    label,
-    size,
-    format,
-    usage: loadOnlyUsage(),
-  })
-
 /** What the images of a keeping window asked of the hit shading's state: the grid's extent and the vertices of a path. */
 interface LitAsk {
   width: number
@@ -209,12 +194,12 @@ function createLitState(
     /** The sort's dispatch (words 0 to 2) and the passes' (3 to 5). */
     args: buffer('arguments', 24, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
     radiance: buffer('radiance', texels * litRadianceWords(vertices) * 4, GPUBufferUsage.STORAGE),
-    materials: device.createTexture({
-      label: `Trillion3D reflection hit shading materials ${label}`,
-      size: [size[0]!, size[1]!],
-      format: 'r32uint',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    }),
+    materials: storageTexture(
+      device,
+      `Trillion3D reflection hit shading materials ${label}`,
+      [size[0]!, size[1]!],
+      'r32uint',
+    ),
   }
 }
 /** The buffers and the texture of a hit shading's state. */
@@ -364,6 +349,21 @@ function createGridLists(
   }
 }
 
+/** A surface's textures: the fresh grid and the rays at the grid's `size`, the history's two at `pixels`. */
+function createGridTextures(
+  device: GPUDevice,
+  label: string,
+  size: ReturnType<typeof gridExtent>,
+  pixels: [number, number],
+) {
+  return [
+    storageTexture(device, label, size, REFLECTION_GRID_FORMAT),
+    storageTexture(device, label, [...size, REFLECTION_RAY_LAYERS], REFLECTION_RAY_FORMAT),
+    storageTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
+    storageTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
+  ]
+}
+
 /** A surface's textures and lists over targets of `pixels`, each written by one kernel and read by the
  *  next. `meshes` for a surface the meshes' fields stage traces (the opaque one, a closure past the first): the lists of its rays and of its mirror rays are made for it alone, a list of one standing for the second on the front surface. */
 export function createReflectionGrids(
@@ -373,12 +373,7 @@ export function createReflectionGrids(
   meshes = false,
 ) {
   const size = gridExtent(pixels[0], pixels[1])
-  const textures = [
-    createKernelTexture(device, label, size, REFLECTION_GRID_FORMAT),
-    createKernelTexture(device, label, [...size, REFLECTION_RAY_LAYERS], REFLECTION_RAY_FORMAT),
-    createKernelTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
-    createKernelTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
-  ]
+  const textures = createGridTextures(device, label, size, pixels)
   const views = textures.map((texture) => texture.createView())
   const lists = createGridLists(device, size, pixels, meshes)
   const keeping = new HitKeeping(device, label)

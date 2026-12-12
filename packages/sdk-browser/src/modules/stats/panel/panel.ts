@@ -31,6 +31,7 @@ import {
   DEFAULT_DEFINITION,
   type CaptureOptions,
   type CaptureRun,
+  type SnapRun,
   type Definition,
 } from './capture.ts'
 
@@ -169,8 +170,9 @@ export interface MountedStats {
 export interface StatsInstruments {
   read(): StatsWindows
   readonly report: StatsInstrumentsReport
-  /** A snap of the next image (`snap.ts`): its zip, and its record to read at once. */
-  snap(definition?: Definition): ReturnType<typeof snap>
+  /** A snap of the next image (`snap.ts`), run as `run` says (`SnapRun`: stopped early, its wait
+   *  for a load told, told once its image is taken): its zip, and its record to read at once. */
+  snap(definition?: Definition, run?: SnapRun): ReturnType<typeof snap>
   /** A series of snaps (`series.ts`; every image, `everyMs` 0: a record), run as `run` says
    *  (`CaptureRun`: stopped early, told, ended): its zip, and its index. */
   series(options: SeriesOptions, run?: CaptureRun): ReturnType<typeof series>
@@ -214,7 +216,7 @@ const stateOver = (area: HTMLElement): PanelState => ({
  *  next tick says a fault again if it stands) and draws again with a report read at once
  *  (`reread`); the download saves the instruments' report, its time the panel's own (`timed`); a
  *  capture saves its zip, a failure the panel's fault, a capture cut short its notice. Returns
- *  what stops a series running as the panel goes. */
+ *  what stops a snap or a series running as the panel goes. */
 function bindInstruments(
   parts: PanelParts,
   { state, collector, words, reread, timed }: DetailsHost,
@@ -232,7 +234,7 @@ function bindInstruments(
     parts.controls.capture,
     words,
     {
-      snap: (definition) => door.snap(definition).then(saved),
+      snap: (definition, run) => door.snap(definition, run).then(saved),
       series: (options, run) =>
         door.series(options, run).then((made) => (saved(made), made.index.cut)),
     },
@@ -277,7 +279,8 @@ const instrumentsOf = (collector: StatsCollector, state: PanelState): StatsInstr
     get report() {
       return reportOf(collector, state.fault)
     },
-    snap: (definition = DEFAULT_DEFINITION) => snap(collector.watched(), definition, shown),
+    snap: (definition = DEFAULT_DEFINITION, run) =>
+      snap(collector.watched(), definition, shown, run),
     series: (options, run) => series(collector.watched(), options, shown, run),
     record: (options, run) => record(collector.watched(), options, shown, run),
   }

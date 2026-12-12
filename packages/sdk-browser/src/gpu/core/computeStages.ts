@@ -250,17 +250,52 @@ export const startedComputeStagesOver = <E extends string>(
     constants,
   )
 
-/** `startedComputeStagesOver` on one bind-group layout made from `entries`, labelled `label`; the
- *  layout comes with the stages, for the groups they run over. */
+/** Kernels of `code` started together off the frame and not waited for (`startedComputeStagesOver`), with the bind-group layouts
+ *  `layouts` they run over, in the order of the groups: whether every one is ready, or swapped in while one is not — what a frame
+ *  that runs them reads —, and the compiled pipeline of an entry point, the first by default, read once they are `ready`. */
+export function startedKernels<E extends string>(
+  device: GPUDevice,
+  label: string,
+  layouts: readonly GPUBindGroupLayout[],
+  code: string,
+  entryPoints: readonly E[],
+  constants?: Record<string, number>,
+) {
+  const stages = startedComputeStagesOver(device, label, layouts, code, entryPoints, constants)
+  const first = entryPoints[0]!
+  return {
+    layouts,
+    get ready() {
+      return stages.ready
+    },
+    get pending() {
+      return stages.pending
+    },
+    /** Whether every kernel is compiled, swapped in while one is not (`ComputeStages.swapped`). */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
+    /** The compiled kernel `entry`, the first by default: read once `ready`. */
+    pipeline: (entry: E = first) => stages.pipelineOf(entry),
+  }
+}
+
+/** `startedComputeStagesOver` on a bind-group layout made from `entries`, labelled `label`, its
+ *  group 0, followed by the layouts `after` of the groups 1 on; the layout and the whole list
+ *  (`layouts`) come with the stages, for the groups they run over. */
 export function startedComputeKernel<E extends string>(
   device: GPUDevice,
   label: string,
-  entries: GPUBindGroupLayoutEntry[],
+  entries: readonly GPUBindGroupLayoutEntry[],
   code: string,
   entryPoints: readonly E[],
+  after: readonly GPUBindGroupLayout[] = [],
 ) {
   const layout = device.createBindGroupLayout({ label, entries })
-  return { layout, stages: startedComputeStagesOver(device, label, [layout], code, entryPoints) }
+  const layouts = [layout, ...after]
+  return {
+    layout,
+    layouts,
+    stages: startedComputeStagesOver(device, label, layouts, code, entryPoints),
+  }
 }
 
 /** Compute stages started together (`startedComputeStages`). */

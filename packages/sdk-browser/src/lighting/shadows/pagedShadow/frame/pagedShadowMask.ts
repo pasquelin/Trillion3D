@@ -6,6 +6,7 @@
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { storageTextureDescriptor } from '../../../../gpu/core/storageTexture.ts'
 import { madeTextureBytes, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
 import {
   onePassMaskFormat,
@@ -59,31 +60,29 @@ export interface PagedShadowMask {
 const sunLayers = ({ suns, occluders }: Pick<PagedShadowMaskNeeds, 'suns' | 'occluders'>) =>
   Math.max(1, suns) * (occluders ? 2 : 1)
 
-const sunsDescriptor = (width: number, height: number, needs: PagedShadowMaskNeeds) => ({
-  label: 'pagedShadow.engine.sunMask',
-  size: [width, height, sunLayers(needs)],
-  format: PAGED_SHADOW_SUN_MASK_FORMAT,
-  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-})
+const sunsDescriptor = (width: number, height: number, needs: PagedShadowMaskNeeds) =>
+  storageTextureDescriptor(
+    'pagedShadow.engine.sunMask',
+    [width, height, sunLayers(needs)],
+    PAGED_SHADOW_SUN_MASK_FORMAT,
+  )
 
-const localsDescriptor = (width: number, height: number, localLights: number) => ({
-  label: 'pagedShadow.engine.localMask',
-  size: [width, height],
-  format: onePassMaskFormat(localLights),
-  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-})
+const localsDescriptor = (width: number, height: number, localLights: number) =>
+  storageTextureDescriptor(
+    'pagedShadow.engine.localMask',
+    [width, height],
+    onePassMaskFormat(localLights),
+  )
 
 /** The per-light path's mask: written by the light's projection, read by its draw, and cleared by a render pass where
  *  `shadowForcePerLightMaskClear` asks. */
-const perLightDescriptor = (width: number, height: number, layers: number) => ({
-  label: 'pagedShadow.engine.perLightMask',
-  size: [width, height, layers],
-  format: PER_LIGHT_MASK_FORMAT,
-  usage:
-    GPUTextureUsage.STORAGE_BINDING |
-    GPUTextureUsage.TEXTURE_BINDING |
-    GPUTextureUsage.RENDER_ATTACHMENT,
-})
+const perLightDescriptor = (width: number, height: number, layers: number) =>
+  storageTextureDescriptor(
+    'pagedShadow.engine.perLightMask',
+    [width, height, layers],
+    PER_LIGHT_MASK_FORMAT,
+    { also: GPUTextureUsage.RENDER_ATTACHMENT },
+  )
 
 /** Bytes of the masks `ensureMask` makes for `needs` at `width` × `height`. */
 const maskBytes = (width: number, height: number, needs: PagedShadowMaskNeeds) =>

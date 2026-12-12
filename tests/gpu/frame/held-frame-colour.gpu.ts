@@ -20,11 +20,7 @@ import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { settle } from '../world/proofWorld.ts'
 import { FACING, FIXED_EXPOSURE, openFacingWorld } from './facingWorld.ts'
@@ -134,8 +130,7 @@ const BROWSER_CANVAS = resolve(import.meta.dirname, 'browserCanvasPage.ts')
 
 /** The play `method` of that page, checked sound: no error, its device's included. */
 async function browserCanvasPlay<R>(method: 'glass' | 'split') {
-  const result = await runPageProof(BROWSER_CANVAS, 'browserCanvas', method)
-  assertSoundProof(result)
+  const result = await soundPageProof(BROWSER_CANVAS, 'browserCanvas', method)
   return result as PageProofResult & R
 }
 

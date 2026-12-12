@@ -21,12 +21,14 @@ import {
   type BendIntensityMode,
 } from '../../../packages/sdk-browser/src/modules/shadows/kit.fixture.ts'
 import { bendTargetFor } from '../../../packages/sdk-browser/src/lighting/contactShadow/bendTarget.ts'
+import { attachmentUsage } from '../../../packages/sdk-browser/src/gpu/core/attachmentTexture.ts'
+import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 /** The image's side, in pixels: two wavefronts. */
 export const SIDE = 128
 const MODES: BendIntensityMode[] = [0, 1, 2]
 /** The view: device coordinates are the world's, the camera orthographic, looking down −z from +z (`EngineCamera.viewPoint`). */
-const ORTHOGRAPHIC = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const ORTHOGRAPHIC = Array.from(IDENTITY_MATRIX4)
 const CAMERA = [0, 0, 1, 0]
 const CONTACT = [0, 0, -1, 1]
 /** The light, a point nearer the eye than the surface (depth 0.5, reverse depth): its clip position is its place. */
@@ -42,7 +44,7 @@ export async function run() {
   const depth = device.createTexture({
     size: [SIDE, SIDE],
     format: DEPTH_FORMAT,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    usage: attachmentUsage(),
   })
   const words = device.createTexture({
     size: [SIDE, SIDE, SURFACE_WORD_LAYERS],

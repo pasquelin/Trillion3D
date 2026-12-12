@@ -13,20 +13,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { DescentWideProof } from './descentWidePage.ts'
 import { assertSameSteps } from './descentSteps.fixture.ts'
 
 test('the shadow pages hold the same depths whether a view sees a wide box or tests its pages', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'descentWidePage.ts'),
     'pagedShadowDescentWide',
   )) as PageProofResult & DescentWideProof
-  assertSoundProof(result)
   console.log(JSON.stringify(result))
   const { wide: shipped, pages: before } = result
   assert.ok(shipped && before, 'both plays ran')

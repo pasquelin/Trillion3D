@@ -1,7 +1,7 @@
 // Stand-ins of the page and the world a capture runs in, for the capture's tests: Node draws none.
 // The canvas holds an image only in the task that puts it there, as the browser reads a canvas.
 import type { TestContext } from 'node:test'
-import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
+import type { FrameMetrics, FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { canvasRecord, followCanvasImages } from '../../../gpu/core/canvasRecord.ts'
 import { registerWorld } from '../../../session/world/session.ts'
 import type { WorldParts } from '../../../session/world/worldParts.ts'
@@ -168,18 +168,22 @@ export function drawnWorld({
     due = null
     shown.ended()
   }
-  const draw = (image: number, atMs: number, goes: Goes = paced ? 'slot' : 'frame') => {
+  /** Image `image` at `atMs` on the world's clock, its frame's verdict `verdict` (`withheld`: drawn
+   *  and not shown, a load blocking), going on the canvas as `goes` says — by default never where
+   *  it is withheld, at its slot where the world is paced, else with its frame. */
+  const draw = (image: number, atMs: number, goes?: Goes, verdict: FrameVerdict = 'drawn') => {
+    goes ??= verdict === 'withheld' ? 'never' : paced ? 'slot' : 'frame'
     tick()
     views[0].gpuFrameMs = image
     Object.assign(metrics, {
       image,
       imageAtMs: atMs,
       frame: image,
-      frameVerdict: 'drawn',
+      frameVerdict: verdict,
       views,
       rafIntervalMs: intervalMs,
     })
-    rows.push({ image, frame: image, verdict: 'drawn', atMs })
+    rows.push({ image, frame: image, verdict, atMs })
     if (goes === 'frame' || goes === 'own') shown.put(image, goes === 'frame')
     else if (goes === 'slot') due = image
     for (const hook of [...hooks]) hook({ metrics })

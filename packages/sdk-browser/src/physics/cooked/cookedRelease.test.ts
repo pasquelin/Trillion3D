@@ -77,7 +77,7 @@ test('a model back while its physics.json or a tile is on its way holds one set 
 })
 
 test('a cooked soft body and a tile the worker refuses give their slots and budget back', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { workers, ready, restore } = fakeWorkers()
   try {
     const cloth: CookedSoftBody = {
       ...{ node: 1, position: [0, 2, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
@@ -106,7 +106,7 @@ test('a cooked soft body and a tile the worker refuses give their slots and budg
       },
     )
     const [worker] = workers
-    worker.onmessage({ data: { type: 'ready' } })
+    ready()
     const camera = new Camera('perspective')
     session.frame(camera, null)
     await landed() // opened: its cloth made in the first slot

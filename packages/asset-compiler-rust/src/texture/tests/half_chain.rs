@@ -18,12 +18,9 @@ fn sky_scene(dir: &std::path::Path, material: Value, texture: Value) -> Value {
         hdr_file.extend_from_slice(&[200, 100, 50, 130]);
     }
     fs::write(dir.join("sky.hdr"), hdr_file).expect("write");
-    json!({
-        "materials": [material],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [texture],
-        "images": [{"uri": "sky.hdr"}],
-    })
+    let mut g = super::gate::scene_of(material, "sky.hdr");
+    g["textures"][0] = texture;
+    g
 }
 
 // Behaviour: a floating image keeps every value it holds in its chain — a value past one, a
@@ -141,12 +138,7 @@ fn a_float_image_read_by_a_data_role_alone_is_named_unsupported() {
         .concat(),
     )
     .expect("write");
-    let g = json!({
-        "materials": [{"occlusionTexture": {"index": 0}}],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-        "textures": [{"source": 0}],
-        "images": [{"uri": "sky.hdr"}],
-    });
+    let g = super::gate::scene_of(json!({"occlusionTexture": {"index": 0}}), "sky.hdr");
     let (previews, report) = stage_scene(&dir, &g);
     assert!(previews.is_empty());
     assert_eq!(

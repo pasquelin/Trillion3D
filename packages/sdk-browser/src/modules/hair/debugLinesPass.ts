@@ -3,6 +3,7 @@ import { KEEP_ALPHA } from '../../materials/surface/materialBlending.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -142,8 +143,7 @@ export function createDebugLinesGpu(device: GPUDevice, gate: LandingGate) {
   const groupOf = lineGroups()
   const boxes = boxGroups()
   // The pass over the display, its target written in place by each image.
-  const target = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const over: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [target] }
+  const { target, descriptor: over } = loadedColourTarget(LABEL)
   return {
     /**
      * Draws over `target` (`size` display pixels) the lines of `drawn` and the boxes of `boxes`, seen through `viewProjection`
@@ -206,6 +206,8 @@ function linePipelines(device: GPUDevice) {
         module,
         entryPoint: fragment,
         // A colour of less than full alpha is laid over the image (the tiles' fill).
+        // Written out, not STRAIGHT_OVER_ALPHA_KEPT: the slot census golden that would record the explicit
+        // `operation` is held by another branch (#1527 takes it once that branch lands).
         targets: [
           {
             format: DISPLAY_FORMAT,

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { readSurface } from './surfaceFile.ts'
 import { boxOverlap, nearest, rayHit, surfaceTree, type SurfaceTree } from './surfaceTree.ts'
 import { surfaceBytes } from './surface.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** Two quads of 2 × 2 m at y 0 and y 1, over x and z from -1 to 1: four triangles. */
 const FLOORS = [
@@ -33,7 +34,7 @@ test('a surface reads back as written; another magic, version or length is refus
   }
 })
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 const AXES = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 /** A tree of `levels` nodes in a chain, each a leaf of one triangle beside the next node: triangle

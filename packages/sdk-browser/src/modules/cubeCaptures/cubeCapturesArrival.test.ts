@@ -7,8 +7,13 @@
 // too. What waits is read on the compile ledger of the session's own handle of the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnNeverLoading, drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
-import { preparationWaiting, readWaitsForCode } from '../../frame/slots/slotArrival.fixture.ts'
+import {
+  drawnNeverLoading,
+  drawnUntil,
+  servedFamily,
+  servedRun,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { preparedOnArrival, wantedLater } from '../../frame/slots/slotArrival.fixture.ts'
 import { capturesSession, HALL } from './capturesSession.fixture.ts'
 import { loadCubeCapturesCode } from './kit.fixture.ts'
 
@@ -18,36 +23,28 @@ const CODE = 'cubeCaptures code'
 test('a session whose scene holds a capture ends its preparation once the code arrived, and makes the capture', async () => {
   const served = servedFamily('cubeCaptures', loadCubeCapturesCode)
   const session = capturesSession()
-  try {
-    const { preparing } = await preparationWaiting(session, CODE)
-    served.open()
-    await preparing
+  await servedRun(served, session, async () => {
+    await preparedOnArrival(session, served, CODE)
     await drawnUntil(session, () => session.made() > 0)
     assert.equal(session.made(), 1, 'the capture made and read')
     assert.ok(session.alive() > 0, 'its cubes held')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a scene that comes to hold a capture draws on without the code, and a read waits for it', async () => {
   const served = servedFamily('cubeCaptures', loadCubeCapturesCode)
   const session = capturesSession({}, false)
-  try {
-    await session.backend.prepare()
-    await session.draw(2)
-    assert.equal(served.tries(), 0, 'no capture: nothing fetched')
-    session.captures.add(HALL)
-    await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(session.made(), 0, 'no capture while its code is on its way'),
+  await servedRun(served, session, async () => {
+    await wantedLater(
+      session,
+      served,
+      CODE,
+      () => session.captures.add(HALL),
+      () => assert.equal(session.made(), 0, 'no capture while its code is on its way'),
     )
     await drawnUntil(session, () => session.made() > 0)
     assert.equal(session.made(), 1, 'the capture made once its code arrived')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
 })
 
 test("a scene with no capture, or the setting off, runs its frames and never loads the captures' code", async () => {
@@ -63,7 +60,7 @@ test("the code's release gives back all the captures hold, destroyed at once out
   const served = servedFamily('cubeCaptures', loadCubeCapturesCode)
   served.open()
   const session = capturesSession()
-  try {
+  await servedRun(served, session, async () => {
     await session.backend.prepare()
     await drawnUntil(session, () => session.made() > 0)
     assert.ok(session.alive() > 0, 'its cubes held')
@@ -72,9 +69,6 @@ test("the code's release gives back all the captures hold, destroyed at once out
     assert.equal(session.backend.releasePassSlot('cubeCaptures'), false, 'nothing left')
     await drawnUntil(session, () => session.made() > 0)
     assert.equal(session.made(), 1, 'the next image looks at the scene and makes it again')
-  } finally {
-    await session.close()
-    served.restore()
-  }
+  })
   assert.equal(session.alive(), 0, 'the close gives back what they held')
 })

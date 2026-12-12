@@ -315,7 +315,7 @@ function heatmapPass(device: GPUDevice) {
       'Trillion3D light complexity heat map',
       wgslModule(HEATMAP_WGSL),
       HEATMAP_ENTRY,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      [layout],
     ),
     block: uniformBuffer(
       device,

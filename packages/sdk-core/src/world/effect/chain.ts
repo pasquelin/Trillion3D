@@ -40,6 +40,14 @@ export abstract class EffectPass {
   protected changed() {
     this._chain?._touch()
   }
+  /** `held` with `fields` over it, each checked already, frozen as a new value — the engine tells a
+   *  written one by its identity (`values`); `check`, where a rule reads two fields, refuses it
+   *  first. The caller holds it, then calls `changed`, so the chain is told of the value it reads. */
+  protected merged<T extends object>(held: T, fields: Partial<T>, check?: (next: T) => void): T {
+    const next = { ...held, ...fields }
+    check?.(next)
+    return Object.freeze(next)
+  }
   /** The `options` it is made with, each field checked as a write by name checks it, with its very
    *  error, before anything is made (`effect.bloom({ intensity: -1 })`: `bloom.intensity: must be a
    *  finite number of at least 0, got -1`); a field of none left out, at its default

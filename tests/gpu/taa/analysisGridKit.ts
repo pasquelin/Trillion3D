@@ -1,35 +1,16 @@
 // What the shading analysis grid's proofs share (`analysis-grid-reads.gpu.ts`,
-// `analysis-grid-restart.gpu.ts`): a texture filled from bytes, a storage buffer read back, a
-// program compiled on an explicit layout and dispatched once, the pass uniform's words. A texture
-// is read back by the kit's `readTexture` (`computeReadback.ts`).
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+// `analysis-grid-restart.gpu.ts`): a storage buffer read back, a program compiled on an explicit
+// layout and dispatched once, the pass uniform's words. A texture is filled and read back by the
+// kit's `filledTexture` and `readTexture` (`computeReadback.ts`).
+import { readWords } from '../../kit/device/computeReadback.ts'
 import {
   TAA_VIEW,
   TAA_VIEW_BYTES,
 } from '../../../packages/sdk-browser/src/post/taa/bindingsWgsl.ts'
 
-/** A `width × height` texture of `format`, its texels `bytes` (`texel` bytes each, row by row). */
-export function filledTexture(
-  device: GPUDevice,
-  format: GPUTextureFormat,
-  width: number,
-  height: number,
-  bytes: Uint8Array<ArrayBuffer>,
-  texel: number,
-  usage = GPUTextureUsage.TEXTURE_BINDING,
-) {
-  const texture = device.createTexture({
-    size: { width, height },
-    format,
-    usage: usage | GPUTextureUsage.COPY_DST,
-  })
-  device.queue.writeTexture({ texture }, bytes, { bytesPerRow: width * texel }, { width, height })
-  return texture
-}
-
 /** The words of a storage buffer of `bytes`, as floats or unsigned words. */
 export async function bufferWords(device: GPUDevice, buffer: GPUBuffer, bytes: number) {
-  const read = (await readGpuBuffer(device, buffer, bytes))!
+  const read = await readWords(device, buffer, bytes)
   return { f32: new Float32Array(read.buffer), u32: new Uint32Array(read.buffer) }
 }
 

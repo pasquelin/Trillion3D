@@ -7,9 +7,9 @@ import type { Scene } from './scene.ts'
 import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
-const saved = { location: Reflect.get(globalThis, 'location') }
-Reflect.set(globalThis, 'location', new URL('http://engine.test/'))
+const restoreLocation = pageLocation(new URL('http://engine.test/'))
 Reflect.set(globalThis, 'ProgressEvent', globalThis.ProgressEvent ?? Event)
 /** Every content the session refused in these tests' runtimes, said on `content-refused`, and every
  *  reopen for a cause but a lost device or an option: each one a defect. */
@@ -30,7 +30,7 @@ after(() => {
   for (const notices of openNotices) notices.close()
   stopListening()
   assert.deepEqual(contentRefusals, [], 'a content change was refused by the session')
-  Reflect.set(globalThis, 'location', saved.location)
+  restoreLocation()
 })
 
 export type Open = NonNullable<Parameters<typeof createWorldRuntime>[0]['open']>

@@ -7,22 +7,18 @@ import { gpuFrameCostSnapshot } from './costAudit.ts'
 import { createEngineCamera } from '../../camera/engineCamera.ts'
 import { readCameraWorld } from '../../camera/world.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 test('opt-in snapshot: bounded, without changing the selection or inventing the GPU mask', () => {
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  const setSearch = (search: string) =>
-    Object.defineProperty(globalThis, 'location', {
-      configurable: true,
-      value: { search },
-    })
+  const address = { search: '' }
+  const restore = pageLocation(address)
   try {
-    setSearch('')
     assert.equal(
       gpuFrameCostSnapshot({} as WebgpuPagesRuntime),
       undefined,
       'none outside debug mode',
     )
-    setSearch('?profile')
+    address.search = '?profile'
     const item = {
       bounds: [10, 0, 0, 11, 1, 1],
       surface: surfaceOf(G.basicSurface({ side: G.DOUBLE_SIDE })),
@@ -43,17 +39,12 @@ test('opt-in snapshot: bounded, without changing the selection or inventing the 
     assert.equal(items.length, 1)
     assert.equal(items[0], item)
   } finally {
-    if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
-    else Reflect.deleteProperty(globalThis, 'location')
+    restore()
   }
 })
 
 test('gpuFrameCostSnapshot: the published pose is the engine camera’s (run.gate.cam), under a rig', () => {
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { search: '?profile' },
-  })
+  const restore = pageLocation({ search: '?profile' })
   try {
     // Two-level rig nobody else walks: the local host camera stays trivial, only the rig carries
     // the translation. `run.lastCamera` is only a truth marker here — its shape must never be read
@@ -81,7 +72,6 @@ test('gpuFrameCostSnapshot: the published pose is the engine camera’s (run.gat
     assert.equal(snapshot.camera!.near, cam.near)
     assert.equal(snapshot.camera!.far, cam.far)
   } finally {
-    if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
-    else Reflect.deleteProperty(globalThis, 'location')
+    restore()
   }
 })

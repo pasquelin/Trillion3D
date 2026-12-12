@@ -1,3 +1,4 @@
+import { storageTexture } from '../gpu/core/storageTexture.ts'
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
@@ -13,7 +14,7 @@ import {
   computeUniformEntry,
   sequentialEntries,
 } from '../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../gpu/core/computeStages.ts'
+import { stageOver } from '../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from './deferred/compileLedger.ts'
 import { ledgerAdmitted, ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import {
@@ -51,14 +52,7 @@ const bakePrograms = oncePerDevice((device: GPUDevice) => {
   })
   return {
     layout,
-    stage: preparedComputeStage(
-      device,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      device.createShaderModule({ label: TONE_TABLE_PASS, code: toneBakeShader(format) }),
-      'bakeTable',
-      undefined,
-      TONE_TABLE_PASS,
-    ),
+    stage: stageOver(device, [layout], toneBakeShader(format), 'bakeTable', TONE_TABLE_PASS),
   }
 })
 
@@ -105,13 +99,13 @@ function makeTable(
   size: number,
   format: ToneTableFormat,
 ) {
-  const texture = device.createTexture({
-    label: TONE_TABLE_PASS,
-    size: { width: size, height: size, depthOrArrayLayers: size },
-    dimension: '3d',
+  const texture = storageTexture(
+    device,
+    TONE_TABLE_PASS,
+    { width: size, height: size, depthOrArrayLayers: size },
     format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    { dimension: '3d' },
+  )
   const view = texture.createView({ dimension: '3d' })
   const group = device.createBindGroup({
     layout: programs.layout,

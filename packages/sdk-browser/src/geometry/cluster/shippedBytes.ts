@@ -97,3 +97,27 @@ export async function sourceBytes(source: ByteSource): Promise<Uint8Array<ArrayB
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
     : new Uint8Array(data)
 }
+
+/** A shipped file of `size` bytes read once (`resource` unless the host supplies the bytes), what
+ *  `made` makes of them its answer: a file of another size is a `RangeError` naming `name`, and a
+ *  read that failed is asked again at the next call. */
+export function shippedFile<T>(
+  name: string,
+  size: number,
+  resource: () => Promise<BufferSource>,
+  made: (bytes: Uint8Array<ArrayBuffer>) => T,
+) {
+  let pending: Promise<T> | undefined
+  return (source: ByteSource = resource): Promise<T> => {
+    pending ??= (async () => {
+      const bytes = await sourceBytes(source)
+      if (bytes.length !== size)
+        throw new RangeError(`the ${name} holds ${bytes.length} bytes, not ${size}`)
+      return made(bytes)
+    })().catch((error: unknown) => {
+      pending = undefined
+      throw error
+    })
+    return pending
+  }
+}

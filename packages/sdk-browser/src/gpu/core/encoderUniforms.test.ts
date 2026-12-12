@@ -2,26 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createUniformPool, perViewRuns } from './encoderUniforms.ts'
 import { commitSubmitted, destroyRetired, dropSubmitted, openEncoder } from './frameRetire.ts'
+import { madeBuffers as fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 const shared = {} as GPUDevice
 /** An encoder made and open, as an image part is (a pool refuses a raw one). */
 const encoder = (on = shared) => openEncoder(on, () => ({}) as GPUCommandEncoder)
-const fakeDevice = () => {
-  const made: { destroyed: boolean; destroy(): void }[] = []
-  const device = {
-    createBuffer: () => {
-      const buffer = {
-        destroyed: false,
-        destroy() {
-          buffer.destroyed = true
-        },
-      }
-      made.push(buffer)
-      return buffer
-    },
-  } as unknown as GPUDevice
-  return { device, made }
-}
 ;(globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 }
 /** What `pool`'s next run of `at` answers, as it answers it: the pool writes one record again at each run, read at once. */
 const take = (

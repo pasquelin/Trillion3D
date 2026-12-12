@@ -19,6 +19,7 @@ import {
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingFrame } from './framePlan.ts'
 import type { PathTracingGpu, PathTracingImages } from './gpuState.ts'
+import { idleEncoder } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 test('an image of the denoiser, its three stages run, makes no group, no view and no object once its sets are made', () => {
   installGpuGlobals()
@@ -34,11 +35,7 @@ test('an image of the denoiser, its three stages run, makes no group, no view an
     createBindGroup: () => (made++, {}),
     queue: { writeBuffer() {} },
   } as unknown as GPUDevice
-  const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }
-  const encoder = {
-    beginComputePass: () => pass,
-    copyTextureToTexture() {},
-  } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   // A pipeline made once, as a compiled kernel's is: a getter that made one at each dispatch was the test's bytes.
   const program = {}
   const kernel = { pipeline: { get: () => program }, layout: {} }

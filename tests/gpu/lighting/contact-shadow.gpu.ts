@@ -11,7 +11,7 @@
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 import { PIXEL_MODEL } from '../../../packages/sdk-browser/src/materials/surface/pixelModel.ts'
 import type { ContactCase } from './contactShadowProgram.ts'
 
@@ -82,14 +82,12 @@ const CASES: ContactCase[] = [
 
 let result: Record<string, number> = {}
 before(async () => {
-  const page = (await loadPage(
+  const run = await runPageOnDawn(
     resolve(import.meta.dirname, 'contactShadowPage.ts'),
     'contactShadowPage',
-  )) as typeof import('./contactShadowPage.ts')
-  const pageErrors: string[] = []
-  const run = await runOnDawn(page.run, CASES, pageErrors)
-  assert.ok(!('unavailable' in run), 'WebGPU must be available')
-  assert.deepEqual([...run.errors, ...pageErrors], [])
+    (page: typeof import('./contactShadowPage.ts'), cases) => page.run(cases),
+    CASES,
+  )
   result = Object.fromEntries(CASES.map((c, k) => [c.name, run.results[k]]))
 })
 

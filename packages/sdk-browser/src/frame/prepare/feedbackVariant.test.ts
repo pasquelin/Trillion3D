@@ -6,27 +6,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { MATERIAL_SURFACES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND, dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { disposeQuadRun, flushedImage, quadBackend } from '../backend/testScenes.fixture.ts'
-import type { Engine } from '../../session/engine/types.ts'
+import {
+  disposeQuadRun,
+  flushedImage,
+  preparedQuad,
+  whiteMapSurface,
+} from '../backend/testScenes.fixture.ts'
 
 const FEEDBACK_TARGET = 'Trillion3D texture feedback target'
 type Gpu = ReturnType<typeof fakeDevice>
 
-async function opened(textured: boolean) {
-  installGpuGlobals()
-  const gpu = fakeDevice(BACKEND)
-  // The pages read their material when the backend is made.
-  const surface = textured
-    ? G.standardSurface({ map: G.dataTexture(new Uint8Array(16).fill(255), 2, 2) })
-    : undefined
-  const { fixture, backend } = quadBackend(gpu.device, {}, surface)
-  await backend.prepare()
-  await flushedImage(backend)
-  return { gpu, fixture, backend: backend as Engine }
-}
+/** The quad, wearing a texture or not, its session on the kit's device, its first image drawn. */
+const opened = (textured: boolean) => preparedQuad({}, textured ? whiteMapSurface() : undefined)
 
 /** The feedback each image's resolve wrote: the targets its surfaces pass clears, whether its
  *  shade pipelines store the request (`FEEDBACK`), and whether the reduction ran. */

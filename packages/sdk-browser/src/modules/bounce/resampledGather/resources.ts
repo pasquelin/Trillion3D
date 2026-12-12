@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { texelBytesOf } from '../../../gpu/core/textureBytes.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { FRAMES_FORMAT, LIGHT_FORMAT } from './commonWgsl.ts'
 import { PARAM_SLOT, PARAM_SLOT_BYTES, RESERVOIR_VECTORS } from './params.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
@@ -40,13 +41,7 @@ const textureOf = (
   size: readonly [number, number],
   format: GPUTextureFormat,
   label: string,
-) =>
-  device.createTexture({
-    label: `Trillion3D reservoir ${label}`,
-    size: [...size],
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+) => storageTexture(device, `Trillion3D reservoir ${label}`, [...size], format)
 
 /** The textures of a pixel's light: its colour (and, in the alpha, whether it answered), its rough specular (and the variance) and, where they are a history, the frames it holds and its depth. */
 export interface LightSet {

@@ -16,10 +16,12 @@ import {
   swapsSettled,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { landUntil, swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
 import { cubePeak } from './cubePeak.ts'
 import { cubePeakKernel } from './cubePeak.fixture.ts'
 import { CUBE_FACES } from './layout.ts'
+import { aMillisecond } from '../../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -45,19 +47,12 @@ test("the cube peak's kernels, compiling after the first image, hold no frame: a
   // The faces go up over the images; the reduction waits for its kernels.
   for (let image = 0; image < CUBE_FACES; image++)
     assert.equal(cubePeak(device, gate, cube, OWNER), undefined, 'compiling: no peak yet')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  for (let tries = 0; tries < 5 && told.length < 2; tries++) await land()
-  assert.deepEqual(
-    told,
-    [CAUSE.programLanded, CAUSE.programLanded],
-    'the landing of each of its two kernels draws the view again, once',
-  )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  // The landing of each of its two kernels, once.
+  await swappedAfterFirstImage(device, told, () => landUntil(land, () => told.length >= 2), 2)
   let peak: number | undefined
   for (let image = 0; image < 100 && peak === undefined; image++) {
     peak = cubePeak(device, gate, cube, OWNER)
-    await new Promise((resolve) => setTimeout(resolve))
+    await aMillisecond()
   }
   assert.equal(peak, 7, 'landed: the cube reduced')
   assert.equal(told.length, 2, 'a compiled kernel tells nothing more')
@@ -75,7 +70,7 @@ test("the peak's readback holds no frame, and a page's read and a flush wait for
   // The images that put the faces up and reduce them, until the float is copied back: none waits.
   for (let image = 0; image < 100 && gpu.copies.length === 0; image++) {
     assert.equal(cubePeak(device, gate, cube, OWNER), undefined, 'no peak the image it is reduced')
-    if (gpu.copies.length === 0) await new Promise((resolve) => setTimeout(resolve))
+    if (gpu.copies.length === 0) await aMillisecond()
   }
   assert.equal(gpu.copies.length, 1, 'the reduction submitted, its float copied back')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
@@ -105,11 +100,7 @@ test("the half cube's kernel, compiling after the first image, holds no frame: a
     false,
     'compiling: the cube written from the CPU meanwhile',
   )
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(device, told, () => landUntil(land, () => told.length > 0), 1)
   assert.equal(convertCubeHalf(device, floats, half, cube, 1, gate), true, 'landed: converted')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
   assert.deepEqual(told, [CAUSE.programLanded], 'a compiled kernel tells nothing more')
 })
