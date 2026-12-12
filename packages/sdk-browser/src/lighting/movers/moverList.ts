@@ -8,7 +8,7 @@ import {
 } from '../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
+import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
@@ -40,10 +40,13 @@ const moverKernels = oncePerDevice((device: GPUDevice) => {
       computeUniformEntry(B.params),
     ],
   })
-  const stages = startedComputeStagesOver(device, LABEL, [layout], MOVER_LIST_WGSL, [
-    CLEAR_MOVERS,
-    LIST_MOVERS,
-  ])
+  const stages = startedComputeStages(
+    device,
+    LABEL,
+    device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] }),
+    device.createShaderModule({ label: LABEL, code: MOVER_LIST_WGSL }),
+    [CLEAR_MOVERS, LIST_MOVERS],
+  )
   return { layout, stages }
 })
 
