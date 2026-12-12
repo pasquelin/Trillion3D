@@ -6,16 +6,16 @@ use super::*;
 
 /// Sequence of (phase, progress) pairs of a whole compilation.
 fn ratios(options: &Options) -> Vec<(String, f64)> {
-    let seen = std::sync::Mutex::new(Vec::new());
-    compile(options, |event| {
-        let phase = event["phase"].as_str().unwrap_or("?").to_string();
-        let ratio = event["ratio"]
-            .as_f64()
-            .expect("every event carries a ratio");
-        seen.lock().expect("avancement").push((phase, ratio));
-    })
-    .expect("compile");
-    seen.into_inner().expect("avancement")
+    let (_, events) = announced(options);
+    (events.iter())
+        .map(|event| {
+            let phase = event["phase"].as_str().unwrap_or("?").to_string();
+            let ratio = event["ratio"]
+                .as_f64()
+                .expect("every event carries a ratio");
+            (phase, ratio)
+        })
+        .collect()
 }
 
 // Behaviour: on a complete compilation, progress grows without ever going down
@@ -83,15 +83,14 @@ fn a_reused_folder_is_a_known_phase_and_the_bar_still_ends_at_one() {
 #[test]
 fn every_event_carries_the_process_peak_rss() {
     let (_root, options) = grid_fixture_displaced(24, 24, 1.0);
-    let peaks = std::sync::Mutex::new(Vec::new());
-    let result = compile(&options, |event| {
-        let peak = event["peakRssBytes"]
-            .as_u64()
-            .expect("a peak on every event");
-        peaks.lock().expect("peaks").push(peak);
-    })
-    .expect("compile");
-    let peaks = peaks.into_inner().expect("peaks");
+    let (result, events) = announced(&options);
+    let peaks: Vec<u64> = (events.iter())
+        .map(|event| {
+            event["peakRssBytes"]
+                .as_u64()
+                .expect("a peak on every event")
+        })
+        .collect();
     assert!(peaks.windows(2).all(|pair| pair[0] <= pair[1]), "{peaks:?}");
     let published = result["metrics"]["peakRssBytes"]
         .as_u64()

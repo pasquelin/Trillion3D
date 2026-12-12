@@ -125,10 +125,15 @@ pub(crate) fn announced(options: &Options) -> (Value, Vec<Value>) {
     )
 }
 
+/// The two metrics `first` and `second` of the compile `result`, as counts.
+pub(crate) fn metric_pair(result: &Value, first: &str, second: &str) -> (u64, u64) {
+    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
+    (count(first), count(second))
+}
+
 /// The HLOD cells the compile `result` built and those it kept.
 pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
-    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
-    (count("hlodCellsBuilt"), count("hlodCellsKept"))
+    metric_pair(result, "hlodCellsBuilt", "hlodCellsKept")
 }
 
 /// `options` for a source folder that holds its own cache, in `cache` beside the files.

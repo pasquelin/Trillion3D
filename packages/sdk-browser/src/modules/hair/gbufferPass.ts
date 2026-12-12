@@ -7,7 +7,7 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 import { HAIR_DEPTH_WGSL, hairGbufferWgsl } from './gbufferWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { HairNodes } from './compactionPass.ts'
-import type { HairTiles } from './tilesPass.ts'
+import { tileListHeadEntries, type HairTiles } from './tilesPass.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { HAIR_ALL_TILES_DISPATCH, HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 
@@ -65,9 +65,7 @@ export const tileListEntries = (
   nodes: HairNodes,
   nodeIndex: GPUTextureView,
 ): GPUBindingResource[] => [
-  { buffer: image },
-  { buffer: tiles.counts },
-  { buffer: tiles.data },
+  ...tileListHeadEntries(image, tiles),
   nodeIndex,
   { buffer: nodes.nodeData },
 ]
