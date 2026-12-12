@@ -7,7 +7,7 @@ import {
 import { computePassOnce, layoutStagesOf } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { groupsOf } from './voxelGrid/gridBuild.ts'
 
 /**
  * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`): each voxel of a level is the level above sampled, trilinear and clamped, at the
@@ -55,7 +55,7 @@ export function mipDispatchOf(size: readonly [number, number, number], level: nu
   const resolution = size.map((side) => Math.max(side >> level, 1)) as [number, number, number]
   return {
     resolution,
-    groups: resolution.map((side) => ceilDiv(side, 4)) as [number, number, number],
+    groups: groupsOf(resolution),
   }
 }
 
