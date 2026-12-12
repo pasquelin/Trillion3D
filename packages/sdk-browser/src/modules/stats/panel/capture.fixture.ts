@@ -6,6 +6,7 @@ import { canvasRecord, followCanvasImages } from '../../../gpu/core/canvasRecord
 import { registerWorld } from '../../../session/world/session.ts'
 import type { WorldParts } from '../../../session/world/worldParts.ts'
 import type { StatsSource } from '../collect.ts'
+import { series } from './series.ts'
 
 /** What a stand-in canvas holds in the task under way: the number of the image put on it in that
  *  task, `null` outside it (`shownCanvas`). */
@@ -198,6 +199,27 @@ export function drawnWorld({
     reader,
     hooks,
   }
+}
+
+/** A frame of a stand-in world, as its `draw` takes it: image, time, where it goes, verdict. */
+type Frame = Readonly<Parameters<ReturnType<typeof drawnWorld>['draw']>>
+
+/** A series at 720 lines every `everyMs` for `forMs` of a world drawn as `drawn` says
+ *  (`drawnWorld`, its pictures stood in for), each of `frames` drawn in a few turns of its own. */
+export async function seriesDrawn(
+  t: TestContext,
+  { everyMs, forMs, ...drawn }: Drawn & { everyMs: number; forMs: number },
+  frames: readonly Frame[],
+) {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld(drawn)
+  const running = series(world, { definition: 720, everyMs, forMs }, () => null)
+  await settle()
+  for (const frame of frames) {
+    draw(...frame)
+    await settle()
+  }
+  return running
 }
 
 /** The page's canvas, its stream and the encoder of a record's video, stood in for with its picture

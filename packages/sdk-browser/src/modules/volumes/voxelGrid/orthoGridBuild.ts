@@ -1,3 +1,4 @@
+import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 import {
   chainBytes,
   cellsOf,
@@ -6,8 +7,8 @@ import {
   encodePerVolume,
   encodeTopLevelBitmask,
   groupsOf,
+  type Encoding,
   gridBytes,
-  run,
 } from './gridBuild.ts'
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
 import {
@@ -58,25 +59,31 @@ export interface OrthoGrid {
   readonly bitmask?: GPUBuffer
 }
 
+/** What `encodeOrthoGrid` reads. */
+type OrthoBuild = GridBuildEnvironment & {
+  view: GridView
+  orthographic: boolean
+  planes: Float32Array
+  sources: readonly GridSource[]
+  options: GridBuildOptions
+  settings: OrthoGridSettings
+  jitter: boolean
+  frame: number
+}
+
+type Box = { readonly min: Vec3; readonly max: Vec3 }
+type Pools = ReturnType<typeof gridPools>
+/** The grid as the build fills it: its bitmask set last, where the settings ask one. */
+type Built = { -readonly [K in keyof OrthoGrid]: OrthoGrid[K] }
+
 /**
  * THE ORTHO GRID BUILT: the bounds of the volumes the view's frustum meets and the smallest voxel they ask give the top
  * level's resolution; each top-level cell a volume's box meets takes the size of voxel its distance asks (`highGridCellSize`); the
  * bottom level is sized (`allocateLowGrid`), cut into raster tiles, every volume rasterized in turn, and the majorants (and, where the
  * settings ask, the bitmask of the occupied cells) taken. Nothing where no volume meets the view's frustum.
  */
-export function encodeOrthoGrid(
-  c: GridBuildEnvironment & {
-    view: GridView
-    orthographic: boolean
-    planes: Float32Array
-    sources: readonly GridSource[]
-    options: GridBuildOptions
-    settings: OrthoGridSettings
-    jitter: boolean
-    frame: number
-  },
-): OrthoGrid | undefined {
-  const { device, passes, settings } = c
+export function encodeOrthoGrid(c: OrthoBuild): OrthoGrid | undefined {
+  const { settings } = c
   const { bounds, minimumVoxelSize } = globalBoundsAndMinimumVoxelSize(
     [c.view],
     c.sources.map((s) => s.volume),
@@ -93,76 +100,115 @@ export function encodeOrthoGrid(
     memoryMegabytes: settings.bottomLevelMemoryMegabytes,
     maxBinding: c.maxBinding,
   })
-  const topLevel = c.bufferOf('grid ortho top level', cells * 4, STORAGE)
-  const indirectionGrid = c.bufferOf('grid ortho indirection', pools.indirection * 4, STORAGE)
-  const extinction = c.bufferOf('grid ortho extinction', pools.bottom * 8, STORAGE)
-  const material = c.bufferOf('grid ortho material', pools.bottom * 16, STORAGE)
-  const majorant = c.bufferOf('grid ortho majorant', gridBytes(resolution).majorant, STORAGE)
+  const grid: Built = {
+    resolution,
+    bounds,
+    indirection,
+    cellVoxels:
+      settings.bottomLevelGridResolution * (indirection ? settings.indirectionGridResolution : 1),
+    topLevel: c.bufferOf('grid ortho top level', cells * 4, STORAGE),
+    indirectionGrid: c.bufferOf('grid ortho indirection', pools.indirection * 4, STORAGE),
+    extinction: c.bufferOf('grid ortho extinction', pools.bottom * 8, STORAGE),
+    material: c.bufferOf('grid ortho material', pools.bottom * 16, STORAGE),
+    majorant: c.bufferOf('grid ortho majorant', gridBytes(resolution).majorant, STORAGE),
+  }
   const allocators = c.bufferOf('grid ortho allocators', VG_ALLOCATOR_WORDS * 4, STORAGE)
   const box = {
     min: bounds.origin.map((o, i) => o - bounds.extent[i]) as unknown as Vec3,
     max: bounds.origin.map((o, i) => o + bounds.extent[i]) as unknown as Vec3,
   }
-  const shared = { device, encoder: c.encoder, passes }
+  const shared = { device: c.device, encoder: c.encoder, passes: c.passes }
+  encodeTopLevel(c, shared, grid, pools, allocators)
+  encodeAllocateBottom(c, grid, cells, box, pools, allocators)
+  encodeRasterizeSources(c, grid, box, pools, allocators)
+  encodeOccupancy(c, shared, grid)
+  return grid
+}
 
+/** The top level and the indirection grid cleared to the empty cell, the allocators to zero, then the size of voxel each top-level cell
+ *  a volume's box meets takes. */
+function encodeTopLevel(
+  c: OrthoBuild,
+  shared: Encoding,
+  grid: Built,
+  pools: Pools,
+  allocators: GPUBuffer,
+) {
+  const { resolution, topLevel } = grid
   encodeClearTopLevel({ ...shared, topLevel, resolution })
   encodeClearTopLevel({
     ...shared,
-    topLevel: indirectionGrid,
+    topLevel: grid.indirectionGrid,
     resolution: [pools.indirection, 1, 1],
   })
   c.encoder.clearBuffer(allocators)
-
-  // The size of voxel each top-level cell a volume's box meets takes.
   encodePerVolume({
     ...shared,
-    stage: passes.voxelSize,
+    stage: c.passes.voxelSize,
     topLevel,
     uniform: c.bufferOf('grid ortho sizes', c.sources.length * VG_PARAMS_STRIDE, UNIFORM),
     params: c.sources.map((s) =>
       packSizeParams({
         resolution,
-        bounds,
+        bounds: grid.bounds,
         volume: s.volume,
         view: c.view,
         planes: c.planes,
         orthographic: c.orthographic,
         options: c.options,
-        settings,
+        settings: c.settings,
       }),
     ),
     resolution,
     label: 'Trillion3D density volume grid voxel size',
   })
+}
 
-  // The bottom level sized: from the voxel size, the cells along a side, or the indirection cells.
+/** The bottom level sized: from the voxel size, the cells along a side, or the indirection cells. */
+function encodeAllocateBottom(
+  c: OrthoBuild,
+  grid: Built,
+  cells: number,
+  box: Box,
+  pools: Pools,
+  allocators: GPUBuffer,
+) {
   const allocate = c.bufferOf('grid ortho allocation', 256, UNIFORM)
-  device.queue.writeBuffer(
+  c.device.queue.writeBuffer(
     allocate,
     0,
     packAllocateParams({
-      resolution,
-      indirection,
+      resolution: grid.resolution,
+      indirection: grid.indirection,
       boundsMin: box.min,
       boundsMax: box.max,
-      maxVoxelResolution: settings.bottomLevelGridResolution,
+      maxVoxelResolution: c.settings.bottomLevelGridResolution,
       indirectionPool: pools.indirection,
     }),
   )
-  const allocateGroup = device.createBindGroup({
-    layout: passes.allocate.layout,
-    entries: [
+  computePassOnce(
+    c.device,
+    c.encoder,
+    c.passes.allocate,
+    'Trillion3D density volume grid bottom level',
+    [
       { binding: 0, resource: { buffer: allocate, size: 48 } },
-      { binding: 1, resource: { buffer: topLevel, size: cells * 4 } },
+      { binding: 1, resource: { buffer: grid.topLevel, size: cells * 4 } },
       { binding: 2, resource: { buffer: allocators } },
     ],
-  })
-  const sizing = c.encoder.beginComputePass({
-    label: 'Trillion3D density volume grid bottom level',
-  })
-  run(sizing, passes.allocate.pipeline, allocateGroup, groupsOf(resolution))
-  sizing.end()
+    groupsOf(grid.resolution),
+  )
+}
 
+/** The raster tiles cut, then every volume rasterized in turn into the bottom level. */
+function encodeRasterizeSources(
+  c: OrthoBuild,
+  grid: Built,
+  box: Box,
+  pools: Pools,
+  allocators: GPUBuffer,
+) {
+  const { resolution, indirection, topLevel } = grid
   const raster = encodeRasterTiles({
     ...c,
     topLevel,
@@ -172,13 +218,13 @@ export function encodeOrthoGrid(
     tilePool: pools.tiles,
     role: 'ortho',
   })
-  const grid: RasterGrid = {
+  const rasterGrid: RasterGrid = {
     kind: 'ortho',
     resolution,
     boundsMin: box.min,
     boundsMax: box.max,
     indirection,
-    bottomResolution: settings.bottomLevelGridResolution,
+    bottomResolution: c.settings.bottomLevelGridResolution,
     viewToWorld: [],
     tanHalfFov: 0,
     near: 0,
@@ -193,23 +239,28 @@ export function encodeOrthoGrid(
   c.sources.forEach((source, slot) =>
     encodeRasterizeVolume({
       ...c,
-      grid,
+      grid: rasterGrid,
       source,
       slot,
       parameters,
       topLevel,
-      indirectionGrid,
-      extinction,
-      material,
+      indirectionGrid: grid.indirectionGrid,
+      extinction: grid.extinction,
+      material: grid.material,
       allocators,
       raster,
-      homogeneousThreshold: settings.homogeneousThreshold,
+      homogeneousThreshold: c.settings.homogeneousThreshold,
     }),
   )
+}
 
-  let bitmask: GPUBuffer | undefined
+/** Where the settings ask, the bitmask of the occupied top-level cells (set on `grid`) and the majorants; the majorant grid cleared
+ *  otherwise. */
+function encodeOccupancy(c: OrthoBuild, shared: Encoding, grid: Built) {
+  const { settings } = c
+  const { resolution, topLevel } = grid
   if (settings.topLevelBitmask) {
-    bitmask = c.bufferOf('grid ortho bitmask', gridBytes(resolution).bitmask, STORAGE)
+    const bitmask = c.bufferOf('grid ortho bitmask', gridBytes(resolution).bitmask, STORAGE)
     encodeTopLevelBitmask({
       ...shared,
       topLevel,
@@ -217,35 +268,23 @@ export function encodeOrthoGrid(
       uniform: c.bufferOf('grid ortho bitmask resolution', 16, UNIFORM),
       resolution,
     })
+    grid.bitmask = bitmask
   }
   if (settings.majorantGrid)
     encodeMajorantGrid({
       ...shared,
       topLevel,
-      indirection: indirectionGrid,
-      extinction,
-      majorant,
+      indirection: grid.indirectionGrid,
+      extinction: grid.extinction,
+      majorant: grid.majorant,
       chain: [
         c.bufferOf('grid ortho majorant chain 0', chainBytes(resolution), STORAGE),
         c.bufferOf('grid ortho majorant chain 1', chainBytes(resolution), STORAGE),
       ],
       parameters: c.bufferOf('grid ortho majorant parameters', 6 * VG_PARAMS_STRIDE + 256, UNIFORM),
       resolution,
-      indirectionGrid: indirection,
+      indirectionGrid: grid.indirection,
       maximum: settings.majorantGridMax,
     })
-  else c.encoder.clearBuffer(majorant)
-  return {
-    resolution,
-    bounds,
-    indirection,
-    cellVoxels:
-      settings.bottomLevelGridResolution * (indirection ? settings.indirectionGridResolution : 1),
-    topLevel,
-    indirectionGrid,
-    extinction,
-    material,
-    majorant,
-    ...(bitmask && { bitmask }),
-  }
+  else c.encoder.clearBuffer(grid.majorant)
 }
