@@ -3,7 +3,7 @@ import { SV_PARAMS_BYTES } from './voxelDataWgsl.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import type { SparseVoxelPasses } from './sparseVoxelPasses.ts'
 import { mipVolumeResolution } from './sparseVoxelPlan.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { groupsOf } from '../voxelGrid/gridBuild.ts'
 import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 
 type Vec3 = readonly [number, number, number]
@@ -113,9 +113,6 @@ const encodeGroupArgs = (c: Encoding, counter: GPUBuffer, args: GPUBuffer) =>
     [1, 1, 1],
   )
 
-/** The workgroups of a pass over a grid of `resolution`, four voxels a side each. */
-const groupsOf = (resolution: Vec3) => resolution.map((n) => ceilDiv(n, 4)) as unknown as Vec3
-
 /**
  * The sparse voxels of a min texture: every voxel whose value is not zero, appended to `voxels` with its level, their count in `numVoxels`. With
  * `refine`, the voxels whose block of eight is filled are merged level by level into one voxel of the next, as far as the texture's levels go.
@@ -140,8 +137,7 @@ export function encodeGenerateSparseVoxels(c: GenerateEncoding) {
     return
   }
   // The first step runs over the dense first level; the lists then go level to level, the one read and the one written taking turns.
-  encodeAllocateToRefine(c, 1)
-  let input = 1
+  let input = encodeAllocateToRefine(c, 1)
   for (let level = 1; level < c.mipCount; level++) {
     encodeRefineLevel(c, level, input, 1 - input)
     input = 1 - input
@@ -149,7 +145,8 @@ export function encodeGenerateSparseVoxels(c: GenerateEncoding) {
   encodeFlush(c, input)
 }
 
-/** The first step of the refinement: the dense first level's voxels, the full blocks into list `output` to merge, the rest final. */
+/** The first step of the refinement: the dense first level's voxels, the full blocks into list `output` to merge, the rest final;
+ *  `output`, the list the next level reads. */
 function encodeAllocateToRefine(c: GenerateEncoding, output: number) {
   const s = c.scratch
   encodeClear(c, s.counters[output])
@@ -168,6 +165,7 @@ function encodeAllocateToRefine(c: GenerateEncoding, output: number) {
     ],
     groupsOf(c.minResolution),
   )
+  return output
 }
 
 /** One level of the refinement: list `input`'s blocks merged into `level`, those still full into list `output`, the rest final. */

@@ -10,7 +10,7 @@ import {
 } from './sparseVoxelEncode.ts'
 import { mipCountOf, mipVolumeResolution, voxelCountOf } from './sparseVoxelPlan.ts'
 import { SV_PARAMS_BYTES } from './voxelDataWgsl.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { groupsOf } from '../voxelGrid/gridBuild.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -96,7 +96,7 @@ function encodeMinLevels(c: BoxHierarchyEncoding, levels: number) {
         },
         { binding: 2, resource: minLevelView(c.minTexture, level) },
       ],
-      size.map((n) => ceilDiv(n, 4)) as unknown as Vec3,
+      groupsOf(size),
     )
   }
 }
