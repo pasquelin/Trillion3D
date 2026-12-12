@@ -88,10 +88,15 @@ export const thinReceiver = () =>
   })
 
 /**
- * The receiver `receiver`, a 4 × 4 square at height 0.2 under the camera, and, unless `open`, a grating of opaque slats 0.1 wide
+ * The receiver `receiver`, a 4 × 4 square at height 0.2 under the camera drawn by `pass` (a blend's unless given), and, unless `open`, a grating of opaque slats 0.1 wide
  * and 0.3 apart 2.8 from it on the sun's side (`below`: under it, no ground between; else over it, above a ground).
  */
-export function gratingScene(receiver: PageSurface, below: boolean, open = false) {
+export function gratingScene(
+  receiver: PageSurface,
+  below: boolean,
+  open = false,
+  pass = 'clustered-blend',
+) {
   const builder = batisseur()
   const add = (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
     const mesh = G.mesh(square(1), s)
@@ -104,7 +109,7 @@ export function gratingScene(receiver: PageSurface, below: boolean, open = false
   if (!below) add(0, 0, 8, 8, grey(), 'exact-clusters')
   const slats = below ? -2.6 : 3
   if (!open) for (let x = -4.5; x <= 4.5; x += 0.3) add(slats, x, 0.05, 8, grey(), 'exact-clusters')
-  add(0.2, 0, 2, 2, receiver, 'clustered-blend')
+  add(0.2, 0, 2, 2, receiver, pass)
   return builder.fini()
 }
 
