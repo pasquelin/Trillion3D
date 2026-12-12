@@ -28,6 +28,9 @@ import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { hairWanted } from '../../modules/hair/engine.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
+import type { Clipping } from '../../gpu/core/clipDistances.ts'
+import type { ClippedRaster } from '../backend/state/vis.ts'
+import { releaseClipped } from '../render/clippedRelease.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
@@ -504,10 +507,18 @@ export async function visRasterOver(
 async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
   const { vis } = rt
   const raster = await visRasterOver(rt, device, next)
+  // A mirror's set cut at its plane is made over `next` beside the session's: swapped in together, the mirror never
+  // draws with outputs its set was not made over (`../render/clippedRaster.ts`), uncut while one compiles. Its refusal
+  // refuses no graph: the mirror asks its own again, as before.
+  const clipping = vis.clipped?.clipping
+  const clipped = clipping
+    ? await visRasterOver(rt, device, next, clipping).catch(() => undefined)
+    : undefined
   let temporal: Awaited<ReturnType<typeof temporalAside>> | undefined
   const drop = () => {
     try {
       releasePipelines(raster.raster)
+      if (clipped) releasePipelines(clipped.raster)
     } finally {
       temporal?.drop()
     }
@@ -529,10 +540,24 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
         takeRasterPipelines(vis, raster)
       } finally {
         vis.rasters = next
+        swapClipped(vis, clipping, clipped && { clipping: clipping!, rasters: next, made: clipped })
         temporal?.swap()
       }
     },
   }
+}
+
+/** The mirror's set made over the new outputs (`made`) put in the place of the one cut `clipping` it was made beside,
+ *  that one let go; where the mirror came to cut another way meanwhile, or let its set go, `made` is let go instead. */
+function swapClipped(
+  vis: WebgpuPagesRuntime['vis'],
+  clipping: Clipping | undefined,
+  made: ClippedRaster | undefined,
+) {
+  if (!made) return
+  if (vis.clipped?.clipping !== clipping) return releasePipelines(made.made!.raster!)
+  releaseClipped(vis)
+  vis.clipped = made
 }
 
 /** The compiles of the programs the readers of the set ask over `next` beside the visibility
