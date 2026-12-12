@@ -50,7 +50,7 @@ fn a_node_drawing_through_a_skin_places_no_static_collider() {
     let collision = json!({"kind":"mesh","tiles":[],"triangles":2});
     let collisions = [collision.clone(), collision.clone(), collision];
     let g = scene();
-    let (root, _, written) = cook_scene(
+    let (_root, _, written) = cook_scene(
         "skinned-cook",
         (&g, &[]),
         (&shown, &mesh_map),
@@ -66,5 +66,4 @@ fn a_node_drawing_through_a_skin_places_no_static_collider() {
         "the statue and the floor alone"
     );
     assert_eq!(written["report"]["colliders"], json!(3));
-    std::fs::remove_dir_all(root).unwrap();
 }
