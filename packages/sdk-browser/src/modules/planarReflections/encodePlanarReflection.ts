@@ -26,6 +26,7 @@ import { releaseSlotViews } from '../../frame/slots/run.ts'
 import {
   createPlanarGpu,
   destroyPlanarGpu,
+  drawnFor,
   encodePlanarComposite,
   encodePlanarPrefilter,
   type PlanarGpu,
@@ -361,8 +362,9 @@ export function releasePlanarReflections(rt: WebgpuPagesRuntime) {
   return true
 }
 
-/** Whether the mirrored view of `held` draws this image and drew it. */
-const isSeen = ({ active, gpu }: Held) => active && gpu.drawn
+/** Whether the mirrored view of `held` draws this image and drew it from this image's mirrored camera (`drawnFor`): nothing rather than an
+ *  image of another camera's. */
+const isSeen = ({ active, gpu, camera }: Held) => active && drawnFor(gpu, camera.matrix.elements)
 
 /** The first layer of the reflection target `target` as a 2D view, kept for the target it was made on. */
 function firstLayer(state: PlanarState, target: GPUTexture) {
