@@ -1,14 +1,15 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { HAIR_FLAG } from './materialMath.ts'
-import { HAIR_TILE_SAMPLES_WGSL, hairTileQuadVs } from './tilesWgsl.ts'
+import {
+  HAIR_TILE_SAMPLES_NEXT_BINDING,
+  HAIR_TILE_SAMPLES_WGSL,
+  hairTileQuadVs,
+} from './tilesWgsl.ts'
 import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
 } from './visibilityMath.ts'
-
-/** The binding of the marked depth's rule, after those of the samples (`HAIR_TILE_SAMPLES_WGSL`). */
-const RULE_BINDING = 5
 
 /**
  * THE STRANDS' MARKED DEPTH, drawn over the tiles with strands: where the strands cover a pixel to `rule.coverage` and the first
@@ -17,7 +18,7 @@ const RULE_BINDING = 5
  */
 export const HAIR_MARKED_DEPTH_WGSL = wgslProgram(
   `struct HairMarkedDepthRule{coverage:f32,pad0:f32,pad1:f32,pad2:f32}
-@group(0) @binding(${RULE_BINDING}) var<uniform> rule:HairMarkedDepthRule;
+@group(0) @binding(${HAIR_TILE_SAMPLES_NEXT_BINDING}) var<uniform> rule:HairMarkedDepthRule;
 @fragment fn hairMarkedDepthFs(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
  let pixel=vec2i(position.xy);
  let desc=textureLoad(nodeIndex,pixel,0).x;

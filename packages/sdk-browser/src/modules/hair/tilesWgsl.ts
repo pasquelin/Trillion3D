@@ -61,6 +61,9 @@ export const HAIR_TILE_SAMPLES_WGSL = wgslBlock(
 @group(0) @binding(4) var coverage:texture_2d<f32>;`,
 )
 
+/** The first binding free after `HAIR_TILE_SAMPLES_WGSL`'s (0 to 4), for what a host binds after the samples. */
+export const HAIR_TILE_SAMPLES_NEXT_BINDING = 5
+
 /** The pixel `local` of the tile of rank `rank` in the list of all the tiles with strands, and whether
  *  the tile is listed and the pixel lies in the image: the pixel of a thread of a pass over that list,
  *  a group a tile. Its host declares the lists' `counts` and `tiles`. */
