@@ -59,8 +59,15 @@ export function compileOutput(
   slab?: number,
 ): CompiledOutput {
   if (!pin) throw graphError(`the ${name} output is not wired`)
-  const type = GRAPH_OUTPUTS[name].type
-  return guardedFunction(c, name, pin, type, name, { slab }, fallbackOf(name).code)
+  return guardedFunction(
+    c,
+    name,
+    pin,
+    GRAPH_OUTPUTS[name].type,
+    name,
+    { slab },
+    fallbackOf(name).code,
+  )
 }
 
 /** The function `name` compiles `pin` to, cast to `type` and told apart by `key` (`compiledBody`); where the check refuses
