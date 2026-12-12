@@ -21,7 +21,7 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { addFloorMirror, flat, held, openWorld, SIZE } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 import { shown } from './referenceReads.ts'
-import { shownAtItsPose } from './poseShown.ts'
+import { shownAtPose } from './shownAtPose.ts'
 import { added, BOTTOM, FOOT_Z, HALF, SHAPES, TOP } from './mirrorPillarsCount.ts'
 
 /** The camera's x at each image of a regime: still, moving slowly, then very fast. */
@@ -36,15 +36,21 @@ const REGIMES = {
  *  75 m away here, past its top —; a floor of 20 metres ends at 16, and leaves under a pixel of them. */
 const FLOOR_DEPTH = 200
 
-/** The scene: the mirror's floor, its top the plane, reaching `FLOOR_DEPTH` behind the camera's
- *  target, and the three shapes across the plane; the world's clock paused, its particles born
- *  still (`column`). */
-function pillars(world: ReturnType<typeof createWorld>) {
+/** The mirror's floor alone, its top the plane, reaching `FLOOR_DEPTH` behind the camera's target: what lies
+ *  behind the shapes (`behind`). */
+function bare(world: ReturnType<typeof createWorld>) {
   const floor = object.mesh(
     geometry.box(20, 0.2, FLOOR_DEPTH),
     material.meshStandard({ color: 0xffffff, metalness: 1, roughness: 0 }),
   )
   floor.position.set(0, -1.1, 10 - FLOOR_DEPTH / 2)
+  world.scene.add(floor)
+}
+
+/** The scene: the mirror's floor (`bare`) and the three shapes across the plane; the world's clock paused, its
+ *  particles born still (`column`). */
+function pillars(world: ReturnType<typeof createWorld>) {
+  bare(world)
   const pillar = (x: number, paint: ReturnType<typeof material.meshBasic>) => {
     const shape = object.mesh(geometry.box(2 * HALF, TOP - BOTTOM, 2 * HALF), paint)
     shape.position.set(x, (TOP + BOTTOM) / 2, FOOT_Z)
@@ -55,7 +61,7 @@ function pillars(world: ReturnType<typeof createWorld>) {
       SHAPES.green,
       material.meshBasic({ color: 0x00ff00, transparent: true, opacity: 0.6 }),
     )
-  world.scene.add(floor, red, green)
+  world.scene.add(red, green)
   // A still column of blue particles: born at once in the pillar's box, at rest, living past the
   // proof; the world's clock paused from the start, so the image holds with no live particle aging,
   // the burst stepped by a step asked ahead, which a pause does not stand (`advance`).
@@ -80,102 +86,42 @@ function pillars(world: ReturnType<typeof createWorld>) {
   })
   column.burst(3000)
   column.advance(1 / 15)
-  shapesOf.set(world, { pillars: [red, green], column })
 }
 
-/** Each world's shapes: the pillars, and the particles' column (`behind`). */
-const shapesOf = new WeakMap<
-  ReturnType<typeof createWorld>,
-  { pillars: { visible: boolean }[]; column: { update(patch: object): void } }
->()
-
-/** The colour of the column's particles, seen or none (`behind`). */
-const BLUE = [
-    { at: 0, color: [0, 0, 1, 1] },
-    { at: 1, color: [0, 0, 1, 1] },
-  ] as const,
-  NONE = [
-    { at: 0, color: [0, 0, 0, 0] },
-    { at: 1, color: [0, 0, 0, 0] },
-  ] as const
-
-/** Each world's shapes shown, or hidden: the pillars, and the column's particles made of no light. */
-function showShapes(made: ProofWorld, seen: boolean) {
-  const shapes = shapesOf.get(made.world)!
-  for (const pillar of shapes.pillars) pillar.visible = seen
-  shapes.column.update({ colorOverLife: seen ? BLUE : NONE })
-}
-
-/** Where a pose counts sunk pixels: what each world shows there and what lies behind the shapes there — the same
- *  pose drawn with the shapes hidden —, said in the run's output, the shapes shown again. A reading, judged by
- *  nothing: it tells a reflection of a sunk part from a background one world holds and the other does not. */
-async function behind(
-  pair: [ProofWorld, ProofWorld],
-  x: number,
-  counts: ReturnType<typeof added>,
-  images: Uint8Array[],
-) {
-  const places = Object.entries(counts).flatMap(([colour, { sunkAt }]) =>
-    sunkAt.map(([row, column]) => ({ colour, row, column })),
-  )
-  if (!places.length) return
-  const backs: Uint8Array[] = []
-  for (const made of pair) {
-    showShapes(made, false)
-    await shownAtPose(made, x)
-    backs.push(await shown(made))
+/** Where the mirror's image and the twin's are apart behind a shape's foot (`apartAt`): what each shows there, and what
+ *  lies behind the shapes there in each world (`backs`: the same pose of the floor alone, with and without the mirror),
+ *  said in the run's output. A reading, judged by nothing: it tells a reflection of a sunk part from a background one
+ *  world holds and the other does not. */
+function behind(x: number, counts: ReturnType<typeof added>, images: Uint8Array[]) {
+  const rgb = (image: Uint8Array, [row, column]: [number, number]) => {
+    const at = (row * SIZE.width + column) * 4
+    return [...image.subarray(at, at + 3)].join(',')
   }
-  for (const made of pair) {
-    showShapes(made, true)
-    await shownAtPose(made, x)
-  }
-  const rgb = (image: Uint8Array, row: number, column: number) =>
-    [...image.subarray((row * SIZE.width + column) * 4, (row * SIZE.width + column) * 4 + 3)].join(
-      ',',
-    )
-  for (const { colour, row, column } of places)
-    console.log(
-      `[pillars] sunk ${colour} x ${x} at ${row},${column}: mirrored ${rgb(images[0]!, row, column)} twin ${rgb(images[1]!, row, column)}; behind it, mirrored ${rgb(backs[0]!, row, column)} twin ${rgb(backs[1]!, row, column)}`,
-    )
-}
-
-/** Frames a pose is drawn again for while its image is not put on the canvas. */
-const SHOWN_TRIES = 30
-
-/** One image of `made` of its camera's pose on the canvas (`shownAtItsPose`): drawn again at the
- *  same pose while the engine withholds it — a load blocking on streaming after a jump — or holds
- *  an image of another pose, which the capture would read; refused by name past `SHOWN_TRIES`.
- *  Where it took more than one frame, the verdicts are said. */
-async function shownAtPose(made: ProofWorld, x: number) {
-  const verdicts: (string | null)[] = []
-  for (let k = 0; k < SHOWN_TRIES; k++) {
-    made.world.render()
-    await sessionOf(made.world).engine.flush({ image: false })
-    verdicts.push(made.frames.at(-1)?.verdict ?? null)
-    if (shownAtItsPose(made.frames)) {
-      if (k > 0) console.log(`[pillars] x ${x}: shown after ${verdicts.join(', ')}`)
-      return
+  for (const [colour, { sunkAt, apartAt }] of Object.entries(counts))
+    for (const place of apartAt) {
+      const [mirrored, twin, mirroredBack, twinBack] = images.map((image) => rgb(image, place))
+      const sunk = sunkAt.some(([row, column]) => row === place[0] && column === place[1])
+      console.log(
+        `[pillars] ${sunk ? 'sunk' : 'apart'} ${colour} x ${x} at ${place.join(',')}: mirrored ${mirrored} twin ${twin}; behind the shapes, mirrored ${mirroredBack} twin ${twinBack}`,
+      )
     }
-  }
-  throw new Error(
-    `MIRROR_PILLARS: no image shown at x ${x} in ${SHOWN_TRIES} frames: ${verdicts.join(', ')}`,
-  )
 }
 
-/** Both worlds placed at camera `x`, its image drawn and put on the canvas — till each holds, where
- *  `hold` —, and read. */
-async function pose(worlds: [ProofWorld, ProofWorld], x: number, hold: boolean) {
+/** The worlds placed at camera `x`, its image drawn and put on the canvas — till each holds, where `hold` —, and
+ *  read: the pillars with and without the mirror counted, the floor alone with and without it read where they are
+ *  apart (`behind`). */
+async function pose(worlds: ProofWorld[], x: number, hold: boolean) {
   const images: Uint8Array[] = []
   for (const made of worlds) {
     made.world.camera.position.set(x, 0, 6)
     made.world.camera.lookAt(x, 0, 0)
     made.world.camera.updateMatrixWorld(true)
     if (hold) await held(made.world)
-    else await shownAtPose(made, x)
+    else await shownAtPose(made, `pillars x ${x}`)
     images.push(await shown(made))
   }
   const counts = added(images[0]!, images[1]!, x)
-  await behind(worlds, x, counts, images)
+  behind(x, counts, images)
   return counts
 }
 
@@ -183,31 +129,35 @@ async function pose(worlds: [ProofWorld, ProofWorld], x: number, hold: boolean) 
 const featuresOff = (off: string | null) =>
   (location.search = off ? `?trillion3dGpuFeaturesOff=${off}` : '')
 
-/** One way to cut: the mirror world and its twin opened on a device with `clip-distances` taken off
+/** One way to cut: the mirror world and its twin, and the floor alone with and without the mirror, opened on a device with `clip-distances` taken off
  *  where `off` names it, every regime read, and how the device cut (`clipDistances`). */
 async function way(off: string | null) {
   const address = location.search
   featuresOff(off)
   const worlds: ProofWorld[] = []
   try {
-    for (const mirror of [true, false]) {
-      const made = await openWorld(undefined, pillars)
+    for (const [scene, mirror] of [
+      [pillars, true],
+      [pillars, false],
+      [bare, true],
+      [bare, false],
+    ] as const) {
+      const made = await openWorld(undefined, scene)
       worlds.push(made)
       if (mirror) addFloorMirror(made.world, FLOOR_DEPTH / 20)
       flat(made.world)
     }
-    const pair = worlds as [ProofWorld, ProofWorld]
     // Held first: the mirror's own programs, made apart, land before any image is read.
-    for (const made of pair) made.held = await held(made.world)
+    for (const made of worlds) made.held = await held(made.world)
     const regimes: Record<string, ReturnType<typeof added>[]> = {}
     for (const [name, xs] of Object.entries(REGIMES)) {
       regimes[name] = []
-      for (const x of xs) regimes[name].push(await pose(pair, x, name === 'still'))
+      for (const x of xs) regimes[name].push(await pose(worlds, x, name === 'still'))
     }
-    const device = sessionOf(pair[0].world).gpuDevice
+    const device = sessionOf(worlds[0]!.world).gpuDevice
     return {
       clipDistances: !!device && gpuCapsOf(device).clipDistances,
-      held: pair.map((made) => made.held),
+      held: worlds.map((made) => made.held),
       regimes,
     }
   } finally {

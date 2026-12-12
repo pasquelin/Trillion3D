@@ -34,11 +34,12 @@ test('a sunk part’s reflection seen through a transparent shape of its colour 
   assert.deepEqual(added(mirrored, twin, 0).green.sunkAt, [[behind, column]])
 })
 
-test('light only the twin holds behind a see-through shape is no light the mirror adds', () => {
+test('light only the twin holds behind a see-through shape is no light the mirror adds, its place read out', () => {
   // The twin's floor behind the pillar holds a trail of its own reflections; the mirror's, its exact one: dark.
   const twin = image((set) => set(behind, column, [120, 153, 120]))
   const mirrored = image((set) => set(behind, column, [0, 153, 0]))
   assert.equal(added(mirrored, twin, 0).green.sunk, 0)
+  assert.deepEqual(added(mirrored, twin, 0).green.apartAt, [[behind, column]], 'the place read out')
 })
 
 test('a standing part’s reflection in front of the foot is counted, and the same image twice adds nothing', () => {
