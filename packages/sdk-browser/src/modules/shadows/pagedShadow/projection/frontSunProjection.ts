@@ -21,10 +21,8 @@ import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/
 import { sunCount } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
 import { pagedShadowSunMaskState, pagedShadowProjectionReserve } from './projectionStore.ts'
-import { pagedShadowProjectionGroups } from './projectionWgsl.ts'
 import {
-  groupExtras,
-  passGroupFor,
+  encodeSunsProjection,
   type PagedShadowProjectionFrame,
   type PagedShadowProjectionSource,
 } from './projectionPass.ts'
@@ -45,15 +43,14 @@ export function encodeFrontSunProjection(
   source: PagedShadowProjectionSource,
   like: GPUTexture,
 ) {
-  const { device, width, height } = frame
+  const { device } = frame
   const state = pagedShadowProjectionReserve(device, res)
   if (!sunCount(frame.lights) || !state.blueNoiseView || !state.uniform) return undefined
   const p = pipelinesFor(device, res.layout)
   // The opaque pass's program, its flags read as the layer's (`PAGED_SHADOW_FRONT_FLAGS`), swapped in (`stageSwapped`): none while
   // it compiles.
   const stage = sunsPipeline(p, 'gbuffer', true)
-  const compiled = stageSwapped(device, stage, frame.gate) ? stage.get() : undefined
-  if (!compiled) return undefined
+  if (!stageSwapped(device, stage, frame.gate) || !stage.get()) return undefined
   const held = pagedShadowSunMaskState(state, 'front')
   const view = ensureSunMask(
     device,
@@ -63,31 +60,13 @@ export function encodeFrontSunProjection(
     like.depthOrArrayLayers,
     'pagedShadow.projection.front.mask',
   )
-  // The suns' group of the opaque pass, over the front layer: the prefiltered distant shadow where the set holds it, no strands.
-  const extras = groupExtras()
-  extras.filterableMerged = res.filterable?.merged
-  const group = passGroupFor(
-    device,
-    state,
-    held.group,
-    p.sunsLayout,
-    frame.hizDepth,
-    source,
-    view,
-    extras,
-  )
+  // The opaque pass's encoding over the front layer: the prefiltered distant shadow where the set holds it, no strands.
   const pass = steps.pass(FRONT_PASS)
   pass.setBindGroup(
     0,
     pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout),
   )
-  pass.setPipeline(compiled)
-  pass.setBindGroup(1, group)
-  pass.dispatchWorkgroups(
-    pagedShadowProjectionGroups(width),
-    pagedShadowProjectionGroups(height),
-    1,
-  )
+  encodeSunsProjection(pass, stage, p.sunsLayout, state, res, frame, source, held.group, view)
   return { mask: held.mask!, view }
 }
 

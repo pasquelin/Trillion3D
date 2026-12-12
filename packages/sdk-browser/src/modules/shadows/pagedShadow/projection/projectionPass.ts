@@ -411,32 +411,35 @@ export const projectsLocals = (
   !!target.locals &&
   target.onePass !== false
 
-/** The suns' projection into `target.suns`, once its pipeline is compiled. */
-function encodeSunsProjection(
+/** The suns' projection of `frame` over `source` into `mask` on `pass`, through the group `held` keeps over `groupLayout`, once
+ *  its pipeline `stage` is compiled: the opaque surfaces' (`target.suns`, the strands' shadow `hairShadow` where its cut binds it)
+ *  and the nearest translucent layer's (`frontSunProjection.ts`). Whether it was dispatched. */
+export function encodeSunsProjection(
   pass: GPUComputePassEncoder,
   stage: ReturnType<typeof sunsPipeline>,
   groupLayout: GPUBindGroupLayout,
-  device: GPUDevice,
   state: PagedShadowProjectionState,
   res: PagedShadowResources,
   frame: PagedShadowProjectionFrame,
   source: PagedShadowProjectionSource,
-  target: PagedShadowProjectionTarget,
+  held: HeldGroup,
+  mask: GPUTextureView,
+  hairShadow?: GPUTextureView,
 ) {
   const compiled = stage.get()
-  if (!compiled) return
+  if (!compiled) return false
   pass.setPipeline(compiled)
   pass.setBindGroup(
     1,
     passGroupFor(
-      device,
+      frame.device,
       state,
-      state.suns,
+      held,
       groupLayout,
       frame.hizDepth,
       source,
-      target.suns,
-      sunExtras(res, target),
+      mask,
+      sunExtras(res, hairShadow),
     ),
   )
   pass.dispatchWorkgroups(
@@ -444,13 +447,14 @@ function encodeSunsProjection(
     pagedShadowProjectionGroups(frame.height),
     1,
   )
+  return true
 }
 
 /** The extras of the suns' group: the prefiltered distant shadow and the strands' shadow. */
-function sunExtras(res: PagedShadowResources, target: PagedShadowProjectionTarget) {
+function sunExtras(res: PagedShadowResources, hairShadow: GPUTextureView | undefined) {
   const asked = groupExtras()
   asked.filterableMerged = res.filterable?.merged
-  asked.hairShadow = target.hairShadow
+  asked.hairShadow = hairShadow
   return asked
 }
 
@@ -507,12 +511,13 @@ export function encodeOpaqueShadowProjection(
       pass,
       sunsStage,
       sunsHair?.groupLayout ?? p.sunsLayout,
-      device,
       state,
       res,
       frame,
       source,
-      target,
+      state.suns,
+      target.suns,
+      target.hairShadow,
     )
   const compiled = mine?.pipeline.get()
   if (mine && compiled) {
