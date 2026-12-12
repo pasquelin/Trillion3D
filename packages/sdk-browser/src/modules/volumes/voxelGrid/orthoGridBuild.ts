@@ -119,7 +119,7 @@ export function encodeOrthoGrid(c: OrthoBuild): OrthoGrid | undefined {
   }
   const shared = { device: c.device, encoder: c.encoder, passes: c.passes }
   encodeTopLevel(c, shared, grid, pools, allocators)
-  encodeAllocateBottom(c, grid, box, pools, allocators)
+  encodeAllocateBottom(c, grid, cells, box, pools, allocators)
   encodeRasterizeSources(c, grid, box, pools, allocators)
   encodeOccupancy(c, shared, grid)
   return grid
@@ -168,6 +168,7 @@ function encodeTopLevel(
 function encodeAllocateBottom(
   c: OrthoBuild,
   grid: Built,
+  cells: number,
   box: Box,
   pools: Pools,
   allocators: GPUBuffer,
@@ -192,7 +193,7 @@ function encodeAllocateBottom(
     'Trillion3D density volume grid bottom level',
     [
       { binding: 0, resource: { buffer: allocate, size: 48 } },
-      { binding: 1, resource: { buffer: grid.topLevel, size: cellsOf(grid.resolution) * 4 } },
+      { binding: 1, resource: { buffer: grid.topLevel, size: cells * 4 } },
       { binding: 2, resource: { buffer: allocators } },
     ],
     groupsOf(grid.resolution),
