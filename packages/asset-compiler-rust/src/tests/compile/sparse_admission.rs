@@ -5,7 +5,7 @@ use super::*;
 /// sparse index, one sparse value. The dense expansion is `count × 3` floats. Compiled, it must be
 /// refused: the refusal.
 fn sparse_position_refusal(count: u64) -> crate::CompilerError {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     let mut bin = Vec::new();
     for value in [0u32, 1, 2] {
         bin.extend_from_slice(&value.to_le_bytes());
@@ -23,7 +23,6 @@ fn sparse_position_refusal(count: u64) -> crate::CompilerError {
     options.scope = "full".into();
     options.triangle_budget = 150000;
     let error = compile(&options, |_| {}).expect_err("the sparse must be refused");
-    fs::remove_dir_all(root).expect("cleanup");
     error
 }
 
@@ -51,7 +50,7 @@ fn a01_a_realistic_sparse_over_budget_is_refused_by_admission() {
 /// take: under the fixture's 64 MiB budget their page records leave no room for both at once, so
 /// they compile one wave each instead of being refused
 /// (`tests::cache::run_settings::a_small_and_a_large_ram_budget_write_the_same_bytes`).
-pub(in crate::tests) fn two_grids() -> (PathBuf, Options) {
+pub(in crate::tests) fn two_grids() -> (Scratch, Options) {
     let n = 96usize;
     let positions: Vec<f32> = (0..=n)
         .flat_map(|y| (0..=n).flat_map(move |x| [x as f32, y as f32, ((x * y) % 7) as f32]))

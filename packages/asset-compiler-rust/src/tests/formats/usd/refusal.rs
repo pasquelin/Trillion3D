@@ -35,7 +35,6 @@ fn a_directory_carrying_two_layers_is_refused_as_ambiguous() {
         refused_golden_source(&dir, "usd-deux-couches"),
         "SOURCE_FORMAT_AMBIGUOUS"
     );
-    fs::remove_dir_all(&dir).ok();
 }
 
 // Behavior: cancel token re-checked **during** conversion, face subdivision
@@ -61,5 +60,4 @@ fn a_cancelled_layer_is_refused_by_name_and_writes_nothing() {
         Ok(_) => panic!("a cancelled conversion does not return a scene"),
     };
     assert_eq!(code, "CANCELLED");
-    fs::remove_dir_all(&dir).ok();
 }

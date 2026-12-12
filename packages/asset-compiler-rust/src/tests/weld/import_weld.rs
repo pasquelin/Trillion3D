@@ -8,7 +8,7 @@ use crate::tests::formats::import_opacity::{fbx_fixture, import_of};
 
 #[test]
 fn two_corners_with_equal_values_are_one_vertex() {
-    let (root, options) = fbx_fixture(false);
+    let (_root, options) = fbx_fixture(false);
     let (gltf, _) = import_of(&options);
     let primitive = &gltf["meshes"][0]["primitives"][0];
     let position = primitive["attributes"]["POSITION"]
@@ -20,5 +20,4 @@ fn two_corners_with_equal_values_are_one_vertex() {
         "a flat quad has four vertices, not one per corner: {primitive}"
     );
     assert_eq!(gltf["accessors"][indices as usize]["count"], 6);
-    fs::remove_dir_all(root).expect("cleanup");
 }

@@ -69,12 +69,10 @@ fn a_package_whose_gzip_footer_lies_is_refused_as_unreadable() {
         sain.code, "SOURCE_FORMAT_UNKNOWN",
         "the healthy package reads whole"
     );
-    cleanup(sain.dir);
     for kind in ["truncated", "crc", "isize"] {
         let abime = outcome(kind, &UNITYPACKAGE, "abime.unitypackage", &damaged(kind));
         assert_eq!(abime.code, UNREADABLE, "gzip footer « {kind} »");
         assert!(extracted(&abime.dir).is_empty(), "gzip footer « {kind} »");
-        cleanup(abime.dir);
     }
 }
 
@@ -93,7 +91,7 @@ impl<R: Read> Read for Counting<R> {
 }
 
 /// Unpacks `stream` into a fresh scratch `root`: the scratch directory, the root and the counts.
-fn unpacked(name: &str, stream: impl Read) -> (PathBuf, PathBuf, (usize, u64)) {
+fn unpacked(name: &str, stream: impl Read) -> (Scratch, PathBuf, (usize, u64)) {
     let dir = scratch("conteneur", name);
     let root = dir.join("root");
     fs::create_dir_all(&root).expect("root");
@@ -128,7 +126,7 @@ fn a_package_is_decompressed_once_whatever_the_member_order() {
         inner: flate2::read::GzDecoder::new(&bytes[..]),
         read: 0,
     };
-    let (dir, root, counts) = unpacked("une-passe", &mut stream);
+    let (_dir, root, counts) = unpacked("une-passe", &mut stream);
     assert_eq!(stream.read, whole.len() as u64, "one decompression");
     assert_eq!(counts, (3, (PNG.len() + 7) as u64));
     let assets = root.join("Assets");
@@ -138,7 +136,6 @@ fn a_package_is_decompressed_once_whatever_the_member_order() {
         b"guid: 1"
     );
     assert_eq!(files(&root).len(), 2, "the pending area is gone");
-    cleanup(dir);
 }
 
 // Behaviour 5 bis: two GUIDs naming one target path — and GUIDs differing only by case, one
@@ -157,7 +154,7 @@ fn members_sharing_a_target_land_in_archive_order() {
         (upper, "asset", b"second"),
         (lower, "asset.meta", b"meta"),
     ]);
-    let (dir, root, _) = unpacked("ordre", flate2::read::GzDecoder::new(&bytes[..]));
+    let (_dir, root, _) = unpacked("ordre", flate2::read::GzDecoder::new(&bytes[..]));
     let assets = root.join("Assets");
     assert_eq!(
         fs::read(assets.join("shared.png")).expect("asset"),
@@ -168,7 +165,6 @@ fn members_sharing_a_target_land_in_archive_order() {
         b"meta"
     );
     assert_eq!(files(&root).len(), 2, "the pending area is gone");
-    cleanup(dir);
 }
 
 // Behaviour 6: a refusal met after bytes were written — here a second asset whose target path
@@ -192,5 +188,4 @@ fn a_refusal_after_written_bytes_leaves_nothing_behind() {
         "nothing written stays"
     );
     assert!(!refused.dir.join("outside.png").exists());
-    cleanup(refused.dir);
 }

@@ -15,10 +15,10 @@ pub(crate) fn alike_normals(found: [f32; 3], wanted: [f32; 3]) -> bool {
     close(&found, &wanted, 1e-6)
 }
 
-pub(super) fn fixture() -> (PathBuf, Options) {
+pub(super) fn fixture() -> (Scratch, Options) {
     fixture_named("mesh.gltf", "mesh.bin")
 }
-pub(super) fn fixture_named(gltf_name: &str, bin_name: &str) -> (PathBuf, Options) {
+pub(super) fn fixture_named(gltf_name: &str, bin_name: &str) -> (Scratch, Options) {
     let buffer = json!({"uri":bin_name,"byteLength":48});
     let mut gltf = triangle_gltf(buffer, json!([{"mesh":0},{"mesh":0}]));
     gltf["materials"] = json!([]);
@@ -241,13 +241,11 @@ pub(super) fn wear(gltf: &mut Value, image: &str, material: Value) {
 /// The fixture, its glTF changed by `edit`, compiled: the answer, or the refusal. Its throwaway root
 /// is erased.
 pub(super) fn compile_edited(edit: impl FnOnce(&mut Value)) -> crate::Result<Value> {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     let mut gltf = read_gltf(&options);
     edit(&mut gltf);
     write_gltf(&options, &gltf, None);
-    let compiled = compile(&options, |_| {});
-    fs::remove_dir_all(root).expect("cleanup");
-    compiled
+    compile(&options, |_| {})
 }
 /// The glTF the compiler copied into the cache slice it wrote under `key`.
 pub(super) fn written_gltf(options: &Options, key: &str) -> Value {

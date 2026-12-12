@@ -6,7 +6,7 @@ use super::*;
 /// DAG of the same grid, compiled in a given mode: depth, root triangles, and
 /// triangle count carried by level zero.
 fn dag_of(mode: &str) -> (u64, usize, u64) {
-    let (root, mut options) = grid_fixture_displaced(64, 64, 3.0);
+    let (_root, mut options) = grid_fixture_displaced(64, 64, 3.0);
     options.simplification = mode.into();
     let result = compile(&options, |_| {}).expect("compile");
     assert_eq!(
@@ -27,7 +27,6 @@ fn dag_of(mode: &str) -> (u64, usize, u64) {
         .filter(|page| page["level"] == json!(0))
         .map(|page| page["count"].as_u64().expect("count") / 3)
         .sum();
-    fs::remove_dir_all(root).expect("cleanup");
     (depth, roots, level_zero)
 }
 

@@ -39,7 +39,6 @@ fn derived(hidden: bool) -> [Value; 6] {
     let physics = &run.result["physics"]["report"];
     let bodies = physics["bodies"].as_u64().expect("bodies")
         + physics["bodiesRefused"].as_array().map_or(0, Vec::len) as u64;
-    let _ = fs::remove_dir_all(&root);
     [
         json!(run.result["primitives"].as_array().map(Vec::len)),
         run.result["coplanar"]["surfaces"].clone(),

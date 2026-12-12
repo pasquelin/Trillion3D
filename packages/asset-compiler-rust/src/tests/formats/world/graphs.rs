@@ -86,7 +86,6 @@ fn compiled_runs(
     let made = (jobs.into_iter())
         .map(|materials| run(&source, &cache, (layers, materials)))
         .collect();
-    clean([dir, cache]);
     made
 }
 
