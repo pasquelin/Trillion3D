@@ -78,10 +78,13 @@ export function createPlanarGpu(device: GPUDevice) {
       PLANAR_COMPOSITE_LAYOUT.words * 4,
     ),
     groups: namedGroups(),
-    /** The projection the mirrored view was drawn with, column-major, which the composite projects the reflection direction by. */
+    /** The projection the mirrored view was drawn with, column-major, which the composite projects the reflection direction by, and the
+     *  mirrored camera's world it was drawn from (`drawnFor`). */
     projection: new Float64Array(16),
-    /** The projection of the prefilter last encoded, taken as `projection` once its encoder is submitted (`commit`). */
+    world: new Float64Array(16),
+    /** The projection and the world of the prefilter last encoded, taken as `projection` and `world` once its encoder is submitted (`commit`). */
     encoded: new Float64Array(16),
+    encodedWorld: new Float64Array(16),
     drawn: false,
     /** The image of no layers the prefilter reads where the mirrored view composed none (`prefilterLayers`). */
     noLayers: noLayersImage(device),
@@ -110,9 +113,10 @@ export function createPlanarGpu(device: GPUDevice) {
       { binding: PLANAR_COMPOSITE_BINDING, resource: { buffer: gpu.compositeBlock.buffer } },
     ],
     ...planarPasses(),
-    /** The prefilter's image counted as drawn, with the projection it was drawn with: its encoder submitted. */
+    /** The prefilter's image counted as drawn, with the projection and the world it was drawn with: its encoder submitted. */
     commit() {
       gpu.projection.set(gpu.encoded)
+      gpu.world.set(gpu.encodedWorld)
       gpu.drawn = true
     },
   }
@@ -197,9 +201,20 @@ export function encodePlanarPrefilter(
   const pass = gpu.prefilterPass
   pass.colorAttachments[0].view = image.view
   drawFullscreenTriangle(encoder, pass, pipeline, group)
-  // The image counts as drawn, with the projection it was drawn with, once the encoder that writes it is submitted: a dropped encoder leaves the image unwritten and the projection as it was.
+  // The image counts as drawn, with the projection and the world it was drawn with, once the encoder that writes it is submitted: a dropped
+  // encoder leaves the image unwritten and them as they were.
   gpu.encoded.set(view.projection)
+  gpu.encodedWorld.set(view.world)
   commitOnSubmit(encoder, gpu.commit)
+}
+
+/** Whether `gpu` holds an image drawn from the mirrored camera's world `world` (column-major): the composite projects the main view's camera
+ *  reflected, so an image drawn from another — the mirrored view not drawn again this image — would lay the reflection where it is not;
+ *  nothing is laid then. */
+export function drawnFor(gpu: Pick<PlanarGpu, 'drawn' | 'world'>, world: ArrayLike<number>) {
+  if (!gpu.drawn) return false
+  for (let k = 0; k < 16; k++) if (gpu.world[k] !== world[k]) return false
+  return true
 }
 
 /**
