@@ -426,7 +426,7 @@ function maskFormatLanded(
   const variant = pagedShadow.frameScratch?.variant
   let ready = true
   for (const stage of [
-    ...pagedShadowProjectionStages(device, layout, format),
+    ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt)),
     ...maskFormatStages(rt, device, layout, variant, shadows, format),
   ])
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -529,7 +529,7 @@ function setStages(
   maskFormat: MaskFormat,
   rasters: GraphRasters = rt.vis.rasters,
 ) {
-  const projection = pagedShadowProjectionStages(device, layout, maskFormat)
+  const projection = pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt))
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels }))
