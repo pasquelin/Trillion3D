@@ -30,7 +30,7 @@ export function placedWorld(placed: Placed[]) {
     drawnOver: (r) => placed[r].over === true,
   })
   const changes: number[] = []
-  let last: CoplanarFlush = { deepest: 0, clamped: 0, walked: 0, laid: 0, visited: 0 }
+  let last: CoplanarFlush = { deepest: 0, clamped: 0, walked: 0, laid: 0, visited: 0, steps: 0 }
   const flush = (compiled = 0) => {
     last = layers.flush((r) => changes.push(r), compiled)
     return placed.map((_, r) => layers.layerOf(r))
@@ -53,6 +53,9 @@ export function stackedQuads() {
 /** Tiles of a metre laid on one ground, a hundred a row: ten thousand faces in one plane, shown one way. */
 export const TILES = 10_000
 const ROW = 100
+/** The row of the tile the actions of a tiled ground move: one every ground of a tenth of `TILES`
+ *  holds. */
+const MOVER_ROW = 5
 
 /** The worlds of placements standing at `at`, three numbers a rank: translations, each written
  *  into one matrix, read before the next. */
@@ -91,42 +94,48 @@ export function tiledGround(tiles: number, spacing = 2) {
     drawnOver: () => false,
   })
   const none = () => {}
-  const start = performance.now()
+  const { detector } = layers
+  /** The detector's work so far: its visits and the rest of its steps (`CoplanarFlush.steps`). */
+  const work = () => detector.visits + detector.ranks.steps
   for (let r = 0; r <= sheetRank; r++) layers.place(r)
   // A flush spends so much (`FLUSH_COST`): the others wait for the next.
   while (layers.pending) layers.flush(none)
-  const laidMs = performance.now() - start
-  /** The tile in the middle of the ground. */
-  const mover = 1 + (ROW / 2) * ROW + ROW / 2
+  const laidWork = work()
+  /** The tile the actions move: in row `MOVER_ROW`, halfway along it, away from the sheet — at the
+   *  same place on every ground that holds that row, the last tile on one that does not. */
+  const mover = 1 + Math.min(tiles - 1, MOVER_ROW * ROW + ROW / 2)
   let step = 0
   return {
     layers,
     sheetRank,
-    /** Milliseconds the first layout took: every placement placed, then one flush. */
-    laidMs,
-    /** One tile slid by a centimetre, back and forth, and the layers found again. */
+    /** The work the first layout took — every placement placed, then the flushes till none waits
+     *  —, in the detector's visits and steps. */
+    laidWork,
+    /** One tile slid by a centimetre, back and forth, and the layers found again: what the flush did. */
     move() {
       at[3 * mover] += step++ % 2 ? -0.01 : 0.01
       layers.move(mover)
-      layers.flush(none)
+      return layers.flush(none)
     },
-    /** One tile lifted half a metre, into a plane of its own, or set back, and the layers found again. */
+    /** One tile lifted half a metre, into a plane of its own, or set back, and the layers found again:
+     *  what the flush did. */
     lift() {
       at[3 * mover + 1] = at[3 * mover + 1] ? 0 : 0.5
       layers.move(mover)
-      layers.flush(none)
+      return layers.flush(none)
     },
-    /** One tile placed again (seated anew: the latest placed), and the layers found again. */
+    /** One tile placed again (seated anew: the latest placed), and the layers found again: what the
+     *  flush did. */
     place() {
       layers.place(mover)
-      layers.flush(none)
+      return layers.flush(none)
     },
     /** The first tile, under the sheet, slid by a centimetre, back and forth, and the layers found
-     *  again. */
+     *  again: what the flush did. */
     cover() {
       at[3] = at[3] ? 0 : 0.01
       layers.move(1)
-      layers.flush(none)
+      return layers.flush(none)
     },
     /** The ground's `renderOrder` set to `order`, and one flush: what it did. */
     orderGround(order: number) {
