@@ -2,10 +2,11 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { ClippedRaster, VisRasterSet } from '../backend/state/vis.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
-import { releaseClipped } from './clippedRelease.ts'
+import { clippedLanded, letClippedGo, refusalRow } from './clippedRelease.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { RetryRow, refusedFinal } from '../../lighting/deferred/fullscreen.ts'
+import { refusedFinal } from '../../lighting/deferred/fullscreen.ts'
 import { visRasterOver } from '../prepare/lateGraphs.ts'
+import { mirrorKernelsReady } from '../../visibility/tessellation/ready.ts'
 import { viewClipping } from './viewClip.ts'
 
 /**
@@ -37,11 +38,9 @@ export function clippedRasterReady(
   const held = rt.vis.clipped
   if (held?.clipping !== clipping || held.rasters !== rt.vis.rasters)
     askClipped(rt, clipping, build)
-  return !!rt.vis.clipped?.made
+  // Its displaced surfaces' kernels, cut at the plane, a set of their own (`mirrorKernelsReady`).
+  return !!rt.vis.clipped?.made && mirrorKernelsReady(rt as WebgpuPagesRuntime, rt.gpu.device!)
 }
-
-/** The refusals in a row of each session's set made apart (`askClipped`), its waits growing (`RetryRow`). */
-const rows = new WeakMap<object, RetryRow>()
 
 /** The set made apart for `clipping` over the session's graph outputs, asked of `build`: the one it replaces let go,
  *  a set that lands once another was asked let go too, a refusal said once in a row as the mirror's — one that may
@@ -54,13 +53,14 @@ function askClipped(
 ) {
   const device = rt.gpu.device
   if (!device) return
-  releaseClipped(rt.vis)
+  // The one asked before let go, the row of its refusals kept (`refusalRow`).
+  letClippedGo(rt.vis)
   const held: ClippedRaster = { clipping, rasters: rt.vis.rasters }
   rt.vis.clipped = held
   build(rt as WebgpuPagesRuntime, device, held.rasters, clipping).then(
     (made) => {
       if (rt.vis.clipped !== held) return releasePipelines(made.raster)
-      rows.get(rt.vis)?.landed()
+      clippedLanded(rt.vis)
       held.made = made
       rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms)
     },
@@ -76,14 +76,8 @@ function askClipped(
         rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms)
       }
       held.retry = retry
-      if (rowOf(rt.vis).refused(retry, () => {})) rt.diag.diagnosticFailure('planar-reflection-failed', error)
+      if (refusalRow(rt.vis).refused(retry, () => {}))
+        rt.diag.diagnosticFailure('planar-reflection-failed', error)
     },
   )
-}
-
-/** The row of refusals of `vis`'s sets made apart, made with its first. */
-function rowOf(vis: object) {
-  let row = rows.get(vis)
-  if (!row) rows.set(vis, (row = new RetryRow()))
-  return row
 }
