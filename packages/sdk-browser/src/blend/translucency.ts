@@ -96,11 +96,14 @@ export const forget = (translucency: TranslucencyTargets) => {
 /** An image begins its layers (`encodeBlend`): the targets, the late ones too, hold nothing of it, nothing composed yet
  *  (`TranslucencyTargets.composed`). */
 export function beginImage(translucency: TranslucencyTargets) {
-  for (const set of [translucency, translucency.late]) {
-    if (!set) continue
-    forget(set)
-    set.composed = false
-  }
+  begun(translucency)
+  if (translucency.late) begun(translucency.late)
+}
+
+/** One set of targets at an image's start (`beginImage`): forgotten, nothing composed. */
+function begun(set: TranslucencyTargets) {
+  forget(set)
+  set.composed = false
 }
 
 /** The clear of the translucency target, then of the modulation target. With the alpha holdout the
