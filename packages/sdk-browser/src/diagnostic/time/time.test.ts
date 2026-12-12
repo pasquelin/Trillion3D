@@ -21,24 +21,18 @@ import { CPU_STEP } from './stage/cpuStepTable.ts'
 import { setDebugMode } from '../../session/host/debugMode.ts'
 import { backendTiming } from '../../frame/backend/backendApi.ts'
 import { endCpuFrame, fileFrameTimeOf } from '../../frame/render/cpuSteps.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 /** The page's address, its `search` reads counted: an address flag the frame path reads. */
 function countSearches(t: TestContext) {
   let reads = 0
-  const had = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: {
-      get search() {
-        reads++
-        return ''
-      },
+  const address = {
+    get search() {
+      reads++
+      return ''
     },
-  })
-  t.after(() => {
-    if (had) Object.defineProperty(globalThis, 'location', had)
-    else delete (globalThis as { location?: unknown }).location
-  })
+  }
+  t.after(pageLocation(address))
   return () => reads
 }
 

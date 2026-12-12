@@ -8,8 +8,6 @@
 // opened while it is off is told so and makes nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { RECT_LIGHT_PICTURES_MODULE } from '../../../../sdk-core/src/modules/rectLightPictures/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { RECT } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -27,7 +25,6 @@ import {
   wordTurnsGate,
 } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { declared } from '../../../../sdk-core/src/modules/descriptor.fixture.ts'
 
 /** A rectangle that maps the picture `window` on its face. */
 const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }
@@ -61,15 +58,6 @@ const picturedWorld = (t: TestContext) =>
       rectLightPicturesGate: gate,
     })
   })
-
-test('the rect light pictures module is on by default, with no part; their settings are no module’s', () => {
-  assert.deepEqual(declared(RECT_LIGHT_PICTURES_MODULE), ['rectLightPictures', true, [], []])
-  assert.equal(
-    MODULE_SETTING_FAMILIES.rectLightAtlas,
-    undefined,
-    'the sampled lighting picks its program by sampledLightsTexturedRectLights',
-  )
-})
 
 test("the pictures' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'rectLightPictures'))
@@ -160,7 +148,6 @@ test('the start asks an image only where a rectangle names a picture', () => {
 
 test("a world's turn whose follow says nothing changed asks no image: a stop that held nothing, a start with nothing to wear", (t) => {
   const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
   told.held = false
   const frames = told.frames
   world.modules.set('rectLightPictures', false)

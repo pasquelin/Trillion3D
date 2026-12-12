@@ -9,12 +9,8 @@ import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
 import { emptyBuffer } from './poolBuffers.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { families } from '../../../session/host/families.ts'
 import { frame, kept, renderRecorder, scene } from './particleDraw.fixture.ts'
@@ -37,16 +33,12 @@ test("WebGPU: a routed draw compiling after the session's first image holds no f
   const filter = { attachments: () => [], maskGroup: {} } as never
   const routed = () => draw.draw(pools, { ...frame(renderRecorder().encoder), filter, gate })
   assert.equal(routed(), 0, 'compiling: its pools left out of the image')
-  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
-  const read = swapsSettled(gpu.device)
-  assert.ok(read, "a page's read waits for it")
-  await gpu.land()
-  await read
-  assert.deepEqual(
-    told,
-    [CAUSE.programLanded, CAUSE.programLanded],
-    'the landing of each blend drawn draws the view again, once',
-  )
+  const landed = async (read: Promise<undefined>) => {
+    await gpu.land()
+    await read
+  }
+  // The landing of each blend drawn, once.
+  await swappedAfterFirstImage(gpu.device, told, landed, 2)
   assert.equal(routed(), 2, 'fire and smoke, routed')
   assert.equal(told.length, 2, 'a compiled program is only read')
 })

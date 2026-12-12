@@ -24,6 +24,8 @@ import {
   pipelinesSettled,
 } from '../../lighting/deferred/compileLedger.ts'
 import { BLOOM_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 /** A complete frame encoding the chain. */
 function drawImage(rt: ReturnType<typeof drawing>, device: GPUDevice) {
@@ -200,7 +202,6 @@ test('an idle loop waits for the programs, then draws the image with the chain o
     new Promise((done) => (arrive = () => done(made(gpu, fail))))
   const chain = new EffectChain().add(effect.bloom())
   const rt = drawing(chain)
-  const turn = () => new Promise((resolve) => setImmediate(resolve))
   const requested = frameQueue()
   const scheduler = createExplorerFrameScheduler({
     request: requested.request,
@@ -222,13 +223,13 @@ test('an idle loop waits for the programs, then draws the image with the chain o
   // asks no feedback.
   requested.run()
   requested.run()
-  for (let i = 0; i < 4; i++) await turn()
+  await turns(4)
   assert.equal(rt.gpu.effects!.loading, true)
   assert.equal(requested.size, 1, 'the loop keeps its pace while they compile')
   assert.notEqual(rt.gpu.effectsRevision, chain.revision, 'the image lacks the chain meanwhile')
   arrive()
-  while (rt.gpu.effects!.loading) await turn()
-  await turn()
+  await eventually(() => !rt.gpu.effects!.loading)
+  await turns(1)
   assert.equal(requested.size, 1, 'their arrival asks the image with the chain')
   requested.run()
   assert.equal(rt.gpu.effectsRevision, chain.revision, 'the image carries the chain')

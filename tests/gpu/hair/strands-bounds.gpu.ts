@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { runOnDawn } from '../../kit/device/onDawn.ts'
+import { assertRan, runOnDawn } from '../../kit/device/onDawn.ts'
 import { sceneCacheFiles } from '../../kit/scenes/caches.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import {
@@ -19,9 +19,8 @@ import {
 import { runHairStrands } from './strandsRun.ts'
 
 /** What a run must hold: no GPU error, something compared, every gap within its step. */
-function assertMatches(result: Awaited<ReturnType<typeof runHairStrands>>) {
-  assert.ok(!('unavailable' in result), 'WebGPU must be available')
-  assert.deepEqual(result.errors, [], 'no GPU error')
+function assertMatches(run: Awaited<ReturnType<typeof runHairStrands>>) {
+  const result = assertRan(run)
   assert.ok(result.tangentsCompared > 0, 'tangents were compared')
   assert.ok(result.tangentGap <= 1.01, `a tangent is ${result.tangentGap} steps off`)
   assert.equal(result.macroGroups, 1, 'the groups of one groom share their bounds: one macro group')

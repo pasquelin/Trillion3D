@@ -9,11 +9,9 @@ import {
 } from '../../../packages/sdk-browser/src/gpu/core/selection.ts'
 import { writeDagUniforms } from '../../../packages/sdk-browser/src/geometry/dag/uniforms.ts'
 import { VIEW_BLOCK_WORDS } from '../../../packages/sdk-browser/src/geometry/dag/viewLayout.ts'
-import {
-  createEngineCamera,
-  writeEngineCamera,
-} from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
+import { engineCameraAt } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
 import type { PackedDag } from '../../../packages/sdk-browser/src/geometry/dag/types.ts'
+import { yawPose } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 import { measure } from '../../core/measure.ts'
 import { rapport } from '../../core/report.ts'
 import {
@@ -28,13 +26,15 @@ const VIEWPORT: [number, number] = [1920, 1080],
 
 /** A camera walking and turning along a street, far from the world origin, `frames` poses. */
 function street(frames: number) {
-  return Array.from({ length: frames }, (_, i) => {
-    const cam = createEngineCamera(),
-      yaw = i * 0.01,
-      [c, s] = [Math.cos(yaw), Math.sin(yaw)]
-    cam.world.set([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 5e4 + i * 0.07, 1.7, -3e4 + i * 0.05, 1])
-    return writeEngineCamera(cam, { fov: 60, aspect: 16 / 9, near: 0.1, far: 5000, zoom: 1 })
-  })
+  return Array.from({ length: frames }, (_, i) =>
+    engineCameraAt(yawPose(i * 0.01, [5e4 + i * 0.07, 1.7, -3e4 + i * 0.05]), {
+      fov: 60,
+      aspect: 16 / 9,
+      near: 0.1,
+      far: 5000,
+      zoom: 1,
+    }),
+  )
 }
 type Walk = {
   cameras: ReturnType<typeof street>

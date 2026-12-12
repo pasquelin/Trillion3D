@@ -8,6 +8,7 @@
  * geometry: the document's ranks never wait for an encoder.
  */
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
+import { componentBounds } from '../../../../math/src/geometry/componentBounds.ts'
 import type { ClipEvent } from '../../../../sdk-core/src/world/animation/engine.ts'
 import type { TableChannel } from '../../../../sdk-core/src/scene/core/tableMotion.ts'
 
@@ -172,19 +173,6 @@ const TYPES: Record<number, string> = { 1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'V
 export const ARRAY_BUFFER = 34962,
   ELEMENT_ARRAY_BUFFER = 34963
 
-/** The lowest and highest of each of `width` components over `values`. */
-function bounds(values: StoredNumbers, width: number) {
-  const min = Array.from(values.subarray(0, width)),
-    max = [...min]
-  for (let at = width; at < values.length; at += width)
-    for (let c = 0; c < width; c++) {
-      const v = values[at + c]
-      if (v < min[c]) min[c] = v
-      if (v > max[c]) max[c] = v
-    }
-  return { min, max }
-}
-
 /** Builds one document and its buffer. */
 export class GltfWriter {
   readonly json: GltfDocument = {
@@ -235,7 +223,7 @@ export class GltfWriter {
       count: values.length / width,
       type: TYPES[width],
       ...(normalized && { normalized }),
-      ...(bounded && bounds(values, width)),
+      ...(bounded && componentBounds(values, width)),
     }
     return this.json.accessors!.push(accessor) - 1
   }

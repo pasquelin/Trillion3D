@@ -4,8 +4,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DFSH_PARAMS, shadowTileSide } from './layout.ts'
 import { snapTexelsOf, tilesOf } from './params.ts'
-import { SETTINGS, SUN, dot, placed } from './boundsParams.fixture.ts'
+import { SETTINGS, SUN, placed } from './boundsParams.fixture.ts'
 import { nearRelative as near } from '../../../../../math/src/float/near.fixture.ts'
+import { dotVector3 as dot } from '../../../../../math/src/vector/vector.ts'
 
 test('the two radii: the sphere’s own for the grid of tiles, that rounded up to a centimetre for the space', () => {
   const { bounds } = placed([0, 0, 0])

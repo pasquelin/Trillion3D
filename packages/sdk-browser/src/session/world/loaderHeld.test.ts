@@ -10,6 +10,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { headless } from '../../api/headlessFamily.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { coded } from '../../../../sdk-core/src/contracts/cache.fixture.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
 import { decodingImages } from '../../scene/host/prepared/decodedImages.fixture.ts'
@@ -17,6 +18,7 @@ import { LoadedModel } from './models/loadedModel.ts'
 import { worldModelLoader } from './loader.ts'
 import { Scene } from './scene.ts'
 import { compiledInPage } from './sceneCache.fixture.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 const repository = new URL('../../../../../', import.meta.url)
 
@@ -26,8 +28,7 @@ function sceneWithoutNetwork(t: TestContext) {
     throw new Error(`fetch asked for ${String(input)}`)
   })
   decodingImages(t)
-  Object.defineProperty(globalThis, 'location', { value: repository, configurable: true })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation(repository))
   const loader = worldModelLoader(Promise.resolve(), undefined, createPageCache())
   t.after(() => loader.dispose())
   return { scene: new Scene(loader), loader, before: heldFolders.size }
@@ -95,10 +96,6 @@ test('two compilations read each its own folder; a file one lacks is refused by 
   assert.equal(heldFolders.size, before + 1, 'the failed load holds nothing')
 })
 
-/** Whether `error` is the engine's refusal of code `code`. */
-const refusedBy = (code: string) => (error: unknown) =>
-  error instanceof EngineError && error.code === code
-
 // Mutant: an address under `held://` loaded as any other, red on each path: a new page naming
 // whatever it holds there, a saved scene read back once the model is gone, a second world reading
 // the folder uncounted.
@@ -106,14 +103,11 @@ test('the engine’s own address of a model compiled in the page is never loaded
   const { scene, before } = sceneWithoutNetwork(t)
   // A new page: the address names the first compilation it holds, whatever model that is.
   const other = await scene.load(await compiledInPage('skinned-figure'))
-  await assert.rejects(
-    scene.load('held://1/native/full/manifest.json'),
-    refusedBy('INVALID_OPTIONS'),
-  )
-  await assert.rejects(scene.load(new URL(other.record.manifestUrl)), refusedBy('INVALID_OPTIONS'))
+  await assert.rejects(scene.load('held://1/native/full/manifest.json'), coded('INVALID_OPTIONS'))
+  await assert.rejects(scene.load(new URL(other.record.manifestUrl)), coded('INVALID_OPTIONS'))
   // A second world, handed the address of a model the first one stands.
   const second = new Scene(worldModelLoader(Promise.resolve(), undefined, createPageCache()))
-  await assert.rejects(second.load(other.record.manifestUrl), refusedBy('INVALID_OPTIONS'))
+  await assert.rejects(second.load(other.record.manifestUrl), coded('INVALID_OPTIONS'))
   assert.equal(heldFolders.size, before + 1, 'nothing more held, nothing read uncounted')
 })
 
@@ -122,7 +116,7 @@ test('the engine’s own address of a model compiled in the page is never loaded
 test('a scene holding a model compiled in the page is not saved, as a texture made by code is not', async (t) => {
   const { scene } = sceneWithoutNetwork(t)
   await scene.load(await compiledInPage('skinned-figure'))
-  assert.throws(() => scene.toJSON(), refusedBy('SCENE_NOT_SAVABLE'))
+  assert.throws(() => scene.toJSON(), coded('SCENE_NOT_SAVABLE'))
 })
 
 // Mutants: anything not a string taken for a compilation, red on the `URL` (a folder of no files
@@ -136,12 +130,12 @@ test('scene.load reads a URL as its string, refuses what is no compilation, and 
     { files: {}, scope: 'full' },
     { files: compiled.files, scope: 'x' },
   ])
-    await assert.rejects(scene.load(wrong as never), refusedBy('INVALID_OPTIONS'), String(wrong))
+    await assert.rejects(scene.load(wrong as never), coded('INVALID_OPTIONS'), String(wrong))
   assert.equal(heldFolders.size, before, 'none held for them')
   const first = await scene.load(compiled)
   const again = await scene.load(compiled, { scope: 'full' })
   assert.equal(again.record, first.record, 'its own scope asked: another placement, read once')
-  await assert.rejects(scene.load(compiled, { scope: 'progressive' }), refusedBy('SCOPE_MISMATCH'))
+  await assert.rejects(scene.load(compiled, { scope: 'progressive' }), coded('SCOPE_MISMATCH'))
   assert.equal(heldFolders.size, before + 1)
 })
 

@@ -5,6 +5,7 @@
 // value written there, or put into a table or a list there, can keep what a session made
 // (`namesObjects`).
 import ts from 'typescript'
+import { skipCasts } from '../lib/tsNodes.ts'
 
 /** The declaration `node` names, through an import too. */
 export function declarationOf(checker: ts.TypeChecker, node: ts.Node) {
@@ -33,18 +34,6 @@ export function rootOf(node: ts.Expression): ts.Expression {
 
 /** The reads of a table's or a list's part. */
 const PART_READS = new Set(['get', 'at'])
-
-/** `node` under the casts and parentheses that wrap it. */
-export function skipCasts(node: ts.Expression): ts.Expression {
-  while (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isNonNullExpression(node) ||
-    ts.isSatisfiesExpression(node)
-  )
-    node = node.expression
-  return node
-}
 
 /** The language's types whose value holds numbers alone: its typed arrays and the buffers of bytes
  *  behind them. */

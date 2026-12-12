@@ -1,6 +1,5 @@
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { createHeldTextures } from '../../gpu/core/heldTextures.ts'
-import { textureRequest } from '../../gpu/core/textureRequest.ts'
+import { createHeldTextures, textureRequest } from '../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { clearVolumeView, standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'

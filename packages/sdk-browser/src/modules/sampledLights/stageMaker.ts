@@ -15,8 +15,8 @@ export type StageMaker = (
 
 /** The maker of a device's stages over one group each: started at once, prepared off the frame and
  *  swapped in by the images that bind them (`imageReady`), `failed` hearing a compile that failed.
- *  A module of its own: the texts it is handed are the sampled lights' (`sampledLights.ts`), whose
- *  generators the shader list holds (`engineShaders.calls.test.ts`). */
+ *  The shader sweep reads the texts it is handed at the calls of the maker it returns
+ *  (`engineShaders.calls.test.ts`). */
 export const stageMakerOf =
   (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
   (layout, source, entry, label, constants) => {

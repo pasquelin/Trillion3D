@@ -9,6 +9,7 @@ import { createTextureLevelReader } from '../../materials/texture/levelReader.ts
 import { heldLevelsOf } from '../../materials/texture/heldLevels.ts'
 import { tileRecord } from '../../materials/texture/tileRecords.ts'
 import { tiledLevelFile } from '../../materials/texture/tileRecords.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const URL = 'http://cache/world.bin'
 
@@ -42,7 +43,7 @@ test('the whole file a server sends outlives the read that asked it first: the o
   const [first, other] = [new AbortController(), new AbortController()]
   const asked = cache.readRange(URL, 0, 4, { signal: first.signal })
   const still = cache.readRange(URL, 4, 4, { signal: other.signal })
-  await new Promise(setImmediate)
+  await turns(1)
   first.abort()
   await assert.rejects(asked, { name: 'AbortError' })
   assert.equal(signals[0].aborted, false, 'the download goes on for the other range')
@@ -57,7 +58,7 @@ test('the whole download stops once no range waits on it any more', async (t) =>
   const cache = createPageCache()
   const asks = [new AbortController(), new AbortController()]
   const reads = asks.map(({ signal }, at) => cache.readRange(URL, at * 4, 4, { signal }))
-  await new Promise(setImmediate)
+  await turns(1)
   asks.forEach((ask) => ask.abort())
   for (const each of reads) await assert.rejects(each, { name: 'AbortError' })
   assert.deepEqual([signals[0].aborted, cache.bytes], [true, 0], 'stopped, nothing kept')
@@ -68,11 +69,11 @@ test('ranges asked at once before the server answered one send one request: neve
   const cache = createPageCache()
   const gone = new AbortController()
   const stopped = cache.readRange(URL, 0, 4, { signal: gone.signal })
-  await new Promise(setImmediate)
+  await turns(1)
   gone.abort() // the whole download stops: the next ranges ask again
   await assert.rejects(stopped, { name: 'AbortError' })
   const again = [cache.readRange(URL, 0, 4), cache.readRange(URL, 4, 4)]
-  await new Promise(setImmediate)
+  await turns(1)
   land()
   const [low, high] = await Promise.all(again)
   assert.deepEqual([...new Uint8Array(low), ...new Uint8Array(high)], [1, 2, 3, 4, 5, 6, 7, 8])
@@ -90,7 +91,7 @@ test("a range waiting on another's first answer lets go at once when its own ask
   const first = cache.readRange(URL, 0, 4)
   const gone = new AbortController()
   const waiting = cache.readRange(URL, 4, 4, { signal: gone.signal })
-  await new Promise(setImmediate)
+  await turns(1)
   gone.abort()
   await assert.rejects(waiting, { name: 'AbortError' }) // before the answer
   answer()
@@ -124,7 +125,7 @@ test('no eviction takes a download a read waits on: the read is served, the file
   )
   const cache = createPageCache(64)
   const waiting = cache.readRange(URL, 4, 4)
-  await new Promise(setImmediate)
+  await turns(1)
   cache.resize(16) // the file on its way would not fit
   assert.equal(signals[0].aborted, false, 'its download goes on')
   land()
@@ -140,7 +141,7 @@ test('a whole file past the room serves every range waiting on it and is let go:
   const cache = createPageCache(64)
   cache.put('page.bin', new Uint8Array(16))
   const waiting = [cache.readRange(URL, 0, 4), cache.readRange(URL, 76, 4)]
-  await new Promise(setImmediate)
+  await turns(1)
   land()
   const [low, high] = await Promise.all(waiting)
   assert.deepEqual([...new Uint8Array(low), ...new Uint8Array(high)], [0, 1, 2, 3, 76, 77, 78, 79])

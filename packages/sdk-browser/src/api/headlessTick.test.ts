@@ -16,6 +16,7 @@ import { createWorld, type World } from '../session/world/world.ts'
 import { controlsLoop } from '../session/world/controls/controlsHandle.ts'
 import { headless } from './headlessFamily.ts'
 import { drawingWorld, framed, quietPage, STEP_MS } from '../session/world/drawingWorld.fixture.ts'
+import { stepUntil, turns } from '../../../../tests/kit/turns.ts'
 
 /** `world`'s scene given a box sliding 10 m a second on a clip, and its hooks heard: what each
  *  frame lives, in order — the time ahead of it, then its delta, time, number and the box's place. */
@@ -110,10 +111,14 @@ function steppedOf(world: World) {
 async function looped(world: World, log: unknown[], frames: ReturnType<typeof frameQueue>) {
   const heard = log.length
   world.invalidate()
-  for (let turn = 0; log.length === heard && turn < 500; turn++) {
-    frames.run()
-    await new Promise(setImmediate)
-  }
+  await stepUntil(
+    () => log.length !== heard,
+    500,
+    () => {
+      frames.run()
+      return turns(1)
+    },
+  )
   assert.ok(log.length > heard, 'its loop drew the frame')
 }
 

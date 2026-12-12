@@ -12,11 +12,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { brokenRule, endedAwry, firstWhole, lostAfterWhole, type Played } from './handOverJudge.ts'
 
 /** What the page gives of a play (`handOverPage.ts`); a burst's, whether each mesh draws from its
@@ -25,12 +21,11 @@ type Page = Played & { refinedAt: number[][]; ended: boolean[]; levels?: boolean
 
 /** Runs `method` of the page. */
 const run = async (method: string) => {
-  const result = await runPageProof(
+  const result = await soundPageProof(
     resolve(import.meta.dirname, 'handOverPage.ts'),
     'handOver',
     method,
   )
-  assertSoundProof(result)
   type Case = Page & { dynamic: boolean; turning: boolean; prefetched: number }
   return result as PageProofResult & Page & { cases?: Case[] }
 }

@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { entryPointsSet } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { PARTICLE_FLOATS } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import {
@@ -113,14 +114,6 @@ async function reframing(before: (emitter: ParticleEmitter) => void = () => {}) 
   return { gpu, emitter, pool: emitter.pool, frame, at }
 }
 
-/** The entry points `gpu`'s passes set, in order. */
-const entriesOf = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.computePasses.flatMap(({ commands }) =>
-    commands.flatMap(([name, [x]]) =>
-      name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-    ),
-  )
-
 const close = (a: readonly number[], b: readonly number[], what: string) => near(a, b, what, 1e-5)
 
 test('WebGPU: a space switched re-expresses the live particles where they stand, first in the pass', async () => {
@@ -148,7 +141,7 @@ test('WebGPU: a space switched re-expresses the live particles where they stand,
   assert.deepEqual([...at(3)], SLOTS[3], 'one past the window left')
   emitter.burst(1)
   frame()
-  const entries = entriesOf(gpu)
+  const entries = entryPointsSet(gpu.computePasses)
   assert.deepEqual(
     [entries.filter((entry) => entry === 'reframe').length, entries.at(-1)],
     [1, 'bound'],

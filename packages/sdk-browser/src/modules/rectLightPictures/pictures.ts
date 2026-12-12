@@ -1,7 +1,8 @@
 import { mipCount } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
@@ -27,18 +28,10 @@ const pictureLayout = oncePerDevice((device: GPUDevice) =>
 
 /** The pipeline that draws a mip level of a picture from the one above, once a device. */
 export const pictureProgram = oncePerDevice((device: GPUDevice) => {
-  const module = device.createShaderModule({ label: RECT_ATLAS_ADD_PASS, code: PICTURE_MIP_WGSL })
-  return preparedPipeline(
-    device,
-    fullscreenDescriptor(
-      device,
-      module,
-      pictureLayout(device),
-      'halve',
-      [{ format: PICTURE_FORMAT }],
-      RECT_ATLAS_ADD_PASS,
-    ),
-  )
+  const layout = pictureLayout(device)
+  return preparedFullscreenCode(device, RECT_ATLAS_ADD_PASS, PICTURE_MIP_WGSL, layout, 'halve', [
+    { format: PICTURE_FORMAT },
+  ])
 })
 
 /** A host picture as the device holds it from image to image: a texture of its size with its whole
@@ -93,7 +86,7 @@ function makePicture(device: GPUDevice, image: HostImage): HeldPicture {
     levels.push({
       pass: {
         label: RECT_ATLAS_ADD_PASS,
-        colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [clearedView(view)],
       },
       group: device.createBindGroup({
         layout,

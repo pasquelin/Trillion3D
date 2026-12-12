@@ -1,9 +1,9 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
-import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { releaseDiffuseDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import {
   createSkyTable,
@@ -70,12 +70,7 @@ export function skyLightTracedViewOf(
   if (held) releaseSkyLightTraced(rt.gpu, held.device !== device)
   const cells = [ceilDiv(width, upscale), ceilDiv(height, upscale)] as const
   const texture = (label: string, format: GPUTextureFormat) =>
-    device.createTexture({
-      label: `Trillion3D sky light ${label}`,
-      size: [cells[0], cells[1]],
-      format,
-      usage: loadOnlyUsage() | GPUTextureUsage.STORAGE_BINDING,
-    })
+    storageTexture(device, `Trillion3D sky light ${label}`, [cells[0], cells[1]], format)
   const light = texture('light', SKY_LIGHT_FORMAT)
   const open = texture('openness', SKY_OPEN_FORMAT)
   // The record that stands in for the directions where each pixel draws its own.
@@ -110,12 +105,12 @@ export function skyLightDenoisedOf(
   height: number,
 ): GPUTextureView {
   if (!view.denoised) {
-    const texture = view.device.createTexture({
-      label: 'Trillion3D sky light denoised',
-      size: [width, height],
-      format: SKY_LIGHT_FORMAT,
-      usage: loadOnlyUsage() | GPUTextureUsage.STORAGE_BINDING,
-    })
+    const texture = storageTexture(
+      view.device,
+      'Trillion3D sky light denoised',
+      [width, height],
+      SKY_LIGHT_FORMAT,
+    )
     view.denoised = { texture, view: texture.createView() }
   }
   return view.denoised.view

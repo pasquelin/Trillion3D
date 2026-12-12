@@ -5,13 +5,11 @@
 // beside the nodes is never written.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { runOnDawn } from '../../kit/device/onDawn.ts'
+import { assertRan, runOnDawn } from '../../kit/device/onDawn.ts'
 import { runRefit } from './treeRefitRun.ts'
 
 test("the GPU refit is the CPU fit, word for word, in the tree's table", async () => {
-  const result = await runOnDawn(runRefit, undefined)
-  assert.ok(!('unavailable' in result), 'WebGPU must be available')
-  assert.deepEqual(result.errors, [], 'no GPU error')
+  const result = assertRan(await runOnDawn(runRefit, undefined))
   assert.equal(result.differing, 0, `${result.differing} of ${result.compared} words differ`)
   assert.ok(result.untouched, 'the order beside the nodes is never written')
 })

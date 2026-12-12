@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { FROXEL_TILE_SIZE, PAGED_SHADOW_FROXEL_GRID_WGSL, writeFroxelGrid } from './froxelGrid.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 // A +z-forward perspective projection (reversed depth, infinite far) of 90 degrees over a 1600 x 800 view, near 0.5.
 const NEAR = 0.5
@@ -21,7 +22,7 @@ test('the grid’s slices are as deep as they are wide, the near plane read off 
     perspective: true,
     viewRectMin: [0, 0],
     viewSize: [1600, 800],
-    viewToShifted: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    viewToShifted: Float32Array.from(IDENTITY_MATRIX4),
     capacity: 100,
     markLocalLights: true,
   })

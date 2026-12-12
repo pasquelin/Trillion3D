@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../runtime/collect.fixture.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
-import { MARKS_MODULE } from '../descriptor.ts'
 import { dropVehicleMarks, layVehicleMarks } from './layMarks.ts'
 import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
 import { marksAllGone, marksFadeNow, writeMarkHeads } from './markHeads.ts'
@@ -24,11 +23,6 @@ import {
 } from './markStore.ts'
 import { carAt, heldNodes, markRig } from './marks.fixture.ts'
 import { vehicleMarksFault } from './vehicleMarks.ts'
-import { declared } from '../../descriptor.fixture.ts'
-
-test('the marks module is on by default, with no part nor requirement', () => {
-  assert.deepEqual(declared(MARKS_MODULE), ['marks', true, [], []])
-})
 
 test('a full ring writes its oldest node over; a strip whose last node went begins anew', () => {
   const { store, step } = markRig('car', 3)

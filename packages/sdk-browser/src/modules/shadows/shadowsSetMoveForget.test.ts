@@ -12,6 +12,7 @@ import { setMoveOf } from '../../lighting/shadows/pagedShadow/frame/pagedShadowM
 import { grantEnginePagedShadow } from './pagedShadow/frame/pagedShadowGrant.ts'
 import { heard, shadowed, type Session } from './shadowedWorld.fixture.ts'
 import { heldImages, landed, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The scene's lights of `session`. */
 const sceneLightsOf = ({ rt }: Session) => rt.context.sceneLights as SceneLightStore
@@ -30,7 +31,7 @@ async function landingsAfter(
   await forget(three)
   const causes = heard(session)
   land()
-  for (let waited = 0; waited < 20; waited++) await turn()
+  await turns(20)
   return landings(causes)
 }
 

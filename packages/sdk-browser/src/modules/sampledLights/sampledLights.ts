@@ -5,6 +5,7 @@
  * cleared by `clearSamplesWgsl`) and sets the tiles' hashes of the lights they saw, which guide the next image (`hashWgsl`). It returns the
  * samples and the rays the later passes trace and shade.
  */
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -91,6 +92,7 @@ import { createTileStages, createTraceStages } from './kitStages.ts'
 import type { FrontTiles } from '../../lighting/reflections/frontTiles.ts'
 import { geometryLayoutEntries } from './geometryLayout.ts'
 import { madeOnce as lazily } from '../../gpu/core/madeOnce.ts'
+import { standInTexture } from '../../gpu/core/standIns.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -215,13 +217,7 @@ const texture = (
   label: string,
   size: readonly [number, number],
   format: GPUTextureFormat = 'r32uint',
-) =>
-  device.createTexture({
-    label,
-    size: [Math.max(1, size[0]), Math.max(1, size[1])],
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+) => storageTexture(device, label, [Math.max(1, size[0]), Math.max(1, size[1])], format)
 
 const resolvedTexture = (device: GPUDevice, label: string, size: readonly [number, number]) =>
   texture(device, label, size, 'rgba16float')
@@ -1908,12 +1904,7 @@ function releaseKit(k: Kit, state: SampledKitState) {
 
 /** The one-texel stand-in for the motion vectors of an input that has none. */
 function noVectorsOf(device: GPUDevice) {
-  const texture = device.createTexture({
-    label: 'Trillion3D sampled no vectors',
-    size: [1, 1],
-    format: 'rg32uint',
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = standInTexture(device, 'Trillion3D sampled no vectors', 'rg32uint')
   return { texture, view: texture.createView() }
 }
 

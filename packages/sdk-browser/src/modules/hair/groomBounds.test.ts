@@ -3,8 +3,9 @@
 import test from 'node:test'
 import { groomBounds } from './groomBounds.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 const FIRST = { boundsMin: [0, 0, 0], boundsMax: [1, 1, 1], maxRadius: 0.1 }
 const SECOND = { boundsMin: [5, 0, 0], boundsMax: [6, 1, 1], maxRadius: 0.4 }
 

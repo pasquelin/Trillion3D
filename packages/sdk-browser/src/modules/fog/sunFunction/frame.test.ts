@@ -21,18 +21,16 @@ import { lightPatternIdOf } from '../../../../../sdk-core/src/world/material/lig
 import type { ResolvedVolumetricFog } from '../../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { CAUSE, STANDING_ASKS } from '../../../diagnostic/why/names.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
+import { STANDING_ASKS } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
 import { historyHorizon } from '../../../lighting/fog/layout.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
 import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { gcOf } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** The collector, run where a busy machine's may run it. */
 const collect = gcOf()
@@ -80,7 +78,7 @@ function sunUnderFog() {
   // A camera at the origin looking down -z, a perspective of 90°.
   const cam = {
     eye: new Float64Array(3),
-    world: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    world: Float64Array.from(IDENTITY_MATRIX4),
     projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0]),
     perspective: 1,
   } as unknown as EngineCamera
@@ -187,15 +185,14 @@ test("the function's program compiling after the session's first image holds no 
   noteFirstImage(gpu.device)
   image()
   // Was: its compile asked by the image held every frame after it.
-  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
   assert.equal(sunFogWaiting(rt), false, 'the hold asks nothing for it: its landing draws the view')
-  const read = swapsSettled(gpu.device)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  // A turn of its own past the landing, the collector run in it: a read settled by its promises
-  // alone ends in the job that drew the image, which still holds what the image read.
-  await landed()
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  const landing = async (read: Promise<undefined>) => {
+    await read
+    // A turn of its own past the landing, the collector run in it: a read settled by its promises
+    // alone ends in the job that drew the image, which still holds what the image read.
+    await landed()
+  }
+  await swappedAfterFirstImage(gpu.device, told, landing, 1)
   image()
   assert.equal(sunFogWaiting(rt), true, 'drawn: the volume takes it in')
   assert.equal(told.length, 1, 'a compiled program is only read')

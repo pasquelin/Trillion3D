@@ -19,6 +19,7 @@ import { projectBoxesFlat } from '../../packages/sdk-browser/src/visibility/hiz/
 import { rasterVisibilityIds } from '../../bench/oracles/browser/cpu-image/raster.ts'
 import { boxCenter } from '../../packages/math/src/geometry/box.ts'
 
+/** A square 55° view from (0, 0, `z`) toward the origin, its near plane at `near`. */
 export function cameraAt(z = 5, near = 0.1) {
   return G.aimed(G.perspectiveCamera(55, 1, near, 100), [0, 0, z])
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
+import { entriesLabelled, layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { storageBufferCount, withinDefaults } from '../../../gpu/core/stageLimits.fixture.ts'
 import { NO_SCENE_MASKS } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { skyLightTracedKit } from './skyLightTracedKit.ts'
@@ -38,8 +38,7 @@ test('the trace with the strands’ voxels binds the nine storage buffers a stag
 test('the passes bind what their texts declare: each binding a pass reaches is in its layout, of the kind and format it reads', () => {
   const { device, bindGroupLayouts } = fakeDevice()
   const kit = skyLightTracedKit(device)
-  const entriesOf = (label: string) =>
-    bindGroupLayouts.find((layout) => layout.label === label)!.entries as GPUBindGroupLayoutEntry[]
+  const entriesOf = (label: string) => entriesLabelled(bindGroupLayouts, label)
   const trace = [
     entriesOf('Trillion3D sky light trace'),
     entriesOf('Trillion3D sky light trace view'),

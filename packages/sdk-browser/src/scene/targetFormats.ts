@@ -5,6 +5,15 @@
  *  antialiasing read and write; the reflection target the upsample writes holds it at the lit
  *  image's precision (`../lighting/reflections/gpu.ts`). */
 export const HDR_FORMAT: GPUTextureFormat = 'rgba16float'
+/** A colour target of the HDR colour blended by `blend`, the channels of `writeMask` alone written where given (every one else). */
+export const hdrTarget = (
+  blend: GPUBlendState,
+  writeMask?: GPUColorWriteFlags,
+): GPUColorTargetState => ({
+  format: HDR_FORMAT,
+  blend,
+  ...(writeMask !== undefined && { writeMask }),
+})
 /** The distortion offsets, half floats — enough precision for sub-pixel offsets: positive offsets in red and green, negative in blue and alpha. */
 export const DISTORTION_FORMAT: GPUTextureFormat = 'rgba16float'
 /** The HDR colour's usages: drawn into, sampled, copied from (the distortion's scene copy) and into (the

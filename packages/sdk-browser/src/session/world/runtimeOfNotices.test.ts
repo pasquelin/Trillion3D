@@ -8,9 +8,7 @@ import assert from 'node:assert/strict'
 import { worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import { Scene } from './scene.ts'
 import { noticesOf, runtimeOf } from './runtime.fixture.ts'
-
-/** The turn the channel delivers what was said in (a microtask, `createDiagnosticChannel`), past. */
-const delivered = () => new Promise(setImmediate)
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a runtime made over a canvas stand-in says nothing once disposed: its notices close with it', async (t) => {
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
@@ -24,10 +22,10 @@ test('a runtime made over a canvas stand-in says nothing once disposed: its noti
   const notices = noticesOf(runtime)
   assert.ok(notices, 'its notices')
   notices.say('proof-said', 'said while it runs')
-  await delivered()
+  await turns(1)
   assert.deepEqual(heard, ['proof-said'], 'heard while it runs')
   runtime.dispose()
   notices.say('proof-said', 'said once disposed')
-  await delivered()
+  await turns(1)
   assert.deepEqual(heard, ['proof-said'], 'nothing heard once disposed')
 })

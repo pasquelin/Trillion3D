@@ -57,6 +57,20 @@ export function standInTexture(
   return texture
 }
 
+/** The view of a stand-in texture of `format` (`standInTexture`, given `options`), its texture added to `made`, which its owner
+ *  destroys at its release. */
+export function standInView(
+  device: GPUDevice,
+  label: string,
+  format: GPUTextureFormat,
+  options: Parameters<typeof standInTexture>[3],
+  made: GPUTexture[],
+) {
+  const texture = standInTexture(device, label, format, options)
+  made.push(texture)
+  return texture.createView()
+}
+
 /** The engine's one zero image of each `format`: a texel of zero (`standInTexture`), made once in
  *  the device's tenure for a format (`deviceTenure.ts`), which a program binds where the image it
  *  reads is not made — a filter's unused slot, a scene with no rect light picture or no clouds, a

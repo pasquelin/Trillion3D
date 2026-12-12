@@ -59,7 +59,12 @@ function assignedProperty(
   depth: number,
 ) {
   const owner = holderOf(node)
-  if (!ts.isVariableDeclaration(owner)) return []
+  return ts.isVariableDeclaration(owner) ? setOn(tree, owner, key, depth) : []
+}
+
+/** The values given the property `key` of the object a name declared by `owner` holds, after it
+ *  is made: `held.key = value`. */
+function setOn(tree: Tree, owner: ts.Node, key: string, depth: number) {
   return (tree.holders.get(key) ?? []).flatMap((expr) => {
     const set = expr.parent
     const target =
@@ -70,6 +75,22 @@ function assignedProperty(
       ? valueOf(tree, expr, depth)
       : []
   })
+}
+
+/** The property `key` of the object the name `expr` was destructured from what a maker returns
+ *  (`{ descriptor: HELD } = loadedColourTarget('')`), as `values` say it is made, and each value given
+ *  it later through that name (`HELD.label = label`: a descriptor kept and relabelled before each
+ *  pass). */
+export function heldProperty(
+  tree: Tree,
+  expr: ts.Expression,
+  key: string,
+  values: readonly Value[],
+): Value[] {
+  const decl = ts.isIdentifier(expr) ? resolved(tree, expr) : undefined
+  const set = decl && ts.isBindingElement(decl) ? setOn(tree, decl, key, 0) : []
+  const made = member(tree, values, key, 0)
+  return set.length ? [...made.filter((v) => v.kind !== 'absent'), ...set] : made
 }
 
 /** The property `key` of the object literal `node`: the last that gives it, through spreads, and

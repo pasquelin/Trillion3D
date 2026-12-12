@@ -8,12 +8,7 @@ use std::path::Path;
 /// A PNG of 2 × 1 texels of the 16-bit grey `values`, as its bytes.
 fn png16(values: [u16; 2]) -> Vec<u8> {
     let grey = image::ImageBuffer::<image::Luma<u16>, Vec<u16>>::from_raw(2, 1, values.to_vec());
-    let image = image::DynamicImage::ImageLuma16(grey.expect("two texels"));
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image
-        .write_to(&mut bytes, image::ImageFormat::Png)
-        .expect("encoded");
-    bytes.into_inner()
+    crate::tests::textures::previews_source::encode(grey.expect("two texels"))
 }
 
 /// A scene of one texture over the image `png`, held in the binary.

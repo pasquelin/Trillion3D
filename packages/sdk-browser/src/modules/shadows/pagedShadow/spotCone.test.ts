@@ -27,6 +27,7 @@ import {
   haltonSpan,
 } from '../../../../../math/src/sequence/sweep.fixture.ts'
 import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 const view = pagedShadowLocalViewData(
   { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
   { width: 512, height: 384 },
@@ -210,7 +211,7 @@ const factorsRun = shaderRun<{
 test('a patch of a displaced surface at the depth of the spot’s light has finite factors, none for a flat one', () => {
   const raw = spotRecord()
   const view = factorsRun.pagedShadowTessView(raw, 0) as { near: number; edgesPerUnit: number }
-  const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = new Mat(Array.from(IDENTITY_MATRIX4))
   const record = (min: number, max: number) => ({
     scale: [1, 0, 0, 0],
     bounds: [min, max, 0, 0],
@@ -249,7 +250,7 @@ test('a patch of a displaced surface at the depth of the spot’s light has fini
 
 test('a patch is on the window its record draws only where its box reaches those pages of the map', () => {
   const raw = spotRecord()
-  const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = new Mat(Array.from(IDENTITY_MATRIX4))
   // Two metres below the light on its axis, 0.1 m across: the map’s centre, pixel 8192 of 16384.
   const box = { lo: [-0.05, 0.95, -20.05], hi: [0.05, 1.05, -19.95] }
   // A window of one page (`PAGED_SHADOW_RENDER_RECORD_WGSL`: first page in z's low half, last in its high).

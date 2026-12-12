@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openMeasuredWorld } from '../../packages/sdk-browser/src/session/explorer.ts'
-import { EngineError } from '../../packages/sdk-core/src/contracts/cache.ts'
+import { refusedAs } from '../kit/assert/refused.ts'
 
 const CAS: Array<[label: string, body: string, status: number, type: string, code: string]> = [
   ['SPA HTML', '<!DOCTYPE html>', 200, 'text/html', 'INVALID_JSON_RESPONSE'],
@@ -23,13 +23,9 @@ for (const [label, body, status, type, code] of CAS)
         manifestUrl: 'http://localhost/cache/manifest.json',
         scope: 'full',
       }),
-      (error: unknown) => {
-        assert.ok(error instanceof EngineError)
-        assert.equal(error.code, code)
-        assert.match(error.message, /manifest\.json/)
-        assert.equal(error.details.status, status)
-        assert.equal(error.details.contentType, type)
-        return true
-      },
+      refusedAs(code, /manifest\.json/, (details) => {
+        assert.equal(details.status, status)
+        assert.equal(details.contentType, type)
+      }),
     )
   })

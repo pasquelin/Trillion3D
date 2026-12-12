@@ -25,7 +25,7 @@
 // helper's read at its calls (`helpers`).
 import ts from 'typescript'
 import { readTree, type Tree } from './passSites/program.fixture.ts'
-import { member, propertyOf, valueOf } from './passSites/values.fixture.ts'
+import { heldProperty, propertyOf, valueOf } from './passSites/values.fixture.ts'
 import {
   gather,
   type Gathered,
@@ -42,14 +42,15 @@ export interface PassSites {
 }
 
 /** The label the pass site `node` gives, gathered into `out`: the `label` of what an encoder's begin
- *  is given or a typed pass descriptor holds, a render pass descriptor's own. */
+ *  is given or a typed pass descriptor holds (and each label set on it through the name it is held
+ *  by), a render pass descriptor's own. */
 function readSite(tree: Tree, node: ts.Node, out: Gathered) {
   if (ts.isObjectLiteralExpression(node))
     return gather(tree, node, propertyOf(tree, node, 'label', 0), out)
   const descriptor = ts.isCallExpression(node)
     ? node.arguments[0]!
     : (node as ts.VariableDeclaration).initializer!
-  gather(tree, node, member(tree, valueOf(tree, descriptor), 'label', 0), out)
+  gather(tree, node, heldProperty(tree, descriptor, 'label', valueOf(tree, descriptor)), out)
 }
 
 /** The first of each place and text in `list`. */

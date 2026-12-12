@@ -3,7 +3,7 @@ import { timedEvery, type StatsAsk, type StatsCollector } from '../collect.ts'
 import type { ReaderState } from '../lazyReader.ts'
 import { clockOf, fill, make, put, setClass, setTitle } from './dom.ts'
 import type { PanelState } from './build.ts'
-import { IMAGE_WAIT_MS } from './capture.ts'
+import { IMAGE_WAIT_MS } from './captureWatch.ts'
 import type { PanelWords } from './panelWords.ts'
 import {
   AUTO,

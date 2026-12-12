@@ -11,7 +11,8 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { frame as drawn, poolOf, IDENTITY } from './particleDraw.fixture.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
+import { frame as drawn, poolOf } from './particleDraw.fixture.ts'
 import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
@@ -21,15 +22,12 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { askParticles } from './webgpuParticleFrame.ts'
 import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { DRAW } from '../drawWords.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 /** A pool of four particles whose flipbook shows `image`. */
 const pool = (image: HostImage) => poolOf(4, { flipbook: { image } })
@@ -153,11 +151,7 @@ test("the levels' program compiling after the session's first image holds no fra
   const encoder = gpu.device.createCommandEncoder()
   const levelled = () => pictures.of(pictured, kept, encoder, gate)
   assert.equal(levelled(), undefined, 'compiling: its pool left out')
-  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
-  const read = swapsSettled(gpu.device)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(gpu.device, told, (read) => read, 1)
   assert.ok(levelled(), 'its levels drawn: its picture given')
   assert.equal(told.length, 1, 'a compiled program is only read')
   pictures.dispose()
@@ -184,7 +178,7 @@ test('a pool whose picture has no levels yet is not drawn; one given another pic
   const other = fakeDevice(),
     later = createWebgpuParticles(other.device, (e) => assert.fail(`${e}`))
   const changing = pool(first)
-  for (let i = 0; i < 6 && frame(other, later, [changing]) < 1; i++) await tick()
+  await stepUntil(() => frame(other, later, [changing]) >= 1, 6, tick)
   const respawn = (spec: object) =>
     changing.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, ...spec }).pool.spawn, true)
   respawn({ flipbook: { image: second } })

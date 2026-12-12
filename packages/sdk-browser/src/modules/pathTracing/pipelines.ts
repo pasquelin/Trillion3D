@@ -17,7 +17,6 @@ import { HDR_FORMAT, DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
   fullscreenDescriptor,
   pipelineLayoutOf,
-  preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -52,6 +51,7 @@ import { PT_VISUALIZE_ENTRY } from './visualizeWgsl.ts'
 import { isPayloadView } from './framePlan.ts'
 import { PT_VIEW } from './viewWgsl.ts'
 import { cloudMaterialLayoutEntries } from '../sky/clouds/engine.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The format of the accumulated radiance, and of the albedo and normal beside it: radiance accumulates in floats, so that smooth gradients do not band. */
 export const PT_RADIANCE_FORMAT = 'rgba32float' as const
@@ -103,11 +103,7 @@ const compute = (
   module: GPUShaderModule,
   layouts: readonly GPUBindGroupLayout[],
   entryPoint: string,
-) =>
-  preparedComputePipeline(device, {
-    layout: pipelineLayoutOf(device, layouts),
-    compute: { module, entryPoint },
-  })
+) => preparedComputeStage(device, pipelineLayoutOf(device, layouts), module, entryPoint)
 
 /** The bindings the clouds add to the first group of the trace and of the finish: the cloud material, the clouds' block and the acceleration map. */
 const cloudLayoutEntries = () => [

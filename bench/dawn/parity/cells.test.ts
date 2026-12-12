@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test'
 import { frameTag, oursShots, readMatrix, referenceShots } from './cells.ts'
 import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
-const folder = (t: TestContext) => plantedTree(t, 'parity-cells-', {})
+const folder = (t: TestContext) => plantedTree(t, 'parity-cells-')
 
 test('the matrix is the file’s cells, groups and views; a file without one is refused', (t) => {
   const dir = folder(t)

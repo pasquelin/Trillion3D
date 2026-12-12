@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertFormat, assertCacheIdentity, EngineError } from './contracts/cache.ts'
+import { coded } from './contracts/cache.fixture.ts'
 import {
   CLUSTERED_BLEND_FORMAT_VERSION,
   DAG_ERROR_MODEL,
@@ -28,10 +29,7 @@ const page = (id: number) => ({
 test('Public core imports without DOM and rejects unknown format with a structured code', () => {
   assert.equal(typeof (globalThis as { document?: unknown }).document, 'undefined')
   assertFormat(FORMAT_VERSION)
-  assert.throws(
-    () => assertFormat(999),
-    (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
-  )
+  assert.throws(() => assertFormat(999), coded('UNSUPPORTED_FORMAT'))
   assert.equal(
     compareImages(new Uint8Array([1, 2, 3, 255]), new Uint8Array([1, 2, 3, 255])).differentPixels,
     0,
@@ -77,10 +75,7 @@ test('a cache without a cluster DAG is refused by name, with the primitive that 
   )
   // A DAG whose model is not the certified one is refused too.
   for (const errorModel of ['bounds-diagonal-boundary-v1', undefined])
-    assert.throws(
-      () => assertCacheIdentity({ ...base, errorModel }),
-      (error: unknown) => error instanceof EngineError && error.code === 'STALE_CACHE',
-    )
+    assert.throws(() => assertCacheIdentity({ ...base, errorModel }), coded('STALE_CACHE'))
   // Texture levels of another version are refused by name, the recompile command given.
   assertCacheIdentity({ ...base, textures: { url: 'u', version: TEXTURE_PREVIEW_VERSION } })
   for (const version of [5, undefined])
@@ -94,7 +89,7 @@ test('a cache without a cluster DAG is refused by name, with the primitive that 
   // An empty primitive carries no band either: it cannot be drawn, so it is refused, not skipped.
   assert.throws(
     () => assertCacheIdentity({ ...base, primitives: [{ ...base.primitives[0], pages: [] }] }),
-    (error: unknown) => error instanceof EngineError && error.code === 'STALE_CACHE',
+    coded('STALE_CACHE'),
   )
 })
 test('cache readers accept the current format and the clustered BLEND one explicitly', () => {
@@ -102,10 +97,7 @@ test('cache readers accept the current format and the clustered BLEND one explic
   assertFormat(CLUSTERED_BLEND_FORMAT_VERSION)
   // Formats 1 and 2 have no per-cluster coplanar layer column: refused, never half-read.
   for (const version of [0, 1, 2, 999])
-    assert.throws(
-      () => assertFormat(version),
-      (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
-    )
+    assert.throws(() => assertFormat(version), coded('UNSUPPORTED_FORMAT'))
   const blend = {
     formatVersion: CLUSTERED_BLEND_FORMAT_VERSION,
     status: 'ready',
@@ -130,6 +122,6 @@ test('cache readers accept the current format and the clustered BLEND one explic
   assertCacheIdentity(blend)
   assert.throws(
     () => assertCacheIdentity({ ...blend, formatVersion: FORMAT_VERSION }),
-    (error: unknown) => error instanceof EngineError && error.code === 'UNSUPPORTED_FORMAT',
+    coded('UNSUPPORTED_FORMAT'),
   )
 })

@@ -10,10 +10,9 @@ import { frameWaits } from './familyUse.ts'
 import { queued, start } from './interactive.fixture.ts'
 import { createExplorerLifecycle } from './lifecycle.ts'
 import { createPageBarrier } from './pageBarrier.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 type Inputs = Parameters<typeof createExplorerLifecycle>[1]
-
-const turn = () => new Promise((wake) => setImmediate(wake))
 /** The images a flush draws at most before it gives up converging (the barrier's own bounds). */
 const BOUND = 64
 const NO_RANKS = { urls: [], held: [], heldCount: 0, entered: [], enteredCount: 0 }
@@ -37,7 +36,7 @@ function movingSession(t: { after: (done: () => void) => void }) {
         last = seen.pose
         // The display ticks while the device draws the image.
         frames.run()
-        await turn()
+        await turns(1)
       }
       seen.images.push(images)
       flushing = false
@@ -110,11 +109,11 @@ test("a frame asked while a wait draws waits for it; the barrier's end, or its f
   void held.then(() => (freed = true))
   fail(new Error('a flush that failed'))
   await assert.rejects(failing, /a flush that failed/)
-  await turn()
+  await turns(1)
   assert.equal(freed, false, 'another wait still draws')
   finish()
   await finishing
-  await turn()
+  await turns(1)
   assert.ok(freed, 'the last wait through frees the frame')
   assert.equal(barrier.running, undefined)
 })

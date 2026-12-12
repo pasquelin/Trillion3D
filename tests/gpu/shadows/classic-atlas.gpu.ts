@@ -28,11 +28,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { ClassicAtlasProof, Step } from './classicAtlasPage.ts'
 
 /** The tiers of the one-sided family, and of both: four corner tiers a family (`renderParamsWgsl.ts`). */
@@ -61,11 +57,10 @@ function assertReadOverPlay(steps: readonly Step[]) {
 }
 
 test('classic shadows stand where their lights put them, alike on two devices', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'classicAtlasPage.ts'),
     'classicAtlas',
   )) as PageProofResult & ClassicAtlasProof
-  assertSoundProof(result)
   const { first, again } = result
   assert.ok(first && again, 'both plays ran')
   const names = Object.keys(first.steps)

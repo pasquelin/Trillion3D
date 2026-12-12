@@ -22,6 +22,7 @@ import {
 import { PAGE_INFO_STRUCT_WGSL } from '../../../packages/sdk-browser/src/visibility/shader/pageWgsl.ts'
 import { wgslStructLayout } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/wgslStructLayout.fixture.ts'
 import { spliceAll } from '../../../packages/math/src/sequence/lists.ts'
+import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 /** A buffer of the stage, by its shader name. */
 export type BufferName = 'indices' | 'positions' | 'pages'
@@ -94,8 +95,7 @@ waves.setTime(0.5)
 const waved = recordLayout({ joints: 0, targets: 0, waves: 1 })
 const wave = new Float32Array(160)
 new Uint32Array(wave.buffer).set([KIND_WAVE, KIND_WAVE, 0, 0, 1, 0, 0, 0])
-for (let at = waved.world; at < waved.wave; at += 16)
-  wave.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], at)
+for (let at = waved.world; at < waved.wave; at += 16) wave.set(IDENTITY_MATRIX4, at)
 const [dirX, dirZ, k, amplitude, lateral, phase] = [
   waves.dirX,
   waves.dirZ,

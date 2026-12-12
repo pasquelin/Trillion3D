@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 // over, reads its actions' numbers as plain fields and hands its clocks' moves, clip times and
 // weights in place (`handOver.ts`): a number handed by value to a call the optimiser did not
 // inline — an accessor among them — is boxed, a number an action, each update.
-import { allocatedBy, gcOf } from '../../runtime/collect.fixture.ts'
+import { leastBytesPerCall } from '../../runtime/collect.fixture.ts'
 import { Object3D } from '../object/object3d.ts'
 import { animation, type ClipMoments } from './family.ts'
 import { Mixer, advanceMixers } from './mixer.ts'
@@ -38,15 +38,8 @@ const WARM = 20_000,
  * freed of the round's making is counted back.
  */
 function allocated(frame: () => void, bound: number) {
-  const gc = gcOf()
-  let least = Infinity,
-    rounds = 0
-  for (let k = 0; k < WARM; k++) frame()
-  while (rounds < MOST_ROUNDS && !(least < bound)) {
-    rounds++
-    gc()
-    least = Math.min(least, allocatedBy(frame, MEASURED) / MEASURED)
-  }
+  const read = { warm: WARM, calls: MEASURED, windows: MOST_ROUNDS, below: bound }
+  const { bytes: least, windows: rounds } = leastBytesPerCall(frame, read)
   return { least, rounds }
 }
 

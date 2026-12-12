@@ -8,16 +8,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { assertSoundProof, runPageProof } from '../../kit/device/enginePageProof.ts'
+import { soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { SideReading } from './secondUvPage.ts'
 
 test('a coat map on the second UV set reads it, from floats and from pages, opaque and blended', async () => {
-  const result = await runPageProof(
+  const result = await soundPageProof(
     resolve(import.meta.dirname, 'secondUvPage.ts'),
     'secondUv',
     'secondUv',
   )
-  assertSoundProof(result)
   const readings = (result as typeof result & { readings: Record<string, SideReading> }).readings
   const { first, ...second } = readings
   assert.ok(first.right > first.left + 20, `the first set: coated right, ${JSON.stringify(first)}`)

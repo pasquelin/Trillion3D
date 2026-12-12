@@ -9,10 +9,7 @@ import { join } from 'node:path'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { judgePath, type ShotError } from './judge.ts'
 import { errorPicture, keepWorst, maskPicture, WorstMaps, type KeptShot } from './keep.ts'
-
-/** The RGBA pixels of a picture, four bytes a pixel. */
-const pixels = (rgba: Uint8Array) =>
-  Array.from({ length: rgba.length / 4 }, (_, i) => [...rgba.subarray(i * 4, i * 4 + 4)])
+import { quadsOf as pixels } from '../../../packages/math/src/sequence/lists.fixture.ts'
 
 test('an error map is drawn on a fixed scale: black, red, yellow, white at 0, 1/3, 2/3, 1', () => {
   assert.deepEqual(pixels(errorPicture(Float32Array.of(0, 1 / 3, 2 / 3, 1, 0.5))), [
