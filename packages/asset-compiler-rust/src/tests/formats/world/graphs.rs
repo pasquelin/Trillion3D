@@ -105,8 +105,7 @@ fn compiled_twice(
 
 /// The graphs the compile `result` read and those it compiled on the device to check them.
 fn graphs_read_and_checked(result: &Value) -> (u64, u64) {
-    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
-    (count("hlodGraphsRead"), count("hlodGraphsChecked"))
+    metric_pair(result, "hlodGraphsRead", "hlodGraphsChecked")
 }
 
 /// The world of one actor per item of `worn` in `dir` — the first one `rusty`, in the HLOD layer

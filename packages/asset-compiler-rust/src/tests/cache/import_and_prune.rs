@@ -3,8 +3,7 @@ use super::*;
 #[test]
 fn obj_source_is_imported_into_the_cache_then_compiled() {
     let (_root, options) = obj_fixture("quad.obj", true);
-    let events = std::sync::Mutex::new(Vec::new());
-    let result = compile(&options, |e| events.lock().unwrap().push(e)).expect("compile obj");
+    let (result, events) = announced(&options);
     assert_eq!(result["selectedTriangles"], 2);
     let imports = options.cache.join("native/imports");
     let entries: Vec<_> = fs::read_dir(&imports)
@@ -33,8 +32,7 @@ fn obj_source_is_imported_into_the_cache_then_compiled() {
     let steps = import_steps(&events);
     assert!(steps.contains(&"complete".to_string()), "{steps:?}");
     // A second run reuses the import and only recompiles when the compile key changed (it did not).
-    let events = std::sync::Mutex::new(Vec::new());
-    let again = compile(&options, |e| events.lock().unwrap().push(e)).expect("compile again");
+    let (again, events) = announced(&options);
     assert_eq!(again["key"], result["key"]);
     let steps = import_steps(&events);
     assert_eq!(steps, vec!["reused".to_string()]);
