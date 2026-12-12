@@ -37,6 +37,7 @@ import type { MacroGroup } from './macroGroups.ts'
 import type { HairInstance } from './scene.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
+import { colourlessPipeline } from './gbufferPass.ts'
 
 /** The format of the atlas of the layers: four channels of density. */
 const LAYERS_FORMAT: GPUTextureFormat = 'rgba16float'
@@ -49,17 +50,17 @@ const shaderModule = oncePerDevice((device) =>
 )
 
 /** The pipeline that writes the nearest depth of the strands into the atlas. */
-const frontPipeline = oncePerDevice((device) => {
-  const module = shaderModule(device)
-  return preparedPipeline(device, {
-    label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'hairDeepShadowVs' },
-    fragment: { module, entryPoint: 'hairDeepShadowFrontFs', targets: [] },
-    primitive: UNCULLED_TRIANGLES,
-    depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
-  })
-})
+const frontPipeline = oncePerDevice((device) =>
+  colourlessPipeline(
+    device,
+    `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
+    shaderModule(device),
+    'auto',
+    'hairDeepShadowVs',
+    'hairDeepShadowFrontFs',
+    sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
+  ),
+)
 
 /** The pipeline that adds the strands' coverage to the layers, by the blend unit. */
 const layersPipeline = oncePerDevice((device) => {
