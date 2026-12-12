@@ -48,8 +48,8 @@ const frontRead = {
   traced: false,
   normalsOnly: false,
   shaded: false,
-  /** The outputs of the shaded stage set compiled ahead (`shadedAhead`); −1 where none is. */
-  shadedOutputs: -1,
+  /** The outputs of the other variant compiled ahead (`otherAhead`); −1 where none is. */
+  otherOutputs: -1,
 }
 
 /**
@@ -95,22 +95,24 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   // back spared by the cull as an opaque one is), the receiver's and the denoise's, none of the reflecting surface's other targets.
   frontRead.normalsOnly = !own && frontRead.shaded
   frontRead.outputs = own || frontRead.shaded ? outputs : 0
-  frontRead.shadedOutputs = tracesTranslucent(rt) && !frontRead.shaded ? outputs : -1
+  // The other variant, compiled ahead where a sun of the scene casts and the shadow is traced: the shaded one where the sun comes to
+  // project, the plain one where it stops; none in a session no sun of which casts (a sun that comes to cast starts it then).
+  const ahead = tracesTranslucent(rt) && rt.lights.store.shadowedSuns > 0
+  frontRead.otherOutputs = !ahead ? -1 : frontRead.shaded ? (own ? outputs : 0) : outputs
   return frontRead
 }
 
-/** The shaded stage set a pass writing `read` would draw with once a sun's shadow is projected onto the layer, where the
- *  translucent surfaces' shadow is traced and `read` draws another now (`frontRead.shadedOutputs`): compiled ahead, so that a sun
- *  lit later, shadows turned on again or a shadow set made later find it made — no image drawn without its front pass while it
- *  compiles. */
-const shadedAhead = (
+/** The other variant of the stage set a pass writing `read` draws with (`frontRead.otherOutputs`): the shaded one while no sun's
+ *  shadow is projected onto the layer, the plain one while one is — compiled ahead, so that the image a sun comes to project in, or
+ *  stops, finds it made. None where none is compiled ahead. */
+const otherAhead = (
   pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
   read: typeof frontRead,
   cut = false,
 ) =>
-  read.shadedOutputs < 0
+  read.otherOutputs < 0
     ? undefined
-    : pipelines.front(read.shadedOutputs as FrontOutputs, cut, true)
+    : pipelines.front(read.otherOutputs as FrontOutputs, cut, !read.shaded)
 
 /** The front stage set a pass writing `read` draws with (`createFrontStages`), the water's cut one with `cut`: the shaded variant
  *  where the suns' shadow is projected onto a layer whose pass writes its surface without lighting it — its lit fragments that do not
@@ -177,7 +179,7 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     water = drawn.some((layer) => layer.surface.water === true)
   const read = frontOutputsFor(rt, lit, stage, water),
     front = read && frontStageSet(pipelines, read)
-  // The shaded set compiled ahead of a sun lit later (`shadedAhead`) is no join's to wait for: `startFrontStages` starts it.
+  // The other variant compiled ahead (`otherAhead`) is no join's to wait for: `startFrontStages` starts it.
   return Promise.all([
     front?.prepare(),
     read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
@@ -196,10 +198,30 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
     pipelines = rt.vis.blendPipelines
   if (!read || !pipelines) return
   frontStageSet(pipelines, read).start()
-  shadedAhead(pipelines, read)?.start()
+  otherAhead(pipelines, read)?.start()
   if (!pipelines.water?.exclusion) return
   frontStageSet(pipelines, read, true).start()
-  shadedAhead(pipelines, read, true)?.start()
+  otherAhead(pipelines, read, true)?.start()
+}
+
+/**
+ * The stage set a pass writing `read` draws with now (the water's cut one with `cut`): its own (`frontStageSet`) where compiled —
+ * swapped in where not (`compiledOrSwapped`) —, else, while it compiles, the other variant of the same outputs where that one is: the
+ * shaded and the plain sets keep the same fragments and write the same targets, the shaded one the normals of the lit fragments
+ * that do not reflect besides, so the image a sun comes to project in, or stops, still draws its front pass — those fragments trace
+ * their own shadow meanwhile. None while neither is compiled.
+ */
+function drawnSet(
+  device: GPUDevice,
+  pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
+  read: typeof frontRead,
+  gate: WebgpuPagesRuntime['run']['gate'],
+  cut = false,
+) {
+  const own = frontStageSet(pipelines, read, cut)
+  if (compiledOrSwapped(device, own, gate, CAUSE.programLanded)) return own
+  const other = pipelines.front(read.outputs, cut, !read.shaded)
+  return other !== own && other.ready ? other : undefined
 }
 
 /**
@@ -239,13 +261,13 @@ export function encodeFrontPass(
   // after it started with no frame held — no front pass until it lands, as while none is wanted —,
   // its landing drawing the view again. A world that comes to want another stage later (the water
   // turned on) never freezes for its compile.
-  const set = frontStageSet(vis.blendPipelines, read)
-  if (!compiledOrSwapped(device, set, run.gate, CAUSE.programLanded)) return
+  const set = drawnSet(device, vis.blendPipelines, read, run.gate)
+  if (!set) return
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
   const cutSet = vis.blendPipelines.water?.exclusion
-    ? frontStageSet(vis.blendPipelines, read, true)
+    ? drawnSet(device, vis.blendPipelines, read, run.gate, true)
     : undefined
-  if (cutSet && !compiledOrSwapped(device, cutSet, run.gate, CAUSE.programLanded)) return
+  if (vis.blendPipelines.water?.exclusion && !cutSet) return
   const hizFront = hiz.front(true)
   if (!hizFront) return
   const { front } = reflection
