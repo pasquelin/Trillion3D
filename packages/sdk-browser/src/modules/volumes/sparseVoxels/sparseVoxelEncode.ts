@@ -137,8 +137,7 @@ export function encodeGenerateSparseVoxels(c: GenerateEncoding) {
     return
   }
   // The first step runs over the dense first level; the lists then go level to level, the one read and the one written taking turns.
-  encodeAllocateToRefine(c, 1)
-  let input = 1
+  let input = encodeAllocateToRefine(c, 1)
   for (let level = 1; level < c.mipCount; level++) {
     encodeRefineLevel(c, level, input, 1 - input)
     input = 1 - input
@@ -146,7 +145,8 @@ export function encodeGenerateSparseVoxels(c: GenerateEncoding) {
   encodeFlush(c, input)
 }
 
-/** The first step of the refinement: the dense first level's voxels, the full blocks into list `output` to merge, the rest final. */
+/** The first step of the refinement: the dense first level's voxels, the full blocks into list `output` to merge, the rest final;
+ *  `output`, the list the next level reads. */
 function encodeAllocateToRefine(c: GenerateEncoding, output: number) {
   const s = c.scratch
   encodeClear(c, s.counters[output])
@@ -165,6 +165,7 @@ function encodeAllocateToRefine(c: GenerateEncoding, output: number) {
     ],
     groupsOf(c.minResolution),
   )
+  return output
 }
 
 /** One level of the refinement: list `input`'s blocks merged into `level`, those still full into list `output`, the rest final. */
