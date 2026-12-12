@@ -3,7 +3,7 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -51,11 +51,11 @@ const LABEL = 'Trillion3D reflection probe cache'
  */
 export const probeCacheKernels = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
   const layout = cacheLayout(device, light)
-  const stages = startedComputeStages(
+  const stages = startedComputeStagesOver(
     device,
     LABEL,
-    device.createPipelineLayout({ bindGroupLayouts: [layout, reflectionLayout(device)] }),
-    device.createShaderModule({ label: LABEL, code: probeCacheProgram(light) }),
+    [layout, reflectionLayout(device)],
+    probeCacheProgram(light),
     ['cacheLimits', 'cacheReads'],
     { REFLECTION_LAYER: 0 },
   )
