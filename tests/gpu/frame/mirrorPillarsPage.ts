@@ -125,6 +125,14 @@ async function pose(worlds: ProofWorld[], x: number, hold: boolean) {
   return counts
 }
 
+/** The worlds a way opens, by name: the pillars with and without the mirror, the floor alone with and without it. */
+const WORLDS = [
+  ['pillars, mirror', pillars, true],
+  ['pillars, twin', pillars, false],
+  ['floor alone, mirror', bare, true],
+  ['floor alone, twin', bare, false],
+] as const
+
 /** The page's address naming the device's features off (`trillion3dGpuFeaturesOff`), none by default. */
 const featuresOff = (off: string | null) =>
   (location.search = off ? `?trillion3dGpuFeaturesOff=${off}` : '')
@@ -136,12 +144,7 @@ async function way(off: string | null) {
   featuresOff(off)
   const worlds: ProofWorld[] = []
   try {
-    for (const [scene, mirror] of [
-      [pillars, true],
-      [pillars, false],
-      [bare, true],
-      [bare, false],
-    ] as const) {
+    for (const [, scene, mirror] of WORLDS) {
       const made = await openWorld(undefined, scene)
       worlds.push(made)
       if (mirror) addFloorMirror(made.world, FLOOR_DEPTH / 20)
@@ -157,7 +160,7 @@ async function way(off: string | null) {
     const device = sessionOf(worlds[0]!.world).gpuDevice
     return {
       clipDistances: !!device && gpuCapsOf(device).clipDistances,
-      held: worlds.map((made) => made.held),
+      held: Object.fromEntries(worlds.map((made, k) => [WORLDS[k]![0], made.held])),
       regimes,
     }
   } finally {
