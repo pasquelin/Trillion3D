@@ -32,32 +32,29 @@ impl Drop for Scratch {
 
 /// Each fixture owns its directory, even when concurrent calls share a clock tick.
 pub(crate) fn scratch(prefix: &str, tag: &str) -> Scratch {
-    Scratch(scratch_at(
-        prefix,
-        tag,
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos(),
-    ))
+    scratch_at(prefix, tag, now_nanos())
 }
 
-fn scratch_at(prefix: &str, tag: &str, stamp: u128) -> PathBuf {
+fn now_nanos() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos()
+}
+
+fn scratch_at(prefix: &str, tag: &str, stamp: u128) -> Scratch {
     let dir = std::env::temp_dir().join(format!(
         "trillion3d-{prefix}-{tag}-{}-{stamp}-{}",
         std::process::id(),
         NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed),
     ));
     fs::create_dir(&dir).expect("new temp dir");
-    dir
+    Scratch(dir)
 }
 
 #[test]
 fn concurrent_fixtures_at_the_same_timestamp_own_distinct_directories() {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos();
+    let stamp = now_nanos();
     let roots = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..4)
             .map(|_| {
@@ -73,10 +70,8 @@ fn concurrent_fixtures_at_the_same_timestamp_own_distinct_directories() {
             .flat_map(|worker| worker.join().expect("fixture worker"))
             .collect::<Vec<_>>()
     });
-    let unique: std::collections::HashSet<_> = roots.iter().collect();
-    for root in &unique {
-        fs::remove_dir_all(root).expect("independent cleanup");
-    }
+    let unique: std::collections::HashSet<&Path> =
+        roots.iter().map(|root| root.as_path()).collect();
     assert_eq!(
         unique.len(),
         roots.len(),
