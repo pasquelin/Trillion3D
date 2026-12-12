@@ -12,7 +12,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * take, its resolution only, for that image.
  */
 export function aheadImageSize(rt: WebgpuPagesRuntime, size: number[]) {
-  const scale = scaleOfImage(rt, !(rt.gpu.temporal && taaRuns(rt))).scale
+  const scale = scaleOfImage(rt, !taaRuns(rt)).scale
   // The targets made aside, read here as `asideTargets` reads them: importing it would close a ring of modules
   // through the temporal pass (`../../post/taa/frame.ts`).
   const aside = rt.gpu.targetGrant
