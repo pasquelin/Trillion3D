@@ -23,7 +23,8 @@ test('the images after a sun comes to cast its shadow each draw the pane’s ref
     resolve(import.meta.dirname, 'sunLitFrontPassPage.ts'),
     'sunLitFrontPass',
   )) as PageProofResult & Shots
-  publishAndVerify({ ...result, after: result.after?.length, passes: {} })
+  const { after, ...rest } = result
+  publishAndVerify({ ...rest, passes: {} })
   assert.ok(result.rested, 'the session rested before the sun cast')
   const [held, bare] = [Uint8Array.from(result.held), Uint8Array.from(result.bare)]
   // The pane's pixels: where the scene with it differs from the scene without it.
@@ -31,7 +32,7 @@ test('the images after a sun comes to cast its shadow each draw the pane’s ref
   for (let i = 0; i < held.length / 4; i++)
     if (Math.abs(pixelLuminance(held, i) - pixelLuminance(bare, i)) > 20) pane.push(i)
   assert.ok(pane.length > held.length / 4 / 20, `the pane shows: ${pane.length} pixels`)
-  const gaps = result.after.map((pixels) => {
+  const gaps = after.map((pixels) => {
     const after = Uint8Array.from(pixels)
     let sum = 0
     for (const i of pane) sum += Math.abs(pixelLuminance(after, i) - pixelLuminance(held, i))
