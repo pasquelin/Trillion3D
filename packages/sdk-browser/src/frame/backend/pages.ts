@@ -39,6 +39,7 @@ import {
 } from './backendApi.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
+import { countMainImage } from './state/renderScale.ts'
 import { captureDrawing } from '../io/captureSlot.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import type { FilledModule } from '../../session/world/slotModules.ts'
@@ -52,6 +53,8 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
     return void captureDrawing(rt.capture)
   // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
   stampMainImage(rt)
+  // The main image counted ahead, its scale controller ticked: the views drawn before it read the scale it chose for it.
+  if (rt.views.active === rt.views.main && !rt.capture.capturing) countMainImage(rt, true)
   // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
   renderPlanarReflections(rt, camera)
   // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise
