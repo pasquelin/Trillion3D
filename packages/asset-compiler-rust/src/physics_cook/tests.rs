@@ -42,17 +42,18 @@ pub(super) fn golden_tile(cook: impl Fn() -> Vec<u8>, golden: &str) -> Vec<u8> {
     first
 }
 
-/// Cooks the physics of scene `g` over `bin` in a fresh folder `name` under `OUT_DIR`: the nodes
+/// Cooks the physics of scene `g` over `bin` in a fresh scratch folder tagged `name`: the nodes
 /// `shown`, the source meshes `mesh_map` compiled as `primitives`, each with its collision.
-/// Returns that folder, its options and the `physics.json` written there.
+/// Returns that folder's guard (keep it alive while reading the folder), its options and the
+/// `physics.json` written there.
 pub(super) fn cook_scene(
     name: &str,
     (g, bin): (&Value, &[u8]),
     (shown, mesh_map): (&BTreeSet<usize>, &BTreeMap<usize, usize>),
     primitives: &[Value],
     collisions: &[Value],
-) -> (std::path::PathBuf, Options, Value) {
-    let root = std::path::Path::new(env!("OUT_DIR")).join(format!("{name}-{}", std::process::id()));
+) -> (crate::tests::directories::Scratch, Options, Value) {
+    let root = crate::tests::directories::scratch("physics", name);
     let o = crate::tests::fixtures::options_in(&root);
     std::fs::create_dir_all(o.cache.join("native/objects")).unwrap();
     let world = crate::compiler::source::node_transform::world_matrices(g).unwrap();
