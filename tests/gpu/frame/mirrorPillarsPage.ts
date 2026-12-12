@@ -39,13 +39,20 @@ const REGIMES = {
   fast: [0, 0.6, 1.2, 1.8],
 } as const
 
-/** The scene: the mirror's floor, its top the plane, and the three shapes across the plane. */
+/** How far the floor and its mirror reach behind the scene: the floor pixels a sunk part's reflection
+ *  falls on are those the pillar would cover up to its sunk depth over the plane — 0.9 m, from 15 m to
+ *  75 m away here, past its top —; a floor of 20 metres ends at 16, and leaves under a pixel of them. */
+const FLOOR_DEPTH = 200
+
+/** The scene: the mirror's floor, its top the plane, reaching `FLOOR_DEPTH` behind the camera's
+ *  target, and the three shapes across the plane; the world's clock paused, its particles born
+ *  still (`column`). */
 function pillars(world: ReturnType<typeof createWorld>) {
   const floor = object.mesh(
-    geometry.box(20, 0.2, 20),
+    geometry.box(20, 0.2, FLOOR_DEPTH),
     material.meshStandard({ color: 0xffffff, metalness: 1, roughness: 0 }),
   )
-  floor.position.set(0, -1.1, 0)
+  floor.position.set(0, -1.1, 10 - FLOOR_DEPTH / 2)
   const pillar = (x: number, paint: ReturnType<typeof material.meshBasic>) => {
     const shape = object.mesh(geometry.box(2 * HALF, TOP - BOTTOM, 2 * HALF), paint)
     shape.position.set(x, (TOP + BOTTOM) / 2, FOOT_Z)
@@ -57,7 +64,9 @@ function pillars(world: ReturnType<typeof createWorld>) {
     pillar(SHAPES.green, material.meshBasic({ color: 0x00ff00, transparent: true, opacity: 0.6 })),
   )
   // A still column of blue particles: born at once in the pillar's box, at rest, living past the
-  // proof; the world's clock is paused once they are born (`bornAndStill`), so the image can hold.
+  // proof; the world's clock paused from the start, so the image holds with no live particle aging,
+  // the burst stepped by a step asked ahead, which a pause does not stand (`advance`).
+  world.clock.paused = true
   const column = world.particles.add({
     capacity: 3000,
     rate: 0,
@@ -77,16 +86,7 @@ function pillars(world: ReturnType<typeof createWorld>) {
     seed: 7,
   })
   column.burst(3000)
-}
-
-/** The world's particles born and its clock paused: a pool stands while its clock does, its
- *  particles kept where they are — a live one otherwise ages, and the image never holds. */
-async function bornAndStill(made: ProofWorld) {
-  for (let frame = 0; frame < 4; frame++) {
-    made.world.render()
-    await sessionOf(made.world).engine.flush({ image: false })
-  }
-  made.world.clock.paused = true
+  column.advance(1 / 15)
 }
 
 /** The channel a pixel of `rgba` shows, where one stands out, else none. */
@@ -188,9 +188,8 @@ async function way(off: string | null) {
     for (const mirror of [true, false]) {
       const made = await openWorld(undefined, pillars)
       worlds.push(made)
-      if (mirror) addFloorMirror(made.world)
+      if (mirror) addFloorMirror(made.world, FLOOR_DEPTH / 20)
       flat(made.world)
-      await bornAndStill(made)
     }
     const pair = worlds as [ProofWorld, ProofWorld]
     // Held first: the mirror's own programs, made apart, land before any image is read.
