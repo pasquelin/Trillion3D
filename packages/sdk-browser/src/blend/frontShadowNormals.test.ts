@@ -49,14 +49,15 @@ function session(quality: number, suns: number, frontLayer = false, frontOutputs
 }
 
 test("the front pass writes the layer's normals where the translucent surfaces' sun shadow is traced", () => {
-  assert.deepEqual(session(1, 1), ['1 shaded'], 'the stage of the normals')
-  // No sun casts: the covering depth alone, and the shaded stage compiled ahead, for a sun lit later finds it made.
-  assert.deepEqual(session(1, 0), ['0', '1 shaded'])
+  // The stage of the normals, and the other variant compiled ahead where a sun casts: the depth alone, for the sun that stops.
+  assert.deepEqual(session(1, 1), ['1 shaded', '0'], 'the stage of the normals')
+  // No sun casts: the covering depth alone, nothing more compiled (a sun that comes to cast falls back on the plain set meanwhile).
+  assert.deepEqual(session(1, 0), ['0'])
   // A transparent carries a lobe: its normals and its lobes, a clear coat's back spared by the cull as an opaque one is.
-  assert.deepEqual(session(1, 1, false, 2), ['2 shaded'])
+  assert.deepEqual(session(1, 1, false, 2), ['2 shaded', '0'])
   assert.deepEqual(session(0, 1), [], 'one sample of the map: no front pass for the shadow')
-  // A reflecting layer's pass: the shaded variant where the sun's shadow is traced, the plain one else.
-  assert.deepEqual(session(1, 1, true), ['1 shaded'])
+  // A reflecting layer's pass: the shaded variant where the sun's shadow is traced, the plain one ahead for the sun that stops.
+  assert.deepEqual(session(1, 1, true), ['1 shaded', '1'])
   assert.deepEqual(session(0, 1, true), ['1'])
 })
 

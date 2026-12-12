@@ -97,3 +97,23 @@ test("a stage of real culls still compiling after the first image is followed: a
   await read
   assert.deepEqual([set.ready, gate.told], [true, 1], 'landed, told once')
 })
+
+test('while the stage of a sun that comes to project compiles, the front pass draws with the plain one, never skipped (#1679)', () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const { set: shaded } = compilingSet()
+  const plain = { ...compilingSet().set, ready: true }
+  let drawn = 0
+  const rt = frontRt(shaded, NO_GATE) as unknown as Record<string, Record<string, unknown>>
+  // A sun casts and its shadow is traced: the pass wants the shaded set, which compiles.
+  Object.assign(rt, {
+    setup: { translucentShadow: { quality: 1 } },
+    lights: { store: { unlit: false, shadowedSuns: 1 }, pagedShadow: {}, buffer: {} },
+    views: { active: { overrides: { lighting: true } } },
+  })
+  rt.vis.blendPipelines = { front: (_: number, __: boolean, on: boolean) => (on ? shaded : plain) }
+  rt.vis.gpuHiz = { front: () => void drawn++ }
+  encodeFrontPass(rt as unknown as WebgpuPagesRuntime, device, unusedEncoder())
+  assert.equal(shaded.started, 1, 'the shaded set started')
+  assert.equal(drawn, 1, 'the pass goes on with the plain set')
+})
