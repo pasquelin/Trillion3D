@@ -39,7 +39,7 @@ fn library(png: &[u8], transform: Value) -> Library {
         ]
     });
     let cache = crate::tests::directories::scratch("bake-uv-frame", "library");
-    let o = crate::tests::fixtures::options(cache.to_path_buf(), cache.to_path_buf());
+    let o = crate::tests::fixtures::options_at(&cache);
     let materials = BTreeSet::from([Some(0), Some(1)]);
     Library::new((&g, png, Path::new(".")), &materials, (&o, 0)).expect("the library")
 }

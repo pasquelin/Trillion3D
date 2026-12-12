@@ -17,7 +17,7 @@ fn worn(classes: &Classes, kept: &Classes) -> BTreeSet<Option<u64>> {
     let chain = tree(1);
     let hlod = kept_chain();
     let cache = crate::tests::directories::scratch("hlod-kept", "classes");
-    let o = crate::tests::fixtures::options(cache.to_path_buf(), cache.to_path_buf());
+    let o = crate::tests::fixtures::options_at(&cache);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
     let library = Library::new(source, &materials, (&o, 0)).expect("the library");
