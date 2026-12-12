@@ -49,6 +49,18 @@ export const hairTileQuadVs = wgslBlock(
 }`,
 )
 
+/** The bindings of a draw over the tiles with strands (`hairTileQuadVs`) that reads the samples of a
+ *  pixel and their coverage, after the image block at binding 0 (`tileSampleEntries`): the lists'
+ *  `tiles`, the descriptors' `nodeIndex`, the samples' `nodeData` and the `coverage`. */
+export const HAIR_TILE_SAMPLES_WGSL = wgslBlock(
+  'HAIR_TILE_SAMPLES_WGSL',
+  [HAIR_IMAGE_WGSL],
+  `@group(0) @binding(1) var<storage,read> tiles:array<u32>;
+@group(0) @binding(2) var nodeIndex:texture_2d<u32>;
+@group(0) @binding(3) var<storage,read> nodeData:array<u32>;
+@group(0) @binding(4) var coverage:texture_2d<f32>;`,
+)
+
 /** The pixel `local` of the tile of rank `rank` in the list of all the tiles with strands, and whether
  *  the tile is listed and the pixel lies in the image: the pixel of a thread of a pass over that list,
  *  a group a tile. Its host declares the lists' `counts` and `tiles`. */
