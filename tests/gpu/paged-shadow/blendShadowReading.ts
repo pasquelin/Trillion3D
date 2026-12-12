@@ -46,12 +46,12 @@ type Tone = {
 }
 
 /** How an image departs from another: its mean less the other's; its pixels by their gap, within
- *  each of `STEPS` and past them; its blocks of 8 x 8 pixels more than two steps apart and the worst;
+ *  each of `STEPS` and past them, and those more than two steps apart (`apart`); its blocks of 8 x 8 pixels more than two steps apart and the worst;
  *  its profile against the other's — the most a column departs, the root mean square of the columns'
  *  gaps, the shift of its profile that matches the other's best and the gaps left there. */
 type Pair = {
   meanGap: number
-  /** The pixels two steps or more apart: where a dithered share (a fragment's own trace) parts from an undithered one. */
+  /** The pixels more than two steps apart: where a dithered share (a fragment's own trace) parts from an undithered one. */
   apart: number
   steps: number[]
   blocks: number
@@ -81,6 +81,9 @@ export type Readings = {
     Pair
   >
   zeros: { count: number; at: number[][]; opaque: number[]; raw: number[] }
+  /** The pixels the undenoised front mask parts from the opaque one's by more than two steps (`raw/rawBlend`'s `apart`), the first
+   *  sixteen: where they lie and their luminance in `raw`, `rawBlend` and `rawAgain`. */
+  parted: { count: number; at: number[][]; raw: number[]; rawBlend: number[]; rawAgain: number[] }
 }
 
 const sideOf = (p: Uint8Array) => Math.round(Math.sqrt(p.length / 4))
@@ -238,6 +241,21 @@ function zerosOf({ blend, opaque, raw }: Images): Readings['zeros'] {
   }
 }
 
+/** The pixels the undenoised front mask parts from the opaque one's (`Readings.parted`). */
+function partedOf({ raw, rawBlend, rawAgain }: Images): Readings['parted'] {
+  const side = sideOf(raw),
+    at: number[] = []
+  for (let i = 0; i < raw.length / 4; i++)
+    if (Math.abs(pixelLuminance(rawBlend, i) - pixelLuminance(raw, i)) > 2) at.push(i)
+  const first = at.slice(0, 16)
+  const of = (p: Uint8Array) => first.map((i) => tenth(pixelLuminance(p, i)))
+  return {
+    count: at.length,
+    at: first.map((i) => [i % side, Math.floor(i / side)]),
+    ...{ raw: of(raw), rawBlend: of(rawBlend), rawAgain: of(rawAgain) },
+  }
+}
+
 export function readings(images: Images): Readings {
   const quarters = quartersOf(images.opaque)
   const tones = Object.fromEntries(
@@ -258,5 +276,6 @@ export function readings(images: Images): Readings {
       'raw/rawAgain': pair(images.raw, images.rawAgain),
     },
     zeros: zerosOf(images),
+    parted: partedOf(images),
   }
 }
