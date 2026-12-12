@@ -1,18 +1,22 @@
 // The page of a mirror whose render size changes while the camera moves (`mirror-resize.gpu.ts`): an opaque red pillar
 // standing on a planar mirror at `y = -1`, the camera moving slowly then very fast along x, the render scale stepping
-// through `SCALES` at every pose. A planar mirror's image is laid only for the mirrored camera it was drawn from
-// (`drawnFor`, `modules/planarReflections/held.ts`): where its view is not drawn again for an image, that image shows no
-// reflection. The page counts, at each regime, the images read and those whose floor in front of the pillar's foot holds
-// none of its red — a measure, before any fallback to the image before is made.
+// through `SCALES` at every pose, beside a twin world with no mirror posed and scaled alike. A planar mirror's image is
+// laid only for the mirrored camera it was drawn from (`drawnFor`, `modules/planarReflections/held.ts`): where its view
+// is not drawn again for an image, that image shows no reflection. At each image the page reads the mirror's own word —
+// whether the frame that put it on the canvas encoded its composite pass — and the red it adds to the twin on the floor
+// in front of the pillar's foot (`addedAt`): the main view's traced reflections of the floor, which hold red too, are
+// in both images and add none.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { recordPassLabels } from '../../kit/device/deviceProof.ts'
 import { addFloorMirror, flat, held, openWorld, pixelOf, SIZE } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 import { shown } from './referenceReads.ts'
-import { shownAtItsPose } from './poseShown.ts'
+import { shownAtPose } from './shownAtPose.ts'
+import { addedAt, colourAt } from './mirrorPillarsCount.ts'
 
 const { width: W, height: H } = SIZE
 
@@ -29,8 +33,8 @@ const REGIMES = {
   moving: Array.from({ length: 24 }, (_, k) => k * 0.05),
   fast: Array.from({ length: 24 }, (_, k) => (k % 2) * 1.2 - 0.6),
 } as const
-/** Frames a pose is drawn again for while its image is not put on the canvas. */
-const SHOWN_TRIES = 30
+/** The label of the pass that lays a mirror's image over the main view's reflection (`held.ts`). */
+const COMPOSITE = 'Trillion3D planar reflection composite'
 
 /** The scene: the mirror's floor, its top the plane, and the red pillar standing on it. */
 function standing(world: ReturnType<typeof createWorld>) {
@@ -47,61 +51,76 @@ function standing(world: ReturnType<typeof createWorld>) {
   world.scene.add(floor, pillar)
 }
 
-/** The red pixels on the floor in front of the pillar's foot, its columns only, the camera at `x`: its reflection. */
-function reflected(rgba: Uint8Array, x: number) {
+/** The red pixels the mirror adds to `twin` on the floor in front of the pillar's foot, its columns only, the camera
+ *  at `x`: its reflection. */
+function reflected(mirrored: Uint8Array, twin: Uint8Array, x: number) {
   const [left] = pixelOf(PILLAR_X - x - HALF, -1, FOOT_Z),
     [right, foot] = pixelOf(PILLAR_X - x + HALF, -1, FOOT_Z)
+  const light = new Uint8Array(4)
   let red = 0
   for (let row = Math.ceil(foot) + 2; row < H; row++)
     for (
       let column = Math.max(0, Math.floor(left));
       column <= Math.min(W - 1, Math.ceil(right));
       column++
-    ) {
-      const at = (row * W + column) * 4
-      if (rgba[at]! > 60 && rgba[at + 1]! < 40 && rgba[at + 2]! < 40) red++
-    }
+    )
+      if (colourAt(addedAt(mirrored, twin, row * W + column, light), 0) === 'red') red++
   return red
 }
 
-/** `made` at camera `x` and render scale `scale`, drawn till its image of that pose is on the canvas, read. */
-async function pose(made: ProofWorld, x: number, scale: number) {
+/** `made` at camera `x` and render scale `scale`, drawn till its image of that pose is on the canvas (`before` run
+ *  before each frame), read. */
+async function posed(made: ProofWorld, x: number, scale: number, before?: () => void) {
   made.world.renderScale = scale
   made.world.camera.position.set(x, 0, 6)
   made.world.camera.lookAt(x, 0, 0)
   made.world.camera.updateMatrixWorld(true)
-  for (let k = 0; k < SHOWN_TRIES; k++) {
-    made.world.render()
-    await sessionOf(made.world).engine.flush({ image: false })
-    if (shownAtItsPose(made.frames)) return reflected(await shown(made), x)
-  }
-  throw new Error(`MIRROR_RESIZE: no image shown at x ${x} in ${SHOWN_TRIES} frames`)
+  await shownAtPose(made, `resize x ${x} scale ${scale}`, before)
+  return shown(made)
 }
 
-/** Each regime's images read and those with no reflection, the scales they were drawn at; and the world held still
- *  first, with its reflection, as the count to beat. */
-export async function run() {
-  const made = await openWorld(undefined, standing)
+/** One regime's images: at each, whether the frame shown encoded the mirror's composite (`laid`) and the red the mirror
+ *  adds (`red`); counted, with the scales of the images the mirror laid none at (`notLaidAt`) and of those it added no
+ *  red to (`noneAt`). */
+async function regime(pair: [ProofWorld, ProofWorld], xs: readonly number[]) {
+  const [mirror, twin] = pair
+  const { labels, restore } = recordPassLabels(sessionOf(mirror.world).gpuDevice!)
+  const counts = { images: 0, laid: 0, none: 0, notLaidAt: [] as number[], noneAt: [] as number[] }
   try {
-    addFloorMirror(made.world)
-    flat(made.world)
-    made.held = await held(made.world)
-    const still = reflected(await shown(made), 0)
-    const regimes: Record<string, { images: number; none: number; noneAt: number[] }> = {}
-    for (const [name, xs] of Object.entries(REGIMES)) {
-      const counts = { images: 0, none: 0, noneAt: [] as number[] }
-      for (let k = 0; k < xs.length; k++) {
-        const scale = SCALES[k % SCALES.length]!
-        counts.images++
-        if ((await pose(made, xs[k]!, scale)) === 0) {
-          counts.none++
-          counts.noneAt.push(scale)
-        }
-      }
-      regimes[name] = counts
+    for (let k = 0; k < xs.length; k++) {
+      const scale = SCALES[k % SCALES.length]!
+      const image = await posed(mirror, xs[k]!, scale, () => labels.clear())
+      const laid = labels.has(COMPOSITE)
+      const red = reflected(image, await posed(twin, xs[k]!, scale), xs[k]!)
+      counts.images++
+      if (laid) counts.laid++
+      else counts.notLaidAt.push(scale)
+      if (red === 0) counts.none = counts.noneAt.push(scale)
     }
-    return { held: made.held, still, regimes }
   } finally {
-    made.close()
+    restore()
+  }
+  return counts
+}
+
+/** Each regime's images read, those the mirror laid and those it added no red to, the scales they were drawn at; and
+ *  the worlds held still first, with the red the mirror adds there, as the count to beat. */
+export async function run() {
+  const worlds: ProofWorld[] = []
+  try {
+    for (const mirror of [true, false]) {
+      const made = await openWorld(undefined, standing)
+      worlds.push(made)
+      if (mirror) addFloorMirror(made.world)
+      flat(made.world)
+      made.held = await held(made.world)
+    }
+    const pair = worlds as [ProofWorld, ProofWorld]
+    const still = reflected(await shown(pair[0]), await shown(pair[1]), 0)
+    const regimes: Record<string, Awaited<ReturnType<typeof regime>>> = {}
+    for (const [name, xs] of Object.entries(REGIMES)) regimes[name] = await regime(pair, xs)
+    return { held: pair.map((made) => made.held), still, regimes }
+  } finally {
+    for (const { close } of worlds) close()
   }
 }
