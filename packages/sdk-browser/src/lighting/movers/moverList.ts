@@ -8,7 +8,7 @@ import {
 } from '../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { labelledProgramParts, startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
@@ -31,22 +31,21 @@ const COPY_DST = 8,
 
 /** The listing's layout and its two kernels on a device, compiled off the frame from the first ask (`startedComputeStages`). */
 const moverKernels = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [
+  const { layout, pipelineLayout, module } = labelledProgramParts(
+    device,
+    LABEL,
+    [
       ...dagReadLayoutEntries(),
       sceneHitVelocityEntry(),
       computeBufferEntry(B.list, 'storage'),
       computeUniformEntry(B.params),
     ],
-  })
-  const stages = startedComputeStages(
-    device,
-    LABEL,
-    device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] }),
-    device.createShaderModule({ label: LABEL, code: MOVER_LIST_WGSL }),
-    [CLEAR_MOVERS, LIST_MOVERS],
+    MOVER_LIST_WGSL,
   )
+  const stages = startedComputeStages(device, LABEL, pipelineLayout, module, [
+    CLEAR_MOVERS,
+    LIST_MOVERS,
+  ])
   return { layout, stages }
 })
 

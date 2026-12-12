@@ -224,6 +224,26 @@ pub(crate) const ROOF_RIGHT: [f32; 3] = [
     std::f32::consts::FRAC_1_SQRT_2,
 ];
 
+/// The fixture, its glTF changed by `edit` and written back, its manifest restamped: its
+/// throwaway root and options.
+pub(super) fn edited_fixture(edit: impl FnOnce(&mut Value)) -> (Scratch, Options) {
+    let (root, options) = fixture();
+    let mut gltf = read_gltf(&options);
+    edit(&mut gltf);
+    write_gltf(&options, &gltf, None);
+    (root, options)
+}
+
+/// `edited_fixture` as a direct glTF source compiled whole: without a manifest, the folder is read
+/// as the document itself, and it is the document, not a record written beside it, that says what
+/// it carries.
+pub(super) fn direct_source(edit: impl FnOnce(&mut Value)) -> (Scratch, Options) {
+    let (root, mut options) = edited_fixture(edit);
+    fs::remove_file(options.source.join("manifest.json")).expect("direct source");
+    options.scope = "full".into();
+    (root, options)
+}
+
 /// The regular files left anywhere under `dir`.
 pub(crate) fn files(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(dir) else {

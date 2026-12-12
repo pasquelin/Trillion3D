@@ -12,10 +12,7 @@ fn accessor_cannot_read_past_its_buffer_view() {
 }
 #[test]
 fn compile_rejects_local_accessor_overflow_before_publication() {
-    let (_root, options) = fixture_named("mesh.gltf", "mesh.bin");
-    let mut gltf = read_gltf(&options);
-    gltf["bufferViews"][0]["byteLength"] = json!(24);
-    write_gltf(&options, &gltf, None);
+    let (_root, options) = edited_fixture(|gltf| gltf["bufferViews"][0]["byteLength"] = json!(24));
     assert_eq!(
         compile(&options, |_| {}).expect_err("accessor").code,
         "INVALID_GLTF"
@@ -109,23 +106,22 @@ fn an_assembly_extra_of_another_tool_changes_nothing_where_assemblies_are_not_al
 #[test]
 fn a_part_is_cooked_once_however_many_nodes_place_it() {
     let cooked = |count: usize| {
-        let (_root, mut options) = fixture();
+        let (_root, mut options) = edited_fixture(|gltf| {
+            gltf["materials"] = json!([{}]);
+            let window = gltf["meshes"][0].clone();
+            gltf["meshes"].as_array_mut().expect("meshes").push(window);
+            let nodes: Vec<Value> = (0..count)
+                .map(|at| json!({"part": 0, "translation": [at, 0, 0]}))
+                .collect();
+            gltf["meshes"][0]["extras"] = json!({"assembly": {
+                "parts": [{"mesh": 1, "materialRemap": [0]}], "nodes": nodes,
+            }});
+        });
         options.mesh_build = MeshBuildOptions::read(Some(&json!({"allowMeshAssemblies": true})));
         // The levels above the instances exist where the build makes coarse levels, and the node
         // tables carry each instance's parent where the scene is published whole.
         options.simplification = "qem-endpoints".into();
         options.scope = "full".into();
-        let mut gltf = read_gltf(&options);
-        gltf["materials"] = json!([{}]);
-        let window = gltf["meshes"][0].clone();
-        gltf["meshes"].as_array_mut().expect("meshes").push(window);
-        let nodes: Vec<Value> = (0..count)
-            .map(|at| json!({"part": 0, "translation": [at, 0, 0]}))
-            .collect();
-        gltf["meshes"][0]["extras"] = json!({"assembly": {
-            "parts": [{"mesh": 1, "materialRemap": [0]}], "nodes": nodes,
-        }});
-        write_gltf(&options, &gltf, None);
         let started = std::time::Instant::now();
         let result = compile(&options, |_| {}).expect("compile");
         let millis = started.elapsed().as_secs_f64() * 1e3;

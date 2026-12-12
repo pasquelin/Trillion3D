@@ -6,14 +6,11 @@ use super::scene_tables::tables_of;
 /// The material table of the fixture whose only material reads occlusion from a 2 × 1 image whose
 /// red texels are `reds`.
 fn occlusion_row(reds: [u8; 2]) -> Value {
-    let (_root, mut options) = fixture();
+    let material = json!({"occlusionTexture":{"index":0,"strength":0.25}});
+    let (_root, mut options) = edited_fixture(|gltf| wear(gltf, "occlusion.png", material));
     image::RgbaImage::from_fn(2, 1, |x, _| image::Rgba([reds[x as usize], 0, 0, 255]))
         .save(options.source.join("occlusion.png"))
         .expect("image");
-    let mut gltf = read_gltf(&options);
-    let material = json!({"occlusionTexture":{"index":0,"strength":0.25}});
-    wear(&mut gltf, "occlusion.png", material);
-    write_gltf(&options, &gltf, None);
     options.scope = "full".into();
     tables_of(&options)["materials"][0].clone()
 }
