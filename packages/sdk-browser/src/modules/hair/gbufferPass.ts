@@ -7,7 +7,7 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 import { HAIR_DEPTH_WGSL, hairGbufferWgsl } from './gbufferWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { HairNodes } from './compactionPass.ts'
-import { tileQuadDepthPipeline, type HairTiles } from './tilesPass.ts'
+import { tileQuadDepthPipeline, tileSampleEntries, type HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DISPATCH, HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 
 const onlyDepthKernel = autoKernel(
@@ -82,13 +82,7 @@ export function gbufferBinds(image: GPUBuffer) {
     depth: boundGroups<HairTiles, HairNodes, HairGbufferTargets>(
       1,
       (device, pipeline, tiles, nodes, targets) =>
-        pipelineGroup(device, pipeline, [
-          { buffer: image },
-          { buffer: tiles.data },
-          targets.nodeIndexView,
-          { buffer: nodes.nodeData },
-          targets.coverageView,
-        ]),
+        pipelineGroup(device, pipeline, tileSampleEntries(image, tiles, nodes, targets)),
     ),
   }
 }

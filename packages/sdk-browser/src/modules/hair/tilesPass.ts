@@ -4,6 +4,7 @@ import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { uniformSubgroupLanes } from '../../gpu/core/subgroups.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import type { HairNodes } from './compactionPass.ts'
 import { ARGS_WGSL, SUBGROUP_TILES_WGSL, WORKGROUP_TILES_WGSL } from './tilesWgsl.ts'
 import {
   HAIR_DISPATCH_ARGS_WORDS,
@@ -130,6 +131,20 @@ export const tileQuadDepthPipeline = (
     primitive: UNCULLED_TRIANGLES,
     depthStencil,
   })
+
+/** The entries of the bindings `HAIR_TILE_SAMPLES_WGSL` declares, after the image block `image`. */
+export const tileSampleEntries = (
+  image: GPUBuffer,
+  tiles: HairTiles,
+  nodes: HairNodes,
+  targets: { readonly nodeIndexView: GPUTextureView; readonly coverageView: GPUTextureView },
+): GPUBindingResource[] => [
+  { buffer: image },
+  { buffer: tiles.data },
+  targets.nodeIndexView,
+  { buffer: nodes.nodeData },
+  targets.coverageView,
+]
 
 /** Empties the lists of `tiles`, outside any pass of `encoder`. */
 export const clearHairTiles = (encoder: GPUCommandEncoder, tiles: HairTiles) =>
