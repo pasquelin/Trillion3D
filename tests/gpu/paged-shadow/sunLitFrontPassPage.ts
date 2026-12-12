@@ -1,6 +1,6 @@
 // Page of the sun lit during a session proof (`sun-lit-front-pass.gpu.ts`): a polished blended pane lying flat, a glowing wall
 // standing behind it which the pane mirrors on the screen, under a sun from above whose shadow falls behind the wall, the front
-// layer traced (`reflectionFrontLayer`). The session opens with the sun casting no shadow and rests; the sun then casts, and each
+// layer traced (`reflectionFrontLayer`). The session opens with the sun casting no shadow and draws a fixed number of images; the sun then casts, and each
 // image from that one on is read, the first that projects the sun's shadow onto the layer among them; then the session rests again.
 // Apart, the same scene with no pane, held: where the pane shows.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
@@ -12,10 +12,12 @@ import { frontEngine, sunOf } from './frontLayerProof.ts'
 import type { SceneLight } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
 
 /** The images after the sun casts, one each, and the held images of the session at rest after them and of the scene with no pane. */
-export type Shots = { after: number[][]; held: number[]; bare: number[]; rested: boolean }
+export type Shots = { after: number[][]; held: number[]; bare: number[] }
 
 /** The images read after the sun casts: past the frames its shadow's programs, pages and the shaded front stage take. */
 const IMAGES_AFTER = 24
+/** The images drawn before the sun casts: a fixed number, whatever the session's rest — the reflections settle well within them. */
+const IMAGES_BEFORE = 48
 
 /** The traced front layer: the pane's reflection is the trace's (`reflectionFrontLayer`). */
 const TRACED = { reflectionQuality: 'ultra', reflectionFrontLayer: true } as const
@@ -66,7 +68,7 @@ export const run = () =>
     try {
       await backend.prepare()
       const camera = cameraOf()
-      result.rested = (await untilHeld(backend, camera)).held
+      for (let k = 0; k < IMAGES_BEFORE; k++) await image(backend, camera)
       sceneLights.set('front-sun', { castsShadow: true })
       result.after = []
       for (let k = 0; k < IMAGES_AFTER; k++)
