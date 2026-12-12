@@ -16,7 +16,6 @@ import {
 import {
   drawFrameAt,
   imageIntervalMs,
-  renderedSize,
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
@@ -28,6 +27,7 @@ import {
   viewSettled,
 } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { aheadImageSize } from '../../frame/prepare/aheadSize.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
 import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
@@ -213,7 +213,7 @@ const lentPixels = (lent: LentJitter, size: ArrayLike<number>, axis: number) =>
 export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Float64Array) {
   const temporal = rt.gpu.temporal
   const runs = !!temporal && taaRuns(rt)
-  renderedSize(rt, scaleOfImage(rt, !runs).scale, size)
+  aheadImageSize(rt, size)
   const lent = followedJitter(rt, rt.views.main)
   if (lent) {
     for (let axis = 0; axis < 2; axis++) jitter[axis] = lentPixels(lent, size, axis)
