@@ -55,6 +55,10 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
     }),
   )
   assert.ok(shaded > pixels / 2, `the slats shade the receiver: ${shaded} of ${pixels}`)
+  // Two opens of one scene draw the same image: the receiver opaque, its mask undenoised, twice. A noise that differs between them
+  // would part the opaque and the blended receivers by itself.
+  const again = readings?.pairs['raw/rawAgain']
+  assert.equal(again?.blocks, 0, `two opens of one scene part by ${again?.blocks} blocks`)
   // The blended receiver dithers its share of the shadow and the opaque one does not dither the sun's:
   // pixel for pixel they differ in the penumbra, while the dither averages out over a block.
   assert.ok(
