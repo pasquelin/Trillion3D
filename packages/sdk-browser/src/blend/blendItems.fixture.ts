@@ -7,6 +7,8 @@ import { createWebgpuBlendPipelines } from './pipelines.ts'
 import type { BlendGpuItem } from './state.ts'
 import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
 import { quadScene } from '../frame/backend/testScenes.fixture.ts'
+import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { limitOf, stageBindingCounts } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 
 /** A blend item as prepare leaves it: a basic surface with `fields`, transmissive where `transmissive`. */
 export function blendItem(fields: object, transmissive = false) {
@@ -58,3 +60,28 @@ export const builtBlends = (
     lit: { precompile: true, key: FULL_CONTRACT, onFailure: assert.ifError },
     ...options,
   })
+
+/** The blends of every mode with contact shadows, each surface with `fields` besides, built on a
+ *  fake device of `limits` with `options`: every stage of every pipeline layout within the device's
+ *  limits, and each fragment stage's count handed to `fragment` with its limit and its layout's
+ *  count of groups. What was built. */
+export async function blendsWithin(
+  limits: Record<string, number>,
+  fields: object,
+  options: Parameters<typeof builtBlends>[2],
+  fragment: (limit: string, count: number, groups: number) => void,
+) {
+  const { device, pipelineLayouts: layouts } = fakeDevice({ limits })
+  const items = [...BLEND_MODES, 'normal' as const].map((blending) =>
+    blendItem({ blending, contactShadows: true, ...fields }),
+  )
+  const built = await builtBlends(device, items, options)
+  for (const layout of layouts) {
+    const groups = (layout as unknown as { bindGroupLayouts: unknown[] }).bindGroupLayouts.length
+    for (const { limit, kind, count } of stageBindingCounts(layout)) {
+      assert.ok(count <= limitOf(limit, device.limits as never), `${kind}: ${count}`)
+      if (kind.endsWith('Fragment')) fragment(limit, count, groups)
+    }
+  }
+  return built
+}

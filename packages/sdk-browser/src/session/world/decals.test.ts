@@ -28,12 +28,18 @@ function session() {
 }
 
 /** `node` in a linked scene, taken by its members, a session's decal calls (`session`), and the
- *  decals the members keep in its store, each refusal said through `refused`. */
-function decalsOf(node: Object3D, refused: MeshRefusal) {
+ *  decals the members keep in its store, each refusal said through `report` — by default kept in
+ *  `refused`, in order. */
+function decalsOf(node: Object3D, report?: MeshRefusal) {
   const { scene, members } = world()
   scene.add(node)
   members.take()
-  return { api: session(), decals: createWorldDecals(members.decals, refused) }
+  const refused: unknown[] = []
+  const decals = createWorldDecals(
+    members.decals,
+    report ?? ((_mesh, error) => void refused.push(error)),
+  )
+  return { api: session(), decals, refused }
 }
 
 test('a mesh wearing a decal material is a decal, not a drawn mesh, and moves back once retyped', () => {
@@ -57,8 +63,7 @@ test('the session holds each shown decal mesh with its box, its values and its o
   )
   decal.position.set(3, 0, 0)
   decal.renderOrder = 2
-  const refused: unknown[] = []
-  const { api, decals } = decalsOf(decal, (_mesh, error) => void refused.push(error))
+  const { api, decals, refused } = decalsOf(decal)
   decals.sync(api)
   const [held] = [...api.store.values]
   assert.equal(api.store.count, 1)
@@ -85,8 +90,7 @@ test('the session holds each shown decal mesh with its box, its values and its o
 
 test('a decal of a flat box is refused once, and holds nothing in the session', () => {
   const flat = object.mesh(geometry.plane(1, 1), material.deferredDecal())
-  const refused: unknown[] = []
-  const { api, decals } = decalsOf(flat, (_mesh, error) => void refused.push(error))
+  const { api, decals, refused } = decalsOf(flat)
   decals.sync(api)
   decals.sync(api)
   assert.equal(api.store.count, 0)
@@ -98,7 +102,7 @@ test('an instanced decal mesh is one decal a placement it draws: one hidden is l
   const red = material.deferredDecal({ color: 0xff0000 })
   const stamps = object.instanced(geometry.box(1, 1, 1), red, 3)
   for (let at = 0; at < 3; at++) stamps.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
-  const { api, decals } = decalsOf(stamps, () => {})
+  const { api, decals } = decalsOf(stamps)
   const placedAt = () => [...api.store.values].map((held) => held.matrix[12]).sort((a, b) => a - b)
   decals.sync(api)
   assert.deepEqual(placedAt(), [0, 1, 2])
@@ -125,8 +129,7 @@ test('a report that throws leaves no identifier behind: the decal is added once 
 
 test('a decal the host removed itself is said, the next ones still removed once the mesh hides', () => {
   const stamps = object.instanced(geometry.box(1, 1, 1), material.deferredDecal(), 3)
-  const refused: unknown[] = []
-  const { api, decals } = decalsOf(stamps, (_mesh, error) => void refused.push(error))
+  const { api, decals, refused } = decalsOf(stamps)
   decals.sync(api)
   api.removeDecal('world-decal-2')
   stamps.visible = false
