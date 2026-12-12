@@ -19,6 +19,7 @@ import type { ProofWorld } from './referenceWorld.ts'
 import { shown } from './referenceReads.ts'
 import { shownAtPose } from './shownAtPose.ts'
 import { shownFrame } from './poseShown.ts'
+import { passesByFrame } from './framePasses.ts'
 import { colourAt } from './mirrorPillarsCount.ts'
 import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
@@ -142,17 +143,14 @@ async function regime(pair: [ProofWorld, ProofWorld], xs: readonly number[]) {
   try {
     for (let k = 0; k < xs.length; k++) {
       const scale = SCALES[k % SCALES.length]!
-      // The labels each frame of the pose encoded, in the order of its frames.
+      // The labels each frame of the pose encoded, by the frame's place (`passesByFrame`).
       const from = mirror.frames.length,
-        passes: Set<string>[] = []
-      const image = await posed(mirror, xs[k]!, scale, () => {
-        if (mirror.frames.length > from) passes.push(new Set(labels))
-        labels.clear()
-      })
-      passes.push(new Set(labels))
+        passes = passesByFrame(mirror.frames, labels)
+      const image = await posed(mirror, xs[k]!, scale, passes.before)
+      passes.end()
       const frames = mirror.frames.slice(from),
         drew = shownFrame(frames)
-      const laid = drew >= 0 && passes[drew]!.has(COMPOSITE)
+      const laid = drew >= 0 && !!passes.of(from + drew)?.has(COMPOSITE)
       const read = reflected(image, await posed(twin, xs[k]!, scale), xs[k]!)
       counts.images++
       if (laid) counts.laid++
