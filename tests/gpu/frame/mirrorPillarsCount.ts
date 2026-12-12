@@ -32,7 +32,8 @@ function addedAt(mirrored: Uint8Array, twin: Uint8Array, at: number, into: Uint8
 
 /** The pixels of each shape's colour the mirror adds to `twin` (the same pose, no mirror) — the colour of what it adds
  *  (`addedAt`), so a reflection seen through a transparent shape of its own colour counts —, on the
- *  floor behind its foot (`sunk`, their places in `sunkAt`) and in front of it (`standing`), its columns only, the
+ *  floor behind its foot (`sunk`, their places in `sunkAt`; and, read only, the places there where one image shows
+ *  its colour and the other not, `apartAt`) and in front of it (`standing`), its columns only, the
  *  camera at `x`;
  *  the twin's pixels of its colour over its foot (`seen`): the shape itself, which the mirror can
  *  reflect only where it is drawn; and, read only, the brightest of its channel in front of its foot
@@ -43,6 +44,7 @@ export function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
     {
       sunk: number
       sunkAt: [row: number, column: number][]
+      apartAt: [row: number, column: number][]
       standing: number
       seen: number
       peak: { mirrored: number; twin: number }
@@ -56,6 +58,7 @@ export function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
     const counts = {
       sunk: 0,
       sunkAt: [] as [number, number][],
+      apartAt: [] as [number, number][],
       standing: 0,
       seen: 0,
       peak: { mirrored: 0, twin: 0 },
@@ -74,8 +77,10 @@ export function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
           counts.peak.twin = Math.max(counts.peak.twin, twin[at * 4 + c]!)
         }
         if (row < behind && inTwin) counts.seen++
+        if (row < behind && inTwin !== (colourAt(mirrored, at) === colour))
+          counts.apartAt.push([row, column])
         if (colourAt(addedAt(mirrored, twin, at, light), 0) !== colour) continue
-        if (row < behind) (counts.sunk++, counts.sunkAt.push([row, column]))
+        if (row < behind) counts.sunk = counts.sunkAt.push([row, column])
         else if (row > front) counts.standing++
       }
     out[colour] = counts
