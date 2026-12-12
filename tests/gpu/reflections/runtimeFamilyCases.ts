@@ -51,6 +51,13 @@ export function gridPixels(width: number, height: number) {
     for (let i = GRID >> 1; i < width; i += GRID) pixels.push([i, j])
   return pixels
 }
+
+/** The texel of each grid pixel (`gridPixels`) of an image drawn `width × height` in the corner of a target
+ *  `stride` texels wide: a render scale under 1 draws there, the targets kept at the larger size they were made
+ *  at (`renderedSize`). */
+export const gridTexels = (stride: number, width: number, height: number) =>
+  gridPixels(width, height).map(([i, j]) => j * stride + i)
+
 /** The cases of the family, as many as the proof draws. */
 export const FAMILY_SIZE = 28
 
