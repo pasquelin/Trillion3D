@@ -13,7 +13,7 @@ fn bump_png() -> Vec<u8> {
 /// `quads` primitives of one mesh, each a quad of two triangles 1 m on a side facing up, 5 m from
 /// the one before, with its normals and its texture coordinates; the texture 0 is the bump, held
 /// in the binary.
-fn quads_fixture(tag: &str, quads: usize) -> (PathBuf, Options) {
+fn quads_fixture(tag: &str, quads: usize) -> (Scratch, Options) {
     let (mut bin, mut views, mut accessors, mut primitives) = (Vec::new(), vec![], vec![], vec![]);
     let mut view = |bin: &mut Vec<u8>, floats: &[f32], words: &[u32]| {
         let at = bin.len();
@@ -87,9 +87,8 @@ fn baking(options: Options) -> Options {
 /// The triangles each primitive of a mesh of `quads` primitives, compiled `baking`, was compiled
 /// from (`triangles`).
 fn baked(tag: &str, quads: usize) -> Vec<u64> {
-    let (root, options) = quads_fixture(tag, quads);
+    let (_root, options) = quads_fixture(tag, quads);
     let result = compile(&baking(options), |_| {}).expect("the mesh compiles");
-    fs::remove_dir_all(root).expect("cleanup");
     triangles(&result)
 }
 

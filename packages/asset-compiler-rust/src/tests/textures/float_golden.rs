@@ -7,11 +7,14 @@
 //! `src/plugins/tests/`, the chain's in `src/texture/tests/half_chain.rs`.
 use super::*;
 
+/// The floating point fixtures, by the format of their colour texture: EXR, then Radiance HDR.
+const FORMATS: [&str; 2] = ["exr", "hdr"];
+
 // Behavior: floating point texture passes through compiler without failure or 8-bit clipping;
 // its half-float chain is baked and counted in the previews report.
 #[test]
 fn a_float_texture_is_baked_in_half_floats_rather_than_reduced_to_eight_bits() {
-    for format in ["exr", "hdr"] {
+    for format in FORMATS {
         let dir = golden_dir(format);
         assert_golden(&dir, float_digest(&dir));
     }
@@ -39,7 +42,7 @@ fn float_digest(dir: &Path) -> Value {
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_float_fixtures() {
-    for format in ["exr", "hdr"] {
+    for format in FORMATS {
         let dir = golden_dir(format);
         write_expected(&dir, float_digest(&dir), "", "");
     }
