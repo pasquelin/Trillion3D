@@ -111,9 +111,8 @@ pub(super) fn throwaway_source<T>(
     read(&dir.join(files[0].0), tag)
 }
 
-/// Common options, and the throwaway root that carries them; the compute bench compiles
-/// its fixtures with them too.
-pub(crate) fn golden_options(source: &Path, name: &str) -> (Options, Scratch) {
+/// Common options, and the throwaway root that carries them.
+fn golden_options(source: &Path, name: &str) -> (Options, Scratch) {
     let root = scratch("golden", name);
     let options = Options {
         resource_base: "/assets".into(),
