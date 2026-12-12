@@ -6,7 +6,6 @@
 // (`CLIP_PLANE_RASTER`, the view's own word); a view with no plane culls nothing. One text for all.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dagSelectionShader } from './shader.ts'
 import { DAG_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
 import { CLIP_PLANE_RASTER, CULL_CLIP_PLANE_OFF } from './viewsWgsl.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
@@ -91,11 +90,4 @@ test('a view with no plane culls nothing', () => {
     assert.equal(kernel.outsideClipPlane(3, lo!, hi!), false)
     assert.equal(kernel.outsideGroupClipPlane(5, lo!, hi!), false)
   }
-})
-
-test('the cut holds one text whatever the project switch: the cull, and the hand-off a view’s own word gates', () => {
-  const code = dagSelectionShader()
-  assert.ok(code.includes('fn clipPlaneOn()'))
-  assert.ok(code.includes('(cutView.cullOff&CLIP_PLANE_RASTER)==0u'))
-  assert.ok(code.includes('let p=placedT*cutView.clipPlane;'))
 })

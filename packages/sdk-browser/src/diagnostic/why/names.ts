@@ -275,9 +275,9 @@ export const WHY_CAUSES = [
   // The view revision: another camera or a cut of its history (`trackViewCamera`); its pose,
   // projection or viewport; its depth range or quality; the main view placed elsewhere on its
   // canvas (`placeMainView`); and what breaks a view's held image —
-  // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the jitter a mirror follows, the marked depth's
-  // jitter, the shadow settings or origin, a capture's accumulation, targets made, the camera's
-  // post-process, the cube captures the page asked again.
+  // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the jitter a mirror
+  // follows, the marked depth's jitter, the shadow settings or origin, a capture's accumulation,
+  // targets made, the camera's post-process, the cube captures the page asked again.
   'cameraCut',
   'viewMoved',
   'viewQuality',

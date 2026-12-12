@@ -161,7 +161,7 @@ camera is perspective. What lies wholly under the plane, or rests on it within a
 floor or the water body whose top is the mirror), is always left out of the mirrored image. What
 crosses the plane is cut at it in every world, the device's way (`clip-distances` where it has it,
 else each pixel): an opaque surface by the mirrored view's own programs, made apart when the first
-mirror is drawn — the mirror shows its image uncut while they compile, and a scene with no mirror
+mirror is drawn — the mirror draws no image of its own while they compile, and a scene with no mirror
 makes none of them —; a translucent surface or a particle by the scene's own, which hold the plane's
 test in every world, a view without a plane keeping all. The fog of the mirrored image starts at
 the plane. Read

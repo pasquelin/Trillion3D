@@ -226,34 +226,30 @@ export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Fl
 
 /** The jitter this image's scene is drawn with, in the pixels of its target (`gpu.targetSize`), into `out`: what the render matrix
  *  (`taaRenderMatrix`) is shifted by — the lent offset brought to the target's grid where the view's owner lends one
- *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates, none (0, 0) else; whether it is jittered,
- *  the one rule of `taaRenderJitter` and `taaDrawnJitter`. */
-function fillDrawnJitter(rt: WebgpuPagesRuntime, out: { [axis: number]: number }) {
+ *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates —; `null`, `out` set to (0, 0), where it is drawn
+ *  steady: what the lighting's view words are handed, then +0. */
+export function taaDrawnJitter<Out extends { [axis: number]: number }>(
+  rt: WebgpuPagesRuntime,
+  out: Out,
+): Out | null {
   const lent = followedJitter(rt)
   const frame = rt.gpu.temporal?.frame
   if (!lent && !frame?.active) {
     out[0] = out[1] = 0
-    return false
+    return null
   }
   const { targetSize } = rt.gpu
   for (let axis = 0; axis < 2; axis++)
     out[axis] = lent ? lentPixels(lent, targetSize, axis) : frame!.jitter[axis]!
-  return true
-}
-
-/** `fillDrawnJitter` into `out`, 0 where steady: what every pass that places a pixel of the jittered raster reads (the
- *  reflections, the subsurface, the guides, the selection; the lighting through `taaDrawnJitter`). */
-export function taaRenderJitter<Out extends { [axis: number]: number }>(
-  rt: WebgpuPagesRuntime,
-  out: Out,
-) {
-  fillDrawnJitter(rt, out)
   return out
 }
 
-/** `fillDrawnJitter` into `out`, `null` where steady: what the lighting's view words are handed, then +0. */
-export const taaDrawnJitter = (rt: WebgpuPagesRuntime, out: [number, number] | Float64Array) =>
-  fillDrawnJitter(rt, out) ? out : null
+/** `taaDrawnJitter` into `out`, (0, 0) where steady: what every pass that places a pixel of the jittered raster reads (the
+ *  reflections, the subsurface, the guides, the selection). */
+export const taaRenderJitter = <Out extends { [axis: number]: number }>(
+  rt: WebgpuPagesRuntime,
+  out: Out,
+) => (taaDrawnJitter(rt, out), out)
 
 /** Render matrix of this image: the camera's when the image does not accumulate. */
 export function taaRenderMatrix(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayLike<number> {

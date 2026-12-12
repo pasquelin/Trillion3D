@@ -82,20 +82,26 @@ const drawnBelowOne = (drawn: number) =>
     { reason: 'targetsAwaited', drawn, verdict: null },
   )
 
+/** The words of each setting `settingsChanged` names. */
+const SETTING_WORDS = {
+  temporalAntialiasing: 'temporal antialiasing',
+  renderScale: 'render scale',
+} as const
+
 /** A sample the main view draws as the stand does not (`REFERENCE_SETTINGS_CHANGED`): the temporal antialiasing on — a
  *  level the page turned on again draws a sample through its history, the mean no longer the samples' alone — or a
  *  render scale other than 1. Read on the state, never on the page's writes: a write of the stand's own value draws the
  *  same image. */
-const settingsChanged = (setting: 'temporalAntialiasing' | 'renderScale', words: string) =>
+const settingsChanged = (setting: keyof typeof SETTING_WORDS) =>
   new EngineError(
     'REFERENCE_SETTINGS_CHANGED',
-    `The ${words} drawn is not the reference's: no reference is drawn`,
+    `The ${SETTING_WORDS[setting]} drawn is not the reference's: no reference is drawn`,
     { setting },
   )
 
 /** Refuses the samples where the temporal antialiasing draws (`settingsChanged`). */
 function refuseTemporal(rt: WebgpuPagesRuntime) {
-  if (temporalDrawn(rt)) throw settingsChanged('temporalAntialiasing', 'temporal antialiasing')
+  if (temporalDrawn(rt)) throw settingsChanged('temporalAntialiasing')
 }
 
 /** Refuses the samples' start where the main view would not draw them at render scale 1: bounds below 1 where they
@@ -103,7 +109,7 @@ function refuseTemporal(rt: WebgpuPagesRuntime) {
  *  though 1 is asked (`drawnBelowOne`) — before any mean is made. */
 function refuseStartScale(rt: WebgpuPagesRuntime) {
   const { drawn, bounds } = rt.views.main.scale
-  if (!atScaleOne(bounds) && scalesTargets(rt)) throw settingsChanged('renderScale', 'render scale')
+  if (!atScaleOne(bounds) && scalesTargets(rt)) throw settingsChanged('renderScale')
   if (drawn !== 1 && atScaleOne(bounds)) throw drawnBelowOne(drawn)
 }
 
@@ -192,7 +198,7 @@ export function standReference(
       if (drawn !== 1)
         throw atScaleOne(bounds)
           ? drawnBelowOne(drawn)
-          : settingsChanged('renderScale', 'render scale')
+          : settingsChanged('renderScale')
     },
     release() {
       hold.asks = asks

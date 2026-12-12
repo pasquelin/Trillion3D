@@ -91,7 +91,7 @@ test('a sample of the mirrored view’s sky counts the layers over it, and the c
   const prefilter = PLANAR_PREFILTER_CODE
   assert.match(
     prefilter,
-    /if\(sampleZ<=0\.0\)\{let layers=planarLayers\(sampleUV\)/,
+    /if\(sampleZ<=0\.0\)\{color=planarLayers\(sampleUV\);\}/,
     'a sky sample reads the layers',
   )
   assert.match(prefilter, /if\(z<=0\.0\)\{let layers=planarLayers\(uv\)/, 'the unblurred one too')
