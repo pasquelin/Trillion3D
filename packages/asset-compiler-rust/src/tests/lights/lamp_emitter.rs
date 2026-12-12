@@ -53,6 +53,11 @@ fn radius_and_counts(options: &Options) -> (Option<f64>, Value) {
 fn lamp_node_beside() -> Value {
     json!({"name":"lampe","translation":[0.5,0.5,0.0],"extensions":{"KHR_lights_punctual":{"light":0}}})
 }
+/// `light`, declaring `radius` as its emitter radius.
+fn declaring(mut light: Value, radius: f64) -> Value {
+    light["extras"] = json!({ "emitterRadius": radius });
+    light
+}
 /// `radius_and_counts` of `light` beside an emissive body.
 fn radius_beside_emissive(light: Value) -> (Option<f64>, Value) {
     let (root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
@@ -83,8 +88,7 @@ fn a_light_declaring_no_radius_carries_none() {
 // Behaviour: the radius the source declares on the light is written as it is, and counts nothing.
 #[test]
 fn the_source_declared_radius_is_written() {
-    let mut light = point_lamp(3.0);
-    light["extras"] = json!({"emitterRadius":0.25});
+    let light = declaring(point_lamp(3.0), 0.25);
     assert_eq!(radius_beside_emissive(light), (Some(0.25), json!({})));
 }
 
@@ -92,9 +96,8 @@ fn the_source_declared_radius_is_written() {
 // even when the source declares one, and nothing is counted since nothing was tried.
 #[test]
 fn a_directional_never_receives_a_radius() {
-    let mut light = point_lamp(3.0);
+    let mut light = declaring(point_lamp(3.0), 0.25);
     light["type"] = json!("directional");
-    light["extras"] = json!({"emitterRadius":0.25});
     assert_eq!(radius_beside_emissive(light), (None, json!({})));
 }
 
@@ -103,9 +106,7 @@ fn a_directional_never_receives_a_radius() {
 // beyond what it contains.
 #[test]
 fn a_radius_beyond_the_range_is_counted_and_omitted() {
-    let mut light = point_lamp(0.5);
-    light["extras"] = json!({"emitterRadius":0.5});
-    let (radius, counts) = radius_beside_emissive(light);
+    let (radius, counts) = radius_beside_emissive(declaring(point_lamp(0.5), 0.5));
     assert_eq!(radius, None);
     assert_eq!(counts["light-emitter-radius-invalid"], json!(1));
 }
