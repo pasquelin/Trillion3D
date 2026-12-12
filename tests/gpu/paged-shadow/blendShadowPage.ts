@@ -3,65 +3,26 @@
 // nothing else, read back held — the receiver opaque, the same receiver blended, and the opaque
 // one with the slats taken away; then, for the readings alone (`blendShadowReading.ts`), the opaque
 // one with its mask not denoised and the blended one with no slats.
-import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
-import { engine, release } from '../../kit/device/sharedSceneProof.ts'
-import { untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { SHADOW_PAGES_LIGHT } from './shadowScene.ts'
-import { PAGED_SHADOW_UNFILTERED_RAYS } from '../../../packages/sdk-core/src/contracts/shadowMapOptions.ts'
-import { WIDE_SUN, penumbraCamera, penumbraScene, type Receiver } from './penumbraScene.ts'
+import { WIDE_SUN, penumbraScene, type Receiver } from './penumbraScene.ts'
+import { shotOf, type Shot } from './frontLayerProof.ts'
 import { difference, readings, type Difference, type Readings } from './blendShadowReading.ts'
 import type { EngineContext } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-
-type Shot = { held: boolean; pixels: number[] }
 
 export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
   blocks?: Difference
   readings?: Readings
 }
 
-async function shot(
+/** The held image of the penumbra scene's `receiver` under its wide sun, the slats taken away where `open`
+ *  (`shotOf`: every open the same image, the blended receiver traced as the opaque one), with `more`. */
+const shot = (
   device: GPUDevice,
   events: unknown[],
   receiver: Receiver,
   open: boolean,
   more: Partial<EngineContext> = {},
-) {
-  const prepared = penumbraScene(receiver, { open })
-  const sceneLights = createSceneLightStore()
-  sceneLights.add(WIDE_SUN)
-  // The blended receiver is traced as the opaque one (the project switch `shadowTranslucentQuality`).
-  const { backend, canvas } = engine(prepared, device, (e) => events.push(e), {
-    sceneLights,
-    pixelError: 1,
-    shadowTranslucentQuality: 1,
-    // The sun traces its disk, as many rays as a blended fragment takes: a sun of no ray (the
-    // default) reads its map through a filter of a few texels, whose shadow has no penumbra.
-    shadowRayCountDirectional: PAGED_SHADOW_UNFILTERED_RAYS,
-    // No bounced light on either receiver: the opaque one's probes and the blended one's volume
-    // are two estimators of it, which this proof does not compare. The sun is a lamp, so the
-    // probes are rigged (`bounceHasLight`) and light the opaque receiver's shade, where the
-    // blended one, its volume off, takes none. One exposure for the three images: an automatic
-    // one brightens the shaded image (`SHADOW_PAGES_LIGHT`).
-    translucentBounce: false,
-    // Every image on one phase of the noise, and no history but the shadow's own path: two opens of one scene draw the same image,
-    // whatever number of images each drew before it rested (wall-clock readbacks decide it). The temporal antialiasing, the
-    // occlusion and the reflections integrate over those images: off, nothing of the image depends on how many there were.
-    freezeTemporalSequences: true,
-    temporalAntialiasing: false,
-    ambientOcclusionIntensity: 0,
-    reflectionQuality: 'off',
-    ...SHADOW_PAGES_LIGHT,
-    ...more,
-  })
-  try {
-    await backend.prepare()
-    const { settled: held, rendered } = await untilHeld(backend, penumbraCamera())
-    return { held: held !== null, pixels: held ?? rendered ?? [] }
-  } finally {
-    release(backend, canvas, prepared)
-  }
-}
+) => shotOf(device, events, penumbraScene(receiver, { open }), WIDE_SUN, more)
 
 export const run = () =>
   runOnDevice<Shots>(async (device, events, result) => {
