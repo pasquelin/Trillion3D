@@ -14,6 +14,7 @@ import type { MachineReading } from './machine.ts'
 import { acrossPasses, REPLAY_SPREAD, type Figure, type PathNumbers } from './numbers.ts'
 import type { SitePlayOptions } from './options.ts'
 import type { PlayResult } from './driver.ts'
+import { loadingLine } from './loading.ts'
 import type { PathRead } from './path.ts'
 import { levelsAcross, pathLevelLines, playLevelLines, playLevels } from './quality.ts'
 import type { EngineIdentity } from './tree.ts'
@@ -197,6 +198,10 @@ function pathLines(path: ReturnType<typeof pathsOf>[number]) {
       `**REPLAY**: ${figure} spreads ${percent(across?.figures[figure]?.spread)} between ` +
         `passes, past ${percent(REPLAY_SPREAD)}: play the path again before reading it.`,
     )
+  if (path.passes.length) {
+    lines.push('', "The load each pass still played (the panel's why windows, `loading.ts`):", '')
+    for (const { pass, numbers } of path.passes) lines.push(loadingLine(pass, numbers.loading))
+  }
   lines.push('')
   appendAll(lines, beyondLines(path.passes))
   return lines
