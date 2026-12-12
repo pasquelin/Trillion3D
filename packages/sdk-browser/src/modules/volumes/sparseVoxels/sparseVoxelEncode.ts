@@ -3,7 +3,7 @@ import { SV_PARAMS_BYTES } from './voxelDataWgsl.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import type { SparseVoxelPasses } from './sparseVoxelPasses.ts'
 import { mipVolumeResolution } from './sparseVoxelPlan.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { groupsOf } from '../voxelGrid/gridBuild.ts'
 import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 
 type Vec3 = readonly [number, number, number]
@@ -112,9 +112,6 @@ const encodeGroupArgs = (c: Encoding, counter: GPUBuffer, args: GPUBuffer) =>
     ],
     [1, 1, 1],
   )
-
-/** The workgroups of a pass over a grid of `resolution`, four voxels a side each. */
-const groupsOf = (resolution: Vec3) => resolution.map((n) => ceilDiv(n, 4)) as unknown as Vec3
 
 /**
  * The sparse voxels of a min texture: every voxel whose value is not zero, appended to `voxels` with its level, their count in `numVoxels`. With

@@ -28,7 +28,7 @@ export function majorantChain(resolution: Vec3): Vec3[] {
   const chain: Vec3[] = []
   let size = resolution
   while (maxOf(size) > 1) {
-    size = size.map((n) => ceilDiv(n, 4)) as unknown as Vec3
+    size = groupsOf(size)
     chain.push(size)
   }
   return chain
