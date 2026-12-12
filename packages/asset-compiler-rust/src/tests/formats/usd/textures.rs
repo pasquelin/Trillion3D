@@ -22,8 +22,7 @@ pub(in crate::tests) fn compile_files(
     for file in images {
         write_under(&dir, file, |path| fs::copy(&checker, path).map(|_| ()));
     }
-    let run = compile_golden_source(&dir.join("scene.usda"), tag);
-    run
+    compile_golden_source(&dir.join("scene.usda"), tag)
 }
 
 /// Places file under temporary root, creating folders first.

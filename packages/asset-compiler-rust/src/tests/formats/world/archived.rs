@@ -14,8 +14,7 @@ fn placed(name: &str, gltf: &Value) -> (Value, Value) {
     fs::create_dir_all(dir.join("Models")).expect("directory");
     fs::write(dir.join(&archive), zip_bytes(&entries, false)).expect("zip");
     let cache = scratch("world", &format!("{name}-cache"));
-    let told = told(&dir, &cache, json!([{"id":"a","source":archive}]));
-    told
+    told(&dir, &cache, json!([{"id":"a","source":archive}]))
 }
 
 // Behaviour: a model in an archive that names files of its own — an image, a light's profile, a

@@ -25,8 +25,7 @@ fn compiled_tables(name: &str, edits: &[(&str, &str)], why: &str) -> Value {
     let (_root, mut options) = bent(name, edits);
     options.scope = "full".into();
     compile(&options, |_| {}).expect(why);
-    let tables = tables_of(&options);
-    tables
+    tables_of(&options)
 }
 
 /// The channel of the first clip of `tables` that drives `path`.
