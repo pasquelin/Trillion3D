@@ -30,12 +30,12 @@ fn compiled_tables(name: &str, edits: &[(&str, &str)], why: &str) -> Value {
 
 /// The channel of the first clip of `tables` that drives `path`.
 fn channel<'a>(tables: &'a Value, path: &str) -> &'a Value {
-    let channels = tables["animations"][0]["channels"].as_array();
-    let found = channels
+    tables["animations"][0]["channels"]
+        .as_array()
         .expect("channels")
         .iter()
-        .find(|c| c["path"] == path);
-    found.expect(path)
+        .find(|c| c["path"] == path)
+        .expect(path)
 }
 
 /// The error text of `bend.fbx` edited by `edits` and compiled as `name`; `why` says why it must
@@ -104,10 +104,9 @@ fn fbx_long_clip_preserves_end_and_nonunit_blend_weight() {
 
 #[test]
 fn discontinuous_fbx_curves_are_refused_instead_of_smoothed() {
-    let edits = [("24836", "24834")];
     let error = refusal(
         "step.fbx",
-        &edits,
+        &[("24836", "24834")],
         "discontinuous motion must not be smoothed",
     );
     assert!(error.contains("IMPORT_UNSUPPORTED_ANIMATION"));
