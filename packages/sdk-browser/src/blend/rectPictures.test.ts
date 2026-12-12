@@ -3,15 +3,13 @@
 // either way, and no pipeline layout passes the limits its device holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { limitOf, stageBindingCounts } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 import { BLEND_RECT_BINDINGS } from '../gpu/bind/bindLayout.ts'
 import { blendBindEntries, blendLayoutEntries } from '../gpu/bind/blendBindEntries.ts'
 import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import { blendGroupLayouts } from './groupLayouts.ts'
 import { blendShader } from './shader.ts'
-import { blendItem, builtBlends } from './blendItems.fixture.ts'
+import { blendsWithin } from './blendItems.fixture.ts'
 import { layoutEntriesOf } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const atlasDeclaration = `@binding(${BLEND_RECT_BINDINGS.atlas}) var rectAtlas:texture_2d<f32>;`
@@ -57,24 +55,17 @@ test('the layout, the entries and the module hold the pictures together, or none
 /** The blends and the display-filtered ones built on a device granting `sampled` sampled textures a stage: the fragment stage's widest
  *  count of the pipelines that bind the display mask, and of the others. */
 async function build(sampled: number) {
-  const { device, pipelineLayouts: layouts } = fakeDevice({
-    limits: { maxSampledTexturesPerShaderStage: sampled },
-  })
-  const items = [...BLEND_MODES, 'normal' as const].map((blending) =>
-    blendItem({ blending, contactShadows: true }),
-  )
-  await builtBlends(device, items)
   const widest = { masked: 0, others: 0 }
-  for (const layout of layouts) {
-    const groups = (layout as unknown as { bindGroupLayouts: unknown[] }).bindGroupLayouts.length
-    for (const { limit, kind, count } of stageBindingCounts(layout)) {
-      assert.ok(count <= limitOf(limit, device.limits as never), `${kind}: ${count}`)
-      if (limit === 'maxSampledTexturesPerShaderStage' && kind.endsWith('Fragment')) {
-        const key = groups === 3 ? 'masked' : 'others'
-        widest[key] = Math.max(widest[key], count)
-      }
-    }
-  }
+  await blendsWithin(
+    { maxSampledTexturesPerShaderStage: sampled },
+    {},
+    {},
+    (limit, count, groups) => {
+      if (limit !== 'maxSampledTexturesPerShaderStage') return
+      const key = groups === 3 ? 'masked' : 'others'
+      widest[key] = Math.max(widest[key], count)
+    },
+  )
   return widest
 }
 
