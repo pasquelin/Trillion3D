@@ -68,6 +68,15 @@ function timed(
   return { ...watched(t, loading, leases), tick }
 }
 
+/** `watched`, its page kept for a back navigation then unloaded: released, then disposed. */
+function leftForGood(t: TestContext, loading?: ReturnType<typeof drivenLoading>) {
+  const left = watched(t, loading)
+  left.page.leave(true)
+  left.page.leave(false)
+  assert.deepEqual(left.said, ['release', 'dispose'])
+  return left
+}
+
 test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
   const { page, said, stop, tick } = timed(t)
   page.show('hidden')
@@ -82,10 +91,7 @@ test('hidden a while, the world gives its session back; a glance away keeps it',
 })
 
 test('unloaded, the world is disposed; kept for a back navigation, released; stopped, deaf', (t) => {
-  const { page, said, stop } = watched(t)
-  page.leave(true)
-  page.leave(false)
-  assert.deepEqual(said, ['release', 'dispose'])
+  const { page, said, stop } = leftForGood(t)
   stop()
   page.leave(false)
   page.show('hidden')
@@ -186,11 +192,7 @@ test('a person waiting on the world keeps it past the lease bound, as ever', (t)
 })
 
 test('a page kept for a back navigation is released while its world is waited on', (t) => {
-  const { page, said, stop } = watched(t, drivenLoading(true))
-  page.leave(true)
-  page.leave(false)
-  assert.deepEqual(said, ['release', 'dispose'])
-  stop()
+  leftForGood(t, drivenLoading(true)).stop()
 })
 
 test('a hidden page opens no session until it is shown', async (t) => {
