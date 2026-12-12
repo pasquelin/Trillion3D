@@ -23,11 +23,31 @@ function afterSubmit(rt: ReturnType<typeof submitting>, device: GPUDevice, order
   Object.assign(rt.run, { gpuFramesInFlight: 0 })
 }
 
-test('a part the queue took is never let go afterwards: abandoning it, or submitting it again, leaves the timer image as it is', () => {
-  const calls: string[] = []
+/** A device that takes its work, an image's run on it, its timer listing what it does in `calls`. */
+function timedImage() {
   const device = makerDevice('takes')
   const rt = submitting(device)
+  const calls: string[] = []
   listedTimer(rt, calls)
+  return { device, rt, calls }
+}
+
+type Closing = (encoder: unknown, metadata: { submission: number }) => void
+
+/** `timedImage`, its timer's close the one `closing` makes of the true one, the steps after the
+ *  submit written in `order` (`afterSubmit`); `submit` submits one image. */
+function closedBy(closing: (closed: Closing, order: string[]) => Closing) {
+  const { device, rt, calls } = timedImage()
+  const order: string[] = []
+  const timer = (rt.timing as { gpuTiming: { submitted: Closing } }).gpuTiming
+  timer.submitted = closing(timer.submitted, order)
+  afterSubmit(rt, device, order)
+  const submit = () => submitColorCopy(rt, device, createImagePart(rt, device), 1, 1, true)
+  return { rt, calls, order, submit }
+}
+
+test('a part the queue took is never let go afterwards: abandoning it, or submitting it again, leaves the timer image as it is', () => {
+  const { device, rt, calls } = timedImage()
   // withRenderEncoder abandons whatever its encode left, a part the encode submitted included.
   withRenderEncoder(rt, device, (encoder) => submitColorCopy(rt, device, encoder, 1, 1, true))
   assert.deepEqual(calls, ['marked', 'closed:1'])
@@ -42,18 +62,10 @@ test('a part the queue took is never let go afterwards: abandoning it, or submit
 })
 
 test('the timed image closes as soon as the queue took the image, before the readbacks, the inspection and the trace', () => {
-  const order: string[] = []
-  const device = makerDevice('takes')
-  const rt = submitting(device)
-  const calls: string[] = []
-  listedTimer(rt, calls)
-  const timer = (
-    rt.timing as { gpuTiming: { submitted: (e: unknown, m: { submission: number }) => void } }
-  ).gpuTiming
-  const closed = timer.submitted
-  timer.submitted = (encoder, metadata) => (order.push('closed'), closed(encoder, metadata))
-  afterSubmit(rt, device, order)
-  submitColorCopy(rt, device, createImagePart(rt, device), 1, 1, true)
+  const { rt, calls, order, submit } = closedBy(
+    (closed, written) => (encoder, metadata) => (written.push('closed'), closed(encoder, metadata)),
+  )
+  submit()
   assert.deepEqual(order, ['closed', 'readback', 'inspect'])
   assert.deepEqual(calls, ['marked', 'closed:1'], 'the image keeps the revision it takes')
   assert.equal(rt.run.imageRevision, 1)
@@ -86,28 +98,16 @@ test('what the image retired goes whatever ended the frame submit: a throw, or a
 })
 
 test('a timed image whose closing throws still reads back, inspects and counts: each post-submit step runs, the first error is thrown', () => {
-  const order: string[] = []
-  const device = makerDevice('takes')
-  const rt = submitting(device)
-  listedTimer(rt, [])
-  const timer = (rt.timing as unknown as { gpuTiming: { submitted: () => void } }).gpuTiming
-  timer.submitted = () => {
+  const { rt, order, submit } = closedBy(() => () => {
     throw new Error('closing failed')
-  }
-  afterSubmit(rt, device, order)
-  assert.throws(
-    () => submitColorCopy(rt, device, createImagePart(rt, device), 1, 1, true),
-    /closing failed/,
-  )
+  })
+  assert.throws(submit, /closing failed/)
   assert.deepEqual(order, ['readback', 'inspect'])
   assert.equal(rt.run.imageRevision, 1)
 })
 
 test('an abandoned image takes its own sample number: no two closed samples share one, and the image revision is left as it is', () => {
-  const device = makerDevice('takes')
-  const rt = submitting(device)
-  const calls: string[] = []
-  listedTimer(rt, calls)
+  const { device, rt, calls } = timedImage()
   rt.run.imageRevision = 4
   openFrameEncoder(rt, device)
   submitPart(rt, device, createImagePart(rt, device))
@@ -119,10 +119,7 @@ test('an abandoned image takes its own sample number: no two closed samples shar
 
 test('a timed part the queue refused closes the image the other parts reached when no frame encoder owns it, and leaves it to the frame encoder otherwise', () => {
   for (const framed of [false, true]) {
-    const device = makerDevice('takes')
-    const rt = submitting(device)
-    const calls: string[] = []
-    listedTimer(rt, calls)
+    const { device, rt, calls } = timedImage()
     submitPart(rt, device, createImagePart(rt, device))
     const refused = createImagePart(rt, device)
     if (framed) openFrameEncoder(rt, device)

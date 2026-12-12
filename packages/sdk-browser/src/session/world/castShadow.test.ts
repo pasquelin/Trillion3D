@@ -41,6 +41,34 @@ function carried(mesh: Mesh, mark: number, cleared: () => void) {
   assert.deepEqual([...rows.casting], [0, 0])
 }
 
+/** Shadow flags of a mesh, each its own switch. */
+type ShadowFlag = 'castShadow' | 'castsShadowMaps'
+
+/** `mesh`'s `flag` turned off twice under a stand-in world: told once, a write that changes
+ *  nothing telling nothing. */
+function toldOncePerChange(mesh: Mesh, flag: ShadowFlag) {
+  const posed: unknown[] = []
+  mesh._link = { shadow: (node) => void posed.push(node) } as Partial<SceneLink> as SceneLink
+  mesh[flag] = false
+  mesh[flag] = false
+  assert.deepEqual(posed, [mesh], 'a write that changes nothing tells nothing')
+}
+
+/** Two placements of one model (`twoPlacements`), the first one's node turning `flag` off, both
+ *  posed: the node copied the graph's flag, the graph keeps its file's. Reads the two first rows'
+ *  marks of the first placement. */
+function nodeFlagPosed(flag: ShadowFlag) {
+  const placements = twoPlacements()
+  const { models, loaded, drawn, other, draws, node } = placements
+  assert.equal(node[flag], true, "a node copies the graph's flag")
+  node[flag] = false
+  writeModelNode(node)
+  assert.equal(drawn[0][flag], true, 'the graph keeps its file’s')
+  models.pose(loaded, true)
+  models.pose(other, true)
+  return { ...placements, casting: () => [...draws.rowed[0].rows.casting.subarray(0, 2)] }
+}
+
 test('a mesh and a light cast by default, a group does not, and a clone keeps the flag', () => {
   const mesh = object.mesh(geometry.box(1, 1, 1))
   assert.deepEqual(
@@ -53,23 +81,12 @@ test('a mesh and a light cast by default, a group does not, and a clone keeps th
 
 test("a mesh's castShadow reaches its world once per change, and its row carries it", () => {
   const mesh = object.mesh(geometry.box(1, 1, 1))
-  const posed: unknown[] = []
-  mesh._link = { shadow: (node) => void posed.push(node) } as Partial<SceneLink> as SceneLink
-  mesh.castShadow = false
-  mesh.castShadow = false
-  assert.deepEqual(posed, [mesh], 'a write that changes nothing tells nothing')
+  toldOncePerChange(mesh, 'castShadow')
   carried(mesh, SHADOWLESS_ROOT, () => (mesh.castShadow = true))
 })
 
 test("a model node's flags reach its placement's rows of the mesh, the graph and others left", () => {
-  const { models, loaded, drawn, other, draws, node } = twoPlacements()
-  assert.equal(node.castShadow, true, "a node copies the graph's flag")
-  node.castShadow = false
-  writeModelNode(node)
-  assert.equal(drawn[0].castShadow, true, 'the graph keeps its file’s')
-  models.pose(loaded, true)
-  models.pose(other, true)
-  const casting = () => [...draws.rowed[0].rows.casting.subarray(0, 2)]
+  const { models, other, casting } = nodeFlagPosed('castShadow')
   assert.deepEqual(casting(), [SHADOWLESS_ROOT, 0], 'its placement’s row alone')
   assert.equal(other.getObjectByName('mesh')!.castShadow, true, 'another node copies the file’s')
   models.pose(other, true)
@@ -97,11 +114,7 @@ test('a saved scene keeps each flag, and one of version 1, whose flags were neve
 test("a mesh's castsShadowMaps is true by default, is cloned, and reaches its world once per change", () => {
   const mesh = object.mesh(geometry.box(1, 1, 1))
   assert.equal(mesh.castsShadowMaps, true)
-  const posed: unknown[] = []
-  mesh._link = { shadow: (node) => void posed.push(node) } as Partial<SceneLink> as SceneLink
-  mesh.castsShadowMaps = false
-  mesh.castsShadowMaps = false
-  assert.deepEqual(posed, [mesh], 'a write that changes nothing tells nothing')
+  toldOncePerChange(mesh, 'castsShadowMaps')
   assert.equal(mesh.clone().castsShadowMaps, false)
   assert.equal(mesh.castShadow, true, 'the component switch is apart')
 })
@@ -180,15 +193,8 @@ test('a mesh whose every primitive leaves the shadow maps casts none into them, 
 })
 
 test("a model node's castsShadowMaps reaches its placement's rows of the mesh alone", () => {
-  const { models, loaded, drawn, other, draws, node } = twoPlacements()
-  assert.equal(node.castsShadowMaps, true, "a node copies the graph's flag")
-  node.castsShadowMaps = false
-  writeModelNode(node)
-  assert.equal(drawn[0].castsShadowMaps, true, 'the graph keeps its file’s')
-  models.pose(loaded, true)
-  models.pose(other, true)
   assert.deepEqual(
-    [...draws.rowed[0].rows.casting.subarray(0, 2)],
+    nodeFlagPosed('castsShadowMaps').casting(),
     [SHADOWLESS_ROOT, 0],
     'a mesh of one primitive casts none into the maps: none at all, in that placement alone',
   )

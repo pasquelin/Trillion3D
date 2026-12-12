@@ -62,13 +62,13 @@ async function lackingPages(missing: string[], pinned: string[] = [], resident =
   return { lifecycle: createExplorerLifecycle(session, inputs), accepted, streamer, backend }
 }
 
-/** Each event `awaitPages` of `pages` (`lackingPages`) tells, `options` given besides; its
- *  streamer disposed after. */
+/** Each event `awaitPages` of `pages` (`lackingPages`) tells, `options` given besides, kept in
+ *  `heard` as it is told; its streamer disposed after. */
 async function progressOf(
   { lifecycle, streamer }: Awaited<ReturnType<typeof lackingPages>>,
   options: { image?: boolean } = {},
+  heard: JobProgress[] = [],
 ) {
-  const heard: JobProgress[] = []
   await lifecycle.awaitPages({ ...options, onProgress: (event) => heard.push(event) })
   streamer.dispose()
   return heard
@@ -140,44 +140,37 @@ for (const { name, resident, heard } of held)
 // The WebGPU residency reads the pages of its first cut itself, inside its flush, through the
 // streamer: the host lacks none of them after it, yet they are the first pages the view waits on.
 test('awaitPages hears the pages a backend reads itself while it flushes, as they land', async () => {
-  const { lifecycle, streamer, backend } = await lackingPages([])
-  const heard: number[][] = []
+  const lacking = await lackingPages([])
+  const { streamer } = lacking
+  const heard: JobProgress[] = []
   let flushed = false
-  Object.assign(backend, {
+  Object.assign(lacking.backend, {
     flush: async () => {
       if (flushed) return
       flushed = true
       await Promise.all(
         ['a.bin', 'b.bin', 'a.bin'].map((url) => streamer.readBytes(url, streamer.signal)),
       )
-      assert.deepEqual(heard.at(-1), [2, 2], 'heard while the flush runs')
+      assert.deepEqual(counts(heard).at(-1), [2, 2], 'heard while the flush runs')
     },
   })
-  await lifecycle.awaitPages({
-    onProgress: ({ completed, total }) => heard.push([completed!, total!]),
-  })
-  assert.deepEqual(heard, [
+  assert.deepEqual(counts(await progressOf(lacking, {}, heard)), [
     [0, 2],
     [1, 2],
     [2, 2],
   ])
-  streamer.dispose()
 })
 
 test('awaitPages counts a held page once when a backend reads it again after the cut', async () => {
-  const { lifecycle, streamer, backend } = await lackingPages([], ['c.bin'])
-  const heard: number[][] = []
+  const lacking = await lackingPages([], ['c.bin'])
+  const { streamer } = lacking
   let flushes = 0
-  Object.assign(backend, {
+  Object.assign(lacking.backend, {
     flush: async () => {
       if (++flushes === 2) await streamer.readBytes('c.bin', streamer.signal)
     },
   })
-  await lifecycle.awaitPages({
-    onProgress: ({ completed, total }) => heard.push([completed!, total!]),
-  })
-  assert.deepEqual(heard.at(-1), [1, 1])
-  streamer.dispose()
+  assert.deepEqual(counts(await progressOf(lacking)).at(-1), [1, 1])
 })
 
 test('awaitPages ends refused, the page named, when its server does not hold it (404)', async (t) => {

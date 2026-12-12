@@ -3,9 +3,7 @@
 // device holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BLEND_MODES } from '../../materials/surface/materialBlending.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { BLEND_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { blendBindEntries, blendLayoutEntries } from '../../gpu/bind/blendBindEntries.ts'
@@ -18,7 +16,7 @@ import { blendLayoutsFor } from '../groupLayouts.ts'
 import { OBJECT_SHADOW_DEPTH_FOLD_WGSL } from './objectShadowDepthFold.ts'
 import { blendShader } from '../shader.ts'
 import { NO_VERTEX_READS } from '../cloudVertexText.ts'
-import { blendItem, builtBlends } from '../blendItems.fixture.ts'
+import { blendsWithin } from '../blendItems.fixture.ts'
 
 const volume = { translucentLightVolume: true }
 
@@ -157,20 +155,14 @@ test('the default layouts stay as they were: the extended ones exist where the s
 
 /** The blends built on a device with `limits`, reading their object's shadow: the widest fragment stage's count of each kind. */
 async function build(limits: Record<string, number>, oit = false) {
-  const { device, pipelineLayouts: layouts } = fakeDevice({ limits })
-  const items = [...BLEND_MODES, 'normal' as const].map((blending) =>
-    blendItem({ blending, contactShadows: true, litFrom: 'volumeSurface' }),
-  )
-  // The sorting is the world's verdict (`BlendVariant.oit`): sixteen textures sort where the read folds the depth (`grantsOit`).
-  const { blendPipelines } = await builtBlends(device, items, {
-    world: { exclusion: false, objectShadow: true, oit },
-  })
   const widest: Record<string, number> = {}
-  for (const layout of layouts)
-    for (const { limit, kind, count } of stageBindingCounts(layout)) {
-      assert.ok(count <= limitOf(limit, device.limits as never), `${kind}: ${count}`)
-      if (kind.endsWith('Fragment')) widest[limit] = Math.max(widest[limit] ?? 0, count)
-    }
+  // The sorting is the world's verdict (`BlendVariant.oit`): sixteen textures sort where the read folds the depth (`grantsOit`).
+  const { blendPipelines } = await blendsWithin(
+    limits,
+    { litFrom: 'volumeSurface' },
+    { world: { exclusion: false, objectShadow: true, oit } },
+    (limit, count) => void (widest[limit] = Math.max(widest[limit] ?? 0, count)),
+  )
   return { widest, blendPipelines }
 }
 
