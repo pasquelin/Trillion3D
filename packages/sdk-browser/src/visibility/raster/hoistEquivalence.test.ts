@@ -1,10 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAG_VISIBLE_WGSL } from '../../geometry/dag/shader/visibleWgsl.ts'
-import {
-  DAG_CLIP_PLANE_WGSL,
-  DAG_NO_CLIP_PLANE_WGSL,
-} from '../../geometry/dag/shader/clipPlaneWgsl.ts'
+import { DAG_CLIP_PLANE_WGSL } from '../../geometry/dag/shader/clipPlaneWgsl.ts'
 import { rasterSource } from './shader.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -22,7 +19,7 @@ import { linearPartDeterminant } from '../../../../math/src/matrix/matrix4.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { buildTessellationTable, CHILDREN_WGSL } from '../../modules/displacement/kit.fixture.ts'
 import { TABLE_DATA_WORD } from '../tessellation/contract.ts'
-import { CLIP_PLANE_RASTER } from '../../geometry/dag/shader/viewsWgsl.ts'
+import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING } from '../../geometry/dag/shader/viewsWgsl.ts'
 import { patternIndex } from '../tessellation/patternIndex.fixture.ts'
 
 // The cluster raster (`clusterWgsl.ts`) computes viewProj*world and the linear determinant once per
@@ -100,8 +97,8 @@ test('determinant hoisted once per page equals the linear part determinant, incl
 
 /** The cut's verdict for a cluster of box `centre` ± 1 (`needsClipping`, `../../geometry/dag/shader/visibleWgsl.ts`)
  *  under a view whose clip depth is a constant (every corner within the near and far planes), its
- *  plane `plane`, from the cut of a view whose raster cuts at its plane (`clipping`) or the plain one, `off`
- *  the host's switch of the plane's cull: whether the hardware raster takes it, which cuts it. */
+ *  plane `plane`, the view's raster cutting at it where `clipping` (its bit, `CLIP_PLANE_RASTER`, the cut's text the
+ *  same), `off` the host's switch of the plane's cull: whether the hardware raster takes it, which cuts it. */
 function needsClipping(centre: number[], plane: number[], off = false, clipping = true) {
   const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   // A view whose raster cuts at its plane hands what straddles it to the hardware raster (`CLIP_PLANE_RASTER`).
@@ -109,15 +106,12 @@ function needsClipping(centre: number[], plane: number[], off = false, clipping 
     {
       viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1]),
       clipPlane: plane,
-      cullOff: clipping ? CLIP_PLANE_RASTER : 0,
+      cullOff: 0,
+      clipFlags: clipping ? CLIP_PLANE_RASTER : 0,
     },
   ]
   const run = shaderRun<{ needsClipping(w: number, c: number[], e: number[]): boolean }>(
-    wgslBlock(
-      'NEEDS_CLIPPING',
-      [DAG_VISIBLE_WGSL, clipping ? DAG_CLIP_PLANE_WGSL : DAG_NO_CLIP_PLANE_WGSL],
-      '',
-    ),
+    wgslBlock('NEEDS_CLIPPING', [DAG_VISIBLE_WGSL, DAG_CLIP_PLANE_WGSL], ''),
     ['needsClipping'],
     {
       views,
@@ -130,6 +124,7 @@ function needsClipping(centre: number[], plane: number[], off = false, clipping 
       cullOff: () => off,
       CULL_CLIP_PLANE_OFF: 0,
       CLIP_PLANE_RASTER,
+      CLIP_PLANE_RESTING,
       // The finite stand-in for infinity the cut's `INF` takes.
       FINITE_SENTINEL: 3.4e38,
     },
@@ -146,8 +141,8 @@ test('a cluster that reaches behind the view’s plane is the hardware raster’
   // The cull off, or a view with no plane: the verdict without it.
   assert.equal(needsClipping([0, 0, 5], plane, true), false, 'the cull off')
   assert.equal(needsClipping([0, 0, 5], [0, 0, 0, 0]), false, 'no plane')
-  // Without the project switch the cut holds none of it, whatever the uniform says.
-  assert.equal(needsClipping([0, 0, 5], plane, false, false), false, 'the switch off')
+  // A view whose raster does not cut at its plane hands nothing to the hardware raster for it: one text, its bit.
+  assert.equal(needsClipping([0, 0, 5], plane, false, false), false, 'its raster cuts nothing')
 })
 
 /** The tessellation's table as the kernels read it: the offsets, then the patterns' words. */

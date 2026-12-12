@@ -4,6 +4,7 @@ import { hasClipPlane, NO_CLIP_PLANE } from '../../../../sdk-core/src/contracts/
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { copyVector3, copyVector4 } from '../../../../math/src/vector/vector.ts'
 import { planeProgramsClipping, type Clipping } from '../../gpu/core/clipDistances.ts'
+import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING } from '../../geometry/dag/shader/viewsWgsl.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
@@ -40,6 +41,15 @@ function viewHasPlane(cam: EngineCamera) {
  *  (`../../geometry/dag/shader/clipPlaneWgsl.ts`, `straddlesClipPlane`, `clipRoute`). */
 export const viewClipRoutes = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
   viewClips(rt, cam) && cutSetting(rt, 'cutClipPlaneCulling')
+
+/** What the drawn view does with its plane beside the cut's cull (the block's `clipFlags`,
+ *  `../../geometry/dag/shader/viewsWgsl.ts`): what straddles it goes to the hardware raster where its raster cuts at it
+ *  (`viewClipRoutes`, `CLIP_PLANE_RASTER`); a planar mirror's view culls what rests on it too, within a millimetre
+ *  (`CLIP_PLANE_RESTING`) — the slab whose top is its plane —, any other view what lies wholly behind it alone: a
+ *  section's face lying on its plane is drawn. */
+export const viewClipFlags = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
+  (viewClipRoutes(rt, cam) ? CLIP_PLANE_RASTER : 0) |
+  (rt.views.active.role === VIEW_ROLE.planarReflection ? CLIP_PLANE_RESTING : 0)
 
 /**
  * The view's plane written as four words at `at` of `out`, in the world, for a shader that keeps

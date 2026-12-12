@@ -26,16 +26,21 @@ export const DAG_UNIFORM_BYTES = VIEW_BLOCK_WORDS * 4
  *  (`cutDistanceCullToSphereEdge`), a test at the centre instead, and that no placement of the
  *  packing names a draw distance, which the packing says (`NO_DRAW_DISTANCES`, `../uniforms.ts`).
  *  The draw distance's switch (`CULL_DRAW_DISTANCE_OFF`) is that of the instances of an instanced
- *  mesh: an object of its own is always tested. None by default. `CLIP_PLANE_RASTER`, no cull but the view's own: its
- *  raster cuts at its plane (`viewClipRoutes`, `../../../frame/render/viewClip.ts`), so what straddles the plane goes to
- *  the hardware raster, which cuts it (`straddlesClipPlane`, `clipPlaneWgsl.ts`). */
+ *  mesh: an object of its own is always tested. None by default. */
 export const CULL_FRUSTUM_OFF = 1,
   CULL_MIN_LOD_OFF = 2,
   CULL_DRAW_DISTANCE_OFF = 4,
   CULL_CLIP_PLANE_OFF = 8,
   CULL_SPHERE_EDGE_OFF = 16,
-  CULL_NO_DRAW_DISTANCES = 32,
-  CLIP_PLANE_RASTER = 64
+  CULL_NO_DRAW_DISTANCES = 32
+
+/** The block's `clipFlags` word: what the view does with its clip plane beside the cull (`clipPlaneWgsl.ts`,
+ *  `viewClipFlags` of `../../../frame/render/viewClip.ts`). `CLIP_PLANE_RASTER`: its raster cuts at the plane, so what
+ *  straddles it goes to the hardware raster, which cuts it (`straddlesClipPlane`). `CLIP_PLANE_RESTING`: a planar
+ *  mirror's view, which culls what rests on its plane too, within `CLIP_PLANE_REST_METRES`; any other view culls what
+ *  lies wholly behind it alone. None by default. */
+export const CLIP_PLANE_RASTER = 1,
+  CLIP_PLANE_RESTING = 2
 
 export const DAG_VIEWS_WGSL = wgslBlock(
   'DAG_VIEWS_WGSL',
@@ -51,8 +56,8 @@ ${wgslConsts({
   CULL_CLIP_PLANE_OFF,
   CULL_SPHERE_EDGE_OFF,
   CULL_NO_DRAW_DISTANCES,
-  CLIP_PLANE_RASTER,
 })}
+${wgslConsts({ CLIP_PLANE_RASTER, CLIP_PLANE_RESTING })}
 /** Whether the host turned the cull \`bit\` off (\`cullOff\`). */
 fn cullOff(bit:u32)->bool{return (cutView.cullOff&bit)!=0u;}
 `,
