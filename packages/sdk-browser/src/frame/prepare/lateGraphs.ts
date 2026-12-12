@@ -24,6 +24,7 @@ import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
 import { rasterStagesOf } from '../../visibility/raster/raster.ts'
 import { tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
+import { mirrorKernels } from '../../visibility/tessellation/ready.ts'
 import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { hairWanted } from '../../modules/hair/engine.ts'
@@ -547,15 +548,16 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
 
 /** The compiles of the programs the readers of the set ask over `next` beside the visibility
  *  raster's and the temporal pass's (`rastersOver`), each not compiled yet started off the frame,
- *  none asked (`compilesOf`): the software raster's, its tessellation's where the image may
+ *  none asked (`compilesOf`): the software raster's, its tessellation's — a planar mirror's cut at its plane too — where the image may
  *  tessellate, the shadow maps'. A refused one is waited for as one landed: what binds it draws
  *  without it, as it would have. */
 function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
   const compiles: Promise<unknown>[] = compilesOf(rasterStagesOf(device, next)) ?? []
-  const kernels = tessellationDrawable(rt)
-    ? tessellationPrograms(device, !!rt.setup.clipping, next)
-    : undefined
-  if (kernels) appendAll(compiles, compilesOf(kernels) ?? [])
+  if (tessellationDrawable(rt)) {
+    appendAll(compiles, compilesOf(tessellationPrograms(device, !!rt.setup.clipping, next) ?? []))
+    // A planar mirror's, cut at its plane, made beside them while it holds its raster (`mirrorKernels`).
+    appendAll(compiles, compilesOf(mirrorKernels(rt, device, next) ?? []))
+  }
   appendAll(compiles, shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
   return compiles
 }

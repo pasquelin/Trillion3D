@@ -31,6 +31,8 @@ type Waited = {
   set: ProgramSet
   device: GPUDevice | undefined
   kernels: readonly PreparedPipeline<unknown>[] | undefined
+  /** The kernels cut at a view's plane a planar mirror's raster binds (`mirrorKernels`), none without one. */
+  mirrorKernels: readonly PreparedPipeline<unknown>[] | undefined
   classes: Vis['shadeClasses']
   revision: number
   census: Vis['shadeCensus']
@@ -49,6 +51,7 @@ function waitedOf(rt: WebgpuPagesRuntime) {
     set: new ProgramSet('Trillion3D tessellation', programs),
     device: undefined,
     kernels: undefined,
+    mirrorKernels: undefined,
     classes: undefined,
     revision: -1,
     census: undefined,
@@ -60,9 +63,21 @@ function waitedOf(rt: WebgpuPagesRuntime) {
   return held
 }
 
+/** The kernels a planar mirror's raster binds where it cuts at its plane while the session's do not: those cut so,
+ *  while it holds a raster cut at its plane (`WebgpuVisState.clipped`, `../../frame/render/clippedRaster.ts`); none
+ *  else. */
+export const mirrorKernels = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  rasters: Vis['rasters'],
+) =>
+  rt.vis.clipped && !rt.setup.clipping ? tessellationPrograms(device, true, rasters) : undefined
+
 /**
  * Refills `held.programs` with what the image binds of the tessellation on `device`, where it moved
- * since the last fill; whether it did. The kernels of the raster's instance (`tessellationPrograms`)
+ * since the last fill; whether it did. The kernels of the raster's instance (`tessellationPrograms`) — and of a planar
+ * mirror's, cut at its plane, while one holds its raster (`mirrorKernels`): one set, so the mirror's displaced
+ * surfaces are tessellated as the main view's, never a hole while its kernels compile —
  * and the displaced pipelines of every class a resident displaced surface draws under — and, while
  * the session has shown no image, of every class a displaced surface of the scene draws under
  * (`ShadeCensus.displaced`), as the first image waits for every class of the census
@@ -70,6 +85,7 @@ function waitedOf(rt: WebgpuPagesRuntime) {
  */
 function fillPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held: Waited) {
   const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters),
+    mirror = mirrorKernels(rt, device, rt.vis.rasters),
     classes = rt.vis.shadeClasses,
     keys = presentClassKeys(rt.vis.displacedClasses),
     revision = rt.vis.displacedClasses.revision,
@@ -78,6 +94,7 @@ function fillPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held: Waited) {
   if (
     held.device === device &&
     held.kernels === kernels &&
+    held.mirrorKernels === mirror &&
     held.classes === classes &&
     held.revision === revision &&
     held.census === census &&
@@ -86,6 +103,7 @@ function fillPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held: Waited) {
     return false
   held.device = device
   held.kernels = kernels
+  held.mirrorKernels = mirror
   held.classes = classes
   held.revision = revision
   held.census = census
@@ -95,6 +113,7 @@ function fillPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held: Waited) {
   const into = held.programs
   let n = 0
   if (kernels) for (let k = 0; k < kernels.length; k++) into[n++] = kernels[k]
+  if (mirror) for (let k = 0; k < mirror.length; k++) into[n++] = mirror[k]
   if (classes) {
     const scene = census?.displaced
     if (scene) for (const key of scene) into[n++] = classes.displaced(key)
