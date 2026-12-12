@@ -131,9 +131,24 @@ export const displayApart = (gpu: WebgpuPagesRuntime['gpu']) =>
  */
 export function renderedSize(rt: WebgpuPagesRuntime, scale: number, out: number[]) {
   const { allocatedSize, allocatedScale, displaySize } = rt.gpu
-  if (!displayApart(rt.gpu)) {
-    out[0] = allocatedSize[0]
-    out[1] = allocatedSize[1]
+  return sizeDrawnIn(displayApart(rt.gpu), allocatedSize, allocatedScale, displaySize, scale, out)
+}
+
+/** The size an image asked at `scale` takes in targets of `allocatedSize` made at `allocatedScale` for a display of
+ *  `displaySize`, written into `out`, and the scale it is drawn at (`renderedSize`): where the display colour is
+ *  apart, `scale` up to the one they were made at; else their whole size, at 1. Those in place (`renderedSize`), or
+ *  those an image's entry is about to swap in (`aheadImageSize`). */
+export function sizeDrawnIn(
+  apart: boolean,
+  allocatedSize: ArrayLike<number>,
+  allocatedScale: number,
+  displaySize: ArrayLike<number>,
+  scale: number,
+  out: number[],
+) {
+  if (!apart) {
+    out[0] = allocatedSize[0]!
+    out[1] = allocatedSize[1]!
     return 1
   }
   const drawn = Math.min(scale, allocatedScale)

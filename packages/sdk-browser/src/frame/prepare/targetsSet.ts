@@ -121,3 +121,9 @@ export function dropAside(rt: WebgpuPagesRuntime) {
   aside.dropped = true
   destroyAside(aside)
 }
+
+/** The drawn view's targets made aside, while it has some: its grant, asked aside. */
+export const asideTargets = (rt: WebgpuPagesRuntime) => {
+  const grant = rt.gpu.targetGrant
+  return grant?.mode === 'aside' ? grant : undefined
+}
