@@ -108,12 +108,11 @@ fn a_dense_convex_mesh_is_cut_into_closed_pieces() {
             ]);
         }
     }
-    let root = std::path::Path::new(env!("OUT_DIR")).join(format!("sphere-{}", std::process::id()));
+    let root = crate::tests::directories::scratch("voronoi", "sphere");
     let o = crate::tests::fixtures::options_in(&root);
     std::fs::create_dir_all(o.cache.join("native/objects")).unwrap();
     // Positions of another mesh sharing the accessor, used by no triangle: never a seed's corner.
     pos.extend(vec![10.0f32; 300_000]);
     let cut = pieces(&o, (&pos, &triangles, 0), (7, [1.0; 3])).unwrap();
     assert_eq!(cut.len(), PIECES);
-    std::fs::remove_dir_all(root).unwrap();
 }
