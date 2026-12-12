@@ -19,7 +19,7 @@ import {
 import { sessionGeometryPool } from '../../session/memory/sessionPool.ts'
 import { DEFAULT_PIXEL_RATIO } from '../../session/engine/common.ts'
 import { bootstrapFields, setupPages } from './setupCatalogue.ts'
-import { clippingFor } from '../../gpu/core/clipDistances.ts'
+import { clippingFor, planeClippingFor } from '../../gpu/core/clipDistances.ts'
 import { VOLUMETRIC_FOG_RULES } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -40,6 +40,9 @@ function projectSwitches(context: EngineContext) {
     /** How every program of the session cuts at a view's clip plane, none while the project switch
      *  `cutClipPlane` is off: decided here. */
     clipping: clippingFor(context),
+    /** How the programs a planar mirror's view may draw cut at its plane, whatever the switch: the device's way
+     *  (`planeClippingFor`), the one way every view's blends and particles are made with. */
+    planeClipping: planeClippingFor(context),
     /** Whether every program that lays the fog holds the fog spheres' code, the project switch
      *  `fogSphereSupport` (on by default): decided here, as `clipping` is; off, no program holds
      *  any of it and no pass, buffer or block is made for the volumes (`../../modules/fog/encodeFogSphere.ts`). */

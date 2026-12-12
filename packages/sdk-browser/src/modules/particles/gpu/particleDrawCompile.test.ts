@@ -131,7 +131,9 @@ async function firstDrawCodes(
   step.draw([smoke], frame(encoder))
   await tick()
   await tick()
-  return kit.renderPipelines.map(({ vertex }) => (vertex.module as unknown as { code: string }).code)
+  return kit.renderPipelines.map(
+    ({ vertex }) => (vertex.module as unknown as { code: string }).code,
+  )
 }
 
 test("WebGPU: the step is made at the frame's entry on the particles' code the frame waited for (#1353), its draw cutting at the plane the way the session's switch says", async () => {
@@ -143,7 +145,7 @@ test("WebGPU: the step is made at the frame's entry on the particles' code the f
       gpu,
       run: {},
       views: { main },
-      setup: { clipping: 'pixel' },
+      setup: { clipping: 'pixel', planeClipping: 'pixel' },
     }
   const kit = fakeDevice()
   Object.assign(rt.views, { active: main })
