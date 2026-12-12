@@ -21,7 +21,7 @@ pub(in crate::tests) fn png_sized(side: u32, colour: [u8; 4]) -> Vec<u8> {
 }
 
 /// The fixture, whose only material carries a base colour linked to `color.png`.
-pub(in crate::tests) fn source_texturee() -> (PathBuf, Options, PathBuf) {
+pub(in crate::tests) fn source_texturee() -> (Scratch, Options, PathBuf) {
     let (root, options) = fixture();
     let mut gltf = read_gltf(&options);
     let material = json!({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}});
@@ -48,7 +48,7 @@ fn key_and_sidecar(options: &Options) -> (String, String) {
 // and two identical compilations do as well.
 #[test]
 fn a_modified_linked_image_changes_the_exposed_key() {
-    let (root, options, image) = source_texturee();
+    let (_root, options, image) = source_texturee();
     fs::write(&image, png([255, 0, 0, 255])).expect("red image");
     let (key_rouge, sidecar_rouge) = key_and_sidecar(&options);
     let (key_repetee, sidecar_repete) = key_and_sidecar(&options);
@@ -76,7 +76,6 @@ fn a_modified_linked_image_changes_the_exposed_key() {
         (key_revenue, sidecar_revenu),
         "back to the previous image, the source finds its key again"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: an image that appears or disappears next to an unchanged scene
@@ -84,7 +83,7 @@ fn a_modified_linked_image_changes_the_exposed_key() {
 // not silence.
 #[test]
 fn a_linked_image_absent_then_present_changes_the_exposed_key() {
-    let (root, options, image) = source_texturee();
+    let (_root, options, image) = source_texturee();
     let (absente, _) = key_and_sidecar(&options);
     fs::write(&image, png([0, 255, 0, 255])).expect("green image");
     let (presente, _) = key_and_sidecar(&options);
@@ -98,5 +97,4 @@ fn a_linked_image_absent_then_present_changes_the_exposed_key() {
         absente, retiree,
         "the removed image yields the previous key"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

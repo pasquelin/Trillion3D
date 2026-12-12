@@ -32,5 +32,4 @@ fn an_archive_whose_payload_does_not_unpack_is_refused_without_leaving_partial_f
         extracted(&run.dir).is_empty(),
         "a refused archive leaves no extracted directory"
     );
-    cleanup(run.dir);
 }

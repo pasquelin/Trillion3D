@@ -6,7 +6,6 @@
 use super::graphs::{apart, floor, library, write};
 use crate::hlod::flatten::bake::Maps;
 use serde_json::json;
-use std::fs;
 
 #[test]
 fn a_map_on_the_second_set_of_a_mesh_carrying_the_first_alone_reads_the_first() {
@@ -26,5 +25,4 @@ fn a_map_on_the_second_set_of_a_mesh_carrying_the_first_alone_reads_the_first() 
         first.iter().any(|texel| texel != &first[0]),
         "the map is read across the floor"
     );
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

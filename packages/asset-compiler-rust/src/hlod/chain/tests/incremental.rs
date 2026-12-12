@@ -106,9 +106,6 @@ fn a_moved_object_rebuilds_its_cell_and_the_cells_above_it_alone() {
         "incremental and full agree"
     );
     assert!(incremental.bytes != first.bytes, "the move is in the bytes");
-    for dir in [cache, fresh] {
-        fs::remove_dir_all(dir).ok();
-    }
 }
 
 // Behaviour: HLOD 2's atlas side changed, its one cell is built again and no other — the cells
@@ -127,9 +124,6 @@ fn a_layer_option_rebuilds_that_layer_alone() {
         incremental.bytes == full.bytes,
         "incremental and full agree"
     );
-    for dir in [cache, fresh] {
-        fs::remove_dir_all(dir).ok();
-    }
 }
 
 // Behaviour: the RAM allowance and the threads change how fast and in how much memory the cells
@@ -154,7 +148,6 @@ fn the_ram_allowance_and_the_threads_rebuild_nothing() {
     let other = at(8192, 3);
     assert_eq!((other.built, other.kept), (0, 6));
     assert!(other.bytes == first.bytes);
-    fs::remove_dir_all(cache).ok();
 }
 
 // Behaviour: a compiler whose cells are made in another format builds every cell again; a kept
@@ -186,5 +179,4 @@ fn another_format_or_a_lost_texture_level_rebuilds_the_cells() {
     fs::remove_dir_all(native.join(crate::texture::TEXTURE_DIR)).expect("the texture store");
     let lost = at(next);
     assert_eq!((lost.built, lost.kept), (6, 0));
-    fs::remove_dir_all(cache).ok();
 }

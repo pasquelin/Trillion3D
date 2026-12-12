@@ -22,7 +22,7 @@ fn ratios(options: &Options) -> Vec<(String, f64)> {
 // and finishes exactly at one.
 #[test]
 fn a17_a_compilation_progress_never_goes_back() {
-    let (root, options) = grid_fixture_displaced(24, 24, 1.0);
+    let (_root, options) = grid_fixture_displaced(24, 24, 1.0);
     let steps = ratios(&options);
     let mut previous = 0.0;
     for (phase, ratio) in &steps {
@@ -33,14 +33,13 @@ fn a17_a_compilation_progress_never_goes_back() {
         previous = *ratio;
     }
     assert_eq!(steps.last().expect("an end").1, 1.0, "{steps:?}");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: the lights are a known phase, placed between coplanar cuts and prune — not an
 // unknown brought back to zero.
 #[test]
 fn a17_lamps_are_a_known_phase() {
-    let (root, options) = grid_fixture_displaced(24, 24, 1.0);
+    let (_root, options) = grid_fixture_displaced(24, 24, 1.0);
     let steps = ratios(&options);
     {
         let name = "lights";
@@ -53,14 +52,13 @@ fn a17_lamps_are_a_known_phase() {
             "phase {name} announces {ratio}"
         );
     }
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a proven folder is a known phase at 0.98, and the bar still ends
 // at one without going back — no clustering phase came before it.
 #[test]
 fn a_reused_folder_is_a_known_phase_and_the_bar_still_ends_at_one() {
-    let (root, options) = grid_fixture_displaced(24, 24, 1.0);
+    let (_root, options) = grid_fixture_displaced(24, 24, 1.0);
     ratios(&options);
     let steps = ratios(&options);
     let (_, ratio) = steps
@@ -77,7 +75,6 @@ fn a_reused_folder_is_a_known_phase_and_the_bar_still_ends_at_one() {
         "{steps:?}"
     );
     assert_eq!(steps.last().expect("an end").1, 1.0, "{steps:?}");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: every event carries the process peak resident bytes, never decreasing, and the
@@ -85,7 +82,7 @@ fn a_reused_folder_is_a_known_phase_and_the_bar_still_ends_at_one() {
 #[cfg(unix)]
 #[test]
 fn every_event_carries_the_process_peak_rss() {
-    let (root, options) = grid_fixture_displaced(24, 24, 1.0);
+    let (_root, options) = grid_fixture_displaced(24, 24, 1.0);
     let peaks = std::sync::Mutex::new(Vec::new());
     let result = compile(&options, |event| {
         let peak = event["peakRssBytes"]
@@ -100,7 +97,6 @@ fn every_event_carries_the_process_peak_rss() {
         .as_u64()
         .expect("published");
     assert!(published > 0 && published <= *peaks.last().expect("events"));
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// A facade of three windows laid out as an assembly (`allowMeshAssemblies`) over a plain triangle.
@@ -110,7 +106,7 @@ fn every_event_carries_the_process_peak_rss() {
 /// facade's triangle has the windows' (none), and carries the levels above them; else it has
 /// normals of its own, the windows have none to share, and the load adds a placeholder to carry
 /// them, which none of the windows can join.
-fn assembly_scene(tag: &str, shared_key: bool) -> (std::path::PathBuf, Options) {
+fn assembly_scene(tag: &str, shared_key: bool) -> (Scratch, Options) {
     let mut bin = triangle_bin();
     let mut own = json!({"attributes": {"POSITION": 0}, "indices": 1});
     if !shared_key {
@@ -169,7 +165,7 @@ fn left_out(instances: usize) -> Value {
 // progress event.
 #[test]
 fn a_placeholder_no_instance_can_join_builds_no_job_and_is_told() {
-    let (root, options) = assembly_scene("vacant", false);
+    let (_root, options) = assembly_scene("vacant", false);
     let (result, events) = announced(&options);
     let ranks = (result["primitives"].as_array().expect("primitives").iter())
         .map(|p| {
@@ -188,14 +184,13 @@ fn a_placeholder_no_instance_can_join_builds_no_job_and_is_told() {
         .find(|e| e["phase"] == "primitive" && e["mesh"] == 1 && e["primitive"] == 1)
         .expect("the placeholder's event");
     assert_eq!(told["warnings"], json!([left_out(3)]));
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a carrier that has triangles of its own keeps them whatever joins it, and tells the
 // instances it left out in the report of its DAG, which a warm run replays, as on its event.
 #[test]
 fn a_carrier_with_triangles_of_its_own_tells_the_instances_it_left_out_in_its_report() {
-    let (root, options) = assembly_scene("kept", true);
+    let (_root, options) = assembly_scene("kept", true);
     let (result, events) = announced(&options);
     let facade = (result["primitives"].as_array().expect("primitives").iter())
         .find(|p| p["mesh"] == 1)
@@ -222,5 +217,4 @@ fn a_carrier_with_triangles_of_its_own_tells_the_instances_it_left_out_in_its_re
             .is_some_and(|w| w.contains(&left_out(3))),
         "{replayed}"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

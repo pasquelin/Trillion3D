@@ -1,20 +1,45 @@
 use std::fs;
-use std::path::PathBuf;
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
+/// A test's scratch folder, erased with its guard: when the test ends, and when an assertion fails
+/// and takes the test with it. It reads as the path it holds.
+#[derive(Debug)]
+pub(crate) struct Scratch(PathBuf);
+
+impl Deref for Scratch {
+    type Target = PathBuf;
+    fn deref(&self) -> &PathBuf {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for Scratch {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Each fixture owns its directory, even when concurrent calls share a clock tick.
-pub(crate) fn scratch(prefix: &str, tag: &str) -> PathBuf {
-    scratch_at(
+pub(crate) fn scratch(prefix: &str, tag: &str) -> Scratch {
+    Scratch(scratch_at(
         prefix,
         tag,
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("clock")
             .as_nanos(),
-    )
+    ))
 }
 
 fn scratch_at(prefix: &str, tag: &str, stamp: u128) -> PathBuf {

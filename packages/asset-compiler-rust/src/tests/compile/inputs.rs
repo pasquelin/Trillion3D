@@ -12,7 +12,7 @@ fn accessor_cannot_read_past_its_buffer_view() {
 }
 #[test]
 fn compile_rejects_local_accessor_overflow_before_publication() {
-    let (root, options) = fixture_named("mesh.gltf", "mesh.bin");
+    let (_root, options) = fixture_named("mesh.gltf", "mesh.bin");
     let mut gltf = read_gltf(&options);
     gltf["bufferViews"][0]["byteLength"] = json!(24);
     write_gltf(&options, &gltf, None);
@@ -21,11 +21,10 @@ fn compile_rejects_local_accessor_overflow_before_publication() {
         "INVALID_GLTF"
     );
     assert!(!options.cache.join("native/slice/manifest.json").exists());
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_writes_pages_and_namespaced_pointer() {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     let result = compile(&options, |_| {}).expect("compile");
     assert_eq!(result["selectedTriangles"], 1);
     assert!(options.cache.join("native/slice/manifest.json").exists());
@@ -47,11 +46,10 @@ fn compile_writes_pages_and_namespaced_pointer() {
     let decoded =
         PrimitivePages::new(&options.cache, &result, primitive).decoded(&primitive["pages"][0]);
     assert_eq!(decoded.indices(), [0, 1, 2]);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_rejects_cancel_hash_and_format() {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     options.cancelled.store(true, Ordering::Relaxed);
     assert_eq!(
         compile(&options, |_| {}).expect_err("cancel").code,
@@ -75,14 +73,13 @@ fn compile_rejects_cancel_hash_and_format() {
         compile(&options, |_| {}).expect_err("format").code,
         "UNSUPPORTED_FORMAT"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a source whose mesh and primitive carry an `assembly` extra some other tool wrote — a
 // name, an object of its own — compiles to the pages it compiles to without it, the option off.
 #[test]
 fn an_assembly_extra_of_another_tool_changes_nothing_where_assemblies_are_not_allowed() {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     let plain = compile(&options, |_| {}).expect("compile");
     for extra in [json!("chassis"), json!({"id": 4})] {
         let mut gltf = read_gltf(&options);
@@ -100,7 +97,6 @@ fn an_assembly_extra_of_another_tool_changes_nothing_where_assemblies_are_not_al
         };
         assert_eq!(pages(&told), pages(&plain), "{extra}");
     }
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a part is cooked once however many nodes of the assembly name it, and the levels above
@@ -113,7 +109,7 @@ fn an_assembly_extra_of_another_tool_changes_nothing_where_assemblies_are_not_al
 #[test]
 fn a_part_is_cooked_once_however_many_nodes_place_it() {
     let cooked = |count: usize| {
-        let (root, mut options) = fixture();
+        let (_root, mut options) = fixture();
         options.mesh_build = MeshBuildOptions::read(Some(&json!({"allowMeshAssemblies": true})));
         // The levels above the instances exist where the build makes coarse levels, and the node
         // tables carry each instance's parent where the scene is published whole.
@@ -162,7 +158,6 @@ fn a_part_is_cooked_once_however_many_nodes_place_it() {
             .iter()
             .filter(|row| row.get("rootParents").is_some())
             .count();
-        fs::remove_dir_all(root).expect("cleanup");
         let (carriers, others): (Vec<_>, Vec<_>) = (result["primitives"].as_array().expect("list"))
             .iter()
             .zip(&sizes)
