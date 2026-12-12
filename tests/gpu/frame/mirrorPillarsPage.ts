@@ -18,19 +18,11 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { addFloorMirror, flat, held, openWorld, pixelOf } from './referenceWorld.ts'
+import { addFloorMirror, flat, held, openWorld, SIZE } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
-import { H, shown, W } from './referenceReads.ts'
+import { shown } from './referenceReads.ts'
 import { shownAtItsPose } from './poseShown.ts'
-
-/** The pillars' foot, behind the scene's centre, their half width, and where they reach. */
-const FOOT_Z = -1.5,
-  HALF = 0.2,
-  BOTTOM = -1.9,
-  TOP = -0.5
-/** Each shape by the channel it is drawn in: its place along x. */
-const SHAPES = { red: -1.6, green: 0, blue: 1.6 } as const
-type Colour = keyof typeof SHAPES
+import { added, BOTTOM, FOOT_Z, HALF, SHAPES, TOP } from './mirrorPillarsCount.ts'
 
 /** The camera's x at each image of a regime: still, moving slowly, then very fast. */
 const REGIMES = {
@@ -58,11 +50,12 @@ function pillars(world: ReturnType<typeof createWorld>) {
     shape.position.set(x, (TOP + BOTTOM) / 2, FOOT_Z)
     return shape
   }
-  world.scene.add(
-    floor,
-    pillar(SHAPES.red, material.meshBasic({ color: 0xff0000 })),
-    pillar(SHAPES.green, material.meshBasic({ color: 0x00ff00, transparent: true, opacity: 0.6 })),
-  )
+  const red = pillar(SHAPES.red, material.meshBasic({ color: 0xff0000 })),
+    green = pillar(
+      SHAPES.green,
+      material.meshBasic({ color: 0x00ff00, transparent: true, opacity: 0.6 }),
+    )
+  world.scene.add(floor, red, green)
   // A still column of blue particles: born at once in the pillar's box, at rest, living past the
   // proof; the world's clock paused from the start, so the image holds with no live particle aging,
   // the burst stepped by a step asked ahead, which a pause does not stand (`advance`).
@@ -87,53 +80,63 @@ function pillars(world: ReturnType<typeof createWorld>) {
   })
   column.burst(3000)
   column.advance(1 / 15)
+  shapesOf.set(world, { pillars: [red, green], column })
 }
 
-/** The channel a pixel of `rgba` shows, where one stands out, else none. */
-function colourAt(rgba: Uint8Array, at: number): Colour | null {
-  const [r, g, b] = [rgba[at * 4]!, rgba[at * 4 + 1]!, rgba[at * 4 + 2]!]
-  if (r > 60 && g < 40 && b < 40) return 'red'
-  if (g > 60 && r < 40 && b < 40) return 'green'
-  if (b > 60 && r < 40 && g < 40) return 'blue'
-  return null
+/** Each world's shapes: the pillars, and the particles' column (`behind`). */
+const shapesOf = new WeakMap<
+  ReturnType<typeof createWorld>,
+  { pillars: { visible: boolean }[]; column: { update(patch: object): void } }
+>()
+
+/** The colour of the column's particles, seen or none (`behind`). */
+const BLUE = [
+    { at: 0, color: [0, 0, 1, 1] },
+    { at: 1, color: [0, 0, 1, 1] },
+  ] as const,
+  NONE = [
+    { at: 0, color: [0, 0, 0, 0] },
+    { at: 1, color: [0, 0, 0, 0] },
+  ] as const
+
+/** Each world's shapes shown, or hidden: the pillars, and the column's particles made of no light. */
+function showShapes(made: ProofWorld, seen: boolean) {
+  const shapes = shapesOf.get(made.world)!
+  for (const pillar of shapes.pillars) pillar.visible = seen
+  shapes.column.update({ colorOverLife: seen ? BLUE : NONE })
 }
 
-/** The pixels of each shape's colour the mirror adds to `twin` (the same pose, no mirror), on the
- *  floor behind its foot (`sunk`) and in front of it (`standing`), its columns only, the camera at `x`;
- *  the twin's pixels of its colour over its foot (`seen`): the shape itself, which the mirror can
- *  reflect only where it is drawn; and, read only, the brightest of its channel in front of its foot
- *  in each image (`peak`): what tells a reflection drawn too dim to count from none drawn. */
-function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
-  const out = {} as Record<
-    Colour,
-    { sunk: number; standing: number; seen: number; peak: { mirrored: number; twin: number } }
-  >
-  const channel = { red: 0, green: 1, blue: 2 } as const
-  for (const [colour, px] of Object.entries(SHAPES) as [Colour, number][]) {
-    const [left] = pixelOf(px - x - HALF, -1, FOOT_Z),
-      [right, foot] = pixelOf(px - x + HALF, -1, FOOT_Z)
-    const counts = { sunk: 0, standing: 0, seen: 0, peak: { mirrored: 0, twin: 0 } }
-    const from = Math.max(0, Math.floor(left) - 2),
-      to = Math.min(W - 1, Math.ceil(right) + 2),
-      behind = Math.floor(foot) - 1,
-      front = Math.ceil(foot) + 1,
-      c = channel[colour]
-    for (let row = 0; row < H; row++)
-      for (let column = from; column <= to; column++) {
-        const at = row * W + column,
-          inTwin = colourAt(twin, at) === colour
-        if (row > front) {
-          counts.peak.mirrored = Math.max(counts.peak.mirrored, mirrored[at * 4 + c]!)
-          counts.peak.twin = Math.max(counts.peak.twin, twin[at * 4 + c]!)
-        }
-        if (row < behind && inTwin) counts.seen++
-        if (colourAt(mirrored, at) !== colour || inTwin) continue
-        if (row < behind) counts.sunk++
-        else if (row > front) counts.standing++
-      }
-    out[colour] = counts
+/** Where a pose counts sunk pixels: what each world shows there and what lies behind the shapes there — the same
+ *  pose drawn with the shapes hidden —, said in the run's output, the shapes shown again. A reading, judged by
+ *  nothing: it tells a reflection of a sunk part from a background one world holds and the other does not. */
+async function behind(
+  pair: [ProofWorld, ProofWorld],
+  x: number,
+  counts: ReturnType<typeof added>,
+  images: Uint8Array[],
+) {
+  const places = Object.entries(counts).flatMap(([colour, { sunkAt }]) =>
+    sunkAt.map(([row, column]) => ({ colour, row, column })),
+  )
+  if (!places.length) return
+  const backs: Uint8Array[] = []
+  for (const made of pair) {
+    showShapes(made, false)
+    await shownAtPose(made, x)
+    backs.push(await shown(made))
   }
-  return out
+  for (const made of pair) {
+    showShapes(made, true)
+    await shownAtPose(made, x)
+  }
+  const rgb = (image: Uint8Array, row: number, column: number) =>
+    [...image.subarray((row * SIZE.width + column) * 4, (row * SIZE.width + column) * 4 + 3)].join(
+      ',',
+    )
+  for (const { colour, row, column } of places)
+    console.log(
+      `[pillars] sunk ${colour} x ${x} at ${row},${column}: mirrored ${rgb(images[0]!, row, column)} twin ${rgb(images[1]!, row, column)}; behind it, mirrored ${rgb(backs[0]!, row, column)} twin ${rgb(backs[1]!, row, column)}`,
+    )
 }
 
 /** Frames a pose is drawn again for while its image is not put on the canvas. */
@@ -171,7 +174,9 @@ async function pose(worlds: [ProofWorld, ProofWorld], x: number, hold: boolean) 
     else await shownAtPose(made, x)
     images.push(await shown(made))
   }
-  return added(images[0]!, images[1]!, x)
+  const counts = added(images[0]!, images[1]!, x)
+  await behind(worlds, x, counts, images)
+  return counts
 }
 
 /** The page's address naming the device's features off (`trillion3dGpuFeaturesOff`), none by default. */
