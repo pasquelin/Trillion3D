@@ -29,7 +29,7 @@ import { adoptPendingFreeze, cullStep } from './cutFreeze.ts'
 import { recordGpuCutTiming, traceGpuCutFrame, traceGpuCutWaiting } from './gpuCutTrace.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
-import { viewClipFlags } from './viewClip.ts'
+import { planeCullOn, viewClipFlags } from './viewClip.ts'
 import { CAUSE, NOT_DRAWN } from '../../diagnostic/why/names.ts'
 
 /** Logs the configuration of the first image once. */
@@ -155,7 +155,7 @@ function writeCutUniforms(rt: WebgpuPagesRuntime, cam: EngineCamera, pixelError:
     (cutSetting(rt, 'cutMinLodCulling') ? 0 : CULL_MIN_LOD_OFF) |
     (cutSetting(rt, 'cutDrawDistanceCulling') ? 0 : CULL_DRAW_DISTANCE_OFF) |
     (cutSetting(rt, 'cutDistanceCullToSphereEdge') ? 0 : CULL_SPHERE_EDGE_OFF) |
-    (cutSetting(rt, 'cutClipPlaneCulling') ? 0 : CULL_CLIP_PLANE_OFF)
+    (planeCullOn(rt) ? 0 : CULL_CLIP_PLANE_OFF)
   // What the view does with its plane beside the cull: its raster cuts at it, a mirror's culls what rests on it.
   uniforms.clipFlags = viewClipFlags(rt, cam)
   // The view's clip plane and its lists of hidden and shown objects (`./cutViewSet.ts`).

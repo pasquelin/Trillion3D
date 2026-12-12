@@ -5,7 +5,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { appendNodeRoots, placedRevision } from './targetRoots.ts'
 import { hiddenFromViews } from './hiddenFromViews.ts'
 import { hzbOccludedRanks } from '../../visibility/hzbOcclusion/occludedRoots.ts'
-import { writeCutPlaneAtEye } from './viewClip.ts'
+import { writeViewClipPlaneAtEye } from './viewClip.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 
 /** The filter of each view, held beside the uniforms of its cut: a view's own object. */
@@ -22,8 +22,8 @@ export const castersFilter = (uniforms: SelectionUniforms) => bases.get(uniforms
  * `Camera.hidden`, `Camera.showOnly`, `Camera.owner`,
  * `../../../../sdk-core/src/contracts/viewOptions.ts`): its
  * clip plane in the render frame — the world plane's offset taken to the eye, in double, then
- * single (`writeCutPlaneAtEye`) —, the cut culling by it whatever the project switch, all zero where the view has
- * none; its filter's bits (`../../geometry/selection/viewFilter.ts`), when the host allows filters
+ * single (`writeViewClipPlaneAtEye`) —, the cut culling by it where the view clips (the project switch on, or a
+ * planar mirror's view), all zero where it does not or has none; its filter's bits (`../../geometry/selection/viewFilter.ts`), when the host allows filters
  * (`filtering`) and the view lists any. A view with neither writes zeros and no bits.
  */
 export function writeCutViewSet(
@@ -33,7 +33,7 @@ export function writeCutViewSet(
   filtering: boolean,
 ) {
   const { hidden, showOnly, owner } = cam.viewSet
-  writeCutPlaneAtEye(rt, cam, uniforms.clipPlane, 0)
+  writeViewClipPlaneAtEye(rt, cam, uniforms.clipPlane, 0)
   const before = uniforms.filter
   let filter = filters.get(uniforms)
   // The roots the view does not draw whatever its lists say, the host's switch on lists apart: those its
