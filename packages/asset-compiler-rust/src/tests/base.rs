@@ -268,10 +268,9 @@ pub(super) fn obj_source(root: &Path, folder: &str, mtl: &str) -> PathBuf {
 /// Compiles, and returns the result with the intermediate-scene key the driver's progress named.
 pub(super) fn compile_with_import_key(options: &Options) -> (Value, String) {
     let (result, reports) = announced(options);
-    let key = (reports.iter())
+    let key = (reports.iter().rev())
         .filter(|report| report["phase"] == "import-source")
-        .filter_map(|report| report["key"].as_str())
-        .last()
+        .find_map(|report| report["key"].as_str())
         .expect("a key")
         .to_string();
     (result, key)
