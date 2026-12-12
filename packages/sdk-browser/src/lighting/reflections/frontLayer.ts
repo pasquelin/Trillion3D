@@ -38,7 +38,7 @@
  *
  * Bytes: 4 + 4 a pixel (depth, flags) with blends; 8 + 8 + 23 more (normals, radiance, the grid's 28
  * a texel and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
- * lobes target's once one carries a lobe; the normals' 8 alone where only the projection of the suns'
+ * lobes target's once one carries a lobe; the normals' 8 and the lobes' alone where only the projection of the suns'
  * shadow on the layer reads it (`normalsOnly`, `../shadows/pagedShadow/frame/pagedShadowGates.ts`'s
  * `projectsFrontSuns`).
  */
