@@ -3,13 +3,23 @@
 // told meanwhile and stopped when asked — a snap as a series —, refused by name past its limit;
 // one withheld once it began kept as a record of no picture, on a grid of its own beside the
 // cadence's. The canvas and its bitmaps are stand-ins: Node draws none.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnWorld, pictureStandIns, seriesDrawn, settle, shownIn } from './capture.fixture.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
 import { LOAD_WAIT_MS } from './captureWatch.ts'
+
+/** A stand-in world whose captures wait under mocked timers, and the waits each tells
+ *  (`loading`), in order. */
+function loadTold(t: TestContext) {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld()
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const told: number[] = []
+  return { world, draw, told, loading: (sinceMs: number) => void told.push(sinceMs) }
+}
 
 test('images withheld while a load blocks are no pictures: a series waits through them and takes the first images shown', async (t) => {
   // A view still loading draws its images and withholds them from the screen (`withheld`), then
@@ -35,14 +45,11 @@ test('images withheld while a load blocks are no pictures: a series waits throug
 })
 
 test('a load that never ends ends the capture by name past its own wait, told meanwhile as the load’s', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
+  const { world, draw, told, loading } = loadTold(t)
   let now = 0
   t.mock.method(performance, 'now', () => now)
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  const told: number[] = []
   const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null, {
-    loading: (sinceMs) => void told.push(sinceMs),
+    loading,
   })
   const refused = assert.rejects(running, /CAPTURE_LOADING/)
   await pageTurns()
@@ -79,17 +86,14 @@ test('images withheld once the series has begun are kept as records with no pict
 })
 
 test('a load is waited for by the time since its first withheld image, however late the watch’s steps come', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
+  const { world, draw, told, loading } = loadTold(t)
   let now = 0
   t.mock.method(performance, 'now', () => now)
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  const told: number[] = [],
-    stop = new AbortController()
+  const stop = new AbortController()
   let refusal: unknown = null
   const running = series(world, { definition: 720, everyMs: 10, forMs: 40 }, () => null, {
     signal: stop.signal,
-    loading: (sinceMs) => void told.push(sinceMs),
+    loading,
   }).catch((error: unknown) => void (refusal = error))
   await pageTurns()
   draw(0, 0, undefined, 'withheld')
@@ -108,15 +112,9 @@ test('a load is waited for by the time since its first withheld image, however l
 })
 
 test('a snap tells the load it waits through, and stops when asked, refused with that reason', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld()
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  const told: number[] = [],
-    stop = new AbortController()
-  const snapped = snap(world, 720, () => null, {
-    signal: stop.signal,
-    loading: (sinceMs) => void told.push(sinceMs),
-  })
+  const { world, draw, told, loading } = loadTold(t)
+  const stop = new AbortController()
+  const snapped = snap(world, 720, () => null, { signal: stop.signal, loading })
   const refused = assert.rejects(snapped, (error) => error === stop.signal.reason)
   await pageTurns()
   draw(0, 0, undefined, 'withheld')
