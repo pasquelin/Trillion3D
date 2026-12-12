@@ -196,9 +196,7 @@ export function standReference(
       // Drawn below 1: the page's scale where it asked one, else targets at 1 not granted yet.
       const { drawn, bounds } = main.scale
       if (drawn !== 1)
-        throw atScaleOne(bounds)
-          ? drawnBelowOne(drawn)
-          : settingsChanged('renderScale')
+        throw atScaleOne(bounds) ? drawnBelowOne(drawn) : settingsChanged('renderScale')
     },
     release() {
       hold.asks = asks
