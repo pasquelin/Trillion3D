@@ -264,10 +264,9 @@ export function encodeFrontPass(
   const set = drawnSet(device, vis.blendPipelines, read, run.gate)
   if (!set) return
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
-  const cutSet = vis.blendPipelines.water?.exclusion
-    ? drawnSet(device, vis.blendPipelines, read, run.gate, true)
-    : undefined
-  if (vis.blendPipelines.water?.exclusion && !cutSet) return
+  const cut = vis.blendPipelines.water?.exclusion === true,
+    cutSet = cut ? drawnSet(device, vis.blendPipelines, read, run.gate, true) : undefined
+  if (cut && !cutSet) return
   const hizFront = hiz.front(true)
   if (!hizFront) return
   const { front } = reflection
