@@ -103,7 +103,7 @@ fn assign_layers_caps_at_fifteen_and_counts_the_overflow() {
         .map(|i| bare_surface(100.0 - i as f64, 0, i, i))
         .collect();
     let overlaps: Vec<Overlap> = (0..17).map(|i| overlap(i, i + 1)).collect();
-    let (assigned, overflow) = layered(&surfaces, &overlaps);
+    let (assigned, overflow) = assign::layers(&surfaces, &overlaps, 15);
     assert_eq!(
         assigned[14], 14,
         "under the ceiling, the layer follows the chain depth"
