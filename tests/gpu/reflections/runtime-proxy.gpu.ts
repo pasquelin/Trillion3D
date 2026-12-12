@@ -49,7 +49,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
         assert.equal(result.error, undefined, result.error)
         assert.deepEqual(result.errors, [])
         assert.deepEqual(result.worldErrors, [], "the world's own device raised no error")
-        const { width = 0, height = 0, samples = [], frames = 0, holds = [] } = result
+        const { width = 0, height = 0, target, samples = [], frames = 0, holds = [] } = result
         if (process.env.TRILLION3D_DUMP)
           writeFileSync(
             `${process.env.TRILLION3D_DUMP}-${index}.json`,
@@ -68,6 +68,8 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             traced: tracedShare(c.floor.roughness),
             taa: c.temporal,
             frames,
+            drawn: [width, height],
+            target,
             holds,
             ms,
             decided: decided.length,
