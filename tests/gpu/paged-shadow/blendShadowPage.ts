@@ -6,9 +6,13 @@
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { WIDE_SUN, penumbraScene, type Receiver } from './penumbraScene.ts'
 import { shotOf, type Shot } from './frontLayerProof.ts'
+import { pixelLuminance } from './shadowScene.ts'
 import {
+  DEPTHS,
   FRONT_NORMALS,
   OPAQUE_LAYER,
+  apartCount,
+  depthsApart,
   OPAQUE_NORMALS,
   followNormals,
   normalsApart,
@@ -21,6 +25,10 @@ export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
   readings?: Readings
   /** The opaque and the front layer's normals where the undenoised front mask parts from the opaque one (`normalsApart`). */
   normals?: ReturnType<typeof normalsApart>
+  /** Their depths, the opaque receiver's and the front layer's (`depthsApart`). */
+  depths?: ReturnType<typeof depthsApart>
+  /** The pixels the two undenoised masks part at with no screen ray (`shadowScreenRayLength` 0): the trace over the maps alone. */
+  screenless?: number
 }
 
 /** The held image of the penumbra scene's `receiver` under its wide sun, the slats taken away where `open`
@@ -44,14 +52,17 @@ export const run = () =>
     // receiver's own lit plateau, with no slats.
     normals.follow()
     let opaqueNormals: Awaited<ReturnType<typeof normals.read>>
+    let opaqueDepths: Awaited<ReturnType<typeof normals.read>>
     const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false }, async () => {
       opaqueNormals = await normals.read(OPAQUE_NORMALS, OPAQUE_LAYER)
+      opaqueDepths = await normals.read(DEPTHS, 0)
     })
     const openBlend = await shot(device, events, 'blend', true)
     // The blended receiver's front mask undenoised, against the opaque one's (#1679), and the opaque
     // one's again from another open: the floor two opens of one scene part by.
     normals.follow()
     let frontNormals: Awaited<ReturnType<typeof normals.read>>
+    let frontDepths: Awaited<ReturnType<typeof normals.read>>
     const rawBlend = await shot(
       device,
       events,
@@ -60,9 +71,16 @@ export const run = () =>
       { shadowDenoise: false },
       async () => {
         frontNormals = await normals.read(FRONT_NORMALS, 0)
+        frontDepths = await normals.read(DEPTHS, 1)
       },
     )
+    normals.stop()
     const rawAgain = await shot(device, events, 'opaque', false, { shadowDenoise: false })
+    // The two undenoised masks again with no screen ray: where the opaque receiver's own depth, which the front layer's march does
+    // not meet, would stop a ray.
+    const screenless = { shadowDenoise: false, shadowScreenRayLength: 0 }
+    const rawScreenless = await shot(device, events, 'opaque', false, screenless)
+    const rawBlendScreenless = await shot(device, events, 'blend', false, screenless)
     const bytes = (taken: Shot) => Uint8Array.from(taken.pixels)
     result.blocks = difference(bytes(opaque), bytes(blend))
     result.readings = readings({
@@ -71,4 +89,6 @@ export const run = () =>
       rawAgain: bytes(rawAgain),
     })
     result.normals = normalsApart(result.readings.parted.at, opaqueNormals, frontNormals)
+    result.depths = depthsApart(result.readings.parted.at, opaqueDepths, frontDepths)
+    result.screenless = apartCount(bytes(rawScreenless), bytes(rawBlendScreenless), pixelLuminance)
   })
