@@ -11,7 +11,7 @@ export const FOOT_Z = -1.5,
   TOP = -0.5
 /** Each shape by the channel it is drawn in: its place along x. */
 export const SHAPES = { red: -1.6, green: 0, blue: 1.6 } as const
-export type Colour = keyof typeof SHAPES
+type Colour = keyof typeof SHAPES
 
 /** The channel a pixel of `rgba` shows, where one stands out, else none. */
 export function colourAt(rgba: Uint8Array, at: number): Colour | null {
@@ -25,7 +25,7 @@ export function colourAt(rgba: Uint8Array, at: number): Colour | null {
 /** The light the mirror adds to `twin` (the same pose, no mirror) at the pixel `at`: what `mirrored` holds past it,
  *  channel by channel, none where it holds less — light the twin holds and the mirror's world does not (a trail of
  *  its own reflections, a background of its own) is no light the mirror adds. */
-function addedAt(mirrored: Uint8Array, twin: Uint8Array, at: number, into: Uint8Array) {
+export function addedAt(mirrored: Uint8Array, twin: Uint8Array, at: number, into: Uint8Array) {
   for (let c = 0; c < 3; c++) into[c] = Math.max(0, mirrored[at * 4 + c]! - twin[at * 4 + c]!)
   return into
 }
