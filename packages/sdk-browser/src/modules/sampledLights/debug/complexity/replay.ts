@@ -133,8 +133,8 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     },
     /** Gives the buffers back, each retired with the image that may still name it, and forgets the groups. */
     release() {
-      retire(device, requestBuffer)
-      retire(device, entries)
+      retire(held.device, held.requestBuffer)
+      retire(held.device, held.entries)
       held.replay?.group.release()
       held.costGroup.release()
     },
