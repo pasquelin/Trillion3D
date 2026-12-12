@@ -1,6 +1,5 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -10,7 +9,7 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 import type { HairNodes } from './compactionPass.ts'
 import { HAIR_MARKED_DEPTH_WGSL } from './markedDepthWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
-import type { HairTiles } from './tilesPass.ts'
+import { tileQuadDepthPipeline, type HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}marked depth`
@@ -18,18 +17,17 @@ const LABEL = `${HAIR_STRANDS_PASS_PREFIX}marked depth`
 const module = oncePerDevice((device) =>
   device.createShaderModule({ label: LABEL, code: HAIR_MARKED_DEPTH_WGSL }),
 )
-const pipeline = oncePerDevice((device) => {
-  const code = module(device)
-  return preparedPipeline(device, {
-    label: LABEL,
-    layout: 'auto',
-    vertex: { module: code, entryPoint: 'hairTileQuadVs' },
-    fragment: { module: code, entryPoint: 'hairMarkedDepthFs', targets: [] },
-    primitive: UNCULLED_TRIANGLES,
+const pipeline = oncePerDevice((device) =>
+  tileQuadDepthPipeline(
+    device,
+    LABEL,
+    module(device),
+    'auto',
+    'hairMarkedDepthFs',
     // Reverse-Z: the nearer of two strands' samples a pixel's first holds is the greater.
-    depthStencil: sceneDepthState(true, 'greater-equal'),
-  })
-})
+    sceneDepthState(true, 'greater-equal'),
+  ),
+)
 
 /** The textures of the image the pass reads (`HairImageTargets`). */
 interface HairMarkedDepthTargets {
