@@ -81,7 +81,7 @@ test("the suns' projection runs over the front layer into a mask apart, of the o
   assert.deepEqual(pipeline.constants, PAGED_SHADOW_FRONT_CONSTANTS)
   assert.match(
     SUNS,
-    /if\(PAGED_SHADOW_FRONT_LAYER\)\{\n  r\.subsurface=\(flag&32u\)!=0u;\n  r\.coated=false;r\.hair=false;r\.toon=false;r\.firstPerson=false;r\.opacity=-1\.0;/,
+    /if\(PAGED_SHADOW_FRONT_LAYER\)\{\n {2}r\.subsurface=\(flag&1073741824u\)!=0u;\n {2}r\.coated=false;r\.hair=false;r\.toon=false;r\.firstPerson=false;r\.opacity=-1\.0;/,
   )
   assert.equal(releaseFrontSunProjection(res, device), true, 'given back')
   assert.equal(releaseFrontSunProjection(res, device), false, 'nothing more to give back')

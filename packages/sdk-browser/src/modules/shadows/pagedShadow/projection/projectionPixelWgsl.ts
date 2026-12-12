@@ -5,7 +5,7 @@
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWord.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../../../materials/surface/physicalLobes.ts'
 import { PIXEL_MODEL } from '../../../../materials/surface/pixelModel.ts'
-import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
+import { FRONT_THIN_FLAG } from '../../../../lighting/reflections/frontLayer.ts'
 import { TOON_PROFILE_ROWS } from '../../../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 
 /** The pipeline constants of the suns' pass over the nearest translucent layer (`frontSunProjection.ts`,
@@ -28,7 +28,7 @@ fn pagedShadowPixelToShifted(sv:vec4f)->vec3f{
  *  (\`packedCoat\`; a cloth's texel holds none), the closest per-pixel form of the clear-coat shading
  *  model, whose pixels the projection does not back-face cull. In the pass over the nearest translucent
  *  layer (\`PAGED_SHADOW_FRONT_LAYER\`) the pixel is the receiver its fragment's own trace makes
- *  (\`pagedShadowTraceFactor\`): thin where its front pass marked it thin (\`SUBSURFACE_FLAG\`, the
+ *  (\`pagedShadowTraceFactor\`): thin where its front pass marked it thin (\`FRONT_THIN_FLAG\`, the
  *  fragment's \`thinSurface\`: no normal bias, no screen ray, no back face culled), and nothing else of its
  *  model — no coat, hair, toon or first-person receiver, no thin transmission's opacity, the target bound
  *  in that one's place being the opaque surfaces'. */
@@ -57,7 +57,7 @@ fn pagedShadowSurfaceOf(coord:vec2u,inRect:bool,normal:vec3f)->PagedShadowSurfac
  }
  r.firstPerson=isFirstPerson(flag);
  if(PAGED_SHADOW_FRONT_LAYER){
-  r.subsurface=(flag&${SUBSURFACE_FLAG}u)!=0u;
+  r.subsurface=(flag&${FRONT_THIN_FLAG}u)!=0u;
   r.coated=false;r.hair=false;r.toon=false;r.firstPerson=false;r.opacity=-1.0;
  }
  if(r.valid){r.worldNormal=normalize(normal);}
