@@ -1,10 +1,10 @@
 // Whether the image a world's canvas holds after a frame is that frame's pose's, read from the frames
 // a proof's engine recorded (`referenceWorld.ts`, `FrameProbe`): what a proof reads after a pose it
 // did not hold (`mirrorPillarsPage.ts`).
-import {
-  SHOWN_FRAME_VERDICTS,
-  type FrameVerdict,
-} from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import { CANVAS_FRAME_VERDICTS } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+
+/** The verdicts of a frame whose image of its pose the canvas holds, read as text. */
+const ON_CANVAS: ReadonlySet<string> = CANVAS_FRAME_VERDICTS
 import { sameRange } from '../../../packages/math/src/matrix/matrixElements.ts'
 
 /** A frame as a proof's engine recorded it: its verdict and its camera's view-projection. */
@@ -12,11 +12,6 @@ export interface FrameSeen {
   readonly verdict: string | null
   readonly camera: readonly number[]
 }
-
-/** The verdicts of a frame that put an image drawn at its own pose on the canvas: shown with it
- *  (`SHOWN_FRAME_VERDICTS`), or drawn for its slot, which a capture sends before it reads
- *  (`drawnOwed`). */
-const ON_CANVAS = new Set<string>([...SHOWN_FRAME_VERDICTS, 'drawnOwed'] satisfies FrameVerdict[])
 
 /** The same camera: the same view-projection to the bit. */
 const sameCamera = (a: readonly number[], b: readonly number[]) =>
