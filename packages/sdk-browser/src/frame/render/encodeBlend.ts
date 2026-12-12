@@ -319,6 +319,9 @@ export function encodeBlend(
   const main = gpu.translucency
   if (main) forget(main)
   if (main?.late) forget(main.late)
+  // Nothing of this image composed yet (`TranslucencyTargets.composed`).
+  if (main) main.composed = false
+  if (main?.late) main.late.composed = false
   // Every image reaches this stage: the particles step here.
   encodeParticles(rt, encoder)
   const prepared = cpuNow()

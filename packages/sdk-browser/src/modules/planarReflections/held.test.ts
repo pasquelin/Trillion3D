@@ -71,8 +71,21 @@ test('the prefilter reads the layers the mirrored view composed this image, at t
     lateView = {} as GPUTextureView
   // Drawn at 4 of the image's 8 pixels, in textures of 16, the lit image's target 10: a coordinate of it is multiplied by
   // 10 / 8 (the image in its target) times 4 / 16 (the layers in theirs), 10 / 8 / 4.
-  const late = { colorView: lateView, phase: 'idle', drawn: [8, 8], extent: [8, 8] }
-  const composed = { colorView, phase: 'shown', drawn: [4, 4], extent: [16, 16], late }
+  const late = {
+    colorView: lateView,
+    phase: 'idle',
+    composed: false,
+    drawn: [8, 8],
+    extent: [8, 8],
+  }
+  const composed = {
+    colorView,
+    phase: 'shown',
+    composed: true,
+    drawn: [4, 4],
+    extent: [16, 16],
+    late,
+  }
   encode(1, composed as unknown as TranslucencyTargets)
   const bound = (binding: number) =>
     planar.prefilterEntries().find((one) => one.binding === binding)!.resource
@@ -83,7 +96,10 @@ test('the prefilter reads the layers the mirrored view composed this image, at t
     [...planar.prefilterBlock.words.f.subarray(at, at + 2)],
     [10 / 8 / 4, 10 / 8 / 4],
   )
+  // Composed under the water at once, then forgotten (`phase` idle): still this image's.
   encode(1, { ...composed, phase: 'idle' } as unknown as TranslucencyTargets)
+  assert.equal(bound(4), colorView, 'composed under the water: read all the same')
+  encode(1, { ...composed, composed: false } as unknown as TranslucencyTargets)
   assert.notEqual(bound(4), colorView, 'none composed this image: the neutral image')
   assert.equal(bound(4), bound(5), 'one neutral image for both')
 })
