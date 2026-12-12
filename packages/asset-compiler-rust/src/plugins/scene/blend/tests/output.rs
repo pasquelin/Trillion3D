@@ -13,8 +13,8 @@ pub(super) fn compiled(bytes: &[u8], tag: &str) -> (Value, Value) {
     (read("model.gltf"), read("manifest.json"))
 }
 
-/// Converts these bytes through the driver under this RAM budget, in a throwaway directory the
-/// caller removes: that directory, and what the driver returned.
+/// Converts these bytes through the driver under this RAM budget, in a throwaway directory erased
+/// with the returned guard: that guard, and what the driver returned.
 pub(super) fn converted(bytes: &[u8], tag: &str, ram_budget: usize) -> (Scratch, Result<PathBuf>) {
     let root = scratch("blend", tag);
     let source = root.join("scene.blend");
