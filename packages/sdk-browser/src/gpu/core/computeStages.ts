@@ -77,6 +77,22 @@ export const moduleStageOver = (
     label,
   )
 
+/** The bind-group layout of `entries`, the pipeline layout over it alone and the module of `code`, each
+ *  labelled `label`: what the stages of a program labelled as one are made on. */
+export function labelledProgramParts(
+  device: GPUDevice,
+  label: string,
+  entries: GPUBindGroupLayoutEntry[],
+  code: string,
+) {
+  const layout = device.createBindGroupLayout({ label, entries })
+  return {
+    layout,
+    pipelineLayout: device.createPipelineLayout({ label, bindGroupLayouts: [layout] }),
+    module: device.createShaderModule({ label, code }),
+  }
+}
+
 /** `moduleStageOver` of the module of `code`, labelled `label`. */
 export const stageOver = (
   device: GPUDevice,
