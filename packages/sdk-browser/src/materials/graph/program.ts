@@ -59,13 +59,28 @@ export function compileOutput(
   slab?: number,
 ): CompiledOutput {
   if (!pin) throw graphError(`the ${name} output is not wired`)
-  const make = (): CompiledOutput => ({
+  const type = GRAPH_OUTPUTS[name].type
+  return guardedFunction(c, name, pin, type, name, { slab }, fallbackOf(name).code)
+}
+
+/** The function `name` compiles `pin` to, cast to `type` and told apart by `key` (`compiledBody`); where the check refuses
+ *  it, one that reads nothing and returns `fallback`. */
+function guardedFunction(
+  c: Compilation,
+  name: StateOutput,
+  pin: Pin,
+  type: ValueType,
+  target: string,
+  key: Pick<CompiledOutput, 'slab' | 'operand'>,
+  fallback: string,
+): CompiledOutput {
+  return guarded(
+    c.check,
     name,
-    slab,
-    ...compiledBody(c, name, pin, GRAPH_OUTPUTS[name].type, name),
-  })
-  const fallback = () => ({ ...unread(), name, slab, body: `return ${fallbackOf(name).code};` })
-  return guarded(c.check, name, pin.node, make, fallback)
+    pin.node,
+    () => ({ name, ...key, ...compiledBody(c, name, pin, type, target) }),
+    () => ({ ...unread(), name, ...key, body: `return ${fallback};` }),
+  )
 }
 
 /** The body of the function `output` compiles `pin` to, cast to `type`, with what it uses and
@@ -99,21 +114,16 @@ const usesKept = (uses: Uses, body: string): Uses => ({
 })
 
 /** The function of the scalar `pin` a closure operator reads, cast to one component. */
-export function compileOperand(c: Compilation, pin: Pin): CompiledOutput {
-  const operand = operandKey(pin)
-  const make = (): CompiledOutput => ({
-    name: 'closureOperand',
-    operand,
-    ...compiledBody(c, 'closureOperand', pin, 'f1', 'a closure operator'),
-  })
-  const fallback = () => ({
-    ...unread(),
-    name: 'closureOperand' as const,
-    operand,
-    body: 'return 0.0;',
-  })
-  return guarded(c.check, 'closureOperand', pin.node, make, fallback)
-}
+export const compileOperand = (c: Compilation, pin: Pin): CompiledOutput =>
+  guardedFunction(
+    c,
+    'closureOperand',
+    pin,
+    'f1',
+    'a closure operator',
+    { operand: operandKey(pin) },
+    '0.0',
+  )
 
 /**
  * The lines of the function that asks the tile each texture read of the graph takes (`mgAsk`): for
