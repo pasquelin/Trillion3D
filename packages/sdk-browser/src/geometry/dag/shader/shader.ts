@@ -134,11 +134,12 @@ const dagSelectionParts = (copies: boolean) => [
   DAG_ARM_LISTS_WGSL,
   boxBehindPlane,
   markReachWgsl,
+  DAG_CLIP_PLANE_WGSL,
 ]
 
 /** The selection kernel, one text whatever the world: it culls by a view's plane, and hands what straddles it to the
- *  hardware raster where the view's raster cuts at it (`DAG_CLIP_PLANE_WGSL`); `copies`, the session draws copies of models' instances
- *  (`WebgpuVisState.drawsCopies`): a copy that fades is then culled at its whole copy's centre
+ *  hardware raster where the view's raster cuts at it (`DAG_CLIP_PLANE_WGSL`); `copies`, the session draws copies of
+ *  models' instances (`WebgpuVisState.drawsCopies`): a copy that fades is then culled at its whole copy's centre
  *  (`DAG_DRAW_DISTANCE_COPIES_WGSL`), else the text holds no word of copies. */
 export const dagSelectionShader = (copies = false) =>
-  wgslProgram(DAG_SELECTION_TEXT, [...dagSelectionParts(copies), DAG_CLIP_PLANE_WGSL])
+  wgslProgram(DAG_SELECTION_TEXT, dagSelectionParts(copies))

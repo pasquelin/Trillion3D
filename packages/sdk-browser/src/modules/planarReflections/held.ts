@@ -24,6 +24,7 @@ import type { PlanarPipelines } from './pipelines.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import type { TranslucencyTargets } from '../../blend/translucency.ts'
 import { noLayersImage, prefilterLayers } from './layers.ts'
+import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
   PLANAR_COMPOSITE_LAYOUT,
@@ -169,12 +170,14 @@ export function encodePlanarPrefilter(
   const image = imageOf(device, gpu, drawn as readonly [number, number])
   if (!image) return
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
-  const [layers, lateLayers] = prefilterLayers(
+  const input = gpu.prefilterInput
+  prefilterLayers(
     gpu.noLayers.view,
     gpu.prefilterBlock.words.f,
     translucency,
     drawn,
     allocated,
+    input,
   )
   gpu.prefilterBlock.send()
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
@@ -183,13 +186,11 @@ export function encodePlanarPrefilter(
   deps[0] = lit
   deps[1] = depth
   deps[2] = gpu.prefilterBlock.buffer
-  deps[3] = layers
-  deps[4] = lateLayers
+  deps[3] = input.layers
+  deps[4] = input.lateLayers
   if (deps.length !== 5) deps.length = 5
-  gpu.prefilterInput.lit = lit
-  gpu.prefilterInput.depth = depth
-  gpu.prefilterInput.layers = layers
-  gpu.prefilterInput.lateLayers = lateLayers
+  input.lit = lit
+  input.depth = depth
   const group = groupFor(
     device,
     gpu.groups,
@@ -212,9 +213,7 @@ export function encodePlanarPrefilter(
  *  reflected, so an image drawn from another — the mirrored view not drawn again this image — would lay the reflection where it is not;
  *  nothing is laid then. */
 export function drawnFor(gpu: Pick<PlanarGpu, 'drawn' | 'world'>, world: ArrayLike<number>) {
-  if (!gpu.drawn) return false
-  for (let k = 0; k < 16; k++) if (gpu.world[k] !== world[k]) return false
-  return true
+  return gpu.drawn && sameElements(gpu.world, world)
 }
 
 /**

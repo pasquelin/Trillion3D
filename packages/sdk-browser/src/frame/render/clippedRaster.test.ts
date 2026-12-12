@@ -1,7 +1,8 @@
-// The raster's pipelines the drawn view draws with (`drawnRaster`): the session's for every view that cuts at its
-// plane as the session does — a scene with no mirror asks no other —; for a planar mirror's view while the session's
-// do not cut, a set made apart, asked once, drawn with once it landed, its landing drawing the views again, made again
-// when the graph outputs change, a refusal said by name; with the project switch on, the session's for the mirror too.
+// The raster's pipelines the drawn view draws with (`drawnRaster`, a read): the session's for every view that cuts at
+// its plane as the session does — a scene with no mirror asks no other —; for a planar mirror's view while the
+// session's do not cut, a set made apart, asked once by its frame (`clippedRasterReady`), drawn with once it landed,
+// its landing drawing the views again, made again when the graph outputs change, a refusal said by name; with the
+// project switch on, the session's for the mirror too.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clippedRasterReady, drawnRaster } from './clippedRaster.ts'
@@ -53,31 +54,32 @@ function session(role: number, clipping?: 'distance' | 'pixel') {
 
 test('a view that cuts as the session does draws with the session’s set, and a scene with no mirror asks none', () => {
   const main = session(VIEW_ROLE.main)
-  assert.equal(drawnRaster(main.rt, main.build), main.rt.vis)
+  assert.equal(drawnRaster(main.rt), main.rt.vis)
   const switched = session(VIEW_ROLE.planarReflection, 'distance')
-  assert.equal(drawnRaster(switched.rt, switched.build), switched.rt.vis)
+  assert.equal(drawnRaster(switched.rt), switched.rt.vis)
   assert.deepEqual([...main.asked, ...switched.asked], [], 'nothing made apart')
 })
 
-test('a mirror’s view asks its set once, draws with the session’s until it lands, then with its own, the views drawn again', async () => {
+test('a mirror’s view draws with its own set once the one its frame asked lands, the views drawn again; a read asks none', async () => {
   const { rt, build, asked, changed, land } = session(VIEW_ROLE.planarReflection)
-  assert.equal(drawnRaster(rt, build), rt.vis, 'the session’s meanwhile')
-  assert.equal(drawnRaster(rt, build), rt.vis)
-  assert.deepEqual(asked, ['pixel'], 'asked once, the device’s way')
+  assert.equal(drawnRaster(rt), rt.vis, 'nothing held yet')
+  assert.deepEqual(asked, [], 'a read asks nothing')
+  clippedRasterReady(rt, 'pixel', build)
   const made = await land()
-  assert.equal(drawnRaster(rt, build), made)
+  assert.equal(drawnRaster(rt), made)
   assert.deepEqual(changed, [CAUSE.reflectionPrograms])
   // The main view, drawn next, keeps the session's.
   ;(rt.views as { active: unknown }).active = rt.views.main
-  assert.equal(drawnRaster(rt, build), rt.vis)
+  assert.equal(drawnRaster(rt), rt.vis)
 })
 
 test('new graph outputs make the mirror’s set again; a refusal is said by name', async () => {
   const { rt, build, asked, failed, land, refuse } = session(VIEW_ROLE.planarReflection)
-  drawnRaster(rt, build)
+  clippedRasterReady(rt, 'pixel', build)
   await land()
   ;(rt.vis as { rasters: unknown }).rasters = { set: 2 }
-  assert.equal(drawnRaster(rt, build), rt.vis, 'the old set let go, the session’s meanwhile')
+  clippedRasterReady(rt, 'pixel', build)
+  assert.equal(drawnRaster(rt), rt.vis, 'the old set let go, nothing held meanwhile')
   assert.equal(asked.length, 2)
   await refuse()
   assert.deepEqual(failed, ['planar-reflection-failed'])

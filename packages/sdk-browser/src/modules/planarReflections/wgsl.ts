@@ -69,8 +69,11 @@ fn planarDeviceDepth(uv:vec2f)->f32{
 fn planarViewDepth(z:f32)->f32{return select(prefilter.kernel.z/z,PLANAR_FAR,z<=0.0);}
 // The layers composed over the lit image at \`uv\`: the light they add, and in alpha the share of the scene behind them that shows through.
 fn planarLayers(uv:vec2f)->vec4f{
- let first=textureSampleLevel(layersImage,sceneSampler,uv*prefilter.layers.xy,0.0);
- let late=textureSampleLevel(lateLayersImage,sceneSampler,uv*prefilter.layers.zw,0.0);
+ // A set not composed has a scale of 0 (\`prefilterLayers\`): its neutral image, not read.
+ var first=vec4f(0.0,0.0,0.0,1.0);
+ var late=first;
+ if(prefilter.layers.x>0.0){first=textureSampleLevel(layersImage,sceneSampler,uv*prefilter.layers.xy,0.0);}
+ if(prefilter.layers.z>0.0){late=textureSampleLevel(lateLayersImage,sceneSampler,uv*prefilter.layers.zw,0.0);}
  return vec4f(first.rgb*late.a+late.rgb,first.a*late.a);
 }
 fn gaussianWeight1d(u:f32,radius:f32)->f32{
@@ -95,10 +98,11 @@ fn verticalSample(uv:vec2f,y:f32,centerDistance:f32,centerReflection:f32,searchU
  }else{
   weight*=select(0.0,1.0,yPosition<prefilter.size.y-0.5);
  }
- var color=textureSampleLevel(sceneColor,sceneSampler,sampleUV+vec2f(0.0,halfTexel),0.0);
- // A surface covers its sample; the sky leaves it to the sky light but for the layers over it, their light and what they cover.
- color.a=0.0;
- if(sampleZ<=0.0){let layers=planarLayers(sampleUV);color=layers;}
+ // A surface covers its sample; the sky leaves it to the sky light but for the layers over it, their light and what they
+ // cover (the lit image's own colour there is never read).
+ var color=vec4f(0.0);
+ if(sampleZ<=0.0){color=planarLayers(sampleUV);}
+ else{color=vec4f(textureSampleLevel(sceneColor,sceneSampler,sampleUV+vec2f(0.0,halfTexel),0.0).rgb,0.0);}
  (*sum).color+=-min(-color,vec4f(0.0))*weight;
  (*sum).weight+=weight;
 }

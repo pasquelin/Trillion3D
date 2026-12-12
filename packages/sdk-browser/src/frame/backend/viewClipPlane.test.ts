@@ -103,8 +103,8 @@ test('the project switch picks every program’s text once, when the session ope
   const [blendOff, blendOn] = [await blends({}), await blends({ cutClipPlane: true })]
   // The blends cut at a view's plane whatever the switch, the device's way (`planeProgramsClipping`): a planar mirror's
   // view writes its plane, any other a zero one that keeps all — one text for every view.
-  assert.ok(blendOff.length > 0 && blendOff.some((code) => code.includes('blendClipped')))
-  assert.ok(blendOn.length > 0 && blendOn.some((code) => code.includes('blendClipped')))
+  for (const blend of [blendOff, blendOn])
+    assert.ok(blend.length > 0 && blend.some((code) => code.includes('blendClipped')))
   // The kit's device has no `clip-distances`: each fragment leaves the pixel behind the plane.
   assert.equal(on.rt.setup.clipping, 'pixel')
   // The session's raster holds none of the plane's code without the switch (a mirror's own set is made apart:

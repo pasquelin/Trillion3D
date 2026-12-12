@@ -117,7 +117,7 @@ function createHeld(
   const plane = planarPlane(reflection)
   setViewSet(camera, plane, reflection.hidden)
   const jitter = createLentJitter()
-  const drawnView = { world: camera.matrix.elements, projection: new Float64Array(16), near: 0 }
+  const drawnView = { world: [] as ArrayLike<number>, projection: new Float64Array(16), near: 0 }
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.planarReflection,
     scale: createViewScale(1, rt.views.main.scale),

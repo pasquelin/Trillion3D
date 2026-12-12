@@ -10,13 +10,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof } from '../../kit/device/enginePageProof.ts'
+import type { run } from './mirrorPillarsPage.ts'
 
-type Counts = Record<
-  'red' | 'green' | 'blue',
-  { sunk: number; standing: number; seen: number; peak: unknown }
->
-type Way = { clipDistances: boolean; held: boolean[]; regimes: Record<string, Counts[]> }
-type Readings = Record<'device' | 'fallback', Way | { error: string }>
+/** What the page reads (`run`), each way its readings or the error that stopped it. */
+type Readings = Awaited<ReturnType<typeof run>>
+type Way = Exclude<Readings['device'], { error: string }>
 
 let readings: Readings
 const read = async () =>

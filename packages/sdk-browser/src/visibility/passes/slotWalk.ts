@@ -1,5 +1,4 @@
 import { visSlotPipeline } from '../../frame/prepare/pipelineFor.ts'
-import { drawnRaster } from '../../frame/render/clippedRaster.ts'
 import {
   BASE_SLOTS,
   BIN_KIND,
@@ -9,7 +8,7 @@ import {
   type BinKind,
 } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { voxelTwinComing, voxelTwinOf } from './pipelines.ts'
+import { voxelTwinComing, voxelTwinOf, type VisRaster } from './pipelines.ts'
 import { visGroupFor } from './visGroup.ts'
 import type { RenderCommands } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
@@ -76,7 +75,8 @@ export type SlotWalk = { draws: number; complete: boolean }
  * be made yet leaves the walk incomplete. A coplanar layer
  * is one more set of slots, drawn in the same order with the same pipelines: its clusters carry
  * their layer in their row (`page.depthBias`). The raster's halves (`recordSlots`) and the x-ray
- * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so.
+ * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so. `raster`: the set whose voxel
+ * twins a voxel slot draws with, the drawn view's (`drawnRaster`), read only where `pipelineOf` is given.
  */
 export function walkSlots(
   rt: WebgpuPagesRuntime,
@@ -89,9 +89,9 @@ export function walkSlots(
     firstLayer: boolean,
   ) => GPURenderPipeline,
   software = false,
+  raster?: VisRaster,
 ): SlotWalk {
   const { vis } = rt,
-    { raster } = drawnRaster(rt),
     indirect = prepared(vis, 'gpuBins').indirectBuffer
   const walk = { draws: 0, complete: true }
   // No layout: no slot binds this frame, the key holding it.
@@ -105,7 +105,7 @@ export function walkSlots(
       const s = start + bin,
         pipeline = visSlotPipeline(rt, s)
       if (!pipeline) continue
-      // A voxel slot draws with the session's twin once it, asked now, landed — never its boxes as
+      // A voxel slot draws with `raster`'s twin once it, asked now, landed — never its boxes as
       // triangles —, the walk walked again till then.
       const voxelSlot = !!pipelineOf && binKind(bin) === BIN_KIND.VOXEL
       const voxel = voxelSlot ? voxelTwinOf(raster, pipeline) : undefined

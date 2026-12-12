@@ -9,6 +9,7 @@ import { historySampleLaws } from './historyWgsl.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { taaDrawnJitter, taaRenderJitter, taaRenderMatrix } from './frame.ts'
 import { runtime } from './frame.fixture.ts'
+import { createLentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import { jitterViewProjection, TAA_SAMPLES } from './jitter.ts'
 import type { TaaInputs } from './inputs.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
@@ -210,15 +211,9 @@ test('the jitter the lighting is handed is none where the image is drawn steady,
   rt.capture.capturing = true
   rt.gpu.temporalLevel = 'off'
   frame(false)
-  Object.assign(rt.views.active, {
-    overrides: {
-      jitter: {
-        offset: Float64Array.of(0, 0),
-        grid: Float64Array.of(64, 32),
-        matrix: new Float64Array(16),
-      },
-    },
-  })
+  const jitter = createLentJitter()
+  jitter.grid.set([64, 32])
+  Object.assign(rt.views.active, { overrides: { jitter } })
   const lent = taaDrawnJitter(rt, into)
   assert.ok(
     lent && Object.is(lent[1], 0),

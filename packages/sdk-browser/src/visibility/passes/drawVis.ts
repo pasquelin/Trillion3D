@@ -1,6 +1,6 @@
 import type { BinKind } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { twinOf, VIS_ID_TARGET } from './pipelines.ts'
+import { twinOf, VIS_ID_TARGET, type VisRaster } from './pipelines.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import type { RecordBundle } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
@@ -13,7 +13,7 @@ import { drawnRaster } from '../../frame/render/clippedRaster.ts'
  *  cuts, `maskKeep` keeping every pixel of such a row; on layer 0, the one that writes no depth —,
  *  or itself. A voxel slot draws with the session's voxel twin (`voxelTwinOf`). */
 const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
-  twinOf(walking.rt && drawnRaster(walking.rt).raster, pipeline, kind, firstLayer) ?? pipeline
+  twinOf(walking.raster, pipeline, kind, firstLayer) ?? pipeline
 
 /** The slot draws' bundle layout on a device with the 64-bit atomic maximum: the visibility raster's
  *  attachment, depth held read-only — its fragments write the visibility buffer (`VIS_DEPTH`). */
@@ -32,12 +32,14 @@ const SLOT_BUNDLE_SPLIT: GPURenderBundleEncoderDescriptor = {
   depthStencilFormat: DEPTH_FORMAT,
 }
 
-/** What a recording walks besides its key's decisions: the runtime, its device and the half. Set
- *  before each `execute`, read only by a recording: nothing allocated on a replayed frame. */
+/** What a recording walks besides its key's decisions: the runtime, its device, the half and the drawn view's
+ *  raster (`drawnRaster`), resolved once a draw. Set before each `execute`, read only by a recording: nothing
+ *  allocated on a replayed frame. */
 const walking = frameRecord({
   rt: undefined as WebgpuPagesRuntime | undefined,
   device: undefined as GPUDevice | undefined,
   rest: false,
+  raster: undefined as VisRaster | undefined,
 })
 
 /** Records a half's slot draws (`walking`, `walkSlots`) over the visibility buffer's group, where
@@ -45,7 +47,7 @@ const walking = frameRecord({
 const recordSlots: RecordBundle = (encoder): SlotWalk => {
   const group = walking.rt!.vis.gpuRaster!.hardwareGroup
   if (group) encoder.setBindGroup(1, group)
-  return walkSlots(walking.rt!, walking.device!, encoder, walking.rest, drawnWith)
+  return walkSlots(walking.rt!, walking.device!, encoder, walking.rest, drawnWith, false, walking.raster)
 }
 
 /**
@@ -90,8 +92,9 @@ export function drawVis(
   walking.rt = rt
   walking.device = device
   walking.rest = rest
+  walking.raster = drawn.raster
   const walk = bundles.execute(pass, device, recordSlots) as SlotWalk
-  walking.rt = walking.device = undefined
+  walking.rt = walking.device = walking.raster = undefined
   if (!walk.complete) bundles.forgetLatest()
   rt.run.gpuDrawCalls += walk.draws
 }

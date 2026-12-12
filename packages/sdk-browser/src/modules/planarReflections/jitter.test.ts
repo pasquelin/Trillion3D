@@ -23,7 +23,13 @@ function runtime() {
     gpu: { targetSize: [6, 3] },
   }
   const held = { view: mirrored, jitter: mirrored.overrides.jitter }
-  return { rt: rt as unknown as WebgpuPagesRuntime, lent, held: held as never, broken }
+  return {
+    rt: rt as unknown as WebgpuPagesRuntime,
+    lent,
+    held: held as never,
+    jitter: mirrored.overrides.jitter,
+    broken,
+  }
 }
 
 const POINT = [0.3, -0.2, -0.5, 1]
@@ -52,10 +58,9 @@ test('the mirrored view takes the main view’s lent offset in its own pixels, i
 })
 
 test('the composite reads the mirrored image through the projection it was drawn with: a point lands where the shifted image placed it', () => {
-  const { rt, lent, held } = runtime()
+  const { rt, lent, held, jitter } = runtime()
   const cam = { ...originCamera(), world: new Float64Array(16), near: 0.1 }
   const into = { world: [] as ArrayLike<number>, projection: new Float64Array(16), near: 0 }
-  const { jitter } = held as { jitter: ReturnType<typeof createLentJitter> }
   assert.equal(drawnMirrorView(rt, cam, jitter, into), cam, 'drawn steady, the camera’s own')
   lent.offset.set([0.25, -0.375])
   lent.grid.set([8, 4])
