@@ -44,6 +44,22 @@ export const tileSampleEntries = (
   targets.coverageView,
 ]
 
+/** The entries the walk over the tiles with strands binds first (`hairGbufferWgsl`), after the image
+ *  block `image`: the lists, the descriptors, the samples and the hair-only depth. */
+export const tileWalkEntries = (
+  image: GPUBuffer,
+  tiles: HairTiles,
+  nodes: HairNodes,
+  targets: { readonly nodeIndexView: GPUTextureView; readonly hairOnlyDepthView: GPUTextureView },
+): GPUBindingResource[] => [
+  { buffer: image },
+  { buffer: tiles.counts },
+  { buffer: tiles.data },
+  targets.nodeIndexView,
+  { buffer: nodes.nodeData },
+  targets.hairOnlyDepthView,
+]
+
 const onlyDepthKernel = autoKernel(
   `${HAIR_STRANDS_PASS_PREFIX}depth of the nearest strand`,
   hairGbufferWgsl(false),
@@ -93,14 +109,6 @@ interface HairGbufferTargets {
 /** The bind groups of the passes after the material, kept while the resources they name stay; `image`
  *  is the view's image block. */
 export function gbufferBinds(image: GPUBuffer) {
-  const walked = (tiles: HairTiles, nodes: HairNodes, targets: HairGbufferTargets) => [
-    { buffer: image },
-    { buffer: tiles.counts },
-    { buffer: tiles.data },
-    targets.nodeIndexView,
-    { buffer: nodes.nodeData },
-    targets.hairOnlyDepthView,
-  ]
   return {
     walk: boundGroups<HairTiles, HairNodes, HairGbufferTargets, HairSurfaceStores>(
       1,
@@ -109,8 +117,13 @@ export function gbufferBinds(image: GPUBuffer) {
           device,
           pipeline,
           stores
-            ? [...walked(tiles, nodes, targets), targets.coverageView, stores[0], stores[1]]
-            : walked(tiles, nodes, targets),
+            ? [
+                ...tileWalkEntries(image, tiles, nodes, targets),
+                targets.coverageView,
+                stores[0],
+                stores[1],
+              ]
+            : tileWalkEntries(image, tiles, nodes, targets),
         ),
     ),
     depth: boundGroups<HairTiles, HairNodes, HairGbufferTargets>(

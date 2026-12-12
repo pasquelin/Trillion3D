@@ -1,5 +1,5 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { tileQuadDepthPipeline } from './gbufferPass.ts'
+import { tileQuadDepthPipeline, tileWalkEntries } from './gbufferPass.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -99,12 +99,7 @@ function groupsOf(
   const made: OverrideGroups = {
     held,
     compute: pipelineGroup(device, pipeline, [
-      image,
-      { buffer: tiles.counts },
-      { buffer: tiles.data },
-      targets.nodeIndexView,
-      { buffer: nodes.nodeData },
-      targets.hairOnlyDepthView,
+      ...tileWalkEntries(view.imageBlock.buffer, tiles, nodes, targets),
       inputs.surfaces![0],
       inputs.surfaces![1],
     ]),
