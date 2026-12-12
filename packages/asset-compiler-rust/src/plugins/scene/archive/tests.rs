@@ -3,7 +3,7 @@
 //! Trap archives are built here, byte by byte: an archive that puts a reader to the test must
 //! not come from that reader. Nothing is written outside the case's throwaway directory.
 use super::*;
-use crate::tests::directories::scratch;
+use crate::tests::directories::{scratch, Scratch};
 use crate::tests::fixtures::files;
 use std::fs;
 
@@ -14,7 +14,7 @@ mod zip;
 /// What a container did with the bytes it was given.
 struct Outcome {
     /// The throwaway directory: the source and the cache live there.
-    dir: PathBuf,
+    dir: Scratch,
     /// The refusal code, or `accepted` when the container produced a scene.
     code: String,
     /// What the container published along the way, including the driver chain.
@@ -61,11 +61,6 @@ fn extracted(dir: &Path) -> Vec<PathBuf> {
         .map(|entry| entry.path().join("content"))
         .filter(|content| content.exists())
         .collect()
-}
-
-/// The package or archive once the case is done.
-fn cleanup(dir: PathBuf) {
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 /// An entry of a ZIP archive written here.

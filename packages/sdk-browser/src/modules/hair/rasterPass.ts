@@ -191,13 +191,7 @@ export function rasterBinds() {
     clear: boundGroups<GPUBuffer, HairTiles, HairBandBuffers>(
       1,
       (device, pipeline, image, tiles, band) =>
-        pipelineGroup(device, pipeline, [
-          { buffer: image },
-          { buffer: tiles.counts },
-          { buffer: tiles.data },
-          { buffer: band.samples },
-          { buffer: band.window },
-        ]),
+        pipelineGroup(device, pipeline, bandTileEntries(image, tiles, band)),
     ),
   }
 }
@@ -207,6 +201,20 @@ export interface HairBandBuffers {
   readonly samples: GPUBuffer
   readonly window: GPUBuffer
 }
+
+/** The entries of a pass over the tiles with strands in one band (`clearWgsl`, `msaaResolveWgsl`), from
+ *  binding 0: the image block, the tiles' counts and lists, the band's samples and window. */
+export const bandTileEntries = (
+  image: GPUBuffer,
+  tiles: Pick<HairTiles, 'counts' | 'data'>,
+  band: HairBandBuffers,
+): GPUBindingResource[] => [
+  { buffer: image },
+  { buffer: tiles.counts },
+  { buffer: tiles.data },
+  { buffer: band.samples },
+  { buffer: band.window },
+]
 
 /** What the raster binds besides an instance: the view block, the list of large ribbons with the
  *  arguments of the dispatch over it (`HAIR_LARGE_WORDS`, `HAIR_LARGE_ARGS_WORDS`) and the bands of the

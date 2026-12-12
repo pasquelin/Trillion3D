@@ -6,7 +6,7 @@ use super::*;
 /// Copies the FBX fixture into a throwaway folder with its two images.
 /// `shared_texture` rewires the opacity map onto the base-colour texture, the
 /// only case glTF can carry.
-pub(in crate::tests) fn fbx_fixture(shared_texture: bool) -> (PathBuf, Options) {
+pub(in crate::tests) fn fbx_fixture(shared_texture: bool) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     let source = root.join("fbx");
     fs::create_dir_all(&source).expect("fbx dir");
@@ -44,7 +44,7 @@ pub(in crate::tests) fn import_of(options: &Options) -> (Value, Value) {
 
 #[test]
 fn classic_fbx_transparency_becomes_a_blended_material() {
-    let (root, options) = fbx_fixture(false);
+    let (_root, options) = fbx_fixture(false);
     let (gltf, manifest) = import_of(&options);
     let material = &gltf["materials"][0];
     assert_eq!(material["name"], "M_Riviere");
@@ -64,12 +64,11 @@ fn classic_fbx_transparency_becomes_a_blended_material() {
         "{}",
         manifest["unsupported"]
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]
 fn an_opacity_map_shared_with_base_colour_binds_without_a_report() {
-    let (root, options) = fbx_fixture(true);
+    let (_root, options) = fbx_fixture(true);
     let (gltf, manifest) = import_of(&options);
     let material = &gltf["materials"][0];
     assert_eq!(material["alphaMode"], "BLEND", "{material}");
@@ -82,7 +81,6 @@ fn an_opacity_map_shared_with_base_colour_binds_without_a_report() {
         "{}",
         manifest["unsupported"]
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// Classic FBX convention, isolated: `TransparentColor` is a transparency, not an opacity.

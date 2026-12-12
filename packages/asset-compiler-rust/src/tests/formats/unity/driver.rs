@@ -21,7 +21,6 @@ fn a_truncated_unity_file_is_refused_with_a_code() {
     let (code, message) = prepare(&source, &cache).expect_err("a truncated scene is refused");
     assert_eq!(code, "IMPORT_ERROR");
     assert!(message.contains("truncated.unity"), "{message}");
-    fs::remove_dir_all(cache).expect("cleanup");
 }
 
 // Behaviour 27: several scenes in one directory is an ambiguity. The driver names
@@ -41,7 +40,6 @@ fn several_scenes_in_one_directory_are_refused_and_named() {
     // is another refusal, named differently.
     let (code, _) = prepare(&dir.join("Map.unity"), &dir).expect_err("an empty scene is refused");
     assert_eq!(code, "IMPORT_ERROR");
-    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 // Behaviour 28: a Unity project is recognised at the directory level. The golden
@@ -64,7 +62,6 @@ fn a_unity_project_directory_wins_over_the_models_it_carries() {
     fs::write(dir.join("b.obj"), b"v 0 0 0\n").expect("obj");
     let refusal = route(&dir).err().expect("two model formats are ambiguous");
     assert_eq!(refusal.code, "SOURCE_FORMAT_AMBIGUOUS");
-    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 // Behaviour 29: a Unity data file whose name says nothing is recognised by its
@@ -78,7 +75,6 @@ fn a_unity_data_file_is_recognised_by_its_head() {
         Routed::Driver(plugin, _) => assert_eq!(plugin.name(), "unity"),
         Routed::Manifest => panic!("routed to the manifest"),
     }
-    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 // A prefab override that targets a material slot beyond what a renderer
