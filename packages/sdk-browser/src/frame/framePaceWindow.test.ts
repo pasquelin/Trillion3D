@@ -46,6 +46,22 @@ function every25(end: number) {
   return Array.from({ length: end / 25 + 1 }, (_, k) => k * 25)
 }
 
+/** Costs filed every 25 ms for five seconds, `before` ms then `after` from 2010 ms on: each
+ *  reading `wrong` says it should not be, with its time, and the readings of a step. */
+function steppedAt(before: number, after: number, wrong: (trend: Trend) => boolean) {
+  const read: string[] = []
+  let steps = 0
+  trendsAlong(
+    every25(5000),
+    (at) => (at < 2010 ? before : after),
+    (trend, at) => {
+      if (trend.stepped) steps++
+      if (wrong(trend)) read.push(`${at} ms: ${trend.slope}, falls ${trend.falls}`)
+    },
+  )
+  return { read, steps }
+}
+
 /** Costs as the pace files them: an opening's or a play's, at the spacings 60, 120 and 144 Hz give
  *  them, two seconds' worth or fewer. */
 const COSTS = [8.4, 17.5, 22, 24.5, 31.84, 33.2, 37],
@@ -83,16 +99,10 @@ test('costs that step down read a step, never a drift, while it is in the window
   // An opening's costs, then the play's, lower: two levels, each held — the cost holds at the new
   // one, no drift, whose turn to an earlier delay the pace would hold back (`framePaceTurn.ts` `turned`);
   // a fall all the same, the reading mixing both levels (`upward`).
-  const read: string[] = []
-  let steps = 0
-  trendsAlong(
-    every25(5000),
-    (at) => (at < 2010 ? 37 : 31.84),
-    (trend, at) => {
-      if (trend.stepped) steps++
-      if (trend.slope !== 0 || (trend.falls && !trend.stepped))
-        read.push(`${at} ms: ${trend.slope}, falls ${trend.falls}`)
-    },
+  const { read, steps } = steppedAt(
+    37,
+    31.84,
+    (trend) => trend.slope !== 0 || (trend.falls && !trend.stepped),
   )
   assert.deepEqual(read, [], read.slice(0, 8).join('\n'))
   assert.ok(steps > 0, 'read as a step')
@@ -101,14 +111,7 @@ test('costs that step down read a step, never a drift, while it is in the window
 test('costs that step up read no slope while the step is in the window, held at their new level: 14 ms to 18.2, a cost filed every 25 ms', () => {
   // A step of +30 %: read as a slope and carried to the frames to come (`carry`), the reading ran
   // past the new level — 18.2 ms at 60 Hz spaced two refreshes where 1.2 holds it.
-  const read: string[] = []
-  trendsAlong(
-    every25(5000),
-    (at) => (at < 2010 ? 14 : 18.2),
-    (trend, at) => {
-      if (trend.slope !== 0 || trend.stepped) read.push(`${at} ms: ${trend.slope}`)
-    },
-  )
+  const { read } = steppedAt(14, 18.2, (trend) => trend.slope !== 0 || trend.stepped)
   assert.deepEqual(read, [], read.slice(0, 8).join('\n'))
 })
 
