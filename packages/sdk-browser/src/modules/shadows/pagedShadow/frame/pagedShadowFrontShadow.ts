@@ -63,7 +63,7 @@ export function encodeFrontSunShadow(
   // The mask the projection packed from: made by it at the first image and after each change of size.
   const packed = projectFront(frame, steps, image, front)
   if (!packed) {
-    if (held) held.mask = undefined
+    if (held) held.mask = held.traced = held.flags = undefined
     return
   }
   frontNow.mask = packed
