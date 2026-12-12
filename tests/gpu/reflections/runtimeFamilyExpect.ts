@@ -149,6 +149,8 @@ export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
   // shown where nothing is (`spurious`), both nonzero but off (`energy`: `over` brighter, `under` darker).
   const kinds = { missing: 0, spurious: 0, over: 0, under: 0 }
   const byFirst: Record<string, [failed: number, decided: number]> = {}
+  // The same tallies by the shape met first: a shape the reflection loses whole fails all its pixels.
+  const byShape: Record<number, [failed: number, decided: number]> = {}
   let worst = {
     index: -1,
     got: [0, 0, 0] as Rgb,
@@ -174,6 +176,11 @@ export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
       else if (g > e) kinds.over++
       else kinds.under++
     }
+    if (hit >= 0) {
+      const tally = (byShape[hit] ??= [0, 0])
+      tally[0] += failed ? 1 : 0
+      tally[1]++
+    }
     for (const k of classesOf(c, hit)) {
       const tally = (byFirst[k] ??= [0, 0])
       tally[0] += failed ? 1 : 0
@@ -184,6 +191,7 @@ export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
   return {
     kinds,
     byFirst,
+    byShape,
     decided: decided.length,
     passed,
     rate: decided.length ? passed / decided.length : 1,
