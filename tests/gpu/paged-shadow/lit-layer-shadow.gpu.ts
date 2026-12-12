@@ -38,9 +38,9 @@ test("the lit front layer keeps the opaque surface's share of its sun under the 
     'litLayerShadow',
   )) as PageProofResult & Shots
   publishAndVerify({ ...result, passes: {} })
-  for (const [name, shot] of Object.entries(result).filter(([, v]) => (v as Shots['lit'])?.pixels))
-    assert.ok((shot as Shots['lit']).held, `${name}: not held`)
   const { lit, litOpen, opaque, opaqueOpen } = result
+  for (const [name, shot] of Object.entries({ lit, litOpen, opaque, opaqueOpen }))
+    assert.ok(shot.held && shot.pixels.length > 0, `${name}: not held`)
   const { shaded, pixels } = shadedPixels(lit.pixels, litOpen.pixels)
   const shares = {
     lit: meanShare(lit.pixels, litOpen.pixels),
