@@ -36,7 +36,13 @@ export const blendReceiverSurface = () =>
     litFrom: 'lights',
   })
 
-export function penumbraScene(receiver: Receiver, { open = false, half = 2 } = {}) {
+/** The penumbra scene of `receiver`, the slats taken away where `open`; with `receiverCasts` false, an opaque receiver casts nothing
+ *  into the sun's maps, as a blended one never does (its clusters cast nothing: `renderCandidatesWgsl.ts`): the same casters, the
+ *  same estimator, for the two receivers. */
+export function penumbraScene(
+  receiver: Receiver,
+  { open = false, half = 2, receiverCasts = true } = {},
+) {
   const builder = batisseur()
   const add = (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
     const mesh = G.mesh(square(1), s)
@@ -44,11 +50,13 @@ export function penumbraScene(receiver: Receiver, { open = false, half = 2 } = {
     mesh.scale.set(sx, sy, 1)
     builder.source.add(mesh)
     builder.add(mesh, pass, 1)
+    return mesh
   }
   const grey = () => G.standardSurface({ color: 0xbbbbbb, roughness: 0.8, side: G.DOUBLE_SIDE })
   add(0, 0, 8, 8, grey(), 'exact-clusters')
   if (!open) for (let x = -4.5; x <= 4.5; x += 0.3) add(3, x, 0.05, 8, grey(), 'exact-clusters')
-  if (receiver === 'opaque') add(RECEIVER_Z, 0, half, half, grey(), 'exact-clusters')
+  if (receiver === 'opaque')
+    add(RECEIVER_Z, 0, half, half, grey(), 'exact-clusters').castShadow = receiverCasts
   if (receiver === 'blend')
     add(RECEIVER_Z, 0, half, half, blendReceiverSurface(), 'clustered-blend')
   return builder.fini()

@@ -1,7 +1,9 @@
 // A blended surface's shadow is the opaque surface's: one estimator, the receiver's trace through
 // the paged shadow maps, evaluated by the projection pass for an opaque pixel and by the fragment
 // for a blended one (`pagedShadowTraceFactor`). The same receiver square, under the same wide sun and slats
-// (`penumbraScene.ts`), drawn opaque, then blended at full opacity: the two images shade alike.
+// (`penumbraScene.ts`), drawn opaque, then blended at full opacity: the two images shade alike. The opaque receiver casts nothing
+// into the maps (`receiverCasts`), as a blended one never does: the two are shaded by the same casters, so that a ray the opaque
+// one's own depth would stop parts neither.
 // The sun traces its disk by rays (`shadowRayCountDirectional`): with none, the default, its map
 // is read through a filter of a few texels, a shadow with no penumbra, which shades a third of the
 // receiver; and no bounced light reaches either receiver (`blendShadowPage.ts`). Its line prints,
