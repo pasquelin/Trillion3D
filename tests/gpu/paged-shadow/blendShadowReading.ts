@@ -59,13 +59,16 @@ type Pair = {
 
 /** The images read: the receiver opaque, blended, and opaque with no slats (`open`), the opaque one
  *  with its mask not denoised (`raw`), and the blended one with no slats (`openBlend`). */
-type Images = Record<'opaque' | 'blend' | 'open' | 'raw' | 'openBlend', Uint8Array>
+type Images = Record<'opaque' | 'blend' | 'open' | 'raw' | 'openBlend' | 'rawBlend', Uint8Array>
 
 /** The readings of `Images`: each image's tone, four pairs, and the blended image's black pixels —
  *  how many, the first eight's places, and the opaque and the undenoised images there. */
 export type Readings = {
   tones: Record<keyof Images, Tone>
-  pairs: Record<'opaque/blend' | 'raw/blend' | 'opaque/raw' | 'open/openBlend', Pair>
+  pairs: Record<
+    'opaque/blend' | 'raw/blend' | 'opaque/raw' | 'open/openBlend' | 'raw/rawBlend',
+    Pair
+  >
   zeros: { count: number; at: number[][]; opaque: number[]; raw: number[] }
 }
 
@@ -233,6 +236,9 @@ export function readings(images: Images): Readings {
       'raw/blend': pair(images.raw, images.blend),
       'opaque/raw': pair(images.opaque, images.raw),
       'open/openBlend': pair(images.open, images.openBlend),
+      // Both undenoised: the opaque mask against the front layer's (#1679). Where the blended fragment read the front layer's band, its
+      // pixel is the projection's own share, undithered, and the pair's first step counts it; where it traced its own, it is dithered.
+      'raw/rawBlend': pair(images.raw, images.rawBlend),
     },
     zeros: zerosOf(images),
   }
