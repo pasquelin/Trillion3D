@@ -124,6 +124,8 @@ function projectFront(
   image: ProjectionImage,
   front: FrontLayer,
 ) {
+  // Its fragments read it in the band of the traced radiance the front pass made for it: none, nothing to project.
+  if (front.shadowRow < 0) return false
   const { views } = front
   frontSource.depth = views.depth
   frontSource.normalRough = views.normals
@@ -139,8 +141,7 @@ function projectFront(
   )
   if (made && image.denoise)
     denoiseFrontSuns(device, pagedShadow, steps, image.denoise, views, made, image.suns)
-  // Its fragments read it in the band of the traced radiance the front pass made for it.
-  if (!made || front.shadowRow < 0) return false
+  if (!made) return false
   frontPack.mask = made.view
   frontPack.depth = views.depth
   frontPack.flags = views.flags

@@ -117,13 +117,14 @@ export const pagedShadowLightGridFor = (
  *  the stand-in until its file lands). */
 export const projectionReady = (state: PagedShadowProjectionState) => !!state.blueNoiseView
 
-/** The water's sun projection state of `state`, made at its first ask. */
-export const pagedShadowWaterState = (state: PagedShadowProjectionState) =>
-  (state.water ??= { group: heldGroup() })
+/** A sun mask past the opaque one's (`PagedShadowSunMaskState`): the thin water's, the nearest translucent layer's. */
+export type PagedShadowSunMaskKey = 'water' | 'front'
 
-/** The nearest translucent layer's sun projection state of `state`, made at its first ask. */
-export const pagedShadowFrontState = (state: PagedShadowProjectionState) =>
-  (state.front ??= { group: heldGroup() })
+/** The sun projection state `key` of `state`, made at its first ask. */
+export const pagedShadowSunMaskState = (
+  state: PagedShadowProjectionState,
+  key: PagedShadowSunMaskKey,
+) => (state[key] ??= { group: heldGroup() })
 
 function projectionState(res: PagedShadowResources) {
   if (res.projection) return res.projection

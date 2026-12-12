@@ -18,9 +18,8 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { sunCount } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
-import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
-import { pagedShadowFrontState, pagedShadowProjectionReserve } from './projectionStore.ts'
+import { pagedShadowSunMaskState, pagedShadowProjectionReserve } from './projectionStore.ts'
 import { pagedShadowProjectionGroups } from './projectionWgsl.ts'
 import {
   groupExtras,
@@ -28,7 +27,7 @@ import {
   type PagedShadowProjectionFrame,
   type PagedShadowProjectionSource,
 } from './projectionPass.ts'
-import { ensureSunMask } from './waterSunProjection.ts'
+import { ensureSunMask, releaseSunMask } from './waterSunProjection.ts'
 
 const FRONT_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_PROJECTION_PASS }
 
@@ -53,7 +52,7 @@ export function encodeFrontSunProjection(
   const stage = sunsPipeline(p)
   const compiled = stageSwapped(device, stage, frame.gate) ? stage.get() : undefined
   if (!compiled) return undefined
-  const held = pagedShadowFrontState(state)
+  const held = pagedShadowSunMaskState(state, 'front')
   const view = ensureSunMask(
     device,
     held,
@@ -90,16 +89,9 @@ export function encodeFrontSunProjection(
   return { mask: held.mask!, view }
 }
 
-/** The nearest translucent layer's sun mask of `res` given back, retired with the image that may still name it, its group with
- *  it — an image that projects no sun onto the layer —; made again by the next that does. Whether it held one. */
-export function releaseFrontSunProjection(
+/** The nearest translucent layer's sun mask given back (`releaseSunMask`) — an image that projects no sun onto the layer —; made
+ *  again by the next that does. Whether it held one. */
+export const releaseFrontSunProjection = (
   res: PagedShadowResources | undefined,
   device: GPUDevice,
-) {
-  const state = res?.projection
-  const mask = state?.front?.mask
-  if (!state || !mask) return false
-  retire(device, mask)
-  state.front = undefined
-  return true
-}
+) => releaseSunMask(res, device, 'front')
