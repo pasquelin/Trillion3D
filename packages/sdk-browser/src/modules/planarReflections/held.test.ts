@@ -2,14 +2,15 @@
 // prefilter reads the layers the mirrored view composed — the transparents and the particles, which write no depth — at their
 // scale, a neutral image where it composed none, so that a layer over the mirrored view's sky reaches the reflection
 // (#1565). Mutants, each red: the layers not bound, bound though not composed this image, read at the image's scale, a sky
-// sample counted by its depth alone, the composite dropping a pixel of light with no coverage.
+// sample counted by its depth alone, the composite dropping a pixel of light with no coverage, an image laid for a camera
+// other than the one it was drawn from.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { createPlanarGpu, encodePlanarPrefilter } from './held.ts'
+import { createPlanarGpu, drawnFor, encodePlanarPrefilter } from './held.ts'
 import { planarPlane } from './mirror.ts'
 import { PLANAR_COMPOSITE_CODE, PLANAR_PREFILTER_CODE, PLANAR_PREFILTER_LAYOUT } from './wgsl.ts'
 import type { TranslucencyTargets } from '../../blend/translucency.ts'
@@ -35,7 +36,7 @@ const setup = () => {
       planar,
       reflection,
       planarPlane(reflection),
-      { world: new Float64Array(16), projection, near: 0.1 },
+      { world: new Float64Array(16).fill(scale), projection, near: 0.1 },
       {} as GPUTextureView,
       {} as GPUTextureView,
       [8, 8],
@@ -96,4 +97,23 @@ test('a sample of the mirrored view’s sky counts the layers over it, and the c
   assert.match(prefilter, /if\(z<=0\.0\)\{let layers=planarLayers\(uv\)/, 'the unblurred one too')
   const composite = PLANAR_COMPOSITE_CODE
   assert.match(composite, /if\(result\.a<=0\.0&&all\(result\.rgb<=vec3f\(0\.0\)\)\)\{discard;\}/)
+})
+
+test('an image is laid only for the mirrored camera it was drawn from: one of another camera lays nothing', () => {
+  const { planar, encode } = setup()
+  assert.equal(drawnFor(planar, new Float64Array(16)), false, 'none drawn yet')
+  commitSubmitted(encode(2))
+  assert.equal(drawnFor(planar, new Float64Array(16).fill(2)), true, 'drawn from it')
+  // The camera moved, the mirrored view not drawn again: its image is of the camera before.
+  assert.equal(
+    drawnFor(planar, new Float64Array(16).fill(3)),
+    false,
+    'another camera: nothing laid',
+  )
+  dropSubmitted(encode(3))
+  assert.equal(
+    drawnFor(planar, new Float64Array(16).fill(3)),
+    false,
+    'an image not submitted is none',
+  )
 })
