@@ -275,8 +275,6 @@ function sunsModuleOf(p: Pipelines, input: PagedShadowInputType) {
   }))
 }
 
-/** The constants of the suns' pipeline over the nearest translucent layer. */
-
 /** A suns' pipeline of `p` over the pixels of `input`, of `constants`. */
 const sunsStage = (p: Pipelines, input: PagedShadowInputType, constants?: Record<string, number>) =>
   preparedComputeStage(
