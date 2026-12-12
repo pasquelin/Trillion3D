@@ -211,7 +211,10 @@ function shadowToWorldOf(
 }
 
 /** The grids' buffers the render binds, in its order; `stand` for those of a grid not built. */
-const gridStorageOf = (grids: VoxelGrids, stand: GPUBuffer) => [
+const gridStorageOf = (
+  grids: VoxelGrids,
+  stand: GPUBuffer,
+): readonly [GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer] => [
   grids.ortho?.topLevel ?? stand,
   grids.ortho?.indirectionGrid ?? stand,
   grids.ortho?.extinction ?? stand,
