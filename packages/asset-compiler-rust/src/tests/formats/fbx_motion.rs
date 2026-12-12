@@ -19,6 +19,36 @@ fn bent(name: &str, edits: &[(&str, &str)]) -> (PathBuf, Options) {
     (root, options)
 }
 
+/// The scene tables of `bend.fbx` edited by `edits`, compiled whole as `name`; `why` says what
+/// the compilation must accept.
+fn compiled_tables(name: &str, edits: &[(&str, &str)], why: &str) -> Value {
+    let (root, mut options) = bent(name, edits);
+    options.scope = "full".into();
+    compile(&options, |_| {}).expect(why);
+    let tables = tables_of(&options);
+    fs::remove_dir_all(root).expect("cleanup");
+    tables
+}
+
+/// The channel of the first clip of `tables` that drives `path`.
+fn channel<'a>(tables: &'a Value, path: &str) -> &'a Value {
+    let channels = tables["animations"][0]["channels"].as_array();
+    let found = channels
+        .expect("channels")
+        .iter()
+        .find(|c| c["path"] == path);
+    found.expect(path)
+}
+
+/// The error text of `bend.fbx` edited by `edits` and compiled as `name`; `why` says why it must
+/// be refused.
+fn refusal(name: &str, edits: &[(&str, &str)], why: &str) -> String {
+    let (root, options) = bent(name, edits);
+    let error = compile(&options, |_| {}).expect_err(why);
+    fs::remove_dir_all(root).expect("cleanup");
+    format!("{error:?}")
+}
+
 #[test]
 fn an_fbx_skin_blend_shape_and_stack_reach_the_scene_tables() {
     let (root, mut options) = bent("bend.fbx", &[]);
@@ -68,27 +98,23 @@ fn fbx_long_clip_preserves_end_and_nonunit_blend_weight() {
         ("DeformPercent: 0", "DeformPercent: 25"),
         ("a: 100\n", "a: 50\n"),
     ];
-    let (root, mut options) = bent("long.fbx", &edits);
-    options.scope = "full".into();
-    compile(&options, |_| {}).expect("long FBX with two source keys");
-    let tables = tables_of(&options);
-    let channels = tables["animations"][0]["channels"].as_array().unwrap();
-    let translation = channels
-        .iter()
-        .find(|c| c["path"] == "translation")
-        .unwrap();
-    assert_eq!(translation["times"], json!([0.0, 2400.0]));
-    let weights = channels.iter().find(|c| c["path"] == "weights").unwrap();
-    assert_eq!(weights["values"], json!([0.5, 0.5]));
-    fs::remove_dir_all(root).unwrap();
+    let tables = compiled_tables("long.fbx", &edits, "long FBX with two source keys");
+    assert_eq!(
+        channel(&tables, "translation")["times"],
+        json!([0.0, 2400.0])
+    );
+    assert_eq!(channel(&tables, "weights")["values"], json!([0.5, 0.5]));
 }
 
 #[test]
 fn discontinuous_fbx_curves_are_refused_instead_of_smoothed() {
-    let (root, options) = bent("step.fbx", &[("24836", "24834")]);
-    let error = compile(&options, |_| {}).expect_err("discontinuous motion must not be smoothed");
-    assert!(format!("{error:?}").contains("IMPORT_UNSUPPORTED_ANIMATION"));
-    fs::remove_dir_all(root).unwrap();
+    let edits = [("24836", "24834")];
+    let error = refusal(
+        "step.fbx",
+        &edits,
+        "discontinuous motion must not be smoothed",
+    );
+    assert!(error.contains("IMPORT_UNSUPPORTED_ANIMATION"));
 }
 
 #[test]
@@ -103,10 +129,12 @@ fn unbound_fbx_skin_vertices_are_not_attached_to_the_first_bone() {
             "Weights: *2 {\n\t\t\ta: 1,1",
         ),
     ];
-    let (root, options) = bent("unbound.fbx", &edits);
-    let error = compile(&options, |_| {}).expect_err("unbound vertex must not inherit bone zero");
-    assert!(format!("{error:?}").contains("unbound vertices"));
-    fs::remove_dir_all(root).unwrap();
+    let error = refusal(
+        "unbound.fbx",
+        &edits,
+        "unbound vertex must not inherit bone zero",
+    );
+    assert!(error.contains("unbound vertices"));
 }
 
 #[test]
@@ -115,23 +143,14 @@ fn rotating_fbx_skin_emits_quaternion_tracks_in_compiled_tables() {
         ("Lcl Translation", "Lcl Rotation"),
         ("a: 0,2\n", "a: 0,720\n"),
     ];
-    let (root, mut options) = bent("rotation.fbx", &edits);
-    options.scope = "full".into();
-    compile(&options, |_| {}).expect("ordinary rotating skeletal clip");
-    let tables = tables_of(&options);
-    let rotation = tables["animations"][0]["channels"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|channel| channel["path"] == "rotation")
-        .unwrap();
+    let tables = compiled_tables("rotation.fbx", &edits, "ordinary rotating skeletal clip");
+    let rotation = channel(&tables, "rotation");
     assert!(rotation["times"].as_array().unwrap().len() > 24);
     assert!(rotation["values"]
         .as_array()
         .unwrap()
         .chunks(4)
         .any(|quaternion| quaternion[0].as_f64().unwrap().abs() > 0.9));
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// An FBX of one triangle whose mesh holds `sets` texture-coordinate layers, each shifted by its rank.
