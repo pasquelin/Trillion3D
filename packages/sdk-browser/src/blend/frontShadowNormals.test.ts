@@ -7,19 +7,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { startFrontStages } from './frontPass.ts'
+import { blendFrontShader } from './frontStageWgsl.ts'
+
+/** The test that keeps or discards a front fragment, its line of the stage. */
+const frontKeep = (code: string) => code.match(/ if\(!blendFragmentKept[^\n]*/)?.[0]
 import { frontLayerRig } from '../lighting/reflections/frontDepth.fixture.ts'
 
 installGpuGlobals()
 
-/** A session whose transparents reflect nothing and whose reflections trace no front layer, the
- *  translucent surfaces' shadow traced (`quality`), a sun casting (`suns`), and the stages it starts. */
-function session(quality: number, suns: number) {
-  const started: number[] = []
+/** A session whose transparents reflect nothing, whose reflections trace the front layer where
+ *  `frontLayer` says, the translucent surfaces' shadow traced (`quality`), a sun casting (`suns`),
+ *  and the stages it starts — `shaded` the variant whose lit fragments that do not reflect write their
+ *  normal too. */
+function session(quality: number, suns: number, frontLayer = false) {
+  const started: string[] = []
   const rt = {
-    gpu: { reflection: { front: { wanted: true }, settings: () => ({ frontLayer: false }) } },
+    gpu: { reflection: { front: { wanted: true }, settings: () => ({ frontLayer }) } },
     vis: {
       blendPipelines: {
-        front: (outputs: number) => ({ start: () => void started.push(outputs) }),
+        front: (outputs: number, _cut: boolean, shaded: boolean) => ({
+          start: () => void started.push(`${outputs}${shaded ? ' shaded' : ''}`),
+        }),
         water: undefined,
       },
     },
@@ -41,9 +49,25 @@ function session(quality: number, suns: number) {
 }
 
 test("the front pass writes the layer's normals where the translucent surfaces' sun shadow is traced", () => {
-  assert.deepEqual(session(1, 1), [1], 'the stage of the normals')
-  assert.deepEqual(session(1, 0), [0], 'no sun casts: the covering depth alone')
+  assert.deepEqual(session(1, 1), ['1 shaded'], 'the stage of the normals')
+  assert.deepEqual(session(1, 0), ['0'], 'no sun casts: the covering depth alone')
   assert.deepEqual(session(0, 1), [], 'one sample of the map: no front pass for the shadow')
+  // A reflecting layer's pass: the shaded variant where the sun's shadow is traced, the plain one else.
+  assert.deepEqual(session(1, 1, true), ['1 shaded'])
+  assert.deepEqual(session(0, 1, true), ['1'])
+})
+
+test("the shaded front stage writes a lit fragment's normal under the diffuse flag where it does not reflect", () => {
+  const shaded = blendFrontShader(2, undefined, [], undefined, false, true)
+  const plain = blendFrontShader(2)
+  // The same fragments kept; a lit one that does not reflect writes its normal, its lobes zero, under a flag no reflection reads.
+  assert.match(shaded, /if\(!\(reflects\|\|blendLit\(in\.ids\.y\)\)\)\{return FrontOut\(/)
+  assert.match(
+    shaded,
+    /if\(!reflects\)\{return FrontOut\(depth,4u,vec4f\(s\.N,s\.rough\),vec4u\(0u\)\);\}/,
+  )
+  assert.equal(frontKeep(shaded), frontKeep(plain), 'the same fragments kept')
+  assert.doesNotMatch(plain, /blendLit\(in\.ids\.y\)\)\)/, 'the plain stage writes as before')
 })
 
 test("a pass whose normals alone are read makes the layer's normals, never the trace's targets", () => {
