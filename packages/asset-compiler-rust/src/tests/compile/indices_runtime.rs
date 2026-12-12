@@ -23,7 +23,7 @@ fn compile_reads_named_runtime_file() {
 }
 #[test]
 fn compile_rejects_unsafe_runtime_file() {
-    let (_root, options) = fixture_named("mesh.gltf", "mesh.bin");
+    let (_root, options) = fixture();
     let manifest_path = options.source.join("manifest.json");
     let mut manifest: Value = read_json(&manifest_path);
     manifest["runtime"]["file"] = json!("../mesh.gltf");
