@@ -69,7 +69,8 @@ test('the prefilter reads the layers the mirrored view composed this image, at t
   const { planar, encode } = setup()
   const colorView = {} as GPUTextureView,
     lateView = {} as GPUTextureView
-  // Drawn at half the image's 8 pixels, in textures of 16: a pixel of the lit image's 10 is 10 / 8 / 2 / 16 of them.
+  // Drawn at 4 of the image's 8 pixels, in textures of 16, the lit image's target 10: a coordinate of it is multiplied by
+  // 10 / 8 (the image in its target) times 4 / 16 (the layers in theirs), 10 / 8 / 4.
   const late = { colorView: lateView, phase: 'idle', drawn: [8, 8], extent: [8, 8] }
   const composed = { colorView, phase: 'shown', drawn: [4, 4], extent: [16, 16], late }
   encode(1, composed as unknown as TranslucencyTargets)
