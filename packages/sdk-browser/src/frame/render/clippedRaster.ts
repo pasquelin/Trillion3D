@@ -12,18 +12,13 @@ import { viewClipping } from './viewClip.ts'
  * (`cutClipPlane`), for every view that cuts at its plane as the session does; for a view that cuts while the session's
  * do not — a planar mirror's (`viewClipping`) —, a set made apart for it (`WebgpuVisState.clipped`), asked by its first
  * image, compiled behind the images, made again with the session's when the graph outputs change and swapped in with it
- * (`../prepare/lateGraphs.ts`, `rastersOver`), asked again here when the way to cut changes or that making refused it.
- * Until one lands a mirror's view draws nothing (`clippedRasterReady`), and its landing draws the views again
- * (`CAUSE.reflectionPrograms`). A scene with no mirror never asks one: its programs are the session's alone.
+ * (`../prepare/lateGraphs.ts`, `rastersOver`), asked by the mirror's frame (`clippedRasterReady`) when the way to cut
+ * changes or that making refused it. A read alone, asked nothing: until one lands a mirror's view draws nothing, and its
+ * landing draws the views again (`CAUSE.reflectionPrograms`). A scene with no mirror never asks one: its programs are
+ * the session's alone.
  */
-export function drawnRaster(
-  rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu' | 'vis' | 'run' | 'diag'>,
-  build: typeof visRasterOver = visRasterOver,
-): VisRasterSet {
-  const clipping = viewClipping(rt)
-  if (clipping === rt.setup.clipping) return rt.vis
-  clippedRasterReady(rt, clipping, build)
-  return rt.vis.clipped?.made ?? rt.vis
+export function drawnRaster(rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu' | 'vis'>): VisRasterSet {
+  return viewClipping(rt) === rt.setup.clipping ? rt.vis : (rt.vis.clipped?.made ?? rt.vis)
 }
 
 /** Whether a view that cuts at its plane as `clipping` says draws with a set cut so: the session's where it cuts

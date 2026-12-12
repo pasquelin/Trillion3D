@@ -18,12 +18,10 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { addFloorMirror, flat, held, openWorld, pixelOf, SIZE } from './referenceWorld.ts'
+import { addFloorMirror, flat, held, openWorld, pixelOf } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
-import { shown } from './referenceReads.ts'
+import { H, shown, W } from './referenceReads.ts'
 import { shownAtItsPose } from './poseShown.ts'
-
-const { width: W, height: H } = SIZE
 
 /** The pillars' foot, behind the scene's centre, their half width, and where they reach. */
 const FOOT_Z = -1.5,
@@ -115,22 +113,23 @@ function added(mirrored: Uint8Array, twin: Uint8Array, x: number) {
     const [left] = pixelOf(px - x - HALF, -1, FOOT_Z),
       [right, foot] = pixelOf(px - x + HALF, -1, FOOT_Z)
     const counts = { sunk: 0, standing: 0, seen: 0, peak: { mirrored: 0, twin: 0 } }
+    const from = Math.max(0, Math.floor(left) - 2),
+      to = Math.min(W - 1, Math.ceil(right) + 2),
+      behind = Math.floor(foot) - 1,
+      front = Math.ceil(foot) + 1,
+      c = channel[colour]
     for (let row = 0; row < H; row++)
-      for (
-        let column = Math.max(0, Math.floor(left) - 2);
-        column <= Math.min(W - 1, Math.ceil(right) + 2);
-        column++
-      ) {
-        const at = row * W + column
-        if (row > Math.ceil(foot) + 1) {
-          const c = channel[colour]
+      for (let column = from; column <= to; column++) {
+        const at = row * W + column,
+          inTwin = colourAt(twin, at) === colour
+        if (row > front) {
           counts.peak.mirrored = Math.max(counts.peak.mirrored, mirrored[at * 4 + c]!)
           counts.peak.twin = Math.max(counts.peak.twin, twin[at * 4 + c]!)
         }
-        if (row < Math.floor(foot) - 1 && colourAt(twin, at) === colour) counts.seen++
-        if (colourAt(mirrored, at) !== colour || colourAt(twin, at) === colour) continue
-        if (row < Math.floor(foot) - 1) counts.sunk++
-        else if (row > Math.ceil(foot) + 1) counts.standing++
+        if (row < behind && inTwin) counts.seen++
+        if (colourAt(mirrored, at) !== colour || inTwin) continue
+        if (row < behind) counts.sunk++
+        else if (row > front) counts.standing++
       }
     out[colour] = counts
   }

@@ -207,9 +207,11 @@ test('a placement no camera culls is never culled, one that deforms is judged by
   assert.equal(deformed.outsideClipPlane(3, box[0], box[1]), false, 'its reach crosses z = 100')
 })
 
-test('the cut’s text holds its cull by the plane at every level, the same in every world', () => {
+test('the cut’s text holds its cull by the plane at every level, the same in every world, the hand-off gated by the view', () => {
   // A view with no plane answers false: the calls are there in every session.
   for (const call of ['outsideClipPlane(w,', 'outsideGroupClipPlane(t,', 'fn clipPlaneOn()'])
     assert.ok(DAG_SELECTION_SHADER.includes(call), call)
   assert.ok(DAG_SELECTION_SHADER.includes('placedPlane(w,cutView.clipPlane)'))
+  // What straddles the plane goes to the hardware raster only where the view's own word says its raster cuts at it.
+  assert.ok(DAG_SELECTION_SHADER.includes('(cutView.cullOff&CLIP_PLANE_RASTER)==0u'))
 })

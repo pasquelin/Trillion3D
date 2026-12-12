@@ -5,6 +5,7 @@ import {
   SHOWN_FRAME_VERDICTS,
   type FrameVerdict,
 } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import { sameRange } from '../../../packages/math/src/matrix/matrixElements.ts'
 
 /** A frame as a proof's engine recorded it: its verdict and its camera's view-projection. */
 export interface FrameSeen {
@@ -19,7 +20,7 @@ const ON_CANVAS = new Set<string>([...SHOWN_FRAME_VERDICTS, 'drawnOwed'] satisfi
 
 /** The same camera: the same view-projection to the bit. */
 const sameCamera = (a: readonly number[], b: readonly number[]) =>
-  a.length === b.length && a.every((value, k) => value === b[k])
+  a.length === b.length && sameRange(a, b, a.length)
 
 /**
  * Whether the canvas holds the pose of the last of `frames`: that frame put its image there; or it

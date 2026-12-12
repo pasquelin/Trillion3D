@@ -35,10 +35,12 @@ import { NODE_KIND } from '../nodeLayout.ts'
  */
 const CLIP_PLANE_REST_METRES = 1e-3
 
-/** The cut's cull by the view's plane: what lies wholly behind it, or rests on it within `CLIP_PLANE_REST_METRES`, at
- *  every level (`DAG_CLIP_PLANE_WGSL`). Held by the cut whatever the project switch: a view with no plane is one branch. */
-const DAG_CLIP_PLANE_CULL_WGSL = wgslBlock(
-  'DAG_CLIP_PLANE_CULL_WGSL',
+/** The cut's plane, one text for every view and every world: the cull of what lies wholly behind it, or rests on it
+ *  within `CLIP_PLANE_REST_METRES`, at every level, and what straddles the plane handed to the hardware raster, which
+ *  cuts it, where the view's raster cuts at its plane (`CLIP_PLANE_RASTER`, the view's own word: the project switch, or
+ *  a planar mirror's view, `viewClipRoutes`); elsewhere what crosses the plane is drawn whole. */
+export const DAG_CLIP_PLANE_WGSL = wgslBlock(
+  'DAG_CLIP_PLANE_WGSL',
   [boxPlaneDistance],
   `const CLIP_PLANE_REST:f32=${wgslF32(CLIP_PLANE_REST_METRES)};
 /** Whether the view has a plane the cut tests: the host left the cull on, and the plane is none
@@ -61,16 +63,7 @@ fn outsideGroupClipPlane(t:u32,lo:vec3f,hi:vec3f)->bool{
  if(treeWord(t,${NODE_KIND}u)!=TREE_GROUP){return false;}
  return restsBehindPlane(cutView.clipPlane,lo,hi);
 }
-`,
-)
-
-/** The cut's plane, one text for every view and every world: the cull, and what straddles the plane handed to the
- *  hardware raster, which cuts it, where the view's raster cuts at its plane (`CLIP_PLANE_RASTER`, the view's own word:
- *  the project switch, or a planar mirror's view, `viewClipRoutes`); elsewhere what crosses the plane is drawn whole. */
-export const DAG_CLIP_PLANE_WGSL = wgslBlock(
-  'DAG_CLIP_PLANE_WGSL',
-  [DAG_CLIP_PLANE_CULL_WGSL],
-  `/** Whether the box \`c\` ± \`e\` of placement \`w\`, in its space, reaches behind the plane of a view whose raster
+/** Whether the box \`c\` ± \`e\` of placement \`w\`, in its space, reaches behind the plane of a view whose raster
  *  cuts at it: some corner lies on the wrong side, where the hardware raster has to cut it. */
 fn straddlesClipPlane(w:u32,c:vec3f,e:vec3f)->bool{
  if(!clipPlaneOn()||(cutView.cullOff&CLIP_PLANE_RASTER)==0u){return false;}

@@ -46,8 +46,6 @@ import { createRootOffsets, type RootOffsets } from '../../render/rootOffsets.ts
 import type { FeedbackAside } from '../../prepare/feedbackVariant.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 
-/** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
- *  concatenated geometry, the page table and the material atlases. */
 /** The visibility raster's pipelines by face mode and what owns their twins: the session's set, or one made apart. */
 export type VisRasterSet = Pick<
   WebgpuVisState,
@@ -61,6 +59,8 @@ export interface ClippedRaster {
   made?: VisRasterSet
 }
 
+/** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
+ *  concatenated geometry, the page table and the material atlases. */
 export interface WebgpuVisState {
   /** Deformation's code, loaded by a session that deforms
    *  (`../../../modules/deformation/prepare.ts`). */
