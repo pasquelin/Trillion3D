@@ -9,9 +9,10 @@ use crate::tests::scene::motion_tables::push;
 /// The tables a compilation of `options` published, and the warnings told on its `tables` step.
 pub(super) fn tables_told(options: &Options) -> (Value, Vec<Value>) {
     let (result, events) = announced(options);
-    let told = (events.into_iter())
+    let told = (events.iter())
         .filter(|event| event["phase"] == "tables")
-        .flat_map(|event| event["warnings"].as_array().cloned().unwrap_or_default())
+        .flat_map(|event| event["warnings"].as_array().into_iter().flatten())
+        .cloned()
         .collect();
     let directory = options.key_directory(result["key"].as_str().expect("key"));
     let tables = read_json(&directory.join("scene-tables.json"));
