@@ -21,7 +21,7 @@ fn longest_phase(result: &Value) -> (String, f64) {
         .expect("at least one phase")
 }
 /// Simplifying grid: carries enough groups for simplification phase to take time.
-fn grid_that_simplifies() -> (PathBuf, Options) {
+fn grid_that_simplifies() -> (Scratch, Options) {
     let (root, mut options) = grid_fixture_displaced(64, 64, 3.0);
     options.simplification = "qem-endpoints".into();
     (root, options)
@@ -39,13 +39,13 @@ fn wait_for(flag: &AtomicBool) {
 // simplify; manifest must announce zero, not prior grid simplification.
 #[test]
 fn a14_a_job_does_not_publish_the_previous_phases() {
-    let (root_grille, grille) = grid_that_simplifies();
+    let (_root_grille, grille) = grid_that_simplifies();
     let premier = compile(&grille, |_| {}).expect("grille");
     assert!(
         phase(&premier, "simplifyMs") > 0.0,
         "the grid does simplify"
     );
-    let (root_petit, petit) = fixture();
+    let (_root_petit, petit) = fixture();
     let second = compile(&petit, |_| {}).expect("two triangles");
     assert_eq!(
         phase(&second, "simplifyMs"),
@@ -58,16 +58,14 @@ fn a14_a_job_does_not_publish_the_previous_phases() {
         wall >= longest,
         "announced duration {wall} ms under phase {name} of {longest} ms"
     );
-    fs::remove_dir_all(root_grille).expect("cleanup");
-    fs::remove_dir_all(root_petit).expect("cleanup");
 }
 
 // Behavior: jobs overlap. Grid holds publication while
 // small mesh compiles alongside; neither manifest describes other.
 #[test]
 fn a14_two_parallel_jobs_do_not_mix_their_phases() {
-    let (root_grille, grille) = grid_that_simplifies();
-    let (root_petit, petit) = fixture();
+    let (_root_grille, grille) = grid_that_simplifies();
+    let (_root_petit, petit) = fixture();
     let simplifie = AtomicBool::new(false);
     let petit_fini = AtomicBool::new(false);
     let (long, court) = std::thread::scope(|scope| {
@@ -95,15 +93,13 @@ fn a14_two_parallel_jobs_do_not_mix_their_phases() {
         phase(&long, "simplifyMs") > 0.0,
         "the grid keeps its own simplification"
     );
-    fs::remove_dir_all(root_grille).expect("cleanup");
-    fs::remove_dir_all(root_petit).expect("cleanup");
 }
 
 // Behavior: announced duration taken after purge, not when manifest
 // formatted. Test measures interval between import and purge.
 #[test]
 fn a14_the_announced_duration_includes_publication_and_purge() {
-    let (root, mut options) = grid_fixture_displaced(48, 48, 2.0);
+    let (_root, mut options) = grid_fixture_displaced(48, 48, 2.0);
     // First cache key in other mode gives work to second purge.
     options.simplification = "none".into();
     compile(&options, |_| {}).expect("first");
@@ -128,7 +124,6 @@ fn a14_the_announced_duration_includes_publication_and_purge() {
         wall >= floor,
         "announced duration {wall} ms under the observed floor {floor} ms"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Finding V03: durations are wall time, never CPU time. Test demonstrates:
@@ -137,7 +132,7 @@ fn a14_the_announced_duration_includes_publication_and_purge() {
 // `cpuMs` remains `null` until actually measured.
 #[test]
 fn v03_a_wait_in_a_callback_counts_in_the_phase_elapsed_time() {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     let wait_time = Duration::from_millis(250);
     let result = compile(&options, |event| {
         if event["phase"] == "coplanar" && event["step"] == "done" {
@@ -154,5 +149,4 @@ fn v03_a_wait_in_a_callback_counts_in_the_phase_elapsed_time() {
         result["metrics"]["cpuMs"].is_null(),
         "CPU time is not measured, it stays null"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

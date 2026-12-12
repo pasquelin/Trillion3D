@@ -10,7 +10,6 @@ use crate::tests::thin_shapes::ThinShapes;
 /// the scene's folder.
 fn colliders_over(scene: CookedScene, name: &str) -> (usize, Vec<String>) {
     let physics = scene.physics();
-    let _ = fs::remove_dir_all(&scene.root);
     let (mut checked, mut over) = (0, Vec::new());
     for c in physics["colliders"].as_array().expect("colliders") {
         let (t, h) = (

@@ -108,7 +108,6 @@ fn cook_and_check(simplification: &str) -> CookedScene {
                 "{folder}, {simplification}: {defects:#?}"
             );
         }
-        let _ = fs::remove_dir_all(&fixture.root);
     }
     scene
 }
@@ -118,13 +117,11 @@ fn cook_and_check(simplification: &str) -> CookedScene {
 fn every_page_of_a_tiled_terrain_cooked_on_qem_endpoints_decodes_onto_its_source() {
     let scene = cook_and_check("qem-endpoints");
     assert_moved_vertices_are_reported(&scene);
-    let _ = fs::remove_dir_all(&scene.root);
 }
 
 #[test]
 fn every_page_of_a_tiled_terrain_cooked_on_none_decodes_onto_its_source() {
-    let scene = cook_and_check("none");
-    let _ = fs::remove_dir_all(&scene.root);
+    let _scene = cook_and_check("none");
 }
 
 /// The defects the checker finds once the first page at `level` of the first tile is written

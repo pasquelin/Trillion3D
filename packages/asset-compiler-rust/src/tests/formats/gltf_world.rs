@@ -40,7 +40,7 @@ fn committed() -> (Value, Vec<u8>) {
 #[test]
 fn nested_and_instanced_nodes_cook_at_their_world_placement() {
     let (document, bin) = committed();
-    let (root, options) = gltf_fixture("world", &document, &bin);
+    let (_root, options) = gltf_fixture("world", &document, &bin);
     let (_, directory) = compiled_folder(&options);
 
     // Meshes: the node table the runtime reads, composed into world matrices.
@@ -101,16 +101,14 @@ fn nested_and_instanced_nodes_cook_at_their_world_placement() {
         .filter_map(Value::as_f64)
         .collect();
     assert!(close(&position, &LAMP), "lamp at {position:?}");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// The refusal code of the committed document once `edit` changed it.
 fn refused(edit: impl FnOnce(&mut Value)) -> String {
     let (mut document, bin) = committed();
     edit(&mut document);
-    let (root, options) = gltf_fixture("world", &document, &bin);
+    let (_root, options) = gltf_fixture("world", &document, &bin);
     let error = compile(&options, |_| {}).expect_err("refused");
-    fs::remove_dir_all(root).expect("cleanup");
     error.code.to_string()
 }
 

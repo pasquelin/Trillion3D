@@ -54,7 +54,6 @@ fn every_cut_of_a_family_of_thin_closed_shapes_faces_its_normals_and_the_finest_
                 "{case:?}: the {name} must coarsen more than once"
             );
         }
-        let _ = fs::remove_dir_all(&scene.root);
     }
 }
 
@@ -77,7 +76,6 @@ fn coarse_levels_turned_inside_out_are_reported_flipped() {
         }
     }
     let defects = cut_defects(&drawn, wood, &source, &rest);
-    let _ = fs::remove_dir_all(&scene.root);
     assert!(
         defects
             .iter()
@@ -98,6 +96,5 @@ const FIRST_CASE_COOK: &str = "f303469cc7a6be8375de240883a31521874c3fbe238843990
 fn thin_closed_shapes_cook_to_the_same_bytes_on_every_platform() {
     let scene = cook(&ThinShapes::FIRST, "thin-shapes-digest");
     let digest = hash(&serde_json::to_vec(&scene.result["primitives"]).expect("primitives"));
-    let _ = fs::remove_dir_all(&scene.root);
     assert_eq!(digest, FIRST_CASE_COOK);
 }

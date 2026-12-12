@@ -41,7 +41,7 @@ fn floor(body: &mut Humanoid) -> usize {
 
 /// A full-scope compile of `body`: the tables and the `physics.json` it publishes.
 fn compiled_physics(body: &Humanoid) -> (Value, Value) {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     fs::write(options.source.join("mesh.bin"), &body.bin).expect("write bin");
     write_gltf(&options, &body.gltf, Some(&body.bin));
@@ -51,7 +51,6 @@ fn compiled_physics(body: &Humanoid) -> (Value, Value) {
         read("scene-tables.json"),
         read(crate::physics_cook::PHYSICS_FILE),
     );
-    fs::remove_dir_all(root).expect("cleanup");
     published
 }
 

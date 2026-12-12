@@ -99,7 +99,7 @@ fn a_blended_surface_and_its_physical_extensions_are_carried() {
 // material — where it carried the material's name in place of its rank, and no words.
 #[test]
 fn a_material_s_extensions_the_image_does_not_show_are_told_by_rank_and_in_words() {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     let mut gltf = read_gltf(&options);
     with_bounds(&mut gltf);
@@ -137,7 +137,6 @@ fn a_material_s_extensions_the_image_does_not_show_are_told_by_rank_and_in_words
             ),
         ]
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]

@@ -21,7 +21,7 @@ fn beside(lamp_node: Value) -> Value {
 /// A direct glTF source carrying this material, this light and these nodes.
 /// Without a manifest, the document itself says what it contains: the case has
 /// nothing to restamp.
-pub(super) fn scene(material: Value, light: Value, nodes: Value) -> (PathBuf, Options) {
+pub(super) fn scene(material: Value, light: Value, nodes: Value) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     let mut gltf = read_gltf(&options);
     gltf["materials"] = json!([material]);
@@ -60,9 +60,8 @@ fn declaring(mut light: Value, radius: f64) -> Value {
 }
 /// `radius_and_counts` of `light` beside an emissive body.
 fn radius_beside_emissive(light: Value) -> (Option<f64>, Value) {
-    let (root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
+    let (_root, options) = scene(emissive(true), light, beside(lamp_node_beside()));
     let measured = radius_and_counts(&options);
-    fs::remove_dir_all(root).expect("cleanup");
     measured
 }
 
@@ -77,11 +76,10 @@ fn a_light_declaring_no_radius_carries_none() {
         (emissive(true), beside(lamp_node_beside())),
         (emissive(true), nodes),
     ] {
-        let (root, options) = scene(material, point_lamp(3.0), nodes);
+        let (_root, options) = scene(material, point_lamp(3.0), nodes);
         let (radius, counts) = radius_and_counts(&options);
         assert_eq!(radius, None);
         assert_eq!(counts, json!({}));
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }
 
@@ -118,9 +116,8 @@ fn a_lamp_under_a_hidden_node_is_off() {
         let group =
             json!({"children":[3],"extensions":{"KHR_node_visibility":{"visible":visible}}});
         let nodes = json!([{"mesh":0},{"mesh":0}, group, lamp_node_beside()]);
-        let (root, options) = scene(emissive(false), point_lamp(3.0), nodes);
+        let (_root, options) = scene(emissive(false), point_lamp(3.0), nodes);
         let lights = lights_of(&options);
-        fs::remove_dir_all(root).expect("cleanup");
         assert_eq!(lights["count"], json!(count), "visible {visible}");
     }
 }
@@ -135,9 +132,8 @@ fn a_suns_shadow_distance_travels_in_its_light() {
         let mut light = json!({"type":kind,"color":[1.0,1.0,1.0],"intensity":1000.0,"range":3.0});
         light["extras"] = extras;
         let lamp = json!({"name":"lamp","extensions":{"KHR_lights_punctual":{"light":0}}});
-        let (root, options) = scene(emissive(false), light, json!([{"mesh":0}, lamp]));
+        let (_root, options) = scene(emissive(false), light, json!([{"mesh":0}, lamp]));
         let lights = lights_of(&options);
-        fs::remove_dir_all(root).expect("cleanup");
         (
             lights["lights"][0].get("shadowDistance").cloned(),
             lights["counts"].clone(),

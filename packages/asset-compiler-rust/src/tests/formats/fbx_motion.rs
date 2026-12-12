@@ -11,7 +11,7 @@ fn bend() -> String {
 
 /// `bend.fbx`, each `(from, to)` of `edits` replaced in turn, written as `name` in a throwaway
 /// root: that root, and options reading it.
-fn bent(name: &str, edits: &[(&str, &str)]) -> (PathBuf, Options) {
+fn bent(name: &str, edits: &[(&str, &str)]) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     let text = (edits.iter()).fold(bend(), |text, &(from, to)| text.replace(from, to));
     options.source = root.join(name);
@@ -22,11 +22,10 @@ fn bent(name: &str, edits: &[(&str, &str)]) -> (PathBuf, Options) {
 /// The scene tables of `bend.fbx` edited by `edits`, compiled whole as `name`; `why` says what
 /// the compilation must accept.
 fn compiled_tables(name: &str, edits: &[(&str, &str)], why: &str) -> Value {
-    let (root, mut options) = bent(name, edits);
+    let (_root, mut options) = bent(name, edits);
     options.scope = "full".into();
     compile(&options, |_| {}).expect(why);
     let tables = tables_of(&options);
-    fs::remove_dir_all(root).expect("cleanup");
     tables
 }
 
@@ -43,15 +42,14 @@ fn channel<'a>(tables: &'a Value, path: &str) -> &'a Value {
 /// The error text of `bend.fbx` edited by `edits` and compiled as `name`; `why` says why it must
 /// be refused.
 fn refusal(name: &str, edits: &[(&str, &str)], why: &str) -> String {
-    let (root, options) = bent(name, edits);
+    let (_root, options) = bent(name, edits);
     let error = compile(&options, |_| {}).expect_err(why);
-    fs::remove_dir_all(root).expect("cleanup");
     format!("{error:?}")
 }
 
 #[test]
 fn an_fbx_skin_blend_shape_and_stack_reach_the_scene_tables() {
-    let (root, mut options) = bent("bend.fbx", &[]);
+    let (_root, mut options) = bent("bend.fbx", &[]);
     options.scope = "full".into();
     let result = compile(&options, |_| {}).expect("compile fbx");
     let flags = result["primitives"][0]["pages"][0]["geometry"]["flags"].as_u64();
@@ -88,7 +86,6 @@ fn an_fbx_skin_blend_shape_and_stack_reach_the_scene_tables() {
         channel["times"].as_array().expect("times").last(),
         Some(&json!(1.0))
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]
@@ -197,5 +194,4 @@ fn an_fbx_mesh_pays_for_the_coordinate_sets_it_holds_up_to_eight() {
         // A mesh pays for the sets it holds, never for the eight a page can carry.
         assert_eq!(paged_sets(&result), sets);
     }
-    fs::remove_dir_all(root).unwrap();
 }

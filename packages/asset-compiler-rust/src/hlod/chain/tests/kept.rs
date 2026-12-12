@@ -17,14 +17,13 @@ fn worn(classes: &Classes, kept: &Classes) -> BTreeSet<Option<u64>> {
     let chain = tree(1);
     let hlod = kept_chain();
     let cache = crate::tests::directories::scratch("hlod-kept", "classes");
-    let o = crate::tests::fixtures::options(cache.clone(), cache.clone());
+    let o = crate::tests::fixtures::options(cache.to_path_buf(), cache.to_path_buf());
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
     let library = Library::new(source, &materials, (&o, 0)).expect("the library");
     let mut building = builder((&library, classes), (&o, &hlod), None);
     building.kept_classes = kept;
     let (_, actors) = cooked_by(&instances, &chain, &building).expect("the world cooks");
-    fs::remove_dir_all(cache).ok();
     (actors.iter())
         .filter_map(|actor| match actor.wears {
             Wears::Merged(material) => Some(material),

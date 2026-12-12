@@ -10,15 +10,9 @@ pub(in crate::tests) const HEAD: &str = "%YAML 1.1\n%TAG !u! tag:unity3d.com,201
 pub(in crate::tests) const BUILTIN: &str =
     "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}";
 
-/// A throwaway project and its `Assets` folder.
+/// A throwaway project and its `Assets` folder, erased with it.
 pub(in crate::tests) struct UnityProject {
-    root: PathBuf,
-}
-
-impl Drop for UnityProject {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
+    root: Scratch,
 }
 
 impl UnityProject {

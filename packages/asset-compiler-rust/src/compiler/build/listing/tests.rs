@@ -189,5 +189,4 @@ fn the_list_reads_the_jobs_own_settings() {
         (&json!(false), &Value::Null)
     );
     assert_eq!(listed["nodes"][1]["materials"], json!(["Paint"]));
-    fs::remove_dir_all(root).expect("cleanup");
 }

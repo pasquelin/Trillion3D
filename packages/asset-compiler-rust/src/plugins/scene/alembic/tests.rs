@@ -19,7 +19,6 @@ fn refused(tag: &str, bytes: &[u8]) -> &'static str {
         .err()
         .unwrap_or_else(|| panic!("{tag}: these bytes were expected to be refused"))
         .code;
-    fs::remove_dir_all(&dir).expect("cleanup");
     code
 }
 
