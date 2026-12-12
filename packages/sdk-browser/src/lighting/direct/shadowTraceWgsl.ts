@@ -96,18 +96,19 @@ var<private> pagedShadowTraceDepth:f32=0.0;
 fn pagedShadowTraceAt(pixel:vec2f,z:f32){pagedShadowTracePixel=vec2u(pixel);pagedShadowTraceDepth=z;}
 /** Light channel's share at P, of normal N: ${t.front === undefined ? '' : FRONT_SHARE_DOC}the share of its rays that missed, dithered
  *  (pagedShadowFilterShadow), or its filtered read where it takes no ray, as it is. */
-fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{${
-      t.front === undefined
-        ? ''
-        : `
- let front=pagedShadowFrontShare(channel,P,N);
+fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
+ let shifted=(P+pagedShadowView.originShiftHigh)+pagedShadowView.originShiftLow;${
+   t.front === undefined
+     ? ''
+     : `
+ let front=pagedShadowFrontShare(channel,shifted,N);
  if(front>=0.0){return front;}`
-    }
+ }
  var r:PagedShadowPixel;
  r.pos=pagedShadowTracePixel;
  r.inRect=true;
  r.info=PagedShadowSurfaceInfo(true,thinSurface(),false,false,normalize(N),-1.0,false,false,0.0);
- r.shifted=(P+pagedShadowView.originShiftHigh)+pagedShadowView.originShiftLow;
+ r.shifted=shifted;
  r.sceneDepth=(pagedShadowView.shiftedToView*vec4f(r.shifted,1.0)).z;
  r.screenRayWorld=(pagedShadowView.screenRayScale.xy*(pagedShadow.screenRayLength*r.sceneDepth)+pagedShadowView.screenRayScale.zw).y;
  r.noise=blueNoiseScalar(r.pos,pagedShadowView.frameIndex);

@@ -5,13 +5,13 @@
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWord.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../../../materials/surface/physicalLobes.ts'
 import { PIXEL_MODEL } from '../../../../materials/surface/pixelModel.ts'
+import { TOON_PROFILE_ROWS } from '../../../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 
 /** The flags the suns' pass over the nearest translucent layer reads (`PAGED_SHADOW_FLAGS_READ`, `frontSunProjection.ts`): its
  *  surface model and its lobes' mark, no pixel model, no thin transmission, no first-person mark. A fragment of the layer is shaded as
  *  its own trace shades it (`pagedShadowTraceFactor`: no toon, hair or subsurface receiver), and the layer carries no thin
  *  transmission's target to read: its face is a plain receiver; the back of a thin one, lit from behind, traces its own. */
 export const PAGED_SHADOW_FRONT_FLAGS = SURFACE_MODEL_MASK | PHYSICAL_SURFACE_FLAG
-import { TOON_PROFILE_ROWS } from '../../../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 
 /** Pixel reconstruction from the depth. */
 export const PAGED_SHADOW_PROJECTION_PIXEL_WGSL = /* wgsl */ `

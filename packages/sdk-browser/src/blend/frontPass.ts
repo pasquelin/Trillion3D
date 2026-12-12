@@ -48,8 +48,7 @@ const frontRead = {
   traced: false,
   normalsOnly: false,
   shaded: false,
-  /** The outputs a pass would write once a sun's shadow is projected onto the layer, where the translucent surfaces' shadow is
-   *  traced (`tracesTranslucent`); −1 where none would: what is compiled ahead of a sun lit later (`shadedAhead`). */
+  /** The outputs of the shaded stage set compiled ahead (`shadedAhead`); −1 where none is. */
   shadedOutputs: -1,
 }
 
@@ -90,26 +89,26 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   frontRead.traced = frontLayer
   // The suns' shadow projected onto the layer (`projectsFrontSuns`): its band of the traced radiance, and its normals.
   frontRead.shaded = projectsFrontSuns(rt)
-  const own =
-    lit && sampledFront ? 3 : frontLayer || tracedTranslucencyTraced(rt) ? Math.max(stage, 1) : -1
-  // The translucent layer's sun shadow alone reads its surface: its normals — its lobes where one carries them, a clear coat's back
-  // spared by the cull as an opaque one is —, the receiver's and the denoise's, none of the reflecting surface's other targets.
-  const shadedOutputs = own < 0 ? Math.max(stage, 1) : own
-  frontRead.normalsOnly = own < 0 && frontRead.shaded
-  frontRead.outputs = (own >= 0 ? own : frontRead.shaded ? shadedOutputs : 0) as FrontOutputs
-  frontRead.shadedOutputs = tracesTranslucent(rt) ? shadedOutputs : -1
+  const outputs = lit && sampledFront ? 3 : (Math.max(stage, 1) as FrontOutputs)
+  const own = (lit && sampledFront) || frontLayer || tracedTranslucencyTraced(rt)
+  // The translucent layer's sun shadow alone reads its surface: its normals and its lobes where one carries them (a clear coat's
+  // back spared by the cull as an opaque one is), the receiver's and the denoise's, none of the reflecting surface's other targets.
+  frontRead.normalsOnly = !own && frontRead.shaded
+  frontRead.outputs = own || frontRead.shaded ? outputs : 0
+  frontRead.shadedOutputs = tracesTranslucent(rt) && !frontRead.shaded ? outputs : -1
   return frontRead
 }
 
-/** The shaded stage set a pass writing `read` would draw with once a sun's shadow is projected onto the layer, where `read` draws
- *  another now (`frontRead.shadedOutputs`): compiled ahead, so that a sun lit later, shadows turned on again or a shadow set made
- *  later find it made — no image drawn without its front pass while it compiles. None where `read` draws it already. */
+/** The shaded stage set a pass writing `read` would draw with once a sun's shadow is projected onto the layer, where the
+ *  translucent surfaces' shadow is traced and `read` draws another now (`frontRead.shadedOutputs`): compiled ahead, so that a sun
+ *  lit later, shadows turned on again or a shadow set made later find it made — no image drawn without its front pass while it
+ *  compiles. */
 const shadedAhead = (
   pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
   read: typeof frontRead,
   cut = false,
 ) =>
-  read.shaded || read.shadedOutputs < 0
+  read.shadedOutputs < 0
     ? undefined
     : pipelines.front(read.shadedOutputs as FrontOutputs, cut, true)
 
@@ -178,12 +177,10 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     water = drawn.some((layer) => layer.surface.water === true)
   const read = frontOutputsFor(rt, lit, stage, water),
     front = read && frontStageSet(pipelines, read)
-  const cut = !!pipelines.water?.exclusion
+  // The shaded set compiled ahead of a sun lit later (`shadedAhead`) is no join's to wait for: `startFrontStages` starts it.
   return Promise.all([
     front?.prepare(),
-    read && cut && frontStageSet(pipelines, read, true).prepare(),
-    read && shadedAhead(pipelines, read)?.prepare(),
-    read && cut && shadedAhead(pipelines, read, true)?.prepare(),
+    read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareLayerStages(rt, layers),
   ])

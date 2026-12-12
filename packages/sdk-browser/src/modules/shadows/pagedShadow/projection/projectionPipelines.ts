@@ -275,22 +275,27 @@ function sunsModuleOf(p: Pipelines, input: PagedShadowInputType) {
   }))
 }
 
+/** The constants of the suns' pipeline over the nearest translucent layer. */
+const FRONT_CONSTANTS = { PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS }
+
+/** A suns' pipeline of `p` over the pixels of `input`, of `constants`. */
+const sunsStage = (p: Pipelines, input: PagedShadowInputType, constants?: Record<string, number>) =>
+  preparedComputeStage(
+    p.device,
+    passesOf(p, input).sunsPipelineLayout,
+    sunsModuleOf(p, input),
+    'pagedShadowProjectSuns',
+    constants,
+    PAGED_SHADOW_PROJECTION_PASS,
+  )
+
 /** The suns' pipeline of `p` over the pixels of `input`, made at its first ask; with `front`, over the nearest translucent layer
  *  (`frontSunProjection.ts`): the surfaces' module, its flags read as `PAGED_SHADOW_FRONT_FLAGS` says. */
 export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer', front = false) {
   const passes = passesOf(p, input)
-  const stage = (constants?: Record<string, number>) =>
-    preparedComputeStage(
-      p.device,
-      passes.sunsPipelineLayout,
-      sunsModuleOf(p, input),
-      'pagedShadowProjectSuns',
-      constants,
-      PAGED_SHADOW_PROJECTION_PASS,
-    )
   return front
-    ? (passes.sunsFront ??= stage({ PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS }))
-    : (passes.suns ??= stage())
+    ? (passes.sunsFront ??= sunsStage(p, input, FRONT_CONSTANTS))
+    : (passes.suns ??= sunsStage(p, input))
 }
 
 /** The local lights' pipeline of `p` over the pixels of `input` writing a mask of `format`, made at its

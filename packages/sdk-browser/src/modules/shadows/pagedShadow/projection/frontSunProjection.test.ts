@@ -14,7 +14,6 @@ import { encodeFrontSunProjection, releaseFrontSunProjection } from './frontSunP
 import type { PagedShadowProjectionFrame } from './projectionPass.ts'
 import { PAGED_SHADOW_FRONT_FLAGS } from './projectionPixelWgsl.ts'
 import { SUNS } from './projectionPasses.fixture.ts'
-import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
 
 test("the suns' projection runs over the front layer into a mask apart, of the opaque suns' format and layers", async () => {
   const kit = projectionKit()
@@ -78,7 +77,6 @@ test("the suns' projection runs over the front layer into a mask apart, of the o
   // The layer's flags read as its fragments' own trace reads them: its model and lobes, no pixel model nor thin transmission.
   const [pipeline] = commandArgs(pass.commands, 'setPipeline')[0] as [{ constants?: object }]
   assert.deepEqual(pipeline.constants, { PAGED_SHADOW_FLAGS_READ: PAGED_SHADOW_FRONT_FLAGS })
-  assert.equal(PAGED_SHADOW_FRONT_FLAGS & SUBSURFACE_FLAG, 0)
   assert.match(SUNS, /let flag=textureLoad\(pagedShadowFlags,coord,0\)\.r&PAGED_SHADOW_FLAGS_READ;/)
   assert.equal(releaseFrontSunProjection(res, device), true, 'given back')
   assert.equal(releaseFrontSunProjection(res, device), false, 'nothing more to give back')

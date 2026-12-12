@@ -413,7 +413,7 @@ export const projectsLocals = (
 
 /** The suns' projection of `frame` over `source` into `mask` on `pass`, through the group `held` keeps over `groupLayout`, once
  *  its pipeline `stage` is compiled: the opaque surfaces' (`target.suns`, the strands' shadow `hairShadow` where its cut binds it)
- *  and the nearest translucent layer's (`frontSunProjection.ts`). Whether it was dispatched. */
+ *  and the nearest translucent layer's (`frontSunProjection.ts`). */
 export function encodeSunsProjection(
   pass: GPUComputePassEncoder,
   stage: ReturnType<typeof sunsPipeline>,
@@ -427,7 +427,7 @@ export function encodeSunsProjection(
   hairShadow?: GPUTextureView,
 ) {
   const compiled = stage.get()
-  if (!compiled) return false
+  if (!compiled) return
   pass.setPipeline(compiled)
   pass.setBindGroup(
     1,
@@ -447,7 +447,6 @@ export function encodeSunsProjection(
     pagedShadowProjectionGroups(frame.height),
     1,
   )
-  return true
 }
 
 /** The extras of the suns' group: the prefiltered distant shadow and the strands' shadow. */

@@ -27,7 +27,7 @@ test("a blended fragment reads its sun's share in the front layer's band before 
   const factor = functionBody(code, 'pagedShadowTraceFactor')
   assert.match(
     factor,
-    /^\s*let front=pagedShadowFrontShare\(channel,P,N\);\n if\(front>=0\.0\)\{return front;\}/,
+    /^\s*let shifted=[^\n]*;\n let front=pagedShadowFrontShare\(channel,shifted,N\);\n if\(front>=0\.0\)\{return front;\}/,
   )
   const share = functionBody(code, 'pagedShadowFrontShare')
   // Only where this image packed the band, for its suns, at the front pass's depth: the reflections' one test.
