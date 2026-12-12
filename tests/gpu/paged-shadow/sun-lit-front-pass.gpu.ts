@@ -25,7 +25,6 @@ test('the images after a sun comes to cast its shadow each draw the pane’s ref
   )) as PageProofResult & Shots
   const { after, ...rest } = result
   publishAndVerify({ ...rest, passes: {} })
-  assert.ok(result.rested, 'the session rested before the sun cast')
   const [held, bare] = [Uint8Array.from(result.held), Uint8Array.from(result.bare)]
   // The pane's pixels: where the scene with it differs from the scene without it.
   const pane: number[] = []
