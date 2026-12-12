@@ -696,8 +696,8 @@ function createFrontLight(device: GPUDevice, stage: StageMaker) {
   return {
     layout,
     /**
-     * Copies the light the sampled lighting left for the nearest translucent layer (`composite`, the image's) into the second half of the front's traced radiance `traced` (twice
-     * the view tall), the layer's `words` marking where it holds a surface (`frontLightWgsl.ts`). False while the kernel compiles: swapped in meanwhile (`programSwapped`), asked
+     * Copies the light the sampled lighting left for the nearest translucent layer (`composite`, the image's) into its band of the front's traced radiance `traced`, the second, a view
+     * tall (`growFrontBands`), the layer's `words` marking where it holds a surface (`frontLightWgsl.ts`). False while the kernel compiles: swapped in meanwhile (`programSwapped`), asked
      * for the session's first image, which waits for it, started after it, no frame held — the blend's fragments walking the layer's lights, as the image's view says no light was
      * packed (`BlendView.frontLit`) —, a page's read waiting for it and its landing telling `gate`.
      */
