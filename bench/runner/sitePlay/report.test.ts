@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { benchEnvironment } from './quality.ts'
+import { loadingOf } from './loading.ts'
 import { drawn, LEVELS } from './quality.fixture.ts'
 import { inPlayFolder, writeReport } from './report.ts'
 
@@ -26,6 +27,7 @@ const numbers = (p50: number) => ({
   refreshes: 3,
   waitMs: 5,
   kinds: { drawn: 100 },
+  loading: loadingOf([], { fromAtMs: 0, toAtMs: 1 }), // no why window read
   beyond: { images: { numbers: {}, words: {} }, windows: { numbers: {}, words: {} } },
 })
 
@@ -86,6 +88,31 @@ function reportOf(t: TestContext, reads: ReturnType<typeof read>[], setup = SETU
   const text = writeReport(join(dir, 'play'), setup, result as unknown as Result)
   return { text, json: JSON.parse(readFileSync(join(dir, 'play.json'), 'utf8')) }
 }
+
+// Each pass says in one line whether it still played the world's load, read from the panel's why
+// windows (`loading.ts`), so a cadence measured while fields build is not read as a steady one
+// (#1606). Mutant, red: the lines left out of the report.
+test('each pass says whether the world still loaded and how many fields it built', (t) => {
+  const same = drawn(LEVELS)
+  const loading = (fieldsBuilt: number) => ({
+    windows: 1,
+    images: 30,
+    reasons: { fieldsBuilding: fieldsBuilt ? 30 : 0, cutPending: 0, residencyBusy: 0 },
+    fieldsBuilt,
+    loading: fieldsBuilt > 0,
+    partial: null,
+  })
+  const [first, last] = [read(1, 25, same), read(2, 25, same)]
+  Object.assign(first.numbers, { loading: loading(4) })
+  Object.assign(last.numbers, { loading: loading(0) })
+  const { text } = reportOf(t, [first, last])
+  assert.ok(
+    text.includes('\n- pass 1: still loading: yes, fields built: 4 (images naming one, of 30;'),
+  )
+  assert.ok(
+    text.includes('\n- pass 2: still loading: no, fields built: 0 (images naming one, of 30;'),
+  )
+})
 
 test("passes at one level are compared under their rows, the Node bench's line given", (t) => {
   const same = drawn(LEVELS)
@@ -186,3 +213,9 @@ function outsideParentheses(text: string, separator: string) {
   }
   return count
 }
+
+// Mutant, red: the load's header written for a path of no pass.
+test('a path of no pass reads no load: its header is left out', (t) => {
+  const { text } = reportOf(t, [])
+  assert.ok(!text.includes('The load each pass still played'))
+})
