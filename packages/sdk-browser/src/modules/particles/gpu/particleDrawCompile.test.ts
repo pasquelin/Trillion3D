@@ -1,6 +1,7 @@
 // The CPU half of the WebGPU particle draw (#755), the compile side: a routed draw compiling after
 // the first image, the project switch's text, a draw that cannot compile, and the step at the
 // frame's entry.
+import { planeClippingFor } from '../../../gpu/core/clipDistances.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -162,11 +163,13 @@ test("WebGPU: the step is made at the frame's entry on the particles' code the f
 })
 
 test('without the switch the pools’ draw cuts at a view’s plane all the same, the device’s way: a planar mirror’s view writes its plane', async () => {
+  const kit = fakeDevice()
+  // The session's way for a mirror's programs, the device's (`planeClippingFor`), decided when the world opens.
   const [smoke] = scene(),
     main = {},
     gpu: { particles?: object } = {},
-    rt = { context: { particles: [smoke] }, gpu, run: {}, views: { main }, setup: {} }
-  const kit = fakeDevice()
+    setup = { planeClipping: planeClippingFor({ gpuDevice: kit.device }) },
+    rt = { context: { particles: [smoke] }, gpu, run: {}, views: { main }, setup }
   Object.assign(rt.views, { active: main })
   await families.particles.load()
   askParticles(rt as never, kit.device)

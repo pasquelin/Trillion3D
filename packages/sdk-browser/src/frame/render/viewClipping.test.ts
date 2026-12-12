@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { planeCullOn, viewClipFlags, viewClipping, writeViewClipPlaneAtEye } from './viewClip.ts'
 import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING } from '../../geometry/dag/shader/viewsWgsl.ts'
-import { clippingOf, planeClippingFor } from '../../gpu/core/clipDistances.ts'
+import { planeClippingFor } from '../../gpu/core/clipDistances.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -25,7 +25,7 @@ function drawing(
     device = fakeDevice({ features }).device
   return {
     context,
-    setup: { clipping, planeClipping: clippingOf(device) },
+    setup: { clipping, planeClipping: planeClippingFor({ gpuDevice: device }) },
     views: { main: { role: VIEW_ROLE.main }, active: view },
     gpu: { device },
   } as unknown as WebgpuPagesRuntime

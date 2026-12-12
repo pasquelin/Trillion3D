@@ -17,7 +17,6 @@ import {
 import { preparedOnArrival, wantedLater } from '../../frame/slots/slotArrival.fixture.ts'
 import { FLOOR_MIRROR, planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
-import { clippingOf } from '../../gpu/core/clipDistances.ts'
 
 /** The round of its code on the compile ledger (`askPassSlots`). */
 const CODE = 'planarReflections code'
@@ -44,7 +43,7 @@ test('a mirror draws and lays nothing while its raster cut at its plane has not 
     await preparedOnArrival(session, served, CODE)
     const { rt } = session
     // A cut set asked over the outputs in place that does not land.
-    rt.vis.clipped = { clipping: clippingOf(rt.gpu.device!), rasters: rt.vis.rasters }
+    rt.vis.clipped = { clipping: rt.setup.planeClipping!, rasters: rt.vis.rasters }
     await draw(session.backend, 6)
     assert.equal(session.prefiltered(), 0, 'no mirror drawn while it has not landed')
     assert.equal(session.passes('planar reflection composite'), 0, 'none laid')
