@@ -1,5 +1,5 @@
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { tileQuadDepthPipeline, tileWalkEntries } from './gbufferPass.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -47,17 +47,16 @@ const depthLayout = oncePerDevice((device) =>
 
 const DEPTH_LABEL = `${LABEL} depth`
 
-const depthPipeline = oncePerDevice((device) => {
-  const module = device.createShaderModule({ label: DEPTH_LABEL, code: HAIR_DEPTH_OVERRIDE_WGSL })
-  return preparedPipeline(device, {
-    label: DEPTH_LABEL,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [depthLayout(device)] }),
-    vertex: { module, entryPoint: 'hairTileQuadVs' },
-    fragment: { module, entryPoint: 'hairDepthOverrideFs', targets: [] },
-    primitive: UNCULLED_TRIANGLES,
-    depthStencil: DEPTH_WRITTEN_WHOLE,
-  })
-})
+const depthPipeline = oncePerDevice((device) =>
+  tileQuadDepthPipeline(
+    device,
+    DEPTH_LABEL,
+    device.createShaderModule({ label: DEPTH_LABEL, code: HAIR_DEPTH_OVERRIDE_WGSL }),
+    device.createPipelineLayout({ bindGroupLayouts: [depthLayout(device)] }),
+    'hairDepthOverrideFs',
+    DEPTH_WRITTEN_WHOLE,
+  ),
+)
 
 /** What the override keeps for a view while its resources stay: the groups, made again when one moved. */
 interface OverrideGroups {
@@ -100,12 +99,7 @@ function groupsOf(
   const made: OverrideGroups = {
     held,
     compute: pipelineGroup(device, pipeline, [
-      image,
-      { buffer: tiles.counts },
-      { buffer: tiles.data },
-      targets.nodeIndexView,
-      { buffer: nodes.nodeData },
-      targets.hairOnlyDepthView,
+      ...tileWalkEntries(view.imageBlock.buffer, tiles, nodes, targets),
       inputs.surfaces![0],
       inputs.surfaces![1],
     ]),

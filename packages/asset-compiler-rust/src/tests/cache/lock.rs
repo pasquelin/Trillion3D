@@ -26,8 +26,8 @@ fn assert_cache_coherent(o: &Options) {
 #[test]
 fn a02_two_threads_on_one_cache_leave_a_readable_pointer() {
     for _ in 0..4 {
-        let (first_root, first) = fixture();
-        let (second_root, second) = cube_fixture();
+        let (_first_root, first) = fixture();
+        let (_second_root, second) = cube_fixture();
         let first = Options {
             scope: "full".into(),
             triangle_budget: 150000,
@@ -53,7 +53,5 @@ fn a02_two_threads_on_one_cache_leave_a_readable_pointer() {
             "at least one compilation succeeds"
         );
         assert_cache_coherent(&first);
-        fs::remove_dir_all(first_root).expect("cleanup");
-        fs::remove_dir_all(second_root).expect("cleanup");
     }
 }

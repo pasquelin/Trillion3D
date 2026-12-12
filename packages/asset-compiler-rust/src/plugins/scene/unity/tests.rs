@@ -33,5 +33,4 @@ fn a_project_asset_is_named_by_an_escaped_uri() {
         crate::support::uri::decode(&uri).as_deref(),
         Some(format!("Textures/{AWKWARD}").as_str())
     );
-    fs::remove_dir_all(&root).expect("cleanup");
 }

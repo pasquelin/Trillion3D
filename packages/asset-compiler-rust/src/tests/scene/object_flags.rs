@@ -6,10 +6,10 @@
 use super::scene_tables::with_bounds;
 use super::*;
 
-/// The options of a compile of a root with three nodes drawing the mesh — "left", "right" and
-/// "plain" —, the job's `objectSettings.objects` being `rules`.
-fn three_objects(rules: Value) -> Options {
-    let (_root, mut options) = fixture();
+/// The scratch root and the options of a compile of a root with three nodes drawing the mesh —
+/// "left", "right" and "plain" —, the job's `objectSettings.objects` being `rules`.
+fn three_objects(rules: Value) -> (Scratch, Options) {
+    let (root, mut options) = fixture();
     let mut gltf = read_gltf(&options);
     with_bounds(&mut gltf);
     gltf["scenes"] = json!([{"nodes": [0]}]);
@@ -21,14 +21,14 @@ fn three_objects(rules: Value) -> Options {
     ]);
     write_gltf(&options, &gltf, None);
     options.object_settings = crate::ObjectSettings::read(Some(&json!({ "objects": rules })));
-    options
+    (root, options)
 }
 
 #[test]
 fn an_object_naming_far_field_carries_it_in_its_core_node_or_its_cell_row() {
     // Provenance: the job's `objectSettings.farField`, read like every object setting. "left"
     // streams in a cell row; "right" is always loaded, so the core keeps it; "plain" names none.
-    let options = three_objects(json!([
+    let (_root, options) = three_objects(json!([
         {"match": "left", "farField": true},
         {"match": "right", "spatiallyLoaded": false, "farField": true},
     ]));

@@ -71,7 +71,6 @@ fn a_graph_edit_rebuilds_the_cell_wearing_it_alone() {
         );
         held = made;
     }
-    clean([dir, cache]);
 }
 
 // Behaviour: the graph's actor in a layer keeping its materials, the other in one baking them: the

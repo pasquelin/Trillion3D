@@ -1,5 +1,5 @@
 use super::*;
-use crate::tests::directories::scratch;
+use crate::tests::directories::{scratch, Scratch};
 use crate::tests::fixtures::options_in as options;
 
 mod admission;

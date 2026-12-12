@@ -109,6 +109,5 @@ mod tests {
             let why = command_line(words.clone()).expect_err("refused");
             assert!(why.contains(ARGUMENTS_FILE_OPTION), "{words:?}: {why}");
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

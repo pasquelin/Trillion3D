@@ -50,7 +50,6 @@ fn one_shared_mesh_becomes_one_gltf_mesh_instanced_three_times() {
         );
         assert!(primitive["material"].is_u64(), "{primitive}");
     }
-    fs::remove_dir_all(cache).expect("cleanup");
 }
 
 // Behaviour 30: the envelope changes nothing. The same file repacked as gzip
@@ -79,8 +78,6 @@ fn a_gzipped_file_gives_exactly_the_same_scene_as_the_zstandard_one() {
         "gzip and Zstandard yield the same scene"
     );
     assert_eq!(from_raw, from_zstd, "a bare file yields the same scene");
-    fs::remove_dir_all(dir).expect("cleanup");
-    fs::remove_dir_all(cache).expect("cleanup");
 }
 
 // Behaviour 31: an image packed in the file comes out in the scene binary byte
@@ -106,7 +103,6 @@ fn a_packed_image_is_carried_through_byte_for_byte() {
     let start = find(&plain, b"\x89PNG\r\n\x1a\n").expect("the packed PNG");
     let end = find(&plain[start..], b"IEND").expect("PNG end") + start + 8;
     assert_eq!(carried, &plain[start..end], "the PNG bytes are kept");
-    fs::remove_dir_all(cache).expect("cleanup");
 }
 
 /// Bytes of the fixture file once unpacked: Blender writes its Zstandard in several frames,
