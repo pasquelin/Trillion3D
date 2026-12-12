@@ -6,7 +6,8 @@
 // own set; a displaced class of the scene a row streams in after the first image finds its pipeline
 // made — the first image waited for every one —, the set that landed drawing on, and the velocity
 // stage's displaced program waited for by none of it. Its swap after the first image is
-// `../../modules/displacement/displacementSwap.test.ts`'s.
+// `../../modules/displacement/displacementSwap.test.ts`'s. A planar mirror's raster cut at its plane binds the kernels cut
+// so: while it holds that raster, they are of the set, the image tessellating once they too landed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -26,7 +27,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
 import { velocityProgram } from '../../post/taa/velocity.ts'
 import { velocityWpo } from '../../post/taa/velocityWpo.ts'
-import { followTessellationReady } from './ready.ts'
+import { followTessellationReady, mirrorKernels } from './ready.ts'
+import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { tessellationWanted } from './wanted.ts'
 
 installGpuGlobals()
@@ -210,4 +212,22 @@ test('a displaced class of the scene a row streams in after the first image find
   assert.equal(tessellationWanted(rt), true)
   assert.equal(reads.classes, looked, 'no class pipeline looked up again')
   assert.equal(reads.ready, read, 'no program read again')
+})
+
+test('while a planar mirror holds its raster cut at its plane, the kernels cut so are of the set, waited for with the rest', () => {
+  const { device } = fakeDevice()
+  const rt = displacedRuntime({})
+  assert.equal(mirrorKernels(rt, device, NO_RASTERS), undefined, 'no mirror: none')
+  ;(rt.vis as { clipped?: object }).clipped = { clipping: 'pixel', rasters: NO_RASTERS }
+  const cut = mirrorKernels(rt, device, NO_RASTERS)
+  assert.ok(cut?.length, 'the mirror’s')
+  assert.deepEqual(cut, tessellationPrograms(device, true, NO_RASTERS), 'cut at the plane')
+  followTessellationReady(rt, device)
+  assert.equal(
+    pipelinesCompiling(device),
+    true,
+    'asked with the rest: the first image waits for them too',
+  )
+  ;(rt as { setup: object }).setup = { clipping: 'pixel' }
+  assert.equal(mirrorKernels(rt, device, NO_RASTERS), undefined, 'the session’s cut so already')
 })
