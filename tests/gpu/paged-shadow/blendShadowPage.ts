@@ -44,6 +44,13 @@ async function shot(
     // blended one, its volume off, takes none. One exposure for the three images: an automatic
     // one brightens the shaded image (`SHADOW_PAGES_LIGHT`).
     translucentBounce: false,
+    // Every image on one phase of the noise, and no history but the shadow's own path: two opens of one scene draw the same image,
+    // whatever number of images each drew before it rested (wall-clock readbacks decide it). The temporal antialiasing, the
+    // occlusion and the reflections integrate over those images: off, nothing of the image depends on how many there were.
+    freezeTemporalSequences: true,
+    temporalAntialiasing: false,
+    ambientOcclusionIntensity: 0,
+    reflectionQuality: 'off',
     ...SHADOW_PAGES_LIGHT,
     ...more,
   })
