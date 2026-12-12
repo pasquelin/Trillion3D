@@ -4,6 +4,7 @@ import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { releaseClipped } from './clippedRelease.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { RetryRow, refusedFinal } from '../../lighting/deferred/fullscreen.ts'
 import { visRasterOver } from '../prepare/lateGraphs.ts'
 import { viewClipping } from './viewClip.ts'
 
@@ -17,7 +18,9 @@ import { viewClipping } from './viewClip.ts'
  * landing draws the views again (`CAUSE.reflectionPrograms`). A scene with no mirror never asks one: its programs are
  * the session's alone.
  */
-export function drawnRaster(rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu' | 'vis'>): VisRasterSet {
+export function drawnRaster(
+  rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu' | 'vis'>,
+): VisRasterSet {
   return viewClipping(rt) === rt.setup.clipping ? rt.vis : (rt.vis.clipped?.made ?? rt.vis)
 }
 
@@ -37,8 +40,13 @@ export function clippedRasterReady(
   return !!rt.vis.clipped?.made
 }
 
+/** The refusals in a row of each session's set made apart (`askClipped`), its waits growing (`RetryRow`). */
+const rows = new WeakMap<object, RetryRow>()
+
 /** The set made apart for `clipping` over the session's graph outputs, asked of `build`: the one it replaces let go,
- *  a set that lands once another was asked let go too, a refusal said once as the mirror's. */
+ *  a set that lands once another was asked let go too, a refusal said once in a row as the mirror's — one that may
+ *  pass asked again once its wait is over (`RetryRow`, its landing drawing the views again), one for good held as it
+ *  is, asked again only over other graph outputs. */
 function askClipped(
   rt: Pick<WebgpuPagesRuntime, 'gpu' | 'vis' | 'run' | 'diag'>,
   clipping: Clipping,
@@ -52,11 +60,32 @@ function askClipped(
   build(rt as WebgpuPagesRuntime, device, held.rasters, clipping).then(
     (made) => {
       if (rt.vis.clipped !== held) return releasePipelines(made.raster)
+      rows.get(rt.vis)?.landed()
       held.made = made
       rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms)
     },
     (error: unknown) => {
-      if (rt.vis.clipped === held) rt.diag.diagnosticFailure('planar-reflection-failed', error)
+      if (rt.vis.clipped !== held) return
+      const row = rowOf(rt.vis)
+      if (refusedFinal(error, device)) {
+        held.refused = { final: true }
+        return rt.diag.diagnosticFailure('planar-reflection-failed', error)
+      }
+      // Let go, the next draw asks it again; the wait over, the views are drawn again to ask it.
+      const retry = () => {
+        if (rt.vis.clipped !== held) return
+        rt.vis.clipped = undefined
+        rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms)
+      }
+      held.refused = { final: false, retry }
+      if (row.refused(retry, () => {})) rt.diag.diagnosticFailure('planar-reflection-failed', error)
     },
   )
+}
+
+/** The row of refusals of `vis`'s sets made apart, made with its first. */
+function rowOf(vis: object) {
+  let row = rows.get(vis)
+  if (!row) rows.set(vis, (row = new RetryRow()))
+  return row
 }
