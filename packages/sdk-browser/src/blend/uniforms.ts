@@ -78,7 +78,8 @@ export function writeBlendView(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Whether the layers' fragments read the light the sampled lighting packed for the nearest translucent layer (`frontLitHere`): only
   // where this image packed it (encoded at the lit pass, before the layers), the lights walked otherwise.
   const front = rt.gpu.reflection?.front
-  blendState.viewInts[VIEW.frontLit] = front && frontLightPacked(rt) ? front.litRow : 0
+  blendState.viewInts[VIEW.frontLit] =
+    front && front.litRow > 0 && frontLightPacked(rt) ? front.litRow : 0
   // The band of the layer's suns' shadow, where this image packed it (`frontShadowPack.ts`): its first row past one.
   blendState.viewInts[VIEW.frontShadow] =
     front && front.shaded === frontStamp(rt.run.frame) && front.shadowRow >= 0
