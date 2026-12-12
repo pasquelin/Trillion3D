@@ -47,7 +47,15 @@ const walking = frameRecord({
 const recordSlots: RecordBundle = (encoder): SlotWalk => {
   const group = walking.rt!.vis.gpuRaster!.hardwareGroup
   if (group) encoder.setBindGroup(1, group)
-  return walkSlots(walking.rt!, walking.device!, encoder, walking.rest, drawnWith, false, walking.raster)
+  return walkSlots(
+    walking.rt!,
+    walking.device!,
+    encoder,
+    walking.rest,
+    drawnWith,
+    false,
+    walking.raster,
+  )
 }
 
 /**

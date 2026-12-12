@@ -17,9 +17,7 @@ import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 export function viewClipping(
   rt: Pick<WebgpuPagesRuntime, 'setup' | 'views' | 'gpu'>,
 ): Clipping | undefined {
-  return inMirrorView(rt)
-    ? rt.setup.planeClipping
-    : rt.setup.clipping
+  return inMirrorView(rt) ? rt.setup.planeClipping : rt.setup.clipping
 }
 
 /** Whether the drawn view is a planar mirror's. */
@@ -57,8 +55,7 @@ export const viewClipRoutes = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
  *  (`CLIP_PLANE_RESTING`) — the slab whose top is its plane —, any other view what lies wholly behind it alone: a
  *  section's face lying on its plane is drawn. */
 export const viewClipFlags = (rt: WebgpuPagesRuntime, cam: EngineCamera) =>
-  (viewClipRoutes(rt, cam) ? CLIP_PLANE_RASTER : 0) |
-  (inMirrorView(rt) ? CLIP_PLANE_RESTING : 0)
+  (viewClipRoutes(rt, cam) ? CLIP_PLANE_RASTER : 0) | (inMirrorView(rt) ? CLIP_PLANE_RESTING : 0)
 
 /**
  * The view's plane written as four words at `at` of `out`, in the world, for a shader that keeps
