@@ -114,6 +114,8 @@ test('a sample of the mirrored view’s sky counts the layers over it, and the c
   assert.match(prefilter, /if\(z<=0\.0\)\{let layers=planarLayers\(uv\)/, 'the unblurred one too')
   const composite = PLANAR_COMPOSITE_CODE
   assert.match(composite, /if\(result\.a<=0\.0&&all\(result\.rgb<=vec3f\(0\.0\)\)\)\{discard;\}/)
+  // Premultiplied: the fades weigh the light as the coverage, never the coverage alone.
+  assert.match(composite, /return vec4f\(seen\.rgb\*k,k\*seen\.a\);/, 'the fades weigh both')
 })
 
 test('an image is laid only for the mirrored camera it was drawn from: one of another camera lays nothing', () => {
