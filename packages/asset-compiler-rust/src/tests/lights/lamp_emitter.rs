@@ -19,20 +19,14 @@ fn beside(lamp_node: Value) -> Value {
     json!([{"mesh":0},{"mesh":0}, lamp_node])
 }
 /// A direct glTF source carrying this material, this light and these nodes.
-/// Without a manifest, the document itself says what it contains: the case has
-/// nothing to restamp.
 pub(super) fn scene(material: Value, light: Value, nodes: Value) -> (Scratch, Options) {
-    let (root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["materials"] = json!([material]);
-    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
-    gltf["nodes"] = nodes;
-    gltf["extensions"] = json!({"KHR_lights_punctual":{"lights":[light]}});
-    gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
-    write_gltf(&options, &gltf, None);
-    fs::remove_file(options.source.join("manifest.json")).expect("direct source");
-    options.scope = "full".into();
-    (root, options)
+    direct_source(|gltf| {
+        gltf["materials"] = json!([material]);
+        gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+        gltf["nodes"] = nodes;
+        gltf["extensions"] = json!({"KHR_lights_punctual":{"lights":[light]}});
+        gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
+    })
 }
 /// The `lights.json` product of a compilation, as a host will read it.
 pub(super) fn lights_of(options: &Options) -> Value {

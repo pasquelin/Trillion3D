@@ -3,10 +3,9 @@ use crate::compiler::cache::format::SOURCE_FORMAT_VERSION;
 
 #[test]
 fn compile_omits_images_when_the_gltf_has_none() {
-    let (_root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf.as_object_mut().expect("object").remove("images");
-    write_gltf(&options, &gltf, None);
+    let (_root, options) = edited_fixture(|gltf| {
+        gltf.as_object_mut().expect("object").remove("images");
+    });
     let result = compile(&options, |_| {}).expect("compile");
     let written = written_gltf(&options, result["key"].as_str().expect("key"));
     assert!(
