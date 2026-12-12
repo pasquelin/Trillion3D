@@ -191,8 +191,10 @@ function bindTurn(
   bound.exposureBefore = exposures[turn ^ 1]!
 }
 
-export function createLightPower(device: GPUDevice, failed: (error: unknown) => void) {
-  const { layout, pipeline: stage } = startedComputeProgram(
+/** The power pass's program, its compile started: the frame, the lights, the atlas, the power before and now, the ratios and the
+ *  exposures bound. */
+const powerProgram = (device: GPUDevice, failed: (error: unknown) => void) =>
+  startedComputeProgram(
     device,
     failed,
     'Trillion3D sampled light power',
@@ -209,6 +211,9 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
     powerDeltaWgsl(),
     POWER_DELTA_ENTRY,
   )
+
+export function createLightPower(device: GPUDevice, failed: (error: unknown) => void) {
+  const { layout, pipeline: stage } = powerProgram(device, failed)
   const groups = createPassGroup(device, layout)
   const { frame, exposures } = createPowerUniforms(device)
   const held: PowerHeld = { capacity: 0, power: [], ratios: undefined }
