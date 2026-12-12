@@ -1,3 +1,5 @@
+import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import type { ProgramSet } from '../../../lighting/deferred/programSet.ts'
 import type { CopyMoves } from '../../../placement/copyMoves.ts'
 import type { SessionCoplanar } from '../../../placement/coplanar/sessionCoplanar.ts'
 import type { MaterialTable } from '../../../materials/table/materialTable.ts'
@@ -49,6 +51,15 @@ export interface ClippedRaster {
   /** The try again its wait calls where the device refused it for now (held here: the wait holds it weakly,
    *  `retryAfter`). */
   retry?: () => void
+  /** The tessellation kernels cut at its plane the mirror's raster binds, as one set, whether it landed and whether one
+   *  refused for good was said (`mirrorKernelsReady`, `../../../visibility/tessellation/ready.ts`): held with the set,
+   *  let go with it. */
+  kernels?: {
+    readonly of: readonly PreparedPipeline<unknown>[]
+    readonly set: ProgramSet
+    landed: boolean
+    said: boolean
+  }
 }
 
 /** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the

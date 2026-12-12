@@ -70,16 +70,6 @@ export const mirrorKernels = (
 ) =>
   rt.vis.clipped && !rt.setup.clipping ? tessellationPrograms(device, true, rasters) : undefined
 
-/** A planar mirror's kernels as one set, whether it landed (`mirrorKernelsReady`), for the kernels it was made of, and
- *  whether a kernel of them the device refused for good was said. */
-type MirrorWaited = {
-  kernels: readonly PreparedPipeline<unknown>[]
-  set: ProgramSet
-  landed: boolean
-  said: boolean
-}
-const mirrorWaited = new WeakMap<WebgpuPagesRuntime, MirrorWaited>()
-
 /**
  * Whether a planar mirror's view may draw its displaced surfaces: none drawn in this image, or the kernels cut at its
  * plane its raster binds landed (`mirrorKernels`), one refused for good said once. A set of their own, apart from the main view's: their compile holds
@@ -91,16 +81,18 @@ const mirrorWaited = new WeakMap<WebgpuPagesRuntime, MirrorWaited>()
 export function mirrorKernelsReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!tessellationDrawable(rt)) return true
   const kernels = mirrorKernels(rt, device, rt.vis.rasters)
-  if (!kernels?.length) return true
-  let held = mirrorWaited.get(rt)
-  if (held?.kernels !== kernels) {
+  const clipped = rt.vis.clipped
+  if (!kernels?.length || !clipped) return true
+  // Held on the mirror's set cut at its plane (`ClippedRaster.kernels`): let go with it.
+  let held = clipped.kernels
+  if (held?.of !== kernels) {
     held = {
-      kernels,
+      of: kernels,
       set: new ProgramSet('Trillion3D mirror tessellation', kernels),
       landed: false,
       said: false,
     }
-    mirrorWaited.set(rt, held)
+    clipped.kernels = held
   }
   if (!held.landed)
     held.landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.reflectionPrograms)
