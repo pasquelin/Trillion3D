@@ -286,7 +286,6 @@ export const WHY_CAUSES = [
   'skyFaceWaiting',
   'reflectionDrawn',
   'reflectionChanged',
-  'mirrorJitterMoved',
   'markedDepthMoved',
   'referenceReleased',
   'shadowOrigin',
