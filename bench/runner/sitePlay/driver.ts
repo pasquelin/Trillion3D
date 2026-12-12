@@ -10,6 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Browser, Page } from 'playwright'
 import { onFreshPage } from '../harness/chrome.ts'
 import { pageAddress, type SitePlayOptions } from './options.ts'
+import { keptWhy } from './loading.ts'
 import * as inPage from './pageSide.ts'
 import { playPath, type PathContext, type PathRead } from './path.ts'
 import { BLANK_PATH } from './server.ts'
@@ -179,7 +180,9 @@ export async function playPage(
       await ready(page, stopper)
       // The window `?workbench` opened is closed as a viewer closes it, and the panel read again.
       if (!options.details && (await page.evaluate(inPage.closeDetails))) await ready(page, stopper)
-      await page.evaluate(inPage.keepWindows, WINDOW_POLL_MS)
+      // The page runs a function's text and no name it reads, so the keeping of a why window
+      // (`keptWhy`) goes in as text beside it.
+      await page.evaluate(`(${inPage.keepWindows})(${WINDOW_POLL_MS}, ${keptWhy})`)
       // The page's settings as it loaded: every path starts from them (`settleSettings`).
       context.start = await page.evaluate(settingsNow)
     }
