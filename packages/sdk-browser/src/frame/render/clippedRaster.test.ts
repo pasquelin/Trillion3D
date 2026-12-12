@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clippedRasterReady, drawnRaster } from './clippedRaster.ts'
+import { clippedAside } from './clippedRelease.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import type { visRasterOver } from '../prepare/lateGraphs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -26,7 +27,14 @@ function session(role: number, clipping?: 'distance' | 'pixel') {
     setup: { clipping, planeClipping: clipping ?? 'pixel' },
     views: { main: { role: VIEW_ROLE.main }, active: view },
     gpu: { device: {} },
-    vis: { ...sessionSet, rasters: { set: 1 }, clipped: undefined },
+    // Nothing displaced: the mirror's tessellation holds nothing back (`mirrorKernelsReady`).
+    context: {},
+    vis: {
+      ...sessionSet,
+      rasters: { set: 1 },
+      clipped: undefined,
+      materialTable: { displaced: { count: 0 } },
+    },
     run: { gate: { resourcesChanged: (cause: number) => void changed.push(cause) } },
     diag: { diagnosticFailure: (code: string) => void failed.push(code) },
   } as unknown as WebgpuPagesRuntime
@@ -132,4 +140,29 @@ test('a refusal that may pass is asked again once its wait is over, said once; o
   t.mock.timers.tick(600_000)
   assert.equal(clippedRasterReady(rt, 'pixel', build), false)
   assert.equal(asked.length, 4, 'never asked again over the same outputs')
+})
+
+test('a set swapped in with the session’s ends the row of refusals: the next one is said again, its wait the shortest', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { rt, build, failed, refuse } = session(VIEW_ROLE.planarReflection)
+  clippedRasterReady(rt, 'pixel', build)
+  await refuse(new DOMException('memory short', 'OperationError'))
+  assert.deepEqual(failed, ['planar-reflection-failed'])
+  // The wait over, asked again: the graph outputs change meanwhile, a set made over them swapped in.
+  t.mock.timers.tick(60_000)
+  clippedRasterReady(rt, 'pixel', build)
+  const next = { set: 2 }
+  const aside = await clippedAside(rt.vis, next as never, async () => ({ raster: {} }) as never)
+  ;(rt.vis as { rasters: unknown }).rasters = next
+  aside.swap()
+  assert.ok(rt.vis.clipped?.made, 'swapped in')
+  // Asked again over newer outputs and refused: a row of its own, said once more.
+  ;(rt.vis as { rasters: unknown }).rasters = { set: 3 }
+  clippedRasterReady(rt, 'pixel', build)
+  await refuse(new DOMException('memory short', 'OperationError'))
+  assert.deepEqual(
+    failed,
+    ['planar-reflection-failed', 'planar-reflection-failed'],
+    'a new row: said',
+  )
 })
