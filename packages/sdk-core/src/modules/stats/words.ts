@@ -2868,7 +2868,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.targetsResized': word('targets resized', 'The image targets were resized.'),
   'cause.textureColor': word('texture colour', "A texture's colour changed."),
   'cause.tilesServed': word('tiles served', 'Texture tiles arrived.'),
-  'cause.layersGrown': word('layers grown', 'The texture layers grew.'),
+  'cause.layersGrown': word('layers grown', 'The coplanar layers were granted more slots.'),
+  'cause.layersRetried': word(
+    'layers retried',
+    'The coplanar layers the device refused were asked again.',
+  ),
   'cause.bounceSwitched': word('bounce switched', 'The bounced light was switched.'),
   'cause.viewProbes': word('view probes', 'The view probes changed.'),
   'cause.bounceProbes': word('bounce probes', "The bounce's probes changed."),
