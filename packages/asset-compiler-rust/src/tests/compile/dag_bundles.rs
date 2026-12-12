@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn compile_lays_every_page_in_a_bundle_of_a_geometry_file_and_names_its_group() {
-    let (root, options) = grid_fixture_displaced(100, 100, 3.0);
+    let (_root, options) = grid_fixture_displaced(100, 100, 3.0);
     let result = compile(&options, |_| {}).expect("compile");
     let primitive = &result["primitives"][0];
     let pages = primitive["pages"].as_array().expect("pages");

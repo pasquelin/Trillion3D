@@ -10,7 +10,7 @@ use crate::compiler::tables::partition::pages::{read_slot, write_page};
 // never bake what the compile path bakes again.
 #[test]
 fn an_unfinished_bake_is_not_reused() {
-    let (root, options) = textured();
+    let (_root, options) = textured();
     let (first, _) = compile_with_events(&options);
     let directory = options.key_directory(first["key"].as_str().unwrap());
     let (manifest_path, pages) = (directory.join(MANIFEST_FILE), &MANIFEST_PAGES);

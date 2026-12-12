@@ -19,8 +19,7 @@ pub(super) fn humanoid_source(rig: Rig, job: Option<Value>) -> (Scratch, Options
 /// publishes.
 pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
     let (_root, options) = humanoid_source(rig, job);
-    let tables = tables_of(&options);
-    tables
+    tables_of(&options)
 }
 
 /// Whether `a` and `b` are one ragdoll, each number read back from its decimal within a

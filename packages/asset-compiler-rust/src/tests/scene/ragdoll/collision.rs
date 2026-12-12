@@ -47,11 +47,10 @@ fn compiled_physics(body: &Humanoid) -> (Value, Value) {
     write_gltf(&options, &body.gltf, Some(&body.bin));
     let (_, directory) = compiled_folder(&options);
     let read = |file: &str| read_json(&directory.join(file));
-    let published = (
+    (
         read("scene-tables.json"),
         read(crate::physics_cook::PHYSICS_FILE),
-    );
-    published
+    )
 }
 
 // Behaviour: the humanoid's skinned body cooks no collider and places none — its ragdoll, fitted as

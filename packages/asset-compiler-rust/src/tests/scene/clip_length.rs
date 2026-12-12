@@ -82,7 +82,7 @@ fn a_channel_an_extension_targets_lengthens_no_clip() {
 fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_length() {
     let held = json!({"sampler": 1, "target": {"path": "translation"}});
     let broken = json!({"sampler": 2, "target": {"path": "translation"}});
-    let (root, tables, told) = clip_with(json!([moved(), held]), json!([]));
+    let (_root, tables, told) = clip_with(json!([moved(), held]), json!([]));
     assert_eq!(
         tables["animations"][0]["length"],
         json!(5.0),

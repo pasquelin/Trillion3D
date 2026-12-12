@@ -2,7 +2,6 @@
 //! tolerance, on the engine's test scenes and on a family of generated scenes of thin closed
 //! parts (`tests/thin_shapes.rs`), each cooked by the test.
 use super::cooked_scene::{cook_fixture, cook_scene, CookedScene, ENGINE_SCENES};
-use super::*;
 use crate::tests::thin_shapes::ThinShapes;
 
 /// The mesh colliders of `scene` with a tolerance (zero tolerances, no level 1, measure float
