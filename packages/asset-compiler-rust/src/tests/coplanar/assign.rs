@@ -1,5 +1,5 @@
 use crate::coplanar::assign::{self, Overlap};
-use crate::coplanar::Surface;
+use crate::coplanar::{Surface, COPLANAR_MAX_LAYER};
 
 // Behavior 7: assign::layers yields longest overlap path, not rank: two
 // disjoint surfaces above same surface share layer 1.
@@ -33,14 +33,26 @@ fn overlap(a: usize, b: usize) -> Overlap {
     }
 }
 
+/// The layers `assign::layers` gives `surfaces` over `overlaps` under the engine's ceiling, and
+/// how many it had to cap.
+fn layered(surfaces: &[Surface], overlaps: &[Overlap]) -> (Vec<u32>, usize) {
+    assign::layers(surfaces, overlaps, COPLANAR_MAX_LAYER)
+}
+
+/// The layers of `a` and `b` when `a` lies under `b`.
+fn pair(a: Surface, b: Surface) -> Vec<u32> {
+    layered(&[a, b], &[overlap(0, 1)]).0
+}
+
 #[test]
 fn assign_layers_gives_the_longest_overlap_chain_not_a_rank() {
     let floor = bare_surface(100.0, 0, 0, 0);
     let overlay_a = bare_surface(10.0, 0, 1, 1);
     let overlay_b = bare_surface(8.0, 0, 2, 2);
-    let surfaces = vec![floor, overlay_a, overlay_b];
-    let overlaps = vec![overlap(0, 1), overlap(0, 2)];
-    let (assigned, overflow) = assign::layers(&surfaces, &overlaps, 15);
+    let (assigned, overflow) = layered(
+        &[floor, overlay_a, overlay_b],
+        &[overlap(0, 1), overlap(0, 2)],
+    );
     assert_eq!(overflow, 0);
     assert_eq!(assigned[0], 0, "the ground covers nothing: layer 0");
     assert_eq!(assigned[1], 1, "a single overlap above the ground: layer 1");
@@ -58,9 +70,7 @@ fn assign_layers_respects_priority_over_area() {
     // priority stays below, with priority passes above.
     let big_but_low_priority = bare_surface(100.0, 5, 0, 0);
     let small_but_high_priority = bare_surface(1.0, 0, 1, 1);
-    let surfaces = vec![big_but_low_priority, small_but_high_priority];
-    let overlaps = vec![overlap(0, 1)];
-    let (assigned, _) = assign::layers(&surfaces, &overlaps, 15);
+    let assigned = pair(big_but_low_priority, small_but_high_priority);
     assert_eq!(
         assigned[1], 0,
         "priority 0: the small surface stays underneath despite its area"
@@ -73,11 +83,7 @@ fn assign_layers_respects_priority_over_area() {
 
 #[test]
 fn assign_layers_breaks_area_ties_by_source_order() {
-    let earlier = bare_surface(10.0, 0, 0, 0);
-    let later = bare_surface(10.0, 0, 1, 1);
-    let surfaces = vec![earlier, later];
-    let overlaps = vec![overlap(0, 1)];
-    let (assigned, _) = assign::layers(&surfaces, &overlaps, 15);
+    let assigned = pair(bare_surface(10.0, 0, 0, 0), bare_surface(10.0, 0, 1, 1));
     assert_eq!(
         assigned[0], 0,
         "the oldest source object stays underneath at equal area"

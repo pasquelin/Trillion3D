@@ -116,7 +116,6 @@ fn build(
     let arrays = (positions, &carried[..], triangles);
     let built =
         pool.install(|| build_dag_primitive(&o, arrays, inputs, Assembly::default(), &encode));
-    std::fs::remove_dir_all(&root).ok();
     let built = built.expect("built");
     let levels = (built.pages.iter())
         .map(|page| page["level"].as_u64().expect("a level"))

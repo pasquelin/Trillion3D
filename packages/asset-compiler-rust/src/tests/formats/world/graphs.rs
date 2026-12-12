@@ -83,11 +83,9 @@ fn compiled_runs(
     let dir = scratch("world", &format!("graph-{tag}"));
     let source = placed(&dir, worn, placement);
     let cache = scratch("world", &format!("graph-{tag}-cache"));
-    let made = (jobs.into_iter())
+    (jobs.into_iter())
         .map(|materials| run(&source, &cache, (layers, materials)))
-        .collect();
-    clean([dir, cache]);
-    made
+        .collect()
 }
 
 /// The results of `compiled_runs` of the actors `worn`, 300 units apart, the first in the layer

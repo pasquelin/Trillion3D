@@ -49,5 +49,4 @@ fn compressed_sources_and_archives_cook_like_their_decoded_geometry() {
         assert_eq!(direct.result["scenePlugin"]["name"], "gltf");
         assert_eq!(chain_report(&archive)[1]["name"], "gltf");
     }
-    fs::remove_dir_all(root).unwrap();
 }

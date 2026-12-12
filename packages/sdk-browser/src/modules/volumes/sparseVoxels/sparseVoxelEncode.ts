@@ -4,7 +4,7 @@ import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import type { SparseVoxelPasses } from './sparseVoxelPasses.ts'
 import { mipVolumeResolution } from './sparseVoxelPlan.ts'
 import { groupsOf } from '../voxelGrid/gridBuild.ts'
-import { computePassOnce } from '../../../gpu/core/computeStages.ts'
+import { computePassOnce, type ComputeProgram } from '../../../gpu/core/computeStages.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -121,19 +121,7 @@ const encodeGroupArgs = (c: Encoding, counter: GPUBuffer, args: GPUBuffer) =>
 export function encodeGenerateSparseVoxels(c: GenerateEncoding) {
   encodeClear(c, c.numVoxels)
   if (!c.refine) {
-    computePassOnce(
-      c.device,
-      c.encoder,
-      c.passes.allocate,
-      'Trillion3D density volume sparse voxels allocate',
-      [
-        parameterSlot(c, 0, c.minResolution, c.mipLevel),
-        { binding: 1, resource: c.minViewOf(0) },
-        { binding: 2, resource: wholeBuffer(c.numVoxels) },
-        { binding: 3, resource: wholeBuffer(c.voxels) },
-      ],
-      groupsOf(c.minResolution),
-    )
+    encodeFirstLevel(c, c.passes.allocate, 'Trillion3D density volume sparse voxels allocate')
     return
   }
   // The first step runs over the dense first level; the lists then go level to level, the one read and the one written taking turns.
@@ -145,25 +133,38 @@ export function encodeGenerateSparseVoxels(c: GenerateEncoding) {
   encodeFlush(c, input)
 }
 
+/** A pass of `program` over the dense first level, a thread a voxel: its voxels appended to `voxels`, counted in `numVoxels`;
+ *  with `output`, the scratch list (and its counter) the program also binds, after them. */
+function encodeFirstLevel(
+  c: GenerateEncoding,
+  program: ComputeProgram,
+  label: string,
+  output?: number,
+) {
+  const entries: GPUBindGroupEntry[] = [
+    parameterSlot(c, 0, c.minResolution, c.mipLevel),
+    { binding: 1, resource: c.minViewOf(0) },
+    { binding: 2, resource: wholeBuffer(c.numVoxels) },
+    { binding: 3, resource: wholeBuffer(c.voxels) },
+  ]
+  if (output !== undefined) {
+    entries.push(
+      { binding: 4, resource: wholeBuffer(c.scratch.counters[output]) },
+      { binding: 5, resource: wholeBuffer(c.scratch.lists[output]) },
+    )
+  }
+  computePassOnce(c.device, c.encoder, program, label, entries, groupsOf(c.minResolution))
+}
+
 /** The first step of the refinement: the dense first level's voxels, the full blocks into list `output` to merge, the rest final;
  *  `output`, the list the next level reads. */
 function encodeAllocateToRefine(c: GenerateEncoding, output: number) {
-  const s = c.scratch
-  encodeClear(c, s.counters[output])
-  computePassOnce(
-    c.device,
-    c.encoder,
+  encodeClear(c, c.scratch.counters[output])
+  encodeFirstLevel(
+    c,
     c.passes.allocateToRefine,
     'Trillion3D density volume sparse voxels allocate to refine',
-    [
-      parameterSlot(c, 0, c.minResolution, c.mipLevel),
-      { binding: 1, resource: c.minViewOf(0) },
-      { binding: 2, resource: wholeBuffer(c.numVoxels) },
-      { binding: 3, resource: wholeBuffer(c.voxels) },
-      { binding: 4, resource: wholeBuffer(s.counters[output]) },
-      { binding: 5, resource: wholeBuffer(s.lists[output]) },
-    ],
-    groupsOf(c.minResolution),
+    output,
   )
   return output
 }

@@ -6,7 +6,7 @@ use super::*;
 /// mesh nodes and triangles counted from the document as the compiler counts them, and returns it
 /// with the options every simplified fixture compiles with. The document's only buffer must name
 /// `<tag>.bin`.
-pub(super) fn gltf_fixture(tag: &str, gltf: &Value, bin: &[u8]) -> (PathBuf, Options) {
+pub(super) fn gltf_fixture(tag: &str, gltf: &Value, bin: &[u8]) -> (Scratch, Options) {
     let (gltf_name, bin_name) = (format!("{tag}.gltf"), format!("{tag}.bin"));
     let (root, source, cache) = write_fixture(tag, (&gltf_name, gltf), (&bin_name, bin));
     let options = Options {
@@ -24,7 +24,7 @@ pub(super) fn write_fixture(
     tag: &str,
     (gltf_name, gltf): (&str, &Value),
     (bin_name, bin): (&str, &[u8]),
-) -> (PathBuf, PathBuf, PathBuf) {
+) -> (Scratch, PathBuf, PathBuf) {
     let (mesh_nodes, triangles) = source_stats(gltf).expect("source stats");
     let root = scratch("fixture", tag);
     let source = root.join("source");
@@ -136,6 +136,11 @@ pub(crate) fn options_in(source: &Path) -> Options {
     options(source.to_path_buf(), source.join("cache"))
 }
 
+/// `options` for a folder that is both the source and the cache.
+pub(crate) fn options_at(dir: &Path) -> Options {
+    options(dir.to_path_buf(), dir.to_path_buf())
+}
+
 /// The JSON document at `path`.
 pub(crate) fn read_json(path: &Path) -> Value {
     serde_json::from_slice(&fs::read(path).expect("read")).expect("json")
@@ -177,7 +182,7 @@ pub(crate) fn encode_glb(gltf: &Value, bin: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&blob);
     out
 }
-pub(super) fn obj_fixture(name: &str, mtl: bool) -> (PathBuf, Options) {
+pub(super) fn obj_fixture(name: &str, mtl: bool) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     let source = root.join("obj");
     fs::create_dir_all(&source).expect("obj dir");

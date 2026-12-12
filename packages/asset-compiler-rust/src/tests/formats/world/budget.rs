@@ -21,7 +21,6 @@ fn a_world_over_the_budget_is_refused() {
         message.contains("\"t\"") && message.contains("table.gltf"),
         "{message}"
     );
-    clean([dir, cache]);
 }
 
 // Behaviour: a compressed model decodes within what the models placed before it leave of the
@@ -61,5 +60,4 @@ fn a_compressed_model_decodes_within_what_is_left() {
         message.contains("\"box\"") && message.contains("Decode limit"),
         "{message}"
     );
-    clean([dir, cache]);
 }

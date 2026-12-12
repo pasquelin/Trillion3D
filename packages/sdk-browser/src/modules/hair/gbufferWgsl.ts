@@ -11,7 +11,7 @@ import {
 import { flagsOfChannels } from '../../materials/surface/surfaceChannels.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_FLAG } from './materialMath.ts'
-import { hairListedPixel, hairTileQuadVs } from './tilesWgsl.ts'
+import { HAIR_TILE_SAMPLES_WGSL, hairListedPixel, hairTileQuadVs } from './tilesWgsl.ts'
 import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_OFFSET_BITS,
@@ -108,16 +108,12 @@ ${TILE_ENTRY} fn hairGbuffer(${TILE_BUILTINS}){
  * into the opaque depth; every other pixel is left as it is.
  */
 export const HAIR_DEPTH_WGSL = wgslProgram(
-  `@group(0) @binding(1) var<storage,read> tiles:array<u32>;
-@group(0) @binding(2) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(3) var<storage,read> nodeData:array<u32>;
-@group(0) @binding(4) var coverage:texture_2d<f32>;
-@fragment fn hairDepthFs(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
+  `@fragment fn hairDepthFs(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
  let pixel=vec2u(position.xy);
  if(textureLoad(coverage,vec2i(pixel),0).r<1.0){discard;}
  let found=extractSample(pixel);
  if(found.scatter){discard;}
  return found.depth-${HAIR_DEPTH_BIAS};
 }`,
-  [HAIR_IMAGE_WGSL, EXTRACT_WGSL, hairTileQuadVs],
+  [HAIR_TILE_SAMPLES_WGSL, EXTRACT_WGSL, hairTileQuadVs],
 )

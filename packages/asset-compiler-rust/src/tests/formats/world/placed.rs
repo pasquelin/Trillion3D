@@ -49,7 +49,6 @@ fn a_models_lights_come_with_it_and_its_cameras_are_counted_per_actor() {
         assert_eq!(own, &json!(false), "a null setting hides nothing");
     }
     assert_eq!(report(&source, &cache)["camera-unsupported"], json!(2));
-    clean([dir, cache]);
 }
 
 // Behaviour: a model path that a link leads outside the world's directory leaves the actor out,
@@ -71,7 +70,6 @@ fn a_link_leading_outside_the_world_leaves_its_actor_out() {
         "{manifest}"
     );
     assert!(of_actor(&gltf, "c").is_empty());
-    clean([dir, outside]);
 }
 
 // Behaviour: one file reached by two spellings — a link under the world's folder among them — is
@@ -101,7 +99,6 @@ fn a_model_reached_by_a_link_is_read_once() {
         .filter(|n| n["name"] == "Seat")
         .collect();
     assert_eq!((seats.len(), &seats[0]["mesh"]), (2, &seats[1]["mesh"]));
-    clean([dir, cache]);
 }
 
 // Behaviour: a model a link names from another folder is read where it really lies: its buffer
@@ -122,7 +119,6 @@ fn a_linked_model_is_read_where_it_lies() {
     let source = world(&dir, json!([{"id":"s","source":"Props/seat.gltf"}]));
     let gltf = prepare(&source, &cache).expect("the world converts");
     assert_eq!(gltf["images"][0]["uri"], json!("Models/Chair/wood.png"));
-    clean([dir, cache]);
 }
 
 // Behaviour: a node's volume comes with it, its file named from its model's folder.
@@ -138,7 +134,6 @@ fn a_nodes_volume_is_named_from_its_model() {
     let gltf = prepare(&source, &cache).expect("the world converts");
     let volume = &named(&gltf, "Smoke")["extensions"]["TRILLION3D_sparse_volume"];
     assert_eq!(volume, &json!({"uri":"Models/Smoke/smoke.vdb"}));
-    clean([dir, cache]);
 }
 
 // Behaviour: a model naming a row it does not hold — a node's mesh or skin, a skin's inverse binds
@@ -185,7 +180,6 @@ fn a_model_naming_what_it_lacks_leaves_its_actor_out() {
     let gltf = prepare(&source, &cache).expect("the world converts");
     let light = &named(&gltf, "Lamp")["extensions"]["KHR_lights_punctual"]["light"];
     assert_eq!(light, &json!(u64::MAX), "names none of the world's");
-    clean([dir, cache]);
 }
 
 // Behaviour: a model left out once poured — its hierarchy does not compose, or its first placing
@@ -220,7 +214,6 @@ fn a_model_left_out_once_poured_leaves_nothing_in_the_world() {
         })
         .collect();
     assert!(kept.is_empty(), "the world holds something of {kept:?}");
-    clean([dir, cache]);
 }
 
 // Behaviour: a model declaring that its clips write materials' factors, over no material blending
@@ -238,7 +231,6 @@ fn a_declared_pointer_over_no_fading_material_is_placed() {
     let cache = scratch("world", "declared-cache");
     let source = world(&dir, json!([{"id":"p","source":"Models/Plain/plain.gltf"}]));
     prepare(&source, &cache).expect("the world converts");
-    clean([dir, cache]);
 }
 
 // Behaviour: a node extension the compile never reads is dropped, as compiling the model alone
@@ -252,7 +244,6 @@ fn an_extension_the_compile_never_reads_is_dropped() {
     let cache = scratch("world", "inert-cache");
     let gltf = prepare(&world(&dir, actors), &cache).expect("the world converts");
     assert!(named(&gltf, "Far").get("extensions").is_none());
-    clean([dir, cache]);
 }
 
 // Behaviour: a placed model is known by its bytes and its buffer files': a model whose `.bin`
@@ -269,5 +260,4 @@ fn a_model_whose_buffer_changes_gives_another_world() {
     bin[0] ^= 1;
     fs::write(dir.join("Models/Table/table.bin"), bin).expect("binary");
     assert_ne!(converted(&cache), before);
-    clean([dir, cache]);
 }
