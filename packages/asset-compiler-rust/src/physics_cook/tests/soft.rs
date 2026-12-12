@@ -112,7 +112,7 @@ fn a_declared_cloth_is_a_soft_body_of_physics_json_not_static_ground() {
     let collision = json!({"kind":"mesh","tiles":[],"triangles":8});
     let compiled = (&chosen, &mesh_map);
     let collisions = [collision.clone(), collision];
-    let (root, o, written) =
+    let (_root, o, written) =
         cook_scene("soft-cook", (&g, &bin), compiled, &primitives, &collisions);
     let soft = &written["softBodies"][0];
     assert_eq!((&soft["node"], &soft["vertices"]), (&json!(0), &json!(9)));
@@ -138,7 +138,6 @@ fn a_declared_cloth_is_a_soft_body_of_physics_json_not_static_ground() {
         &json!([{"node":2,"reason":"A soft body is one primitive: its mesh holds 2."},
             {"node":3,"reason":"A soft body takes no sensor."}])
     );
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// The cook's soft records: `softCook.test.ts` rebuilds each with the page's `softBodyOf`, bit
