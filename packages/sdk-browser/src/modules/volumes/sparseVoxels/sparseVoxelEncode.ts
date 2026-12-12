@@ -241,17 +241,37 @@ export function encodeSparseVoxelBoxes(
     }),
   )
   encodeGroupArgs(c, c.numVoxels, c.args)
+  encodeOverVoxels(
+    c,
+    c.passes.blas,
+    'Trillion3D density volume sparse voxels boxes',
+    c.parameters,
+    c.positions,
+    c.args,
+  )
+}
+
+/** A pass of `program` over the voxels `numVoxels` counts, its groups those of the arguments `args`: the parameters at the start of
+ *  `parameters`, the count, the voxels, then `written`. */
+export function encodeOverVoxels(
+  c: Encoding & { numVoxels: GPUBuffer; voxels: GPUBuffer },
+  program: ComputeProgram,
+  label: string,
+  parameters: GPUBuffer,
+  written: GPUBufferBinding,
+  args: GPUBuffer,
+) {
   computePassOnce(
     c.device,
     c.encoder,
-    c.passes.blas,
-    'Trillion3D density volume sparse voxels boxes',
+    program,
+    label,
     [
-      { binding: 0, resource: { buffer: c.parameters, size: SV_PARAMS_BYTES } },
+      { binding: 0, resource: { buffer: parameters, size: SV_PARAMS_BYTES } },
       { binding: 1, resource: wholeBuffer(c.numVoxels) },
       { binding: 2, resource: wholeBuffer(c.voxels) },
-      { binding: 3, resource: c.positions },
+      { binding: 3, resource: written },
     ],
-    { indirect: c.args },
+    { indirect: args },
   )
 }
