@@ -5,12 +5,7 @@ import { visWorkDeclaration, visWriteWgsl } from '../../visibility/raster/pixelW
 import { HAIR_BAND_WGSL, HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { samplePlane } from './rasterWgsl.ts'
 import { HAIR_RIBBON_WGSL } from './ribbonWgsl.ts'
-import {
-  HAIR_TILE_LISTS_WGSL,
-  hairListedPixel,
-  hairTileEntry,
-  hairTileQuadVs,
-} from './tilesWgsl.ts'
+import { hairListedPixel, hairTileEntry, hairTileQuadVs } from './tilesWgsl.ts'
 import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import { HAIR_ID_BITS, type HairSampleCount } from './visibilityMath.ts'
 
@@ -117,7 +112,6 @@ ${hairTileEntry('hairMsaaResolve')}
 }`,
     [
       HAIR_IMAGE_WGSL,
-      HAIR_TILE_LISTS_WGSL,
       HAIR_BAND_WGSL,
       hairListedPixel,
       FLAT_INDEX_WGSL,
