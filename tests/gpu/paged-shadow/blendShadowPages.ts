@@ -249,7 +249,16 @@ export function aroundRead(
   const start = rows[picked]
   if (picked >= levels || !start) return { level, picked, read: 'past the clipmap' }
   if (typeof start.entry !== 'object') return { level, picked, read: 'outside its level' }
-  const at = picked + (start.entry.mapped ? start.entry.coarser : 0)
+  // The ray moves to the coarser level its page falls back to only where that level maps it (`pagedShadowClipmapTexel` valid: the
+  // coarser page mapped on its own level), else it stays on the level its distance picks.
+  const coarser =
+    start.entry.mapped && start.entry.coarser > 0 ? rows[picked + start.entry.coarser] : undefined
+  const falls =
+    !!coarser &&
+    typeof coarser.entry === 'object' &&
+    coarser.entry.mapped &&
+    coarser.entry.coarser === 0
+  const at = falls ? picked + (start.entry as { coarser: number }).coarser : picked
   const read = rows[at]
   if (!read || typeof read.entry !== 'object') return { level, picked, read: 'outside its level' }
   const entries: string[] = []
