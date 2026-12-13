@@ -279,14 +279,14 @@ test('a planar mirror’s kernels are held with its raster cut at its plane, and
   await pipelinesSettled(device, true)
   noteFirstImage(device)
   const vis = rt.vis as { clipped?: { kernels?: object } }
-  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as never
+  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as { kernels?: object }
   mirrorKernelsReady(rt, device)
   const held = vis.clipped!.kernels
   assert.ok(held, 'held with the mirror’s set')
   releaseClipped(rt.vis)
   assert.equal(rt.vis.clipped, undefined, 'the set let go')
   // A set asked again starts its own wait: nothing of the one let go is read.
-  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as never
+  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as { kernels?: object }
   mirrorKernelsReady(rt, device)
   assert.notEqual(vis.clipped!.kernels, held, 'made again with the new set')
 })
