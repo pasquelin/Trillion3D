@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn compile_concatenates_multiple_buffers() {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     let pos = fs::read(options.source.join("mesh.bin")).expect("bin");
     let (positions, indices) = (pos[..36].to_vec(), pos[36..].to_vec());
     fs::write(options.source.join("pos.bin"), &positions).expect("pos");
@@ -33,20 +33,18 @@ fn compile_concatenates_multiple_buffers() {
     assert_eq!(written["buffers"].as_array().expect("buffers").len(), 1);
     assert_eq!(written["bufferViews"][0]["buffer"], 0);
     assert_eq!(written["bufferViews"][1]["buffer"], 0);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_slice_keeps_the_smallest_mesh_when_budget_is_below_one_instance() {
-    let (root, mut options) = cube_fixture();
+    let (_root, mut options) = cube_fixture();
     options.scope = "slice".into();
     options.triangle_budget = 1;
     let result = compile(&options, |_| {}).expect("compile");
     assert_eq!(result["selectedTriangles"], 12);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_sparse_accessor_overrides_base_data() {
-    let (root, options) = fixture();
+    let (_root, options) = fixture();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
     let sparse_idx_offset = bin.len();
     bin.extend_from_slice(&1u32.to_le_bytes());
@@ -73,5 +71,4 @@ fn compile_sparse_accessor_overrides_base_data() {
     assert_eq!(result["selectedTriangles"], 1);
     let page = &result["primitives"][0]["pages"][0];
     assert_eq!(page["max"][0], 5.0);
-    fs::remove_dir_all(root).expect("cleanup");
 }

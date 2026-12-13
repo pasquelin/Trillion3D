@@ -93,10 +93,10 @@ function writeGatherWords(
   words[11] = feedbackTileJitterAlong(tile, frame, 1)
 }
 
-/** The gather over the reduced image: its group, then the reflection group. */
 /** The gather's pass descriptor: one, never one an image. */
 const GATHER_PASS: GPUComputePassDescriptor = { label: 'Trillion3D diffuse grid gather' }
 
+/** The gather over the reduced image: its group, then the reflection group. */
 function dispatchGather(
   encoder: GPUCommandEncoder,
   pipeline: GPUComputePipeline,

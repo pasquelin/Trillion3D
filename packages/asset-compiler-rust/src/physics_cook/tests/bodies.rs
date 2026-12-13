@@ -40,7 +40,7 @@ fn declared_bodies_are_cooked_beside_the_static_ground() {
     let primitives = [json!({"mesh":0,"primitive":0})];
     let collision = json!({"kind":"mesh","tiles":[],"triangles":12});
     let compiled = (&chosen, &mesh_map);
-    let (root, o, written) =
+    let (_root, o, written) =
         cook_scene("body-cook", (&g, &bin), compiled, &primitives, &[collision]);
     let bodies = written["bodies"].as_array().unwrap();
     let [declared, shapeless, offset, kinematic] = bodies.as_slice() else {
@@ -86,5 +86,4 @@ fn declared_bodies_are_cooked_beside_the_static_ground() {
         json!([{"node":3,"reason":"A body's collider names shape 3, which is missing."},
             {"node":4,"reason":"Mesh 1 is not closed: it bounds no volume to weigh."}])
     );
-    std::fs::remove_dir_all(root).unwrap();
 }

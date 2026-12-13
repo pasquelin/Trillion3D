@@ -8,6 +8,7 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { PreparedPipeline } from '../deferred/fullscreen.ts'
+import type { ComputeProgram } from '../../gpu/core/computeStages.ts'
 import { blurSteps, type BlurStep } from './separatePlan.ts'
 import {
   SEPARATE_BLUR_BINDINGS as BLUR,
@@ -54,10 +55,7 @@ const BYTES_PER_TEXEL = { colour: 8, side: 4 }
 
 /** What the textures are made on: the blur stages by kind, the upsample's layout and the sampler. */
 export interface TargetKit {
-  readonly stages: Record<
-    BlurStep['kind'],
-    { layout: GPUBindGroupLayout; pipeline: PreparedPipeline<GPUComputePipeline> }
-  >
+  readonly stages: Record<BlurStep['kind'], ComputeProgram<PreparedPipeline<GPUComputePipeline>>>
   readonly upsampleLayout: GPUBindGroupLayout
   readonly sampler: GPUSampler
 }

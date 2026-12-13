@@ -44,7 +44,12 @@ export const preparedComputeStage = (
  *  bind-group layout of its own, prepared off the frame (`preparedComputeStage`), the layout coming with it. */
 export const layoutStagesOf =
   (device: GPUDevice, label: string) =>
-  (name: string, module: GPUShaderModule, entry: string, entries: GPUBindGroupLayoutEntry[]) => {
+  (
+    name: string,
+    module: GPUShaderModule,
+    entry: string,
+    entries: GPUBindGroupLayoutEntry[],
+  ): ComputeProgram<PreparedPipeline<GPUComputePipeline>> => {
     const layout = device.createBindGroupLayout({ label: `${label} ${name}`, entries })
     return {
       layout,
@@ -71,6 +76,22 @@ export const moduleStageOver = (
     constants,
     label,
   )
+
+/** The bind-group layout of `entries`, the pipeline layout over it alone and the module of `code`, each
+ *  labelled `label`: what the stages of a program labelled as one are made on. */
+export function labelledProgramParts(
+  device: GPUDevice,
+  label: string,
+  entries: GPUBindGroupLayoutEntry[],
+  code: string,
+) {
+  const layout = device.createBindGroupLayout({ label, entries })
+  return {
+    layout,
+    pipelineLayout: device.createPipelineLayout({ label, bindGroupLayouts: [layout] }),
+    module: device.createShaderModule({ label, code }),
+  }
+}
 
 /** `moduleStageOver` of the module of `code`, labelled `label`. */
 export const stageOver = (
@@ -119,21 +140,53 @@ export function startedComputeProgram(
   entries: GPUBindGroupLayoutEntry[],
   code: string,
   entry: string,
-) {
+): ComputeProgram<PreparedPipeline<GPUComputePipeline>> {
   const layout = device.createBindGroupLayout({ entries })
   return { layout, pipeline: startedComputeStage(device, [layout], code, entry, label, failed) }
 }
 
-/** Runs `stage` on `group`, over `x` × `y` workgroups, in the compute pass `pass`: the dispatches of
- *  one job — a transform's three passes, a kernel's preparation — share one pass, each seeing what the
- *  one before wrote; nothing while the stage is not compiled. A group of dynamic offsets binds at
- *  `offset`. */
+/** A compute stage as a dispatch reads it: its pipeline, none while it is not compiled. */
+export type ComputeStage = { get(): GPUComputePipeline | undefined }
+
+/** A compute stage with the bind-group layout of its group 0 (`layoutStagesOf`, `startedComputeProgram`). */
+export type ComputeProgram<P extends ComputeStage = ComputeStage> = {
+  layout: GPUBindGroupLayout
+  pipeline: P
+}
+
+/** One compute pass labelled `label` running `program` on a group of `entries` made now, over
+ *  `size` workgroups or, with `indirect`, over the groups the buffer names; nothing while the stage
+ *  is not compiled. */
+export function computePassOnce(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  program: ComputeProgram,
+  label: string,
+  entries: GPUBindGroupEntry[],
+  size: readonly [number, number, number] | { indirect: GPUBuffer },
+) {
+  const pipeline = program.pipeline.get()
+  if (!pipeline) return
+  const group = device.createBindGroup({ layout: program.layout, entries })
+  const pass = encoder.beginComputePass({ label })
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, group)
+  if ('indirect' in size) pass.dispatchWorkgroupsIndirect(size.indirect, 0)
+  else pass.dispatchWorkgroups(size[0], size[1], size[2])
+  pass.end()
+}
+
+/** Runs `stage` on `group`, over `x` × `y` × `z` workgroups, in the compute pass `pass`: the
+ *  dispatches of one job — a transform's three passes, a kernel's preparation — share one pass, each
+ *  seeing what the one before wrote; nothing while the stage is not compiled. A group of dynamic
+ *  offsets binds at `offset`. */
 export function dispatchOn(
   pass: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
+  stage: ComputeStage,
   group: GPUBindGroup,
   x: number,
   y = 1,
+  z = 1,
   offset?: number,
 ) {
   const pipeline = stage.get()
@@ -145,7 +198,7 @@ export function dispatchOn(
     dynamicOffset[0] = offset
     pass.setBindGroup(0, group, dynamicOffset)
   }
-  pass.dispatchWorkgroups(x, y)
+  pass.dispatchWorkgroups(x, y, z)
 }
 
 /** The one dynamic offset `dispatchOn` binds at, written at each dispatch: the call reads it as it is made. */

@@ -15,10 +15,10 @@ pub(crate) fn alike_normals(found: [f32; 3], wanted: [f32; 3]) -> bool {
     close(&found, &wanted, 1e-6)
 }
 
-pub(super) fn fixture() -> (PathBuf, Options) {
+pub(super) fn fixture() -> (Scratch, Options) {
     fixture_named("mesh.gltf", "mesh.bin")
 }
-pub(super) fn fixture_named(gltf_name: &str, bin_name: &str) -> (PathBuf, Options) {
+pub(super) fn fixture_named(gltf_name: &str, bin_name: &str) -> (Scratch, Options) {
     let buffer = json!({"uri":bin_name,"byteLength":48});
     let mut gltf = triangle_gltf(buffer, json!([{"mesh":0},{"mesh":0}]));
     gltf["materials"] = json!([]);
@@ -241,13 +241,8 @@ pub(super) fn wear(gltf: &mut Value, image: &str, material: Value) {
 /// The fixture, its glTF changed by `edit`, compiled: the answer, or the refusal. Its throwaway root
 /// is erased.
 pub(super) fn compile_edited(edit: impl FnOnce(&mut Value)) -> crate::Result<Value> {
-    let (root, options) = fixture();
-    let mut gltf = read_gltf(&options);
-    edit(&mut gltf);
-    write_gltf(&options, &gltf, None);
-    let compiled = compile(&options, |_| {});
-    fs::remove_dir_all(root).expect("cleanup");
-    compiled
+    let (_root, options) = edited_fixture(edit);
+    compile(&options, |_| {})
 }
 /// The glTF the compiler copied into the cache slice it wrote under `key`.
 pub(super) fn written_gltf(options: &Options, key: &str) -> Value {
@@ -272,16 +267,12 @@ pub(super) fn obj_source(root: &Path, folder: &str, mtl: &str) -> PathBuf {
 
 /// Compiles, and returns the result with the intermediate-scene key the driver's progress named.
 pub(super) fn compile_with_import_key(options: &Options) -> (Value, String) {
-    let keys = std::sync::Mutex::new(Vec::new());
-    let result = compile(options, |report| {
-        if report["phase"] == "import-source" {
-            if let Some(key) = report["key"].as_str() {
-                keys.lock().expect("keys").push(key.to_string());
-            }
-        }
-    })
-    .expect("compile obj");
-    let key = keys.into_inner().expect("keys").pop().expect("a key");
+    let (result, reports) = announced(options);
+    let key = (reports.iter().rev())
+        .filter(|report| report["phase"] == "import-source")
+        .find_map(|report| report["key"].as_str())
+        .expect("a key")
+        .to_string();
     (result, key)
 }
 

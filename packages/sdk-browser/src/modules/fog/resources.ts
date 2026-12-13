@@ -1,4 +1,8 @@
-import { stageOver, type preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import {
+  stageOver,
+  type ComputeProgram,
+  type preparedComputeStage,
+} from '../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -89,10 +93,7 @@ function tracedTextures(allocator: ResourceAllocator, grid: FogGrid, words: numb
 export type VolumeTextures = AllocatedTextures<ReturnType<typeof volumeTextures>>
 
 /** A program of the volume: its layout and its pipeline. */
-interface FogProgram {
-  layout: GPUBindGroupLayout
-  pipeline: ReturnType<typeof preparedComputeStage>
-}
+type FogProgram = ComputeProgram<ReturnType<typeof preparedComputeStage>>
 
 /** A program of the volume from its layout `entries` and its `code`: the layout, and the pipeline
  *  compiled off the frame from now, swapped in (`programSwapped`): asked while the session has shown

@@ -62,16 +62,13 @@ pub(crate) fn wrist(tag: &str) -> (Value, Vec<u8>) {
 #[test]
 fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_once() {
     let (gltf, bin) = wrist("wrist");
-    let (root, mut options) = gltf_fixture("wrist", &gltf, &bin);
+    let (_root, mut options) = gltf_fixture("wrist", &gltf, &bin);
     options.ragdoll = crate::RagdollOptions::read(Some(&json!(false)));
-    let told = std::sync::Mutex::new(Vec::new());
-    let result = compile(&options, |event| {
-        let warnings = event["warnings"].as_array().into_iter().flatten();
-        let unknown = warnings.filter(|w| w["code"] == SKIN_JOINT_UNKNOWN);
-        told.lock().expect("told").extend(unknown.cloned());
-    })
-    .expect("the job goes on");
-    let told = told.into_inner().expect("told");
+    let (result, events) = announced(&options);
+    let told: Vec<&Value> = (events.iter())
+        .flat_map(|event| event["warnings"].as_array().into_iter().flatten())
+        .filter(|w| w["code"] == SKIN_JOINT_UNKNOWN)
+        .collect();
     assert_eq!(told.len(), 1, "told once: {told:?}");
     let named = json!({"code": SKIN_JOINT_UNKNOWN, "mesh": "Wrist", "skin": "Arm", "joints": 2,
         "joint": 7, "weights": 4});
@@ -96,5 +93,4 @@ fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_
     assert!(weighed > 0, "the joints the skin has weigh");
     let still = primitive["deformation"]["still"].as_array();
     assert_eq!(still.map(Vec::len), Some(6), "{}", primitive["deformation"]);
-    fs::remove_dir_all(root).expect("cleanup");
 }

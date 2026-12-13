@@ -14,7 +14,6 @@ use crate::hlod::flatten::bake::Maps;
 pub(super) use crate::tests::graphs::{apart, library, write};
 use crate::tests::graphs::{tinted, SIDE};
 use serde_json::{json, Value};
-use std::fs;
 mod drawn;
 
 /// The side of the entry's tile, in texels: an image's (`SIDE`) over the floor's two periods along
@@ -125,5 +124,4 @@ fn a_graph_bakes_the_texels_of_the_plain_material_it_equals() {
             "{name}: its image is read, filtered and repeated"
         );
     }
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

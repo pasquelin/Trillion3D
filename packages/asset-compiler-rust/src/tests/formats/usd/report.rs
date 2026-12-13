@@ -130,7 +130,6 @@ fn a_layer_of_curves_alone_is_compiled_as_one_groom() {
     let source = dir.join("scene.usda");
     fs::write(&source, wrap("", hair)).expect("couche");
     let answer = compile_golden_answer(&source, "cheveux-seuls");
-    fs::remove_dir_all(&dir).ok();
     assert_eq!(answer["selectedNodes"], 0, "no mesh is compiled");
     let section = &answer["hairStrands"];
     assert_eq!(section["curves"], 4);

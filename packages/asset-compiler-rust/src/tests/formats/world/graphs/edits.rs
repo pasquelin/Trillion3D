@@ -59,11 +59,8 @@ fn a_graph_edit_rebuilds_the_cell_wearing_it_alone() {
         let (made, result) = run(&source, &cache, (&layers, Some(graph(name))));
         assert_eq!(hlod_cells(&result), (1, all - 1), "{step}");
         if step == "rewritten" {
-            let known = [
-                &result["metrics"]["hlodGraphsRead"],
-                &result["metrics"]["hlodGraphsChecked"],
-            ];
-            assert_eq!(known, [1, 0], "its graph read, known to compile");
+            let known = graphs_read_and_checked(&result);
+            assert_eq!(known, (1, 0), "its graph read, known to compile");
         }
         assert!(
             !made.is_subset(&held),
@@ -71,7 +68,6 @@ fn a_graph_edit_rebuilds_the_cell_wearing_it_alone() {
         );
         held = made;
     }
-    clean([dir, cache]);
 }
 
 // Behaviour: the graph's actor in a layer keeping its materials, the other in one baking them: the
@@ -103,13 +99,9 @@ fn a_cell_baking_a_graph_left_out_is_built_again() {
     let (all, _) = hlod_cells(&first);
     assert_eq!(first["worldRoots"]["graphsLeftOut"], json!([MATERIAL]));
     assert_eq!(hlod_cells(&result), (1, all - 1), "its cell built again");
-    let counted = [
-        &result["metrics"]["hlodGraphsRead"],
-        &result["metrics"]["hlodGraphsChecked"],
-    ];
     assert_eq!(
-        counted,
-        [1, 1],
+        graphs_read_and_checked(&result),
+        (1, 1),
         "refused, it is compiled on the device again"
     );
     assert_eq!(result["worldRoots"]["graphsLeftOut"], json!([MATERIAL]));

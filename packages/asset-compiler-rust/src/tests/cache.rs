@@ -10,7 +10,7 @@ pub(in crate::tests) mod run_settings;
 
 /// Two one-triangle OBJ files in one folder, the folder compiled at full scope: the start of
 /// every prune test, which then compiles another scope over the same cache.
-fn two_mesh_folder() -> (PathBuf, Options, Value) {
+fn two_mesh_folder() -> (Scratch, Options, Value) {
     let (root, options) = obj_fixture("a.obj", false);
     let dir = options.source.parent().expect("dir").to_path_buf();
     fs::write(
@@ -27,10 +27,8 @@ fn two_mesh_folder() -> (PathBuf, Options, Value) {
 }
 
 /// The steps the import phase published among these progress events.
-fn import_steps(events: &std::sync::Mutex<Vec<Value>>) -> Vec<String> {
+fn import_steps(events: &[Value]) -> Vec<String> {
     events
-        .lock()
-        .unwrap()
         .iter()
         .filter(|e| e["phase"] == "import-source")
         .map(|e| e["step"].as_str().unwrap_or("").to_string())

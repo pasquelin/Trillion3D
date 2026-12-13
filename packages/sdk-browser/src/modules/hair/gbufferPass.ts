@@ -1,6 +1,5 @@
 import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
-import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -8,8 +7,80 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 import { HAIR_DEPTH_WGSL, hairGbufferWgsl } from './gbufferWgsl.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { HairNodes } from './compactionPass.ts'
-import type { HairTiles } from './tilesPass.ts'
+import { tileListHeadEntries, type HairTiles } from './tilesPass.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
 import { HAIR_ALL_TILES_DISPATCH, HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
+
+/** A pipeline of the strands that writes no colour, its depth alone at most: `module`'s `vertex` then
+ *  its `fragment`, both sides of a triangle drawn, `depthStencil` how the depth is tested and written. */
+export const colourlessPipeline = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  layout: GPUPipelineLayout | 'auto',
+  vertex: string,
+  fragment: string,
+  depthStencil: GPUDepthStencilState,
+) =>
+  preparedPipeline(device, {
+    label,
+    layout,
+    vertex: { module, entryPoint: vertex },
+    fragment: { module, entryPoint: fragment, targets: [] },
+    primitive: UNCULLED_TRIANGLES,
+    depthStencil,
+  })
+
+/** A pipeline that draws the tiles with strands (`hairTileQuadVs` of `module`) and writes their depth
+ *  alone (`colourlessPipeline`): `fragment` the entry that gives it, `depthStencil` how it is tested and written. */
+export const tileQuadDepthPipeline = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  layout: GPUPipelineLayout | 'auto',
+  fragment: string,
+  depthStencil: GPUDepthStencilState,
+) => colourlessPipeline(device, label, module, layout, 'hairTileQuadVs', fragment, depthStencil)
+
+/** The entries of the bindings `HAIR_TILE_SAMPLES_WGSL` declares, after the image block `image`. */
+export const tileSampleEntries = (
+  image: GPUBuffer,
+  tiles: HairTiles,
+  nodes: HairNodes,
+  targets: { readonly nodeIndexView: GPUTextureView; readonly coverageView: GPUTextureView },
+): GPUBindingResource[] => [
+  { buffer: image },
+  { buffer: tiles.data },
+  targets.nodeIndexView,
+  { buffer: nodes.nodeData },
+  targets.coverageView,
+]
+
+/** The entries of the lists of the tiles with strands, after the image block `image`: the lists' counts
+ *  and words, the descriptors `nodeIndex` and the samples — the bindings `SAMPLE_COVERAGE_WGSL` reads,
+ *  and the first `hairGbufferWgsl` reads (`tileWalkEntries`). */
+export const tileListEntries = (
+  image: GPUBuffer,
+  tiles: HairTiles,
+  nodes: HairNodes,
+  nodeIndex: GPUTextureView,
+): GPUBindingResource[] => [
+  ...tileListHeadEntries(image, tiles),
+  nodeIndex,
+  { buffer: nodes.nodeData },
+]
+
+/** The entries the walk over the tiles with strands binds first (`hairGbufferWgsl`), after the image
+ *  block `image`: the lists, the descriptors, the samples (`tileListEntries`) and the hair-only depth. */
+export const tileWalkEntries = (
+  image: GPUBuffer,
+  tiles: HairTiles,
+  nodes: HairNodes,
+  targets: { readonly nodeIndexView: GPUTextureView; readonly hairOnlyDepthView: GPUTextureView },
+): GPUBindingResource[] => [
+  ...tileListEntries(image, tiles, nodes, targets.nodeIndexView),
+  targets.hairOnlyDepthView,
+]
 
 const onlyDepthKernel = autoKernel(
   `${HAIR_STRANDS_PASS_PREFIX}depth of the nearest strand`,
@@ -22,18 +93,17 @@ const surfaceKernel = autoKernel(
   'hairGbuffer',
 )
 const depthModule = oncePerDevice((device) => device.createShaderModule({ code: HAIR_DEPTH_WGSL }))
-const depthPipeline = oncePerDevice((device) => {
-  const module = depthModule(device)
-  return preparedPipeline(device, {
-    label: `${HAIR_STRANDS_PASS_PREFIX}depth under full coverage`,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'hairTileQuadVs' },
-    fragment: { module, entryPoint: 'hairDepthFs', targets: [] },
-    primitive: UNCULLED_TRIANGLES,
+const depthPipeline = oncePerDevice((device) =>
+  tileQuadDepthPipeline(
+    device,
+    `${HAIR_STRANDS_PASS_PREFIX}depth under full coverage`,
+    depthModule(device),
+    'auto',
+    'hairDepthFs',
     // The depth is written wherever the fragment is kept: the strands' is the surface's there.
-    depthStencil: DEPTH_WRITTEN_WHOLE,
-  })
-})
+    DEPTH_WRITTEN_WHOLE,
+  ),
+)
 
 /** The pipelines of the passes after the material: the depth of the nearest strand alone, or with the
  *  patch of the surfaces and of their depth where the surfaces are handed (`patch`); none while one
@@ -61,14 +131,6 @@ interface HairGbufferTargets {
 /** The bind groups of the passes after the material, kept while the resources they name stay; `image`
  *  is the view's image block. */
 export function gbufferBinds(image: GPUBuffer) {
-  const walked = (tiles: HairTiles, nodes: HairNodes, targets: HairGbufferTargets) => [
-    { buffer: image },
-    { buffer: tiles.counts },
-    { buffer: tiles.data },
-    targets.nodeIndexView,
-    { buffer: nodes.nodeData },
-    targets.hairOnlyDepthView,
-  ]
   return {
     walk: boundGroups<HairTiles, HairNodes, HairGbufferTargets, HairSurfaceStores>(
       1,
@@ -77,20 +139,19 @@ export function gbufferBinds(image: GPUBuffer) {
           device,
           pipeline,
           stores
-            ? [...walked(tiles, nodes, targets), targets.coverageView, stores[0], stores[1]]
-            : walked(tiles, nodes, targets),
+            ? [
+                ...tileWalkEntries(image, tiles, nodes, targets),
+                targets.coverageView,
+                stores[0],
+                stores[1],
+              ]
+            : tileWalkEntries(image, tiles, nodes, targets),
         ),
     ),
     depth: boundGroups<HairTiles, HairNodes, HairGbufferTargets>(
       1,
       (device, pipeline, tiles, nodes, targets) =>
-        pipelineGroup(device, pipeline, [
-          { buffer: image },
-          { buffer: tiles.data },
-          targets.nodeIndexView,
-          { buffer: nodes.nodeData },
-          targets.coverageView,
-        ]),
+        pipelineGroup(device, pipeline, tileSampleEntries(image, tiles, nodes, targets)),
     ),
   }
 }

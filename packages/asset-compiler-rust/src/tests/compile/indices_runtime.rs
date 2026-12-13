@@ -16,15 +16,14 @@ fn compile_indexes_unindexed_triangles() {
 }
 #[test]
 fn compile_reads_named_runtime_file() {
-    let (root, options) = fixture_named("cube.gltf", "cube.bin");
+    let (_root, options) = fixture_named("cube.gltf", "cube.bin");
     let result = compile(&options, |_| {}).expect("compile");
     assert_eq!(result["selectedTriangles"], 1);
     assert!(options.cache.join("native/slice/manifest.json").exists());
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_rejects_unsafe_runtime_file() {
-    let (root, options) = fixture_named("mesh.gltf", "mesh.bin");
+    let (_root, options) = fixture();
     let manifest_path = options.source.join("manifest.json");
     let mut manifest: Value = read_json(&manifest_path);
     manifest["runtime"]["file"] = json!("../mesh.gltf");
@@ -37,11 +36,10 @@ fn compile_rejects_unsafe_runtime_file() {
         compile(&options, |_| {}).expect_err("unsafe").code,
         "INVALID_GLTF"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_dag_emits_a_flat_per_cluster_cut() {
-    let (root, options) = grid_fixture_displaced(100, 100, 3.0);
+    let (_root, options) = grid_fixture_displaced(100, 100, 3.0);
     let result = compile(&options, |_| {}).expect("compile");
     assert_eq!(result["errorModel"], DAG_ERROR_MODEL);
     assert_eq!(result["clusterStrategy"], DAG_CLUSTER_STRATEGY);
@@ -148,5 +146,4 @@ fn compile_dag_emits_a_flat_per_cluster_cut() {
         covered.iter().all(|&n| n == 1),
         "every page belongs to exactly one culling leaf"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

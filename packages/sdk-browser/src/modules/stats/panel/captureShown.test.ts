@@ -8,24 +8,27 @@
 // saying so. The canvas and its bitmaps are stand-ins: Node draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canvasFollowed, drawnWorld, pictureStandIns, settle, shownIn } from './capture.fixture.ts'
-import { IMAGE_WAIT_MS } from './capture.ts'
+import {
+  canvasFollowed,
+  drawnWorld,
+  pictureStandIns,
+  seriesDrawn,
+  settle,
+  shownIn,
+} from './capture.fixture.ts'
+import { IMAGE_WAIT_MS } from './captureWatch.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
 
 test('an image put on the canvas with its frame, or drawn there by it, is taken in its frame’s task; a paced one at its slot', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld({ paced: true })
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 80 }, () => null)
-  await settle()
   // With its frame; a view drawn onto the canvas in its frame, that waits for no slot; at its slot.
   const goes = ['frame', 'own', 'slot', 'own', 'frame', 'frame'] as const
-  for (let k = 0; k < goes.length; k++) {
-    draw(k, k * 16, goes[k])
-    await settle()
-  }
-  const { index, zip } = await running
+  const { index, zip } = await seriesDrawn(
+    t,
+    { paced: true, everyMs: 10, forMs: 80 },
+    goes.map((one, k) => [k, k * 16, one] as const),
+  )
   assert.deepEqual(
     await shownIn(zip, index.images),
     ['#0', '#1', '#2', '#3', '#4'],
@@ -34,15 +37,11 @@ test('an image put on the canvas with its frame, or drawn there by it, is taken 
 })
 
 test('an image never put on the canvas — replaced before its slot — has no picture, and its record says so', async (t) => {
-  pictureStandIns(t)
-  const { world, draw } = drawnWorld({ paced: true })
-  const running = series(world, { definition: 720, everyMs: 10, forMs: 64 }, () => null)
-  await settle()
-  for (let k = 0; k < 5; k++) {
-    draw(k, k * 16, k === 2 ? 'never' : 'slot')
-    await settle()
-  }
-  const { index, zip } = await running
+  const { index, zip } = await seriesDrawn(
+    t,
+    { paced: true, everyMs: 10, forMs: 64 },
+    Array.from({ length: 5 }, (_, k) => [k, k * 16, k === 2 ? 'never' : 'slot'] as const),
+  )
   assert.deepEqual(
     index.images.map((one) => [one.image, one.shown]),
     [

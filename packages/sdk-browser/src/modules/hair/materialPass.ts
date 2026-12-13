@@ -7,6 +7,7 @@ import type { DrawnInstance } from './ribbonBinds.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DISPATCH } from './visibilityMath.ts'
+import { tileListEntries } from './gbufferPass.ts'
 
 const materialKernel = autoKernel(
   `${HAIR_STRANDS_PASS_PREFIX}material`,
@@ -49,13 +50,7 @@ export function materialBinds(view: GPUBuffer, image: GPUBuffer) {
     coverage: boundGroups<HairTiles, GPUTextureView, HairNodes>(
       1,
       (device, pipeline, tiles, index, nodes) =>
-        pipelineGroup(device, pipeline, [
-          { buffer: image },
-          { buffer: tiles.counts },
-          { buffer: tiles.data },
-          index,
-          { buffer: nodes.nodeData },
-        ]),
+        pipelineGroup(device, pipeline, tileListEntries(image, tiles, nodes, index)),
     ),
   }
 }

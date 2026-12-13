@@ -83,11 +83,9 @@ fn compiled_runs(
     let dir = scratch("world", &format!("graph-{tag}"));
     let source = placed(&dir, worn, placement);
     let cache = scratch("world", &format!("graph-{tag}-cache"));
-    let made = (jobs.into_iter())
+    (jobs.into_iter())
         .map(|materials| run(&source, &cache, (layers, materials)))
-        .collect();
-    clean([dir, cache]);
-    made
+        .collect()
 }
 
 /// The results of `compiled_runs` of the actors `worn`, 300 units apart, the first in the layer
@@ -103,6 +101,11 @@ fn compiled_twice(
     let (_, after) = runs.pop().expect("the second compile");
     let (_, before) = runs.pop().expect("the first compile");
     (before, after)
+}
+
+/// The graphs the compile `result` read and those it compiled on the device to check them.
+fn graphs_read_and_checked(result: &Value) -> (u64, u64) {
+    metric_pair(result, "hlodGraphsRead", "hlodGraphsChecked")
 }
 
 /// The world of one actor per item of `worn` in `dir` — the first one `rusty`, in the HLOD layer
@@ -236,8 +239,7 @@ fn a_graph_no_layer_bakes_is_never_checked() {
         Some(graph),
         (kept, "plain"),
     );
-    assert_eq!(result["metrics"]["hlodGraphsRead"], 0);
-    assert_eq!(result["metrics"]["hlodGraphsChecked"], 0);
+    assert_eq!(graphs_read_and_checked(&result), (0, 0));
     assert!(result["worldRoots"].get("graphWarnings").is_none());
 }
 

@@ -7,12 +7,13 @@ import type { MeterBuffers } from './meterBuffers.ts'
 import { createMeterMask } from './meterMask.ts'
 import { meterPrograms, type MeterPrograms } from './meterPrograms.ts'
 import type { MeterInput } from '../../post/exposure/meterRun.ts'
+import type { ComputeStage } from '../../gpu/core/computeStages.ts'
 
 const PASS = { label: EXPOSURE_PASS }
 
 /** What the update's compute pass runs: the measure's pipeline over its group, `workgroups` of it. */
 type MeasureRun = {
-  pipeline: { get(): GPUComputePipeline | undefined }
+  pipeline: ComputeStage
   group: GPUBindGroup
   workgroups: number
 }

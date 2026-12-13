@@ -1,5 +1,6 @@
 import { widen } from './value.ts'
 import { lerp } from '../../../../math/src/scalar/reals.ts'
+import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 
 /** A component of a constant, held to the single precision the shader computes in. */
 export const single = Math.fround
@@ -32,12 +33,8 @@ export function normalizedOf(a: readonly number[]) {
   return a.map((x) => single(x * scale))
 }
 
-/** The cross product of two constants of three components. */
-export const crossOf = (a: readonly number[], b: readonly number[]) => [
-  single(a[1] * b[2] - a[2] * b[1]),
-  single(a[2] * b[0] - a[0] * b[2]),
-  single(a[0] * b[1] - a[1] * b[0]),
-]
+/** The cross product of two constants of three components (`cross`), each component held to single precision. */
+export const crossOf = (a: readonly number[], b: readonly number[]) => cross(a, b).map(single)
 
 /** The base at and below which a power is zero, not the power of a number too small to take a
  *  logarithm of in single precision: 2^-25. */

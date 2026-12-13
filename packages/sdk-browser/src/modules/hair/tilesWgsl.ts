@@ -9,6 +9,7 @@ import {
   HAIR_COORD_MASK,
   HAIR_DISPATCH_ARGS_WORDS,
   HAIR_DRAW_ARGS_WORDS,
+  HAIR_ONLY_DEPTH_FORMAT,
   HAIR_TILE_ALL,
   HAIR_TILE_FULL,
   HAIR_TILE_LISTS,
@@ -49,6 +50,21 @@ export const hairTileQuadVs = wgslBlock(
 }`,
 )
 
+/** The bindings of a draw over the tiles with strands (`hairTileQuadVs`) that reads the samples of a
+ *  pixel and their coverage, after the image block at binding 0 (`tileSampleEntries`): the lists'
+ *  `tiles`, the descriptors' `nodeIndex`, the samples' `nodeData` and the `coverage`. */
+export const HAIR_TILE_SAMPLES_WGSL = wgslBlock(
+  'HAIR_TILE_SAMPLES_WGSL',
+  [HAIR_IMAGE_WGSL],
+  `@group(0) @binding(1) var<storage,read> tiles:array<u32>;
+@group(0) @binding(2) var nodeIndex:texture_2d<u32>;
+@group(0) @binding(3) var<storage,read> nodeData:array<u32>;
+@group(0) @binding(4) var coverage:texture_2d<f32>;`,
+)
+
+/** The first binding free after `HAIR_TILE_SAMPLES_WGSL`'s (0 to 4), for what a host binds after the samples. */
+export const HAIR_TILE_SAMPLES_NEXT_BINDING = 5
+
 /** The pixel `local` of the tile of rank `rank` in the list of all the tiles with strands, and whether
  *  the tile is listed and the pixel lies in the image: the pixel of a thread of a pass over that list,
  *  a group a tile. Its host declares the lists' `counts` and `tiles`. */
@@ -62,6 +78,34 @@ fn hairListedPixel(rank:u32,local:vec2u)->HairListedPixel{
  return HairListedPixel(pixel,all(pixel<image.size));
 }`,
 )
+
+/** The lists' bindings of a pass over the tiles with strands, after the image block at binding 0: the
+ *  lists' `counts` and `tiles`, which `hairListedPixel` reads. */
+export const HAIR_TILE_LISTS_WGSL = `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
+@group(0) @binding(2) var<storage,read> tiles:array<u32>;`
+
+/** The bindings `tileListEntries` fills: the lists (`HAIR_TILE_LISTS_WGSL`), the descriptors
+ *  `nodeIndex` and the samples `nodeData`, read alone or written too (`access`). */
+export const hairTileNodesWgsl = (access: 'read' | 'read_write') => `${HAIR_TILE_LISTS_WGSL}
+@group(0) @binding(3) var nodeIndex:texture_2d<u32>;
+@group(0) @binding(4) var<storage,${access}> nodeData:array<u32>;`
+
+/** The bindings `tileWalkEntries` fills: the lists, the descriptors and the samples read
+ *  (`hairTileNodesWgsl`), then the hair-only depth, read or written (`access`). */
+export const hairTileWalkWgsl = (access: 'read' | 'write') => `${hairTileNodesWgsl('read')}
+@group(0) @binding(5) var hairOnlyDepth:texture_storage_2d<${HAIR_ONLY_DEPTH_FORMAT},${access}>;`
+
+/** The head of the compute entry `entry` of a pass over the tiles with strands, a group a tile and a
+ *  thread a pixel: its workgroup and the builtins `hairListedPixel` is called with, the body open. */
+export const hairTileKernelWgsl = (entry: string) =>
+  `@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn ${entry}(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){`
+
+/** `hairTileKernelWgsl` whose threads off the listed tiles or the image leave at once: the rest of the
+ *  body reads the thread's `pixel`. */
+export const hairTilePixelKernelWgsl = (entry: string) => `${hairTileKernelWgsl(entry)}
+ let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
+ if(!at.ok){return;}
+ let pixel=at.pixel;`
 
 const CLASSIFY_WGSL = wgslBlock(
   'HAIR_TILE_CLASSIFY_WGSL',
