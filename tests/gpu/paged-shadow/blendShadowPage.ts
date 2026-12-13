@@ -9,6 +9,7 @@ import { shotOf, type Shot } from './frontLayerProof.ts'
 import { pixelLuminance } from './shadowScene.ts'
 import { followProjectionView, traceInputs } from './blendShadowOrigins.ts'
 import { receiverAt } from './blendShadowReceiver.ts'
+import { followMapTables, levelsAt, tablesApart } from './blendShadowPages.ts'
 import {
   DEPTHS,
   FRONT_NORMALS,
@@ -34,6 +35,10 @@ export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
   depths?: ReturnType<typeof depthsApart>
   /** Their traces' inputs, each open's: the noise's phase and pixel, and the map rays' origin (`traceInputs`). */
   /** Their receivers' fields, each pass's (`receiverAt`: `PagedShadowSurfaceInfo` as the projection sets it). */
+  /** How the two opens' page tables and projection data part (`tablesApart`). */
+  tables?: ReturnType<typeof tablesApart>
+  /** At each pixel, each clipmap level's page under the ray origin and its table entry, each open's (`levelsAt`). */
+  levels?: { opaque: ReturnType<typeof levelsAt>; front: ReturnType<typeof levelsAt> }[]
   receivers?: { opaque: ReturnType<typeof receiverAt>; front: ReturnType<typeof receiverAt> }[]
   origins?: { opaque: ReturnType<typeof traceInputs>; front: ReturnType<typeof traceInputs> }[]
   /** The pixels the two undenoised masks part at with no screen ray (`shadowScreenRayLength` 0): the trace over the maps alone. */
@@ -65,6 +70,9 @@ export const run = () =>
   runOnDevice<Shots>(async (device, events, result) => {
     const normals = followNormals(device)
     const views = followProjectionView(device)
+    const maps = followMapTables(device)
+    let opaqueTables: Awaited<ReturnType<typeof maps.read>> | undefined
+    let frontTables: Awaited<ReturnType<typeof maps.read>> | undefined
     let opaqueView: ReturnType<typeof views.take> | undefined
     let opaqueWords: Awaited<ReturnType<typeof normals.words>> | undefined
     let opaqueLobes: Awaited<ReturnType<typeof normals.words>> | undefined
@@ -77,12 +85,14 @@ export const run = () =>
     // receiver's own lit plateau, with no slats.
     normals.follow()
     views.follow()
+    maps.follow()
     let opaqueNormals: Awaited<ReturnType<typeof normals.read>>
     let opaqueDepths: Awaited<ReturnType<typeof normals.read>>
     const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false }, async () => {
       opaqueNormals = await normals.read(OPAQUE_NORMALS, OPAQUE_LAYER)
       opaqueDepths = await normals.read(DEPTHS, 0)
       opaqueView = views.take()
+      opaqueTables = await maps.read()
       opaqueWords = await normals.words(OPAQUE_WORDS, 0, 'surface words')
       opaqueLobes = await normals.words(OPAQUE_LOBES, 0, 'physical lobes')
     })
@@ -91,6 +101,7 @@ export const run = () =>
     // one's again from another open: the floor two opens of one scene part by.
     normals.follow()
     views.follow()
+    maps.follow()
     let frontNormals: Awaited<ReturnType<typeof normals.read>>
     let frontDepths: Awaited<ReturnType<typeof normals.read>>
     const rawBlend = await shot(
@@ -103,10 +114,12 @@ export const run = () =>
         frontNormals = await normals.read(FRONT_NORMALS, 0)
         frontDepths = await normals.read(DEPTHS, 1)
         frontView = views.take()
+        frontTables = await maps.read()
         frontFlags = await normals.words(FRONT_FLAGS, 0, 'front layer flags')
       },
     )
     normals.stop()
+    maps.stop()
     const rawAgain = await shot(device, events, 'opaque', false, { shadowDenoise: false })
     // The two undenoised masks again with no screen ray: where the opaque receiver's own depth, which the front layer's march does
     // not meet, would stop a ray.
@@ -125,6 +138,11 @@ export const run = () =>
     result.origins = result.depths.map(({ at, opaque: zo, front: zf }, k) => ({
       opaque: traceInputs(opaqueView!, at, zo, result.normals![k].opaque),
       front: traceInputs(frontView!, at, zf, result.normals![k].front),
+    }))
+    result.tables = tablesApart(opaqueTables!, frontTables!)
+    result.levels = result.origins.map(({ opaque: o, front: f }) => ({
+      opaque: levelsAt(opaqueTables!, opaqueView!, o.origin),
+      front: levelsAt(frontTables!, frontView!, f.origin),
     }))
     result.receivers = result.readings.parted.at.map((at) => ({
       opaque: receiverAt(opaqueWords!, opaqueLobes, at),
