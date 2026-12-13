@@ -5,14 +5,17 @@
 // that gap (`pagedShadowNormalOffsetLength`: the bias of `shadowNormalBias`, 0.5 mm a metre of distance over the inverse tangent
 // of the half field of view, at the receiver's distance from the camera).
 import { keepTextures, layerOf, type Made } from '../reflections/glassDump.ts'
+import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { DEG2RAD, RAD2DEG } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 
 /** The labels of the opaque surfaces' colours and of the front layer's targets, with the suffix a view's resources may carry. */
 const COLOURS = /^Trillion3D surface colours( @t3d:\d+)?$/
 const FRONT = /^Trillion3D reflection front layer( @t3d:\d+)?$/
-/** The depth pyramid's level 0: its opaque depth (layer 0) and its transparents' front depth (layer 1, a step behind). */
-const LEVEL0 = /^Trillion3D Hi-Z level 0( @t3d:\d+)?$/
+/** The opaque surfaces' depth attachment, which the opaque projection binds as its scene depth (`pagedShadowSceneDepth`,
+ *  `frame/prepare/targets.ts`); the front layer's depth target (`FRONT`, depth32float) is the front projection's. */
+const OPAQUE_DEPTH = /^Trillion3D opaque depth( @t3d:\d+)?$/
 /** The opaque surfaces' words (their flags, layer 0) and lobes, which the projection reads its receiver from (`blendShadowReceiver.ts`). */
 const WORDS = /^Trillion3D surface words( @t3d:\d+)?$/
 const LOBES = /^Trillion3D physical lobes( @t3d:\d+)?$/
@@ -29,7 +32,7 @@ export function followNormals(device: GPUDevice) {
   let on = false
   keepTextures(
     device,
-    (label) => [COLOURS, FRONT, LEVEL0, WORDS, LOBES].some((test) => test.test(label)),
+    (label) => [COLOURS, FRONT, OPAQUE_DEPTH, WORDS, LOBES].some((test) => test.test(label)),
     () => (on ? made : undefined),
   )
   return {
@@ -51,6 +54,22 @@ export function followNormals(device: GPUDevice) {
       const f = new Float32Array(words.buffer)
       return { width: texture.width, at: (i: number) => [f[4 * i], f[4 * i + 1], f[4 * i + 2]] }
     },
+    /** The depth of each texel of the newest depth target `test` names, as the projection loads it (`textureLoad` of a
+     *  `texture_depth_2d`); throws where none was made. */
+    async depth(test: (made: Made) => boolean, name: string) {
+      const texture = made.findLast(test)?.texture
+      if (!texture) throw new Error(`blendShadowNormals: no ${name} target was made since follow()`)
+      const { width, height } = texture
+      const module = device.createShaderModule({ code: READ_DEPTH })
+      const words = await computeReadback(
+        device,
+        device.createComputePipeline(autoKernel(module)),
+        width * height * 4,
+        [ceilDiv(width, 8), ceilDiv(height, 8)],
+        { inputs: [texture.createView()], words: 'f32' },
+      )
+      return { width, at: (i: number) => words[i] }
+    },
     /** The four words of each texel of the newest target `test` names, at layer `layer`; throws where none was made. */
     async words(test: (made: Made) => boolean, layer: number, name: string) {
       const texture = made.findLast(test)?.texture
@@ -71,26 +90,36 @@ export function followNormals(device: GPUDevice) {
 export const OPAQUE_NORMALS = (m: Made) => COLOURS.test(m.label)
 export const OPAQUE_LAYER = NORMAL_LAYER
 export const FRONT_NORMALS = (m: Made) => FRONT.test(m.label) && m.texture.format === 'rgba16float'
-/** The depth pyramid's level 0 (its opaque depth in layer 0, its front depth in layer 1). */
-export const DEPTHS = (m: Made) => LEVEL0.test(m.label)
+/** The depth targets the two projections bind: the opaque surfaces' depth, and the front layer's (full size where it blends). */
+export const OPAQUE_DEPTHS = (m: Made) => OPAQUE_DEPTH.test(m.label)
+export const FRONT_DEPTHS = (m: Made) =>
+  FRONT.test(m.label) && m.texture.format === 'depth32float' && m.texture.width > 1
+
+/** A kernel that copies every texel of a depth target, a float a texel. */
+const READ_DEPTH = `@group(0) @binding(0) var source:texture_depth_2d;
+@group(0) @binding(1) var<storage,read_write> words:array<f32>;
+@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
+ let size=textureDimensions(source);
+ if(id.x>=size.x||id.y>=size.y){return;}
+ words[id.y*size.x+id.x]=textureLoad(source,id.xy,0);
+}`
 /** The opaque surfaces' words (flags in layer 0), their lobes, and the front layer's flags (one layer, unlike its four-layer rays). */
 export const OPAQUE_WORDS = (m: Made) => WORDS.test(m.label)
 export const OPAQUE_LOBES = (m: Made) => LOBES.test(m.label)
 export const FRONT_FLAGS = (m: Made) =>
   FRONT.test(m.label) && m.texture.format === 'r32uint' && m.texture.depthOrArrayLayers === 1
 
-/** How far behind its surface the front pass writes the front depth into the pyramid (`frontStageWgsl.ts`'s `FRONT_BEHIND`). */
-const FRONT_BEHIND = 1 - 1 / 1024
-
 /** A float's bits. */
 const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]
 
-/** At each pixel `at`, the opaque receiver's depth (`opaque`: the opaque image's pyramid, layer 0) and the front layer's (`front`:
- *  the blended image's, layer 1, brought back from its step behind), and their gap in the last place of a float (ulps). */
-export function depthsApart(at: number[][], opaque: Normals, front: Normals) {
+type Depths = Awaited<ReturnType<ReturnType<typeof followNormals>['depth']>>
+
+/** At each pixel `at`, the depth each projection traces from: the opaque receiver's (its scene depth) and the front layer's (its
+ *  depth target), and their gap in the last place of a float (ulps). */
+export function depthsApart(at: number[][], opaque: Depths, front: Depths) {
   return at.map(([x, y]) => {
-    const a = opaque ? opaque.at(y * opaque.width + x)[0] : 0
-    const b = front ? Math.fround(front.at(y * front.width + x)[0] / FRONT_BEHIND) : 0
+    const a = opaque.at(y * opaque.width + x)
+    const b = front.at(y * front.width + x)
     return { at: [x, y], opaque: a, front: b, ulps: Math.abs(bitsOf(a) - bitsOf(b)) }
   })
 }
