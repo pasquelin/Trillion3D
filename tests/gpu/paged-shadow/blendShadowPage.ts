@@ -66,11 +66,12 @@ const shot = (
   more: Partial<EngineContext> = {},
   kept?: () => Promise<void>,
 ) =>
-  // The opaque receiver casts nothing into the maps, as the blended one never does: the two are shaded by the same casters.
+  // The opaque receiver casts nothing into the maps, as the blended one never does: the two are shaded by the same casters. The floor
+  // is unlit: seen under the blended receiver alone, a lit one would ask pages of the maps the opaque receiver's scene does not hold.
   shotOf(
     device,
     events,
-    penumbraScene(receiver, { open, receiverCasts: false }),
+    penumbraScene(receiver, { open, receiverCasts: false, floorLit: false }),
     WIDE_SUN,
     more,
     kept,
