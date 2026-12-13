@@ -27,22 +27,18 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
     resolve(import.meta.dirname, 'blendShadowPage.ts'),
     'blendShadow',
   )) as PageProofResult & Shots
+  // What the line prints: the shots' readings, not their pixels nor the proof's own errors and events.
   const {
     opaque,
     blend,
     open,
-    blocks,
-    readings,
-    normals,
-    depths,
-    screenless,
-    origins,
-    receivers,
-    tables,
-    levels,
-    apartByLevel,
-    around,
+    unavailable: _u,
+    error: _e,
+    errors: _es,
+    events: _ev,
+    ...report
   } = result
+  const { blocks, readings, around } = report
   publishAndVerify({ ...result, passes: {} })
   for (const [name, shot] of Object.entries({ opaque, blend, open }))
     assert.ok(shot.held && shot.pixels.length > 0, `${name}: not held`)
@@ -67,21 +63,13 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
   }
   console.log(
     JSON.stringify({
-      ...{ pixels, shaded, apart, worst, blocks },
-      ...{
-        meanA: sumA / pixels,
-        meanB: sumB / pixels,
-        readings,
-        normals,
-        depths,
-        screenless,
-        origins,
-        receivers,
-        tables,
-        levels,
-        apartByLevel,
-        around,
-      },
+      pixels,
+      shaded,
+      apart,
+      worst,
+      meanA: sumA / pixels,
+      meanB: sumB / pixels,
+      ...report,
     }),
   )
   assert.ok(shaded > pixels / 2, `the slats shade the receiver: ${shaded} of ${pixels}`)
