@@ -67,7 +67,7 @@ export const HAIR_TILE_SAMPLES_NEXT_BINDING = 5
 
 /** The lists' bindings of a pass over the tiles with strands, after the image block at binding 0: the
  *  lists' `counts` and `tiles`, which `hairListedPixel` reads. */
-export const HAIR_TILE_LISTS_WGSL = wgslBlock(
+const HAIR_TILE_LISTS_WGSL = wgslBlock(
   'HAIR_TILE_LISTS_WGSL',
   [],
   `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
