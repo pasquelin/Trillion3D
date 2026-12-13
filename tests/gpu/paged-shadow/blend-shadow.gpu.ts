@@ -89,6 +89,10 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
   // would part the opaque and the blended receivers by itself.
   const again = readings?.pairs['raw/rawAgain']
   assert.equal(again?.blocks, 0, `two opens of one scene part by ${again?.blocks} blocks`)
+  // The two scenes hold the same pages of the sun's maps around each parted pixel's rays, at the level they read: a page one holds and
+  // the other does not moves a ray's samples to another resolution.
+  for (const [k, pages] of (around ?? []).entries())
+    assert.deepEqual(pages.front, pages.opaque, `the pages around pixel ${k}'s rays differ`)
   // Undenoised, the front layer's mask is the opaque one's: the same receiver, rays and noise, no more pixels apart than two
   // opens part by — a fragment that traced its own share, dithered, would part from it pixel by pixel.
   const front = readings?.pairs['raw/rawBlend']
