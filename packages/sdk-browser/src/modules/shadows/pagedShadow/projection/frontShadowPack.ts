@@ -31,7 +31,8 @@ const FRONT_SHADOW_PACK_ENTRY = 'frontShadowPack'
 const SIDE = 8
 const BINDING = { mask: 0, depth: 1, flags: 2, traced: 3 } as const
 
-/** The kernel (`frontShadowPack`): the band's first row is the traced radiance's height less the layer's (the band last). */
+/** The kernel (`frontShadowPack`): the band's first row is the traced radiance's height less the layer's (the band last).
+ *  @internal */
 export const frontShadowPackWgsl = () =>
   wgslProgram(
     `
