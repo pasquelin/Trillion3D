@@ -20,10 +20,12 @@ import {
   PAGED_SHADOW_PROJECTION_VIEW_WORD as V,
 } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/projection/projectionView.ts'
 
-/** The buffers read, with the tag a session's handle adds to every label (`sessionHandle.ts`). */
+/** The buffers read, with the tag a session's handle adds to every label (`sessionHandle.ts`): the page table, one for both
+ *  frames, and the projection data and uniforms, one a frame, labelled with the frame's number (`resources.ts`,
+ *  `createPagedShadowTables`: `projectionData0`, `projectionData1`). */
 const TABLE = /^pagedShadow\.pageTable( @t3d:\d+)?$/
-const DATA = /^pagedShadow\.projectionData( @t3d:\d+)?$/
-const UNIFORMS = /^pagedShadow\.uniforms( @t3d:\d+)?$/
+const DATA = /^pagedShadow\.projectionData[01]( @t3d:\d+)?$/
+const UNIFORMS = /^pagedShadow\.uniforms[01]( @t3d:\d+)?$/
 /** The page table's width in pages, in the maps' uniforms (`uniforms.ts`: `pageTableSize` at word 8). */
 const TABLE_WIDTH_WORD = 8
 /** The differing entries listed, at most. */
@@ -70,10 +72,12 @@ export function followMapTables(device: GPUDevice) {
         throw new Error('blendShadowPages: no pagedShadow.pageTable buffer was made since follow()')
       if (!data.length)
         throw new Error(
-          'blendShadowPages: no pagedShadow.projectionData buffer was made since follow()',
+          'blendShadowPages: no pagedShadow.projectionData0/1 buffer was made since follow()',
         )
       if (!uniforms.length)
-        throw new Error('blendShadowPages: no pagedShadow.uniforms buffer was made since follow()')
+        throw new Error(
+          'blendShadowPages: no pagedShadow.uniforms0/1 buffer was made since follow()',
+        )
       return { table, data, uniforms }
     },
   }
