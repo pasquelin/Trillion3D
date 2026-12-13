@@ -24,7 +24,7 @@ import {
   closureRegionOf,
   overflowTilesBlock,
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { labelledProgramParts, preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { clearView } from '../../gpu/core/passTargets.ts'
 
 /**
@@ -86,25 +86,21 @@ fn ${CLOSURE_FLAGS_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invo
 const LABEL = 'Trillion3D reflection closure flags'
 /** The layout and the kernel of a device, prepared off the frame. */
 const programOf = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [
+  const { layout, pipelineLayout, module } = labelledProgramParts(
+    device,
+    LABEL,
+    [
       computeTextureEntry(B.words, 'uint', '2d-array'),
       computeTextureEntry(B.normals, 'unfilterable-float'),
       computeStorageTextureEntry(B.flags, CLOSURE_FLAGS_FORMAT),
       computeBufferEntry(B.tiles, 'read-only-storage'),
       computeStorageTextureEntry(B.lobes, CLOSURE_LOBES_FORMAT),
     ],
-  })
-  const module = device.createShaderModule({ label: LABEL, code: closureFlagsWgsl() })
+    closureFlagsWgsl(),
+  )
   return {
     layout,
-    kernel: preparedComputeStage(
-      device,
-      device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] }),
-      module,
-      CLOSURE_FLAGS_ENTRY,
-    ),
+    kernel: preparedComputeStage(device, pipelineLayout, module, CLOSURE_FLAGS_ENTRY),
   }
 })
 

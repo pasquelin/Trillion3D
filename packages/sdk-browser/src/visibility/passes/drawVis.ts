@@ -4,15 +4,16 @@ import { twinOf, VIS_ID_TARGET } from './pipelines.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import type { RecordBundle } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
-import { voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
+import { liftedOnLayerZero, voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
-/** `pipeline` for a slot of rows of kind `kind`, of coplanar layer 0 or not (`firstLayer`): its twin
- *  of that kind in the session's raster (`twinOf`) — the opaque one neither reads the page nor
- *  cuts, `maskKeep` keeping every pixel of such a row; on layer 0, the one that writes no depth —,
- *  or itself. A voxel slot draws with the session's voxel twin (`voxelTwinOf`). */
-const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
-  twinOf(walking.rt?.vis.raster, pipeline, kind, firstLayer) ?? pipeline
+/** `pipeline` for a slot of rows of kind `kind`, whose rows carry no coplanar units or may
+ *  (`ownDepth`, `walkSlots`): its twin of that kind in the session's raster (`twinOf`) — the opaque
+ *  one neither reads the page nor cuts, `maskKeep` keeping every pixel of such a row; for rows of no
+ *  coplanar units, the one that writes no depth —, or itself. A voxel slot draws with the session's
+ *  voxel twin (`voxelTwinOf`). */
+const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, ownDepth: boolean) =>
+  twinOf(walking.rt?.vis.raster, pipeline, kind, ownDepth) ?? pipeline
 
 /** The slot draws' bundle layout on a device with the 64-bit atomic maximum: the visibility raster's
  *  attachment, depth held read-only — its fragments write the visibility buffer (`VIS_DEPTH`). */
@@ -56,7 +57,8 @@ const recordSlots: RecordBundle = (encoder): SlotWalk => {
  * Each half draws its opaque slots, then its cutout ones (bins from `CULL_BINS`), then its voxel
  * ones (bins from twice `CULL_BINS`, walked only while the scene holds a voxel cluster), its opaque
  * clusters with the twin that never reads its page, the opaque and cutout slots of coplanar layer 0
- * with the twins that write no depth (`twinOf`). The call count depends only on the slot count
+ * with the twins that write no depth (`twinOf`) — with those that write each row's key while a lifted
+ * placement waits for its slots (`liftedOnLayerZero`). The call count depends only on the slot count
  * and on whether a voxel cluster is held, never on the clusters or on what the cut decided: each
  * slot's instance count lives in the indirect command the GPU wrote, and a slot nothing fills
  * draws zero instances.
@@ -64,8 +66,9 @@ const recordSlots: RecordBundle = (encoder): SlotWalk => {
  * The key holds what decides the walk, not the walk, nor what is the same for every key of a
  * half's bundles (the runtime, its device, the half): the indirect buffer, the layer
  * count, the group layout, the slot groups' revision (`visGroupsRevision`, moved where they are
- * voided), the visibility buffer's group, the six pipelines, whether a voxel cluster is held and the
- * voxel twins made — a held frame compares these and replays; the walk runs only when one moved.
+ * voided), the visibility buffer's group, the six pipelines, whether a voxel cluster is held, the
+ * voxel twins made and whether layer 0 holds lifted rows (`liftedOnLayerZero`) — a held frame
+ * compares these and replays; the walk runs only when one moved.
  * Each call counts on `rt.run.gpuDrawCalls`.
  */
 export function drawVis(
@@ -84,6 +87,7 @@ export function drawVis(
   // The voxel twins are the session's preparation's own: a scene without voxels walks no new one.
   const voxels = voxelsPresent(rt)
   key.word(voxels).word(voxels ? vis.raster : undefined)
+  key.word(liftedOnLayerZero(rt))
   walking.rt = rt
   walking.device = device
   walking.rest = rest

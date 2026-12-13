@@ -4,7 +4,8 @@ import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { flatRig, wheelOn } from './vehicles.fixture.ts'
+import { wheelOn } from '../../../../sdk-core/src/physics/vehicle/vehicle.fixture.ts'
+import { flatRig } from './vehicles.fixture.ts'
 
 const RADIUS = 0.33,
   WHEEL_Y = -0.5

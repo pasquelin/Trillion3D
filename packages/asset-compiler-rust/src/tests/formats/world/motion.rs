@@ -75,7 +75,6 @@ fn a_moving_model_enters_the_world_once_per_actor() {
         (&json!(3), &json!(2))
     );
     assert_eq!(strands["groomWidth"], json!(0.01), "a number, not a rank");
-    clean([dir, cache]);
 }
 
 /// A skinned walker whose joint `Hip` heads it, its clips `Idle` and `Walk` moving the hip.
@@ -144,7 +143,6 @@ fn an_actors_chosen_clip_is_its_own() {
         let instance = &named(&gltf, "Body")["extras"]["skinnedInstance"];
         assert!(instance.get("clip").is_none(), "{instance}");
     }
-    clean([dir, cache]);
 }
 
 // Behaviour: a skin no node of the model's scene bends by — a second rig's, left in the file — is
@@ -190,7 +188,6 @@ fn a_skin_no_reached_node_bends_by_is_left_out() {
         "{manifest}"
     );
     assert!(named(&gltf, "Body").get("skin").is_none(), "drawn unbent");
-    clean([dir, cache]);
 }
 
 // Behaviour: a clip moving a node the scene does not reach places its model, the channel naming no
@@ -214,7 +211,6 @@ fn a_clip_moving_an_unreached_node_tells_only_what_it_poses() {
         tells(&manifest, "world-actor-content-dropped", &["node 0"]),
         "{manifest}"
     );
-    clean([dir, cache]);
 }
 
 // Behaviour: a clip of events alone, its length on a channel of no node (glTF's `target.node`
@@ -236,5 +232,4 @@ fn a_clip_of_events_alone_above_a_still_root_tells_nothing() {
         !tells(&manifest, "world-actor-content-dropped", &["node 0"]),
         "{manifest}"
     );
-    clean([dir, cache]);
 }

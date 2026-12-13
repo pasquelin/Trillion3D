@@ -6,29 +6,28 @@
 use super::scene_tables::with_bounds;
 use super::*;
 
-/// The options of a compile of a root with three nodes drawing the mesh — "left", "right" and
-/// "plain" —, the job's `objectSettings.objects` being `rules`.
-fn three_objects(rules: Value) -> Options {
-    let (_root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    with_bounds(&mut gltf);
-    gltf["scenes"] = json!([{"nodes": [0]}]);
-    gltf["nodes"] = json!([
-        {"name": "root", "children": [1, 2, 3]},
-        {"name": "left", "mesh": 0},
-        {"name": "right", "mesh": 0},
-        {"name": "plain", "mesh": 0},
-    ]);
-    write_gltf(&options, &gltf, None);
+/// The scratch root and the options of a compile of a root with three nodes drawing the mesh —
+/// "left", "right" and "plain" —, the job's `objectSettings.objects` being `rules`.
+fn three_objects(rules: Value) -> (Scratch, Options) {
+    let (root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        gltf["scenes"] = json!([{"nodes": [0]}]);
+        gltf["nodes"] = json!([
+            {"name": "root", "children": [1, 2, 3]},
+            {"name": "left", "mesh": 0},
+            {"name": "right", "mesh": 0},
+            {"name": "plain", "mesh": 0},
+        ]);
+    });
     options.object_settings = crate::ObjectSettings::read(Some(&json!({ "objects": rules })));
-    options
+    (root, options)
 }
 
 #[test]
 fn an_object_naming_far_field_carries_it_in_its_core_node_or_its_cell_row() {
     // Provenance: the job's `objectSettings.farField`, read like every object setting. "left"
     // streams in a cell row; "right" is always loaded, so the core keeps it; "plain" names none.
-    let options = three_objects(json!([
+    let (_root, options) = three_objects(json!([
         {"match": "left", "farField": true},
         {"match": "right", "spatiallyLoaded": false, "farField": true},
     ]));
@@ -52,20 +51,19 @@ fn an_object_naming_far_field_carries_it_in_its_core_node_or_its_cell_row() {
 // whatever sharing the meshes' content allows.
 #[test]
 fn a_rule_naming_one_of_two_identical_meshes_compiles_as_the_list_says() {
-    let (_root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    with_bounds(&mut gltf);
-    gltf["meshes"][0]["name"] = json!("Door");
-    let mut panel = gltf["meshes"][0].clone();
-    panel["name"] = json!("Panel");
-    gltf["meshes"].as_array_mut().expect("meshes").push(panel);
-    gltf["scenes"] = json!([{"nodes": [0]}]);
-    gltf["nodes"] = json!([
-        {"name": "root", "children": [1, 2]},
-        {"name": "door", "mesh": 0},
-        {"name": "panel", "mesh": 1},
-    ]);
-    write_gltf(&options, &gltf, None);
+    let (_root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        gltf["meshes"][0]["name"] = json!("Door");
+        let mut panel = gltf["meshes"][0].clone();
+        panel["name"] = json!("Panel");
+        gltf["meshes"].as_array_mut().expect("meshes").push(panel);
+        gltf["scenes"] = json!([{"nodes": [0]}]);
+        gltf["nodes"] = json!([
+            {"name": "root", "children": [1, 2]},
+            {"name": "door", "mesh": 0},
+            {"name": "panel", "mesh": 1},
+        ]);
+    });
     let rule = json!({"match": {"mesh": "Panel"}, "farField": true});
     let settings = json!({"spatiallyLoaded": false, "objects": [rule]});
     options.object_settings = crate::ObjectSettings::read(Some(&settings));

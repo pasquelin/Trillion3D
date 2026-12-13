@@ -313,6 +313,8 @@ export const WHY_CAUSES = [
   'textureColor',
   'tilesServed',
   'layersGrown',
+  // Coplanar layers the device refused, asked again once the refusal's wait is out (`askLiftedSlots`).
+  'layersRetried',
   'bounceSwitched',
   'viewProbes',
   'bounceProbes',

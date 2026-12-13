@@ -15,6 +15,7 @@ import {
   cancellingTimer,
   listedTimer,
   makerDevice,
+  selecting,
   stubEncoder,
   submitting,
 } from './encoder.fixture.ts'
@@ -42,10 +43,8 @@ test('an encoder withRenderEncoder made and left unsubmitted cancels its timer i
 
 test('a readback that throws after the queue took the frame leaves its encoder released and its selection settled as sent', () => {
   const device = makerDevice('takes')
-  const rt = submitting(device)
-  const settled: boolean[] = []
+  const { rt, settled } = selecting(device)
   const frame = openFrameEncoder(rt, device)
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   ;(rt.lights as { tiles?: unknown }).tiles = {
     submitted: () => {
       throw new Error('readback failed')
@@ -105,10 +104,8 @@ test('a device the ledger refused: submitPart says not taken and never throws; t
 
 test('a throw while the image is presented drops the encoder and the frame’s selection settles as not sent', () => {
   const device = makerDevice('takes')
-  const rt = submitting(device)
-  const settled: boolean[] = []
+  const { rt, settled } = selecting(device)
   const frame = openFrameEncoder(rt, device)
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   ;(rt.vis as { textures?: unknown }).textures = {
     publishRequests: () => {
       throw new Error('publish failed')

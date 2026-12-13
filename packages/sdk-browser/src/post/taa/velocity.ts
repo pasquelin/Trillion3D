@@ -1,7 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ComputeRun, dispatchTiled } from '../../gpu/core/lazyComputePass.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { preparedComputeStage, type ComputeStage } from '../../gpu/core/computeStages.ts'
 import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
@@ -215,10 +215,8 @@ const forgetHair = (over: HairNamed) => rememberHair(over)
  *  asked again — whoever started it said whether the frames wait for it (`askVelocity`: asked, or
  *  swapped in with no frame held, `programSwapped`) —, and one nothing started is asked
  *  (`PreparedPipeline.get`). */
-const landedStage = (stage: {
-  readonly pending: boolean
-  get(): GPUComputePipeline | undefined
-}) => (stage.pending ? undefined : stage.get())
+const landedStage = (stage: ComputeStage & { readonly pending: boolean }) =>
+  stage.pending ? undefined : stage.get()
 
 /** A patch pass (the water's, the hair strands') over the `last` render grid: the stage's `group`, then the patch's own. */
 function dispatchPatch(

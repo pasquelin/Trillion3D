@@ -16,7 +16,7 @@ import {
   MSAA_WGSL,
   msaaResolveWgsl,
 } from './msaaWgsl.ts'
-import { clearSamplesPipeline, type HairBandBuffers } from './rasterPass.ts'
+import { bandTileEntries, clearSamplesPipeline, type HairBandBuffers } from './rasterPass.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { drawRibbons, type DrawnInstance } from './ribbonBinds.ts'
 import type { HairTiles } from './tilesPass.ts'
@@ -158,11 +158,7 @@ export function msaaResolveBinds() {
     GPUBuffer
   >(2, (device, pipeline, tiles, band, targets, image) =>
     pipelineGroup(device, pipeline, [
-      { buffer: image },
-      { buffer: tiles.counts },
-      { buffer: tiles.data },
-      { buffer: band.samples },
-      { buffer: band.window },
+      ...bandTileEntries(image, tiles, band),
       targets.msaaDepthView,
       targets.msaaVisView,
     ]),

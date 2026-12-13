@@ -114,5 +114,4 @@ fn a_moved_node_rebuilds_its_cells_alone_and_writes_a_full_compiles_folder() {
     let again = compile(&elsewhere, |_| {}).expect("compile");
     assert_ne!(again["key"], moved["key"]);
     assert_eq!(cells(&again), (0, jobs as u64, jobs));
-    fs::remove_dir_all(root).ok();
 }

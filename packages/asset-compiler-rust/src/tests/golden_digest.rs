@@ -82,15 +82,17 @@ pub(super) fn assert_container_golden(
 }
 
 /// Rewrites the expected of the container golden under `relative`: what `digest` fixes of the
-/// compile from the container `inside` of it.
+/// compile from the container `inside` of it, `case` and `rule` as `write_expected` keeps them.
 pub(super) fn write_container_expected(
     relative: &str,
     inside: &str,
     digest: fn(&Path, &GoldenRun) -> Value,
+    case: &str,
+    rule: &str,
 ) {
     let dir = golden_dir(relative);
     let packed = compile_golden_source(&dir.join(inside), inside);
-    write_expected(&dir, digest(&dir, &packed), "", "");
+    write_expected(&dir, digest(&dir, &packed), case, rule);
 }
 
 /// `scene_digest` of a driver that writes its own intermediate scene, plus the tables it wrote

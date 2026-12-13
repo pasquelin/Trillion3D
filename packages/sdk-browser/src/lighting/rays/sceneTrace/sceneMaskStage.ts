@@ -1,4 +1,4 @@
-import { startedComputeStages, type ComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver, type ComputeStages } from '../../../gpu/core/computeStages.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { reflectionLayout } from '../view/layouts.ts'
 import { sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
@@ -23,13 +23,7 @@ export function sceneMaskStageOf<E extends string>(
     let stage = stages.get(programs)
     if (!stage) {
       const named = `${label} ${sceneMaskKey(programs)}`
-      stage = startedComputeStages(
-        device,
-        named,
-        device.createPipelineLayout({ bindGroupLayouts: layouts() }),
-        device.createShaderModule({ label: named, code: programOf(programs) }),
-        [entry],
-      )
+      stage = startedComputeStagesOver(device, named, layouts(), programOf(programs), [entry])
       stages.set(programs, stage)
     }
     return stage

@@ -78,6 +78,18 @@ test('a record takes every image drawn for its length, each a frame of its video
   assert.ok(bytes.includes('record.webm') && bytes.includes('index.json'))
 })
 
+test('a record counts as its video’s frames the images copied into it, none withheld once it began', async (t) => {
+  const video = videoStandIns(t)
+  const { world, draw } = drawnWorld({ timed: false })
+  const running = record(world, { definition: 720, forMs: 100 }, () => null)
+  await settle()
+  for (let k = 0; k < 8; k++) draw(k, k * 16, undefined, k === 2 || k === 3 ? 'withheld' : 'drawn')
+  const { index } = await running
+  assert.equal(index.count, 7, 'every image a record, the withheld ones too')
+  assert.equal(video.frames, 5, 'none withheld in the video')
+  assert.equal(index.video.frames, 5, 'its index counts the frames its video holds')
+})
+
 test('a record names its video by the type the browser encodes, and keeps what an encoder that failed made', async (t) => {
   videoStandIns(t, { encodes: 'video/mp4', fails: true })
   const { world, draw } = drawnWorld({ width: 3840, height: 2160, timed: false })

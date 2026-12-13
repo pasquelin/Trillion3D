@@ -13,7 +13,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import type { LandingGate } from './compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -72,24 +72,18 @@ const kernels = oncePerDevice((device: GPUDevice) => {
       storageEntry(CUBE_AVERAGE_BINDINGS.averaged, 'rgba32float'),
     ],
   })
-  const filter = startedComputeStages(
+  const filter = startedComputeStagesOver(
     device,
     'Trillion3D ambient cubemap filter',
-    device.createPipelineLayout({ bindGroupLayouts: [filterLayout] }),
-    device.createShaderModule({
-      label: 'Trillion3D ambient cubemap filter',
-      code: cubeFilterShader(),
-    }),
+    [filterLayout],
+    cubeFilterShader(),
     [CUBE_FILTER_ENTRY],
   )
-  const average = startedComputeStages(
+  const average = startedComputeStagesOver(
     device,
     'Trillion3D ambient cubemap average',
-    device.createPipelineLayout({ bindGroupLayouts: [averageLayout] }),
-    device.createShaderModule({
-      label: 'Trillion3D ambient cubemap average',
-      code: cubeAverageShader(),
-    }),
+    [averageLayout],
+    cubeAverageShader(),
     [CUBE_AVERAGE_ENTRY],
   )
   const both = [filter, average]

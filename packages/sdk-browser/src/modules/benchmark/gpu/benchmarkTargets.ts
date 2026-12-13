@@ -7,6 +7,7 @@ import {
 import { createTimingQueries } from '../../../diagnostic/time/gpu/encoder.ts'
 import { BENCHMARK_FORMAT, VERTEX_BYTES } from './benchmarkPipelines.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { sequentialGroup } from '../../../gpu/core/computeBindings.ts'
 
 /** The long pass's target. */
 const LONG_WIDTH = 1920
@@ -89,14 +90,11 @@ export function createBenchmarkTargets(device: GPUDevice, layout: GPUBindGroupLa
     longView: own(target(device, LONG_WIDTH, LONG_HEIGHT, false)).createView(),
     writes: pingPong.map((texture) => texture.createView()),
     reads: pingPong.map((texture) =>
-      device.createBindGroup({
-        layout,
-        entries: [
-          { binding: 0, resource: { buffer: heights, size: 16 } },
-          { binding: 1, resource: texture.createView() },
-          { binding: 2, resource: sampler },
-        ],
-      }),
+      sequentialGroup(device, layout, [
+        { buffer: heights, size: 16 },
+        texture.createView(),
+        sampler,
+      ]),
     ),
     destroy() {
       for (const resource of owned) resource.destroy()

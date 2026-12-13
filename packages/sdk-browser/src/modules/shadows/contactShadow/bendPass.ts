@@ -6,7 +6,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { labelledProgramParts, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformStride } from '../../../session/memory/pools.ts'
@@ -31,9 +31,10 @@ const LABEL = 'Trillion3D contact shadow (screen-space march)'
  *  kernel a mode on it, compiled off the frame — a group over one output serves every mode and
  *  every dispatch. */
 const kernelsOf = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [
+  const { layout, pipelineLayout, module } = labelledProgramParts(
+    device,
+    LABEL,
+    [
       computeUniformEntry(BEND_BINDING.params, {
         hasDynamicOffset: true,
         minBindingSize: BEND_PARAMS.words * 4,
@@ -42,9 +43,8 @@ const kernelsOf = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(BEND_BINDING.flags, 'uint'),
       computeStorageTextureEntry(BEND_BINDING.output, BEND_OUTPUT_FORMAT),
     ],
-  })
-  const pipelineLayout = device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] })
-  const module = device.createShaderModule({ label: LABEL, code: BEND_WGSL })
+    BEND_WGSL,
+  )
   const stages = [0, 1, 2].map((mode) =>
     preparedComputeStage(
       device,

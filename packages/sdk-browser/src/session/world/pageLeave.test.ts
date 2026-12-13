@@ -15,6 +15,7 @@ import {
 } from './pageLeave.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
+import { handTimers } from '../../lighting/deferred/fullscreen.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A world's loading as a test drives it: whether a person waits on it, told to its listeners. */
@@ -57,14 +58,23 @@ function watched(
   return { page, said, stop }
 }
 
-/** `watched`, on mocked timers: `tick` moves them on. */
+/** `watched`, on timers held by hand (`handTimers`): `tick` moves them on. */
 function timed(
   t: TestContext,
   loading?: ReturnType<typeof drivenLoading>,
   leases?: ReturnType<typeof sessionLeases>,
 ) {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  return { ...watched(t, loading, leases), tick: (ms: number) => t.mock.timers.tick(ms) }
+  const tick = handTimers(t)
+  return { ...watched(t, loading, leases), tick }
+}
+
+/** `watched`, its page kept for a back navigation then unloaded: released, then disposed. */
+function leftForGood(t: TestContext, loading?: ReturnType<typeof drivenLoading>) {
+  const left = watched(t, loading)
+  left.page.leave(true)
+  left.page.leave(false)
+  assert.deepEqual(left.said, ['release', 'dispose'])
+  return left
 }
 
 test('hidden a while, the world gives its session back; a glance away keeps it', (t) => {
@@ -81,10 +91,7 @@ test('hidden a while, the world gives its session back; a glance away keeps it',
 })
 
 test('unloaded, the world is disposed; kept for a back navigation, released; stopped, deaf', (t) => {
-  const { page, said, stop } = watched(t)
-  page.leave(true)
-  page.leave(false)
-  assert.deepEqual(said, ['release', 'dispose'])
+  const { page, said, stop } = leftForGood(t)
   stop()
   page.leave(false)
   page.show('hidden')
@@ -185,11 +192,7 @@ test('a person waiting on the world keeps it past the lease bound, as ever', (t)
 })
 
 test('a page kept for a back navigation is released while its world is waited on', (t) => {
-  const { page, said, stop } = watched(t, drivenLoading(true))
-  page.leave(true)
-  page.leave(false)
-  assert.deepEqual(said, ['release', 'dispose'])
-  stop()
+  leftForGood(t, drivenLoading(true)).stop()
 })
 
 test('a hidden page opens no session until it is shown', async (t) => {
