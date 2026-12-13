@@ -27,7 +27,8 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
     resolve(import.meta.dirname, 'blendShadowPage.ts'),
     'blendShadow',
   )) as PageProofResult & Shots
-  const { opaque, blend, open, blocks, readings, normals, depths, screenless, origins } = result
+  const { opaque, blend, open, blocks, readings, normals, depths, screenless, origins, receivers } =
+    result
   publishAndVerify({ ...result, passes: {} })
   for (const [name, shot] of Object.entries({ opaque, blend, open }))
     assert.ok(shot.held && shot.pixels.length > 0, `${name}: not held`)
@@ -61,6 +62,7 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
         depths,
         screenless,
         origins,
+        receivers,
       },
     }),
   )

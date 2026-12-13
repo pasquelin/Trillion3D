@@ -8,9 +8,13 @@ import { WIDE_SUN, penumbraScene, type Receiver } from './penumbraScene.ts'
 import { shotOf, type Shot } from './frontLayerProof.ts'
 import { pixelLuminance } from './shadowScene.ts'
 import { followProjectionView, traceInputs } from './blendShadowOrigins.ts'
+import { receiverAt } from './blendShadowReceiver.ts'
 import {
   DEPTHS,
   FRONT_NORMALS,
+  FRONT_FLAGS,
+  OPAQUE_LOBES,
+  OPAQUE_WORDS,
   OPAQUE_LAYER,
   apartCount,
   depthsApart,
@@ -29,6 +33,8 @@ export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
   /** Their depths, the opaque receiver's and the front layer's (`depthsApart`). */
   depths?: ReturnType<typeof depthsApart>
   /** Their traces' inputs, each open's: the noise's phase and pixel, and the map rays' origin (`traceInputs`). */
+  /** Their receivers' fields, each pass's (`receiverAt`: `PagedShadowSurfaceInfo` as the projection sets it). */
+  receivers?: { opaque: ReturnType<typeof receiverAt>; front: ReturnType<typeof receiverAt> }[]
   origins?: { opaque: ReturnType<typeof traceInputs>; front: ReturnType<typeof traceInputs> }[]
   /** The pixels the two undenoised masks part at with no screen ray (`shadowScreenRayLength` 0): the trace over the maps alone. */
   screenless?: number
@@ -60,6 +66,9 @@ export const run = () =>
     const normals = followNormals(device)
     const views = followProjectionView(device)
     let opaqueView: ReturnType<typeof views.take> | undefined
+    let opaqueWords: Awaited<ReturnType<typeof normals.words>> | undefined
+    let opaqueLobes: Awaited<ReturnType<typeof normals.words>> | undefined
+    let frontFlags: Awaited<ReturnType<typeof normals.words>> | undefined
     let frontView: ReturnType<typeof views.take> | undefined
     const opaque = (result.opaque = await shot(device, events, 'opaque', false))
     const blend = (result.blend = await shot(device, events, 'blend', false))
@@ -74,6 +83,8 @@ export const run = () =>
       opaqueNormals = await normals.read(OPAQUE_NORMALS, OPAQUE_LAYER)
       opaqueDepths = await normals.read(DEPTHS, 0)
       opaqueView = views.take()
+      opaqueWords = await normals.words(OPAQUE_WORDS, 0, 'surface words')
+      opaqueLobes = await normals.words(OPAQUE_LOBES, 0, 'physical lobes')
     })
     const openBlend = await shot(device, events, 'blend', true)
     // The blended receiver's front mask undenoised, against the opaque one's (#1679), and the opaque
@@ -92,6 +103,7 @@ export const run = () =>
         frontNormals = await normals.read(FRONT_NORMALS, 0)
         frontDepths = await normals.read(DEPTHS, 1)
         frontView = views.take()
+        frontFlags = await normals.words(FRONT_FLAGS, 0, 'front layer flags')
       },
     )
     normals.stop()
@@ -113,6 +125,10 @@ export const run = () =>
     result.origins = result.depths.map(({ at, opaque: zo, front: zf }, k) => ({
       opaque: traceInputs(opaqueView!, at, zo, result.normals![k].opaque),
       front: traceInputs(frontView!, at, zf, result.normals![k].front),
+    }))
+    result.receivers = result.readings.parted.at.map((at) => ({
+      opaque: receiverAt(opaqueWords!, opaqueLobes, at),
+      front: receiverAt(frontFlags!, undefined, at),
     }))
     result.screenless = apartCount(bytes(rawScreenless), bytes(rawBlendScreenless), pixelLuminance)
   })
