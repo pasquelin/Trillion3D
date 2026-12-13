@@ -65,20 +65,6 @@ export const HAIR_TILE_SAMPLES_WGSL = wgslBlock(
 /** The first binding free after `HAIR_TILE_SAMPLES_WGSL`'s (0 to 4), for what a host binds after the samples. */
 export const HAIR_TILE_SAMPLES_NEXT_BINDING = 5
 
-/** The pixel `local` of the tile of rank `rank` in the list of all the tiles with strands, and whether
- *  the tile is listed and the pixel lies in the image: the pixel of a thread of a pass over that list,
- *  a group a tile. Its host declares the lists' `counts` and `tiles`. */
-export const hairListedPixel = wgslBlock(
-  'hairListedPixel',
-  [HAIR_IMAGE_WGSL, hairTilePixel],
-  `struct HairListedPixel{pixel:vec2u,ok:bool}
-fn hairListedPixel(rank:u32,local:vec2u)->HairListedPixel{
- if(rank>=counts[${HAIR_TILE_ALL}]){return HairListedPixel(vec2u(0u),false);}
- let pixel=hairTilePixel(tiles[${HAIR_TILE_ALL}u*image.capacity+rank],local);
- return HairListedPixel(pixel,all(pixel<image.size));
-}`,
-)
-
 /** The lists' bindings of a pass over the tiles with strands, after the image block at binding 0: the
  *  lists' `counts` and `tiles`, which `hairListedPixel` reads. */
 export const HAIR_TILE_LISTS_WGSL = wgslBlock(
@@ -86,6 +72,20 @@ export const HAIR_TILE_LISTS_WGSL = wgslBlock(
   [],
   `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
 @group(0) @binding(2) var<storage,read> tiles:array<u32>;`,
+)
+
+/** The pixel `local` of the tile of rank `rank` in the list of all the tiles with strands, and whether
+ *  the tile is listed and the pixel lies in the image: the pixel of a thread of a pass over that list,
+ *  a group a tile. */
+export const hairListedPixel = wgslBlock(
+  'hairListedPixel',
+  [HAIR_IMAGE_WGSL, HAIR_TILE_LISTS_WGSL, hairTilePixel],
+  `struct HairListedPixel{pixel:vec2u,ok:bool}
+fn hairListedPixel(rank:u32,local:vec2u)->HairListedPixel{
+ if(rank>=counts[${HAIR_TILE_ALL}]){return HairListedPixel(vec2u(0u),false);}
+ let pixel=hairTilePixel(tiles[${HAIR_TILE_ALL}u*image.capacity+rank],local);
+ return HairListedPixel(pixel,all(pixel<image.size));
+}`,
 )
 
 /** The bindings `tileListEntries` fills, after the lists (`HAIR_TILE_LISTS_WGSL`): the descriptors

@@ -8,7 +8,7 @@ import { visWorkDeclaration, visWriteWgsl } from '../../visibility/raster/pixelW
 import { RASTER_SUBPIXEL_WGSL } from '../../visibility/raster/triWgsl.ts'
 import { HAIR_BAND_WGSL, HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_RIBBON_WGSL } from './ribbonWgsl.ts'
-import { HAIR_TILE_LISTS_WGSL, hairListedPixel, hairTileEntry } from './tilesWgsl.ts'
+import { hairListedPixel, hairTileEntry } from './tilesWgsl.ts'
 import {
   HAIR_ID_BITS,
   HAIR_SAMPLE_OFFSET_STEPS,
@@ -365,6 +365,6 @@ ${hairTileEntry('hairClearSamples')}
 ${wide ? '  samples[base+s]=vec2u(0u);' : '  samples[base+s]=0u;\n  samples[band.plane+base+s]=0u;'}
  }
 }`,
-    [HAIR_IMAGE_WGSL, HAIR_TILE_LISTS_WGSL, HAIR_BAND_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
+    [HAIR_IMAGE_WGSL, HAIR_BAND_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
   )
 }
