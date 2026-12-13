@@ -34,7 +34,7 @@ export interface ReferenceStand {
    *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
    *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
    *  lent to the main view (`ViewOverrides.mean`, `createReferenceMean`), which the display reads: the image the last
-   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`),
+   *  sample shows is the reference image. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`),
    *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`), where the view would draw its samples with the
    *  temporal antialiasing on or a render scale other than 1 (`REFERENCE_SETTINGS_CHANGED`), and where the hold ended on
    *  an image drawn below 1 though 1 is asked, its targets at 1 not granted yet (`REFERENCE_NOT_HELD`, `targetsAwaited`),
@@ -51,7 +51,7 @@ export interface ReferenceStand {
   sampleDrawn(): void
   /** The main view as it was: the render scale, the temporal antialiasing and the terms asked given back, no jitter nor
    *  mean lent — the mean's targets destroyed —, no draw forced, the readback rings back to what they held at the stand
-   *  (`watchRingGrowth`), and drawn again: the image shown is the reference. */
+   *  (`watchRingGrowth`), and drawn again: the image shown is the reference image. */
   release(): void
 }
 
@@ -74,7 +74,7 @@ const atScaleOne = ({ min, max }: { min: number; max: number }) => min === 1 && 
 const temporalDrawn = (rt: WebgpuPagesRuntime) => taaDraws(rt, viewGpu(rt, rt.views.main))
 
 /** An image drawn below render scale 1 while the view asks 1 — the hold's last, or a sample —: its targets at 1 not
- *  granted yet (#1576), the view not held at the reference's scale. */
+ *  granted yet (#1576), the view not held at the reference capture's scale. */
 const drawnBelowOne = (drawn: number) =>
   new EngineError(
     'REFERENCE_NOT_HELD',
@@ -205,7 +205,7 @@ export function standReference(
       mean?.destroy()
       releaseForced()
       releaseRings()
-      // The image shown is the reference: the view is drawn again as it is.
+      // The image shown is the reference image: the view is drawn again as it is.
       breakHeldFrame(rt, main, CAUSE.referenceReleased)
     },
   }

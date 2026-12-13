@@ -1,4 +1,4 @@
-// A runtime of the state the reference's stand reads (`referenceStand.ts`), and the samples' mean as it lends it: what
+// A runtime of the state the reference capture's stand reads (`referenceStand.ts`), and the samples' mean as it lends it: what
 // its tests stand, sample and release.
 import { FRAMES_NOT_DRAWN } from '../loop/imageCount.fixture.ts'
 import { createCadence } from '../../diagnostic/time/gpu/cadence.ts'
