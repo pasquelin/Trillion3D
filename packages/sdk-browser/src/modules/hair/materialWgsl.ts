@@ -4,7 +4,7 @@ import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_MACRO_GROUP_MASK, HAIR_MACRO_GROUP_SHIFT } from './materialMath.ts'
 import { HAIR_COVERAGE_WGSL } from './ribbonWgsl.ts'
-import { hairListedPixel, hairTileNodesWgsl, hairTilePixelKernelWgsl } from './tilesWgsl.ts'
+import { hairListedPixel, hairTileNodesWgsl, hairTilePixelEntry } from './tilesWgsl.ts'
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
@@ -78,8 +78,7 @@ fn unitByte(x:f32)->u32{return u32(saturate(x)*255.0);}
  * the coverage it has.
  */
 export const SAMPLE_COVERAGE_WGSL = wgslProgram(
-  `${hairTileNodesWgsl('read_write')}
-${hairTilePixelKernelWgsl('hairSampleCoverage')}
+  `${hairTilePixelEntry('hairSampleCoverage')}
  let desc=textureLoad(nodeIndex,vec2i(pixel),0).x;
  let first=desc&${HAIR_NODE_OFFSET_MASK}u;
  let count=desc>>${HAIR_NODE_OFFSET_BITS}u;
@@ -99,5 +98,5 @@ ${hairTilePixelKernelWgsl('hairSampleCoverage')}
   nodeData[at]=(nodeData[at]&0x00ffffffu)|(share<<24u);
  }
 }`,
-  [HAIR_IMAGE_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
+  [HAIR_IMAGE_WGSL, hairTileNodesWgsl('read_write'), hairListedPixel, FLAT_INDEX_WGSL],
 )
