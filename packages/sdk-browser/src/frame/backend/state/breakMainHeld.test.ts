@@ -22,7 +22,7 @@ function afterAside(run: { frameHeld: boolean; heldEmpty: boolean }) {
 
 test('a mirror drawn for a reason of its own breaks the main view’s hold', () => {
   const { rt, broken } = afterAside({ frameHeld: false, heldEmpty: false })
-  assert.equal(breakMainHeld(rt, CAUSE.reflectionDrawn, 'screenProbes'), true)
+  assert.equal(breakMainHeld(rt, CAUSE.reflectionDrawn, 'viewProbes'), true)
   assert.deepEqual(broken, [CAUSE.reflectionDrawn])
 })
 

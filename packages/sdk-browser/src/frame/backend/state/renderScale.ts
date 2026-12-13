@@ -45,7 +45,7 @@ function scaledBounds(rt: WebgpuPagesRuntime): RenderScaleBounds | undefined {
 export const taaRuns = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal && taaDraws(rt, rt.gpu)
 
 /** Whether a view's temporal pass, rigged or not, draws: its level switched on, in a lit image other than the view that
- *  bypasses it (`no-temporal-aa`) — what the pass does, never the level alone (`taaRuns`, the reference's stand). */
+ *  bypasses it (`no-temporal-aa`) — what the pass does, never the level alone (`taaRuns`, the reference capture's stand). */
 export const taaDraws = (rt: WebgpuPagesRuntime, gpu: Parameters<typeof taaWanted>[0]) =>
   taaWanted(gpu) && drawsLit(rt.run.diagnostic) && rt.run.diagnostic !== 'no-temporal-aa'
 
