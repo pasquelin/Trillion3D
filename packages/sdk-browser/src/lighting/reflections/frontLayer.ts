@@ -470,15 +470,14 @@ export function createFrontLayer(
   height: number,
   blends: boolean,
 ) {
-  const held = createFrontHeld(device, width, height, blends),
-    { views } = held
-  const targets = frontPassTargets(views)
+  const held = createFrontHeld(device, width, height, blends)
+  const targets = frontPassTargets(held.views)
   return joined(
     {
       /** Whether it holds the view's pixels: the scene had a blend when it was made. */
       wanted: blends,
       depth: held.depth,
-      views,
+      views: held.views,
       /** The stamp of the last image that drew the front pass, and of the last one whose pass wrote
        *  the reflecting surface (`frontStamp`): zero before any. */
       drawn: 0,
@@ -522,11 +521,12 @@ export function createFrontLayer(
       },
     },
     frontPasses(device, { width, height }, held, targets),
+    frontHoldings(device, { width, height }, held),
   )
 }
 
 /** A front layer's passes over what it holds (`held`) at the view's `size`, through its
- *  `targets`, stamping the layer they are called on (`drawn`, `reflected`, `surfaced`). */
+ *  `targets`, stamping the layer they are called on (`drawn`, `reflected`). */
 function frontPasses(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -572,6 +572,17 @@ function frontPasses(
     basePass() {
       return targets.basePass
     },
+  }
+}
+
+/** What a front layer holds (`held`) at the view's `size`, read and given back: its surface copied out after a pass
+ *  (`surfaced`), its lobes' view, the sampled lighting's light and the grids released, everything destroyed. */
+function frontHoldings(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+) {
+  return {
     /** The layer as a surface buffer's layers (`FrontSurface`), after a pass of `outputs` 3: its normals and flags copied next to the base colour the pass wrote. */
     surfaceFrom(this: { drawn: number; surfaced: number }, encoder: GPUCommandEncoder) {
       const { surface } = held
