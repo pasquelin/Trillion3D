@@ -40,6 +40,8 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
     receivers,
     tables,
     levels,
+    apartByLevel,
+    around,
   } = result
   publishAndVerify({ ...result, passes: {} })
   for (const [name, shot] of Object.entries({ opaque, blend, open }))
@@ -77,6 +79,8 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
         receivers,
         tables,
         levels,
+        apartByLevel,
+        around,
       },
     }),
   )

@@ -175,3 +175,68 @@ export function levelsAt(tables: Tables, view: ViewWords, origin: number[]) {
     })
   })
 }
+
+/** Where `tables` place the first sun's clipmap: its first map's id, the levels it holds, the table's width, and each level's
+ *  table origin (cells). */
+function clipmapOf(tables: Tables, view: ViewWords, data: Uint32Array) {
+  const mapId = new Int32Array(view.u.buffer)[
+    PAGED_SHADOW_PROJECTION_HEADER_WORDS + PAGED_SHADOW_PROJECTION_LIGHT_WORD.mapId
+  ]
+  const at = (id: number, word: number) => (id * PAGED_SHADOW_PROJECTION_RECORD_BYTES) / 4 + word
+  const levels = Math.min(data[at(mapId, R.levelsLeft)], 16)
+  const origins = Array.from({ length: levels }, (_, level) => {
+    const o = data[at(mapId + level, R.tableOrigin)]
+    return [o & 0xffff, o >>> 16]
+  })
+  return { mapId, width: tables.uniforms[0][TABLE_WIDTH_WORD], origins }
+}
+
+/** The page table entries that part the two opens, by the level of the first sun's clipmap whose cells hold them (a level's
+ *  level-0 pages, `PAGED_SHADOW_LEVEL0_PAGES` a side from its table origin), and those of no level of it (`other`). */
+export function apartByLevel(opaque: Tables, front: Tables, view: ViewWords) {
+  const { width, origins } = clipmapOf(opaque, view, opaque.data[0])
+  const [a, b] = [opaque.table[0], front.table[0]]
+  const byLevel = origins.map(() => 0)
+  let other = 0
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (sameEntry(a[i], b[i])) continue
+    const [x, y] = [i % width, Math.floor(i / width)]
+    const level = origins.findIndex(
+      ([ox, oy]) =>
+        x >= ox &&
+        y >= oy &&
+        x < ox + PAGED_SHADOW_LEVEL0_PAGES &&
+        y < oy + PAGED_SHADOW_LEVEL0_PAGES,
+    )
+    if (level < 0) other++
+    else byLevel[level]++
+  }
+  return { byLevel, other }
+}
+
+/** The entries of the pages around a ray origin at the level its trace reads (`pagedShadowLightMapAt`: the level its distance
+ *  picks, moved by its page's coarser-level count; `levelsAt`'s rows), `reach` pages a side: the pages its rays' samples read. */
+export function aroundRead(
+  tables: Tables,
+  view: ViewWords,
+  rows: ReturnType<typeof levelsAt>[number],
+  reach = 2,
+) {
+  const { width, origins } = clipmapOf(tables, view, tables.data[0])
+  const start = rows.find((row) => typeof row.entry === 'object')
+  if (!start || typeof start.entry !== 'object') return undefined
+  const read = rows[start.level + start.entry.coarser]
+  if (!read) return undefined
+  const [ox, oy] = origins[read.level]
+  const entries: string[] = []
+  for (let dy = -reach; dy <= reach; dy++) {
+    let line = ''
+    for (let dx = -reach; dx <= reach; dx++) {
+      const e = entryOf(tables.table[0][(oy + read.page[1] + dy) * width + ox + read.page[0] + dx])
+      line += `${e.mapped ? e.coarser.toString(36) : '-'}${e.drawable ? '*' : ' '}`
+    }
+    entries.push(line)
+  }
+  // A row's character a page: its coarser-level count (base 36), `-` unmapped; `*` drawable at that level.
+  return { level: read.level, page: read.page, entries }
+}
