@@ -32,9 +32,10 @@ export function receiverAt(flagsTexels: Texels, lobes: Texels | undefined, [x, y
   const model = flags & SURFACE_MODEL_MASK
   const pixelModel = (flags >>> PIXEL_MODEL_SHIFT) & PIXEL_MODEL_MASK
   const valid = !(model <= 1 || model === AS_IS_FLAG)
+  const head = { flags: `0x${flags.toString(16)}`, model, pixelModel, valid }
   if (!lobes)
     return {
-      ...{ flags: `0x${flags.toString(16)}`, model, pixelModel, valid },
+      ...head,
       ...{ subsurface: (flags & FRONT_THIN_FLAG) !== 0, coated: false, coat: 0, hair: false },
       ...{ toon: false, firstPerson: false, opacity: -1 },
     }
@@ -45,7 +46,7 @@ export function receiverAt(flagsTexels: Texels, lobes: Texels | undefined, [x, y
   const coat = coatAt(lobes, x, y)
   const toon = pixelModel === PIXEL_MODEL.toon
   return {
-    ...{ flags: `0x${flags.toString(16)}`, model, pixelModel, valid },
+    ...head,
     subsurface: (Object.values(PIXEL_MODEL) as number[]).includes(pixelModel),
     ...{ coated: (flags & PHYSICAL_SURFACE_FLAG) !== 0 && coat > 0, coat },
     ...{ hair: pixelModel === PIXEL_MODEL.hair, toon },
