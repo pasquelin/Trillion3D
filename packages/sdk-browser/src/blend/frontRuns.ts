@@ -30,7 +30,7 @@ export type FrontRunsWith = {
 }
 
 /**
- * @internal The front pass's render passes over the layer `front`, the first into `descriptor` (`FrontLayer.begin`): one where the device
+ * The front pass's render passes over the layer `front`, the first into `descriptor` (`FrontLayer.begin`): one where the device
  * holds the layer's targets in one. Where it draws the lit layer in two (`set.base`, chosen once with the stages, `frontStage.ts`),
  * the base colour's after it (`FrontLayer.basePass()`), over the same runs in the same order — the same fragment kept at each pixel,
  * the same image —, said once a session (`front-layer-split`).
