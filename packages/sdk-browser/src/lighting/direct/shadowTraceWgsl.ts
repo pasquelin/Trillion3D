@@ -64,45 +64,61 @@ export const pagedShadowFragmentTraceWgsl = (
 ) =>
   wgslBlock(
     `pagedShadowFragmentTraceWgsl(${pool}, ${pagedShadowTraceBindingsLabel(t)}, ${kinds}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${edges === undefined ? '' : `, edges ${edges}`})`,
-    [
-      pagedShadowTraceViewWgsl(t.view, kinds),
-      blueNoiseWgsl(0, t.noise, t.loadOnly),
-      ...(edges === undefined
-        ? []
-        : [
-            pagedShadowBindingsWgsl(
-              0,
-              [{ resource: 'edgeBounds', binding: edges }],
-              PAGED_SHADOW_FORWARD_LAYOUT,
-            ),
-          ]),
-      pagedShadowReceiverTraceWgsl({
-        pool: forwardPool(pool),
-        noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
-        hiz: [REFLECTION_GROUP, REFLECTION_DEPTH_BINDING],
-        lone: true,
-        kinds,
-        rays,
-        classic,
-        edge: edges !== undefined,
-      }),
-      PAGED_SHADOW_MAP_FILTER_WGSL,
-      ...(t.front === undefined ? [] : [frontShadowWgsl(t.front)]),
-    ],
-    `
+    fragmentTraceDeps(pool, t, kinds, rays, classic, edges),
+    fragmentTraceText(t.front !== undefined),
+  )
+
+/** What the fragment's trace (`pagedShadowFragmentTraceWgsl`) reads: the view, the blue noise, the pool's edge bounds at
+ *  `edges`, the receiver's trace, the map's filter and, with `t.front`, the front layer's band of the suns' shadow. */
+const fragmentTraceDeps = (
+  pool: number,
+  t: PagedShadowTraceBindings,
+  kinds: number,
+  rays: number | undefined,
+  classic: boolean,
+  edges: number | undefined,
+) => [
+  pagedShadowTraceViewWgsl(t.view, kinds),
+  blueNoiseWgsl(0, t.noise, t.loadOnly),
+  ...(edges === undefined
+    ? []
+    : [
+        pagedShadowBindingsWgsl(
+          0,
+          [{ resource: 'edgeBounds', binding: edges }],
+          PAGED_SHADOW_FORWARD_LAYOUT,
+        ),
+      ]),
+  pagedShadowReceiverTraceWgsl({
+    pool: forwardPool(pool),
+    noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
+    hiz: [REFLECTION_GROUP, REFLECTION_DEPTH_BINDING],
+    lone: true,
+    kinds,
+    rays,
+    classic,
+    edge: edges !== undefined,
+  }),
+  PAGED_SHADOW_MAP_FILTER_WGSL,
+  ...(t.front === undefined ? [] : [frontShadowWgsl(t.front)]),
+]
+
+/** The fragment's trace's own text: its pixel and depth setter and `pagedShadowTraceFactor`, which with `front` returns the
+ *  share the front layer's band holds for the fragment before it traces. */
+const fragmentTraceText = (front: boolean) => `
 var<private> pagedShadowTracePixel:vec2u=vec2u(0u);
 var<private> pagedShadowTraceDepth:f32=0.0;
 /** The fragment the lights that follow are traced at (pixel, its framebuffer position; z, its depth). */
 fn pagedShadowTraceAt(pixel:vec2f,z:f32){pagedShadowTracePixel=vec2u(pixel);pagedShadowTraceDepth=z;}
-/** Light channel's share at P, of normal N: ${t.front === undefined ? '' : FRONT_SHARE_DOC}the share of its rays that missed, dithered
+/** Light channel's share at P, of normal N: ${front ? FRONT_SHARE_DOC : ''}the share of its rays that missed, dithered
  *  (pagedShadowFilterShadow), or its filtered read where it takes no ray, as it is. */
 fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
  let shifted=(P+pagedShadowView.originShiftHigh)+pagedShadowView.originShiftLow;${
-   t.front === undefined
-     ? ''
-     : `
+   front
+     ? `
  let front=pagedShadowFrontShare(channel,shifted,N);
  if(front>=0.0){return front;}`
+     : ''
  }
  var r:PagedShadowPixel;
  r.pos=pagedShadowTracePixel;
@@ -116,8 +132,7 @@ fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
  // A light of no ray reads its map through the filter: its share holds no noise, and none is added.
  let kindRays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,pagedShadowLightIsDirectional(pagedShadowView.lights[channel]));
  return select(share,pagedShadowFilterShadow(share,r.noise),kindRays>0u);
-}`,
-  )
+}`
 
 /** The trace's pixel setter (`pagedShadowFragmentTraceWgsl`) where no read takes a pixel: a sample, or no
  *  read at all. */
