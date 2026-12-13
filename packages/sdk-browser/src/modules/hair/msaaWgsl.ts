@@ -5,12 +5,7 @@ import { visWorkDeclaration, visWriteWgsl } from '../../visibility/raster/pixelW
 import { HAIR_BAND_WGSL, HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { samplePlane } from './rasterWgsl.ts'
 import { HAIR_RIBBON_WGSL } from './ribbonWgsl.ts'
-import {
-  HAIR_TILE_LISTS_WGSL,
-  hairListedPixel,
-  hairTileKernelWgsl,
-  hairTileQuadVs,
-} from './tilesWgsl.ts'
+import { hairListedPixel, hairTileEntry, hairTileQuadVs } from './tilesWgsl.ts'
 import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import { HAIR_ID_BITS, type HairSampleCount } from './visibilityMath.ts'
 
@@ -96,12 +91,11 @@ export function msaaResolveWgsl(samples: HairSampleCount, wide: boolean) {
   return wgslProgram(
     `const SAMPLES=${samples}u;
 override PASS:u32=0u;
-${HAIR_TILE_LISTS_WGSL}
 ${visWorkDeclaration(wide, 3, 0, 'samples')}
 @group(0) @binding(4) var<uniform> band:HairBand;
 @group(0) @binding(5) var msaaDepth:texture_depth_multisampled_2d;
 @group(0) @binding(6) var msaaVis:texture_multisampled_2d<u32>;
-${hairTileKernelWgsl('hairMsaaResolve')}
+${hairTileEntry('hairMsaaResolve')}
  let found=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  let pixel=found.pixel;
  if(!found.ok||pixel.y<band.first||pixel.y>=band.end){return;}
