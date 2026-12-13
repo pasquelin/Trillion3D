@@ -1,8 +1,8 @@
 // What the blended receiver's proof reads of the shadow maps each trace reads, where the undenoised masks part at pixels whose
 // inputs (normal, depth, noise, ray origin, receiver fields) are the same bits (#1679, `blendShadowPage.ts`): the page table and the
 // maps' projection data as each open held them once its image was held. A ray reads the level its receiver's page is mapped at
-// (`pagedShadowLightMapAt`: the page's coarser-level count moves the whole ray to a coarser level) and the map's placement
-// (`shiftedToMapUv`): the same tables, the same level and the same placement for the two receivers; else the differing entries.
+// (`pagedShadowLightMapAt`: the page's coarser-level count moves the whole ray to a coarser level where that level maps the
+// page itself) and the map's placement (`shiftedToMapUv`): the same tables, the same level and the same placement for the two receivers; else the differing entries.
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { readWords } from '../../kit/device/computeReadback.ts'
 import {
@@ -235,8 +235,8 @@ function pickedLevel(tables: Tables, view: ViewWords, origin: number[]) {
 }
 
 /** The entries of the pages around a ray origin at the level its trace reads (`pagedShadowLightMapAt`: the level its distance picks,
- *  `pickedLevel`, moved by its page's coarser-level count; `levelsAt`'s rows of the first projection data), `reach` pages a side,
- *  held to the level's own pages: the pages its rays' samples read. */
+ *  `pickedLevel`, moved by its page's coarser-level count where that level maps the page itself; `levelsAt`'s rows of the first
+ *  projection data), `reach` pages a side, held to the level's own pages: the pages its rays' samples read. */
 export function aroundRead(
   tables: Tables,
   view: ViewWords,
@@ -258,7 +258,7 @@ export function aroundRead(
     typeof coarser.entry === 'object' &&
     coarser.entry.mapped &&
     coarser.entry.coarser === 0
-  const at = falls ? picked + (start.entry as { coarser: number }).coarser : picked
+  const at = falls ? picked + start.entry.coarser : picked
   const read = rows[at]
   if (!read || typeof read.entry !== 'object') return { level, picked, read: 'outside its level' }
   const entries: string[] = []
