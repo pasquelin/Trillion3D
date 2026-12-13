@@ -87,15 +87,22 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
     readings?.parted.at.length,
     'the pages around the first parted pixels were read',
   )
-  const compared = (pages: NonNullable<typeof around>[number]['opaque']) => {
-    assert.ok(typeof pages.read === 'number' && 'entries' in pages, `no pages read: ${pages.read}`)
+  const compared = (
+    pages: NonNullable<typeof around>[number]['opaque'],
+    k: number,
+    side: string,
+  ) => {
+    assert.ok(
+      typeof pages.read === 'number' && 'entries' in pages,
+      `no pages read at pixel ${k}, ${side}: ${pages.read}`,
+    )
     const { picked, read, page, entries } = pages
     return { picked, read, page, entries }
   }
   for (const [k, pages] of (around ?? []).entries())
     assert.deepEqual(
-      compared(pages.front),
-      compared(pages.opaque),
+      compared(pages.front, k, 'front'),
+      compared(pages.opaque, k, 'opaque'),
       `the pages around pixel ${k}'s rays differ`,
     )
   // Undenoised, the front layer's mask is the opaque one's: the same receiver, rays and noise, no more pixels apart than two
