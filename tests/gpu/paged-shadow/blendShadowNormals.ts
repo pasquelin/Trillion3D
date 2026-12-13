@@ -13,6 +13,9 @@ const COLOURS = /^Trillion3D surface colours( @t3d:\d+)?$/
 const FRONT = /^Trillion3D reflection front layer( @t3d:\d+)?$/
 /** The depth pyramid's level 0: its opaque depth (layer 0) and its transparents' front depth (layer 1, a step behind). */
 const LEVEL0 = /^Trillion3D Hi-Z level 0( @t3d:\d+)?$/
+/** The opaque surfaces' words (their flags, layer 0) and lobes, which the projection reads its receiver from (`blendShadowReceiver.ts`). */
+const WORDS = /^Trillion3D surface words( @t3d:\d+)?$/
+const LOBES = /^Trillion3D physical lobes( @t3d:\d+)?$/
 /** The surface colours' normal layer (`SURFACE_COLOUR_LAYERS.normal`). */
 const NORMAL_LAYER = 1
 
@@ -26,7 +29,7 @@ export function followNormals(device: GPUDevice) {
   let on = false
   keepTextures(
     device,
-    (label) => COLOURS.test(label) || FRONT.test(label) || LEVEL0.test(label),
+    (label) => [COLOURS, FRONT, LEVEL0, WORDS, LOBES].some((test) => test.test(label)),
     () => (on ? made : undefined),
   )
   return {
@@ -48,6 +51,19 @@ export function followNormals(device: GPUDevice) {
       const f = new Float32Array(words.buffer)
       return { width: texture.width, at: (i: number) => [f[4 * i], f[4 * i + 1], f[4 * i + 2]] }
     },
+    /** The four words of each texel of the newest target `test` names, at layer `layer`; throws where none was made. */
+    async words(test: (made: Made) => boolean, layer: number, name: string) {
+      const texture = made.findLast(test)?.texture
+      if (!texture) throw new Error(`blendShadowNormals: no ${name} target was made since follow()`)
+      const words = await layerOf(device, texture, layer, 'u32')
+      const { width, height } = texture
+      return {
+        width,
+        height,
+        at: (x: number, y: number) =>
+          Array.from(words.subarray(4 * (y * width + x), 4 * (y * width + x) + 4)),
+      }
+    },
   }
 }
 
@@ -57,6 +73,11 @@ export const OPAQUE_LAYER = NORMAL_LAYER
 export const FRONT_NORMALS = (m: Made) => FRONT.test(m.label) && m.texture.format === 'rgba16float'
 /** The depth pyramid's level 0 (its opaque depth in layer 0, its front depth in layer 1). */
 export const DEPTHS = (m: Made) => LEVEL0.test(m.label)
+/** The opaque surfaces' words (flags in layer 0), their lobes, and the front layer's flags (one layer, unlike its four-layer rays). */
+export const OPAQUE_WORDS = (m: Made) => WORDS.test(m.label)
+export const OPAQUE_LOBES = (m: Made) => LOBES.test(m.label)
+export const FRONT_FLAGS = (m: Made) =>
+  FRONT.test(m.label) && m.texture.format === 'r32uint' && m.texture.depthOrArrayLayers === 1
 
 /** How far behind its surface the front pass writes the front depth into the pyramid (`frontStageWgsl.ts`'s `FRONT_BEHIND`). */
 const FRONT_BEHIND = 1 - 1 / 1024
