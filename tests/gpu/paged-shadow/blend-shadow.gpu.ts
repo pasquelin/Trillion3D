@@ -79,16 +79,25 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
   assert.equal(again?.blocks, 0, `two opens of one scene part by ${again?.blocks} blocks`)
   // The two scenes hold the same pages of the sun's maps around each parted pixel's rays, at the level they read: a page one holds and
   // the other does not moves a ray's samples to another resolution.
-  // Every parted pixel's pages read, on both sides, before they are compared.
+  // The first parted pixels' pages (`Readings.parted`: the first ones alone are read), each read on both sides — a level picked
+  // and pages listed, not a failure to read them — before they are compared: the level picked and read, the page and the entries,
+  // not the continuous level, which an ulp of depth moves.
   assert.equal(
     around?.length,
     readings?.parted.at.length,
-    'the pages around the parted pixels were read',
+    'the pages around the first parted pixels were read',
   )
-  for (const [k, pages] of (around ?? []).entries()) {
-    assert.ok(pages.opaque && pages.front, `the pages around pixel ${k}'s rays were not read`)
-    assert.deepEqual(pages.front, pages.opaque, `the pages around pixel ${k}'s rays differ`)
+  const compared = (pages: NonNullable<typeof around>[number]['opaque']) => {
+    assert.ok(typeof pages.read === 'number' && 'entries' in pages, `no pages read: ${pages.read}`)
+    const { picked, read, page, entries } = pages
+    return { picked, read, page, entries }
   }
+  for (const [k, pages] of (around ?? []).entries())
+    assert.deepEqual(
+      compared(pages.front),
+      compared(pages.opaque),
+      `the pages around pixel ${k}'s rays differ`,
+    )
   // Undenoised, the front layer's mask is the opaque one's: the same receiver, rays and noise, no more pixels apart than two
   // opens part by — a fragment that traced its own share, dithered, would part from it pixel by pixel.
   const front = readings?.pairs['raw/rawBlend']
