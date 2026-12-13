@@ -17,11 +17,12 @@ import {
   tablesApart,
 } from './blendShadowPages.ts'
 import {
-  DEPTHS,
+  FRONT_DEPTHS,
   FRONT_NORMALS,
   FRONT_FLAGS,
   OPAQUE_LOBES,
   OPAQUE_WORDS,
+  OPAQUE_DEPTHS,
   OPAQUE_LAYER,
   apartCount,
   depthsApart,
@@ -90,14 +91,14 @@ export const run = () =>
     // and the receiver's flags (with the opaque surfaces' lobes).
     const trace = async (
       [normalsOf, normalLayer]: [typeof OPAQUE_NORMALS, number],
-      depthLayer: number,
+      [depthOf, depthName]: [typeof OPAQUE_DEPTHS, string],
       [flagsOf, flagsName]: [typeof OPAQUE_WORDS, string],
       lobes: boolean,
     ) => {
       const view = views.take()
       const [n, depths, tables, flags, lobesRead] = await Promise.all([
         normals.read(normalsOf, normalLayer),
-        normals.read(DEPTHS, depthLayer),
+        normals.depth(depthOf, depthName),
         maps.read(),
         normals.words(flagsOf, 0, flagsName),
         lobes ? normals.words(OPAQUE_LOBES, 0, 'physical lobes') : undefined,
@@ -115,7 +116,7 @@ export const run = () =>
     const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false }, async () => {
       opaqueTrace = await trace(
         [OPAQUE_NORMALS, OPAQUE_LAYER],
-        0,
+        [OPAQUE_DEPTHS, 'opaque depth'],
         [OPAQUE_WORDS, 'surface words'],
         true,
       )
@@ -131,7 +132,12 @@ export const run = () =>
       false,
       { shadowDenoise: false },
       async () => {
-        frontTrace = await trace([FRONT_NORMALS, 0], 1, [FRONT_FLAGS, 'front layer flags'], false)
+        frontTrace = await trace(
+          [FRONT_NORMALS, 0],
+          [FRONT_DEPTHS, 'front layer depth'],
+          [FRONT_FLAGS, 'front layer flags'],
+          false,
+        )
       },
     )
     ;[normals, views, maps].forEach((followed) => followed.stop())
@@ -164,9 +170,9 @@ export const run = () =>
       front: levelsAt(f.tables, f.view, at.front.origin),
     })))
     result.apartByLevel = apartByLevel(o.tables, f.tables, o.view)
-    result.around = levels.map((at) => ({
-      opaque: aroundRead(o.tables, at.opaque[0]),
-      front: aroundRead(f.tables, at.front[0]),
+    result.around = levels.map((at, k) => ({
+      opaque: aroundRead(o.tables, o.view, origins[k].opaque.origin, at.opaque[0]),
+      front: aroundRead(f.tables, f.view, origins[k].front.origin, at.front[0]),
     }))
     result.receivers = parted.map((at) => ({
       opaque: receiverAt(o.flags, o.lobes, at),

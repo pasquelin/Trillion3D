@@ -6,6 +6,7 @@
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { readWords } from '../../kit/device/computeReadback.ts'
 import {
+  PAGED_SHADOW_CM_PER_UNIT,
   PAGED_SHADOW_ENTRY_COARSER_MASK,
   PAGED_SHADOW_ENTRY_COARSER_SHIFT,
   PAGED_SHADOW_ENTRY_DRAWABLE_BIT,
@@ -202,24 +203,69 @@ export function apartByLevel(opaque: Tables, front: Tables, view: ViewWords) {
   return { byLevel, other }
 }
 
-/** The entries of the pages around a ray origin at the level its trace reads (`pagedShadowLightMapAt`: the level its distance
- *  picks, moved by its page's coarser-level count; `levelsAt`'s rows), `reach` pages a side: the pages its rays' samples read. */
-export function aroundRead(tables: Tables, rows: ReturnType<typeof levelsAt>[number], reach = 2) {
+/** The maps' uniforms' depth of field strength (`uniforms.ts`, word 43): a read level it biases is not reproduced here. */
+const DOF_STRENGTH_WORD = 43
+
+/** The level index of the first sun's clipmap a trace from `origin` (the receiver's `P`, in the view's shifted space) picks, as
+ *  `pagedShadowLightMapAt` does: the level of its squared distance to the clipmap's origin (`pagedShadowDistanceSqToOrigin`,
+ *  `pagedShadowLevelOfDistanceSq`) biased by the level's own bias (`pagedShadowSampledLevel`, `pagedShadowClipmapLevelBias`), from
+ *  the clipmap's first level (`mapLevel`); past its levels, none. */
+function pickedLevel(tables: Tables, view: ViewWords, origin: number[]) {
+  if (new Float32Array(tables.uniforms[0].buffer)[DOF_STRENGTH_WORD] !== 0)
+    throw new Error('blendShadowPages: the depth of field biases the level read; not reproduced')
+  const data = tables.data[0]
+  const f = new Float32Array(data.buffer, data.byteOffset, data.length)
+  const i = new Int32Array(data.buffer, data.byteOffset, data.length)
+  const { mapId, origins } = clipmapOf(view, data)
+  const word = (id: number, w: number, k = 0) => recordWord(id, w) + k
+  let d2 = 0
+  for (let k = 0; k < 3; k++) {
+    const high = Math.fround(f[word(mapId, R.originShiftHigh, k)] - view.f[V.originShiftHigh + k])
+    const low = Math.fround(f[word(mapId, R.originShiftLow, k)] - view.f[V.originShiftLow + k])
+    const shift = Math.fround(-f[word(mapId, R.clipmapOrigin, k)] + Math.fround(high + low))
+    const d = Math.fround(origin[k] + shift)
+    d2 = Math.fround(d2 + Math.fround(d * d))
+  }
+  const level = Math.fround(Math.log2(Math.fround(d2 * PAGED_SHADOW_CM_PER_UNIT ** 2)) * 0.5)
+  const mapLevel = i[word(mapId, R.mapLevel)]
+  const index = Math.trunc(Math.max(0, level - mapLevel))
+  const bias = f[word(index < origins.length ? mapId + index : mapId, R.levelBias)]
+  const picked = Math.max(0, Math.floor(Math.fround(level + bias)) - mapLevel)
+  return { level, picked, levels: origins.length, origins }
+}
+
+/** The entries of the pages around a ray origin at the level its trace reads (`pagedShadowLightMapAt`: the level its distance picks,
+ *  `pickedLevel`, moved by its page's coarser-level count; `levelsAt`'s rows of the first projection data), `reach` pages a side,
+ *  held to the level's own pages: the pages its rays' samples read. */
+export function aroundRead(
+  tables: Tables,
+  view: ViewWords,
+  origin: number[],
+  rows: ReturnType<typeof levelsAt>[number],
+  reach = 2,
+) {
   const width = tableWidth(tables)
-  const start = rows.find(
-    (row): row is typeof row & { entry: object } => typeof row.entry === 'object',
-  )
-  const read = start && rows[start.level + start.entry.coarser]
-  if (!read) return undefined
+  const { level, picked, levels, origins } = pickedLevel(tables, view, origin)
+  const start = rows[picked]
+  if (picked >= levels || !start) return { level, picked, read: 'past the clipmap' }
+  if (typeof start.entry !== 'object') return { level, picked, read: 'outside its level' }
+  const at = picked + (start.entry.mapped ? start.entry.coarser : 0)
+  const read = rows[at]
+  if (!read || typeof read.entry !== 'object') return { level, picked, read: 'outside its level' }
   const entries: string[] = []
   for (let dy = -reach; dy <= reach; dy++) {
     let line = ''
     for (let dx = -reach; dx <= reach; dx++) {
-      const e = entryOf(tables.table[0][(read.cell[1] + dy) * width + read.cell[0] + dx])
+      const cell = [read.cell[0] + dx, read.cell[1] + dy]
+      if (!inLevel(origins[at], cell)) {
+        line += '# '
+        continue
+      }
+      const e = entryOf(tables.table[0][cell[1] * width + cell[0]])
       line += `${e.mapped ? e.coarser.toString(36) : '-'}${e.drawable ? '*' : ' '}`
     }
     entries.push(line)
   }
-  // A row's character a page: its coarser-level count (base 36), `-` unmapped; `*` drawable at that level.
-  return { level: read.level, page: read.page, entries }
+  // A row's character a page: its coarser-level count (base 36), `-` unmapped, `#` past the level's pages; `*` drawable at that level.
+  return { level, picked, read: at, page: read.page, entries }
 }
