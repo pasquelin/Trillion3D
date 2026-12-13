@@ -47,14 +47,7 @@ export function penumbraScene(
   { open = false, half = 2, receiverCasts = true, floorLit = true } = {},
 ) {
   const builder = batisseur()
-  const add = (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
-    const mesh = G.mesh(square(1), s)
-    mesh.position.set(x, 0, z)
-    mesh.scale.set(sx, sy, 1)
-    builder.source.add(mesh)
-    builder.add(mesh, pass, 1)
-    return mesh
-  }
+  const add = squareAdder(builder)
   const grey = () => G.standardSurface({ color: 0xbbbbbb, roughness: 0.8, side: G.DOUBLE_SIDE })
   add(
     0,
@@ -76,3 +69,16 @@ export function penumbraScene(
 export function penumbraCamera(aspect = 1) {
   return G.aimed(G.perspectiveCamera(55, aspect, 0.05, 50), [0, 0, CAMERA_Z])
 }
+
+/** Adds to `builder` a square of surface `s`, at `x` and height `z`, `sx` by `sy`, drawn by `pass`: the planes the
+ *  shadow proofs lay out. */
+export const squareAdder =
+  (builder: ReturnType<typeof batisseur>) =>
+  (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
+    const mesh = G.mesh(square(1), s)
+    mesh.position.set(x, 0, z)
+    mesh.scale.set(sx, sy, 1)
+    builder.source.add(mesh)
+    builder.add(mesh, pass, 1)
+    return mesh
+  }

@@ -11,12 +11,11 @@ import {
   batisseur,
   engine,
   release,
-  square,
   type ScenePreparee,
 } from '../../kit/device/sharedSceneProof.ts'
 import { untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { SHADOW_PAGES_LIGHT, pixelLuminance } from './shadowScene.ts'
-import { penumbraCamera } from './penumbraScene.ts'
+import { penumbraCamera, squareAdder } from './penumbraScene.ts'
 
 /** A held image: whether it held, and its RGBA bytes. */
 export type Shot = { held: boolean; pixels: number[] }
@@ -102,13 +101,7 @@ export function gratingScene(
   pass = 'clustered-blend',
 ) {
   const builder = batisseur()
-  const add = (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
-    const mesh = G.mesh(square(1), s)
-    mesh.position.set(x, 0, z)
-    mesh.scale.set(sx, sy, 1)
-    builder.source.add(mesh)
-    builder.add(mesh, pass, 1)
-  }
+  const add = squareAdder(builder)
   const grey = () => G.standardSurface({ color: 0xbbbbbb, roughness: 0.8, side: G.DOUBLE_SIDE })
   if (!below) add(0, 0, 8, 8, grey(), 'exact-clusters')
   const slats = below ? -2.6 : 3
