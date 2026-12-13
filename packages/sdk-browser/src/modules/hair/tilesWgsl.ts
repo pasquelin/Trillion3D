@@ -81,28 +81,45 @@ fn hairListedPixel(rank:u32,local:vec2u)->HairListedPixel{
 
 /** The lists' bindings of a pass over the tiles with strands, after the image block at binding 0: the
  *  lists' `counts` and `tiles`, which `hairListedPixel` reads. */
-export const HAIR_TILE_LISTS_WGSL = `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
-@group(0) @binding(2) var<storage,read> tiles:array<u32>;`
+export const HAIR_TILE_LISTS_WGSL = wgslBlock(
+  'HAIR_TILE_LISTS_WGSL',
+  [],
+  `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
+@group(0) @binding(2) var<storage,read> tiles:array<u32>;`,
+)
 
-/** The bindings `tileListEntries` fills: the lists (`HAIR_TILE_LISTS_WGSL`), the descriptors
- *  `nodeIndex` and the samples `nodeData`, read alone or written too (`access`). */
-export const hairTileNodesWgsl = (access: 'read' | 'read_write') => `${HAIR_TILE_LISTS_WGSL}
-@group(0) @binding(3) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(4) var<storage,${access}> nodeData:array<u32>;`
+/** The bindings `tileListEntries` fills, after the lists (`HAIR_TILE_LISTS_WGSL`): the descriptors
+ *  `nodeIndex` and the samples `nodeData`, read alone or written too. */
+const tileNodes = (access: 'read' | 'read_write') =>
+  wgslBlock(
+    `HAIR_TILE_NODES_WGSL(${access})`,
+    [HAIR_TILE_LISTS_WGSL],
+    `@group(0) @binding(3) var nodeIndex:texture_2d<u32>;
+@group(0) @binding(4) var<storage,${access}> nodeData:array<u32>;`,
+  )
+const TILE_NODES = { read: tileNodes('read'), read_write: tileNodes('read_write') }
+export const hairTileNodesWgsl = (access: keyof typeof TILE_NODES) => TILE_NODES[access]
 
-/** The bindings `tileWalkEntries` fills: the lists, the descriptors and the samples read
- *  (`hairTileNodesWgsl`), then the hair-only depth, read or written (`access`). */
-export const hairTileWalkWgsl = (access: 'read' | 'write') => `${hairTileNodesWgsl('read')}
-@group(0) @binding(5) var hairOnlyDepth:texture_storage_2d<${HAIR_ONLY_DEPTH_FORMAT},${access}>;`
+/** The bindings `tileWalkEntries` fills, after the lists, the descriptors and the samples read
+ *  (`hairTileNodesWgsl`): the hair-only depth, read or written. */
+const tileWalk = (access: 'read' | 'write') =>
+  wgslBlock(
+    `HAIR_TILE_WALK_WGSL(${access})`,
+    [TILE_NODES.read],
+    `@group(0) @binding(5) var hairOnlyDepth:texture_storage_2d<${HAIR_ONLY_DEPTH_FORMAT},${access}>;`,
+  )
+const TILE_WALK = { read: tileWalk('read'), write: tileWalk('write') }
+export const hairTileWalkWgsl = (access: keyof typeof TILE_WALK) => TILE_WALK[access]
 
 /** The head of the compute entry `entry` of a pass over the tiles with strands, a group a tile and a
- *  thread a pixel: its workgroup and the builtins `hairListedPixel` is called with, the body open. */
-export const hairTileKernelWgsl = (entry: string) =>
+ *  thread a pixel: its workgroup and the builtins `hairListedPixel` is called with, the body open. Not
+ *  a declaration but the opening of the host's own entry, written in its text. */
+export const hairTileEntry = (entry: string) =>
   `@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn ${entry}(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){`
 
-/** `hairTileKernelWgsl` whose threads off the listed tiles or the image leave at once: the rest of the
+/** `hairTileEntry` whose threads off the listed tiles or the image leave at once: the rest of the
  *  body reads the thread's `pixel`. */
-export const hairTilePixelKernelWgsl = (entry: string) => `${hairTileKernelWgsl(entry)}
+export const hairTilePixelEntry = (entry: string) => `${hairTileEntry(entry)}
  let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  if(!at.ok){return;}
  let pixel=at.pixel;`

@@ -14,7 +14,7 @@ import { HAIR_FLAG } from './materialMath.ts'
 import {
   HAIR_TILE_SAMPLES_WGSL,
   hairListedPixel,
-  hairTilePixelKernelWgsl,
+  hairTilePixelEntry,
   hairTileQuadVs,
   hairTileWalkWgsl,
 } from './tilesWgsl.ts'
@@ -72,20 +72,20 @@ export function hairGbufferWgsl(surfaces: boolean) {
  textureStore(words,vec2i(pixel),0,vec4u(${UNLIT_FLAG}u|select(${NO_CONTACT_SHADOW_SURFACE_FLAG}u,0u,found.castContact)|flagsOfChannels(found.channels),0u,0u,0u));`
     : ''
   return wgslProgram(
-    `${hairTileWalkWgsl('write')}${
+    `${
       surfaces
-        ? `
-@group(0) @binding(6) var coverage:texture_2d<f32>;
+        ? `@group(0) @binding(6) var coverage:texture_2d<f32>;
 @group(0) @binding(7) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
-@group(0) @binding(8) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;`
+@group(0) @binding(8) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;
+`
         : ''
-    }
-${hairTilePixelKernelWgsl('hairGbuffer')}
+    }${hairTilePixelEntry('hairGbuffer')}
  let found=extractSample(pixel);
  textureStore(hairOnlyDepth,vec2i(pixel),vec4f(found.depth,0.0,0.0,0.0));${empty}
 }`,
     [
       HAIR_IMAGE_WGSL,
+      hairTileWalkWgsl('write'),
       EXTRACT_WGSL,
       hairListedPixel,
       FLAT_INDEX_WGSL,

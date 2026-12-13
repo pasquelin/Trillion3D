@@ -8,7 +8,7 @@ import { visWorkDeclaration, visWriteWgsl } from '../../visibility/raster/pixelW
 import { RASTER_SUBPIXEL_WGSL } from '../../visibility/raster/triWgsl.ts'
 import { HAIR_BAND_WGSL, HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_RIBBON_WGSL } from './ribbonWgsl.ts'
-import { HAIR_TILE_LISTS_WGSL, hairListedPixel, hairTileKernelWgsl } from './tilesWgsl.ts'
+import { HAIR_TILE_LISTS_WGSL, hairListedPixel, hairTileEntry } from './tilesWgsl.ts'
 import {
   HAIR_ID_BITS,
   HAIR_SAMPLE_OFFSET_STEPS,
@@ -354,10 +354,9 @@ export function rasterModule(samples: HairSampleCount, wide: boolean, kernels: s
 export function clearWgsl(samples: HairSampleCount, wide: boolean) {
   return wgslProgram(
     `const SAMPLES=${samples}u;
-${HAIR_TILE_LISTS_WGSL}
 @group(0) @binding(3) var<storage,read_write> samples:${wide ? 'array<vec2u>' : 'array<u32>'};
 @group(0) @binding(4) var<uniform> band:HairBand;
-${hairTileKernelWgsl('hairClearSamples')}
+${hairTileEntry('hairClearSamples')}
  let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  let pixel=at.pixel;
  if(!at.ok||pixel.y<band.first||pixel.y>=band.end){return;}
@@ -366,6 +365,6 @@ ${hairTileKernelWgsl('hairClearSamples')}
 ${wide ? '  samples[base+s]=vec2u(0u);' : '  samples[base+s]=0u;\n  samples[band.plane+base+s]=0u;'}
  }
 }`,
-    [HAIR_IMAGE_WGSL, HAIR_BAND_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
+    [HAIR_IMAGE_WGSL, HAIR_TILE_LISTS_WGSL, HAIR_BAND_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
   )
 }

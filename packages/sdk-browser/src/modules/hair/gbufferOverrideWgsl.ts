@@ -14,7 +14,7 @@ import {
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import {
   hairListedPixel,
-  hairTilePixelKernelWgsl,
+  hairTilePixelEntry,
   hairTileQuadVs,
   hairTileWalkWgsl,
 } from './tilesWgsl.ts'
@@ -58,10 +58,9 @@ const HAIR_PIXEL_FLAGS =
  */
 export const hairGbufferOverrideWgsl = (write: number) =>
   wgslProgram(
-    `${hairTileWalkWgsl('read')}
-@group(0) @binding(6) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
+    `@group(0) @binding(6) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
 @group(0) @binding(7) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;
-${hairTilePixelKernelWgsl('hairGbufferOverride')}
+${hairTilePixelEntry('hairGbufferOverride')}
  if(!(textureLoad(hairOnlyDepth,vec2i(pixel)).x>0.0)){return;}
  let desc=textureLoad(nodeIndex,vec2i(pixel),0).x;
  let first=desc&${HAIR_NODE_OFFSET_MASK}u;
@@ -91,7 +90,7 @@ ${hairTilePixelKernelWgsl('hairGbufferOverride')}
  }
  textureStore(words,vec2i(pixel),0,vec4u(${HAIR_PIXEL_FLAGS}u,0u,0u,0u));
 }`,
-    [HAIR_IMAGE_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
+    [HAIR_IMAGE_WGSL, hairTileWalkWgsl('read'), hairListedPixel, FLAT_INDEX_WGSL],
   )
 
 /**
