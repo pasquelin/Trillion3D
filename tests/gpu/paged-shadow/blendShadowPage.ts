@@ -67,6 +67,7 @@ export const run = () =>
     // The opaque receiver's trace as the projection stored it, its mask not denoised. And the blended
     // receiver's own lit plateau, with no slats.
     normals.follow()
+    views.follow()
     let opaqueNormals: Awaited<ReturnType<typeof normals.read>>
     let opaqueDepths: Awaited<ReturnType<typeof normals.read>>
     const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false }, async () => {
@@ -78,6 +79,7 @@ export const run = () =>
     // The blended receiver's front mask undenoised, against the opaque one's (#1679), and the opaque
     // one's again from another open: the floor two opens of one scene part by.
     normals.follow()
+    views.follow()
     let frontNormals: Awaited<ReturnType<typeof normals.read>>
     let frontDepths: Awaited<ReturnType<typeof normals.read>>
     const rawBlend = await shot(

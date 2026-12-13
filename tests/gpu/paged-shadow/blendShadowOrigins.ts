@@ -8,19 +8,21 @@ import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { PAGED_SHADOW_PROJECTION_VIEW_WORD as W } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/projection/projectionView.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 
-/** The label of the projection's view uniform (`projectionStore.ts`). */
-const VIEW = 'pagedShadow.projection.view'
+/** The label of the projection's view uniform (`projectionStore.ts`), with the tag a session's handle adds to every label it
+ *  makes (`sessionHandle.ts`, ` @t3d:N`). */
+const VIEW = /^pagedShadow\.projection\.view( @t3d:\d+)?$/
 /** The receiver's normal offset per metre of distance (`shadowNormalBias` 0.5, over a thousand) and its floor (0.2 mm). */
 const NORMAL_BIAS = 0.0005
 const OFFSET_FLOOR = 0.0002
 
-/** Follows the projection's view uniform `device` uploads: `take()` gives its words as last written, and starts a new list. */
+/** Follows the projection's view uniform `device` uploads: `take()` gives its words as last written since `follow()`. */
 export function followProjectionView(device: GPUDevice) {
   let buffer: GPUBuffer | undefined
   let bytes = new Uint8Array(0)
+  let writes = 0
   hookAfter(device as unknown as Proto, 'createBuffer', (_self, [descriptor], made) => {
     const { label, size } = descriptor as GPUBufferDescriptor
-    if (label === VIEW) [buffer, bytes] = [made as GPUBuffer, new Uint8Array(size)]
+    if (label && VIEW.test(label)) [buffer, bytes] = [made as GPUBuffer, new Uint8Array(size)]
   })
   hookAfter(device.queue as unknown as Proto, 'writeBuffer', (_self, args) => {
     const [target, at, data, offset = 0, size] = args as unknown as Parameters<
@@ -32,10 +34,18 @@ export function followProjectionView(device: GPUDevice) {
     const start = view.byteOffset + offset * each
     const length = (size ?? view.byteLength / each - offset) * each
     bytes.set(new Uint8Array(view.buffer, start, length), at)
+    writes++
   })
   return {
-    /** The view's words as last uploaded, as floats and as integers. */
+    /** Forgets the view seen so far: the next `take` reads only a view the shots after this one made and wrote. */
+    follow() {
+      ;[buffer, bytes, writes] = [undefined, new Uint8Array(0), 0]
+    },
+    /** The view's words as last uploaded, as floats and as integers; throws where none was made and written since `follow()`. */
     take() {
+      if (!buffer)
+        throw new Error(`blendShadowOrigins: no buffer labelled ${VIEW} was made since follow()`)
+      if (writes === 0) throw new Error('blendShadowOrigins: the projection view was never written')
       const copy = bytes.slice()
       return { f: new Float32Array(copy.buffer), u: new Uint32Array(copy.buffer) }
     },
@@ -61,9 +71,10 @@ export function traceInputs(view: ViewWords, [x, y]: number[], deviceZ: number, 
   const eye = [f[W.shiftedEye], f[W.shiftedEye + 1], f[W.shiftedEye + 2]]
   const distance = length3(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2])
   const offset = Math.max(OFFSET_FLOOR, (NORMAL_BIAS * distance) / f[W.inverseHalfFovTangent])
-  return {
-    frameIndex: u[W.frameIndex],
-    noisePixel: [x, y],
-    origin: point.map((v, k) => Math.fround(v + n[k] * offset)),
-  }
+  const origin = point.map((v, k) => Math.fround(v + n[k] * offset))
+  if (!origin.every(Number.isFinite))
+    throw new Error(
+      `blendShadowOrigins: no origin at [${x}, ${y}] (depth ${deviceZ}, normal ${n}, offset ${offset})`,
+    )
+  return { frameIndex: u[W.frameIndex], noisePixel: [x, y], origin }
 }
