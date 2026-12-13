@@ -9,7 +9,13 @@ import { shotOf, type Shot } from './frontLayerProof.ts'
 import { pixelLuminance } from './shadowScene.ts'
 import { followProjectionView, traceInputs } from './blendShadowOrigins.ts'
 import { receiverAt } from './blendShadowReceiver.ts'
-import { followMapTables, levelsAt, tablesApart } from './blendShadowPages.ts'
+import {
+  apartByLevel,
+  aroundRead,
+  followMapTables,
+  levelsAt,
+  tablesApart,
+} from './blendShadowPages.ts'
 import {
   DEPTHS,
   FRONT_NORMALS,
@@ -38,6 +44,10 @@ export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
   /** How the two opens' page tables and projection data part (`tablesApart`). */
   tables?: ReturnType<typeof tablesApart>
   /** At each pixel, each clipmap level's page under the ray origin and its table entry, each open's (`levelsAt`). */
+  /** The parting entries by the level of the sun's clipmap that holds them (`apartByLevel`). */
+  apartByLevel?: ReturnType<typeof apartByLevel>
+  /** At each pixel, the pages around its ray origin at the level its trace reads, each open's (`aroundRead`). */
+  around?: { opaque: ReturnType<typeof aroundRead>; front: ReturnType<typeof aroundRead> }[]
   levels?: { opaque: ReturnType<typeof levelsAt>; front: ReturnType<typeof levelsAt> }[]
   receivers?: { opaque: ReturnType<typeof receiverAt>; front: ReturnType<typeof receiverAt> }[]
   origins?: { opaque: ReturnType<typeof traceInputs>; front: ReturnType<typeof traceInputs> }[]
@@ -143,6 +153,11 @@ export const run = () =>
     result.levels = result.origins.map(({ opaque: o, front: f }) => ({
       opaque: levelsAt(opaqueTables!, opaqueView!, o.origin),
       front: levelsAt(frontTables!, frontView!, f.origin),
+    }))
+    result.apartByLevel = apartByLevel(opaqueTables!, frontTables!, opaqueView!)
+    result.around = result.levels.map(({ opaque: o, front: f }) => ({
+      opaque: aroundRead(opaqueTables!, opaqueView!, o[0]),
+      front: aroundRead(frontTables!, frontView!, f[0]),
     }))
     result.receivers = result.readings.parted.at.map((at) => ({
       opaque: receiverAt(opaqueWords!, opaqueLobes, at),
