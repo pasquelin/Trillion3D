@@ -1,6 +1,6 @@
 import { heldGroup, type HeldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages, type ComputeStages } from '../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver, type ComputeStages } from '../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { LIGHTING_PARAMS } from './lighting/layout.ts'
 
@@ -40,7 +40,7 @@ export interface KernelOptions {
 /**
  * THE SURFACE ATLAS'S ONE KERNEL: the bind group layout — its parameters at binding 0, a uniform of
  * `parameterBytes`, then `layoutEntries` —, the pipeline layout, the module of `code` and its entry points compiled off
- * the frame (`startedComputeStages`), and a bind group for each group it has, made again only when a resource its `group`
+ * the frame (`startedComputeStagesOver`), and a bind group for each group it has, made again only when a resource its `group`
  * names moved — held by the kernel, or by the caller where what it names is the caller's to let go (`Kernel.group`). A
  * kernel that reads what another library binds in groups of its own has their layouts in `layouts`, in the pipeline
  * layout after the first, from group 1.
@@ -62,11 +62,11 @@ export function createKernel<E extends string>(
       entries,
     }),
   )
-  const stages = startedComputeStages(
+  const stages = startedComputeStagesOver(
     device,
     `Trillion3D surface atlas ${label}`,
-    device.createPipelineLayout({ bindGroupLayouts }),
-    device.createShaderModule({ label: `Trillion3D surface atlas ${label}`, code }),
+    bindGroupLayouts,
+    code,
     entryPoints,
     constants,
   )

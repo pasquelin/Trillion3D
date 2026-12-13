@@ -43,7 +43,6 @@ fn a_bare_file_past_a_gigabyte_is_read_in_place_under_a_small_budget() {
     let data = read.of(*b"DATA").next().expect("the data block");
     assert_eq!(read.view(data).expect("its view").float("value", 0.0), 2.5);
     drop(map);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a gzip or Zstandard file that unpacks past the budget is refused by name, with the
@@ -124,8 +123,7 @@ fn packed_png(plain: &[u8]) -> (usize, usize) {
 /// The refusal of the fixture `plain` converted under a budget of `budget` bytes, its throwaway
 /// directory removed: the scene is refused as too large, by name.
 fn refused_past(plain: &[u8], tag: &str, budget: usize) -> crate::CompilerError {
-    let (root, converted) = output::converted(plain, tag, budget);
-    fs::remove_dir_all(root).expect("cleanup");
+    let (_root, converted) = output::converted(plain, tag, budget);
     let refusal = converted.expect_err("past the budget");
     assert_eq!(refusal.code, "blend-too-large", "{tag}");
     refusal

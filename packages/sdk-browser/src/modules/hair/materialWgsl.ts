@@ -4,7 +4,7 @@ import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_MACRO_GROUP_MASK, HAIR_MACRO_GROUP_SHIFT } from './materialMath.ts'
 import { HAIR_COVERAGE_WGSL } from './ribbonWgsl.ts'
-import { hairListedPixel } from './tilesWgsl.ts'
+import { hairListedPixel, hairTileNodesWgsl, hairTilePixelKernelWgsl } from './tilesWgsl.ts'
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
@@ -17,8 +17,6 @@ import {
   HAIR_NODE_GROUP_SIZE,
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
-  HAIR_TILE_LISTS,
-  HAIR_TILE_EDGE,
 } from './visibilityMath.ts'
 
 /**
@@ -80,14 +78,8 @@ fn unitByte(x:f32)->u32{return u32(saturate(x)*255.0);}
  * the coverage it has.
  */
 export const SAMPLE_COVERAGE_WGSL = wgslProgram(
-  `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
-@group(0) @binding(2) var<storage,read> tiles:array<u32>;
-@group(0) @binding(3) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(4) var<storage,read_write> nodeData:array<u32>;
-@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairSampleCoverage(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
- let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
- if(!at.ok){return;}
- let pixel=at.pixel;
+  `${hairTileNodesWgsl('read_write')}
+${hairTilePixelKernelWgsl('hairSampleCoverage')}
  let desc=textureLoad(nodeIndex,vec2i(pixel),0).x;
  let first=desc&${HAIR_NODE_OFFSET_MASK}u;
  let count=desc>>${HAIR_NODE_OFFSET_BITS}u;

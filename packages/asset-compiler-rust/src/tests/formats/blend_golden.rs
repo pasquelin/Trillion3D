@@ -51,7 +51,6 @@ fn a_truncated_file_and_an_ambiguous_directory_are_refused_by_name() {
         refused_golden_source(&dir, "blend-ambigu"),
         "SOURCE_FORMAT_AMBIGUOUS"
     );
-    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 /// What the golden fixes: the retained driver, its report, then the scene itself

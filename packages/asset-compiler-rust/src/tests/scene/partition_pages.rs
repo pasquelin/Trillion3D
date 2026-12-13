@@ -22,8 +22,9 @@ fn files(directory: &Path, prefix: &str) -> Vec<(usize, Value)> {
     named.map(read).map(parsed).collect()
 }
 
-/// The committed open-world cell laid `side` by `side`, compiled at full scope.
-fn open_world(side: usize) -> (Options, Value, PathBuf) {
+/// The committed open-world cell laid `side` by `side`, compiled at full scope: its scratch root,
+/// its options, its tables and its folder.
+fn open_world(side: usize) -> (Scratch, Options, Value, PathBuf) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/openworld-cell");
     let mut document = read_json(&folder.join("cell.gltf"));
     let cell = document["nodes"].as_array().expect("nodes").clone();
@@ -41,9 +42,10 @@ fn open_world(side: usize) -> (Options, Value, PathBuf) {
     document["scenes"] = json!([{"nodes": (0..nodes.len()).collect::<Vec<_>>()}]);
     document["nodes"] = json!(nodes);
     let bin = fs::read(folder.join("cell.bin")).expect("bin");
-    let (_root, mut options) = gltf_fixture("cell", &document, &bin);
+    let (root, mut options) = gltf_fixture("cell", &document, &bin);
     options.simplification = "none".into();
-    compiled_full(options)
+    let (options, tables, directory) = compiled_full(options);
+    (root, options, tables, directory)
 }
 
 #[test]
@@ -54,7 +56,7 @@ fn the_root_has_one_size_whatever_the_world_and_every_page_its_limit() {
         open_world(8),
     ];
     for (world, source_rank) in [(0, 48 * 48), (1, 192 * 192)] {
-        let lamp = worlds[world].1["nodes"]
+        let lamp = worlds[world].2["nodes"]
             .as_array()
             .expect("nodes")
             .iter()
@@ -68,7 +70,7 @@ fn the_root_has_one_size_whatever_the_world_and_every_page_its_limit() {
     }
     let size = |value: &Value| serde_json::to_vec(value).expect("json").len();
     let slots = 1_392; // FORMAT.md, and the index-page root below
-    for (options, tables, directory) in &worlds {
+    for (_, _, tables, directory) in &worlds {
         let manifest = fs::read(directory.join(MANIFEST_FILE)).expect("clusters.json");
         assert_eq!(manifest.len(), 1_707, "the manifest's root, FORMAT.md");
         let root = &tables["partition"];
@@ -83,14 +85,13 @@ fn the_root_has_one_size_whatever_the_world_and_every_page_its_limit() {
         let cell_files = files(directory, "scene-cell-").len();
         assert_eq!(cells(directory).len(), cell_files, "every cell, once");
         super::mesh_pages::assert_mesh_pages(directory, tables);
-        fs::remove_dir_all(options.source.parent().expect("root")).expect("cleanup");
     }
     // Sixteen times the area at the same density: the whole tables keep their bytes, the root's
     // lists with them: 2 020 bytes, one mesh placed under the scene and no HLOD named — the
     // scheme's name, the main grid and its name, the box of the content alone (FORMAT.md).
-    let (small, large) = (size(&worlds[0].1), size(&worlds[1].1));
+    let (small, large) = (size(&worlds[0].2), size(&worlds[1].2));
     assert_eq!(small, large, "the core does not grow with the world");
-    assert_eq!(size(&worlds[0].1["partition"]), 2_020, "the grids' root");
+    assert_eq!(size(&worlds[0].2["partition"]), 2_020, "the grids' root");
 }
 
 #[test]
@@ -137,24 +138,22 @@ fn index_pages_list_at_most_the_fan_out_and_give_every_record_back_in_order() {
     }
     let read = read_records(&directory, &root).expect("records");
     assert_eq!(read, records, "every record, in cell order");
-    fs::remove_dir_all(directory).expect("cleanup");
 }
 
 #[test]
 fn the_manifest_reads_its_primitives_through_an_index_page() {
-    let (options, _, directory) = compiled(grid(48, 4.0, 1.0), false);
+    let (_root, _, _, directory) = compiled(grid(48, 4.0, 1.0), false);
     let mut root = read_json(&directory.join(MANIFEST_FILE));
     let direct = read_manifest(&directory, &root).expect("pages").manifest;
     let index = json!({"version": MANIFEST_PAGES.version, "pages": root["pages"]});
     root["pages"][0] = json!(write_page(&MANIFEST_PAGES, &directory, &index, &[]).expect("index"));
     let paged = read_manifest(&directory, &root).expect("through the index page");
     assert_eq!(paged.manifest, direct, "every primitive, in order");
-    fs::remove_dir_all(options.source.parent().expect("root")).expect("cleanup");
 }
 
 #[test]
 fn a_reused_folder_proves_its_cells_through_the_pages() {
-    let (options, tables, directory) = compiled(grid(48, 4.0, 1.0), false);
+    let (_root, options, tables, directory) = compiled(grid(48, 4.0, 1.0), false);
     let (_, events) = compile_with_events(&options);
     assert_eq!(events[0]["completed"], 1, "reused whole");
     let slot = tables["partition"]["pages"][0].as_str().expect("slot");
@@ -178,5 +177,4 @@ fn a_reused_folder_proves_its_cells_through_the_pages() {
         assert_eq!(rebuilt, intact, "{reason}");
         assert_eq!(mesh_pages(), built, "{reason}: the same mesh pages");
     }
-    fs::remove_dir_all(options.source.parent().expect("root")).expect("cleanup");
 }

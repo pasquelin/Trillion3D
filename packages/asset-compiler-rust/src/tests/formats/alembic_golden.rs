@@ -59,7 +59,6 @@ fn an_ogawa_file_routes_to_the_alembic_plugin() {
     fs::copy(fixture().join("scene.abc"), dir.join("nameless")).expect("copy");
     assert_eq!(routed(&dir.join("nameless")), "alembic", "header alone");
     assert_eq!(routed(&dir), "alembic", "dir");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour 30: what the driver does not convert, it counts — subdivision

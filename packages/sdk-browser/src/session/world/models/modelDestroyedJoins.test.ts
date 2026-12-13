@@ -63,30 +63,34 @@ async function priming() {
   return { ...world, second, primed: await primingJoin(world, second) }
 }
 
-test('destroyed while its cells are primed, they are given back once primed, the model forgotten', async () => {
-  const { joins, session, members, first, calls, second, primed } = await priming()
-  second.destroy()
-  members.delete(second)
-  // Forgotten while its cells are primed at its rank: that rank is no other placement's yet.
+/** `world`'s second placement, destroyed while primed, forgotten by a reconcile: its rank held
+ *  while its join runs, given back once primed and its join ended, `ended` read between. */
+async function rankHeldWhilePrimed(world: Awaited<ReturnType<typeof priming>>, ended: () => void) {
+  const { joins, session, members, first, primed } = world
   joins.reconcile(members, session)
   assert.equal(placementIndex(placeModel(first)), 2, 'its rank held while its join runs')
   primed()
   await joins.flying
-  assert.deepEqual(calls.slice(-1), ['leave'], 'primed, no frame following them: left, closed')
+  ended()
   assert.equal(placementIndex(placeModel(first)), 1)
+}
+
+test('destroyed while its cells are primed, they are given back once primed, the model forgotten', async () => {
+  const world = await priming()
+  world.second.destroy()
+  world.members.delete(world.second)
+  // Forgotten while its cells are primed at its rank: that rank is no other placement's yet.
+  const why = 'primed, no frame following them: left, closed'
+  await rankHeldWhilePrimed(world, () => assert.deepEqual(world.calls.slice(-1), ['leave'], why))
 })
 
 test('a join running across an opening owes the rank of its model, destroyed, until it ends', async () => {
-  const { joins, session, members, first, calls, second, primed } = await priming()
-  joins.opened(members)
-  second.destroy()
-  joins.reconcile(members, session)
-  assert.equal(placementIndex(placeModel(first)), 2, 'held while its join runs')
-  primed()
-  await joins.flying
-  const left = calls.filter((call) => call === 'leave').length
-  assert.equal(left, 1, 'its cells given back once its join placed them, not before')
-  assert.equal(placementIndex(placeModel(first)), 1)
+  const world = await priming()
+  world.joins.opened(world.members)
+  world.second.destroy()
+  const left = () => world.calls.filter((call) => call === 'leave').length
+  const why = 'its cells given back once its join placed them, not before'
+  await rankHeldWhilePrimed(world, () => assert.equal(left(), 1, why))
 })
 
 test('a join ending while a session opens hands its cells to that session, the rank all the same', async () => {

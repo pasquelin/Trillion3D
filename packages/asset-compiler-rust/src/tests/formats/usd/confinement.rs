@@ -83,7 +83,6 @@ fn a_source_that_links_elsewhere_opens_with_its_own_layers() {
     std::os::unix::fs::symlink(dir.join("kept/scene.usda"), dir.join("page/scene.usda"))
         .expect("link");
     let run = compile_golden_source(&dir.join("page/scene.usda"), "linked-source");
-    fs::remove_dir_all(&dir).ok();
     let (_, gltf) = run.prepared("usd");
     let names = node_names(&gltf);
     assert!(

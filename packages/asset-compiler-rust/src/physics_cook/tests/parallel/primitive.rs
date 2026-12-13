@@ -78,7 +78,6 @@ fn assert_same_primitive(name: &str, pos: &[f32], triangles: &[u32]) {
     let root = crate::tests::directories::scratch("texture-preview", name);
     let serial = primitive(false, pos, triangles, &root.join("serial"));
     let parallel = primitive(true, pos, triangles, &root.join("parallel"));
-    std::fs::remove_dir_all(&root).ok();
     assert_eq!(parallel.0, serial.0, "{name}: result");
     assert!(parallel.1 == serial.1, "{name}: stored objects differ");
 }

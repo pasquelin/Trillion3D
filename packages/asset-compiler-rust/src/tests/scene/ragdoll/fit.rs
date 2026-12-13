@@ -10,9 +10,8 @@ use std::collections::BTreeSet;
 
 /// The fit of the humanoid `rig` names, written as a source, its job's `ragdoll` `job`.
 fn fit(rig: Rig, job: Option<Value>) -> Value {
-    let (root, options) = humanoid_source(rig, job);
+    let (_root, options) = humanoid_source(rig, job);
     let answer = crate::fit_ragdoll(&options, &[], |_| {}).expect("a fit");
-    fs::remove_dir_all(root).expect("cleanup");
     assert_eq!(answer["status"], json!("ready"));
     answer["ragdoll"].clone()
 }

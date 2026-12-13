@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
+import { TAU } from '../../../../math/src/constants.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { jointRig, type Rig } from '../joint/joints.fixture.ts'
+import { wheelOn } from '../../../../sdk-core/src/physics/vehicle/vehicle.fixture.ts'
 import {
   vehicle,
   type Vehicle,
@@ -80,15 +81,6 @@ export function machineOf(kind: VehicleKind) {
   const body = new Mesh(box(...machine.size), new Material('meshStandard'))
   const wheels = machine.wheels.map((at) => wheelOn(body, at, machine.radius, machine.width))
   return { body, wheels, machine, height: machine.radius - machine.wheels[0][1] }
-}
-
-/** A wheel of `radius` and `width` added to `body` at `at` from its centre, its axle across it. */
-export function wheelOn(body: Mesh, at: readonly number[], radius: number, width: number) {
-  const wheel = new Mesh(cylinder(radius, radius, width), new Material('meshStandard'))
-  wheel.position.set(at[0], at[1], at[2])
-  wheel.rotation.z = HALF_PI
-  body.add(wheel)
-  return wheel
 }
 
 /**

@@ -52,7 +52,6 @@ fn digest(version: &str) -> Value {
             json!({ "name": mesh["name"], "primitives": primitives })
         })
         .collect();
-    fs::remove_dir_all(cache).expect("cleanup");
     // The root node is named after the file, which differs by version.
     let mut nodes = gltf["nodes"].clone();
     nodes[0]["name"] = Value::Null;

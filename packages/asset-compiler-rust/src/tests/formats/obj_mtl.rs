@@ -32,7 +32,6 @@ fn a_modified_mtl_gives_another_key_and_another_colour() {
     let (encore, _, manifest) = import_key(&options);
     assert_eq!(vert, encore);
     assert_eq!(manifest["source"]["external"][0]["file"], "scene.mtl");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 /// The import manifest of an OBJ whose library holds `mtl`; none when `mtl` is empty.
@@ -40,7 +39,6 @@ fn imported_with_library(mtl: &str) -> Value {
     let (root, mut options) = fixture();
     options.source = obj_source(&root, "obj", mtl);
     let (_, _, manifest) = import_key(&options);
-    fs::remove_dir_all(root).expect("cleanup");
     manifest
 }
 
@@ -98,7 +96,6 @@ fn a_texture_name_that_needs_escaping_stays_rereadable() {
         "{}",
         result["texturePreviews"]
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: two OBJ of identical bytes, placed in two folders each with its own
@@ -134,5 +131,4 @@ fn two_folders_with_the_same_obj_each_keep_their_mtl() {
         json!([0.0, 0.0, 1.0, 1.0]),
         "B's library modified alone must reconvert B"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

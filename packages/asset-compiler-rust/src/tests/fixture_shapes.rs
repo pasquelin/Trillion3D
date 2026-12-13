@@ -19,14 +19,14 @@ pub(super) fn one_mesh(name: &str, positions: &[f32], indices: &[u32]) -> (Value
 }
 
 /// `mesh`, placed once by a scene-less document, written as a fixture named `name`.
-fn placed_once(name: &str, (mut gltf, bin): (Value, Vec<u8>)) -> (PathBuf, Options) {
+fn placed_once(name: &str, (mut gltf, bin): (Value, Vec<u8>)) -> (Scratch, Options) {
     gltf["nodes"] = json!([{"mesh":0}]);
     gltf["materials"] = json!([]);
     gltf["images"] = json!([]);
     gltf_fixture(name, &gltf, &bin)
 }
 
-pub(super) fn cube_fixture() -> (PathBuf, Options) {
+pub(super) fn cube_fixture() -> (Scratch, Options) {
     let positions = [
         0f32, 0., 0., 1., 0., 0., 1., 1., 0., 0., 1., 0., 0., 0., 1., 1., 0., 1., 1., 1., 1., 0.,
         1., 1.,
@@ -88,7 +88,7 @@ pub(crate) fn portable_sin(t: f32) -> f32 {
 
 pub(crate) use trillion3d_geometry::testing::grid_indices;
 
-pub(super) fn grid_fixture_displaced(nx: usize, ny: usize, amplitude: f32) -> (PathBuf, Options) {
+pub(super) fn grid_fixture_displaced(nx: usize, ny: usize, amplitude: f32) -> (Scratch, Options) {
     let mut positions = Vec::new();
     for y in 0..=ny {
         for x in 0..=nx {

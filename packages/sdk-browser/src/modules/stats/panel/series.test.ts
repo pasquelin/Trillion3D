@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import {
   drawnWorld,
   pictureStandIns,
+  seriesDrawn,
   settle,
   shownIn,
   videoStandIns,
@@ -17,16 +18,12 @@ import { series } from './series.ts'
 import { pageTurns } from './pageTurns.fixture.ts'
 
 test("a series' picture is the image its record names, taken where that image goes on the canvas — a paced image at its slot", async (t) => {
-  pictureStandIns(t)
   // Each image on the canvas at the next tick, in a task of its own: its frame's holds none.
-  const { world, draw } = drawnWorld({ paced: true })
-  const running = series(world, { definition: 720, everyMs: 50, forMs: 1000 }, () => null)
-  await settle()
-  for (let k = 0; k <= 20; k++) {
-    draw(200 + k, k * 50)
-    await settle()
-  }
-  const { index, zip } = await running
+  const { index, zip } = await seriesDrawn(
+    t,
+    { paced: true, everyMs: 50, forMs: 1000 },
+    Array.from({ length: 21 }, (_, k) => [200 + k, k * 50] as const),
+  )
   assert.equal(index.count, 20, 'every 50 ms for 1 s')
   assert.deepEqual(
     await shownIn(zip, index.images),

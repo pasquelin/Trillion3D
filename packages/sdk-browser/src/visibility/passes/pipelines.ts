@@ -82,16 +82,16 @@ type Twins = {
   readonly kinds: readonly (GPURenderPipeline | undefined)[]
   readonly voxel?: PreparedPipeline<GPURenderPipeline>
 }
-/** `pipeline`'s twin of `kind` in the session's `raster`, on coplanar layer 0 (`firstLayer`) its
- *  own-depth one where made. */
+/** `pipeline`'s twin of `kind` in the session's `raster`; for a slot whose rows carry no coplanar
+ *  units (`ownDepth`: layer 0's, `walkSlots`), its own-depth one where made. */
 export const twinOf = (
   raster: VisRaster | undefined,
   pipeline: GPURenderPipeline,
   kind: BinKind,
-  firstLayer = false,
+  ownDepth = false,
 ) => {
   const kinds = raster?.twins.get(pipeline)?.kinds
-  return (firstLayer ? kinds?.[BIN_KINDS + kind] : undefined) ?? kinds?.[kind]
+  return (ownDepth ? kinds?.[BIN_KINDS + kind] : undefined) ?? kinds?.[kind]
 }
 /** `pipeline`'s voxel twin in the session's `raster`, its compile started the first time it is
  *  asked, no frame waiting for it: none until it lands. */

@@ -13,7 +13,7 @@ use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
 /// The fixture triangle placed `side` × `side` times, wearing `materials` — its first, if any —,
 /// compiled whole and simplified: its result and its cache's directory. Each placement is scaled
 /// twice.
-fn grid_world(side: usize, materials: Value) -> (PathBuf, Value, PathBuf) {
+fn grid_world(side: usize, materials: Value) -> (Scratch, Value, PathBuf) {
     grid_world_with(side, materials, crate::tests::fixtures::hlod_chain())
 }
 
@@ -32,7 +32,7 @@ pub(super) fn grid_world_with(
     side: usize,
     materials: Value,
     hlod: crate::Hlod,
-) -> (PathBuf, Value, PathBuf) {
+) -> (Scratch, Value, PathBuf) {
     let (root, mut options) = fixture();
     let mut gltf = grid_gltf(&options, side);
     if materials.as_array().is_some_and(|all| !all.is_empty()) {

@@ -31,6 +31,15 @@ export function submitting(device: GPUDevice) {
   return rt as unknown as Parameters<typeof submitColorCopy>[0]
 }
 
+/** `submitting`, the frame's selection riding in it: how the frame settled listed in `settled`,
+ *  true where its encoder was submitted. */
+export function selecting(device: GPUDevice) {
+  const rt = submitting(device)
+  const settled: boolean[] = []
+  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
+  return { rt, settled }
+}
+
 export const stubEncoder = () => ({ finish: () => ({}) }) as unknown as GPUCommandEncoder
 
 /** No encoder is open on `device`: a resource retired now goes at the next walk. */
