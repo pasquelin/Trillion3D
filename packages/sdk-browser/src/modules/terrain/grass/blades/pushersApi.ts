@@ -18,12 +18,12 @@ export type PusherOptions = { readonly radius: number }
 export const MAX_PUSHER_SPEED = 100
 
 /** A node a page pushes the blades with: its radius, where it stood at the frame it was last read
- *  (`frame`, -Infinity never), and its velocity at that frame, which every view of the frame
- *  reads. */
+ *  (`frame`, -Infinity never), and its velocity at that frame: every view of the frame reads both. */
 type PageEntry = {
   readonly node: Object3D
   radius: number
   x: number
+  y: number
   z: number
   vx: number
   vz: number
@@ -69,6 +69,10 @@ export function createMeadowPushers() {
     const last = entries.pop()!
     if (k < entries.length) entries[k] = last
   }
+  /** The destroyed nodes let go. */
+  const prune = () => {
+    for (let k = entries.length - 1; k >= 0; k--) if (!entries[k].node._alive) drop(k)
+  }
   return {
     /** How many nodes push now. */
     get count() {
@@ -81,10 +85,10 @@ export function createMeadowPushers() {
       const radius = checkedRadius(options)
       // The destroyed ones let go here too: a page that adds and destroys while no frame writes
       // holds none of them.
-      for (let k = entries.length - 1; k >= 0; k--) if (!entries[k].node._alive) drop(k)
+      prune()
       const k = indexOf(node)
       if (k >= 0) entries[k].radius = radius
-      else entries.push({ node, radius, x: 0, z: 0, vx: 0, vz: 0, frame: -Infinity })
+      else entries.push({ node, radius, x: 0, y: 0, z: 0, vx: 0, vz: 0, frame: -Infinity })
     },
     /** `node` pushes no more: whether it did. */
     remove(node: Object3D) {
@@ -121,11 +125,11 @@ export function createMeadowPushers() {
           drop(k)
           continue
         }
-        const w = resolveCameraWorld(node).matrixWorld.elements,
-          px = w[12],
-          py = w[13],
-          pz = w[14]
         if (entry.frame !== frame) {
+          // The frame's first read; the views after it read where that one found it.
+          const w = resolveCameraWorld(node).matrixWorld.elements,
+            px = w[12],
+            pz = w[14]
           // From where it stood at the frame before, read then; else, or past the fastest a node
           // moves, it starts still.
           const moves = entry.frame === frame - 1 && seconds > 0
@@ -135,10 +139,11 @@ export function createMeadowPushers() {
           entry.vx = vx
           entry.vz = vz
           entry.x = px
+          entry.y = w[13]
           entry.z = pz
           entry.frame = frame
         }
-        const { vx, vz } = entry
+        const { x: px, y: py, z: pz } = entry
         // Written here, not through `writeNearRow`: a call handed these numbers boxes them.
         const o = at * NEAR_BODY_FLOATS,
           dx = px - x,
@@ -149,8 +154,8 @@ export function createMeadowPushers() {
         out[o + 1] = py
         out[o + 2] = pz
         out[o + 3] = entry.radius
-        out[o + 4] = vx
-        out[o + 5] = vz
+        out[o + 4] = entry.vx
+        out[o + 5] = entry.vz
         at++
       }
       return at
