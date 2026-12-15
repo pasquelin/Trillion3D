@@ -22,6 +22,7 @@ import {
   BLADE_ARGS_WGSL,
   BLADE_TILE,
   bladeLeafWgsl,
+  bladeNearestWgsl,
   bladePlaceWgsl,
   bladeRangeWgsl,
   bladeLevelSeedWgsl,
@@ -31,6 +32,7 @@ import {
 import { UNDERSIDE_TEXEL } from './undersideWgsl.ts'
 import {
   bladeLeaf,
+  bladeOwnPlace,
   bladePlace,
   bladeRange,
   bladeLevelSeed,
@@ -246,21 +248,27 @@ test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the sha
   // Rooms of 2, 1 and 2 blades.
   uni.ranges.splice(0, 4, 0, 2, 3, 5)
   const run = (counters: number[]) =>
-    shaderRun<{ bladePlace(range: number, at: number): number }>(
-      wgslModule(bladePlaceWgsl),
-      ['bladePlace'],
-      { uni, counters },
-    )
+    shaderRun<{
+      bladePlace(range: number, at: number): number
+      bladeNearest(count: number): number
+      bladeSpill(range: number): number
+    }>(wgslModule(bladePlaceWgsl, bladeNearestWgsl), ['bladePlace', 'bladeNearest', 'bladeSpill'], {
+      uni,
+      counters,
+    })
   const shader = new Array<number>(BLADE_COUNTERS).fill(0),
     twin = new Array<number>(BLADE_COUNTERS).fill(0)
   const placed: number[] = []
-  // Four blades of range 0, then one of range 1 and one of range 2, each at its range's next place.
+  // Four blades of range 0, then one of range 1 and one of range 2, each a workgroup of one: the
+  // nearest's counted in its room (`bladeNearest`), the others at their range's next place.
   for (const range of [0, 0, 0, 0, 1, 2]) {
-    const at = uni.ranges[range]! + twin[1 + range]!
-    twin[1 + range]!++
-    shader[1 + range]!++
-    const place = bladePlace(uni, twin, range, at)
-    assert.equal(run(shader).bladePlace(range, at), place)
+    const place = bladeOwnPlace(uni, twin, range)
+    let ran: number
+    if (range === 0) {
+      const first = run(shader).bladeNearest(1)
+      ran = first === BLADE_NO_RECORD ? run(shader).bladeSpill(0) : uni.ranges[0]! + first
+    } else ran = run(shader).bladePlace(range, uni.ranges[range]! + shader[1 + range]!++)
+    assert.equal(ran, place)
     placed.push(place)
   }
   assert.deepEqual(shader, twin)

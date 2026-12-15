@@ -45,6 +45,7 @@ import {
   BLADE_SALT,
   BLADE_SEED,
   BLADE_TILE,
+  BLADE_NEAR_TAKEN,
   BLADE_TINT_DEPTH,
   BLADE_TOP_COUNTER,
   BLADE_UNDERSIDE,
@@ -88,12 +89,13 @@ export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
 /**
- * The fourth range's room (`BLADE_DITHER_RANGE`), past the three: half the near rings' `near`, in
- * whole steps — the near blades coming or going are their own blades near their level's share, some
- * two fifths of the near zone's blades every way about the eye; past it, they take their own range's
- * place (`bladeDitherPlace`).
+ * The fourth range's room (`BLADE_DITHER_RANGE`), past the three: the near rings' own `near`
+ * (`bladeNearRecords`). The near blades coming or going are the near levels' own blades within
+ * `BLADE_NEAR_FADE` under their level's share (`bladeNearSeed`): a part of those the near rings
+ * keep, which `near` counts every way about the eye — no estimate of the part. Past it, they take
+ * their own range's place (`bladeDitherPlace`).
  */
-const bladeDitherRecords = (near: number) => alignUp(near / 2, BLADE_ROOM_STEP)
+const bladeDitherRecords = (near: number) => near
 
 /** The rings' blades at their widest (`bladeRecordsFor`). */
 const BLADE_RING_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
@@ -994,9 +996,27 @@ export function bladeSpill(uni: BladeSeedValues, counters: number[], range: numb
     if (p < r[3]) return p
   }
   if (range === 0) return BLADE_NO_RECORD
-  const q = counters[BLADE_TOP_COUNTER]!++
-  if (q < r[1] - r[0] && r[1] - 1 - q >= r[0] + counters[1]!) return r[1] - 1 - q
-  return BLADE_NO_RECORD
+  if (counters[BLADE_NEAR_TAKEN]!++ >= r[1] - r[0]) return BLADE_NO_RECORD
+  return r[1] - 1 - counters[BLADE_TOP_COUNTER]!++
+}
+
+/** `bladeNearest`'s twin. */
+export function bladeNearest(uni: BladeSeedValues, counters: number[], count: number) {
+  const taken = counters[BLADE_NEAR_TAKEN]!
+  counters[BLADE_NEAR_TAKEN] = taken + count
+  if (taken + count > uni.ranges[1] - uni.ranges[0]) return BLADE_NO_RECORD
+  const first = counters[1]!
+  counters[1] = first + count
+  return first
+}
+
+/** The record a blade of range `range` takes placed alone, as a workgroup of one places it in
+ *  `bladeCells`: the nearest's through `bladeNearest`, a surplus where it has no room left. */
+export function bladeOwnPlace(uni: BladeSeedValues, counters: number[], range: number) {
+  if (range !== 0)
+    return bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
+  const first = bladeNearest(uni, counters, 1)
+  return first === BLADE_NO_RECORD ? bladeSpill(uni, counters, 0) : uni.ranges[0] + first
 }
 
 /** `bladePlace`'s twin: the record a blade of range `range` is written at from its place `at`, the
@@ -1006,15 +1026,28 @@ export const bladePlace = (uni: BladeSeedValues, counters: number[], range: numb
   at < uni.ranges[range + 1]! ? at : bladeSpill(uni, counters, range)
 
 /** `bladeDithers`'s twin. */
-export const bladeDithers = (uni: BladeSeedValues, s: BladeSeed) =>
-  s.fade > 0 && bladeFade(uni, s.distance) <= 0
+export const bladeDithers = (s: BladeSeed) => s.fade > 0
 
-/** `bladeDitherPlace`'s twin, the counters counted on as `bladePlace`'s. */
-export function bladeDitherPlace(uni: BladeSeedValues, counters: number[], range: number) {
-  const place = uni.ranges[BLADE_DITHER_RANGE]! + counters[BLADE_DITHER_COUNTER]!++
-  if (place < uni.ditherEnd) return place
-  return bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
+/** `bladeDitherPlace`'s twin, `at` its place in the fourth range's room, the counters counted on as
+ *  `bladePlace`'s. */
+export function bladeDitherPlace(
+  uni: BladeSeedValues,
+  counters: number[],
+  range: number,
+  at: number,
+) {
+  return at < uni.ditherEnd ? at : bladeOwnPlace(uni, counters, range)
 }
+
+/** A blade of the fourth range placed alone, as a workgroup of one places it: its place in the
+ *  fourth's room from its counter, then `bladeDitherPlace`. */
+export const bladeDitherOwnPlace = (uni: BladeSeedValues, counters: number[], range: number) =>
+  bladeDitherPlace(
+    uni,
+    counters,
+    range,
+    uni.ranges[BLADE_DITHER_RANGE]! + counters[BLADE_DITHER_COUNTER]!++,
+  )
 
 /** `bladePackTint`'s twin. */
 function bladePackTint(colour: readonly number[], fade: number) {
@@ -1042,6 +1075,11 @@ export function bladeTint(uni: BladeSeedValues, s: BladeSeed, drawn: DrawnSurfac
         y = Math.trunc(py)
       if (Math.abs(drawn.depth(x, y) - nz) <= BLADE_TINT_DEPTH * nz) colour = drawn.albedo(x, y)
     }
+  }
+  if (bladeDithers(s)) {
+    const gone = Math.trunc(saturate(s.fade) * 15 + 0.5),
+      faded = Math.trunc(saturate(bladeFade(uni, s.distance)) * 15 + 0.5)
+    return ((bladePackTint(colour, 0) & 0xffffff) | (((gone << 4) | faded) << 24)) >>> 0
   }
   return bladePackTint(colour, Math.max(bladeFade(uni, s.distance), s.fade))
 }

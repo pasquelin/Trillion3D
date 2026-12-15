@@ -6,7 +6,7 @@ import { type CheckedBlades } from '../grassOptions.ts'
 import { BLADE_COUNTERS, BLADE_NO_RECORD, BLADE_NONE, BLADE_TILE } from './seedWgsl.ts'
 import {
   bladeLeaf,
-  bladePlace,
+  bladeOwnPlace,
   bladeRange,
   BLADE_RECORDS_MOST,
   bladeLevelSeed,
@@ -89,7 +89,7 @@ function drawnAt4K(
       taken = new Set<number>(),
       placed = [0, 0, 0]
     for (const range of own) {
-      const place = bladePlace(at, counters, range, ranges[range]! + counters[1 + range]!++)
+      const place = bladeOwnPlace(at, counters, range)
       assert.notEqual(place, BLADE_NO_RECORD, 'a blade lost')
       assert.ok(!taken.has(place), `record ${place} twice`)
       taken.add(place)
@@ -112,7 +112,7 @@ test('at the most density on a 4K screen, every blade the passes draw finds a re
   assert.ok(counted[0]! > 1 << 16, `${counted[0]} blades of 13 vertices`)
   // The rooms the rings give hold every range's own.
   assert.deepEqual(drawn(uni.ranges), counted)
-  assert.ok(uni.ranges[3] <= BLADE_RECORDS_MOST)
+  assert.ok(uni.ranges[3] <= uni.ditherEnd && uni.ditherEnd <= BLADE_RECORDS_MOST)
   // Rooms of 64 Ki, 128 Ki and 256 Ki blades: the nearest range's surplus is drawn with 9
   // vertices, none lost.
   const small = drawn([0, 1 << 16, 3 << 16, 7 << 16])
@@ -156,7 +156,7 @@ test('short broad blades on a 4K screen, a wide view: the near rings’ blades a
     assert.ok(uni.fine > 0)
     const placed = drawn(uni.ranges)
     assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length, `${high} rad`)
-    assert.ok(uni.ranges[3] <= BLADE_RECORDS_MOST)
+    assert.ok(uni.ditherEnd <= BLADE_RECORDS_MOST)
   }
 })
 
@@ -193,7 +193,7 @@ test('the nearest range takes no other range’s surplus: its blades keep their 
       const counters = new Array<number>(BLADE_COUNTERS).fill(0)
       let lost = 0
       for (const range of order) {
-        const place = bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
+        const place = bladeOwnPlace(uni, counters, range)
         if (place === BLADE_NO_RECORD) {
           lost++
           continue

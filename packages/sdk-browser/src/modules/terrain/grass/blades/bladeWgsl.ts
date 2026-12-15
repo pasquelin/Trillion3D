@@ -453,8 +453,8 @@ const RECORDS_WGSL = wgslBlock(
  * fourth range (`BLADE_DITHER_RANGE`), its pixels cut (`bladeDitherCut`). Two overrides choose a
  * draw's range: its records from `draw.ranges[BLADE_RANGE]` on — the fifth's
  * (`BLADE_TOP_RANGE`) from the nearest's room's top down —, its blades of `BLADE_ROWS` pairs;
- * the fourth range's tint's top byte is the share of its blade not yet drawn, handed apart
- * (`gone`), its colour its own.
+ * the fourth range's tint's top byte holds the share of its blade not yet drawn, handed apart
+ * (`gone`), and its colour's toward the ground's by the thinning, fifteenths each (`bladeTint`).
  */
 export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
@@ -489,7 +489,7 @@ override BLADE_ROWS:u32=6u;
  if(moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
  var tint=bladeTintOf(r.tint);
  var gone=0.0;
- if(BLADE_RANGE==${BLADE_DITHER_RANGE}u){gone=tint.a;tint.a=0.0;}
+ if(BLADE_RANGE==${BLADE_DITHER_RANGE}u){let top=r.tint>>24u;gone=f32(top>>4u)/15.0;tint.a=f32(top&15u)/15.0;}
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
  out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push,g.weight));
