@@ -1,7 +1,8 @@
 // The TypeScript twin of the push field's shaders (`pushWgsl.ts`), step for step: the deposit of
-// a pusher (`pushDeposit`), the pass over the whole field (`pushUpdateMain`) and the read of it
-// (`pushTexels`) and a blade's bend under it (`pushBend`), on texels held as two numbers each, row by row. A test runs frames on it as the
-// device would, and holds it to the shipped text (`shaderRun`).
+// a pusher (`pushDeposit`), the pass over the whole field (`pushUpdateMain`), the read of it
+// (`pushTexels`) and a blade's bend under it (`pushBend`), on texels held as two numbers each, row
+// by row. A test runs frames on it as the device would, and holds it to the shipped text
+// (`shaderRun`).
 import {
   PUSH_FADE_TEXELS,
   PUSH_FIELD_SIDE,
@@ -11,6 +12,7 @@ import {
   PUSH_FULL_SPEED,
   PUSH_LIFE_SECONDS,
 } from './pushWgsl.ts'
+import { smoothstepBetween } from './seed.ts'
 
 const SIDE = PUSH_FIELD_SIDE,
   MASK = SIDE - 1,
@@ -123,8 +125,6 @@ export function pushBend(push: readonly number[], trample: readonly number[]): [
   const l = Math.hypot(push[0]!, push[1]!)
   if (!(l > 0)) return [0, 0]
   const age = (1 - Math.min(l, 1)) * PUSH_LIFE_SECONDS
-  const [e0, e1] = [trample[0]!, trample[1]!]
-  const t = Math.min(Math.max((age - e0) / (e1 - e0), 0), 1)
-  const k = (trample[2]! * (1 - t * t * (3 - 2 * t))) / l
+  const k = (trample[2]! * (1 - smoothstepBetween(trample[0]!, trample[1]!, age))) / l
   return [push[0]! * k, push[1]! * k]
 }

@@ -49,7 +49,7 @@ test('a format outside the table counts zero bytes and declares itself, never an
   const ledger = installGpuDeviceLedger(device)
   device.createTexture({
     size: [8, 8],
-    format: 'rgba8snorm',
+    format: 'bc2-rgba-unorm',
     usage: GPUTextureUsage.TEXTURE_BINDING,
   })
   assert.deepEqual(ledger.snapshot(), {

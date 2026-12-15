@@ -11,13 +11,14 @@ import { GRASS_TRAMPLE_MOST_SECONDS } from '../varietyDefaults.ts'
  * view, `PUSH_FIELD_SIDE`² texels of `PUSH_FIELD_TEXEL` metres (32 m a side) about the eye, each the
  * way the blades rooted there are pushed over along the ground — x and z — and how freshly they
  * were trodden, its length: 1 the instant a foot crushed them, sinking to 0 (upright, the wake
- * gone) at `1 / PUSH_LIFE_SECONDS` a second —, in `rg16float`. Cell `c` — the ground from `c · PUSH_FIELD_TEXEL`
- * to `(c + 1) · PUSH_FIELD_TEXEL` along x and z — lies at texel `c mod PUSH_FIELD_SIDE` (toric
- * addressing) while it lies within the window, the `PUSH_FIELD_SIDE`² cells from the window's least
- * (its origin, snapped to the cell about the eye): a step of the eye moves the origin, never a
- * texel. Two textures take turns: each frame that changes the field writes one from the other
- * (`pushUpdate`), and the blades read both — the field now (`pushAt`), and as the frame before
- * drew it (`pushPrevAt`), what the image's motion is made of.
+ * gone) at `1 / PUSH_LIFE_SECONDS` a second —, in `rg16float`. Cell `c` — the ground from
+ * `c · PUSH_FIELD_TEXEL` to `(c + 1) · PUSH_FIELD_TEXEL` along x and z — lies at texel
+ * `c mod PUSH_FIELD_SIDE` (toric addressing) while it lies within the window, the
+ * `PUSH_FIELD_SIDE`² cells from the window's least (its origin, snapped to the cell about the
+ * eye): a step of the eye moves the origin, never a texel. Two textures take turns: each frame
+ * that changes the field writes one from the other (`pushUpdate`), and the blades read both — the
+ * field now (`pushAt`), and as the frame before drew it (`pushPrevAt`), what the image's motion is
+ * made of.
  *
  * A frame's pass, a full-screen triangle over the field (no core storage format holds two half
  * floats): each texel reads the one before where its cell lay in the window before, shortens it by

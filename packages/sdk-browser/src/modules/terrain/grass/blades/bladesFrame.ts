@@ -18,6 +18,7 @@ import {
 } from '../../../../frame/backend/state/previousCamera.ts'
 import { createLayer } from '../../../../post/filters/sizedImage.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { LazyComputePass } from '../../../../gpu/core/lazyComputePass.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { uniformBlock, uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
@@ -127,7 +128,8 @@ const winds = new WeakMap<GrassBladesStore, BladesWind>()
 /** Each device's buffers of the worlds' winds, with the advance each holds: the session's own,
  *  written at each image it draws, given back with it (`releaseBladesOfSession`) — the world, which
  *  outlives the session, keeps its wind, never the buffer on the session's handle. */
-const windBuffers = new WeakMap<GPUDevice, Map<BladesWind, { buffer: GPUBuffer; stamp: number }>>()
+type WindBuffer = { buffer: GPUBuffer; stamp: number }
+const windBuffers = oncePerDevice(() => new Map<BladesWind, WindBuffer>())
 
 /** The wind's settings, read again at each image into this record. */
 const windValues = {
@@ -180,8 +182,7 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
     held.image = image
     held.stamp++
   }
-  let buffers = windBuffers.get(device)
-  if (!buffers) windBuffers.set(device, (buffers = new Map()))
+  const buffers = windBuffers(device)
   let buffer = buffers.get(held)
   if (!buffer)
     buffers.set(
@@ -970,9 +971,9 @@ export function releaseBladesOfView(gpu: { viewKey?: object }) {
 export function releaseBladesOfSession(rt: WebgpuPagesRuntime) {
   const held = releaseEveryView(rt, releaseBladesOfView)
   const device = rt.gpu.device,
-    buffers = device && windBuffers.get(device)
+    buffers = device && windBuffers.known(device)
   if (!buffers) return held
-  windBuffers.delete(device)
+  windBuffers.forget(device)
   for (const { buffer } of buffers.values()) retire(device, buffer)
   return buffers.size > 0 || held
 }
