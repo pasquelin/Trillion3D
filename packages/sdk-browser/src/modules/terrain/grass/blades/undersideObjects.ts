@@ -19,7 +19,6 @@ import { isHelper } from '../../../../session/world/helperMark.ts'
 import { settingsOf } from '../../../../session/world/models/copyDensity.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import type { ModelInstances } from '../../../../session/world/models/modelInstances.ts'
-import type { WorldSettings } from '../../../../session/world/settings.ts'
 import { foliageDrawnIn } from '../../../foliage/world/engine.ts'
 import { meshes } from '../../../../scene/meshes.ts'
 import { tableRankOf } from '../../../../scene/host/prepared/materials.ts'
@@ -56,13 +55,14 @@ import type { UndersideShape } from './undersideRaster.ts'
  * flickering in and out at that distance —, where an object past its draw distance is far enough
  * for the patch it clears to be a few pixels.
  *
- * A model whose surface is refused clears nothing: compiled with no cook, a read that failed, or
- * the foliage module of its world off — and a surface held is let go as the module stops. A refused
- * surface is asked again at once as its world's module turns, and a new record of its model is
- * asked; else, for a refusal that may pass — the network, the cache, the module stopped during the
- * read —, after an image, then twice as many each time it is refused again, up to `RETRY_MOST`
- * images; never by time while the module that refused it stays off, nor for a refusal that lasts
- * — a compile of no cook or of a cook of no surface, a file refused for good (`lasting`).
+ * A model clears nothing while the foliage module of its world is off — each placement by its own
+ * world's word, read at each image —, nor where its surface is refused: compiled with no cook, a
+ * read that failed. A refused surface is asked again at once as its placement's world's module
+ * turns on, and a new record of its model is asked; else, for a refusal that may pass — the
+ * network, the cache, the module stopped during the read —, after an image, then twice as many
+ * each time it is refused again, up to `RETRY_MOST` images; never while the module is off, nor by
+ * time for a refusal that lasts — a compile of no cook or of a cook that does not read, a file
+ * refused for good (`lasting`).
  *
  * At each image, an object is looked at in O(1) — its world's version, its switches' revision and
  * the count of every node's (a body that moves set on it or above it, `noteBodySet`: then whether
@@ -112,6 +112,8 @@ type Entry = {
   scale: number
   seed: number
   shown: boolean
+  /** Whether the foliage module of a model's world ran at its last image (`surfaceOf`). */
+  runs?: boolean
   surface: Triangles | null
   source: object | null
   form: number
@@ -127,21 +129,14 @@ type Triangles = {
   box: Float64Array
 }
 
-/** A model's surface as read, by its record, shared by every placement of it: `held`, its triangles
- *  and the settings of the world it was read in, whose foliage module stopped lets it go; `asked`,
- *  on its way; `refused` at image `at`, asked again once `wait` images passed (`Infinity` for a
- *  refusal that lasts) or once its world's module turned from what it was then (`on`), never by
- *  time while it is off. */
+/** A model's surface as read, by its record, shared by every placement of it — of any world —:
+ *  `held`, its triangles; `asked`, on its way; `refused` at image `at`, asked again once `wait`
+ *  images passed (`Infinity` for a refusal that lasts). What the foliage module of a placement's
+ *  world says is read of that placement alone, at each image (`surfaceOf`): no world's word held. */
 type Read =
-  | (Triangles & { readonly kind: 'held'; readonly settings: WorldSettings | undefined })
+  | (Triangles & { readonly kind: 'held' })
   | { readonly kind: 'asked' }
-  | {
-      readonly kind: 'refused'
-      readonly settings: WorldSettings | undefined
-      readonly on: boolean
-      readonly at: number
-      readonly wait: number
-    }
+  | { readonly kind: 'refused'; readonly at: number; readonly wait: number }
 const reads = new WeakMap<object, Read>()
 const ASKED: Read = { kind: 'asked' }
 
@@ -152,49 +147,38 @@ const RETRY_FIRST = 1,
 /** The images of every world's grass, counted (`update`): what a refusal waits by. */
 let tick = 0
 
-/** Whether the foliage module of the world whose settings are `settings` runs: none, out of any. */
-const runsIn = (settings: WorldSettings | undefined) => !settings || foliageDrawnIn(settings)
+/** Whether the foliage module of the world whose scene holds `model` runs: always out of any. */
+function runsFor(model: LoadedModel) {
+  const settings = settingsOf(model)
+  return !settings || foliageDrawnIn(settings)
+}
 
-/** The surface `model`'s record holds (`model.surface()`): none until it lands, none while its
- *  world's foliage module is off — let go as it stops —; a refused one asked again as `Read` says. */
-function surfaceOf(model: LoadedModel) {
+/** The surface `model`'s record holds (`model.surface()`), `runs` whether the foliage module of
+ *  `model`'s world runs, `turned` whether it was off at this placement's last image: none while it
+ *  is off, nor asked — none clears then —; none until it lands; a refused one asked again at once
+ *  as the module turns on, else as `Read` says. */
+function surfaceOf(model: LoadedModel, runs: boolean, turned: boolean) {
+  if (!runs) return undefined
   const read = reads.get(model.record)
   if (read === undefined) ask(model, RETRY_FIRST)
-  else if (read.kind === 'held') {
-    if (runsIn(read.settings)) return read
-    // The module stopped, which let go of the model's own (`releaseSurface`): asked once it runs.
-    reads.set(model.record, {
-      kind: 'refused',
-      settings: read.settings,
-      on: false,
-      at: tick,
-      wait: RETRY_FIRST,
-    })
-  } else if (read.kind === 'refused') {
-    if (runsIn(read.settings) !== read.on) ask(model, RETRY_FIRST)
-    else if (read.on && tick - read.at >= read.wait) ask(model, Math.min(2 * read.wait, RETRY_MOST))
+  else if (read.kind === 'held') return read
+  else if (read.kind === 'refused') {
+    if (turned) ask(model, RETRY_FIRST)
+    else if (tick - read.at >= read.wait) ask(model, Math.min(2 * read.wait, RETRY_MOST))
   }
   return undefined
 }
 
-/** `model`'s surface asked, kept by its record as it lands with its world's settings, or refused
- *  to be asked again after `wait` images. Apart from `surfaceOf`: the closures it makes would make
- *  a context at each of its calls. */
+/** `model`'s surface asked, kept by its record as it lands, or refused to be asked again after
+ *  `wait` images. Apart from `surfaceOf`: the closures it makes would make a context at each of
+ *  its calls. */
 function ask(model: LoadedModel, wait: number) {
-  const record = model.record,
-    settings = settingsOf(model)
+  const record = model.record
   reads.set(record, ASKED)
   model.surface().then(
-    (surface) =>
-      reads.set(record, { kind: 'held', surface, box: boxOf(surface.positions), settings }),
+    (surface) => reads.set(record, { kind: 'held', surface, box: boxOf(surface.positions) }),
     (error: unknown) =>
-      reads.set(record, {
-        kind: 'refused',
-        settings,
-        on: runsIn(settings),
-        at: tick,
-        wait: lasting(error) ? Infinity : wait,
-      }),
+      reads.set(record, { kind: 'refused', at: tick, wait: lasting(error) ? Infinity : wait }),
   )
 }
 
@@ -465,10 +449,15 @@ export function createUndersideObjects(): UndersideObjects {
   /** Each model and mesh looked at, and each entry swept, by a function made once: a closure made
    *  at a call, an iterator or a pair destructured are an image's garbage. */
   const lookModel = (model: LoadedModel) => {
-    const shown = model._alive && shownOf(model)
+    const shown = model._alive && shownOf(model),
+      runs = runsFor(model),
+      turned = entries.get(model)?.runs === false && runs
     const read =
-      shown && offsetSwitchesOf(model).grassUnder !== 'keep' ? surfaceOf(model) : undefined
+      shown && offsetSwitchesOf(model).grassUnder !== 'keep'
+        ? surfaceOf(model, runs, turned)
+        : undefined
     look(model, shown, read, null, 0, null, model._dressVersion, true, opaqueOf)
+    entries.get(model)!.runs = runs
   }
   const lookMesh = (mesh: Mesh) => {
     const shown = mesh._alive && shownOf(mesh) && meshDrawnAsRead(mesh)
