@@ -479,14 +479,10 @@ export function changedBlades(
   if (layer !== undefined)
     throw refusal('`layer` is its grass’s, never a variety’s: grow the grass again', { layer })
   if (changes.blades !== undefined) refuseNoRecord(changes.blades)
-  const next: BladesVariety = {
-    ...written,
-    ...changes,
-    blades: { ...written.blades, ...changes.blades },
-  }
-  // Checked first, what the page gave named in a refusal; kept as its own copy (`ownCopy`).
-  const checked = checkedBlades(next, rank, scaled, layers)
-  return { written: ownCopy(next), checked }
+  // `written` is already its own (`writtenBlades`): what the page gives is copied as it enters.
+  const own = ownCopy(changes)
+  const next: BladesVariety = { ...written, ...own, blades: { ...written.blades, ...own.blades } }
+  return { written: next, checked: checkedBlades(next, rank, scaled, layers) }
 }
 
 /** `options` checked against the terrain's `layers`: its layer's rank, its name — a text —, its

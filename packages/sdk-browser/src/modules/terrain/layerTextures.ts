@@ -19,20 +19,21 @@ import { spanWithin } from './grid.ts'
 /** The name of the texture parameter of the weights of layers `4k` to `4k + 3`. */
 export const weightsParameter = (group: number) => `terrainWeights${group}`
 
-/** A name `weightsParameter` gives, whatever its four. */
-const WEIGHTS_NAME = /^terrainWeights\d+$/
-
 /** Whether layers `4 · group` to `4 · group + 3` of `layers` hold one drawn: a four the surface
  *  reads, a texture of its own; a four of masks alone, none. */
 export const groupDrawn = (layers: readonly TerrainLayer[], group: number) =>
   layers.slice(4 * group, 4 * group + 4).some((layer) => !layer.mask)
 
-/** Whether `material`'s graph reads the terrain's weights: any of its fours' parameters, the
- *  first a four of masks alone never names. */
-const readsWeights = (material: Material) =>
-  !!material.graph?.nodes.some(
-    (node) => node.kind === 'textureParameter' && WEIGHTS_NAME.test(String(node.props.name)),
+/** Whether `material`'s graph reads the weights of one of `layers`' fours drawn (`groupDrawn`):
+ *  the parameter of any of them, the first a four of masks alone never names. */
+function readsWeights(material: Material, layers: readonly TerrainLayer[]) {
+  const names = new Set<unknown>()
+  for (let group = 0; group < ceilDiv(layers.length, 4); group++)
+    if (groupDrawn(layers, group)) names.add(weightsParameter(group))
+  return !!material.graph?.nodes.some(
+    (node) => node.kind === 'textureParameter' && names.has(node.props.name),
   )
+}
 
 /** The weights of layers `4 · group` to `4 · group + 3` over samples `[x0, z0, x1, z1]` of `held`,
  *  its own (`spanWithin`), written into its texture's texels. */
@@ -77,7 +78,7 @@ export function dressComponent(
   material: Material,
   written = true,
 ) {
-  if (!data.layers.length || !readsWeights(material)) return { material, textures: [] }
+  if (!readsWeights(material, data.layers)) return { material, textures: [] }
   const { grain } = data.grid,
     side = grain + 1,
     all = [held.x * grain, held.z * grain, (held.x + 1) * grain, (held.z + 1) * grain] as const
