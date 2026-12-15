@@ -84,6 +84,15 @@ test('a step of years at the most gusts a second ends at once, in a gust or a ca
   assert.ok(gusts.value >= 0 && gusts.value <= 1)
 })
 
+test('an image stalled a minute at the most gusts a second leaves the gusts as the images would', () => {
+  // A hidden tab or a load: one step of a minute, then images again, as sixty seconds of images.
+  const stalled = new WindGusts(21)
+  stalled.advance(60, 10)
+  const smooth = new WindGusts(21)
+  for (let i = 0; i < 60 * 64; i++) smooth.advance(1 / 64, 10)
+  assert.deepEqual(sampled(stalled, 20, 1 / 64, 10), sampled(smooth, 20, 1 / 64, 10))
+})
+
 test('a new frequency draws again the gust still to come from the step it is set at', () => {
   const rare = 0.01
   // A gust a hundred seconds on average: the first waits a minute on average.

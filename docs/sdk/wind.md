@@ -22,13 +22,14 @@ world.wind = { windSpeed: null } // back to the default, 3 m/s
 
 ## Gusts
 
-The gusts are drawn from a fixed seed: a world gets the same gusts on every run. Each gust waits a
+The gusts are drawn from a fixed seed and advance by the world's seconds, never by the images: a
+world gets the same gusts on every run, however its images cut the clock. Each gust waits a
 calm drawn at random, then rises, holds and falls over a length drawn between 0.4 and 0.8 of the
 mean period, `1 / windGustFrequency`. Its rise and its fall are smooth steps, so the wind never
 jumps. Its height is drawn between half and all of `windGustStrength`. A change of frequency acts
 from the next image: the gust still to come is drawn again from then, one under way ends as it
-began. A step of the clock past more than 16 mean periods since the last gust skips the gusts
-between: the next is drawn from the step's end.
+began. A step of the clock of more than ten minutes past the last gust skips the gusts between:
+the next is drawn from the step's end, and only there may two runs part.
 
 ## Swirls
 

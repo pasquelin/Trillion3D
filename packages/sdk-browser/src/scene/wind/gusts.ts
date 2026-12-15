@@ -16,24 +16,27 @@ const GUST_SHORTEST = 0.4,
   GUST_MEAN_CALM = 1 - GUST_SHORTEST - GUST_SPREAD / 2
 /** The least height of a gust, of 1: each is drawn between it and 1. */
 const GUST_LEAST = 0.5
-/** The mean periods a step may leave behind its last gust's end before the gusts between are
- *  skipped, the next drawn from the step's end: a step of hours draws no gust one by one. */
-const GUSTS_BEHIND = 16
-/** The most gusts one step draws: past the seconds a gust's length still adds to, the gusts stop
- *  where they are rather than draw without end. */
-const MOST_DRAWS = 64
+/** The world's seconds a step may leave behind its last gust's end before the gusts between are
+ *  skipped, the next drawn from the step's end: a step of hours draws no gust one by one, and only
+ *  a step of more than ten minutes — never a frame — makes the gusts hang on how the clock was cut.
+ */
+const GUSTS_BEHIND = 600
+/** The most gusts one step draws: past `GUSTS_BEHIND` at the highest frequency, 10, each gust
+ *  passes at least 0.4 of a period, so 15 000 draws reach the step's end; past the seconds a
+ *  gust's length still adds to, the gusts stop where they are rather than draw without end. */
+const MOST_DRAWS = 16384
 
 /**
  * THE GUSTS OF A WORLD'S WIND: a state machine on the CPU, deterministic, that advances by the
  * world's seconds alone — never by the frames —, so its gust at a time is the same whatever steps
- * reached it, short of one of more than `GUSTS_BEHIND` mean periods. Each gust is drawn from the
+ * reached it, short of one of more than `GUSTS_BEHIND` seconds. Each gust is drawn from the
  * seed in turn as the one before ends: the calm before it (exponential, so the gusts come as a
  * Poisson process), its length and its height; it rises and falls by a smooth step over
  * `GUST_RAMP` of its length each, held at its height between. While the frequency is 0 no gust is
  * drawn — one under way ends as drawn —, and the next is drawn from the start of the first step it
  * is above 0 again. A new frequency draws again the gust still to come from the start of the step
  * it is set at — its calm memoryless, the gusts stay a Poisson process —; one under way ends as
- * drawn. A step that passes more than `GUSTS_BEHIND` mean periods beyond the last gust skips the
+ * drawn. A step that passes more than `GUSTS_BEHIND` seconds beyond the last gust skips the
  * gusts between and draws the next from its end: the same gusts for the same steps and settings.
  */
 export class WindGusts {
@@ -72,7 +75,7 @@ export class WindGusts {
     // frequency that changed: the new one acts from this step.
     if (this.#idle || (frequency !== this.#frequency && from < this.#start))
       this.#draw(from, frequency)
-    if (this.#time - this.#end > GUSTS_BEHIND / frequency) this.#draw(this.#time, frequency)
+    if (this.#time - this.#end > GUSTS_BEHIND) this.#draw(this.#time, frequency)
     for (let draws = 0; this.#time >= this.#end && draws < MOST_DRAWS; draws++)
       this.#draw(this.#end, frequency)
   }
