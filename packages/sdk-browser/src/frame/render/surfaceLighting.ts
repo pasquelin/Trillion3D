@@ -9,7 +9,7 @@ import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
-import { encodeTaaPass, taaRenderJitter } from '../../post/taa/frame.ts'
+import { encodeTaaPass, taaDrawnJitter } from '../../post/taa/frame.ts'
 import { encodeVelocity } from '../../post/taa/velocityFrame.ts'
 import { encodeExposure, exposureSettings } from '../../post/exposure/frame.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
@@ -48,13 +48,8 @@ import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeBakedLightVolumeVisualize } from '../../modules/bakedLight/samples/engine.ts'
 import { viewProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
-import {
-  bindBlend,
-  composeOnto,
-  encodeBlend,
-  encodeMarkedLayers,
-  prepareBlend,
-} from './encodeBlend.ts'
+import { bindBlend, encodeBlend, prepareBlend } from './encodeBlend.ts'
+import { composeOnto, encodeMarkedLayers } from './composeLayers.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
 import {
@@ -81,7 +76,8 @@ import { frameRecord } from '../frameRecord.ts'
 
 const inverseViewProj = new Float64Array(16),
   cameraWorldArray: [number, number, number, number] = [0, 0, 0, 1]
-/** The jitter the raster drew the image with (`taaRenderJitter`), refilled each image. */
+/** The jitter the raster drew the image with, refilled each image; handed to the lighting only where it is jittered
+ *  (`taaDrawnJitter`). */
 const drawnJitter: [number, number] = [0, 0]
 /** The size of the image composed, the display's and the surfaces', refilled each image
  *  (`ComposeSource`): the session's own sizes until its close puts them back (`frameRecord`). */
@@ -242,7 +238,7 @@ function lightSurfaces(
     (error) => rt.diag.diagnosticFailure('direct-lighting-program-failed', error),
   )
   // The jitter the raster drew this image with: the shadow level reads it.
-  deferred.setJitter(taaRenderJitter(rt, drawnJitter), lightingPhase(rt))
+  deferred.setJitter(taaDrawnJitter(rt, drawnJitter), lightingPhase(rt))
   // The bounced light's view and the toon choice are one decision (`bounceViewOf`).
   const view = bounceViewOf(rt, resources) ? BOUNCE_LIGHT_VIEW : lightViewCode(run.diagnostic)
   const first = draw

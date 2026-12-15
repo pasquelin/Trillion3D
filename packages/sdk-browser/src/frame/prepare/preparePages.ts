@@ -45,7 +45,7 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
     return work()
   }
   // The GPU cut's stages first: made late (`prepareGpuCut`), it finds them past the lighting's queue.
-  dagStagesAhead(gpuDevice, !!rt.setup.clipping)
+  dagStagesAhead(gpuDevice)
   // The modules' codes below are fetched first, so their downloads run beside the material graph's
   // compiler's, which they do not wait for: each only asks its family.
   // The traced reflections' code fetched from now on, while their module runs: the step that makes

@@ -34,6 +34,14 @@ export const CULL_FRUSTUM_OFF = 1,
   CULL_SPHERE_EDGE_OFF = 16,
   CULL_NO_DRAW_DISTANCES = 32
 
+/** The block's `clipFlags` word: what the view does with its clip plane beside the cull (`clipPlaneWgsl.ts`,
+ *  `viewClipFlags` of `../../../frame/render/viewClip.ts`). `CLIP_PLANE_RASTER`: its raster cuts at the plane, so what
+ *  straddles it goes to the hardware raster, which cuts it (`straddlesClipPlane`). `CLIP_PLANE_RESTING`: a planar
+ *  mirror's view, which culls what rests on its plane too, within `CLIP_PLANE_REST_METRES`; any other view culls what
+ *  lies wholly behind it alone. None by default. */
+export const CLIP_PLANE_RASTER = 1,
+  CLIP_PLANE_RESTING = 2
+
 export const DAG_VIEWS_WGSL = wgslBlock(
   'DAG_VIEWS_WGSL',
   [],
@@ -49,6 +57,7 @@ ${wgslConsts({
   CULL_SPHERE_EDGE_OFF,
   CULL_NO_DRAW_DISTANCES,
 })}
+${wgslConsts({ CLIP_PLANE_RASTER, CLIP_PLANE_RESTING })}
 /** Whether the host turned the cull \`bit\` off (\`cullOff\`). */
 fn cullOff(bit:u32)->bool{return (cutView.cullOff&bit)!=0u;}
 `,

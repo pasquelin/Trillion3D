@@ -8,7 +8,7 @@ import {
   type BinKind,
 } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { voxelTwinComing, voxelTwinOf } from './pipelines.ts'
+import { voxelTwinComing, voxelTwinOf, type VisRaster } from './pipelines.ts'
 import { visGroupFor } from './visGroup.ts'
 import type { RenderCommands } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
@@ -86,7 +86,8 @@ export type SlotWalk = { draws: number; complete: boolean }
  * be made yet leaves the walk incomplete. A coplanar layer
  * is one more set of slots, drawn in the same order with the same pipelines: its clusters carry
  * their layer in their row (`page.depthBias`). The raster's halves (`recordSlots`) and the x-ray
- * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so.
+ * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so. `raster`: the set whose voxel
+ * twins a voxel slot draws with, the drawn view's (`drawnRaster`), read only where `pipelineOf` is given.
  */
 export function walkSlots(
   rt: WebgpuPagesRuntime,
@@ -95,6 +96,7 @@ export function walkSlots(
   rest: boolean,
   pipelineOf?: (pipeline: GPURenderPipeline, kind: BinKind, ownDepth: boolean) => GPURenderPipeline,
   software = false,
+  raster?: VisRaster,
 ): SlotWalk {
   const { vis } = rt,
     indirect = prepared(vis, 'gpuBins').indirectBuffer
@@ -111,12 +113,12 @@ export function walkSlots(
       const s = start + bin,
         pipeline = visSlotPipeline(rt, s)
       if (!pipeline) continue
-      // A voxel slot draws with the session's twin once it, asked now, landed — never its boxes as
+      // A voxel slot draws with `raster`'s twin once it, asked now, landed — never its boxes as
       // triangles —, the walk walked again till then.
       const voxelSlot = !!pipelineOf && binKind(bin) === BIN_KIND.VOXEL
-      const voxel = voxelSlot ? voxelTwinOf(vis.raster, pipeline) : undefined
+      const voxel = voxelSlot ? voxelTwinOf(raster, pipeline) : undefined
       if (voxelSlot && !voxel) {
-        if (voxelTwinComing(vis.raster, pipeline)) walk.complete = false
+        if (voxelTwinComing(raster, pipeline)) walk.complete = false
         continue
       }
       const group = visGroupFor(rt, device, s)

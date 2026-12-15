@@ -7,6 +7,7 @@ import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
 import { emptyBuffer } from './poolBuffers.ts'
+import { planeClippingFor } from '../../../gpu/core/clipDistances.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
@@ -117,6 +118,25 @@ test('WebGPU: the pools step once a frame, on the main view; another view draws 
   )
 })
 
+/** The vertex codes of the pipelines `made` (the particles' step) compiles at its first draw of `smoke`, on `kit`'s device. */
+async function firstDrawCodes(
+  made: object | undefined,
+  kit: ReturnType<typeof fakeDevice>,
+  smoke: ReturnType<typeof scene>[number],
+) {
+  const step = made as ReturnType<typeof createWebgpuParticles>,
+    encoder = kit.device.createCommandEncoder()
+  await tick()
+  smoke.advance(0.01)
+  step.run([smoke], encoder)
+  step.draw([smoke], frame(encoder))
+  await tick()
+  await tick()
+  return kit.renderPipelines.map(
+    ({ vertex }) => (vertex.module as unknown as { code: string }).code,
+  )
+}
+
 test("WebGPU: the step is made at the frame's entry on the particles' code the frame waited for (#1353), its draw cutting at the plane the way the session's switch says", async () => {
   const [smoke] = scene(),
     main = {},
@@ -126,7 +146,7 @@ test("WebGPU: the step is made at the frame's entry on the particles' code the f
       gpu,
       run: {},
       views: { main },
-      setup: { clipping: 'pixel' },
+      setup: { clipping: 'pixel', planeClipping: 'pixel' },
     }
   const kit = fakeDevice()
   Object.assign(rt.views, { active: main })
@@ -138,16 +158,22 @@ test("WebGPU: the step is made at the frame's entry on the particles' code the f
   enter()
   assert.ok(gpu.particles, 'the step is made on the code that arrived')
   // The pool's look compiles at its first draw, cut at the plane.
-  const made = gpu.particles as ReturnType<typeof createWebgpuParticles>,
-    encoder = kit.device.createCommandEncoder()
-  await tick()
-  smoke.advance(0.01)
-  made.run([smoke], encoder)
-  made.draw([smoke], frame(encoder))
-  await tick()
-  await tick()
-  const draws = kit.renderPipelines.map(
-    ({ vertex }) => (vertex.module as unknown as { code: string }).code,
-  )
+  const draws = await firstDrawCodes(gpu.particles, kit, smoke)
+  assert.ok(draws.length > 0 && draws.every((code) => code.includes('particleClipped')))
+})
+
+test('without the switch the pools’ draw cuts at a view’s plane all the same, the device’s way: a planar mirror’s view writes its plane', async () => {
+  const kit = fakeDevice()
+  // The session's way for a mirror's programs, the device's (`planeClippingFor`), decided when the world opens.
+  const [smoke] = scene(),
+    main = {},
+    gpu: { particles?: object } = {},
+    setup = { planeClipping: planeClippingFor({ gpuDevice: kit.device }) },
+    rt = { context: { particles: [smoke] }, gpu, run: {}, views: { main }, setup }
+  Object.assign(rt.views, { active: main })
+  await families.particles.load()
+  askParticles(rt as never, kit.device)
+  const draws = await firstDrawCodes(gpu.particles, kit, smoke)
+  // The kit's device has no `clip-distances`: each fragment leaves the pixel behind the plane.
   assert.ok(draws.length > 0 && draws.every((code) => code.includes('particleClipped')))
 })
