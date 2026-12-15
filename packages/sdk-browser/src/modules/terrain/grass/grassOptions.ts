@@ -130,6 +130,11 @@ export type GrassVariety =
       allowedDensityRange?: readonly [number, number]
       /** Whether its blades cast shadows. @defaultValue true */
       castShadow?: boolean
+      /** Whether the objects standing over its blades clear them where they come lower than a
+       *  blade's tip — those fixed and opaque that leave it so (`grassUnder: 'auto'`) —: a rock,
+       *  a floor, a slab; a high table keeps the grass under it. An object set `clear` clears it
+       *  whatever this says, one set `keep` never does. @defaultValue true */
+      clearUnderObjects?: boolean
       /** Whether its density follows the world's (`world.foliage.grassDensityScale`); left out,
        *  its grass's `enableDensityScaling`. */
       enableDensityScaling?: boolean
@@ -192,7 +197,7 @@ const MODEL_FIELDS = [
   'randomRotation',
   'alignToSurface',
 ] as const
-const BLADES_FIELDS = ['blades', 'enableDensityScaling'] as const
+const BLADES_FIELDS = ['blades', 'enableDensityScaling', 'clearUnderObjects'] as const
 
 /** A refusal of a terrain's grass, by name. */
 const refusal = (what: string, details: Record<string, unknown>) =>
@@ -415,6 +420,11 @@ function checkedBlades(
       checkedRange('allowedDensityRange', variety.allowedDensityRange ?? BD.allowedDensityRange),
     ),
     castShadow: checkedFlag('castShadow', variety.castShadow, BD.castShadow),
+    clearUnderObjects: checkedFlag(
+      'clearUnderObjects',
+      variety.clearUnderObjects,
+      BD.clearUnderObjects,
+    ),
     enableDensityScaling: checkedFlag('enableDensityScaling', variety.enableDensityScaling, scaled),
     rank,
   })
