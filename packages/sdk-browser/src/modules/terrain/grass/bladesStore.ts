@@ -3,7 +3,7 @@ import type { TerrainSamples } from '../samples.ts'
 import type { Terrain } from '../terrain.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { MeadowPushers } from './blades/pushersApi.ts'
-import type { NearCharacter } from '../../../physics/bodies/engine.ts'
+import type { PusherSources } from './blades/pusherList.ts'
 
 /**
  * ONE VARIETY OF BLADES A TERRAIN'S GRASS GROWS, as the GPU's code reads it: the terrain it grows
@@ -50,10 +50,10 @@ export interface GrassBladesStore {
 
 /** What pushes a world's blades at an image beside its page pushers: the moving bodies and the
  *  possessed character about a point (`PhysicsSession.bodiesNear`) while its physics runs, else
- *  the character the controls hold in hand, standing where it was put. Written in place. */
-export interface GrassPusherReads {
-  bodiesNear: ((x: number, z: number, r: number, out: Float32Array, at: number) => number) | null
-  character: NearCharacter | null
+ *  the character the controls hold in hand, standing where it was put. Written in place, into the
+ *  pushers' own sources (`PusherSources`). */
+export type GrassPusherReads = {
+  -readonly [K in 'bodiesNear' | 'character']: PusherSources[K]
 }
 
 /** `entries` held in `store`; returns what lets them go, once — what a grass's release and end

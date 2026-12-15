@@ -18,9 +18,10 @@ const visibilitySteps = new ComputeRun()
  * Whether the image's last build of the pyramid also builds its trace layers (`GpuHiz.encodeFull`):
  * the lit image reads them (`reflection`), and the transparents' fold (`hizFoldTransparents`) builds
  * them after the front pass instead, from the depth that holds those
- * (`../../lighting/reflections/frame.ts`).
+ * (`../../lighting/reflections/frame.ts`). The grass blades' seal builds it again by the same rule
+ * (`../../modules/terrain/grass/blades/bladesFrame.ts`).
  */
-const buildsTraceLayers = (rt: WebgpuPagesRuntime) =>
+export const buildsTraceLayers = (rt: WebgpuPagesRuntime) =>
   !!rt.gpu.reflection && !readHizSetting(rt, 'hizFoldTransparents')
 
 /** The pyramid built from the depth in the visibility buffer, which its first pass writes into level

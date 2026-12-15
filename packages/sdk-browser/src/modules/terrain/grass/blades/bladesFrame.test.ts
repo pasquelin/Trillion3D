@@ -5,21 +5,14 @@
 // clipmap back, a view released everything; the wind advances by the world's clock alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
-import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
-import type { GrassBladesEntry, GrassBladesStore } from '../bladesStore.ts'
-import type { Terrain } from '../../terrain.ts'
-import { createMeadowPushers } from './pushersApi.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { groundClipmapBytes } from './groundClipmap.ts'
 import { bladeListsBytes } from './bladeLists.ts'
-import { bladeSeedPrograms } from './seedPass.ts'
-import { bladeDrawPrograms, GRASS_BLADES_DRAW_PASS, GRASS_BLADES_SEAL_PASS } from './bladePass.ts'
+import { GRASS_BLADES_DRAW_PASS, GRASS_BLADES_SEAL_PASS } from './bladePass.ts'
 import {
   bladesMoving,
   encodeBlades,
@@ -27,118 +20,13 @@ import {
   groundRange,
   releaseBladesView,
 } from './bladesFrame.ts'
+import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
-import { stampMainImage } from '../../../../frame/prepare/timing.ts'
 import { ensurePushField } from './pushers.ts'
 import { PUSH_UPDATE } from './pushWgsl.ts'
 import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
-
-const blades = checkedGrass({ layer: 'grass', varieties: [{ blades: {} } as never] }, [
-  { name: 'rock' },
-  { name: 'grass' },
-]).blades[0] as CheckedBlades
-
-/** A camera 2 m over the hills' middle, pitched a little down. */
-function camera() {
-  const a = -0.3
-  const world = [1, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0]
-  return engineCameraAt([...world, 24, 8, 30, 1], {
-    fov: 60,
-    aspect: 4 / 3,
-    near: 0.1,
-    far: 1000,
-    zoom: 1,
-  })
-}
-
-/** A session's runtime over a fake device: the world's blades `store`, its clock, the surfaces
- *  with a thin layer, the pyramid's level 0 their size. */
-function session(store: GrassBladesStore) {
-  const fake = fakeDevice(),
-    device = fake.device as unknown as GPUDevice
-  const texture = (format: GPUTextureFormat, layers: number) =>
-    device.createTexture({
-      size: [64, 48, layers],
-      format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-  const colours = texture('rgba16float', 4),
-    words = texture('r32uint', 1),
-    level0 = texture('r32float', 2),
-    depthTexture = texture('depth32float', 1)
-  const levels = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM })
-  const builds: string[] = []
-  const depth = {
-    resources: [
-      level0.createView({ dimension: '2d-array' }),
-      level0.createView(),
-      { buffer: levels },
-    ],
-  }
-  const clock = new Float64Array([10])
-  const rt = {
-    context: { grassBlades: store, worldClock: clock, windSpeed: 3 },
-    run: { frame: 1, diagnostic: 'beauty', hizPyramidFresh: true, gpuDrawCalls: 0 },
-    timing: { clock: { images: 1, startMs: 0 }, mainImage: 0 },
-    views: { active: {} },
-    gpu: {
-      viewKey: {},
-      surfaces: { width: 64, height: 48, colours, words, layers: 3 << 8, hasSubsurface: true },
-      depthView: depthTexture.createView(),
-      targetSize: [64, 48],
-      reflection: undefined,
-    },
-    vis: {
-      gpuHiz: {
-        level0,
-        level0View: level0.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 }),
-        depth: () => depth,
-        encodeFull: (open: { pass: GPUComputePassEncoder }) => {
-          builds.push('full')
-          open.pass.dispatchWorkgroups(1)
-        },
-        encodePyramid: (open: { pass: GPUComputePassEncoder }) => {
-          builds.push('pyramid')
-          open.pass.dispatchWorkgroups(1)
-        },
-      },
-    },
-  } as unknown as WebgpuPagesRuntime
-  stampMainImage(rt)
-  return { fake, device, rt, clock, builds }
-}
-
-/** The world's next image, as its frame stamps it before any view (`stampMainImage`). */
-function nextImage(rt: WebgpuPagesRuntime) {
-  ;(rt.timing.clock as { images: number }).images++
-  stampMainImage(rt)
-}
-
-function grassOn(samples = hillsTerrain(1.5, 4)) {
-  const land = new Group() as unknown as Terrain
-  const entry: GrassBladesEntry = {
-    land,
-    samples,
-    layer: 1,
-    grass: 'meadow',
-    variety: blades,
-    pushers: createMeadowPushers(),
-  }
-  const store: GrassBladesStore = { entries: [entry], revision: 1, pushers: null }
-  return { store, entry }
-}
-
-async function ready(device: GPUDevice) {
-  const seed = bladeSeedPrograms(device),
-    draw = bladeDrawPrograms(device)
-  await Promise.all(
-    [seed.tiles, seed.cells, seed.tileArgs, seed.drawArgs, ...draw.ranges, draw.push].map((p) =>
-      p.prepare(),
-    ),
-  )
-}
 
 test('an image sows, draws the three ranges nearest first into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
@@ -214,6 +102,23 @@ test("a grass that ends gives its terrain's clipmap back; a view released, every
   assert.equal(groundClipmapBytes(rt.gpu), 0)
   assert.equal(bladeListsBytes(rt.gpu), 0)
   assert.equal(releaseBladesView(rt.gpu), false, 'nothing left')
+})
+
+test("a variety let go gives its lists back at the next image, not at the view's end", async () => {
+  const { store } = grassOn()
+  const other = grassOn(hillsTerrain(1.5, 2)).entry
+  store.entries.push(other)
+  store.revision++
+  const { device, rt } = session(store)
+  await ready(device)
+  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  const both = bladeListsBytes(rt.gpu)
+  store.entries.pop()
+  store.revision++
+  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  const one = bladeListsBytes(rt.gpu)
+  assert.ok(one > 0 && one < both, `${one} bytes held of ${both}`)
+  releaseBladesView(rt.gpu)
 })
 
 test('the wind moves the blades only while the world’s clock runs and the air moves', async () => {

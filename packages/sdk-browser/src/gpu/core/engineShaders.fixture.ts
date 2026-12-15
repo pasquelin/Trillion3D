@@ -65,6 +65,7 @@ import {
   BLADE_ARGS_WGSL,
   BLADE_DRAW_WGSL,
   BLADE_SEED_WGSL,
+  pushUpdateWgsl,
 } from '../../modules/terrain/kit.fixture.ts'
 import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.ts'
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
@@ -263,10 +264,11 @@ export const ENGINE_SHADERS: Record<string, string> = {
   // The tyre marks' one program (`../../modules/marks/markWgsl.ts`).
   MARKS_WGSL: markWgsl(),
   // The grass blades' seeding and its arguments (`../../modules/terrain/grass/blades/seedWgsl.ts`),
-  // and their raster (`bladeWgsl.ts`).
+  // their raster (`bladeWgsl.ts`) and their push field's pass (`pushWgsl.ts`).
   BLADE_SEED_WGSL,
   BLADE_ARGS_WGSL,
   BLADE_DRAW_WGSL,
+  PUSH_UPDATE_WGSL: pushUpdateWgsl(),
   ...PREVIEW_SHADERS,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,
