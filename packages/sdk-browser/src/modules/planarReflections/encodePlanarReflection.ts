@@ -10,7 +10,6 @@ import {
   breakHeldFrame,
   breakMainHeld,
   createWebgpuView,
-  viewGpu,
   type WebgpuView,
 } from '../../frame/backend/state/view.ts'
 import { viewRenderer } from '../../frame/backend/state/viewRenderer.ts'
@@ -21,6 +20,7 @@ import { releaseSlotViews } from '../../frame/slots/run.ts'
 import {
   createPlanarGpu,
   destroyPlanarGpu,
+  drawnFor,
   encodePlanarComposite,
   encodePlanarPrefilter,
   type PlanarGpu,
@@ -38,11 +38,15 @@ import { createPlanarPipelines, type PlanarPipelines } from './pipelines.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
 import { planarReflectionsRun } from './world/gate.ts'
+import { clippedRasterReady } from '../../frame/render/clippedRaster.ts'
+import { aheadImageSize } from '../../frame/prepare/aheadSize.ts'
+import { releaseClipped } from '../../frame/render/clippedRelease.ts'
 
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
  * frustum draws the scene again from the camera reflected across its plane, in a view of its own beside the main one (`persistentView.ts`), clipped to the viewer's
- * side of the plane (`Camera.clipPlane`, where the project switch `cutClipPlane` is on) and without the temporal jitter, at its percentage of the main view's size,
+ * side of the plane (`Camera.clipPlane`, in every world) and without the temporal jitter — a reference capture, which lends the main view one, refuses
+ * a frame with a mirror in view —, at its percentage of the main view's size,
  * lit by the lights and the sky light, with no reflection, shaft or effect of its own. The lit image it hands over (`ViewOverrides.readLit`) is prefiltered
  * into the reflection image (`encodePlanarPrefilter`). Once the main view has traced its reflections, each reflection's image is laid over them
  * (`encodePlanarReflections`), the one reflection the opaque surfaces read, in the order the reflections were added. The main view alone reads them.
@@ -106,7 +110,6 @@ function createHeld(
     overrides: mirroredOverrides((encoder, lit, drawn, allocated, depth) => {
       const held = state.held.get(id)
       if (!held) return
-      const cam = rt.run.gate.cam
       encodePlanarPrefilter(
         device,
         encoder,
@@ -114,11 +117,14 @@ function createHeld(
         held.gpu,
         held.reflection,
         held.plane,
-        cam,
+        // Drawn steady: the projection the composite reads it through is its camera's own.
+        rt.run.gate.cam,
         lit,
         depth,
         drawn,
         allocated,
+        // The layers it composed over its image: their light reaches the reflection where its sky lies behind them.
+        rt.gpu.translucency,
       )
     }),
   })
@@ -149,6 +155,8 @@ function release(rt: WebgpuPagesRuntime, held: Held) {
 function releaseAll(rt: WebgpuPagesRuntime, state: PlanarState) {
   for (const held of state.held.values()) release(rt, held)
   state.held.clear()
+  // No mirror left: its raster cut at the plane goes too, and no change of the graph makes it again.
+  releaseClipped(rt.vis)
 }
 
 /** The clip plane and the hidden objects of a mirrored `camera`: the plane keeps the viewer's side, and `hidden` are the objects the reflection leaves out. */
@@ -157,7 +165,8 @@ function setViewSet(camera: Camera, plane: PlanarPlane, hidden: readonly Object3
   camera.hidden = hidden
 }
 
-/** Draws the mirrored view of `held`, from the main camera `main`, at `percentage` of the main view's size `drawn`; a failure is said once. */
+/** Draws the mirrored view of `held`, from the main camera `main`, at `percentage` of the main view's size `drawn`, once its raster cut at its
+ *  plane landed — nothing drawn nor laid before; a failure is said once. */
 function drawMirrored(
   rt: WebgpuPagesRuntime,
   held: Held,
@@ -174,6 +183,9 @@ function drawMirrored(
     held.failed = false
   }
   if (held.failed) return
+  // Nothing rather than wrong: drawn only with the raster cut at its plane, none laid meanwhile — its landing draws
+  // the views again (`clippedRasterReady`).
+  if (!clippedRasterReady(rt, rt.setup.planeClipping)) return void (held.gpu.drawn = false)
   mirroredCameraMatrix(camera.matrix.elements as Float64Array, main.world, plane)
   const fov = widenedField(main.projection, main.aspect, reflection.extraFov)
   if (camera.fov !== fov) camera.fov = fov
@@ -183,9 +195,11 @@ function drawMirrored(
   const outer = run.frameHeld
   run.frameHeld = true
   try {
-    viewRenderer().render(rt, view, camera, index)
-    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again.
-    breakMainHeld(rt, CAUSE.reflectionDrawn)
+    const drawn = viewRenderer().render(rt, view, camera, index)
+    // An image the mirrored view drew for a reason of its own is not the one the main view composited: the main view is
+    // drawn again. One drawn only because the draws are forced (a reference's stand) is the image its hold holds: the
+    // main view's hold, which a capture waits for, hears the mirror's own.
+    breakMainHeld(rt, CAUSE.reflectionDrawn, drawn.drawnBecause)
   } catch (error) {
     rt.diag.diagnosticFailure('planar-reflection-failed', error)
     held.failed = true
@@ -243,6 +257,9 @@ function park(view: WebgpuView, parked: boolean) {
   view.parked = parked
 }
 
+/** The size the main image about to be drawn takes, written in place by each image (`renderPlanarReflections`). */
+const mainSize = [0, 0]
+
 /**
  * The mirrored views drawn before the main view of this image (`camera` is what the main view is drawn from): the reflections added since are made,
  * the ones removed given up, and each that is seen draws its image. Nothing for a camera that is not a perspective one, nor while a capture holds the engine.
@@ -276,7 +293,9 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
   })()
   const { viewport } = rt.setup
   const main = readCameraWorld(state.main, camera, viewport[0] / viewport[1], rt.context, viewport)
-  const drawn = viewGpu(rt, rt.views.main).targetSize
+  // The size the main image is about to take, not the image before's (`aheadImageSize`): a mirror drawn at the size
+  // of the image it is laid on from the first image after the render scale moved.
+  aheadImageSize(rt, mainSize)
   const sweep = ++state.sweep
   let index = 0
   for (const reflection of store.values) {
@@ -290,7 +309,7 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
     // Parked while it draws nothing or has failed: its cut and targets are kept, its per-view passes
     // given back (`park`); every sweep over the persistent views still reaches it.
     park(held.view, !held.active || held.failed)
-    if (held.active) drawMirrored(rt, held, main, drawn[0] > 0 ? drawn : viewport, index++)
+    if (held.active) drawMirrored(rt, held, main, mainSize[0]! > 0 ? mainSize : viewport, index++)
   }
   // A reflection the store no longer holds was not swept by this image: its view is given up.
   for (const held of state.held.values())
@@ -331,8 +350,9 @@ export function releasePlanarReflections(rt: WebgpuPagesRuntime) {
   return true
 }
 
-/** Whether the mirrored view of `held` draws this image and drew it. */
-const isSeen = ({ active, gpu }: Held) => active && gpu.drawn
+/** Whether the mirrored view of `held` draws this image and drew it from this image's mirrored camera (`drawnFor`): nothing rather than an
+ *  image of another camera's. */
+const isSeen = ({ active, gpu, camera }: Held) => active && drawnFor(gpu, camera.matrix.elements)
 
 /** The first layer of the reflection target `target` as a 2D view, kept for the target it was made on. */
 function firstLayer(state: PlanarState, target: GPUTexture) {

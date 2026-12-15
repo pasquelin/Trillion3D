@@ -24,7 +24,7 @@ import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/eng
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
 /** The camera's field, degrees, and its distance to the plane `z = 0` it faces. */
-const FOV = 40
+export const FOV = 40
 const DISTANCE = 6
 
 /** What one frame left in the runtime. */
@@ -288,11 +288,12 @@ export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) =
   world.scene.add(floor)
 }
 
-/** The mirror of the floor `mirrored` lays, added to the session once the world draws its scene. */
-export const addFloorMirror = (world: ReturnType<typeof createWorld>) =>
+/** The mirror of the floor `mirrored` lays, added to the session once the world draws its scene: its box the
+ *  reflection's 20 metres along x, `depth` times that along z, for a floor that reaches farther. */
+export const addFloorMirror = (world: ReturnType<typeof createWorld>, depth = 1) =>
   sessionOf(world).addPlanarReflection({
     id: 'floor',
-    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1],
+    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, depth, 0, 0, -1, 0, 1],
     screenPercentage: 100,
     prefilterRoughness: 0,
   })

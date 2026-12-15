@@ -89,8 +89,7 @@ export function copyShaders(): Record<string, string> {
     BLEND_OBJECT_SHADOW_COPIES: blendObjectShadowShader(undefined, blended),
     BLEND_RADIANCE_MARK_COPIES: blendRadianceMarkShader(undefined, blended),
     FRONT_STAGE_GRAPH_COPIES: blendFrontShader(2, undefined, blended),
-    DAG_SELECTION_COPIES: dagSelectionShader(false, true),
-    DAG_SELECTION_CLIP_COPIES: dagSelectionShader(true, true),
+    DAG_SELECTION_COPIES: dagSelectionShader(true),
     TREE_LEAVES_COPIES: treeLeavesWgsl(true),
     PAGED_SHADOW_RENDER_CANDIDATES_COPIES: pagedShadowRenderCandidatesWgsl(true),
   }
