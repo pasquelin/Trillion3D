@@ -15,13 +15,12 @@ import {
 import {
   BLADE_SHADOW_NO_LEVEL,
   bladeShadowBiasOf,
-  bladeShadowLast,
   bladeShadowStillWind,
-  bladeShadowWindLevel,
-  bladeSway,
+  planBladeShadow,
   createBladeShadowFollow,
   followBladeShadows,
   forgetBladeShadows,
+  type BladeShadowAsk,
   type BladeShadowChanges,
   type BladeShadowFollow,
   type BladeShadowPlan,
@@ -53,7 +52,8 @@ const KEY_WORDS = 6
 
 /** What a map of the undersides tells of its sends (`UndersideMap`): read where the map holds
  *  them, none where the seeding reads a map of nothing. */
-type UndersideSends = UndersideBound & Partial<Pick<UndersideMap, 'sends' | 'sentFrom' | 'sentBox'>>
+type UndersideSends = UndersideBound &
+  Partial<Pick<UndersideMap, 'sends' | 'sentFrom' | 'sentBox' | 'leftBox' | 'sentImage'>>
 
 /** What a variety's image of shadows is sown and planned from (`noteBladeShadows`'s `varieties`):
  *  its entry, the seeding's values the image wrote for it, the draw's uniform, the ground clipmap
@@ -102,6 +102,8 @@ interface VarietyShadows {
   /** The map of the undersides it was sown over and the sends read of it (`followUnderside`). */
   under: object | undefined
   sends: number
+  /** Whether the map's image sent what it is told of at this image (`tellUnderside`). */
+  sent: boolean
 }
 
 type ShadowValues = {
@@ -180,6 +182,7 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         revision: samples.revision,
         under: undefined,
         sends: 0,
+        sent: false,
       }),
     )
   }
@@ -196,6 +199,11 @@ const local = new Float64Array(7)
 const told = new Float64Array(6),
   toldLo = told.subarray(0, 3),
   toldHi = told.subarray(3, 6)
+/** What each variety's plan is read from (`planBladeShadow`), rewritten in place. */
+const ask: BladeShadowAsk = {
+  ...{ castShadow: false, distance: 0, levelBias: 0, bias: 0 },
+  ...{ still: true, pushing: false, height: 0, stiffness: 0, sway: 0 },
+}
 /** The plan told to `followBladeShadows`, rewritten in place at each variety. */
 const plan: BladeShadowPlan = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL }
 
@@ -204,7 +212,9 @@ const plan: BladeShadowPlan = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SH
  * and their changes told to the shadow maps (`rt.lights.changes`), before the maps read the
  * image's changes: `eye` the eye in the world, `still` whether the wind moves no blade (still air,
  * or the world's clock paused), `pushing` whether the push field moves them (held `BLADE_SHADOW_PUSH_HOLD` images after), `wind` its buffer and
- * `field` the push field the image read. The ground under the pages is the terrain's lowest and
+ * `field` the push field the image read, `stamped` the view's (`BladesView`: its image `stamp`, what
+ * its maps of the undersides are followed at — handed in its record: a double handed to a call the
+ * optimiser leaves in place is boxed, at each image). The ground under the pages is the terrain's lowest and
  * highest (`ground`, in its local metres) carried into the world by its matrix. Allocates nothing
  * once each variety's state is made.
  */
@@ -217,6 +227,7 @@ export function noteBladeShadows(
   still: boolean,
   pushing: boolean,
   image: { wind: GPUBuffer; field: PushField },
+  stamped: { readonly stamp: number },
 ) {
   const gpu = rt.gpu
   let view = views.get(gpu)
@@ -245,14 +256,17 @@ export function noteBladeShadows(
   wind.speed = readWind(rt, 'windSpeed')
   wind.gustStrength = readWind(rt, 'windGustStrength')
   wind.direction = readWind(rt, 'windDirection')
-  const stillStep = bladeShadowStillWind(stillWind, wind.speed, wind.direction)
+  const stillStep = bladeShadowStillWind(stillWind, wind)
   // The suns the view planned last, its maps' origin, light and bias: what the boxes and the levels
   // are read by. None planned yet: no page holds a blade to tell.
   const cache = (rt.lights as Partial<typeof rt.lights> | undefined)?.pagedShadow?.state.cache
   const suns = view.suns
   const sunCount = (view.sunCount = pagedShadowViewSuns(cache, rt.views.active.id, suns))
   for (let k = sunCount; k < suns.length; k++) suns[k] = undefined as unknown as PagedShadowClipmap
-  const levelBias = bladeShadowBiasOf(suns, sunCount)
+  ask.levelBias = bladeShadowBiasOf(suns, sunCount)
+  ask.bias = bias
+  ask.still = still
+  ask.pushing = pushed
   view.count = 0
   for (let v = 0; v < count; v++) {
     const sown = varieties[v]!
@@ -270,14 +284,17 @@ export function noteBladeShadows(
       held.of = variety
       held.turn++
     }
-    const distance = blades.shadowDistance * scale
-    const last = bladeShadowLast(variety.castShadow, distance, levelBias)
-    const sway = still ? 0 : bladeSway(wind, blades.height[1], blades.stiffness)
+    ask.castShadow = variety.castShadow
+    ask.distance = blades.shadowDistance * scale
+    ask.height = blades.height[1]
+    ask.stiffness = blades.stiffness
+    planBladeShadow(plan, ask, wind)
+    const last = plan.last
     const shadow = cast.shadow
     shadow.lastLevel = last
-    shadow.windLevel = bladeShadowWindLevel(last, sway, pushed, distance, bias, levelBias)
+    shadow.windLevel = plan.windLevel
     shadow.reach = blades.height[1] + blades.width[1]
-    shadow.distance = distance
+    shadow.distance = ask.distance
     shadow.eye[0] = eye[0]!
     shadow.eye[1] = eye[1]!
     shadow.eye[2] = eye[2]!
@@ -309,13 +326,12 @@ export function noteBladeShadows(
     key[0] = held.turn
     key[1] = sown.values.densityScale
     key[2] = stillStep
-    key[3] = distance
+    key[3] = ask.distance
     key[4] = bias
     key[5] = land._worldVersion
-    plan.last = last
-    plan.windLevel = shadow.windLevel
+    // Before the follow: a map whose sends were missed tells the whole layer at this image, once.
+    followUnderside(held, sown.underside, stamped)
     if (changes) {
-      followUnderside(held, sown.underside)
       followBladeShadows(held.follow, plan, at, changes)
       // Their ground's heights and reach kept in `local`: each box below its own place alone.
       followWrites(held, sown, changes)
@@ -379,30 +395,46 @@ function followWrites(held: VarietyShadows, sown: BladeShadowSown, changes: Blad
   }
 }
 
-/** The map of the undersides `held` is sown over followed: a map other than the one its shadows
- *  were drawn over — the first, one made again —, or one whose sends it missed, tells its static
- *  layer whole (its key let go). */
-function followUnderside(held: VarietyShadows, under: UndersideSends | undefined) {
+/**
+ * The map of the undersides `held` is sown over followed at the view's image `stamped.stamp`, its sends read
+ * whatever the variety casts: a map other than the one its shadows were drawn over — the first, one
+ * made again —, or one whose sends it missed — of images it was not noted at, or not of this one
+ * (`UndersideMap.sentImage`) —, lets its key go, its static layer told whole once; the sends of
+ * this image alone are told by their boxes after (`tellUnderside`).
+ */
+function followUnderside(
+  held: VarietyShadows,
+  under: UndersideSends | undefined,
+  stamped: { readonly stamp: number },
+) {
   const map = under?.sends === undefined ? undefined : under
-  if (map === held.under) return
-  held.under = map
-  held.sends = map?.sends ?? 0
-  held.follow.key.fill(NaN)
-}
-
-/** What the map of the undersides `held` is sown over sent since its shadows read it told the
- *  maps' static layer: the box the map's image sent where none was missed, the whole layer else. */
-function tellUnderside(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
-  const map = sown.underside
-  if (!map || map.sends === undefined || map.sends === held.sends) return
-  const missed = held.sends < map.sentFrom!
-  held.sends = map.sends
-  const box = map.sentBox!
-  if (missed) {
-    // The sends of images it was not noted at: what they covered is known no more.
+  held.sent = false
+  if (map !== held.under) {
+    held.under = map
+    held.sends = map?.sends ?? 0
     held.follow.key.fill(NaN)
     return
   }
+  if (!map || map.sends === held.sends) return
+  const missed = map.sentImage !== stamped.stamp || held.sends < map.sentFrom!
+  held.sends = map.sends!
+  if (missed) held.follow.key.fill(NaN)
+  else held.sent = true
+}
+
+/** What the map of the undersides `held` is sown over sent at this image told the maps' static
+ *  layer (`followUnderside`): the box its texels sent cover and, apart, the windows it left. */
+function tellUnderside(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
+  if (!held.sent) return
+  held.sent = false
+  const map = sown.underside!
+  tellLocal(map.sentBox!, sown, changes)
+  tellLocal(map.leftBox!, sown, changes)
+}
+
+/** The terrain's local box `box` (`[x0, z0, x1, z1]`, none where empty) told the maps' static
+ *  layer, over the ground's heights and reach `local` holds. */
+function tellLocal(box: Float64Array, sown: BladeShadowSown, changes: BladeShadowChanges) {
   if (box[0]! > box[2]!) return
   local[0] = box[0]!
   local[1] = box[1]!

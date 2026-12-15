@@ -94,17 +94,19 @@ async function kit(context: Record<string, unknown> = {}, prepared = true) {
 }
 
 const GROUND = () => [-3, 9] as const
+/** The view's first image (`BladesView.stamp`). */
+const ONE = { stamp: 1 }
 const EYE = [10, 2, 10]
 
 test('a sown variety casts at the cleared pages, its static layer told once, nothing made again', async () => {
   const { fake, device, rt, sown, image, res, boxes } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.deepEqual(boxes, [{ moving: false }], 'still air: the static layer, once')
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), true)
   const groups = fake.bindGroups.length,
     buffers = fake.buffers.length
   for (let image2 = 0; image2 < 5; image2++) {
-    noteBladeShadows(rt, [10 + image2, 2, 10], [sown], 1, GROUND, true, false, image)
+    noteBladeShadows(rt, [10 + image2, 2, 10], [sown], 1, GROUND, true, false, image, ONE)
     encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   }
   assert.equal(boxes.length, 1, 'a still meadow tells nothing more')
@@ -125,7 +127,7 @@ test('a sown variety casts at the cleared pages, its static layer told once, not
 
 test('the wind sways the blades: the dynamic layer about the eye at every image, never the static', async () => {
   const { device, rt, sown, image, res, boxes } = await kit({ windSpeed: 6, windGustStrength: 0.5 })
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, false, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, false, false, image, ONE)
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   assert.deepEqual(
     boxes.map((b) => b.moving),
@@ -133,14 +135,14 @@ test('the wind sways the blades: the dynamic layer about the eye at every image,
   )
   boxes.length = 0
   for (let k = 0; k < 10; k++) {
-    noteBladeShadows(rt, [10 + k, 2, 10], [sown], 1, GROUND, false, false, image)
+    noteBladeShadows(rt, [10 + k, 2, 10], [sown], 1, GROUND, false, false, image, ONE)
     encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   }
   assert.ok(boxes.length === 10 && boxes.every((b) => b.moving), 'the wind stales no static page')
   // The world's clock paused: the blades stand still, their shadows drawn still once.
   boxes.length = 0
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.deepEqual(
     boxes.map((b) => b.moving),
     [false],
@@ -150,7 +152,7 @@ test('the wind sways the blades: the dynamic layer about the eye at every image,
 
 test('castShadow false casts nothing; a variety sown no more is drawn out of its pages once', async () => {
   const { fake, device, rt, entry, sown, image, res, boxes } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   const passes = () =>
     fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).length
@@ -158,7 +160,7 @@ test('castShadow false casts nothing; a variety sown no more is drawn out of its
   boxes.length = 0
   // The variety's fields replaced with a cast turned off: told once, cast no more.
   entry.variety = varietyOf({}, { castShadow: false })
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
   assert.equal(passes(), before)
   assert.deepEqual(boxes, [{ moving: false }])
@@ -168,12 +170,12 @@ test('castShadow false casts nothing; a variety sown no more is drawn out of its
   assert.equal(bladeListsBytes(rt.gpu), 0, 'its lists let go')
   // A grass's shadows scaled to none: the same.
   entry.variety = varietyOf()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   boxes.length = 0
   // Sown no more: its pages drawn again without it, once.
-  noteBladeShadows(rt, EYE, [], 0, GROUND, true, false, image)
-  noteBladeShadows(rt, EYE, [], 0, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [], 0, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [], 0, GROUND, true, false, image, ONE)
   assert.deepEqual(boxes, [{ moving: false }])
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
   releaseBladeShadowFrameView(rt.gpu)
@@ -181,7 +183,7 @@ test('castShadow false casts nothing; a variety sown no more is drawn out of its
 
 test('a world whose shadow distance is scaled to none casts nothing', async () => {
   const { fake, device, rt, sown, image, res } = await kit({ grassShadowDistanceScale: 0 })
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
   assert.equal(
     fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).length,
@@ -192,9 +194,9 @@ test('a world whose shadow distance is scaled to none casts nothing', async () =
 
 test('an image whose programs still compile tells the static layer again until one casts', async () => {
   const { device, rt, sown, image, res, boxes } = await kit({}, false)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.deepEqual(
     boxes,
     [{ moving: false }, { moving: false }],
@@ -205,41 +207,42 @@ test('an image whose programs still compile tells the static layer again until o
     [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
   )
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), true)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(boxes.length, 2, 'cast: nothing more')
   releaseBladeShadowFrameView(rt.gpu)
 })
 
 test('a push held a while: a body stopping and walking on in the grass stales the static layer once', async () => {
   const { rt, sown, image, boxes } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   boxes.length = 0
   // Pushed: the near levels turn dynamic, their static layer drawn without them once.
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, true, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, true, image, ONE)
   assert.deepEqual(
     boxes.map((b) => b.moving),
     [false, true],
   )
   boxes.length = 0
   // Stopping and walking on: nothing more told the static layer.
-  for (let k = 0; k < 40; k++) noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, k % 7 < 3, image)
+  for (let k = 0; k < 40; k++)
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, k % 7 < 3, image, ONE)
   assert.ok(boxes.length === 40 && boxes.every((b) => b.moving))
   boxes.length = 0
   // Long still: the levels back to the static layer, once, then nothing.
   for (let k = 0; k < BLADE_SHADOW_PUSH_HOLD + 5; k++)
-    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(boxes.filter((b) => !b.moving).length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })
 
 test('an image that sows no blade tells the static layer again at the next that does', async () => {
   const { device, rt, sown, image, res, boxes } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   boxes.length = 0
   // Not noted: a view mode that draws no blade.
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.deepEqual(boxes, [{ moving: false }])
   releaseBladeShadowFrameView(rt.gpu)
 })
@@ -270,29 +273,29 @@ test("a variety sown no more is named by none of the view's lists", async () => 
   const { device, rt, sown, image, res } = await kit()
   const gone = (() => {
     const other = { ...sown, entry: { ...sown.entry } as GrassBladesEntry }
-    noteBladeShadows(rt, EYE, [sown, other], 2, GROUND, true, false, image)
+    noteBladeShadows(rt, EYE, [sown, other], 2, GROUND, true, false, image, ONE)
     encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
     return new WeakRef(other.entry)
   })()
   // Each image sweeps the view's lists as it sows (`sweepBladeLists`).
   sweepBladeLists(rt.gpu)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   // The next image's sweep lets its lists go.
   sweepBladeLists(rt.gpu)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.ok(await collectUntil(() => !gone.deref()), 'let go')
   releaseBladeShadowFrameView(rt.gpu)
 })
 
 test("a brush's stroke draws again the pages over the component it wrote, never the variety's whole", async () => {
   const { rt, sown, image, told, data } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   told.length = 0
   // One component written.
   data.revisions[1]!++
   data.revision++
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(told.length, 1)
   const side = data.grid.grain * data.grid.quad,
     [box] = told
@@ -300,25 +303,25 @@ test("a brush's stroke draws again the pages over the component it wrote, never 
   assert.ok(box!.hi[0]! - box!.lo[0]! < side + 2, 'the component alone')
   assert.ok(box!.lo[0]! > side - 1, 'the second component')
   // Nothing written since: nothing more.
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(told.length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })
 
 test('a wind turned or quickened a little draws no static page again; a step past it does, once', async () => {
   const { rt, sown, image, told } = await kit({ windSpeed: 3, windDirection: 40 })
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   told.length = 0
   const context = rt.context as { windSpeed: number; windDirection: number }
   for (let k = 0; k < 20; k++) {
     context.windSpeed = 3 + 0.01 * k
     context.windDirection = 40 + 0.05 * k
-    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   }
   assert.equal(told.filter((b) => !b.moving).length, 0)
   context.windSpeed = 5
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(told.filter((b) => !b.moving).length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })
@@ -326,50 +329,79 @@ test('a wind turned or quickened a little draws no static page again; a step pas
 test("the boxes are told about the view's clipmaps' origin, an orthographic view's target", async () => {
   const { rt, sown, image, told, sun } = await kit()
   // Its clipmaps about the eye: the terrain's pages told.
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.ok(told.length > 0)
   releaseBladeShadowFrameView(rt.gpu)
   told.length = 0
   // The view stands at the eye, its clipmaps centred 2 km away on what it looks at: no page of
   // theirs holds the terrain, none told.
   sun.originWorld = [2010, 2, 10]
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   assert.equal(told.length, 0)
   releaseBladeShadowFrameView(rt.gpu)
 })
 
 test('the undersides drawn again draw the static pages over what they sent, the whole where sends were missed', async () => {
-  const { rt, sown, image, told, data } = await kit()
+  const { rt, sown, image, told, data, entry } = await kit()
+  const empty = [Infinity, Infinity, -Infinity, -Infinity]
   const map = {
-    ...{
-      sends: 0,
-      sentFrom: 0,
-      sentBox: Float64Array.from([Infinity, Infinity, -Infinity, -Infinity]),
-    },
+    ...{ sends: 0, sentFrom: 0, sentImage: 0 },
+    ...{ sentBox: Float64Array.from(empty), leftBox: Float64Array.from(empty) },
   }
   const under = { ...sown, underside: map as never }
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  let stamp = 0
+  // An image of the view: its map followed first, its sends begun.
+  const next = (sent?: number[], left?: number[], sends = sent || left ? 2 : 0) => {
+    stamp++
+    map.sentImage = stamp
+    map.sentFrom = map.sends
+    map.sends += sends
+    map.sentBox.set(sent ?? empty)
+    map.leftBox.set(left ?? empty)
+    noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image, { stamp })
+  }
+  next()
   told.length = 0
   // The map's image sends a chunk about (20, 30).
-  map.sentFrom = map.sends
-  map.sends += 2
-  map.sentBox.set([18, 28, 22, 32])
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  next([18, 28, 22, 32])
   assert.equal(told.length, 1)
   assert.ok(told[0]!.lo[0]! > 17 && told[0]!.hi[0]! < 23 && told[0]!.lo[2]! > 27, 'its box')
   // Nothing sent: nothing told.
-  map.sentFrom = map.sends
-  map.sentBox.set([Infinity, Infinity, -Infinity, -Infinity])
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  next()
   assert.equal(told.length, 1)
+  // A window jumped: the one come and the one left, each its own box, never the ground between.
+  next([40, 40, 44, 44], [0, 0, 4, 4])
+  assert.equal(told.length, 3)
+  assert.ok(told[1]!.lo[0]! > 39 && told[2]!.hi[0]! < 5)
+  told.length = 0
   // Sends of images not noted: the variety's static layer whole, once.
   map.sends += 3
-  map.sentFrom = map.sends - 1
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
-  assert.equal(told.length, 2)
+  next([18, 28, 22, 32])
+  next()
+  next()
   const width = (data.grid.samplesX - 1) * data.grid.quad
-  assert.ok(told[1]!.lo[0]! <= 0 && told[1]!.hi[0]! >= width, 'the whole')
+  assert.equal(told.length, 1)
+  assert.ok(told[0]!.lo[0]! <= 0 && told[0]!.hi[0]! >= width, 'the whole')
+  told.length = 0
+  // Sends said of another image than the view's: missed, the whole once.
+  stamp++
+  map.sentImage = stamp + 5
+  map.sentFrom = map.sends
+  map.sends += 1
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image, { stamp })
+  next()
+  assert.equal(told.length, 1)
+  assert.ok(told[0]!.lo[0]! <= 0 && told[0]!.hi[0]! >= width, 'the whole')
+  told.length = 0
+  // A variety that casts none while the map sends, then casts again: the whole layer once, no more.
+  entry.variety = varietyOf({}, { castShadow: false })
+  next([18, 28, 22, 32])
+  next([18, 28, 22, 32])
+  told.length = 0
+  entry.variety = varietyOf()
+  next()
+  next()
+  next()
+  assert.equal(told.length, 1, 'told whole once')
   releaseBladeShadowFrameView(rt.gpu)
 })

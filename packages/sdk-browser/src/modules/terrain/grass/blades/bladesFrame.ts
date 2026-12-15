@@ -757,7 +757,7 @@ export function encodeBlades(
   shadowImage.wind = wind
   shadowImage.field = field
   const still = !bladesWindMoving(store)
-  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, view.pushing, shadowImage)
+  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, view.pushing, shadowImage, view)
   if (!sown || !bladeDrawPipelines(device, view.pipelines)) {
     forgetImage()
     return 0
