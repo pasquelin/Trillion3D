@@ -1,10 +1,19 @@
 import { boxTransform, BOX_VALUES } from '../../../../../../math/src/geometry/box.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
+import { length3 } from '../../../../../../math/src/vector/vector.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
-import { rasterUnderside, undersideArea, type UndersideShape } from './undersideRaster.ts'
+import {
+  beginUnderside,
+  createUndersideRaster,
+  drawUnderside,
+  endUnderside,
+  undersideArea,
+  type UndersideRaster,
+  type UndersideShape,
+} from './undersideRaster.ts'
 import {
   UNDERSIDE_BLOCK,
   UNDERSIDE_BLOCK_BYTES,
@@ -23,8 +32,11 @@ import {
  * kept. Each level's texels are drawn and sent once as they enter its window — a step of the eye
  * the rows and columns it brings in alone, a jump past a level's window the level whole —, and
  * again where an object came, went, moved or changed its setting (a new set's shapes against the
- * last's): about its box then and now, widened by the texels its edge and its blocks read. An eye
- * that stands still over a set that did not change draws nothing, sends nothing, makes nothing.
+ * last's): about its box then and now, widened by the texels its edge and its blocks read. The
+ * drawing is spread over the images, the nearest the eye first, a millisecond an image
+ * (`followUnderside`): what is not drawn yet reads as unknown, never as an object. An eye that
+ * stands still over a set that did not change, nothing left to draw, draws nothing, sends nothing,
+ * makes nothing.
  */
 export type UndersideMap = {
   readonly device: GPUDevice
@@ -46,18 +58,32 @@ export type UndersideMap = {
   /** The texels as sent, laid as the textures (toric): what a block's value is found from. */
   readonly mirrorHeights: Float32Array
   readonly mirrorEdges: Int8Array
-  /** Whether each level's texels stand for its window. */
+  /** Whether each level's window was placed: its texels known, or forgotten and left to draw. */
   readonly filled: Uint8Array
-  /** The set last drawn (`UndersideSet.revision`) and each of its shapes' box in the terrain's
-   *  local metres along x and z, `[x0, z0, x1, z1]`. */
+  /** The texels left to draw (`drawPending`): a rectangle `[u0, v0, u1, v1)` a slot, empty where
+   *  `u0 ≥ u1`, `SLOTS`² slots a level, a chunk `(cu, cv)` of `CHUNK`² texels in slot
+   *  `(cu, cv)` modulo `SLOTS` — the chunk a slot holds in `chunks`. */
+  readonly pending: Int32Array
+  readonly chunks: Int32Array
+  /** The chunk being drawn over several images: its level (-1 none), its texels, the shapes near
+   *  it and their boxes as it began, and its raster, made at the first chunk. */
+  drawing: number
+  readonly drawRect: Int32Array
+  readonly drawShapes: UndersideShape[]
+  readonly drawBoxes: Float64Array[]
+  raster: UndersideRaster | null
+  /** The set last taken (`UndersideSet.revision`) and each of its shapes' box in the terrain's
+   *  local metres along x and z, `[x0, z0, x1, z1]`, then each of its placements'. */
   revision: number
   held: Map<UndersideShape, Float64Array>
   /** The terrain's world as last read (`_worldVersion`), and the world to its local metres. */
   terrainVersion: number
   readonly toLocal: Float64Array
-  /** The block's words, written whole when an origin moved, and its origins' words in them. */
+  /** The block's words, written whole when an origin moved, its origins' words and its rise's
+   *  (`UndersideBlock`) in them. */
   readonly blockWords: ArrayBuffer
   readonly blockOrigins: Int32Array
+  readonly blockRise: Float32Array
 }
 
 /** The objects that clear the grass, as a world's frame gives them (`undersideObjects.ts`): a
@@ -75,7 +101,16 @@ const SIDE = UNDERSIDE_SIDE,
   /** Texels about a changed box drawn again: those whose distance reaches it, and their ring. */
   SPREAD = UNDERSIDE_EDGE + 1,
   /** Changed boxes past which a level draws their union once. */
-  MOST_BOXES = 8
+  MOST_BOXES = 8,
+  /** Texels a side of a chunk drawn at once (`drawPending`), and the slots a side of a level that
+   *  hold them: a window meets `SIDE / CHUNK + 1` chunks a side. */
+  CHUNK = 32,
+  SLOTS = SIDE / CHUNK + 1
+
+/** Milliseconds an image draws the undersides for at most, a chunk past them (`followUnderside`). */
+export const UNDERSIDE_BUDGET_MS = 1
+/** Texels the eye's may lie from a level's middle along an axis before its window follows. */
+export const UNDERSIDE_LAG = 1
 
 /** Bytes a map holds on the device: its three textures, its block. */
 const UNDERSIDE_BYTES = UNDERSIDE_LEVELS * (SIDE * SIDE * 5 + R * R * 4) + UNDERSIDE_BLOCK_BYTES
@@ -122,8 +157,18 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     size: UNDERSIDE_BLOCK_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  const blockWords = new ArrayBuffer(UNDERSIDE_BLOCK_BYTES)
-  new Float32Array(blockWords, 16 * UNDERSIDE_LEVELS, 4)[0] = UNDERSIDE_TEXEL
+  const blockWords = new ArrayBuffer(UNDERSIDE_BLOCK_BYTES),
+    texel = new Float32Array(blockWords, 16 * UNDERSIDE_LEVELS, 4)
+  texel[0] = UNDERSIDE_TEXEL
+  texel[1] = 1
+  // The heights and edges start at 0, unknown; the blocks at nothing, so no tile is cleared.
+  const none = new Float32Array(R * R * UNDERSIDE_LEVELS).fill(UNDERSIDE_NONE)
+  device.queue.writeTexture(
+    { texture: blocks, origin: { x: 0, y: 0, z: 0 } },
+    none,
+    { offset: 0, bytesPerRow: 4 * R, rowsPerImage: R },
+    { width: R, height: R, depthOrArrayLayers: UNDERSIDE_LEVELS },
+  )
   return {
     device,
     auto,
@@ -136,22 +181,31 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     block,
     origins: new Int32Array(2 * UNDERSIDE_LEVELS),
     mirrorHeights: new Float32Array(UNDERSIDE_LEVELS * SIDE * SIDE),
-    mirrorEdges: new Int8Array(UNDERSIDE_LEVELS * SIDE * SIDE).fill(127),
+    mirrorEdges: new Int8Array(UNDERSIDE_LEVELS * SIDE * SIDE),
     filled: new Uint8Array(UNDERSIDE_LEVELS),
+    pending: new Int32Array(4 * UNDERSIDE_LEVELS * SLOTS * SLOTS),
+    chunks: new Int32Array(2 * UNDERSIDE_LEVELS * SLOTS * SLOTS),
+    drawing: -1,
+    drawRect: new Int32Array(4),
+    drawShapes: [],
+    drawBoxes: [],
+    raster: null,
     revision: -1,
     held: new Map(),
     terrainVersion: -1,
     toLocal: new Float64Array(16),
     blockWords,
     blockOrigins: new Int32Array(blockWords, 0, 4 * UNDERSIDE_LEVELS),
+    blockRise: texel.subarray(1, 2),
   }
 }
 
 /**
  * The map of terrain `terrain` (any object that names it: its samples) for the view of `gpu` on
  * `device`, of the objects that clear in auto too (`auto`) or of the `clear` ones alone: made at
- * its first ask (2.7 MB on the device, 2.6 MB of mirror on the processor, nothing drawn), found again after — at no allocation —; those made on
- * another device are destroyed at once and made again.
+ * its first ask (2.7 MB on the device, 2.6 MB of mirror on the processor, nothing drawn; 1.2 MB of
+ * raster at its first chunk), found again after — at no allocation —; those made on another device
+ * are destroyed at once and made again.
  */
 export function ensureUndersideMap(
   device: GPUDevice,
@@ -212,7 +266,7 @@ export const noUnderside = oncePerDevice((device: GPUDevice) => {
   const words = new ArrayBuffer(UNDERSIDE_BLOCK_BYTES)
   // Origins far past any point the seeding reads: no level holds one.
   new Int32Array(words, 0, 4 * UNDERSIDE_LEVELS).fill(1 << 30)
-  new Float32Array(words, 16 * UNDERSIDE_LEVELS, 4)[0] = UNDERSIDE_TEXEL
+  new Float32Array(words, 16 * UNDERSIDE_LEVELS, 4).set([UNDERSIDE_TEXEL, 1])
   device.queue.writeBuffer(block, 0, words)
   const heights = texture('heights', 'r32float'),
     edges = texture('edges', 'r8snorm'),
@@ -231,16 +285,21 @@ export type UndersideBound = Pick<
   'block' | 'heightsView' | 'edgesView' | 'blocksView'
 >
 
-/** The blocks' values a region sends (`sendRegion`), `R`² at most. */
+/** The blocks' values a region sends (`sendBlocks`), `R`² at most. */
 const blockStaging = new Float32Array(R * R)
+/** Edges of nothing known, what a forgotten region sends (`forgetRegion`). */
+const unknownEdges = new Int8Array(SIDE * SIDE)
+/** Blocks of nothing, what a level forgotten whole sends. */
+const noBlocks = new Float32Array(R * R).fill(UNDERSIDE_NONE)
 
 /** Texel `(u, v)` of level `l`'s rank in a map's mirror, toric as its textures. */
 const mirrorRank = (l: number, u: number, v: number) =>
   (l * SIDE + (v & (SIDE - 1))) * SIDE + (u & (SIDE - 1))
 
 /** The value of block `(bu, bv)` of level `l` from `map`'s mirror (`undersideWgsl.ts`): its
- *  texels' highest underside where every centre of it and of the ring about it is covered — a
- *  centre the window does not hold taken as uncovered —, `UNDERSIDE_NONE` otherwise. */
+ *  texels' highest underside where every centre of it and of the ring about it is covered — known
+ *  and inside, a centre the window does not hold taken as uncovered —, `UNDERSIDE_NONE`
+ *  otherwise. */
 function blockValue(map: UndersideMap, l: number, bu: number, bv: number) {
   const ox = map.origins[2 * l],
     oz = map.origins[2 * l + 1]
@@ -249,7 +308,7 @@ function blockValue(map: UndersideMap, l: number, bu: number, bv: number) {
     for (let u = bu * BLOCK - 1; u <= (bu + 1) * BLOCK; u++) {
       if (u < ox || v < oz || u >= ox + SIDE || v >= oz + SIDE) return UNDERSIDE_NONE
       const at = mirrorRank(l, u, v)
-      if (map.mirrorEdges[at] > 0) return UNDERSIDE_NONE
+      if (map.mirrorEdges[at] >= 0) return UNDERSIDE_NONE
       const inner =
         u >= bu * BLOCK && v >= bv * BLOCK && u < (bu + 1) * BLOCK && v < (bv + 1) * BLOCK
       if (inner && map.mirrorHeights[at] > high) high = map.mirrorHeights[at]
@@ -257,13 +316,11 @@ function blockValue(map: UndersideMap, l: number, bu: number, bv: number) {
   return high
 }
 
-/** The texels of level `l` over `[u0, u1) × [v0, v1)`, within its window, drawn from `shapes`
- *  (`rasterUnderside`) into the map's mirror and sent, each list cut where the level's layer wraps,
- *  four writes at most; then the blocks whose value they weigh in — a block's ring is its
- *  neighbours' — found again from the mirror and sent. */
-function sendRegion(
+/** The region `[u0, u1) × [v0, v1)` of level `l` clamped to its window (`clamped`): none where it
+ *  holds no texel of it — or is not a number, a shape of no finite box. */
+const clamped = new Int32Array(4)
+function clampToWindow(
   map: UndersideMap,
-  shapes: readonly UndersideShape[],
   l: number,
   u0: number,
   v0: number,
@@ -272,48 +329,50 @@ function sendRegion(
 ) {
   const ox = map.origins[2 * l],
     oz = map.origins[2 * l + 1]
-  u0 = Math.max(u0, ox)
-  v0 = Math.max(v0, oz)
-  u1 = Math.min(u1, ox + SIDE)
-  v1 = Math.min(v1, oz + SIDE)
-  // None, or not a number (a shape of no finite box): nothing drawn.
-  if (!(u0 < u1 && v0 < v1)) return
-  rasterUnderside(shapes, map.toLocal, UNDERSIDE_TEXEL * 2 ** l, u0, v0, u1, v1)
-  const area = undersideArea,
-    queue = map.device.queue
-  for (let y = 0; y < area.depth; y++)
-    for (let x = 0; x < area.width; x++) {
-      const at = mirrorRank(l, u0 + x, v0 + y),
-        from = y * area.width + x
-      map.mirrorHeights[at] = area.heights[from]
-      map.mirrorEdges[at] = area.edges[from]
-    }
+  clamped[0] = Math.max(u0, ox)
+  clamped[1] = Math.max(v0, oz)
+  clamped[2] = Math.min(u1, ox + SIDE)
+  clamped[3] = Math.min(v1, oz + SIDE)
+  return u0 < u1 && v0 < v1 && clamped[0] < clamped[2] && clamped[1] < clamped[3]
+}
+
+/** `data` — `[u0, u1) × [v0, v1)` of level `l` laid `width` a row from `(u0, v0)`, `bytes` a
+ *  texel — written into `texture`, cut where the level's layer wraps: four writes at most. */
+function writeWrapped(
+  map: UndersideMap,
+  texture: GPUTexture,
+  data: Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer>,
+  width: number,
+  bytes: number,
+  l: number,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+) {
   for (let v = v0; v < v1;) {
     const rows = Math.min(v1 - v, SIDE - (v & (SIDE - 1)))
     for (let u = u0; u < u1;) {
       const columns = Math.min(u1 - u, SIDE - (u & (SIDE - 1))),
-        first = (v - area.v) * area.width + (u - area.u),
-        origin = { x: u & (SIDE - 1), y: v & (SIDE - 1), z: l },
-        extent = { width: columns, height: rows, depthOrArrayLayers: 1 }
+        first = (v - v0) * width + (u - u0)
       // The texels written alone: the queue copies every byte it is handed.
-      const last = first + (rows - 1) * area.width + columns
-      queue.writeTexture(
-        { texture: map.heights, origin },
-        area.heights.subarray(first, last),
-        { offset: 0, bytesPerRow: 4 * area.width, rowsPerImage: rows },
-        extent,
-      )
-      queue.writeTexture(
-        { texture: map.edges, origin },
-        area.edges.subarray(first, last),
-        { offset: 0, bytesPerRow: area.width, rowsPerImage: rows },
-        extent,
+      map.device.queue.writeTexture(
+        { texture, origin: { x: u & (SIDE - 1), y: v & (SIDE - 1), z: l } },
+        data.subarray(first, first + (rows - 1) * width + columns),
+        { offset: 0, bytesPerRow: bytes * width, rowsPerImage: rows },
+        { width: columns, height: rows, depthOrArrayLayers: 1 },
       )
       u += columns
     }
     v += rows
   }
-  // The blocks whose texels or ring the region holds, within the window's.
+}
+
+/** The blocks of level `l` whose texels or ring `[u0, u1) × [v0, v1)` holds — within the window's
+ *  — found again from the mirror and sent. */
+function sendBlocks(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
+  const ox = map.origins[2 * l],
+    oz = map.origins[2 * l + 1]
   const bu0 = Math.max(Math.floor((u0 - 1) / BLOCK), Math.floor(ox / BLOCK)),
     bv0 = Math.max(Math.floor((v0 - 1) / BLOCK), Math.floor(oz / BLOCK)),
     bu1 = Math.min(Math.floor(u1 / BLOCK), Math.floor((ox + SIDE - 1) / BLOCK)),
@@ -330,7 +389,7 @@ function sendRegion(
       const x = (((bu0 + a) % R) + R) % R,
         columns = Math.min(across - a, R - x),
         first = b * across + a
-      queue.writeTexture(
+      map.device.queue.writeTexture(
         { texture: map.blocks, origin: { x, y, z: l } },
         blockStaging.subarray(first, first + (rows - 1) * across + columns),
         { offset: 0, bytesPerRow: 4 * across, rowsPerImage: rows },
@@ -342,15 +401,238 @@ function sendRegion(
   }
 }
 
-/** The box of `shape` in the terrain's local metres along x and z, `[x0, z0, x1, z1]`, over its
- *  placements. */
+/** The chunk `[u0, u1) × [v0, v1)` of level `l`, within its window, begun (`beginUnderside`):
+ *  the shapes whose box comes near it kept with their boxes, drawn over the next calls
+ *  (`drawUnderside`). None where the window holds none of it. */
+function beginChunk(
+  map: UndersideMap,
+  set: UndersideSet,
+  l: number,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+) {
+  if (!clampToWindow(map, l, u0, v0, u1, v1)) return
+  map.drawRect.set(clamped)
+  ;[u0, v0, u1, v1] = map.drawRect
+  const s = UNDERSIDE_TEXEL * 2 ** l,
+    reach = (SPREAD + 2) * s,
+    x0 = u0 * s - reach,
+    z0 = v0 * s - reach,
+    x1 = u1 * s + reach,
+    z1 = v1 * s + reach
+  const { drawShapes, drawBoxes } = map
+  drawShapes.length = 0
+  drawBoxes.length = 0
+  for (const shape of set.shapes) {
+    const held = map.held.get(shape)
+    if (!held || held[2] < x0 || held[0] > x1 || held[3] < z0 || held[1] > z1) continue
+    drawShapes.push(shape)
+    drawBoxes.push(held)
+  }
+  beginUnderside((map.raster ??= createUndersideRaster()), s, u0, v0, u1, v1)
+  map.drawing = l
+}
+
+/** The chunk being drawn, drawn whole, answered (`endUnderside`) into the map's mirror and sent;
+ *  then the blocks whose value its texels weigh in. */
+function endChunk(map: UndersideMap) {
+  const l = map.drawing,
+    [u0, v0, u1, v1] = map.drawRect
+  map.drawing = -1
+  endUnderside(map.raster!)
+  const area = undersideArea
+  for (let y = 0; y < area.depth; y++)
+    for (let x = 0; x < area.width; x++) {
+      const at = mirrorRank(l, u0 + x, v0 + y),
+        from = y * area.width + x
+      map.mirrorHeights[at] = area.heights[from]
+      map.mirrorEdges[at] = area.edges[from]
+    }
+  writeWrapped(map, map.heights, area.heights, area.width, 4, l, u0, v0, u1, v1)
+  writeWrapped(map, map.edges, area.edges, area.width, 1, l, u0, v0, u1, v1)
+  sendBlocks(map, l, u0, v0, u1, v1)
+  map.drawShapes.length = 0
+  map.drawBoxes.length = 0
+}
+
+/** The chunk being drawn given up — what it read changed, or the window left it —, its texels left
+ *  to draw again. */
+function abandonChunk(map: UndersideMap) {
+  const l = map.drawing
+  if (l < 0) return
+  map.drawing = -1
+  map.drawShapes.length = 0
+  map.drawBoxes.length = 0
+  const [u0, v0, u1, v1] = map.drawRect
+  markPending(map, l, u0, v0, u1, v1)
+}
+
+/** Whether `[u0, u1) × [v0, v1)` of level `l` meets the chunk being drawn or the texels it reads
+ *  about it. */
+function meetsChunk(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
+  const r = map.drawRect,
+    m = SPREAD + 2
+  return map.drawing === l && u0 < r[2] + m && u1 > r[0] - m && v0 < r[3] + m && v1 > r[1] - m
+}
+
+/** The texels of level `l` over `[u0, u1) × [v0, v1)`, within its window, forgotten — their
+ *  edges 0, unknown: the blades there read the next level that knows them — and sent, with the
+ *  blocks they weigh in; at once, where what they hold may no longer be so. */
+function forgetRegion(
+  map: UndersideMap,
+  l: number,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+) {
+  if (!clampToWindow(map, l, u0, v0, u1, v1)) return
+  ;[u0, v0, u1, v1] = clamped
+  for (let v = v0; v < v1; v++)
+    for (let u = u0; u < u1; u++) map.mirrorEdges[mirrorRank(l, u, v)] = 0
+  writeWrapped(map, map.edges, unknownEdges, u1 - u0, 1, l, u0, v0, u1, v1)
+  sendBlocks(map, l, u0, v0, u1, v1)
+}
+
+/** Level `l` forgotten whole — a jump past its window, a terrain moved —, in two writes. */
+function forgetLevel(map: UndersideMap, l: number) {
+  map.mirrorEdges.fill(0, l * SIDE * SIDE, (l + 1) * SIDE * SIDE)
+  const queue = map.device.queue
+  queue.writeTexture(
+    { texture: map.edges, origin: { x: 0, y: 0, z: l } },
+    unknownEdges,
+    { offset: 0, bytesPerRow: SIDE, rowsPerImage: SIDE },
+    { width: SIDE, height: SIDE, depthOrArrayLayers: 1 },
+  )
+  queue.writeTexture(
+    { texture: map.blocks, origin: { x: 0, y: 0, z: l } },
+    noBlocks,
+    { offset: 0, bytesPerRow: 4 * R, rowsPerImage: R },
+    { width: R, height: R, depthOrArrayLayers: 1 },
+  )
+}
+
+/** The texels of level `l` over `[u0, u1) × [v0, v1)` left to draw (`drawPending`): each chunk of
+ *  `CHUNK`² texels it meets holds the union of what it was asked, within its window. */
+function markPending(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
+  if (!clampToWindow(map, l, u0, v0, u1, v1)) return
+  ;[u0, v0, u1, v1] = clamped
+  const { pending, chunks } = map
+  for (let cv = Math.floor(v0 / CHUNK); cv * CHUNK < v1; cv++)
+    for (let cu = Math.floor(u0 / CHUNK); cu * CHUNK < u1; cu++) {
+      const slot = l * SLOTS * SLOTS + mod(cv, SLOTS) * SLOTS + mod(cu, SLOTS),
+        p = 4 * slot,
+        a = Math.max(u0, cu * CHUNK),
+        b = Math.max(v0, cv * CHUNK),
+        c = Math.min(u1, (cu + 1) * CHUNK),
+        d = Math.min(v1, (cv + 1) * CHUNK)
+      if (pending[p] < pending[p + 2] && chunks[2 * slot] === cu && chunks[2 * slot + 1] === cv) {
+        pending[p] = Math.min(pending[p], a)
+        pending[p + 1] = Math.min(pending[p + 1], b)
+        pending[p + 2] = Math.max(pending[p + 2], c)
+        pending[p + 3] = Math.max(pending[p + 3], d)
+      } else {
+        // An empty slot, or a chunk the window left whose place this one takes.
+        chunks[2 * slot] = cu
+        chunks[2 * slot + 1] = cv
+        pending[p] = a
+        pending[p + 1] = b
+        pending[p + 2] = c
+        pending[p + 3] = d
+      }
+    }
+}
+
+const mod = (a: number, n: number) => ((a % n) + n) % n
+
+/** Whether `map` holds texels left to draw (`drawPending`): a view that is not drawn again at
+ *  each image keeps drawing while it does. */
+export function undersidePending(map: UndersideMap) {
+  if (map.drawing >= 0) return true
+  const { pending } = map
+  for (let p = 0; p < pending.length; p += 4) if (pending[p] < pending[p + 2]) return true
+  return false
+}
+
+/** The chunk left to draw to begin next (`drawPending`): the finest level's, the nearest the eye
+ *  at `(x, z)` its window holds; taken out of the pending. False where none is left. A chunk the
+ *  window left is dropped. */
+function takeNearest(map: UndersideMap, x: number, z: number, set: UndersideSet) {
+  const { pending } = map
+  let best = -1,
+    nearest = Infinity
+  for (let slot = 0; slot < pending.length / 4; slot++) {
+    const p = 4 * slot
+    if (pending[p] >= pending[p + 2]) continue
+    const l = Math.floor(slot / (SLOTS * SLOTS))
+    if (best >= 0 && l > Math.floor(best / (SLOTS * SLOTS))) break
+    if (!clampToWindow(map, l, pending[p], pending[p + 1], pending[p + 2], pending[p + 3])) {
+      pending[p + 2] = pending[p]
+      continue
+    }
+    const s = UNDERSIDE_TEXEL * 2 ** l,
+      dx = Math.max(clamped[0] * s - x, 0, x - clamped[2] * s),
+      dz = Math.max(clamped[1] * s - z, 0, z - clamped[3] * s),
+      d = dx * dx + dz * dz
+    if (d < nearest) {
+      nearest = d
+      best = slot
+    }
+  }
+  if (best < 0) return false
+  const p = 4 * best,
+    u0 = pending[p]
+  pending[p] = pending[p + 2]
+  beginChunk(
+    map,
+    set,
+    Math.floor(best / (SLOTS * SLOTS)),
+    u0,
+    pending[p + 1],
+    pending[p + 2],
+    pending[p + 3],
+  )
+  return true
+}
+
+/**
+ * What is left to draw drawn for `budget` milliseconds: the chunk being drawn carried on
+ * (`drawUnderside`), then the next nearest (`takeNearest`) — the finest level's first, so that a
+ * point a level forgot is never left to a coarser one's outline, drawn anew but rounder —, each
+ * answered and sent once drawn whole. Some triangles are drawn at each call. Whether any chunk was
+ * sent.
+ */
+function drawPending(map: UndersideMap, x: number, z: number, set: UndersideSet, budget: number) {
+  const deadline = performance.now() + budget
+  let sent = false
+  for (;;) {
+    if (map.drawing < 0 && !takeNearest(map, x, z, set)) return sent
+    if (map.drawing < 0) continue
+    if (!drawUnderside(map.raster!, map.drawShapes, map.drawBoxes, map.toLocal, deadline))
+      return sent
+    endChunk(map)
+    sent = true
+    if (performance.now() >= deadline) return sent
+  }
+}
+
+/** The box of `shape` in the terrain's local metres along x and z over its placements,
+ *  `[x0, z0, x1, z1]`, then each placement's. */
 const placed = new Float64Array(16),
   box = new Float64Array(BOX_VALUES)
-function localBoxOf(map: UndersideMap, shape: UndersideShape) {
-  const out = new Float64Array([Infinity, Infinity, -Infinity, -Infinity])
+function localBoxesOf(map: UndersideMap, shape: UndersideShape) {
+  const out = new Float64Array(4 + 4 * shape.count)
+  out.set([Infinity, Infinity, -Infinity, -Infinity])
   for (let p = 0; p < shape.count; p++) {
     multiplyMatrix4(placed, map.toLocal, shape.placements.subarray(16 * p, 16 * p + 16))
     boxTransform(box, 0, shape.box, 0, placed)
+    const q = 4 + 4 * p
+    out[q] = box[0]
+    out[q + 1] = box[2]
+    out[q + 2] = box[3]
+    out[q + 3] = box[5]
     out[0] = Math.min(out[0], box[0])
     out[1] = Math.min(out[1], box[2])
     out[2] = Math.max(out[2], box[3])
@@ -359,68 +641,86 @@ function localBoxOf(map: UndersideMap, shape: UndersideShape) {
   return out
 }
 
-/** The boxes of the shapes that came, went or changed since the map's last set, in the terrain's
- *  local metres (`changedBoxes`, made once), and how many. */
-const changed: Float64Array[] = []
-let changedCount = 0
+/** The boxes of the shapes that came (`cameCount`) and went (`goneCount`) since the map's last
+ *  set, in the terrain's local metres (made once, grown as asked). */
+const came: Float64Array[] = [],
+  gone: Float64Array[] = []
+let cameCount = 0,
+  goneCount = 0
 
-/** `set`'s shapes against those `map` holds: each that came or went names its box (`changed`); the
- *  held shapes become `set`'s. */
+/** `set`'s shapes against those `map` holds: each that came or went names its box; the held
+ *  shapes become `set`'s. */
 function takeSet(map: UndersideMap, set: UndersideSet) {
-  changedCount = 0
+  cameCount = 0
+  goneCount = 0
   const next = new Map<UndersideShape, Float64Array>()
   for (const shape of set.shapes) {
     let held = map.held.get(shape)
-    if (!held) changed[changedCount++] = held = localBoxOf(map, shape)
+    if (!held) came[cameCount++] = held = localBoxesOf(map, shape)
     next.set(shape, held)
   }
-  for (const [shape, held] of map.held) if (!next.has(shape)) changed[changedCount++] = held
+  for (const [shape, held] of map.held) if (!next.has(shape)) gone[goneCount++] = held
   map.held = next
   map.revision = set.revision
 }
 
-/** The texels of each filled level about the boxes `changed` names drawn and sent again: each box
- *  widened by `SPREAD` texels, past `MOST_BOXES` of them their union once. */
-function sendChanged(map: UndersideMap, shapes: readonly UndersideShape[]) {
-  if (!changedCount) return false
-  let x0 = Infinity,
-    z0 = Infinity,
-    x1 = -Infinity,
-    z1 = -Infinity
-  for (let k = 0; k < changedCount; k++) {
-    const b = changed[k]
-    x0 = Math.min(x0, b[0])
-    z0 = Math.min(z0, b[1])
-    x1 = Math.max(x1, b[2])
-    z1 = Math.max(z1, b[3])
+/** The texel rectangles of a level about `count` boxes of `boxes` (`rects`): each widened by
+ *  `SPREAD` texels of `s` metres, past `MOST_BOXES` their union once, those that meet joined. */
+function rectsAbout(boxes: Float64Array[], count: number, s: number) {
+  let n = 0
+  const add = (a: number, b: number, c: number, d: number) => {
+    rects[4 * n] = Math.floor(a / s) - SPREAD
+    rects[4 * n + 1] = Math.floor(b / s) - SPREAD
+    rects[4 * n + 2] = Math.floor(c / s) + 1 + SPREAD
+    rects[4 * n + 3] = Math.floor(d / s) + 1 + SPREAD
+    n++
   }
-  const whole = changedCount > MOST_BOXES
-  let sent = false
+  if (count > MOST_BOXES) {
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity
+    for (let k = 0; k < count; k++) {
+      const b = boxes[k]
+      x0 = Math.min(x0, b[0])
+      z0 = Math.min(z0, b[1])
+      x1 = Math.max(x1, b[2])
+      z1 = Math.max(z1, b[3])
+    }
+    add(x0, z0, x1, z1)
+  } else for (let k = 0; k < count; k++) add(boxes[k][0], boxes[k][1], boxes[k][2], boxes[k][3])
+  return mergeRects(n)
+}
+
+/** About the shapes that came and went, at each filled level: the texels about where one stood
+ *  forgotten at once — what they hold of it is no longer so —, and every texel about either left
+ *  to draw (`markPending`). Where one comes, the texels keep what they hold until drawn: the grass
+ *  under it shown a moment, never a hole where nothing stands. */
+function takeChanged(map: UndersideMap) {
   for (let l = 0; l < UNDERSIDE_LEVELS; l++) {
     if (!map.filled[l]) continue
     const s = UNDERSIDE_TEXEL * 2 ** l
-    let n = 0
-    const add = (a: number, b: number, c: number, d: number) => {
-      rects[4 * n] = Math.floor(a / s) - SPREAD
-      rects[4 * n + 1] = Math.floor(b / s) - SPREAD
-      rects[4 * n + 2] = Math.floor(c / s) + 1 + SPREAD
-      rects[4 * n + 3] = Math.floor(d / s) + 1 + SPREAD
-      n++
+    for (let k = rectsAbout(gone, goneCount, s); k-- > 0;) {
+      const a = rects[4 * k],
+        b = rects[4 * k + 1],
+        c = rects[4 * k + 2],
+        d = rects[4 * k + 3]
+      if (meetsChunk(map, l, a, b, c, d)) abandonChunk(map)
+      forgetRegion(map, l, a, b, c, d)
+      markPending(map, l, a, b, c, d)
     }
-    if (whole) add(x0, z0, x1, z1)
-    else for (let k = 0; k < changedCount; k++) add(...(changed[k] as unknown as Box4))
-    n = mergeRects(n)
-    for (let k = 0; k < n; k++)
-      sendRegion(map, shapes, l, rects[4 * k], rects[4 * k + 1], rects[4 * k + 2], rects[4 * k + 3])
-    sent = true
+    for (let k = rectsAbout(came, cameCount, s); k-- > 0;) {
+      const a = rects[4 * k],
+        b = rects[4 * k + 1],
+        c = rects[4 * k + 2],
+        d = rects[4 * k + 3]
+      if (meetsChunk(map, l, a, b, c, d)) abandonChunk(map)
+      markPending(map, l, a, b, c, d)
+    }
   }
-  return sent
 }
 
-/** A box along x and z, `[x0, z0, x1, z1]`. */
-type Box4 = [number, number, number, number]
-
-/** The texel rectangles a level sends again, four numbers each (`sendChanged`). */
+/** The texel rectangles of a level (`rectsAbout`), four numbers each. */
 const rects = new Float64Array(4 * MOST_BOXES)
 
 /** The first `n` rectangles of `rects` joined while two meet — an object dragged a little sends
@@ -452,14 +752,37 @@ function mergeRects(n: number) {
   return n
 }
 
+/** The rise of a terrain of world `m` (column-major, `UndersideBlock`): the local metres up a blade
+ *  standing up in the world rises by for each of its height's metres, told in the least scale's
+ *  metres (`localBlades`) — the least column's length times the inverse's y of y. */
+function riseOf(m: ArrayLike<number>, inverse: ArrayLike<number>) {
+  const least = Math.min(
+    length3(m[0], m[1], m[2]),
+    length3(m[4], m[5], m[6]),
+    length3(m[8], m[9], m[10]),
+  )
+  return least * inverse[5]
+}
+
 /**
  * `map` brought level with the eye at `(x, z)` (the terrain's local metres), the objects of `set`
- * and the terrain's world `terrainWorld` (column-major), whose `_worldVersion` is `terrainVersion`:
- * a terrain moved draws every level anew; then the shapes that came, went or changed drawn again
- * about their boxes (`sendChanged`); then each level's window moved by whole texels so that the
- * eye's texel lies at its middle, the texels it brings in drawn and sent — a level moved a window
- * or more, or not filled, whole —, the block written once when an origin moved. Whether anything
- * was sent. An unchanged set and an eye within the texels it stood in send nothing.
+ * and the terrain's world `terrainWorld` (column-major), whose `_worldVersion` is
+ * `terrainVersion`. What it knows is never wrong, only late:
+ *  - a terrain moved forgets every level, its rise written again;
+ *  - the shapes that came and went since its last set: the texels about where one stood forgotten
+ *    at once, those about either left to draw (`takeChanged`);
+ *  - each level's window follows the eye by whole texels, once the eye's texel lies more than
+ *    `UNDERSIDE_LAG` texels from its middle along an axis — an eye shaking about a texel's border
+ *    moves no window, so a point near one is read at the same level from one image to the next —;
+ *    the texels it brings in forgotten and left to draw, a level moved a window or more, or not
+ *    filled, whole; the block written once when an origin moved;
+ *  - then what is left to draw is drawn nearest the eye first (`drawPending`) until `budget`
+ *    milliseconds went by (`UNDERSIDE_BUDGET_MS`), the rest at the next images
+ *    (`undersidePending`).
+ * A texel forgotten or not drawn yet reads as unknown: a blade there reads the next level that
+ * knows it, or none — the grass shown a moment under an object that came, never a hole where none
+ * stands. Whether anything was sent. An unchanged set, an eye within its windows' lag and nothing
+ * left to draw send nothing.
  */
 export function followUnderside(
   map: UndersideMap,
@@ -468,41 +791,68 @@ export function followUnderside(
   set: UndersideSet,
   terrainWorld: ArrayLike<number>,
   terrainVersion: number,
+  budget = UNDERSIDE_BUDGET_MS,
 ) {
-  const { origins, filled } = map,
-    shapes = set.shapes
+  const { origins, filled } = map
+  let moved = false
   if (terrainVersion !== map.terrainVersion) {
     map.terrainVersion = terrainVersion
     invertMatrix4(map.toLocal, terrainWorld)
+    map.blockRise[0] = riseOf(terrainWorld, map.toLocal)
+    for (let l = 0; l < UNDERSIDE_LEVELS; l++) if (filled[l]) forgetLevel(map, l)
     filled.fill(0)
+    map.pending.fill(0)
+    map.drawing = -1
     map.held = new Map()
     map.revision = -1
+    moved = true
   }
   let sent = false
   if (set.revision !== map.revision) {
     takeSet(map, set)
-    sent = sendChanged(map, shapes)
+    takeChanged(map)
+    sent = goneCount > 0
   }
-  let moved = false
   for (let l = 0; l < UNDERSIDE_LEVELS; l++) {
     const s = UNDERSIDE_TEXEL * 2 ** l,
-      nx = Math.floor(x / s) - HALF,
-      nz = Math.floor(z / s) - HALF,
       ox = origins[2 * l],
-      oz = origins[2 * l + 1]
+      oz = origins[2 * l + 1],
+      tx = Math.floor(x / s) - HALF,
+      tz = Math.floor(z / s) - HALF,
+      nx = filled[l] && Math.abs(tx - ox) <= UNDERSIDE_LAG ? ox : tx,
+      nz = filled[l] && Math.abs(tz - oz) <= UNDERSIDE_LAG ? oz : tz
     if (filled[l] && nx === ox && nz === oz) continue
     moved = true
     origins[2 * l] = nx
     origins[2 * l + 1] = nz
-    if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE)
-      sendRegion(map, shapes, l, nx, nz, nx + SIDE, nz + SIDE)
-    else {
-      if (nx > ox) sendRegion(map, shapes, l, ox + SIDE, nz, nx + SIDE, nz + SIDE)
-      else if (nx < ox) sendRegion(map, shapes, l, nx, nz, ox, nz + SIDE)
+    // A chunk being drawn the window no longer holds whole would write the texels brought in.
+    const r = map.drawRect
+    if (
+      map.drawing === l &&
+      (r[0] < nx || r[1] < nz || r[2] > nx + SIDE || r[3] > nz + SIDE || !filled[l])
+    )
+      abandonChunk(map)
+    if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE) {
+      if (filled[l]) forgetLevel(map, l)
+      markPending(map, l, nx, nz, nx + SIDE, nz + SIDE)
+    } else {
+      // The texels brought in hold those the window left, toric: forgotten before they are read.
+      const enter = (u0: number, v0: number, u1: number, v1: number) => {
+        forgetRegion(map, l, u0, v0, u1, v1)
+        markPending(map, l, u0, v0, u1, v1)
+      }
+      if (nx > ox) enter(ox + SIDE, nz, nx + SIDE, nz + SIDE)
+      else if (nx < ox) enter(nx, nz, ox, nz + SIDE)
       const keptFrom = Math.max(nx, ox),
         keptTo = Math.min(nx, ox) + SIDE
-      if (nz > oz) sendRegion(map, shapes, l, keptFrom, oz + SIDE, keptTo, nz + SIDE)
-      else if (nz < oz) sendRegion(map, shapes, l, keptFrom, nz, keptTo, oz)
+      if (nz > oz) enter(keptFrom, oz + SIDE, keptTo, nz + SIDE)
+      else if (nz < oz) enter(keptFrom, nz, keptTo, oz)
+      // A block whose ring the window no longer holds clears no tile: those along its edges
+      // found again.
+      sendBlocks(map, l, nx, nz, nx + 1, nz + SIDE)
+      sendBlocks(map, l, nx + SIDE - 1, nz, nx + SIDE, nz + SIDE)
+      sendBlocks(map, l, nx, nz, nx + SIDE, nz + 1)
+      sendBlocks(map, l, nx, nz + SIDE - 1, nx + SIDE, nz + SIDE)
     }
     filled[l] = 1
   }
@@ -514,5 +864,6 @@ export function followUnderside(
     }
     map.device.queue.writeBuffer(map.block, 0, map.blockWords)
   }
-  return sent || moved
+  const drew = drawPending(map, x, z, set, budget)
+  return sent || moved || drew
 }

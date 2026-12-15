@@ -47,13 +47,13 @@ export function boxShape(
 /** The world matrix of a terrain at the origin. */
 export const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
-/** A fake device, and the map's texels as its recorded writes left them (`texels`: nothing at
- *  first — no object, every edge outside). */
+/** A fake device, and the map's texels as its recorded writes left them (`texels`: as a new
+ *  texture's at first — every edge 0, unknown —, the blocks of nothing). */
 export function undersideDevice() {
   const fake = fakeDevice()
   const texels: UndersideTexels = {
     heights: new Float32Array(UNDERSIDE_LEVELS * UNDERSIDE_SIDE ** 2).fill(UNDERSIDE_NONE),
-    edges: new Int8Array(UNDERSIDE_LEVELS * UNDERSIDE_SIDE ** 2).fill(127),
+    edges: new Int8Array(UNDERSIDE_LEVELS * UNDERSIDE_SIDE ** 2),
     blocks: new Float32Array(UNDERSIDE_LEVELS * UNDERSIDE_BLOCK_SIDE ** 2).fill(UNDERSIDE_NONE),
   }
   let read = 0

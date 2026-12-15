@@ -540,8 +540,8 @@ export const bladeTileShownWgsl = wgslFn(
 
 /**
  * Whether blade `s` is cleared by an object over it, the objects' undersides bound
- * (`BLADE_UNDERSIDE`): its root within an object's outline, the object lower there than its tip
- * (`bladeUnderObject`). The one test of the blades' seedings — the image's and the shadows' —, so
+ * (`BLADE_UNDERSIDE`): its root within an object's outline, the object lower there than its tip —
+ * its root plus its height times the rise, the terrain stretched up or not (`bladeUnderObject`). The one test of the blades' seedings — the image's and the shadows' —, so
  * that a blade cleared from the image casts no shadow. Its host lists `undersideBindings`.
  * TypeScript twin: `bladeCleared`.
  */
@@ -549,7 +549,7 @@ export const bladeClearedWgsl = wgslFn(
   'bladeCleared',
   [BLADE_SEED_STRUCT_WGSL, bladeUnderObjectWgsl],
   `fn bladeCleared(s:BladeSeed)->bool{
- return (uni.flags&${BLADE_UNDERSIDE}u)!=0u&&bladeUnderObject(s.root.xz,s.root.y+s.height);
+ return (uni.flags&${BLADE_UNDERSIDE}u)!=0u&&bladeUnderObject(s.root.xz,s.root.y,s.height);
 }`,
 )
 

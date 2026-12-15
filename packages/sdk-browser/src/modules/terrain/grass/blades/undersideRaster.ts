@@ -1,4 +1,5 @@
-import { boxTransform, BOX_VALUES } from '../../../../../../math/src/geometry/box.ts'
+import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { length2 } from '../../../../../../math/src/vector/vector.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { UNDERSIDE_EDGE, UNDERSIDE_NONE, UNDERSIDE_SIDE } from './undersideWgsl.ts'
 
@@ -6,7 +7,7 @@ import { UNDERSIDE_EDGE, UNDERSIDE_NONE, UNDERSIDE_SIDE } from './undersideWgsl.
  * THE UNDERSIDES DRAWN FROM BELOW ON THE PROCESSOR, ORTHOGRAPHIC: the texels of one level of the
  * map (`undersideWgsl.ts`) over a rectangle, from the triangles of the objects that clear
  * the grass, in the terrain's local metres. Drawn only when an object or the window changed
- * (`underside.ts`), never at an image. A texel's square takes the lowest height of every triangle
+ * (`underside.ts`), a chunk at a time and over several images where it is long (`drawUnderside`). A texel's square takes the lowest height of every triangle
  * that meets it — the triangle's plane at the square's corners, never below the triangle's own
  * lowest point: a lower bound of what lies over the square —; its centre the exact distance to the
  * triangles, seen from above, 0 within one. Then:
@@ -38,14 +39,52 @@ const MARGIN = 2
 const CAP = UNDERSIDE_SIDE + 2 * MARGIN
 const E = UNDERSIDE_EDGE
 
-/** The area drawn, `CAP`² at most: the lowest heights, the distance to the triangles, and the mark
- *  of each texel (0 none, 1 covered, 2 a thin object's). */
-const lows = new Float64Array(CAP * CAP),
-  distances = new Float64Array(CAP * CAP),
-  marks = new Uint8Array(CAP * CAP)
-/** A placement's matrix into the terrain, its box there, and its vertices there. */
-const local = new Float64Array(16),
-  localBox = new Float64Array(BOX_VALUES)
+/**
+ * A raster that may be drawn over several calls (`beginUnderside`, `drawUnderside`,
+ * `endUnderside`): its area, `CAP`² at most — the lowest heights, the distance to the triangles,
+ * and the mark of each texel (0 none, 1 covered, 2 a thin object's) —, the level texels it answers
+ * for and their size, and where its drawing stands: the shape, placement and triangle it goes on
+ * from.
+ */
+export type UndersideRaster = {
+  readonly lows: Float64Array
+  readonly distances: Float64Array
+  readonly marks: Uint8Array
+  s: number
+  u0: number
+  v0: number
+  u1: number
+  v1: number
+  shape: number
+  placement: number
+  triangle: number
+}
+
+/** A raster of nothing yet: 1.2 MB of lists. */
+export const createUndersideRaster = (): UndersideRaster => ({
+  lows: new Float64Array(CAP * CAP),
+  distances: new Float64Array(CAP * CAP),
+  marks: new Uint8Array(CAP * CAP),
+  s: 0,
+  u0: 0,
+  v0: 0,
+  u1: 0,
+  v1: 0,
+  shape: 0,
+  placement: 0,
+  triangle: 0,
+})
+
+/** The raster `rasterUnderside` draws at once. */
+const once = createUndersideRaster()
+/** The lists of the raster being drawn, read by the loops below. */
+let lows = once.lows,
+  distances = once.distances,
+  marks = once.marks
+/** Triangles drawn between two looks at the clock (`drawUnderside`). */
+const TRIANGLES_A_LOOK = 32
+/** A placement's matrix into the terrain, and its vertices there. */
+const local = new Float64Array(16)
 let vertices = new Float64Array(3 * 1024)
 
 /** What a raster answers (`rasterUnderside`), read before the next: the texels of the area,
@@ -102,52 +141,73 @@ function overlapsAlong(
   return centre + reach >= low && centre - reach <= high
 }
 
-/**
- * The triangles of `shapes`, placed by `toLocal` times each of their matrices (`toLocal` the
- * world to the terrain's local metres), drawn over level texels `[u0, u1) × [v0, v1)` of `s`
- * metres, a window's side at most, into `undersideArea`. A shape whose box does
- * not come within a texel of the area is passed by whole, a triangle as well.
- */
-export function rasterUnderside(
-  shapes: readonly UndersideShape[],
-  toLocal: Float64Array,
+/** The area of `r` before a drawing: `[u0, u1) × [v0, v1)` of `s` metres, a window's side at
+ *  most, from its first shape. */
+export function beginUnderside(
+  r: UndersideRaster,
   s: number,
   u0: number,
   v0: number,
   u1: number,
   v1: number,
 ) {
-  const cu = u0 - MARGIN,
+  Object.assign(r, { s, u0, v0, u1, v1, shape: 0, placement: 0, triangle: 0 })
+  const cells = (u1 - u0 + 2 * MARGIN) * (v1 - v0 + 2 * MARGIN)
+  r.lows.fill(UNDERSIDE_NONE, 0, cells)
+  r.distances.fill(E * s, 0, cells)
+  r.marks.fill(0, 0, cells)
+}
+
+/**
+ * The triangles of `shapes`, placed by `toLocal` times each of their matrices (`toLocal` the
+ * world to the terrain's local metres), drawn into `r`'s area from where it stands, until
+ * `deadline` (`performance.now()`) passed — the clock read each `TRIANGLES_A_LOOK` triangles, so
+ * some are drawn at each call —: whether every one was. `boxes` holds each shape's box in the
+ * terrain's local metres along x and z, `[x0, z0, x1, z1]`, then each placement's: a placement
+ * whose box does not come within a texel of the area is passed by whole, a triangle as well.
+ */
+export function drawUnderside(
+  r: UndersideRaster,
+  shapes: readonly UndersideShape[],
+  boxes: readonly ArrayLike<number>[],
+  toLocal: Float64Array,
+  deadline: number,
+) {
+  ;({ lows, distances, marks } = r)
+  const { s, u0, v0, u1, v1 } = r,
+    cu = u0 - MARGIN,
     cv = v0 - MARGIN,
     width = u1 - u0 + 2 * MARGIN,
     depth = v1 - v0 + 2 * MARGIN,
-    cells = width * depth,
     reach = E * s
-  lows.fill(UNDERSIDE_NONE, 0, cells)
-  distances.fill(reach, 0, cells)
-  marks.fill(0, 0, cells)
   // The area's metres, and the reach of a centre's distance past them.
   const xLow = cu * s - reach,
     xHigh = (cu + width) * s + reach,
     zLow = cv * s - reach,
     zHigh = (cv + depth) * s + reach
-  for (const shape of shapes) {
+  let drawn = 0
+  for (; r.shape < shapes.length; r.shape++, r.placement = 0) {
+    const shape = shapes[r.shape],
+      box = boxes[r.shape]
     const { positions, indices, placements } = shape
     const n = positions.length / 3
-    for (let p = 0; p < shape.count; p++) {
+    for (; r.placement < shape.count; r.placement++, r.triangle = 0) {
+      const p = r.placement,
+        q = 4 + 4 * p
+      if (box[q + 2] < xLow || box[q] > xHigh || box[q + 3] < zLow || box[q + 1] > zHigh) continue
+      // Placed again at each call: another raster may have drawn between.
       multiplyMatrix4(local, toLocal, placements.subarray(16 * p, 16 * p + 16))
-      boxTransform(localBox, 0, shape.box, 0, local)
-      if (localBox[3] < xLow || localBox[0] > xHigh || localBox[5] < zLow || localBox[2] > zHigh)
-        continue
       if (vertices.length < 3 * n) vertices = new Float64Array(3 * n)
       for (let k = 0; k < n; k++) {
         const x = positions[3 * k],
           y = positions[3 * k + 1],
           z = positions[3 * k + 2]
-        for (let r = 0; r < 3; r++)
-          vertices[3 * k + r] = local[r] * x + local[4 + r] * y + local[8 + r] * z + local[12 + r]
+        for (let a = 0; a < 3; a++)
+          vertices[3 * k + a] = local[a] * x + local[4 + a] * y + local[8 + a] * z + local[12 + a]
       }
-      for (let t = 0; t < indices.length; t += 3)
+      for (; r.triangle < indices.length; r.triangle += 3) {
+        if (++drawn % TRIANGLES_A_LOOK === 0 && performance.now() >= deadline) return false
+        const t = r.triangle
         drawTriangle(
           3 * indices[t],
           3 * indices[t + 1],
@@ -158,10 +218,40 @@ export function rasterUnderside(
           width,
           depth,
         )
+      }
     }
   }
+  return true
+}
+
+/** `r`'s area, drawn whole, answered into `undersideArea`: the thin objects marked, each texel's
+ *  edge found. */
+export function endUnderside(r: UndersideRaster) {
+  ;({ lows, distances, marks } = r)
+  const { s, u0, v0, u1, v1 } = r,
+    cu = u0 - MARGIN,
+    cv = v0 - MARGIN,
+    width = u1 - u0 + 2 * MARGIN,
+    depth = v1 - v0 + 2 * MARGIN
   markThin(width, depth)
   answer(s, u0, v0, u1, v1, cu, cv, width)
+}
+
+/** The triangles of `shapes` (`drawUnderside`) drawn over level texels `[u0, u1) × [v0, v1)` of
+ *  `s` metres at once, into `undersideArea`. */
+export function rasterUnderside(
+  shapes: readonly UndersideShape[],
+  boxes: readonly ArrayLike<number>[],
+  toLocal: Float64Array,
+  s: number,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+) {
+  beginUnderside(once, s, u0, v0, u1, v1)
+  drawUnderside(once, shapes, boxes, toLocal, Infinity)
+  endUnderside(once)
 }
 
 /** The triangle of vertices at `a`, `b`, `c` of `vertices` drawn into the area from texel
@@ -284,7 +374,7 @@ function markThin(width: number, depth: number) {
 /** A signed distance in metres as its edge byte: `E` texels of `s` metres, 127 a side, never 0. */
 const edgeByte = (d: number, s: number, inside: boolean) => {
   const q = Math.round((d / (E * s)) * 127)
-  return inside ? Math.min(-1, Math.max(-127, -q)) : Math.max(1, Math.min(127, q))
+  return inside ? clamp(-q, -127, -1) : clamp(q, 1, 127)
 }
 
 /** The area's texels `[u0, u1) × [v0, v1)` written into `undersideArea`, from the drawn area
@@ -322,7 +412,7 @@ function answer(
           for (let dx = -1; dx <= 1; dx++) {
             const o = at + dy * width + dx
             if (marks[o] !== 0) continue
-            const between = Math.hypot(dx, dy) * s - distances[o]
+            const between = length2(dx, dy) * s - distances[o]
             if (between < within) within = between
           }
         area.edges[to] = edgeByte(Math.max(within, 0), s, true)
