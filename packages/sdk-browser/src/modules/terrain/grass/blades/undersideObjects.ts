@@ -9,7 +9,7 @@ import { isInternal } from '../../../../../../sdk-core/src/world/object/internal
 import type { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
 import { bodyTurns, type Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { offsetSwitchesOf } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { cutOffError } from '../../../../geometry/cluster/checked.ts'
+import { cutOffError, refusedStatus } from '../../../../geometry/cluster/checked.ts'
 import { carriedByMovingBody } from '../../../../geometry/rows/page/offsetRow.ts'
 import { families } from '../../../../session/host/families.ts'
 import { isHelper } from '../../../../session/world/helperMark.ts'
@@ -179,15 +179,22 @@ function ask(model: LoadedModel, wait: number) {
   )
 }
 
+/** The statuses of a file's refusal that may pass: a grant renewed (401), a signed address made
+ *  again (403), a file put back (404). */
+const PASSING_4XX = new Set([401, 403, 404])
+
 /** Whether a surface refused with `error` is refused again whatever the wait: its model's compile
- *  holds no cook, or a cook that does not read (`details.lasting`), or a file of it is at an address
- *  cut off for the session (`cutOffError`: CORS, a blocker, the page's policy). A 401, a 403 — a
- *  signed address expired — or a 404 may pass, a new grant or a file put back: asked again as any
- *  refusal that may pass is, ever more seldom. It is asked again then only as its placement's
- *  world's module turns on, or for a new record. */
-const lasting = (error: unknown) =>
-  (error as { details?: { lasting?: unknown } } | null)?.details?.lasting === true ||
-  cutOffError(error)
+ *  holds no cook, or a cook that does not read (`details.lasting`), a file of it is at an address
+ *  cut off for the session (`cutOffError`: CORS, a blocker, the page's policy), or refused with a
+ *  4xx but a 401, a 403 or a 404 (`refusedStatus`: a bad request, gone, withheld). Those three may
+ *  pass, as the network's and the server's refusals may: asked again, ever more seldom. One that
+ *  lasts is asked again only as its placement's world's module turns on, or for a new record. */
+function lasting(error: unknown) {
+  if ((error as { details?: { lasting?: unknown } } | null)?.details?.lasting === true) return true
+  if (cutOffError(error)) return true
+  const status = refusedStatus(error)
+  return status !== null && status >= 400 && status < 500 && !PASSING_4XX.has(status)
+}
 
 /** A geometry's triangles as read at its `version`, shared by every mesh wearing it; `null` where
  *  it draws none. */
