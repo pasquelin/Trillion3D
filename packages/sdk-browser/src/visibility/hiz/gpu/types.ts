@@ -17,6 +17,11 @@ export type GpuHiz = {
    *  from the visibility buffer `source`: its first pass reads each pixel's depth there and writes
    *  level 0 with it, so no export of the buffer precedes it. */
   encodeFromWork(open: OpenPass, source: HizWorkSource, full: boolean): void
+  /** The image's build again — the culling layer's, with the trace layers where `full` — over the
+   *  scene's depth `depth` (`sceneDepthSource.ts`), writing level 0 with it as it goes: what a
+   *  raster that drew into the depth after the image's build is sealed by. False, nothing encoded,
+   *  while its kernels compile (`askHizSceneDepthBuild`). */
+  encodeFromDepth(open: OpenPass, depth: GPUTextureView, full: boolean): boolean
   /** The build of the drawn pyramid's culling layer with the push `push` of its level 0, for the
    *  primed pyramid (`hizPrime`): false when its kernel is not compiled yet. */
   encodePrimed(open: OpenPass, push: HizPrimedPush): boolean

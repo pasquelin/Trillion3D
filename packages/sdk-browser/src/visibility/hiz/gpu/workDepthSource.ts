@@ -35,20 +35,17 @@ export type HizWorkSource = {
   hardwareDepth?: GPUTextureView | undefined
 }
 
-/** The depth source of a device with (`wide`) or without the 64-bit word. */
-export const hizWorkSource = (wide: boolean): HizDepthSource => ({
-  bindings: `@group(0) @binding(1) var level0Out:texture_storage_2d<${HIZ_LEVEL0_FORMAT},write>;
+/** The group-0 bindings of a build that writes level 0 as it reads its depth elsewhere: level 0's
+ *  opaque layer written, its front layer read (`hizWorkEntries`). */
+export const LEVEL0_WRITTEN_BINDINGS = `@group(0) @binding(1) var level0Out:texture_storage_2d<${HIZ_LEVEL0_FORMAT},write>;
 @group(0) @binding(3) var frontDepth:texture_2d<f32>;
-@group(1) @binding(0) var<storage,read> work:array<${wide ? 'vec2<u32>' : 'u32'}>;
-@group(1) @binding(1) var<uniform> uni:Uniforms;
-${wide ? '' : '@group(1) @binding(2) var hwDepth:texture_depth_2d;\n'}`,
-  reads: `/** The opaque depth of pixel \`q\`: the buffer's (\`depthAt\`), the background past the viewport. */
-fn hizOpaqueAt(q:vec2i)->f32{
- let p=vec2u(q);
- if(p.x>=u32(uni.viewport.x)||p.y>=u32(uni.viewport.y)){return ${wgslF32(DEPTH_CLEAR)};}
- return depthAt(p);
-}
-/** The trace layers' depth at \`q\` whose opaque depth is \`opaque\`: the nearest transparent
+`
+
+/** What a build that writes level 0 as it reads does with the depth: the trace layers' fold, level
+ *  0 written with the depth read, and the background past the drawn size — the same for every
+ *  source that reads its depth elsewhere than level 0 (the visibility buffer, the scene's depth,
+ *  `sceneDepthSource.ts`). */
+export const LEVEL0_WRITTEN_READS = `/** The trace layers' depth at \`q\` whose opaque depth is \`opaque\`: the nearest transparent
  *  surface's folded in where this image wrote it (\`hizUni.front\`). */
 fn hizFrontOf(q:vec2i,opaque:f32)->f32{
  if(hizUni.front==0u){return opaque;}
@@ -69,7 +66,20 @@ fn hizClearBeyond(x:u32,y:u32){
   }
  }
 }
-`,
+`
+
+/** The depth source of a device with (`wide`) or without the 64-bit word. */
+export const hizWorkSource = (wide: boolean): HizDepthSource => ({
+  bindings: `${LEVEL0_WRITTEN_BINDINGS}@group(1) @binding(0) var<storage,read> work:array<${wide ? 'vec2<u32>' : 'u32'}>;
+@group(1) @binding(1) var<uniform> uni:Uniforms;
+${wide ? '' : '@group(1) @binding(2) var hwDepth:texture_depth_2d;\n'}`,
+  reads: `/** The opaque depth of pixel \`q\`: the buffer's (\`depthAt\`), the background past the viewport. */
+fn hizOpaqueAt(q:vec2i)->f32{
+ let p=vec2u(q);
+ if(p.x>=u32(uni.viewport.x)||p.y>=u32(uni.viewport.y)){return ${wgslF32(DEPTH_CLEAR)};}
+ return depthAt(p);
+}
+${LEVEL0_WRITTEN_READS}`,
   decls: [VIS_UNIFORMS_WGSL, pixelOffset, workDepthWgsl(wide)],
 })
 
