@@ -64,3 +64,30 @@ test('the fourth range alone discards: the others keep their early depth test', 
     new RegExp(`@binding\\(${BLADE_DRAW_BINDINGS.noise}\\) var blueNoiseMask`),
   )
 })
+
+test('with no temporal pass to average it, the cut holds still: the noise walks only where the frames are blended', () => {
+  const noise = (pixel: number[], f: number) => ((pixel[0]! * 7 + pixel[1]! * 13 + f * 3) % 32) / 32
+  const pattern = (eye: number, frame: number) => {
+    const run = shaderRun<{ bladeDitherCut(pixel: number[], gone: number): boolean }>(
+      wgslModule(bladeDitherCutWgsl),
+      ['bladeDitherCut'],
+      {
+        graphFrame: { clock: [0, 0, 0, 0], eye: [0, 0, 0, eye], before: [0, 0, 0], frame },
+        blueNoiseScalar: noise,
+      },
+    )
+    const cuts: boolean[] = []
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++) {
+        const want = bladeDitherCut([x + 0.5, y + 0.5], 0.5, eye, frame, noise)
+        assert.equal(run.bladeDitherCut([x + 0.5, y + 0.5], 0.5), want)
+        cuts.push(want)
+      }
+    return cuts.join()
+  }
+  // The noise bound, no temporal pass: one pattern image after image.
+  assert.equal(pattern(1, 5), pattern(1, 6))
+  assert.equal(pattern(1, 5), pattern(1, 77))
+  // Blended by a temporal pass: it walks.
+  assert.notEqual(pattern(2, 5), pattern(2, 6))
+})
