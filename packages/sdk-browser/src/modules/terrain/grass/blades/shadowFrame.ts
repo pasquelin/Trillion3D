@@ -125,9 +125,11 @@ type ShadowValues = {
   distance: number
   readonly still: Float64Array
   pushLevel: number
-  /** The view's box of the blades the push bends, from the eye, and its heights from the eye's. */
+  /** The view's box of the blades the push bends, from the eye, and its heights from the eye's;
+   *  the same box not held to steps, the pages it casts into admitted to move first. */
   readonly bent: Float64Array
   readonly bentY: Float64Array
+  readonly near: Float64Array
 }
 
 /** A view's shadows: its varieties' by their entries, those noted at this image in order, the
@@ -184,6 +186,7 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
               pushLevel: BLADE_SHADOW_NO_LEVEL,
               bent: Float64Array.from(UPRIGHT),
               bentY: new Float64Array(2),
+              near: Float64Array.from(UPRIGHT),
             },
           },
         },
@@ -350,7 +353,10 @@ export function noteBladeShadows(
     at.high = told[4]!
     at.reach = shadow.reach
     at.sunCount = sunCount
-    bentFrom(shadow, view.bent, at)
+    bentFrom(shadow.bent, view.bent, shadow.eye)
+    bentFrom(shadow.near, image.field.bent, shadow.eye)
+    shadow.bentY[0] = at.low - eye[1]!
+    shadow.bentY[1] = at.high - eye[1]!
     key[0] = held.turn
     key[1] = sown.values.densityScale
     key[2] = stillStep
@@ -392,11 +398,9 @@ function stepBent(view: ViewShadows, bent: Float64Array) {
   return now[0] !== was[0] || now[1] !== was[1] || now[2] !== was[2] || now[3] !== was[3]
 }
 
-/** The shaders' box of the blades the push bends (`BLADE_SHADOW`'s `bent`, `bentY`): the view's
- *  `bent` from the eye, between the variety's ground's lowest and highest in the world (`at`). */
-function bentFrom(shadow: ShadowValues, bent: Float64Array, at: VarietyShadows['image']) {
-  const out = shadow.bent,
-    eye = shadow.eye
+/** A shaders' box of the blades the push bends (`BLADE_SHADOW`'s `bent` and `near`), into `out`:
+ *  the world's `bent` from the eye `eye`, empty where it is. */
+function bentFrom(out: Float64Array, bent: Float64Array, eye: Float64Array) {
   if (bent[0]! > bent[2]!) {
     out[0] = out[1] = 1
     out[2] = out[3] = -1
@@ -406,8 +410,6 @@ function bentFrom(shadow: ShadowValues, bent: Float64Array, at: VarietyShadows['
     out[2] = bent[2]! - eye[0]!
     out[3] = bent[3]! - eye[2]!
   }
-  shadow.bentY[0] = at.low - eye[1]!
-  shadow.bentY[1] = at.high - eye[1]!
 }
 
 /**

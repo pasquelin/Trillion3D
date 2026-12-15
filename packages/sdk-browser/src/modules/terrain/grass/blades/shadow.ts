@@ -11,6 +11,8 @@ import {
   BLADE_SHADOW_CHUNK,
   BLADE_SHADOW_MOVING,
   BLADE_SHADOW_NONE,
+  BLADE_SHADOW_RECORD_CLEARED,
+  BLADE_SHADOW_RECORD_MOVING,
   BLADE_SHADOW_ROOM,
   BLADE_SHADOW_STILL,
 } from './shadowWgsl.ts'
@@ -70,6 +72,9 @@ export interface BladeShadowValues {
   readonly pushLevel?: number
   readonly bent?: ArrayLike<number>
   readonly bentY?: ArrayLike<number>
+  /** The box of the blades the push bends not held to steps, from the eye (none: empty): the
+   *  pages it casts into are admitted to the moving pose first (`BLADE_SHADOW`'s `near`). */
+  readonly near?: ArrayLike<number>
 }
 
 /** A box that bends no blade: empty. */
@@ -94,7 +99,11 @@ export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) 
   i[at.pushLevel] = values.pushLevel ?? -1
   const bent = values.bent ?? NO_BENT,
     bentY = values.bentY ?? NO_BENT_Y
-  for (let k = 0; k < 4; k++) f[at.bent + k] = bent[k]!
+  const near = values.near ?? NO_BENT
+  for (let k = 0; k < 4; k++) {
+    f[at.bent + k] = bent[k]!
+    f[at.near + k] = near[k]!
+  }
   f[at.bentY] = bentY[0]!
   f[at.bentY + 1] = bentY[1]!
 }
@@ -334,4 +343,25 @@ export function bladeShadowBoxCost(box: ArrayLike<number>, cell: number): [numbe
   const nx = Math.floor((c1x - c0x) / BLADE_SHADOW_CHUNK) + 1,
     nz = Math.floor((c1z - c0z) / BLADE_SHADOW_CHUNK) + 1
   return [(c1x - c0x + 1) * (c1z - c0z + 1), nx * nz]
+}
+
+/** `bladeShadowAdmittedWgsl`'s twin: whether a page asking to move, recorded `record` and costing
+ *  `cost` (cells, items), takes the moving pose, under a room of `room` items and `cells` cells;
+ *  `demand` (cells, items) the moving pages' asked so far, its cost added where admitted. */
+export function bladeShadowAdmitted(
+  record: number,
+  cost: readonly [number, number],
+  demand: [number, number],
+  room = BLADE_SHADOW_ROOM,
+  cells = BLADE_SHADOW_CELLS,
+) {
+  if ((record & BLADE_SHADOW_RECORD_CLEARED) === 0)
+    return (record & BLADE_SHADOW_RECORD_MOVING) !== 0
+  if ((record & BLADE_SHADOW_RECORD_MOVING) !== 0) return true
+  const share = [Math.floor(cells / 2), Math.floor(room / 2)]
+  if (cost[0] > share[0]! || cost[1] > share[1]!) return false
+  if (demand[0] + cost[0] > share[0]! || demand[1] + cost[1] > share[1]!) return false
+  demand[0] += cost[0]
+  demand[1] += cost[1]
+  return true
 }

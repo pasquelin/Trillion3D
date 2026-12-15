@@ -29,9 +29,7 @@ export async function kit(context: Record<string, unknown> = {}, prepared = true
     gpu = {}
   const programs = bladeShadowPrograms(device)
   if (prepared)
-    await Promise.all(
-      [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
-    )
+    await Promise.all([...programs.phases, programs.args, programs.sow].map((s) => s.prepare()))
   const boxes: { moving: boolean }[] = [],
     told: { lo: number[]; hi: number[]; moving: boolean }[] = []
   // One sun overhead, its clipmaps about the eye, as the view planned it at the image before.
