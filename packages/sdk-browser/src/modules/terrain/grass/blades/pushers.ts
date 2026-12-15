@@ -133,8 +133,8 @@ export function ensurePushField(device: GPUDevice, gpu: { viewKey?: object }) {
 /** The field of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held one. */
 export const releasePushFieldView = (gpu: { viewKey?: object }) => fields.release(gpu)
 
-/** The box of a field that bends no blade (`PushField.bent`): empty. */
-const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infinity])
+/** The box of a field that bends no blade (`PushField.bent`): empty, `x0 > x1`. */
+export const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infinity])
 
 /** The window's least cell along one axis for an eye at `eye` metres: the eye's cell, less half
  *  the side. */

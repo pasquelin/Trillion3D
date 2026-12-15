@@ -8,7 +8,7 @@ import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import type { PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
-import type { PushField } from './pushers.ts'
+import { UPRIGHT, type PushField } from './pushers.ts'
 import type { BladeSeedValues } from './seed.ts'
 import {
   pagedShadowViewSuns,
@@ -111,8 +111,6 @@ interface VarietyShadows {
   version: number
   readonly matrix: Float64Array
   moves: number
-  /** The first level the push left still at the image before (`BladeShadowPlan.pushLevel`). */
-  pushLevel: number
 }
 
 type ShadowValues = {
@@ -155,9 +153,6 @@ interface ViewShadows {
  *  again only as it crosses a step — not at each image. */
 export const BLADE_SHADOW_PUSH_STEP = 4
 
-/** A box that holds nothing. */
-const EMPTY = [Infinity, Infinity, -Infinity, -Infinity]
-
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
   view.cast.length = view.count = view.sunCount = 0
@@ -184,7 +179,7 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
               ...{ eye, windLevel: -1, lastLevel: -1, reach: 0, cached: true, distance: 0 },
               still: stillWind,
               pushLevel: BLADE_SHADOW_NO_LEVEL,
-              bent: Float64Array.from(EMPTY),
+              bent: Float64Array.from(UPRIGHT),
               bentY: new Float64Array(2),
             },
           },
@@ -207,7 +202,6 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         version: sown.entry.land._worldVersion,
         matrix: Float64Array.from(sown.entry.land.matrixWorld.elements),
         moves: 0,
-        pushLevel: BLADE_SHADOW_NO_LEVEL,
       }),
     )
   }
@@ -272,8 +266,8 @@ export function noteBladeShadows(
         changes: undefined,
         suns: [],
         sunCount: 0,
-        bent: Float64Array.from(EMPTY),
-        was: Float64Array.from(EMPTY),
+        bent: Float64Array.from(UPRIGHT),
+        was: Float64Array.from(UPRIGHT),
       }),
     )
   view.image.wind = image.wind
@@ -328,7 +322,6 @@ export function noteBladeShadows(
     shadow.eye[0] = eye[0]!
     shadow.eye[1] = eye[1]!
     shadow.eye[2] = eye[2]!
-    shadow.pushLevel = plan.pushLevel!
     const land = sown.entry.land,
       m = land.matrixWorld.elements,
       grid = sown.entry.samples.grid
@@ -370,7 +363,8 @@ export function noteBladeShadows(
       followWrites(held, sown, changes)
       if (held.follow.reach > 0) tellUnderside(held, sown, changes)
     }
-    held.pushLevel = plan.pushLevel!
+    // After `followBent`: the level the push left still at the image before is read there.
+    shadow.pushLevel = plan.pushLevel!
     if (last >= 0) view.cast[view.count++] = held.cast
   }
   emptyCast(view)
@@ -384,7 +378,7 @@ function stepBent(view: ViewShadows, bent: Float64Array) {
   const now = view.bent,
     was = view.was
   was.set(now)
-  if (bent[0]! > bent[2]!) now.set(EMPTY)
+  if (bent[0]! > bent[2]!) now.set(UPRIGHT)
   else {
     const step = BLADE_SHADOW_PUSH_STEP
     now[0] = Math.floor(bent[0]! / step) * step
@@ -430,7 +424,7 @@ function followBent(
   const now = view.bent,
     was = view.was,
     level = plan.pushLevel!
-  if (moved || level !== held.pushLevel) {
+  if (moved || level !== held.cast.variety.shadow.pushLevel) {
     told[0] = Math.min(now[0]!, was[0]!)
     told[2] = Math.min(now[1]!, was[1]!)
     told[3] = Math.max(now[2]!, was[2]!)
