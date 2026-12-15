@@ -15,6 +15,7 @@ import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { ensurePushField } from './pushers.ts'
 import { createBladeSeedValues } from './seed.ts'
 import {
+  BLADE_SHADOW_PUSH_HOLD,
   encodeBladeShadowsAt,
   noteBladeShadows,
   releaseBladeShadowFrameView,
@@ -98,8 +99,11 @@ test('a sown variety casts at the cleared pages, its static layer told once, not
     fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).length,
     6,
   )
+  boxes.length = 0
   assert.equal(releaseBladeShadowFrameView(rt.gpu), true)
+  assert.deepEqual(boxes, [{ moving: false }], 'let go: drawn out of its pages once')
   assert.equal(bladeShadowBytes(rt.gpu), 0)
+  assert.equal(releaseBladeShadowFrameView(rt.gpu), false)
 })
 
 test('the wind sways the blades: the dynamic layer about the eye at every image, never the static', async () => {
@@ -183,5 +187,39 @@ test('an image whose programs still compile tells the static layer again until o
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), true)
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
   assert.equal(boxes.length, 2, 'cast: nothing more')
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test('a push held a while: a body stopping and walking on in the grass stales the static layer once', async () => {
+  const { rt, sown, image, boxes } = await kit()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  boxes.length = 0
+  // Pushed: the near levels turn dynamic, their static layer drawn without them once.
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, true, image)
+  assert.deepEqual(
+    boxes.map((b) => b.moving),
+    [false, true],
+  )
+  boxes.length = 0
+  // Stopping and walking on: nothing more told the static layer.
+  for (let k = 0; k < 40; k++) noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, k % 7 < 3, image)
+  assert.ok(boxes.length === 40 && boxes.every((b) => b.moving))
+  boxes.length = 0
+  // Long still: the levels back to the static layer, once, then nothing.
+  for (let k = 0; k < BLADE_SHADOW_PUSH_HOLD + 5; k++)
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(boxes.filter((b) => !b.moving).length, 1)
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test('an image that sows no blade tells the static layer again at the next that does', async () => {
+  const { device, rt, sown, image, res, boxes } = await kit()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+  boxes.length = 0
+  // Not noted: a view mode that draws no blade.
+  assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.deepEqual(boxes, [{ moving: false }])
   releaseBladeShadowFrameView(rt.gpu)
 })

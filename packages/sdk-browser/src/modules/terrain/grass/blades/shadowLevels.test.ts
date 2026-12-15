@@ -146,6 +146,15 @@ test('still air stales nothing image after image; a change of the blades stales 
     changes.boxes.map((b) => b.moving),
     [false, true, true],
   )
+  // Over the levels the wind moves alone, never every page the blades lie in.
+  assert.equal(changes.boxes[0]!.hi[0], 5 + 2 * shadowLevelRadius(8) + 0.61)
+  assert.ok(changes.boxes[0]!.hi[0]! < 5 + bladeShadowReach(11, 0.61) / 4)
+  changes.boxes.length = 0
+  // The wind fell: the same levels, back to the static layer, once.
+  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 9]), changes)
+  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 9]), changes)
+  assert.equal(changes.boxes.length, 1)
+  assert.equal(changes.boxes[0]!.hi[0], 5 + 2 * shadowLevelRadius(8) + 0.61)
   changes.boxes.length = 0
   // The cast turned off: the static layer once over the reach the shadows had, then nothing.
   const none = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL }
@@ -171,8 +180,13 @@ test('a variety gone stales the static layer of its pages once, then holds nothi
 })
 
 test('following allocates nothing image after image', () => {
+  // The corners told are kept, as the maps' list keeps what it reads: none made for the call.
+  const told: ArrayLike<number>[] = []
   const follow = createBladeShadowFollow(4),
-    changes = { worldChanged() {} },
+    changes = {
+      worldChanged: (lo: ArrayLike<number>, hi: ArrayLike<number>) =>
+        void ((told[0] = lo), (told[1] = hi)),
+    },
     plan = { last: 11, windLevel: 10 },
     image = { eye: [0, 0, 0], low: 0, high: 1, reach: 0.6, key: [1, 2, 3, 4] }
   followBladeShadows(follow, plan, image, changes)
@@ -183,4 +197,5 @@ test('following allocates nothing image after image', () => {
   }
   const grown = process.memoryUsage().heapUsed - before
   assert.ok(grown < 2e6, `${grown} bytes`)
+  assert.equal(told[0], follow.lo)
 })
