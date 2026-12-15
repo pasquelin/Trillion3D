@@ -1,14 +1,15 @@
-import { mix, saturate } from '../../../../../../math/src/scalar/reals.ts'
+import { clamp, mix, saturate } from '../../../../../../math/src/scalar/reals.ts'
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
+import { bladeUnit, rand4dPcg32 } from './seed.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
   BLADE_DRAW,
   BLADE_DRAW_SALT,
+  BLADE_LEAF_SHAPE,
+  BLADE_OCCLUSION_FLOOR,
+  BLADE_OCCLUSION_K,
   BLADE_PUSH_ROOT,
-  BLADE_ROOT_SHADE,
-  BLADE_ROOT_SHADE_HEIGHT,
   BLADE_ROUND,
   BLADE_TILT_MOST,
   BLADE_WIND_HALF,
@@ -59,6 +60,7 @@ export interface BladeDrawValues {
   transmission: number
   opacity: number
   minPixels: number
+  leafArea: number
   trample: Vec4
   ranges: Vec4
 }
@@ -214,6 +216,21 @@ export function trampleEnd(blades: TrampleFields, hold = trampleHoldOf(blades)) 
   return Math.min(hold + lift, PUSH_LIFE_SECONDS)
 }
 
+/** A variety's leaf area, square metres of leaf a square metre of ground (`bladeOcclusion`): its
+ *  blades a square metre (`density` a 100 m²) times their mean height and mean root width, times
+ *  a tapered blade's share of that rectangle (`BLADE_LEAF_SHAPE`), in the world's metres. */
+export function bladeLeafArea(variety: CheckedBlades) {
+  const { height, width } = variety.blades
+  return (
+    (variety.density / 100) *
+    0.5 *
+    (height[0] + height[1]) *
+    0.5 *
+    (width[0] + width[1]) *
+    BLADE_LEAF_SHAPE
+  )
+}
+
 /** The raster's uniform for `variety` at `frame`, into `words` (`BLADE_DRAW.words` of them, read
  *  as floats `f` and unsigned `u`). Allocates nothing. */
 export function writeBladeDraw(
@@ -258,6 +275,7 @@ export function writeBladeDraw(
   f[at.transmission] = blades.transmission
   f[at.opacity] = blades.opacity
   f[at.minPixels] = frame.minPixels
+  f[at.leafArea] = bladeLeafArea(variety)
   bladeTrample(f, at.trample, blades)
   const { ranges } = frame
   putVec4(u, at.ranges, ranges[0]!, ranges[1]!, ranges[2]!, ranges[3]!)
@@ -301,6 +319,7 @@ export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValue
     transmission: f[at.transmission]!,
     opacity: f[at.opacity]!,
     minPixels: f[at.minPixels]!,
+    leafArea: f[at.leafArea]!,
     trample: v4(at.trample),
     ranges: [u[at.ranges]!, u[at.ranges + 1]!, u[at.ranges + 2]!, u[at.ranges + 3]!],
   }
@@ -464,16 +483,27 @@ export function bladeTintOf(tint: number): Vec4 {
   return [q[0]! * q[0]!, q[1]! * q[1]!, q[2]! * q[2]!, q[3]!]
 }
 
+/** `bladeOcclusion`'s twin. */
+export const bladeOcclusion = (draw: BladeDrawValues, t: number) =>
+  clamp(Math.exp(-BLADE_OCCLUSION_K * draw.leafArea * (1 - t)), BLADE_OCCLUSION_FLOOR, 1)
+
+/** `bladeShade`'s twin. */
+export function bladeShade(draw: BladeDrawValues, t: number, push: readonly number[]) {
+  const depth = draw.trample[2]
+  const laid = depth > 0 ? Math.min(length2(push[0]!, push[1]!) / depth, 1) : 0
+  return mix(bladeOcclusion(draw, t), 1, laid)
+}
+
 /** `bladeColour`'s twin. */
 export function bladeColour(
   draw: BladeDrawValues,
   look: BladeLook,
   tint: readonly number[],
   t: number,
+  shade: number,
 ): Vec3 {
   const v = draw.colorVariation * (2 * look.tone - 1)
   const tone = [1.1, 1, 0.7],
-    shade = mix(BLADE_ROOT_SHADE, 1, smoothstepBetween(0, BLADE_ROOT_SHADE_HEIGHT, t)),
     dry = Math.max(0, 1 + 0.5 * v)
   return [0, 1, 2].map((k) => {
     const root = mix(draw.rootColor[k]!, tint[k]!, draw.groundTint)
