@@ -48,7 +48,7 @@ export const MAX_PUSHERS = 64
 export const PUSH_LIFE_SECONDS = GRASS_TRAMPLE_MOST_SECONDS
 /** The least a frame's pass sinks the field by (`stepPushField` gathers the seconds till then): four
  *  steps of a half float's precision near 1, so the rounding of each texel's sinking strays by an
- *  eighth of it at most. */
+ *  eighth of it at most where the device rounds to the nearest, a quarter where it truncates. */
 export const PUSH_FALL_STEP = 1 / 512
 /** Below this length a texel's push is none. */
 export const PUSH_FLOOR = 1 / 1024
