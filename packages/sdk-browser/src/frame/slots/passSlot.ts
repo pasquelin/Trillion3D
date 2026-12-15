@@ -112,6 +112,10 @@ export interface PassSlotCode {
   replacesLighting?(rt: WebgpuPagesRuntime): boolean
   /** Whether a quiet view is drawn again for it (`PassSlot.term`, `slotDrawsAgain`). */
   drawsAgain?(rt: WebgpuPagesRuntime): boolean
+  /** Whether what it drew into this image moved by itself since the last image, past the camera's
+   *  motion (`slotsMoveBySelf`): read once its points passed, by the velocity stage's judgement of
+   *  the image (`imageMovers`). A row that answers none moves nothing by itself. */
+  movesBySelf?(rt: WebgpuPagesRuntime): boolean
   /** Lets go of what it keeps on `device` for the classes a census let go (`pruneSlots`). */
   prune?(device: GPUDevice): void
   /** Its module stopped (`releasePassSlot`): all it holds of the session `rt`, every view's, given
