@@ -1,3 +1,5 @@
+import type { GrassBladesStore } from './grass/bladesStore.ts'
+
 /** A terrain of a world as its module builds and releases it: one made (`createTerrain`), or one a
  *  saved scene declared while the module was off (`saved/declared.ts`). */
 export interface TerrainLife {
@@ -23,17 +25,22 @@ export interface GrassLife {
  * and the saved ones declared while the module was off. Made with the world's modules, empty: a
  * world that makes no terrain holds nothing here, its module's start and stop touch nothing and
  * fetch nothing. `on` says whether the module runs — a terrain made while it is off is held
- * declared —, `grass` whether its grass part runs too.
+ * declared —, `grass` whether its grass part runs too; `blades` holds the varieties of blades its
+ * grass draws on the GPU, drawn while the grass part runs.
  */
 export function createWorldTerrains() {
   const terrains = new Set<TerrainLife>(),
-    grasses = new Set<GrassLife>()
+    grasses = new Set<GrassLife>(),
+    // Made here, its code none: the core holds no byte of the grass for it.
+    blades: GrassBladesStore = { drawn: false, entries: [], revision: 0 }
   let on = false,
     grass = false
-  /** The grass part switched to `next`: each grass grown or released, once. */
+  /** The grass part switched to `next`: each grass grown or released, once, the blades drawn or
+   *  not. */
   const grow = (next: boolean) => {
     if (next === grass) return
     grass = next
+    blades.drawn = next
     for (const life of [...grasses])
       if (next) life.grow()
       else life.release()
@@ -47,6 +54,9 @@ export function createWorldTerrains() {
     get grass() {
       return grass
     },
+    /** The varieties of blades its grass holds, which every session the world opens reads
+     *  (`EngineContext.grassBladesGate`), drawn while the grass part runs. */
+    blades,
     /** The module started, its grass part on or off: every terrain built, in the order held, then
      *  its grass grown. */
     start(grassOn: boolean) {

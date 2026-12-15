@@ -1,6 +1,10 @@
 /**
  * The terrain grass's light door to the rest of the engine: the handle and the options the
- * family's page word names. Its code loads behind the code families (`check:module-borders`).
+ * family's page word names, and the world's blades the sessions read (`GrassBladesStore`) with
+ * whether an image draws them (`grassBladesWanted`). Its code loads behind the code families
+ * (`check:module-borders`).
  */
 export type { TerrainGrass } from './grassCode.ts'
 export type { TerrainGrassOptions } from './grassOptions.ts'
+export type { GrassBladesEntry, GrassBladesStore } from './bladesStore.ts'
+export { drawnGrassBlades, grassBladesWanted } from './wanted.ts'
