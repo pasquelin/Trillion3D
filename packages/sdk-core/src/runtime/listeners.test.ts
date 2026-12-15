@@ -181,3 +181,26 @@ test('a method handed on unbound does not compile', () => {
   const handed: (this: void) => void = set.emit
   assert.throws(() => handed(), TypeError)
 })
+
+test('notify tells each listener with no arguments as they were when it began, one alone too, and lets a throw through', () => {
+  const listeners = createListeners()
+  const heard: string[] = []
+  const late = () => heard.push('late')
+  const leave = listeners.subscribe(() => {
+    heard.push('only')
+    listeners.subscribe(late)
+    leave()
+  })
+  listeners.notify()
+  assert.deepEqual(heard, ['only'], 'one added waits, one that left was told')
+  listeners.notify()
+  assert.deepEqual(heard, ['only', 'late'])
+  listeners.clear()
+  listeners.notify()
+  listeners.subscribe(() => {
+    throw new Error('boom')
+  })
+  assert.throws(() => listeners.notify(), /boom/)
+  // @ts-expect-error listeners that take arguments are told by `emit`.
+  createListeners<[string]>().notify()
+})
