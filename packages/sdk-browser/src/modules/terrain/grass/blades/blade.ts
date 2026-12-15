@@ -82,6 +82,21 @@ export const createBladeSpace = (): BladeSpace => ({
   across: 1,
 })
 
+/** Column `out` of the inverse transpose `n` of `a`: the cross of `a`'s columns `i` and `j` over
+ *  the determinant `det`. */
+function cofactor(
+  n: Float64Array,
+  a: Float64Array,
+  i: number,
+  j: number,
+  out: number,
+  det: number,
+) {
+  n[out] = (a[i + 1]! * a[j + 2]! - a[i + 2]! * a[j + 1]!) / det
+  n[out + 1] = (a[i + 2]! * a[j]! - a[i]! * a[j + 2]!) / det
+  n[out + 2] = (a[i]! * a[j + 1]! - a[i + 1]! * a[j]!) / det
+}
+
 /** `space` written from `m`, a terrain's world matrix (column-major, 16 numbers). Whether it is a
  *  frame the blades can stand in: none of its axes flat. */
 export function bladeSpace(space: BladeSpace, m: ArrayLike<number>) {
@@ -98,14 +113,9 @@ export function bladeSpace(space: BladeSpace, m: ArrayLike<number>) {
     a[3]! * (a[1]! * a[8]! - a[2]! * a[7]!) +
     a[6]! * (a[1]! * a[5]! - a[2]! * a[4]!)
   if (!(Math.abs(det) > 1e-12) || !(Math.min(s[0]!, s[1]!, s[2]!) > 0)) return false
-  const cross = (i: number, j: number, out: number) => {
-    n[out] = (a[i + 1]! * a[j + 2]! - a[i + 2]! * a[j + 1]!) / det
-    n[out + 1] = (a[i + 2]! * a[j]! - a[i]! * a[j + 2]!) / det
-    n[out + 2] = (a[i]! * a[j + 1]! - a[i + 1]! * a[j]!) / det
-  }
-  cross(3, 6, 0)
-  cross(6, 0, 3)
-  cross(0, 3, 6)
+  cofactor(n, a, 3, 6, 0, det)
+  cofactor(n, a, 6, 0, 3, det)
+  cofactor(n, a, 0, 3, 6, det)
   space.least = Math.min(s[0]!, s[1]!, s[2]!)
   space.across = Math.sqrt(s[0]! * s[2]!)
   return true
@@ -405,7 +415,9 @@ export function bladeVertexAt(
 
 /** `bladeTintOf`'s twin. */
 export function bladeTintOf(tint: number): Vec4 {
-  const q = [tint & 255, (tint >>> 8) & 255, (tint >>> 16) & 255, tint >>> 24].map((v) => v / 255)
+  const q = [tint & 255, (tint >>> 8) & 255, (tint >>> 16) & 255, tint >>> 24].map(
+    (v) => v * (1 / 255),
+  )
   return [q[0]! * q[0]!, q[1]! * q[1]!, q[2]! * q[2]!, q[3]!]
 }
 
