@@ -12,7 +12,7 @@ import {
   offsetSwitchEdits,
   offsetSwitchesOf,
 } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { retriableError } from '../../../../geometry/cluster/checked.ts'
+import { cutOffError } from '../../../../geometry/cluster/checked.ts'
 import { carriedByMovingBody } from '../../../../geometry/rows/page/offsetRow.ts'
 import { families } from '../../../../session/host/families.ts'
 import { isHelper } from '../../../../session/world/helperMark.ts'
@@ -61,8 +61,8 @@ import type { UndersideShape } from './undersideRaster.ts'
  * turns on, and a new record of its model is asked; else, for a refusal that may pass — the
  * network, the cache, the module stopped during the read —, after an image, then twice as many
  * each time it is refused again, up to `RETRY_MOST` images; never while the module is off, nor by
- * time for a refusal that lasts — a compile of no cook or of a cook that does not read, a file
- * refused for good (`lasting`).
+ * time for a refusal that lasts — a compile of no cook or of a cook that does not read, a file at
+ * an address cut off (`lasting`).
  *
  * At each image, an object is looked at in O(1) — its world's version, its switches' revision and
  * the count of every node's (a body that moves set on it or above it, `noteBodySet`: then whether
@@ -183,12 +183,14 @@ function ask(model: LoadedModel, wait: number) {
 }
 
 /** Whether a surface refused with `error` is refused again whatever the wait: its model's compile
- *  holds no cook, or a cook of no surface (`details.lasting`), or a file of it was refused for good
- *  (a 4xx, an address cut off: not `retriableError`). It is asked again then only as its world's
- *  module turns, or for a new record. */
+ *  holds no cook, or a cook that does not read (`details.lasting`), or a file of it is at an address
+ *  cut off for the session (`cutOffError`: CORS, a blocker, the page's policy). A 401, a 403 — a
+ *  signed address expired — or a 404 may pass, a new grant or a file put back: asked again as any
+ *  refusal that may pass is, ever more seldom. It is asked again then only as its placement's
+ *  world's module turns on, or for a new record. */
 const lasting = (error: unknown) =>
   (error as { details?: { lasting?: unknown } } | null)?.details?.lasting === true ||
-  !retriableError(error)
+  cutOffError(error)
 
 /** A geometry's triangles as read at its `version`, shared by every mesh wearing it; `null` where
  *  it draws none. */

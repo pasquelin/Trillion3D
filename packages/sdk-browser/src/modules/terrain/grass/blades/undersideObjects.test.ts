@@ -344,15 +344,15 @@ test('a model compiled with no cook is asked no more, but as its module turns or
   for (let k = 0; k < 10_000; k++) objects.update([rock])
   await landed()
   assert.equal(rock.asks, 1, 'none over 10 000 images')
-  // A file refused for good (a 404 of a tile) is not asked again either.
-  const tile = modelIn(scene, settings)
-  tile.surface = async () => {
-    tile.asks++
-    throw new EngineError('RESOURCE_HTTP_ERROR', 'tile.bin: 404', { status: 404 })
+  // An address cut off (CORS, a blocker) is not asked again either.
+  const cut = modelIn(scene, settings)
+  cut.surface = async () => {
+    cut.asks++
+    throw new EngineError('RESOURCE_BLOCKED_BY_POLICY', 'tile.bin: cut off', { cutOff: true })
   }
-  await images(objects, [tile], 2)
-  for (let k = 0; k < 10_000; k++) objects.update([tile])
-  assert.equal(tile.asks, 1)
+  await images(objects, [cut], 2)
+  for (let k = 0; k < 10_000; k++) objects.update([cut])
+  assert.equal(cut.asks, 1)
   turnFoliage(settings as never, false)
   await images(objects, [rock], 1)
   turnFoliage(settings as never, true)
@@ -386,4 +386,23 @@ test('a model drawn by two worlds clears by the word of the foliage module of ea
   await images(second, [there], 1)
   assert.equal(first.auto.shapes.length, 1, 'on again in the first')
   assert.equal(second.auto.shapes.length, 0, 'off in the second')
+})
+
+test('a file refused with a 401, a 403 or a 404 is asked again, ever more seldom, never given up', async () => {
+  const { scene, settings } = worldScene()
+  const objects = createUndersideObjects()
+  for (const status of [401, 403, 404]) {
+    const rock = modelIn(scene, settings)
+    rock.surface = async () => {
+      rock.asks++
+      throw new EngineError('RESOURCE_HTTP_ERROR', `tile.bin: ${status}`, { status })
+    }
+    // Each image's refusal landed before the next: 12 000 images, the waits doubled to 2 048.
+    for (let k = 0; k < 12_000; k++) {
+      const asked = rock.asks
+      objects.update([rock])
+      if (rock.asks !== asked) await landed()
+    }
+    assert.ok(rock.asks >= 12 && rock.asks <= 16, `${status}: asked ${rock.asks} times`)
+  }
 })
