@@ -510,3 +510,19 @@ test("a level's window jumped: the windows left and come in two boxes, never the
   followUnderside(kit.map, eyeAt(5000, 5000), kit.set, terrainOf(IDENTITY), 1, Infinity, 8)
   assert.ok(kit.map.leftBox[0]! > kit.map.leftBox[2]!)
 })
+
+test('a terrain whose world version moves at the same matrix forgets nothing: nothing sent, nothing pending', () => {
+  const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
+  assert.equal(undersidePending(kit.map), false, 'drawn whole')
+  // Its node worked again: a version more, the same matrix.
+  for (let version = 2; version < 6; version++) {
+    followUnderside(kit.map, eyeAt(0, 0), kit.set, terrainOf(IDENTITY), version, Infinity, version)
+    assert.equal(kit.map.sends, kit.map.sentFrom, `nothing sent at version ${version}`)
+    assert.equal(undersidePending(kit.map), false, `nothing pending at version ${version}`)
+  }
+  // Moved: forgotten and drawn anew.
+  const moved = Array.from(IDENTITY)
+  moved[12] = 3
+  followUnderside(kit.map, eyeAt(0, 0), kit.set, terrainOf(moved), 9, 0, 9)
+  assert.ok(kit.map.sends > kit.map.sentFrom, 'a moved terrain forgets its levels')
+})
