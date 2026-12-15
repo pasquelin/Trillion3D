@@ -188,11 +188,12 @@ world.foliage = { grassDensityScale: 0.5 } // grown anew at half the density
 meadow.dispose()
 ```
 
-Each variety names a compiled model and its fields, with their defaults: `density` copies per 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a
-jittered grid (`true`; `false`, a Halton sequence) and its `placementJitter` (1), the
-`startCullDistance` its copies' fade begins at and the `endCullDistance` past which they are not
-drawn (100 m each), the `allowedDensityRange` of weights it grows at (`[0, 1]`), its `scaling`
-(`'uniform'`, `'free'` or `'lockXZ'`) and `scaleX`, `scaleY`
+Each variety names a compiled model and its fields, with their defaults: `density` copies per
+100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a jittered grid (`true`; `false`, a
+Halton sequence) and its `placementJitter` (1), the `startCullDistance` its copies' fade begins at
+and the `endCullDistance` past which they are not drawn (100 m each, the start not above the end:
+an end below 100 m given alone brings the start to it), the `allowedDensityRange` of weights it
+grows at (`[0, 1]`), its `scaling` (`'uniform'`, `'free'` or `'lockXZ'`) and `scaleX`, `scaleY`
 (up), `scaleZ` ranges, `randomRotation` and `alignToSurface` (`true`) and `castShadow` (`true`).
 Any other value — out of its range, or of another kind: a range that is no list of two numbers, a
 flag that is not `true` or `false`, a `name` that is no text — is refused by name with its option
@@ -231,8 +232,9 @@ Its `blades` take, with their defaults, in real units:
   `opacity` (0.6); and `shadowDistance` (30 m), past which the blades cast no shadow.
 
 The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, at most 500 000),
-`startCullDistance` (60 m) and `endCullDistance` (100 m), `allowedDensityRange` (`[0, 1]`),
-`castShadow` (`true`) and its own `enableDensityScaling`, its grass's where it gives none.
+`startCullDistance` (60 m, or the end if it gives only a nearer end) and `endCullDistance`
+(100 m), the start not above the end, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`) and
+its own `enableDensityScaling`, its grass's where it gives none.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
 cull distances are distances of thinning, not of shrinking: from `startCullDistance` to

@@ -22,7 +22,8 @@ export type GrassVariety =
        *  @defaultValue 1 */
       placementJitter?: number
       /** Metres from the eye at which a copy's fade begins, which a graph reads
-       *  (`perInstanceFadeAmount`). @defaultValue 100 */
+       *  (`perInstanceFadeAmount`), not above `endCullDistance`; the end when only a nearer end is
+       *  given. @defaultValue 100 */
       startCullDistance?: number
       /** Metres from the eye past which a copy is not drawn; copies are grown
        *  within 1.3 times it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
@@ -112,7 +113,8 @@ export type GrassVariety =
        *  the quality changes only this number. @defaultValue 2500 */
       density?: number
       /** Metres from the eye at which the blades begin to thin out — the same ones always taken
-       *  first, never shrunk —, their colour going to the ground's. @defaultValue 60 */
+       *  first, never shrunk —, their colour going to the ground's; not above `endCullDistance`,
+       *  the end when only a nearer end is given. @defaultValue 60 */
       startCullDistance?: number
       /** Metres from the eye past which every blade is thinned out; 0 draws none.
        *  @defaultValue 100 */
@@ -215,6 +217,25 @@ function checkedWithin(name: string, value: number, top?: number) {
   return value
 }
 
+/** A variety's `startCullDistance` and `endCullDistance`, each finite, 0 or more (`checkedWithin`),
+ *  the end `end` unless the page gives it and the start `start` — or the end, if nearer — unless
+ *  it gives it: refused by name unless the start is not above the end. */
+function checkedCull(variety: CullFields, start: number, end: number) {
+  const endCullDistance = checkedWithin('endCullDistance', variety.endCullDistance ?? end)
+  const startCullDistance = checkedWithin(
+    'startCullDistance',
+    variety.startCullDistance ?? Math.min(start, endCullDistance),
+  )
+  if (startCullDistance > endCullDistance)
+    throw refusal('`startCullDistance` is not above `endCullDistance`', {
+      startCullDistance,
+      endCullDistance,
+    })
+  return { startCullDistance, endCullDistance }
+}
+/** The fields of a variety that say where it thins out. */
+type CullFields = { readonly startCullDistance?: number; readonly endCullDistance?: number }
+
 /** The rank of the layer of `layers` that `value` names, by its name or its rank, refused by name
  *  (`name`) unless it names one. */
 function layerRank(name: string, value: unknown, layers: readonly TerrainLayer[]) {
@@ -291,8 +312,7 @@ function checkedVariety(variety: ModelVariety, rank: number): CheckedVariety {
     density: checkedWithin('density', variety.density ?? 400, 1000),
     useGrid: checkedFlag('useGrid', variety.useGrid, true),
     placementJitter: checkedWithin('placementJitter', variety.placementJitter ?? 1, 1),
-    startCullDistance: checkedWithin('startCullDistance', variety.startCullDistance ?? 100),
-    endCullDistance: checkedWithin('endCullDistance', variety.endCullDistance ?? 100),
+    ...checkedCull(variety, 100, 100),
     allowedDensityRange: checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
     scaling,
     scaleX: checkedRange('scaleX', variety.scaleX ?? [1, 1]),
@@ -371,8 +391,7 @@ function checkedBlades(
   return Object.freeze({
     blades: checkedBladeFields(variety.blades, layers),
     density: checkedWithin('density', variety.density ?? 2500, 500000),
-    startCullDistance: checkedWithin('startCullDistance', variety.startCullDistance ?? 60),
-    endCullDistance: checkedWithin('endCullDistance', variety.endCullDistance ?? 100),
+    ...checkedCull(variety, 60, 100),
     allowedDensityRange: Object.freeze(
       checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
     ),
