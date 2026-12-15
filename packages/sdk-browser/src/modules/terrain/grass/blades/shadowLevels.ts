@@ -176,9 +176,10 @@ export interface BladeShadowAsk {
 /**
  * `plan` written from `ask` under `wind`: the last level the variety casts into (`lastOf`), its
  * blades' sway (`swayOf`, into `ask.sway`, none where still) and the first level the wind leaves
- * still (`windLevelOf`). Every number read from the records, none handed to a call: a double
- * handed to a call the optimiser leaves in place is boxed, and so is one it returns — at each
- * image.
+ * still (`windLevelOf`). Every number read from the records, none handed between its steps: a
+ * double handed to a call the optimiser leaves in place is boxed, and so is one it returns — at
+ * each image; the small level (`shadowLevelOf`) is inlined, its numbers never boxed
+ * (`bladesFrameAlloc.test.ts`).
  */
 export function planBladeShadow(plan: BladeShadowPlan, ask: BladeShadowAsk, wind: BladeShadowWind) {
   lastOf(plan, ask)
@@ -190,9 +191,7 @@ export function planBladeShadow(plan: BladeShadowPlan, ask: BladeShadowAsk, wind
 /** The last level `ask`'s variety casts into, into `plan.last`: the one holding its distance under
  *  the maps' bias (`shadowLevelOf`); none where it casts none. */
 function lastOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
-  const cm = ask.distance * PAGED_SHADOW_CM_PER_UNIT
-  plan.last =
-    ask.castShadow && cm >= 1 ? Math.floor(Math.log2(cm) + ask.levelBias) : BLADE_SHADOW_NO_LEVEL
+  plan.last = ask.castShadow ? shadowLevelOf(ask.distance, ask.levelBias) : BLADE_SHADOW_NO_LEVEL
 }
 
 /** How far `ask`'s tallest and softest blade's tip strays about its pose under the wind's mean,
@@ -220,8 +219,7 @@ function windLevelOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
   const last = plan.last
   let level = BLADE_SHADOW_NO_LEVEL
   if (last >= 0) {
-    const cm = ask.distance * PAGED_SHADOW_CM_PER_UNIT * BLADE_SHADOW_WIND_SHARE
-    const share = (cm >= 1 ? Math.floor(Math.log2(cm) + ask.levelBias) : BLADE_SHADOW_NO_LEVEL) + 1
+    const share = shadowLevelOf(ask.distance * BLADE_SHADOW_WIND_SHARE, ask.levelBias) + 1
     const sway = ask.sway
     if (sway > 0) level = Math.ceil(Math.log2(sway / shadowLevelTexel(0))) - ask.bias
     if (ask.pushing) level = Math.max(level, share)
@@ -368,8 +366,9 @@ export interface BladeShadowFollow {
   readonly lo: Float64Array
   readonly hi: Float64Array
   /** The ground it last told the maps of — the terrain's extent in the world, `[x0, z0, x1, z1]`,
-   *  then its lowest and highest —, and the span of it and the image's (`spanOf`): a terrain moved
-   *  draws again the pages over the ground it left as over the one it came to. */
+   *  then its lowest and highest —, and the span of it and the image's where the two meet
+   *  (`spanOf`): a terrain moved draws again the pages over the ground it left as over the one it
+   *  came to, each apart where they lie apart (`tellGround`). */
   readonly ground: Float64Array
   readonly span: Float64Array
 }
@@ -447,6 +446,24 @@ function spanOf(follow: BladeShadowFollow, image: BladeShadowImage) {
   told.extent = span
 }
 
+/** Whether the ground last told `ground` (none yet: `x0 > x1`) and the extent `e` share none. */
+const groundApart = (ground: Float64Array, e: ArrayLike<number>) =>
+  ground[0]! <= ground[2]! &&
+  (ground[0]! > e[2]! || e[0]! > ground[2]! || ground[1]! > e[3]! || e[1]! > ground[3]!)
+
+/** The ground `follow` last told the maps of told again alone, into its cylinder (`follow.told`). */
+function tellGround(
+  follow: BladeShadowFollow,
+  image: BladeShadowImage,
+  changes: BladeShadowChanges,
+) {
+  const { ground, told } = follow
+  told.low = ground[4]!
+  told.high = ground[5]!
+  told.extent = ground
+  tellTold(follow, image, false, changes)
+}
+
 /** `image`'s ground kept as the last `follow` told the maps of. */
 function keepGround(follow: BladeShadowFollow, image: BladeShadowImage) {
   const { ground } = follow,
@@ -489,9 +506,14 @@ export function followBladeShadows(
   follow.told.radius = radius
   if (radius > 0) {
     // Over the ground told before and now: a terrain moved draws again where it lay as where it
-    // lies.
-    spanOf(follow, image)
-    tellTold(follow, image, false, changes)
+    // lies — apart where the two lie apart, never the ground between them.
+    if (groundApart(follow.ground, image.extent)) {
+      tellGround(follow, image, changes)
+      tellAbout(follow, image, false, changes)
+    } else {
+      spanOf(follow, image)
+      tellTold(follow, image, false, changes)
+    }
   }
   keepGround(follow, image)
   follow.plan.last = plan.last
