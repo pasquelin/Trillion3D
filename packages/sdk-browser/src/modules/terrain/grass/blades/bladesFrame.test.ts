@@ -443,6 +443,8 @@ test('a still view is drawn again while its undersides are not drawn whole', asy
   const clock = slowClock(t)
   stillImage(kit)
   assert.equal(bladesMoving(kit.rt), true, 'its map not drawn whole: drawn again')
+  // Filling the map is no motion of the blades': a still image converges meanwhile.
+  assert.equal(passSlot.movesBySelf!(kit.rt), false, 'the image still')
   clock.restore()
   for (let image = 0; image < 200 && bladesMoving(kit.rt); image++) stillImage(kit)
   assert.equal(bladesMoving(kit.rt), false, 'drawn whole: at rest')

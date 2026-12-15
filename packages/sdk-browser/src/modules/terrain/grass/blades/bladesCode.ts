@@ -10,7 +10,7 @@ import type { PassSlotCode } from '../../../../frame/slots/passSlot.ts'
 import { releaseEveryView } from '../../../../frame/backend/state/view.ts'
 import { askGrassVelocity } from '../../../../post/taa/velocityFrame.ts'
 import { askBladeDrawPrograms } from './bladePass.ts'
-import { bladesMoving, encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
+import { bladesMoveBySelf, bladesMoving, encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
 import { askBladeSeedPrograms } from './seedPass.ts'
 import { encodeBladeShadowsAt } from './shadowFrame.ts'
 import { askBladeShadowPrograms } from './shadowPass.ts'
@@ -32,7 +32,7 @@ export const passSlot: PassSlotCode = {
     askGrassVelocity(rt, device)
   },
   drawsAgain: bladesMoving,
-  movesBySelf: bladesMoving,
+  movesBySelf: bladesMoveBySelf,
   release: (rt) => releaseEveryView(rt, releaseBladesOfView),
   releaseView: releaseBladesOfView,
 }
