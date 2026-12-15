@@ -26,6 +26,7 @@ import { bladeShadowPrograms, bladeShadowBytes } from './shadowPass.ts'
 import { camera, grassOn, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { releaseBladesOfView } from './bladesFrame.ts'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const varietyOf = (blades: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) =>
   checkedGrass({ layer: 'grass', varieties: [{ blades, ...fields } as never] }, [
@@ -248,4 +249,19 @@ test("the blades sown at writtenSurfaces cast at shadowPagesCleared, the image's
   passSlot.encode(rt, 'shadowPagesCleared', { device, encoder, cam, shadowPages: res } as never)
   assert.equal(encodeBladeShadowsAt(rt, device, encoder, res), false, 'cast once an image')
   releaseBladesOfView(rt.gpu)
+})
+
+test("a variety sown no more is named by none of the view's lists", async () => {
+  const { device, rt, sown, image, res } = await kit()
+  const gone = (() => {
+    const other = { ...sown, entry: { ...sown.entry } as GrassBladesEntry }
+    noteBladeShadows(rt, EYE, [sown, other], 2, GROUND, true, false, image)
+    encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+    return new WeakRef(other.entry)
+  })()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.ok(await collectUntil(() => !gone.deref()), 'let go')
+  releaseBladeShadowFrameView(rt.gpu)
 })
