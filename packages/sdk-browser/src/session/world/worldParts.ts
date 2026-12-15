@@ -582,6 +582,8 @@ function builtParts(
   const loop = controlsLoop(controls)
   // The blades' pushers beside the page's: the physics' bodies, or the character in hand.
   modules.terrains.blades.pushers = grassPushersOf(physics, () => controlsInHand(controls))
+  // The models that clear the blades under them: the scene's at each image of the world.
+  modules.terrains.blades.models = () => runtime.models
   modules.bindAvatar(controlsAvatarSwitch(controls))
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics, modules.animation))

@@ -3,6 +3,7 @@ import type { TerrainSamples } from '../samples.ts'
 import type { Terrain } from '../terrain.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { MeadowPushers } from './blades/pushersApi.ts'
+import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
 import type { PusherSources } from './blades/pusherList.ts'
 
 /**
@@ -46,6 +47,10 @@ export interface GrassBladesStore {
    *  (`GrassPusherReads`): installed by the world once its physics and its controls are made
    *  (`../../../session/world/grassPushers.ts`), none in a world of no controls. */
   pushers: ((into: GrassPusherReads) => void) | null
+  /** The models the world's scene holds now, read once an image of the world for the objects that
+   *  clear the blades under them (`undersideObjects.ts`): installed by the world with its runtime,
+   *  none in a world that installs none — nothing cleared then. */
+  models?: (() => Iterable<LoadedModel>) | null
 }
 
 /** What pushes a world's blades at an image beside its page pushers: the moving bodies and the

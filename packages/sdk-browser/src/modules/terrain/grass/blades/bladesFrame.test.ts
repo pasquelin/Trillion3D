@@ -28,6 +28,12 @@ import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
+import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
+import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
+import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
+import { bladeSeedValuesOf } from './bladeLists.ts'
+import { ensureUndersideMap, undersideBytes } from './underside.ts'
+import { BLADE_UNDERSIDE } from './seedWgsl.ts'
 
 test('an image sows, draws the three ranges nearest first into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
@@ -253,4 +259,64 @@ test("the blades' vectors are one texture a view, handed to the velocity stage, 
   releaseBladesView(rt.gpu)
   destroyRetired(device)
   assert.ok(fake.destroyed.includes(vectors()[0]!), 'given back with the view')
+})
+
+/** A model of the world standing over the hills at `(x, z)`, a fixed opaque slab a metre wide,
+ *  10 cm over the ground: what clears the blades under it in auto. */
+function slab(x: number, z: number, y: number) {
+  const source = new Mesh(undefined, material.meshStandard({}))
+  return {
+    index: 0,
+    _alive: true,
+    visible: true,
+    parent: null,
+    _worldVersion: 1,
+    materials: [],
+    matrixWorld: { elements: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]) },
+    record: { scene: { source } },
+    surface: async () => ({
+      positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1]),
+      indices: Uint32Array.from([0, 1, 2, 1, 3, 2]),
+    }),
+  } as unknown as LoadedModel
+}
+
+/** A session of the blades with a slab among the world's models, its surface landed and two images
+ *  drawn: the second one the slab clears under. */
+async function slabSession() {
+  const { store, entry } = grassOn()
+  const ground = groundHeightAt(entry.samples, 24, 26)
+  const models = [slab(24, 26, ground + 0.1)]
+  store.models = () => models
+  const kit = session(store)
+  await ready(kit.device)
+  const cam = camera()
+  encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
+  await new Promise((done) => setTimeout(done, 0))
+  kit.clock[0] += 1 / 60
+  nextImage(kit.rt)
+  encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
+  return { ...kit, store, entry, cam }
+}
+
+// The world's objects that clear the blades: read once an image of the world, a variety that
+// clears under objects (the default) is sown over the map of their undersides about the eye — its
+// seeding told to reject a blade under one, the map bound in place of the map of nothing —; a world
+// whose objects clear nothing binds no map and tells no rejection.
+test('a variety is sown over the undersides of the objects that clear it, a blade under one rejected', async () => {
+  const { rt, device, entry, fake } = await slabSession()
+  const values = bladeSeedValuesOf(rt.gpu, entry)
+  assert.ok((values.flags & BLADE_UNDERSIDE) !== 0, 'the seeding rejects a blade under an object')
+  assert.ok(undersideBytes(rt.gpu) > 0, 'the map is made')
+  // The seeding's last group names the map's heights, not the map of nothing's.
+  const map = ensureUndersideMap(device, entry.samples, rt.gpu, true)
+  const named = fake.bindGroups.flatMap((group) => [...group.entries].map((e) => e.resource))
+  assert.ok(named.includes(map.heightsView), 'the map bound')
+  // No object: nothing cleared, no map.
+  const bare = grassOn()
+  const kit = session(bare.store)
+  await ready(kit.device)
+  encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), camera())
+  assert.equal(bladeSeedValuesOf(kit.rt.gpu, bare.entry).flags & BLADE_UNDERSIDE, 0)
+  assert.equal(undersideBytes(kit.rt.gpu), 0, 'no map where no object clears')
 })

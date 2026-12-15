@@ -42,6 +42,8 @@ import { ensurePushField, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
 import { bladeSeedOf, bladeSeedValues, type BladeSeedView } from './seed.ts'
 import { encodeBladeSeed, type BladeSeedTargets } from './seedPass.ts'
+import { ensureUndersideMap, followUnderside } from './underside.ts'
+import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
 import {
   bladeSpace,
@@ -172,6 +174,31 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
 export function bladesWindMoving(store: GrassBladesStore) {
   const held = winds.get(store)
   return !!held && held.seconds > 0 && held.blows
+}
+
+/** A world's objects that clear its blades under them (`UndersideObjects`), one for its blades:
+ *  brought level with the world's models once an image of the world (`timing.mainImage`),
+ *  whichever views draw it. */
+interface BladesUndersides {
+  readonly objects: UndersideObjects
+  image: number
+}
+
+const undersides = new WeakMap<GrassBladesStore, BladesUndersides>()
+/** The models of a world that installs none (`GrassBladesStore.models`). */
+const NO_MODELS: readonly never[] = []
+
+/** The objects that clear the blades of `store` at this image of the world, brought level with
+ *  its models at its first view. */
+function bladesUndersides(rt: WebgpuPagesRuntime, store: GrassBladesStore) {
+  let held = undersides.get(store)
+  if (!held) undersides.set(store, (held = { objects: createUndersideObjects(), image: -1 }))
+  const image = rt.timing.mainImage
+  if (held.image !== image) {
+    held.image = image
+    held.objects.update(store.models?.() ?? NO_MODELS)
+  }
+  return held.objects
 }
 
 /** A variety's state in a view: its drawing (`BladeDraw`), and the variety in the terrain's local
@@ -541,6 +568,8 @@ export function encodeBlades(
   const world = bladesWind(rt, device, store),
     seconds = world.seconds,
     wind = world.buffer!
+  // The objects that clear the blades under them, read once an image of the world.
+  const objects = bladesUndersides(rt, store)
   // The push field about the eye, stepped by the frame's pushers before the blades read it.
   const programs = bladeDrawPrograms(device)
   const pushPipeline = programs.push.get()
@@ -582,7 +611,7 @@ export function encodeBlades(
   for (let k = 0; k < store.entries.length; k++) {
     const entry = store.entries[k]!,
       variety = varietyView(view, entry)
-    if (!sowVariety(device, encoder, gpu, view, variety, entry, density)) continue
+    if (!sowVariety(device, encoder, gpu, view, variety, entry, density, objects)) continue
     drawn[sown++] = variety
   }
   drawn.length = sown
@@ -631,6 +660,7 @@ function sowVariety(
   variety: VarietyView,
   entry: GrassBladesEntry,
   density: number,
+  objects: UndersideObjects,
 ) {
   const blades = entry.variety
   const frame = terrainFrame(view, entry.land)
@@ -654,6 +684,25 @@ function sowVariety(
         space.axes[3 * c + 2]! * forward[2]!) /
       space.least
   const data = entry.samples
+  // The undersides of the objects that clear this variety's blades, about the eye: those of auto
+  // too where it clears under objects, the `clear` ones alone else; no map where none stands.
+  const set = blades.clearUnderObjects ? objects.auto : objects.clear
+  const map = set.shapes.length
+    ? ensureUndersideMap(device, data, gpu, blades.clearUnderObjects)
+    : undefined
+  if (map) {
+    const land = entry.land
+    followUnderside(
+      map,
+      eyeLocal[0],
+      eyeLocal[2],
+      set,
+      land.matrixWorld.elements,
+      land._worldVersion,
+    )
+  }
+  seedView.underside = !!map
+  seedTargets.underside = map
   seedView.lift =
     ((eyeLocal[1] - groundHeightAt(data, eyeLocal[0], eyeLocal[2])) * space.scale[1]!) /
     space.across
