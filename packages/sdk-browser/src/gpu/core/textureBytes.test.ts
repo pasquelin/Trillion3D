@@ -36,5 +36,20 @@ test('a texture is counted over all its levels, layers and format', () => {
     textureBytesOf({ size: [4, 4, 4], format: 'r8unorm', mipLevelCount: 2, usage: 0 }),
     64 + 16,
   )
-  assert.equal(textureBytesOf({ size: [1, 1], format: 'r8snorm', usage: 0 }), null)
+  assert.equal(textureBytesOf({ size: [1, 1], format: 'rgba8snorm', usage: 0 }), null)
+})
+
+test('every format the grass blades make is counted, so a budgeted session opens with them', () => {
+  // The undersides' edge map is r8snorm: uncounted, the device ledger refused it and the world's
+  // session failed to open (GPU_BUDGET_UNKNOWN_FORMAT).
+  const made: [GPUTextureFormat, number][] = [
+    ['r8snorm', 1],
+    ['r32float', 4],
+    ['r32uint', 4],
+    ['rg16float', 4],
+    ['rgba8unorm', 4],
+    ['rg32float', 8],
+  ]
+  for (const [format, texel] of made)
+    assert.equal(textureBytesOf({ size: [16, 8], format, usage: 0 }), 16 * 8 * texel, format)
 })
