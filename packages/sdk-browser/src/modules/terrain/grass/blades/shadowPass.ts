@@ -279,13 +279,21 @@ export function bladeShadowBytes(gpu: { viewKey?: object }) {
 }
 
 /** What the group being made names, set in place before each ask, so that an image allocates
- *  nothing. */
+ *  nothing; let go once the image cast (`forgetNaming`). */
 const naming = {
   lists: undefined as unknown as ShadowLists,
   variety: undefined as unknown as BladeShadowVariety,
   image: undefined as unknown as BladeShadowImage,
   res: undefined as unknown as PagedShadowResources,
   underside: undefined as unknown as UndersideBound,
+}
+/** What the groups were made of let go, once an image cast: no session's maps nor variety held. */
+function forgetNaming() {
+  naming.lists = undefined as unknown as ShadowLists
+  naming.variety = undefined as unknown as BladeShadowVariety
+  naming.image = undefined as unknown as BladeShadowImage
+  naming.res = undefined as unknown as PagedShadowResources
+  naming.underside = undefined as unknown as UndersideBound
 }
 /** The resources each group names, of fixed length and written in place: an array emptied by
  *  `length = 0` gives its store back (`cachedGroup.ts`). Cleared after the image, holding nothing. */
@@ -450,5 +458,6 @@ export function encodeBladeShadows(
   pagesResources.fill(undefined)
   cellsResources.fill(undefined)
   mapsResources[0] = undefined
+  forgetNaming()
   return pass !== undefined
 }
