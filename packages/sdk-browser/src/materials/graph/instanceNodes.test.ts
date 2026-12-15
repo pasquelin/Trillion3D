@@ -114,3 +114,27 @@ ${instanceContext(recordCopy('page', 'page.world', 'eye'))} return mgInstance;
   assert.ok(Math.abs(fadeOut! - 0.5) < 1e-3, `half way, 50 m from the centre: ${fadeOut}`)
   assert.equal(run.copyOf(page, [130, 2, 0])[1], 0, 'nearer than its start')
 })
+
+test('the view’s focal length is a camera’s: a mask and a vertex’s offset refuse it', () => {
+  takeGraphRefusals()
+  const g = material.graph('surface')
+  g.output('baseColor', g.constant(1, 1, 1))
+  g.output('opacityMask', g.divide(g.viewFocal(), 1000))
+  const program = programOf({ graph: g, lit: true })
+  assert.ok(isProgram(program))
+  assert.equal(maskOf(program), undefined, 'a raster reads no view')
+  assert.match(
+    takeGraphRefusals().join('\n'),
+    /no world position, camera, normal, vertex colour or instance/,
+  )
+  // A vertex is placed once for every view, the shadow maps' among them.
+  const placed = material.graph('surface')
+  placed.output(
+    'worldPositionOffset',
+    placed.appendVector(placed.viewFocal(), placed.constant(0, 0)),
+  )
+  assert.throws(
+    () => compileGraph(placed, OPTIONS),
+    /viewFocal used for the worldPositionOffset output/,
+  )
+})
