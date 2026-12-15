@@ -599,3 +599,28 @@ test('a view that draws no blade at an image is not drawn again for its blades',
   assert.equal(bladesMoving(kit.rt), false, 'a wireframe view: at rest')
   releaseBladesOfView(kit.rt.gpu)
 })
+
+// A view at rest whose last image saw still air is drawn again once the wind rises, though another
+// view drew the world's image the wind rose at: its blades, sown at its last image, are bent anew.
+test('a view at rest is drawn again once the wind rises, another view having drawn it', async () => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  ;(rt.context as { windSpeed: number }).windSpeed = 0
+  const aside = { ...rt.gpu, viewKey: {} }
+  const besides = { ...rt, gpu: aside } as unknown as WebgpuPagesRuntime
+  const cam = camera()
+  for (let k = 0; k < 2; k++) {
+    clock[0] += 1 / 60
+    nextImage(rt)
+    encodeBlades(rt, device, device.createCommandEncoder(), cam)
+    encodeBlades(besides, device, device.createCommandEncoder(), cam)
+  }
+  assert.equal(bladesMoving(besides), false, 'still air: at rest')
+  // The wind rises; the main view alone draws the world's next image.
+  ;(rt.context as { windSpeed: number }).windSpeed = 3
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesMoving(besides), true, 'the wind rose since its image: drawn again')
+})
