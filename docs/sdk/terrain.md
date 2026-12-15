@@ -353,7 +353,10 @@ the blades down as they pass, along the way they move and away from their path, 
 under the sole the blades lie `trampleDepth` over for `trampleHold` seconds, then stand back up in a
 soft lift, upright by `trampleDuration` — on the world's clock, the lift half again as long for the
 softest `stiffness` and half as long for the stiffest. The rim of a step is brushed rather than
-crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. A page
+crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. The fine
+grass under them (`groundCover`) lies down by the same wake: lit as a laid blade is, the open sky
+over it, the path reads lighter and a little smoother than the meadow beside it, until it stands
+back up with the blades. A page
 adds its own: `meadow.addPusher(node, { radius })` makes `node` bend the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
 refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
 it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each

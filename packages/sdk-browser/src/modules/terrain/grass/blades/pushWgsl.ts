@@ -203,10 +203,11 @@ export function pushFieldBindings(group: number) {
   return block
 }
 
-/** The layout entries of `pushFieldBindings`, seen by the blades' vertex stage and by their
- *  shadows' compute stage (`shadowPass.ts`), so both bind the field's one group. */
+/** The layout entries of `pushFieldBindings`, seen by the blades' vertex stage, by their
+ *  shadows' compute stage (`shadowPass.ts`) and by the fragment stage that lays the fine grass the
+ *  field bends (`layPass.ts`), so all bind the field's one group. */
 export function pushFieldLayoutEntries() {
-  const stage = GPUShaderStage.VERTEX | GPUShaderStage.COMPUTE
+  const stage = GPUShaderStage.VERTEX | GPUShaderStage.COMPUTE | GPUShaderStage.FRAGMENT
   return [
     computeUniformEntry(0, { minBindingSize: PUSH_FIELD_VIEW.words * 4 }, stage),
     computeTextureEntry(1, 'unfilterable-float', '2d', stage),

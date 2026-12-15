@@ -18,6 +18,7 @@ import {
   BLADE_SHADOW_PAGES_WGSL,
   pushUpdateWgsl,
 } from '../../modules/terrain/kit.fixture.ts'
+import { grassLayWgsl } from '../../modules/terrain/grass/blades/layWgsl.ts'
 import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.ts'
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
@@ -133,12 +134,13 @@ export const ENGINE_SHADERS: Record<string, string> = {
   // The tyre marks' one program (`../../modules/marks/markWgsl.ts`).
   MARKS_WGSL: markWgsl(),
   // The grass blades' seeding and its arguments (`../../modules/terrain/grass/blades/seedWgsl.ts`),
-  // their raster (`bladeWgsl.ts`), their push field's pass (`pushWgsl.ts`) and their shadows' two
-  // programs (`shadowWgsl.ts`).
+  // their raster (`bladeWgsl.ts`), their push field's pass (`pushWgsl.ts`), the fine grass it lays
+  // (`layWgsl.ts`) and their shadows' two programs (`shadowWgsl.ts`).
   BLADE_SEED_WGSL,
   BLADE_ARGS_WGSL,
   BLADE_DRAW_WGSL,
   PUSH_UPDATE_WGSL: pushUpdateWgsl(),
+  GRASS_LAY_WGSL: grassLayWgsl(),
   BLADE_SHADOW_PAGES_WGSL,
   BLADE_SHADOW_CELLS_WGSL,
   ...PREVIEW_SHADERS,
