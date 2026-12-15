@@ -1,5 +1,6 @@
 import { fnv1a } from '../../../../../../math/src/scalar/textHash.ts'
 import { alignUp } from '../../../../../../math/src/scalar/integers.ts'
+import { TAU } from '../../../../../../math/src/constants.ts'
 import {
   clamp,
   lerp,
@@ -82,8 +83,35 @@ export const BLADE_SILHOUETTE = 0.75
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
-/** The most blades a variety's ranges hold: the rings at their widest. */
-export const BLADE_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
+/** The most blades a variety's ranges hold: the rings at their widest, and as many again for the
+ *  near rings' (`bladeNearRecords`). */
+export const BLADE_RECORDS_MOST = 2 * bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
+
+/** Steps of the sum of the near rings' blades over their zone (`bladeNearRecords`). */
+const BLADE_NEAR_STEPS = 64
+
+/**
+ * The blades the near rings add to the rings' (`bladeRecordsFor`) at most, in whole steps of the
+ * rooms: the density they ask past the variety's own (`bladeNearDensity`) times the variety's blades
+ * a square metre — its density scale counted to 1 at most, as a cell holds one blade — summed over
+ * the ground from the eye's height to the near zone's end, every blade within the frustum, as an
+ * eye looking down at its feet with a wide view may see them all. Never more than the rings':
+ * `64 π (d0 / 8)²` blades of `cell²` each at most.
+ */
+function bladeNearRecords(uni: BladeSeedValues, density: number, densityScale: number) {
+  if (uni.fine === 0) return 0
+  const a = uni.lift,
+    step = (uni.nearEnd - a) / BLADE_NEAR_STEPS
+  let sum = 0
+  // Simpson's rule over the zone, the density asked smooth but for its hold at `nearMost`.
+  for (let i = 0; i <= BLADE_NEAR_STEPS; i++) {
+    const d = a + i * step,
+      weight = i === 0 || i === BLADE_NEAR_STEPS ? 1 : i & 1 ? 4 : 2
+    sum += weight * (bladeNearDensity(uni, d) - 1) * d
+  }
+  const blades = ((density / 100) * Math.min(densityScale, 1) * TAU * (sum * step)) / 3
+  return alignUp(blades, BLADE_ROOM_STEP)
+}
 
 type Vec2 = [number, number]
 type Vec3 = [number, number, number]
@@ -251,7 +279,7 @@ function bladeNearValues(variety: CheckedBlades, d0: number, focal: number, into
  * tiles a side that hold a ring and each ring's first cell about the eye; `densityScale` the
  * world's density factor where the variety follows it, read at each image; `ground` the terrain's
  * lowest and highest heights; the near rings (`bladeNearValues`); the ranges' bases from the rings'
- * cells (`bladeRecordsFor`). Written
+ * cells (`bladeRecordsFor`) and the near rings' blades (`bladeNearRecords`). Written
  * into `into` — the variety's own (`bladeSeedValuesOf`), filled at each image allocating nothing —
  * and answered; none where no blade can grow.
  */
@@ -282,11 +310,6 @@ export function bladeSeedValues(
   }
   const h0 = blades.height[0],
     h1 = blades.height[1]
-  const records = bladeRecordsFor(across),
-    ranges = into.ranges
-  ranges[1] = records / 2
-  ranges[2] = (3 * records) / 4
-  ranges[3] = records
   // Each list written member by member: a helper shared by lists of several kinds was not inlined
   // and boxed the numbers it moved, 352 bytes an image (`seedAlloc.test.ts`).
   const m = view.localToClip
@@ -329,6 +352,14 @@ export function bladeSeedValues(
     (view.albedo ? BLADE_ALBEDO : 0) |
     (view.underside ? BLADE_UNDERSIDE : 0)
   bladeNearValues(variety, d0, view.focal, into)
+  // The near rings' blades added to the farthest range's room, which every range's surplus reaches
+  // (`bladePlace`): short ones are drawn there however near, tall ones pass to it only once the
+  // nearest range, half the rings' room, is full.
+  const records = bladeRecordsFor(across),
+    ranges = into.ranges
+  ranges[1] = records / 2
+  ranges[2] = (3 * records) / 4
+  ranges[3] = records + bladeNearRecords(into, density, densityScale)
   return into
 }
 

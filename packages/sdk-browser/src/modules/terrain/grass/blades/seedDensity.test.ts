@@ -140,3 +140,20 @@ test('the near rings on a 4K screen: the blades they add near the eye find their
   const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
   assert.deepEqual(drawn(uni.ranges), counted)
 })
+
+test('short broad blades on a 4K screen, a wide view: the near rings’ blades all find a record', () => {
+  // Blades 2 to 4 cm wide and 3 to 6 cm high: the near rings sow up to 64 times the density out to
+  // the near zone's end; 90° then 1.8 radians high, 3 m over the ground looking a little down.
+  for (const high of [Math.PI / 2, 1.8]) {
+    const { uni, own, drawn } = drawnAt4K(
+      variety({}, { width: [0.02, 0.04], height: [0.03, 0.06] }),
+      high,
+      3,
+      [1, -0.3, 0.2],
+    )
+    assert.ok(uni.fine > 0)
+    const placed = drawn(uni.ranges)
+    assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length, `${high} rad`)
+    assert.ok(uni.ranges[3] <= BLADE_RECORDS_MOST)
+  }
+})
