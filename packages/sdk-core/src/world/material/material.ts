@@ -397,8 +397,12 @@ export class Material {
     const texture = (held as Heard | null)?.isTexture
     if (!(held instanceof Observed) && !texture) return
     for (const other in this) if (other !== key && this[other] === held) return
+    this.unhear(held)
+  }
+  /** Stops hearing `held`, a colour, a vector or a texture; anything else is left. */
+  private unhear(held: unknown) {
     if (held instanceof Observed) unlisten(held, this.heard)
-    else (held as Heard)._listeners?.unsubscribe(this.heard)
+    else if ((held as Heard | null)?.isTexture) (held as Heard)._listeners?.unsubscribe(this.heard)
   }
   /** `material.needsUpdate = true`: the meshes wearing it are repainted. Only a write of `true`
    *  is heard; it always reads `false`. @defaultValue false */
@@ -458,12 +462,7 @@ export class Material {
   dispose() {
     forgetLightPatternMaterial(this)
     this.graph?._listeners.unsubscribe(this.heard)
-    for (const key in this) {
-      const held: unknown = this[key]
-      if (held instanceof Observed) unlisten(held, this.heard)
-      else if ((held as Heard | null)?.isTexture)
-        (held as Heard)._listeners?.unsubscribe(this.heard)
-    }
+    for (const key in this) this.unhear(this[key])
     this._listeners.clear()
   }
 }
