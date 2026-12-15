@@ -17,6 +17,7 @@ import type { WorldOptions } from './options.ts'
 import {
   controlsLoop,
   controlsAvatarSwitch,
+  controlsInHand,
   worldControlsHandle,
 } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
@@ -51,6 +52,7 @@ import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
 import { sessionLeases, type SessionLeases } from './pageLeave.ts'
 import { worldLoadingOf } from './loading/follow.ts'
+import { grassPushersOf } from './grassPushers.ts'
 import {
   createVehicleSoundsLife,
   createWorldVehicleSounds,
@@ -578,6 +580,8 @@ function builtParts(
   worldMixerView(scene, canvas, () => state.camera)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
+  // The blades' pushers beside the page's: the physics' bodies, or the character in hand.
+  modules.terrains.blades.pushers = grassPushersOf(physics, () => controlsInHand(controls))
   modules.bindAvatar(controlsAvatarSwitch(controls))
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics, modules.animation))
