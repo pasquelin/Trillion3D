@@ -42,30 +42,35 @@ export function footprintRadius(radius: number, gap: number, reachUp: number) {
   return d >= radius ? 0 : Math.sqrt(radius * radius - d * d)
 }
 
+/** The world's clock over an image: `seconds` it moved on by, 0 paused. Read where it is used — a
+ *  number handed to a call is boxed by it, at each image. */
+export interface PushClock {
+  readonly seconds: number
+}
+
 /**
  * The pushers of frame `frame` — the world's image number (`rt.timing.mainImage`), one for every
  * view of an image, which reads the page's nodes at the one velocity, and one more each image, paused
- * too; never the session's count — about the eye at `(eyeX, eyeZ)`, `seconds` the world's clock
- * moved over that image (the same for every view, 0 paused), into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
+ * too; never the session's count — about the eye `eye` (in the world: x at 0, z at 2), `clock` the
+ * world's seconds over that image (the same for every view, 0 paused), into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
  * physics' bodies; each radius the part of its whole sphere that meets the blades
  * (`footprintRadius`), then held to `MAX_PUSHER_RADIUS` — the widest a page may name, a body's held
  * to it too —, a pusher that meets none left out. Their count. Allocates nothing.
  */
 export function gatherPushers(
   list: PusherList,
-  eyeX: number,
-  eyeZ: number,
+  eye: ArrayLike<number>,
   frame: number,
-  seconds: number,
+  clock: PushClock,
   sources: PusherSources,
 ) {
   const { floats } = list,
     { pages, bodiesNear, character, groundAt, reachUp } = sources
   let n = 0
   for (let k = 0; k < pages.length; k++)
-    n = pages[k].write(floats, n, eyeX, eyeZ, PUSHER_REACH, frame, seconds)
+    n = pages[k].write(floats, n, eye, PUSHER_REACH, frame, clock)
   // The physics lists its own character; with none running, the one in hand stands on its own.
-  if (bodiesNear) n = bodiesNear(eyeX, eyeZ, PUSHER_REACH, floats, n)
+  if (bodiesNear) n = bodiesNear(eye[0]!, eye[2]!, PUSHER_REACH, floats, n)
   else if (character) n = writeNearCharacter(floats, n, character)
   let kept = 0
   for (let p = 0; p < n; p++) {

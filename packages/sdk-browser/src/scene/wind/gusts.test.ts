@@ -106,7 +106,7 @@ test('a new frequency draws again the gust still to come from the step it is set
 test("the wind's state: the image before kept beside this one, its drift the integral of its speed", () => {
   const wind = new WorldWind(1)
   const words = new Float32Array(WIND.words)
-  wind.advance(DEFAULTS, 1 / 60)
+  wind.advance(DEFAULTS, { seconds: 1 / 60 })
   wind.write(words)
   // The first image stands for its own image before.
   assert.deepEqual(windStateOf(words, 'prev'), windStateOf(words, 'now'))
@@ -117,7 +117,7 @@ test("the wind's state: the image before kept beside this one, its drift the int
   assert.equal(first.invScale, Math.fround(1 / 30))
   assert.equal(first.offset[0], Math.fround(3 / 60 / 30))
   const turned = { ...DEFAULTS, windDirection: 90, windSpeed: 6 }
-  wind.advance(turned, 0.5)
+  wind.advance(turned, { seconds: 0.5 })
   wind.write(words)
   assert.deepEqual(windStateOf(words, 'prev'), first)
   const now = windStateOf(words, 'now')
@@ -126,7 +126,7 @@ test("the wind's state: the image before kept beside this one, its drift the int
   assert.equal(now.offset[0], first.offset[0])
   assert.ok(Math.abs(now.offset[1] - 0.1) < 1e-7)
   // Paused: the state stands, the image before reaches it.
-  wind.advance(turned, 0)
+  wind.advance(turned, { seconds: 0 })
   wind.write(words)
   assert.deepEqual(windStateOf(words, 'prev'), now)
   assert.deepEqual(windStateOf(words, 'now'), now)
@@ -136,14 +136,14 @@ test('the drift wraps by the lattice period and stays within it', () => {
   const wind = new WorldWind(1)
   const words = new Float32Array(WIND.words)
   const fast = { ...DEFAULTS, windDirection: 225, windSpeed: 100, windScale: 1 }
-  for (let k = 0; k < 10; k++) wind.advance(fast, 1)
+  for (let k = 0; k < 10; k++) wind.advance(fast, { seconds: 1 })
   wind.write(words)
   for (const c of windStateOf(words, 'now').offset) assert.ok(c >= 0 && c < 256, `${c}`)
 })
 
 test('the words are written where the call asks, after the words before it', () => {
   const wind = new WorldWind(1)
-  wind.advance(DEFAULTS, 1)
+  wind.advance(DEFAULTS, { seconds: 1 })
   const out = new Float32Array(4 + WIND.words).fill(-1)
   wind.write(out, 4)
   assert.deepEqual([...out.subarray(0, 4)], [-1, -1, -1, -1])

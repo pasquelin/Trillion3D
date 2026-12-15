@@ -3,6 +3,7 @@ import { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.t
 import { resolveCameraWorld } from '../../../../camera/world.ts'
 import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { NEAR_BODY_FLOATS } from '../../../../physics/bodies/engine.ts'
+import type { PushClock } from './pusherList.ts'
 import { PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
 /** The widest pusher a page names, in metres: a quarter of the field's side (8 m). */
@@ -103,23 +104,25 @@ export function createMeadowPushers() {
       entries.length = 0
     },
     /**
-     * The pushers within `reach` metres of `(x, z)` along the ground written into `out` from pusher
+     * The pushers within `reach` metres of the eye `eye` (x at 0, z at 2) along the ground written into `out` from pusher
      * `at` (`NEAR_BODY_FLOATS` numbers each: `x, y, z, radius, vx, vz`) as room is left, at frame
      * `frame` — the world's image number (`rt.timing.mainImage`), one for every view of an image and
-     * one more each image, paused too; never the session's count —, `seconds` the world's clock
-     * moved over that image, the same for every view, 0 paused; the count written so far. Every node is read — where it stands kept for its next velocity —, a destroyed
+     * one more each image, paused too; never the session's count —, `clock` the world's seconds
+     * over that image, the same for every view, 0 paused (`PushClock`); the count written so far. Every node is read — where it stands kept for its next velocity —, a destroyed
      * one let go. Each view of a frame writes the velocity its first read found: the frame's, not
      * zero for the second. Allocates nothing.
      */
     write(
       out: Float32Array,
       at: number,
-      x: number,
-      z: number,
+      eye: ArrayLike<number>,
       reach: number,
       frame: number,
-      seconds: number,
+      clock: PushClock,
     ) {
+      const x = eye[0]!,
+        z = eye[2]!,
+        seconds = clock.seconds
       for (let k = entries.length - 1; k >= 0; k--) {
         const entry = entries[k],
           { node } = entry

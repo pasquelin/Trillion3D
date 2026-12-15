@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
+import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -34,6 +35,12 @@ import type { LoadedModel } from '../../../../session/world/models/loadedModel.t
 import { bladeSeedValuesOf } from './bladeLists.ts'
 import { ensureUndersideMap, undersideBytes } from './underside.ts'
 import { BLADE_UNDERSIDE } from './seedWgsl.ts'
+
+/** The session's wind speed written, as its writers write a setting (`settingsWritten`). */
+function windSpeed(rt: WebgpuPagesRuntime, speed: number) {
+  ;(rt.context as { windSpeed: number }).windSpeed = speed
+  settingsWritten(rt.context)
+}
 
 test('an image sows, draws the three ranges nearest first into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
@@ -158,7 +165,7 @@ test('the wind moves the blades only while the world’s clock runs and the air 
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(bladesMoving(rt), false, 'paused: the image before stands as this one')
   // The wind falls to nothing: the image it falls at carries the blades back up, the next stands.
-  ;(rt.context as { windSpeed: number }).windSpeed = 0
+  windSpeed(rt, 0)
   clock[0] += 0.5
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
@@ -227,14 +234,14 @@ test('grass with no wind nor pusher leaves the image still; the wind blowing, it
   await served.demand.load()
   await ready(device)
   const cam = camera()
-  ;(rt.context as { windSpeed: number }).windSpeed = 0
+  windSpeed(rt, 0)
   for (let image = 0; image < 3; image++) {
     clock[0] += 1 / 60
     nextImage(rt)
     encodeBlades(rt, device, device.createCommandEncoder(), cam)
     assert.equal(imageMovers(rt, false), false, `still air, image ${image}: the camera alone`)
   }
-  ;(rt.context as { windSpeed: number }).windSpeed = 3
+  windSpeed(rt, 3)
   clock[0] += 1 / 60
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
