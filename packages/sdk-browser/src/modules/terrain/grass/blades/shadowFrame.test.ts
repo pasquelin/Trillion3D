@@ -23,6 +23,9 @@ import {
 } from './shadowFrame.ts'
 import { GRASS_BLADES_SHADOW_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { bladeShadowPrograms, bladeShadowBytes } from './shadowPass.ts'
+import { camera, grassOn, ready, session } from './bladesFrame.fixture.ts'
+import { passSlot } from './bladesCode.ts'
+import { releaseBladesOfView } from './bladesFrame.ts'
 
 const varietyOf = (blades: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) =>
   checkedGrass({ layer: 'grass', varieties: [{ blades, ...fields } as never] }, [
@@ -32,12 +35,12 @@ const varietyOf = (blades: Record<string, unknown> = {}, fields: Record<string, 
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
-async function kit(context: Record<string, unknown> = {}, ready = true) {
+async function kit(context: Record<string, unknown> = {}, prepared = true) {
   const fake = fakeDevice(),
     device = fake.device as unknown as GPUDevice,
     gpu = {}
   const programs = bladeShadowPrograms(device)
-  if (ready)
+  if (prepared)
     await Promise.all(
       [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
     )
@@ -223,4 +226,26 @@ test('an image that sows no blade tells the static layer again at the next that 
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
   assert.deepEqual(boxes, [{ moving: false }])
   releaseBladeShadowFrameView(rt.gpu)
+})
+
+test("the blades sown at writtenSurfaces cast at shadowPagesCleared, the image's scratch let go between", async () => {
+  const { store } = grassOn()
+  const { device, rt } = session(store)
+  await ready(device)
+  const programs = bladeShadowPrograms(device)
+  await Promise.all(
+    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
+  )
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 7,
+    poolPages: 512,
+  })
+  const encoder = device.createCommandEncoder()
+  const cam = camera()
+  // The slots' order: the surfaces written, then the pages the shadow maps cleared.
+  passSlot.encode(rt, 'writtenSurfaces', { device, encoder, cam } as never)
+  passSlot.encode(rt, 'shadowPagesCleared', { device, encoder, cam, shadowPages: res } as never)
+  assert.equal(encodeBladeShadowsAt(rt, device, encoder, res), false, 'cast once an image')
+  releaseBladesOfView(rt.gpu)
 })

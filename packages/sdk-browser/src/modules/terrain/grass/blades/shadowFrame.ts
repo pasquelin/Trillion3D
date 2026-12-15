@@ -90,7 +90,9 @@ interface ViewShadows {
   readonly varieties: Map<GrassBladesEntry, VarietyShadows>
   readonly cast: VarietyShadows['cast'][]
   count: number
-  image: { wind: GPUBuffer; field: PushField } | undefined
+  /** The wind's buffer and the push field of the image noted, copied: its caller's record is
+   *  emptied before the maps clear their pages. */
+  readonly image: { wind: GPUBuffer | undefined; field: PushField | undefined }
   /** The engine's changes the varieties told, kept to tell a variety's end. */
   changes: BladeShadowChanges | undefined
   /** Images since the push field last moved the blades (`BLADE_SHADOW_PUSH_HOLD`). */
@@ -105,7 +107,7 @@ export const BLADE_SHADOW_PUSH_HOLD = 600
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
   view.cast.length = view.count = 0
-  view.image = view.changes = undefined
+  view.image.wind = view.image.field = view.changes = undefined
 })
 
 function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
@@ -169,12 +171,13 @@ export function noteBladeShadows(
         varieties: new Map(),
         cast: [],
         count: 0,
-        image,
+        image: { wind: undefined, field: undefined },
         changes: undefined,
         sincePush: BLADE_SHADOW_PUSH_HOLD,
       }),
     )
-  view.image = image
+  view.image.wind = image.wind
+  view.image.field = image.field
   // A runtime of no lights (a test's) tells nothing.
   const changes = (view.changes = (rt.lights as Partial<typeof rt.lights> | undefined)?.changes)
   view.sincePush = pushing ? 0 : view.sincePush + 1
@@ -264,21 +267,32 @@ export function encodeBladeShadowsAt(
   if (!view) return false
   // An image that sowed none — a view mode that draws no blade, a frame not ready —: the pages it
   // cleared hold none of them, so their static layer is told again at the next image that sows.
-  if (!view.image) {
+  const { wind, field } = view.image
+  if (!wind || !field) {
     view.varieties.forEach(staleHeld)
     return false
   }
+  shadowImage.wind = wind
+  shadowImage.field = field
   const cached = res.layout.cacheEnabled
   for (let k = 0; k < view.count; k++) view.cast[k]!.variety.shadow.cached = cached
-  const cast = encodeBladeShadows(device, encoder, rt.gpu, res, view.image, view.cast, view.count)
+  const cast = encodeBladeShadows(device, encoder, rt.gpu, res, shadowImage, view.cast, view.count)
+  shadowImage.wind = undefined as unknown as GPUBuffer
+  shadowImage.field = undefined as unknown as PushField
   // Not cast — a program still compiling —: the pages this image cleared hold none of the blades,
   // so their static layer is told again at the next image, and again until one casts.
   if (!cast) view.varieties.forEach(staleHeld)
   sweepBladeShadows(rt.gpu)
   // Noted again at the next image: none cast from an image that sowed none.
   view.count = 0
-  view.image = undefined
+  view.image.wind = view.image.field = undefined
   return cast
+}
+
+/** What `encodeBladeShadows` reads of the image, written in place for its call. */
+const shadowImage = {
+  wind: undefined as unknown as GPUBuffer,
+  field: undefined as unknown as PushField,
 }
 
 /** A variety's static layer told again at the next image that notes it. */
