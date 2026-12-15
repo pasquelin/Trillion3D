@@ -1,10 +1,15 @@
 import { isFiniteNumber, isShare } from '../../../../../math/src/scalar/reals.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
+import { isRecord } from '../../../../../sdk-core/src/contracts/nameMatch.ts'
 import { isLoadedModel } from '../../../../../sdk-core/src/world/object/instances.ts'
 import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
 import { sourceRecord } from '../../../session/world/models/modelInstances.ts'
 import type { TerrainLayer } from '../layers.ts'
-import { GRASS_BLADE_DEFAULTS as BD, GRASS_MODEL_DEFAULTS as MD } from './varietyDefaults.ts'
+import {
+  GRASS_BLADE_DEFAULTS as BD,
+  GRASS_MODEL_DEFAULTS as MD,
+  type GrassBladeDefaults,
+} from './varietyDefaults.ts'
 
 /** One kind of grass a terrain's grass grows: copies of a compiled model (`model`), or blades the
  *  GPU draws (`blades`). A field of the one kind given to the other is refused by its name. */
@@ -164,13 +169,12 @@ export type CheckedVariety = Required<Omit<ModelVariety, 'model'>> & {
 /** A variety of blades checked, every field given — `enableDensityScaling` its grass's where it
  *  gives none —, its rank among the varieties the page wrote; frozen, its lists too. */
 export type CheckedBlades = Readonly<
-  Required<Omit<BladesVariety, 'blades'>> & {
-    blades: Readonly<
-      Required<Omit<BladesVariety['blades'], 'heightLayer'>> & {
+  Omit<GrassBladeDefaults, 'blades'> & {
+    blades: GrassBladeDefaults['blades'] &
+      Readonly<{
         /** The rank of the layer whose weight multiplies the height, `null` for none. */
         heightLayer: number | null
-      }
-    >
+      }>
     rank: number
   }
 >
@@ -227,8 +231,8 @@ function checkedWithin(name: string, value: number, top?: number) {
 }
 
 /** A variety's `startCullDistance` and `endCullDistance`, each finite, 0 or more (`checkedWithin`),
- *  those of `defaults` unless the page gives them — the start brought to an end given nearer —; a
- *  start past the end read as the end, a sharp cut there: two settings a form moves apart, never
+ *  those of `defaults` unless the page gives them; a start past the end — given or default — read
+ *  as the end, a sharp cut there: two settings a form moves apart, never
  *  refused for their order. */
 function checkedCull(
   variety: { readonly startCullDistance?: number; readonly endCullDistance?: number },
@@ -442,8 +446,7 @@ export function bladesAt(index: number, written: readonly (BladesVariety | undef
 
 /** `blades`, refused by name unless a record of the blades' fields. */
 function refuseNoRecord(blades: unknown) {
-  if (typeof blades !== 'object' || blades === null || Array.isArray(blades))
-    throw refusal('`blades` is a record of the blades’ fields', { blades })
+  if (!isRecord(blades)) throw refusal('`blades` is a record of the blades’ fields', { blades })
 }
 
 /**
@@ -460,7 +463,7 @@ export function changedBlades(
   scaled: boolean,
   layers: readonly TerrainLayer[],
 ) {
-  if (typeof changes !== 'object' || changes === null || Array.isArray(changes))
+  if (!isRecord(changes))
     throw refusal('a variety’s changes are a record of its fields', { changes })
   const layer = (changes as { layer?: unknown }).layer
   if (layer !== undefined)
@@ -484,7 +487,11 @@ export function checkedGrass(options: TerrainGrassOptions, layers: readonly Terr
     throw refusal('`varieties` is a list', { varieties: options.varieties })
   const name: unknown = options.name ?? layers[layer].name
   if (typeof name !== 'string') throw refusal('`name` is a text', { name })
-  const scaled = checkedFlag('enableDensityScaling', options.enableDensityScaling, true)
+  const scaled = checkedFlag(
+    'enableDensityScaling',
+    options.enableDensityScaling,
+    BD.enableDensityScaling,
+  )
   const varieties: CheckedVariety[] = [],
     blades: CheckedBlades[] = []
   options.varieties.forEach((variety, rank) => {

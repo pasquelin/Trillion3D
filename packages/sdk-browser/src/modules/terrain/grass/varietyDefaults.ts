@@ -2,24 +2,21 @@
 // `terrain.grassModelDefaults`) and read by the checks that fill a variety's left-out fields
 // (`grassOptions.ts`): one record of them, which a page or the editor reads instead of copying the
 // guide. Light: no code of the grass's chunk.
-import type { GrassVariety } from './grassOptions.ts'
-
-type Blades = Extract<GrassVariety, { blades: object }>
-type Copies = Extract<GrassVariety, { model: object }>
+import type { BladesVariety, ModelVariety } from './grassOptions.ts'
 
 /** Every field of a variety of blades at its default, frozen to its lists: the record a variety
- *  of `{ blades: {} }` is checked as. `heightLayer` has none (no layer); `startCullDistance` is
- *  brought to an `endCullDistance` given nearer; `enableDensityScaling` is its grass's where the
- *  variety gives none (`true` by default). */
+ *  of `{ blades: {} }` is checked as. `heightLayer` has none (no layer); a `startCullDistance` past
+ *  the `endCullDistance` is read as the end, a sharp cut there; `enableDensityScaling` is its
+ *  grass's where the variety gives none (`true` by default). */
 export type GrassBladeDefaults = Readonly<
-  Required<Omit<Blades, 'blades'>> & {
-    blades: Readonly<Required<Omit<Blades['blades'], 'heightLayer'>>>
+  Required<Omit<BladesVariety, 'blades'>> & {
+    blades: Readonly<Required<Omit<BladesVariety['blades'], 'heightLayer'>>>
   }
 >
 
-/** Every field of a variety of copies at its default but its `model`, frozen to its lists;
- *  `startCullDistance` is brought to an `endCullDistance` given nearer. */
-export type GrassModelDefaults = Readonly<Required<Omit<Copies, 'model'>>>
+/** Every field of a variety of copies at its default but its `model`, frozen to its lists; a
+ *  `startCullDistance` past the `endCullDistance` is read as the end, a sharp cut there. */
+export type GrassModelDefaults = Readonly<Required<Omit<ModelVariety, 'model'>>>
 
 const range = (low: number, high: number) => Object.freeze([low, high] as const)
 const colour = (r: number, g: number, b: number) => Object.freeze([r, g, b] as const)

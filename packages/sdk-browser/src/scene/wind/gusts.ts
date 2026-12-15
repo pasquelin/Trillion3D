@@ -1,6 +1,7 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts'
 import { saturate, smoothstep, wrap } from '../../../../math/src/scalar/reals.ts'
+import { WIND_RULES } from '../../../../sdk-core/src/contracts/windOptions.ts'
 import type { FamilyValues } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { WIND, WIND_PERIOD, WIND_STATE } from './windWgsl.ts'
 
@@ -21,10 +22,12 @@ const GUST_LEAST = 0.5
  *  a step of more than ten minutes — never a frame — makes the gusts hang on how the clock was cut.
  */
 const GUSTS_BEHIND = 600
-/** The most gusts one step draws: past `GUSTS_BEHIND` at the highest frequency, 10, each gust
- *  passes at least 0.4 of a period, so 15 000 draws reach the step's end; past the seconds a
- *  gust's length still adds to, the gusts stop where they are rather than draw without end. */
-const MOST_DRAWS = 16384
+/** The most gusts one step draws: past `GUSTS_BEHIND` at the highest frequency the setting takes,
+ *  each gust passes at least `GUST_SHORTEST` of a period, so these draws reach the step's end; past
+ *  the seconds a gust's length still adds to, the gusts stop where they are rather than draw
+ *  without end. */
+const MOST_DRAWS =
+  Math.ceil((GUSTS_BEHIND * WIND_RULES.windGustFrequency.range[1]) / GUST_SHORTEST) + 1
 
 /**
  * THE GUSTS OF A WORLD'S WIND: a state machine on the CPU, deterministic, that advances by the
