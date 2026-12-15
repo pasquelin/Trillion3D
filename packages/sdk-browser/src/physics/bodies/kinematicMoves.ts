@@ -392,6 +392,14 @@ export function createKinematicMoves(
     timed: false,
   }
   const velocities: Velocities = { told: [], state, generation }
+  /** Slot `slot`'s node, its centre of mass `centre` (the origin by default); none for a slot no
+   *  body moved yet and a centre on the origin, the one a new node starts at. */
+  function centred(slot: number, centre?: ArrayLike<number>) {
+    const off = !!centre && (centre[0] !== 0 || centre[1] !== 0 || centre[2] !== 0)
+    const node = followed[slot] ?? (off ? (followed[slot] = followedNode(slot)) : null)
+    if (node) for (let k = 0; k < 3; k++) node.centre[k] = centre?.[k] ?? 0
+    return node
+  }
   return {
     /** A frame begins, simulating `seconds`, its steps leaving `left` owed (`advanced`, `left` of
      *  the clock); `held`, the page's per-step hooks held: its moves are written at once. */
@@ -442,12 +450,14 @@ export function createKinematicMoves(
      *  the body that left it (`forget`), whatever its generation. A slot no body moved yet gets
      *  its node only for a centre off the origin, the one a new node starts at. */
     taken(slot: number, centre?: ArrayLike<number>) {
-      const off = !!centre && (centre[0] !== 0 || centre[1] !== 0 || centre[2] !== 0)
-      const node = followed[slot] ?? (off ? (followed[slot] = followedNode(slot)) : null)
+      const node = centred(slot, centre)
       if (!node) return
       forget(node)
       node.generation = -1
-      for (let k = 0; k < 3; k++) node.centre[k] = centre?.[k] ?? 0
     },
+    /** The body in slot `slot`, as it stands, moved about `centre` from now on, metres in its
+     *  node's frame at its scale: the centre of mass of the shape the module built it on, told
+     *  once it built it (`../joltModule.ts` `centred`). */
+    centred: (slot: number, centre: ArrayLike<number>) => void centred(slot, centre),
   }
 }

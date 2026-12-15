@@ -1,4 +1,10 @@
-import { BODY_INDEX, engineId, FLAG, MOTION } from '../../../../sdk-core/src/physics/layout.ts'
+import {
+  BODY_INDEX,
+  engineId,
+  FLAG,
+  GENERATION_SHIFT,
+  MOTION,
+} from '../../../../sdk-core/src/physics/layout.ts'
 import { bodyCollision } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import type { PhysicsType } from '../../../../sdk-core/src/physics/options.ts'
 import type { ObjectPhysics, PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
@@ -397,6 +403,17 @@ export function createPhysicsBodies(
     },
     /** The bodies in line with the scene (`createBodyReconcile`). */
     reconcile: createBodyReconcile(root, slots, retired, edit),
+    /** The kinematic bodies the module added, by engine id (`ids`), and the centre of mass of the
+     *  shape it built each on, three numbers a body (`centres`): what each one's velocity is read
+     *  at from then on (`kinematic.centred`), in place of the page's estimate (`centreOf`). A
+     *  body gone from its slot since is passed over. */
+    centred(ids: readonly number[], centres: readonly number[]) {
+      for (let i = 0; i < ids.length; i++) {
+        const slot = ids[i] & BODY_INDEX
+        if (slots.generation[slot] === ids[i] >>> GENERATION_SHIFT)
+          kinematic.centred(slot, centres.slice(3 * i, 3 * i + 3))
+      }
+    },
     /** Every body the world holds, removed (physics turned off or the world disposed). */
     clear() {
       for (let i = 0; i < slots.meshes.length; i++) removeAt(i)
