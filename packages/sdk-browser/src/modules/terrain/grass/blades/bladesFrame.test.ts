@@ -35,7 +35,7 @@ test('an image sows, draws the three ranges nearest first, then the dithered fou
   const { fake, device, rt, builds } = session(store)
   await ready(device)
   const encoder = device.createCommandEncoder()
-  assert.equal(encodeBlades(rt, device, encoder, camera()), 4)
+  assert.equal(encodeBlades(rt, device, encoder, camera()), 5)
   const draw = fake.passes.find(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
   assert.ok(draw, 'one render pass')
   assert.deepEqual(draw.formats, [
@@ -52,12 +52,17 @@ test('an image sows, draws the three ranges nearest first, then the dithered fou
   )
   assert.equal(draw.depth?.depthLoadOp, 'load')
   const offsets = commandArgs(draw.commands, 'drawIndirect').map(([, offset]) => offset)
-  assert.deepEqual(offsets, [12, 28, 44, 60], 'the nearest range first, the dithered last')
+  assert.deepEqual(
+    offsets,
+    [12, 76, 28, 44, 60],
+    'the nearest range first, its top, the dithered last',
+  )
   const entries = commandArgs(draw.commands, 'setPipeline').map(
     ([p]) => (p as { label?: string }).label,
   )
-  assert.deepEqual(entries.length, 4)
-  assert.match(String(entries[3]), /dithered$/)
+  assert.deepEqual(entries.length, 5)
+  assert.match(String(entries[1]), /top$/)
+  assert.match(String(entries[4]), /dithered$/)
   assert.ok(fake.computePasses.some(({ label }) => label === GRASS_BLADES_SEAL_PASS))
   assert.deepEqual(builds, ['pyramid over depth'], 'the culling pyramid built again over the depth')
 })

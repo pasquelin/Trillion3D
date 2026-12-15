@@ -28,7 +28,7 @@ import {
 } from './undersideWgsl.ts'
 import {
   BLADE_ALBEDO,
-  BLADE_COUNTERS,
+  BLADE_DITHER_COUNTER,
   BLADE_DITHER_RANGE,
   BLADE_DRY_PATCH,
   BLADE_HEIGHT_LAYER,
@@ -46,6 +46,7 @@ import {
   BLADE_SEED,
   BLADE_TILE,
   BLADE_TINT_DEPTH,
+  BLADE_TOP_COUNTER,
   BLADE_UNDERSIDE,
 } from './seedWgsl.ts'
 
@@ -80,7 +81,8 @@ export const BLADE_SILHOUETTE = 0.75
  * nearest ring's within the frustum: four per cent more than `(3π/4) across²`, which lost them in
  * the farthest range. `across` is `BLADE_TILE · BLADE_RING_TILES` at most, so the records are
  * bounded whatever the density (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter each
- * the others': a surplus passes to the other ranges (`bladePlace`).
+ * the others': a surplus passes to the other ranges, into the nearest's from its top alone
+ * (`bladeSpill`).
  */
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
@@ -366,9 +368,9 @@ export function bladeSeedValues(
     (view.albedo ? BLADE_ALBEDO : 0) |
     (view.underside ? BLADE_UNDERSIDE : 0)
   bladeNearValues(variety, d0, view.focal, into)
-  // The near rings' blades added to the farthest range's room: every range's surplus reaches it
-  // (`bladePlace`), short ones drawn there however near, tall ones only once the nearest range,
-  // half the rings' room, is full.
+  // The near rings' blades added to the farthest range's room: short ones drawn there however
+  // near, tall ones once the nearest range, half the rings' room, is full; its surplus passes to
+  // the middle's, then to the nearest's room from its top (`bladeSpill`).
   // The fourth range past them, for the near blades coming or going (`bladeDitherRecords`).
   const records = bladeRecordsFor(across),
     ranges = into.ranges,
@@ -974,18 +976,28 @@ export function bladeRange(uni: BladeSeedValues, s: BladeSeed, hides: PyramidHid
   return 2
 }
 
+/** `bladeSpill`'s twin, the counters counted on as the shader's atomics. */
+export function bladeSpill(uni: BladeSeedValues, counters: number[], range: number) {
+  const r = uni.ranges
+  if (range !== 1) {
+    const p = r[1] + counters[2]!++
+    if (p < r[2]) return p
+  }
+  if (range !== 2) {
+    const p = r[2] + counters[3]!++
+    if (p < r[3]) return p
+  }
+  if (range === 0) return BLADE_NO_RECORD
+  const q = counters[BLADE_TOP_COUNTER]!++
+  if (q < r[1] - r[0] && r[1] - 1 - q >= r[0] + counters[1]!) return r[1] - 1 - q
+  return BLADE_NO_RECORD
+}
+
 /** `bladePlace`'s twin: the record a blade of range `range` is written at from its place `at`, the
  *  counters `counters` (`BLADE_COUNTERS`) counted on as the shader's atomics; `BLADE_NO_RECORD`
  *  where no range has room left. */
-export function bladePlace(uni: BladeSeedValues, counters: number[], range: number, at: number) {
-  let place = at
-  for (let i = 0; i < 3; i++) {
-    const r = (range + i) % 3
-    if (i > 0) place = uni.ranges[r]! + counters[1 + r]!++
-    if (place < uni.ranges[r + 1]!) return place
-  }
-  return BLADE_NO_RECORD
-}
+export const bladePlace = (uni: BladeSeedValues, counters: number[], range: number, at: number) =>
+  at < uni.ranges[range + 1]! ? at : bladeSpill(uni, counters, range)
 
 /** `bladeDithers`'s twin. */
 export const bladeDithers = (uni: BladeSeedValues, s: BladeSeed) =>
@@ -993,7 +1005,7 @@ export const bladeDithers = (uni: BladeSeedValues, s: BladeSeed) =>
 
 /** `bladeDitherPlace`'s twin, the counters counted on as `bladePlace`'s. */
 export function bladeDitherPlace(uni: BladeSeedValues, counters: number[], range: number) {
-  const place = uni.ranges[BLADE_DITHER_RANGE]! + counters[BLADE_COUNTERS - 1]!++
+  const place = uni.ranges[BLADE_DITHER_RANGE]! + counters[BLADE_DITHER_COUNTER]!++
   if (place < uni.ditherEnd) return place
   return bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
 }

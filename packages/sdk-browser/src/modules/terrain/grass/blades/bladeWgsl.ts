@@ -9,7 +9,12 @@ import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
 import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
 import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './pushWgsl.ts'
 import { VECTOR_CODEC_WGSL } from '../../../../post/taa/velocityWgsl.ts'
-import { BLADE_DITHER_RANGE, BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
+import {
+  BLADE_DITHER_RANGE,
+  BLADE_RECORD_WGSL,
+  BLADE_TOP_RANGE,
+  bladeUnitWgsl,
+} from './seedWgsl.ts'
 import { graphFrameWgsl } from '../../../../visibility/shader/graphFrameWgsl.ts'
 import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
 
@@ -442,7 +447,8 @@ const RECORDS_WGSL = wgslBlock(
 /**
  * The raster's program: `bladeVertex` and `bladeFragment`, or `bladeFragmentDithered` for the
  * fourth range (`BLADE_DITHER_RANGE`), its pixels cut (`bladeDitherCut`). Two overrides choose a
- * draw's range: its records from `draw.ranges[BLADE_RANGE]` on, its blades of `BLADE_ROWS` pairs;
+ * draw's range: its records from `draw.ranges[BLADE_RANGE]` on — the fifth's
+ * (`BLADE_TOP_RANGE`) from the nearest's room's top down —, its blades of `BLADE_ROWS` pairs;
  * the fourth range's tint's top byte is the share of its blade not yet drawn, handed apart
  * (`gone`), its colour its own.
  */
@@ -450,7 +456,9 @@ export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
 override BLADE_ROWS:u32=6u;
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
- let r=bladeRecords[draw.ranges[BLADE_RANGE]+n];
+ var at=draw.ranges[min(BLADE_RANGE,3u)]+n;
+ if(BLADE_RANGE==${BLADE_TOP_RANGE}u){at=draw.ranges[1]-1u-n;}
+ let r=bladeRecords[at];
  let g=groundAt(r.rootXZ);
  let d=vec3f(r.rootXZ.x,g.height,r.rootXZ.y)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;

@@ -204,7 +204,7 @@ test('the program assembles with its entries, the range read from the uniform', 
   const text = String(BLADE_DRAW_WGSL)
   assert.match(text, /@vertex fn bladeVertex/)
   assert.match(text, /@fragment fn bladeFragment/)
-  assert.match(text, /draw\.ranges\[BLADE_RANGE\]/)
+  assert.match(text, /draw\.ranges\[min\(BLADE_RANGE,3u\)\]/)
   // No pixel cut but the fourth range's (`bladeDither.test.ts`), no depth written by hand.
   assert.doesNotMatch(text, /frag_depth/)
 })
