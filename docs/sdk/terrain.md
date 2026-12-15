@@ -233,7 +233,7 @@ Its `blades` take, with their defaults, in real units:
   `trampleDuration`, the seconds after which it stands again at the default `stiffness` (5 s), each
   from 0 to 8 s, a duration under the hold read as it; and `trampleDepth`, how far it lies, 0 upright
   to 1 flat (0.9, some 80°);
-- `clumping` (0.3, 0 to 1): the blades of a clump share their height, facing and colour;
+- `clumping` (0.5, 0 to 1): the blades of a clump share their height, facing and colour;
   `heightVariation`, slow swells of the height over wide stretches, their `scale` in metres, above
   0, and the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a
   painted layer of the terrain, by its name or its rank, whose weight multiplies the height — a
