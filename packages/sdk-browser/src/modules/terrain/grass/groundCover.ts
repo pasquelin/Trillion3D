@@ -418,8 +418,21 @@ class GroundCover implements TerrainCover {
    *  of its graph written in place, a shared texture told. Counted again at each image. */
   private seen = 0
   private explained = 0
-  /** Whether a value of the page's graph was written: the textures it reads may be others. */
+  /** Whether the textures the page's graph holds among its values are others than those heard:
+   *  the list is made again at the next image. */
   private stale = false
+  /** The page's graph's values that were textures when the list was made, and those found since
+   *  (`texturesMoved`). */
+  private valueTextures: unknown[] = []
+  private found = 0
+  private missing = false
+  /** One value of the page's graph read (`texturesMoved`): a texture counted, and whether it is
+   *  one heard. */
+  private readonly checkValue = (value: unknown) => {
+    if (!(value as Texture | null)?.isTexture) return
+    this.found++
+    if (!this.valueTextures.includes(value)) this.missing = true
+  }
   /** Whether the page told a change that is not of its graph's values. */
   private moved = false
   private readonly stop: () => void
@@ -440,8 +453,10 @@ class GroundCover implements TerrainCover {
   private readonly heard = (values?: boolean) => {
     if (values) {
       this.explained++
-      this.stale = true
       if (this.worn && this.page) writeGraphValues(this.worn, this.page)
+      // A number or a colour written changes none of the textures heard: only another texture
+      // among its values makes the list again.
+      if (this.graph && this.texturesMoved(this.graph)) this.stale = true
       return
     }
     this.moved = true
@@ -495,6 +510,9 @@ class GroundCover implements TerrainCover {
     const graph = page.graph instanceof MaterialGraph ? page.graph : null
     for (const texture of graph?.readTextures() ?? [])
       this.textures.push({ texture, hook: hook(texture, null) })
+    this.valueTextures = []
+    for (const value of graph?.values.values() ?? [])
+      if ((value as Texture | null)?.isTexture) this.valueTextures.push(value)
     for (const key of this.fields) {
       const value = page[key] as Texture | null
       if (value?.isTexture) this.textures.push({ texture: value, hook: hook(value, key) })
@@ -503,6 +521,15 @@ class GroundCover implements TerrainCover {
     this.seen = page.version
     this.explained = 0
     this.stale = false
+  }
+
+  /** Whether the textures among `graph`'s values are others than those heard: one not heard, or
+   *  as many no more. Reads its values in place, making nothing. */
+  private texturesMoved(graph: MaterialGraph) {
+    this.found = 0
+    this.missing = false
+    graph.values.forEach(this.checkValue)
+    return this.missing || this.found !== this.valueTextures.length
   }
 
   /** Stops hearing the page's textures. */
