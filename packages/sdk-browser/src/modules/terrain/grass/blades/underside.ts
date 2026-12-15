@@ -616,21 +616,31 @@ export function undersidePending(map: UndersideMap) {
  *  at `(x, z)` its window holds; taken out of the pending. False where none is left. A chunk the
  *  window left is dropped. */
 function takeNearest(map: UndersideMap, x: number, z: number, set: UndersideSet) {
-  // The slots drawn among the last `REDRAW_WAIT` wait their turn while another is left: an object
-  // changed at each image marks its own again at each, and would starve every other.
-  return takeFrom(map, x, z, set, true) || takeFrom(map, x, z, set, false)
+  // The finest level that holds texels left to draw first; within it, the slots drawn among the
+  // last `REDRAW_WAIT` wait their turn while another is left: an object changed at each image
+  // marks its own again at each, and would starve every other.
+  for (let l = 0; l < UNDERSIDE_LEVELS; l++)
+    if (takeFrom(map, l, x, z, set, true) || takeFrom(map, l, x, z, set, false)) return true
+  return false
 }
 
-function takeFrom(map: UndersideMap, x: number, z: number, set: UndersideSet, fair: boolean) {
+/** The nearest slot of level `l` left to draw begun (`beginChunk`), none taken among the last
+ *  `REDRAW_WAIT` where `fair`; a slot the window left dropped. Whether one was. */
+function takeFrom(
+  map: UndersideMap,
+  l: number,
+  x: number,
+  z: number,
+  set: UndersideSet,
+  fair: boolean,
+) {
   const { pending, takenAt } = map
   let best = -1,
     nearest = Infinity
-  for (let slot = 0; slot < pending.length / 4; slot++) {
+  for (let slot = l * SLOTS * SLOTS; slot < (l + 1) * SLOTS * SLOTS; slot++) {
     const p = 4 * slot
     if (pending[p] >= pending[p + 2]) continue
     if (fair && map.takes - takenAt[slot]! <= REDRAW_WAIT) continue
-    const l = Math.floor(slot / (SLOTS * SLOTS))
-    if (best >= 0 && l > Math.floor(best / (SLOTS * SLOTS))) break
     if (!clampToWindow(map, l, pending[p], pending[p + 1], pending[p + 2], pending[p + 3])) {
       pending[p + 2] = pending[p]
       continue
@@ -649,15 +659,7 @@ function takeFrom(map: UndersideMap, x: number, z: number, set: UndersideSet, fa
   const p = 4 * best,
     u0 = pending[p]
   pending[p] = pending[p + 2]
-  beginChunk(
-    map,
-    set,
-    Math.floor(best / (SLOTS * SLOTS)),
-    u0,
-    pending[p + 1],
-    pending[p + 2],
-    pending[p + 3],
-  )
+  beginChunk(map, set, l, u0, pending[p + 1], pending[p + 2], pending[p + 3])
   return true
 }
 
