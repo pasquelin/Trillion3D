@@ -22,7 +22,7 @@ import {
 } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
-import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
+import { groundClipmapLayoutEntries, groundRangesLayoutEntry } from './groundClipmapWgsl.ts'
 import type { BladeLists } from './bladeLists.ts'
 import { bladeTileThreads, writeBladeSeed, type BladeSeedValues } from './seed.ts'
 import {
@@ -47,6 +47,7 @@ const bladeSeedLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
   computeStorageEntry(BLADE_SEED_BINDINGS.tiles, true),
   computeStorageEntry(BLADE_SEED_BINDINGS.counters, true),
   computeStorageEntry(BLADE_SEED_BINDINGS.records, true),
+  groundRangesLayoutEntry(BLADE_SEED_BINDINGS.ranges),
 ]
 
 /** The layout of the arguments' program (`BLADE_ARGS_BINDINGS`). */
@@ -140,6 +141,7 @@ function seedGroup(
       { binding: BLADE_SEED_BINDINGS.tiles, resource: { buffer: lists.tiles } },
       { binding: BLADE_SEED_BINDINGS.counters, resource: { buffer: lists.counters } },
       { binding: BLADE_SEED_BINDINGS.records, resource: { buffer: lists.records } },
+      { binding: BLADE_SEED_BINDINGS.ranges, resource: ground.rangesView },
     ],
     GRASS_BLADES_SEED_PASS,
   )

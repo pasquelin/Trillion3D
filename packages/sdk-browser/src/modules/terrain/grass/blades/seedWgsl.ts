@@ -1,4 +1,4 @@
-import { wgslBlock, wgslConst, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { ndcToPixel } from '../../../../../../math/src/wgsl/projection.ts'
@@ -17,7 +17,9 @@ import {
   GROUND_CLIPMAP_SIDE,
   groundAtWgsl,
   groundBlockMaxWgsl,
+  groundBlockRangeWgsl,
   groundClipmapBindings,
+  groundRangesBinding,
 } from './groundClipmapWgsl.ts'
 
 /**
@@ -61,10 +63,6 @@ export const BLADE_DRY_PATCH = 9
 /** How far apart a blade's root and the ground drawn at its pixel may lie, as a share of their
  *  depth, for the root to take the ground's colour (`bladeTint`). */
 export const BLADE_TINT_DEPTH = 0.02
-/** The ground word's channel the height layer's weight is in (`heightLayer`): the clipmap's
- *  fourth, unwritten by it so far. */
-export const GROUND_HEIGHT_WEIGHT = 3
-
 /** The flags of `BladeSeedUni.flags`: the depth pyramid is this image's; the variety has a height
  *  layer; the ground's colour is drawn and may be read. */
 export const BLADE_PYRAMID = 1,
@@ -170,6 +168,7 @@ export const BLADE_SEED_BINDINGS = {
   tiles: 8,
   counters: 9,
   records: 10,
+  ranges: 11,
 } as const
 
 /** The counters (`counters`): the tiles listed, then the blades of each range placed — past its
@@ -182,12 +181,6 @@ export const BLADE_ARGS_WORDS = 3 + 4 * 3
 /** Where range `r`'s draw arguments start in the arguments buffer, in bytes: past the dispatch's
  *  three words, four words a draw. */
 export const bladeDrawArgsOffset = (r: number) => 4 * (3 + 4 * r)
-
-const HEIGHT_WEIGHT_CONSTS = wgslConst(
-  'GROUND_HEIGHT_WEIGHT',
-  [],
-  `const GROUND_HEIGHT_WEIGHT=${GROUND_HEIGHT_WEIGHT};`,
-)
 
 /** A cell's four hashed words, its salt — its level, or a `BLADE_SALT` — and the variety's seed
  *  mixed in. */
@@ -328,27 +321,6 @@ const bladeClumpWgsl = wgslFn(
 }`,
 )
 
-/** The height layer's weight at `p`, read at level `level` as `groundAt` reads the layer's — the
- *  four texels about it blended —, from the ground words' fourth channel; 0 past the clipmap. Its
- *  host lists `groundClipmapBindings`. TypeScript twin: `groundHeightWeight`. */
-const groundHeightWeightWgsl = wgslFn(
-  'groundHeightWeight',
-  [HEIGHT_WEIGHT_CONSTS],
-  `fn groundHeightWeight(p:vec2f,level:i32)->f32{
- if(level<0){return 0.0;}
- let t=p/(groundBlock.quad.x*exp2(f32(level)));
- let c=floor(t);
- let f=t-c;
- let i=vec2i(c);
- let m=vec2i(${GROUND_CLIPMAP_SIDE - 1});
- let a=textureLoad(groundWords,i&m,level,0)[GROUND_HEIGHT_WEIGHT];
- let b=textureLoad(groundWords,(i+vec2i(1,0))&m,level,0)[GROUND_HEIGHT_WEIGHT];
- let d=textureLoad(groundWords,(i+vec2i(0,1))&m,level,0)[GROUND_HEIGHT_WEIGHT];
- let e=textureLoad(groundWords,(i+vec2i(1,1))&m,level,0)[GROUND_HEIGHT_WEIGHT];
- return mix(mix(a,b,f.x),mix(d,e,f.x),f.y);
-}`,
-)
-
 /** A blade found from its cell (`bladeSeed`): whether it grows, its root in the terrain's local
  *  metres, its height and width — never moved by the distance —, its distance, its share against
  *  sub-pixel widening, its packed words (`BladeRecord.packed`). */
@@ -380,7 +352,6 @@ export const bladeSeedWgsl = wgslFn(
     bladeNoiseWgsl,
     bladeClumpWgsl,
     groundAtWgsl,
-    groundHeightWeightWgsl,
     RING_WGSL,
   ],
   `fn bladeSeed(c:vec2i,k:u32)->BladeSeed{
@@ -400,7 +371,7 @@ export const bladeSeedWgsl = wgslFn(
  let share=uni.clumping;
  var h=mix(uni.bladeHeight.x,uni.bladeHeight.y,mix(bladeUnit(e.z),bladeUnit(clump.x),share));
  if(uni.variationScale>0.0){h=h*(1.0-uni.variationAmount*bladeNoise(xz/uni.variationScale,${BLADE_SALT.swell}));}
- if((uni.flags&${BLADE_HEIGHT_LAYER}u)!=0u){h=h*groundHeightWeight(xz,g.level);}
+ if((uni.flags&${BLADE_HEIGHT_LAYER}u)!=0u){h=h*g.heightWeight;}
  let hq=u32(saturate(h/uni.bladeHeight.y)*255.0+0.5);
  if(hq==0u){return s;}
  let f=bladeHash(b,${BLADE_SALT.shape});
@@ -470,15 +441,18 @@ const bladeBoxHiddenWgsl = wgslFn(
 )
 
 /**
- * The most weight the layer may have over the tile `[lo, hi]` (metres) as `groundAt` reads it: the
- * finest level whose window holds the tile whole, when no finer window meets it, its blocks' most
- * (`groundBlockMax`), three a side at most; 1 where nothing is known. TypeScript twin:
- * `bladeTileWeight`.
+ * The ground under the tile `[lo, hi]` (metres) as `groundAt` reads it: the most weight the layer
+ * may have there (`x`), the least and most height of its roots (`y`, `z`) — at the finest level
+ * whose window holds the tile whole, when no finer window meets it, over its blocks
+ * (`groundBlockMax`, `groundBlockRange`), three a side at most; weight 1 and the terrain's
+ * lowest and highest ground (`uni.ground`) where nothing is known. TypeScript twin:
+ * `bladeTileGround`.
  */
-const bladeTileWeightWgsl = wgslFn(
-  'bladeTileWeight',
-  [groundBlockMaxWgsl],
-  `fn bladeTileWeight(lo:vec2f,hi:vec2f)->f32{
+const bladeTileGroundWgsl = wgslFn(
+  'bladeTileGround',
+  [groundBlockMaxWgsl, groundBlockRangeWgsl],
+  `fn bladeTileGround(lo:vec2f,hi:vec2f)->vec3f{
+ let none=vec3f(1.0,uni.ground);
  for(var l=0;l<${GROUND_CLIPMAP_LEVELS};l++){
   let s=groundBlock.quad.x*exp2(f32(l));
   let a=vec2i(floor(lo/s));
@@ -489,33 +463,36 @@ const bladeTileWeightWgsl = wgslFn(
    let fa=vec2i(floor(lo/(0.5*s)));
    let fb=vec2i(floor(hi/(0.5*s)));
    let fo=groundBlock.origin[l-1].xy;
-   if(all(fb>=fo)&&all(fa<fo+vec2i(${GROUND_CLIPMAP_SIDE}))){return 1.0;}
+   if(all(fb>=fo)&&all(fa<fo+vec2i(${GROUND_CLIPMAP_SIDE}))){return none;}
   }
   let ba=a>>vec2u(2u);
   let bb=b>>vec2u(2u);
-  if(any(bb-ba>vec2i(2))){return 1.0;}
-  var most=0.0;
+  if(any(bb-ba>vec2i(2))){return none;}
+  var g=vec3f(0.0,1e30,-1e30);
   for(var v=ba.y;v<=bb.y;v++){
    for(var u=ba.x;u<=bb.x;u++){
-    most=max(most,groundBlockMax((vec2f(vec2i(u,v)*4)+0.5)*s,l));
+    let c=vec2i(u,v);
+    let r=groundBlockRange(c,l);
+    g=vec3f(max(g.x,groundBlockMax((vec2f(c*4)+0.5)*s,l)),min(g.y,r.x),max(g.z,r.y));
    }
   }
-  return most;
+  return g;
  }
- return 1.0;
+ return none;
 }`,
 )
 
 /**
  * Whether the tile of `BLADE_TILE`² cells of level `k` from cell `first` may hold a drawn blade: one
  * of its cells may be a leaf — not all opened, the parents not all past ring `k` —, it lies before
- * `end`, the layer may weigh more there than the least it grows at (`bladeTileWeight`), and its box —
- * the cells, the reach of a blade about them, the terrain's ground to its highest blade — is neither
- * outside the frustum nor hidden by the pyramid. TypeScript twin: `bladeTileShown`.
+ * `end`, the layer may weigh more there than the least it grows at (`bladeTileGround`), and its box —
+ * the cells, the reach of a blade about them, the ground under the tile to its highest blade — is
+ * neither outside the frustum nor hidden by the pyramid; the box over the terrain's whole ground
+ * tested first, outside the frustum, before the clipmap is read. TypeScript twin: `bladeTileShown`.
  */
 export const bladeTileShownWgsl = wgslFn(
   'bladeTileShown',
-  [RING_WGSL, bladeTileWeightWgsl, bladeBoxOutsideWgsl, bladeBoxHiddenWgsl],
+  [RING_WGSL, bladeTileGroundWgsl, bladeBoxOutsideWgsl, bladeBoxHiddenWgsl],
   `fn bladeTileShown(k:u32,first:vec2i)->bool{
  let s=uni.cell*exp2(f32(k));
  let lo=vec2f(first)*s;
@@ -529,10 +506,12 @@ export const bladeTileShownWgsl = wgslFn(
  if(nearest-s>=ringRadius(k)){return false;}
  if(ringDistance(clamp(e,lo,hi))>=uni.end){return false;}
  let reach=uni.bladeHeight.y+uni.bladeWidth.y;
- let blo=vec3f(lo.x-reach,uni.ground.x,lo.y-reach);
- let bhi=vec3f(hi.x+reach,uni.ground.y+uni.bladeHeight.y,hi.y+reach);
+ if(bladeBoxOutside(vec3f(lo.x-reach,uni.ground.x,lo.y-reach),vec3f(hi.x+reach,uni.ground.y+uni.bladeHeight.y,hi.y+reach))){return false;}
+ let g=bladeTileGround(lo,hi);
+ if(g.x<=uni.allowed.x){return false;}
+ let blo=vec3f(lo.x-reach,g.y,lo.y-reach);
+ let bhi=vec3f(hi.x+reach,g.z+uni.bladeHeight.y,hi.y+reach);
  if(bladeBoxOutside(blo,bhi)){return false;}
- if(bladeTileWeight(lo,hi)<=uni.allowed.x){return false;}
  return !bladeBoxHidden(blo,bhi);
 }`,
 )
@@ -667,6 +646,7 @@ var<workgroup> rangeFirst:array<u32,3>;
   [
     seedUniform(BLADE_SEED_BINDINGS.uni),
     groundClipmapBindings(0, BLADE_SEED_BINDINGS.ground),
+    groundRangesBinding(0, BLADE_SEED_BINDINGS.ranges),
     hizDepthWgsl(0, BLADE_SEED_BINDINGS.hiz),
     SEED_RESOURCES_WGSL,
     FLAT_INDEX_WGSL,

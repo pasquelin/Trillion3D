@@ -15,8 +15,11 @@ import { ensureGroundClipmap, followEye } from './groundClipmap.ts'
 import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 import {
   GROUND_CLIPMAP_SIDE as SIDE,
+  GROUND_HEIGHT_WEIGHT,
   groundAt,
+  groundBlockRange,
   groundClipmapBindings,
+  groundRangesBinding,
 } from './groundClipmapWgsl.ts'
 import {
   BLADE_ALBEDO,
@@ -27,7 +30,6 @@ import {
   BLADE_SEED_WGSL,
   BLADE_ARGS_WGSL,
   BLADE_TILE,
-  GROUND_HEIGHT_WEIGHT,
   bladeLeafWgsl,
   bladeRangeWgsl,
   bladeSeedWgsl,
@@ -96,12 +98,13 @@ function view(
 }
 
 /** The hills terrain's grass layer as a clipmap about `(x, z)`, read as the twin reads it, its
- *  heights times `steep` (its hills rise hundreds of metres across the terrain). */
-function groundNear(x: number, z: number, steep = 1): GroundRead {
+ *  heights times `steep` (its hills rise hundreds of metres across the terrain), the rock its
+ *  height layer where `mown`. */
+function groundNear(x: number, z: number, steep = 1, mown = false): GroundRead {
   const kit = clipmapDevice(),
     data = hillsTerrain(1.5, 8)
   for (let s = 0; s < data.heights.length; s++) data.heights[s] *= steep
-  const clip = ensureGroundClipmap(kit.device, data, 1, {})
+  const clip = ensureGroundClipmap(kit.device, data, 1, {}, mown ? 0 : null)
   followEye(clip, x, z)
   kit.take(clip)
   return {
@@ -329,11 +332,8 @@ test('the layer weighs as a chance: none in a hole, none outside the allowed wei
 
 test("a height layer's weight lowers the blades, none where it weighs nothing", () => {
   const blades = variety({ endCullDistance: 30, startCullDistance: 30 }, { heightLayer: 'rock' })
-  const ground = groundNear(96, 96)
-  const words = ground.texels.words
-  // The fourth channel half on even texels, nothing on odd ones.
-  for (let t = 0; t < words.length / 4; t++)
-    words[4 * t + GROUND_HEIGHT_WEIGHT] = (t & 1) === 0 ? 128 : 0
+  // The rock's weight as the clipmap asked for it holds it, blended at each root.
+  const ground = groundNear(96, 96, 1, true)
   const uni = valuesAt(blades, [96, 3, 96])
   assert.ok(uni.flags & BLADE_HEIGHT_LAYER)
   const plain = { ...uni, flags: uni.flags & ~BLADE_HEIGHT_LAYER }
@@ -341,12 +341,16 @@ test("a height layer's weight lowers the blades, none where it weighs nothing", 
   for (const [x, z, k] of leaves(uni).slice(0, 40000)) {
     const s = bladeSeed(uni, ground, x, z, k),
       t = bladeSeed(plain, ground, x, z, k)
-    if (s.kept) {
-      assert.ok(t.kept && s.height <= t.height * 0.51 + 1 / 255)
-      lower++
+    if (!t.kept) continue
+    const w = groundAt(ground.texels, ground.origins, ground.grid, t.root[0], t.root[2])
+    if (!s.kept) {
+      assert.ok(w.heightWeight * t.height < 1.5 / 255, `${w.heightWeight}`)
+      continue
     }
+    assert.ok(Math.abs(s.height - t.height * w.heightWeight) <= 1 / 255 + 1e-9)
+    if (w.heightWeight < 0.5) lower++
   }
-  assert.ok(lower > 100)
+  assert.ok(lower > 100, `${lower} lower`)
 })
 
 test('a blade thinner than a pixel is widened to one and kept with the chance of its width: the coverage stays', () => {
@@ -414,6 +418,7 @@ function runner(
 ) {
   const load = (texture: string, c: number[], layer: number) => {
     if (texture === 'albedo') return [...albedo(c[0]!, c[1]!), 1]
+    if (texture === 'ranges') return [...groundBlockRange(ground.texels, c[0]!, c[1]!, layer), 0, 1]
     const at = (layer * SIDE + c[1]!) * SIDE + c[0]!
     return texture === 'heights'
       ? [ground.texels.heights[at], 0, 0, 1]
@@ -435,6 +440,7 @@ function runner(
   }>(
     wgslModule(
       groundClipmapBindings(0, 1),
+      groundRangesBinding(0, 4),
       bladeLeafWgsl,
       bladeSeedWgsl,
       bladeTileShownWgsl,
@@ -447,6 +453,7 @@ function runner(
       groundBlock: { origin, quad: [quad, (samplesX - 1) * quad, (samplesZ - 1) * quad, 0] },
       groundHeights: 'heights',
       groundWords: 'words',
+      groundRanges: 'ranges',
       groundAlbedo: 'albedo',
       textureLoad: load,
       hiddenByPyramid: hides,
@@ -537,6 +544,46 @@ test('a tile the first pass drops holds no drawn blade', () => {
   }
 })
 
+test("the first pass boxes a tile on its own ground, not the terrain's: fewer tiles, none dropped that draws a blade", () => {
+  // Steep hills under a low eye looking along them: the terrain's ground spans far more than a
+  // tile's, so the box over it reaches into view where the tile's own lies outside or under.
+  const blades = variety({ endCullDistance: 60, startCullDistance: 30 })
+  const ground = groundNear(96, 96, 1)
+  const uni = valuesOver(ground, blades, 80, 90)
+  // The same clipmap knowing no block's range: every tile boxed on the terrain's whole ground.
+  const ranges = new Float32Array(ground.texels.ranges.length)
+  for (let k = 0; k < ranges.length; k += 2) ranges.set(uni.ground, k)
+  const loose: GroundRead = { ...ground, texels: { ...ground.texels, ranges } }
+  let tight = 0,
+    wide = 0
+  for (let k = 0; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[k]!
+    for (let j = 0; j < uni.tileSide ** 2; j++) {
+      const fx = ox + (j % uni.tileSide) * BLADE_TILE,
+        fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
+      const shown = bladeTileShown(uni, ground, k, fx, fz, () => false)
+      const before = bladeTileShown(uni, loose, k, fx, fz, () => false)
+      assert.ok(before || !shown, `tile ${j} of ring ${k}: shown by its own ground alone`)
+      if (shown) tight++
+      if (before) wide++
+      if (shown) continue
+      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
+        const x = fx + (c % BLADE_TILE),
+          z = fz + Math.floor(c / BLADE_TILE)
+        if (!bladeLeaf(uni, x, z, k)) continue
+        const s = bladeSeed(uni, ground, x, z, k)
+        if (s.kept)
+          assert.equal(
+            bladeRange(uni, s, () => false),
+            BLADE_NONE,
+            `tile ${j}, ${k}`,
+          )
+      }
+    }
+  }
+  assert.ok(tight < wide, `${tight} tiles on their own ground, ${wide} on the terrain's`)
+})
+
 test('the programs name every binding they read and compile to one text each', () => {
   for (const program of [BLADE_SEED_WGSL, BLADE_ARGS_WGSL]) {
     assert.ok(typeof program === 'string' && program.length > 0)
@@ -545,6 +592,7 @@ test('the programs name every binding they read and compile to one text each', (
   }
   for (const name of [
     'groundBlock',
+    'groundRanges',
     'hizPyramid',
     'hizLevels',
     'hizDepth',
