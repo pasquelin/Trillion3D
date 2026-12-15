@@ -65,15 +65,15 @@ export const terrain = {
   /**
    * Every field of a variety of blades of `terrain.grass` at its default, frozen to its lists — the
    * record `{ blades: {} }` is grown as —, read without fetching the grass's code: what a form or a
-   * preset starts from instead of copying the guide. `heightLayer` has none; `startCullDistance` is
-   * brought to an `endCullDistance` given nearer; `enableDensityScaling` is the grass's where the
-   * variety gives none.
+   * preset starts from instead of copying the guide. `heightLayer` has none; a `startCullDistance`
+   * past the `endCullDistance` is read as the end, a sharp cut there; `enableDensityScaling` is the
+   * grass's where the variety gives none.
    * @example meadow.setVariety(0, { blades: { tipColor: terrain.grassBladeDefaults.blades.tipColor } })
    */
   grassBladeDefaults: GRASS_BLADE_DEFAULTS,
   /** Every field of a variety of copies of `terrain.grass` at its default but its `model`, frozen
-   *  to its lists, read without fetching the grass's code; `startCullDistance` is brought to an
-   *  `endCullDistance` given nearer. */
+   *  to its lists, read without fetching the grass's code; a `startCullDistance` past the
+   *  `endCullDistance` is read as the end, a sharp cut there. */
   grassModelDefaults: GRASS_MODEL_DEFAULTS,
 }
 
