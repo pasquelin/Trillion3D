@@ -34,6 +34,18 @@ class ListenerSet<Args extends unknown[]> {
     else if (heard.size) for (const listener of (this.#told ??= [...heard])) listener(...args)
   }
   /**
+   * `emit` with no arguments, for a value written at each image (`Observed`): it makes nothing —
+   * no list of arguments, no walk of the set —, the listeners read by index as they were when it
+   * began (`tell`'s walk), one alone too: one added meanwhile waits for the next, one that leaves
+   * meanwhile is still told. What a listener throws goes through, as `emit` lets it.
+   */
+  notify(this: ListenerSet<Args>) {
+    const heard = this.#heard
+    if (!heard?.size) return
+    const told = (this.#told ??= [...heard])
+    for (let i = 0; i < told.length; i++) (told[i] as () => void)()
+  }
+  /**
    * Tells each listener the arguments from inside the engine's own work — a physics tick's
    * contacts, a joint's break —: what one throws goes to `report`, and the next is told all the
    * same, as a DOM event's listeners are, so a page's throw never stops the work that told it. It
@@ -62,6 +74,8 @@ export function createListeners<Args extends unknown[] = []>(): {
   subscribe(this: object, listener: (...args: Args) => void): () => void
   unsubscribe(this: object, listener: (...args: Args) => void): void
   emit(this: object, ...args: Args): void
+  /** Only for listeners that take no arguments. */
+  notify(this: object, ...none: Args extends [] ? [] : [never]): void
   tell(this: object, report: (error: unknown) => void, ...args: Args): void
   clear(this: object): void
 } {
