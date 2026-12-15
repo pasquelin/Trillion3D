@@ -27,6 +27,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
@@ -155,7 +156,7 @@ async function drawn(rest: boolean) {
     run: { gpuDrawCalls: 0 },
     // Drawing the main view, with the session's pipelines (`drawnRaster`).
     setup: {},
-    views: { active: { role: 0 } },
+    views: { active: { role: VIEW_ROLE.main } },
     gpu: {},
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, rest)

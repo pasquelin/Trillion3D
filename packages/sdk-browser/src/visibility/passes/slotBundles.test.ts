@@ -10,6 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { drawVis } from './drawVis.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /** The slots a half walks while no voxel cluster is held: its opaque and cutout bins. */
 const DRAWN = BIN_KIND.VOXEL * CULL_BINS
@@ -32,7 +33,7 @@ function slots() {
     vis,
     run: { gpuDrawCalls: 0 },
     setup: {},
-    views: { active: { role: 0 } },
+    views: { active: { role: VIEW_ROLE.main } },
     gpu: {},
   } as unknown as WebgpuPagesRuntime
   const offsets: number[] = []
