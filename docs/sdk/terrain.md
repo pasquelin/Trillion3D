@@ -191,8 +191,8 @@ meadow.dispose()
 Each variety names a compiled model and its fields, with their defaults: `density` copies per
 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a jittered grid (`true`; `false`, a
 Halton sequence) and its `placementJitter` (1), the `startCullDistance` its copies' fade begins at
-and the `endCullDistance` past which they are not drawn (100 m each, the start not above the end:
-an end below 100 m given alone brings the start to it), the `allowedDensityRange` of weights it
+and the `endCullDistance` past which they are not drawn (100 m each; a start past the end is read
+as the end, a sharp cut there, never refused), the `allowedDensityRange` of weights it
 grows at (`[0, 1]`), its `scaling` (`'uniform'`, `'free'` or `'lockXZ'`) and `scaleX`, `scaleY`
 (up), `scaleZ` ranges, `randomRotation` and `alignToSurface` (`true`) and `castShadow` (`true`).
 Any other value — out of its range, or of another kind: a range that is no list of two numbers, a
@@ -232,8 +232,9 @@ Its `blades` take, with their defaults, in real units:
   `opacity` (0.6); and `shadowDistance` (30 m), past which the blades cast no shadow.
 
 The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, at most 500 000),
-`startCullDistance` (60 m, or the end if it gives only a nearer end) and `endCullDistance`
-(100 m), the start not above the end, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`) and
+`startCullDistance` (60 m) and `endCullDistance` (100 m; 0 draws none) — a start past the end
+read as the end, a sharp cut there: two settings a form moves apart are never refused for their
+order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`) and
 its own `enableDensityScaling`, its grass's where it gives none.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
