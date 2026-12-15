@@ -201,6 +201,27 @@ export function fineDepth(values: CoverValues, w: number) {
   return -Math.log(Math.max(1 - values.rings[2] * w, FINE_LEAST))
 }
 
+/**
+ * The mean shade of the fine grass under a variety's blades, as seen from above, at weight `w`, its
+ * depth `mu` (`fineDepth`): what is seen of it lies at the depth `τ` with the density `e^−τ` (the
+ * share of the view it stops there), and a leaf there is shaded by the blades' own law
+ * (`bladeOcclusion`, at the ground: `max(exp(−K · (L·w + τ)), floor)`), the blades' canopy `L·w`
+ * over it and the fine grass's above it. Its mean, `∫₀^μ e^−τ shade(τ) dτ / (1 − e^−μ)`, closed:
+ * `(e^−a · (1 − e^−(1+K)m) / (1 + K) + floor · (e^−m − e^−μ)) / (1 − e^−μ)`, `a = K·L·w`, `m` the
+ * depth where the shade reaches its floor (`(−ln floor − a) / K`), held within `[0, μ]`. Times `mu`
+ * (`fineLit`): 0 where it has no depth, as its weight in the cover's colour.
+ */
+export function fineLit(values: CoverValues, w: number, mu: number) {
+  const k = BLADE_OCCLUSION_K,
+    a = k * values.reach[3] * w,
+    left = Math.exp(-mu)
+  const m = Math.min(Math.max((-Math.log(BLADE_OCCLUSION_FLOOR) - a) / k, 0), mu)
+  const seen =
+    (Math.exp(-a) * (1 - Math.exp(-(1 + k) * m))) / (1 + k) +
+    BLADE_OCCLUSION_FLOOR * (Math.exp(-m) - left)
+  return (mu * seen) / Math.max(1 - left, DEPTH_LEAST)
+}
+
 /** What the cover lays of a variety at weight `w`, `d` from the eye: the canopy the image does not
  *  draw (`missingDepth`) and the fine grass under it (`fineDepth`). */
 export const coverDepth = (values: CoverValues, w: number, d: number, cot: number, focal: number) =>
@@ -227,8 +248,11 @@ export function coveredSurface(
     rough = 0
   const colour = [0, 0, 0]
   for (const { values, w } of laid) {
-    const l = coverDepth(values, w, d, cot, focal),
-      lit = l * coverShade(values, w)
+    // The canopy not drawn shaded as the blades are, the fine grass by its own depth (`fineLit`).
+    const missing = missingDepth(values, w, d, cot, focal),
+      fine = fineDepth(values, w)
+    const l = missing + fine,
+      lit = missing * coverShade(values, w) + fineLit(values, w, fine)
     depth += l
     tint += lit * values.colour[3]
     rough += l * values.grow[3]
@@ -371,11 +395,27 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
     )
     // The fine grass under the blades: `−ln(1 − groundCover · w)` where the variety grows.
     const left = g.max(g.oneMinus(g.multiply(g.multiply(fine!, w), within)), FINE_LEAST)
-    const l = g.add(missing, g.multiply(g.log(left), -1))
+    const mu = g.multiply(g.log(left), -1)
+    const l = g.add(missing, mu)
     // `bladeOcclusion` at `COVER_HEIGHT`, the layer's weight at the pixel the blades' at their root.
     const shading = g.multiply(g.multiply(leaf!, w), -BLADE_OCCLUSION_K * (1 - COVER_HEIGHT))
     const shade = g.min(g.max(g.exp(shading), BLADE_OCCLUSION_FLOOR), 1)
-    const lit = g.multiply(l, shade)
+    // The fine grass seen from above, shaded by its depth (`fineLit`), `e^−μ` the share left.
+    const k = BLADE_OCCLUSION_K
+    const a = g.multiply(g.multiply(leaf!, w), k)
+    const floorDepth = g.min(
+      g.max(g.divide(g.subtract(-Math.log(BLADE_OCCLUSION_FLOOR), a), k), 0),
+      mu,
+    )
+    const seen = g.add(
+      g.divide(
+        g.multiply(g.exp(g.multiply(a, -1)), g.oneMinus(g.exp(g.multiply(floorDepth, -(1 + k))))),
+        1 + k,
+      ),
+      g.multiply(g.subtract(g.exp(g.multiply(floorDepth, -1)), left), BLADE_OCCLUSION_FLOOR),
+    )
+    const fineSeen = g.divide(g.multiply(mu, seen), g.max(g.oneMinus(left), DEPTH_LEAST))
+    const lit = g.add(g.multiply(missing, shade), fineSeen)
     depth = g.add(depth, l)
     tint = g.add(tint, g.multiply(lit, g.channel(c!, 'a')))
     rough = g.add(rough, g.multiply(l, r!))

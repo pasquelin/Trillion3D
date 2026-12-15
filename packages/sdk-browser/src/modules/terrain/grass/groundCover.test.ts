@@ -38,6 +38,8 @@ import {
   coverShade,
   coverDepth,
   coveredSurface,
+  fineDepth,
+  fineLit,
   coverValues,
   drawnShare,
   fadeShare,
@@ -54,14 +56,19 @@ const near = (a: number, b: number, tolerance = 1e-9) => Math.abs(a - b) <= tole
 /** A blade's colour as the raster draws it (`bladeColour`), its tone the mean, its dryness the
  *  variety's, over `tint` — the ground drawn at its root —, at `COVER_HEIGHT`, shaded at weight
  *  `w`. */
-function bladeMean(blades: ReturnType<typeof variety>, tint: readonly number[], w: number) {
+function bladeMean(
+  blades: ReturnType<typeof variety>,
+  tint: readonly number[],
+  w: number,
+  t = COVER_HEIGHT,
+) {
   const draw = { ...blades.blades, leafArea: bladeLeafArea(blades) } as unknown as BladeDrawValues
   return bladeColour(
     draw,
     { height: 0, yaw: 0, width: 0, dry: blades.blades.dryness, tone: 0.5 },
     [...tint, 0],
-    COVER_HEIGHT,
-    bladeOcclusion(draw, COVER_HEIGHT, w),
+    t,
+    bladeOcclusion(draw, t, w),
   )
 }
 
@@ -257,15 +264,23 @@ test('the cover is one canopy’s colour with the blades drawn over it, who read
       const ground = [0.3, 0.2, 0.1]
       const cot = viewCotangent(0.2)
       const seen = coveredSurface({ colour: ground, roughness: 0.9 }, laidOf(w), d, 0.2, FOCAL)
-      // The blades' mean colour over the covered ground, each variety by its share of the depth.
-      const shares = laidOf(w).map(({ values }) => coverDepth(values, w, d, cot, FOCAL))
-      const depth = shares[0]! + shares[1]!
+      // The blades' mean colour over the covered ground, each variety by its share of the depth:
+      // the canopy not drawn shaded as the blades at `COVER_HEIGHT`, the fine grass by its own
+      // depth (`fineLit`), the colour unshaded the blades' over the same ground.
+      const parts = laidOf(w).map(({ values }) => {
+        const missing = missingDepth(values, w, d, cot, FOCAL),
+          fine = fineDepth(values, w)
+        return { depth: missing + fine, missing, fine: fineLit(values, w, fine), values }
+      })
+      const depth = parts[0]!.depth + parts[1]!.depth
       const mean = [0, 1, 2].map(
         (k) =>
-          kinds.reduce(
-            (sum, blades, v) => sum + shares[v]! * bladeMean(blades, seen.colour, w)[k]!,
-            0,
-          ) / depth,
+          kinds.reduce((sum, blades, v) => {
+            const { missing, fine, values } = parts[v]!
+            const shade = coverShade(values, w),
+              shaded = bladeMean(blades, seen.colour, w)[k]!
+            return sum + missing * shaded + (fine * shaded) / shade
+          }, 0) / depth,
       )
       for (let k = 0; k < 3; k++)
         assert.ok(
@@ -705,4 +720,53 @@ test('a texture the page no longer holds explains no change: the next is followe
     second.image(b.state)
   }
   assert.equal(b.state.worn.metalness, 0.75, 'and follows the page after')
+})
+
+test('the fine grass is seen as a canopy of its depth, shaded by the blades’ own law', () => {
+  for (const blades of [variety(), variety({ density: 40000 }, { height: [0.5, 0.9] })])
+    for (const fine of [0.3, 0.85, 1])
+      for (const w of [1, 0.5]) {
+        const values = coverValues(blades, 1)
+        values.rings[2] = fine
+        const mu = fineDepth(values, w)
+        // What is seen from above at the depth τ, `e^−τ dτ`, shaded as a blade's root under the
+        // blades' canopy and the fine grass above it (`bladeOcclusion`), summed by Simpson's rule.
+        const steps = 20000,
+          h = mu / steps
+        let sum = 0
+        for (let i = 0; i <= steps; i++) {
+          const tau = i * h,
+            weight = i === 0 || i === steps ? 1 : i % 2 ? 4 : 2
+          const shade = bladeOcclusion({ leafArea: bladeLeafArea(blades) * w + tau }, 0)
+          sum += weight * Math.exp(-tau) * shade
+        }
+        const mean = (sum * h) / 3 / (1 - Math.exp(-mu))
+        assert.ok(
+          near(fineLit(values, w, mu) / mu, mean, 1e-6),
+          `L ${bladeLeafArea(blades)}, g ${fine}, w ${w}: ${fineLit(values, w, mu) / mu} ≠ ${mean}`,
+        )
+      }
+  // None where it has no depth: the cover of before, bit for bit.
+  assert.equal(fineLit(DEFAULT_VALUES, 1, 0), 0)
+})
+
+test('near the eye the fine grass reads darker than the blades over it, as their shaded foot does', () => {
+  const blades = variety()
+  const values = coverValues(blades, 1)
+  const luminance = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!
+  for (const w of [1, 0.6]) {
+    const ground = [0.3, 0.2, 0.1]
+    const seen = coveredSurface({ colour: ground, roughness: 0.9 }, [{ values, w }], 5, 0.3, FOCAL)
+    // The fine grass alone near the eye, every blade drawn: its colour the blades' mean at
+    // `COVER_HEIGHT`, seen through its own depth.
+    const under = seen.colour.map((c, k) => (c - ground[k]! * (1 - seen.cover)) / seen.cover)
+    // The blades over it, their colour along their height over the ground they stand on, each
+    // shaded by their canopy at its height.
+    let mean = 0
+    for (let i = 0; i < 100; i++)
+      mean += luminance(bladeMean(blades, seen.colour, w, (i + 0.5) / 100))
+    mean /= 100
+    const ratio = luminance(under) / mean
+    assert.ok(ratio <= 1 && ratio > 0.5, `w ${w}: the fine grass ${ratio} of the blades`)
+  }
 })
