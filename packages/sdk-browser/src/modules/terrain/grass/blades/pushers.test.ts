@@ -22,10 +22,10 @@ function bench() {
   const texels = [pushTexels(), pushTexels()] as const
   let passes = 0
   /** One frame: the eye at `(x, z)`, `seconds` after the last, `pushers` as `[x, y, z, r, vx, vz]`. */
-  const frame = (x: number, z: number, seconds: number, pushers: number[][] = []) => {
+  const frame = (x: number, z: number, seconds: number, pushers: number[][] = [], ready = true) => {
     const list = new Float32Array(Math.max(pushers.length, 1) * 6)
     pushers.forEach((p, k) => list.set(p, k * 6))
-    const drawn = stepPushField(field, x, z, seconds, list, pushers.length)
+    const drawn = stepPushField(field, x, z, seconds, list, pushers.length, ready)
     assert.equal(drawn, field.drawn)
     if (drawn) {
       passes++
@@ -178,4 +178,31 @@ test('a frame takes MAX_PUSHERS pushers at most', () => {
   const many = Array.from({ length: MAX_PUSHERS + 10 }, (_, k) => [k * 0.3 - 10, 0, 3, 0.2, 0, 0])
   b.frame(0, 0, 0.1, many)
   assert.equal(b.field.update.words.i[PUSH_UPDATE.at.count], MAX_PUSHERS)
+})
+
+test('a frame whose pass is not compiled draws nothing and turns nothing: the field as the frame before left it', () => {
+  const b = bench()
+  b.frame(0, 0, 0.1, [[0, 0, 0, 0.8, 2, 0]])
+  const held = b.at(0.2, 0.1),
+    now = b.field.now
+  assert.ok(length(held) > 0.3)
+  // The pipeline not ready: a pusher, the clock running, the eye moved two cells.
+  assert.equal(b.frame(0.2, 0, 0.1, [[3, 0, 3, 1, 5, 5]], false), false)
+  assert.equal(b.field.now, now, 'no texture turned')
+  assert.equal(b.field.then, b.field.now)
+  assert.deepEqual(b.at(0.2, 0.1), held, 'the push where the frame before left it')
+  assert.deepEqual(b.before(0.2, 0.1), held, 'no motion read')
+  // Ready again: it relaxes on from there.
+  assert.equal(b.frame(0.2, 0, 0.1, [], true), true)
+  assert.ok(length(b.at(0.2, 0.1)) < length(held))
+})
+
+test('a field made on another device lets the old one go at once: that device runs nothing more', () => {
+  const one = fakeDevice(),
+    two = fakeDevice(),
+    gpu = { viewKey: {} }
+  const first = ensurePushField(one.device as unknown as GPUDevice, gpu)
+  ensurePushField(two.device as unknown as GPUDevice, gpu)
+  for (const resource of [...first.textures, first.view.buffer, first.update.buffer])
+    assert.ok(one.destroyed.includes(resource as never), `${resource.label} destroyed at once`)
 })

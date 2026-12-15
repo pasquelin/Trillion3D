@@ -62,19 +62,19 @@ test('a frame of the pushers — gathered, stepped, moving, paused — allocates
       body.feet[0] = 3.25
       node.setPosition(2, 0, 0)
       const n = gatherPushers(list, 3.25, 0, 0.016, sources)
-      if (stepPushField(field, 3.25, 0, 0.016, list.floats, n)) drawn++
+      if (stepPushField(field, 3.25, 0, 0.016, list.floats, n, true)) drawn++
     } else if (k === 1) {
       body.feet[0] = 3.6
       node.setPosition(2.5, 0, 0)
       const n = gatherPushers(list, 3.6, 0.5, 0.016, sources)
-      if (stepPushField(field, 3.6, 0.5, 0.016, list.floats, n)) drawn++
+      if (stepPushField(field, 3.6, 0.5, 0.016, list.floats, n, true)) drawn++
     } else if (k === 2) {
       // Paused, the eye still moving.
       const n = gatherPushers(list, 9.75, 0.5, 0, sources)
-      if (stepPushField(field, 9.75, 0.5, 0, list.floats, n)) drawn++
+      if (stepPushField(field, 9.75, 0.5, 0, list.floats, n, true)) drawn++
     } else {
       const n = gatherPushers(list, 9.75, 0.5, 0, sources)
-      if (stepPushField(field, 9.75, 0.5, 0, list.floats, n)) drawn++
+      if (stepPushField(field, 9.75, 0.5, 0, list.floats, n, true)) drawn++
     }
   }
   for (let i = 0; i < 100; i++) frame(i)
