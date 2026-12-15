@@ -10,6 +10,7 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { cameraForward } from '../../../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
+import { releaseEveryView } from '../../../../frame/backend/state/view.ts'
 import {
   cameraSeen,
   NEVER_SEEN,
@@ -115,14 +116,18 @@ interface BladesWind {
   seconds: number
   /** The wind blew at its last advance: still air moves no blade. */
   blows: boolean
-  /** Its advances, and each device's buffer with the advance it holds. */
+  /** Its advances: each device's buffer holds one (`windBuffers`). */
   stamp: number
-  readonly buffers: WeakMap<GPUDevice, { buffer: GPUBuffer; stamp: number }>
   /** The buffer of the device it was last asked on (`bladesWind`). */
   buffer: GPUBuffer | undefined
 }
 
 const winds = new WeakMap<GrassBladesStore, BladesWind>()
+
+/** Each device's buffers of the worlds' winds, with the advance each holds: the session's own,
+ *  written at each image it draws, given back with it (`releaseBladesOfSession`) — the world, which
+ *  outlives the session, keeps its wind, never the buffer on the session's handle. */
+const windBuffers = new WeakMap<GPUDevice, Map<BladesWind, { buffer: GPUBuffer; stamp: number }>>()
 
 /** The wind's settings, read again at each image into this record. */
 const windValues = {
@@ -154,7 +159,6 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
         seconds: 0,
         blows: false,
         stamp: 0,
-        buffers: new WeakMap(),
         buffer: undefined,
       }),
     )
@@ -176,10 +180,12 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
     held.image = image
     held.stamp++
   }
-  let buffer = held.buffers.get(device)
+  let buffers = windBuffers.get(device)
+  if (!buffers) windBuffers.set(device, (buffers = new Map()))
+  let buffer = buffers.get(held)
   if (!buffer)
-    held.buffers.set(
-      device,
+    buffers.set(
+      held,
       (buffer = {
         buffer: uniformBuffer(device, 'Trillion3D grass wind', 4 * WIND.words),
         stamp: -1,
@@ -956,4 +962,17 @@ export function releaseBladesOfView(gpu: { viewKey?: object }) {
   held = releaseUndersideView(gpu) || held
   held = releaseBladeShadowFrameView(gpu) || held
   return releasePushFieldView(gpu) || held
+}
+
+/** Everything the session `rt` holds of the blades given back (`PassSlotCode.release`): every
+ *  view's (`releaseBladesOfView`), and the worlds' winds written on its device (`windBuffers`).
+ *  Whether it held any. */
+export function releaseBladesOfSession(rt: WebgpuPagesRuntime) {
+  const held = releaseEveryView(rt, releaseBladesOfView)
+  const device = rt.gpu.device,
+    buffers = device && windBuffers.get(device)
+  if (!buffers) return held
+  windBuffers.delete(device)
+  for (const { buffer } of buffers.values()) retire(device, buffer)
+  return buffers.size > 0 || held
 }

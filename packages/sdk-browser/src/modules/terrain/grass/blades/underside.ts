@@ -4,7 +4,7 @@ import { wrap } from '../../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
-import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../../../gpu/core/deviceTenure.ts'
 import {
   beginUnderside,
   createUndersideRaster,
@@ -312,8 +312,10 @@ export function undersideBytes(gpu: { viewKey?: object }) {
 }
 
 /** A map of nothing on `device`, one texel a level, whose windows hold no point: what the
- *  seeding binds where no variety clears, never drawn. */
-export const noUnderside = oncePerDevice((device: GPUDevice) => {
+ *  seeding binds where no variety clears, never drawn. A stand-in every session binds alike and
+ *  none writes after it is made: made once in the device's tenure (`oncePerSharedDevice`), and
+ *  destroyed at its end, not left on a session's handle for its close's sweep. */
+export const noUnderside = oncePerSharedDevice((device: GPUDevice) => {
   const texture = (name: string, format: GPUTextureFormat) =>
     device.createTexture({
       label: `Trillion3D grass undersides none ${name}`,
