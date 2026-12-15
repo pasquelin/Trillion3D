@@ -93,7 +93,14 @@ interface ViewShadows {
   image: { wind: GPUBuffer; field: PushField } | undefined
   /** The engine's changes the varieties told, kept to tell a variety's end. */
   changes: BladeShadowChanges | undefined
+  /** Images since the push field last moved the blades (`BLADE_SHADOW_PUSH_HOLD`). */
+  sincePush: number
 }
+
+/** Images the shadows keep moving after the push field last moved the blades: a body that stops
+ *  and walks on in the grass does not turn the levels it moves from one layer to the other, and
+ *  draw their static layer again, at each step. */
+export const BLADE_SHADOW_PUSH_HOLD = 600
 
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
@@ -138,7 +145,7 @@ const wind = { speed: 0, gustStrength: 0, direction: 0 }
  * The varieties `varieties` (their first `count`) the view of `rt.gpu` sowed at this image, planned
  * and their changes told to the shadow maps (`rt.lights.changes`), before the maps read the
  * image's changes: `eye` the eye in the world, `still` whether the wind moves no blade (still air,
- * or the world's clock paused), `pushing` whether the push field moves them, `wind` its buffer and
+ * or the world's clock paused), `pushing` whether the push field moves them (held `BLADE_SHADOW_PUSH_HOLD` images after), `wind` its buffer and
  * `field` the push field the image read. The ground under the pages is the terrain's lowest and
  * highest (`ground`, in its local metres) carried into the world by its matrix. Allocates nothing
  * once each variety's state is made.
@@ -156,9 +163,22 @@ export function noteBladeShadows(
   const gpu = rt.gpu
   let view = views.get(gpu)
   if (!view)
-    views.set(gpu, (view = { varieties: new Map(), cast: [], count: 0, image, changes: undefined }))
+    views.set(
+      gpu,
+      (view = {
+        varieties: new Map(),
+        cast: [],
+        count: 0,
+        image,
+        changes: undefined,
+        sincePush: BLADE_SHADOW_PUSH_HOLD,
+      }),
+    )
   view.image = image
-  const changes = (view.changes = rt.lights.changes)
+  // A runtime of no lights (a test's) tells nothing.
+  const changes = (view.changes = (rt.lights as Partial<typeof rt.lights> | undefined)?.changes)
+  view.sincePush = pushing ? 0 : view.sincePush + 1
+  const pushed = pushing || view.sincePush < BLADE_SHADOW_PUSH_HOLD
   const scale = readFoliage(rt, 'grassShadowDistanceScale'),
     bias = readFoliage(rt, 'grassWindShadowLevelBias')
   wind.speed = readWind(rt, 'windSpeed')
@@ -186,13 +206,15 @@ export function noteBladeShadows(
     const sway = still ? 0 : bladeSway(wind, blades.height[1], blades.stiffness)
     const shadow = cast.shadow
     shadow.lastLevel = last
-    shadow.windLevel = bladeShadowWindLevel(last, sway, pushing, distance, bias)
+    shadow.windLevel = bladeShadowWindLevel(last, sway, pushed, distance, bias)
     shadow.reach = blades.height[1] + blades.width[1]
     shadow.eye[0] = eye[0]!
     shadow.eye[1] = eye[1]!
     shadow.eye[2] = eye[2]!
     const m = sown.entry.land.matrixWorld.elements
-    const [low, high] = ground(sown)
+    const range = ground(sown),
+      low = range[0]!,
+      high = range[1]!
     const at = held.image,
       key = at.key
     at.low = m[5]! * low + m[13]! - shadow.reach
@@ -219,8 +241,7 @@ function forgetUnnoted(this: ViewShadows, held: VarietyShadows, entry: GrassBlad
     held.noted = false
     return
   }
-  if (this.changes)
-    forgetBladeShadows(held.follow, held.image.eye, held.image.low, held.image.high, this.changes)
+  forgetHeld.call(this, held)
   this.varieties.delete(entry)
 }
 
@@ -238,13 +259,19 @@ export function encodeBladeShadowsAt(
   res: PagedShadowResources,
 ) {
   const view = views.get(rt.gpu)
-  if (!view?.image) return false
+  if (!view) return false
+  // An image that sowed none — a view mode that draws no blade, a frame not ready —: the pages it
+  // cleared hold none of them, so their static layer is told again at the next image that sows.
+  if (!view.image) {
+    view.varieties.forEach(staleHeld)
+    return false
+  }
   const cached = res.layout.cacheEnabled
   for (let k = 0; k < view.count; k++) view.cast[k]!.variety.shadow.cached = cached
   const cast = encodeBladeShadows(device, encoder, rt.gpu, res, view.image, view.cast, view.count)
   // Not cast — a program still compiling —: the pages this image cleared hold none of the blades,
   // so their static layer is told again at the next image, and again until one casts.
-  if (!cast) for (let k = 0; k < view.count; k++) view.cast[k]!.follow.key.fill(NaN)
+  if (!cast) view.varieties.forEach(staleHeld)
   sweepBladeShadows(rt.gpu)
   // Noted again at the next image: none cast from an image that sowed none.
   view.count = 0
@@ -252,8 +279,20 @@ export function encodeBladeShadowsAt(
   return cast
 }
 
-/** What the view of `gpu` holds of the blades' shadows let go: whether it held any. */
+/** A variety's static layer told again at the next image that notes it. */
+const staleHeld = (held: VarietyShadows) => void held.follow.key.fill(NaN)
+
+/** A variety's shadows taken out of the static layer of its pages (`forgetBladeShadows`). */
+function forgetHeld(this: ViewShadows, held: VarietyShadows) {
+  if (this.changes)
+    forgetBladeShadows(held.follow, held.image.eye, held.image.low, held.image.high, this.changes)
+}
+
+/** What the view of `gpu` holds of the blades' shadows let go — the world grows no blade any more,
+ *  the view or the session ends —, the static layer of the pages they lay in drawn again without
+ *  them, once: whether it held any. */
 export function releaseBladeShadowFrameView(gpu: { viewKey?: object }) {
+  views.get(gpu)?.varieties.forEach(forgetHeld, views.get(gpu))
   const held = views.release(gpu)
   return releaseBladeShadowsView(gpu) || held
 }

@@ -156,15 +156,23 @@ export interface BladeShadowFollow {
   reach: number
   /** The box declared, rewritten in place. */
   readonly box: Float64Array
+  /** Its lowest and highest corners, views of `box` made once: what the maps are told. */
+  readonly lo: Float64Array
+  readonly hi: Float64Array
 }
 
 /** A follow of `words` words of key, its plan drawing nothing yet. */
-export const createBladeShadowFollow = (words: number): BladeShadowFollow => ({
-  plan: { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL },
-  key: new Float64Array(words).fill(NaN),
-  reach: 0,
-  box: new Float64Array(6),
-})
+export function createBladeShadowFollow(words: number): BladeShadowFollow {
+  const box = new Float64Array(6)
+  return {
+    plan: { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL },
+    key: new Float64Array(words).fill(NaN),
+    reach: 0,
+    box,
+    lo: box.subarray(0, 3),
+    hi: box.subarray(3, 6),
+  }
+}
 
 /** What a variety's image of shadows is told from: the eye in the world, the world's ground under
  *  the pages from `low` to `high` metres (its tallest blade in it), the variety's blades' reach,
@@ -179,9 +187,10 @@ export interface BladeShadowImage {
 
 /**
  * The changes a variety's shadows tell the maps at an image, `plan` its plan for it: where its
- * plan or its key moved — a change of the variety, its density, the wind's mean, the levels the
- * wind moves, a cast turned on or off —, the static layer of every page its shadows lay in, then
- * or now, drawn again once (a box over both reaches); and, while the wind moves a level, the
+ * key or its last level moved — a change of the variety, its density, the wind's mean, a cast
+ * turned on or off —, the static layer of every page its shadows lay in, then or now, drawn again
+ * once (a box over both reaches); where the levels the wind moves alone changed, the static layer
+ * of those levels' pages alone; and, while the wind moves a level, the
  * dynamic layer of the pages about the eye (`bladeShadowWindBox`), drawn at every image. Nothing
  * where nothing moved and nothing sways: a still meadow costs its shadows nothing. Allocates
  * nothing.
@@ -193,7 +202,7 @@ export function followBladeShadows(
   changes: BladeShadowChanges,
 ) {
   const { key, box } = follow
-  let moved = plan.last !== follow.plan.last || plan.windLevel !== follow.plan.windLevel
+  let moved = plan.last !== follow.plan.last
   for (let k = 0; k < key.length; k++)
     if (key[k] !== image.key[k]) {
       moved = true
@@ -202,20 +211,23 @@ export function followBladeShadows(
   const reach = bladeShadowReach(plan.last, image.reach)
   const x = image.eye[0]!,
     z = image.eye[2]!
-  if (moved) {
-    const half = Math.max(reach, follow.reach)
-    if (half > 0) {
-      boxAbout(box, x, z, half, image.low, image.high)
-      changes.worldChanged(box.subarray(0, 3), box.subarray(3, 6), false)
-    }
-    follow.plan.last = plan.last
-    follow.plan.windLevel = plan.windLevel
+  // The blades changed: every page they lay in. The wind's levels alone changed: the pages of the
+  // levels that moved from one layer to the other, finer than the finer of the two.
+  let half = moved ? Math.max(reach, follow.reach) : 0
+  const windLevel = Math.max(plan.windLevel, follow.plan.windLevel)
+  if (!moved && plan.windLevel !== follow.plan.windLevel && windLevel > 0)
+    half = 2 * shadowLevelRadius(windLevel - 1) + image.reach
+  if (half > 0) {
+    boxAbout(box, x, z, half, image.low, image.high)
+    changes.worldChanged(follow.lo, follow.hi, false)
   }
+  follow.plan.last = plan.last
+  follow.plan.windLevel = plan.windLevel
   follow.reach = reach
   const wind = bladeShadowWindBox(plan)
   if (wind > 0) {
     boxAbout(box, x, z, wind, image.low, image.high)
-    changes.worldChanged(box.subarray(0, 3), box.subarray(3, 6), true)
+    changes.worldChanged(follow.lo, follow.hi, true)
   }
 }
 
@@ -230,7 +242,7 @@ export function forgetBladeShadows(
 ) {
   if (follow.reach > 0) {
     boxAbout(follow.box, eye[0]!, eye[2]!, follow.reach, low, high)
-    changes.worldChanged(follow.box.subarray(0, 3), follow.box.subarray(3, 6), false)
+    changes.worldChanged(follow.lo, follow.hi, false)
   }
   follow.reach = 0
   follow.plan.last = follow.plan.windLevel = BLADE_SHADOW_NO_LEVEL

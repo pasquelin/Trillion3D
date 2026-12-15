@@ -13,13 +13,14 @@ import { grassBladesWanted } from './wanted.ts'
 
 /** The grass blades' row of the pass slots: sown and drawn into the surfaces the resolve wrote
  *  (`writtenSurfaces`), before the decals by the table's order — a road's paint lies over the
- *  verge, never under it —; a quiet view drawn again for them under the `grassBlades` term while
+ *  verge, never under it —, then cast into the pages the shadow maps cleared
+ *  (`shadowPagesCleared`); a quiet view drawn again for them under the `grassBlades` term while
  *  the wind or a push moves them on the world's clock. It fills no resource of the lit program,
  *  owes no settling and publishes no metric: an image drawn while its code is on its way is the
  *  image of a terrain that grows no blade. */
 export const GRASS_BLADES_SLOT: PassSlot = {
   family: 'grassBlades',
-  points: ['writtenSurfaces'],
+  points: ['writtenSurfaces', 'shadowPagesCleared'],
   term: 'grassBlades',
   wanted: grassBladesWanted,
 }

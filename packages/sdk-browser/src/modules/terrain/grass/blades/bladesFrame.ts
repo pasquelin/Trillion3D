@@ -57,6 +57,11 @@ import {
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
 import {
+  noteBladeShadows,
+  releaseBladeShadowFrameView,
+  type BladeShadowSown,
+} from './shadowFrame.ts'
+import {
   bladeSpace,
   createBladeSpace,
   localBlades,
@@ -627,11 +632,29 @@ export function encodeBlades(
     const entry = store.entries[k]!,
       variety = varietyView(view, entry)
     if (!sowVariety(device, encoder, gpu, view, variety, entry, density, objects)) continue
+    const cast = (shadowSown[sown] ??= {
+      entry,
+      values: undefined as unknown as BladeShadowSown['values'],
+      draw: variety.uniform.buffer,
+      ground: variety.ground!,
+      underside: undefined,
+    })
+    cast.entry = entry
+    cast.values = bladeSeedValuesOf(gpu, entry)
+    cast.draw = variety.uniform.buffer
+    cast.ground = variety.ground!
+    cast.underside = seedTargets.underside
     drawn[sown++] = variety
   }
   drawn.length = sown
   // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
   sweepBladeLists(gpu)
+  // Their shadows planned, and what they change told the shadow maps before the maps read the
+  // image's changes; cast into the pages the maps clear (`shadowPagesCleared`, `./bladesCode.ts`).
+  shadowImage.wind = wind
+  shadowImage.field = field
+  const still = !bladesWindMoving(store)
+  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, view.pushing, shadowImage)
   if (!sown || !bladeDrawPipelines(device, view.pipelines)) {
     forgetImage()
     return 0
@@ -667,6 +690,17 @@ export function encodeBlades(
   return draws
 }
 
+/** What each variety sown at an image casts its shadows from (`noteBladeShadows`), a record a
+ *  rank written in place, and the wind's buffer and push field the image read: let go with the
+ *  image's scratch (`forgetImage`). */
+const shadowSown: { -readonly [K in keyof BladeShadowSown]: BladeShadowSown[K] }[] = []
+const shadowImage = {
+  wind: undefined as unknown as GPUBuffer,
+  field: undefined as unknown as ReturnType<typeof ensurePushField>,
+}
+/** The terrain's lowest and highest ground under a sown variety, in its local metres. */
+const groundOfSown = (sown: BladeShadowSown) => groundRange(sown.entry.samples)
+
 const NO_RANGES = [0, 0, 0, 0] as const
 
 /** What the image's scratch named of the view let go: no session closed is held by it. */
@@ -675,6 +709,16 @@ function forgetImage() {
   seedTargets.depth = undefined as unknown as HizDepth
   seedTargets.albedo = undefined as unknown as GPUTextureView
   seedTargets.underside = undefined
+  shadowImage.wind = undefined as unknown as GPUBuffer
+  shadowImage.field = undefined as unknown as typeof shadowImage.field
+  for (let k = 0; k < shadowSown.length; k++) {
+    const sown = shadowSown[k]!
+    sown.entry = undefined as unknown as GrassBladesEntry
+    sown.values = undefined as unknown as BladeShadowSown['values']
+    sown.draw = undefined as unknown as GPUBuffer
+    sown.ground = undefined as unknown as GroundClipmap
+    sown.underside = undefined
+  }
   drawFrame.space = undefined as unknown as BladeSpace
   drawFrame.ranges = NO_RANGES
   for (let k = 0; k < targets.length; k++) targets[k] = undefined as unknown as GPUTextureView
@@ -780,12 +824,13 @@ export function bladesMoving(rt: WebgpuPagesRuntime) {
 }
 
 /** Everything the view of `gpu` holds of the blades given back (`PassSlotCode.releaseView`): its
- *  draws, its lists, its clipmaps, its objects' undersides and its push field. Whether it held
+ *  draws, its lists, its clipmaps, its objects' undersides, its shadows and its push field. Whether it held
  *  any. */
 export function releaseBladesOfView(gpu: { viewKey?: object }) {
   let held = views.release(gpu)
   held = releaseBladeListsView(gpu) || held
   held = releaseGroundClipmapView(gpu) || held
   held = releaseUndersideView(gpu) || held
+  held = releaseBladeShadowFrameView(gpu) || held
   return releasePushFieldView(gpu) || held
 }
