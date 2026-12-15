@@ -5,11 +5,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { pushDeposit, pushRead, pushTexels, texelOf } from './pushField.fixture.ts'
+import { pushBend, pushDeposit, pushRead, pushTexels, texelOf } from './pushField.fixture.ts'
 import {
   MAX_PUSHERS,
   PUSH_FIELD_SIDE,
   PUSH_FIELD_VIEW,
+  PUSH_LIFE_SECONDS,
   PUSH_UPDATE,
   pushAtWgsl,
   pushBendWgsl,
@@ -26,7 +27,7 @@ test("the blocks' layouts: the blades' two origins and flags, the pass's head th
   assert.equal(PUSH_FIELD_VIEW.words, 8)
   assert.deepEqual(PUSH_UPDATE.at, {
     origins: 0,
-    decay: 4,
+    fall: 4,
     seconds: 5,
     count: 6,
     carry: 7,
@@ -112,18 +113,31 @@ test('the shader reads the field as its twin does, bilinear across the seam, fad
   assert.deepEqual(off.pushAt([0, 70]), [0, 0], 'a field all upright reads no texel')
 })
 
-test("a blade's bend: the push's length raised to 1 + 2·stiffness, none for none", () => {
-  const shader = shaderRun<{ pushBend(push: V2, stiffness: number): V2 }>(
+test("a blade's bend: laid along the push while fresh, standing back up smoothly as it sinks, none for none", () => {
+  const shader = shaderRun<{ pushBend(push: V2, trample: number[]): V2 }>(
     wgslModule(pushBendWgsl),
     ['pushBend'],
     {},
   )
-  assert.deepEqual(shader.pushBend([0, 0], 0.5), [0, 0])
-  for (const stiffness of [0, 0.5, 1]) {
-    const push: V2 = [0.3, -0.4],
-      bent = shader.pushBend(push, stiffness)
-    const length = 0.5 ** (1 + 2 * stiffness)
-    assert.ok(Math.abs(Math.hypot(...bent) - length) < 1e-6, `${stiffness}`)
-    assert.ok(Math.abs(bent[0] * push[1] - bent[1] * push[0]) < 1e-9, 'along the push')
+  const trample = [2.5, 5, 0.9, 0]
+  assert.deepEqual(shader.pushBend([0, 0], trample), [0, 0])
+  const along: V2 = [0.6, -0.8]
+  /** The push `t` seconds after a step, along `along`. */
+  const after = (t: number): V2 => {
+    const l = 1 - t / PUSH_LIFE_SECONDS
+    return [along[0] * l, along[1] * l]
+  }
+  let last = Infinity
+  for (let t = 0; t <= PUSH_LIFE_SECONDS; t += 0.25) {
+    const push = after(t),
+      got = shader.pushBend(push, trample),
+      want = pushBend(push, trample),
+      bend = Math.hypot(...got)
+    assert.ok(near(got, want), `${got} ≠ ${want} at ${t} s`)
+    assert.ok(Math.abs(got[0] * along[1] - got[1] * along[0]) < 1e-9, 'along the push')
+    if (t <= 2.5) assert.ok(Math.abs(bend - 0.9) < 1e-6, `laid at ${t} s`)
+    if (t >= 5) assert.ok(bend < 1e-9, `upright at ${t} s`)
+    assert.ok(bend <= last + 1e-9, `never rising, at ${t} s`)
+    last = bend
   }
 })

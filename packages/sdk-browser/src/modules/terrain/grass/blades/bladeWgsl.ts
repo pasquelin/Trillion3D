@@ -74,7 +74,8 @@ export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MA
  * the view's forward, its focal length in pixels at a unit depth and its near plane; the blades'
  * tallest height (`heightMax`) and their widths, in the world's metres; their shape (`bend`,
  * `lean`, `twist`, `tipTaper`, `stiffness`); their colours and how they take the light; the
- * narrowest they are drawn (`minPixels`); each range's first record (`ranges`).
+ * narrowest they are drawn (`minPixels`); their wake under a step (`trample`, `bladeTrample`); each
+ * range's first record (`ranges`).
  */
 export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['worldToClip', 'mat4x4f'],
@@ -107,6 +108,7 @@ export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['transmission', 'f32'],
   ['opacity', 'f32'],
   ['minPixels', 'f32'],
+  ['trample', 'vec4f'],
   ['ranges', 'vec4u'],
 ] as const)
 
@@ -331,7 +333,7 @@ export const bladeTiltBeforeWgsl = wgslFn(
   'bladeTiltBefore',
   [bladeTiltWgsl, WIND_AT_WGSL, pushPrevAtWgsl, pushBendWgsl],
   `fn bladeTiltBefore(facing:vec2f,world:vec2f,u:f32)->vec4f{
- return bladeTilt(facing,windAt(world,wind.prev),pushBend(pushPrevAt(world),draw.stiffness),u);
+ return bladeTilt(facing,windAt(world,wind.prev),pushBend(pushPrevAt(world),draw.trample),u);
 }`,
 )
 
@@ -392,7 +394,7 @@ override BLADE_ROWS:u32=6u;
  let look=bladeLook(r.packed);
  let u=bladeJitter(r.rootXZ);
  let facing=vec2f(-sin(look.yaw),cos(look.yaw));
- let push=pushBend(pushAt(world),draw.stiffness);
+ let push=pushBend(pushAt(world),draw.trample);
  let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
  let curve=bladeCurve(look.height,tilt);
  let tiltBefore=bladeTiltBefore(facing,world,u);

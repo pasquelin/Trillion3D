@@ -18,6 +18,10 @@ export type GrassBladeDefaults = Readonly<
  *  `startCullDistance` past the `endCullDistance` is read as the end, a sharp cut there. */
 export type GrassModelDefaults = Readonly<Required<Omit<ModelVariety, 'model'>>>
 
+/** Seconds a wake in the grass lasts at most (`trampleHold`, `trampleDuration`): a trodden blade
+ *  stands again by then whatever its stiffness. */
+export const GRASS_TRAMPLE_MOST_SECONDS = 8
+
 const range = (low: number, high: number) => Object.freeze([low, high] as const)
 const colour = (r: number, g: number, b: number) => Object.freeze([r, g, b] as const)
 
@@ -31,6 +35,9 @@ export const GRASS_BLADE_DEFAULTS: GrassBladeDefaults = Object.freeze({
     lean: 0.15,
     twist: 0.2,
     stiffness: 0.5,
+    trampleHold: 2.5,
+    trampleDuration: 5,
+    trampleDepth: 0.9,
     clumping: 0.3,
     heightVariation: Object.freeze({ scale: 25, amount: 0.3 }),
     rootColor: colour(0.03, 0.08, 0.012),

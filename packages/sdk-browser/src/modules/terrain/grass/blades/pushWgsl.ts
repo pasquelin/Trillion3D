@@ -4,12 +4,14 @@ import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/c
 import { fieldLayout, vec4Array } from '../../../../gpu/core/fieldLayout.ts'
 import { madeOnce } from '../../../../gpu/core/madeOnce.ts'
 import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
+import { GRASS_TRAMPLE_MOST_SECONDS } from '../varietyDefaults.ts'
 
 /**
  * THE GRASS'S PUSH FIELD AS A SHADER READS AND WRITES IT (`pushers.ts` drives it): one field a
  * view, `PUSH_FIELD_SIDE`² texels of `PUSH_FIELD_TEXEL` metres (32 m a side) about the eye, each the
- * way the blades rooted there are pushed over along the ground — x and z, its length from 0
- * (upright) to 1 (laid down) —, in `rg16float`. Cell `c` — the ground from `c · PUSH_FIELD_TEXEL`
+ * way the blades rooted there are pushed over along the ground — x and z — and how freshly they
+ * were trodden, its length: 1 the instant a foot crushed them, sinking to 0 (upright, the wake
+ * gone) at `1 / PUSH_LIFE_SECONDS` a second —, in `rg16float`. Cell `c` — the ground from `c · PUSH_FIELD_TEXEL`
  * to `(c + 1) · PUSH_FIELD_TEXEL` along x and z — lies at texel `c mod PUSH_FIELD_SIDE` (toric
  * addressing) while it lies within the window, the `PUSH_FIELD_SIDE`² cells from the window's least
  * (its origin, snapped to the cell about the eye): a step of the eye moves the origin, never a
@@ -18,13 +20,17 @@ import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
  * drew it (`pushPrevAt`), what the image's motion is made of.
  *
  * A frame's pass, a full-screen triangle over the field (no core storage format holds two half
- * floats): each texel reads the one before where its cell lay in the window before, relaxes it by
- * `decay = exp(−seconds / PUSH_RELAX_SECONDS)` — the world's clock, so ten frames of a tenth of a
- * second relax it as one of a second does, and a paused world relaxes nothing —, then takes each
+ * floats): each texel reads the one before where its cell lay in the window before, shortens it by
+ * `fall = seconds / PUSH_LIFE_SECONDS` — the world's clock, so ten frames of a tenth of a second
+ * relax it as one of a second does, and a paused world relaxes nothing —, then takes each
  * pusher's capsule, the way its sphere swept along the ground over those seconds (its centre back
  * to its centre now, `pushDeposit`): over it, the blades bend along its motion and away from its
- * path, by `1 − (d / r)²` at the distance `d` from it, kept where that bends more than the field
- * holds. Below `PUSH_FLOOR` a texel is upright: a field relaxed is all zero, and costs no pass.
+ * path, freshly trodden by `1 − (d / r)⁴` at the distance `d` from it — the whole sole crushes,
+ * its rim brushes —, kept where that is fresher than the field holds: a step again on a wake
+ * crushes it anew. The length is thus a clock: `(1 − |push|) · PUSH_LIFE_SECONDS` the seconds
+ * since the blades were crushed (`pushBend` reads it so), the rim's older from the start. Below
+ * `PUSH_FLOOR` a texel is upright: a field relaxed is all zero, and costs no pass — at most
+ * `PUSH_LIFE_SECONDS` after its last step.
  */
 
 /** Texels a side of the field. */
@@ -36,9 +42,13 @@ export const PUSH_FIELD_FORMAT: GPUTextureFormat = 'rg16float'
 /** Pushers a view's field takes a frame, at most: the page's first (`addPusher`), then the
  *  possessed character, then the nearest bodies' as the physics lists them (`bodiesNear`). */
 export const MAX_PUSHERS = 64
-/** Seconds of the world's clock a push takes to relax by `e` in the field. A blade's own bend
- *  relaxes faster as it is stiffer (`pushBend`). */
-export const PUSH_RELAX_SECONDS = 3
+/** Seconds of the world's clock a push takes to sink from crushed (1) to none in the field: the
+ *  longest wake (`GRASS_TRAMPLE_MOST_SECONDS`). A blade reads how it stands from it (`pushBend`). */
+export const PUSH_LIFE_SECONDS = GRASS_TRAMPLE_MOST_SECONDS
+/** The least a frame's pass sinks the field by (`stepPushField` gathers the seconds till then): four
+ *  steps of a half float's precision near 1, so the rounding of each texel's sinking strays by an
+ *  eighth of it at most. */
+export const PUSH_FALL_STEP = 1 / 512
 /** Below this length a texel's push is none. */
 export const PUSH_FLOOR = 1 / 1024
 /** Texels from the window's edge over which a push read fades out, so a push leaves no edge as
@@ -61,13 +71,13 @@ export const PUSH_FIELD_VIEW = fieldLayout('PushFieldView', [
 ] as const)
 
 /** The pass's block: the origins (`origins.xy` the window written, `origins.zw` the window read),
- *  the relaxation `decay`, the world's `seconds` since the frame before, the `count` of pushers,
+ *  the length a push sinks by, `fall`, the world's `seconds` since the frame before, the `count` of pushers,
  *  whether the field read holds a push (`carry`), then two `vec4f` a pusher: its centre along x
  *  and z from the written window's origin, in metres, and its radius; its velocity along x and z,
  *  m/s. */
 export const PUSH_UPDATE = fieldLayout('PushUpdate', [
   ['origins', 'vec4i'],
-  ['decay', 'f32'],
+  ['fall', 'f32'],
   ['seconds', 'f32'],
   ['count', 'u32'],
   ['carry', 'u32'],
@@ -87,14 +97,16 @@ const PUSH_FIELD_TEXEL=${PUSH_FIELD_TEXEL};
 const PUSH_FLOOR=${PUSH_FLOOR};
 const PUSH_FADE_TEXELS=${PUSH_FADE_TEXELS}.0;
 const PUSH_FORWARD=${PUSH_FORWARD}.0;
-const PUSH_FULL_SPEED=${PUSH_FULL_SPEED};`,
+const PUSH_FULL_SPEED=${PUSH_FULL_SPEED};
+const PUSH_LIFE_SECONDS=${PUSH_LIFE_SECONDS}.0;`,
 )
 
 /**
  * The push `v` a texel holds, taken by a pusher's capsule where it bends the blades at `q` more:
  * `pusher` its centre now along x and z and its radius, `velocity` its own; its path the segment
  * from where it stood `seconds` before. Along its motion (by `PUSH_FORWARD` at full speed) and
- * away from its path, of length `1 − (d / r)²` at the distance `d` from the path.
+ * away from its path, of length `1 − (d / r)⁴` at the distance `d` from the path; kept where it is
+ * longer — fresher — than `v`.
  */
 export const pushDepositWgsl = wgslFn(
   'pushDeposit',
@@ -114,7 +126,8 @@ export const pushDepositWgsl = wgslFn(
  let way=forward+away;
  let w2=dot(way,way);
  if(w2<=${TINY}){return v;}
- let push=way*(inverseSqrt(w2)*(1.0-d2/(r*r)));
+ let e=d2/(r*r);
+ let push=way*(inverseSqrt(w2)*(1.0-e*e));
  return select(v,push,dot(push,push)>dot(v,v));
 }`,
 )
@@ -133,7 +146,9 @@ export const pushUpdateWgsl = madeOnce(() =>
  let c=o+((s-o)&vec2i(PUSH_FIELD_SIDE-1));
  var v=vec2f(0.0);
  if(pushUpdate.carry!=0u&&all(c>=before)&&all(c<before+PUSH_FIELD_SIDE)){
-  v=textureLoad(pushBefore,s,0).xy*pushUpdate.decay;
+  v=textureLoad(pushBefore,s,0).xy;
+  let l=length(v);
+  v=select(vec2f(0.0),v*(max(l-pushUpdate.fall,0.0)/l),l>0.0);
  }
  let q=(vec2f(c-o)+0.5)*PUSH_FIELD_TEXEL;
  for(var k=0u;k<pushUpdate.count;k++){
@@ -246,16 +261,20 @@ export const pushPrevAtWgsl = wgslFn(
 )
 
 /**
- * A blade's bend under the push `push` (`pushAt`), its `stiffness` 0 to 1: the push, its length
- * raised to the power `1 + 2 · stiffness`. The field relaxes by `exp(−t / PUSH_RELAX_SECONDS)`, so a
- * blade stands back up by `exp(−t · (1 + 2 · stiffness) / PUSH_RELAX_SECONDS)`: 3 s for the
- * softest, 1.5 s at the default 0.5, 1 s for the stiffest — and bends less under a light push.
+ * A blade's bend under the push `push` (`pushAt`), in quarter turns along the ground, its variety's
+ * wake `trample` (`bladeTrample`): `x` the seconds it stays laid, `y` the seconds by which it stands
+ * again, `z` how far it lies. The push's length tells the seconds since it was crushed,
+ * `a = (1 − |push|) · PUSH_LIFE_SECONDS`; the blade lies at `z` along the push while `a ≤ x`, then
+ * stands back up as `z · (1 − smoothstep(x, y, a))` — a soft lift, still at its two ends —, upright
+ * from `y` on. A foot's rim, trodden older, lifts first: the wake narrows as it fades.
  */
 export const pushBendWgsl = wgslFn(
   'pushBend',
-  [],
-  `fn pushBend(push:vec2f,stiffness:f32)->vec2f{
+  [CONSTS],
+  `fn pushBend(push:vec2f,trample:vec4f)->vec2f{
  let l=length(push);
- return select(vec2f(0.0),push*exp2(2.0*stiffness*log2(max(l,1e-30))),l>0.0);
+ if(!(l>0.0)){return vec2f(0.0);}
+ let age=(1.0-min(l,1.0))*PUSH_LIFE_SECONDS;
+ return push*(trample.z*(1.0-smoothstep(trample.x,trample.y,age))/l);
 }`,
 )

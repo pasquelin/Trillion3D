@@ -8,6 +8,7 @@ import type { TerrainLayer } from '../layers.ts'
 import {
   GRASS_BLADE_DEFAULTS as BD,
   GRASS_MODEL_DEFAULTS as MD,
+  GRASS_TRAMPLE_MOST_SECONDS,
   type GrassBladeDefaults,
 } from './varietyDefaults.ts'
 
@@ -78,6 +79,16 @@ export type GrassVariety =
         /** How hard a blade stands against the wind and what pushes it, 0 to 1.
          *  @defaultValue 0.5 */
         stiffness?: number
+        /** Seconds a blade trodden down stays laid before it begins to stand back up, 0 to
+         *  `GRASS_TRAMPLE_MOST_SECONDS` (8). @defaultValue 2.5 */
+        trampleHold?: number
+        /** Seconds after a step its wake is gone, the blades standing again — sooner as they are
+         *  stiffer, later as they are softer —, 0 to `GRASS_TRAMPLE_MOST_SECONDS` (8); one under
+         *  `trampleHold` is read as it. @defaultValue 5 */
+        trampleDuration?: number
+        /** How far a blade trodden down lies over, 0 upright to 1 flat on the ground.
+         *  @defaultValue 0.9 */
+        trampleDepth?: number
         /** How much the blades gather in clumps, 0 spread evenly to 1, the blades of a clump
          *  sharing their height, their facing and their colour. @defaultValue 0.3 */
         clumping?: number
@@ -365,6 +376,7 @@ type UnitField =
   | 'transmission'
   | 'opacity'
   | 'clumping'
+  | 'trampleDepth'
 
 /** The fields of `blades` checked, their defaults (`GrassVariety`), each refused by name before
  *  it is read — its `heightLayer` one of `layers`, kept by its rank —; frozen, its ranges, colours
@@ -373,6 +385,8 @@ function checkedBladeFields(blades: BladesVariety['blades'], layers: readonly Te
   refuseNoRecord(blades)
   const D = BD.blades
   const unit = (name: UnitField) => checkedWithin(name, blades[name] ?? D[name], 1)
+  const trampleSeconds = (name: 'trampleHold' | 'trampleDuration') =>
+    checkedWithin(name, blades[name] ?? D[name], GRASS_TRAMPLE_MOST_SECONDS)
   return Object.freeze({
     height: checkedSpan('height', blades.height ?? D.height),
     width: checkedSpan('width', blades.width ?? D.width),
@@ -381,6 +395,9 @@ function checkedBladeFields(blades: BladesVariety['blades'], layers: readonly Te
     lean: unit('lean'),
     twist: unit('twist'),
     stiffness: unit('stiffness'),
+    trampleHold: trampleSeconds('trampleHold'),
+    trampleDuration: trampleSeconds('trampleDuration'),
+    trampleDepth: unit('trampleDepth'),
     clumping: unit('clumping'),
     heightVariation: checkedVariation(blades.heightVariation ?? D.heightVariation),
     heightLayer:
@@ -457,6 +474,9 @@ function ownBlades(variety: BladesVariety): BladesVariety {
       lean: b.lean,
       twist: b.twist,
       stiffness: b.stiffness,
+      trampleHold: b.trampleHold,
+      trampleDuration: b.trampleDuration,
+      trampleDepth: b.trampleDepth,
       clumping: b.clumping,
       heightLayer: b.heightLayer,
       dryness: b.dryness,

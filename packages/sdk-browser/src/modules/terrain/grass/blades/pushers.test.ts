@@ -1,17 +1,20 @@
 // A view's push field over frames (`pushers.ts`), its pass run by the shader's twin
-// (`pushField.fixture.ts`) on the words the frame wrote: relaxed by the world's clock however the
-// frames cut it, still while paused, bent along the motion and bounded, following the eye on its
+// (`pushField.fixture.ts`) on the words the frame wrote: sunk by the world's clock however the
+// frames cut it, leaving a wake that stands back up, still while paused, bent along the motion and bounded, following the eye on its
 // torus, and drawn only where something changes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ensurePushField, stepPushField, type PushField } from './pushers.ts'
-import { pushRead, pushTexels, pushUpdate } from './pushField.fixture.ts'
+import { pushBend, pushRead, pushTexels, pushUpdate } from './pushField.fixture.ts'
+import { bladeTrample } from './blade.ts'
+import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 import {
   MAX_PUSHERS,
   PUSH_FIELD_TEXEL,
   PUSH_FIELD_VIEW,
-  PUSH_RELAX_SECONDS,
+  PUSH_FALL_STEP,
+  PUSH_LIFE_SECONDS,
   PUSH_UPDATE,
 } from './pushWgsl.ts'
 
@@ -61,7 +64,7 @@ function runPass(field: PushField, texels: readonly [Float64Array, Float64Array]
     texels[field.now],
     [n[at.origins], n[at.origins + 1]],
     [n[at.origins + 2], n[at.origins + 3]],
-    f[at.decay],
+    f[at.fall],
     f[at.seconds],
     pushers,
     n[at.carry] !== 0,
@@ -70,21 +73,38 @@ function runPass(field: PushField, texels: readonly [Float64Array, Float64Array]
 
 const length = (v: number[]) => Math.hypot(v[0], v[1])
 
-test('the field relaxes by exp(−t/τ) of the world’s clock, however the frames cut it', () => {
+/** A blade's bend, in quarter turns, under the push `push`, its variety's at its defaults. */
+const trample = new Float32Array(4)
+bladeTrample(trample, 0, GRASS_BLADE_DEFAULTS.blades)
+const bladeBend = (push: number[]) => pushBend(push, trample)
+
+test('the field sinks by t / PUSH_LIFE_SECONDS of the world’s clock, however the frames cut it', () => {
   const one = bench(),
     ten = bench()
   for (const b of [one, ten]) b.frame(0, 0, 0.1, [[0.3, 0, 0.3, 0.6, 0, 0]])
-  const start = length(one.at(0.6, 0.3))
+  const start = length(one.at(0.625, 0.375))
   assert.ok(start > 0.5)
   one.frame(0, 0, 1)
   for (let k = 0; k < 10; k++) ten.frame(0, 0, 0.1)
-  const want = start * Math.exp(-1 / PUSH_RELAX_SECONDS)
-  assert.ok(Math.abs(length(one.at(0.6, 0.3)) - want) < 1e-6, 'one frame of a second')
-  assert.ok(Math.abs(length(ten.at(0.6, 0.3)) - want) < 1e-5, 'ten frames of a tenth')
-  assert.ok(
-    Math.abs(one.field.update.words.f[PUSH_UPDATE.at.decay] - Math.exp(-1 / PUSH_RELAX_SECONDS)) <
-      1e-7,
-  )
+  // At a texel's centre, its length read whole.
+  const want = start - 1 / PUSH_LIFE_SECONDS
+  assert.ok(Math.abs(length(one.at(0.625, 0.375)) - want) < 1e-6, 'one frame of a second')
+  assert.ok(Math.abs(length(ten.at(0.625, 0.375)) - want) < 1e-5, 'ten frames of a tenth')
+  assert.ok(Math.abs(one.field.update.words.f[PUSH_UPDATE.at.fall] - 1 / PUSH_LIFE_SECONDS) < 1e-7)
+})
+
+test('frames too short to sink a half float gather their seconds: the field sinks as one frame does', () => {
+  const fast = bench(),
+    one = bench()
+  for (const b of [fast, one]) b.frame(0, 0, 0.1, [[0.3, 0, 0.3, 0.6, 0, 0]])
+  const step = (PUSH_FALL_STEP * PUSH_LIFE_SECONDS) / 4
+  const passes = fast.passes()
+  for (let k = 0; k < 3; k++) assert.equal(fast.frame(0, 0, step), false, 'gathered, not drawn')
+  assert.equal(fast.passes(), passes)
+  assert.equal(fast.frame(0, 0, step), true, 'drawn once they sink it by a step')
+  assert.ok(Math.abs(fast.field.update.words.f[PUSH_UPDATE.at.fall] - PUSH_FALL_STEP) < 1e-7)
+  one.frame(0, 0, 4 * step)
+  assert.ok(Math.abs(length(fast.at(0.625, 0.375)) - length(one.at(0.625, 0.375))) < 1e-6)
 })
 
 test('paused, nothing moves: no pass, no push taken, the field read the same now and before', () => {
@@ -205,4 +225,30 @@ test('a field made on another device lets the old one go at once: that device ru
   ensurePushField(two.device as unknown as GPUDevice, gpu)
   for (const resource of [...first.textures, first.view.buffer, first.update.buffer])
     assert.ok(one.destroyed.includes(resource as never), `${resource.label} destroyed at once`)
+})
+
+test('a pass leaves a wake: the blades stay laid down some 2.5 s, then stand back up, under a tenth by 4 to 6 s', () => {
+  const b = bench()
+  // A walker's foot, 0.3 m about its centre, along +x at 1.5 m/s over the blade at (0.125, 0.125).
+  const r = 0.3,
+    speed = 1.5,
+    dt = 1 / 30,
+    probe = 0.125
+  let x = -2,
+    left = -1
+  const bends: number[] = []
+  for (let frame = 0; bends.length < 7; frame++) {
+    x += speed * dt
+    b.frame(0, 0, dt, [[x, 0, probe, r, speed, 0]])
+    if (left < 0 && x - probe >= r) left = frame
+    if (left >= 0 && (frame - left) % 30 === 0)
+      bends.push(Math.hypot(...bladeBend(b.at(probe, probe))) * 90)
+  }
+  const shown = bends.map((d, t) => `${t} s: ${d.toFixed(1)}°`).join(', ')
+  for (let t = 0; t <= 2; t++) assert.ok(bends[t] >= 70, `laid down at ${t} s — ${shown}`)
+  for (let t = 1; t <= 6; t++) assert.ok(bends[t] <= bends[t - 1] + 1e-9, `never rising — ${shown}`)
+  assert.ok(bends[3] >= 0.25 * bends[0], `still a wake at 3 s — ${shown}`)
+  assert.ok(bends[4] >= 0.02 * bends[0], `standing up, not yet upright, at 4 s — ${shown}`)
+  assert.ok(bends[5] < 0.1 * bends[0], `under a tenth by 5 s — ${shown}`)
+  assert.ok(bends[6] < 0.1 * bends[0], `under a tenth at 6 s — ${shown}`)
 })

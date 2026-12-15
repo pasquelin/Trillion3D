@@ -14,6 +14,7 @@ import {
   BLADE_WIND_HALF,
   BLADE_WIND_ROOT,
 } from './bladeWgsl.ts'
+import { PUSH_LIFE_SECONDS } from './pushWgsl.ts'
 
 /**
  * THE BLADES DRAWN, ON THE PROCESSOR: what the host writes the raster's uniform from
@@ -58,6 +59,7 @@ export interface BladeDrawValues {
   transmission: number
   opacity: number
   minPixels: number
+  trample: Vec4
   ranges: Vec4
 }
 
@@ -183,6 +185,27 @@ function writeColumn(f: Float32Array, from: Float64Array, c: number, to: number)
   putVec4(f, to, from[3 * c]!, from[3 * c + 1]!, from[3 * c + 2]!)
 }
 
+/**
+ * A variety's wake as its blades read it (`pushBend`), into `f` at `to`: the seconds a trodden blade
+ * stays laid (`trampleHold`), those by which it stands again — the lift `trampleDuration − hold`
+ * stretched by `1.5 − stiffness`, half as long for the stiffest, half again for the softest —, how
+ * far it lies (`trampleDepth`), each within the field's life (`PUSH_LIFE_SECONDS`) and the lift
+ * never none, so the bend sinks to none as the push does.
+ */
+export function bladeTrample(
+  f: Float32Array,
+  to: number,
+  blades: Pick<
+    CheckedBlades['blades'],
+    'trampleHold' | 'trampleDuration' | 'trampleDepth' | 'stiffness'
+  >,
+) {
+  const least = 1 / 64
+  const hold = Math.min(blades.trampleHold, PUSH_LIFE_SECONDS - least)
+  const lift = Math.max((blades.trampleDuration - hold) * (1.5 - blades.stiffness), least)
+  putVec4(f, to, hold, Math.min(hold + lift, PUSH_LIFE_SECONDS), blades.trampleDepth)
+}
+
 /** The raster's uniform for `variety` at `frame`, into `words` (`BLADE_DRAW.words` of them, read
  *  as floats `f` and unsigned `u`). Allocates nothing. */
 export function writeBladeDraw(
@@ -227,6 +250,7 @@ export function writeBladeDraw(
   f[at.transmission] = blades.transmission
   f[at.opacity] = blades.opacity
   f[at.minPixels] = frame.minPixels
+  bladeTrample(f, at.trample, blades)
   const { ranges } = frame
   putVec4(u, at.ranges, ranges[0]!, ranges[1]!, ranges[2]!, ranges[3]!)
 }
@@ -269,6 +293,7 @@ export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValue
     transmission: f[at.transmission]!,
     opacity: f[at.opacity]!,
     minPixels: f[at.minPixels]!,
+    trample: v4(at.trample),
     ranges: [u[at.ranges]!, u[at.ranges + 1]!, u[at.ranges + 2]!, u[at.ranges + 3]!],
   }
 }

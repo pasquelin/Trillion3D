@@ -12,7 +12,8 @@ import {
   PUSH_FIELD_TEXEL,
   PUSH_FIELD_VIEW,
   PUSH_FLOOR,
-  PUSH_RELAX_SECONDS,
+  PUSH_FALL_STEP,
+  PUSH_LIFE_SECONDS,
   PUSH_UPDATE,
 } from './pushWgsl.ts'
 
@@ -44,6 +45,9 @@ export type PushField = {
   /** A bound of the push's length over the field now and before: 0 for a field all upright. */
   bound: number
   boundBefore: number
+  /** The world's seconds the field has not yet sunk by: gathered over frames till they sink it
+   *  by `PUSH_FALL_STEP` or more. */
+  pending: number
   /** Whether this frame draws the pass (`stepPushField`). */
   drawn: boolean
   /** The pass's groups, reading each texture (made at its first draw), and its target's
@@ -94,7 +98,7 @@ function createField(device: GPUDevice): PushField {
     view: uniformBlock(device, 'Trillion3D grass push view', PUSH_FIELD_VIEW.words * 4),
     update: uniformBlock(device, 'Trillion3D grass push update', PUSH_UPDATE.words * 4),
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
-    ...{ bound: 0, boundBefore: 0, drawn: false },
+    ...{ bound: 0, boundBefore: 0, pending: 0, drawn: false },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
   }
@@ -120,11 +124,11 @@ export const releasePushFieldView = (gpu: { viewKey?: object }) => fields.releas
  *  the side. */
 export const pushWindowOrigin = (eye: number) => Math.floor(eye / PUSH_FIELD_TEXEL) - HALF
 
-/** The pass's block: the window, the relaxation, the pushers' first `count` of `pushers`
+/** The pass's block: the window, the length a push sinks by, the pushers' first `count` of `pushers`
  *  (`NEAR_BODY_FLOATS` each, `x, y, z, radius, vx, vz`) from the window's origin. */
 function writeUpdate(
   field: PushField,
-  decay: number,
+  fall: number,
   seconds: number,
   pushers: Float32Array,
   count: number,
@@ -136,7 +140,7 @@ function writeUpdate(
   n[at.origins + 1] = origin[1]
   n[at.origins + 2] = before[0]
   n[at.origins + 3] = before[1]
-  f[at.decay] = decay
+  f[at.fall] = fall
   f[at.seconds] = seconds
   n[at.count] = count
   n[at.carry] = field.boundBefore > 0 ? 1 : 0
@@ -176,10 +180,13 @@ function writeView(field: PushField) {
  * world's seconds after the frame before (0 paused, `PushClock`), under the first `count` pushers of `pushers` (`NEAR_BODY_FLOATS`
  * each; `MAX_PUSHERS` at most are taken): the window snapped to the eye's cell, the blocks written,
  * and whether the frame draws the pass (`encodePushField`). It draws where a pusher pushes —
- * none while paused — or where a push is left to relax or to move into a new window; else the
+ * none while paused — or where a push is left to sink or to move into a new window; else the
  * field stands as it was, and reads as that both now and before. Where the pass's pipeline is not
  * `ready` (compiled), nothing is drawn and nothing turns: the field stands where the frame before
- * left it, its window and bound with it, read the same now and before. Allocates nothing.
+ * left it, its window and bound with it, read the same now and before. The field sinks by the
+ * seconds gathered since it last sank once they come to `PUSH_FALL_STEP` (`pending`): a texel's
+ * half-float length moves by whole steps of its precision, never by less than one — a fast
+ * screen's frame would round to none. Allocates nothing.
  */
 export function stepPushField(
   field: PushField,
@@ -196,12 +203,17 @@ export function stepPushField(
   const ox = ready ? pushWindowOrigin(eyeX) : field.origin[0],
     oz = ready ? pushWindowOrigin(eyeZ) : field.origin[1],
     moved = ox !== field.origin[0] || oz !== field.origin[1]
-  const dt = ready ? seconds : 0
+  const dt = ready ? Math.max(seconds, 0) : 0
   const taken = dt > 0 ? Math.min(count, MAX_PUSHERS) : 0
-  const decay = Math.exp(-Math.max(dt, 0) / PUSH_RELAX_SECONDS)
-  // A bound of what the field holds once relaxed: below the floor, every texel is upright.
-  const carried = field.bound * decay >= PUSH_FLOOR ? field.bound * decay : 0
-  const drawn = taken > 0 || (carried > 0 && (dt > 0 || moved))
+  field.pending += dt
+  const fall = field.pending / PUSH_LIFE_SECONDS,
+    falls = fall >= PUSH_FALL_STEP
+  // A bound of what the field holds once sunk: below the floor, every texel is upright.
+  const sunk = falls ? field.bound - fall : field.bound
+  const carried = sunk >= PUSH_FLOOR ? sunk : 0
+  const drawn = taken > 0 || (carried > 0 && (falls || moved))
+  // The seconds gathered are spent where the field sinks by them, or holds nothing to sink.
+  if (falls || carried === 0) field.pending = 0
   // A frame that draws reads the window before where it lay; one that does not changes nothing,
   // and the field reads as it stands, now and before — the eye still, or the field all upright,
   // which follows the eye at once, as every window of it is.
@@ -215,7 +227,7 @@ export function stepPushField(
   field.drawn = drawn
   if (drawn) {
     field.now = field.now === 0 ? 1 : 0
-    writeUpdate(field, carried > 0 ? decay : 0, Math.max(dt, 0), pushers, taken)
+    writeUpdate(field, falls ? fall : 0, dt, pushers, taken)
   }
   writeView(field)
   return drawn
