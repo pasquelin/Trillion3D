@@ -1,8 +1,10 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
+import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
   COMPUTE,
   computeStorageEntry,
   computeTextureEntry,
+  bufferEntries,
   computeUniformEntry,
   sequentialEntries,
 } from '../../../../gpu/core/computeBindings.ts'
@@ -32,12 +34,12 @@ import {
 } from './seedWgsl.ts'
 
 /** The labels of the seeding's passes and programs open with this. */
-export const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
+const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
 /** The seeding's compute pass: tiles, their dispatch, cells, the draws' arguments. */
 export const GRASS_BLADES_SEED_PASS = `${GRASS_BLADES_PASS_PREFIX}seed`
 
 /** The layout of the seeding's two passes (`BLADE_SEED_BINDINGS`). */
-export const bladeSeedLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
+const bladeSeedLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(BLADE_SEED_BINDINGS.uni, { minBindingSize: 4 * BLADE_SEED.words }),
   ...groundClipmapLayoutEntries(BLADE_SEED_BINDINGS.ground),
   ...hizDepthEntries(BLADE_SEED_BINDINGS.hiz, COMPUTE),
@@ -95,33 +97,40 @@ export interface BladeSeedTargets {
   readonly albedo: GPUTextureView
 }
 
-/** The seeding's bind group over `lists` and `targets`, made again when one of what it names
- *  changed — a resize, a terrain's clipmap, the tiles grown —, found again else at no allocation. */
+/** The bind groups of `lists`: the seeding's, made again where one of what it names changed — a
+ *  resize, a terrain's clipmap, the tiles grown —; the arguments', made once. */
+const groups = new WeakMap<
+  BladeLists,
+  { seed: ReturnType<typeof createCachedGroup>; args?: GPUBindGroup }
+>()
+/** What the seeding's group names, written in place at each image. */
+const seedResources: unknown[] = []
+
+function groupsOf(lists: BladeLists) {
+  let held = groups.get(lists)
+  if (!held) groups.set(lists, (held = { seed: createCachedGroup() }))
+  return held
+}
+
 function seedGroup(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   lists: BladeLists,
   { ground, depth, albedo }: BladeSeedTargets,
 ) {
-  const over = lists.over
   const [view, pyramid, levels] = depth.resources
-  if (
-    lists.group &&
-    over[0] === ground &&
-    over[1] === view &&
-    over[2] === pyramid &&
-    over[3] === levels.buffer &&
-    over[4] === albedo &&
-    over[5] === lists.tiles
-  )
-    return lists.group
-  over.length = 0
-  over.push(ground, view, pyramid, levels.buffer, albedo, lists.tiles)
-  return (lists.group = device.createBindGroup({
-    label: GRASS_BLADES_SEED_PASS,
+  seedResources[0] = ground
+  seedResources[1] = view
+  seedResources[2] = pyramid
+  seedResources[3] = levels.buffer
+  seedResources[4] = albedo
+  seedResources[5] = lists.tiles
+  return groupsOf(lists).seed(
+    device,
     layout,
-    entries: [
-      { binding: BLADE_SEED_BINDINGS.uni, resource: { buffer: lists.uniform } },
+    seedResources,
+    () => [
+      { binding: BLADE_SEED_BINDINGS.uni, resource: { buffer: lists.uniform.buffer } },
       ...sequentialEntries(
         [{ buffer: ground.block }, ground.heightsView, ground.wordsView],
         BLADE_SEED_BINDINGS.ground,
@@ -132,27 +141,17 @@ function seedGroup(
       { binding: BLADE_SEED_BINDINGS.counters, resource: { buffer: lists.counters } },
       { binding: BLADE_SEED_BINDINGS.records, resource: { buffer: lists.records } },
     ],
-  }))
+    GRASS_BLADES_SEED_PASS,
+  )
 }
 
-/** The arguments' bind group over `lists`, made once with them. */
-const argsGroups = new WeakMap<BladeLists, GPUBindGroup>()
 function argsGroup(device: GPUDevice, layout: GPUBindGroupLayout, lists: BladeLists) {
-  let group = argsGroups.get(lists)
-  if (!group)
-    argsGroups.set(
-      lists,
-      (group = device.createBindGroup({
-        label: `${GRASS_BLADES_PASS_PREFIX}arguments`,
-        layout,
-        entries: sequentialEntries([
-          { buffer: lists.uniform },
-          { buffer: lists.counters },
-          { buffer: lists.args },
-        ]),
-      })),
-    )
-  return group
+  const held = groupsOf(lists)
+  return (held.args ??= device.createBindGroup({
+    label: `${GRASS_BLADES_PASS_PREFIX}arguments`,
+    layout,
+    entries: bufferEntries([lists.uniform.buffer, lists.counters, lists.args]),
+  }))
 }
 
 /**
@@ -177,8 +176,8 @@ export function encodeBladeSeed(
     tileArgs = programs.tileArgs.get(),
     drawArgs = programs.drawArgs.get()
   if (!tiles || !cells || !tileArgs || !drawArgs) return false
-  writeBladeSeed(lists.words, values)
-  device.queue.writeBuffer(lists.uniform, 0, lists.words)
+  writeBladeSeed(lists.uniform.words.u.buffer, values)
+  lists.uniform.send()
   encoder.clearBuffer(lists.counters)
   const seed = seedGroup(device, programs.seedLayout, lists, targets),
     args = argsGroup(device, programs.argsLayout, lists)
