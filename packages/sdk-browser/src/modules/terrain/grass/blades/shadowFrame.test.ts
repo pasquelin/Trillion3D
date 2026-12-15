@@ -30,14 +30,15 @@ const varietyOf = (blades: Record<string, unknown> = {}, fields: Record<string, 
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
-async function kit(context: Record<string, unknown> = {}) {
+async function kit(context: Record<string, unknown> = {}, ready = true) {
   const fake = fakeDevice(),
     device = fake.device as unknown as GPUDevice,
     gpu = {}
   const programs = bladeShadowPrograms(device)
-  await Promise.all(
-    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
-  )
+  if (ready)
+    await Promise.all(
+      [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
+    )
   const boxes: { moving: boolean }[] = []
   const rt = {
     gpu,
@@ -162,5 +163,25 @@ test('a world whose shadow distance is scaled to none casts nothing', async () =
     fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).length,
     0,
   )
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test('an image whose programs still compile tells the static layer again until one casts', async () => {
+  const { device, rt, sown, image, res, boxes } = await kit({}, false)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.deepEqual(
+    boxes,
+    [{ moving: false }, { moving: false }],
+    'told again: the pages drawn then',
+  )
+  const programs = bladeShadowPrograms(device)
+  await Promise.all(
+    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
+  )
+  assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), true)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(boxes.length, 2, 'cast: nothing more')
   releaseBladeShadowFrameView(rt.gpu)
 })
