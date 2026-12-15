@@ -444,6 +444,9 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
+  /** The varieties of blades the world's growing grass holds, read live (`drawnGrassBlades`); none
+   *  in a session no world opened. */
+  grassBlades?: import('../../modules/terrain/grass/engine.ts').GrassBladesStore
   sceneLights?: SceneLightStore // the host's contract lights, shared by the session's engines
   /** The meshes' distance fields the cache carries (`distanceFields.bin`), none for a cache without. */
   distanceFields?: readonly MeshField[]

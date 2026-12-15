@@ -242,11 +242,12 @@ the ground's. The quality changes the number of blades alone.
 Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
 other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
 `alignToSurface` in a variety of blades, `enableDensityScaling` in a variety of copies. The grass
-keeps its own frozen copy of every field. It grows no copy on the CPU: each variety of blades is
-held among the world's blades — its terrain, its layer, its fields —, which every session of the
-world reads while the terrain module and its part `grass` run, and is let go with its grass, its
-terrain or its node. `world.foliage.grassDensityScale` is only a factor read with it there: a new
-density grows nothing again. A variety's rank among those the page wrote seeds its pieces and names
+keeps its own frozen copy of every field. It grows no copy on the CPU: while its grass grows — the
+terrain module and its part `grass` on — each variety of blades is held among the world's blades
+— its terrain, its layer, its fields —, which every session of the world reads, and is let go as
+its grass's copies are: the module or its part switched off, the grass, its terrain or its node
+gone. `world.foliage.grassDensityScale` is a factor the GPU reads from the session's settings for
+the varieties that scale with it: a new density grows nothing again. A variety's rank among those the page wrote seeds its pieces and names
 it in a notice, whatever kind the others are.
 
 Grown as follows: each variety over each component, cut
