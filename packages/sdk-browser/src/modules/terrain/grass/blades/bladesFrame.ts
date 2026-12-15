@@ -75,6 +75,7 @@ import {
   bladeSpace,
   createBladeSpace,
   localBlades,
+  trampleEnd,
   writeBladeDraw,
   type BladeDrawFrame,
   type BladeSpace,
@@ -318,6 +319,9 @@ interface BladesView {
   readonly pass: ReturnType<typeof bladeDrawPass>
   readonly drawn: VarietyView[]
   readonly pipelines: GPURenderPipeline[]
+  /** The seconds after a step by which the blades of the world's varieties that lie down all stand
+   *  again (`trampleEnd`), 0 where none lies down: the life of a wake in the view's field. */
+  wake: number
   /** The push field moves: drawn, or living — sinking, its seconds gathered (`PushField.live`). */
   pushing: boolean
   /** The wind the view's blades are bent by (`Wind`): the world's now, and as it stood at the
@@ -385,6 +389,7 @@ function createView(device: GPUDevice): BladesView {
     drawn: [],
     pipelines: [],
     pushing: false,
+    wake: 0,
     undersidesPending: false,
     vectors: createLayer(device, vectorsTexture),
     wind: {
@@ -399,8 +404,8 @@ function createView(device: GPUDevice): BladesView {
   return view
 }
 
-/** `view` follows the world's blades `store` where they changed: its pushers' pages and the
- *  tallest blade, the varieties let go forgotten — their uniforms retired —, the clipmaps and the
+/** `view` follows the world's blades `store` where they changed: its pushers' pages, the
+ *  tallest blade and the longest wake (`BladesView.wake`), the varieties let go forgotten — their uniforms retired —, the clipmaps and the
  *  frames of the terrains no variety grows on let go. */
 function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
   if (view.revision === store.revision) return
@@ -408,12 +413,16 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
   const sources = view.pushers.sources
   const pages = sources.pages as MeadowPushers[]
   pages.length = 0
-  let reach = 0
+  let reach = 0,
+    wake = 0
   for (const entry of store.entries) {
     if (!pages.includes(entry.pushers)) pages.push(entry.pushers)
-    reach = Math.max(reach, entry.variety.blades.height[1])
+    const blades = entry.variety.blades
+    reach = Math.max(reach, blades.height[1])
+    if (blades.trampleDepth > 0) wake = Math.max(wake, trampleEnd(blades))
   }
   sources.reachUp = reach
+  view.wake = wake
   for (const [entry, variety] of view.varieties)
     if (!store.entries.includes(entry)) {
       retire(view.device, variety.uniform.buffer)
@@ -703,7 +712,7 @@ export function encodeBlades(
   // The eye and the world's seconds read in place (`PushClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   const list = view.pushers.list.floats
-  stepPushField(field, eye, world, list, count, !!pushPipeline)
+  stepPushField(field, eye, world, list, count, !!pushPipeline, view.wake)
   // A wake whose image is too short to sink it lives all the same: the view is drawn again.
   view.pushing = field.drawn || field.live
   encodePushField(field, encoder, pushPipeline)
