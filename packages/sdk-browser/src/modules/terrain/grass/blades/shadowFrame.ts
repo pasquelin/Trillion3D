@@ -27,7 +27,7 @@ import {
   type BladeShadowPlan,
   type BladeShadowSun,
 } from './shadowLevels.ts'
-import { encodeBladeShadows, releaseBladeShadowsView, sweepBladeShadows } from './shadowPass.ts'
+import { encodeBladeShadows } from './shadowPass.ts'
 import type { UndersideBound, UndersideMap } from './underside.ts'
 
 /**
@@ -430,7 +430,7 @@ function forgetUnnoted(this: ViewShadows, held: VarietyShadows, entry: GrassBlad
 
 /**
  * The shadows the view of `rt.gpu` noted at this image cast into the pages the shadow maps `res`
- * cleared (`shadowPagesCleared`), on `encoder`: their lists swept after (`sweepBladeShadows`). The
+ * cleared (`shadowPagesCleared`), on `encoder`: their lists kept while asked (`ensureBladeSideLists`). The
  * maps keep their pages from frame to frame where `res`'s layout says so: a still level's blades go
  * in the static layer then, in the dynamic one else. An image that could not cast them — a program
  * still compiling — tells their static layer again at the next. Whether any was cast.
@@ -468,7 +468,6 @@ export function encodeBladeShadowsAt(
   // Not cast — a program still compiling —: the pages this image cleared hold none of the blades,
   // so their static layer is told again at the next image, and again until one casts.
   if (!cast) view.varieties.forEach(staleHeld)
-  sweepBladeShadows(rt.gpu)
   // Noted again at the next image: none cast from an image that sowed none.
   view.count = 0
   emptyCast(view)
@@ -498,6 +497,6 @@ function forgetHeld(this: ViewShadows, held: VarietyShadows) {
 export function releaseBladeShadowFrameView(gpu: { viewKey?: object }) {
   const view = views.get(gpu)
   view?.varieties.forEach(forgetHeld, view)
-  const held = views.release(gpu)
-  return releaseBladeShadowsView(gpu) || held
+  // Its lists are the varieties' of the view, let go with them (`releaseBladeListsView`).
+  return views.release(gpu)
 }

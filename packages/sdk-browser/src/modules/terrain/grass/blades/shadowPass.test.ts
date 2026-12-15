@@ -11,17 +11,15 @@ import { createPagedShadowResources } from '../../../../lighting/shadows/pagedSh
 import { ensureGroundClipmap } from './groundClipmap.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { ensurePushField } from './pushers.ts'
+import { bladeListsBytes, releaseBladeListsView, sweepBladeLists } from './bladeLists.ts'
 import { pushReadGroup } from './pushPass.ts'
 import { createBladeSeedValues } from './seed.ts'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import {
   BLADE_SHADOW_LISTS_BYTES,
-  bladeShadowBytes,
   bladeShadowPrograms,
   encodeBladeShadows,
   ensureBladeShadowLists,
-  releaseBladeShadowsView,
-  sweepBladeShadows,
   type BladeShadowVariety,
 } from './shadowPass.ts'
 
@@ -82,9 +80,9 @@ test('one compute pass casts a variety: moving pages, still pages, the dispatch,
   encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
   assert.equal(fake.bindGroups.length, groups)
   assert.equal(fake.buffers.length, buffers)
-  assert.equal(bladeShadowBytes(gpu), BLADE_SHADOW_LISTS_BYTES)
-  assert.equal(releaseBladeShadowsView(gpu), true)
-  assert.equal(bladeShadowBytes(gpu), 0)
+  assert.equal(bladeListsBytes(gpu), BLADE_SHADOW_LISTS_BYTES)
+  assert.equal(releaseBladeListsView(gpu), true)
+  assert.equal(bladeListsBytes(gpu), 0)
 })
 
 test('a variety that casts no shadow encodes nothing and holds nothing', async () => {
@@ -105,24 +103,24 @@ test('a variety that casts no shadow encodes nothing and holds nothing', async (
     fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).length,
     0,
   )
-  assert.equal(bladeShadowBytes(gpu), 0)
+  assert.equal(bladeListsBytes(gpu), 0)
 })
 
 test("a variety's lists not cast at an image are let go by the sweep, all with the view", async () => {
   const { fake, device, gpu, res, variety, image, key } = await kit()
   encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
   const lists = ensureBladeShadowLists(device, gpu, key)
-  sweepBladeShadows(gpu)
-  assert.equal(bladeShadowBytes(gpu), BLADE_SHADOW_LISTS_BYTES, 'cast at the image: kept')
+  sweepBladeLists(gpu)
+  assert.equal(bladeListsBytes(gpu), BLADE_SHADOW_LISTS_BYTES, 'cast at the image: kept')
   // An image that casts it no more: retired with the image that may name it.
-  sweepBladeShadows(gpu)
-  assert.equal(bladeShadowBytes(gpu), 0)
+  sweepBladeLists(gpu)
+  assert.equal(bladeListsBytes(gpu), 0)
   assert.notEqual(ensureBladeShadowLists(device, gpu, key), lists, 'cast again, made anew')
   assert.ok(
     !fake.destroyed.includes(lists.items as never),
     'retired, not destroyed under the image',
   )
-  releaseBladeShadowsView(gpu)
+  releaseBladeListsView(gpu)
 })
 
 test('lists made on a replaced device are destroyed at once and made again', async () => {
@@ -133,7 +131,7 @@ test('lists made on a replaced device are destroyed at once and made again', asy
   assert.notEqual(lists, first)
   for (const buffer of [first.seed.buffer, first.shade.buffer, first.items, first.counters])
     assert.ok(fake.destroyed.includes(buffer as never), buffer.label)
-  releaseBladeShadowsView(gpu)
+  releaseBladeListsView(gpu)
 })
 
 test('an image of shadows names none of its maps, varieties nor image once cast', async () => {
@@ -152,7 +150,7 @@ test('an image of shadows names none of its maps, varieties nor image once cast'
     )
     return [new WeakRef(res), new WeakRef(variety), new WeakRef(image)]
   })()
-  releaseBladeShadowsView(gpu)
+  releaseBladeListsView(gpu)
   assert.ok(await collectUntil(() => held.every((ref) => !ref.deref())), 'let go')
 })
 

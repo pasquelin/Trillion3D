@@ -13,6 +13,7 @@ import type { GrassBladesEntry } from '../bladesStore.ts'
 import { ensureGroundClipmap } from './groundClipmap.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { ensurePushField } from './pushers.ts'
+import { bladeListsBytes, releaseBladeListsView, sweepBladeLists } from './bladeLists.ts'
 import { createBladeSeedValues } from './seed.ts'
 import {
   BLADE_SHADOW_PUSH_HOLD,
@@ -22,7 +23,7 @@ import {
   type BladeShadowSown,
 } from './shadowFrame.ts'
 import { GRASS_BLADES_SHADOW_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { bladeShadowPrograms, bladeShadowBytes } from './shadowPass.ts'
+import { bladeShadowPrograms } from './shadowPass.ts'
 import { camera, grassOn, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { releaseBladesOfView } from './bladesFrame.ts'
@@ -116,7 +117,9 @@ test('a sown variety casts at the cleared pages, its static layer told once, not
   boxes.length = 0
   assert.equal(releaseBladeShadowFrameView(rt.gpu), true)
   assert.deepEqual(boxes, [{ moving: false }], 'let go: drawn out of its pages once')
-  assert.equal(bladeShadowBytes(rt.gpu), 0)
+  // Its lists are the view's varieties', let go with them.
+  assert.equal(releaseBladeListsView(rt.gpu), true)
+  assert.equal(bladeListsBytes(rt.gpu), 0)
   assert.equal(releaseBladeShadowFrameView(rt.gpu), false)
 })
 
@@ -159,7 +162,10 @@ test('castShadow false casts nothing; a variety sown no more is drawn out of its
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), false)
   assert.equal(passes(), before)
   assert.deepEqual(boxes, [{ moving: false }])
-  assert.equal(bladeShadowBytes(rt.gpu), 0, 'its lists let go')
+  // The sweeps of the image that cast none and of the next: its lists let go.
+  sweepBladeLists(rt.gpu)
+  sweepBladeLists(rt.gpu)
+  assert.equal(bladeListsBytes(rt.gpu), 0, 'its lists let go')
   // A grass's shadows scaled to none: the same.
   entry.variety = varietyOf()
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
@@ -268,8 +274,12 @@ test("a variety sown no more is named by none of the view's lists", async () => 
     encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
     return new WeakRef(other.entry)
   })()
+  // Each image sweeps the view's lists as it sows (`sweepBladeLists`).
+  sweepBladeLists(rt.gpu)
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+  // The next image's sweep lets its lists go.
+  sweepBladeLists(rt.gpu)
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
   assert.ok(await collectUntil(() => !gone.deref()), 'let go')
   releaseBladeShadowFrameView(rt.gpu)
