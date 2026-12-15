@@ -394,6 +394,11 @@ export class LoadedModel extends Object3D {
     this._link?.collision?.(this)
     return this
   }
+  /** How many times what it wears moved (`PlacementMaterials.version`): a slot dressed, or a
+   *  material it wears written while it is in a world. What a reader compares at an image. */
+  get _dressVersion() {
+    return this.#dress.version
+  }
   /** What it wears in its slots (`setMaterial`), told to its world as the content of a node. */
   #dress = new PlacementMaterials(() => this._link?.content(this))
   static {
