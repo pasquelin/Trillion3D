@@ -268,13 +268,16 @@ test("the boxes are told about each sun's clipmaps' origin, an orthographic view
 
 test('the still pose leans under the wind held to its steps: a wind turned a little draws nothing again', () => {
   const out = new Float64Array(2)
-  const a = bladeShadowStillWind(out, 6.1, 90.5)
+  const a = bladeShadowStillWind(out, { speed: 6.1, direction: 90.5 })
   assert.ok(Math.abs(out[0]!) < 1e-9 && Math.abs(out[1]! - 6) < 1e-9)
-  assert.equal(bladeShadowStillWind(out, 6.2, 91), a)
-  assert.notEqual(bladeShadowStillWind(out, 7, 90), a)
-  assert.notEqual(bladeShadowStillWind(out, 6, 100), a)
-  assert.equal(bladeShadowStillWind(out, 6, 360), bladeShadowStillWind(out, 6, 0))
-  assert.equal(bladeShadowStillWind(out, 0, 45), 0)
+  assert.equal(bladeShadowStillWind(out, { speed: 6.2, direction: 91 }), a)
+  assert.notEqual(bladeShadowStillWind(out, { speed: 7, direction: 90 }), a)
+  assert.notEqual(bladeShadowStillWind(out, { speed: 6, direction: 100 }), a)
+  assert.equal(
+    bladeShadowStillWind(out, { speed: 6, direction: 360 }),
+    bladeShadowStillWind(out, { speed: 6, direction: 0 }),
+  )
+  assert.equal(bladeShadowStillWind(out, { speed: 0, direction: 45 }), 0)
   assert.deepEqual(Array.from(out), [0, 0])
 })
 

@@ -58,8 +58,13 @@ export function shadowLevelOf(metres: number, bias = 0) {
 /** The last level a variety's blades cast into: the one holding its shadow's `distance` (metres,
  *  the world's scale `grassShadowDistanceScale` in it) under the resolution bias `bias`; none where
  *  the variety casts no shadow, or at a distance of 0. */
-export const bladeShadowLast = (castShadow: boolean, distance: number, bias = 0) =>
-  castShadow ? shadowLevelOf(distance, bias) : BLADE_SHADOW_NO_LEVEL
+export function bladeShadowLast(castShadow: boolean, distance: number, bias = 0) {
+  helperAsk.castShadow = castShadow
+  helperAsk.distance = distance
+  helperAsk.levelBias = bias
+  lastOf(helperPlan, helperAsk)
+  return helperPlan.last
+}
 
 /** The most the maps' resolution bias may be over the suns' clipmaps `suns` (their first `count`),
  *  as the processor bounds the levels with: each map's own may part from its clipmap's (the
@@ -78,12 +83,17 @@ export const BLADE_SHADOW_STILL_STEP = 0.5,
 
 /**
  * The wind the still pose leans under, into `out` (x and z, metres a second): the wind's mean
- * `speed` and its `degrees` (`world.wind`) held to their steps (`BLADE_SHADOW_STILL_STEP`,
+ * `speed` and its way in degrees (`direction`, `world.wind`) held to their steps (`BLADE_SHADOW_STILL_STEP`,
  * `BLADE_SHADOW_STILL_TURNS`), so a script that turns the wind a little at each image never draws
  * the static layer again, and a page drawn later leans as one drawn before. Answers the step of the
  * speed and of the way, what the static layer is keyed by.
  */
-export function bladeShadowStillWind(out: Float64Array, speed: number, degrees: number) {
+export function bladeShadowStillWind(
+  out: Float64Array,
+  wind: { readonly speed: number; readonly direction: number },
+) {
+  const speed = wind.speed,
+    degrees = wind.direction
   const steps = Math.round(Math.max(0, speed) / BLADE_SHADOW_STILL_STEP),
     turns =
       ((Math.round((degrees / 360) * BLADE_SHADOW_STILL_TURNS) % BLADE_SHADOW_STILL_TURNS) +
@@ -108,18 +118,11 @@ export interface BladeShadowWind {
  *  `V / (V + BLADE_WIND_HALF)`) at the most a gust and the swirls raise the wind to, and at the
  *  least the swirls lower it to, the wider of the two from the mean's, along its arc. */
 export function bladeSway(wind: BladeShadowWind, height: number, stiffness: number) {
-  const speed = Math.max(0, wind.speed)
-  if (!(speed > 0 && height > 0)) return 0
-  const give = 1 / (1 + 2 * stiffness * 0.7)
-  const most = speed * (1 + Math.max(0, wind.gustStrength)) * (1 + WIND_SWIRL),
-    least = speed * (1 - WIND_SWIRL)
-  const mean = swayTilt(give, speed)
-  return height * HALF_PI * Math.max(swayTilt(give, most) - mean, mean - swayTilt(give, least))
+  helperAsk.height = height
+  helperAsk.stiffness = stiffness
+  swayOf(helperAsk, wind)
+  return helperAsk.sway
 }
-
-/** A blade's tilt of give `give` under a wind of `v`, over a quarter turn: no closure made per
- *  image. */
-const swayTilt = (give: number, v: number) => (give * v) / (v + BLADE_WIND_HALF)
 
 /**
  * The first level the wind leaves still — every level from it on drawn in the mean pose, cached —
@@ -137,19 +140,105 @@ export function bladeShadowWindLevel(
   bias: number,
   levelBias = 0,
 ) {
-  if (last < 0) return BLADE_SHADOW_NO_LEVEL
-  const share = shadowLevelOf(distance * BLADE_SHADOW_WIND_SHARE, levelBias) + 1
-  let level = BLADE_SHADOW_NO_LEVEL
-  if (sway > 0) level = Math.ceil(Math.log2(sway / shadowLevelTexel(0))) - bias
-  if (pushing) level = Math.max(level, share)
-  level = Math.min(level, share, last + 1)
-  return level > 0 ? level : BLADE_SHADOW_NO_LEVEL
+  helperPlan.last = last
+  helperAsk.sway = sway
+  helperAsk.pushing = pushing
+  helperAsk.distance = distance
+  helperAsk.bias = bias
+  helperAsk.levelBias = levelBias
+  windLevelOf(helperPlan, helperAsk)
+  return helperPlan.windLevel
 }
-
 /** What a variety casts at an image: its last level and the first the wind leaves still. */
 export interface BladeShadowPlan {
   last: number
   windLevel: number
+}
+
+/** What a variety's plan is read from at an image (`planBladeShadow`), written in place. */
+export interface BladeShadowAsk {
+  castShadow: boolean
+  /** The shadow's distance in the world's metres, the world's scale in it. */
+  distance: number
+  /** The bound of the maps' resolution bias (`bladeShadowBiasOf`). */
+  levelBias: number
+  /** `grassWindShadowLevelBias`. */
+  bias: number
+  /** Whether the wind moves no blade, and whether a push moves them. */
+  still: boolean
+  pushing: boolean
+  /** Its tallest blade's height and its stiffness, and its tip's sway worked from them. */
+  height: number
+  stiffness: number
+  sway: number
+}
+
+/**
+ * `plan` written from `ask` under `wind`: the last level the variety casts into (`lastOf`), its
+ * blades' sway (`swayOf`, into `ask.sway`, none where still) and the first level the wind leaves
+ * still (`windLevelOf`). Every number read from the records, none handed to a call: a double
+ * handed to a call the optimiser leaves in place is boxed, and so is one it returns — at each
+ * image.
+ */
+export function planBladeShadow(plan: BladeShadowPlan, ask: BladeShadowAsk, wind: BladeShadowWind) {
+  lastOf(plan, ask)
+  if (ask.still) ask.sway = 0
+  else swayOf(ask, wind)
+  windLevelOf(plan, ask)
+}
+
+/** The last level `ask`'s variety casts into, into `plan.last`: the one holding its distance under
+ *  the maps' bias (`shadowLevelOf`); none where it casts none. */
+function lastOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
+  const cm = ask.distance * PAGED_SHADOW_CM_PER_UNIT
+  plan.last =
+    ask.castShadow && cm >= 1 ? Math.floor(Math.log2(cm) + ask.levelBias) : BLADE_SHADOW_NO_LEVEL
+}
+
+/** How far `ask`'s tallest and softest blade's tip strays about its pose under the wind's mean,
+ *  into `ask.sway` (`bladeSway`). */
+function swayOf(ask: BladeShadowAsk, wind: BladeShadowWind) {
+  const speed = Math.max(0, wind.speed),
+    height = ask.height
+  if (!(speed > 0 && height > 0)) {
+    ask.sway = 0
+    return
+  }
+  const give = 1 / (1 + 2 * ask.stiffness * 0.7)
+  const most = speed * (1 + Math.max(0, wind.gustStrength)) * (1 + WIND_SWIRL),
+    least = speed * (1 - WIND_SWIRL)
+  // A blade's tilt of give `give` under a wind of `v`, over a quarter turn: `give · v / (v + half)`.
+  const mean = (give * speed) / (speed + BLADE_WIND_HALF),
+    up = (give * most) / (most + BLADE_WIND_HALF),
+    down = (give * least) / (least + BLADE_WIND_HALF)
+  ask.sway = height * HALF_PI * Math.max(up - mean, mean - down)
+}
+
+/** The first level the wind leaves still for `plan.last` and `ask.sway`, into `plan.windLevel`
+ *  (`bladeShadowWindLevel`). */
+function windLevelOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
+  const last = plan.last
+  let level = BLADE_SHADOW_NO_LEVEL
+  if (last >= 0) {
+    const cm = ask.distance * PAGED_SHADOW_CM_PER_UNIT * BLADE_SHADOW_WIND_SHARE
+    const share = (cm >= 1 ? Math.floor(Math.log2(cm) + ask.levelBias) : BLADE_SHADOW_NO_LEVEL) + 1
+    const sway = ask.sway
+    if (sway > 0) level = Math.ceil(Math.log2(sway / shadowLevelTexel(0))) - ask.bias
+    if (ask.pushing) level = Math.max(level, share)
+    level = Math.min(level, share, last + 1)
+  }
+  plan.windLevel = level > 0 ? level : BLADE_SHADOW_NO_LEVEL
+}
+
+/** The helpers' own records (`bladeShadowLast`, `bladeSway`, `bladeShadowWindLevel`): the frame's
+ *  are its own. */
+const helperAsk: BladeShadowAsk = {
+  ...{ castShadow: true, distance: 0, levelBias: 0, bias: 0 },
+  ...{ still: false, pushing: false, height: 0, stiffness: 0, sway: 0 },
+}
+const helperPlan: BladeShadowPlan = {
+  last: BLADE_SHADOW_NO_LEVEL,
+  windLevel: BLADE_SHADOW_NO_LEVEL,
 }
 
 /**
