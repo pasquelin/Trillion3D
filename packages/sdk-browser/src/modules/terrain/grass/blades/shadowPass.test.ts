@@ -1,0 +1,132 @@
+// The blades' shadows on the tests' device (`shadowPass.ts`): one compute pass a variety that
+// casts — the moving pages listed, the still ones, the cells' dispatch, the cells indirect —, none
+// for a variety that casts none; a second image makes no buffer and no group; the lists let go by
+// the sweep, with the view, and at once on a replaced device.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
+import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import { ensureGroundClipmap } from './groundClipmap.ts'
+import { hillsTerrain } from './groundClipmap.fixture.ts'
+import { ensurePushField } from './pushers.ts'
+import { createBladeSeedValues } from './seed.ts'
+import {
+  BLADE_SHADOW_LISTS_BYTES,
+  GRASS_BLADES_SHADOW_PASS,
+  bladeShadowBytes,
+  bladeShadowPrograms,
+  encodeBladeShadows,
+  ensureBladeShadowLists,
+  releaseBladeShadowsView,
+  sweepBladeShadows,
+  type BladeShadowVariety,
+} from './shadowPass.ts'
+
+/** A device with the shadows' programs made, the maps' resources and a variety's inputs on it. */
+async function kit(lastLevel = 11) {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice,
+    gpu = {}
+  const programs = bladeShadowPrograms(device)
+  await Promise.all(
+    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
+  )
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 7,
+    poolPages: 512,
+  })
+  const variety: BladeShadowVariety = {
+    values: createBladeSeedValues(),
+    draw: device.createBuffer({ size: 512, usage: GPUBufferUsage.UNIFORM }),
+    ground: ensureGroundClipmap(device, hillsTerrain(), 1, gpu),
+    shadow: { eye: [10, 2, 10], windLevel: 9, lastLevel, reach: 0.6, cached: true },
+  }
+  const image = {
+    wind: device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM }),
+    field: ensurePushField(device, gpu),
+  }
+  return { fake, device, gpu, res, variety, image, key: {} }
+}
+
+test('one compute pass casts a variety: moving pages, still pages, the dispatch, the cells indirect', async () => {
+  const { fake, device, gpu, res, variety, image, key } = await kit()
+  const encoder = device.createCommandEncoder()
+  assert.equal(encodeBladeShadows(device, encoder, gpu, res, image, [{ key, variety }], 1), true)
+  const passes = fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS)
+  assert.equal(passes.length, 1)
+  const pass = passes[0]!
+  const pipelines = commandArgs(pass.commands, 'setPipeline').map(
+    ([p]) => (p as { entryPoint: string }).entryPoint,
+  )
+  assert.deepEqual(pipelines, [
+    'bladeShadowPages',
+    'bladeShadowPages',
+    'bladeShadowArgs',
+    'bladeShadowCells',
+  ])
+  const lists = ensureBladeShadowLists(device, gpu, key)
+  assert.deepEqual(commandArgs(pass.commands, 'dispatchWorkgroupsIndirect'), [[lists.counters, 4]])
+  // The list of pages to clear holds two words a pool page: a thread each.
+  const [[x, y]] = commandArgs(pass.commands, 'dispatchWorkgroups') as [number, number][]
+  assert.ok(x! * (y ?? 1) * 64 >= 2 * res.layout.poolPages)
+  // A second image binds the same groups and makes no buffer.
+  const groups = fake.bindGroups.length,
+    buffers = fake.buffers.length
+  encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
+  assert.equal(fake.bindGroups.length, groups)
+  assert.equal(fake.buffers.length, buffers)
+  assert.equal(bladeShadowBytes(gpu), BLADE_SHADOW_LISTS_BYTES)
+  assert.equal(releaseBladeShadowsView(gpu), true)
+  assert.equal(bladeShadowBytes(gpu), 0)
+})
+
+test('a variety that casts no shadow encodes nothing and holds nothing', async () => {
+  const { fake, device, gpu, res, variety, image, key } = await kit(-1)
+  assert.equal(
+    encodeBladeShadows(
+      device,
+      device.createCommandEncoder(),
+      gpu,
+      res,
+      image,
+      [{ key, variety }],
+      1,
+    ),
+    false,
+  )
+  assert.equal(
+    fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).length,
+    0,
+  )
+  assert.equal(bladeShadowBytes(gpu), 0)
+})
+
+test("a variety's lists not cast at an image are let go by the sweep, all with the view", async () => {
+  const { fake, device, gpu, res, variety, image, key } = await kit()
+  encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
+  const lists = ensureBladeShadowLists(device, gpu, key)
+  sweepBladeShadows(gpu)
+  assert.equal(bladeShadowBytes(gpu), BLADE_SHADOW_LISTS_BYTES, 'cast at the image: kept')
+  // An image that casts it no more: retired with the image that may name it.
+  sweepBladeShadows(gpu)
+  assert.equal(bladeShadowBytes(gpu), 0)
+  assert.notEqual(ensureBladeShadowLists(device, gpu, key), lists, 'cast again, made anew')
+  assert.ok(
+    !fake.destroyed.includes(lists.items as never),
+    'retired, not destroyed under the image',
+  )
+  releaseBladeShadowsView(gpu)
+})
+
+test('lists made on a replaced device are destroyed at once and made again', async () => {
+  const { fake, device, gpu, key } = await kit()
+  const first = ensureBladeShadowLists(device, gpu, key)
+  const next = fakeDevice().device as unknown as GPUDevice
+  const lists = ensureBladeShadowLists(next, gpu, key)
+  assert.notEqual(lists, first)
+  for (const buffer of [first.seed.buffer, first.shade.buffer, first.items, first.counters])
+    assert.ok(fake.destroyed.includes(buffer as never), buffer.label)
+  releaseBladeShadowsView(gpu)
+})
