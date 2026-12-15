@@ -63,8 +63,8 @@ export function reachOf(shape: ResolvedShape) {
 }
 
 /** The half sides of the box about the centre a primitive of kind `shape` and sizes `size` lies
- *  within, along its own axes, kept in `out` where wider (a capsule and a cylinder stand along
- *  y); 0 for any other. */
+ *  within, along its own axes, into `out` (a capsule and a cylinder stand along y); 0 for any
+ *  other. */
 function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) {
   let a = 0,
     b = 0,
@@ -81,32 +81,48 @@ function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) 
     a = c = Math.max(size[1], size[2])
     b = size[0]
   }
-  out[0] = Math.max(out[0], a)
-  out[1] = Math.max(out[1], b)
-  out[2] = Math.max(out[2], c)
+  out[0] = a
+  out[1] = b
+  out[2] = c
 }
 
+/** A box along a body's own axes, its lowest corner then its highest: `minX, minY, minZ, maxX,
+ *  maxY, maxZ`, metres from its origin. */
+export type BodyExtent = readonly [number, number, number, number, number, number]
+
 /**
- * The half sides, along its own x, y and z, of the box about its origin a moving body's resolved
- * `shape` lies within — at its world scale, in its own frame —, cached when its slot is claimed: a
- * primitive's, a hull's farthest vertex along each axis, a compound's farthest part (its offset
- * and its own sides, a turned part its whole reach). What the grass reads of a body
- * (`bodiesNear`): how wide it stands along the ground and how far below its origin it reaches,
- * turned as its node is — a mast 20 m tall is 40 cm wide, not a 20 m disk.
+ * The box along its own x, y and z a moving body's resolved `shape` lies within — at its world
+ * scale, in its own frame, its lowest and highest corner (`BodyExtent`), the origin within it or
+ * not —, cached when its slot is claimed: a primitive's sides about its origin, a hull's lowest and
+ * highest vertex along each axis, a compound's parts (each about its offset by its own sides, a
+ * turned part by its whole reach). What the grass reads of a body (`bodiesNear`): how wide it stands
+ * along the ground and how far down it reaches, turned as its node is — a mast 20 m tall is 40 cm
+ * wide, not a 20 m disk, and one whose origin is at its foot reaches no lower than its foot.
  */
-export function extentOf(shape: ResolvedShape): [number, number, number] {
-  const out: [number, number, number] = [0, 0, 0]
+export function extentOf(shape: ResolvedShape): BodyExtent {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity]
   const { vertices, parts } = shape
   if (vertices)
     for (let i = 0; i < vertices.length; i += 3)
-      for (let k = 0; k < 3; k++) out[k] = Math.max(out[k], Math.abs(vertices[i + k]))
-  else if (!parts) primitiveExtent(shape.shape, shape.size, out)
-  else
+      for (let k = 0; k < 3; k++) {
+        low[k] = Math.min(low[k], vertices[i + k])
+        high[k] = Math.max(high[k], vertices[i + k])
+      }
+  else if (!parts) {
+    primitiveExtent(shape.shape, shape.size, high)
+    for (let k = 0; k < 3; k++) low[k] = -high[k]
+  } else
     for (const { shape: kind, size, position: at, quaternion: q } of parts) {
       const part = [0, 0, 0]
       if (q[0] === 0 && q[1] === 0 && q[2] === 0) primitiveExtent(kind, size, part)
       else part.fill(primitiveReach(kind, size))
-      for (let k = 0; k < 3; k++) out[k] = Math.max(out[k], Math.abs(at[k]) + part[k])
+      for (let k = 0; k < 3; k++) {
+        low[k] = Math.min(low[k], at[k] - part[k])
+        high[k] = Math.max(high[k], at[k] + part[k])
+      }
     }
-  return out
+  // No vertex and no part: a point at its origin.
+  for (let k = 0; k < 3; k++) if (low[k] > high[k]) low[k] = high[k] = 0
+  return [low[0], low[1], low[2], high[0], high[1], high[2]]
 }

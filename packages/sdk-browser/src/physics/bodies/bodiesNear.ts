@@ -72,9 +72,11 @@ function writeNested(this: NearWalk, moves: { node: Object3D; reach: number }, s
 /**
  * A page's moving mesh held by `owner`, in slot `slot`, written into `walk` where it reaches: where
  * it is drawn in the world, under a group as directly under the scene. Its box (`extentOf`), turned
- * as its node is, says how wide it stands along the ground — its radius, never past the sphere its
- * shape lies within (`reachOf`) — and how far below its origin it reaches: the row's centre lowered
- * to that radius above its foot, so a tall body pushes the blades at its foot by its own width.
+ * as its node is — off its origin where its shape is, a mast whose origin is at its foot standing
+ * over it —, says where it stands along the ground, how wide — its radius, never past the sphere
+ * its shape lies within (`reachOf`) — and how low it reaches: the row's centre at the box's middle,
+ * lowered to that radius above its lowest point, so a tall body pushes the blades at its foot by its
+ * own width.
  */
 function writeMesh(
   walk: NearWalk,
@@ -90,22 +92,34 @@ function writeMesh(
   // Out of reach by the sphere it lies within, out of reach by the narrower width too.
   if (!reaches(walk, w[12], w[14], reach)) return
   let radius = reach,
-    y = w[13]
+    x = w[12],
+    y = w[13],
+    z = w[14]
   if (e) {
     // The rotation's columns, each over its scale: the box is at its world scale already.
     const sx = length3(w[0], w[1], w[2]),
       sy = length3(w[4], w[5], w[6]),
       sz = length3(w[8], w[9], w[10])
-    const ax = sx > 0 ? e[0] / sx : 0,
-      ay = sy > 0 ? e[1] / sy : 0,
-      az = sz > 0 ? e[2] / sz : 0
+    const ix = sx > 0 ? 1 / sx : 0,
+      iy = sy > 0 ? 1 / sy : 0,
+      iz = sz > 0 ? 1 / sz : 0
+    // Its middle and half sides along its own axes, each over its axis' scale.
+    const cx = (e[0] + e[3]) * 0.5 * ix,
+      cy = (e[1] + e[4]) * 0.5 * iy,
+      cz = (e[2] + e[5]) * 0.5 * iz,
+      ax = (e[3] - e[0]) * 0.5 * ix,
+      ay = (e[4] - e[1]) * 0.5 * iy,
+      az = (e[5] - e[2]) * 0.5 * iz
     const ex = Math.abs(w[0]) * ax + Math.abs(w[4]) * ay + Math.abs(w[8]) * az,
       ey = Math.abs(w[1]) * ax + Math.abs(w[5]) * ay + Math.abs(w[9]) * az,
       ez = Math.abs(w[2]) * ax + Math.abs(w[6]) * ay + Math.abs(w[10]) * az
+    x += w[0] * cx + w[4] * cy + w[8] * cz
+    y += w[1] * cx + w[5] * cy + w[9] * cz
+    z += w[2] * cx + w[6] * cy + w[10] * cz
     radius = Math.min(reach, length2(ex, ez))
     y -= Math.max(0, ey - radius)
   }
-  writeNear(walk, w[12], y, w[14], radius, walk.velocity[v], walk.velocity[v + 2])
+  writeNear(walk, x, y, z, radius, walk.velocity[v], walk.velocity[v + 2])
 }
 
 /**
