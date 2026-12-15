@@ -16,10 +16,12 @@ import { BLADE_ARGS_WORDS, BLADE_COUNTERS, BLADE_RECORD_BYTES, BLADE_SEED } from
 /**
  * WHAT ONE VARIETY OF BLADES IS SOWN INTO, for one view (`seedPass.ts` fills it, the raster reads
  * it): its uniform (`BLADE_SEED`, its words filled at each image, sent where they moved), the listed tiles of
- * the first pass, the counters (tiles listed, blades placed in each range), the drawn blades
- * (`BladeRecord`, three ranges from the bases its values lay, `bladeRecordsFor`), and the arguments
- * — the second pass's dispatch, then the three draws' (`BLADE_ARGS_WORDS`). Nothing a blade's is
- * kept from an image to the next: the lists are written anew at each.
+ * the first pass, the counters (`BLADE_COUNTERS`: tiles listed, blades placed in each range, the
+ * surplus in the nearest's room from its top), the drawn blades (`BladeRecord`, four ranges from
+ * the bases its values lay, `bladeRecordsFor`, the fourth to `ditherEnd`), and the arguments — the
+ * second pass's dispatch, then the five draws' by range (`BLADE_ARGS_WORDS`, drawn in
+ * `BLADE_DRAW_ORDER`). Nothing a blade's is kept from an image to the next: the lists are written
+ * anew at each.
  */
 export interface BladeLists {
   readonly device: GPUDevice

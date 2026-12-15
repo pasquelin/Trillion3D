@@ -84,7 +84,8 @@ export const BLADE_NEAR_SALT = 16
 /** The share of a near level's density over which a blade it keeps goes from the ground's colour to
  *  its own (`bladeNearSeed`): what it keeps or lets go is always near the ground's colour. */
 export const BLADE_NEAR_FADE = 0.25
-/** The vertices of a blade of each level of detail, nearest first: the three draws' counts. */
+/** The vertices of a blade of each level of detail, nearest first: the three ranges' counts, the
+ *  nearest's for the fourth and the fifth draws too. */
 export const BLADE_LOD_VERTICES = [13, 9, 5] as const
 /** The height in pixels from which a blade is drawn with 13 vertices, then with 9; 5 below. */
 export const BLADE_LOD_PIXELS = [32, 10] as const
