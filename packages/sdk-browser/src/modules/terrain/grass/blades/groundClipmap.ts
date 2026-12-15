@@ -88,11 +88,12 @@ const clipmaps = viewState<Map<TerrainSamples, GroundClipmap>>(
   (held) => held.size * GROUND_CLIPMAP_BYTES,
 )
 
-/** `clip`'s resources retired with the image that may still name them. */
-function retireClipmap(clip: GroundClipmap) {
-  retire(clip.device, clip.heights)
-  retire(clip.device, clip.words)
-  retire(clip.device, clip.block)
+/** `clip`'s resources retired with the image that may still name them; destroyed at once where its
+ *  device was replaced (`replaced`), which will run nothing more (`retire`). */
+function retireClipmap(clip: GroundClipmap, replaced = false) {
+  retire(clip.device, clip.heights, replaced)
+  retire(clip.device, clip.words, replaced)
+  retire(clip.device, clip.block, replaced)
 }
 
 /** A clipmap of `data`'s layer `layer` on `device`, nothing sent: the first eye sends it whole. */
@@ -140,7 +141,7 @@ function createClipmap(device: GPUDevice, data: TerrainSamples, layer: number): 
 /**
  * The clipmap of `data`'s layer `layer` for the view of `gpu` on `device`: made at its first ask
  * (2.6 MB, nothing sent), found again after — at no allocation —, every level sent anew by the next
- * eye when its layer changed. One made on another device is let go and made again.
+ * eye when its layer changed. One made on another device is destroyed and made again.
  */
 export function ensureGroundClipmap(
   device: GPUDevice,
@@ -152,7 +153,8 @@ export function ensureGroundClipmap(
   if (!held) clipmaps.set(gpu, (held = new Map()))
   let clip = held.get(data)
   if (clip && clip.device !== device) {
-    retireClipmap(clip)
+    // The device was replaced: the old one runs nothing more, its resources go at once.
+    retireClipmap(clip, true)
     clip = undefined
   }
   if (!clip) held.set(data, (clip = createClipmap(device, data, layer)))
