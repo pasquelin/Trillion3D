@@ -261,8 +261,8 @@ export function undersideTileClears(
   texels: UndersideTexels,
   origins: ArrayLike<number>,
   texel: number,
-  lo: readonly [number, number],
-  hi: readonly [number, number],
+  lo: ArrayLike<number>,
+  hi: ArrayLike<number>,
   low: number,
 ) {
   for (let l = 0; l < UNDERSIDE_LEVELS; l++) {

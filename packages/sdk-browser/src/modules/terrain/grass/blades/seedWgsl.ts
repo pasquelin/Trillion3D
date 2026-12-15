@@ -21,6 +21,11 @@ import {
   groundClipmapBindings,
   groundRangesBinding,
 } from './groundClipmapWgsl.ts'
+import {
+  bladeUnderObjectWgsl,
+  undersideBindings,
+  undersideTileClearsWgsl,
+} from './undersideWgsl.ts'
 
 /**
  * THE BLADES SOWN ON THE GPU, with no memory: every blade a world-anchored lattice holds is found
@@ -64,10 +69,12 @@ export const BLADE_DRY_PATCH = 9
  *  depth, for the root to take the ground's colour (`bladeTint`). */
 export const BLADE_TINT_DEPTH = 0.02
 /** The flags of `BladeSeedUni.flags`: the depth pyramid is this image's; the variety has a height
- *  layer; the ground's colour is drawn and may be read. */
+ *  layer; the ground's colour is drawn and may be read; the objects' undersides are bound and clear
+ *  the blades under them (`bladeCleared`). */
 export const BLADE_PYRAMID = 1,
   BLADE_HEIGHT_LAYER = 2,
-  BLADE_ALBEDO = 4
+  BLADE_ALBEDO = 4,
+  BLADE_UNDERSIDE = 8
 
 /** The salts of a cell's hashes beyond the levels' (`bladeChild`, from 1): a blade's place and
  *  thinning, its look, its shape, a clump's point and look, the swells of height and the dryness. */
@@ -169,6 +176,7 @@ export const BLADE_SEED_BINDINGS = {
   counters: 9,
   records: 10,
   ranges: 11,
+  underside: 12,
 } as const
 
 /** The counters (`counters`): the tiles listed, then the blades of each range placed — its own and
@@ -492,11 +500,19 @@ const bladeTileGroundWgsl = wgslFn(
  * `end`, the layer may weigh more there than the least it grows at (`bladeTileGround`), and its box —
  * the cells, the reach of a blade about them, the ground under the tile to its highest blade — is
  * neither outside the frustum nor hidden by the pyramid; the box over the terrain's whole ground
- * tested first, outside the frustum, before the clipmap is read. TypeScript twin: `bladeTileShown`.
+ * tested first, outside the frustum, before the clipmap is read; and, the objects' undersides bound
+ * (`BLADE_UNDERSIDE`), not every root of it under an object lower than it (`undersideTileClears`).
+ * Its host lists `undersideBindings`. TypeScript twin: `bladeTileShown`.
  */
 export const bladeTileShownWgsl = wgslFn(
   'bladeTileShown',
-  [RING_WGSL, bladeTileGroundWgsl, bladeBoxOutsideWgsl, bladeBoxHiddenWgsl],
+  [
+    RING_WGSL,
+    bladeTileGroundWgsl,
+    bladeBoxOutsideWgsl,
+    bladeBoxHiddenWgsl,
+    undersideTileClearsWgsl,
+  ],
   `fn bladeTileShown(k:u32,first:vec2i)->bool{
  let s=uni.cell*exp2(f32(k));
  let lo=vec2f(first)*s;
@@ -513,10 +529,26 @@ export const bladeTileShownWgsl = wgslFn(
  if(bladeBoxOutside(vec3f(lo.x-reach,uni.ground.x,lo.y-reach),vec3f(hi.x+reach,uni.ground.y+uni.bladeHeight.y,hi.y+reach))){return false;}
  let g=bladeTileGround(lo,hi);
  if(g.x<=uni.allowed.x){return false;}
+ if((uni.flags&${BLADE_UNDERSIDE}u)!=0u&&undersideTileClears(lo,hi,g.y)){return false;}
  let blo=vec3f(lo.x-reach,g.y,lo.y-reach);
  let bhi=vec3f(hi.x+reach,g.z+uni.bladeHeight.y,hi.y+reach);
  if(bladeBoxOutside(blo,bhi)){return false;}
  return !bladeBoxHidden(blo,bhi);
+}`,
+)
+
+/**
+ * Whether blade `s` is cleared by an object over it, the objects' undersides bound
+ * (`BLADE_UNDERSIDE`): its root within an object's outline, the object lower there than its tip
+ * (`bladeUnderObject`). The one test of the blades' seedings — the image's and the shadows' —, so
+ * that a blade cleared from the image casts no shadow. Its host lists `undersideBindings`.
+ * TypeScript twin: `bladeCleared`.
+ */
+export const bladeClearedWgsl = wgslFn(
+  'bladeCleared',
+  [BLADE_SEED_STRUCT_WGSL, bladeUnderObjectWgsl],
+  `fn bladeCleared(s:BladeSeed)->bool{
+ return (uni.flags&${BLADE_UNDERSIDE}u)!=0u&&bladeUnderObject(s.root.xz,s.root.y+s.height);
 }`,
 )
 
@@ -651,7 +683,7 @@ var<workgroup> rangeFirst:array<u32,3>;
   let c=uni.ringOrigin[k].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE}+vec2i(local.xy);
   if(bladeLeaf(c,k)){
    let s=bladeSeed(c,k);
-   if(s.kept){
+   if(s.kept&&!bladeCleared(s)){
     range=bladeRange(s);
     if(range<${BLADE_NONE}u){
      record=BladeRecord(s.root.xz,s.packed,bladeTint(s));
@@ -676,12 +708,14 @@ var<workgroup> rangeFirst:array<u32,3>;
     groundClipmapBindings(0, BLADE_SEED_BINDINGS.ground),
     groundRangesBinding(0, BLADE_SEED_BINDINGS.ranges),
     hizDepthWgsl(0, BLADE_SEED_BINDINGS.hiz),
+    undersideBindings(0, BLADE_SEED_BINDINGS.underside),
     SEED_RESOURCES_WGSL,
     FLAT_INDEX_WGSL,
     WORKGROUP_THREADS_WGSL,
     bladeTileShownWgsl,
     bladeLeafWgsl,
     bladeSeedWgsl,
+    bladeClearedWgsl,
     bladeRangeWgsl,
     bladeTintWgsl,
     bladePlaceWgsl,

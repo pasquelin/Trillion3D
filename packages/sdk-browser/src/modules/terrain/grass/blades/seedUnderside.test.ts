@@ -1,0 +1,274 @@
+// The blades cleared under the objects over them, in the seeding: a blade whose tip an object comes
+// lower than is sown nowhere — neither placed for the image nor, through the same test, for the
+// shadows —, a tile the first pass drops for it holds none the second would keep, a high table
+// keeps the grass under it; the shader answers as its twin.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
+import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
+import { ensureGroundClipmap, followEye } from './groundClipmap.ts'
+import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
+import {
+  GROUND_CLIPMAP_SIDE as SIDE,
+  groundAt,
+  groundBlockRange,
+  groundClipmapBindings,
+  groundRangesBinding,
+} from './groundClipmapWgsl.ts'
+import { ensureUndersideMap, followUnderside } from './underside.ts'
+import { boxShape, IDENTITY, undersideDevice } from './underside.fixture.ts'
+import {
+  edgeOf,
+  UNDERSIDE_BLOCK_SIDE as R,
+  UNDERSIDE_LEVELS,
+  UNDERSIDE_SIDE,
+  UNDERSIDE_TEXEL,
+  undersideBindings,
+} from './undersideWgsl.ts'
+import {
+  BLADE_TILE,
+  BLADE_UNDERSIDE,
+  bladeClearedWgsl,
+  bladeSeedWgsl,
+  bladeTileShownWgsl,
+} from './seedWgsl.ts'
+import {
+  bladeCleared,
+  bladeLeaf,
+  bladeSeed,
+  bladeSeedOf,
+  bladeSeedValues,
+  bladeTileShown,
+  forEachRingCell,
+  type BladeSeed,
+  type BladeSeedValues,
+  type GroundRead,
+  type UndersideRead,
+} from './seed.ts'
+
+const EYE = [80, 90] as const
+
+/** A variety of blades of the default fields but its fade. */
+const blades = checkedGrass(
+  {
+    layer: 'grass',
+    varieties: [{ blades: {}, endCullDistance: 40, startCullDistance: 30 } as never],
+  },
+  [{ name: 'rock' }, { name: 'grass' }],
+).blades[0] as CheckedBlades
+
+/** The hills' grass about the eye, gently sloped, as the twins read it. */
+function ground(): GroundRead {
+  const kit = clipmapDevice(),
+    data = hillsTerrain(1.5, 8)
+  for (let s = 0; s < data.heights.length; s++) data.heights[s] *= 0.02
+  const clip = ensureGroundClipmap(kit.device, data, 1, {})
+  followEye(clip, EYE[0], EYE[1])
+  kit.take(clip)
+  return { texels: kit.texels, origins: clip.origins, grid: data.grid }
+}
+
+/** The seeding's values from 1.7 m over the ground at the eye, looking a little down along +x,
+ *  the undersides bound where `underside`. */
+function values(g: GroundRead, underside: boolean): BladeSeedValues {
+  const h = groundAt(g.texels, g.origins, g.grid, EYE[0], EYE[1]).height
+  const focal = 600,
+    width = 400,
+    height = 300
+  const f = [1, -0.2, 0.3].map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
+  const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a))
+  const u = [r[1]! * f[2] - r[2]! * f[1], r[2]! * f[0] - r[0]! * f[2], r[0]! * f[1] - r[1]! * f[0]]
+  const m = new Array<number>(16).fill(0)
+  for (let c = 0; c < 3; c++) {
+    m[4 * c] = ((2 * focal) / width) * r[c]!
+    m[4 * c + 1] = ((2 * focal) / height) * u[c]!
+    m[4 * c + 3] = f[c]!
+  }
+  m[14] = 0.1
+  const range: [number, number] = [
+    g.texels.heights.reduce((a, b) => Math.min(a, b)),
+    g.texels.heights.reduce((a, b) => Math.max(a, b)),
+  ]
+  const view = {
+    eye: [EYE[0], h + 1.7, EYE[1]] as [number, number, number],
+    lift: 1.7,
+    localToClip: m,
+    forward: f,
+    focal,
+    near: 0.1,
+    width,
+    height,
+    pyramid: false,
+    albedo: false,
+    underside,
+  }
+  return bladeSeedValues(blades, 1, bladeSeedOf('meadow', 0), view, range)!
+}
+
+/** A slab lying under the ground from (82, 82) to (94, 98), its top 5 cm over the highest ground,
+ *  and a table 0.9 m over it from (95, 86) to (101, 94), as the undersides the twins read. */
+function objects(g: GroundRead): UndersideRead {
+  const low = g.texels.heights.reduce((a, b) => Math.min(a, b)),
+    high = g.texels.heights.reduce((a, b) => Math.max(a, b))
+  const kit = undersideDevice()
+  const map = ensureUndersideMap(kit.device, {}, {}, true)
+  const shapes = [
+    boxShape([82, low - 1, 82], [94, high + 0.05, 98]),
+    boxShape([95, high + 0.9, 86], [101, high + 0.95, 94]),
+  ]
+  followUnderside(map, EYE[0], EYE[1], { revision: 1, shapes }, IDENTITY, 1)
+  kit.take(map)
+  return { texels: kit.texels, origins: map.origins }
+}
+
+/** Each blade sown by the twin, with whether it is cleared. */
+function sown(uni: BladeSeedValues, g: GroundRead, under: UndersideRead) {
+  const all: { s: BladeSeed; cleared: boolean }[] = []
+  for (let k = 0; k < uni.rings; k++)
+    forEachRingCell(uni, k, (x, z) => {
+      const s = bladeSeed(uni, g, x, z, k)
+      if (s.kept) all.push({ s, cleared: bladeCleared(uni, under, s) })
+    })
+  return all
+}
+
+const inside = (s: BladeSeed, x0: number, x1: number) =>
+  s.root[0] > x0 && s.root[0] < x1 && s.root[2] > 86 && s.root[2] < 94
+
+test('a blade under a slab is cleared, one under a high table or beside them kept; none without the undersides bound', () => {
+  const g = ground(),
+    under = objects(g)
+  const on = values(g, true)
+  assert.ok((on.flags & BLADE_UNDERSIDE) !== 0)
+  const all = sown(on, g, under)
+  const slab = all.filter(({ s }) => inside(s, 82.05, 93.95)),
+    table = all.filter(({ s }) => inside(s, 95.05, 100.95)),
+    beside = all.filter(({ s }) => s.root[0] < 81.95 || s.root[2] < 81.95 || s.root[2] > 98.05)
+  assert.ok(slab.length > 50 && table.length > 50 && beside.length > 50)
+  assert.ok(
+    slab.every(({ cleared }) => cleared),
+    'under the slab',
+  )
+  assert.ok(
+    table.every(({ cleared }) => !cleared),
+    'under the table',
+  )
+  assert.ok(
+    beside.every(({ cleared }) => !cleared),
+    'beside them',
+  )
+  const off = values(g, false)
+  assert.ok(sown(off, g, under).every(({ cleared }) => !cleared))
+})
+
+test('a tile the first pass drops under an object holds no blade the second would keep', () => {
+  const g = ground(),
+    under = objects(g),
+    uni = values(g, true),
+    none = () => false
+  let dropped = 0
+  for (let k = 0; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[k]!
+    for (let j = 0; j < uni.tileSide ** 2; j++) {
+      const fx = ox + (j % uni.tileSide) * BLADE_TILE,
+        fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
+      if (
+        !bladeTileShown(uni, g, k, fx, fz, none) ||
+        bladeTileShown(uni, g, k, fx, fz, none, under)
+      )
+        continue
+      dropped++
+      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
+        const x = fx + (c % BLADE_TILE),
+          z = fz + Math.floor(c / BLADE_TILE)
+        if (!bladeLeaf(uni, x, z, k)) continue
+        const s = bladeSeed(uni, g, x, z, k)
+        if (s.kept) assert.equal(bladeCleared(uni, under, s), true, `tile ${j} of ring ${k}`)
+      }
+    }
+  }
+  assert.ok(dropped > 0, 'the slab drops tiles whole')
+})
+
+test('the shader clears as its twin: blades and tiles', () => {
+  const g = ground(),
+    under = objects(g),
+    uni = values(g, true)
+  const R2 = UNDERSIDE_SIDE
+  const load = (texture: string, c: number[], layer: number) => {
+    if (texture === 'ranges') return [...groundBlockRange(g.texels, c[0]!, c[1]!, layer), 0, 1]
+    if (texture === 'uHeights')
+      return [under.texels.heights[(layer * R2 + c[1]!) * R2 + c[0]!], 0, 0, 1]
+    if (texture === 'uEdges')
+      return [edgeOf(under.texels.edges[(layer * R2 + c[1]!) * R2 + c[0]!]!), 0, 0, 1]
+    if (texture === 'uBlocks')
+      return [under.texels.blocks[(layer * R + c[1]!) * R + c[0]!], 0, 0, 1]
+    const at = (layer * SIDE + c[1]!) * SIDE + c[0]!
+    return texture === 'heights'
+      ? [g.texels.heights[at], 0, 0, 1]
+      : [...g.texels.words.subarray(4 * at, 4 * at + 4)].map((b) => b / 255)
+  }
+  const origin = (o: ArrayLike<number>, n: number) =>
+    Array.from({ length: n }, (_, l) => [o[2 * l], o[2 * l + 1], 0, 0])
+  const { quad, samplesX, samplesZ } = g.grid
+  const run = shaderRun<{
+    bladeSeed(c: number[], k: number): BladeSeed
+    bladeCleared(s: BladeSeed): boolean
+    bladeTileShown(k: number, first: number[]): boolean
+  }>(
+    wgslModule(
+      groundClipmapBindings(0, 1),
+      groundRangesBinding(0, 4),
+      undersideBindings(0, 12),
+      bladeSeedWgsl,
+      bladeClearedWgsl,
+      bladeTileShownWgsl,
+    ),
+    ['bladeSeed', 'bladeCleared', 'bladeTileShown'],
+    {
+      uni: { ...uni, localToClip: new Mat(uni.localToClip) },
+      groundBlock: {
+        origin: origin(g.origins, 5),
+        quad: [quad, (samplesX - 1) * quad, (samplesZ - 1) * quad, 0],
+      },
+      groundHeights: 'heights',
+      groundWords: 'words',
+      groundRanges: 'ranges',
+      undersideBlock: {
+        origin: origin(under.origins, UNDERSIDE_LEVELS),
+        texel: [UNDERSIDE_TEXEL, 0, 0, 0],
+      },
+      undersideHeights: 'uHeights',
+      undersideEdges: 'uEdges',
+      undersideBlocks: 'uBlocks',
+      textureLoad: load,
+      hiddenByPyramid: () => false,
+    },
+  )
+  let cleared = 0
+  for (let k = 0; k < uni.rings; k++) {
+    let n = 0
+    forEachRingCell(uni, k, (x, z) => {
+      if (n++ % 7) return
+      const s = bladeSeed(uni, g, x, z, k)
+      if (!s.kept) return
+      const twin = bladeCleared(uni, under, s)
+      assert.equal(run.bladeCleared(run.bladeSeed([x, z], k)), twin, `${x}, ${z} of ${k}`)
+      if (twin) cleared++
+    })
+    const [ox, oz] = uni.ringOrigin[k]!
+    for (let j = 0; j < uni.tileSide ** 2; j += 2) {
+      const first = [
+        ox + (j % uni.tileSide) * BLADE_TILE,
+        oz + Math.floor(j / uni.tileSide) * BLADE_TILE,
+      ]
+      assert.equal(
+        run.bladeTileShown(k, first),
+        bladeTileShown(uni, g, k, first[0]!, first[1]!, () => false, under),
+      )
+    }
+  }
+  assert.ok(cleared > 20, `${cleared} cleared`)
+})
