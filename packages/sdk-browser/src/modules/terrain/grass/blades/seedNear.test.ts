@@ -286,3 +286,42 @@ test('the density asked moves with no step as the eye rises or the view zooms', 
     }
   }
 })
+
+test('each near ring lies within its tiles, a level kept while the density asked passes it past the eye: a dense meadow keeps its cover', () => {
+  for (const density of [2500, 40000])
+    for (const focal of [600, 1870, 3000])
+      for (const lift of [0.3, 0.8, 1.7, 3, 6]) {
+        const uni = bladeSeedValues(
+          variety({ density }),
+          1,
+          SEED,
+          view([500.3, lift, 500.6], [1, -0.2, 0.3], focal, { lift }),
+          [0, 0],
+        )!
+        const what = `density ${density}, focal ${focal}, ${lift} m`
+        for (let j = 1; j <= uni.fine; j++)
+          assert.ok(uni.nearRadius[j - 1]! <= uni.d0 * 2 ** -j + 1e-9, `${what}: ring −${j}`)
+        // A level while `4^(j − 1)` stays under `nearSpan / lift`, the near zone past the eye.
+        if (uni.fine > 0 && uni.fine < 3)
+          assert.ok(
+            4 ** uni.fine >= uni.nearSpan / lift,
+            `${what}: level −${uni.fine + 1} left out`,
+          )
+      }
+  // A dense meadow of short blades seen at a long focal length: its span some 16 m on two levels,
+  // its end no more cut at the third level's ring (`d0 / 8`, 3.99 m) but at the second's tiles'
+  // bound, `(d0 / 2) · √(lift / span)` a cell short.
+  const dense = variety({ density: 40000 }, { height: [0.03, 0.06], width: [0.01, 0.016] })
+  const uni = bladeSeedValues(
+    dense,
+    1,
+    SEED,
+    view([500.3, 1.7, 500.6], [1, -0.2, 0.3], 1870, { lift: 1.7 }),
+    [0, 0],
+  )!
+  assert.ok(uni.nearSpan > 15 && uni.fine < 3, `a span of ${uni.nearSpan} m, ${uni.fine} levels`)
+  const bound = (uni.d0 / 2) * Math.sqrt(uni.lift / uni.nearSpan) - uni.cell
+  assert.ok(bound > uni.d0 / 8, `${bound} m`)
+  assert.ok(Math.abs(uni.nearEnd - bound) < 1e-9, `the near end at ${uni.nearEnd} m`)
+  assert.ok(bladeNearDensity(uni, 4) > 2, `${bladeNearDensity(uni, 4)} times the density at 4 m`)
+})
