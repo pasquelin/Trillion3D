@@ -1,7 +1,7 @@
-import { mix, saturate, smoothstep as smooth } from '../../../../../../math/src/scalar/reals.ts'
+import { mix, saturate } from '../../../../../../math/src/scalar/reals.ts'
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeUnit, rand4dPcg32 } from './seed.ts'
+import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
   BLADE_DRAW,
@@ -29,6 +29,8 @@ type Vec4 = [number, number, number, number]
 /** The raster's uniform by its members, as the shader runner builds a structure. */
 export interface BladeDrawValues {
   worldToClip: number[]
+  viewToClip: number[]
+  beforeToClip: number[]
   axisX: Vec4
   axisY: Vec4
   axisZ: Vec4
@@ -157,6 +159,10 @@ export function localBlades(variety: CheckedBlades, space: BladeSpace): CheckedB
 export interface BladeDrawFrame {
   /** The world relative to the eye to clip space, column-major, the image's jitter in it. */
   readonly worldToClip: ArrayLike<number>
+  /** The same with no jitter, and to the image before's clip space by its camera — the velocity
+   *  stage's `prevViewProj` —: what a blade's own reprojection vector is measured by. */
+  readonly viewToClip: ArrayLike<number>
+  readonly beforeToClip: ArrayLike<number>
   readonly space: BladeSpace
   /** The eye in the terrain's local metres and in the world. */
   readonly eyeLocal: ArrayLike<number>
@@ -189,6 +195,8 @@ export function writeBladeDraw(
     { blades } = variety,
     { axes, normals } = frame.space
   f.set(frame.worldToClip, at.worldToClip)
+  f.set(frame.viewToClip, at.viewToClip)
+  f.set(frame.beforeToClip, at.beforeToClip)
   writeColumn(f, axes, 0, at.axisX)
   writeColumn(f, axes, 1, at.axisY)
   writeColumn(f, axes, 2, at.axisZ)
@@ -232,6 +240,8 @@ export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValue
   const v4 = (k: number): Vec4 => [f[k]!, f[k + 1]!, f[k + 2]!, f[k + 3]!]
   return {
     worldToClip: Array.from(f.subarray(at.worldToClip, at.worldToClip + 16)),
+    viewToClip: Array.from(f.subarray(at.viewToClip, at.viewToClip + 16)),
+    beforeToClip: Array.from(f.subarray(at.beforeToClip, at.beforeToClip + 16)),
     axisX: v4(at.axisX),
     axisY: v4(at.axisY),
     axisZ: v4(at.axisZ),
@@ -421,9 +431,6 @@ export function bladeTintOf(tint: number): Vec4 {
   return [q[0]! * q[0]!, q[1]! * q[1]!, q[2]! * q[2]!, q[3]!]
 }
 
-/** WGSL's `smoothstep`. */
-const smoothstep = (e0: number, e1: number, x: number) => smooth(saturate((x - e0) / (e1 - e0)))
-
 /** `bladeColour`'s twin. */
 export function bladeColour(
   draw: BladeDrawValues,
@@ -433,7 +440,7 @@ export function bladeColour(
 ): Vec3 {
   const v = draw.colorVariation * (2 * look.tone - 1)
   const tone = [1.1, 1, 0.7],
-    shade = mix(BLADE_ROOT_SHADE, 1, smoothstep(0, BLADE_ROOT_SHADE_HEIGHT, t)),
+    shade = mix(BLADE_ROOT_SHADE, 1, smoothstepBetween(0, BLADE_ROOT_SHADE_HEIGHT, t)),
     dry = Math.max(0, 1 + 0.5 * v)
   return [0, 1, 2].map((k) => {
     const root = mix(draw.rootColor[k]!, tint[k]!, draw.groundTint)
@@ -442,4 +449,13 @@ export function bladeColour(
     c *= shade
     return saturate(mix(c, tint[k]!, tint[3]!))
   }) as Vec3
+}
+
+/** `bladeVector`'s twin, the vector before its code: the device place of `now` (a clip position)
+ *  less the one of `before`, or off the screen where `before` lies behind the camera then. */
+export function bladeVector(now: readonly number[], before: readonly number[]): Vec2 {
+  const sx = now[0]! / now[3]!,
+    sy = now[1]! / now[3]!
+  if (!(before[3]! > 0)) return [4, 4]
+  return [sx - before[0]! / before[3]!, sy - before[1]! / before[3]!]
 }

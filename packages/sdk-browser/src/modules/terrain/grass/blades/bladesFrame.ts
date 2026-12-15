@@ -1,5 +1,6 @@
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
+import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
@@ -9,6 +10,8 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { cameraForward } from '../../../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
+import { NEVER_SEEN, previousCameraOf } from '../../../../frame/backend/state/previousCamera.ts'
+import { createLayer } from '../../../../post/filters/sizedImage.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { LazyComputePass } from '../../../../gpu/core/lazyComputePass.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
@@ -16,7 +19,7 @@ import { uniformBlock, uniformBuffer } from '../../../../gpu/core/uniformBlock.t
 import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 import { taaRenderProjection } from '../../../../post/taa/frame.ts'
 import { WorldWind } from '../../../../scene/wind/gusts.ts'
-import { WIND } from '../../../../scene/wind/windWgsl.ts'
+import { WIND, WIND_STATE } from '../../../../scene/wind/windWgsl.ts'
 import { families } from '../../../../session/host/families.ts'
 import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
 import { buildsTraceLayers } from '../../../../visibility/passes/passes.ts'
@@ -56,7 +59,7 @@ import {
   GRASS_BLADES_SEAL_PASS,
   type BladeDraw,
 } from './bladePass.ts'
-import { BLADE_DRAW } from './bladeWgsl.ts'
+import { BLADE_DRAW, BLADE_VECTOR_FORMAT } from './bladeWgsl.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 
 /**
@@ -64,8 +67,9 @@ import type { CheckedBlades } from '../grassOptions.ts'
  * the world's wind advanced by the world's clock and written, the push field stepped by the
  * frame's pushers and drawn, each variety sown over this image's depth pyramid and base colour
  * (`encodeBladeSeed`), then every variety's three ranges drawn into the surfaces, nearest first,
- * and the depth pyramid built again over their depth, which they wrote into its level 0: every
- * pass after reads the blades as the surface they are. Nothing is drawn of a variety whose
+ * their own reprojection vectors beside them, handed to the velocity stage (`Velocity.drawGrass`),
+ * and the depth pyramid built again over the depth they drew, level 0 with it
+ * (`encodeFromDepth`): every pass after reads the blades as the surface they are. Nothing is drawn of a variety whose
  * seeding did not run this image, nor while a program compiles.
  */
 
@@ -138,7 +142,9 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
     windValues.windScale = readWind(rt, 'windScale')
     held.wind.advance(windValues, seconds)
     held.wind.write(held.words)
-    held.blows = windValues.windSpeed > 0
+    // The air moved the blades if it blows now or blew at the image before: the image the wind
+    // falls to nothing still carries their way back.
+    held.blows = windValues.windSpeed > 0 || held.words[WIND.at.prev + WIND_STATE.at.speed]! > 0
     held.time = now
     held.image = image
     held.stamp++
@@ -160,8 +166,9 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
   return held
 }
 
-/** Whether the world's wind of `store` moves the blades: it blows and the world's clock ran at its
- *  last advance — a still image after advances it by none, its image before standing as this one. */
+/** Whether the world's wind of `store` moves the blades: it blows, or blew at the image before, and
+ *  the world's clock ran at its last advance — a still image after advances it by none, its image
+ *  before standing as this one. */
 export function bladesWindMoving(store: GrassBladesStore) {
   const held = winds.get(store)
   return !!held && held.seconds > 0 && held.blows
@@ -212,15 +219,27 @@ interface BladesView {
   readonly pipelines: GPURenderPipeline[]
   /** The push field moves: drawn, or relaxing. */
   pushing: boolean
+  /** The blades' own reprojection vectors (`bladeVector`), the surfaces' size, read by the velocity
+   *  stage's patch (`grassVelocity`). */
+  readonly vectors: ReturnType<typeof createLayer>
 }
 
 const views = viewState<BladesView>(
   (view) => {
     for (const variety of view.varieties.values()) retire(view.device, variety.uniform.buffer)
     view.varieties.clear()
+    view.vectors.release()
   },
-  (view) => view.varieties.size * 4 * BLADE_DRAW.words,
+  (view) => view.varieties.size * 4 * BLADE_DRAW.words + view.vectors.bytes,
 )
+
+/** The vectors' texture of a size: drawn into, read by the velocity stage. */
+const vectorsTexture = (width: number, height: number): GPUTextureDescriptor => ({
+  label: 'Trillion3D grass blades vectors',
+  size: [width, height],
+  format: BLADE_VECTOR_FORMAT,
+  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+})
 
 function createView(device: GPUDevice): BladesView {
   const pages: MeadowPushers[] = []
@@ -246,6 +265,7 @@ function createView(device: GPUDevice): BladesView {
     drawn: [],
     pipelines: [],
     pushing: false,
+    vectors: createLayer(device, vectorsTexture),
   }
   return view
 }
@@ -417,6 +437,8 @@ export function groundHeightAt(data: TerrainSamples, x: number, z: number) {
  *  frame's matrix, its local to clip, and the eye in the world and in its local metres. */
 const projection = new Float64Array(16),
   worldToClip = new Float64Array(16),
+  viewToClip = new Float64Array(16),
+  beforeToClip = new Float64Array(16),
   frameMatrix = new Float64Array(16),
   localToClip = new Float64Array(16),
   forward = new Float64Array(3),
@@ -429,6 +451,8 @@ frameMatrix[15] = 1
  *  set by each variety before its uniform is written (`sowVariety`). */
 const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = {
   worldToClip,
+  viewToClip,
+  beforeToClip,
   space: undefined as unknown as BladeSpace,
   eyeLocal,
   eyeWorld,
@@ -502,7 +526,7 @@ export function encodeBlades(
     depth = hiz?.depth()
   if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
   if (!gpu.depthView || !hiz || !depth) return 0
-  // Every target of a render pass is one size: the pyramid's level 0 is the surfaces'.
+  // The pyramid's level 0 is built again over the depth the blades draw into: one size.
   if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return 0
   let view = views.get(gpu)
   if (view && view.device !== device) {
@@ -531,6 +555,13 @@ export function encodeBlades(
   // The view's projection with its jitter, the eye at the origin: the opaque raster's own.
   taaRenderProjection(rt, cam, projection)
   multiplyMatrix4(worldToClip, projection, cam.viewRelative)
+  // The same unjittered, and the camera of the image before at this eye: what a blade's own vector
+  // is measured by, as the velocity stage measures the image's (`prevViewProj`). None before:
+  // nothing to measure from, every blade's vector the camera's.
+  matrixAtRenderOrigin(viewToClip, cam.viewProjection, cam.eye)
+  const before = previousCameraOf(rt)
+  if (before.image === NEVER_SEEN) beforeToClip.set(viewToClip)
+  else matrixAtRenderOrigin(beforeToClip, before.viewProjection, cam.eye)
   cameraForward(forward, cam.world)
   const width = gpu.targetSize[0],
     height = gpu.targetSize[1]
@@ -562,7 +593,8 @@ export function encodeBlades(
   targets[1] = own[NORMAL_VIEW]!
   targets[2] = own[FLAGS_VIEW]!
   targets[3] = surfaces.subsurfaceView
-  targets[4] = hiz.level0View
+  view.vectors.fit(surfaces.width, surfaces.height)
+  targets[4] = view.vectors.view!
   targets[5] = gpu.depthView
   const draws = encodeBladeDraws(
     device,
@@ -575,13 +607,14 @@ export function encodeBlades(
     wind,
     field,
   )
-  // The pyramid built again over level 0, which holds the blades now: every reader of the depth
-  // after — the shadows' projection, the occlusion, the contact shadows, the traces — meets them,
-  // and so does the next image's culling; its trace layers with it where the image's last build
-  // makes them (`buildsTraceLayers`).
+  // Their own vectors, patched over the velocity stage's by its measure that follows.
+  if (gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
+  // The pyramid built again over the depth, which holds the blades now, level 0 written with it:
+  // every reader of the depth after — the shadows' projection, the occlusion, the contact shadows,
+  // the traces — meets them, and so does the next image's culling; its trace layers with it where
+  // the image's last build makes them (`buildsTraceLayers`).
   const open = sealPass.begin(encoder)
-  if (buildsTraceLayers(rt)) hiz.encodeFull(open)
-  else hiz.encodePyramid(open)
+  hiz.encodeFromDepth(open, gpu.depthView, buildsTraceLayers(rt))
   sealPass.end()
   return draws
 }
