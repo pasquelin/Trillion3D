@@ -4,8 +4,10 @@
  * program texts its kernels compose (the raster's records, views, depth, pages, software windows and
  * caster projection, the bins' marks, the boxes' cull and lenses, the occlusion's test, the atlas
  * tiles' lift), the groups' entries its layouts share with the maps' passes, the maps' raster
- * context it binds and the level of detail it dices at. The displacement's code alone reads it,
- * fetched with its family; no frame of the renderer does (`../engine.ts` is the renderer's door).
+ * context it binds and the level of detail it dices at; and the depth word a texel joins the pool
+ * as, which the grass blades' shadows join theirs by (`modules/terrain/grass/blades/shadowWgsl.ts`).
+ * The displacement's code and the blades' alone read it, fetched with their families; no frame of
+ * the renderer does (`../engine.ts` is the renderer's door).
  */
 export { DRAW_LIFT_WGSL, atlasTileWgsl } from '../classic/atlas/atlasTileWgsl.ts'
 export { shadowLodScale } from './frame/shadowLodScale.ts'
