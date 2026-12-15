@@ -9,6 +9,7 @@ import {
 import { frustumPlanesFromMatrix } from '../../../../../../math/src/geometry/frustum/frustum.ts'
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
+import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 import { bladeLeafArea } from './blade.ts'
 import {
   GROUND_CLIPMAP_LEVELS,
@@ -62,7 +63,7 @@ const BLADE_ROOM_STEP = 1 << 12
 /** The share of the ground the blades hide near the eye that the near rings hold (`nearCover`'s
  *  default): the density there rises until the blades, seen at their distance and the eye's height,
  *  hide this much of it (`bladeNearValues`). */
-export const BLADE_NEAR_COVER = 0.6
+export const BLADE_NEAR_COVER = GRASS_BLADE_DEFAULTS.nearCover
 /** The mean share of a blade's leaf its outline shows to an eye looking along the ground, its faces
  *  turned every way: what makes a leaf area seen at a grazing angle a hidden share. */
 export const BLADE_SILHOUETTE = 0.75
@@ -206,10 +207,6 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
   ringOrigin: vec4s(BLADE_RING_SLOTS),
 })
 
-/** A variety as the near rings read it: its share of the ground hidden near the eye (`nearCover`,
- *  from 0 to 1; `BLADE_NEAR_COVER` where it gives none). */
-type NearVariety = CheckedBlades & { readonly nearCover?: number }
-
 /**
  * The near rings of `variety` on a view, written into `into`: the distance `nearSpan` within which
  * the variety's own blades hide less than `nearCover` of the ground — a leaf area `L`
@@ -222,10 +219,10 @@ type NearVariety = CheckedBlades & { readonly nearCover?: number }
  * (`nearRadius`), no wider than `d0 · 2^−j` — the tiles of every ring —, `BLADE_NEAR_LEVELS` at most;
  * the density asked held to `4^fine` (`nearMost`). None with no lift, no leaf or no room.
  */
-function bladeNearValues(variety: NearVariety, d0: number, focal: number, into: BladeSeedValues) {
+function bladeNearValues(variety: CheckedBlades, d0: number, focal: number, into: BladeSeedValues) {
   const { cell, lift } = into,
     leaf = bladeLeafArea(variety),
-    cover = clamp(variety.nearCover ?? BLADE_NEAR_COVER, 0, 0.99),
+    cover = Math.min(variety.nearCover, 0.99),
     span = leaf > 0 ? (-Math.log(1 - cover) * lift) / (leaf * BLADE_SILHOUETTE) : 0,
     wide = 0.5 * (variety.blades.width[0] + variety.blades.width[1]),
     end = Math.min(span, (wide * focal) / BLADE_MIN_PIXELS, 0.5 * d0 - 2 * cell)
@@ -256,7 +253,7 @@ function bladeNearValues(variety: NearVariety, d0: number, focal: number, into: 
  * and answered; none where no blade can grow.
  */
 export function bladeSeedValues(
-  variety: NearVariety,
+  variety: CheckedBlades,
   densityScale: number,
   seed: number,
   view: BladeSeedView,
