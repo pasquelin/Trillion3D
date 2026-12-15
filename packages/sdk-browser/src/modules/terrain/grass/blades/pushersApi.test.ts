@@ -123,6 +123,21 @@ test('a sphere meets the blades by its widest section within their layer, none a
   assert.equal(row(list, 0)[0], 2)
 })
 
+test('a ball wider than the most a pusher reaches, sitting on the ground, meets the blades by its section', () => {
+  // 10 m round, its centre 10 m over the ground: cut by the blades' layer, not by the most first.
+  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array, at: number) => {
+    out.set([0, 10, 0, 10, 0, 0], at * 6)
+    return at + 1
+  }
+  const list = createPusherList()
+  assert.equal(gatherPushers(list, 0, 0, 1, 0.1, sources({ bodiesNear, groundAt: () => 0 })), 1)
+  const section = Math.sqrt(10 * 10 - (10 - 0.6) ** 2)
+  assert.ok(Math.abs(row(list, 0)[3] - section) < 1e-5, `${row(list, 0)[3]}: about ${section}`)
+  // Without the ground, the whole sphere, held to the most.
+  gatherPushers(list, 0, 0, 2, 0.1, sources({ bodiesNear }))
+  assert.equal(row(list, 0)[3], MAX_PUSHER_RADIUS)
+})
+
 test("every view of a frame reads a page's node at the frame's velocity, not zero for the second", () => {
   const pushers = createMeadowPushers(),
     node = new Group(),
