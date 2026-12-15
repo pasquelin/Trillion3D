@@ -98,7 +98,10 @@ test('frames too short to sink a half float gather their seconds: the field sink
   for (const b of [fast, one]) b.frame(0, 0, 0.1, [[0.3, 0, 0.3, 0.6, 0, 0]])
   const step = (PUSH_FALL_STEP * PUSH_LIFE_SECONDS) / 4
   const passes = fast.passes()
-  for (let k = 0; k < 3; k++) assert.equal(fast.frame(0, 0, step), false, 'gathered, not drawn')
+  for (let k = 0; k < 3; k++) {
+    assert.equal(fast.frame(0, 0, step), false, 'gathered, not drawn')
+    assert.equal(fast.field.live, true, 'living all the same')
+  }
   assert.equal(fast.passes(), passes)
   assert.equal(fast.frame(0, 0, step), true, 'drawn once they sink it by a step')
   assert.ok(Math.abs(fast.field.update.words.f[PUSH_UPDATE.at.fall] - PUSH_FALL_STEP) < 1e-7)
