@@ -3,7 +3,7 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { componentRank } from '../../grid.ts'
-import { blockHolds, type TerrainSamples } from '../../samples.ts'
+import type { TerrainSamples } from '../../samples.ts'
 import {
   GROUND_BLOCK_MAX,
   GROUND_CLIPMAP_BLOCK,
@@ -43,6 +43,8 @@ export type GroundClipmap = {
   /** The terrain's writes the texels hold (`TerrainSamples.revision`), and each component's. */
   revision: number
   readonly seen: Uint32Array
+  /** The components a write changed since the last, listed by `followWrites` (its room, made once). */
+  readonly changed: Uint32Array
   /** The block's words, written whole when an origin moved, and its origins' words in them. */
   readonly blockWords: ArrayBuffer
   readonly blockOrigins: Int32Array
@@ -53,12 +55,25 @@ const SIDE = GROUND_CLIPMAP_SIDE,
   BLOCK = GROUND_CLIPMAP_BLOCK,
   LAYER_TEXELS = SIDE * SIDE,
   /** Blocks a side a region of at most `SIDE` texels meets, one past each end. */
-  BLOCKS = SIDE / BLOCK + 2
+  BLOCKS = SIDE / BLOCK + 2,
+  /** Weights a side the blocks of such a region span, with the row and column past the last. */
+  SPAN = (BLOCKS - 1) * BLOCK + 1,
+  /** Cells a side of a level's window cut at its blocks' edges (`followWrites`). */
+  CELLS = SIDE / BLOCK + 1
 
-/** The texels a write sends, made once for every clipmap: the queue copies them at the call. */
+/** The texels a write sends, made once for every clipmap: the queue copies them at the call; the
+ *  weights their blocks span, each read once (`readWeights`), and the blocks' most. */
 const heightsStaging = new Float32Array(LAYER_TEXELS),
   wordsStaging = new Uint8Array(4 * LAYER_TEXELS),
-  blockMaxima = new Uint8Array(BLOCKS * BLOCKS)
+  weightsStaging = new Uint8Array(SPAN * SPAN),
+  blockMaxima = new Uint8Array(BLOCKS * BLOCKS),
+  rowMaxima = new Uint8Array(BLOCKS)
+
+/** The cells of a level's window a write changed (`followWrites`), and the rectangles of them still
+ *  open and opened at a row, three numbers each (first cell, past the last, first row). */
+const marks = new Uint8Array(CELLS * CELLS),
+  openRuns = new Int32Array(3 * CELLS),
+  nextRuns = new Int32Array(3 * CELLS)
 
 /** Bytes a clipmap holds on the device: its two textures, its block. */
 const GROUND_CLIPMAP_BYTES =
@@ -116,6 +131,7 @@ function createClipmap(device: GPUDevice, data: TerrainSamples, layer: number): 
     filled: new Uint8Array(GROUND_CLIPMAP_LEVELS),
     revision: data.revision,
     seen: Uint32Array.from(data.revisions),
+    changed: new Uint32Array(data.revisions.length),
     blockWords,
     blockOrigins: new Int32Array(blockWords, 0, 4 * GROUND_CLIPMAP_LEVELS),
   }
@@ -165,35 +181,118 @@ export const releaseGroundClipmapView = (gpu: { viewKey?: object }) => clipmaps.
 export const groundClipmapBytes = (gpu: { viewKey?: object }) =>
   (clipmaps.get(gpu)?.size ?? 0) * GROUND_CLIPMAP_BYTES
 
-/** The layer's weight byte at texel `(u, v)` of level `l`: the sample's, 0 off the terrain. */
-function weightAt(clip: GroundClipmap, l: number, u: number, v: number) {
-  const { data } = clip,
-    { samplesX, samplesZ } = data.grid,
-    i = u * 2 ** l,
-    j = v * 2 ** l
-  if (i < 0 || j < 0 || i >= samplesX || j >= samplesZ) return 0
-  return data.weights[(j * samplesX + i) * data.layers.length + clip.layer]
+/**
+ * A TERRAIN'S HOLES BY LEVEL: for each level `l` from 1, whether every level-0 quad under each of
+ * its quads — `2^l` a side, from a multiple of `2^l` — is a hole, as the mesh leaves a level's quad
+ * out; made from `TerrainSamples.holes` at the terrain's first clipmap, each component's made again
+ * as its writes come (`TerrainSamples.revisions`), so that a texel's hole costs one read at any
+ * level. One for every clipmap of the terrain, let go with it.
+ */
+type HoleLevels = {
+  /** Level `l`'s flags from `start[l]`, `quadsX >> l` a row; 1 a hole. */
+  readonly flags: Uint8Array
+  readonly start: Int32Array
+  revision: number
+  readonly seen: Uint32Array
 }
 
-/** Whether the quad of `size` level-0 quads a side from sample `(i, j)` — `j` held within the
- *  terrain, `i` held here — is a hole: its component absent (`setComponent`), nothing drawn there,
- *  or every level-0 quad under it a hole, as the mesh leaves a level's quad out (`blockHolds`). A
- *  level's quad lies in one component: a component is 16 quads a side at least, a level's quad 16
- *  at most. */
-function quadHole(data: TerrainSamples, i: number, j: number, size: number) {
+const holeLevels = new WeakMap<TerrainSamples, HoleLevels>()
+
+/** Component `(x, z)`'s quads of every level from 1 in `held` made again from `data`'s holes:
+ *  each the conjunction of the four under it — the first of them that is not a hole ends it —;
+ *  nothing read and all solid where the terrain has no hole. */
+function makeHoleLevels(data: TerrainSamples, held: HoleLevels, x: number, z: number) {
+  const { grain, samplesX } = data.grid,
+    quadsX = samplesX - 1,
+    { flags, start } = held
+  for (let l = 1; l < GROUND_CLIPMAP_LEVELS; l++) {
+    const n = grain >> l,
+      width = quadsX >> l,
+      to = start[l] + z * n * width + x * n
+    if (!data.holeCount) {
+      for (let b = 0; b < n; b++) flags.fill(0, to + b * width, to + b * width + n)
+      continue
+    }
+    const under = l === 1 ? data.holes : flags,
+      from = l === 1 ? 0 : start[l - 1],
+      below = quadsX >> (l - 1)
+    for (let b = 0; b < n; b++) {
+      const row = from + 2 * (z * n + b) * below + 2 * x * n
+      for (let a = 0; a < n; a++) {
+        const q = row + 2 * a
+        flags[to + b * width + a] =
+          under[q] !== 0 &&
+          under[q + 1] !== 0 &&
+          under[q + below] !== 0 &&
+          under[q + below + 1] !== 0
+            ? 1
+            : 0
+      }
+    }
+  }
+}
+
+/** `data`'s holes by level (`HoleLevels`), made at the first ask, the components written since
+ *  the last made again: O(1) and no allocation when nothing was written. */
+function holesOf(data: TerrainSamples) {
+  const { componentsX, componentsZ } = data.grid
+  let held = holeLevels.get(data)
+  if (!held) {
+    const quadsX = data.grid.samplesX - 1,
+      quadsZ = data.grid.samplesZ - 1,
+      start = new Int32Array(GROUND_CLIPMAP_LEVELS)
+    let size = 0
+    for (let l = 1; l < GROUND_CLIPMAP_LEVELS; l++) {
+      start[l] = size
+      size += (quadsX >> l) * (quadsZ >> l)
+    }
+    held = {
+      flags: new Uint8Array(size),
+      start,
+      revision: data.revision,
+      seen: Uint32Array.from(data.revisions),
+    }
+    holeLevels.set(data, held)
+    for (let z = 0; z < componentsZ; z++)
+      for (let x = 0; x < componentsX; x++) makeHoleLevels(data, held, x, z)
+    return held
+  }
+  if (held.revision === data.revision) return held
+  held.revision = data.revision
+  const { revisions } = data,
+    { seen } = held
+  for (let k = 0; k < revisions.length; k++) {
+    if (revisions[k] === seen[k]) continue
+    seen[k] = revisions[k]
+    const x = k % componentsX
+    makeHoleLevels(data, held, x, (k - x) / componentsX)
+  }
+  return held
+}
+
+/** Whether level `l`'s quad from sample `(i, j)` — `j` held within the terrain, `i` held here, both
+ *  multiples of `2^l` as the terrain's edge is — is a hole: its component absent (`setComponent`),
+ *  nothing drawn there, or every level-0 quad under it a hole (`HoleLevels`). A level's quad lies
+ *  in one component: a component is 16 quads a side at least, a level's quad 16 at most. One read. */
+function quadHole(data: TerrainSamples, holes: HoleLevels, i: number, j: number, l: number) {
   const { grid } = data,
-    qi = Math.min(i, grid.samplesX - 1 - size)
+    quadsX = grid.samplesX - 1,
+    qi = Math.min(i, quadsX - 2 ** l)
   if (
     data.present[componentRank(grid, Math.floor(qi / grid.grain), Math.floor(j / grid.grain))] === 0
   )
     return true
-  return !blockHolds(data, qi, j, size, 0)
+  if (!data.holeCount) return false
+  if (l === 0) return data.holes[j * quadsX + qi] !== 0
+  return holes.flags[holes.start[l] + (j >> l) * (quadsX >> l) + (qi >> l)] !== 0
 }
 
-/** The most weight over each block of `BLOCK`² texels of level `l` that texels `[u, u + width) ×
- *  [v, v + depth)` lie in — over the block's texels and the row and column past it, the four the
- *  last texels' weight reads — into `blockMaxima`, `BLOCKS` a row, from the block of `(u, v)`. */
-function fillBlockMaxima(
+/** The layer's weights of level `l` over the blocks of `BLOCK`² texels that texels `[u, u + width)
+ *  × [v, v + depth)` lie in, with the row and column past the last, each read once — 0 off the
+ *  terrain — into `weightsStaging`, a row a `SPAN`, from the first block's first texel; and the
+ *  most of each block over its texels and the row and column past it — the four the last texels'
+ *  weight reads — into `blockMaxima`, `BLOCKS` a row. */
+function readWeights(
   clip: GroundClipmap,
   l: number,
   u: number,
@@ -201,19 +300,47 @@ function fillBlockMaxima(
   width: number,
   depth: number,
 ) {
-  const bu = Math.floor(u / BLOCK),
+  const { data, layer } = clip,
+    { samplesX, samplesZ } = data.grid,
+    { weights } = data,
+    layers = data.layers.length,
+    size = 2 ** l,
+    bu = Math.floor(u / BLOCK),
     bv = Math.floor(v / BLOCK),
     across = Math.floor((u + width - 1) / BLOCK) - bu + 1,
-    down = Math.floor((v + depth - 1) / BLOCK) - bv + 1
-  for (let b = 0; b < down; b++)
-    for (let a = 0; a < across; a++) {
-      const u0 = (bu + a) * BLOCK,
-        v0 = (bv + b) * BLOCK
-      let most = 0
-      for (let y = v0; y <= v0 + BLOCK; y++)
-        for (let x = u0; x <= u0 + BLOCK; x++) most = Math.max(most, weightAt(clip, l, x, y))
-      blockMaxima[b * BLOCKS + a] = most
+    down = Math.floor((v + depth - 1) / BLOCK) - bv + 1,
+    x0 = bu * BLOCK,
+    y0 = bv * BLOCK,
+    columns = across * BLOCK + 1
+  blockMaxima.fill(0, 0, down * BLOCKS)
+  for (let r = 0; r <= down * BLOCK; r++) {
+    const j = (y0 + r) * size,
+      row = r * SPAN
+    if (j < 0 || j >= samplesZ) {
+      // Off the terrain: no weight, and none above the blocks' most.
+      weightsStaging.fill(0, row, row + columns)
+      continue
     }
+    const base = j * samplesX
+    rowMaxima.fill(0, 0, across)
+    for (let c = 0; c < columns; c++) {
+      const i = (x0 + c) * size,
+        w = i >= 0 && i < samplesX ? weights[(base + i) * layers + layer] : 0
+      weightsStaging[row + c] = w
+      // A block's own columns, and the first of the next as its last: a column on a block's edge
+      // weighs in both.
+      const a = Math.floor(c / BLOCK)
+      if (a < across && w > rowMaxima[a]) rowMaxima[a] = w
+      if (a > 0 && c % BLOCK === 0 && w > rowMaxima[a - 1]) rowMaxima[a - 1] = w
+    }
+    const b = Math.floor(r / BLOCK)
+    for (let a = 0; a < across; a++) {
+      const w = rowMaxima[a]
+      if (b < down && w > blockMaxima[b * BLOCKS + a]) blockMaxima[b * BLOCKS + a] = w
+      if (b > 0 && r % BLOCK === 0 && w > blockMaxima[(b - 1) * BLOCKS + a])
+        blockMaxima[(b - 1) * BLOCKS + a] = w
+    }
+  }
 }
 
 /**
@@ -221,7 +348,7 @@ function fillBlockMaxima(
  * (none wrapping), written into the staging lists then sent: each the terrain's sample `(u, v) ·
  * 2^l` — its height (the nearest sample's off the terrain), the layer's weight (0 off it) —, its
  * quad's hole flag — at a coarser level, a hole where every level-0 quad under it is one, as the
- * mesh leaves a level's quad out (`blockHolds`), a quad of an absent component one —, its block's
+ * mesh leaves a level's quad out (`HoleLevels`), a quad of an absent component one —, its block's
  * most weight.
  */
 function sendTexels(
@@ -234,23 +361,27 @@ function sendTexels(
 ) {
   const { data } = clip,
     { samplesX, samplesZ } = data.grid,
-    size = 2 ** l
-  fillBlockMaxima(clip, l, u, v, width, depth)
+    size = 2 ** l,
+    holes = holesOf(data)
+  readWeights(clip, l, u, v, width, depth)
   const bu = Math.floor(u / BLOCK),
-    bv = Math.floor(v / BLOCK)
+    bv = Math.floor(v / BLOCK),
+    // The region's first texel in `weightsStaging`, whose first is its first block's.
+    first = (v - bv * BLOCK) * SPAN + u - bu * BLOCK
   for (let y = 0, t = 0; y < depth; y++) {
     const j = (v + y) * size,
       within = j >= 0 && j < samplesZ,
       row = clamp(j, 0, samplesZ - 1) * samplesX,
       qj = clamp(j, 0, samplesZ - 1 - size),
-      blocks = (Math.floor((v + y) / BLOCK) - bv) * BLOCKS
+      blocks = (Math.floor((v + y) / BLOCK) - bv) * BLOCKS,
+      weightsRow = first + y * SPAN
     for (let x = 0; x < width; x++, t++) {
       const i = (u + x) * size,
         inside = within && i >= 0 && i < samplesX
       heightsStaging[t] = data.heights[row + clamp(i, 0, samplesX - 1)]
       const o = 4 * t
-      wordsStaging[o + GROUND_WEIGHT] = weightAt(clip, l, u + x, v + y)
-      wordsStaging[o + GROUND_HOLE] = inside && quadHole(data, i, qj, size) ? 255 : 0
+      wordsStaging[o + GROUND_WEIGHT] = weightsStaging[weightsRow + x]
+      wordsStaging[o + GROUND_HOLE] = inside && quadHole(data, holes, i, qj, l) ? 255 : 0
       wordsStaging[o + GROUND_BLOCK_MAX] = blockMaxima[blocks + Math.floor((u + x) / BLOCK) - bu]
       wordsStaging[o + 3] = 0
     }
@@ -360,46 +491,123 @@ function writtenTo(to: number, count: number, grain: number, l: number, origin: 
   return Math.min(BLOCK * Math.floor(last / BLOCK) + BLOCK, origin + SIDE)
 }
 
+/** The first texel of cell `c` (counted from the window's first) of a window from `origin`, and
+ *  the first past cell `c - 1`: the cell's block's, within the window. */
+const cellFrom = (c: number, origin: number) =>
+  Math.max(origin, (Math.floor(origin / BLOCK) + c) * BLOCK)
+const cellTo = (c: number, origin: number) =>
+  Math.min(origin + SIDE, (Math.floor(origin / BLOCK) + c) * BLOCK)
+
+/** Run `k` of `runs`, open from its row to row `row`, sent (`sendMarked`). */
+function closeRun(
+  clip: GroundClipmap,
+  l: number,
+  ox: number,
+  oz: number,
+  runs: Int32Array,
+  k: number,
+  row: number,
+) {
+  const o = 3 * k
+  sendRegion(
+    clip,
+    l,
+    cellFrom(runs[o], ox),
+    cellFrom(runs[o + 2], oz),
+    cellTo(runs[o + 1], ox),
+    cellTo(row, oz),
+  )
+}
+
+/** The cells of level `l`'s window from `(ox, oz)` marked in `marks` sent (`sendRegion`), as
+ *  rectangles that cover them each once: each row's runs of marked cells, a run the row before
+ *  held alike carried on, every other closed and sent — a cell's texels the window's within its
+ *  block (`CELLS`). */
+function sendMarked(clip: GroundClipmap, l: number, ox: number, oz: number) {
+  const across = Math.floor((ox + SIDE - 1) / BLOCK) - Math.floor(ox / BLOCK) + 1,
+    down = Math.floor((oz + SIDE - 1) / BLOCK) - Math.floor(oz / BLOCK) + 1
+  let open = openRuns,
+    next = nextRuns,
+    opened = 0
+  // One row past the last, with no cell marked, closes every rectangle still open.
+  for (let b = 0; b <= down; b++) {
+    let runs = 0,
+      k = 0
+    for (let a = 0; a < across && b < down;) {
+      if (!marks[b * CELLS + a]) {
+        a++
+        continue
+      }
+      const from = a
+      while (a < across && marks[b * CELLS + a]) a++
+      // The open rectangles before this run close; one of the same cells carries on.
+      while (k < opened && open[3 * k] < from) {
+        closeRun(clip, l, ox, oz, open, k, b)
+        k++
+      }
+      let row = b
+      if (k < opened && open[3 * k] === from && open[3 * k + 1] === a) row = open[3 * k++ + 2]
+      next[3 * runs] = from
+      next[3 * runs + 1] = a
+      next[3 * runs + 2] = row
+      runs++
+    }
+    for (; k < opened; k++) closeRun(clip, l, ox, oz, open, k, b)
+    const kept = open
+    open = next
+    next = kept
+    opened = runs
+  }
+}
+
 /**
  * The texels of `clip` the terrain's writes since the last changed sent again: those of each
- * filled level within the components written — each component's samples, the hole flags of its
- * quads, its presence —, widened to the blocks their weights weigh in, and to the window's edge past the
- * terrain's edge (the heights there repeat it), within the level's window. O(components)
- * once the terrain was written, O(1) and no allocation else. Whether any was sent.
+ * filled level within each component written — its samples, the hole flags of its quads, its
+ * presence —, widened to the blocks their weights weigh in, and to the window's edge past the
+ * terrain's edge (the heights there repeat it), within the level's window; components apart sent
+ * apart, a texel two of them share once (`sendMarked`). O(components) once the terrain was
+ * written, O(1) and no allocation else. Whether any was sent.
  */
 export function followWrites(clip: GroundClipmap) {
-  const { data, seen, origins, filled } = clip
+  const { data, seen, changed, origins, filled } = clip
   if (data.revision === clip.revision) return false
   clip.revision = data.revision
-  const { componentsX, grain } = data.grid,
+  const { componentsX, componentsZ, grain } = data.grid,
     revisions = data.revisions
-  let x0 = Infinity,
-    z0 = Infinity,
-    x1 = -Infinity,
-    z1 = -Infinity
+  let count = 0
   for (let k = 0; k < revisions.length; k++) {
     if (revisions[k] === seen[k]) continue
     seen[k] = revisions[k]
-    const x = k % componentsX,
-      z = (k - x) / componentsX
-    x0 = Math.min(x0, x)
-    z0 = Math.min(z0, z)
-    x1 = Math.max(x1, x)
-    z1 = Math.max(z1, z)
+    changed[count++] = k
   }
-  if (x0 > x1) return false
-  const { componentsZ } = data.grid
+  if (!count) return false
   let sent = false
   for (let l = 0; l < GROUND_CLIPMAP_LEVELS; l++) {
     if (!filled[l]) continue
     const ox = origins[2 * l],
       oz = origins[2 * l + 1],
-      u0 = writtenFrom(x0, grain, l, ox),
-      u1 = writtenTo(x1, componentsX, grain, l, ox),
-      v0 = writtenFrom(z0, grain, l, oz),
-      v1 = writtenTo(z1, componentsZ, grain, l, oz)
-    if (u0 >= u1 || v0 >= v1) continue
-    sendRegion(clip, l, u0, v0, u1, v1)
+      cx = Math.floor(ox / BLOCK),
+      cz = Math.floor(oz / BLOCK)
+    let any = false
+    marks.fill(0)
+    for (let n = 0; n < count; n++) {
+      const k = changed[n],
+        x = k % componentsX,
+        z = (k - x) / componentsX,
+        u0 = writtenFrom(x, grain, l, ox),
+        u1 = writtenTo(x, componentsX, grain, l, ox),
+        v0 = writtenFrom(z, grain, l, oz),
+        v1 = writtenTo(z, componentsZ, grain, l, oz)
+      if (u0 >= u1 || v0 >= v1) continue
+      // The cells the texels lie in: their bounds are blocks' edges, or the window's.
+      const a0 = Math.floor(u0 / BLOCK) - cx,
+        a1 = ceilDiv(u1, BLOCK) - cx
+      for (let b = Math.floor(v0 / BLOCK) - cz, b1 = ceilDiv(v1, BLOCK) - cz; b < b1; b++)
+        marks.fill(1, b * CELLS + a0, b * CELLS + a1)
+      any = true
+    }
+    if (!any) continue
+    sendMarked(clip, l, ox, oz)
     sent = true
   }
   return sent

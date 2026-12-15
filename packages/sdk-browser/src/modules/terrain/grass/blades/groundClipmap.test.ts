@@ -14,7 +14,8 @@ import type { Material } from '../../../../../../sdk-core/src/world/material/ind
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { setComponent, writeHeights, writeHoles, writeWeights } from '../../edits.ts'
 import { terrainState } from '../../state.ts'
-import type { TerrainSamples } from '../../samples.ts'
+import { terrainGrid } from '../../grid.ts'
+import { terrainSamples, type TerrainSamples } from '../../samples.ts'
 import { growPiece, type GrassPiece } from '../grassBuild.ts'
 import type { CheckedVariety } from '../grassOptions.ts'
 import {
@@ -32,8 +33,12 @@ import {
   groundAt,
   groundAtWgsl,
   groundBlockMax,
+  groundBlockMaxAt,
+  groundBlockMaxAtWgsl,
   groundBlockMaxWgsl,
   groundClipmapBindings,
+  groundPlaceAt,
+  groundPlaceAtWgsl,
   type GroundSample,
   type GroundTexels,
 } from './groundClipmapWgsl.ts'
@@ -206,6 +211,77 @@ test('a write of the terrain sends again the texels it changed, about its compon
     assertWindows(clip, texels, data)
     assert.equal(followWrites(clip), false, `${what}: sent once`)
   }
+})
+
+test('two writes far apart send their own texels alone, not the ground between them', () => {
+  // Components (1, 1) and (4, 4) of six a side, each written alone, then both at once.
+  const near = { x: 20, z: 20, width: 2, depth: 2 },
+    far = { x: 75, z: 75, width: 2, depth: 2 }
+  const sent = (regions: (typeof near)[]) => {
+    const { clip, texels, data, take } = clipmapAt(72, 72, hillsTerrain(1.5, 6))
+    const state = terrainState(data, {} as Object3D, {} as Material, () => undefined)
+    for (const region of regions) writeHeights(state, region, [-3, -3, -3, -3])
+    assert.equal(followWrites(clip), true)
+    const got = take(clip)
+    assertWindows(clip, texels, data)
+    return got
+  }
+  const alone = [sent([near]).written, sent([far]).written],
+    both = sent([near, far])
+  const union = new Set([...alone[0], ...alone[1]])
+  assert.deepEqual(both.written, union, 'the two regions, nothing between them')
+  assert.equal(both.count, union.size, 'a texel the two share sent once')
+  // At level 0 each region is a component and the blocks about it: the ground between them, three
+  // components a side, is never sent.
+  const finest = [...both.written].filter((key) => key.startsWith('0,')).length
+  assert.ok(finest < 2 * 32 * 32, `${finest} texels at level 0`)
+})
+
+test('a texel of any level reads one hole flag: the holes by level made once, each component written made again', () => {
+  // Every quad a hole but a few, on 4 × 4 components of 64 quads: a coarse quad is a hole where all
+  // under it are, read once for each texel however coarse its level.
+  const grid = terrainGrid([4, 4], 64, 1.5),
+    data = terrainSamples(grid, undefined, [{ name: 'rock' }, { name: 'grass' }])
+  const quadsX = grid.samplesX - 1
+  data.holes.fill(1)
+  for (const [i, j] of [
+    [3, 5],
+    [40, 41],
+    [130, 7],
+    [255, 255],
+    [200, 64],
+  ])
+    data.holes[j * quadsX + i] = 0
+  data.holeCount = data.holes.reduce((sum, hole) => sum + hole, 0)
+  let reads = 0
+  const holes = new Proxy(data.holes, {
+    get(target, key) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+      return Reflect.get(target, key)
+    },
+  })
+  const counted = Object.assign(data, { holes }) as TerrainSamples
+  const { clip, texels, device, take } = clipmapAt(190, 190, counted)
+  assertWindows(clip, texels, data)
+  // The levels sent again (another layer, then back): the level-0 texels on the terrain alone read
+  // a hole, where every level-0 quad under each texel was read before (about 5 · 65536 here).
+  const gpu = {}
+  for (const layer of [0, LAYER]) {
+    const again = ensureGroundClipmap(device, counted, layer, gpu)
+    reads = 0
+    followEye(again, 190, 190)
+    assert.ok(reads <= SIDE * SIDE, `${reads} hole reads for every level`)
+  }
+  take(clip)
+  // A hole filled: its component made again, a level-0 quad read once at most, and its texels.
+  const state = terrainState(counted, {} as Object3D, {} as Material, () => undefined)
+  writeHoles(state, { x: 64, z: 64, width: 16, depth: 16 }, new Array(256).fill(0))
+  reads = 0
+  assert.equal(followWrites(clip), true)
+  const { written } = take(clip)
+  const finest = [...written].filter((key) => key.startsWith('0,')).length
+  assert.ok(reads <= 64 * 64 + finest, `${reads} hole reads`)
+  assertWindows(clip, texels, data)
 })
 
 test('an absent component grows no blade: its quads holes, sent again as it goes and comes back', () => {
@@ -387,9 +463,17 @@ test('the WGSL reads the ground as its twin does', () => {
       level: number
     }
     groundBlockMax(p: number[], level: number): number
+    groundPlaceAt(p: number[]): { cell: number[]; fraction: number[]; size: number; level: number }
+    groundBlockMaxAt(place: object): number
   }>(
-    wgslModule(groundClipmapBindings(0, 0), groundAtWgsl, groundBlockMaxWgsl),
-    ['groundAt', 'groundBlockMax'],
+    wgslModule(
+      groundClipmapBindings(0, 0),
+      groundAtWgsl,
+      groundBlockMaxWgsl,
+      groundPlaceAtWgsl,
+      groundBlockMaxAtWgsl,
+    ),
+    ['groundAt', 'groundBlockMax', 'groundPlaceAt', 'groundBlockMaxAt'],
     {
       groundBlock: { origin, quad: [quad, 32 * quad, 32 * quad, 0] },
       groundHeights: 'heights',
@@ -407,11 +491,26 @@ test('the WGSL reads the ground as its twin does', () => {
     assert.ok(Math.abs(wgsl.height - twin.height) < 1e-6)
     assert.ok(Math.abs(wgsl.weight - twin.weight) < 1e-6)
     for (let c = 0; c < 3; c++) assert.ok(Math.abs(wgsl.normal[c] - twin.normal[c]) < 1e-6)
-    if (twin.level >= 0)
+    // The place read once, then the block's most at it: as the twin, and as at its level.
+    const place = run.groundPlaceAt([x, z]),
+      twinPlace = groundPlaceAt(clip.origins, quad, x, z)
+    assert.equal(place.level, twinPlace.level)
+    if (twinPlace.level >= 0) {
+      assert.deepEqual(place.cell, [twinPlace.u, twinPlace.v])
+      assert.ok(Math.abs(place.fraction[0] - twinPlace.fx) < 1e-6)
+      assert.ok(Math.abs(place.fraction[1] - twinPlace.fz) < 1e-6)
+    }
+    assert.equal(run.groundBlockMaxAt(place), groundBlockMaxAt(texels, twinPlace))
+    if (twin.level >= 0) {
       assert.equal(
         run.groundBlockMax([x, z], twin.level),
         groundBlockMax(texels, clip.origins, quad, x, z, twin.level),
       )
+      assert.equal(
+        groundBlockMaxAt(texels, twinPlace),
+        groundBlockMax(texels, clip.origins, quad, x, z, twin.level),
+      )
+    }
   }
 })
 
