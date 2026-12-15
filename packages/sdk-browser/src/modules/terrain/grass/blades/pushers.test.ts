@@ -254,3 +254,11 @@ test('a pass leaves a wake: the blades stay laid down some 2.5 s, then stand bac
   assert.ok(bends[5] < 0.1 * bends[0], `under a tenth by 5 s — ${shown}`)
   assert.ok(bends[6] < 0.1 * bends[0], `under a tenth at 6 s — ${shown}`)
 })
+
+test('a view whose blades lie down under no step takes no pusher: no wake to keep', () => {
+  const b = bench()
+  const list = new Float32Array([0, 0, 0, 0.8, 2, 0])
+  assert.equal(stepPushField(b.field, [0, 0, 0], { seconds: 0.1 }, list, 1, true, 0), false)
+  assert.equal(b.field.bound, 0)
+  assert.equal(b.field.live, false)
+})

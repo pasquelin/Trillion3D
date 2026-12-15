@@ -50,6 +50,9 @@ export type PushField = {
   pending: number
   /** Whether this frame draws the pass (`stepPushField`). */
   drawn: boolean
+  /** The length under which a push bends no blade of the view's (`stepPushField`'s `wake`): the
+   *  field holding no more is upright. */
+  floor: number
   /** Whether the field lives: it holds a wake and the clock ran, so it goes on sinking — drawn at
    *  this frame or gathering its seconds (`pending`). The view is drawn again while it does. */
   live: boolean
@@ -101,7 +104,7 @@ function createField(device: GPUDevice): PushField {
     view: uniformBlock(device, 'Trillion3D grass push view', PUSH_FIELD_VIEW.words * 4),
     update: uniformBlock(device, 'Trillion3D grass push update', PUSH_UPDATE.words * 4),
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
-    ...{ bound: 0, boundBefore: 0, pending: 0, drawn: false, live: false },
+    ...{ bound: 0, boundBefore: 0, pending: 0, drawn: false, live: false, floor: PUSH_FLOOR },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
   }
@@ -189,7 +192,10 @@ function writeView(field: PushField) {
  * left it, its window and bound with it, read the same now and before. The field sinks by the
  * seconds gathered since it last sank once they come to `PUSH_FALL_STEP` (`pending`): a texel's
  * half-float length moves by whole steps of its precision, never by less than one — a fast
- * screen's frame would round to none. Allocates nothing.
+ * screen's frame would round to none. `wake` is the seconds after a step by which the blades the
+ * field bends all stand again (`trampleEnd`, the longest of the view's varieties that lie down;
+ * none, no pusher is taken): a field sunk past them is upright, and ends — not at its whole life.
+ * Allocates nothing.
  */
 export function stepPushField(
   field: PushField,
@@ -198,6 +204,7 @@ export function stepPushField(
   pushers: Float32Array,
   count: number,
   ready: boolean,
+  wake = PUSH_LIFE_SECONDS,
 ) {
   const eyeX = eye[0]!,
     eyeZ = eye[2]!,
@@ -207,13 +214,14 @@ export function stepPushField(
     oz = ready ? pushWindowOrigin(eyeZ) : field.origin[1],
     moved = ox !== field.origin[0] || oz !== field.origin[1]
   const dt = ready ? Math.max(seconds, 0) : 0
-  const taken = dt > 0 ? Math.min(count, MAX_PUSHERS) : 0
+  const taken = dt > 0 && wake > 0 ? Math.min(count, MAX_PUSHERS) : 0
+  field.floor = Math.max(PUSH_FLOOR, 1 - wake / PUSH_LIFE_SECONDS)
   field.pending += dt
   const fall = field.pending / PUSH_LIFE_SECONDS,
     falls = fall >= PUSH_FALL_STEP
-  // A bound of what the field holds once sunk: below the floor, every texel is upright.
+  // A bound of what the field holds once sunk: below the floor, every texel bends none.
   const sunk = falls ? field.bound - fall : field.bound
-  const carried = sunk >= PUSH_FLOOR ? sunk : 0
+  const carried = sunk >= field.floor ? sunk : 0
   const drawn = taken > 0 || (carried > 0 && (falls || moved))
   // The seconds gathered are spent where the field sinks by them, or holds nothing to sink.
   if (falls || carried === 0) field.pending = 0

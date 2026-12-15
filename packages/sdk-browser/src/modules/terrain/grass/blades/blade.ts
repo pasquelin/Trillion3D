@@ -192,18 +192,27 @@ function writeColumn(f: Float32Array, from: Float64Array, c: number, to: number)
  * far it lies (`trampleDepth`), each within the field's life (`PUSH_LIFE_SECONDS`) and the lift
  * never none, so the bend sinks to none as the push does.
  */
-export function bladeTrample(
-  f: Float32Array,
-  to: number,
-  blades: Pick<
-    CheckedBlades['blades'],
-    'trampleHold' | 'trampleDuration' | 'trampleDepth' | 'stiffness'
-  >,
-) {
-  const least = 1 / 64
-  const hold = Math.min(blades.trampleHold, PUSH_LIFE_SECONDS - least)
-  const lift = Math.max((blades.trampleDuration - hold) * (1.5 - blades.stiffness), least)
-  putVec4(f, to, hold, Math.min(hold + lift, PUSH_LIFE_SECONDS), blades.trampleDepth)
+export function bladeTrample(f: Float32Array, to: number, blades: TrampleFields) {
+  const hold = trampleHoldOf(blades)
+  putVec4(f, to, hold, trampleEnd(blades), blades.trampleDepth)
+}
+
+type TrampleFields = Pick<
+  CheckedBlades['blades'],
+  'trampleHold' | 'trampleDuration' | 'trampleDepth' | 'stiffness'
+>
+
+/** The least a wake's hold falls short of the field's life, and its lift lasts (`bladeTrample`). */
+const TRAMPLE_LEAST = 1 / 64
+const trampleHoldOf = (blades: TrampleFields) =>
+  Math.min(blades.trampleHold, PUSH_LIFE_SECONDS - TRAMPLE_LEAST)
+
+/** The seconds after a step by which a variety's trodden blade stands again (`bladeTrample`'s
+ *  second): past them, what the field holds bends it no more. */
+export function trampleEnd(blades: TrampleFields) {
+  const hold = trampleHoldOf(blades)
+  const lift = Math.max((blades.trampleDuration - hold) * (1.5 - blades.stiffness), TRAMPLE_LEAST)
+  return Math.min(hold + lift, PUSH_LIFE_SECONDS)
 }
 
 /** The raster's uniform for `variety` at `frame`, into `words` (`BLADE_DRAW.words` of them, read
