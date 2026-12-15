@@ -193,16 +193,16 @@ test('a mast whose origin is at its foot pushes at its foot standing, along its 
 
 test("a shape's box along its axes: a primitive's sides, a hull's lowest and highest vertex by axis, a compound's parts", () => {
   assert.deepEqual(
-    extentOf({ shape: SHAPE.capsule, size: [0.5, 0.2, 0], triangles: 0 }),
+    Array.from(extentOf({ shape: SHAPE.capsule, size: [0.5, 0.2, 0], triangles: 0 })),
     [-0.2, -0.7, -0.2, 0.2, 0.7, 0.2],
   )
   assert.deepEqual(
-    extentOf({ shape: SHAPE.cylinder, size: [0.4, 0.1, 0.3], triangles: 0 }),
+    Array.from(extentOf({ shape: SHAPE.cylinder, size: [0.4, 0.1, 0.3], triangles: 0 })),
     [-0.3, -0.4, -0.3, 0.3, 0.4, 0.3],
   )
   const hull = { shape: SHAPE.hull, size: [0, 0, 0] as [number, number, number], triangles: 0 }
   assert.deepEqual(
-    extentOf({ ...hull, vertices: new Float32Array([1, -2, 0.5, -3, 1, 0]) }),
+    Array.from(extentOf({ ...hull, vertices: new Float32Array([1, -2, 0.5, -3, 1, 0]) })),
     [-3, -2, 0, 1, 1, 0.5],
   )
   const parts = [
@@ -220,7 +220,7 @@ test("a shape's box along its axes: a primitive's sides, a hull's lowest and hig
     },
   ]
   assert.deepEqual(
-    extentOf({ shape: SHAPE.compound, size: [0, 0, 0], parts, triangles: 0 } as never),
+    Array.from(extentOf({ shape: SHAPE.compound, size: [0, 0, 0], parts, triangles: 0 } as never)),
     [-0.5, -0.5, -2.5, 0.5, 0.5, 2],
   )
 })

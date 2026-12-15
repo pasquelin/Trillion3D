@@ -43,9 +43,10 @@ export function footprintRadius(radius: number, gap: number, reachUp: number) {
 }
 
 /**
- * The pushers of frame `frame` (one more each frame: every view of it reads the page's nodes at the
- * one velocity) about the eye at `(eyeX, eyeZ)`, `seconds` of the world's clock after the frame
- * before, into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
+ * The pushers of frame `frame` — the world's image number (`rt.timing.mainImage`), one for every
+ * view of an image, which reads the page's nodes at the one velocity, and one more each image, paused
+ * too; never the session's count — about the eye at `(eyeX, eyeZ)`, `seconds` the world's clock
+ * moved over that image (the same for every view, 0 paused), into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
  * physics' bodies; each radius the part of its whole sphere that meets the blades
  * (`footprintRadius`), then held to `MAX_PUSHER_RADIUS` — the widest a page may name, a body's held
  * to it too —, a pusher that meets none left out. Their count. Allocates nothing.
@@ -71,8 +72,7 @@ export function gatherPushers(
     const o = p * NEAR_BODY_FLOATS
     const x = floats[o],
       z = floats[o + 2]
-    // The section met from the whole sphere, then held to the widest: a ball 10 m wide sitting
-    // on the ground still meets the blades, by less than its own radius.
+    // Held after the section: a ball 10 m round sitting on the ground meets the blades by less.
     const met = groundAt
       ? footprintRadius(floats[o + 3], floats[o + 1] - groundAt(x, z), reachUp)
       : floats[o + 3]

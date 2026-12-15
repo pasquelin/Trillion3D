@@ -1,3 +1,10 @@
+import {
+  BOX_VALUES,
+  boxEmpty,
+  boxFromPoints,
+  boxIsEmpty,
+  boxUnion,
+} from '../../../../math/src/geometry/box.ts'
 import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
@@ -63,9 +70,8 @@ export function reachOf(shape: ResolvedShape) {
 }
 
 /** The half sides of the box about the centre a primitive of kind `shape` and sizes `size` lies
- *  within, along its own axes, into `out` (a capsule and a cylinder stand along y); 0 for any
- *  other. */
-function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) {
+ *  within, along its own axes (a capsule and a cylinder stand along y); 0 for any other. */
+function primitiveExtent(shape: number, size: ArrayLike<number>): [number, number, number] {
   let a = 0,
     b = 0,
     c = 0
@@ -81,48 +87,40 @@ function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) 
     a = c = Math.max(size[1], size[2])
     b = size[0]
   }
-  out[0] = a
-  out[1] = b
-  out[2] = c
+  return [a, b, c]
 }
 
-/** A box along a body's own axes, its lowest corner then its highest: `minX, minY, minZ, maxX,
- *  maxY, maxZ`, metres from its origin. */
-export type BodyExtent = readonly [number, number, number, number, number, number]
+/** A box along a body's own axes, `BOX_VALUES` bounds in the engine's box layout (`minX, minY,
+ *  minZ, maxX, maxY, maxZ`), metres from its origin. */
+export type BodyExtent = Float64Array
 
 /**
  * The box along its own x, y and z a moving body's resolved `shape` lies within — at its world
  * scale, in its own frame, its lowest and highest corner (`BodyExtent`), the origin within it or
  * not —, cached when its slot is claimed: a primitive's sides about its origin, a hull's lowest and
- * highest vertex along each axis, a compound's parts (each about its offset by its own sides, a
- * turned part by its whole reach). What the grass reads of a body (`bodiesNear`): how wide it stands
- * along the ground and how far down it reaches, turned as its node is — a mast 20 m tall is 40 cm
- * wide, not a 20 m disk, and one whose origin is at its foot reaches no lower than its foot.
+ * highest vertex along each axis (`boxFromPoints`), a compound's parts (each about its offset by its
+ * own sides, a turned part by its whole reach, `boxUnion`). What the grass reads of a body
+ * (`bodiesNear`): how wide it stands along the ground and how far down it reaches, turned as its
+ * node is — a mast 20 m tall is 40 cm wide, not a 20 m disk, and one whose origin is at its foot
+ * reaches no lower than its foot.
  */
 export function extentOf(shape: ResolvedShape): BodyExtent {
-  const low = [Infinity, Infinity, Infinity],
-    high = [-Infinity, -Infinity, -Infinity]
+  const box = new Float64Array(BOX_VALUES)
   const { vertices, parts } = shape
-  if (vertices)
-    for (let i = 0; i < vertices.length; i += 3)
-      for (let k = 0; k < 3; k++) {
-        low[k] = Math.min(low[k], vertices[i + k])
-        high[k] = Math.max(high[k], vertices[i + k])
-      }
+  if (vertices) boxFromPoints(box, 0, vertices, 0, vertices.length / 3, 3)
   else if (!parts) {
-    primitiveExtent(shape.shape, shape.size, high)
-    for (let k = 0; k < 3; k++) low[k] = -high[k]
-  } else
+    const [a, b, c] = primitiveExtent(shape.shape, shape.size)
+    box.set([-a, -b, -c, a, b, c])
+  } else {
+    boxEmpty(box, 0)
     for (const { shape: kind, size, position: at, quaternion: q } of parts) {
-      const part = [0, 0, 0]
-      if (q[0] === 0 && q[1] === 0 && q[2] === 0) primitiveExtent(kind, size, part)
-      else part.fill(primitiveReach(kind, size))
-      for (let k = 0; k < 3; k++) {
-        low[k] = Math.min(low[k], at[k] - part[k])
-        high[k] = Math.max(high[k], at[k] + part[k])
-      }
+      const turned = q[0] !== 0 || q[1] !== 0 || q[2] !== 0,
+        r = turned ? primitiveReach(kind, size) : 0
+      const [a, b, c] = turned ? [r, r, r] : primitiveExtent(kind, size)
+      boxUnion(box, 0, at[0] - a, at[1] - b, at[2] - c, at[0] + a, at[1] + b, at[2] + c)
     }
+  }
   // No vertex and no part: a point at its origin.
-  for (let k = 0; k < 3; k++) if (low[k] > high[k]) low[k] = high[k] = 0
-  return [low[0], low[1], low[2], high[0], high[1], high[2]]
+  if (boxIsEmpty(box, 0)) box.fill(0)
+  return box
 }

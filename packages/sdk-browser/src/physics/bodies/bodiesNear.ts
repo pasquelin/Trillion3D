@@ -100,16 +100,16 @@ function writeMesh(
     const sx = length3(w[0], w[1], w[2]),
       sy = length3(w[4], w[5], w[6]),
       sz = length3(w[8], w[9], w[10])
-    const ix = sx > 0 ? 1 / sx : 0,
-      iy = sy > 0 ? 1 / sy : 0,
-      iz = sz > 0 ? 1 / sz : 0
-    // Its middle and half sides along its own axes, each over its axis' scale.
-    const cx = (e[0] + e[3]) * 0.5 * ix,
-      cy = (e[1] + e[4]) * 0.5 * iy,
-      cz = (e[2] + e[5]) * 0.5 * iz,
-      ax = (e[3] - e[0]) * 0.5 * ix,
-      ay = (e[4] - e[1]) * 0.5 * iy,
-      az = (e[5] - e[2]) * 0.5 * iz
+    // Halves over each axis' scale: its middle and half sides along its own axes.
+    const ix = sx > 0 ? 0.5 / sx : 0,
+      iy = sy > 0 ? 0.5 / sy : 0,
+      iz = sz > 0 ? 0.5 / sz : 0
+    const cx = (e[0] + e[3]) * ix,
+      cy = (e[1] + e[4]) * iy,
+      cz = (e[2] + e[5]) * iz,
+      ax = (e[3] - e[0]) * ix,
+      ay = (e[4] - e[1]) * iy,
+      az = (e[5] - e[2]) * iz
     const ex = Math.abs(w[0]) * ax + Math.abs(w[4]) * ay + Math.abs(w[8]) * az,
       ey = Math.abs(w[1]) * ax + Math.abs(w[5]) * ay + Math.abs(w[9]) * az,
       ez = Math.abs(w[2]) * ax + Math.abs(w[6]) * ay + Math.abs(w[10]) * az
