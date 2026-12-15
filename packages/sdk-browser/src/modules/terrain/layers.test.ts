@@ -178,3 +178,90 @@ test('the blend mixes: by weight, by height renormalised, alpha laid over', () =
   const over = blendLayers(snowy, weightOnly.slice(0, 3).concat(layers.slice(3)), inputs)
   assert.ok(Math.abs((over as unknown as number) - ((10 + 50 * 0.25) * 0.25 + 40 * 0.75)) < 1e-9)
 })
+
+test('a mask layer takes none of a drawn layer’s fields, refused by name; its mask true or false', () => {
+  const mown = { name: 'mown', mask: true }
+  assert.deepEqual(checkedLayers([mown]), [mown])
+  for (const [field, value] of [
+    ['blend', 'weight'],
+    ['physicalMaterial', { name: 'turf' }],
+    ['minimumWeight', 0],
+  ] as const)
+    assert.throws(
+      () => checkedLayers([{ ...mown, [field]: value }]),
+      (error: { code?: string; details?: object }) =>
+        error.code === 'INVALID_TERRAIN' && Object.keys(error.details ?? {}).includes(field),
+      field,
+    )
+  for (const mask of ['yes', 1, null])
+    assert.throws(() => checkedLayers([{ name: 'mown', mask } as never]), {
+      code: 'INVALID_TERRAIN',
+    })
+  assert.equal(checkedLayers([{ name: 'rock', mask: false, blend: 'height' }]).length, 1)
+})
+
+test('a mask dominates no quad: painted whole, the surface is a drawn layer’s or the terrain’s', () => {
+  const { terrain } = bareTerrain({
+    ...options,
+    layers: [layers[0]!, { name: 'mown', mask: true }],
+    physicalMaterial: { name: 'dirt' },
+  })
+  const region = { x: 0, z: 0, width: 4, depth: 4 }
+  terrain.writeWeights(1, region, new Array(16).fill(1))
+  terrain.writeWeights(0, region, new Array(16).fill(0.3))
+  assert.equal(terrain.surfaceAt(1.5, 2.5)!.name, 'grass', 'the drawn layer, under the mask')
+  terrain.writeWeights(0, region, new Array(16).fill(0))
+  assert.deepEqual(
+    [terrain.surfaceAt(1.5, 2.5)!.layer, terrain.surfaceAt(1.5, 2.5)!.physicalMaterial!.name],
+    [-1, 'dirt'],
+  )
+  assert.deepEqual([...terrain.readWeights(1, { ...region, width: 1, depth: 1 })], [1], 'painted')
+})
+
+test('the blend leaves a mask out: no input, no weight in the mix, the graph of its drawn layers', () => {
+  const two: TerrainLayer[] = [layers[0]!, layers[1]!]
+  const masked = [...two, { name: 'mown', mask: true }]
+  // The graph a terrain of masks compiles is the one of its drawn layers alone, to its last byte.
+  const compiled = (list: TerrainLayer[], inputs: (number | undefined)[]) => {
+    const g = material.graph('surface')
+    const wires = inputs.map((c) => (c === undefined ? undefined : g.constant(c, c, c)))
+    g.output('baseColor', blendLayers(g, list, wires, [undefined, g.constant(0.8)]))
+    return compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' })
+  }
+  const plain = compiled(two, [0.1, 0.2])
+  for (const [list, inputs] of [
+    [masked, [0.1, 0.2]],
+    [masked, [0.1, 0.2, 0.9]],
+    [
+      [two[0]!, masked[2]!, two[1]!],
+      [0.1, undefined, 0.2],
+    ],
+  ] as const) {
+    const withMask = compiled([...list], [...inputs])
+    assert.equal(withMask.reads, plain.reads, 'its four read once')
+    if (list[2]!.mask)
+      assert.deepEqual(
+        [withMask.wgsl.text, withMask.hash],
+        [plain.wgsl.text, plain.hash],
+        'a mask past them: the same code',
+      )
+  }
+  // Four drawn layers and a mask: the mask's four is never read.
+  const five = [...layers.slice(0, 4), { name: 'mown', mask: true }]
+  assert.equal(compiled(five, [0.1, 0.2, 0.3, 0.4]).reads, 1)
+  // By numbers: a mask painted whole weighs nothing, even beside a height layer's renormalising.
+  const g = numberGraph({ terrainWeights0: [0.5, 1, 0.3, 0], terrainWeights1: [0, 0, 0, 0] })
+  const mixed = blendLayers(
+    g,
+    [layers[0]!, { name: 'mown', mask: true }, { name: 'rock', blend: 'height' }],
+    [10, undefined, 30] as unknown as Parameters<typeof blendLayers>[2],
+    [undefined, undefined, 0.9] as unknown as Parameters<typeof blendLayers>[3],
+  ) as unknown as number
+  assert.ok(Math.abs(mixed - (10 * 0.5 + 30 * 0.5) / 1) < 1e-9, `${mixed}`)
+  // A drawn layer without its input is refused by name.
+  assert.throws(
+    () => blendLayers(material.graph('surface'), masked, [undefined, g.constant(1)]),
+    (error: { code?: string; details?: { layer?: string } }) =>
+      error.code === 'INVALID_TERRAIN' && error.details?.layer === 'grass',
+  )
+})

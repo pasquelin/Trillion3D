@@ -129,10 +129,16 @@ export class Terrain extends Group {
   readWeights(layer: number, region: TerrainRegion) {
     return readLayerWeights(stateOf(this).data, layer, region)
   }
-  /** Mixes `inputs`, one wire a layer, in material graph `g` by the weights this terrain paints;
-   *  `heights` are the height-blended layers' height inputs. A material whose graph mixes them,
-   *  set as the terrain's `material`, is worn by each component with its own weights. */
-  blendLayers(g: MaterialGraph, inputs: readonly Pin[], heights?: readonly (Pin | undefined)[]) {
+  /** Mixes `inputs`, one wire a layer by its rank — a mask's left out or `undefined`, never read
+   *  (`TerrainLayer.mask`) —, in material graph `g` by the weights this terrain paints; `heights`
+   *  are the height-blended layers' height inputs. A material whose graph mixes them, set as the
+   *  terrain's `material`, is worn by each component with its own weights. A layer drawn without
+   *  its input is refused by name (`INVALID_TERRAIN`). */
+  blendLayers(
+    g: MaterialGraph,
+    inputs: readonly (Pin | undefined)[],
+    heights?: readonly (Pin | undefined)[],
+  ) {
     return blendLayers(g, this.layers, inputs, heights)
   }
   /** What its quads are made of where no layer dominates and their component names nothing. */
