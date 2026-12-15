@@ -10,7 +10,11 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { cameraForward } from '../../../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
-import { NEVER_SEEN, previousCameraOf } from '../../../../frame/backend/state/previousCamera.ts'
+import {
+  cameraSeen,
+  NEVER_SEEN,
+  previousCameraOf,
+} from '../../../../frame/backend/state/previousCamera.ts'
 import { createLayer } from '../../../../post/filters/sizedImage.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { LazyComputePass } from '../../../../gpu/core/lazyComputePass.ts'
@@ -630,12 +634,13 @@ export function encodeBlades(
   taaRenderProjection(rt, cam, projection)
   multiplyMatrix4(worldToClip, projection, cam.viewRelative)
   // The same unjittered, and the camera of the image before at this eye: what a blade's own vector
-  // is measured by, as the velocity stage measures the image's (`prevViewProj`). None before:
-  // nothing to measure from, every blade's vector the camera's.
+  // is measured by, from the very camera the velocity stage measures the image's by
+  // (`prevViewProj`: the one of its history's last image). None seen — no history, or one that
+  // skipped an image —: nothing to measure from, no vector handed to the stage.
   matrixAtRenderOrigin(viewToClip, cam.viewProjection, cam.eye)
-  const before = previousCameraOf(rt)
-  if (before.image === NEVER_SEEN) beforeToClip.set(viewToClip)
-  else matrixAtRenderOrigin(beforeToClip, before.viewProjection, cam.eye)
+  const before = cameraSeen(previousCameraOf(rt), gpu.velocity?.frame.seen ?? NEVER_SEEN)
+  if (before) matrixAtRenderOrigin(beforeToClip, before.viewProjection, cam.eye)
+  else beforeToClip.set(viewToClip)
   cameraForward(forward, cam.world)
   const width = gpu.targetSize[0],
     height = gpu.targetSize[1]
@@ -703,7 +708,7 @@ export function encodeBlades(
     field,
   )
   // Their own vectors, patched over the velocity stage's by its measure that follows.
-  if (gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
+  if (before && gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
   // The pyramid built again over the depth, which holds the blades now, level 0 written with it:
   // every reader of the depth after — the shadows' projection, the occlusion, the contact shadows,
   // the traces — meets them, and so does the next image's culling; its trace layers with it where

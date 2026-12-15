@@ -30,6 +30,8 @@ import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
+import type { EngineCamera } from '../../../../camera/engineCamera.ts'
+import { beginCamera, NEVER_SEEN } from '../../../../frame/backend/state/previousCamera.ts'
 import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
 import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.ts'
@@ -250,36 +252,76 @@ test('grass with no wind nor pusher leaves the image still; the wind blowing, it
   assert.equal(imageMovers(rt, false), true, 'the wind blows: the blades move by themselves')
 })
 
+/** The next image of the view `rt` draws, its camera `cam` begun as the image's lighting begins it
+ *  (`beginCamera`), the world's image moved on `seconds` of its clock. */
+function cameraImage(
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+  clock: Float64Array,
+  seconds = 1 / 60,
+) {
+  const run = rt.run as { frame: number; images: number }
+  run.frame++
+  run.images = (run.images ?? 0) + 1
+  clock[0] += seconds
+  nextImage(rt)
+  beginCamera(rt, cam)
+}
+
+/** A velocity stage that records the vectors the blades hand it, its history's last image `seen`. */
+function velocityStage(rt: WebgpuPagesRuntime) {
+  const handed: (GPUTextureView | undefined)[] = []
+  const velocity = {
+    active: true,
+    frame: { seen: NEVER_SEEN },
+    drawGrass: (view: GPUTextureView) => void handed.push(view),
+    /** The history keeps the image just drawn, as the stage's measure keeps it (`keepImage`). */
+    keep() {
+      velocity.frame.seen = (rt.run as { images: number }).images
+    },
+  }
+  ;(rt.gpu as { velocity?: object }).velocity = velocity
+  return { velocity, handed }
+}
+
 // The blades' own vectors: one texture a view, the surfaces' size, made by its first image and
 // drawn into by every image after, handed to the velocity stage where a pass reads the vectors
-// (`Velocity.drawGrass`), none where none does; given back with the view.
+// (`Velocity.drawGrass`) and its history holds the camera of the image before — the very camera the
+// stage measures by —; none where no pass reads them, none with no camera seen; given back with the view.
 test("the blades' vectors are one texture a view, handed to the velocity stage, given back with the view", async () => {
   const { store } = grassOn()
   const { fake, device, rt, clock } = session(store)
   await ready(device)
-  const handed: (GPUTextureView | undefined)[] = []
-  const velocity = { active: true, drawGrass: (view: GPUTextureView) => void handed.push(view) }
-  ;(rt.gpu as { velocity?: object }).velocity = velocity
+  const { velocity, handed } = velocityStage(rt)
   const vectors = () =>
     fake.textures.filter(({ label }) => label === 'Trillion3D grass blades vectors')
   const cam = camera()
+  cameraImage(rt, cam, clock)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  velocity.keep()
   assert.equal(vectors().length, 1)
   assert.deepEqual(
     [vectors()[0]!.width, vectors()[0]!.height, vectors()[0]!.format],
     [64, 48, 'r32uint'],
   )
+  assert.equal(handed.length, 0, 'the first image: no camera before it, no vector')
+  cameraImage(rt, cam, clock)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  velocity.keep()
   const draw = fake.passes.findLast(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
+  assert.equal(handed.length, 1)
   assert.equal(draw.colors[4]?.view, handed[0], 'the stage reads what the raster drew')
-  clock[0] += 1 / 60
-  nextImage(rt)
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(vectors().length, 1, 'made once')
-  assert.deepEqual([handed.length, handed[1]], [2, handed[0]])
-  velocity.active = false
-  nextImage(rt)
+  // A history that skipped an image holds a camera no one kept: no vector.
+  velocity.frame.seen -= 1
+  cameraImage(rt, cam, clock)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
-  assert.equal(handed.length, 2, 'no pass reads the vectors: none handed')
+  velocity.keep()
+  assert.equal(handed.length, 1, 'no camera seen: none handed')
+  velocity.active = false
+  cameraImage(rt, cam, clock)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(handed.length, 1, 'no pass reads the vectors: none handed')
   releaseBladesOfView(rt.gpu)
   destroyRetired(device)
   assert.ok(fake.destroyed.includes(vectors()[0]!), 'given back with the view')
