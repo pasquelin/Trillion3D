@@ -177,12 +177,20 @@ export function writeWeights(
 }
 
 /** Component `(x, z)` present or absent (`Terrain.setComponent`): an absent one is let go at
- *  once — neither drawn nor solid —, a present one loads at the next frame within its range. */
+ *  once — neither drawn nor solid —, a present one loads at the next frame within its range. A
+ *  change counts one write of the component and of the terrain (`TerrainSamples.revisions`): what
+ *  reads its quads — the GPU's grass — reads them again. */
 export function setComponent(state: TerrainState, x: number, z: number, present: boolean) {
-  const { grid } = state.data
+  const { data } = state,
+    { grid } = data
   if (!holdsComponent(grid, x, z)) throw terrainRefusal(`no component at ${x}, ${z}`, { x, z })
-  const rank = componentRank(grid, x, z)
-  state.data.present[rank] = present ? 1 : 0
+  const rank = componentRank(grid, x, z),
+    flag = present ? 1 : 0
+  if (data.present[rank] !== flag) {
+    data.present[rank] = flag
+    data.revisions[rank]++
+    data.revision++
+  }
   const held = state.held[rank]
   if (!present && held) unload(state, held)
   state.pending = true
