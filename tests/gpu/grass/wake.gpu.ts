@@ -28,22 +28,22 @@ import type { Box, Shot, WakeReading } from './wakePage.ts'
 const OUT = join(REPOSITORY_ROOT, '.mesure/out/grass-wake')
 
 /**
- * The bounds, first set on reasoning alone and to be set again from the first run's printed numbers
- * (`change`: the mean of a box's pixels' channel steps from the rest image, 0 to 255):
- *  - `LAID_STEPS`: a laid band moves its pixels by at least this many steps on average; a meadow
- *    whose tallest blades fall 80° shows ground and lying blades where tips stood;
- *  - `LAID_OVER_WITNESS`: and by this many times the witness's change and more — the witness, in
- *    still air on frozen sequences, should barely move;
- *  - `RISEN_STEPS`: risen, the band lies within this many steps of the witness's change;
- *  - `RISEN_SHARE`: and keeps at most this share of its change at 0.5 s.
+ * The bounds, set from the runs on Dawn (80 blades a square metre, the defaults' wake), `change`
+ * being the mean of a box's pixels' channel steps from the rest image, 0 to 255. Measured: the band
+ * 6.4 to 6.7 steps at 0.5 s, 5.5 to 5.8 at 2 s, 0.0 at 7 s; the witness 0.0 once the shadows'
+ * pages hold their blades.
+ *  - `LAID_STEPS`: a laid band moves its pixels by at least this many steps on average;
+ *  - `STILL_STEPS`: the untouched grass moves by at most this many at every read — no shadow of a
+ *    blade lost, the walk or not;
+ *  - `RISEN_STEPS`: risen, the band lies within this many steps of its rest: the image it had.
  */
-const LAID_STEPS = 6
-const LAID_OVER_WITNESS = 4
-const RISEN_STEPS = 2
-const RISEN_SHARE = 0.15
-/** The share of the band's pixels at rest that are blades (green above red and blue) at least: the
- *  meadow is drawn there before anything is judged of its wake. */
-const GRASS_SHARE = 0.3
+const LAID_STEPS = 4
+const STILL_STEPS = 0.25
+const RISEN_STEPS = 0.25
+/** The share of the band's pixels at rest that are blades (green near red or above it, well above
+ *  blue: the bare ground is browner) at least: the meadow is drawn there before anything is judged
+ *  of its wake. Measured 0.21 over the band, 0.07 over the bare ground's foot of the image. */
+const GRASS_SHARE = 0.12
 
 /** Rec. 709 luminance of pixel `i` of `pixels`, 0 to 255. */
 const luminance = (pixels: Uint8Array, i: number) =>
@@ -63,7 +63,7 @@ function readBox(image: Uint8Array, rest: Uint8Array, box: Box, width: number) {
       for (let c = 0; c < 3; c++) change += Math.abs(image[4 * i + c]! - rest[4 * i + c]!) / 3
       shift += luminance(image, i) - luminance(rest, i)
       const [r, g, b] = [rest[4 * i]!, rest[4 * i + 1]!, rest[4 * i + 2]!]
-      if (g > r && g > b) grass++
+      if (g >= 0.92 * r && g > 1.2 * b) grass++
       n++
     }
   return { change: change / n, shift: shift / n, grass: grass / n, pixels: n }
@@ -146,26 +146,21 @@ test(
     for (const [k, read] of reads.entries())
       assert.ok(read.after - [0.5, 2, 3.5, 5, 7][k]! < 1.5 / 60, `read ${k} at ${read.after} s`)
     const at = (seconds: number) => reads.find((read) => Math.abs(read.after - seconds) < 0.1)!
-    // Laid: within the hold, the band apart from its rest, far more than the untouched grass.
+    // Untouched: the witness keeps its rest at every read, during the walk and after it.
+    for (const read of reads)
+      assert.ok(
+        read.witness.change <= STILL_STEPS,
+        `${read.after.toFixed(2)} s: the untouched grass moved by ${read.witness.change} steps`,
+      )
+    // Laid: within the hold, the band apart from its rest.
     for (const seconds of [0.5, 2]) {
       assert.ok(seconds < trample.hold, `${seconds} s lies within the hold (${trample.hold} s)`)
-      const { band: b, witness: w } = at(seconds)
+      const { band: b } = at(seconds)
       assert.ok(b.change >= LAID_STEPS, `${seconds} s: the band changed by ${b.change} steps`)
-      assert.ok(
-        b.change >= LAID_OVER_WITNESS * w.change,
-        `${seconds} s: the band changed by ${b.change} steps, the witness by ${w.change}`,
-      )
     }
-    // Risen: past the lift, back to its rest as the witness is.
+    // Risen: past the lift, the band back to the image it had at rest.
     assert.ok(7 > trample.duration, `7 s lies past the lift (${trample.duration} s)`)
-    const { band: risen, witness: still } = at(7)
-    assert.ok(
-      risen.change <= still.change + RISEN_STEPS,
-      `7 s: the band lies ${risen.change} steps from its rest, the witness ${still.change}`,
-    )
-    assert.ok(
-      risen.change <= RISEN_SHARE * at(0.5).band.change,
-      `7 s: the band keeps ${risen.change} of its ${at(0.5).band.change} steps at 0.5 s`,
-    )
+    const risen = at(7).band
+    assert.ok(risen.change <= RISEN_STEPS, `7 s: the band lies ${risen.change} steps from its rest`)
   },
 )
