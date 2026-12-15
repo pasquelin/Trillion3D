@@ -126,9 +126,7 @@ test('an image whose programs still compile tells the static layer again until o
     'told again: the pages drawn then',
   )
   const programs = bladeShadowPrograms(device)
-  await Promise.all(
-    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
-  )
+  await Promise.all([...programs.phases, programs.args, programs.sow].map((s) => s.prepare()))
   assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), true)
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(boxes.length, 2, 'cast: nothing more')
@@ -197,9 +195,7 @@ test("the blades sown at writtenSurfaces cast at shadowPagesCleared, the image's
   const { device, rt } = session(store)
   await ready(device)
   const programs = bladeShadowPrograms(device)
-  await Promise.all(
-    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
-  )
+  await Promise.all([...programs.phases, programs.args, programs.sow].map((s) => s.prepare()))
   const res = createPagedShadowResources(device, {
     coverMode: 'suns',
     fullMapCapacity: 7,

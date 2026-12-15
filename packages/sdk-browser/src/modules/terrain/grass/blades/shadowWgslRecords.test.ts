@@ -1,0 +1,222 @@
+// The blades' shadows' records of the pool's pages (`shadowWgsl.ts`, `BLADE_SHADOW_RECORD_*`) run on
+// the processor phase after phase, as the pages' pass runs them over the pages an image clears: the
+// moving pages never ask past their half of the room, so the room never refuses one; a page the
+// room cannot move keeps its blades still in its static layer; every page's blades lie in one layer
+// at every image, never none, never both.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { bladeShadowAdmitted } from './shadow.ts'
+import {
+  BLADE_SHADOW_COUNTERS,
+  BLADE_SHADOW_RECORD_CLEARED,
+  BLADE_SHADOW_RECORD_MOVING,
+  BLADE_SHADOW_WORD,
+  bladeShadowAdmittedWgsl,
+  bladeShadowRecordsWgsl,
+} from './shadowWgsl.ts'
+
+type V2 = [number, number]
+type Ref = { get(): number; set(v: number): void }
+
+/** The records' functions over a scope of their own: `pages` records, the counters, a room of
+ *  `room` items and `cells` cells. */
+function recordsRun(pages: number, room: number, cells: number) {
+  const scope = {
+    shade: { room, cells },
+    counters: new Array<number>(BLADE_SHADOW_COUNTERS).fill(0),
+    records: new Array<number>(pages).fill(0),
+    atomicSub: (p: Ref, value: number) => {
+      const old = p.get()
+      p.set(old - value)
+      return old
+    },
+  }
+  const run = shaderRun<{
+    bladeShadowMarkCleared(at: number): void
+    bladeShadowCounted(at: number): boolean
+    bladeShadowDecide(at: number, wanted: boolean): void
+    bladeShadowAsks(at: number): boolean
+    bladeShadowSettle(at: number, cost: V2): void
+    bladeShadowStill(at: number): boolean
+    bladeShadowDemoted(at: number): boolean
+    bladeShadowPromoted(at: number, cost: V2): boolean
+    bladeShadowMoves(at: number): boolean
+    bladeShadowForget(at: number): void
+    bladeShadowAdmitted(record: number, cost: V2): boolean
+  }>(
+    wgslModule(bladeShadowRecordsWgsl),
+    [
+      'bladeShadowMarkCleared',
+      'bladeShadowCounted',
+      'bladeShadowDecide',
+      'bladeShadowAsks',
+      'bladeShadowSettle',
+      'bladeShadowStill',
+      'bladeShadowDemoted',
+      'bladeShadowPromoted',
+      'bladeShadowMoves',
+      'bladeShadowForget',
+      'bladeShadowAdmitted',
+    ],
+    scope,
+  )
+  return { run, scope }
+}
+
+/** A page of the pool: what its listing costs (cells, items), whether its level moves there, and
+ *  which of its layers hold its blades. */
+type Page = { cost: V2; wanted: boolean; inStatic: boolean; inDynamic: boolean }
+
+/**
+ * One image over `pages`: the static layers of `statics` and the dynamic layers of `dynamics`
+ * cleared, the six phases run in order — the near pages admitted first: none here —, each layer
+ * listed against the room as the pass lists it (the still pages in what the moving ones do not
+ * ask, the moving ones in the whole). Answers the moving pages' cells listed, whether the room
+ * refused any listing, and the pages kept still that ask their static layer drawn again at the
+ * next image, to move.
+ */
+function image(
+  { run, scope }: ReturnType<typeof recordsRun>,
+  pages: Page[],
+  statics: number[],
+  dynamics: number[],
+) {
+  scope.counters.fill(0)
+  let listed = 0,
+    refused = false
+  const list = (cost: V2, limit: number) => {
+    if (listed + cost[0] > limit) refused = true
+    else listed += cost[0]
+  }
+  for (const at of statics) pages[at]!.inStatic = false
+  for (const at of dynamics) pages[at]!.inDynamic = false
+  // The first phase: the dynamic layers marked, the static layers decided; then the moving pages'
+  // cost counted.
+  for (const at of dynamics) run.bladeShadowMarkCleared(at)
+  for (const at of statics) run.bladeShadowDecide(at, pages[at]!.wanted)
+  for (const at of dynamics)
+    if (run.bladeShadowCounted(at)) {
+      scope.counters[BLADE_SHADOW_WORD.demandCells] += pages[at]!.cost[0]
+      scope.counters[BLADE_SHADOW_WORD.demandItems] += pages[at]!.cost[1]
+    }
+  // The admission, then the still pages listed in the room the moving ones do not ask.
+  for (const at of statics) if (run.bladeShadowAsks(at)) run.bladeShadowSettle(at, pages[at]!.cost)
+  const left = scope.shade.cells - scope.counters[BLADE_SHADOW_WORD.demandCells]!
+  for (const at of statics)
+    if (run.bladeShadowStill(at)) {
+      list(pages[at]!.cost, left)
+      pages[at]!.inStatic = true
+    }
+  const again = dynamics.filter(
+    (at) =>
+      pages[at]!.wanted &&
+      run.bladeShadowDemoted(at) &&
+      run.bladeShadowPromoted(at, pages[at]!.cost),
+  )
+  // The moving pages listed last, against the whole room.
+  const still = listed
+  for (const at of dynamics)
+    if (run.bladeShadowMoves(at)) {
+      list(pages[at]!.cost, scope.shade.cells)
+      pages[at]!.inDynamic = true
+    }
+  return { moving: listed - still, refused, again }
+}
+
+test('a page the room cannot move keeps its blades still: every page in one layer at every image, the moving ones in their half', () => {
+  // Sixteen pages of a hundred cells each, a room of two thousand: the moving ones' half holds ten.
+  const kit = recordsRun(16, 64, 2000)
+  const all = Array.from({ length: 16 }, (_, k) => k)
+  const pages: Page[] = all.map(() => ({
+    cost: [100, 1],
+    wanted: true,
+    inStatic: false,
+    inDynamic: false,
+  }))
+  let again: number[] = []
+  const once = (statics: number[], dynamics: number[], what: string) => {
+    const drawn = image(kit, pages, [...new Set([...statics, ...again])], dynamics)
+    const { moving, refused } = drawn
+    again = drawn.again
+    assert.equal(refused, false, `${what}: the room refused no page`)
+    assert.ok(moving <= 1000, `${what}: the moving pages listed ${moving} cells, their half 1000`)
+    for (const [at, page] of pages.entries())
+      assert.equal(
+        Number(page.inStatic) + Number(page.inDynamic),
+        1,
+        `${what}: page ${at}'s blades in one layer (static ${page.inStatic}, dynamic ${page.inDynamic})`,
+      )
+    return moving
+  }
+  // The pages come, both layers cleared: ten move, six are kept still, none lost.
+  assert.equal(once(all, all, 'the first image'), 1000)
+  assert.equal(kit.scope.counters[BLADE_SHADOW_WORD.demoted], 6)
+  // The push goes on: the dynamic layers cleared at each image, the same ten move.
+  for (let k = 0; k < 3; k++) assert.equal(once([], all, `image ${k + 2}`), 1000)
+  // The box steps: half the static layers drawn again, those already moving kept so — counted
+  // with the pages they move with —, the others admitted only where the half holds them.
+  once(
+    all.filter((at) => at % 2 === 0),
+    all,
+    'a step',
+  )
+  // Four pages turn still: their static layers drawn again with their blades; the room they leave
+  // taken at the next image by four of the pages it kept still, theirs drawn again to move.
+  for (const at of [0, 1, 2, 3]) pages[at]!.wanted = false
+  once([0, 1, 2, 3], all, 'four pages still')
+  assert.equal(again.length, 4, 'four kept still ask to move again')
+  assert.equal(once([], all, 'four more move'), 1000)
+  assert.deepEqual(again, [], 'none more: the half is full')
+  assert.equal(
+    pages.filter((page) => page.inDynamic).length,
+    10,
+    'ten move, the four still and two kept still the rest',
+  )
+  // The field stands again: every static layer drawn again, every page still.
+  for (const page of pages) page.wanted = false
+  assert.equal(once(all, all, 'upright'), 0)
+  assert.ok(kit.scope.records.every((r) => (r & BLADE_SHADOW_RECORD_MOVING) === 0))
+  // A static layer drawn again whose dynamic one the image does not clear keeps what it recorded.
+  pages[5]!.wanted = true
+  once(all, all, 'one wants again')
+  const before = kit.scope.records[5]!
+  once([5], [], 'its static alone')
+  assert.equal(
+    kit.scope.records[5]! & BLADE_SHADOW_RECORD_MOVING,
+    before & BLADE_SHADOW_RECORD_MOVING,
+  )
+  assert.equal(kit.scope.records[5]! & BLADE_SHADOW_RECORD_CLEARED, 0)
+})
+
+test("the admission's shader answers as its twin", () => {
+  for (const record of [0, 1, 2, 3, 4, 6, 7])
+    for (const cost of [
+      [10, 1],
+      [600, 3],
+      [2000, 1],
+      [10, 40],
+    ] as V2[])
+      for (const asked of [
+        [0, 0],
+        [900, 10],
+        [400, 31],
+      ] as V2[]) {
+        const { run, scope } = recordsRun(1, 64, 2000)
+        scope.counters[BLADE_SHADOW_WORD.demandCells] = asked[0]
+        scope.counters[BLADE_SHADOW_WORD.demandItems] = asked[1]
+        const demand: V2 = [asked[0], asked[1]]
+        const ours = bladeShadowAdmitted(record, cost, demand, 64, 2000)
+        assert.equal(run.bladeShadowAdmitted(record, cost), ours, `${record} ${cost} ${asked}`)
+        assert.deepEqual(
+          [
+            scope.counters[BLADE_SHADOW_WORD.demandCells],
+            scope.counters[BLADE_SHADOW_WORD.demandItems],
+          ],
+          demand,
+          `the demand after ${record} ${cost} ${asked}`,
+        )
+      }
+  void bladeShadowAdmittedWgsl
+})
