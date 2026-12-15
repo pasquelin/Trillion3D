@@ -88,7 +88,8 @@ type ShadowValues = {
  *  wind's buffer and the push field the image read. */
 interface ViewShadows {
   readonly varieties: Map<GrassBladesEntry, VarietyShadows>
-  readonly cast: VarietyShadows['cast'][]
+  /** Those noted at this image, the first `count`; none named past them. */
+  readonly cast: (VarietyShadows['cast'] | undefined)[]
   count: number
   /** The wind's buffer and the push field of the image noted, copied: its caller's record is
    *  emptied before the maps clear their pages. */
@@ -235,8 +236,14 @@ export function noteBladeShadows(
     if (changes) followBladeShadows(held.follow, plan, at, changes)
     if (last >= 0) view.cast[view.count++] = held.cast
   }
+  emptyCast(view)
   // A variety sown no more: its pages drawn again without it, once.
   view.varieties.forEach(forgetUnnoted, view)
+}
+
+/** The view's casts past its count named no more: a variety forgotten is held by none. */
+function emptyCast(view: ViewShadows) {
+  for (let k = view.count; k < view.cast.length; k++) view.cast[k] = undefined
 }
 
 /** `held`, not noted at this image, forgotten: the static layer of its pages drawn again without
@@ -276,7 +283,15 @@ export function encodeBladeShadowsAt(
   shadowImage.field = field
   const cached = res.layout.cacheEnabled
   for (let k = 0; k < view.count; k++) view.cast[k]!.variety.shadow.cached = cached
-  const cast = encodeBladeShadows(device, encoder, rt.gpu, res, shadowImage, view.cast, view.count)
+  const cast = encodeBladeShadows(
+    device,
+    encoder,
+    rt.gpu,
+    res,
+    shadowImage,
+    view.cast as VarietyShadows['cast'][],
+    view.count,
+  )
   shadowImage.wind = undefined as unknown as GPUBuffer
   shadowImage.field = undefined as unknown as PushField
   // Not cast — a program still compiling —: the pages this image cleared hold none of the blades,
@@ -285,6 +300,7 @@ export function encodeBladeShadowsAt(
   sweepBladeShadows(rt.gpu)
   // Noted again at the next image: none cast from an image that sowed none.
   view.count = 0
+  emptyCast(view)
   view.image.wind = view.image.field = undefined
   return cast
 }
