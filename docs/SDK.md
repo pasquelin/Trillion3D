@@ -72,6 +72,9 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Terrain
 [sdk/terrain.md](sdk/terrain.md): Options · The terrain · Painted layers · Levels of detail · Costs
 
+## Wind
+[sdk/wind.md](sdk/wind.md): Gusts · Swirls · Time · Costs
+
 ## Memory budgets
 [sdk/memory-budgets.md](sdk/memory-budgets.md): Out of memory is absorbed
 
