@@ -656,36 +656,41 @@ function meadowAround(x: number, z: number): GroundRead {
   }
 }
 
-test('at the most density on a 4K screen, every blade the passes draw finds a record, bounded whatever the density', () => {
-  const blades = variety({ density: 500_000 })
-  // 3840 × 2160 pixels, 60° high, 1.7 m over the ground looking a little down.
+/**
+ * The blades the two passes draw at the most density on a 4K screen (3840 × 2160 pixels), `high`
+ * radians of view from top to bottom, the eye `lift` metres over a flat meadow looking along
+ * `look`: the seeding's values, and the range each drawn blade asks, as the shader runs them — the
+ * tiles shown, their leaves' blades and ranges.
+ */
+function drawnAt4K(
+  blades: CheckedBlades,
+  high: number,
+  lift: number,
+  look: [number, number, number],
+) {
   const width = 3840,
     height = 2160,
-    focal = height / 2 / Math.tan(Math.PI / 6)
-  const look = [1, -0.08, 0.2].map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
-  const r = [look[2], 0, -look[0]].map((v, _, a) => v / Math.hypot(...a))
-  const u = [
-    r[1]! * look[2] - r[2]! * look[1],
-    r[2]! * look[0] - r[0]! * look[2],
-    r[0]! * look[1] - r[1]! * look[0],
-  ]
+    focal = height / 2 / Math.tan(high / 2)
+  const f = look.map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
+  const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a))
+  const u = [r[1]! * f[2] - r[2]! * f[1], r[2]! * f[0] - r[0]! * f[2], r[0]! * f[1] - r[1]! * f[0]]
   const m = new Array<number>(16).fill(0)
   for (let c = 0; c < 3; c++) {
     m[4 * c] = ((2 * focal) / width) * r[c]!
     m[4 * c + 1] = ((2 * focal) / height) * u[c]!
-    m[4 * c + 3] = look[c]!
+    m[4 * c + 3] = f[c]!
   }
   m[14] = 0.1
-  const eye: [number, number, number] = [5000.3, 1.7, 5000.7]
+  const eye: [number, number, number] = [5000.3, lift, 5000.7]
   const uni = bladeSeedValues(
     blades,
     1,
     SEED,
     {
       eye,
-      lift: 1.7,
+      lift,
       localToClip: m,
-      forward: look,
+      forward: f,
       focal,
       near: 0.1,
       width,
@@ -697,7 +702,6 @@ test('at the most density on a 4K screen, every blade the passes draw finds a re
   )!
   const ground = meadowAround(eye[0], eye[2]),
     none = () => false
-  // The two passes as the shader runs them: the tiles shown, their leaves' blades and ranges.
   const own: number[] = []
   for (let k = 0; k < uni.rings; k++) {
     const [ox, oz] = uni.ringOrigin[k]!
@@ -717,7 +721,8 @@ test('at the most density on a 4K screen, every blade the passes draw finds a re
       }
     }
   }
-  /** The blades drawn in each range, placed as `bladeCells` places them in `ranges`. */
+  /** The blades drawn in each range, placed as `bladeCells` places them in `ranges`: none lost,
+   *  none placed twice. */
   const drawn = (ranges: number[]) => {
     const at = { ...uni, ranges: ranges as typeof uni.ranges },
       counters = [0, 0, 0, 0],
@@ -730,6 +735,17 @@ test('at the most density on a 4K screen, every blade the passes draw finds a re
     }
     return [0, 1, 2].map((r) => Math.min(counters[1 + r]!, ranges[r + 1]! - ranges[r]!))
   }
+  return { uni, own, drawn }
+}
+
+test('at the most density on a 4K screen, every blade the passes draw finds a record, bounded whatever the density', () => {
+  // 60° high, 1.7 m over the ground looking a little down.
+  const { uni, own, drawn } = drawnAt4K(
+    variety({ density: 500_000 }),
+    Math.PI / 3,
+    1.7,
+    [1, -0.08, 0.2],
+  )
   const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
   assert.ok(counted[0]! > 1 << 16, `${counted[0]} blades of 13 vertices`)
   // The rooms the rings give hold every range's own.
@@ -740,4 +756,19 @@ test('at the most density on a 4K screen, every blade the passes draw finds a re
   const small = drawn([0, 1 << 16, 3 << 16, 7 << 16])
   assert.equal(small[0], 1 << 16)
   assert.equal(small[0]! + small[1]! + small[2]!, own.length)
+})
+
+test('an eye low over the ground looking along it, a wide view, broad blades: every blade still finds a record', () => {
+  // 90° high, 30 cm over the ground looking level, blades 5 to 10 cm wide: the nearest ring nearly
+  // whole within the frustum, its blades kept by their width far off.
+  const { uni, own, drawn } = drawnAt4K(
+    variety({ density: 500_000 }, { width: [0.05, 0.1] }),
+    Math.PI / 2,
+    0.3,
+    [1, 0, 0.2],
+  )
+  // More than the rings' cells, `(3π/4) across²`, which once sized the rooms and lost 4 % of them.
+  assert.ok(own.length > (3 / 4) * uni.ranges[3], `${own.length} blades in ${uni.ranges[3]}`)
+  const placed = drawn(uni.ranges)
+  assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
 })
