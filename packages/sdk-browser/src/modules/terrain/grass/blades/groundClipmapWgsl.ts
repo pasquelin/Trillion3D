@@ -74,9 +74,10 @@ export const GROUND_SAMPLE_WGSL = wgslStruct(
   `struct GroundSample{height:f32,normal:vec3f,weight:f32,heightWeight:f32,hole:bool,level:i32}`,
 )
 
-/** The bindings of the clipmap's four resources, from binding `first` of group `group` — the
- *  block `groundBlock`, the heights `groundHeights`, the ground words `groundWords`, the blocks'
- *  height ranges `groundRanges` — that the functions below read; one block a placement, made once. */
+/** The bindings of the clipmap's three resources, from binding `first` of group `group` — the
+ *  block `groundBlock`, the heights `groundHeights`, the ground words `groundWords` — that the
+ *  functions below read; one block a placement, made once. The blocks' ranges are bound apart, by
+ *  the hosts that read them alone (`groundRangesBinding`). */
 const bindingBlocks = new Map<string, ReturnType<typeof wgslBlock>>()
 export function groundClipmapBindings(group: number, first: number) {
   const key = `${group}_${first}`
@@ -89,8 +90,7 @@ export function groundClipmapBindings(group: number, first: number) {
         [GROUND_CLIPMAP_BLOCK_WGSL],
         `@group(${group}) @binding(${first}) var<uniform> groundBlock:GroundClipmapBlock;
 @group(${group}) @binding(${first + 1}) var groundHeights:texture_2d_array<f32>;
-@group(${group}) @binding(${first + 2}) var groundWords:texture_2d_array<f32>;
-@group(${group}) @binding(${first + 3}) var groundRanges:texture_2d_array<f32>;`,
+@group(${group}) @binding(${first + 2}) var groundWords:texture_2d_array<f32>;`,
       )),
     )
   return block
@@ -102,8 +102,29 @@ export const groundClipmapLayoutEntries = (first: number, visibility = COMPUTE) 
   computeUniformEntry(first, { minBindingSize: GROUND_CLIPMAP_BLOCK_BYTES }, visibility),
   computeTextureEntry(first + 1, 'unfilterable-float', '2d-array', visibility),
   computeTextureEntry(first + 2, 'unfilterable-float', '2d-array', visibility),
-  computeTextureEntry(first + 3, 'unfilterable-float', '2d-array', visibility),
 ]
+
+/** The binding of the blocks' height ranges `groundRanges` (`GroundClipmap.rangesView`) at
+ *  `binding` of group `group`, that `groundBlockRange` reads; one block a placement, made once. */
+const rangesBlocks = new Map<string, ReturnType<typeof wgslBlock>>()
+export function groundRangesBinding(group: number, binding: number) {
+  const key = `${group}_${binding}`
+  let block = rangesBlocks.get(key)
+  if (!block)
+    rangesBlocks.set(
+      key,
+      (block = wgslBlock(
+        'GROUND_RANGES_BINDING',
+        [],
+        `@group(${group}) @binding(${binding}) var groundRanges:texture_2d_array<f32>;`,
+      )),
+    )
+  return block
+}
+
+/** The layout entry of `groundRangesBinding(group, binding)`, seen by `visibility`. */
+export const groundRangesLayoutEntry = (binding: number, visibility = COMPUTE) =>
+  computeTextureEntry(binding, 'unfilterable-float', '2d-array', visibility)
 
 /** Texel `c`'s place in its level's layer: `c` modulo the side, for any sign. */
 const groundTexel = wgslFn(
@@ -226,7 +247,7 @@ export const groundBlockMaxWgsl = wgslFn(
  * to `4b + 4` both, the quads of its texels whole, so that every height `groundAt` reads at that
  * level over the block lies within —, as `(least, most)`: a block that meets the level's window
  * alone, its caller's to check (`groundBlockMax` reads the same blocks). Its host lists
- * `groundClipmapBindings`. TypeScript twin: `groundBlockRange`.
+ * `groundClipmapBindings` and `groundRangesBinding`. TypeScript twin: `groundBlockRange`.
  */
 export const groundBlockRangeWgsl = wgslFn(
   'groundBlockRange',

@@ -39,6 +39,7 @@ import {
   groundBlockRange,
   groundBlockRangeWgsl,
   groundClipmapBindings,
+  groundRangesBinding,
   groundPlaceAt,
   groundPlaceAtWgsl,
   type GroundSample,
@@ -519,6 +520,7 @@ test('the WGSL reads the ground as its twin does', () => {
   }>(
     wgslModule(
       groundClipmapBindings(0, 0),
+      groundRangesBinding(0, 3),
       groundAtWgsl,
       groundBlockMaxWgsl,
       groundPlaceAtWgsl,
