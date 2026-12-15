@@ -66,7 +66,7 @@ export function session(store: GrassBladesStore) {
   const rt = {
     // Tracked, as a session's is: a setting is read once a write, not at each read.
     context: trackSettings({ grassBlades: store, worldClock: clock, windSpeed: 3 }),
-    run: { frame: 1, diagnostic: 'beauty', hizPyramidFresh: true, gpuDrawCalls: 0 },
+    run: { frame: 1, images: 1, diagnostic: 'beauty', hizPyramidFresh: true, gpuDrawCalls: 0 },
     timing: { clock: { images: 1, startMs: 0 }, mainImage: 0 },
     views: { active: {} },
     gpu: {
@@ -111,6 +111,8 @@ export function session(store: GrassBladesStore) {
 /** The world's next image, as its frame stamps it before any view (`stampMainImage`). */
 export function nextImage(rt: WebgpuPagesRuntime) {
   ;(rt.timing.clock as { images: number }).images++
+  // The view's counted images, as a drawn image counts them (`advanceImageNumber`).
+  rt.run.images++
   stampMainImage(rt)
 }
 
