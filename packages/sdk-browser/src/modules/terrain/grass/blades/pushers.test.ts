@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { ensurePushField, stepPushField, type PushField } from './pushers.ts'
+import { bentLag, ensurePushField, stepPushField, type PushField } from './pushers.ts'
 import { pushBend, pushRead, pushTexels, pushUpdate } from './pushField.fixture.ts'
 import { bladeTrample } from './blade.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
@@ -19,8 +19,10 @@ import {
   PUSH_UPDATE,
 } from './pushWgsl.ts'
 
-/** A field on the tests' device, and its two textures' texels as the twin draws them. */
-function bench() {
+/** A field on the tests' device, and its two textures' texels as the twin draws them, each texel
+ *  stored as `store` says (the device's half floats; as computed by default), the view's blades
+ *  standing again `wake` seconds after a step. */
+function bench(wake = PUSH_LIFE_SECONDS, store?: (x: number) => number) {
   const fake = fakeDevice()
   const field = ensurePushField(fake.device as unknown as GPUDevice, { viewKey: {} })
   const texels = [pushTexels(), pushTexels()] as const
@@ -34,11 +36,15 @@ function bench() {
     pushers.forEach((p, k) => list.set(p, k * 6))
     clock.time += seconds
     clock.image++
-    const drawn = stepPushField(field, [x, 0, z], clock, list, pushers.length, ready)
+    const drawn = stepPushField(field, [x, 0, z], clock, list, pushers.length, ready, wake)
     assert.equal(drawn, field.drawn)
     if (drawn) {
       passes++
       runPass(field, texels)
+      if (store) {
+        const t = texels[field.now]
+        for (let k = 0; k < t.length; k++) t[k] = store(t[k]!)
+      }
     }
     return drawn
   }
@@ -283,8 +289,10 @@ test('the box of the bent blades keeps to the window and to the wake: a long wal
     const w = field.origin[0]! * PUSH_FIELD_TEXEL
     assert.ok(field.bent[0]! >= w && field.bent[2]! <= w + side, `${k}: within the window`)
   }
-  // Stopped: once the wake's seconds pass, the box holds the body's place alone.
-  for (let k = 0; k < 60 * 2 * PUSH_LIFE_SECONDS; k++) frame(x, 0, 1 / 60, [[x, 0.3, 0, 0.5, 0, 0]])
+  // Stopped: once the wake's seconds pass and their lag (`bentLag`), twice — the box's two
+  // halves —, the box holds the body's place alone.
+  const held = 2 * (PUSH_LIFE_SECONDS + bentLag(PUSH_LIFE_SECONDS))
+  for (let k = 0; k < 60 * held + 1; k++) frame(x, 0, 1 / 60, [[x, 0.3, 0, 0.5, 0, 0]])
   assert.ok(field.bent[2]! - field.bent[0]! <= 1.01, `${Array.from(field.bent)}: the body alone`)
 })
 
@@ -294,4 +302,51 @@ test('a body past the window along z alone bends no blade the box holds: empty, 
   const edge = (field.origin[1]! + PUSH_FIELD_SIDE) * PUSH_FIELD_TEXEL
   frame(0, 0, 1 / 60, [[0, 0.3, edge + 1, 0.5, 2, 0]])
   assert.ok(field.bent[0]! > field.bent[2]!, `${Array.from(field.bent)}: empty`)
+})
+
+/** A half float rounded toward zero: the device that truncates as it stores. */
+function towardZero16(x: number) {
+  const r = Math.f16round(x)
+  if (Math.abs(r) <= Math.abs(x)) return r
+  const h = new Float16Array([r])
+  new Uint16Array(h.buffer)[0]!--
+  return h[0]!
+}
+
+test("a path stays in the box of the bent blades as long as the half floats' sinking lags its wake", () => {
+  // The field's half floats sink by whole steps of their precision: at a screen's 1/60 s, a step of
+  // 4.27 near 1 stored as 4, the age the blades read runs some 6 % slow. A path laid the frame
+  // before its box turns old is kept `wake + bentLag(wake)` more; its blades must lie in the box
+  // for as long as they bend at all.
+  const dt = 1 / 60,
+    probe = 0.125
+  for (const wake of [2, 5, PUSH_LIFE_SECONDS])
+    for (const [name, store] of [
+      ['to the nearest', (x: number) => Math.f16round(x)],
+      ['toward zero', towardZero16],
+    ] as const) {
+      const b = bench(wake, store)
+      const bend = [wake / 2, wake, 0.9, 0]
+      // A walker 4 m off keeps the field alive, along x at 1 m/s.
+      let x = -4
+      const walk = () => [(x += dt), 0, 4, 0.3, 1, 0]
+      b.frame(0, 0, dt, [walk()])
+      // The frame before the box turns, a foot on the probe.
+      while (b.field.bentFor + 2 * dt < wake + bentLag(wake)) b.frame(0, 0, dt, [walk()])
+      b.frame(0, 0, dt, [walk(), [probe - 0.02, 0, probe, 0.3, 1, 0]])
+      assert.ok(Math.hypot(...b.at(probe, probe)) > 0.9, `${wake} s, ${name}: laid`)
+      let t = 0
+      for (; t < 2 * PUSH_LIFE_SECONDS; t += dt) {
+        b.frame(0, 0, dt, [walk()])
+        if (Math.hypot(...pushBend(b.at(probe, probe), bend)) === 0) break
+        const box = b.field.bent
+        assert.ok(
+          box[0]! <= probe && probe <= box[2]! && box[1]! <= probe && probe <= box[3]!,
+          `${wake} s, ${name}: bent ${t.toFixed(3)} s after the step, out of the box ${Array.from(box)}`,
+        )
+      }
+      assert.ok(t < 2 * PUSH_LIFE_SECONDS, `${wake} s, ${name}: stands again`)
+      // The margin is the lag's, not a wake's more.
+      assert.ok(bentLag(wake) < wake / 4)
+    }
 })
