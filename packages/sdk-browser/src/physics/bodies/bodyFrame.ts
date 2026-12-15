@@ -66,16 +66,21 @@ export function reachOf(shape: ResolvedShape) {
  *  within, along its own axes, kept in `out` where wider (a capsule and a cylinder stand along
  *  y); 0 for any other. */
 function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) {
-  const [a, b, c] =
-    shape === SHAPE.box
-      ? [size[0], size[1], size[2]]
-      : shape === SHAPE.sphere
-        ? [size[0], size[0], size[0]]
-        : shape === SHAPE.capsule
-          ? [size[1], size[0] + size[1], size[1]]
-          : shape === SHAPE.cylinder
-            ? [Math.max(size[1], size[2]), size[0], Math.max(size[1], size[2])]
-            : [0, 0, 0]
+  let a = 0,
+    b = 0,
+    c = 0
+  if (shape === SHAPE.box) {
+    a = size[0]
+    b = size[1]
+    c = size[2]
+  } else if (shape === SHAPE.sphere) a = b = c = size[0]
+  else if (shape === SHAPE.capsule) {
+    a = c = size[1]
+    b = size[0] + size[1]
+  } else if (shape === SHAPE.cylinder) {
+    a = c = Math.max(size[1], size[2])
+    b = size[0]
+  }
   out[0] = Math.max(out[0], a)
   out[1] = Math.max(out[1], b)
   out[2] = Math.max(out[2], c)
@@ -90,7 +95,7 @@ function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) 
  * turned as its node is — a mast 20 m tall is 40 cm wide, not a 20 m disk.
  */
 export function extentOf(shape: ResolvedShape): [number, number, number] {
-  const out = [0, 0, 0]
+  const out: [number, number, number] = [0, 0, 0]
   const { vertices, parts } = shape
   if (vertices)
     for (let i = 0; i < vertices.length; i += 3)
@@ -103,5 +108,5 @@ export function extentOf(shape: ResolvedShape): [number, number, number] {
       else part.fill(primitiveReach(kind, size))
       for (let k = 0; k < 3; k++) out[k] = Math.max(out[k], Math.abs(at[k]) + part[k])
     }
-  return [out[0], out[1], out[2]]
+  return out
 }

@@ -168,10 +168,10 @@ function createBodyClaims(
     ledger.admit(owner, bytes, softVertices)
     if (!('tile' in owner)) ledger.makeRoom(bytes)
     const id = slots.take(owner),
-      v = (id & BODY_INDEX) * 6
-    state.velocity.fill(0, v, v + 6)
+      slot = id & BODY_INDEX
+    state.velocity.fill(0, slot * 6, slot * 6 + 6)
     count.bodies++
-    ledger.hold(id & BODY_INDEX, bytes, softVertices)
+    ledger.hold(slot, bytes, softVertices)
     return id
   }
   const { release, removeAt } = createBodyRelease(writer, parts)
