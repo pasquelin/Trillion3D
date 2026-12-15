@@ -320,11 +320,10 @@ export type BladeShadowCylinder = {
   high: number
   extent: ArrayLike<number>
 }
-type Cylinder = BladeShadowCylinder
 
 /** `bladeShadowLightBox` of the cylinder `at`: a double handed to a call the optimiser leaves in
  *  place is boxed, at each image — its fields are read in place. */
-function lightBox(out: Float64Array, sun: BladeShadowSun, at: Cylinder) {
+function lightBox(out: Float64Array, sun: BladeShadowSun, at: BladeShadowCylinder) {
   const { radius, low, high, extent } = at
   const o = sun.originWorld,
     d = sun.lightDirection
@@ -394,7 +393,7 @@ export interface BladeShadowFollow {
   reach: number
   /** The box declared, rewritten in place, and the cylinder it is told of (`lightBox`). */
   readonly box: Float64Array
-  readonly told: Cylinder
+  readonly told: BladeShadowCylinder
   /** Its lowest and highest corners, views of `box` made once: what the maps are told. */
   readonly lo: Float64Array
   readonly hi: Float64Array
