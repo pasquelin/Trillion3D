@@ -271,10 +271,9 @@ function bladesChanger(
   world: World,
   layers: readonly TerrainLayer[],
   scaled: boolean,
-  options: TerrainGrassOptions,
+  written: ReturnType<typeof writtenBlades>,
   { store, entries }: ReturnType<typeof bladesOf>,
 ) {
-  const written = writtenBlades(options.varieties)
   // A rank `bladesAt` lets through is a variety of blades: one of these entries.
   const byRank = new Map(entries.map((entry) => [entry.variety.rank, entry]))
   return (index: number, changes: GrassBladesChanges) => {
@@ -302,6 +301,8 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   if (!state?.detach || !state.clock)
     throw new EngineError('INVALID_GRASS', 'Terrain grass: a terrain standing in a world', {})
   const grass = checkedGrass(options, state.data.layers)
+  // Copied before anything grows: a throw past this point would leave grass no handle can stop.
+  const written = writtenBlades(options.varieties)
   const parts = worldPartsOf(world)
   const settings = grass.enableDensityScaling ? parts?.switches.settings : undefined
   // Made by its terrain for itself, never saved; passed by a pick and a query.
@@ -317,7 +318,7 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
     world,
     state.data.layers,
     grass.enableDensityScaling,
-    options,
+    written,
     blades,
   )
   const handle = new TerrainGrass(
