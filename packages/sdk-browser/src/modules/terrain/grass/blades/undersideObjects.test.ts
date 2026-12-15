@@ -20,7 +20,8 @@ import { registerWorld } from '../../../../session/world/session.ts'
 import { createWorldSettings } from '../../../../session/world/settings.ts'
 import type { WorldParts } from '../../../../session/world/worldParts.ts'
 import { placedCopies } from '../../../../session/world/models/modelCopies.fixture.ts'
-import { foliageDrawnIn, turnFoliage } from '../../../foliage/world/word.ts'
+import { foliageDrawnIn } from '../../../foliage/world/engine.ts'
+import { turnFoliage } from '../../../foliage/kit.fixture.ts'
 
 let rank = 0
 
