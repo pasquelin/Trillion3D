@@ -10,7 +10,7 @@ import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts
 import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
-import { reachOf, worldPoseOf } from './bodyFrame.ts'
+import { extentOf, reachOf, worldPoseOf } from './bodyFrame.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
@@ -162,11 +162,14 @@ function createBodyClaims(
   }
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A
    *  body no tile holds makes room for itself from the farthest tiles, once all else fits
-   *  (`admit`, `makeRoom`). */
+   *  (`admit`, `makeRoom`). Its velocity is zero until a step or a move writes it: never the one
+   *  the slot's last body left, which a body asleep or at rest is never sent. */
   const claim = (bytes: number, softVertices: number, owner: SlotOwner) => {
     ledger.admit(owner, bytes, softVertices)
     if (!('tile' in owner)) ledger.makeRoom(bytes)
-    const id = slots.take(owner)
+    const id = slots.take(owner),
+      v = (id & BODY_INDEX) * 6
+    state.velocity.fill(0, v, v + 6)
     count.bodies++
     ledger.hold(id & BODY_INDEX, bytes, softVertices)
     return id
@@ -209,8 +212,11 @@ function createBodyAdder(
       )
     }
     const shape = resolveShape(mesh.geometry, size, p.type, p.shape, mesh.name)
-    // A moving body's reach: the tiles a dynamic one loads around, the grass a moving one bends.
-    if (p.type !== 'static') owner.reach = reachOf(shape)
+    // A moving body's reach, the tiles a dynamic one loads around, and its box, the grass it bends.
+    if (p.type !== 'static') {
+      owner.reach = reachOf(shape)
+      owner.extent = extentOf(shape)
+    }
     const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner)
     const type = p.type // not a soft one: it returned above
     const filter = writer.filter(

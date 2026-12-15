@@ -1,6 +1,6 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
-import type { createBodySlots } from './bodySlots.ts'
+import type { createBodySlots, SlotOwner } from './bodySlots.ts'
 import {
   NEAR_BODY_FLOATS,
   writeNearCharacter,
@@ -27,10 +27,13 @@ type NearWalk = {
   n: number
 }
 
+/** What a walk and the sources hold between two calls: nothing of the caller's. */
+const NONE = new Float32Array(0)
+
 /** A walk made once by its owner (`bodiesNear`). */
 export const nearWalk = (): NearWalk => ({
-  out: new Float32Array(0),
-  velocity: new Float32Array(0),
+  out: NONE,
+  velocity: NONE,
   ...{ x: 0, z: 0, r: 0, n: 0 },
 })
 
@@ -66,14 +69,52 @@ function writeNested(this: NearWalk, moves: { node: Object3D; reach: number }, s
 }
 
 /**
+ * A page's moving mesh held by `owner`, in slot `slot`, written into `walk` where it reaches: where
+ * it is drawn in the world, under a group as directly under the scene. Its box (`extentOf`), turned
+ * as its node is, says how wide it stands along the ground — its radius, never past the sphere its
+ * shape lies within (`reachOf`) — and how far below its origin it reaches: the row's centre lowered
+ * to that radius above its foot, so a tall body pushes the blades at its foot by its own width.
+ */
+function writeMesh(
+  walk: NearWalk,
+  mesh: Object3D,
+  owner: Extract<SlotOwner, { mesh: unknown }>,
+  slot: number,
+) {
+  const w = resolveCameraWorld(mesh).matrixWorld.elements,
+    v = slot * 6,
+    reach = owner.reach ?? 0,
+    e = owner.extent
+  let radius = reach,
+    y = w[13]
+  if (e) {
+    // The rotation's columns, each over its scale: the box is at its world scale already.
+    const sx = Math.hypot(w[0], w[1], w[2]),
+      sy = Math.hypot(w[4], w[5], w[6]),
+      sz = Math.hypot(w[8], w[9], w[10])
+    const ax = sx > 0 ? e[0] / sx : 0,
+      ay = sy > 0 ? e[1] / sy : 0,
+      az = sz > 0 ? e[2] / sz : 0
+    const ex = Math.abs(w[0]) * ax + Math.abs(w[4]) * ay + Math.abs(w[8]) * az,
+      ey = Math.abs(w[1]) * ax + Math.abs(w[5]) * ay + Math.abs(w[9]) * az,
+      ez = Math.abs(w[2]) * ax + Math.abs(w[6]) * ay + Math.abs(w[10]) * az
+    radius = Math.min(reach, Math.hypot(ex, ez))
+    y -= Math.max(0, ey - radius)
+  }
+  writeNear(walk, w[12], y, w[14], radius, walk.velocity[v], walk.velocity[v + 2])
+}
+
+/**
  * The bodies that move and reach within `r` metres of `(x, z)` along the ground, written into `out`
- * as `NEAR_BODY_FLOATS` numbers each — `x, y, z`, the radius of the sphere about its origin its
- * shape lies within (`reachOf`, cached when its slot was claimed), its velocity along x and z —, as
- * many as `out` holds from row `at`; the count written so far. The possessed character first, its capsule's lower sphere — the
- * part of it the ground meets —, then each page's dynamic or kinematic mesh, then each compiled
- * model's body moving its node; each where it is drawn now, its velocity the one its last step
- * left (zero asleep). A static body, a soft body and a ragdoll's part are not listed. Reads typed
- * arrays and the nodes' poses alone: nothing allocated.
+ * as `NEAR_BODY_FLOATS` numbers each — `x, y, z`, a radius, its velocity along x and z —, as many
+ * as `out` holds from row `at`; the count written so far. The possessed character first, its
+ * capsule's lower sphere — the part of it the ground meets —, then each page's dynamic or kinematic
+ * mesh by the width it stands along the ground (`writeMesh`), then each compiled model's body moving
+ * its node, the sphere its shape lies within; each where it is drawn now, its velocity the one its
+ * last step left (zero asleep). A static body, a soft body and a ragdoll's part are not listed, nor
+ * a mesh whose `physics` was taken off since its body was made: its type is the one it was made
+ * with. Reads typed arrays and the nodes' poses alone: nothing allocated, nothing of the caller's
+ * kept past the call.
  */
 export function bodiesNear(
   sources: NearSources,
@@ -101,20 +142,36 @@ export function bodiesNear(
     const mesh = meshes[i],
       owner = slots.at(i)
     if (!mesh || !owner || !('mesh' in owner)) continue
-    const type = mesh.physics.type
-    if (type !== 'dynamic' && type !== 'kinematic') continue
-    const { position } = mesh,
-      v = i * 6
-    writeNear(
-      walk,
-      position.x,
-      position.y,
-      position.z,
-      owner.reach ?? 0,
-      velocity[v],
-      velocity[v + 2],
-    )
+    // The type its body was made with: the mesh's `physics` may be gone since (a page's hook
+    // took it off this frame), its slot let go at the next.
+    const type = owner.physics.type
+    if (type === 'dynamic' || type === 'kinematic') writeMesh(walk, mesh, owner, i)
   }
   slots.nested.forEach(writeNested, walk)
+  walk.out = NONE
+  walk.velocity = NONE
   return walk.n
+}
+
+/**
+ * The query a physics session answers `bodiesNear` with, made once: its slots, the velocities
+ * `state` holds at each call — the array swapped while the page's per-step hooks lag the reads
+ * (`poses.lag`) — and the character its port holds at each call; none of them, nor the caller's
+ * `out`, kept past the call, so a character let go or an array swapped is not held by it.
+ */
+export function createNearQuery(
+  slots: NearSources['slots'],
+  state: { readonly velocity: Float32Array },
+  port: { readonly body: NearCharacter | null },
+) {
+  const near: NearSources = { slots, velocity: NONE, character: null }
+  const walk = nearWalk()
+  return (x: number, z: number, r: number, out: Float32Array, at = 0) => {
+    near.velocity = state.velocity
+    near.character = port.body
+    const n = bodiesNear(near, walk, x, z, r, out, at)
+    near.velocity = NONE
+    near.character = null
+    return n
+  }
 }

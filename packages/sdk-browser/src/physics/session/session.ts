@@ -17,7 +17,7 @@ import { createTileStreamer } from '../tiles/tiles.ts'
 import { createPhysicsView } from '../view.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
 import { createAvatarProbes } from '../character/avatarProbes.ts'
-import { bodiesNear, nearWalk, type NearSources } from '../bodies/bodiesNear.ts'
+import { createNearQuery } from '../bodies/bodiesNear.ts'
 import { createStepClock } from '../step/stepClock.ts'
 import { createStepHooks, type StepHooks } from '../step/stepHooks.ts'
 import { createStepReads } from '../step/stepReads.ts'
@@ -88,25 +88,13 @@ export function createPhysicsSession(
   }
   listenToWorker(parts)
   const controls = createSessionControls(parts)
-  // What `bodiesNear` reads, made once: the velocities and the character read anew at each call,
-  // the velocities' array swapped while the page's per-step hooks lag the reads (`poses.lag`).
-  const near: NearSources = {
-    slots: parts.bodies.slots,
-    velocity: new Float32Array(0),
-    character: null,
-  }
-  const walk = nearWalk()
   return {
     ...{ stats: parts.stats, writer },
     characterBody: createPhysicsCharacter.bind(null, parts.character),
     /** The moving bodies and the possessed character within `r` metres of `(x, z)` along the
      *  ground, written into `out` from row `at` (`bodiesNear`, `NEAR_BODY_FLOATS` numbers each):
      *  the count written so far. */
-    bodiesNear(x: number, z: number, r: number, out: Float32Array, at = 0) {
-      near.velocity = parts.bodies.state.velocity
-      near.character = parts.character.body
-      return bodiesNear(near, walk, x, z, r, out, at)
-    },
+    bodiesNear: createNearQuery(parts.bodies.slots, parts.bodies.state, parts.character),
     ...controls,
     // The possessed avatars' sweeps; the tree's changes heard by them, then by the controls.
     ...createAvatarProbes(parts, controls),
