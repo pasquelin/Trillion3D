@@ -1,4 +1,4 @@
-import { saturate } from '../../../../../math/src/scalar/reals.ts'
+import { clamp, saturate } from '../../../../../math/src/scalar/reals.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import {
@@ -215,7 +215,7 @@ export function fineLit(values: CoverValues, w: number, mu: number) {
   const k = BLADE_OCCLUSION_K,
     a = k * values.reach[3] * w,
     left = Math.exp(-mu)
-  const m = Math.min(Math.max((-Math.log(BLADE_OCCLUSION_FLOOR) - a) / k, 0), mu)
+  const m = clamp((-Math.log(BLADE_OCCLUSION_FLOOR) - a) / k, 0, mu)
   const seen =
     (Math.exp(-a) * (1 - Math.exp(-(1 + k) * m))) / (1 + k) +
     BLADE_OCCLUSION_FLOOR * (Math.exp(-m) - left)
