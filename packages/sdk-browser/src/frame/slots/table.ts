@@ -3,6 +3,7 @@
 // module's light door; `./run.ts` reads it.
 import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
 import { DECALS_SLOT } from '../../modules/decals/engine.ts'
+import { GRASS_BLADES_SLOT } from '../../modules/terrain/grass/engine.ts'
 import { MARKS_SLOT } from '../../modules/marks/engine.ts'
 import { PATH_TRACING_SLOT } from '../../modules/pathTracing/engine.ts'
 import { VOLUMES_SLOT } from '../../modules/volumes/engine.ts'
@@ -24,7 +25,9 @@ import { SHADOWS_SLOT } from '../../modules/shadows/engine.ts'
 import { SKY_SLOT } from '../../modules/sky/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
-/** The rows: the decals' before the tyre marks', so over the written surfaces (`writtenSurfaces`)
+/** The rows: the grass blades' before the decals', so over the written surfaces
+ *  (`writtenSurfaces`) a decal lies over the blades it covers, as a road's paint over its verge;
+ *  the decals' before the tyre marks', so over the written surfaces (`writtenSurfaces`)
  *  the rubber lies over a road's painted lines; the decals' before the path tracing's, so at the lit
  *  surfaces (`overLitImage`) the decals' emissions are added before a traced image is laid over
  *  them, and the sampled lighting's
@@ -40,6 +43,7 @@ import type { PassSlot } from './passSlot.ts'
  *  reflections', the bounce's, the shadows' and the sky's, standing at no point, anywhere. */
 export const PASS_SLOTS: readonly PassSlot[] = [
   AMBIENT_OCCLUSION_SLOT,
+  GRASS_BLADES_SLOT,
   DECALS_SLOT,
   MARKS_SLOT,
   PATH_TRACING_SLOT,

@@ -8,6 +8,7 @@ import type { AnimationOptions } from '../../../sdk-core/src/contracts/animation
 import type { MarksOptions } from '../../../sdk-core/src/contracts/marksOptions.ts'
 import type { VehicleSoundsOptions } from '../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
 import type { WindOptions } from '../../../sdk-core/src/contracts/windOptions.ts'
+import type { FoliageOptions } from '../../../sdk-core/src/contracts/foliageOptions.ts'
 import type { ShadingOptions } from '../../../sdk-core/src/contracts/shadingOptions.ts'
 import type { ExposureCurveOptions } from '../../../sdk-core/src/contracts/exposureCurve.ts'
 import type { ExposureMeterMaskOptions } from '../../../sdk-core/src/contracts/exposureMeterMask.ts'
@@ -75,6 +76,7 @@ export interface SettingOptions
     MarksOptions,
     VehicleSoundsOptions,
     WindOptions,
+    FoliageOptions,
     ShadingOptions,
     ExposureOptions,
     ExposureCurveOptions,

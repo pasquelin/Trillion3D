@@ -90,6 +90,7 @@ export const EVERY_IMAGE_TERMS = [
   'skyCubemaps',
   'skyCaptureOwed',
   'finishAnimated',
+  'grassBlades',
 ] as const
 /** One term of `EVERY_IMAGE_TERMS`. */
 export type EveryImageTerm = (typeof EVERY_IMAGE_TERMS)[number]
@@ -172,6 +173,7 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   densityVolumesPlaying: true,
   decals: false,
   tyreMarks: true,
+  grassBlades: true,
   clouds: false,
   skyCubemaps: false,
   skyCaptureOwed: false,

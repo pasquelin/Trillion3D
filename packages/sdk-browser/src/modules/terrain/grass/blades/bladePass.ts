@@ -1,0 +1,230 @@
+import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { computeBufferEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
+import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
+import {
+  preparedFullscreenCode,
+  preparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
+import { DEPTH_FORMAT } from '../../../../scene/targetFormats.ts'
+import {
+  SURFACE_COLOURS_FORMAT,
+  SURFACE_WORDS_FORMAT,
+} from '../../../../materials/surface/surfaceOutputs.ts'
+import { HIZ_LEVEL0_FORMAT } from '../../../../visibility/hiz/gpu/level0.ts'
+import { WIND } from '../../../../scene/wind/windWgsl.ts'
+import type { UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
+import type { GroundClipmap } from './groundClipmap.ts'
+import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
+import type { BladeLists } from './bladeLists.ts'
+import { describePushUpdate, PUSH_FIELD_FORMAT } from './pushWgsl.ts'
+import { pushReadGroup, pushReadLayout, pushUpdateLayout } from './pushPass.ts'
+import type { PushField } from './pushers.ts'
+import { BLADE_LOD_VERTICES, bladeDrawArgsOffset } from './seedWgsl.ts'
+import { BLADE_DRAW, BLADE_DRAW_BINDINGS, BLADE_DRAW_WGSL } from './bladeWgsl.ts'
+
+/**
+ * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its three pipelines — one a
+ * range, nearest first, its blades of 13, 9 and 5 vertices —, their layout, the push field's pass,
+ * a variety's bind group, and the render pass that draws the three ranges of every variety into
+ * the surfaces the resolve wrote, nearest first: the base colour, the normal, the flags, the thin
+ * transmission, the depth pyramid's level 0 as a colour, and the depth.
+ */
+
+/** The raster's pass. */
+export const GRASS_BLADES_DRAW_PASS = `${GRASS_BLADES_PASS_PREFIX}draw`
+/** The pass that seals the blades into the depth pyramid built before them. */
+export const GRASS_BLADES_SEAL_PASS = `${GRASS_BLADES_PASS_PREFIX}seal`
+
+/** What the raster's pixels write, in the order of `BladeOut`. 8 + 8 + 4 + 8 + 4 = 32 bytes a
+ *  pixel, the most every WebGPU device holds. */
+export const BLADE_TARGET_FORMATS: readonly GPUTextureFormat[] = [
+  SURFACE_COLOURS_FORMAT,
+  SURFACE_COLOURS_FORMAT,
+  SURFACE_WORDS_FORMAT,
+  SURFACE_COLOURS_FORMAT,
+  HIZ_LEVEL0_FORMAT,
+]
+
+const VERTEX = 1,
+  FRAGMENT = 2
+
+/** The raster's group 0 on `device` (`BLADE_DRAW_BINDINGS`). */
+export const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: GRASS_BLADES_DRAW_PASS,
+    entries: [
+      computeUniformEntry(
+        BLADE_DRAW_BINDINGS.draw,
+        { minBindingSize: 4 * BLADE_DRAW.words },
+        VERTEX | FRAGMENT,
+      ),
+      computeUniformEntry(BLADE_DRAW_BINDINGS.wind, { minBindingSize: 4 * WIND.words }, VERTEX),
+      ...groundClipmapLayoutEntries(BLADE_DRAW_BINDINGS.ground, VERTEX),
+      computeBufferEntry(BLADE_DRAW_BINDINGS.records, 'read-only-storage', VERTEX),
+    ],
+  }),
+)
+
+/** The raster's three pipelines on `device`, one a range, and the push field's pass, prepared
+ *  off the frame. */
+export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
+  const module = device.createShaderModule({ label: GRASS_BLADES_DRAW_PASS, code: BLADE_DRAW_WGSL })
+  const layout = device.createPipelineLayout({
+    label: GRASS_BLADES_DRAW_PASS,
+    bindGroupLayouts: [bladeDrawLayout(device), pushReadLayout(device)],
+  })
+  const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
+    preparedPipeline(device, {
+      label: `${GRASS_BLADES_DRAW_PASS} ${vertices}`,
+      layout,
+      vertex: {
+        module,
+        entryPoint: 'bladeVertex',
+        constants: { BLADE_RANGE: range, BLADE_ROWS: (vertices - 1) / 2 },
+      },
+      fragment: {
+        module,
+        entryPoint: 'bladeFragment',
+        targets: BLADE_TARGET_FORMATS.map((format) => ({ format })),
+      },
+      // A strip a blade, both of its sides drawn: its pixel turns its normal to the side seen.
+      primitive: { topology: 'triangle-strip', cullMode: 'none', frontFace: 'ccw' },
+      // Reverse-Z: the nearer is the greater. Written, the early test keeps what lies behind out.
+      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+    }),
+  )
+  const push = describePushUpdate()
+  return {
+    ranges,
+    push: preparedFullscreenCode(
+      device,
+      `${GRASS_BLADES_PASS_PREFIX}push field`,
+      push.code,
+      pushUpdateLayout(device),
+      push.fragmentEntry,
+      [{ format: PUSH_FIELD_FORMAT }],
+    ),
+  }
+})
+
+/** Asks every program the blades bind (`PassSlotCode.ask`): the frames wait for them. */
+export function askBladeDrawPrograms(device: GPUDevice) {
+  const programs = bladeDrawPrograms(device)
+  for (const range of programs.ranges) range.ask()
+  programs.push.ask()
+}
+
+/** The three pipelines, none while one compiles: the blades are then drawn by none of them. */
+export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
+  const { ranges } = bladeDrawPrograms(device)
+  for (let r = 0; r < ranges.length; r++) {
+    const made = ranges[r]!.get()
+    if (!made) return false
+    out[r] = made
+  }
+  return true
+}
+
+/** A variety's drawing in a view: its uniform, the lists it was sown into this image and its
+ *  clipmap, its group made again where one of what it names changed. */
+export interface BladeDraw {
+  readonly uniform: UniformBlock
+  readonly group: ReturnType<typeof createCachedGroup>
+  lists: BladeLists | undefined
+  ground: GroundClipmap | undefined
+}
+
+/** What a variety's group names, written in place at each image. */
+const named: unknown[] = []
+
+/** `draw`'s group over the world's wind buffer `wind`, made again where its lists, its clipmap or
+ *  the wind's buffer changed, found again else at no allocation. */
+export function bladeDrawGroup(device: GPUDevice, draw: BladeDraw, wind: GPUBuffer) {
+  const lists = draw.lists!,
+    ground = draw.ground!
+  named[0] = draw.uniform.buffer
+  named[1] = wind
+  named[2] = ground
+  named[3] = lists.records
+  return draw.group(
+    device,
+    bladeDrawLayout(device),
+    named,
+    () => [
+      { binding: BLADE_DRAW_BINDINGS.draw, resource: { buffer: draw.uniform.buffer } },
+      { binding: BLADE_DRAW_BINDINGS.wind, resource: { buffer: wind } },
+      { binding: BLADE_DRAW_BINDINGS.ground, resource: { buffer: ground.block } },
+      { binding: BLADE_DRAW_BINDINGS.ground + 1, resource: ground.heightsView },
+      { binding: BLADE_DRAW_BINDINGS.ground + 2, resource: ground.wordsView },
+      { binding: BLADE_DRAW_BINDINGS.records, resource: { buffer: lists.records } },
+    ],
+    GRASS_BLADES_DRAW_PASS,
+  )
+}
+
+/** The raster's pass over a view's targets, its views set in place at each image
+ *  (`bladeDrawTargets`). */
+export function bladeDrawPass(): GPURenderPassDescriptor & {
+  colorAttachments: GPURenderPassColorAttachment[]
+  depthStencilAttachment: GPURenderPassDepthStencilAttachment
+} {
+  const loaded = (): GPURenderPassColorAttachment => ({
+    view: undefined as unknown as GPUTextureView,
+    loadOp: 'load',
+    storeOp: 'store',
+  })
+  return {
+    label: GRASS_BLADES_DRAW_PASS,
+    colorAttachments: BLADE_TARGET_FORMATS.map(loaded),
+    depthStencilAttachment: {
+      view: undefined as unknown as GPUTextureView,
+      depthLoadOp: 'load',
+      depthStoreOp: 'store',
+    },
+  }
+}
+
+/** The surfaces' views a view's raster draws into (`bladeDrawPass`), in the order of
+ *  `BLADE_TARGET_FORMATS`, then the depth. */
+export type BladeDrawTargets = readonly [
+  GPUTextureView,
+  GPUTextureView,
+  GPUTextureView,
+  GPUTextureView,
+  GPUTextureView,
+  GPUTextureView,
+]
+
+/** The draws of a view's varieties `draws` (`count` of them, each sown this image) into `pass`
+ *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range, then
+ *  every one's middle, then the farthest — nearest first, so the early depth test keeps the most
+ *  out. Allocates nothing once its groups are made. */
+export function encodeBladeDraws(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  pass: ReturnType<typeof bladeDrawPass>,
+  targets: BladeDrawTargets,
+  size: readonly [number, number],
+  pipelines: readonly GPURenderPipeline[],
+  draws: readonly BladeDraw[],
+  count: number,
+  wind: GPUBuffer,
+  field: PushField,
+) {
+  for (let k = 0; k < 5; k++) pass.colorAttachments[k]!.view = targets[k]!
+  pass.depthStencilAttachment.view = targets[5]
+  const render = encoder.beginRenderPass(pass)
+  render.setViewport(0, 0, size[0], size[1], 0, 1)
+  render.setBindGroup(1, pushReadGroup(field))
+  for (let r = 0; r < pipelines.length; r++) {
+    render.setPipeline(pipelines[r]!)
+    for (let k = 0; k < count; k++) {
+      const draw = draws[k]!
+      render.setBindGroup(0, bladeDrawGroup(device, draw, wind))
+      render.drawIndirect(draw.lists!.args, bladeDrawArgsOffset(r))
+    }
+  }
+  render.end()
+  return pipelines.length * count
+}

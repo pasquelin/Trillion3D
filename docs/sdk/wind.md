@@ -1,7 +1,8 @@
 # Wind
 
 `world.wind` holds the world's wind, each setting an option of `createWorld` too: the one wind of
-the world, for whatever the wind moves to read. The quality levels write none of its settings.
+the world, for whatever the wind moves to read — a terrain's grass blades bend under it
+([Terrain](terrain.md#grass)). The quality levels write none of its settings.
 
 - `windDirection` (`0`, `0` to `360`): degrees on the ground the wind blows toward, from the world's
   +X axis turning toward +Z. `0` blows along +X, `90` along +Z.

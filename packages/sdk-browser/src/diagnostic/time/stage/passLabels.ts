@@ -298,6 +298,10 @@ const HAIR_STRANDS_PASSES = definePassFamily({
   stage: 'geometry',
   block: 'other',
 })
+/** The grass blades' passes — their push field, their seeding, their raster into the surfaces and
+ *  the depth pyramid sealed over them —; their labels open with this. Their family, its stage and
+ *  block, is the passes' labels' lot to declare. */
+export const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
 
 /** The surface atlas's update (`../../../lighting/surfaceAtlas/frame.ts`): the captures of the pages the image asks for — their
  *  surfaces shaded, resolved to the imprints' encodings, copied into the atlas — in one compute pass. */
