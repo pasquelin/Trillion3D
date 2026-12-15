@@ -5,11 +5,7 @@ import {
   computeUniformEntry,
   storageTextureLayout,
 } from '../../../../gpu/core/computeBindings.ts'
-import {
-  BLUE_NOISE_FORMAT,
-  blueNoiseNow,
-  noiseViewOn,
-} from '../../../../gpu/noise/blueNoiseTextures.ts'
+import { BLUE_NOISE_FORMAT, noiseViewOn } from '../../../../gpu/noise/blueNoiseTextures.ts'
 import { graphFrameEntry } from '../../../../visibility/shader/graphFrameWgsl.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
@@ -310,9 +306,8 @@ export function encodeBladeDraws(
   render.setViewport(0, 0, size[0], size[1], 0, 1)
   render.setBindGroup(1, pushReadGroup(field))
   groups.length = count
-  // The device's blue noise asked (`blueNoiseNow`): the neutral texel bound till it lands, the graph
-  // frame saying so (`bladeDitherCut`).
-  blueNoiseNow(device)
+  // The device's blue noise, asked at the frame's entry while blades grow (`askBlueNoise`): the
+  // neutral texel bound till it lands, the graph frame saying so (`bladeDitherCut`).
   const noise = noiseViewOn(device)
   for (let k = 0; k < count; k++) groups[k] = bladeDrawGroup(device, draws[k]!, wind, frame, noise)
   // Counted, not iterated: an iterator a frame is an allocation.
