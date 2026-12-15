@@ -4,7 +4,6 @@ import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
 import { FOLIAGE_RULES } from '../../../../../../sdk-core/src/contracts/foliageOptions.ts'
-import { readHizSetting } from '../../../../../../sdk-core/src/contracts/hizOptions.ts'
 import type { FamilyValues } from '../../../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { cameraForward } from '../../../../camera/forward.ts'
@@ -14,21 +13,19 @@ import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { LazyComputePass } from '../../../../gpu/core/lazyComputePass.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { uniformBlock, uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
-import { layerView } from '../../../../gpu/core/textureViews.ts'
-import type { SurfaceBuffer } from '../../../../materials/surface/surfaceBuffer.ts'
-import {
-  SURFACE_COLOUR_LAYERS,
-  SURFACE_WORDS,
-} from '../../../../materials/surface/surfaceOutputs.ts'
+import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 import { taaRenderProjection } from '../../../../post/taa/frame.ts'
 import { WorldWind } from '../../../../scene/wind/gusts.ts'
 import { WIND } from '../../../../scene/wind/windWgsl.ts'
 import { families } from '../../../../session/host/families.ts'
 import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
+import { buildsTraceLayers } from '../../../../visibility/passes/passes.ts'
+import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import type { TerrainSamples } from '../../samples.ts'
-import type { GrassBladesEntry, GrassBladesStore, GrassPusherReads } from '../bladesStore.ts'
+import type { Terrain } from '../../terrain.ts'
+import type { GrassBladesEntry, GrassBladesStore } from '../bladesStore.ts'
 import { drawnGrassBlades } from '../wanted.ts'
-import { bladeSeedValuesOf, ensureBladeLists } from './bladeLists.ts'
+import { bladeSeedValuesOf, ensureBladeLists, sweepBladeLists } from './bladeLists.ts'
 import {
   ensureGroundClipmap,
   followEye,
@@ -40,14 +37,15 @@ import { createPusherList, gatherPushers, type PusherSources } from './pusherLis
 import { encodePushField } from './pushPass.ts'
 import { ensurePushField, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
-import { bladeSeedOf, bladeSeedValues } from './seed.ts'
-import { encodeBladeSeed } from './seedPass.ts'
+import { bladeSeedOf, bladeSeedValues, type BladeSeedView } from './seed.ts'
+import { encodeBladeSeed, type BladeSeedTargets } from './seedPass.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
 import {
   bladeSpace,
   createBladeSpace,
   localBlades,
   writeBladeDraw,
+  type BladeDrawFrame,
   type BladeSpace,
 } from './blade.ts'
 import {
@@ -57,7 +55,6 @@ import {
   encodeBladeDraws,
   GRASS_BLADES_SEAL_PASS,
   type BladeDraw,
-  type BladeDrawTargets,
 } from './bladePass.ts'
 import { BLADE_DRAW } from './bladeWgsl.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
@@ -86,14 +83,13 @@ interface BladesWind {
   time: number
   image: number
   seconds: number
-  /** The world's time moved at its last advance: the next still image advances it by none, so its
-   *  image before stands as its image now. */
-  moved: boolean
   /** The wind blew at its last advance: still air moves no blade. */
   blows: boolean
   /** Its advances, and each device's buffer with the advance it holds. */
   stamp: number
   readonly buffers: WeakMap<GPUDevice, { buffer: GPUBuffer; stamp: number }>
+  /** The buffer of the device it was last asked on (`bladesWind`). */
+  buffer: GPUBuffer | undefined
 }
 
 const winds = new WeakMap<GrassBladesStore, BladesWind>()
@@ -108,13 +104,13 @@ const windValues = {
 } as FamilyValues<'wind'>
 
 /**
- * The world's wind of `store` at this image of the world, its buffer on `device`: advanced once an
+ * The world's wind of `store` at this image of the world, its buffer on `device` (`buffer`): advanced once an
  * image of the world (`timing.mainImage`) by the world's seconds since the one before
  * (`worldClock`), none while paused — so a still image's image before stands as this one and
  * nothing moves —, every view drawn in the image reading the same; written where it moved.
  * Allocates nothing after its first image on a device.
  */
-export function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBladesStore) {
+function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBladesStore) {
   let held = winds.get(store)
   const now = rt.context.worldClock?.[0] ?? 0
   if (!held)
@@ -126,10 +122,10 @@ export function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: Gra
         time: now,
         image: -1,
         seconds: 0,
-        moved: true,
         blows: false,
         stamp: 0,
         buffers: new WeakMap(),
+        buffer: undefined,
       }),
     )
   const image = rt.timing.mainImage
@@ -142,7 +138,6 @@ export function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: Gra
     windValues.windScale = readWind(rt, 'windScale')
     held.wind.advance(windValues, seconds)
     held.wind.write(held.words)
-    held.moved = seconds > 0
     held.blows = windValues.windSpeed > 0
     held.time = now
     held.image = image
@@ -161,39 +156,57 @@ export function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: Gra
     device.queue.writeBuffer(buffer.buffer, 0, held.words)
     buffer.stamp = held.stamp
   }
+  held.buffer = buffer.buffer
   return held
 }
 
-/** The buffer of the world's wind `wind` on `device`. */
-export const bladesWindBuffer = (wind: BladesWind, device: GPUDevice) =>
-  wind.buffers.get(device)!.buffer
-
-/** Whether the world's wind of `store` moves the blades: it blows and the world's clock runs. */
+/** Whether the world's wind of `store` moves the blades: it blows and the world's clock ran at its
+ *  last advance — a still image after advances it by none, its image before standing as this one. */
 export function bladesWindMoving(store: GrassBladesStore) {
   const held = winds.get(store)
-  return !!held && held.moved && held.blows
+  return !!held && held.seconds > 0 && held.blows
 }
 
-/** A variety's state in a view: its drawing (`BladeDraw`), its terrain's frame, and the variety
- *  in the terrain's local metres the seeding reads (`localBlades`), made again where its variety
- *  or the terrain's stretch changed. */
+/** A variety's state in a view: its drawing (`BladeDraw`), and the variety in the terrain's local
+ *  metres the seeding reads (`localBlades`) with its seed (`bladeSeedOf`), made again where its
+ *  variety or the terrain's stretch changed. */
 interface VarietyView extends BladeDraw {
-  readonly space: BladeSpace
   local: CheckedBlades | undefined
+  seed: number
   localOf: CheckedBlades | undefined
   readonly stretch: Float64Array
 }
 
-/** A view's blades: its varieties', its pushers', its raster's pass and what it drew. */
+/** A terrain's frame at an image of a view, worked once for every variety and pusher on it: its
+ *  world matrix brought up to date, the blades' frame (`bladeSpace`) and whether they can stand in
+ *  it, and the matrix's inverse. */
+interface TerrainFrame {
+  /** The view's image it was worked at (`BladesView.stamp`). */
+  stamp: number
+  readonly space: BladeSpace
+  holds: boolean
+  readonly inverse: Float64Array
+}
+
+/** What the pushers are read from at an image, written in place. */
+type Sources = { -readonly [K in keyof PusherSources]: PusherSources[K] }
+
+/** A view's blades: its varieties', its terrains', its pushers', its raster's pass and what it
+ *  drew. */
 interface BladesView {
   readonly device: GPUDevice
   readonly varieties: Map<GrassBladesEntry, VarietyView>
   /** The terrains whose clipmaps the view holds. */
   readonly terrains: Set<TerrainSamples>
+  /** The frames of the terrains the world's blades grow on, by terrain. */
+  readonly frames: Map<Terrain, TerrainFrame>
+  /** The view's images drawn, the frames' stamp. */
+  stamp: number
+  /** The world's blades it draws at this image, which its ground reader reads. */
+  store: GrassBladesStore | undefined
   /** The world's blades' revision the view last read. */
   revision: number
-  readonly pushers: { list: ReturnType<typeof createPusherList>; sources: PusherSources }
-  readonly reads: GrassPusherReads
+  readonly pushers: { list: ReturnType<typeof createPusherList>; sources: Sources }
   readonly pass: ReturnType<typeof bladeDrawPass>
   readonly drawn: VarietyView[]
   readonly pipelines: GPURenderPipeline[]
@@ -211,30 +224,39 @@ const views = viewState<BladesView>(
 
 function createView(device: GPUDevice): BladesView {
   const pages: MeadowPushers[] = []
-  return {
+  const view: BladesView = {
     device,
     varieties: new Map(),
     terrains: new Set(),
+    frames: new Map(),
+    stamp: 0,
+    store: undefined,
     revision: -1,
     pushers: {
       list: createPusherList(),
-      sources: { pages, bodiesNear: null, character: null, groundAt: null, reachUp: 0 },
+      sources: {
+        pages,
+        bodiesNear: null,
+        character: null,
+        groundAt: (x, z) => groundAtOf(view, x, z),
+        reachUp: 0,
+      },
     },
-    reads: { bodiesNear: null, character: null },
     pass: bladeDrawPass(),
     drawn: [],
     pipelines: [],
     pushing: false,
   }
+  return view
 }
 
 /** `view` follows the world's blades `store` where they changed: its pushers' pages and the
- *  tallest blade, the varieties let go forgotten — their uniforms retired —, the clipmaps of the
- *  terrains no variety grows on let go. */
+ *  tallest blade, the varieties let go forgotten — their uniforms retired —, the clipmaps and the
+ *  frames of the terrains no variety grows on let go. */
 function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
   if (view.revision === store.revision) return
   view.revision = store.revision
-  const sources = view.pushers.sources as { -readonly [K in keyof PusherSources]: PusherSources[K] }
+  const sources = view.pushers.sources
   const pages = sources.pages as MeadowPushers[]
   pages.length = 0
   let reach = 0
@@ -253,6 +275,31 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
       releaseGroundClipmap(data, gpu)
       view.terrains.delete(data)
     }
+  for (const land of view.frames.keys())
+    if (!store.entries.some((entry) => entry.land === land)) view.frames.delete(land)
+}
+
+/** The frame of `land` at this image of `view`, worked at its first ask of the image. */
+function terrainFrame(view: BladesView, land: Terrain) {
+  let frame = view.frames.get(land)
+  if (!frame)
+    view.frames.set(
+      land,
+      (frame = {
+        stamp: -1,
+        space: createBladeSpace(),
+        holds: false,
+        inverse: new Float64Array(16),
+      }),
+    )
+  if (frame.stamp !== view.stamp) {
+    frame.stamp = view.stamp
+    land.updateWorldMatrix(true, false)
+    const m = land.matrixWorld.elements
+    frame.holds = bladeSpace(frame.space, m)
+    invertMatrix4(frame.inverse, m)
+  }
+  return frame
 }
 
 /** `entry`'s state in `view`, made at its first image. */
@@ -266,8 +313,8 @@ function varietyView(view: BladesView, entry: GrassBladesEntry) {
         group: createCachedGroup(),
         lists: undefined,
         ground: undefined,
-        space: createBladeSpace(),
         local: undefined,
+        seed: 0,
         localOf: undefined,
         stretch: new Float64Array(3),
       }),
@@ -275,13 +322,15 @@ function varietyView(view: BladesView, entry: GrassBladesEntry) {
   return variety
 }
 
-/** The variety `variety` sows, in its terrain's local metres (`localBlades`), made again where
- *  the variety or the terrain's stretch changed. */
-function localOf(variety: VarietyView, blades: CheckedBlades) {
-  const s = variety.space.scale,
-    t = variety.stretch
+/** The variety of `entry` sows, in the local metres of its terrain framed as `space`
+ *  (`localBlades`), and its seed, made again where the variety or the terrain's stretch changed. */
+function localOf(variety: VarietyView, entry: GrassBladesEntry, space: BladeSpace) {
+  const s = space.scale,
+    t = variety.stretch,
+    blades = entry.variety
   if (variety.localOf !== blades || t[0] !== s[0] || t[1] !== s[1] || t[2] !== s[2]) {
-    variety.local = localBlades(blades, variety.space)
+    variety.local = localBlades(blades, space)
+    variety.seed = bladeSeedOf(entry.grass, blades.rank)
     variety.localOf = blades
     t.set(s)
   }
@@ -365,24 +414,24 @@ export function groundHeightAt(data: TerrainSamples, x: number, z: number) {
 }
 
 /** Scratch of an image: the jittered projection, the eye-relative world to clip, the terrain's
- *  matrix and its inverse, its frame's matrix, its local to clip, and the eye. */
+ *  frame's matrix, its local to clip, and the eye in the world and in its local metres. */
 const projection = new Float64Array(16),
   worldToClip = new Float64Array(16),
-  inverse = new Float64Array(16),
   frameMatrix = new Float64Array(16),
   localToClip = new Float64Array(16),
   forward = new Float64Array(3),
-  eyeLocal = new Float64Array(3),
-  seedForward: [number, number, number] = [0, 0, 0],
-  seedEye: [number, number, number] = [0, 0, 0]
+  eyeWorld = new Float64Array(3),
+  eyeLocal: [number, number, number] = [0, 0, 0],
+  seedForward: [number, number, number] = [0, 0, 0]
 frameMatrix[15] = 1
 
-/** What the raster's uniform is written from at an image (`BladeDrawFrame`), written in place. */
-const drawFrame = {
+/** What the raster's uniform is written from at an image, written in place: the terrain's frame
+ *  set by each variety before its uniform is written (`sowVariety`). */
+const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = {
   worldToClip,
-  space: createBladeSpace() as BladeSpace,
+  space: undefined as unknown as BladeSpace,
   eyeLocal,
-  eyeWorld: new Float64Array(3),
+  eyeWorld,
   forward,
   focal: 1,
   near: 0.1,
@@ -390,51 +439,50 @@ const drawFrame = {
   minPixels: BLADE_MIN_PIXELS,
 }
 
-/** The surfaces' views the raster draws into, by the surfaces they were made from. */
-const surfaceViews = new WeakMap<
-  SurfaceBuffer,
-  { base: GPUTextureView; normal: GPUTextureView; flags: GPUTextureView; thin: GPUTextureView }
->()
-
-function surfaceViewsOf(surfaces: SurfaceBuffer) {
-  let held = surfaceViews.get(surfaces)
-  if (!held)
-    surfaceViews.set(
-      surfaces,
-      (held = {
-        base: layerView(surfaces.colours, SURFACE_COLOUR_LAYERS.base),
-        normal: layerView(surfaces.colours, SURFACE_COLOUR_LAYERS.normal),
-        flags: layerView(surfaces.words, SURFACE_WORDS.flags),
-        // The thin transmission's layer: the second byte of the layers word.
-        thin: layerView(surfaces.colours, (surfaces.layers >> 8) & 255),
-      }),
-    )
-  return held
+/** What a variety's seeding is given at an image (`bladeSeedValues`, `encodeBladeSeed`), written
+ *  in place. */
+const seedView: { -readonly [K in keyof BladeSeedView]: BladeSeedView[K] } = {
+  eye: eyeLocal,
+  lift: 0,
+  localToClip,
+  forward: seedForward,
+  focal: 1,
+  near: 0.1,
+  width: 1,
+  height: 1,
+  pyramid: false,
+  albedo: true,
+}
+const seedTargets: { -readonly [K in keyof BladeSeedTargets]: BladeSeedTargets[K] } = {
+  ground: undefined as unknown as GroundClipmap,
+  depth: undefined as unknown as HizDepth,
+  albedo: undefined as unknown as GPUTextureView,
 }
 
+/** The surfaces' views the raster draws into, in the order of `BladeDrawTargets`. */
 const targets: GPUTextureView[] = []
+const BASE_VIEW = viewOf('baseMetal'),
+  NORMAL_VIEW = viewOf('normalRough')
 const sealPass = new LazyComputePass(GRASS_BLADES_SEAL_PASS)
 
-/** The world's terrain under world `(x, z)`, among the varieties' of `store`, its ground's height
- *  there in the world (`PusherSources.groundAt`); `Infinity` below — off every terrain no blade
- *  stands, so no pusher meets one. */
-function groundAtOf(store: GrassBladesStore) {
-  return (x: number, z: number) => {
-    for (const entry of store.entries) {
-      const m = entry.land.matrixWorld.elements
-      invertMatrix4(inverse, m)
-      const lx = inverse[0]! * x + inverse[8]! * z + inverse[12]!,
-        lz = inverse[2]! * x + inverse[10]! * z + inverse[14]!
-      const { grid } = entry.samples
-      if (lx < 0 || lz < 0 || lx > (grid.samplesX - 1) * grid.quad) continue
-      if (lz > (grid.samplesZ - 1) * grid.quad) continue
-      const h = groundHeightAt(entry.samples, lx, lz)
-      return m[1]! * lx + m[5]! * h + m[9]! * lz + m[13]!
-    }
-    return Infinity
+/** The world's terrain under world `(x, z)`, among the varieties' of the world's blades `view`
+ *  draws, its ground's height there in the world (`PusherSources.groundAt`); `Infinity` below — off
+ *  every terrain no blade stands, so no pusher meets one. Each terrain's frame read at this image's
+ *  (`terrainFrame`). */
+function groundAtOf(view: BladesView, x: number, z: number) {
+  for (const entry of view.store!.entries) {
+    const inverse = terrainFrame(view, entry.land).inverse,
+      m = entry.land.matrixWorld.elements
+    const lx = inverse[0]! * x + inverse[8]! * z + inverse[12]!,
+      lz = inverse[2]! * x + inverse[10]! * z + inverse[14]!
+    const { grid } = entry.samples
+    if (lx < 0 || lz < 0 || lx > (grid.samplesX - 1) * grid.quad) continue
+    if (lz > (grid.samplesZ - 1) * grid.quad) continue
+    const h = groundHeightAt(entry.samples, lx, lz)
+    return m[1]! * lx + m[5]! * h + m[9]! * lz + m[13]!
   }
+  return Infinity
 }
-const groundReaders = new WeakMap<GrassBladesStore, (x: number, z: number) => number>()
 
 /**
  * The blades of the view `cam` draws, at the `writtenSurfaces` point (above). The draws it
@@ -463,21 +511,18 @@ export function encodeBlades(
   }
   if (!view) views.set(gpu, (view = createView(device)))
   followStore(gpu, view, store)
+  view.store = store
+  view.stamp++
   // The image of the world and its seconds, the same for every view drawn in it.
   const world = bladesWind(rt, device, store),
     seconds = world.seconds,
-    wind = bladesWindBuffer(world, device)
+    wind = world.buffer!
   // The push field about the eye, stepped by the frame's pushers before the blades read it.
   const programs = bladeDrawPrograms(device)
   const pushPipeline = programs.push.get()
   const field = ensurePushField(device, gpu)
-  const sources = view.pushers.sources as { -readonly [K in keyof PusherSources]: PusherSources[K] }
-  store.pushers?.(view.reads)
-  sources.bodiesNear = view.reads.bodiesNear
-  sources.character = view.reads.character
-  let groundAt = groundReaders.get(store)
-  if (!groundAt) groundReaders.set(store, (groundAt = groundAtOf(store)))
-  sources.groundAt = groundAt
+  const sources = view.pushers.sources
+  store.pushers?.(sources)
   const eye = cam.eye
   const count = gatherPushers(view.pushers.list, eye[0]!, eye[2]!, world.image, seconds, sources)
   const list = view.pushers.list.floats
@@ -487,76 +532,79 @@ export function encodeBlades(
   taaRenderProjection(rt, cam, projection)
   multiplyMatrix4(worldToClip, projection, cam.viewRelative)
   cameraForward(forward, cam.world)
-  const [width, height] = gpu.targetSize
+  const width = gpu.targetSize[0],
+    height = gpu.targetSize[1]
   drawFrame.focal = (projection[5]! * height) / 2
   drawFrame.near = cam.near
-  drawFrame.eyeWorld.set(eye)
+  eyeWorld.set(eye)
   const density = readFoliage(rt, 'grassDensityScale')
-  const albedo = surfaceViewsOf(surfaces).base
+  const own = surfaces.views()
+  seedView.focal = drawFrame.focal
+  seedView.near = drawFrame.near
+  seedView.width = width
+  seedView.height = height
+  seedView.pyramid = rt.run.hizPyramidFresh
+  seedTargets.depth = depth
+  seedTargets.albedo = own[BASE_VIEW]!
   const drawn = view.drawn
   let sown = 0
-  for (const entry of store.entries) {
-    const variety = varietyView(view, entry)
-    if (!sowVariety(rt, device, encoder, view, variety, entry, density, albedo, width, height))
-      continue
+  for (let k = 0; k < store.entries.length; k++) {
+    const entry = store.entries[k]!,
+      variety = varietyView(view, entry)
+    if (!sowVariety(device, encoder, gpu, view, variety, entry, density)) continue
     drawn[sown++] = variety
   }
   drawn.length = sown
+  // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
+  sweepBladeLists(gpu)
   if (!sown || !bladeDrawPipelines(device, view.pipelines)) return 0
-  const own = surfaceViewsOf(surfaces)
-  targets[0] = own.base
-  targets[1] = own.normal
-  targets[2] = own.flags
-  targets[3] = own.thin
+  targets[0] = own[BASE_VIEW]!
+  targets[1] = own[NORMAL_VIEW]!
+  targets[2] = own[FLAGS_VIEW]!
+  targets[3] = surfaces.subsurfaceView
   targets[4] = hiz.level0View
   targets[5] = gpu.depthView
   const draws = encodeBladeDraws(
     device,
     encoder,
     view.pass,
-    targets as unknown as BladeDrawTargets,
+    targets,
     gpu.targetSize,
     view.pipelines,
     drawn,
-    sown,
     wind,
     field,
   )
   // The pyramid built again over level 0, which holds the blades now: every reader of the depth
   // after — the shadows' projection, the occlusion, the contact shadows, the traces — meets them,
-  // and so does the next image's culling.
-  const full = !!gpu.reflection && !readHizSetting(rt, 'hizFoldTransparents')
+  // and so does the next image's culling; its trace layers with it where the image's last build
+  // makes them (`buildsTraceLayers`).
   const open = sealPass.begin(encoder)
-  if (full) hiz.encodeFull(open)
+  if (buildsTraceLayers(rt)) hiz.encodeFull(open)
   else hiz.encodePyramid(open)
   sealPass.end()
   return draws
 }
 
-/** `entry` sown into its lists for the view at this image, its uniform written: whether it is
- *  drawn — its seeding ran (`encodeBladeSeed`), its values some (`bladeSeedValues`), its terrain a
- *  frame blades can stand in. */
+/** `entry` sown into its lists for the view at this image (`seedView`, `seedTargets` hold what
+ *  every variety reads of it), its uniform written: whether it is drawn — its seeding ran
+ *  (`encodeBladeSeed`), its values some (`bladeSeedValues`), its terrain a frame blades can stand
+ *  in. */
 function sowVariety(
-  rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
+  gpu: { viewKey?: object },
   view: BladesView,
   variety: VarietyView,
   entry: GrassBladesEntry,
   density: number,
-  albedo: GPUTextureView,
-  width: number,
-  height: number,
 ) {
-  const { gpu, vis } = rt
   const blades = entry.variety
-  entry.land.updateWorldMatrix(true, false)
-  const m = entry.land.matrixWorld.elements
-  if (!bladeSpace(variety.space, m)) return false
-  const space = variety.space
+  const frame = terrainFrame(view, entry.land)
+  if (!frame.holds) return false
+  const { space, inverse } = frame
   // The eye in the terrain's local metres.
-  invertMatrix4(inverse, m)
-  const e = drawFrame.eyeWorld
+  const e = eyeWorld
   for (let r = 0; r < 3; r++)
     eyeLocal[r] =
       inverse[r]! * e[0]! + inverse[4 + r]! * e[1]! + inverse[8 + r]! * e[2]! + inverse[12 + r]!
@@ -572,29 +620,15 @@ function sowVariety(
         space.axes[3 * c + 1]! * forward[1]! +
         space.axes[3 * c + 2]! * forward[2]!) /
       space.least
-  seedEye[0] = eyeLocal[0]!
-  seedEye[1] = eyeLocal[1]!
-  seedEye[2] = eyeLocal[2]!
   const data = entry.samples
-  const lift =
-    ((eyeLocal[1]! - groundHeightAt(data, eyeLocal[0]!, eyeLocal[2]!)) * space.scale[1]!) /
+  seedView.lift =
+    ((eyeLocal[1] - groundHeightAt(data, eyeLocal[0], eyeLocal[2])) * space.scale[1]!) /
     space.across
   const values = bladeSeedValues(
-    localOf(variety, blades),
+    localOf(variety, entry, space),
     blades.enableDensityScaling ? density : 1,
-    bladeSeedOf(entry.grass, blades.rank),
-    {
-      eye: seedEye,
-      lift,
-      localToClip,
-      forward: seedForward,
-      focal: drawFrame.focal,
-      near: drawFrame.near,
-      width,
-      height,
-      pyramid: rt.run.hizPyramidFresh,
-      albedo: true,
-    },
+    variety.seed,
+    seedView,
     groundRange(data),
     bladeSeedValuesOf(gpu, entry),
   )
@@ -610,10 +644,10 @@ function sowVariety(
   )
   view.terrains.add(data)
   followWrites(ground)
-  followEye(ground, eyeLocal[0]!, eyeLocal[2]!)
+  followEye(ground, eyeLocal[0], eyeLocal[2])
   const lists = ensureBladeLists(device, gpu, entry)
-  const depth = vis.gpuHiz!.depth()!
-  if (!encodeBladeSeed(device, encoder, lists, values, { ground, depth, albedo })) return false
+  seedTargets.ground = ground
+  if (!encodeBladeSeed(device, encoder, lists, values, seedTargets)) return false
   variety.lists = lists
   variety.ground = ground
   drawFrame.ranges = values.ranges
@@ -632,8 +666,4 @@ export function bladesMoving(rt: WebgpuPagesRuntime) {
 }
 
 /** What the view of `gpu` holds of the blades let go (`PassSlotCode.releaseView`). */
-export function releaseBladesView(gpu: { viewKey?: object }) {
-  const held = views.get(gpu)
-  if (held) for (const data of held.terrains) releaseGroundClipmap(data, gpu)
-  return views.release(gpu)
-}
+export const releaseBladesView = (gpu: { viewKey?: object }) => views.release(gpu)

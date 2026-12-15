@@ -119,9 +119,9 @@ export const pushDepositWgsl = wgslFn(
 }`,
 )
 
-/** The pass's program: group 0 its block and the field before; each texel written as the header
- *  says. */
-const updateProgram = madeOnce(() =>
+/** The pass's program, made on the first ask: group 0 its block and the field before; each texel
+ *  written as the header says. On the engine's list of texts (`engineShaders.fixture.ts`). */
+export const pushUpdateWgsl = madeOnce(() =>
   wgslProgram(
     `${PUSH_UPDATE.wgsl}
 @group(0) @binding(${PUSH_UPDATE_BINDING.update}) var<uniform> pushUpdate:PushUpdate;
@@ -146,12 +146,11 @@ const updateProgram = madeOnce(() =>
   ),
 )
 
-/** What the pass is (`pushers.ts` draws it): its program, made on the first ask, its entries, seen
- *  by the fragment stage, and its target's format. */
+/** What the pass is beside its program (`pushUpdateWgsl`; `pushers.ts` draws it): its entries,
+ *  seen by the fragment stage, and its target's format. */
 export function describePushUpdate() {
   const stage = GPUShaderStage.FRAGMENT
   return {
-    code: updateProgram(),
     vertexEntry: PUSH_UPDATE_ENTRY.vertex,
     fragmentEntry: PUSH_UPDATE_ENTRY.fragment,
     entries: [
