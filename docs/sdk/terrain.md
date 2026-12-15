@@ -357,11 +357,17 @@ a hidden node, and the engine's own nodes (a grass's copies, the helpers) clear 
 
 A compiled model clears by its collision surface (`model.surface()`), each placement and each
 copy of its instances, read once a model the first time; a model compiled with no cook, or in a
-world whose foliage module is off, clears nothing. A skinned part holds no collision surface and
-clears nothing. A page's mesh (`object.mesh`, `object.instanced`) clears by the triangles it
-draws, each copy of an instanced one: its geometry is read once, and again only when its
-`version` moves, never copied at an image; a mesh bent by a skin, a morph or the waves clears
-nothing.
+world whose foliage module is off, clears nothing — its surface let go as the module stops, read
+again as it runs again. A surface refused (a read that failed) is asked again after an image, then
+twice as long each time it is refused again, up to about half a minute. A skinned part holds no
+collision surface and clears nothing. A page's mesh (`object.mesh`, `object.instanced`) clears by
+the triangles it draws, each copy of an instanced one: its geometry is read once, and again only
+when its `version` moves, never copied at an image; a mesh bent by a skin, a morph or the waves
+clears nothing. A copy clears only where it is drawn: one past `count`, one hidden
+(`setVisibleAt`) and one a model's instances leave out at the world's foliage density
+(`enableDensityScaling`) clear nothing. A copy or an object past its `maxDrawDistance` still
+clears: what clears is the world's, shared by every view whatever its eye, so the grass under it
+does not flicker as the eye comes and goes across that distance.
 
 ```ts
 rock.grassUnder = 'auto' // the default: a fixed, opaque rock clears the blades under it

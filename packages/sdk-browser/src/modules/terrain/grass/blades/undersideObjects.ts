@@ -8,10 +8,18 @@ import type { Geometry } from '../../../../../../sdk-core/src/world/geometry/geo
 import { isInternal } from '../../../../../../sdk-core/src/world/object/internalNode.ts'
 import type { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
-import { offsetSwitchesOf } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import {
+  offsetSwitchEdits,
+  offsetSwitchesOf,
+} from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { carriedByMovingBody } from '../../../../geometry/rows/page/offsetRow.ts'
+import { families } from '../../../../session/host/families.ts'
 import { isHelper } from '../../../../session/world/helperMark.ts'
+import { settingsOf } from '../../../../session/world/models/copyDensity.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
+import type { ModelInstances } from '../../../../session/world/models/modelInstances.ts'
+import type { WorldSettings } from '../../../../session/world/settings.ts'
+import { foliageDrawnIn } from '../../../foliage/world/word.ts'
 import { meshes } from '../../../../scene/meshes.ts'
 import { tableRankOf } from '../../../../scene/host/prepared/materials.ts'
 import type { UndersideSet } from './underside.ts'
@@ -22,8 +30,8 @@ import type { UndersideShape } from './undersideRaster.ts'
  * (`underside.ts`), at their world, in two sets: the objects that clear in auto too, for the grass
  * that clears under objects (`clearUnderObjects`), and those set `clear` alone, for the grass that
  * does not. An object is
- *  - a compiled model of the world's scene — a placement, or each copy of its instances —, by its
- *    collision surface (`model.surface()`, read once a model the first time it is asked);
+ *  - a compiled model of the world's scene — a placement, or each copy of its instances it draws —,
+ *    by its collision surface (`model.surface()`, read once a model the first time it is asked);
  *  - or a page's mesh (`object.mesh`, `object.instanced`), by the triangles it draws: its
  *    geometry's positions and the corners it draws, read once a geometry's `version` — the
  *    positions themselves where they are a plain list, never copied at an image.
@@ -39,16 +47,28 @@ import type { UndersideShape } from './undersideRaster.ts'
  *    every surface it wears, its file's or the page's (`setMaterial`, a mesh's `material`), is drawn
  *    opaque — none blended, none cut out.
  * Hidden objects, those under a hidden node, the engine's own nodes (`markInternal`, a grass's
- * copies) and the helpers clear nothing. A model whose surface is refused — compiled with no cook,
- * the foliage module off — clears nothing.
+ * copies) and the helpers clear nothing; nor do the copies an object does not draw: those past its
+ * `count`, a placement hidden (`setVisibleAt`), a model's copies its world's foliage density leaves
+ * out (`enableDensityScaling`, by the rule its rows are written by: `keptCopies`). A copy past its
+ * `maxDrawDistance` clears all the same: the sets are the world's, shared by every view of it
+ * whatever its eye, and a cut by the eye's distance would draw the maps again as it moves — a hole
+ * flickering in and out at that distance —, where an object past its draw distance is far enough
+ * for the patch it clears to be a few pixels.
  *
- * At each image, an object is looked at in O(1) — its world's version, its switches' revision, its
- * copies' version and count, its visibility, its surface's arrival, a model's dress's version
- * (`_dressVersion`: a slot dressed, or a material it wears written, as its world hears them), a
- * mesh's geometry and material and their versions —, nothing made: an object that changed gets a
- * new shape (a shape is never changed), and the sets a new revision; the maps then draw only about
- * what changed. A material made see-through or opaque on an object that does not move is so read
- * at the next image.
+ * A model whose surface is refused clears nothing: compiled with no cook, a read that failed, or
+ * the foliage module of its world off — and a surface held is let go as the module stops. A refused
+ * surface is asked again: at once as its world's module turns, else after an image, then twice as
+ * many each time it is refused again, up to `RETRY_MOST` images; never by time while the module
+ * that refused it stays off.
+ *
+ * At each image, an object is looked at in O(1) — its world's version, its switches' revision and
+ * the count of every node's (a body that moves set on it or above it, `noteBodySet`: then whether
+ * one carries it walked up again), its copies' version, count, visibility and density, its
+ * surface's arrival, a model's dress's version (`_dressVersion`: a slot dressed, or a material it
+ * wears written, as its world hears them), a mesh's geometry and each material it wears and their
+ * versions —, nothing made: an object that changed gets a new shape (a shape is never changed), and
+ * the sets a new revision; the maps then draw only about what changed. A material made see-through
+ * or opaque on an object that does not move is so read at the next image.
  */
 export interface UndersideObjects {
   /** The objects that clear in auto too: what a grass that clears under objects reads. */
@@ -72,20 +92,27 @@ const NONE = 0,
   CLEAR = 1,
   AUTO = 2
 
-/** What an object is read at, the values its shape was made at: for a model its dress's version
- *  (`worn`); for a mesh its geometry (`source`) and its version (`form`), its material or list of
- *  them (`material`) and the sum of their versions (`worn`), which any write moves. */
+/** What an object is read at, the values its shape was made at: the count of every node's switch
+ *  edits (`edits`) and whether a body that moves carries it then (`carried`); its copies' version,
+ *  count, visibility (`hides`), density (`scale`) and seed; for a model its dress's version (`worn`);
+ *  for a mesh its geometry (`source`) and its version (`form`), each material it wears (`materials`)
+ *  and the sum of their versions (`worn`), which any write moves. */
 type Entry = {
   seen: number
   world: number
   switches: number
+  edits: number
+  carried: boolean
   copies: number
   count: number
+  hides: number
+  scale: number
+  seed: number
   shown: boolean
-  surface: boolean
+  surface: Triangles | null
   source: object | null
   form: number
-  material: unknown
+  materials: unknown[]
   worn: number
   mode: number
   shape: UndersideShape | null
@@ -97,25 +124,67 @@ type Triangles = {
   box: Float64Array
 }
 
-/** A model's surface as read, and its box, by its record, shared by every placement of it. */
-type Read = Triangles | 'asked' | 'refused'
+/** A model's surface as read, by its record, shared by every placement of it: `held`, its triangles
+ *  and the settings of the world it was read in, whose foliage module stopped lets it go; `asked`,
+ *  on its way; `refused` at image `at`, asked again once `wait` images passed or once its world's
+ *  module turned from what it was then (`on`), never by time while it is off. */
+type Read =
+  | (Triangles & { readonly kind: 'held'; readonly settings: WorldSettings | undefined })
+  | { readonly kind: 'asked' }
+  | {
+      readonly kind: 'refused'
+      readonly settings: WorldSettings | undefined
+      readonly on: boolean
+      readonly at: number
+      readonly wait: number
+    }
 const reads = new WeakMap<object, Read>()
+const ASKED: Read = { kind: 'asked' }
 
-/** The surface `model`'s record holds, asked once (`model.surface()`): none until it lands. */
+/** Images a refused surface waits before it is asked again, the first time and at most: doubled
+ *  at each refusal between (a model compiled with no cook is refused for good, a tile that failed
+ *  once may read the next time). */
+const RETRY_FIRST = 1,
+  RETRY_MOST = 2048
+/** The images of every world's grass, counted (`update`): what a refusal waits by. */
+let tick = 0
+
+/** Whether the foliage module of the world whose settings are `settings` runs: none, out of any. */
+const runsIn = (settings: WorldSettings | undefined) => !settings || foliageDrawnIn(settings)
+
+/** The surface `model`'s record holds (`model.surface()`): none until it lands, none while its
+ *  world's foliage module is off — let go as it stops —; a refused one asked again as `Read` says. */
 function surfaceOf(model: LoadedModel) {
   const read = reads.get(model.record)
-  if (read === undefined) ask(model)
-  return typeof read === 'object' ? read : undefined
+  if (read === undefined) ask(model, RETRY_FIRST)
+  else if (read.kind === 'held') {
+    if (runsIn(read.settings)) return read
+    // The module stopped, which let go of the model's own (`releaseSurface`): asked once it runs.
+    reads.set(model.record, {
+      kind: 'refused',
+      settings: read.settings,
+      on: false,
+      at: tick,
+      wait: RETRY_FIRST,
+    })
+  } else if (read.kind === 'refused') {
+    if (runsIn(read.settings) !== read.on) ask(model, RETRY_FIRST)
+    else if (read.on && tick - read.at >= read.wait) ask(model, Math.min(2 * read.wait, RETRY_MOST))
+  }
+  return undefined
 }
 
-/** `model`'s surface asked, kept by its record as it lands. Apart from `surfaceOf`: the closures it
- *  makes would make a context at each of its calls. */
-function ask(model: LoadedModel) {
-  const record = model.record
-  reads.set(record, 'asked')
+/** `model`'s surface asked, kept by its record as it lands with its world's settings, or refused
+ *  to be asked again after `wait` images. Apart from `surfaceOf`: the closures it makes would make
+ *  a context at each of its calls. */
+function ask(model: LoadedModel, wait: number) {
+  const record = model.record,
+    settings = settingsOf(model)
+  reads.set(record, ASKED)
   model.surface().then(
-    (surface) => reads.set(record, { surface, box: boxOf(surface.positions) }),
-    () => reads.set(record, 'refused'),
+    (surface) =>
+      reads.set(record, { kind: 'held', surface, box: boxOf(surface.positions), settings }),
+    () => reads.set(record, { kind: 'refused', settings, on: runsIn(settings), at: tick, wait }),
   )
 }
 
@@ -175,6 +244,22 @@ function meshOpaqueOf(mesh: Mesh) {
   return true
 }
 
+/** Whether `held`, as last read, is what `worn` is: the one material, or each of a list, by
+ *  itself — one replaced in its list moves neither the list nor, alone, the sum of versions. */
+function wearsAsHeld(held: readonly unknown[], worn: unknown) {
+  if (!Array.isArray(worn)) return held.length === 1 && held[0] === worn
+  if (held.length !== worn.length) return false
+  for (let k = 0; k < held.length; k++) if (held[k] !== worn[k]) return false
+  return true
+}
+
+/** `held` written as what `worn` is: the one material, or each of a list. */
+function holdWorn(held: unknown[], worn: unknown) {
+  held.length = 0
+  if (Array.isArray(worn)) for (const surface of worn) held.push(surface)
+  else held.push(worn)
+}
+
 /** The sum of the versions of what `mesh` wears: any write to one moves it. */
 function wornOf(mesh: Mesh) {
   const worn = mesh.material as { version?: number } | { version?: number }[]
@@ -193,36 +278,60 @@ const meshDrawnAsRead = (mesh: Mesh) =>
 
 /** What `node` clears with, `mode` its setting (`keep` never asked: such a node reads no
  *  triangles): `clear`, or `auto` where it is fixed — its mobility not `movable`, no body moving
- *  it, `fixed` — and `opaque`. */
+ *  it (`carried`), `fixed` — and `opaque`. */
 function modeOf<N extends Object3D>(
   node: N,
   mode: GrassUnder,
   fixed: boolean,
+  carried: boolean,
   opaque: (node: N) => boolean,
 ) {
   if (mode === 'clear') return CLEAR
-  if (!fixed || offsetSwitchesOf(node).mobility === 'movable' || carriedByMovingBody(node))
-    return NONE
+  if (!fixed || carried || offsetSwitchesOf(node).mobility === 'movable') return NONE
   return opaque(node) ? AUTO : NONE
 }
+
+/** What an object drawn at many says of which it draws: its placements hidden (`getVisibleAt`, an
+ *  instanced mesh's), and how often one was shown or hidden (`_visibility`). */
+type Hides = { getVisibleAt?(at: number): boolean; readonly _visibility?: number }
+
+/** Which copies `node` draws at its world's foliage density, by the rule its rows are written by
+ *  (`keptCopies`), and that density: none where it draws every one — a model's instances that do
+ *  not scale with it, an object of no such copies, or the copies' family not arrived, none of their
+ *  rows then carrying any. */
+function keptOf(node: Partial<ModelInstances>) {
+  if (!node.enableDensityScaling) return undefined
+  return families.modelCopies.held()?.keptCopies(node as ModelInstances)
+}
+
+/** The rule of the copies drawn at a density (`keptOf`). */
+type Kept = ReturnType<typeof keptOf>
+
+/** Whether copy `at` of `node` is drawn: kept at its density, and not hidden. */
+const drawnAt = (node: Hides, kept: Kept, at: number) =>
+  (!kept || kept.kept(at)) && (!node.getVisibleAt || node.getVisibleAt(at))
 
 /** A copy's matrix and its world, as `shapeOf` reads them. */
 const copy = new Float64Array(16),
   product = new Float64Array(16)
 
-/** The shape of `node` (`UndersideShape`): its triangles at its world, or each copy's. */
-function shapeOf(node: Object3D, read: Triangles) {
+/** The shape of `node` (`UndersideShape`): its triangles at its world, or each copy's it draws
+ *  (`drawnAt`, `kept` the rule of its density); none where it draws no copy. */
+function shapeOf(node: Object3D, read: Triangles, kept: Kept) {
   const world = node.matrixWorld.elements,
-    copies = node as unknown as Partial<Copies>
+    copies = node as unknown as Partial<Copies> & Hides
   let placements: Float64Array, count: number
   if (copies.instanceMatrix && copies.count !== undefined) {
-    count = copies.count
+    count = 0
+    for (let c = 0; c < copies.count; c++) if (drawnAt(copies, kept, c)) count++
+    if (!count) return null
     placements = new Float64Array(16 * count)
     const m = copies.instanceMatrix.array
-    for (let c = 0; c < count; c++) {
+    for (let c = 0, at = 0; c < copies.count; c++) {
+      if (!drawnAt(copies, kept, c)) continue
       copyMatrix4(copy, m, 0, 16 * c)
       multiplyMatrix4(product, world, copy)
-      placements.set(product, 16 * c)
+      placements.set(product, 16 * at++)
     }
   } else {
     count = 1
@@ -275,43 +384,60 @@ export function createUndersideObjects(): UndersideObjects {
     opaque: (node: N) => boolean,
   ) {
     const switches = offsetSwitchesOf(node),
-      copies = node as unknown as Partial<Copies>,
+      copies = node as unknown as Partial<Copies> & Hides & Partial<ModelInstances>,
       world = node._worldVersion,
       version = copies.instanceMatrix?.version ?? 0,
-      count = copies.count ?? 1
+      count = copies.count ?? 1,
+      hides = copies._visibility ?? 0,
+      kept = keptOf(copies),
+      scale = kept?.scale ?? 1,
+      seed = copies.instancingRandomSeed ?? 0,
+      edits = offsetSwitchEdits(),
+      surface = read ?? null
     let entry = entries.get(node)
-    const surface = !!read
     if (
       entry &&
       entry.world === world &&
       entry.switches === switches.revision &&
       entry.copies === version &&
       entry.count === count &&
+      entry.hides === hides &&
+      entry.scale === scale &&
+      entry.seed === seed &&
       entry.shown === shown &&
       entry.surface === surface &&
       entry.source === source &&
       entry.form === form &&
-      entry.material === material &&
-      entry.worn === worn
+      entry.worn === worn &&
+      wearsAsHeld(entry.materials, material)
     ) {
       entry.seen = frame
-      return
+      if (entry.edits === edits) return
+      // Some node's switch written: whether a body that moves carries it walked up again alone.
+      entry.edits = edits
+      if (carriedByMovingBody(node) === entry.carried) return
     }
-    const mode = shown && read ? modeOf(node, switches.grassUnder, fixed, opaque) : NONE
-    const shape = mode === NONE || !read ? null : shapeOf(node, read)
+    const carried = carriedByMovingBody(node)
+    const mode = shown && read ? modeOf(node, switches.grassUnder, fixed, carried, opaque) : NONE
+    const shape = mode === NONE || !read ? null : shapeOf(node, read, kept)
     if (shape || entry?.shape) changed = true
-    if (!entry) entries.set(node, (entry = {} as Entry))
+    if (!entry) entries.set(node, (entry = { materials: [] as unknown[] } as Entry))
+    holdWorn(entry.materials, material)
     Object.assign(entry, {
       seen: frame,
       world,
       switches: switches.revision,
+      edits,
+      carried,
       copies: version,
       count,
+      hides,
+      scale,
+      seed,
       shown,
       surface,
       source,
       form,
-      material,
       worn,
       mode,
       shape,
@@ -359,6 +485,7 @@ export function createUndersideObjects(): UndersideObjects {
     clear,
     update(models, meshes = NO_MESHES) {
       frame++
+      tick++
       changed = false
       visit(models, lookModel)
       visit(meshes, lookMesh)
