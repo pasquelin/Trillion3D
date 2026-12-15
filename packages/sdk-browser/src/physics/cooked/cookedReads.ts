@@ -12,8 +12,10 @@ async function cookedBytes(href: string, signal: AbortSignal) {
 }
 
 /** The cooked physics beside `model`'s manifest (`physics.json`), until `signal` aborts; `null`
- *  for a model compiled before the cook, which has none. A file that is no JSON is refused as
- *  one of another format (`PHYSICS_FORMAT`, `details.lasting`): read again, it is the same. */
+ *  for a model compiled before the cook, which has none. A file that is no JSON is refused by name
+ *  (`PHYSICS_FORMAT`), naming the status and the type of what came: one said JSON is the same read
+ *  again (`details.lasting`); another — a page served in its place, a site's rewrite, a portal —
+ *  may pass. */
 export async function cookedPhysics(model: Model, signal: AbortSignal) {
   const response = await optionalFile(cookedHref(model, 'physics.json'), signal)
   if (!response) return null
@@ -22,9 +24,14 @@ export async function cookedPhysics(model: Model, signal: AbortSignal) {
   try {
     file = JSON.parse(text)
   } catch {
-    throw new EngineError('PHYSICS_FORMAT', 'physics.json is no JSON: recompile the model.', {
-      lasting: true,
-    })
+    const type = response.headers.get('content-type') ?? 'none'
+    const json = /\bjson\b/i.test(type)
+    throw new EngineError(
+      'PHYSICS_FORMAT',
+      `physics.json came as no JSON (status ${response.status}, content-type ${type}): ` +
+        (json ? 'recompile the model.' : 'its address served something else; check the server.'),
+      { status: response.status, contentType: type, ...(json && { lasting: true }) },
+    )
   }
   return readCookedPhysics(file)
 }
