@@ -437,3 +437,18 @@ test('a switch written on any node walks no object up again: a body set alone do
   objects.update([], [mesh])
   assert.ok(reads > still, 'a body that moves set: walked up again')
 })
+
+test('a file refused with another 4xx — a bad request, gone, withheld — is asked no more', async () => {
+  const { scene, settings } = worldScene()
+  const objects = createUndersideObjects()
+  for (const status of [400, 405, 410, 451]) {
+    const rock = modelIn(scene, settings)
+    rock.surface = async () => {
+      rock.asks++
+      throw new EngineError('RESOURCE_HTTP_ERROR', `tile.bin: ${status}`, { status })
+    }
+    await images(objects, [rock], 2)
+    for (let k = 0; k < 10_000; k++) objects.update([rock])
+    assert.equal(rock.asks, 1, `${status}`)
+  }
+})
