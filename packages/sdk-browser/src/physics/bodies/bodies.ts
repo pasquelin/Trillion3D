@@ -344,7 +344,11 @@ export function createPhysicsBodies(
   return {
     meshes: slots.meshes,
     /** By slot: compiled nodes moved (`createBodySlots`), last steps (`state`), kinematic moves. */
-    ...{ nested: slots.nested, state, kinematic: createKinematicMoves(writer, slots.generation) },
+    ...{
+      nested: slots.nested,
+      state,
+      kinematic: createKinematicMoves(writer, slots.generation, state),
+    },
     generation: slots.generation,
     /** What the bodies, and the shapes they share, count against the budget. */
     ledger,
