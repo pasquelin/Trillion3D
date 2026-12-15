@@ -9,8 +9,14 @@ import type { GroundClipmap } from './groundClipmap.ts'
 import type { PushField } from './pushers.ts'
 import type { BladeSeedValues } from './seed.ts'
 import {
+  pagedShadowViewSuns,
+  type PagedShadowClipmap,
+} from '../../../shadows/pagedShadow/engine.ts'
+import {
   BLADE_SHADOW_NO_LEVEL,
+  bladeShadowBiasOf,
   bladeShadowLast,
+  bladeShadowStillWind,
   bladeShadowWindLevel,
   bladeSway,
   createBladeShadowFollow,
@@ -19,9 +25,10 @@ import {
   type BladeShadowChanges,
   type BladeShadowFollow,
   type BladeShadowPlan,
+  type BladeShadowSun,
 } from './shadowLevels.ts'
 import { encodeBladeShadows, releaseBladeShadowsView, sweepBladeShadows } from './shadowPass.ts'
-import type { UndersideBound } from './underside.ts'
+import type { UndersideBound, UndersideMap } from './underside.ts'
 
 /**
  * THE BLADES' SHADOWS OF AN IMAGE, for the view drawn: told at the `writtenSurfaces` point, as the
@@ -38,9 +45,15 @@ const readFoliage = contextReader(FOLIAGE_RULES)
 const readWind = contextReader(WIND_RULES)
 
 /** The words of a variety's key (`BladeShadowFollow.key`): its fields' turn (one more each time
- *  they are replaced), the seeding's density, its terrain's writes, the wind's mean speed and
- *  way, its distance and the wind's bias. */
-const KEY_WORDS = 7
+ *  they are replaced), the seeding's density, the still wind's step (`bladeShadowStillWind`), its
+ *  distance, the wind's bias and its terrain's place in the world. A write of the terrain is no
+ *  word of it: the components written alone are told (`followWrites`), and so are the undersides
+ *  drawn again (`followUnderside`). */
+const KEY_WORDS = 6
+
+/** What a map of the undersides tells of its sends (`UndersideMap`): read where the map holds
+ *  them, none where the seeding reads a map of nothing. */
+type UndersideSends = UndersideBound & Partial<Pick<UndersideMap, 'sends' | 'sentFrom' | 'sentBox'>>
 
 /** What a variety's image of shadows is sown and planned from (`noteBladeShadows`'s `varieties`):
  *  its entry, the seeding's values the image wrote for it, the draw's uniform, the ground clipmap
@@ -50,7 +63,7 @@ export interface BladeShadowSown {
   readonly values: BladeSeedValues
   readonly draw: GPUBuffer
   readonly ground: GroundClipmap
-  readonly underside?: UndersideBound
+  readonly underside?: UndersideSends
 }
 
 /** What a variety casts at an image (`BladeShadowVariety`), written in place. */
@@ -69,11 +82,26 @@ interface VarietyShadows {
     readonly variety: CastVariety
   }
   readonly follow: BladeShadowFollow
-  readonly image: { eye: Float64Array; low: number; high: number; reach: number; key: Float64Array }
+  readonly image: {
+    suns: readonly BladeShadowSun[]
+    sunCount: number
+    low: number
+    high: number
+    readonly extent: Float64Array
+    reach: number
+    readonly key: Float64Array
+  }
   /** The fields it was planned with last, and their turn. */
   of: GrassBladesEntry['variety'] | undefined
   turn: number
   noted: boolean
+  /** Each component's writes its shadows were drawn over (`TerrainSamples.revisions`), and the
+   *  terrain's (`revision`): what `followWrites` tells the change of. */
+  readonly seen: Uint32Array
+  revision: number
+  /** The map of the undersides it was sown over and the sends read of it (`followUnderside`). */
+  under: object | undefined
+  sends: number
 }
 
 type ShadowValues = {
@@ -82,6 +110,8 @@ type ShadowValues = {
   lastLevel: number
   reach: number
   cached: boolean
+  distance: number
+  readonly still: Float64Array
 }
 
 /** A view's shadows: its varieties' by their entries, those noted at this image in order, the
@@ -98,6 +128,9 @@ interface ViewShadows {
   changes: BladeShadowChanges | undefined
   /** Images since the push field last moved the blades (`BLADE_SHADOW_PUSH_HOLD`). */
   sincePush: number
+  /** The suns' clipmaps the view last planned (`pagedShadowViewSuns`), the first `sunCount`. */
+  readonly suns: PagedShadowClipmap[]
+  sunCount: number
 }
 
 /** Images the shadows keep moving after the push field last moved the blades: a body that stops
@@ -107,14 +140,16 @@ export const BLADE_SHADOW_PUSH_HOLD = 600
 
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
-  view.cast.length = view.count = 0
+  view.cast.length = view.count = view.sunCount = 0
+  view.suns.length = 0
   view.image.wind = view.image.field = view.changes = undefined
 })
 
 function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
   let held = view.varieties.get(sown.entry)
   if (!held) {
-    const eye = new Float64Array(3)
+    const eye = new Float64Array(3),
+      samples = sown.entry.samples
     view.varieties.set(
       sown.entry,
       (held = {
@@ -125,22 +160,42 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
             draw: sown.draw,
             ground: sown.ground,
             underside: sown.underside,
-            shadow: { eye, windLevel: -1, lastLevel: -1, reach: 0, cached: true },
+            shadow: {
+              ...{ eye, windLevel: -1, lastLevel: -1, reach: 0, cached: true, distance: 0 },
+              still: stillWind,
+            },
           },
         },
         follow: createBladeShadowFollow(KEY_WORDS),
-        image: { eye, low: 0, high: 0, reach: 0, key: new Float64Array(KEY_WORDS) },
+        image: {
+          ...{ suns: view.suns, sunCount: 0, low: 0, high: 0, reach: 0 },
+          extent: new Float64Array(4),
+          key: new Float64Array(KEY_WORDS),
+        },
         of: undefined,
         turn: 0,
         noted: false,
+        // Its first image is told whole: what it was drawn over is what it reads now.
+        seen: Uint32Array.from(samples.revisions),
+        revision: samples.revision,
+        under: undefined,
+        sends: 0,
       }),
     )
   }
   return held
 }
 
-/** The wind's settings, read again at each image into this record. */
+/** The wind's settings, read again at each image into this record, and the wind the still pose
+ *  leans under (`bladeShadowStillWind`), the same for every variety. */
 const wind = { speed: 0, gustStrength: 0, direction: 0 }
+const stillWind = new Float64Array(2)
+/** The terrain's local box `worldBoxOf` carries (`[x0, z0, x1, z1, y0, y1, grow]`), and the world
+ *  box it tells the maps, and its corners. */
+const local = new Float64Array(7)
+const told = new Float64Array(6),
+  toldLo = told.subarray(0, 3),
+  toldHi = told.subarray(3, 6)
 /** The plan told to `followBladeShadows`, rewritten in place at each variety. */
 const plan: BladeShadowPlan = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL }
 
@@ -175,6 +230,8 @@ export function noteBladeShadows(
         image: { wind: undefined, field: undefined },
         changes: undefined,
         sincePush: BLADE_SHADOW_PUSH_HOLD,
+        suns: [],
+        sunCount: 0,
       }),
     )
   view.image.wind = image.wind
@@ -188,6 +245,14 @@ export function noteBladeShadows(
   wind.speed = readWind(rt, 'windSpeed')
   wind.gustStrength = readWind(rt, 'windGustStrength')
   wind.direction = readWind(rt, 'windDirection')
+  const stillStep = bladeShadowStillWind(stillWind, wind.speed, wind.direction)
+  // The suns the view planned last, its maps' origin, light and bias: what the boxes and the levels
+  // are read by. None planned yet: no page holds a blade to tell.
+  const cache = (rt.lights as Partial<typeof rt.lights> | undefined)?.pagedShadow?.state.cache
+  const suns = view.suns
+  const sunCount = (view.sunCount = pagedShadowViewSuns(cache, rt.views.active.id, suns))
+  for (let k = sunCount; k < suns.length; k++) suns[k] = undefined as unknown as PagedShadowClipmap
+  const levelBias = bladeShadowBiasOf(suns, sunCount)
   view.count = 0
   for (let v = 0; v < count; v++) {
     const sown = varieties[v]!
@@ -206,39 +271,145 @@ export function noteBladeShadows(
       held.turn++
     }
     const distance = blades.shadowDistance * scale
-    const last = bladeShadowLast(variety.castShadow, distance)
+    const last = bladeShadowLast(variety.castShadow, distance, levelBias)
     const sway = still ? 0 : bladeSway(wind, blades.height[1], blades.stiffness)
     const shadow = cast.shadow
     shadow.lastLevel = last
-    shadow.windLevel = bladeShadowWindLevel(last, sway, pushed, distance, bias)
+    shadow.windLevel = bladeShadowWindLevel(last, sway, pushed, distance, bias, levelBias)
     shadow.reach = blades.height[1] + blades.width[1]
+    shadow.distance = distance
     shadow.eye[0] = eye[0]!
     shadow.eye[1] = eye[1]!
     shadow.eye[2] = eye[2]!
-    const m = sown.entry.land.matrixWorld.elements
+    const land = sown.entry.land,
+      m = land.matrixWorld.elements,
+      grid = sown.entry.samples.grid
     const range = ground(sown),
       low = range[0]!,
       high = range[1]!
     const at = held.image,
       key = at.key
-    at.low = m[5]! * low + m[13]! - shadow.reach
-    at.high = m[5]! * high + m[13]! + shadow.reach
+    // The terrain's box in the world, its tallest blade in it: the ground under the pages and the
+    // extent the light's cylinders are held to.
+    local[0] = local[1] = 0
+    local[2] = (grid.samplesX - 1) * grid.quad
+    local[3] = (grid.samplesZ - 1) * grid.quad
+    local[4] = low
+    local[5] = high
+    local[6] = shadow.reach
+    worldBoxOf(m)
+    at.extent[0] = told[0]!
+    at.extent[1] = told[2]!
+    at.extent[2] = told[3]!
+    at.extent[3] = told[5]!
+    at.low = told[1]!
+    at.high = told[4]!
     at.reach = shadow.reach
+    at.sunCount = sunCount
     key[0] = held.turn
     key[1] = sown.values.densityScale
-    key[2] = sown.entry.samples.revision
-    key[3] = still ? 0 : wind.speed
-    key[4] = wind.direction
-    key[5] = distance
-    key[6] = bias
+    key[2] = stillStep
+    key[3] = distance
+    key[4] = bias
+    key[5] = land._worldVersion
     plan.last = last
     plan.windLevel = shadow.windLevel
-    if (changes) followBladeShadows(held.follow, plan, at, changes)
+    if (changes) {
+      followUnderside(held, sown.underside)
+      followBladeShadows(held.follow, plan, at, changes)
+      // Their ground's heights and reach kept in `local`: each box below its own place alone.
+      followWrites(held, sown, changes)
+      if (held.follow.reach > 0) tellUnderside(held, sown, changes)
+    }
     if (last >= 0) view.cast[view.count++] = held.cast
   }
   emptyCast(view)
   // A variety sown no more: its pages drawn again without it, once.
   view.varieties.forEach(forgetUnnoted, view)
+}
+
+/**
+ * The box in the world of the terrain's local box `local` (`[x0, z0, x1, z1, y0, y1]`) under its
+ * matrix `m`, grown by `local[6]` metres, into `told`: the eight corners carried. Read from
+ * `local`: a double handed to a call the optimiser leaves in place is boxed, at each image.
+ */
+function worldBoxOf(m: ArrayLike<number>) {
+  const x0 = local[0]!,
+    z0 = local[1]!,
+    x1 = local[2]!,
+    z1 = local[3]!,
+    y0 = local[4]!,
+    y1 = local[5]!,
+    grow = local[6]!
+  told.fill(Infinity, 0, 3)
+  told.fill(-Infinity, 3, 6)
+  for (let c = 0; c < 8; c++) {
+    const x = c & 1 ? x1 : x0,
+      y = c & 2 ? y1 : y0,
+      z = c & 4 ? z1 : z0
+    for (let r = 0; r < 3; r++) {
+      const w = m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!
+      told[r] = Math.min(told[r]!, w - grow)
+      told[3 + r] = Math.max(told[3 + r]!, w + grow)
+    }
+  }
+}
+
+/** The terrain's components written since `held`'s shadows were drawn over them told the maps'
+ *  static layer, each the box of its quads (`[low, high]` its heights): a brush's stroke draws the
+ *  pages over the ground it wrote again, never every page of the variety. */
+function followWrites(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
+  const samples = sown.entry.samples
+  if (samples.revision === held.revision) return
+  held.revision = samples.revision
+  const { grid, revisions } = samples,
+    side = grid.grain * grid.quad,
+    m = sown.entry.land.matrixWorld.elements
+  for (let k = 0; k < revisions.length; k++) {
+    if (revisions[k] === held.seen[k]) continue
+    held.seen[k] = revisions[k]!
+    const cx = k % grid.componentsX,
+      cz = (k - cx) / grid.componentsX
+    local[0] = cx * side
+    local[1] = cz * side
+    local[2] = (cx + 1) * side
+    local[3] = (cz + 1) * side
+    worldBoxOf(m)
+    changes.worldChanged(toldLo, toldHi, false)
+  }
+}
+
+/** The map of the undersides `held` is sown over followed: a map other than the one its shadows
+ *  were drawn over — the first, one made again —, or one whose sends it missed, tells its static
+ *  layer whole (its key let go). */
+function followUnderside(held: VarietyShadows, under: UndersideSends | undefined) {
+  const map = under?.sends === undefined ? undefined : under
+  if (map === held.under) return
+  held.under = map
+  held.sends = map?.sends ?? 0
+  held.follow.key.fill(NaN)
+}
+
+/** What the map of the undersides `held` is sown over sent since its shadows read it told the
+ *  maps' static layer: the box the map's image sent where none was missed, the whole layer else. */
+function tellUnderside(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
+  const map = sown.underside
+  if (!map || map.sends === undefined || map.sends === held.sends) return
+  const missed = held.sends < map.sentFrom!
+  held.sends = map.sends
+  const box = map.sentBox!
+  if (missed) {
+    // The sends of images it was not noted at: what they covered is known no more.
+    held.follow.key.fill(NaN)
+    return
+  }
+  if (box[0]! > box[2]!) return
+  local[0] = box[0]!
+  local[1] = box[1]!
+  local[2] = box[2]!
+  local[3] = box[3]!
+  worldBoxOf(sown.entry.land.matrixWorld.elements)
+  changes.worldChanged(toldLo, toldHi, false)
 }
 
 /** The view's casts past its count named no more: a variety forgotten is held by none. */
@@ -314,10 +485,11 @@ const shadowImage = {
 /** A variety's static layer told again at the next image that notes it. */
 const staleHeld = (held: VarietyShadows) => void held.follow.key.fill(NaN)
 
-/** A variety's shadows taken out of the static layer of its pages (`forgetBladeShadows`). */
+/** A variety's shadows taken out of the static layer of its pages about the suns the view planned
+ *  last (`forgetBladeShadows`). */
 function forgetHeld(this: ViewShadows, held: VarietyShadows) {
-  if (this.changes)
-    forgetBladeShadows(held.follow, held.image.eye, held.image.low, held.image.high, this.changes)
+  held.image.sunCount = this.sunCount
+  if (this.changes) forgetBladeShadows(held.follow, held.image, this.changes)
 }
 
 /** What the view of `gpu` holds of the blades' shadows let go — the world grows no blade any more,

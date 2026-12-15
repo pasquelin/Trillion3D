@@ -42,7 +42,10 @@ async function kit(lastLevel = 11) {
     values: createBladeSeedValues(),
     draw: device.createBuffer({ size: 512, usage: GPUBufferUsage.UNIFORM }),
     ground: ensureGroundClipmap(device, hillsTerrain(), 1, gpu),
-    shadow: { eye: [10, 2, 10], windLevel: 9, lastLevel, reach: 0.6, cached: true },
+    shadow: {
+      ...{ eye: [10, 2, 10], windLevel: 9, lastLevel, reach: 0.6, cached: true },
+      ...{ distance: 30, still: [0, 0] },
+    },
   }
   const image = {
     wind: device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM }),

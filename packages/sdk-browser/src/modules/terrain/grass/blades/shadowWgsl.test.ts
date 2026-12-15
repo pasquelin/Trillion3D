@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
+import { bladeShadowLevels } from './shadowLevels.ts'
 import {
   bladeShadowCover,
   bladeShadowDet,
@@ -30,6 +31,7 @@ import {
   BLADE_SHADOW_FULL,
   BLADE_SHADOW_LISTED,
   bladeShadowListWgsl,
+  bladeShadowLevelsWgsl,
   bladeShadowCoverWgsl,
   bladeShadowDetWgsl,
   bladeShadowNearWgsl,
@@ -384,4 +386,23 @@ test('a page listed marks its layer drawn, takes a share of the room at most, an
     still.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
     BLADE_SHADOW_LISTED,
   )
+})
+
+test("each map's levels are read on the device as the processor reads them, under the map's own bias", () => {
+  const run = shaderRun<{
+    bladeShadowLevels(distance: number, bias: number, wind: number, last: number): number[]
+  }>(wgslModule(bladeShadowLevelsWgsl), ['bladeShadowLevels'], {})
+  for (const distance of [0, 0.004, 3, 10, 30, 47, 120])
+    for (const bias of [0, 0.7, 2.1, 4])
+      for (const [wind, last] of [
+        [-1, 20],
+        [9, 20],
+        [99, 11],
+        [3, 2],
+      ] as const)
+        assert.deepEqual(
+          run.bladeShadowLevels(distance, bias, wind, last),
+          bladeShadowLevels(distance, bias, wind, last),
+          `${distance} m, ${bias}, ${wind}, ${last}`,
+        )
 })
