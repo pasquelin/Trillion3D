@@ -328,6 +328,8 @@ interface BladesView {
   /** What the view sowed at its last image moved by itself: its wind or its push field moved it
    *  (`bladesMoveBySelf`). None where it sowed nothing. */
   movesBySelf: boolean
+  /** It sowed blades at its last image: a wind risen since bends them (`bladesMoving`). */
+  sown: boolean
   /** A map of the objects' undersides it read at its last image still holds texels to draw
    *  (`undersidePending`): drawn a budget an image, a still view goes on drawing until it is whole. */
   undersidesPending: boolean
@@ -386,6 +388,7 @@ function createView(device: GPUDevice): BladesView {
       stamp: -1,
     },
     movesBySelf: false,
+    sown: false,
   }
   return view
 }
@@ -663,7 +666,7 @@ export function encodeBlades(
   // Nothing moves in a view that draws no blade at this image: neither its push field nor a map of
   // the undersides it no longer follows draws it again.
   const held = views.get(gpu)
-  if (held) held.pushing = held.undersidesPending = held.movesBySelf = false
+  if (held) held.pushing = held.undersidesPending = held.movesBySelf = held.sown = false
   if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
   if (!gpu.depthView || !hiz || !depth) return 0
   // The pyramid's level 0 is built again over the depth the blades draw into: one size.
@@ -746,6 +749,7 @@ export function encodeBlades(
   // What the view sowed moves by itself where its wind or its push field moved it: nothing sown,
   // nothing of its image moves.
   view.movesBySelf = sown > 0 && (windMoving || view.pushing)
+  view.sown = sown > 0
   // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
   sweepBladeLists(gpu)
   // Their shadows planned, and what they change told the shadow maps before the maps read the
@@ -912,11 +916,23 @@ function sowVariety(
   return true
 }
 
-/** Whether a quiet view is drawn again for the blades (`PassSlotCode.drawsAgain`): the world's wind
- *  moved them at its last image, or its push field moves — both on the world's clock —, or a map of
- *  the objects' undersides it reads is not drawn whole yet. */
+/** Whether a quiet view is drawn again for the blades (`PassSlotCode.drawsAgain`): what it sowed
+ *  moved by itself at its last image (`bladesMoveBySelf`), a map of the objects' undersides it
+ *  reads is not drawn whole yet, or the world's wind blew since its last image, which another view
+ *  drew (`windRoseSince`). */
 export function bladesMoving(rt: WebgpuPagesRuntime) {
-  return bladesMoveBySelf(rt) || !!views.get(rt.gpu)?.undersidesPending
+  const store = drawnGrassBlades(rt),
+    view = views.get(rt.gpu)
+  if (!store || !view) return false
+  return view.movesBySelf || view.undersidesPending || (view.sown && windRoseSince(store, view))
+}
+
+/** Whether the world's wind of `store` moved blades since `view`'s last image: another view drew
+ *  an image of the world in which it blew — the view's own wind (`BladesView.wind`) then left
+ *  behind —, so the blades the view sowed are bent anew. */
+function windRoseSince(store: GrassBladesStore, view: BladesView) {
+  const held = winds.get(store)
+  return !!held && held.stamp !== view.wind.stamp && bladesWindMoving(store)
 }
 
 /** @internal The wind words the view of `gpu` bends its blades by (`BladesView.wind`): what a test
