@@ -2568,6 +2568,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
   ),
+  'pass.grass blades': word(
+    'grass blades',
+    'Any pass of the grass blades: their push field, their seeding, their raster into the surfaces and the depth pyramid sealed over them; rises with the blades on screen.',
+  ),
+  'pass.grass blades shadow': word(
+    'grass blade shadows',
+    "Casts the grass blades into the sun's shadow pages the image cleared; rises with the pages drawn again near the eye, at every image while the wind sways the blades, nothing once still pages are kept.",
+  ),
   'pass.sun field shadow': word(
     'sun field shadow',
     "Traces the sun's far shadows through the distance fields; rises with the render size.",
