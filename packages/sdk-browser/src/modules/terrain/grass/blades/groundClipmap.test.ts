@@ -48,6 +48,10 @@ import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 
 const LAYER = 1
 
+/** Whether component `rank` is drawn, as a test's terrain says: every one unless told. */
+type Drawn = (rank: number) => boolean
+const allDrawn: Drawn = () => true
+
 /** The height texel `(u, v)` of level `l` should hold: the nearest sample's. */
 function expectedHeight(data: TerrainSamples, l: number, u: number, v: number) {
   const { samplesX: sx, samplesZ: sz } = data.grid,
@@ -59,13 +63,14 @@ function expectedHeight(data: TerrainSamples, l: number, u: number, v: number) {
 
 /** What texel `(u, v)` of level `l` should hold, read from the terrain anew: its height, weight
  *  byte, hole byte, block's most weight byte and height layer's weight byte (`heightLayer`, 255
- *  for none). */
+ *  for none), the components `drawn` says drawn alone solid. */
 function expectedTexel(
   data: TerrainSamples,
   l: number,
   u: number,
   v: number,
   heightLayer: number | null = null,
+  drawn = allDrawn,
 ) {
   const { samplesX: sx, samplesZ: sz } = data.grid,
     size = 2 ** l
@@ -82,7 +87,7 @@ function expectedTexel(
       { grain, componentsX } = data.grid
     // A quad of an absent component is a hole: nothing drawn there, no grass.
     const rank = Math.floor(qj / grain) * componentsX + Math.floor(qi / grain)
-    let solid = data.present[rank] === 1
+    let solid = data.present[rank] === 1 && drawn(rank)
     if (solid) {
       solid = false
       for (let b = 0; b < size; b++)
@@ -99,16 +104,22 @@ function expectedTexel(
   return [height, weight(u, v), hole, most, heightWeight]
 }
 
-/** Every texel of every level's window of `clip` in `texels` as the terrain says; and the range of every block the window meets, the least and
+/** Every texel of every level's window of `clip` in `texels` as the terrain says, the components
+ *  `drawn` says drawn alone solid; and the range of every block the window meets, the least and
  *  most height of its texels and the row and column past them. */
-function assertWindows(clip: GroundClipmap, texels: GroundTexels, data: TerrainSamples) {
+function assertWindows(
+  clip: GroundClipmap,
+  texels: GroundTexels,
+  data: TerrainSamples,
+  drawn = allDrawn,
+) {
   for (let l = 0; l < LEVELS; l++) {
     const ox = clip.origins[2 * l],
       oz = clip.origins[2 * l + 1]
     for (let v = oz; v < oz + SIDE; v++)
       for (let u = ox; u < ox + SIDE; u++) {
         const at = (l * SIDE + (v & (SIDE - 1))) * SIDE + (u & (SIDE - 1))
-        const want = expectedTexel(data, l, u, v, clip.heightLayer)
+        const want = expectedTexel(data, l, u, v, clip.heightLayer, drawn)
         const got = [texels.heights[at], ...texels.words.subarray(4 * at, 4 * at + 4)]
         if (got.some((g, k) => g !== want[k]))
           assert.deepEqual(got, want, `level ${l} texel ${u}, ${v}`)
@@ -634,4 +645,47 @@ test("the height layer's weight is the fourth channel, a clipmap a height layer,
   assert.equal(ensureGroundClipmap(kit.device, data, LAYER, alone), first)
   assert.equal(releaseGroundClipmap(data, gpu), true)
   assert.equal(groundClipmapBytes(gpu), 0)
+})
+
+test('a component held but not drawn grows no blade: its quads holes at every level, sent again as it is drawn and left', () => {
+  const { clip, texels, data, device, gpu, take } = clipmapAt(72, 72, hillsTerrain(1.5, 6))
+  const { componentsX } = data.grid
+  const held: ({ level: number } | undefined)[] = Array.from(
+    { length: data.revisions.length },
+    () => ({
+      level: 0,
+    }),
+  )
+  assert.equal(ensureGroundClipmap(device, data, LAYER, gpu, null, held), clip)
+  assert.equal(followWrites(clip), false, 'every one drawn: nothing to send')
+  const rank = 3 * componentsX + 2,
+    quad = data.grid.quad
+  const inside: [number, number][] = [
+    [32.5 * quad, 51.25 * quad],
+    [47.9 * quad, 48.1 * quad],
+  ]
+  const ground = (x: number, z: number) => groundAt(texels, clip.origins, data.grid, x, z)
+  for (const [level, what] of [
+    [-1, 'not drawn'],
+    [1, 'drawn'],
+  ] as const) {
+    held[rank]!.level = level
+    assert.equal(followWrites(clip), true, `${what}: sent again`)
+    const { count } = take(clip)
+    assert.ok(count > 0 && count < (LEVELS * SIDE * SIDE) / 4, `${what}: ${count} texels`)
+    const drawn = (k: number) => held[k]!.level >= 0
+    assertWindows(clip, texels, data, drawn)
+    for (const [x, z] of inside) assert.equal(ground(x, z).hole, level < 0, `${what}: ${x}, ${z}`)
+    assert.equal(followWrites(clip), false, `${what}: sent once`)
+  }
+  // A component no longer held is not drawn; one followed by none again is drawn.
+  held[rank] = undefined
+  assert.equal(followWrites(clip), true)
+  take(clip)
+  assert.equal(ground(...inside[0]).hole, true)
+  ensureGroundClipmap(device, data, LAYER, gpu)
+  assert.equal(followWrites(clip), true)
+  take(clip)
+  assert.equal(ground(...inside[0]).hole, false)
+  assert.equal(followWrites(clip), false)
 })
