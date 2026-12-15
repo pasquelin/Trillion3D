@@ -33,7 +33,7 @@ import {
   shownAtSlot,
   tellOwedShown,
 } from './slotShown.ts'
-import { VERDICT } from '../../diagnostic/why/names.ts'
+import { VERDICT, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { NO_IMAGE } from '../../gpu/core/canvasRecord.ts'
 import type { WebgpuRunState } from '../backend/state/run.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -228,7 +228,7 @@ function slotRun(image: number) {
   return {
     run: { gate: {}, frameVerdict: 'drawnOwed', owed: undefined } as unknown as WebgpuRunState,
     timing: { mainImage: image },
-    views: { main: { role: 0 } },
+    views: { main: { role: VIEW_ROLE.main } },
     context: {},
   } as unknown as WebgpuPagesRuntime
 }
