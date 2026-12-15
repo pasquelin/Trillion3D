@@ -96,6 +96,8 @@ export function materialInstance(
     if (graph?.parent === from) return graph
     const kept = graph ? Object.fromEntries(graph.overrides) : values
     graph?._listeners.unsubscribe(heard)
+    // The instance replaced hears nothing more: no texture it wrote holds it.
+    graph?.dispose()
     graph = from ? new GraphInstance(from, kept) : undefined
     graph?._listeners.subscribe(heard)
     return graph
@@ -118,8 +120,23 @@ export function materialInstance(
       throw graphError('an instance’s name is a string', { name: value })
     name = value
   }
-  return new Proxy(parent, instanceTraps(own, named)) as unknown as MaterialInstance
+  const instance = new Proxy(parent, instanceTraps(own, named)) as unknown as MaterialInstance
+  releases.set(instance, () => {
+    graph?._listeners.unsubscribe(heard)
+    graph?.dispose()
+    graph = undefined
+  })
+  return instance
 }
+
+/** What lets each instance's graph go (`releaseInstance`). */
+const releases = new WeakMap<object, () => void>()
+
+/** @internal `instance`'s graph let go — the instance of its parent's graph it holds now, never
+ *  one made by reading it —: an instance the engine made and lets go for good (a terrain's
+ *  component dressed again) holds no listener on the textures it wrote. Nothing for a material that
+ *  is no instance. */
+export const releaseInstance = (instance: Material) => releases.get(instance)?.()
 
 /** The traps of an instance: a field `own` names read from it — its graph, its version, its
  *  listeners, its name —, any other from the parent; a write refused, but of its name (`named`). */
