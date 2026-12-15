@@ -320,3 +320,23 @@ test('a variety is sown over the undersides of the objects that clear it, a blad
   assert.equal(bladeSeedValuesOf(kit.rt.gpu, bare.entry).flags & BLADE_UNDERSIDE, 0)
   assert.equal(undersideBytes(kit.rt.gpu), 0, 'no map where no object clears')
 })
+
+// A terrain's map goes with the last grass that grows on it, and every map with the view.
+test("the undersides' map goes with its terrain's grass, and with the view", async () => {
+  const { rt, device, store, cam } = await slabSession()
+  assert.ok(undersideBytes(rt.gpu) > 0)
+  const other = grassOn(hillsTerrain(1.5, 2)).entry
+  store.entries.push(other)
+  store.revision++
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  const both = undersideBytes(rt.gpu)
+  // The first grass ends: its terrain's map goes at the next image.
+  store.entries.shift()
+  store.revision++
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.ok(undersideBytes(rt.gpu) < both, "the ended terrain's map let go")
+  passSlot.releaseView!(rt.gpu)
+  assert.equal(undersideBytes(rt.gpu), 0, 'the view released: every map')
+})
