@@ -220,10 +220,16 @@ function forgetWindsLeft(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!buffers) return
   for (const [held, { buffer }] of buffers)
     if (!drawsWind(rt, held)) {
-      retire(device, buffer)
+      retireWind(device, held, buffer)
       buffers.delete(held)
-      if (held.buffer === buffer) held.buffer = undefined
     }
+}
+
+/** The wind buffer `buffer` of the world's wind `held` retired, and forgotten by the world when it
+ *  still names it: a world never hands on a retired buffer. */
+function retireWind(device: GPUDevice, held: BladesWind, buffer: GPUBuffer) {
+  retire(device, buffer)
+  if (held.buffer === buffer) held.buffer = undefined
 }
 
 /** @internal The worlds' wind buffers the session on `device` holds (`windBuffers`): what a test
@@ -1028,9 +1034,6 @@ export function releaseBladesOfSession(rt: WebgpuPagesRuntime) {
     buffers = device && windBuffers.known(device)
   if (!buffers) return held
   windBuffers.forget(device)
-  for (const [held, { buffer }] of buffers) {
-    retire(device, buffer)
-    if (held.buffer === buffer) held.buffer = undefined
-  }
+  for (const [wind, { buffer }] of buffers) retireWind(device, wind, buffer)
   return buffers.size > 0 || held
 }
