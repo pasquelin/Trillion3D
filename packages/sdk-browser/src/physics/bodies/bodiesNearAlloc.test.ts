@@ -43,14 +43,17 @@ test('the moving bodies about a point, read at every frame, allocate nothing', (
       settings: { capsuleRadius: 0.34 },
     },
   }
+  // Two eyes read in place, as a view's frame hands it.
+  const here = new Float64Array([0, 0, 0]),
+    there = new Float64Array([5, 0, 2])
   const walk = nearWalk(),
     out = new Float32Array(64 * NEAR_BODY_FLOATS)
   let found = 0
   const frame = (i: number) => {
     found +=
       i & 1
-        ? bodiesNear(sources, walk, 0, 0, 22.6, out)
-        : bodiesNear(sources, walk, 5, 2, 22.6, out)
+        ? bodiesNear(sources, walk, here, 22.6, out)
+        : bodiesNear(sources, walk, there, 22.6, out)
   }
   frame(0)
   assert.equal(found, 8)

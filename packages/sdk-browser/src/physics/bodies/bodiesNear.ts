@@ -134,7 +134,8 @@ function writeMesh(
 }
 
 /**
- * The bodies that move and reach within `r` metres of `(x, z)` along the ground, written into `out`
+ * The bodies that move and reach within `r` metres of `eye` along the ground (x at 0, z at 2, read
+ * in place: a number handed to a call is boxed by it, at each image), written into `out`
  * as `NEAR_BODY_FLOATS` numbers each — `x, y, z`, a radius, its velocity along x and z —, as many
  * as `out` holds from row `at`; the count written so far. The possessed character first, its
  * capsule's lower sphere — the part of it the ground meets —, then each page's dynamic or kinematic
@@ -148,8 +149,7 @@ function writeMesh(
 export function bodiesNear(
   sources: NearSources,
   walk: NearWalk,
-  x: number,
-  z: number,
+  eye: ArrayLike<number>,
   r: number,
   out: Float32Array,
   at = 0,
@@ -157,8 +157,8 @@ export function bodiesNear(
   const { slots, velocity, character } = sources
   walk.out = out
   walk.velocity = velocity
-  walk.x = x
-  walk.z = z
+  walk.x = eye[0]!
+  walk.z = eye[2]!
   walk.r = r
   walk.n = at
   if (
@@ -195,10 +195,10 @@ export function createNearQuery(
 ) {
   const near: NearSources = { slots, velocity: NONE, character: null }
   const walk = nearWalk()
-  return (x: number, z: number, r: number, out: Float32Array, at = 0) => {
+  return (eye: ArrayLike<number>, r: number, out: Float32Array, at = 0) => {
     near.velocity = state.velocity
     near.character = port.body
-    const n = bodiesNear(near, walk, x, z, r, out, at)
+    const n = bodiesNear(near, walk, eye, r, out, at)
     near.velocity = NONE
     near.character = null
     return n
