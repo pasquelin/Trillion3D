@@ -103,7 +103,7 @@ test('a variety of blades takes its defaults, frozen, its density following its 
     },
     ...{ density: 2500, startCullDistance: 60, endCullDistance: 100 },
     ...{ allowedDensityRange: [0, 1], castShadow: true, clearUnderObjects: true },
-    ...{ groundCover: 1, enableDensityScaling: true, rank: 0 },
+    ...{ groundCover: 1, nearCover: 0.6, enableDensityScaling: true, rank: 0 },
   })
   const held = grass.blades[0]!
   for (const frozen of [
@@ -203,6 +203,9 @@ test('a field of blades out of its range, of another kind or of a variety of cop
     ['groundCover', -0.1],
     ['groundCover', 1.5],
     ['groundCover', '1'],
+    ['nearCover', -0.1],
+    ['nearCover', 1.5],
+    ['nearCover', '1'],
     ['enableDensityScaling', 1],
     ['blades', 'thin'],
     ['blades', [0.3]],
@@ -225,12 +228,16 @@ test('a field of blades out of its range, of another kind or of a variety of cop
     'enableDensityScaling',
     'clearUnderObjects',
     'groundCover',
+    'nearCover',
     'blades',
   ] as const) {
     // `blades` given makes it a variety of blades: its model is the field refused.
     const refused = key === 'blades' ? 'model' : key
     const varieties = [
-      { model: loaded, [key]: key === 'blades' ? {} : key === 'groundCover' ? 1 : true },
+      {
+        model: loaded,
+        [key]: key === 'blades' ? {} : key === 'groundCover' || key === 'nearCover' ? 1 : true,
+      },
     ] as never
     assert.throws(() => checkedGrass({ layer: 0, varieties }, LAYERS), named(refused), key)
   }

@@ -152,6 +152,10 @@ export type GrassVariety =
        *  draw, near and far —, at 0 as the terrain's own material between the blades drawn.
        *  @defaultValue 1 */
       groundCover?: number
+      /** How much of the ground its blades hide near the eye, 0 to 1: the density rises toward
+       *  the eye until they hide this share, back to `density` by where a blade narrows to a
+       *  pixel; 0 adds none. @defaultValue 0.6 */
+      nearCover?: number
       /** Whether its density follows the world's (`world.foliage.grassDensityScale`); left out,
        *  its grass's `enableDensityScaling`. */
       enableDensityScaling?: boolean
@@ -219,6 +223,7 @@ const BLADES_FIELDS = [
   'enableDensityScaling',
   'clearUnderObjects',
   'groundCover',
+  'nearCover',
 ] as const
 
 /** A refusal of a terrain's grass, by name. */
@@ -454,6 +459,7 @@ function checkedBlades(
       BD.clearUnderObjects,
     ),
     groundCover: checkedWithin('groundCover', variety.groundCover ?? BD.groundCover, 1),
+    nearCover: checkedWithin('nearCover', variety.nearCover ?? BD.nearCover, 1),
     enableDensityScaling: checkedFlag('enableDensityScaling', variety.enableDensityScaling, scaled),
     rank,
   })
@@ -481,6 +487,7 @@ function ownBlades(variety: BladesVariety): BladesVariety {
     enableDensityScaling: variety.enableDensityScaling,
     clearUnderObjects: variety.clearUnderObjects,
     groundCover: variety.groundCover,
+    nearCover: variety.nearCover,
     blades: {
       tipTaper: b.tipTaper,
       bend: b.bend,
