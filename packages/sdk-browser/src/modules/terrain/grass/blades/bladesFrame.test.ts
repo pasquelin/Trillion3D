@@ -606,7 +606,7 @@ test('a view at rest is drawn again once the wind rises, another view having dra
   const { store } = grassOn()
   const { device, rt, clock } = session(store)
   await ready(device)
-  ;(rt.context as { windSpeed: number }).windSpeed = 0
+  windSpeed(rt, 0)
   const aside = { ...rt.gpu, viewKey: {} }
   const besides = { ...rt, gpu: aside } as unknown as WebgpuPagesRuntime
   const cam = camera()
@@ -618,7 +618,7 @@ test('a view at rest is drawn again once the wind rises, another view having dra
   }
   assert.equal(bladesMoving(besides), false, 'still air: at rest')
   // The wind rises; the main view alone draws the world's next image.
-  ;(rt.context as { windSpeed: number }).windSpeed = 3
+  windSpeed(rt, 3)
   clock[0] += 1 / 60
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
