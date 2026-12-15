@@ -48,8 +48,7 @@ export const GRASS_BLADES_DRAW_PASS = `${GRASS_BLADES_PASS_PREFIX}draw`
 export const GRASS_BLADES_SEAL_PASS = `${GRASS_BLADES_PASS_PREFIX}seal`
 
 /** What the raster's pixels write, in the order of `BladeOut`. 8 + 8 + 4 + 8 + 4 = 32 bytes a
- *  pixel, the most every WebGPU device holds: the vectors take the place a colour copy of the
- *  depth would, the pyramid's level 0 written from the depth itself. */
+ *  pixel, the most every WebGPU device holds. */
 const BLADE_TARGET_FORMATS: readonly GPUTextureFormat[] = [
   SURFACE_COLOURS_FORMAT,
   SURFACE_COLOURS_FORMAT,
