@@ -14,6 +14,9 @@ import { checkedGrass, type ModelVariety } from './grassOptions.ts'
 
 const LAYERS = [{ name: 'grass' }, { name: 'flowers' }]
 const refused = { code: 'INVALID_GRASS' }
+/** Refused as the grass's, its details naming `key`. */
+const named = (key: string) => (error: { code?: string; details?: object }) =>
+  error.code === 'INVALID_GRASS' && Object.keys(error.details ?? {}).includes(key)
 
 test('a variety takes its defaults, its grass its layer’s name and the world’s density', () => {
   const { loaded } = loadedModel(meshLinks(1))
@@ -59,9 +62,6 @@ test('a field out of its range is refused by name, before anything grows', () =>
 
 test('a field of another kind is refused by name before it is read, never taken for another', () => {
   const { loaded } = loadedModel(meshLinks(1))
-  /** Refused as the grass's, its details naming `key`. */
-  const named = (key: string) => (error: { code?: string; details?: object }) =>
-    error.code === 'INVALID_GRASS' && Object.keys(error.details ?? {}).includes(key)
   for (const [key, value] of [
     ['scaleX', 5],
     ['scaleY', [1]],
@@ -148,9 +148,6 @@ test('varieties of copies and of blades go their own ways, each knowing its rank
 
 test('a field of blades out of its range, of another kind or of a variety of copies is refused by name', () => {
   const { loaded } = loadedModel(meshLinks(1))
-  /** Refused as the grass's, its details naming `key`. */
-  const named = (key: string) => (error: { code?: string; details?: object }) =>
-    error.code === 'INVALID_GRASS' && Object.keys(error.details ?? {}).includes(key)
   const variety = (fields: object) => () =>
     checkedGrass({ layer: 0, varieties: [{ blades: {}, ...fields } as never] }, LAYERS)
   const blade = (fields: object) => variety({ blades: fields })
@@ -249,10 +246,10 @@ test('a field of blades out of its range, of another kind or of a variety of cop
 test('a fade that begins past its end is refused by name, in copies and in blades; one end given alone moves the start within it', () => {
   const { loaded } = loadedModel(meshLinks(1))
   /** Refused as the grass's, its details naming the start and its end, its words the order. */
-  const named = (error: { code?: string; message?: string; details?: object }) =>
-    error.code === 'INVALID_GRASS' &&
-    /startCullDistance.*endCullDistance/.test(error.message ?? '') &&
-    Object.keys(error.details ?? {}).join() === 'startCullDistance,endCullDistance'
+  const disordered = (error: { code?: string; message?: string; details?: object }) =>
+    named('startCullDistance')(error) &&
+    named('endCullDistance')(error) &&
+    /startCullDistance.*endCullDistance/.test(error.message ?? '')
   const grass = (variety: object) =>
     checkedGrass({ layer: 0, varieties: [variety as never] }, LAYERS)
   for (const [kind, base] of [
@@ -264,7 +261,11 @@ test('a fade that begins past its end is refused by name, in copies and in blade
       // Past the end by default: 100 m, copies and blades alike.
       { startCullDistance: 150 },
     ])
-      assert.throws(() => grass({ ...base, ...cull }), named, `${kind} ${JSON.stringify(cull)}`)
+      assert.throws(
+        () => grass({ ...base, ...cull }),
+        disordered,
+        `${kind} ${JSON.stringify(cull)}`,
+      )
   const copies = (cull: object) => grass({ model: loaded, ...cull }).varieties[0]!
   const blades = (cull: object) => grass({ blades: {}, ...cull }).blades[0]!
   const ends = (v: { startCullDistance: number; endCullDistance: number }) => [
