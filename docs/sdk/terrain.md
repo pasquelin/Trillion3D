@@ -201,6 +201,54 @@ flag that is not `true` or `false`, a `name` that is no text — is refused by n
 changes nothing. `enableDensityScaling` (`true`) makes the grass follow
 `world.foliage.grassDensityScale` (the foliage quality group).
 
+A variety that gives `blades` in place of `model` is one of blades, which the GPU is to draw from
+its fields rather than copies the CPU places:
+
+```ts
+const lawn = await terrain.grass(world, land, {
+  layer: 'grass',
+  varieties: [{ blades: { height: [0.03, 0.08], heightLayer: 'mown' }, density: 4000 }],
+})
+lawn.instanceCount // 0: a variety of blades grows no copy
+```
+
+Its `blades` take, with their defaults, in real units:
+
+- `height`, the range a blade's height is drawn within, in metres (`[0.25, 0.6]`): a mown lawn
+  stands 0.03 to 0.08 m, a meadow 0.2 to 0.8 m; `width`, its width at the root (`[0.004, 0.009]`);
+- its shape, each from 0 to 1: `tipTaper` (0.8: 1 a sharp point, 0 a round end), `bend` (0.35),
+  `lean` at rest (0.15), `twist` along its length (0.2) and `stiffness` (0.5);
+- `clumping` (0.3, 0 to 1): the blades of a clump share their height, facing and colour;
+  `heightVariation`, slow swells of the height over wide stretches, their `scale` in metres and
+  the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a painted
+  layer of the terrain, by its name or its rank, whose weight multiplies the height — a mown strip,
+  a path, a roadside —, none by default: a layer the terrain does not paint is refused;
+- its colours in linear red, green and blue from 0 to 1: `rootColor` (`[0.03, 0.08, 0.012]`),
+  `tipColor` (`[0.22, 0.35, 0.045]`) and `dryColor`, straw (`[0.45, 0.36, 0.13]`), with
+  `dryness` (0.1), `drynessVariation` in patches (0.3), `colorVariation` (0.15) and `groundTint`
+  (0.6), each from 0 to 1;
+- how it takes the light, each from 0 to 1: `roughness` (0.7), `transmission` (0.5) and
+  `opacity` (0.6); and `shadowDistance` (30 m), past which the blades cast no shadow.
+
+The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, at most 500 000),
+`startCullDistance` (60 m) and `endCullDistance` (100 m), `allowedDensityRange` (`[0, 1]`),
+`castShadow` (`true`) and its own `enableDensityScaling`, its grass's where it gives none.
+
+A blade's real size — its height, its width — never follows the distance nor the quality. The two
+cull distances are distances of thinning, not of shrinking: from `startCullDistance` to
+`endCullDistance` the blades thin out, the same ones always taken first, and their colour goes to
+the ground's. The quality changes the number of blades alone.
+
+Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
+other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
+`alignToSurface` in a variety of blades, `enableDensityScaling` in a variety of copies. The grass
+keeps its own frozen copy of every field. It grows no copy on the CPU: each variety of blades is
+held among the world's blades — its terrain, its layer, its fields —, which every session of the
+world reads while the terrain module and its part `grass` run, and is let go with its grass, its
+terrain or its node. `world.foliage.grassDensityScale` is only a factor read with it there: a new
+density grows nothing again. A variety's rank among those the page wrote seeds its pieces and names
+it in a notice, whatever kind the others are.
+
 Grown as follows: each variety over each component, cut
 into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
 point jittered by two numbers of the piece's (its seed the grass's name, the
