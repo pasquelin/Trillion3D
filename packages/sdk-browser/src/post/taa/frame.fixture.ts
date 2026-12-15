@@ -54,6 +54,7 @@ const fakeVelocity = () => ({
     this.drawn.push(tessellated)
     return true
   },
+  drawGrass() {},
   release() {},
 })
 

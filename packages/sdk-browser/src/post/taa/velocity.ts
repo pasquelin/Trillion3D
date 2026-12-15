@@ -18,6 +18,7 @@ import {
   type VelocityInputs,
 } from './inputs.ts'
 import {
+  GRASS_VELOCITY_BINDING,
   HAIR_VELOCITY_BINDINGS,
   SURFACE_VELOCITY_BINDINGS,
   SURFACE_VELOCITY_WGSL,
@@ -81,6 +82,8 @@ function makeProgram(device: GPUDevice, wpo: WpoSet) {
   // The hair strands' patch, made at its first ask: a page that draws no strand compiles none of
   // it.
   let hair: ReturnType<typeof hairPrograms> | undefined
+  // The grass's patch, made at its first ask: a page that draws no blade compiles none of it.
+  let grass: ReturnType<typeof grassPrograms> | undefined
   const water = preparedComputeStage(
     device,
     device.createPipelineLayout({ bindGroupLayouts: [layout, waterLayout] }),
@@ -97,6 +100,8 @@ function makeProgram(device: GPUDevice, wpo: WpoSet) {
     waterLayout,
     /** The strands' patch (`hairPrograms`), made at the first call. */
     hair: () => (hair ??= hairPrograms(device, layout, module)),
+    /** The grass's patch (`grassPrograms`), made at the first call. */
+    grass: () => (grass ??= grassPrograms(device, layout, module)),
   }
 }
 
@@ -127,6 +132,32 @@ function hairPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPU
   }
 }
 
+/** The grass's velocity patch of the stage's `module`: the stage's group (`layout`), then a group of
+ *  the vectors the blades drew (`grassVelocity`), its layout and its pipeline. */
+function grassPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPUShaderModule) {
+  const grassLayout = device.createBindGroupLayout({
+    label: `${VELOCITY_PASS} grass`,
+    entries: [
+      {
+        binding: GRASS_VELOCITY_BINDING,
+        visibility: GPUShaderStage.COMPUTE,
+        texture: { sampleType: 'uint' },
+      },
+    ],
+  })
+  return {
+    layout: grassLayout,
+    stage: preparedComputeStage(
+      device,
+      device.createPipelineLayout({ bindGroupLayouts: [layout, grassLayout] }),
+      module,
+      'grassVelocity',
+      undefined,
+      VELOCITY_PASS,
+    ),
+  }
+}
+
 /** Asks the stage's program of `device` — the one for images that draw displaced surfaces where
  *  `displaced` — compiled off the thread. */
 export const askVelocityProgram = (device: GPUDevice, displaced: boolean, wpo = NO_WPO) => {
@@ -145,6 +176,12 @@ export function askHairVelocityProgram(device: GPUDevice, wpo = NO_WPO) {
   hair.average.ask()
   hair.max.ask()
 }
+
+/** Asks the grass's patch of the stage's program of `device` and `wpo` (`grassPrograms`), compiled
+ *  off the thread, the frames held on it: asked only where a session may draw blades
+ *  (`askGrassVelocity`, by their row of the pass slots). */
+export const askGrassVelocityProgram = (device: GPUDevice, wpo = NO_WPO) =>
+  velocityProgram(device, wpo).grass().stage.ask()
 
 /** The uniform the stage reads (`TAA_VIEW`). */
 const viewUniform = (device: GPUDevice) =>
@@ -273,6 +310,44 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
   }
 }
 
+/** The grass's patch of the vectors (`Velocity.drawGrass`): the group of the vectors the blades
+ *  drew, kept for the view it names — made again where it moved. None while its program compiles
+ *  (`landedStage`): the blades' texels keep the stage's vectors meanwhile, the camera's alone at
+ *  their depth. */
+function grassPatch(device: GPUDevice, { grass }: ReturnType<typeof velocityProgram>) {
+  let vectorsGroup: GPUBindGroup | undefined, vectorsOver: GPUTextureView | undefined
+  return {
+    encode(
+      compute: GPUComputePassEncoder,
+      vectors: GPUTextureView,
+      group: GPUBindGroup,
+      render: readonly number[],
+    ) {
+      const programs = grass()
+      const pipeline = landedStage(programs.stage)
+      if (!pipeline) return
+      if (vectorsOver !== vectors || !vectorsGroup) {
+        vectorsGroup = device.createBindGroup({
+          layout: programs.layout,
+          entries: [{ binding: GRASS_VELOCITY_BINDING, resource: vectors }],
+        })
+        vectorsOver = vectors
+      }
+      dispatchTiled(
+        compute,
+        pipeline,
+        group,
+        render[0],
+        render[1],
+        TEXEL_TILE,
+        TEXEL_TILE,
+        vectorsGroup,
+      )
+    },
+    forget: () => void (vectorsGroup = vectorsOver = undefined),
+  }
+}
+
 /** The thin water's patch of the vectors (`encodeWater`): the group of its depth, kept for
  *  the view it names — made again where the depth moved. None while its program compiles
  *  (`landedStage`): the water's texels keep the surfaces' own vectors meanwhile. */
@@ -333,13 +408,15 @@ function velocityPass(
   let group: GPUBindGroup | undefined, last: readonly number[] | undefined
   let drew: GPUComputePipeline | undefined
   const waters = waterPatch(device, programs),
-    hairs = hairPatch(device, programs)
+    hairs = hairPatch(device, programs),
+    grasses = grassPatch(device, programs)
   return {
     encode(
       encoder: GPUCommandEncoder,
       inputs: VelocityInputs,
       render: readonly number[],
       tessellated: boolean,
+      grass?: GPUTextureView,
     ) {
       const { next } = identity
       nameVelocityInputs(next, inputs, target.view)
@@ -351,6 +428,8 @@ function velocityPass(
       // The surfaces' own vectors over the `render` texels: a pass of their own.
       const compute = encoder.beginComputePass(PASS)
       dispatchTiled(compute, pipeline, group, render[0], render[1], TEXEL_TILE)
+      // The grass's own vectors over the stage's, where its blades drew them this image.
+      if (grass) grasses.encode(compute, grass, group, render)
       compute.end()
       return true
     },
@@ -372,6 +451,7 @@ function velocityPass(
       last = undefined
       waters.forget()
       hairs.forget()
+      grasses.forget()
       identity.clear()
     },
     /** The strands' rule given back, with the stage. */
@@ -414,6 +494,8 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
   const target = vectorTarget(device)
   const pass = velocityPass(device, target, uniform, wpo)
   const size = [0, 0]
+  // The vectors the grass's blades drew this image (`drawGrass`), patched by its next measure alone.
+  let grass: GPUTextureView | undefined
   const release = () => {
     target.release()
     pass.forget()
@@ -447,8 +529,24 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
     /** Encodes the measure of the frame's inputs over the `render` grid, which the uniform was
      *  written for, by the program of an image that draws displaced surfaces where `tessellated`
      *  (`TaaFrameState.tessellated`), or the one drawn with last while the flat one compiles
-     *  (`velocityPass`); whether it was encoded: not where no program landed yet. */
-    encode: pass.encode,
+     *  (`velocityPass`), then the grass's own vectors over it where its blades drew some this image
+     *  (`drawGrass`); whether it was encoded: not where no program landed yet. */
+    encode(
+      encoder: GPUCommandEncoder,
+      inputs: VelocityInputs,
+      render: readonly number[],
+      tessellated: boolean,
+    ) {
+      const drawn = grass
+      grass = undefined
+      return pass.encode(encoder, inputs, render, tessellated, drawn)
+    },
+    /** The grass's blades drew their own vectors into `vectors` this image (`grassVelocity`): the
+     *  stage's measure that follows writes them over its own, in its pass. `undefined`, at each
+     *  image's entry (`followVelocity`), forgets an image's that no measure followed. */
+    drawGrass(vectors: GPUTextureView | undefined) {
+      grass = vectors
+    },
     /** Rewrites the vectors of the texels the thin water covers (`velocityPass`). */
     encodeWater: pass.encodeWater,
     /** Rewrites the vectors of the texels the hair strands cover (`velocityPass`). */
