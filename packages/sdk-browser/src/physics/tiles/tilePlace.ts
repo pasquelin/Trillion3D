@@ -13,6 +13,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import type { createBodySlots } from '../bodies/bodySlots.ts'
 import type { SharedShape, SharedShapes } from '../sharedShapes.ts'
+import type { NodeMove } from '../cooked/cookedBodies.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
@@ -212,15 +213,18 @@ export function moversOf(
 }
 
 /** A compiled model's body moving its node, at `slot`, written into the walk it is told as its
- *  `this` (`moversOf`). */
-function writeNested(this: MoversWalk, moves: { node: Object3D; reach: number }, slot: number) {
+ *  `this` (`moversOf`): around its node's origin, as far as its drawn radius, or the sphere about
+ *  that origin its box lies within (`NodeMove.within`) where it reaches farther — a mast whose
+ *  origin is at its foot wants ground under its tip, lying, 20 m off. */
+function writeNested(this: MoversWalk, moves: NodeMove, slot: number) {
   const { out, velocity } = this,
     at = worldPoseOf(moves.node).position,
-    v = slot * 6
+    v = slot * 6,
+    reach = Math.max(moves.reach, moves.within)
   out[this.n++] = at[0]
   out[this.n++] = at[1]
   out[this.n++] = at[2]
-  out[this.n++] = moves.reach + length3(velocity[v], velocity[v + 1], velocity[v + 2]) * LOOKAHEAD_S
+  out[this.n++] = reach + length3(velocity[v], velocity[v + 1], velocity[v + 2]) * LOOKAHEAD_S
 }
 
 /**
