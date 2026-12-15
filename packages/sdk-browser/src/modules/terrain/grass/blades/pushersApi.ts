@@ -1,6 +1,7 @@
 import { EngineError } from '../../../../../../sdk-core/src/contracts/cache.ts'
 import { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveCameraWorld } from '../../../../camera/world.ts'
+import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { NEAR_BODY_FLOATS } from '../../../../physics/bodies/engine.ts'
 import { PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
@@ -132,7 +133,7 @@ export function createMeadowPushers() {
             pz = w[14]
           // From where it stood at the frame before, read then; else, or past the fastest a node
           // moves, it starts still.
-          const moves = entry.frame === frame - 1 && seconds > 0
+          const moves = followsLast(entry.frame, frame) && seconds > 0
           let vx = moves ? (px - entry.x) / seconds : 0,
             vz = moves ? (pz - entry.z) / seconds : 0
           if (vx * vx + vz * vz > MAX_PUSHER_SPEED * MAX_PUSHER_SPEED) vx = vz = 0
