@@ -183,7 +183,7 @@ function writeView(field: PushField) {
 }
 
 /** The clock a view's field is stepped by: the world's `time` at the view's image, and the view's
- *  counted `image` (`run.images`). Read where it is used, never handed as a number. */
+ *  counted `image` (`run.viewImages`). Read where it is used, never handed as a number. */
 export interface FieldClock {
   readonly time: number
   readonly image: number

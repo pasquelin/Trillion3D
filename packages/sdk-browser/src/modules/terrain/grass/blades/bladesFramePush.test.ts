@@ -3,8 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
-import { bladesMoving, encodeBlades, groundHeightAt } from './bladesFrame.ts'
-import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
+import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import { bladesMoveBySelf, bladesMoving, encodeBlades, groundHeightAt } from './bladesFrame.ts'
+import { blades, camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { ensurePushField } from './pushers.ts'
 import { PUSH_LIFE_SECONDS, PUSH_UPDATE } from './pushWgsl.ts'
@@ -42,6 +43,7 @@ test('a wake lives through images too short to sink it: the view is drawn again,
     image(1 / 240)
     assert.equal(field.drawn, false, `image ${k}: gathered, not drawn`)
     assert.equal(bladesMoving(rt), true, `image ${k}: the wake still lives, drawn again`)
+    assert.equal(bladesMoveBySelf(rt), false, `image ${k}: no blade turned, nothing moved`)
   }
   image(1 / 240)
   assert.equal(field.drawn, true, 'four of them sink it by a step')
@@ -82,4 +84,32 @@ test('a view sinks its wake by its own seconds: drawn one image in two, by both;
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(field.now, now, 'redone: the field not turned')
   assert.equal(field.then, then, 'redone: its motion read as the image first drew it')
+})
+
+test('a view that changes to a world at the same revision follows its wake: its blades are trodden', async () => {
+  // A world whose every variety stands under a foot: no wake.
+  const still = grassOn()
+  still.entry.variety = { ...blades, blades: { ...blades.blades, trampleDepth: 0 } }
+  const kit = session(still.store)
+  await ready(kit.device)
+  windSpeed(kit.rt, 0)
+  const cam = camera()
+  const image = () => {
+    kit.clock[0] += 1 / 60
+    nextImage(kit.rt)
+    encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
+  }
+  image()
+  // A world of the default variety, born at the same revision, a node treading it.
+  const trodden = grassOn()
+  assert.equal(trodden.store.revision, still.store.revision)
+  ;(kit.rt.context as { grassBlades: unknown }).grassBlades = trodden.store
+  settingsWritten(kit.rt.context)
+  const node = new Group()
+  node.position.set(24, groundHeightAt(trodden.entry.samples, 24, 26) + 0.2, 26)
+  node.updateWorldMatrix(true, false)
+  trodden.entry.pushers.add(node, { radius: 0.5 })
+  image()
+  image()
+  assert.equal(ensurePushField(kit.device, kit.rt.gpu).drawn, true, 'the foot sinks the field')
 })
