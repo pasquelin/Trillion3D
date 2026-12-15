@@ -1,4 +1,4 @@
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { alignUp } from '../../../../../../math/src/scalar/integers.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
@@ -6,6 +6,7 @@ import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 import {
   BLADE_RECORDS_MOST,
+  BLADE_ROOM_STEP,
   bladeTileThreads,
   createBladeSeedValues,
   type BladeSeedValues,
@@ -27,8 +28,11 @@ export interface BladeLists {
   /** The listed tiles, grown when a view needs more (`sizedBuffer`). */
   tiles: GPUBuffer
   readonly counters: GPUBuffer
-  /** The drawn blades, grown when the ranges need more, `BLADE_RECORDS_MOST` at most. */
+  /** The drawn blades, sized to the ranges' need (`bladeRecordsRoom`), `BLADE_RECORDS_MOST` at
+   *  most: grown at once, shrunk once the need stays under half of them a while. */
   records: GPUBuffer
+  /** The images in a row the records' need stayed under half of them (`BLADE_RECORDS_SHRINK_IMAGES`). */
+  recordsSpare: number
   readonly args: GPUBuffer
 }
 
@@ -104,21 +108,44 @@ const TILES_LABEL = `${GRASS_BLADES_PASS_PREFIX}tiles`,
 const tilesBuffer = (device: GPUDevice, held: GPUBuffer | undefined, tiles: number) =>
   sizedBuffer(device, held, 4 * Math.max(tiles, 1), GPUBufferUsage.STORAGE, TILES_LABEL)
 
-/** The records' buffer, `held` itself where it has room for `records`; else grown — twice at least,
- *  never past `BLADE_RECORDS_MOST` —, the old one retired with the image that may name it. */
-function recordsBuffer(device: GPUDevice, held: GPUBuffer | undefined, records: number) {
-  const bytes = BLADE_RECORD_BYTES * Math.max(records, 1)
-  if (held && held.size >= bytes) return held
-  const grown = clamp(held ? 2 * held.size : 0, bytes, BLADE_RECORD_BYTES * BLADE_RECORDS_MOST)
-  return sizedBuffer(
+/** Images in a row the records' need stays under half of them before they shrink to it. */
+export const BLADE_RECORDS_SHRINK_IMAGES = 120
+
+/** The records a buffer is made for to hold `records`: a quarter more, in whole steps of the
+ *  ranges' rooms (`BLADE_ROOM_STEP`), `BLADE_RECORDS_MOST` at most — room for the rooms to move by a
+ *  few steps as the eye rises or the view zooms, the buffer made again only past it. */
+export const bladeRecordsRoom = (records: number) =>
+  Math.min(alignUp(1.25 * Math.max(records, 1), BLADE_ROOM_STEP), BLADE_RECORDS_MOST)
+
+/** A records' buffer for `records` in place of `held`, the old one retired with the image that may
+ *  name it (`sizedBuffer`). */
+const recordsMade = (device: GPUDevice, held: GPUBuffer | undefined, records: number) =>
+  sizedBuffer(
     device,
     held,
-    Math.max(grown, bytes),
+    BLADE_RECORD_BYTES * bladeRecordsRoom(records),
     GPUBufferUsage.STORAGE,
     RECORDS_LABEL,
     undefined,
     true,
   )
+
+/** `lists`' records fitted to `records`: grown at once where they fall short, to the need and a
+ *  quarter (`bladeRecordsRoom`), not twice what they held — one image near the eye would else keep
+ *  the most for good —; shrunk to it once the need stayed under half of them
+ *  `BLADE_RECORDS_SHRINK_IMAGES` images in a row; between the two, held: a need moving within that
+ *  band makes no buffer. */
+function fitRecords(device: GPUDevice, lists: BladeLists, records: number) {
+  const bytes = BLADE_RECORD_BYTES * Math.max(records, 1),
+    size = lists.records.size
+  if (size < bytes) {
+    lists.records = recordsMade(device, lists.records, records)
+    lists.recordsSpare = 0
+  } else if (2 * bytes > size) lists.recordsSpare = 0
+  else if (++lists.recordsSpare >= BLADE_RECORDS_SHRINK_IMAGES) {
+    lists.records = recordsMade(device, lists.records, records)
+    lists.recordsSpare = 0
+  }
 }
 
 function createLists(device: GPUDevice, values: BladeSeedValues): BladeLists {
@@ -133,7 +160,8 @@ function createLists(device: GPUDevice, values: BladeSeedValues): BladeLists {
       4 * BLADE_COUNTERS,
       GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     ),
-    records: recordsBuffer(device, undefined, values.ditherEnd),
+    records: recordsMade(device, undefined, values.ditherEnd),
+    recordsSpare: 0,
     args: buffer(
       'arguments',
       4 * BLADE_ARGS_WORDS,
@@ -173,7 +201,8 @@ export function bladeSeedValuesOf(gpu: { viewKey?: object }, key: object) {
  * The lists the variety `key` is sown into for the view of `gpu` on `device`, with room for its
  * values as written at this image (`bladeSeedValuesOf`): `bladeTileThreads` tiles and `ditherEnd`
  * records. Made at the first ask, found again after at no allocation, grown when the values need
- * more (the old buffers retired with the image that may name them); made again on a replaced
+ * more and the records shrunk when they long need far fewer (`fitRecords`; the old buffers retired
+ * with the image that may name them); made again on a replaced
  * device, the old ones destroyed at once. Kept while sown at each image (`sweepBladeLists`).
  */
 export function ensureBladeLists(device: GPUDevice, gpu: { viewKey?: object }, key: object) {
@@ -187,7 +216,7 @@ export function ensureBladeLists(device: GPUDevice, gpu: { viewKey?: object }, k
   }
   if (!lists) return (variety.lists = createLists(device, values))
   lists.tiles = tilesBuffer(device, lists.tiles, bladeTileThreads(values))
-  lists.records = recordsBuffer(device, lists.records, values.ditherEnd)
+  fitRecords(device, lists, values.ditherEnd)
   return lists
 }
 
