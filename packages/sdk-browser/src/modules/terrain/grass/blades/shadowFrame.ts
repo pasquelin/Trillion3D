@@ -17,6 +17,8 @@ import {
 import {
   BLADE_SHADOW_NO_LEVEL,
   bladeShadowBiasOf,
+  bladeShadowCylinderBox,
+  bladeShadowReach,
   bladeShadowStillWind,
   planBladeShadow,
   createBladeShadowFollow,
@@ -24,6 +26,7 @@ import {
   forgetBladeShadows,
   type BladeShadowAsk,
   type BladeShadowChanges,
+  type BladeShadowCylinder,
   type BladeShadowFollow,
   type BladeShadowPlan,
   type BladeShadowSun,
@@ -423,36 +426,50 @@ function followBent(
 ) {
   const now = view.bent,
     was = view.was,
-    level = plan.pushLevel!
-  if (moved || level !== held.cast.variety.shadow.pushLevel) {
-    told[0] = Math.min(now[0]!, was[0]!)
-    told[2] = Math.min(now[1]!, was[1]!)
-    told[3] = Math.max(now[2]!, was[2]!)
-    told[5] = Math.max(now[3]!, was[3]!)
+    level = plan.pushLevel!,
+    before = held.cast.variety.shadow.pushLevel
+  if (moved || level !== before) {
+    // The pages that turn lie within the levels it moves now or moved before.
+    cylinder.radius = bladeShadowReach(Math.max(level, before) - 1, at.reach)
+    bentExtent[0] = Math.min(now[0]!, was[0]!)
+    bentExtent[1] = Math.min(now[1]!, was[1]!)
+    bentExtent[2] = Math.max(now[2]!, was[2]!)
+    bentExtent[3] = Math.max(now[3]!, was[3]!)
     tellBent(at, false, changes)
   }
   if (level > 0 && now[0]! <= now[2]!) {
-    told[0] = now[0]!
-    told[2] = now[1]!
-    told[3] = now[2]!
-    told[5] = now[3]!
+    cylinder.radius = bladeShadowReach(level - 1, at.reach)
+    bentExtent.set(now)
     tellBent(at, true, changes)
   }
 }
 
-/** The world's box along x and z in `told` (`[x0, , z0, x1, , z1]`) told the maps, grown by twice
- *  the blades' reach, between the ground's lowest and highest (`at`) grown by it: their static
- *  layer, or the moving casters' alone where `moving`. An empty box, nothing. */
+/** The box `tellBent` tells (`[x0, z0, x1, z1]`), and the light's cylinder it is held to. */
+const bentExtent = new Float64Array(4)
+const cylinder: BladeShadowCylinder = { radius: 0, low: 0, high: 0, extent: bentExtent }
+
+/** The world's box along x and z `bentExtent` told the maps, grown by twice the blades' reach,
+ *  between the ground's lowest and highest (`at`) grown by it, and held about each sun's clipmaps'
+ *  origin to the light's cylinder `cylinder.radius` across — the pages of the levels the push
+ *  moves, whatever the way walked —: their static layer, or the moving casters' alone where
+ *  `moving`. An empty box, or one out of the cylinder, nothing. */
 function tellBent(at: VarietyShadows['image'], moving: boolean, changes: BladeShadowChanges) {
-  if (!(told[0]! <= told[3]! && told[2]! <= told[5]!)) return
+  if (!(
+    cylinder.radius > 0 &&
+    bentExtent[0]! <= bentExtent[2]! &&
+    bentExtent[1]! <= bentExtent[3]!
+  ))
+    return
   const grow = 2 * at.reach
-  told[0] = told[0]! - grow
-  told[2] = told[2]! - grow
-  told[3] = told[3]! + grow
-  told[5] = told[5]! + grow
-  told[1] = at.low - at.reach
-  told[4] = at.high + at.reach
-  changes.worldChanged(toldLo, toldHi, moving)
+  bentExtent[0] = bentExtent[0]! - grow
+  bentExtent[1] = bentExtent[1]! - grow
+  bentExtent[2] = bentExtent[2]! + grow
+  bentExtent[3] = bentExtent[3]! + grow
+  cylinder.low = at.low - at.reach
+  cylinder.high = at.high + at.reach
+  for (let k = 0; k < at.sunCount; k++)
+    if (bladeShadowCylinderBox(told, at.suns[k]!, cylinder))
+      changes.worldChanged(toldLo, toldHi, moving)
 }
 
 /**
