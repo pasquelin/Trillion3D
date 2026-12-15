@@ -168,7 +168,10 @@ test("the shadows cast the image's blades: the same within half the first ring, 
 test("the shadows' own uniform: the eye in two floats, the levels, the reach, the rooms, the flags", () => {
   const words = new ArrayBuffer(4 * BLADE_SHADOW.words)
   const eye = [123456.789, 12.5, -98765.4321]
-  writeBladeShadow(words, { eye, windLevel: 9, lastLevel: 11, reach: 0.61, cached: true })
+  writeBladeShadow(words, {
+    ...{ eye, windLevel: 9, lastLevel: 11, reach: 0.61, cached: true },
+    ...{ distance: 30, still: [1.5, -2] },
+  })
   const f = new Float32Array(words),
     i = new Int32Array(words),
     u = new Uint32Array(words),
@@ -183,6 +186,10 @@ test("the shadows' own uniform: the eye in two floats, the levels, the reach, th
     [u[at.room], u[at.cells], u[at.flags]],
     [BLADE_SHADOW_ROOM, BLADE_SHADOW_CELLS, BLADE_SHADOW_CACHED],
   )
-  writeBladeShadow(words, { eye, windLevel: -1, lastLevel: -1, reach: 0, cached: false })
+  assert.deepEqual([f[at.distance], f[at.still], f[at.still + 1]], [30, 1.5, -2])
+  writeBladeShadow(words, {
+    ...{ eye, windLevel: -1, lastLevel: -1, reach: 0, cached: false },
+    ...{ distance: 0, still: [0, 0] },
+  })
   assert.deepEqual([i[at.windLevel], i[at.lastLevel], u[at.flags]], [-1, -1, 0])
 })

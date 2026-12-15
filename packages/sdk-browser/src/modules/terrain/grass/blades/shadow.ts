@@ -59,10 +59,14 @@ export interface BladeShadowValues {
   readonly lastLevel: number
   readonly reach: number
   readonly cached: boolean
+  /** The shadow's distance in the world's metres, the world's scale in it. */
+  readonly distance: number
+  /** The wind the still pose leans under, x and z metres a second (`bladeShadowStillWind`). */
+  readonly still: ArrayLike<number>
 }
 
 /** The shadows' uniform written into `words` from `values`: the eye as a float and the float of
- *  what it leaves, the levels, the reach, the rooms, the flags. */
+ *  what it leaves, the levels, the reach, the rooms, the flags, the distance and the still wind. */
 export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) {
   const { f, i, u } = wordViews(words),
     at = BLADE_SHADOW.at
@@ -73,6 +77,9 @@ export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) 
   u[at.room] = BLADE_SHADOW_ROOM
   u[at.cells] = BLADE_SHADOW_CELLS
   u[at.flags] = values.cached ? BLADE_SHADOW_CACHED : 0
+  f[at.distance] = values.distance
+  f[at.still] = values.still[0]!
+  f[at.still + 1] = values.still[1]!
 }
 
 /** `bladeShadowPose`'s twin: the pose a page cleared in `slice` of a map of level `level` takes. */
