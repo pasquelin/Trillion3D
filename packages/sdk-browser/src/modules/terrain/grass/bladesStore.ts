@@ -2,13 +2,15 @@ import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import type { TerrainSamples } from '../samples.ts'
 import type { Terrain } from '../terrain.ts'
 import type { CheckedBlades } from './grassOptions.ts'
+import type { MeadowPushers } from './blades/pushersApi.ts'
 
 /**
  * ONE VARIETY OF BLADES A TERRAIN'S GRASS GROWS, as the GPU's code reads it: the terrain it grows
  * on (`land`, its world matrix placing it) and the samples it reads — heights, weights, holes, the
  * painted layers and their names, and the writes each component counts
  * (`TerrainSamples.revisions`) —, the rank of the painted layer whose weight grows it, its grass's
- * name, which seeds its blades, and its variety checked and frozen. The world's grass density is
+ * name, which seeds its blades, its variety checked and frozen, and its grass's page pushers
+ * (`TerrainGrass.addPusher`), which bend its blades with the world's bodies. The world's grass density is
  * the session's own setting (`EngineContext.grassDensityScale`, written live from
  * `world.foliage`), a factor of the varieties that scale with it (`variety.enableDensityScaling`):
  * nothing here moves with it, nothing is grown again on the CPU.
@@ -21,6 +23,8 @@ export interface GrassBladesEntry {
   /** Replaced whole, never written into, by a change of its fields (`TerrainGrass.setVariety`,
    *  `changeBlades`): the store's `revision` tells it. */
   variety: CheckedBlades
+  /** Its grass's page pushers, one list for all of the grass's varieties. */
+  readonly pushers: MeadowPushers
 }
 
 /**
