@@ -28,21 +28,32 @@ import type { TerrainSamples } from '../../samples.ts'
 import type { Terrain } from '../../terrain.ts'
 import type { GrassBladesEntry, GrassBladesStore } from '../bladesStore.ts'
 import { drawnGrassBlades } from '../wanted.ts'
-import { bladeSeedValuesOf, ensureBladeLists, sweepBladeLists } from './bladeLists.ts'
+import {
+  bladeSeedValuesOf,
+  ensureBladeLists,
+  releaseBladeListsView,
+  sweepBladeLists,
+} from './bladeLists.ts'
 import {
   ensureGroundClipmap,
   followEye,
   followWrites,
   releaseGroundClipmap,
+  releaseGroundClipmapView,
   type GroundClipmap,
 } from './groundClipmap.ts'
 import { createPusherList, gatherPushers, type PusherSources } from './pusherList.ts'
 import { encodePushField } from './pushPass.ts'
-import { ensurePushField, stepPushField } from './pushers.ts'
+import { ensurePushField, releasePushFieldView, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
 import { bladeSeedOf, bladeSeedValues, type BladeSeedView } from './seed.ts'
 import { encodeBladeSeed, type BladeSeedTargets } from './seedPass.ts'
-import { ensureUndersideMap, followUnderside, releaseUndersideMap } from './underside.ts'
+import {
+  ensureUndersideMap,
+  followUnderside,
+  releaseUndersideMap,
+  releaseUndersideView,
+} from './underside.ts'
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
 import {
@@ -552,6 +563,9 @@ export function encodeBlades(
     surfaces = gpu.surfaces,
     hiz = vis.gpuHiz,
     depth = hiz?.depth()
+  // The world grows no blade any more — its last grass or terrain gone, the module still on —:
+  // everything the view held of them goes at once, not with the view.
+  if (!store && views.get(gpu)) releaseBladesOfView(gpu)
   if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
   if (!gpu.depthView || !hiz || !depth) return 0
   // The pyramid's level 0 is built again over the depth the blades draw into: one size.
@@ -618,7 +632,10 @@ export function encodeBlades(
   drawn.length = sown
   // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
   sweepBladeLists(gpu)
-  if (!sown || !bladeDrawPipelines(device, view.pipelines)) return 0
+  if (!sown || !bladeDrawPipelines(device, view.pipelines)) {
+    forgetImage()
+    return 0
+  }
   targets[0] = own[BASE_VIEW]!
   targets[1] = own[NORMAL_VIEW]!
   targets[2] = own[FLAGS_VIEW]!
@@ -646,7 +663,21 @@ export function encodeBlades(
   const open = sealPass.begin(encoder)
   hiz.encodeFromDepth(open, gpu.depthView, buildsTraceLayers(rt))
   sealPass.end()
+  forgetImage()
   return draws
+}
+
+const NO_RANGES = [0, 0, 0, 0] as const
+
+/** What the image's scratch named of the view let go: no session closed is held by it. */
+function forgetImage() {
+  seedTargets.ground = undefined as unknown as GroundClipmap
+  seedTargets.depth = undefined as unknown as HizDepth
+  seedTargets.albedo = undefined as unknown as GPUTextureView
+  seedTargets.underside = undefined
+  drawFrame.space = undefined as unknown as BladeSpace
+  drawFrame.ranges = NO_RANGES
+  for (let k = 0; k < targets.length; k++) targets[k] = undefined as unknown as GPUTextureView
 }
 
 /** `entry` sown into its lists for the view at this image (`seedView`, `seedTargets` hold what
@@ -748,5 +779,13 @@ export function bladesMoving(rt: WebgpuPagesRuntime) {
   return bladesWindMoving(store) || !!views.get(rt.gpu)?.pushing
 }
 
-/** What the view of `gpu` holds of the blades let go (`PassSlotCode.releaseView`). */
-export const releaseBladesView = (gpu: { viewKey?: object }) => views.release(gpu)
+/** Everything the view of `gpu` holds of the blades given back (`PassSlotCode.releaseView`): its
+ *  draws, its lists, its clipmaps, its objects' undersides and its push field. Whether it held
+ *  any. */
+export function releaseBladesOfView(gpu: { viewKey?: object }) {
+  let held = views.release(gpu)
+  held = releaseBladeListsView(gpu) || held
+  held = releaseGroundClipmapView(gpu) || held
+  held = releaseUndersideView(gpu) || held
+  return releasePushFieldView(gpu) || held
+}

@@ -8,23 +8,9 @@
 import type { PassSlotCode } from '../../../../frame/slots/passSlot.ts'
 import { releaseEveryView } from '../../../../frame/backend/state/view.ts'
 import { askGrassVelocity } from '../../../../post/taa/velocityFrame.ts'
-import { releaseBladeListsView } from './bladeLists.ts'
 import { askBladeDrawPrograms } from './bladePass.ts'
-import { bladesMoving, encodeBlades, releaseBladesView } from './bladesFrame.ts'
-import { releaseGroundClipmapView } from './groundClipmap.ts'
-import { releasePushFieldView } from './pushers.ts'
-import { releaseUndersideView } from './underside.ts'
+import { bladesMoving, encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
 import { askBladeSeedPrograms } from './seedPass.ts'
-
-/** Everything the view of `gpu` holds of the blades given back: its draws, its lists, its
- *  clipmaps, its objects' undersides and its push field. Whether it held any. */
-function releaseView(gpu: { viewKey?: object }) {
-  let held = releaseBladesView(gpu)
-  held = releaseBladeListsView(gpu) || held
-  held = releaseGroundClipmapView(gpu) || held
-  held = releaseUndersideView(gpu) || held
-  return releasePushFieldView(gpu) || held
-}
 
 export const passSlot: PassSlotCode = {
   encode(rt, _point, { device, encoder, cam }) {
@@ -38,6 +24,6 @@ export const passSlot: PassSlotCode = {
   },
   drawsAgain: bladesMoving,
   movesBySelf: bladesMoving,
-  release: (rt) => releaseEveryView(rt, releaseView),
-  releaseView,
+  release: (rt) => releaseEveryView(rt, releaseBladesOfView),
+  releaseView: releaseBladesOfView,
 }
