@@ -188,23 +188,16 @@ export function stepPushField(
   count: number,
   ready: boolean,
 ) {
-  if (!ready) {
-    field.before[0] = field.origin[0]
-    field.before[1] = field.origin[1]
-    field.boundBefore = field.bound
-    field.then = field.now
-    field.drawn = false
-    writeView(field)
-    return false
-  }
-  const ox = pushWindowOrigin(eyeX),
-    oz = pushWindowOrigin(eyeZ),
+  // Not ready reads as a frame with no time and no move: the field stands as the frame before left it.
+  const ox = ready ? pushWindowOrigin(eyeX) : field.origin[0],
+    oz = ready ? pushWindowOrigin(eyeZ) : field.origin[1],
     moved = ox !== field.origin[0] || oz !== field.origin[1]
-  const taken = seconds > 0 ? Math.min(count, MAX_PUSHERS) : 0
-  const decay = Math.exp(-Math.max(seconds, 0) / PUSH_RELAX_SECONDS)
+  const dt = ready ? seconds : 0
+  const taken = dt > 0 ? Math.min(count, MAX_PUSHERS) : 0
+  const decay = Math.exp(-Math.max(dt, 0) / PUSH_RELAX_SECONDS)
   // A bound of what the field holds once relaxed: below the floor, every texel is upright.
   const carried = field.bound * decay >= PUSH_FLOOR ? field.bound * decay : 0
-  const drawn = taken > 0 || (carried > 0 && (seconds > 0 || moved))
+  const drawn = taken > 0 || (carried > 0 && (dt > 0 || moved))
   // A frame that draws reads the window before where it lay; one that does not changes nothing,
   // and the field reads as it stands, now and before — the eye still, or the field all upright,
   // which follows the eye at once, as every window of it is.
@@ -218,7 +211,7 @@ export function stepPushField(
   field.drawn = drawn
   if (drawn) {
     field.now = field.now === 0 ? 1 : 0
-    writeUpdate(field, carried > 0 ? decay : 0, Math.max(seconds, 0), pushers, taken)
+    writeUpdate(field, carried > 0 ? decay : 0, Math.max(dt, 0), pushers, taken)
   }
   writeView(field)
   return drawn

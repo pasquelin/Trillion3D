@@ -1,4 +1,5 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { length2, length3 } from '../../../../math/src/vector/vector.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
 import type { createBodySlots, SlotOwner } from './bodySlots.ts'
 import {
@@ -81,24 +82,27 @@ function writeMesh(
   owner: Extract<SlotOwner, { mesh: unknown }>,
   slot: number,
 ) {
+  if ((walk.n + 1) * NEAR_BODY_FLOATS > walk.out.length) return
   const w = resolveCameraWorld(mesh).matrixWorld.elements,
     v = slot * 6,
     reach = owner.reach ?? 0,
     e = owner.extent
+  // Out of reach by the sphere it lies within, out of reach by the narrower width too.
+  if (!reaches(walk, w[12], w[14], reach)) return
   let radius = reach,
     y = w[13]
   if (e) {
     // The rotation's columns, each over its scale: the box is at its world scale already.
-    const sx = Math.hypot(w[0], w[1], w[2]),
-      sy = Math.hypot(w[4], w[5], w[6]),
-      sz = Math.hypot(w[8], w[9], w[10])
+    const sx = length3(w[0], w[1], w[2]),
+      sy = length3(w[4], w[5], w[6]),
+      sz = length3(w[8], w[9], w[10])
     const ax = sx > 0 ? e[0] / sx : 0,
       ay = sy > 0 ? e[1] / sy : 0,
       az = sz > 0 ? e[2] / sz : 0
     const ex = Math.abs(w[0]) * ax + Math.abs(w[4]) * ay + Math.abs(w[8]) * az,
       ey = Math.abs(w[1]) * ax + Math.abs(w[5]) * ay + Math.abs(w[9]) * az,
       ez = Math.abs(w[2]) * ax + Math.abs(w[6]) * ay + Math.abs(w[10]) * az
-    radius = Math.min(reach, Math.hypot(ex, ez))
+    radius = Math.min(reach, length2(ex, ez))
     y -= Math.max(0, ey - radius)
   }
   writeNear(walk, w[12], y, w[14], radius, walk.velocity[v], walk.velocity[v + 2])
