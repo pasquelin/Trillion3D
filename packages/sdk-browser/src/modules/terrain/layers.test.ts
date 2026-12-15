@@ -266,6 +266,32 @@ test('the blend leaves a mask out: no input, no weight in the mix, the graph of 
   )
 })
 
+test('four masks then a layer drawn: the drawn one reads its weights, the masks’ four no texture', () => {
+  const masks = [0, 1, 2, 3].map((k) => ({ name: `mown${k}`, mask: true }))
+  const { terrain, frame, state } = bareTerrain({
+    ...options,
+    layers: [...masks, { name: 'grass' }],
+  })
+  const g = material.graph('surface')
+  g.output('baseColor', terrain.blendLayers(g, [, , , , g.constant(0.5, 0.5, 0.5)]))
+  terrain.material = material.meshStandard({ graph: g })
+  frame([0, 5, 0], 30)
+  const held = state.held[0]!
+  assert.equal((held.mesh.material as MaterialInstance).parent, terrain.material, 'dressed')
+  const { textures } = held.dress
+  assert.deepEqual(
+    [0, 1].map((group) => group in textures),
+    [false, true],
+    'one texture, the drawn layer’s four; none for four masks the graph never reads',
+  )
+  // A write of the drawn layer reaches its texture; one of a mask, none to send.
+  terrain.writeWeights(4, { x: 1, z: 2, width: 1, depth: 1 }, [1])
+  assert.equal((textures[1]!.image as { data: Uint8Array }).data[4 * (2 * 17 + 1)], 255)
+  const version = textures[1]!.version
+  terrain.writeWeights(0, { x: 1, z: 2, width: 1, depth: 1 }, [1])
+  assert.equal(textures[1]!.version, version + 1, 'its own texture sent again alone')
+})
+
 test('a terrain’s layers are its own and read-only: a page writing into them moves nothing', () => {
   const page: TerrainLayer[] = [
     { name: 'grass', physicalMaterial: { name: 'turf', friction: 0.9 } },

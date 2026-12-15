@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { weightsParameter } from './layerTextures.ts'
+import { groupDrawn, weightsParameter } from './layerTextures.ts'
 import type { TerrainLayer } from './layers.ts'
 import { terrainRefusal } from './grid.ts'
 
@@ -19,7 +19,7 @@ function layerWeightPins(g: MaterialGraph, layers: readonly TerrainLayer[]) {
   const uv = g.texCoord(0)
   const reads: Pin[] = []
   for (let group = 0; group < ceilDiv(layers.length, 4); group++)
-    if (layers.slice(4 * group, 4 * group + 4).some((layer) => !layer.mask))
+    if (groupDrawn(layers, group))
       reads[group] = g.textureSample(undefined, {
         texture: g.textureParameter(weightsParameter(group), NO_WEIGHTS),
         uv,
