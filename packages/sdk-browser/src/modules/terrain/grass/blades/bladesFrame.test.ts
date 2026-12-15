@@ -16,7 +16,9 @@ import { groundClipmapBytes } from './groundClipmap.ts'
 import { bladeListsBytes } from './bladeLists.ts'
 import { GRASS_BLADES_DRAW_PASS, GRASS_BLADES_SEAL_PASS } from './bladePass.ts'
 import {
+  bladesMoveBySelf,
   bladesMoving,
+  bladesViewWindOf,
   encodeBlades,
   groundHeightAt,
   groundRange,
@@ -32,6 +34,7 @@ import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { beginCamera, NEVER_SEEN } from '../../../../frame/backend/state/previousCamera.ts'
+import { WIND, WIND_STATE } from '../../../../scene/wind/windWgsl.ts'
 import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
 import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.ts'
@@ -325,6 +328,58 @@ test("the blades' vectors are one texture a view, handed to the velocity stage, 
   releaseBladesOfView(rt.gpu)
   destroyRetired(device)
   assert.ok(fake.destroyed.includes(vectors()[0]!), 'given back with the view')
+})
+
+// A view's blades are bent by the wind of the world's image now and of the view's own image before:
+// a view drawn one image of the world in three measures its blades' motion over the three, not over
+// the world's last; drawn again within one image of the world, they stood.
+test('a view drawn one image in several measures its blades from its own image before', async () => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  const wind = () => bladesViewWindOf(rt.gpu)!
+  const { now, prev } = WIND.at,
+    n = WIND_STATE.words
+  cameraImage(rt, cam, clock)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  const seen = wind().slice(now, now + n)
+  // Two images of the world the view does not draw.
+  for (let k = 0; k < 2; k++) {
+    clock[0] += 1 / 60
+    nextImage(rt)
+  }
+  cameraImage(rt, cam, clock)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.deepEqual([...wind().slice(prev, prev + n)], [...seen], "the view's own image before")
+  assert.equal(bladesMoveBySelf(rt), true, 'the wind moved them since')
+  // Drawn again within the same image of the world: they stood.
+  ;(rt.run as { frame: number }).frame++
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.deepEqual(
+    [...wind().slice(prev, prev + n)],
+    [...wind().slice(now, now + n)],
+    'the same image of the world',
+  )
+  assert.equal(bladesMoveBySelf(rt), false, 'nothing moved since')
+})
+
+// The blades of a view move by themselves only where the view sowed some at its image: a view
+// that sows none — its surfaces made with no thin layer — stands, whatever the wind does.
+test('a view that sows no blade stands while the wind blows', async () => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  cameraImage(rt, cam, clock)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  cameraImage(rt, cam, clock)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesMoveBySelf(rt), true, 'sown in the wind')
+  ;(rt.gpu.surfaces as { hasSubsurface: boolean }).hasSubsurface = false
+  cameraImage(rt, cam, clock)
+  assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), cam), 0)
+  assert.equal(bladesMoveBySelf(rt), false, 'nothing sown: nothing moves')
 })
 
 /** A model of the world standing over the hills at `(x, z)`, a fixed opaque slab a metre wide,

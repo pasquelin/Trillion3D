@@ -201,6 +201,52 @@ export function bladesWindMoving(store: GrassBladesStore) {
   return !!held && held.seconds > 0 && held.blows
 }
 
+/** The state `at` of `words` (a `Wind`'s) moves the blades from the state before: the two differ and
+ *  the air blows in either — still air bends none, whatever its gusts. */
+function windMoves(words: Float32Array) {
+  const now = WIND.at.now,
+    prev = WIND.at.prev,
+    speed = WIND_STATE.at.speed
+  if (!(words[now + speed]! > 0) && !(words[prev + speed]! > 0)) return false
+  for (let k = 0; k < WIND_STATE.words; k++) if (words[now + k] !== words[prev + k]) return true
+  return false
+}
+
+/**
+ * The view's wind (`BladesView.wind`) at this image of the world `world`: where the world advanced
+ * since the view's last image, its state then kept as the one before and the world's now taken —
+ * a view drawn one image in several measures its blades from its own last image —; else it stands,
+ * the state before the state now. Written where it moved; whether it moves the blades. Allocates
+ * nothing.
+ */
+function followViewWind(view: BladesView, world: BladesWind) {
+  const own = view.wind,
+    words = own.words
+  const now = WIND.at.now,
+    prev = WIND.at.prev,
+    n = WIND_STATE.words
+  let changed = own.stamp < 0
+  if (own.stamp !== world.stamp) {
+    // The view's first image: no image before it, its own stands for it.
+    const first = own.stamp < 0
+    for (let k = 0; k < n; k++) {
+      const before = first ? world.words[now + k]! : words[now + k]!,
+        after = world.words[now + k]!
+      changed ||= words[prev + k] !== before || words[now + k] !== after
+      words[prev + k] = before
+      words[now + k] = after
+    }
+    own.stamp = world.stamp
+  } else
+    for (let k = 0; k < n; k++)
+      if (words[prev + k] !== words[now + k]) {
+        words[prev + k] = words[now + k]!
+        changed = true
+      }
+  if (changed) view.device.queue.writeBuffer(own.buffer, 0, words)
+  return windMoves(words)
+}
+
 /** A world's objects that clear its blades under them (`UndersideObjects`), one for its blades:
  *  brought level with the world's models once an image of the world (`timing.mainImage`),
  *  whichever views draw it. */
@@ -271,6 +317,17 @@ interface BladesView {
   readonly pipelines: GPURenderPipeline[]
   /** The push field moves: drawn, or relaxing. */
   pushing: boolean
+  /** The wind the view's blades are bent by (`Wind`): the world's now, and as it stood at the
+   *  view's last image — not the world's last, which a view drawn one image in several skipped —,
+   *  its buffer written where it moved; the world's advances it last took (`BladesWind.stamp`). */
+  readonly wind: {
+    readonly words: Float32Array<ArrayBuffer>
+    readonly buffer: GPUBuffer
+    stamp: number
+  }
+  /** What the view sowed at its last image moved by itself: its wind or its push field moved it
+   *  (`bladesMoveBySelf`). None where it sowed nothing. */
+  movesBySelf: boolean
   /** A map of the objects' undersides it read at its last image still holds texels to draw
    *  (`undersidePending`): drawn a budget an image, a still view goes on drawing until it is whole. */
   undersidesPending: boolean
@@ -284,8 +341,9 @@ const views = viewState<BladesView>(
     for (const variety of view.varieties.values()) retire(view.device, variety.uniform.buffer)
     view.varieties.clear()
     view.vectors.release()
+    retire(view.device, view.wind.buffer)
   },
-  (view) => view.varieties.size * 4 * BLADE_DRAW.words + view.vectors.bytes,
+  (view) => view.varieties.size * 4 * BLADE_DRAW.words + 4 * WIND.words + view.vectors.bytes,
 )
 
 /** The vectors' texture of a size: drawn into, read by the velocity stage. */
@@ -322,6 +380,12 @@ function createView(device: GPUDevice): BladesView {
     pushing: false,
     undersidesPending: false,
     vectors: createLayer(device, vectorsTexture),
+    wind: {
+      words: new Float32Array(WIND.words),
+      buffer: uniformBuffer(device, 'Trillion3D grass view wind', 4 * WIND.words),
+      stamp: -1,
+    },
+    movesBySelf: false,
   }
   return view
 }
@@ -599,7 +663,7 @@ export function encodeBlades(
   // Nothing moves in a view that draws no blade at this image: neither its push field nor a map of
   // the undersides it no longer follows draws it again.
   const held = views.get(gpu)
-  if (held) held.pushing = held.undersidesPending = false
+  if (held) held.pushing = held.undersidesPending = held.movesBySelf = false
   if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
   if (!gpu.depthView || !hiz || !depth) return 0
   // The pyramid's level 0 is built again over the depth the blades draw into: one size.
@@ -616,6 +680,8 @@ export function encodeBlades(
   // The image of the world and its seconds, the same for every view drawn in it.
   const world = bladesWind(rt, device, store),
     wind = world.buffer!
+  // The view's own wind: the world's now, and as it stood at the view's last image.
+  const windMoving = followViewWind(view, world)
   // The objects that clear the blades under them, read once an image of the world.
   const objects = bladesUndersides(rt, store)
   // The push field about the eye, stepped by the frame's pushers before the blades read it.
@@ -677,6 +743,9 @@ export function encodeBlades(
     drawn[sown++] = variety
   }
   drawn.length = sown
+  // What the view sowed moves by itself where its wind or its push field moved it: nothing sown,
+  // nothing of its image moves.
+  view.movesBySelf = sown > 0 && (windMoving || view.pushing)
   // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
   sweepBladeLists(gpu)
   // Their shadows planned, and what they change told the shadow maps before the maps read the
@@ -704,7 +773,7 @@ export function encodeBlades(
     gpu.targetSize,
     view.pipelines,
     drawn,
-    wind,
+    view.wind.buffer,
     field,
   )
   // Their own vectors, patched over the velocity stage's by its measure that follows.
@@ -850,13 +919,16 @@ export function bladesMoving(rt: WebgpuPagesRuntime) {
   return bladesMoveBySelf(rt) || !!views.get(rt.gpu)?.undersidesPending
 }
 
-/** Whether the blades of the image moved by themselves (`PassSlotCode.movesBySelf`): the world's
- *  wind moved them, or its push field moves. A map of the undersides drawn a budget an image is no
- *  motion of theirs: a still image converges while it fills. */
+/** @internal The wind words the view of `gpu` bends its blades by (`BladesView.wind`): what a test
+ *  reads. */
+export const bladesViewWindOf = (gpu: { viewKey?: object }) => views.get(gpu)?.wind.words
+
+/** Whether the blades the view sowed at its image moved by themselves (`PassSlotCode.movesBySelf`):
+ *  its wind moved them since its last image, or its push field moves; none where it sowed none,
+ *  whatever the wind does elsewhere. A map of the undersides drawn a budget an image is no motion
+ *  of theirs: a still image converges while it fills. */
 export function bladesMoveBySelf(rt: WebgpuPagesRuntime) {
-  const store = drawnGrassBlades(rt)
-  if (!store) return false
-  return bladesWindMoving(store) || !!views.get(rt.gpu)?.pushing
+  return !!drawnGrassBlades(rt) && !!views.get(rt.gpu)?.movesBySelf
 }
 
 /** Everything the view of `gpu` holds of the blades given back (`PassSlotCode.releaseView`): its
