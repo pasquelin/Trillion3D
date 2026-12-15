@@ -194,7 +194,7 @@ function writeColumn(f: Float32Array, from: Float64Array, c: number, to: number)
  */
 export function bladeTrample(f: Float32Array, to: number, blades: TrampleFields) {
   const hold = trampleHoldOf(blades)
-  putVec4(f, to, hold, trampleEnd(blades), blades.trampleDepth)
+  putVec4(f, to, hold, trampleEnd(blades, hold), blades.trampleDepth)
 }
 
 type TrampleFields = Pick<
@@ -209,8 +209,7 @@ const trampleHoldOf = (blades: TrampleFields) =>
 
 /** The seconds after a step by which a variety's trodden blade stands again (`bladeTrample`'s
  *  second): past them, what the field holds bends it no more. */
-export function trampleEnd(blades: TrampleFields) {
-  const hold = trampleHoldOf(blades)
+export function trampleEnd(blades: TrampleFields, hold = trampleHoldOf(blades)) {
   const lift = Math.max((blades.trampleDuration - hold) * (1.5 - blades.stiffness), TRAMPLE_LEAST)
   return Math.min(hold + lift, PUSH_LIFE_SECONDS)
 }
