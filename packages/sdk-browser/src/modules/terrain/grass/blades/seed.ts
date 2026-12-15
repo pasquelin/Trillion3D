@@ -87,11 +87,20 @@ export const BLADE_SILHOUETTE = 0.75
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
+/**
+ * The fourth range's room (`BLADE_DITHER_RANGE`), past the three: half the near rings' `near`, in
+ * whole steps — the near blades coming or going are their own blades near their level's share, some
+ * two fifths of the near zone's blades every way about the eye; past it, they take their own range's
+ * place (`bladeDitherPlace`).
+ */
+const bladeDitherRecords = (near: number) => alignUp(near / 2, BLADE_ROOM_STEP)
+
+/** The rings' blades at their widest (`bladeRecordsFor`). */
+const BLADE_RING_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
 /** The most blades a variety's ranges hold: the rings at their widest, as many again for the near
- *  rings' (`bladeNearRecords`), and half that for the fourth range's (`bladeDitherRecords`). */
+ *  rings' (`bladeNearRecords`), and the fourth range's room for that many (`bladeDitherRecords`). */
 export const BLADE_RECORDS_MOST =
-  2 * bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES) +
-  alignUp(bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES) / 2, BLADE_ROOM_STEP)
+  2 * BLADE_RING_RECORDS_MOST + bladeDitherRecords(BLADE_RING_RECORDS_MOST)
 
 /** Steps of the sum of the near rings' blades over their zone (`bladeNearRecords`). */
 const BLADE_NEAR_STEPS = 64
@@ -118,14 +127,6 @@ function bladeNearRecords(uni: BladeSeedValues, density: number, densityScale: n
   const blades = ((density / 100) * Math.min(densityScale, 1) * TAU * (sum * step)) / 3
   return alignUp(blades, BLADE_ROOM_STEP)
 }
-
-/**
- * The fourth range's room (`BLADE_DITHER_RANGE`), past the three: half the near rings' `near`, in
- * whole steps — the near blades coming or going are their own blades near their level's share, some
- * two fifths of the near zone's blades every way about the eye; past it, they take their own range's
- * place (`bladeDitherPlace`).
- */
-const bladeDitherRecords = (near: number) => alignUp(near / 2, BLADE_ROOM_STEP)
 
 type Vec2 = [number, number]
 type Vec3 = [number, number, number]

@@ -2,10 +2,6 @@
 // answering as its twin: blades and tiles, on a terrain stretched up, valid WGSL.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -17,6 +13,7 @@ import {
 } from './groundClipmapWgsl.ts'
 import { ensureUndersideMap, followUnderside } from './underside.ts'
 import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
+import { assertNagaValid } from './seed.fixture.ts'
 import {
   edgeOf,
   UNDERSIDE_BLOCK_SIDE as R,
@@ -154,19 +151,8 @@ test('on a terrain stretched up, a blade is cleared by where its tip stands in t
   assert.equal(bladeCleared(uni, under, blade(0.5)), true, 'a 0.5 m one comes through')
 })
 
-test('the seeding that reads the undersides is valid WGSL (naga, where installed)', (t) => {
-  const naga = spawnSync('naga', ['--version'])
-  if (naga.error) return t.skip('naga is not installed')
-  const dir = mkdtempSync(join(tmpdir(), 'undersides-'))
-  try {
-    const file = join(dir, 'seed.wgsl')
-    writeFileSync(file, BLADE_SEED_WGSL)
-    const run = spawnSync('naga', [file], { encoding: 'utf8' })
-    assert.equal(run.status, 0, run.stderr)
-  } finally {
-    rmSync(dir, { recursive: true })
-  }
-})
+test('the seeding that reads the undersides is valid WGSL (naga, where installed)', (t) =>
+  assertNagaValid(t, { seed: BLADE_SEED_WGSL }))
 
 // Pass A boxes a tile up to its tallest blade's tip as pass B places it: the blade's height times
 // the terrain's rise. On a terrain stretched up, a frustum whose floor lies over every tip keeps no
