@@ -857,6 +857,7 @@ export function encodeBlades(
     drawn,
     view.wind.buffer,
     field,
+    rt.vis.graphFrame.bufferOn(device),
   )
   // Their own vectors, patched over the velocity stage's by its measure that follows.
   if (before && gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)

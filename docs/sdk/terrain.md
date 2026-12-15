@@ -264,8 +264,10 @@ area, their mean height times their mean width, making it —, the density rises
 distance, so they hide about that share at every distance, and it comes back smoothly to
 `density` by the near zone's end: no farther than where the mean blade narrows to a pixel, so it
 follows the view's focal length. The added blades follow the same law of size as the others and
-never cast a shadow; each comes and goes with its colour at the ground's, as the eye moves, never
-popping. `world.foliage.grassDensityScale` thins them as it thins the others.
+never cast a shadow; each comes and goes as the eye moves by its coverage, never popping: drawn
+whole at its size, in its own colour, with a share of its pixels cut by the image's blue noise,
+which the temporal pass averages. `world.foliage.grassDensityScale` thins them as it thins the
+others.
 
 The ground under the blades reads as the bottom of the grass, never as the terrain's bare
 material: the blades an image draws hide only a share of it — a few per cent at 5 m at the

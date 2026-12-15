@@ -22,6 +22,7 @@ function written(gpu: object, key: object, across: number) {
   values.ranges[1] = records / 2
   values.ranges[2] = (3 * records) / 4
   values.ranges[3] = records
+  values.ditherEnd = records
   values.rings = 2
   values.tileSide = 5
   return values

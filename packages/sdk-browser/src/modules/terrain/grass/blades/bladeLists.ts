@@ -133,7 +133,7 @@ function createLists(device: GPUDevice, values: BladeSeedValues): BladeLists {
       4 * BLADE_COUNTERS,
       GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     ),
-    records: recordsBuffer(device, undefined, values.ranges[3]),
+    records: recordsBuffer(device, undefined, values.ditherEnd),
     args: buffer(
       'arguments',
       4 * BLADE_ARGS_WORDS,
@@ -171,7 +171,7 @@ export function bladeSeedValuesOf(gpu: { viewKey?: object }, key: object) {
 
 /**
  * The lists the variety `key` is sown into for the view of `gpu` on `device`, with room for its
- * values as written at this image (`bladeSeedValuesOf`): `bladeTileThreads` tiles and `ranges[3]`
+ * values as written at this image (`bladeSeedValuesOf`): `bladeTileThreads` tiles and `ditherEnd`
  * records. Made at the first ask, found again after at no allocation, grown when the values need
  * more (the old buffers retired with the image that may name them); made again on a replaced
  * device, the old ones destroyed at once. Kept while sown at each image (`sweepBladeLists`).
@@ -187,7 +187,7 @@ export function ensureBladeLists(device: GPUDevice, gpu: { viewKey?: object }, k
   }
   if (!lists) return (variety.lists = createLists(device, values))
   lists.tiles = tilesBuffer(device, lists.tiles, bladeTileThreads(values))
-  lists.records = recordsBuffer(device, lists.records, values.ranges[3])
+  lists.records = recordsBuffer(device, lists.records, values.ditherEnd)
   return lists
 }
 

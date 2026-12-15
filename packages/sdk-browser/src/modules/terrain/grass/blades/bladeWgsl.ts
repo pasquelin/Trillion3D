@@ -9,7 +9,9 @@ import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
 import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
 import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './pushWgsl.ts'
 import { VECTOR_CODEC_WGSL } from '../../../../post/taa/velocityWgsl.ts'
-import { BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
+import { BLADE_DITHER_RANGE, BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
+import { graphFrameWgsl } from '../../../../visibility/shader/graphFrameWgsl.ts'
+import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
 
 /**
  * THE BLADES DRAWN, a raster of the GPU's own triangles straight into the surfaces the opaque
@@ -40,7 +42,11 @@ import { BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
  * — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a colour, its own
  * reprojection vector where the wind or a push moved it since the image before (`bladeVector`; 0
  * where it stood, the velocity stage's camera motion at its depth then standing): no `discard`, no
- * `frag_depth` — the early depth test holds.
+ * `frag_depth` — the early depth test holds. A near blade coming or going, the fourth range's
+ * (`BLADE_DITHER_RANGE`), is drawn whole in its own colour by a pipeline of its own whose pixels
+ * are cut where the image's blue noise falls under the share it is not yet drawn by
+ * (`bladeDitherCut`, `bladeFragmentDithered`): its coverage, which the temporal pass averages,
+ * never its size; that pipeline alone discards, drawn after the three.
  */
 
 /** The format of the blades' own reprojection vectors: a word a pixel (`bladeVector`). */
@@ -125,12 +131,15 @@ export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
 ] as const)
 
 /** The bindings of the raster, group 0: its uniform, the world's wind, the clipmap (three), the
- *  records; group 1 is the push field's (`pushFieldBindings`). */
+ *  records, the graph frame and the blue noise the fourth range is cut by (`bladeDitherCut`);
+ *  group 1 is the push field's (`pushFieldBindings`). */
 export const BLADE_DRAW_BINDINGS = {
   draw: 0,
   wind: 1,
   ground: 2,
   records: 5,
+  frame: 6,
+  noise: 7,
 } as const
 /** The push field's group. */
 const BLADE_PUSH_GROUP = 1
@@ -353,13 +362,14 @@ export const bladeColourWgsl = wgslFn(
 
 /** What a blade's vertex hands its pixels: the colour, the strip's normal, the ground's normal and
  *  how much of it the pixel takes, how far the colour joined the ground's, and the vertex's clip
- *  place now and at the image before, unjittered, with whether its blade moved by itself (`moves`). */
+ *  place now and at the image before, unjittered, with whether its blade moved by itself (`moves`);
+ *  the share of the fourth range's blade not yet drawn (`gone`, 0 in the others). */
 const BLADE_VARY_WGSL = wgslStruct(
   'BladeVary',
   [],
   `struct BladeVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
 @location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
-@location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32}`,
+@location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) @interpolate(flat) gone:f32}`,
 )
 
 /** The tilts of a blade (`bladeTilt`) at the image before: the wind as it blew then
@@ -398,6 +408,23 @@ const BLADE_OUT_WGSL = wgslStruct(
   `struct BladeOut{@location(0) base:vec4f,@location(1) normal:vec4f,@location(2) flags:u32,@location(3) thin:vec4f,@location(4) vector:u32}`,
 )
 
+/**
+ * Whether the pixel `pixel` of a blade the share `gone` of which is not yet drawn is cut: where the
+ * image's blue noise there falls under that share (`blueNoiseScalar`, walked by the view's image
+ * number, `graphFrame.frame`), so the blade covers `1 − gone` of its pixels, image after image, a
+ * coverage the temporal pass averages; one gone whole cut everywhere. Where no noise is bound (the
+ * graph frame's `eye.w` 0), the blade is cut whole from half gone. TypeScript twin:
+ * `bladeDitherCut`.
+ */
+export const bladeDitherCutWgsl = wgslFn(
+  'bladeDitherCut',
+  [graphFrameWgsl(BLADE_DRAW_BINDINGS.frame), blueNoiseWgsl(0, BLADE_DRAW_BINDINGS.noise, true)],
+  `fn bladeDitherCut(pixel:vec2f,gone:f32)->bool{
+ if(graphFrame.eye.w==0.0){return gone>=0.5;}
+ return gone>=1.0||blueNoiseScalar(vec2u(pixel),graphFrame.frame)<gone;
+}`,
+)
+
 /** The world's wind, read at group 0 (`Wind`). */
 const WIND_UNIFORM_WGSL = wgslBlock(
   'BLADE_WIND_UNIFORM',
@@ -413,8 +440,11 @@ const RECORDS_WGSL = wgslBlock(
 )
 
 /**
- * The raster's program: `bladeVertex` and `bladeFragment`. Two overrides choose a draw's range: its
- * records from `draw.ranges[BLADE_RANGE]` on, its blades of `BLADE_ROWS` pairs.
+ * The raster's program: `bladeVertex` and `bladeFragment`, or `bladeFragmentDithered` for the
+ * fourth range (`BLADE_DITHER_RANGE`), its pixels cut (`bladeDitherCut`). Two overrides choose a
+ * draw's range: its records from `draw.ranges[BLADE_RANGE]` on, its blades of `BLADE_ROWS` pairs;
+ * the fourth range's tint's top byte is the share of its blade not yet drawn, handed apart
+ * (`gone`), its colour its own.
  */
 export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
@@ -445,7 +475,9 @@ override BLADE_ROWS:u32=6u;
  let v=bladeVertexAt(i,BLADE_ROWS,curve,look.yaw,toEye,turn,twist,width);
  var before=v.offset;
  if(moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
- let tint=bladeTintOf(r.tint);
+ var tint=bladeTintOf(r.tint);
+ var gone=0.0;
+ if(BLADE_RANGE==${BLADE_DITHER_RANGE}u){gone=tint.a;tint.a=0.0;}
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
  out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push,g.weight));
@@ -456,9 +488,10 @@ override BLADE_ROWS:u32=6u;
  out.now=draw.viewToClip*vec4f(rel+v.offset,1.0);
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
  out.moves=select(0u,1u,moves);
+ out.gone=gone;
  return out;
 }
-@fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
+fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  let face=normalize(select(-vary.normal,vary.normal,front));
  let n=normalize(mix(face,vary.ground,vary.blend));
  // A branch, not a select, which would measure the vector of a still blade too.
@@ -466,6 +499,13 @@ override BLADE_ROWS:u32=6u;
  if(vary.moves!=0u){vector=bladeVector(vary.now,vary.before);}
  return BladeOut(vec4f(vary.colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
   vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),vector);
+}
+@fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
+ return bladeSurface(vary,front);
+}
+@fragment fn bladeFragmentDithered(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
+ if(bladeDitherCut(vary.position.xy,vary.gone)){discard;}
+ return bladeSurface(vary,front);
 }`,
   [
     DRAW_UNIFORM_WGSL,
@@ -492,6 +532,7 @@ override BLADE_ROWS:u32=6u;
     bladeOcclusionWgsl,
     bladeShadeWgsl,
     bladeColourWgsl,
+    bladeDitherCutWgsl,
   ],
 )
 

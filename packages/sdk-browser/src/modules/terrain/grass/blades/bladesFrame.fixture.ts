@@ -5,6 +5,7 @@ import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { trackSettings } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { createGraphFrame } from '../../../../frame/render/graphFrame.ts'
 import { stampMainImage } from '../../../../frame/prepare/timing.ts'
 import { hizSceneDepthPipelines } from '../../../../visibility/hiz/gpu/pipelines.ts'
 import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
@@ -97,6 +98,8 @@ export function session(store: GrassBladesStore) {
       reflection: undefined,
     },
     vis: {
+      // The graph frame the fourth range's pixels are cut by.
+      graphFrame: createGraphFrame(),
       gpuHiz: {
         level0,
         depth: () => depth,
