@@ -434,21 +434,44 @@ function checkedBlades(
 const isBlades = (variety: GrassVariety): variety is BladesVariety =>
   (variety as { blades?: unknown } | undefined)?.blades !== undefined
 
-/** `value` copied all the way down, each list and record of it one of its own; any other value
- *  kept as it is. */
-function ownCopy<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(ownCopy) as T
-  if (!isRecord(value)) return value
-  const copy: Record<string, unknown> = {}
-  for (const key of Object.keys(value)) copy[key] = ownCopy(value[key])
-  return copy as T
+/** `value` a list of its own where it is one, kept as it is otherwise: a range or a colour checked. */
+const ownList = <T>(value: T): T => (Array.isArray(value) ? ([...value] as T) : value)
+
+/** `variety`, checked (`checkedBlades`), as the page wrote it, its own: its fields alone — one it
+ *  does not know left, never walked —, each list a copy, its height variation a record of the
+ *  values of its `scale` and `amount`, so a page writing into what it gave later changes none. */
+function ownBlades(variety: BladesVariety): BladesVariety {
+  const { blades: b } = variety
+  const variation = b.heightVariation
+  return {
+    density: variety.density,
+    startCullDistance: variety.startCullDistance,
+    endCullDistance: variety.endCullDistance,
+    allowedDensityRange: ownList(variety.allowedDensityRange),
+    castShadow: variety.castShadow,
+    enableDensityScaling: variety.enableDensityScaling,
+    clearUnderObjects: variety.clearUnderObjects,
+    blades: {
+      ...{ tipTaper: b.tipTaper, bend: b.bend, lean: b.lean, twist: b.twist },
+      ...{ stiffness: b.stiffness, clumping: b.clumping, heightLayer: b.heightLayer },
+      ...{ dryness: b.dryness, drynessVariation: b.drynessVariation },
+      ...{ colorVariation: b.colorVariation, groundTint: b.groundTint, roughness: b.roughness },
+      ...{ transmission: b.transmission, opacity: b.opacity, shadowDistance: b.shadowDistance },
+      height: ownList(b.height),
+      width: ownList(b.width),
+      rootColor: ownList(b.rootColor),
+      tipColor: ownList(b.tipColor),
+      dryColor: ownList(b.dryColor),
+      heightVariation:
+        variation === undefined ? undefined : { scale: variation.scale, amount: variation.amount },
+    } satisfies Required<{ [K in keyof BladesVariety['blades']]: unknown }>,
+  } satisfies Required<{ [K in keyof BladesVariety]: unknown }>
 }
 
-/** The varieties of blades of `varieties` as the page wrote them, each by its rank, a copy of its
- *  own down to its lists and records (`ownCopy`), so a page writing into what it gave later changes
- *  none; `undefined` at a variety of copies. Read after `checkedGrass` accepted them. */
+/** The varieties of blades of `varieties` as the page wrote them, each by its rank, its own
+ *  (`ownBlades`); `undefined` at a variety of copies. Read after `checkedGrass` accepted them. */
 export const writtenBlades = (varieties: readonly GrassVariety[]) =>
-  varieties.map((v) => (isBlades(v) ? ownCopy(v) : undefined))
+  varieties.map((v) => (isBlades(v) ? ownBlades(v) : undefined))
 
 /** The variety of blades of `written` (`writtenBlades`) at `index`, the rank the page wrote it at:
  *  refused by name unless `index` names one of its varieties, and one of blades — a variety of
@@ -489,10 +512,11 @@ export function changedBlades(
   if (layer !== undefined)
     throw refusal('`layer` is its grass’s, never a variety’s: grow the grass again', { layer })
   if (changes.blades !== undefined) refuseNoRecord(changes.blades)
-  // `written` is already its own (`writtenBlades`): what the page gives is copied as it enters.
-  const own = ownCopy(changes)
-  const next: BladesVariety = { ...written, ...own, blades: { ...written.blades, ...own.blades } }
-  return { written: next, checked: checkedBlades(next, rank, scaled, layers) }
+  // Checked as the page gave it, then made its own (`ownBlades`): a field refused — a model, a
+  // scene — is never walked.
+  const next = { ...written, ...changes, blades: { ...written.blades, ...changes.blades } }
+  const checked = checkedBlades(next, rank, scaled, layers)
+  return { written: ownBlades(next), checked }
 }
 
 /** `options` checked against the terrain's `layers`: its layer's rank, its name — a text —, its
