@@ -63,7 +63,17 @@ export interface BladeShadowValues {
   readonly distance: number
   /** The wind the still pose leans under, x and z metres a second (`bladeShadowStillWind`). */
   readonly still: ArrayLike<number>
+  /** The first level the push leaves still (none: -1, the default), and the world's box of the
+   *  blades it bends from the eye, `[x0, z0, x1, z1]` (none: empty), between the heights `bentY`
+   *  from the eye's (`BLADE_SHADOW`). */
+  readonly pushLevel?: number
+  readonly bent?: ArrayLike<number>
+  readonly bentY?: ArrayLike<number>
 }
+
+/** A box that bends no blade: empty. */
+const NO_BENT = [1, 1, -1, -1],
+  NO_BENT_Y = [0, 0]
 
 /** The shadows' uniform written into `words` from `values`: the eye as a float and the float of
  *  what it leaves, the levels, the reach, the rooms, the flags, the distance and the still wind. */
@@ -80,6 +90,40 @@ export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) 
   f[at.distance] = values.distance
   f[at.still] = values.still[0]!
   f[at.still + 1] = values.still[1]!
+  i[at.pushLevel] = values.pushLevel ?? -1
+  const bent = values.bent ?? NO_BENT,
+    bentY = values.bentY ?? NO_BENT_Y
+  for (let k = 0; k < 4; k++) f[at.bent + k] = bent[k]!
+  f[at.bentY] = bentY[0]!
+  f[at.bentY + 1] = bentY[1]!
+}
+
+/** `bladeShadowBent`'s twin: whether the box `bent` (`[x0, z0, x1, z1]` from the eye, between the
+ *  heights `y` from the eye's) casts into the page `[lo, hi]` of the map `m` whose UV at the eye is
+ *  `base`. */
+export function bladeShadowBent(
+  m: ArrayLike<number>,
+  base: ArrayLike<number>,
+  lo: ArrayLike<number>,
+  hi: ArrayLike<number>,
+  bent: ArrayLike<number>,
+  y: ArrayLike<number>,
+) {
+  if (bent[0]! > bent[2]! || bent[1]! > bent[3]!) return false
+  const a = [Infinity, Infinity],
+    b = [-Infinity, -Infinity]
+  for (let k = 0; k < 8; k++) {
+    const uv = bladeShadowMapOf(m, [
+      k & 1 ? bent[2]! : bent[0]!,
+      k & 2 ? y[1]! : y[0]!,
+      k & 4 ? bent[3]! : bent[1]!,
+    ])
+    for (let c = 0; c < 2; c++) {
+      a[c] = Math.min(a[c]!, base[c]! + uv[c]!)
+      b[c] = Math.max(b[c]!, base[c]! + uv[c]!)
+    }
+  }
+  return a[0]! <= hi[0]! && a[1]! <= hi[1]! && b[0]! >= lo[0]! && b[1]! >= lo[1]!
 }
 
 /** `bladeShadowPose`'s twin: the pose a page cleared in `slice` of a map of level `level` takes. */

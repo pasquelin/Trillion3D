@@ -6,6 +6,7 @@ import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { type BladeShadowSpace } from './shadow.ts'
 import {
+  bladeShadowBentWgsl,
   bladeShadowCoverWgsl,
   bladeShadowDetWgsl,
   bladeShadowNearWgsl,
@@ -53,8 +54,10 @@ export const run = shaderRun<{
   bladeShadowSpan(a: V3, b: V3, c: V3, y: number): number[]
   bladeShadowRows(tall: number): number
   bladeShadowToLight(d: V3): number[]
+  bladeShadowBent(m: Mat, base: V2, lo: V2, hi: V2, bent: number[], y: V2): boolean
 }>(
   wgslModule(
+    bladeShadowBentWgsl,
     bladeShadowPoseWgsl,
     bladeShadowSpaceWgsl,
     bladeShadowDetWgsl,
@@ -66,6 +69,7 @@ export const run = shaderRun<{
     bladeShadowToLightWgsl,
   ),
   [
+    'bladeShadowBent',
     'bladeShadowPose',
     'bladeShadowSpace',
     'bladeShadowDet',

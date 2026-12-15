@@ -328,9 +328,10 @@ shadows nothing once drawn. The shadows move at the levels of the sun's clipmap 
 sway under the wind spans several texels: `world.foliage.grassWindShadowLevelBias` (3, a whole
 number from 0 to 8) levels finer than the first level whose texel spans the sway — more keeps more
 of them still and costs less —, and never past a third of the shadow's distance (10 m of the
-default 30). Still air moves none; a push moves them out to that third, and keeps them moving
-about ten seconds after the last, so a body that stops and walks on never draws them again at each
-step. The still shadows lean under the wind's mean held to steps of half a metre a second and a
+default 30). Still air moves none; a push moves them out to that third about the blades it bends
+alone — the ground its bodies crossed since the grass last stood, grown to steps of 4 m, so a body
+that walks on draws the still shadows about it again only as it crosses a step —, and they are
+still again, drawn once in the pose of the rest, the image its wake stands back up. The still shadows lean under the wind's mean held to steps of half a metre a second and a
 sixty-fourth of a turn: a wind turned a little at each image draws none of them again. A change of a
 variety, of the density, of the wind's mean past a step, of the terrain's place or of the two
 settings draws the shadows again once; a brush's stroke, or an object's underside drawn into the

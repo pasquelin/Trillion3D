@@ -835,10 +835,7 @@ export function encodeBlades(
   shadowImage.wind = wind
   shadowImage.field = field
   const still = !bladesWindMoving(store)
-  // Pushed while the field bends a blade, not only at the images that draw it: the images that
-  // gather its seconds hold the same bend (`PushField.bound`).
-  const bent = field.bound > 0
-  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, bent, shadowImage, view)
+  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, shadowImage, view)
   if (!sown || !bladeDrawPipelines(device, view.pipelines)) {
     forgetImage()
     return 0

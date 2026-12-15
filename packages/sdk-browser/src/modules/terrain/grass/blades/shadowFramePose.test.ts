@@ -7,12 +7,12 @@ import { varietyOf, kit, GROUND, ONE, EYE } from './shadowFrame.fixture.ts'
 
 test("a brush's stroke draws again the pages over the component it wrote, never the variety's whole", async () => {
   const { rt, sown, image, told, data } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   told.length = 0
   // One component written.
   data.revisions[1]!++
   data.revision++
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(told.length, 1)
   const side = data.grid.grain * data.grid.quad,
     [box] = told
@@ -20,25 +20,25 @@ test("a brush's stroke draws again the pages over the component it wrote, never 
   assert.ok(box!.hi[0]! - box!.lo[0]! < side + 2, 'the component alone')
   assert.ok(box!.lo[0]! > side - 1, 'the second component')
   // Nothing written since: nothing more.
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(told.length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })
 
 test('a wind turned or quickened a little draws no static page again; a step past it does, once', async () => {
   const { rt, sown, image, told } = await kit({ windSpeed: 3, windDirection: 40 })
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   told.length = 0
   const context = rt.context as { windSpeed: number; windDirection: number }
   for (let k = 0; k < 20; k++) {
     context.windSpeed = 3 + 0.01 * k
     context.windDirection = 40 + 0.05 * k
-    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   }
   assert.equal(told.filter((b) => !b.moving).length, 0)
   context.windSpeed = 5
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(told.filter((b) => !b.moving).length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })
@@ -46,14 +46,14 @@ test('a wind turned or quickened a little draws no static page again; a step pas
 test("the boxes are told about the view's clipmaps' origin, an orthographic view's target", async () => {
   const { rt, sown, image, told, sun } = await kit()
   // Its clipmaps about the eye: the terrain's pages told.
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.ok(told.length > 0)
   releaseBladeShadowFrameView(rt.gpu)
   told.length = 0
   // The view stands at the eye, its clipmaps centred 2 km away on what it looks at: no page of
   // theirs holds the terrain, none told.
   sun.originWorld = [2010, 2, 10]
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(told.length, 0)
   releaseBladeShadowFrameView(rt.gpu)
 })
@@ -74,7 +74,7 @@ test('the undersides drawn again draw the static pages over what they sent, the 
     map.sends += 2 * boxes.length
     map.sentCount = boxes.length
     boxes.forEach((box, k) => map.sentBoxes.set(box, 4 * k))
-    noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image, { stamp })
+    noteBladeShadows(rt, EYE, [under], 1, GROUND, true, image, { stamp })
   }
   next()
   told.length = 0
@@ -104,7 +104,7 @@ test('the undersides drawn again draw the static pages over what they sent, the 
   map.sentImage = stamp + 5
   map.sentFrom = map.sends
   map.sends += 1
-  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image, { stamp })
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, image, { stamp })
   next()
   assert.equal(told.length, 1)
   assert.ok(told[0]!.lo[0]! <= 0 && told[0]!.hi[0]! >= width, 'the whole')
@@ -124,7 +124,7 @@ test('the undersides drawn again draw the static pages over what they sent, the 
 
 test('a terrain whose pose is written again in place draws nothing again; one moved does, once', async () => {
   const { rt, sown, image, told, entry } = await kit()
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   told.length = 0
   const land = entry.land as unknown as {
     _worldVersion: number
@@ -133,15 +133,15 @@ test('a terrain whose pose is written again in place draws nothing again; one mo
   // Its pose written again, its parent worked again: a version more, the same matrix.
   for (let k = 0; k < 10; k++) {
     land._worldVersion++
-    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   }
   assert.equal(told.length, 0)
   // Moved a metre: once.
   land.matrixWorld.elements = [...land.matrixWorld.elements]
   land.matrixWorld.elements[12] = 1
   land._worldVersion++
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
-  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(told.filter((b) => !b.moving).length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })

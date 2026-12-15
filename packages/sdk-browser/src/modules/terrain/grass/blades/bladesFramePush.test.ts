@@ -150,32 +150,82 @@ test('a pusher that walks into a held view draws it again; one standing out of r
   assert.equal(bladesMoving(kit.rt), true, 'it walks: drawn again')
 })
 
-test('a wake stood back up turns the shadows’ near levels back to the static layer at once, drawn whole again', async () => {
-  const { rt, image } = await trodden()
-  // A sun overhead, its clipmaps about the eye, and the changes the blades tell its maps: a moving
-  // box for the dynamic layer, a still one for the static.
-  const told: boolean[] = []
-  const sun = { originWorld: [24, 2, 26], lightDirection: [0, -1, 0], levelBias: 0 }
+/** A sun overhead lighting `rt`, its clipmaps about `origin`, and the boxes the blades tell its
+ *  maps: a moving one for the dynamic layer, a still one for the static. */
+function lit(rt: WebgpuPagesRuntime, origin: number[]) {
+  const told: { lo: number[]; hi: number[]; moving: boolean }[] = []
+  const sun = { originWorld: origin, lightDirection: [0, -1, 0], levelBias: 0 }
   ;(rt as { lights: unknown }).lights = {
-    changes: { worldChanged: (_lo: unknown, _hi: unknown, moving = false) => told.push(moving) },
+    changes: {
+      worldChanged: (lo: ArrayLike<number>, hi: ArrayLike<number>, moving = false) =>
+        told.push({ lo: Array.from(lo), hi: Array.from(hi), moving }),
+    },
     pagedShadow: {
       state: { cache: { entryList: [{ view: rt.views.active.id, typeTag: 0, clipmap: sun }] } },
     },
   }
+  return told
+}
+
+test('a wake stood back up turns the shadows’ near levels back to the static layer at once, drawn whole again', async () => {
+  const { rt, image } = await trodden()
+  const told = lit(rt, [24, 2, 26])
   let moved = false,
     seconds = 0
   while (seconds < 10) {
     told.length = 0
     image(1 / 60)
     seconds += 1 / 60
-    moved ||= told.includes(true)
+    moved ||= told.some((b) => b.moving)
     if (!bladesMoving(rt)) break
   }
   assert.ok(moved, 'the wake lying: the near levels drawn in the dynamic layer')
   // The image the wake stands again: the near levels' static layer drawn again, whole, in the pose
   // of the rest, and their dynamic layer no more — not a hold of images later.
-  assert.deepEqual(told, [false], `${seconds.toFixed(2)} s: the static layer told once`)
+  assert.deepEqual(
+    told.map((b) => b.moving),
+    [false],
+    `${seconds.toFixed(2)} s: the static layer told once`,
+  )
   told.length = 0
   for (let k = 0; k < 3; k++) image(1 / 60)
   assert.deepEqual(told, [], 'still after: nothing more')
+})
+
+test('a push moves the shadows of the blades about its wake alone, never every page of the near levels', async () => {
+  const { store, entry } = grassOn()
+  const kit = session(store)
+  await ready(kit.device)
+  windSpeed(kit.rt, 0)
+  const cam = camera()
+  const told = lit(kit.rt, [24, 2, 26])
+  const image = () => {
+    kit.clock[0] += 1 / 60
+    nextImage(kit.rt)
+    encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
+  }
+  image()
+  told.length = 0
+  // A node walks into the meadow: the pages its wake may reach turn dynamic, the static layer of
+  // those alone drawn again without their blades; the rest of the meadow keeps its cache.
+  const node = new Group()
+  node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+  node.updateWorldMatrix(true, false)
+  entry.pushers.add(node, { radius: 0.5 })
+  for (let k = 0; k < 3; k++) {
+    image()
+    node.position.x += 0.05
+    node.updateWorldMatrix(true, false)
+  }
+  assert.ok(told.some((b) => !b.moving) && told.some((b) => b.moving), 'both layers told')
+  for (const b of told)
+    assert.ok(
+      b.lo[0] <= 24 && b.hi[0] >= 24.1 && b.lo[2] <= 26 && b.hi[2] >= 26,
+      `${JSON.stringify(b)} holds the wake`,
+    )
+  for (const b of told)
+    assert.ok(
+      b.hi[0] - b.lo[0] < 16 && b.hi[2] - b.lo[2] < 16,
+      `${JSON.stringify(b)}: about the wake alone`,
+    )
 })
