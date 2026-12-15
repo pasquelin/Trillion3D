@@ -13,6 +13,7 @@ import {
   releaseUndersideMap,
   releaseUndersideView,
   undersideBytes,
+  undersidePending,
   type UndersideSet,
 } from './underside.ts'
 import {
@@ -41,10 +42,10 @@ function mapOf(shapes: UndersideShape[], x = 0, z = 0) {
     terrain = {}
   const map = ensureUndersideMap(kit.device, terrain, gpu, true)
   const set = { revision: 1, shapes }
-  followUnderside(map, x, z, set, IDENTITY, 1)
+  followUnderside(map, x, z, set, IDENTITY, 1, Infinity)
   const first = kit.take(map)
   const under = (px: number, pz: number, top: number) =>
-    bladeUnderObject(kit.texels, map.origins, TEXEL, px, pz, top)
+    bladeUnderObject(kit.texels, map.origins, TEXEL, px, pz, top, 0)
   return { ...kit, map, gpu, terrain, set, first, under }
 }
 
@@ -107,11 +108,11 @@ test('nothing is drawn nor sent at an image where nothing changed; a move draws 
   const { map, take, set, fake, first, under } = mapOf([rock])
   assert.equal(first.count, LEVELS * SIDE * SIDE, 'the first eye sends every level whole')
   const writes = fake.textureWrites.length
-  followUnderside(map, 0, 0, set, IDENTITY, 1)
-  followUnderside(map, 0.01, 0.01, { revision: 2, shapes: [rock] }, IDENTITY, 1)
+  followUnderside(map, 0, 0, set, IDENTITY, 1, Infinity)
+  followUnderside(map, 0.01, 0.01, { revision: 2, shapes: [rock] }, IDENTITY, 1, Infinity)
   assert.equal(fake.textureWrites.length, writes, 'a still eye, the same shapes: nothing')
   const moved = boxShape([0, 0, 0], [0.5, 0.4, 0.5], [[1, 0, 0]])
-  followUnderside(map, 0.01, 0.01, { revision: 3, shapes: [moved] }, IDENTITY, 1)
+  followUnderside(map, 0.01, 0.01, { revision: 3, shapes: [moved] }, IDENTITY, 1, Infinity)
   const sent = take(map)
   assert.ok(sent.count > 0 && sent.count < 4000, `${sent.count} texels about the rock`)
   assert.equal(under(1.25, 0.25, 1), true, 'where it stands now')
@@ -121,11 +122,14 @@ test('nothing is drawn nor sent at an image where nothing changed; a move draws 
 test('a step of the eye sends the texels it brings in, as a jump the levels whole, the same answers', () => {
   const shapes = [boxShape([2, 0, 2], [3, 0.4, 3]), boxShape([-40, 0, 10], [-30, 1, 12])]
   const kit = mapOf(shapes)
-  // One texel of level 0 along x: its column alone at level 0.
-  followUnderside(kit.map, TEXEL, 0, kit.set, IDENTITY, 1)
-  assert.equal(kit.take(kit.map).count, SIDE, 'one column')
+  // One texel of level 0 along x: within its lag, nothing.
+  followUnderside(kit.map, TEXEL, 0, kit.set, IDENTITY, 1, Infinity)
+  assert.equal(kit.take(kit.map).count, 0, 'within the lag')
+  // Two: its two columns alone at level 0.
+  followUnderside(kit.map, 2 * TEXEL, 0, kit.set, IDENTITY, 1, Infinity)
+  assert.equal(kit.take(kit.map).count, 2 * SIDE, 'two columns')
   // Every answer the same as a map drawn there at once.
-  const fresh = mapOf(shapes, TEXEL, 0)
+  const fresh = mapOf(shapes, 2 * TEXEL, 0)
   for (let k = 0; k < 2000; k++) {
     const x = (halton(k + 3, 2) - 0.5) * 120,
       z = (halton(k + 3, 3) - 0.5) * 120,
@@ -154,8 +158,11 @@ test('the WGSL reads the undersides as its twin does', () => {
       : [edgeOf(texels.edges[at]), 0, 0, 1]
   }
   const run = shaderRun<{
-    bladeUnderObject(p: number[], top: number): boolean
-    undersidePlaceAt(p: number[]): { cell: number[]; fraction: number[]; level: number }
+    bladeUnderObject(p: number[], root: number, height: number): boolean
+    undersidePlaceAt(
+      p: number[],
+      first: number,
+    ): { cell: number[]; fraction: number[]; level: number }
     undersideTileClears(lo: number[], hi: number[], low: number): boolean
   }>(
     wgslModule(
@@ -166,7 +173,7 @@ test('the WGSL reads the undersides as its twin does', () => {
     ),
     ['bladeUnderObject', 'undersidePlaceAt', 'undersideTileClears'],
     {
-      undersideBlock: { origin, texel: [TEXEL, 0, 0, 0] },
+      undersideBlock: { origin, texel: [TEXEL, 1, 0, 0] },
       undersideHeights: 'heights',
       undersideEdges: 'edges',
       undersideBlocks: 'blocks',
@@ -179,10 +186,10 @@ test('the WGSL reads the undersides as its twin does', () => {
     const x = (halton(k + 7, 2) - 0.5) * 8,
       z = (halton(k + 7, 3) - 0.5) * 8,
       top = halton(k + 7, 5) - 0.2
-    const twin = bladeUnderObject(texels, map.origins, TEXEL, x, z, top)
-    assert.equal(run.bladeUnderObject([x, z], top), twin, `${x}, ${z}, ${top}`)
+    const twin = bladeUnderObject(texels, map.origins, TEXEL, x, z, top - 0.1, 0.1)
+    assert.equal(run.bladeUnderObject([x, z], top - 0.1, 0.1), twin, `${x}, ${z}, ${top}`)
     if (twin) cleared++
-    const place = run.undersidePlaceAt([x, z]),
+    const place = run.undersidePlaceAt([x, z], 0),
       own = undersidePlaceAt(map.origins, TEXEL, x, z)
     assert.equal(place.level, own.level)
     assert.deepEqual(place.cell, [own.u, own.v])
@@ -217,9 +224,150 @@ test('a terrain moved draws every level anew, in its local metres', () => {
   const kit = mapOf([boxShape([1, 0, 1], [2, 0.5, 2])])
   const moved = Float64Array.from(IDENTITY)
   moved[12] = 1
-  followUnderside(kit.map, 0, 0, kit.set as UndersideSet, moved, 2)
+  followUnderside(kit.map, 0, 0, kit.set as UndersideSet, moved, 2, Infinity)
   assert.equal(kit.take(kit.map).count, LEVELS * SIDE * SIDE)
   // The rock at world x 1 to 2 now lies at the terrain's local 0 to 1.
   assert.equal(kit.under(0.5, 1.5, 1), true)
   assert.equal(kit.under(1.5, 1.5, 1), false)
+})
+
+/** Rocks strewn about the eye, `count` of them, a sphere of 24² quads each. */
+function rocks(count: number) {
+  const shapes: UndersideShape[] = []
+  for (let k = 0; k < count; k++) {
+    const r = 0.4 + (k % 5) * 0.3,
+      x = ((k * 37) % 60) - 30,
+      z = ((k * 53) % 60) - 30,
+      n = 24
+    const positions: number[] = [],
+      indices: number[] = []
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= n; j++) {
+        const t = (Math.PI * i) / n,
+          f = (2 * Math.PI * j) / n
+        positions.push(
+          r * Math.sin(t) * Math.cos(f),
+          r * Math.cos(t) * 0.6,
+          r * Math.sin(t) * Math.sin(f),
+        )
+      }
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const a = i * (n + 1) + j,
+          b = a + n + 1
+        indices.push(a, b, a + 1, a + 1, b, b + 1)
+      }
+    shapes.push({
+      positions: Float32Array.from(positions),
+      indices: Uint32Array.from(indices),
+      box: Float64Array.from([-r, -0.6 * r, -r, r, 0.6 * r, r]),
+      placements: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1]),
+      count: 1,
+    })
+  }
+  return shapes
+}
+
+test('a drag is drawn over the images, a chunk at most an image, the finest level and the nearest the eye first, the map never clearing where no object stands', () => {
+  const shapes = rocks(60)
+  const kit = mapOf(shapes, 0, 0)
+  // The rock nearest the eye dragged 0.4 m along x.
+  const k = shapes.findIndex((s) => Math.hypot(s.placements[12], s.placements[14]) < 6)
+  const dragged = shapes.slice(),
+    from = shapes[k]
+  const placements = Float64Array.from(from.placements)
+  placements[12] += 0.4
+  dragged[k] = { ...from, placements }
+  const set = { revision: 2, shapes: dragged }
+  const fresh = mapOf(dragged, 0, 0)
+  const points = Array.from({ length: 3000 }, (_, p) => [
+    placements[12] + (halton(p + 1, 2) - 0.5) * 4,
+    placements[14] + (halton(p + 1, 3) - 0.5) * 4,
+    halton(p + 1, 5) * 1.5 - 0.3,
+  ])
+  let images = 0
+  do {
+    followUnderside(kit.map, 0, 0, set, IDENTITY, 1, 0)
+    const sent = kit.take(kit.map)
+    images++
+    assert.ok(sent.count <= 32 * 32, `${sent.count} texels drawn at one image`)
+    for (const [x, z, top] of points)
+      if (kit.under(x, z, top))
+        assert.equal(
+          fresh.under(x, z, top),
+          true,
+          `a hole where nothing stands at ${x}, ${z}, ${top}, image ${images}, level ${JSON.stringify(undersidePlaceAt(kit.map.origins, TEXEL, x, z))}`,
+        )
+  } while (undersidePending(kit.map))
+  assert.ok(images > 2, `${images} images`)
+  for (const [x, z, top] of points) assert.equal(kit.under(x, z, top), fresh.under(x, z, top))
+})
+
+test('an eye shaking about a texel border moves no window: a point near a window edge reads the same level from one image to the next', () => {
+  const shapes = [boxShape([7.93, 0, -1], [7.945, 0.5, 1])]
+  const kit = mapOf(shapes, 0.001, 0)
+  const origins = Array.from(kit.map.origins)
+  // Blades near the edge of level 0's window, about a rail thinner than a texel.
+  const answers = new Set<string>()
+  for (let image = 0; image < 20; image++) {
+    const x = image % 2 ? -0.001 : 0.001
+    followUnderside(kit.map, x, 0, kit.set, IDENTITY, 1, Infinity)
+    kit.take(kit.map)
+    assert.deepEqual(Array.from(kit.map.origins), origins, `image ${image}`)
+    const row: boolean[] = []
+    for (let t = 7.8; t < 8.1; t += 0.002) row.push(kit.under(t, 0.3, 1))
+    answers.add(row.join())
+  }
+  assert.equal(answers.size, 1)
+})
+
+test('a texel not drawn yet is read at the next level that knows it, by the WGSL as by its twin', () => {
+  const shapes = rocks(60)
+  const kit = undersideDevice(),
+    map = ensureUndersideMap(kit.device, {}, {}, true),
+    set = { revision: 1, shapes }
+  followUnderside(map, 0, 0, set, IDENTITY, 1, Infinity)
+  // A step of 3 m along x, one chunk drawn: the columns level 0 brings in unknown, read at level 1.
+  followUnderside(map, 3, 0, set, IDENTITY, 1, 0)
+  kit.take(map)
+  const { texels } = kit
+  const origin = Array.from({ length: LEVELS }, (_, l) => [
+    map.origins[2 * l],
+    map.origins[2 * l + 1],
+    0,
+    0,
+  ])
+  const load = (texture: string, c: number[], layer: number) => {
+    const at = (layer * SIDE + c[1]) * SIDE + c[0]
+    return texture === 'heights'
+      ? [texels.heights[at], 0, 0, 1]
+      : [edgeOf(texels.edges[at]), 0, 0, 1]
+  }
+  const run = shaderRun<{ bladeUnderObject(p: number[], root: number, height: number): boolean }>(
+    wgslModule(undersideBindings(0, 0), bladeUnderObjectWgsl),
+    ['bladeUnderObject'],
+    {
+      undersideBlock: { origin, texel: [TEXEL, 1, 0, 0] },
+      undersideHeights: 'heights',
+      undersideEdges: 'edges',
+      undersideBlocks: 'blocks',
+      textureLoad: load,
+    },
+  )
+  let cleared = 0,
+    coarse = 0
+  for (let k = 0; k < 3000; k++) {
+    const x = 5 + halton(k + 7, 2) * 6,
+      z = (halton(k + 7, 3) - 0.5) * 16
+    const twin = bladeUnderObject(texels, map.origins, TEXEL, x, z, 0, 0.5)
+    assert.equal(run.bladeUnderObject([x, z], 0, 0.5), twin, `${x}, ${z}`)
+    if (twin) {
+      cleared++
+      if (undersidePlaceAt(map.origins, TEXEL, x, z).level === 0) {
+        const p = undersidePlaceAt(map.origins, TEXEL, x, z)
+        if (texels.edges[(p.v & (SIDE - 1)) * SIDE + (p.u & (SIDE - 1))] === 0) coarse++
+      }
+    }
+  }
+  assert.ok(cleared > 20 && coarse > 0, `${cleared} cleared, ${coarse} read past level 0`)
 })

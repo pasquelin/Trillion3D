@@ -646,11 +646,13 @@ export function bladeTileGround(
   return none
 }
 
-/** The objects' undersides as the twins read them (`underside.ts`): their texels and each level's
- *  origin, two numbers a level. */
+/** The objects' undersides as the twins read them (`underside.ts`): their texels, each level's
+ *  origin, two numbers a level, and the rise (`UndersideBlock`: 1 where the terrain is not
+ *  stretched). */
 export interface UndersideRead {
   readonly texels: UndersideTexels
   readonly origins: ArrayLike<number>
+  readonly rise?: number
 }
 
 /** `bladeCleared`'s twin. */
@@ -667,7 +669,9 @@ export const bladeCleared = (
     UNDERSIDE_TEXEL,
     s.root[0],
     s.root[2],
-    s.root[1] + s.height,
+    s.root[1],
+    s.height,
+    under.rise,
   )
 
 /** `bladeTileShown`'s twin, the objects' undersides `under` read where the values say. */
