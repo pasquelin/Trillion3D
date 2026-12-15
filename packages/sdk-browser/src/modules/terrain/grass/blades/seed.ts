@@ -5,7 +5,8 @@ import {
   saturate,
   smoothstep as smooth,
 } from '../../../../../../math/src/scalar/reals.ts'
-import { length3 } from '../../../../../../math/src/vector/vector.ts'
+import { frustumPlanesFromMatrix } from '../../../../../../math/src/geometry/frustum/frustum.ts'
+import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 import {
   GROUND_CLIPMAP_LEVELS,
@@ -38,14 +39,21 @@ import {
 
 /** The projected spacing of the blades, in pixels, past which the rings thin them: the first
  *  ring's radius `d0` is the distance where the lattice's cells shrink to it. */
-export const BLADE_SPACING_PIXELS = 2.5
+const BLADE_SPACING_PIXELS = 2.5
 /** The most a ring's radius may hold of its tiles' side, `d0 / (BLADE_TILE · cell)`: what bounds
  *  the cells a ring holds, a narrow view thinning sooner. */
-export const BLADE_RING_TILES = 40
+const BLADE_RING_TILES = 40
 /** The room of each range, in blades, nearest first. */
-export const BLADE_RANGE_ROOM = [1 << 16, 1 << 17, 1 << 18] as const
+const BLADE_RANGE_ROOM = [1 << 16, 1 << 17, 1 << 18] as const
 /** Blades the records hold, the three ranges' room. */
 export const BLADE_RECORDS = BLADE_RANGE_ROOM[0] + BLADE_RANGE_ROOM[1] + BLADE_RANGE_ROOM[2]
+/** The ranges' bases then their end (`BladeSeedUni.ranges`): range `r` from `[r]` to `[r + 1]`. */
+const BLADE_RANGES: Vec4 = [
+  0,
+  BLADE_RANGE_ROOM[0],
+  BLADE_RANGE_ROOM[0] + BLADE_RANGE_ROOM[1],
+  BLADE_RECORDS,
+]
 
 type Vec2 = [number, number]
 type Vec3 = [number, number, number]
@@ -108,32 +116,22 @@ export interface BladeSeedView {
 /** The seed of a variety: its grass's name and its rank among the grass's varieties. */
 export const bladeSeedOf = (grass: string, rank: number) => fnv1a(`${grass}#${rank}`) | 0
 
-/** The planes of the frustum of `m` (column-major, reverse-Z: `0 ≤ z ≤ w`), inward, unit: left,
- *  right, bottom, top, near, far; a plane of no normal — an infinite far — holds every point. */
-export function bladeFrustumPlanes(m: ArrayLike<number>): Vec4[] {
-  const row = (r: number): Vec4 => [m[r]!, m[4 + r]!, m[8 + r]!, m[12 + r]!]
-  const x = row(0),
-    y = row(1),
-    z = row(2),
-    w = row(3)
-  const plane = (a: Vec4, sign: number): Vec4 => {
-    const p = a.map((v, i) => w[i]! + sign * v) as Vec4
-    return unit(p)
-  }
-  return [plane(x, 1), plane(x, -1), plane(y, 1), plane(y, -1), plane(z, -1), unit(z)]
-}
+/** The engine's frustum planes (`frustumPlanesFromMatrix`), read from here into the uniform. */
+const FRUSTUM_PLANES = new Float64Array(24)
 
-function unit(p: Vec4): Vec4 {
-  const length = length3(p[0], p[1], p[2])
-  return length < 1e-12 ? [0, 0, 0, 1] : (p.map((v) => v / length) as Vec4)
+/** The planes of the frustum of `m`, inward and unit, in the engine's slots; a plane of no normal
+ *  — an infinite far — holds every point. */
+function bladeFrustumPlanes(m: ArrayLike<number>): Vec4[] {
+  frustumPlanesFromMatrix(FRUSTUM_PLANES, m)
+  return [0, 4, 8, 12, 16, 20].map((at) => [...FRUSTUM_PLANES.subarray(at, at + 4)] as Vec4)
 }
 
 /**
  * The seeding's uniform for `variety` on a view (`BladeSeedView`): the lattice's cell from its
  * density, the first ring's radius where the cells shrink to `BLADE_SPACING_PIXELS` (no further
- * than `BLADE_RING_TILES` tiles), the rings to reach its end — `BLADE_MAX_RINGS` at most —, the tiles a side that hold a ring and each ring's first cell
- * about the eye; `densityScale` the world's density factor where the variety follows it, read
- * at each image; `ground` the terrain's lowest and highest heights. None where no blade can grow.
+ * than `BLADE_RING_TILES` tiles), the rings to reach its end — `BLADE_MAX_RINGS` at most —, the
+ * tiles a side that hold a ring and each ring's first cell about the eye; `densityScale` the
+ * world's density factor where the variety follows it, read at each image; `ground` the terrain's lowest and highest heights. None where no blade can grow.
  */
 export function bladeSeedValues(
   variety: CheckedBlades,
@@ -196,7 +194,7 @@ export function bladeSeedValues(
     rings: top + 1,
     tileSide: 2 * half + 1,
     flags,
-    ranges: [BLADE_RANGE_ROOM[0], BLADE_RANGE_ROOM[0] + BLADE_RANGE_ROOM[1], BLADE_RECORDS, 0],
+    ranges: BLADE_RANGES,
     ringOrigin,
   }
 }
@@ -204,11 +202,25 @@ export function bladeSeedValues(
 /** The first pass's threads, a tile of every ring: fixed by the rings alone, whatever the eye. */
 export const bladeTileThreads = (uni: BladeSeedValues) => uni.rings * uni.tileSide ** 2
 
+/** The uniform's members written alike, as floats then as unsigned words. */
+const FLOAT_MEMBERS = [
+  'cell',
+  'd0',
+  'start',
+  'end',
+  'densityScale',
+  'clumpSize',
+  'clumping',
+  'variationScale',
+  'variationAmount',
+  'dryness',
+  'drynessVariation',
+] as const
+const UNSIGNED_MEMBERS = ['width', 'height', 'rings', 'tileSide', 'flags'] as const
+
 /** `uni` written into the uniform's words `words` (`BLADE_SEED.words` of them). */
 export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
-  const f = new Float32Array(words),
-    i = new Int32Array(words),
-    u = new Uint32Array(words),
+  const { f, i, u } = wordViews(words),
     at = BLADE_SEED.at
   f.set(uni.localToClip, at.localToClip)
   uni.planes.forEach((plane, k) => f.set(plane, at.planes + 4 * k))
@@ -222,23 +234,9 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
   f.set(uni.bladeWidth, at.bladeWidth)
   f.set(uni.ground, at.ground)
   f.set(uni.allowed, at.allowed)
-  for (const name of [
-    'cell',
-    'd0',
-    'start',
-    'end',
-    'densityScale',
-    'clumpSize',
-    'clumping',
-    'variationScale',
-    'variationAmount',
-    'dryness',
-    'drynessVariation',
-  ] as const)
-    f[at[name]] = uni[name]
+  for (const name of FLOAT_MEMBERS) f[at[name]] = uni[name]
   i[at.seed] = uni.seed
-  for (const name of ['width', 'height', 'rings', 'tileSide', 'flags'] as const)
-    u[at[name]] = uni[name]
+  for (const name of UNSIGNED_MEMBERS) u[at[name]] = uni[name]
   u.set(uni.ranges, at.ranges)
   uni.ringOrigin.forEach((origin, k) => i.set(origin, at.ringOrigin + 4 * k))
 }
@@ -246,7 +244,7 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
 // ---- The twin of `seedWgsl.ts` ----
 
 /** `rand4dPcg32`'s twin: four 32-bit words of a 4D integer point. */
-export function rand4dPcg32(p: readonly number[]) {
+function rand4dPcg32(p: readonly number[]) {
   const v = p.map((c) => (Math.imul(c >>> 0, 1664525) + 1013904223) >>> 0)
   const round = () => {
     v[0] = (v[0]! + Math.imul(v[1]!, v[3]!)) >>> 0
@@ -267,9 +265,8 @@ export const bladeHash = (uni: BladeSeedValues, x: number, z: number, salt: numb
   rand4dPcg32([x, z, salt, uni.seed])
 export const bladeUnit = (w: number) => (w >>> 8) * (1 / 16777216)
 
-export const ringCentre = (uni: BladeSeedValues, c: number, k: number) =>
-  (c + 0.5) * (uni.cell * 2 ** k)
-export function ringDistance(uni: BladeSeedValues, x: number, z: number) {
+const ringCentre = (uni: BladeSeedValues, c: number, k: number) => (c + 0.5) * (uni.cell * 2 ** k)
+function ringDistance(uni: BladeSeedValues, x: number, z: number) {
   const dx = x - uni.eye[0],
     dz = z - uni.eye[2]
   return Math.sqrt(dx * dx + dz * dz + uni.lift * uni.lift)
@@ -319,30 +316,24 @@ export function bladeCarried(uni: BladeSeedValues, x: number, z: number, k: numb
 }
 
 /** `bladeThinKeeps`'s twin. */
-export function bladeThinKeeps(
-  uni: BladeSeedValues,
-  d: number,
-  k: number,
-  carried: boolean,
-  u: number,
-) {
+function bladeThinKeeps(uni: BladeSeedValues, d: number, k: number, carried: boolean, u: number) {
   const t = clamp(Math.log2(d / uni.d0) + 1, k, k + 1)
   return carried || u >= t - k
 }
 
 /** `bladeFade`'s twin. */
-export function bladeFade(uni: BladeSeedValues, d: number) {
+function bladeFade(uni: BladeSeedValues, d: number) {
   if (d >= uni.end) return 1
   if (uni.start >= uni.end) return 0
   return smoothstep(uni.start, uni.end, d)
 }
 
 /** `bladeCullKeeps`'s twin. */
-export const bladeCullKeeps = (uni: BladeSeedValues, d: number, u: number) =>
+const bladeCullKeeps = (uni: BladeSeedValues, d: number, u: number) =>
   d < uni.end && u < 1 - bladeFade(uni, d)
 
 /** `bladeNoise`'s twin. */
-export function bladeNoise(uni: BladeSeedValues, px: number, pz: number, salt: number) {
+function bladeNoise(uni: BladeSeedValues, px: number, pz: number, salt: number) {
   const ix = Math.floor(px),
     iz = Math.floor(pz)
   const fx = px - Math.floor(px),
@@ -358,7 +349,7 @@ export function bladeNoise(uni: BladeSeedValues, px: number, pz: number, salt: n
 }
 
 /** `bladeClump`'s twin. */
-export function bladeClump(uni: BladeSeedValues, px: number, pz: number): Vec2 {
+function bladeClump(uni: BladeSeedValues, px: number, pz: number): Vec2 {
   const qx = px / uni.clumpSize,
     qz = pz / uni.clumpSize,
     ix = Math.floor(qx),
@@ -390,7 +381,7 @@ export interface GroundRead {
 }
 
 /** `groundHeightWeight`'s twin. */
-export function groundHeightWeight(ground: GroundRead, x: number, z: number, level: number) {
+function groundHeightWeight(ground: GroundRead, x: number, z: number, level: number) {
   if (level < 0) return 0
   const s = ground.grid.quad * 2 ** level,
     tx = x / s,
@@ -486,7 +477,7 @@ export function bladeSeed(
 }
 
 /** A point of the terrain's local metres in clip space (`bladeClip`). */
-export function bladeClip(uni: BladeSeedValues, p: readonly number[]): Vec4 {
+function bladeClip(uni: BladeSeedValues, p: readonly number[]): Vec4 {
   const m = uni.localToClip,
     r = [p[0]! - uni.eye[0], p[1]! - uni.eye[1], p[2]! - uni.eye[2], 1]
   return [0, 1, 2, 3].map(
@@ -494,16 +485,12 @@ export function bladeClip(uni: BladeSeedValues, p: readonly number[]): Vec4 {
   ) as Vec4
 }
 
-/** `bladeBoxOutside`'s twin. */
-export function bladeBoxOutside(
-  uni: BladeSeedValues,
-  lo: readonly number[],
-  hi: readonly number[],
-) {
+/** `bladeBoxOutside`'s twin, `boxBehindPlane`'s rule at each plane. */
+function bladeBoxOutside(uni: BladeSeedValues, lo: readonly number[], hi: readonly number[]) {
   const a = [0, 1, 2].map((i) => lo[i]! - uni.eye[i]!),
     b = [0, 1, 2].map((i) => hi[i]! - uni.eye[i]!)
   for (const n of uni.planes) {
-    const p = [0, 1, 2].map((i) => (n[i]! >= 0 ? b[i]! : a[i]!))
+    const p = [0, 1, 2].map((i) => (n[i]! > 0 ? b[i]! : a[i]!))
     if (n[0] * p[0]! + n[1] * p[1]! + n[2] * p[2]! + n[3] < 0) return true
   }
   return false
@@ -514,7 +501,7 @@ export function bladeBoxOutside(
 export type PyramidHides = (rect: Vec4, nearest: number) => boolean
 
 /** `bladeBoxHidden`'s twin, the pyramid answering by `hides`. */
-export function bladeBoxHidden(
+function bladeBoxHidden(
   uni: BladeSeedValues,
   lo: readonly number[],
   hi: readonly number[],
@@ -553,7 +540,7 @@ const ndcToPixel = (x: number, y: number, width: number, height: number): Vec2 =
 ]
 
 /** `bladeTileWeight`'s twin. */
-export function bladeTileWeight(ground: GroundRead, lo: readonly number[], hi: readonly number[]) {
+function bladeTileWeight(ground: GroundRead, lo: readonly number[], hi: readonly number[]) {
   const quad = ground.grid.quad,
     o = ground.origins,
     side = GROUND_CLIPMAP_SIDE
@@ -618,11 +605,11 @@ export function bladeTileShown(
   if (nearest - s >= ringRadius(uni, k)) return false
   const [tx, tz] = clampTo(lo, hi)
   if (ringDistance(uni, tx!, tz!) >= uni.end) return false
-  if (bladeTileWeight(ground, lo, hi) <= uni.allowed[0]) return false
   const reach = uni.bladeHeight[1] + uni.bladeWidth[1]
   const blo = [lo[0]! - reach, uni.ground[0], lo[1]! - reach],
     bhi = [hi[0]! + reach, uni.ground[1] + uni.bladeHeight[1], hi[1]! + reach]
   if (bladeBoxOutside(uni, blo, bhi)) return false
+  if (bladeTileWeight(ground, lo, hi) <= uni.allowed[0]) return false
   return !bladeBoxHidden(uni, blo, bhi, hides)
 }
 
@@ -646,7 +633,7 @@ export function bladeRange(uni: BladeSeedValues, s: BladeSeed, hides: PyramidHid
 }
 
 /** `bladePackTint`'s twin. */
-export function bladePackTint(colour: readonly number[], fade: number) {
+function bladePackTint(colour: readonly number[], fade: number) {
   const q = [...colour.map((c) => Math.sqrt(saturate(c))), saturate(fade)].map((v) =>
     Math.trunc(v * 255 + 0.5),
   )

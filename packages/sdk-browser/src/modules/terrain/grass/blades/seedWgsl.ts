@@ -2,10 +2,12 @@ import { wgslBlock, wgslConst, wgslFn, wgslStruct } from '../../../../../../math
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { ndcToPixel } from '../../../../../../math/src/wgsl/projection.ts'
+import { boxBehindPlane } from '../../../../../../math/src/wgsl/geometry.ts'
 import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import {
   FLAT_INDEX_WGSL,
   GROUP_GRID_WGSL,
+  indirectArgsWgsl,
   WORKGROUP_THREADS_WGSL,
 } from '../../../../gpu/dispatch/grid.ts'
 import { HIZ_HIDDEN_WGSL } from '../../../../visibility/hiz/gpu/rectWgsl.ts'
@@ -48,7 +50,7 @@ export const BLADE_TILE = 16
 /** Rings at most: level `k` up to `BLADE_MAX_RINGS − 1`. */
 export const BLADE_MAX_RINGS = 16
 /** The vertices of a blade of each level of detail, nearest first: the three draws' counts. */
-export const BLADE_LOD_VERTICES = [13, 9, 5] as const
+const BLADE_LOD_VERTICES = [13, 9, 5] as const
 /** The height in pixels from which a blade is drawn with 13 vertices, then with 9; 5 below. */
 export const BLADE_LOD_PIXELS = [32, 10] as const
 /** The narrowest a blade is drawn, in pixels: a thinner one is widened to it and kept with the
@@ -94,7 +96,8 @@ export const BLADE_NONE = 3
  * first ring's radius `d0`, the thinning's `start` and `end`; the density scale; the clumps' size
  * and share; the height swells' size and share; the dryness and its variation; the variety's seed;
  * the viewport (`width`, `height`, as `hizClipRect` reads them); the rings and their tiles a side;
- * the flags (`BLADE_PYRAMID`…); the ranges' bases (`ranges`: the second's, the third's, the end);
+ * the flags (`BLADE_PYRAMID`…); the ranges' bases then their end (`ranges`: range `r` from
+ * `ranges[r]` to `ranges[r + 1]`);
  * each ring's first cell, its tiles' origin.
  */
 export const BLADE_SEED = fieldLayout('BladeSeedUni', [
@@ -139,12 +142,13 @@ export const BLADE_SEED = fieldLayout('BladeSeedUni', [
  * its colour variation); `tint`, the ground's colour under it, square-root encoded, red, green and
  * blue a byte each, and in the top byte how far its colour has joined the ground's.
  */
-export const BLADE_RECORD_WGSL = wgslStruct(
-  'BladeRecord',
-  [],
-  'struct BladeRecord{rootXZ:vec2f,packed:u32,tint:u32}',
-)
-export const BLADE_RECORD_BYTES = 16
+const BLADE_RECORD = fieldLayout('BladeRecord', [
+  ['rootXZ', 'vec2f'],
+  ['packed', 'u32'],
+  ['tint', 'u32'],
+] as const)
+const BLADE_RECORD_WGSL = wgslStruct(BLADE_RECORD.name, [], BLADE_RECORD.wgsl)
+export const BLADE_RECORD_BYTES = 4 * BLADE_RECORD.words
 
 const SEED_STRUCT_WGSL = wgslStruct(BLADE_SEED.name, [], BLADE_SEED.wgsl)
 
@@ -174,8 +178,6 @@ export const BLADE_COUNTERS = 4
 /** Words of the arguments buffer: the second pass's dispatch (three), then the three draws' (four
  *  each: vertices, instances, first vertex, first instance — always 0). */
 export const BLADE_ARGS_WORDS = 3 + 4 * 3
-/** Where each draw's arguments start, in bytes, in the arguments buffer. */
-export const BLADE_DRAW_ARGS_OFFSETS = [12, 28, 44] as const
 
 const HEIGHT_WEIGHT_CONSTS = wgslConst(
   'GROUND_HEIGHT_WEIGHT',
@@ -185,14 +187,14 @@ const HEIGHT_WEIGHT_CONSTS = wgslConst(
 
 /** A cell's four hashed words, its salt — its level, or a `BLADE_SALT` — and the variety's seed
  *  mixed in. */
-export const bladeHashWgsl = wgslFn(
+const bladeHashWgsl = wgslFn(
   'bladeHash',
   [rand4dPcg32],
   `fn bladeHash(c:vec2i,salt:i32)->vec4u{return rand4dPcg32(vec4i(c.x,c.y,salt,uni.seed));}`,
 )
 
 /** A hashed word as a share from 0 to 1: its top 24 bits, exact in `f32`. */
-export const bladeUnitWgsl = wgslFn(
+const bladeUnitWgsl = wgslFn(
   'bladeUnit',
   [],
   `fn bladeUnit(w:u32)->f32{return f32(w>>8u)*(1.0/16777216.0);}`,
@@ -226,14 +228,14 @@ export const bladeLeafWgsl = wgslFn(
 )
 
 /** The child — x and z, 0 or 1 — whose blade cell `c` of level `k` carries, by its hash. */
-export const bladeChildWgsl = wgslFn(
+const bladeChildWgsl = wgslFn(
   'bladeChild',
   [bladeHashWgsl],
   `fn bladeChild(c:vec2i,k:u32)->vec2i{let h=bladeHash(c,i32(k)).x;return vec2i(i32(h>>31u),i32((h>>30u)&1u));}`,
 )
 
 /** The level-0 cell whose blade cell `c` of level `k` carries: the chosen child, level by level. */
-export const bladeCellWgsl = wgslFn(
+const bladeCellWgsl = wgslFn(
   'bladeCell',
   [bladeChildWgsl],
   `fn bladeCell(c:vec2i,k:u32)->vec2i{
@@ -244,7 +246,7 @@ export const bladeCellWgsl = wgslFn(
 )
 
 /** Whether cell `c` of level `k`'s parent carries its blade too: the blade is one of level `k + 1`. */
-export const bladeCarriedWgsl = wgslFn(
+const bladeCarriedWgsl = wgslFn(
   'bladeCarried',
   [bladeChildWgsl],
   `fn bladeCarried(c:vec2i,k:u32)->bool{return all(bladeChild(c>>vec2u(1u),k+1u)==(c&vec2i(1)));}`,
@@ -253,7 +255,7 @@ export const bladeCarriedWgsl = wgslFn(
 /** Whether a blade of a level-`k` leaf at distance `d` is kept by the rings' thinning: its parent
  *  carries it, or its share `u` is no less than how far the thinning went into the level
  *  (`log2(d / d0) + 1 − k`, held from 0 to 1). */
-export const bladeThinKeepsWgsl = wgslFn(
+const bladeThinKeepsWgsl = wgslFn(
   'bladeThinKeeps',
   [],
   `fn bladeThinKeeps(d:f32,k:u32,carried:bool,u:f32)->bool{
@@ -264,7 +266,7 @@ export const bladeThinKeepsWgsl = wgslFn(
 
 /** How far a blade at distance `d` has thinned out and joined the ground's colour: 0 before
  *  `start`, 1 at `end` and past, smooth between; a step at `end` where `start` is not before it. */
-export const bladeFadeWgsl = wgslFn(
+const bladeFadeWgsl = wgslFn(
   'bladeFade',
   [],
   `fn bladeFade(d:f32)->f32{
@@ -276,7 +278,7 @@ export const bladeFadeWgsl = wgslFn(
 
 /** Whether a blade at distance `d` of share `u` is kept by the thinning to `end`: its share under
  *  what is left (`1 − bladeFade`); none at `end` or past. */
-export const bladeCullKeepsWgsl = wgslFn(
+const bladeCullKeepsWgsl = wgslFn(
   'bladeCullKeeps',
   [bladeFadeWgsl],
   `fn bladeCullKeeps(d:f32,u:f32)->bool{return d<uni.end&&u<1.0-bladeFade(d);}`,
@@ -284,7 +286,7 @@ export const bladeCullKeepsWgsl = wgslFn(
 
 /** A value noise of the variety from 0 to 1 at `p`, in its cells, its salt `salt`: the four
  *  corners' hashed shares blended by the quintic fade. */
-export const bladeNoiseWgsl = wgslFn(
+const bladeNoiseWgsl = wgslFn(
   'bladeNoise',
   [bladeHashWgsl, bladeUnitWgsl],
   `fn bladeNoise(p:vec2f,salt:i32)->f32{
@@ -301,7 +303,7 @@ export const bladeNoiseWgsl = wgslFn(
 
 /** The clump a point `p` lies in: the cell of `clumpSize` metres whose hashed point is the nearest
  *  of the nine about `p`'s (a Voronoi cell anchored on the world). */
-export const bladeClumpWgsl = wgslFn(
+const bladeClumpWgsl = wgslFn(
   'bladeClump',
   [bladeHashWgsl, bladeUnitWgsl],
   `fn bladeClump(p:vec2f)->vec2i{
@@ -325,7 +327,7 @@ export const bladeClumpWgsl = wgslFn(
 /** The height layer's weight at `p`, read at level `level` as `groundAt` reads the layer's — the
  *  four texels about it blended —, from the ground words' fourth channel; 0 past the clipmap. Its
  *  host lists `groundClipmapBindings`. TypeScript twin: `groundHeightWeight`. */
-export const groundHeightWeightWgsl = wgslFn(
+const groundHeightWeightWgsl = wgslFn(
   'groundHeightWeight',
   [HEIGHT_WEIGHT_CONSTS],
   `fn groundHeightWeight(p:vec2f,level:i32)->f32{
@@ -346,7 +348,7 @@ export const groundHeightWeightWgsl = wgslFn(
 /** A blade found from its cell (`bladeSeed`): whether it grows, its root in the terrain's local
  *  metres, its height and width — never moved by the distance —, its distance, its share against
  *  sub-pixel widening, its packed words (`BladeRecord.packed`). */
-export const BLADE_SEED_STRUCT_WGSL = wgslStruct(
+const BLADE_SEED_STRUCT_WGSL = wgslStruct(
   'BladeSeed',
   [],
   'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32}',
@@ -421,17 +423,13 @@ const bladeClipWgsl = wgslFn(
 )
 
 /** Whether the box `[lo, hi]` of the terrain's local metres lies wholly outside a frustum plane. */
-export const bladeBoxOutsideWgsl = wgslFn(
+const bladeBoxOutsideWgsl = wgslFn(
   'bladeBoxOutside',
-  [],
+  [boxBehindPlane],
   `fn bladeBoxOutside(lo:vec3f,hi:vec3f)->bool{
  let a=lo-uni.eye;
  let b=hi-uni.eye;
- for(var i=0;i<6;i++){
-  let n=uni.planes[i];
-  let p=vec3f(select(a.x,b.x,n.x>=0.0),select(a.y,b.y,n.y>=0.0),select(a.z,b.z,n.z>=0.0));
-  if(dot(n.xyz,p)+n.w<0.0){return true;}
- }
+ for(var i=0;i<6;i++){if(boxBehindPlane(uni.planes[i],a,b)){return true;}}
  return false;
 }`,
 )
@@ -443,7 +441,7 @@ export const bladeBoxOutsideWgsl = wgslFn(
  * the pyramid is not this image's, nor a box reaching the near plane. Its host binds the pyramid
  * (`hizDepthWgsl`).
  */
-export const bladeBoxHiddenWgsl = wgslFn(
+const bladeBoxHiddenWgsl = wgslFn(
   'bladeBoxHidden',
   [bladeClipWgsl, ndcToPixel, HIZ_HIDDEN_WGSL],
   `fn bladeBoxHidden(lo:vec3f,hi:vec3f)->bool{
@@ -473,7 +471,7 @@ export const bladeBoxHiddenWgsl = wgslFn(
  * (`groundBlockMax`), three a side at most; 1 where nothing is known. TypeScript twin:
  * `bladeTileWeight`.
  */
-export const bladeTileWeightWgsl = wgslFn(
+const bladeTileWeightWgsl = wgslFn(
   'bladeTileWeight',
   [groundBlockMaxWgsl],
   `fn bladeTileWeight(lo:vec2f,hi:vec2f)->f32{
@@ -526,11 +524,11 @@ export const bladeTileShownWgsl = wgslFn(
  if(k>0u&&farthest<ringRadius(k-1u)){return false;}
  if(nearest-s>=ringRadius(k)){return false;}
  if(ringDistance(clamp(e,lo,hi))>=uni.end){return false;}
- if(bladeTileWeight(lo,hi)<=uni.allowed.x){return false;}
  let reach=uni.bladeHeight.y+uni.bladeWidth.y;
  let blo=vec3f(lo.x-reach,uni.ground.x,lo.y-reach);
  let bhi=vec3f(hi.x+reach,uni.ground.y+uni.bladeHeight.y,hi.y+reach);
  if(bladeBoxOutside(blo,bhi)){return false;}
+ if(bladeTileWeight(lo,hi)<=uni.allowed.x){return false;}
  return !bladeBoxHidden(blo,bhi);
 }`,
 )
@@ -562,7 +560,7 @@ export const bladeRangeWgsl = wgslFn(
 
 /** The colour `c` (linear, 0 to 1) and the share `fade` in one word: the colour's square root,
  *  red, green and blue a byte each, the share in the top byte. */
-export const bladePackTintWgsl = wgslFn(
+const bladePackTintWgsl = wgslFn(
   'bladePackTint',
   [],
   `fn bladePackTint(c:vec3f,fade:f32)->u32{
@@ -618,7 +616,6 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 export const BLADE_SEED_WGSL = wgslProgram(
   `var<workgroup> rangeCount:array<atomic<u32>,3>;
 var<workgroup> rangeFirst:array<u32,3>;
-fn rangeBase(r:u32)->u32{return select(select(uni.ranges.y,uni.ranges.x,r==1u),0u,r==0u);}
 @compute @workgroup_size(WORKGROUP_THREADS) fn bladeTiles(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let i=flatIndex(id,n,WORKGROUP_THREADS);
  let side=uni.tileSide*uni.tileSide;
@@ -659,9 +656,8 @@ fn rangeBase(r:u32)->u32{return select(select(uni.ranges.y,uni.ranges.x,r==1u),0
  }
  workgroupBarrier();
  if(range<${BLADE_NONE}u){
-  let at=rangeBase(range)+rangeFirst[range]+slot;
-  let end=select(select(uni.ranges.z,uni.ranges.y,range==1u),uni.ranges.x,range==0u);
-  if(at<end){records[at]=record;}
+  let at=uni.ranges[range]+rangeFirst[range]+slot;
+  if(at<uni.ranges[range+1u]){records[at]=record;}
  }
 }`,
   [
@@ -693,19 +689,16 @@ export const BLADE_ARGS_WGSL = wgslProgram(
 @group(0) @binding(${BLADE_ARGS_BINDINGS.args}) var<storage,read_write> args:array<u32,${BLADE_ARGS_WORDS}>;
 @compute @workgroup_size(1) fn bladeTileArgs(){
  let g=groupGrid(counters[0]);
- args[0]=select(0u,g.x,counters[0]>0u);
- args[1]=g.y;
- args[2]=1u;
+ writeIndirectArgs(0u,g.x,g.y,1u);
 }
 @compute @workgroup_size(1) fn bladeDrawArgs(){
- let room=vec3u(uni.ranges.x,uni.ranges.y-uni.ranges.x,uni.ranges.z-uni.ranges.y);
  let vertices=vec3u(${BLADE_LOD_VERTICES.join('u,')}u);
  for(var r=0u;r<3u;r++){
   args[3u+4u*r]=vertices[r];
-  args[4u+4u*r]=min(counters[1u+r],room[r]);
+  args[4u+4u*r]=min(counters[1u+r],uni.ranges[r+1u]-uni.ranges[r]);
   args[5u+4u*r]=0u;
   args[6u+4u*r]=0u;
  }
 }`,
-  [seedUniform(BLADE_ARGS_BINDINGS.uni), GROUP_GRID_WGSL],
+  [seedUniform(BLADE_ARGS_BINDINGS.uni), GROUP_GRID_WGSL, indirectArgsWgsl('args')],
 )
