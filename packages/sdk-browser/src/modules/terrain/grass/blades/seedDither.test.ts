@@ -4,10 +4,6 @@
 // range and its record to the bit. The programs stay valid WGSL.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import {
@@ -34,7 +30,7 @@ import {
   type BladeSeed,
   type BladeSeedValues,
 } from './seed.ts'
-import { meadowAround, SEED, valuesAt, variety, view } from './seed.fixture.ts'
+import { assertNagaValid, meadowAround, SEED, valuesAt, variety, view } from './seed.fixture.ts'
 
 const EYE: [number, number, number] = [500.3, 1.7, 500.6]
 const values = () =>
@@ -147,22 +143,5 @@ test('the fourth draw: 13 vertices, its blades no more than its room', () => {
   assert.equal(BLADE_ARGS_WORDS, 3 + 4 * 5)
 })
 
-test('the seeding, its arguments and the raster are valid WGSL (naga, where installed)', (t) => {
-  const naga = spawnSync('naga', ['--version'])
-  if (naga.error) return t.skip('naga is not installed')
-  const dir = mkdtempSync(join(tmpdir(), 'blades-dither-'))
-  try {
-    for (const [name, text] of [
-      ['seed', BLADE_SEED_WGSL],
-      ['args', BLADE_ARGS_WGSL],
-      ['draw', BLADE_DRAW_WGSL],
-    ] as const) {
-      const file = join(dir, `${name}.wgsl`)
-      writeFileSync(file, text)
-      const run = spawnSync('naga', [file], { encoding: 'utf8' })
-      assert.equal(run.status, 0, `${name}: ${run.stderr}`)
-    }
-  } finally {
-    rmSync(dir, { recursive: true })
-  }
-})
+test('the seeding, its arguments and the raster are valid WGSL (naga, where installed)', (t) =>
+  assertNagaValid(t, { seed: BLADE_SEED_WGSL, args: BLADE_ARGS_WGSL, draw: BLADE_DRAW_WGSL }))
