@@ -58,6 +58,7 @@ export const GRASS_BLADE_DEFAULTS: GrassBladeDefaults = Object.freeze({
   allowedDensityRange: range(0, 1),
   castShadow: true,
   clearUnderObjects: true,
+  groundCover: 1,
   enableDensityScaling: true,
 })
 
