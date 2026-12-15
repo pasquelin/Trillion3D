@@ -1,3 +1,4 @@
+import { TAU } from '../../../../math/src/constants.ts'
 import { boxCenterFrom, boxFromPoints } from '../../../../math/src/geometry/box.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
@@ -13,7 +14,7 @@ function primitiveVolume(shape: number, size: readonly number[]) {
   if (shape !== SHAPE.cylinder) return 0
   const [half, top] = size,
     bottom = size[2] || top
-  return ((2 * Math.PI * half) / 3) * (top * top + top * bottom + bottom * bottom)
+  return ((TAU * half) / 3) * (top * top + top * bottom + bottom * bottom)
 }
 
 /** How far up its centre a primitive's centre of mass stands, m: a tapered cylinder's is nearer
@@ -33,15 +34,18 @@ const risen = new Float64Array(3),
   span = new Float64Array(6)
 
 /**
- * The centre of mass of a body's resolved `shape`, metres in its node's frame at its scale, as the
- * module makes the shape — what a kinematic body's velocity is read at (`kinematic.taken`), the
- * point the simulation moves (`Body::MoveKinematic`): a primitive's centre, a tapered cylinder's
- * risen to its wider end; a mesh's origin (Jolt's `MeshShape`, of no volume); a compound's parts
- * weighed by their volumes (`StaticCompoundShape`). A hull's, which the module finds as the
- * centroid of the hull it builds and the page never builds, is taken at the middle of the box its
- * vertices span: exact for a hull symmetric about it — a door, a plank, a wheel —, inside it for
- * any other. A cooked shape's is the one its mass frame names, read where it is made; a height
- * field never moves: the origin.
+ * The page's estimate of the centre of mass of a body's resolved `shape`, metres in its node's
+ * frame at its scale — what a kinematic body's velocity is read at (`kinematic.taken`), the point
+ * the simulation moves (`Body::MoveKinematic`) — until the module tells the one of the shape it
+ * built, once it added the body (`../joltModule.ts` `centred`, `kinematic.centred`), a step
+ * later. Exact for a primitive, its centre, a tapered cylinder's risen to its wider end; a mesh,
+ * its origin (Jolt's `MeshShape`, of no volume); a compound, its parts weighed by their volumes
+ * (`StaticCompoundShape`). A hull's — the centroid of the volume of the hull the module builds,
+ * which the page never builds — is guessed at the middle of the box its vertices span: right for
+ * a hull symmetric about it (a door, a plank, a wheel), off by up to a sixth of its size for any
+ * other (a wedge, a blade, a rock) until the module's comes. A cooked shape — whose points the
+ * page never reads — is guessed at the origin here, at its mass frame's centre where it is made
+ * (`../cooked/cookedBodies.ts`); a height field never moves: the origin.
  */
 export function centreOf(shape: ResolvedShape): [number, number, number] {
   const { vertices, parts } = shape
