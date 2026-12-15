@@ -1,4 +1,5 @@
 import { boxTransform, BOX_VALUES } from '../../../../../../math/src/geometry/box.ts'
+import { sameElements } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { wrap } from '../../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
@@ -906,6 +907,11 @@ export function followUnderside(
     z = eye[2]!
   const { origins, filled } = map
   let moved = false
+  // A version moved at the same matrix — a pose written again, a parent worked again — moves no
+  // texel: the levels are forgotten where the terrain's frame did move alone.
+  const placed = map.terrainVersion >= 0
+  if (terrainVersion !== map.terrainVersion && placed && sameElements(map.toLocal, terrain.inverse))
+    map.terrainVersion = terrainVersion
   if (terrainVersion !== map.terrainVersion) {
     map.terrainVersion = terrainVersion
     map.toLocal.set(terrain.inverse)
