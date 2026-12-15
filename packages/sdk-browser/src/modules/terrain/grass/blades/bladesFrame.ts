@@ -36,7 +36,7 @@ import {
 } from './bladeLists.ts'
 import {
   ensureGroundClipmap,
-  followEye,
+  followEyeAt,
   followWrites,
   releaseGroundClipmap,
   releaseGroundClipmapView,
@@ -822,7 +822,7 @@ function sowVariety(
   )
   view.terrains.add(data)
   followWrites(ground)
-  followEye(ground, eyeLocal[0], eyeLocal[2])
+  followEyeAt(ground, eyeLocal)
   const lists = ensureBladeLists(device, gpu, entry)
   seedTargets.ground = ground
   if (!encodeBladeSeed(device, encoder, lists, values, seedTargets)) return false
