@@ -4,6 +4,10 @@
 // keeps the grass under it; the shader answers as its twin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -29,6 +33,7 @@ import {
 } from './undersideWgsl.ts'
 import {
   BLADE_TILE,
+  BLADE_SEED_WGSL,
   BLADE_UNDERSIDE,
   bladeClearedWgsl,
   bladeSeedWgsl,
@@ -118,9 +123,9 @@ function objects(g: GroundRead): UndersideRead {
     boxShape([82, low - 1, 82], [94, high + 0.05, 98]),
     boxShape([95, high + 0.9, 86], [101, high + 0.95, 94]),
   ]
-  followUnderside(map, EYE[0], EYE[1], { revision: 1, shapes }, IDENTITY, 1)
+  followUnderside(map, EYE[0], EYE[1], { revision: 1, shapes }, IDENTITY, 1, Infinity)
   kit.take(map)
-  return { texels: kit.texels, origins: map.origins }
+  return { texels: kit.texels, origins: map.origins, rise: map.blockRise[0] }
 }
 
 /** Each blade sown by the twin, with whether it is cleared. */
@@ -238,7 +243,7 @@ test('the shader clears as its twin: blades and tiles', () => {
       groundRanges: 'ranges',
       undersideBlock: {
         origin: origin(under.origins, UNDERSIDE_LEVELS),
-        texel: [UNDERSIDE_TEXEL, 0, 0, 0],
+        texel: [UNDERSIDE_TEXEL, under.rise, 0, 0],
       },
       undersideHeights: 'uHeights',
       undersideEdges: 'uEdges',
@@ -271,4 +276,36 @@ test('the shader clears as its twin: blades and tiles', () => {
     }
   }
   assert.ok(cleared > 20, `${cleared} cleared`)
+})
+
+test('on a terrain stretched up, a blade is cleared by where its tip stands in the world, not by its height read in local metres', () => {
+  // Twice as tall as wide: a local metre up is two of the world's; a blade's height is told in the
+  // least scale's metres, the world's here.
+  const world = Float64Array.from(IDENTITY)
+  world[5] = 2
+  const kit = undersideDevice()
+  const map = ensureUndersideMap(kit.device, {}, {}, true)
+  // A table whose top's underside stands 0.4 m up in the world, 0.2 local.
+  const shapes = [boxShape([-1, 0.4, -1], [1, 0.5, 1])]
+  followUnderside(map, 0, 0, { revision: 1, shapes }, world, 1, Infinity)
+  kit.take(map)
+  const under: UndersideRead = { texels: kit.texels, origins: map.origins, rise: map.blockRise[0] }
+  const uni = { flags: BLADE_UNDERSIDE } as BladeSeedValues
+  const blade = (height: number) => ({ root: [0, 0, 0], height }) as unknown as BladeSeed
+  assert.equal(bladeCleared(uni, under, blade(0.3)), false, 'a 0.3 m blade stands under it')
+  assert.equal(bladeCleared(uni, under, blade(0.5)), true, 'a 0.5 m one comes through')
+})
+
+test('the seeding that reads the undersides is valid WGSL (naga, where installed)', (t) => {
+  const naga = spawnSync('naga', ['--version'])
+  if (naga.error) return t.skip('naga is not installed')
+  const dir = mkdtempSync(join(tmpdir(), 'undersides-'))
+  try {
+    const file = join(dir, 'seed.wgsl')
+    writeFileSync(file, BLADE_SEED_WGSL)
+    const run = spawnSync('naga', [file], { encoding: 'utf8' })
+    assert.equal(run.status, 0, run.stderr)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
 })

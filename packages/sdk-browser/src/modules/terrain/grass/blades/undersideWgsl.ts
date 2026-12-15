@@ -14,12 +14,15 @@ import {
  *  - `heights` (r32float): the lowest point of the objects over its square — a lower bound of
  *    every triangle's height there —, `UNDERSIDE_NONE` where none lies over it;
  *  - `edges` (r8snorm): the signed distance from its centre to the outline the objects cover seen
- *    from above, positive outside, in `UNDERSIDE_EDGE` texels (held from −1 to 1), never 0: at
- *    least a 127th inside, a 127th outside — read bilinearly between four centres it places an
- *    outline within the texel, which the texel's size alone would not;
+ *    from above, positive outside, in `UNDERSIDE_EDGE` texels (held from −1 to 1), never 0 once
+ *    drawn: at least a 127th inside, a 127th outside — read bilinearly between four centres it
+ *    places an outline within the texel, which the texel's size alone would not —; 0 a texel not
+ *    drawn yet, or forgotten where what it held is no longer so (`underside.ts`): read as unknown,
+ *    the point read at the next level that knows it;
  *  - `blocks` (r32float, `UNDERSIDE_BLOCK_SIDE`² a layer, a block's index modulo its side): over
  *    each block of `UNDERSIDE_BLOCK`² texels, their highest `heights` where every centre of the
- *    block and of the ring of texels about it is covered, `UNDERSIDE_NONE` otherwise.
+ *    block and of the ring of texels about it is covered — known, and inside —, `UNDERSIDE_NONE`
+ *    otherwise.
  * A blade is not sown where the outline holds its root and the objects come lower than its tip
  * (`bladeUnderObject`); a tile of the first pass is not where every root it holds is so for any
  * blade (`undersideTileClears`). Every read is a load: no sampler, no filtering format asked.
@@ -45,7 +48,8 @@ export const UNDERSIDE_TILE_BLOCKS = 8
 export const UNDERSIDE_BLOCK_SIDE = UNDERSIDE_SIDE / UNDERSIDE_BLOCK + 1
 /** The height of no object: over nothing, under nothing. */
 export const UNDERSIDE_NONE = 1e30
-/** Bytes of the map's block: an origin a level (four words), then the texel (four floats). */
+/** Bytes of the map's block: an origin a level (four words), then the texel and the rise (four
+ *  floats). */
 export const UNDERSIDE_BLOCK_BYTES = 16 * UNDERSIDE_LEVELS + 16
 
 const CONSTS_WGSL = wgslBlock(
@@ -57,7 +61,10 @@ const UNDERSIDE_BLOCK_SIDE=${UNDERSIDE_BLOCK_SIDE};`,
 )
 
 /** The map's block: each level's origin, its window's least texel along x then z (`xy`, the rest
- *  unread), the texel of level 0 in metres (`texel.x`). */
+ *  unread), the texel of level 0 in metres (`texel.x`) and the rise (`texel.y`): the terrain's
+ *  local metres up a blade's height rises by, a blade's height told in the seeding's metres
+ *  (`localBlades`: the least scale's) and standing up in the world — 1 where the terrain is not
+ *  stretched. */
 export const UNDERSIDE_BLOCK_WGSL = wgslStruct(
   'UndersideBlock',
   [],
@@ -111,14 +118,14 @@ const undersideTexel = wgslFn(
   `fn undersideTexel(c:vec2i)->vec2i{return c&vec2i(UNDERSIDE_SIDE-1);}`,
 )
 
-/** Where `p` (the terrain's local metres) lies at the finest level whose window holds the four
- *  texel centres about it (`UndersidePlace`). Its host lists `undersideBindings`. TypeScript twin:
- *  `undersidePlaceAt`. */
+/** Where `p` (the terrain's local metres) lies at the finest level from `first` whose window holds
+ *  the four texel centres about it (`UndersidePlace`). Its host lists `undersideBindings`.
+ *  TypeScript twin: `undersidePlaceAt`. */
 export const undersidePlaceAtWgsl = wgslFn(
   'undersidePlaceAt',
   [UNDERSIDE_PLACE_WGSL, CONSTS_WGSL],
-  `fn undersidePlaceAt(p:vec2f)->UndersidePlace{
- for(var l=0;l<UNDERSIDE_LEVELS;l++){
+  `fn undersidePlaceAt(p:vec2f,first:i32)->UndersidePlace{
+ for(var l=first;l<UNDERSIDE_LEVELS;l++){
   let s=undersideBlock.texel.x*exp2(f32(l));
   let q=p/s-0.5;
   let c=floor(q);
@@ -131,29 +138,37 @@ export const undersidePlaceAtWgsl = wgslFn(
 )
 
 /**
- * Whether an object stands over the root `p` (the terrain's local metres) lower than `top`, the
- * height of the blade's tip in the terrain's local metres — its root's height plus its own —: the
- * outline read bilinearly between the four centres about `p` holds it (`edges` not above 0), and
- * the lowest point over the texel holding `p` lies under `top`. None past the coarsest window: an
+ * Whether an object stands over the root `p` (the terrain's local metres, at height `root`) lower
+ * than the tip of a blade `height` tall in the seeding's metres — `root` plus `height` times the
+ * rise (`UndersideBlock`) —: at the finest level whose window holds the four centres about `p` and
+ * knows them all (no edge 0), the outline read bilinearly between them holds it (`edges` not above
+ * 0), and the lowest point over the texel holding `p` lies under the tip. A level that does not
+ * know one of them — drawn yet or forgotten — leaves `p` to the next; none past the coarsest: an
  * object nothing knows clears nothing. Its host lists `undersideBindings`. TypeScript twin:
  * `bladeUnderObject`.
  */
 export const bladeUnderObjectWgsl = wgslFn(
   'bladeUnderObject',
-  [undersidePlaceAtWgsl, undersideTexel],
-  `fn bladeUnderObject(p:vec2f,top:f32)->bool{
- let place=undersidePlaceAt(p);
- let l=place.level;
- if(l<0){return false;}
- let i=place.cell;
- let f=place.fraction;
- let a=textureLoad(undersideEdges,undersideTexel(i),l,0).x;
- let b=textureLoad(undersideEdges,undersideTexel(i+vec2i(1,0)),l,0).x;
- let d=textureLoad(undersideEdges,undersideTexel(i+vec2i(0,1)),l,0).x;
- let e=textureLoad(undersideEdges,undersideTexel(i+vec2i(1,1)),l,0).x;
- if(mix(mix(a,b,f.x),mix(d,e,f.x),f.y)>0.0){return false;}
- let t=i+select(vec2i(0),vec2i(1),f>=vec2f(0.5));
- return textureLoad(undersideHeights,undersideTexel(t),l,0).x<top;
+  [undersidePlaceAtWgsl, undersideTexel, CONSTS_WGSL],
+  `fn bladeUnderObject(p:vec2f,root:f32,height:f32)->bool{
+ var first=0;
+ while(first<UNDERSIDE_LEVELS){
+  let place=undersidePlaceAt(p,first);
+  let l=place.level;
+  if(l<0){return false;}
+  first=l+1;
+  let i=place.cell;
+  let f=place.fraction;
+  let a=textureLoad(undersideEdges,undersideTexel(i),l,0).x;
+  let b=textureLoad(undersideEdges,undersideTexel(i+vec2i(1,0)),l,0).x;
+  let d=textureLoad(undersideEdges,undersideTexel(i+vec2i(0,1)),l,0).x;
+  let e=textureLoad(undersideEdges,undersideTexel(i+vec2i(1,1)),l,0).x;
+  if(a==0.0||b==0.0||d==0.0||e==0.0){continue;}
+  if(mix(mix(a,b,f.x),mix(d,e,f.x),f.y)>0.0){return false;}
+  let t=i+select(vec2i(0),vec2i(1),f>=vec2f(0.5));
+  return textureLoad(undersideHeights,undersideTexel(t),l,0).x<root+height*undersideBlock.texel.y;
+ }
+ return false;
 }`,
 )
 
@@ -218,8 +233,9 @@ export function undersidePlaceAt(
   texel: number,
   x: number,
   z: number,
+  first = 0,
 ): UndersidePlace {
-  for (let l = 0; l < UNDERSIDE_LEVELS; l++) {
+  for (let l = first; l < UNDERSIDE_LEVELS; l++) {
     const s = texel * 2 ** l,
       qx = x / s - 0.5,
       qz = z / s - 0.5,
@@ -233,21 +249,32 @@ export function undersidePlaceAt(
   return { u: 0, v: 0, fx: 0, fz: 0, level: -1 }
 }
 
-/** `bladeUnderObject`'s twin, over `texels` at `origins`. */
+/** `bladeUnderObject`'s twin, over `texels` at `origins`, `rise` the block's. */
 export function bladeUnderObject(
   texels: UndersideTexels,
   origins: ArrayLike<number>,
   texel: number,
   x: number,
   z: number,
-  top: number,
+  root: number,
+  height: number,
+  rise = 1,
 ) {
-  const { u, v, fx, fz, level: l } = undersidePlaceAt(origins, texel, x, z)
-  if (l < 0) return false
-  const at = (du: number, dv: number) => edgeOf(texels.edges[rankOf(l, u + du, v + dv)])
   const mix = (a: number, b: number, t: number) => a + (b - a) * t
-  if (mix(mix(at(0, 0), at(1, 0), fx), mix(at(0, 1), at(1, 1), fx), fz) > 0) return false
-  return texels.heights[rankOf(l, u + (fx >= 0.5 ? 1 : 0), v + (fz >= 0.5 ? 1 : 0))] < top
+  for (let first = 0; ;) {
+    const { u, v, fx, fz, level: l } = undersidePlaceAt(origins, texel, x, z, first)
+    if (l < 0) return false
+    first = l + 1
+    const at = (du: number, dv: number) => edgeOf(texels.edges[rankOf(l, u + du, v + dv)])
+    const a = at(0, 0),
+      b = at(1, 0),
+      d = at(0, 1),
+      e = at(1, 1)
+    if (a === 0 || b === 0 || d === 0 || e === 0) continue
+    if (mix(mix(a, b, fx), mix(d, e, fx), fz) > 0) return false
+    const t = rankOf(l, u + (fx >= 0.5 ? 1 : 0), v + (fz >= 0.5 ? 1 : 0))
+    return texels.heights[t] < root + height * rise
+  }
 }
 
 /** The value block `(bu, bv)` of level `l` holds in `texels`. */
