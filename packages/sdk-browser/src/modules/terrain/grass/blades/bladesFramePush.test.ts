@@ -7,6 +7,8 @@ import { bladesMoving, encodeBlades, groundHeightAt } from './bladesFrame.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { ensurePushField } from './pushers.ts'
+import { PUSH_LIFE_SECONDS, PUSH_UPDATE } from './pushWgsl.ts'
+import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 
 /** A still session of the blades, no wind, the camera standing, a node treading the grass over
  *  one image then taken away: what is left is its wake. */
@@ -30,7 +32,7 @@ async function trodden() {
   node.updateWorldMatrix(true, false)
   image(1 / 60)
   entry.pushers.remove(node)
-  return { ...kit, image, field: ensurePushField(kit.device, kit.rt.gpu) }
+  return { ...kit, cam, image, field: ensurePushField(kit.device, kit.rt.gpu) }
 }
 
 test('a wake lives through images too short to sink it: the view is drawn again, never frozen', async () => {
@@ -55,4 +57,29 @@ test('a wake stops drawing the view once its blades stand again, at trampleDurat
   }
   // The default variety stands again 5 s after a step (`trampleDuration`): a frame or so after.
   assert.ok(seconds > 4.8 && seconds < 5.2, `drawn again for ${seconds.toFixed(2)} s`)
+})
+
+test('a view sinks its wake by its own seconds: drawn one image in two, by both; redone at its number, by none', async () => {
+  const { rt, device, clock, cam, field } = await trodden()
+  const aside = { ...rt.gpu, viewKey: {} }
+  const besides = { ...rt, gpu: aside } as unknown as WebgpuPagesRuntime
+  // Another view draws the world's image between two of this view's.
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(besides, device, device.createCommandEncoder(), cam)
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  const fall = field.update.words.f[PUSH_UPDATE.at.fall]!
+  assert.ok(
+    Math.abs(fall - 2 / 60 / PUSH_LIFE_SECONDS) < 1e-6,
+    `sunk by ${fall * PUSH_LIFE_SECONDS} s`,
+  )
+  // Judged not drawn and done again: a frame more, no image counted.
+  const now = field.now,
+    then = field.then
+  ;(rt.run as { frame: number }).frame++
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(field.now, now, 'redone: the field not turned')
+  assert.equal(field.then, then, 'redone: its motion read as the image first drew it')
 })

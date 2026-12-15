@@ -56,11 +56,13 @@ test('a frame of the pushers — gathered, stepped, moving, paused — allocates
   // The eye and the clock read in place, as a view's frame hands them: no number crosses a call.
   // The page moves its node by the node's own setter (`setPosition`).
   const eye = new Float64Array(3),
-    clock = { seconds: 0 }
+    clock = { seconds: 0, time: 0, image: 0 }
   const step = (x: number, z: number, seconds: number, i: number) => {
     eye[0] = x
     eye[2] = z
     clock.seconds = seconds
+    clock.time += seconds
+    clock.image++
     const n = gatherPushers(list, eye, i, clock, sources)
     if (stepPushField(field, eye, clock, list.floats, n, true)) drawn++
   }

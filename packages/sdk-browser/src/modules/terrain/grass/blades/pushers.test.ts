@@ -23,12 +23,17 @@ function bench() {
   const fake = fakeDevice()
   const field = ensurePushField(fake.device as unknown as GPUDevice, { viewKey: {} })
   const texels = [pushTexels(), pushTexels()] as const
+  // The world's time and the view's counted image, one more each frame; a first image stepped.
+  const clock = { time: 0, image: 0 }
+  stepPushField(field, [0, 0, 0], clock, new Float32Array(6), 0, true)
   let passes = 0
   /** One frame: the eye at `(x, z)`, `seconds` after the last, `pushers` as `[x, y, z, r, vx, vz]`. */
   const frame = (x: number, z: number, seconds: number, pushers: number[][] = [], ready = true) => {
     const list = new Float32Array(Math.max(pushers.length, 1) * 6)
     pushers.forEach((p, k) => list.set(p, k * 6))
-    const drawn = stepPushField(field, [x, 0, z], { seconds }, list, pushers.length, ready)
+    clock.time += seconds
+    clock.image++
+    const drawn = stepPushField(field, [x, 0, z], clock, list, pushers.length, ready)
     assert.equal(drawn, field.drawn)
     if (drawn) {
       passes++
@@ -47,7 +52,7 @@ function bench() {
     field.view.words.i[live + 1] === 0
       ? [0, 0]
       : pushRead(texels[field.then], [field.before[0], field.before[1]], x, z)
-  return { field, frame, at, before, passes: () => passes, fake }
+  return { field, frame, at, before, passes: () => passes, fake, clock }
 }
 
 /** The pass, as the device runs it on the words `stepPushField` wrote. */
@@ -258,7 +263,8 @@ test('a pass leaves a wake: the blades stay laid down some 2.5 s, then stand bac
 test('a view whose blades lie down under no step takes no pusher: no wake to keep', () => {
   const b = bench()
   const list = new Float32Array([0, 0, 0, 0.8, 2, 0])
-  assert.equal(stepPushField(b.field, [0, 0, 0], { seconds: 0.1 }, list, 1, true, 0), false)
+  const clock = { time: b.clock.time + 0.1, image: b.clock.image + 1 }
+  assert.equal(stepPushField(b.field, [0, 0, 0], clock, list, 1, true, 0), false)
   assert.equal(b.field.bound, 0)
   assert.equal(b.field.live, false)
 })
