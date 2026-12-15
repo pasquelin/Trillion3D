@@ -456,7 +456,7 @@ export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
 override BLADE_ROWS:u32=6u;
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
- var at=draw.ranges[min(BLADE_RANGE,3u)]+n;
+ var at=draw.ranges[min(BLADE_RANGE,${BLADE_DITHER_RANGE}u)]+n;
  if(BLADE_RANGE==${BLADE_TOP_RANGE}u){at=draw.ranges[1]-1u-n;}
  let r=bladeRecords[at];
  let g=groundAt(r.rootXZ);

@@ -287,9 +287,9 @@ const groups: GPUBindGroup[] = []
 
 /** The draws of a view's varieties `draws` (each sown this image) into `pass`
  *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range and its
- *  room's top, then every one's middle, then the farthest — nearest first, so the early depth test keeps the most
- *  out —, then every one's fourth, its pixels cut by the blue noise over the graph frame `frame`
- *  (the device's noise, asked here). Allocates nothing once its groups are made. */
+ *  room's top, then every one's middle, then the farthest — nearest first, so the early depth test
+ *  keeps the most out —, then every one's fourth, its pixels cut by the blue noise over the graph
+ *  frame `frame` (the device's noise, asked here). Allocates nothing once its groups are made. */
 export function encodeBladeDraws(
   device: GPUDevice,
   encoder: GPUCommandEncoder,

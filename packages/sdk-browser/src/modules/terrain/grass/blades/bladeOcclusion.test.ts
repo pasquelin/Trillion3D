@@ -1,9 +1,9 @@
 // The light a blade takes under its canopy (`bladeOcclusion`, `bladeShade`): the leaves above a
 // point of a blade hide the sky from it as Beer's law says, by the variety's leaf area its uniform
 // carries (`leafArea`) times the layer's weight at its root (the share the seeding keeps at a
-// density scale of 1), within a floor and full light; a blade laid by a step lies in the open, so the push
-// lifts that shade by how far it lies, its tilt in quarter turns. The shader run on the processor
-// answers as its twin.
+// density scale of 1), within a floor and full light; a blade laid by a step lies in the open, so
+// the push lifts that shade by how far it lies, its tilt in quarter turns. The shader run on the
+// processor answers as its twin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BLADE_LEAF_SHAPE, BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'

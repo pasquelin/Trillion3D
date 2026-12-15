@@ -6,22 +6,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { BLADE_DRAW_BINDINGS, BLADE_DRAW_WGSL, bladeDitherCutWgsl } from './bladeWgsl.ts'
 import { bladeDitherCut } from './blade.ts'
 import { BLADE_DITHER_RANGE } from './seedWgsl.ts'
 
 /** The text of entry or function `name` of the raster's program, to its closing brace. */
-function body(name: string) {
-  const text = String(BLADE_DRAW_WGSL)
-  const from = text.search(new RegExp(`fn ${name}\\(`))
-  assert.ok(from >= 0, name)
-  let depth = 0
-  for (let k = text.indexOf('{', from); k < text.length; k++) {
-    if (text[k] === '{') depth++
-    else if (text[k] === '}' && --depth === 0) return text.slice(from, k + 1)
-  }
-  throw new Error(name)
-}
+const body = (name: string) => functionsOf(String(BLADE_DRAW_WGSL), [name])
 
 test("a pixel of a coming blade is cut where the image's blue noise falls under its share gone", () => {
   for (const eye of [0, 1, 2])
