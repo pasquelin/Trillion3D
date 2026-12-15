@@ -2752,6 +2752,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'term.densityVolumesPlaying': word('playing volumes', 'A density volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
   'term.tyreMarks': word('tyre marks', "A tyre mark fades on the world's clock."),
+  'term.grassBlades': word(
+    'grass blades',
+    "The wind or a push moves the grass's blades on the world's clock.",
+  ),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(
