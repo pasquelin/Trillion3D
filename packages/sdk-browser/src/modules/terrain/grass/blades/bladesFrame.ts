@@ -213,36 +213,32 @@ function windMoves(words: Float32Array) {
 }
 
 /**
- * The view's wind (`BladesView.wind`) at this image of the world `world`: where the world advanced
- * since the view's last image, its state then kept as the one before and the world's now taken —
- * a view drawn one image in several measures its blades from its own last image —; else it stands,
- * the state before the state now. Written where it moved; whether it moves the blades. Allocates
- * nothing.
+ * The view's wind (`BladesView.wind`) at this image of the world `world`, the view's counted image
+ * `image` (`run.images`): its state now kept as the one before only where a new counted image
+ * begins — a view drawn one image in several measures its blades from its own last image, and one
+ * redone at its number (judged not drawn) keeps the one before the image last shown, as its camera
+ * does (`beginCamera`) —, the world's now taken. Written where it moved; whether it moves the
+ * blades. Allocates nothing.
  */
-function followViewWind(view: BladesView, world: BladesWind) {
+function followViewWind(view: BladesView, world: BladesWind, image: number) {
   const own = view.wind,
     words = own.words
   const now = WIND.at.now,
     prev = WIND.at.prev,
     n = WIND_STATE.words
-  let changed = own.stamp < 0
-  if (own.stamp !== world.stamp) {
-    // The view's first image: no image before it, its own stands for it.
-    const first = own.stamp < 0
-    for (let k = 0; k < n; k++) {
-      const before = first ? world.words[now + k]! : words[now + k]!,
-        after = world.words[now + k]!
-      changed ||= words[prev + k] !== before || words[now + k] !== after
-      words[prev + k] = before
-      words[now + k] = after
-    }
-    own.stamp = world.stamp
-  } else
-    for (let k = 0; k < n; k++)
-      if (words[prev + k] !== words[now + k]) {
-        words[prev + k] = words[now + k]!
-        changed = true
-      }
+  // The view's first image: no image before it, the world's now stands for it.
+  const first = own.stamp < 0,
+    fresh = first || own.image !== image
+  let changed = first
+  for (let k = 0; k < n; k++) {
+    const before = first ? world.words[now + k]! : fresh ? words[now + k]! : words[prev + k]!,
+      after = world.words[now + k]!
+    changed ||= words[prev + k] !== before || words[now + k] !== after
+    words[prev + k] = before
+    words[now + k] = after
+  }
+  own.stamp = world.stamp
+  own.image = image
   if (changed) view.device.queue.writeBuffer(own.buffer, 0, words)
   return windMoves(words)
 }
@@ -324,6 +320,8 @@ interface BladesView {
     readonly words: Float32Array<ArrayBuffer>
     readonly buffer: GPUBuffer
     stamp: number
+    /** The view's counted image it was last followed at (`run.images`). */
+    image: number
   }
   /** What the view sowed at its last image moved by itself: its wind or its push field moved it
    *  (`bladesMoveBySelf`). None where it sowed nothing. */
@@ -386,6 +384,7 @@ function createView(device: GPUDevice): BladesView {
       words: new Float32Array(WIND.words),
       buffer: uniformBuffer(device, 'Trillion3D grass view wind', 4 * WIND.words),
       stamp: -1,
+      image: -1,
     },
     movesBySelf: false,
     sown: false,
@@ -684,7 +683,7 @@ export function encodeBlades(
   const world = bladesWind(rt, device, store),
     wind = world.buffer!
   // The view's own wind: the world's now, and as it stood at the view's last image.
-  const windMoving = followViewWind(view, world)
+  const windMoving = followViewWind(view, world, rt.run.images)
   // The objects that clear the blades under them, read once an image of the world.
   const objects = bladesUndersides(rt, store)
   // The push field about the eye, stepped by the frame's pushers before the blades read it.

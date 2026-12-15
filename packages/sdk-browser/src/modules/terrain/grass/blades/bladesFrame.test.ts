@@ -190,6 +190,24 @@ test('the wind moves the blades only while the world’s clock runs and the air 
   assert.equal(bladesMoving(rt), false, 'still air moves nothing')
 })
 
+test('an image redone at its number keeps the wind of the image last shown: its blades still move by themselves', async () => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  clock[0] += 0.5
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesMoveBySelf(rt), true)
+  // Judged not drawn and done again: a frame more, no image counted, the world's wind unmoved.
+  ;(rt.run as { frame: number }).frame++
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesMoveBySelf(rt), true, 'redone: its wind still moves it')
+  assert.equal(bladesMoving(rt), true, 'a quiet view drawn again')
+  releaseBladesOfView(rt.gpu)
+})
+
 test("a terrain's height range follows its writes, its height read between its samples", () => {
   const data = hillsTerrain(1.5, 2)
   const [low, high] = groundRange(data)
@@ -270,9 +288,7 @@ function cameraImage(
   clock: Float64Array,
   seconds = 1 / 60,
 ) {
-  const run = rt.run as { frame: number; images: number }
-  run.frame++
-  run.images = (run.images ?? 0) + 1
+  ;(rt.run as { frame: number }).frame++
   clock[0] += seconds
   nextImage(rt)
   beginCamera(rt, cam)
@@ -360,8 +376,10 @@ test('a view drawn one image in several measures its blades from its own image b
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.deepEqual([...wind().slice(prev, prev + n)], [...seen], "the view's own image before")
   assert.equal(bladesMoveBySelf(rt), true, 'the wind moved them since')
-  // Drawn again within the same image of the world: they stood.
-  ;(rt.run as { frame: number }).frame++
+  // A new image of the view drawn within the same image of the world: they stood.
+  const run = rt.run as { frame: number; images: number }
+  run.frame++
+  run.images++
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.deepEqual(
     [...wind().slice(prev, prev + n)],
