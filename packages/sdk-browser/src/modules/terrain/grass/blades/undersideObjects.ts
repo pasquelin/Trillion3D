@@ -102,15 +102,19 @@ const reads = new WeakMap<object, Read>()
 /** The surface `model`'s record holds, asked once (`model.surface()`): none until it lands. */
 function surfaceOf(model: LoadedModel) {
   const read = reads.get(model.record)
-  if (read === undefined) {
-    reads.set(model.record, 'asked')
-    model.surface().then(
-      (surface) => reads.set(model.record, { surface, box: boxOf(surface.positions) }),
-      () => reads.set(model.record, 'refused'),
-    )
-    return undefined
-  }
+  if (read === undefined) ask(model)
   return typeof read === 'object' ? read : undefined
+}
+
+/** `model`'s surface asked, kept by its record as it lands. Apart from `surfaceOf`: the closures it
+ *  makes would make a context at each of its calls. */
+function ask(model: LoadedModel) {
+  const record = model.record
+  reads.set(record, 'asked')
+  model.surface().then(
+    (surface) => reads.set(record, { surface, box: boxOf(surface.positions) }),
+    () => reads.set(record, 'refused'),
+  )
 }
 
 /** A geometry's triangles as read at its `version`, shared by every mesh wearing it; `null` where
@@ -241,6 +245,21 @@ function shapeOf(node: Object3D, read: Triangles) {
   } satisfies UndersideShape
 }
 
+/** The meshes of a world that hands none. */
+const NO_MESHES: readonly Mesh[] = Object.freeze([])
+
+/** `each` called on every item of `list`: by rank for an array, by its own `forEach` for a set, a
+ *  map's values or any list that has one — neither makes an iterator —, else by iterating it. */
+function visit<T>(list: Iterable<T>, each: (item: T) => void) {
+  if (Array.isArray(list)) {
+    for (let k = 0; k < list.length; k++) each(list[k] as T)
+    return
+  }
+  const own = list as { forEach?: (each: (item: T) => void) => void }
+  if (typeof own.forEach === 'function') own.forEach(each)
+  else for (const item of list) each(item)
+}
+
 /** A world's objects that clear its grass (`UndersideObjects`), none at first. */
 export function createUndersideObjects(): UndersideObjects {
   const entries = new Map<object, Entry>()
@@ -307,49 +326,56 @@ export function createUndersideObjects(): UndersideObjects {
     })
   }
 
+  /** Each model and mesh looked at, and each entry swept, by a function made once: a closure made
+   *  at a call, an iterator or a pair destructured are an image's garbage. */
+  const lookModel = (model: LoadedModel) => {
+    const shown = model._alive && shownOf(model)
+    const read =
+      shown && offsetSwitchesOf(model).grassUnder !== 'keep' ? surfaceOf(model) : undefined
+    const dress = (model as { _dressVersion?: number })._dressVersion ?? 0
+    look(model, shown, read, null, 0, null, dress, true, opaqueOf)
+  }
+  const lookMesh = (mesh: Mesh) => {
+    const shown = mesh._alive && shownOf(mesh) && meshDrawnAsRead(mesh)
+    const shape = mesh.geometry
+    const read =
+      shown && offsetSwitchesOf(mesh).grassUnder !== 'keep' ? trianglesOf(shape) : undefined
+    look(
+      mesh,
+      shown,
+      read,
+      shape,
+      shape.version,
+      mesh.material,
+      wornOf(mesh),
+      shape.usage !== 'dynamic',
+      meshOpaqueOf,
+    )
+  }
+  const sweep = (entry: Entry, node: object) => {
+    if (entry.seen === frame) return
+    if (entry.shape) changed = true
+    entries.delete(node)
+  }
+  const gather = (entry: Entry) => {
+    if (!entry.shape) return
+    auto.shapes.push(entry.shape)
+    if (entry.mode === CLEAR) clear.shapes.push(entry.shape)
+  }
+
   return {
     auto,
     clear,
-    update(models, meshes = []) {
+    update(models, meshes = NO_MESHES) {
       frame++
       changed = false
-      for (const model of models) {
-        const shown = model._alive && shownOf(model)
-        const read =
-          shown && offsetSwitchesOf(model).grassUnder !== 'keep' ? surfaceOf(model) : undefined
-        const dress = (model as { _dressVersion?: number })._dressVersion ?? 0
-        look(model, shown, read, null, 0, null, dress, true, opaqueOf)
-      }
-      for (const mesh of meshes) {
-        const shown = mesh._alive && shownOf(mesh) && meshDrawnAsRead(mesh)
-        const shape = mesh.geometry
-        const read =
-          shown && offsetSwitchesOf(mesh).grassUnder !== 'keep' ? trianglesOf(shape) : undefined
-        look(
-          mesh,
-          shown,
-          read,
-          shape,
-          shape.version,
-          mesh.material,
-          wornOf(mesh),
-          shape.usage !== 'dynamic',
-          meshOpaqueOf,
-        )
-      }
-      for (const [node, entry] of entries)
-        if (entry.seen !== frame) {
-          if (entry.shape) changed = true
-          entries.delete(node)
-        }
+      visit(models, lookModel)
+      visit(meshes, lookMesh)
+      entries.forEach(sweep)
       if (!changed) return false
       auto.shapes.length = 0
       clear.shapes.length = 0
-      for (const entry of entries.values()) {
-        if (!entry.shape) continue
-        auto.shapes.push(entry.shape)
-        if (entry.mode === CLEAR) clear.shapes.push(entry.shape)
-      }
+      entries.forEach(gather)
       auto.revision++
       clear.revision++
       return true
