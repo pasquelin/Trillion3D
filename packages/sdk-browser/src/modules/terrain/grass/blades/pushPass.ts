@@ -27,8 +27,9 @@ export const pushReadLayout = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The pass of the frame, where `stepPushField` said it draws: the field now written from the field
- *  before by `pipeline` (`describePushUpdate`, on `pushUpdateLayout`). Nothing while the pipeline
- *  is not compiled: the field then reads as the frame before left it. */
+ *  before by `pipeline` (`describePushUpdate`, on `pushUpdateLayout`). A frame whose pipeline is
+ *  not compiled told `stepPushField` so (`ready`), which then draws nothing and turns nothing: the
+ *  field reads as the frame before left it. */
 export function encodePushField(
   field: PushField,
   encoder: GPUCommandEncoder,

@@ -65,10 +65,11 @@ const fields = viewState<{ field: PushField }>(
   () => PUSH_FIELD_BYTES,
 )
 
-function retireField(field: PushField) {
-  for (const texture of field.textures) retire(field.device, texture)
-  retire(field.device, field.view.buffer)
-  retire(field.device, field.update.buffer)
+/** `field`'s textures and blocks retired; `replaced`, its device was, and they go at once. */
+function retireField(field: PushField, replaced = false) {
+  for (const texture of field.textures) retire(field.device, texture, replaced)
+  retire(field.device, field.view.buffer, replaced)
+  retire(field.device, field.update.buffer, replaced)
 }
 
 /** A field on `device`, all upright: textures are made zero. */
@@ -102,7 +103,8 @@ function createField(device: GPUDevice): PushField {
 export function ensurePushField(device: GPUDevice, gpu: { viewKey?: object }) {
   let held = fields.get(gpu)
   if (held && held.field.device !== device) {
-    retireField(held.field)
+    // The old device runs nothing more: its resources go at once (`retire`, `replaced`).
+    retireField(held.field, true)
     held = undefined
   }
   if (!held) fields.set(gpu, (held = { field: createField(device) }))
@@ -173,7 +175,9 @@ function writeView(field: PushField) {
  * each; `MAX_PUSHERS` at most are taken): the window snapped to the eye's cell, the blocks written,
  * and whether the frame draws the pass (`encodePushField`). It draws where a pusher pushes —
  * none while paused — or where a push is left to relax or to move into a new window; else the
- * field stands as it was, and reads as that both now and before. Allocates nothing.
+ * field stands as it was, and reads as that both now and before. Where the pass's pipeline is not
+ * `ready` (compiled), nothing is drawn and nothing turns: the field stands where the frame before
+ * left it, its window and bound with it, read the same now and before. Allocates nothing.
  */
 export function stepPushField(
   field: PushField,
@@ -182,7 +186,17 @@ export function stepPushField(
   seconds: number,
   pushers: Float32Array,
   count: number,
+  ready: boolean,
 ) {
+  if (!ready) {
+    field.before[0] = field.origin[0]
+    field.before[1] = field.origin[1]
+    field.boundBefore = field.bound
+    field.then = field.now
+    field.drawn = false
+    writeView(field)
+    return false
+  }
   const ox = pushWindowOrigin(eyeX),
     oz = pushWindowOrigin(eyeZ),
     moved = ox !== field.origin[0] || oz !== field.origin[1]
