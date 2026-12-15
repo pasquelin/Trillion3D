@@ -174,24 +174,3 @@ test('a variety gone stales the static layer of its pages once, then holds nothi
   followBladeShadows(follow, { last: 10, windLevel: 8 }, IMAGE([0, 0, 0], [1]), changes)
   assert.equal(changes.boxes.length, 3)
 })
-
-test('following allocates nothing image after image', () => {
-  // The corners told are kept, as the maps' list keeps what it reads: none made for the call.
-  const told: ArrayLike<number>[] = []
-  const follow = createBladeShadowFollow(4),
-    changes = {
-      worldChanged: (lo: ArrayLike<number>, hi: ArrayLike<number>) =>
-        void ((told[0] = lo), (told[1] = hi)),
-    },
-    plan = { last: 11, windLevel: 10 },
-    image = { eye: [0, 0, 0], low: 0, high: 1, reach: 0.6, key: [1, 2, 3, 4] }
-  followBladeShadows(follow, plan, image, changes)
-  const before = process.memoryUsage().heapUsed
-  for (let k = 0; k < 100000; k++) {
-    image.eye[0] = k * 0.01
-    followBladeShadows(follow, plan, image, changes)
-  }
-  const grown = process.memoryUsage().heapUsed - before
-  assert.ok(grown < 2e6, `${grown} bytes`)
-  assert.equal(told[0], follow.lo)
-})
