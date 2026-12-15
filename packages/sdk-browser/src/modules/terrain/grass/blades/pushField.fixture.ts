@@ -1,6 +1,6 @@
 // The TypeScript twin of the push field's shaders (`pushWgsl.ts`), step for step: the deposit of
 // a pusher (`pushDeposit`), the pass over the whole field (`pushUpdateMain`) and the read of it
-// (`pushTexels`), on texels held as two numbers each, row by row. A test runs frames on it as the
+// (`pushTexels`) and a blade's bend under it (`pushBend`), on texels held as two numbers each, row by row. A test runs frames on it as the
 // device would, and holds it to the shipped text (`shaderRun`).
 import {
   PUSH_FADE_TEXELS,
@@ -9,6 +9,7 @@ import {
   PUSH_FLOOR,
   PUSH_FORWARD,
   PUSH_FULL_SPEED,
+  PUSH_LIFE_SECONDS,
 } from './pushWgsl.ts'
 
 const SIDE = PUSH_FIELD_SIDE,
@@ -47,7 +48,8 @@ export function pushDeposit(
     wz = vz * f + oz * s,
     w2 = wx * wx + wz * wz
   if (w2 <= TINY) return [v[0], v[1]]
-  const k = (1 / Math.sqrt(w2)) * (1 - d2 / (r * r))
+  const e = d2 / (r * r)
+  const k = (1 / Math.sqrt(w2)) * (1 - e * e)
   const push: [number, number] = [wx * k, wz * k]
   return push[0] * push[0] + push[1] * push[1] > v[0] * v[0] + v[1] * v[1] ? push : [v[0], v[1]]
 }
@@ -59,7 +61,7 @@ export function pushUpdate(
   now: Float64Array,
   origin: readonly [number, number],
   was: readonly [number, number],
-  decay: number,
+  fall: number,
   seconds: number,
   pushers: readonly (readonly number[])[],
   carry = true,
@@ -70,8 +72,11 @@ export function pushUpdate(
         cz = origin[1] + ((sy - origin[1]) & MASK),
         at = 2 * (sy * SIDE + sx)
       let v: [number, number] = [0, 0]
-      if (carry && cx >= was[0] && cz >= was[1] && cx < was[0] + SIDE && cz < was[1] + SIDE)
-        v = [before[at] * decay, before[at + 1] * decay]
+      if (carry && cx >= was[0] && cz >= was[1] && cx < was[0] + SIDE && cz < was[1] + SIDE) {
+        const l = Math.hypot(before[at], before[at + 1]),
+          k = l > 0 ? Math.max(l - fall, 0) / l : 0
+        v = [before[at] * k, before[at + 1] * k]
+      }
       const q = [
         (cx - origin[0] + 0.5) * PUSH_FIELD_TEXEL,
         (cz - origin[1] + 0.5) * PUSH_FIELD_TEXEL,
@@ -111,3 +116,15 @@ export function pushRead(
 
 /** The texel cell `(cx, cz)` lies at, row by row, its first number's index. */
 export const texelOf = (cx: number, cz: number) => 2 * ((cz & MASK) * SIDE + (cx & MASK))
+
+/** `pushBend`: a blade's bend, in quarter turns, under the push `push`, its variety's wake
+ *  `trample` (`bladeTrample`: the seconds it stays laid, those by which it stands, how far it lies). */
+export function pushBend(push: readonly number[], trample: readonly number[]): [number, number] {
+  const l = Math.hypot(push[0]!, push[1]!)
+  if (!(l > 0)) return [0, 0]
+  const age = (1 - Math.min(l, 1)) * PUSH_LIFE_SECONDS
+  const [e0, e1] = [trample[0]!, trample[1]!]
+  const t = Math.min(Math.max((age - e0) / (e1 - e0), 0), 1)
+  const k = (trample[2]! * (1 - t * t * (3 - 2 * t))) / l
+  return [push[0]! * k, push[1]! * k]
+}

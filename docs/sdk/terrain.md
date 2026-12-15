@@ -229,6 +229,10 @@ Its `blades` take, with their defaults, in real units:
   stands 0.03 to 0.08 m, a meadow 0.2 to 0.8 m; `width`, its width at the root (`[0.004, 0.009]`);
 - its shape, each from 0 to 1: `tipTaper` (0.8: 1 a sharp point, 0 a round end), `bend` (0.35),
   `lean` at rest (0.15), `twist` along its length (0.2) and `stiffness` (0.5);
+- its wake under a step: `trampleHold`, the seconds a trodden blade stays laid (2.5 s),
+  `trampleDuration`, the seconds after which it stands again at the default `stiffness` (5 s), each
+  from 0 to 8 s, a duration under the hold read as it; and `trampleDepth`, how far it lies, 0 upright
+  to 1 flat (0.9, some 80°);
 - `clumping` (0.3, 0 to 1): the blades of a clump share their height, facing and colour;
   `heightVariation`, slow swells of the height over wide stretches, their `scale` in metres, above
   0, and the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a
@@ -292,9 +296,11 @@ terrain stretched along x or z keeps its blades as tall, as wide and as many to 
 A component the terrain holds but does not draw yet grows no blade.
 
 The bodies that move — the physics' moving bodies and the character in hand, with no call — lay
-the blades down as they pass, along the way they move and away from their path; the blades stand
-back up by the world's clock, in about 3 s for the softest, 1.5 s at the default `stiffness` and
-1 s for the stiffest. A page adds its own: `meadow.addPusher(node, { radius })` makes `node` bend
+the blades down as they pass, along the way they move and away from their path, leaving a wake:
+under the sole the blades lie `trampleDepth` over for `trampleHold` seconds, then stand back up in a
+soft lift, upright by `trampleDuration` — on the world's clock, the lift half again as long for the
+softest `stiffness` and half as long for the stiffest. The rim of a step is brushed rather than
+crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. A page adds its own: `meadow.addPusher(node, { radius })` makes `node` bend
 the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
 refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
 it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each
