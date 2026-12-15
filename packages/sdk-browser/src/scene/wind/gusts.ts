@@ -72,9 +72,9 @@ export class WindGusts {
     // frequency that changed: the new one acts from this step.
     if (this.#idle || (frequency !== this.#frequency && from < this.#start))
       this.#draw(from, frequency)
-    const behind = GUSTS_BEHIND / frequency
+    if (this.#time - this.#end > GUSTS_BEHIND / frequency) this.#draw(this.#time, frequency)
     for (let draws = 0; this.#time >= this.#end && draws < MOST_DRAWS; draws++)
-      this.#draw(this.#time - this.#end > behind ? this.#time : this.#end, frequency)
+      this.#draw(this.#end, frequency)
   }
 
   /** The gust under way, from 0 to 1: 0 in a calm, its height between its rise and its fall. */

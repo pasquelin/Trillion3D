@@ -9,8 +9,7 @@ the world, for whatever the wind moves to read. The quality levels write none of
 - `windGustStrength` (`0.5`, `0` to `1`): how much a gust adds to the speed at its height. `1`
   doubles it, `0` gives no gust.
 - `windGustFrequency` (`0.2`, `0` to `10`): gusts a second on average. `0` gives none; a gust under
-  way when it is set ends as it began, and the gust still to come is drawn again at the new
-  frequency.
+  way when it is set ends as it began.
 - `windScale` (`30`, above `0`): metres across the wind's swirls, the patches of stronger and weaker
   air that drift over the ground.
 

@@ -218,10 +218,13 @@ function checkedWithin(name: string, value: number, top?: number) {
 }
 
 /** A variety's `startCullDistance` and `endCullDistance`, each finite, 0 or more (`checkedWithin`),
- *  the end `end` unless the page gives it and the start `start` — or the end, if nearer — unless
- *  it gives it: refused by name unless the start is not above the end. */
-function checkedCull(variety: CullFields, start: number, end: number) {
-  const endCullDistance = checkedWithin('endCullDistance', variety.endCullDistance ?? end)
+ *  the end 100 m and the start `start` — or the end, if nearer — unless the page gives them:
+ *  refused by name unless the start is not above the end. */
+function checkedCull(
+  variety: { readonly startCullDistance?: number; readonly endCullDistance?: number },
+  start: number,
+) {
+  const endCullDistance = checkedWithin('endCullDistance', variety.endCullDistance ?? 100)
   const startCullDistance = checkedWithin(
     'startCullDistance',
     variety.startCullDistance ?? Math.min(start, endCullDistance),
@@ -233,8 +236,6 @@ function checkedCull(variety: CullFields, start: number, end: number) {
     })
   return { startCullDistance, endCullDistance }
 }
-/** The fields of a variety that say where it thins out. */
-type CullFields = { readonly startCullDistance?: number; readonly endCullDistance?: number }
 
 /** The rank of the layer of `layers` that `value` names, by its name or its rank, refused by name
  *  (`name`) unless it names one. */
@@ -312,7 +313,7 @@ function checkedVariety(variety: ModelVariety, rank: number): CheckedVariety {
     density: checkedWithin('density', variety.density ?? 400, 1000),
     useGrid: checkedFlag('useGrid', variety.useGrid, true),
     placementJitter: checkedWithin('placementJitter', variety.placementJitter ?? 1, 1),
-    ...checkedCull(variety, 100, 100),
+    ...checkedCull(variety, 100),
     allowedDensityRange: checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
     scaling,
     scaleX: checkedRange('scaleX', variety.scaleX ?? [1, 1]),
@@ -391,7 +392,7 @@ function checkedBlades(
   return Object.freeze({
     blades: checkedBladeFields(variety.blades, layers),
     density: checkedWithin('density', variety.density ?? 2500, 500000),
-    ...checkedCull(variety, 60, 100),
+    ...checkedCull(variety, 60),
     allowedDensityRange: Object.freeze(
       checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
     ),
