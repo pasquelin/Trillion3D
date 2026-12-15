@@ -287,10 +287,15 @@ test('a terrain moved draws again the pages over the ground it left as over the 
   const at = (extent: number[], key: number) => ({ ...IMAGE([50, 0, 50], [key]), extent })
   followBladeShadows(follow, { last: 10, windLevel: -1 }, at([0, 0, 10, 10], 1), changes)
   changes.boxes.length = 0
-  // Moved 90 m along x and z: its key moved, the box spans both places.
+  // Moved 90 m along x and z: its key moved, the two places apart, each its own box.
   followBladeShadows(follow, { last: 10, windLevel: -1 }, at([90, 90, 100, 100], 2), changes)
+  assert.equal(changes.boxes.length, 2)
+  const [left, come] = changes.boxes
+  assert.ok(left!.lo[0]! <= 0 && left!.hi[0]! < 50, `the ground left: ${left!.lo}, ${left!.hi}`)
+  assert.ok(come!.lo[0]! > 50 && come!.hi[0]! >= 100, `the ground come: ${come!.lo}, ${come!.hi}`)
+  changes.boxes.length = 0
+  // Moved 5 m: the two places meet, one box over both.
+  followBladeShadows(follow, { last: 10, windLevel: -1 }, at([95, 95, 105, 105], 3), changes)
   assert.equal(changes.boxes.length, 1)
-  const [box] = changes.boxes
-  assert.ok(box!.lo[0]! <= 0 && box!.lo[2]! <= 0, `the ground left: ${box!.lo}`)
-  assert.ok(box!.hi[0]! >= 100 && box!.hi[2]! >= 100, `the ground come: ${box!.hi}`)
+  assert.ok(changes.boxes[0]!.lo[0]! <= 90 && changes.boxes[0]!.hi[0]! >= 105)
 })
