@@ -86,3 +86,33 @@ test("a turning kinematic body's angular velocity is its node's rate", async () 
   }
   assert.ok(worst < SPEED_SHARE, `${(worst * 100).toFixed(3)} % off its node's rate`)
 })
+
+test("a frame of no step leaves a kinematic body's velocity as its last steps left it, on a display of 144 images a second", async () => {
+  const { rig, slab } = await slabbed()
+  rig.frame(PHYSICS_STEP)
+  const next = unevenFrames(1 / 144)
+  let node = 0,
+    before = 0,
+    idle = 0,
+    stepped = 0
+  for (let f = 0; f < 3000; f++) {
+    const seconds = next()
+    let steps = 0
+    const move = () => {
+      node += SPEED * seconds
+      slab.position.set(node, -DEPTH / 2, 0)
+    }
+    rig.frame(seconds, move, () => steps++)
+    const v = slab.physics!.velocity.x
+    // Its first two frames of steps start it from no move known.
+    if (steps > 0) stepped++
+    if (stepped < 3) continue
+    if (steps === 0) {
+      idle++
+      assert.equal(v, before, `frame ${f}, of no step`)
+    }
+    assert.ok(Math.abs(v / SPEED - 1) < SPEED_SHARE, `frame ${f}: ${v} m/s`)
+    before = v
+  }
+  assert.ok(idle > 1000, `${idle} frames of no step`)
+})

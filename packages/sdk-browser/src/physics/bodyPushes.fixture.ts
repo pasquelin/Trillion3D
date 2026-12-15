@@ -100,6 +100,7 @@ export async function pushRig(gravity = 0) {
       page()
       bodies.reconcile(new Set(), thrown)
       bodies.kinematic.settle()
+      bodies.kinematic.stepped(steps * PHYSICS_STEP)
       pushes.write(writer, clock.advanced)
       if (writer.length) queued.push(writer.take())
       for (let s = 0; s < steps; s++) {
