@@ -134,6 +134,8 @@ function contentsTables(state: ContentsState) {
     models: state.models,
     /** The loaded models the scene holds now, nested ones included (`members.ts`). */
     loaded: members.models,
+    /** The meshes the scene draws now, a page's own made in code among them (`members.ts`). */
+    meshes: members.meshes,
     /** What the world lends the engine of them (`PlacedTargets`). */
     placed: worldPlacedTargets(members),
   }

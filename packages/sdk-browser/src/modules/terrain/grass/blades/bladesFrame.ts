@@ -202,7 +202,7 @@ interface BladesUndersides {
 }
 
 const undersides = new WeakMap<GrassBladesStore, BladesUndersides>()
-/** The models of a world that installs none (`GrassBladesStore.models`). */
+/** The models or meshes of a world that installs none (`GrassBladesStore.models`, `meshes`). */
 const NO_MODELS: readonly never[] = []
 
 /** The objects that clear the blades of `store` at this image of the world, brought level with
@@ -213,7 +213,7 @@ function bladesUndersides(rt: WebgpuPagesRuntime, store: GrassBladesStore) {
   const image = rt.timing.mainImage
   if (held.image !== image) {
     held.image = image
-    held.objects.update(store.models?.() ?? NO_MODELS)
+    held.objects.update(store.models?.() ?? NO_MODELS, store.meshes?.() ?? NO_MODELS)
   }
   return held.objects
 }

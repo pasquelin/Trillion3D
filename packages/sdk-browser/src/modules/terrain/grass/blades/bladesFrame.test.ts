@@ -31,6 +31,7 @@ import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
 import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
+import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import { bladeSeedValuesOf } from './bladeLists.ts'
 import { ensureUndersideMap, undersideBytes } from './underside.ts'
@@ -361,4 +362,25 @@ test("the undersides' map goes with its terrain's grass, and with the view", asy
   assert.ok(undersideBytes(rt.gpu) < both, "the ended terrain's map let go")
   passSlot.releaseView!(rt.gpu)
   assert.equal(undersideBytes(rt.gpu), 0, 'the view released: every map')
+})
+
+// A page's own mesh made in code clears the blades under it as a model does: the world hands the
+// meshes its scene draws with its models (`GrassBladesStore.meshes`).
+test("a page's mesh made in code clears the blades under it", async () => {
+  const { store, entry } = grassOn()
+  const mesh = new Mesh(geometry.box(2, 0.2, 2), material.meshStandard({}))
+  mesh.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.3, 26)
+  mesh.updateMatrixWorld()
+  const meshes = new Set([mesh])
+  store.meshes = () => meshes
+  const { rt, device, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.ok((bladeSeedValuesOf(rt.gpu, entry).flags & BLADE_UNDERSIDE) !== 0, 'rejected under it')
+  assert.ok(undersideBytes(rt.gpu) > 0, 'its map made')
+  releaseBladesOfView(rt.gpu)
 })
