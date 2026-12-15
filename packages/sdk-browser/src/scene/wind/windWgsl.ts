@@ -42,7 +42,7 @@ export const WIND = fieldLayout('Wind', [
 ] as const)
 
 /** The two structures' declarations, the state's first. */
-export const WIND_STATE_WGSL = wgslStruct(WIND_STATE.name, [], WIND_STATE.wgsl)
+const WIND_STATE_WGSL = wgslStruct(WIND_STATE.name, [], WIND_STATE.wgsl)
 export const WIND_WGSL = wgslStruct(WIND.name, [WIND_STATE_WGSL], WIND.wgsl)
 
 /** A cell's value from 0 to 1: the cell wrapped by `WIND_PERIOD`, hashed (`rand3dPcg16`). */

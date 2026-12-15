@@ -5,7 +5,7 @@ import type { FamilyValues } from '../../../../sdk-core/src/runtime/settingFamil
 import { WIND, WIND_PERIOD, WIND_STATE } from './windWgsl.ts'
 
 /** The seed a world's gusts are drawn from unless it names its own: the same gusts every run. */
-export const WIND_SEED = 0x57494e44
+const WIND_SEED = 0x57494e44
 
 /** The share of a gust's length its rise takes, and its fall: the two never meet. */
 const GUST_RAMP = 0.35
