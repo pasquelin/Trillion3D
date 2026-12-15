@@ -93,7 +93,7 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
   assert.equal(ensureBladeLists(device, gpu, blades), lists)
   assert.equal(
     bladeListsBytes(gpu),
-    BLADE_LISTS_BYTES + 4 * bladeTileThreads(values) + 16 * values.ranges[3],
+    BLADE_LISTS_BYTES + 4 * bladeTileThreads(values) + 16 * values.ditherEnd,
   )
   assert.equal(releaseBladeListsView(gpu), true)
   assert.equal(bladeListsBytes(gpu), 0)
