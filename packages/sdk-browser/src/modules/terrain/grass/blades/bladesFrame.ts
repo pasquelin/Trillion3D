@@ -201,6 +201,34 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
   return held
 }
 
+/** Whether a view of the session `rt` draws the world whose wind is `held`. */
+function drawsWind(rt: WebgpuPagesRuntime, held: BladesWind) {
+  const { active, main, persistent } = rt.views
+  const draws = (gpu: { viewKey?: object } | undefined) => {
+    const store = gpu && views.get(gpu)?.store
+    return !!store && winds.get(store) === held
+  }
+  if (draws(rt.gpu) || (main !== active && draws(main.gpu))) return true
+  for (const view of persistent) if (view !== active && draws(view.gpu)) return true
+  return false
+}
+
+/** The wind buffers of the worlds no view of the session `rt` draws any more retired: a session
+ *  that leaves a world keeps no buffer of it, the world its wind. Where a view's world changed. */
+function forgetWindsLeft(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const buffers = windBuffers.known(device)
+  if (!buffers) return
+  for (const [held, { buffer }] of buffers)
+    if (!drawsWind(rt, held)) {
+      retire(device, buffer)
+      buffers.delete(held)
+    }
+}
+
+/** @internal The worlds' wind buffers the session on `device` holds (`windBuffers`): what a test
+ *  counts. */
+export const bladesWindBuffersOf = (device: GPUDevice) => windBuffers.known(device)?.size ?? 0
+
 /** Whether the world's wind of `store` moves the blades: it blows, or blew at the image before, and
  *  the world's clock ran at its last advance — a still image after advances it by none, its image
  *  before standing as this one. */
@@ -677,7 +705,11 @@ export function encodeBlades(
     depth = hiz?.depth()
   // The world grows no blade any more — its last grass or terrain gone, the module still on —:
   // everything the view held of them goes at once, not with the view.
-  if (!store && views.get(gpu)) releaseBladesOfView(gpu)
+  if (!store && views.get(gpu)) {
+    const device = views.get(gpu)!.device
+    releaseBladesOfView(gpu)
+    forgetWindsLeft(rt, device)
+  }
   // Nothing moves in a view that draws no blade at this image: neither its push field nor a map of
   // the undersides it no longer follows draws it again.
   const held = views.get(gpu)
@@ -693,7 +725,9 @@ export function encodeBlades(
   }
   if (!view) views.set(gpu, (view = createView(device)))
   followStore(gpu, view, store)
+  const left = view.store !== undefined && view.store !== store
   view.store = store
+  if (left) forgetWindsLeft(rt, device)
   view.stamp++
   // The image of the world and its seconds, the same for every view drawn in it.
   const world = bladesWind(rt, device, store),

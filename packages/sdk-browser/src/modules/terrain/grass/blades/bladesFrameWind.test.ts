@@ -3,12 +3,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  settingsWritten,
   settingWriter,
   trackSettings,
 } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { bladesMoveBySelf, bladesMoving, encodeBlades } from './bladesFrame.ts'
+import { bladesMoveBySelf, bladesMoving, bladesWindBuffersOf, encodeBlades } from './bladesFrame.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
 import { createFrameGateCore } from '../../../../frame/gate/gateCore.ts'
@@ -74,4 +75,22 @@ test('a lone view at rest is drawn again when the page writes the wind, and its 
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(bladesMoveBySelf(rt), true, 'the image drawn bends its blades')
   assert.equal(bladesMoving(rt), true, 'and draws it again while the wind blows')
+})
+
+// A session that leaves a world gives back the wind buffer it wrote for it: the world keeps its
+// wind, the session its buffer for the worlds it still draws alone.
+test('a session that changes world three times holds one wind buffer, the world it draws', async () => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  for (let k = 0; k < 3; k++) {
+    ;(rt.context as { grassBlades: unknown }).grassBlades = grassOn().store
+    settingsWritten(rt.context)
+    clock[0] += 1 / 60
+    nextImage(rt)
+    encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  }
+  assert.equal(bladesWindBuffersOf(device), 1)
 })
