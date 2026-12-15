@@ -406,3 +406,34 @@ test('a file refused with a 401, a 403 or a 404 is asked again, ever more seldom
     assert.ok(rock.asks >= 12 && rock.asks <= 16, `${status}: asked ${rock.asks} times`)
   }
 })
+
+test('a switch written on any node walks no object up again: a body set alone does', () => {
+  const mesh = pageMesh(0, geometry.box(1, 1, 1)),
+    other = pageMesh(3, geometry.box(1, 1, 1))
+  const objects = createUndersideObjects()
+  objects.update([], [mesh])
+  // The walks up from the mesh at an image, counted by its parent's reads.
+  let reads = 0
+  const parentOf = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(Mesh.prototype) as object,
+    'parent',
+  )!
+  Object.defineProperty(mesh, 'parent', {
+    configurable: true,
+    get() {
+      reads++
+      return parentOf.get!.call(this)
+    },
+  })
+  objects.update([], [mesh])
+  const still = reads
+  reads = 0
+  other.renderOrder = 7
+  assignOffsetSwitches(other, { castShadow: false })
+  objects.update([], [mesh])
+  assert.equal(reads, still, 'another node written: no walk more')
+  reads = 0
+  other.physics = 'dynamic'
+  objects.update([], [mesh])
+  assert.ok(reads > still, 'a body that moves set: walked up again')
+})
