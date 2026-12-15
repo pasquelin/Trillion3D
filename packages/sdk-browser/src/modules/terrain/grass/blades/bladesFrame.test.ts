@@ -27,6 +27,7 @@ import { PUSH_UPDATE } from './pushWgsl.ts'
 import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
+import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
 
 test('an image sows, draws the three ranges nearest first into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
@@ -217,4 +218,39 @@ test('grass with no wind nor pusher leaves the image still; the wind blowing, it
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(imageMovers(rt, false), true, 'the wind blows: the blades move by themselves')
+})
+
+// The blades' own vectors: one texture a view, the surfaces' size, made by its first image and
+// drawn into by every image after, handed to the velocity stage where a pass reads the vectors
+// (`Velocity.drawGrass`), none where none does; given back with the view.
+test("the blades' vectors are one texture a view, handed to the velocity stage, given back with the view", async () => {
+  const { store } = grassOn()
+  const { fake, device, rt, clock } = session(store)
+  await ready(device)
+  const handed: (GPUTextureView | undefined)[] = []
+  const velocity = { active: true, drawGrass: (view: GPUTextureView) => void handed.push(view) }
+  ;(rt.gpu as { velocity?: object }).velocity = velocity
+  const vectors = () =>
+    fake.textures.filter(({ label }) => label === 'Trillion3D grass blades vectors')
+  const cam = camera()
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(vectors().length, 1)
+  assert.deepEqual(
+    [vectors()[0]!.width, vectors()[0]!.height, vectors()[0]!.format],
+    [64, 48, 'r32uint'],
+  )
+  const draw = fake.passes.findLast(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
+  assert.equal(draw.colors[4]?.view, handed[0], 'the stage reads what the raster drew')
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(vectors().length, 1, 'made once')
+  assert.deepEqual([handed.length, handed[1]], [2, handed[0]])
+  velocity.active = false
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(handed.length, 2, 'no pass reads the vectors: none handed')
+  releaseBladesView(rt.gpu)
+  destroyRetired(device)
+  assert.ok(fake.destroyed.includes(vectors()[0]!), 'given back with the view')
 })
