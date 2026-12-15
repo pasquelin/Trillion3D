@@ -494,3 +494,13 @@ test('a chunk is never taken at a coarser level while a finer one has texels lef
       assert.ok(kit.map.drawing <= finest(), `image ${image}: level ${kit.map.drawing} begun`)
   }
 })
+
+// What a map sent at an image covers the windows it left too, and says which image it is of.
+test("a level's window jumped: the image's box covers the window left and the one come, of its own image", () => {
+  const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
+  followUnderside(kit.map, eyeAt(5000, 5000), kit.set, terrainOf(IDENTITY), 1, Infinity, 7)
+  const [x0, z0, x1, z1] = kit.map.sentBox
+  assert.ok(x0! <= 0 && z0! <= 0, `the windows left: ${[...kit.map.sentBox]}`)
+  assert.ok(x1! >= 5000 && z1! >= 5000, `the windows come: ${[...kit.map.sentBox]}`)
+  assert.equal(kit.map.sentImage, 7)
+})
