@@ -18,6 +18,7 @@ import { cameraStood, dropTaaHistory, followViewCut, standCamera } from './landi
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
 import {
+  askGrassVelocityProgram,
   askHairVelocityProgram,
   askVelocityProgram,
   createVelocity,
@@ -86,6 +87,13 @@ export function askStrandsVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (drawsVelocity(rt)) askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
 }
 
+/** Asks the grass's patch of the stage's program (`askGrassVelocityProgram`) where the stage's own
+ *  is asked (`askVelocity`), off the frame: called by the blades' code at each frame's entry where
+ *  the image may draw blades (`PassSlotCode.ask`, `modules/terrain/grass/blades/bladesCode.ts`). */
+export function askGrassVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (drawsVelocity(rt)) askGrassVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
+}
+
 /**
  * By each frame entry, and by prepare once the first image's programs landed
  * (`startProgramsAhead`): the temporal pass's steps that read translucency drawn smaller than the
@@ -110,7 +118,8 @@ export function startTaaReach(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /**
  * The image's entry for the velocity stage: whether a pass reads this image's vectors — the
  * temporal pass `taa` where it runs, or another. Read, the stage is made where the view has none;
- * not read, the target it holds is given back.
+ * not read, the target it holds is given back. The grass's vectors an image drew and no measure
+ * followed are forgotten (`Velocity.drawGrass`).
  */
 export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
   const { gpu } = rt,
@@ -124,6 +133,8 @@ export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
   if (velocity.active && !wanted) velocity.release()
   velocity.active = wanted
   velocity.measured = false
+  // No vector of the grass's drawn yet this image (`Velocity.drawGrass`).
+  velocity.drawGrass(undefined)
 }
 
 /** Whether a deformation may have moved this image's vertices: a placement whose record moved (`DeformationFrame.moving`,
