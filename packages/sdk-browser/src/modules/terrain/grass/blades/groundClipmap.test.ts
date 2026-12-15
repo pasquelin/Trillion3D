@@ -12,7 +12,7 @@ import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import type { Material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
-import { writeHeights, writeHoles, writeWeights } from '../../edits.ts'
+import { setComponent, writeHeights, writeHoles, writeWeights } from '../../edits.ts'
 import { terrainState } from '../../state.ts'
 import type { TerrainSamples } from '../../samples.ts'
 import { growPiece, type GrassPiece } from '../grassBuild.ts'
@@ -56,10 +56,15 @@ function expectedTexel(data: TerrainSamples, l: number, u: number, v: number) {
   let hole = 0
   if (on(i, j)) {
     const qi = Math.min(i, sx - 1 - size),
-      qj = Math.min(j, sz - 1 - size)
-    let solid = false
-    for (let b = 0; b < size; b++)
-      for (let a = 0; a < size; a++) if (!data.holes[(qj + b) * (sx - 1) + qi + a]) solid = true
+      qj = Math.min(j, sz - 1 - size),
+      { grain, componentsX } = data.grid
+    // A quad of an absent component is a hole: nothing drawn there, no grass.
+    let solid = data.present[Math.floor(qj / grain) * componentsX + Math.floor(qi / grain)] === 1
+    if (solid) {
+      solid = false
+      for (let b = 0; b < size; b++)
+        for (let a = 0; a < size; a++) if (!data.holes[(qj + b) * (sx - 1) + qi + a]) solid = true
+    }
     hole = solid ? 0 : 255
   }
   const bu = Math.floor(u / 4) * 4,
@@ -201,6 +206,42 @@ test('a write of the terrain sends again the texels it changed, about its compon
     assertWindows(clip, texels, data)
     assert.equal(followWrites(clip), false, `${what}: sent once`)
   }
+})
+
+test('an absent component grows no blade: its quads holes, sent again as it goes and comes back', () => {
+  // Six components a side: the middle ones' texels lie far from the terrain's edge.
+  const { clip, texels, data, take } = clipmapAt(72, 72, hillsTerrain(1.5, 6))
+  const state = terrainState(data, {} as Object3D, {} as Material, () => undefined)
+  const quad = data.grid.quad
+  // Points of component (2, 3) — its edge with (1, 3) among them — and of its neighbours.
+  const inside: [number, number][] = [
+    [32.5 * quad, 51.25 * quad],
+    [40.4 * quad, 63.6 * quad],
+    [47.9 * quad, 48.1 * quad],
+    [32 * quad, 56.5 * quad],
+  ]
+  const outside: [number, number][] = [
+    [31.5 * quad, 51.25 * quad],
+    [40.4 * quad, 64.4 * quad],
+    [48.1 * quad, 50 * quad],
+  ]
+  const ground = (x: number, z: number) => groundAt(texels, clip.origins, data.grid, x, z)
+  for (const [present, what] of [
+    [false, 'gone'],
+    [true, 'back'],
+  ] as const) {
+    setComponent(state, 2, 3, present)
+    assert.equal(followWrites(clip), true, `${what}: sent again`)
+    const { count } = take(clip)
+    assert.ok(count > 0 && count < (LEVELS * SIDE * SIDE) / 4, `${what}: ${count} texels`)
+    assertWindows(clip, texels, data)
+    for (const [x, z] of inside) assert.equal(ground(x, z).hole, !present, `${what}: ${x}, ${z}`)
+    for (const [x, z] of outside) assert.equal(ground(x, z).hole, false, `${what}: ${x}, ${z}`)
+    assert.equal(followWrites(clip), false, `${what}: sent once`)
+  }
+  // Present again while present: nothing changed, nothing sent.
+  setComponent(state, 2, 3, true)
+  assert.equal(followWrites(clip), false)
 })
 
 test("the weight is 0 off the terrain, the block maxima bound it, a hole is the mesh's", () => {

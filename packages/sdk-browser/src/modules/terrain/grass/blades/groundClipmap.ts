@@ -174,6 +174,18 @@ function weightAt(clip: GroundClipmap, l: number, u: number, v: number) {
   return data.weights[(j * samplesX + i) * data.layers.length + clip.layer]
 }
 
+/** Whether the quad of `size` level-0 quads a side from sample `(i, j)` — `j` held within the
+ *  terrain, `i` held here — is a hole: its component absent (`setComponent`), nothing drawn there,
+ *  or every level-0 quad under it a hole, as the mesh leaves a level's quad out (`blockHolds`). A
+ *  level's quad lies in one component: a component is 16 quads a side at least, a level's quad 16
+ *  at most. */
+function quadHole(data: TerrainSamples, i: number, j: number, size: number) {
+  const { samplesX, grain, componentsX } = data.grid,
+    qi = Math.min(i, samplesX - 1 - size)
+  if (data.present[Math.floor(j / grain) * componentsX + Math.floor(qi / grain)] === 0) return true
+  return !blockHolds(data, qi, j, size, 0)
+}
+
 /** The most weight over each block of `BLOCK`² texels of level `l` that texels `[u, u + width) ×
  *  [v, v + depth)` lie in — over the block's texels and the row and column past it, the four the
  *  last texels' weight reads — into `blockMaxima`, `BLOCKS` a row, from the block of `(u, v)`. */
@@ -205,7 +217,8 @@ function fillBlockMaxima(
  * (none wrapping), written into the staging lists then sent: each the terrain's sample `(u, v) ·
  * 2^l` — its height (the nearest sample's off the terrain), the layer's weight (0 off it) —, its
  * quad's hole flag — at a coarser level, a hole where every level-0 quad under it is one, as the
- * mesh leaves a level's quad out (`blockHolds`) —, its block's most weight.
+ * mesh leaves a level's quad out (`blockHolds`), a quad of an absent component one —, its block's
+ * most weight.
  */
 function sendTexels(
   clip: GroundClipmap,
@@ -233,8 +246,7 @@ function sendTexels(
       heightsStaging[t] = data.heights[row + clamp(i, 0, samplesX - 1)]
       const o = 4 * t
       wordsStaging[o + GROUND_WEIGHT] = weightAt(clip, l, u + x, v + y)
-      wordsStaging[o + GROUND_HOLE] =
-        inside && !blockHolds(data, Math.min(i, samplesX - 1 - size), qj, size, 0) ? 255 : 0
+      wordsStaging[o + GROUND_HOLE] = inside && quadHole(data, i, qj, size) ? 255 : 0
       wordsStaging[o + GROUND_BLOCK_MAX] = blockMaxima[blocks + Math.floor((u + x) / BLOCK) - bu]
       wordsStaging[o + 3] = 0
     }
@@ -344,7 +356,7 @@ function writtenTo(to: number, count: number, grain: number, l: number, origin: 
 /**
  * The texels of `clip` the terrain's writes since the last changed sent again: those of each
  * filled level within the components written — each component's samples, the hole flags of its
- * quads —, widened to the blocks their weights weigh in, and to the window's edge past the
+ * quads, its presence —, widened to the blocks their weights weigh in, and to the window's edge past the
  * terrain's edge (the heights there repeat it), within the level's window. O(components)
  * once the terrain was written, O(1) and no allocation else. Whether any was sent.
  */
