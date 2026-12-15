@@ -200,7 +200,12 @@ function createLists(device: GPUDevice): ShadowLists {
     counters: device.createBuffer({
       label: `${GRASS_BLADES_PASS_PREFIX}shadow counters`,
       size: 4 * BLADE_SHADOW_COUNTERS,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST,
+      // Read back by a proof once its image landed (`BLADE_SHADOW_WORD`).
+      usage:
+        GPUBufferUsage.STORAGE |
+        GPUBufferUsage.INDIRECT |
+        GPUBufferUsage.COPY_DST |
+        GPUBufferUsage.COPY_SRC,
     }),
     groups: {
       pages: createCachedGroup(),

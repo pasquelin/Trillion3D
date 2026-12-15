@@ -87,8 +87,26 @@ export const BLADE_SHADOW_SLABS = 16
  *  (`cells`): what bounds a frame's cost, whatever the density and however many pages it clears. */
 export const BLADE_SHADOW_ROOM = 2048,
   BLADE_SHADOW_CELLS = 1 << 18
-/** Words of the counters: the items listed, the cells' dispatch (three), the cells listed. */
-export const BLADE_SHADOW_COUNTERS = 8
+/** The words of the counters, emptied at each image: the items listed (`items`), the cells'
+ *  dispatch (three, from word 1), the cells listed (`cells`); then what a proof reads back of the
+ *  image — the pages listed in the moving pose (`moving`), the pages the room refused in the moving
+ *  pose and in the still one (`movingFull`, `stillFull`), the pages cut at their share (`capped`),
+ *  the cells and items the moving pages ask (`demandCells`, `demandItems`), and the pages a moving
+ *  level keeps still for want of room (`demoted`). */
+export const BLADE_SHADOW_WORD = {
+  items: 0,
+  cells: 4,
+  moving: 5,
+  movingFull: 6,
+  stillFull: 7,
+  capped: 8,
+  demandCells: 9,
+  demandItems: 10,
+  demoted: 11,
+} as const
+/** Words of the counters (`BLADE_SHADOW_WORD`). */
+export const BLADE_SHADOW_COUNTERS = 12
+const W = BLADE_SHADOW_WORD
 /** How far a blade's width turns toward the sun, as the drawn blade's turns toward the eye when
  *  it is seen near (`bladeVertexAt`'s `turn`). */
 export const BLADE_SHADOW_TURN = 0.2
@@ -601,6 +619,21 @@ fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f,taken:
 }`,
 )
 
+/** The cells and the items the box `box` (the terrain's local metres) is listed in
+ *  (`bladeShadowList`): its cells along x times along z, and its `BLADE_SHADOW_CHUNK`² blocks of
+ *  them. TypeScript twin: `bladeShadowBoxCost`. */
+export const bladeShadowBoxCostWgsl = wgslFn(
+  'bladeShadowBoxCost',
+  [CONSTS_WGSL],
+  `fn bladeShadowBoxCost(box:vec4f)->vec2u{
+ let c0=vec2i(floor(box.xy/uni.cell));
+ let c1=vec2i(floor(box.zw/uni.cell));
+ let side=vec2u(c1-c0+1);
+ let n=vec2u(c1-c0)/BLADE_SHADOW_CHUNK+1u;
+ return vec2u(side.x*side.y,n.x*n.y);
+}`,
+)
+
 /**
  * THE PAGES' PASS (`bladeShadowPages`, above) and the cells' dispatch (`bladeShadowArgs`). The
  * override `BLADE_SHADOW_PHASE` picks the pages a dispatch lists: 0 the moving ones, 1 the still.
@@ -643,6 +676,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
  let word=poolIndex|(slice<<30u)|select(0u,1u<<31u,pose==${BLADE_SHADOW_MOVING}u);
  let address=info.pageAddress.x|(info.pageAddress.y<<16u);
  let mark=poolIndex+bladeShadowDrawnLayer(pose,uncached)*pages;
+ if(pose==${BLADE_SHADOW_MOVING}u){atomicAdd(&counters[${W.moving}],1u);}
  var taken=vec2u(0u);
  for(var k=0u;k<slabs;k++){
   var y=vec2f(g0+step*f32(k),select(g0+step*f32(k+1u),g1,k+1u==slabs));
@@ -656,14 +690,23 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
   box=bladeShadowSlab(space,det,lo,hi,y.x,y.y,eye);
   box=vec4f(max(box.xy,extent.xy),min(box.zw,extent.zw));
   if(any(box.xy>box.zw)){continue;}
+  if(pose==${BLADE_SHADOW_MOVING}u){
+   let cost=bladeShadowBoxCost(box);
+   atomicAdd(&counters[${W.demandCells}],cost.x);
+   atomicAdd(&counters[${W.demandItems}],cost.y);
+  }
   let listed=bladeShadowList(word,info.mapId,address,info.mipLevel,box,y,taken,mark);
   taken=listed.yz;
   if(listed.x==${BLADE_SHADOW_FULL}u){
    // No room left at this image: the page is drawn again, whole, at the next.
+   atomicAdd(&counters[select(${W.stillFull}u,${W.movingFull}u,pose==${BLADE_SHADOW_MOVING}u)],1u);
    pagedShadowRasterMarksStore(poolIndex+(2u+slice)*pages,1u);
    return;
   }
-  if(listed.x==${BLADE_SHADOW_CAPPED}u){return;}
+  if(listed.x==${BLADE_SHADOW_CAPPED}u){
+   atomicAdd(&counters[${W.capped}],1u);
+   return;
+  }
  }
 }
 @compute @workgroup_size(1) fn bladeShadowArgs(){
@@ -695,6 +738,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
     bladeShadowSlabWgsl,
     bladeShadowShiftWgsl,
     bladeTileGroundWgsl,
+    bladeShadowBoxCostWgsl,
     bladeShadowListWgsl,
   ],
 )

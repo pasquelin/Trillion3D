@@ -8,7 +8,15 @@
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { bladeShadowKeys } from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowFrame.ts'
+import { ensureBladeShadowLists } from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowPass.ts'
+import {
+  BLADE_SHADOW_COUNTERS,
+  BLADE_SHADOW_WORD,
+} from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowWgsl.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { measurementSdk } from '../../kit/device/renderHarness.ts'
 import { HELD_LIGHT, changed, type Look, type World } from '../world/appendProof.ts'
 import { proofWorld } from '../world/proofWorld.ts'
@@ -60,9 +68,14 @@ const LOOK: Look = { eye: [14.6, 1.8, MIDDLE - 4.5], at: [14.6, 0, MIDDLE] }
  *  `x0` to `x1` and rows `y0` to `y1`, ends excluded. */
 export type Box = { x0: number; x1: number; y0: number; y1: number }
 
+/** What the blades' shadows of one variety counted at an image (`BLADE_SHADOW_WORD`): the pages
+ *  listed in the moving pose, those the room refused, the cells and items the moving ones asked. */
+export type ShadowCounts = Record<keyof typeof BLADE_SHADOW_WORD, number>
+
 /** One image read: the world's seconds after the walker crossed the band's centre (negative: the
- *  rest image, before the walk), and its pixels, RGBA, bottom row first. */
-export type Shot = { after: number; pixels: Uint8Array }
+ *  rest image, before the walk), its pixels, RGBA, bottom row first, and what each variety's
+ *  shadows counted at it. */
+export type Shot = { after: number; pixels: Uint8Array; shadows: ShadowCounts[] }
 
 export type WakeReading = {
   size: { width: number; height: number }
@@ -116,14 +129,34 @@ async function drawn(world: World) {
   await sessionOf(world).engine.flush({ image: false })
 }
 
+/** The engine's runtime of the world the page opens (`keepWorldRuntime`): what the shadows'
+ *  counters are read back from. */
+const runtime = keepWorldRuntime()
+
+/** What each variety's shadows counted at the image drawn last, its counters copied back
+ *  (`readWords`) once the image landed: emptied at each image, they hold its own. */
+async function shadowCounts(): Promise<ShadowCounts[]> {
+  const rt = runtime(),
+    device = rt?.gpu.device
+  if (!rt || !device) throw new Error('the world opened no runtime to read the shadows from')
+  const counts: ShadowCounts[] = []
+  for (const key of bladeShadowKeys(rt.gpu)) {
+    const { counters } = ensureBladeShadowLists(device, rt.gpu, key)
+    const words = await readWords(device, counters, 4 * BLADE_SHADOW_COUNTERS)
+    const named = Object.entries(BLADE_SHADOW_WORD).map(([name, at]) => [name, words[at]!])
+    counts.push(Object.fromEntries(named) as ShadowCounts)
+  }
+  return counts
+}
+
 /** The image `world` shows, bottom row first: refused unless it is the canvas's size, the one its
- *  boxes are read at. */
+ *  boxes are read at; and what its shadows counted. */
 async function shot(world: World, after: number): Promise<Shot> {
   const pixels = Uint8Array.from(new Uint8Array(await sessionOf(world).capture())),
     { width, height } = world.canvas
   if (pixels.length !== width * height * 4)
     throw new Error(`a capture of ${pixels.length} bytes for a canvas of ${width}×${height}`)
-  return { after, pixels }
+  return { after, pixels, shadows: await shadowCounts() }
 }
 
 /** The most frames the walk and its reads may take: 9.2 s of the world's at 60 a second, and room. */
@@ -222,5 +255,6 @@ export async function run(): Promise<WakeReading> {
     return { size: { width, height }, rest, shots, band, witness, trample, walk, frames }
   } finally {
     close()
+    runtime.release()
   }
 }
