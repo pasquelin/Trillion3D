@@ -5,6 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
+import type { Geometry } from '../../../../../../sdk-core/src/world/geometry/geometry.ts'
+import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.ts'
 import { assignOffsetSwitches } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { markInternal } from '../../../../../../sdk-core/src/world/object/internalNode.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
@@ -89,4 +91,61 @@ test('an image where no model changed changes nothing; a moved model gets a new 
   assert.equal(objects.auto.shapes.length, 1)
   objects.update([])
   assert.equal(objects.auto.shapes.length, 0)
+})
+
+/** A page's mesh of `geometry` standing at x `x`, wearing `surface`, its world read. */
+function pageMesh(x: number, shape: Geometry, surface = material.meshStandard({})) {
+  const mesh = new Mesh(shape, surface)
+  mesh.position.set(x, 0, 0)
+  mesh.updateMatrixWorld()
+  return mesh
+}
+
+test("a page's mesh clears by its drawn triangles, read once a geometry's version, fixed and opaque as a model", async () => {
+  const slab = geometry.box(2, 0.2, 2),
+    plain = pageMesh(0, slab),
+    glass = pageMesh(4, slab, material.meshStandard({ transparent: true, opacity: 0.4 })),
+    moving = pageMesh(8, slab)
+  assignOffsetSwitches(moving, { mobility: 'movable' })
+  const objects = createUndersideObjects()
+  objects.update([], [plain, glass, moving])
+  assert.deepEqual(
+    objects.auto.shapes.map((s) => s.placements[12]),
+    [0],
+    'the plain slab alone',
+  )
+  const [shape] = objects.auto.shapes
+  assert.equal(shape.positions, slab.attributes.position.array, 'its positions read, not copied')
+  assert.equal(shape.indices.length, slab.index!.array.length)
+  assert.deepEqual(Array.from(shape.box), [-1, -0.1, -1, 1, 0.1, 1])
+  // An image where nothing changed reads nothing again.
+  assert.equal(objects.update([], [plain, glass, moving]), false)
+  // Its geometry written: a new shape, read again.
+  slab.translate(0, 1, 0)
+  assert.equal(objects.update([], [plain, glass, moving]), true)
+  assert.notEqual(objects.auto.shapes[0], shape)
+  assert.equal(objects.auto.shapes[0].box[1], 0.9)
+})
+
+test('a material made see-through on a still object is heard at the next image, and made opaque again', async () => {
+  const surface = material.meshStandard({}),
+    mesh = pageMesh(0, geometry.box(1, 1, 1), surface)
+  const rock = model(2)
+  ;(rock as unknown as { _dressVersion: number })._dressVersion = 0
+  const { objects } = await setsOf([rock])
+  objects.update([rock], [mesh])
+  assert.equal(objects.auto.shapes.length, 2)
+  surface.transparent = true
+  assert.equal(objects.update([rock], [mesh]), true, "the mesh's material written in place")
+  assert.equal(objects.auto.shapes.length, 1)
+  surface.transparent = false
+  objects.update([rock], [mesh])
+  assert.equal(objects.auto.shapes.length, 2, 'opaque again')
+  // A model's dress written (`setMaterial`, or a worn material written in place): told by its
+  // version, read at the next image.
+  const dress = rock as unknown as { _dressVersion: number; record: { scene: { source: Mesh } } }
+  ;(dress.record.scene.source.material as { transparent: boolean }).transparent = true
+  dress._dressVersion++
+  assert.equal(objects.update([rock], [mesh]), true, "the model's dress written")
+  assert.equal(objects.auto.shapes.length, 1)
 })
