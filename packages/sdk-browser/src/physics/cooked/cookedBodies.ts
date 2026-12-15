@@ -8,6 +8,7 @@ import { TRIANGLE_BYTES } from '../../../../sdk-core/src/physics/options.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
+import { centreOf } from '../bodies/shapeCentre.ts'
 import { bodyNodes, countNodes, type BodyNodes } from '../bodies/bodyNodes.ts'
 import { carriedFrom, driveCarried, type Carried } from '../bodies/carriedBodies.ts'
 import { createOpenings, Starts } from '../modelOpenings.ts'
@@ -74,9 +75,14 @@ function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: Co
   const { position, quaternion } = drawn ? worldPoseOf(drawn) : placed
   const hull = hullOf(opening.hulls, body)
   const made: CookedMadeBody = { body, scale: size, id: -1, moves }
-  made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, { model, body: made })
-  const matter = physicsMatterOf(body)
   const moving = !!moves
+  const mass = declaredMass(body, scale)
+  // A kinematic one's velocity is its centre of mass's: the one its mass frame names, as the
+  // module turns the shape about it, else its primitive's own (`centreOf`).
+  const centre = moving ? undefined : (mass.massFrame?.slice(0, 3) ?? centreOf(resolved))
+  const owner = { model, body: made }
+  made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, owner, centre)
+  const matter = physicsMatterOf(body)
   const filter = writer.filter(bodyCollision({ type: moving ? 'dynamic' : 'kinematic' }), false)
   if (follows) made.carried = carriedFrom(follows, position, quaternion)
   writer.add({
@@ -84,7 +90,7 @@ function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: Co
     ...{ filter, shape: resolved.shape, position, quaternion },
     // Held or kinematic, it is added asleep: it stands still until its model moves it.
     flags: moving ? 0 : FLAG.asleep,
-    ...{ size: resolved.size, ...declaredMass(body, scale), density: matter.density },
+    ...{ size: resolved.size, ...mass, density: matter.density },
     ...{ friction: matter.friction, restitution: matter.restitution },
     ...{ gravityScale: body.motion.gravityFactor ?? 1, indices: hull && [hull.handle] },
   })

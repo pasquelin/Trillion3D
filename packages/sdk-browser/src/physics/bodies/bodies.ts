@@ -11,6 +11,7 @@ import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { extentOf, reachOf, worldPoseOf } from './bodyFrame.ts'
+import { centreOf } from './shapeCentre.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
@@ -135,6 +136,7 @@ function createBodyClaims(
   parts: ClaimParts,
   host: PhysicsHost,
   state: NonNullable<ObjectPhysics['_state']>,
+  kinematic: Pick<ReturnType<typeof createKinematicMoves>, 'taken'>,
 ) {
   const { slots, ledger } = parts
   const { count } = ledger
@@ -163,13 +165,21 @@ function createBodyClaims(
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A
    *  body no tile holds makes room for itself from the farthest tiles, once all else fits
    *  (`admit`, `makeRoom`). Its velocity is zero until a step or a move writes it: never the one
-   *  the slot's last body left, which a body asleep or at rest is never sent. */
-  const claim = (bytes: number, softVertices: number, owner: SlotOwner) => {
+   *  the slot's last body left, which a body asleep or at rest is never sent, nor one a kinematic
+   *  move reads from that body's pose (`kinematic.taken`) — a kinematic one's of its shape's
+   *  centre of mass `centre` (`centreOf`). */
+  const claim = (
+    bytes: number,
+    softVertices: number,
+    owner: SlotOwner,
+    centre?: ArrayLike<number>,
+  ) => {
     ledger.admit(owner, bytes, softVertices)
     if (!('tile' in owner)) ledger.makeRoom(bytes)
     const id = slots.take(owner),
       slot = id & BODY_INDEX
     state.velocity.fill(0, slot * 6, slot * 6 + 6)
+    kinematic.taken(slot, centre)
     count.bodies++
     ledger.hold(slot, bytes, softVertices)
     return id
@@ -217,8 +227,9 @@ function createBodyAdder(
       owner.reach = reachOf(shape)
       owner.extent = extentOf(shape)
     }
-    const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner)
     const type = p.type // not a soft one: it returned above
+    const centre = type === 'kinematic' ? centreOf(shape) : undefined
+    const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner, centre)
     const filter = writer.filter(
       bodyCollision({
         ...{ type, sensor: p.sensor },
@@ -343,7 +354,9 @@ export function createPhysicsBodies(
   const ledger = createBodyLedger(budget)
   const softMaps: (Uint32Array | null)[] = []
   const contacts = bodyContacts(slots, capsule)
-  const claims = createBodyClaims(writer, { slots, ledger, softMaps, ...contacts }, host, state)
+  const kinematic = createKinematicMoves(writer, slots.generation, state)
+  const claimParts = { slots, ledger, softMaps, ...contacts }
+  const claims = createBodyClaims(writer, claimParts, host, state, kinematic)
   const { claim, release, removeAt } = claims
   const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
   const edit = { removeAt, add }
@@ -352,7 +365,7 @@ export function createPhysicsBodies(
     /** By slot: compiled nodes moved (`createBodySlots`), last steps (`state`), kinematic moves. */
     nested: slots.nested,
     state,
-    kinematic: createKinematicMoves(writer, slots.generation, state),
+    kinematic,
     generation: slots.generation,
     /** What the bodies, and the shapes they share, count against the budget. */
     ledger,
