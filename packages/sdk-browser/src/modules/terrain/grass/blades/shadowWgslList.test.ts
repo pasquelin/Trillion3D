@@ -13,6 +13,7 @@ import {
   BLADE_SHADOW_CAPPED,
   BLADE_SHADOW_FULL,
   BLADE_SHADOW_LISTED,
+  BLADE_SHADOW_COUNTERS,
   bladeShadowListWgsl,
   bladeShadowBoxCostWgsl,
   bladeShadowDrawnLayerWgsl,
@@ -21,12 +22,13 @@ import {
 import { type V2 } from './shadowWgsl.fixture.ts'
 
 /** `bladeShadowList` run over a scope of its own: the cells of a metre, the image's room and cells
- *  (`room`, `cells`), the counters and the items, the marks it stores, the phase. */
-function listRun(phase: number, room: number, cells: number) {
+ *  (`room`, `cells`), the counters and the items, the marks it stores; its listing stopped at half
+ *  the room (the still pages', listed first) or at the whole (`limit`). */
+function listRun(limit: 'half' | 'whole', room: number, cells: number) {
   const scope = {
     uni: { cell: 1 },
     shade: { room, cells },
-    counters: [0, 0, 0, 0, 0, 0, 0, 0],
+    counters: new Array<number>(BLADE_SHADOW_COUNTERS).fill(0),
     items: [] as unknown[],
     marks: [] as number[],
     pagedShadowRasterMarksStore: (at: number, value: number) => void scope.marks.push(at, value),
@@ -35,7 +37,6 @@ function listRun(phase: number, room: number, cells: number) {
       p.set(old - value)
       return old
     },
-    BLADE_SHADOW_PHASE: phase,
   }
   const run = shaderRun<{
     bladeShadowList(
@@ -47,35 +48,40 @@ function listRun(phase: number, room: number, cells: number) {
       y: V2,
       taken: V2,
       mark: number,
+      limit: V2,
     ): number[]
   }>(wgslModule(bladeShadowListWgsl), ['bladeShadowList'], scope)
-  return { run, scope }
+  const most: V2 = limit === 'half' ? [cells / 2, room / 2] : [cells, room]
+  const list = (...args: [number, number, number, number, number[], V2, V2, number]) =>
+    run.bladeShadowList(...args, most)
+  return { run: { bladeShadowList: list }, scope }
 }
 
-test('a page listed marks its layer drawn, takes a share of the room at most, and the moving pages half of it', () => {
+test('a page listed marks its layer drawn, takes a share of the room at most, and the still pages half of it', () => {
   // A box of 40 × 40 cells: four items, the page marked drawn at its layer's word for each.
-  const { run, scope } = listRun(1, 2048, 1 << 18)
+  const { run, scope } = listRun('half', 2048, 1 << 18)
   const listed = run.bladeShadowList(7, 1, 0, 0, [0, 0, 39.5, 39.5], [0, 1], [0, 0], 512 + 7)
   assert.deepEqual(listed, [BLADE_SHADOW_LISTED, 1600, 4])
   assert.equal(scope.items.length, 4)
   assert.deepEqual(scope.marks, [519, 1, 519, 1, 519, 1, 519, 1])
   // A page whose band alone outgrows half the room: cut there, never listed as full.
-  const big = listRun(1, 16, 1 << 18)
+  const big = listRun('half', 16, 1 << 18)
   const cut = big.run.bladeShadowList(7, 1, 0, 0, [0, 0, 400, 400], [0, 1], [0, 0], 7)
   assert.equal(cut[0], BLADE_SHADOW_CAPPED)
   assert.equal(cut[2], 8, 'half the room')
   assert.equal(big.scope.counters[0], 8)
-  // The moving pages stop at half the image's room together; the still ones go on to the whole.
-  const moving = listRun(0, 16, 1 << 18)
-  moving.scope.counters[0] = 8
-  assert.equal(
-    moving.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
-    BLADE_SHADOW_FULL,
-  )
-  const still = listRun(1, 16, 1 << 18)
+  // The still pages, listed first, stop at half the image's room together; the moving ones, listed
+  // last, go on to the whole.
+  const still = listRun('half', 16, 1 << 18)
   still.scope.counters[0] = 8
   assert.equal(
     still.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_FULL,
+  )
+  const moving = listRun('whole', 16, 1 << 18)
+  moving.scope.counters[0] = 8
+  assert.equal(
+    moving.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
     BLADE_SHADOW_LISTED,
   )
 })
@@ -100,8 +106,8 @@ test("each map's levels are read on the device as the processor reads them, unde
 })
 
 test('a page the room refuses leaves the counters as it found them: the next phase lists from the last written', () => {
-  // The moving phase's half of the items taken: refused, the items' count unmoved, nor the cells'.
-  const items = listRun(0, 16, 1 << 18)
+  // The still pages' half of the items taken: refused, the items' count unmoved, nor the cells'.
+  const items = listRun('half', 16, 1 << 18)
   items.scope.counters[0] = 8
   items.scope.counters[4] = 100
   assert.equal(
@@ -110,7 +116,7 @@ test('a page the room refuses leaves the counters as it found them: the next pha
   )
   assert.deepEqual([items.scope.counters[0], items.scope.counters[4]], [8, 100])
   // The cells' half taken: refused, both unmoved.
-  const cells = listRun(0, 16, 64)
+  const cells = listRun('half', 16, 64)
   cells.scope.counters[4] = 32
   assert.equal(
     cells.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
@@ -149,7 +155,7 @@ test('the cost of a box is the cells and the items its listing takes: the shader
     const ours = bladeShadowBoxCost(box, 0.25)
     assert.deepEqual(cost.bladeShadowBoxCost(box), ours, `${box}`)
     // Listed whole, the box takes as many cells and items as it costs.
-    const { run } = listRun(1, 1 << 20, 1 << 30)
+    const { run } = listRun('half', 1 << 20, 1 << 30)
     const scaled = box.map((v) => v / 0.25)
     assert.deepEqual(
       run.bladeShadowList(7, 1, 0, 0, scaled, [0, 1], [0, 0], 7).slice(1),

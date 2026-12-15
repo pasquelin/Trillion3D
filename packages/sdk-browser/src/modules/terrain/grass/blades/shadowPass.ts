@@ -46,20 +46,29 @@ import {
   BLADE_SHADOW_MAPS_GROUP,
   BLADE_SHADOW_PAGES_SPECS,
   BLADE_SHADOW_PAGES_WGSL,
+  BLADE_SHADOW_PHASE_COUNT,
+  BLADE_SHADOW_PHASE_FAR,
+  BLADE_SHADOW_PHASE_MARK,
+  BLADE_SHADOW_PHASE_MOVING,
+  BLADE_SHADOW_PHASE_NEAR,
+  BLADE_SHADOW_PHASE_STILL,
   BLADE_SHADOW_PUSH_GROUP,
   BLADE_SHADOW_ROOM,
 } from './shadowWgsl.ts'
 
 /**
  * THE BLADES' SHADOWS ON THE DEVICE (`shadowWgsl.ts` says what they draw): for each variety that
- * casts, its uniforms written, its counters emptied, then one compute pass — the moving pages
- * listed, the still ones after, the cells' dispatch written, the cells sown and rastered into the
- * pool. Run by the shadow maps between their raster and their pages' merge, over the pages the image
- * clears (`PagedShadowResources.pagesToClear`): a frame that clears none lists nothing and draws
- * nothing. Each view holds, for each variety, two uniforms, the items (`BLADE_SHADOW_ROOM` of
- * `BLADE_SHADOW_ITEM_BYTES`, 80 kB) and the counters, beside the lists it is sown into
- * (`bladeLists.ts`): made at its first image, the same after, let go with the view or the variety,
- * destroyed at once where the device was replaced.
+ * casts, its uniforms written, its counters emptied, then one compute pass — the pages' six
+ * phases (`BLADE_SHADOW_PHASE_*`: the pages decided and the moving ones admitted, the still ones
+ * listed, then the moving ones),
+ * the cells' dispatch written, the cells sown and rastered into the pool. Run by the shadow maps
+ * between their raster and their pages' merge, over the pages the image clears
+ * (`PagedShadowResources.pagesToClear`): a frame that clears none lists nothing and draws nothing.
+ * Each view holds, for each variety, two uniforms, the items (`BLADE_SHADOW_ROOM` of
+ * `BLADE_SHADOW_ITEM_BYTES`, 80 kB), the counters and the pool's pages' records (a word a page,
+ * `BLADE_SHADOW_RECORD_*`), beside the lists it is sown into (`bladeLists.ts`): made at its first
+ * image, the same after — the records made again where the pool's pages change —, let go with the
+ * view or the variety, destroyed at once where the device was replaced.
  */
 
 /** The shadows' compute pass (filed with the shadows, `GRASS_BLADES_SHADOW_PASS`), and its programs'
@@ -89,6 +98,7 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
       computeStorageEntry(BLADE_SHADOW_BINDINGS.items, true),
       computeStorageEntry(BLADE_SHADOW_BINDINGS.counters, true),
       groundRangesLayoutEntry(BLADE_SHADOW_BINDINGS.ranges),
+      computeStorageEntry(BLADE_SHADOW_BINDINGS.records, true),
     ]),
     maps: layout(PAGES_LABEL, pagedShadowBindGroupLayoutEntries(BLADE_SHADOW_PAGES_SPECS, COMPUTE)),
     module: device.createShaderModule({ label: PAGES_LABEL, code: BLADE_SHADOW_PAGES_WGSL }),
@@ -125,8 +135,16 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
     pages,
     cells,
     empty,
-    moving: stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: 0 }),
-    still: stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: 1 }),
+    phases: [
+      BLADE_SHADOW_PHASE_MARK,
+      BLADE_SHADOW_PHASE_COUNT,
+      BLADE_SHADOW_PHASE_NEAR,
+      BLADE_SHADOW_PHASE_FAR,
+      BLADE_SHADOW_PHASE_STILL,
+      BLADE_SHADOW_PHASE_MOVING,
+    ].map((phase) =>
+      stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: phase }),
+    ),
     args: stage(
       pagesLayouts,
       pages.module,
@@ -141,8 +159,7 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
  *  binds. */
 export function askBladeShadowPrograms(device: GPUDevice) {
   const programs = bladeShadowPrograms(device)
-  programs.moving.ask()
-  programs.still.ask()
+  for (const phase of programs.phases) phase.ask()
   programs.args.ask()
   programs.sow.ask()
 }
@@ -172,6 +189,10 @@ interface ShadowLists extends BladeSideLists {
   readonly shade: UniformBlock
   readonly items: GPUBuffer
   readonly counters: GPUBuffer
+  /** The pool's pages' records (`BLADE_SHADOW_RECORD_*`), a word a page of a pool of `pages`. */
+  records: GPUBuffer
+  pages: number
+  bytes: number
   readonly groups: {
     pages: ReturnType<typeof createCachedGroup>
     pagesMaps: ReturnType<typeof createCachedGroup>
@@ -180,16 +201,31 @@ interface ShadowLists extends BladeSideLists {
   }
 }
 
-/** Bytes a variety's lists hold. */
+/** Bytes a variety's lists hold beside their records (`bladeShadowRecordsBytes`), and before. */
 export const BLADE_SHADOW_LISTS_BYTES =
   4 * (BLADE_SEED.words + BLADE_SHADOW.words + BLADE_SHADOW_COUNTERS) +
   BLADE_SHADOW_ROOM * BLADE_SHADOW_ITEM_BYTES
+
+/** Bytes the records of a pool of `pages` pages hold: a word a page, one at least. */
+export const bladeShadowRecordsBytes = (pages: number) => 4 * Math.max(pages, 1)
+
+/** The records of a pool of `pages` pages on `device`, made zero: every page's static layer holds
+ *  its blades, none recorded moving. */
+const recordsBuffer = (device: GPUDevice, pages: number) =>
+  device.createBuffer({
+    label: `${GRASS_BLADES_PASS_PREFIX}shadow records`,
+    size: bladeShadowRecordsBytes(pages),
+    usage: GPUBufferUsage.STORAGE,
+  })
 
 function createLists(device: GPUDevice): ShadowLists {
   return {
     device,
     bytes: BLADE_SHADOW_LISTS_BYTES,
     retire: retireLists,
+    // Made at the first image, for its pool (`fitRecords`).
+    records: undefined as unknown as GPUBuffer,
+    pages: -1,
     seed: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow seed`, 4 * BLADE_SEED.words),
     shade: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow`, 4 * BLADE_SHADOW.words),
     items: device.createBuffer({
@@ -223,6 +259,18 @@ function retireLists(this: ShadowLists, replaced: boolean) {
   retire(device, this.shade.buffer, replaced)
   retire(device, this.items, replaced)
   retire(device, this.counters, replaced)
+  if (this.records) retire(device, this.records, replaced)
+}
+
+/** `lists`' records fitted to a pool of `pages` pages: made again, zero, where the pool's pages
+ *  changed — the maps then draw every page anew, each static layer decided again —, the old ones
+ *  retired with the image that may name them. */
+function fitRecords(lists: ShadowLists, pages: number) {
+  if (lists.pages === pages) return
+  if (lists.records) retire(lists.device, lists.records)
+  lists.records = recordsBuffer(lists.device, pages)
+  lists.pages = pages
+  lists.bytes = BLADE_SHADOW_LISTS_BYTES + bladeShadowRecordsBytes(pages)
 }
 
 /** The lists of variety `key` for the view of `gpu` on `device`, held beside its sown ones
@@ -250,7 +298,7 @@ function forgetNaming() {
 }
 /** The resources each group names, of fixed length and written in place: an array emptied by
  *  `length = 0` gives its store back (`cachedGroup.ts`). Cleared after the image, holding nothing. */
-const pagesResources: unknown[] = [undefined, undefined, undefined]
+const pagesResources: unknown[] = [undefined, undefined, undefined, undefined]
 const cellsResources: unknown[] = [undefined, undefined, undefined, undefined]
 const mapsResources: unknown[] = [undefined]
 
@@ -274,6 +322,7 @@ function shared(): GPUBindGroupEntry[] {
 const pagesEntries = (): GPUBindGroupEntry[] => [
   ...shared(),
   { binding: BLADE_SHADOW_BINDINGS.ranges, resource: naming.variety.ground.rangesView },
+  { binding: BLADE_SHADOW_BINDINGS.records, resource: { buffer: naming.lists.records } },
 ]
 const cellsEntries = (): GPUBindGroupEntry[] => {
   const under = naming.underside
@@ -287,6 +336,11 @@ const cellsEntries = (): GPUBindGroupEntry[] => {
 }
 const pagesMapsEntries = () => pagedShadowBindGroupEntries(naming.res, BLADE_SHADOW_PAGES_SPECS)
 const cellsMapsEntries = () => pagedShadowBindGroupEntries(naming.res, BLADE_SHADOW_CELLS_SPECS)
+
+/** The pages' pass's phases (`BLADE_SHADOW_PHASE_*`), and their pipelines of the image, held in
+ *  place: an image allocates nothing. */
+const PHASES = 6
+const phases: (GPUComputePipeline | undefined)[] = Array.from({ length: PHASES }, () => undefined)
 
 /** The empty group of the pages' pass's group 1, once a device. */
 const emptyGroup = oncePerDevice((device: GPUDevice) =>
@@ -314,11 +368,11 @@ export function encodeBladeShadows(
   count: number,
 ) {
   const programs = bladeShadowPrograms(device)
-  const moving = programs.moving.get(),
-    still = programs.still.get(),
-    args = programs.args.get(),
+  const args = programs.args.get(),
     sow = programs.sow.get()
-  if (!moving || !still || !args || !sow || count === 0) return false
+  for (let k = 0; k < PHASES; k++) phases[k] = programs.phases[k]!.get()
+  const ready = phases.every(Boolean)
+  if (!ready || !args || !sow || count === 0) return false
   const threads = ceilDiv(2 * res.layout.poolPages, WORKGROUP_THREADS),
     width = groupWidth(device.limits)
   const empty = emptyGroup(device),
@@ -328,6 +382,7 @@ export function encodeBladeShadows(
     const { key, variety } = varieties[v]!
     if (variety.shadow.lastLevel < 0) continue
     const lists = ensureBladeShadowLists(device, gpu, key)
+    fitRecords(lists, res.layout.poolPages)
     writeBladeShadowSeed(lists.seed.words.u.buffer, variety.values)
     lists.seed.send()
     writeBladeShadow(lists.shade.words.u.buffer, variety.shadow)
@@ -343,6 +398,7 @@ export function encodeBladeShadows(
     pagesResources[0] = cellsResources[0] = variety.ground
     pagesResources[1] = cellsResources[1] = variety.draw
     pagesResources[2] = cellsResources[2] = image.wind
+    pagesResources[3] = lists.records
     cellsResources[3] = underside
     mapsResources[0] = res.current
     const own = lists.groups.pages(
@@ -377,10 +433,10 @@ export function encodeBladeShadows(
     pass.setBindGroup(0, own)
     pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, empty)
     pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, pagesMaps)
-    pass.setPipeline(moving)
-    dispatchRows(pass, threads, 1, width)
-    pass.setPipeline(still)
-    dispatchRows(pass, threads, 1, width)
+    for (let k = 0; k < PHASES; k++) {
+      pass.setPipeline(phases[k]!)
+      dispatchRows(pass, threads, 1, width)
+    }
     pass.setPipeline(args)
     pass.dispatchWorkgroups(1)
     pass.setPipeline(sow)
@@ -392,6 +448,7 @@ export function encodeBladeShadows(
   pass?.end()
   pagesResources.fill(undefined)
   cellsResources.fill(undefined)
+  phases.fill(undefined)
   mapsResources[0] = undefined
   forgetNaming()
   return pass !== undefined

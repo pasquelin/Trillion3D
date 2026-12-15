@@ -17,6 +17,7 @@ import { createBladeSeedValues } from './seed.ts'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import {
   BLADE_SHADOW_LISTS_BYTES,
+  bladeShadowRecordsBytes,
   bladeShadowPrograms,
   encodeBladeShadows,
   ensureBladeShadowLists,
@@ -29,9 +30,7 @@ async function kit(lastLevel = 11) {
     device = fake.device as unknown as GPUDevice,
     gpu = {}
   const programs = bladeShadowPrograms(device)
-  await Promise.all(
-    [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
-  )
+  await Promise.all([...programs.phases, programs.args, programs.sow].map((s) => s.prepare()))
   const res = createPagedShadowResources(device, {
     coverMode: 'suns',
     fullMapCapacity: 7,
@@ -53,7 +52,7 @@ async function kit(lastLevel = 11) {
   return { fake, device, gpu, res, variety, image, key: {} }
 }
 
-test('one compute pass casts a variety: moving pages, still pages, the dispatch, the cells indirect', async () => {
+test('one compute pass casts a variety: the pages decided, admitted and listed, the dispatch, the cells indirect', async () => {
   const { fake, device, gpu, res, variety, image, key } = await kit()
   const encoder = device.createCommandEncoder()
   assert.equal(encodeBladeShadows(device, encoder, gpu, res, image, [{ key, variety }], 1), true)
@@ -63,9 +62,9 @@ test('one compute pass casts a variety: moving pages, still pages, the dispatch,
   const pipelines = commandArgs(pass.commands, 'setPipeline').map(
     ([p]) => (p as { entryPoint: string }).entryPoint,
   )
+  // The pages' six phases (`BLADE_SHADOW_PHASE_*`), then the dispatch and the cells.
   assert.deepEqual(pipelines, [
-    'bladeShadowPages',
-    'bladeShadowPages',
+    ...Array<string>(6).fill('bladeShadowPages'),
     'bladeShadowArgs',
     'bladeShadowCells',
   ])
@@ -80,7 +79,9 @@ test('one compute pass casts a variety: moving pages, still pages, the dispatch,
   encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
   assert.equal(fake.bindGroups.length, groups)
   assert.equal(fake.buffers.length, buffers)
-  assert.equal(bladeListsBytes(gpu), BLADE_SHADOW_LISTS_BYTES)
+  // The pool's pages' records beside the lists, a word a page.
+  const held = BLADE_SHADOW_LISTS_BYTES + bladeShadowRecordsBytes(res.layout.poolPages)
+  assert.equal(bladeListsBytes(gpu), held)
   assert.equal(releaseBladeListsView(gpu), true)
   assert.equal(bladeListsBytes(gpu), 0)
 })
@@ -111,7 +112,11 @@ test("a variety's lists not cast at an image are let go by the sweep, all with t
   encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
   const lists = ensureBladeShadowLists(device, gpu, key)
   sweepBladeLists(gpu)
-  assert.equal(bladeListsBytes(gpu), BLADE_SHADOW_LISTS_BYTES, 'cast at the image: kept')
+  assert.equal(
+    bladeListsBytes(gpu),
+    BLADE_SHADOW_LISTS_BYTES + bladeShadowRecordsBytes(res.layout.poolPages),
+    'cast at the image: kept',
+  )
   // An image that casts it no more: retired with the image that may name it.
   sweepBladeLists(gpu)
   assert.equal(bladeListsBytes(gpu), 0)
