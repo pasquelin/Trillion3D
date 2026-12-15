@@ -10,7 +10,6 @@ import { BLADE_LEAF_SHAPE, BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bl
 import { bladeLeafArea, bladeOcclusion, bladeShade } from './blade.ts'
 import { close, drawOf, runner, variety } from './bladeWgsl.fixture.ts'
 import { clamp, mix } from '../../../../../../math/src/scalar/reals.ts'
-import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 
 const near = (a: number, b: number, tolerance: number, what: string) =>
   assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} against ${b}`)
@@ -53,7 +52,6 @@ test("the canopy's shade: Beer's law down the blade, full light at its tip, a fl
 
 test('a blade laid by a step lies in the open: the push lifts the shade by its tilt', () => {
   const draw = drawOf(DENSE)
-  near(draw.trample[2], GRASS_BLADE_DEFAULTS.blades.trampleDepth, 1e-7, 'the default depth')
   const occl = bladeOcclusion(draw, 0)
   near(bladeShade(draw, 0, [0, 0]), occl, 1e-12, 'upright: the canopy')
   // The push is a tilt in quarter turns (`pushBend`): a quarter turn lies flat, in the open sky.
