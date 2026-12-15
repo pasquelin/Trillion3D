@@ -13,9 +13,9 @@ export interface TerrainLife {
 /** Grass grown on a terrain of the world (`createGrass`), as the module's part `grass` grows and
  *  releases it. */
 export interface GrassLife {
-  /** Grows it again: its frames followed, its copies grown near the eyes. */
+  /** Grows it again: its frames followed, its copies grown near the eyes, its blades held. */
   grow(): void
-  /** Lets every copy go and stops growing, its handle and its node kept. */
+  /** Lets every copy and its blades go and stops growing, its handle and its node kept. */
   release(): void
 }
 
@@ -26,21 +26,20 @@ export interface GrassLife {
  * world that makes no terrain holds nothing here, its module's start and stop touch nothing and
  * fetch nothing. `on` says whether the module runs — a terrain made while it is off is held
  * declared —, `grass` whether its grass part runs too; `blades` holds the varieties of blades its
- * grass draws on the GPU, drawn while the grass part runs.
+ * growing grass draws on the GPU, none while the grass part is off.
  */
 export function createWorldTerrains() {
   const terrains = new Set<TerrainLife>(),
     grasses = new Set<GrassLife>(),
     // Made here, its code none: the core holds no byte of the grass for it.
-    blades: GrassBladesStore = { drawn: false, entries: [], revision: 0 }
+    blades: GrassBladesStore = { entries: [], revision: 0 }
   let on = false,
     grass = false
-  /** The grass part switched to `next`: each grass grown or released, once, the blades drawn or
-   *  not. */
+  /** The grass part switched to `next`: each grass grown — its blades held — or released — let go
+   *  —, once. */
   const grow = (next: boolean) => {
     if (next === grass) return
     grass = next
-    blades.drawn = next
     for (const life of [...grasses])
       if (next) life.grow()
       else life.release()
@@ -54,8 +53,8 @@ export function createWorldTerrains() {
     get grass() {
       return grass
     },
-    /** The varieties of blades its grass holds, which every session the world opens reads
-     *  (`EngineContext.grassBladesGate`), drawn while the grass part runs. */
+    /** The varieties of blades its growing grass holds, which every session the world opens reads
+     *  (`EngineContext.grassBlades`). */
     blades,
     /** The module started, its grass part on or off: every terrain built, in the order held, then
      *  its grass grown. */

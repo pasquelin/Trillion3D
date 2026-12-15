@@ -6,7 +6,6 @@
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
 import type { MarkStore } from '../../../sdk-core/src/modules/marks/ring/engine.ts'
 import type { SlotGate } from './world/worldModules.ts'
-import type { GrassBladesStore } from '../modules/terrain/grass/engine.ts'
 
 /** Each module's word on the world's sessions, absent in a measurement's session, which draws as
  *  if every module ran. */
@@ -125,10 +124,6 @@ export interface WorldModuleGates {
    *  world whose sky module is off —; on or absent (a measurement's session), the sky the session is
    *  given (`Engine.applySky`) is drawn. */
   skyGate?: SlotGate
-  /** The terrain module's word on the world's blades — the blades themselves (`GrassBladesStore`,
-   *  a `SlotGate` its terrains write, no slot module's) —, read live by the frame and by the code
-   *  it asks: absent, no blade is drawn (a measurement's session, whose world grows none). */
-  grassBladesGate?: GrassBladesStore
 }
 
 /** Whether the module of `gate` runs for a session: its world's word, read live — on where no world
@@ -172,5 +167,4 @@ export const moduleGatesOf = (from: WorldModuleGates): EveryModuleGate => ({
   bounceGate: from.bounceGate,
   shadowsGate: from.shadowsGate,
   skyGate: from.skyGate,
-  grassBladesGate: from.grassBladesGate,
 })
