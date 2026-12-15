@@ -44,3 +44,15 @@ test('a wake lives through images too short to sink it: the view is drawn again,
   image(1 / 240)
   assert.equal(field.drawn, true, 'four of them sink it by a step')
 })
+
+test('a wake stops drawing the view once its blades stand again, at trampleDuration, not the field’s life', async () => {
+  const { rt, image } = await trodden()
+  let seconds = 0
+  while (seconds < 10) {
+    image(1 / 60)
+    seconds += 1 / 60
+    if (!bladesMoving(rt)) break
+  }
+  // The default variety stands again 5 s after a step (`trampleDuration`): a frame or so after.
+  assert.ok(seconds > 4.8 && seconds < 5.2, `drawn again for ${seconds.toFixed(2)} s`)
+})
