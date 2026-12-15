@@ -842,10 +842,16 @@ function sowVariety(
  *  moved them at its last image, or its push field moves — both on the world's clock —, or a map of
  *  the objects' undersides it reads is not drawn whole yet. */
 export function bladesMoving(rt: WebgpuPagesRuntime) {
+  return bladesMoveBySelf(rt) || !!views.get(rt.gpu)?.undersidesPending
+}
+
+/** Whether the blades of the image moved by themselves (`PassSlotCode.movesBySelf`): the world's
+ *  wind moved them, or its push field moves. A map of the undersides drawn a budget an image is no
+ *  motion of theirs: a still image converges while it fills. */
+export function bladesMoveBySelf(rt: WebgpuPagesRuntime) {
   const store = drawnGrassBlades(rt)
   if (!store) return false
-  const view = views.get(rt.gpu)
-  return bladesWindMoving(store) || (!!view && (view.pushing || view.undersidesPending))
+  return bladesWindMoving(store) || !!views.get(rt.gpu)?.pushing
 }
 
 /** Everything the view of `gpu` holds of the blades given back (`PassSlotCode.releaseView`): its
