@@ -66,7 +66,7 @@ const BLADE_NORMAL_FAR = 0.8
  * a square metre of ground), `K` the extinction of leaves standing nearly upright under a diffuse
  * sky. `L` is the variety's blades a square metre times their mean height and root width times
  * `BLADE_LEAF_SHAPE`, a tapered blade's share of that rectangle (`bladeLeafArea`), times the
- * layer's weight at the blade's root — the share of them the seeding keeps there. Never below
+ * layer's weight at its root (the share the seeding keeps at a density scale of 1). Never below
  * `BLADE_OCCLUSION_FLOOR`: the leaves pass and scatter some of what they stop, so the deepest root
  * is never black.
  */
