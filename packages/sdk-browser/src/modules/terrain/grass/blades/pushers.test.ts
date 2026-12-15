@@ -287,3 +287,11 @@ test('the box of the bent blades keeps to the window and to the wake: a long wal
   for (let k = 0; k < 60 * 2 * PUSH_LIFE_SECONDS; k++) frame(x, 0, 1 / 60, [[x, 0.3, 0, 0.5, 0, 0]])
   assert.ok(field.bent[2]! - field.bent[0]! <= 1.01, `${Array.from(field.bent)}: the body alone`)
 })
+
+test('a body past the window along z alone bends no blade the box holds: empty, read along x', () => {
+  const { field, frame } = bench()
+  // The eye at the origin; the body within the window along x, a metre past its edge along z.
+  const edge = (field.origin[1]! + PUSH_FIELD_SIDE) * PUSH_FIELD_TEXEL
+  frame(0, 0, 1 / 60, [[0, 0.3, edge + 1, 0.5, 2, 0]])
+  assert.ok(field.bent[0]! > field.bent[2]!, `${Array.from(field.bent)}: empty`)
+})

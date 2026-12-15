@@ -142,6 +142,10 @@ export const releasePushFieldView = (gpu: { viewKey?: object }) => fields.releas
 /** The box of a field that bends no blade (`PushField.bent`): empty, `x0 > x1`. */
 export const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infinity])
 
+/** How late the age the shaders read may come after the true one: the field sinks by whole steps
+ *  of `PUSH_FALL_STEP` alone, and a frame more. A path is kept bent so long past its `wake`. */
+const BENT_LAG = 2 * PUSH_FALL_STEP * PUSH_LIFE_SECONDS
+
 /** The window's least cell along one axis for an eye at `eye` metres: the eye's cell, less half
  *  the side. */
 export const pushWindowOrigin = (eye: number) => Math.floor(eye / PUSH_FIELD_TEXEL) - HALF
@@ -275,7 +279,7 @@ export function stepPushField(
     now.set(UPRIGHT)
     old.set(UPRIGHT)
     field.bentFor = 0
-  } else if ((field.bentFor += dt) >= wake) {
+  } else if ((field.bentFor += dt) >= wake + BENT_LAG) {
     old.set(now)
     now.set(UPRIGHT)
     field.bentFor = 0
@@ -300,6 +304,8 @@ export function stepPushField(
     bent[a] = lo > w0 ? lo : w0
     bent[2 + a] = hi < w1 ? hi : w1
   }
+  // A box cut empty along either axis is none: its readers look at x alone.
+  if (bent[0]! > bent[2]! || bent[1]! > bent[3]!) bent.set(UPRIGHT)
   field.then = field.now
   field.drawn = drawn
   field.live = drawn || (carried > 0 && dt > 0)
