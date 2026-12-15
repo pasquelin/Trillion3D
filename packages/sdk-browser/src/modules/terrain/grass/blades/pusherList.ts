@@ -64,11 +64,24 @@ export function gatherPushers(
   clock: PushClock,
   sources: PusherSources,
 ) {
-  const { floats } = list,
-    { pages, bodiesNear, character, groundAt, reachUp } = sources
+  return collect(list.floats, eye, frame, clock, sources)
+}
+
+/** `gatherPushers` into `floats`; with no clock, the page pushers looked at, not read
+ *  (`MeadowPushers.look`). */
+function collect(
+  floats: Float32Array,
+  eye: ArrayLike<number>,
+  frame: number,
+  clock: PushClock | null,
+  sources: PusherSources,
+) {
+  const { pages, bodiesNear, character, groundAt, reachUp } = sources
   let n = 0
   for (let k = 0; k < pages.length; k++)
-    n = pages[k].write(floats, n, eye, PUSHER_REACH, frame, clock)
+    n = clock
+      ? pages[k].write(floats, n, eye, PUSHER_REACH, frame, clock)
+      : pages[k].look(floats, n, eye, PUSHER_REACH)
   // The physics lists its own character; with none running, the one in hand stands on its own.
   if (bodiesNear) n = bodiesNear(eye, PUSHER_REACH, floats, n)
   else if (character) n = writeNearCharacter(floats, n, character)
@@ -89,4 +102,28 @@ export function gatherPushers(
     kept++
   }
   return kept
+}
+
+/** Where `pushersMovedSince` looks: one for every view, read within the call. */
+const looked = createPusherList()
+
+/**
+ * Whether the pushers about the eye `eye` are no more the first `count` of `seen`, the list a
+ * view's last image gathered (`gatherPushers`) about that same eye: one came within reach or left
+ * it, or moved — its place, its reach over the blades or its velocity —, looked at where each
+ * stands now (`MeadowPushers.look`, `PusherSources.bodiesNear`), nothing of theirs kept. What a held
+ * view reads to know that a pusher entered its grass since its image, where nothing else moves.
+ * Allocates nothing.
+ */
+export function pushersMovedSince(
+  seen: PusherList,
+  count: number,
+  eye: ArrayLike<number>,
+  sources: PusherSources,
+) {
+  const now = looked.floats,
+    before = seen.floats
+  if (collect(now, eye, 0, null, sources) !== count) return true
+  for (let k = 0; k < count * NEAR_BODY_FLOATS; k++) if (now[k] !== before[k]) return true
+  return false
 }
