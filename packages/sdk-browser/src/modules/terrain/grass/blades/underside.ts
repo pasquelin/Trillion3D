@@ -86,6 +86,9 @@ export type UndersideMap = {
   sends: number
   sentFrom: number
   readonly sentBox: Float64Array
+  /** The image of its view `sentFrom` and `sentBox` are of (`followUnderside`'s `image`): a reader
+   *  at another image reads none of them as its own. */
+  sentImage: number
   readonly drawShapes: UndersideShape[]
   readonly drawBoxes: Float64Array[]
   raster: UndersideRaster | null
@@ -220,6 +223,7 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     takenAt: new Int32Array(UNDERSIDE_LEVELS * SLOTS * SLOTS).fill(-REDRAW_WAIT - 1),
     sends: 0,
     sentFrom: 0,
+    sentImage: NaN,
     sentBox: Float64Array.from([Infinity, Infinity, -Infinity, -Infinity]),
     drawShapes: [],
     drawBoxes: [],
@@ -892,6 +896,7 @@ export function followUnderside(
   // An image's sends begin: none yet, an empty box.
   map.sentFrom = map.sends
   map.sentBox.set(EMPTY_BOX)
+  map.sentImage = image
   const x = eye[0]!,
     z = eye[2]!
   const { origins, filled } = map
@@ -936,7 +941,11 @@ export function followUnderside(
     )
       abandonChunk(map)
     if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE) {
-      if (filled[l]) forgetLevel(map, l)
+      if (filled[l]) {
+        // The window left forgotten with the one come (`sentBox`): both read anew.
+        noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE)
+        forgetLevel(map, l)
+      }
       markPending(map, l, nx, nz, nx + SIDE, nz + SIDE)
     } else {
       // The texels brought in hold those the window left, toric: forgotten before they are read.
