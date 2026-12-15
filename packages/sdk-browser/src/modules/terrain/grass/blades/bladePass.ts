@@ -34,7 +34,13 @@ import type { BladeLists } from './bladeLists.ts'
 import { describePushUpdate, PUSH_FIELD_FORMAT, pushUpdateWgsl } from './pushWgsl.ts'
 import { pushReadGroup, pushReadLayout, pushUpdateLayout } from './pushPass.ts'
 import type { PushField } from './pushers.ts'
-import { BLADE_DITHER_RANGE, BLADE_LOD_VERTICES, bladeDrawArgsOffset } from './seedWgsl.ts'
+import {
+  BLADE_DITHER_RANGE,
+  BLADE_DRAW_ORDER,
+  BLADE_LOD_VERTICES,
+  BLADE_TOP_RANGE,
+  bladeDrawArgsOffset,
+} from './seedWgsl.ts'
 import {
   BLADE_DRAW,
   BLADE_DRAW_BINDINGS,
@@ -43,15 +49,16 @@ import {
 } from './bladeWgsl.ts'
 
 /**
- * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its four pipelines — one a
- * range, nearest first, its blades of 13, 9 and 5 vertices, then the fourth's, the near blades
- * coming or going, of 13 vertices, their pixels cut by the blue noise (`bladeFragmentDithered`, the
- * one pipeline that discards) —, their layout, the push field's pass, a variety's bind group, and
- * the render pass that draws the four ranges of every variety into
- * the surfaces the resolve wrote, nearest first: the base colour, the normal, the flags, the thin
- * transmission, the blades' own reprojection vectors (cleared to 0 by the pass), and the depth —
- * the depth pyramid built again over it once they are drawn (`encodeFromDepth`, whose program the
- * blades wait for with their own).
+ * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its five pipelines — one a
+ * range, nearest first, its blades of 13, 9 and 5 vertices; the fourth's, the near blades coming
+ * or going, of 13 vertices, their pixels cut by the blue noise (`bladeFragmentDithered`, the one
+ * pipeline that discards); the fifth's, the other ranges' surplus in the nearest's room from its
+ * top, of 13 vertices (`BLADE_TOP_RANGE`) —, their layout, the push field's pass, a variety's bind
+ * group, and the render pass that draws the five ranges of every variety into the surfaces the
+ * resolve wrote, nearest first (`BLADE_DRAW_ORDER`): the base colour, the normal, the flags, the
+ * thin transmission, the blades' own reprojection vectors (cleared to 0 by the pass), and the
+ * depth — the depth pyramid built again over it once they are drawn (`encodeFromDepth`, whose
+ * program the blades wait for with their own).
  */
 
 /** The raster's pass. */
@@ -98,7 +105,7 @@ const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The raster's four pipelines on `device`, one a range, and the push field's pass, prepared
+/** The raster's five pipelines on `device`, one a range, and the push field's pass, prepared
  *  off the frame. */
 export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: GRASS_BLADES_DRAW_PASS, code: BLADE_DRAW_WGSL })
@@ -128,13 +135,20 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
   const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
     pipeline(range, vertices, 'bladeFragment', `${vertices}`),
   )
-  // The fourth range last, the nearest's vertices: its pixels cut, no early depth test of its own.
+  // The fourth range, the nearest's vertices, its pixels cut: no early depth test of its own,
+  // drawn last (`BLADE_DRAW_ORDER`). The fifth, the surplus in the nearest's room from its top.
   ranges.push(
     pipeline(
       BLADE_DITHER_RANGE,
       BLADE_LOD_VERTICES[0],
       'bladeFragmentDithered',
       `${BLADE_LOD_VERTICES[0]} dithered`,
+    ),
+    pipeline(
+      BLADE_TOP_RANGE,
+      BLADE_LOD_VERTICES[0],
+      'bladeFragment',
+      `${BLADE_LOD_VERTICES[0]} top`,
     ),
   )
   return {
@@ -159,7 +173,7 @@ export function askBladeDrawPrograms(device: GPUDevice) {
   askHizSceneDepthBuild(device)
 }
 
-/** The four pipelines, none while one compiles — or while the pyramid's build over the depth
+/** The five pipelines, none while one compiles — or while the pyramid's build over the depth
  *  does, which seals them —: the blades are then drawn by none of them. */
 export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
   const seal = hizSceneDepthPipelines(device)
@@ -268,12 +282,12 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
  *  `BLADE_TARGET_FORMATS`, then the depth. */
 export type BladeDrawTargets = readonly GPUTextureView[]
 
-/** Each variety's group, found once an image before its four ranges are drawn. */
+/** Each variety's group, found once an image before its five ranges are drawn. */
 const groups: GPUBindGroup[] = []
 
 /** The draws of a view's varieties `draws` (each sown this image) into `pass`
- *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range, then
- *  every one's middle, then the farthest — nearest first, so the early depth test keeps the most
+ *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range and its
+ *  room's top, then every one's middle, then the farthest — nearest first, so the early depth test keeps the most
  *  out —, then every one's fourth, its pixels cut by the blue noise over the graph frame `frame`
  *  (the device's noise, asked here). Allocates nothing once its groups are made. */
 export function encodeBladeDraws(
@@ -301,7 +315,9 @@ export function encodeBladeDraws(
   blueNoiseNow(device)
   const noise = noiseViewOn(device)
   for (let k = 0; k < count; k++) groups[k] = bladeDrawGroup(device, draws[k]!, wind, frame, noise)
-  for (let r = 0; r < pipelines.length; r++) {
+  // Counted, not iterated: an iterator a frame is an allocation.
+  for (let o = 0; o < BLADE_DRAW_ORDER.length; o++) {
+    const r = BLADE_DRAW_ORDER[o]!
     render.setPipeline(pipelines[r]!)
     for (let k = 0; k < count; k++) {
       render.setBindGroup(0, groups[k]!)

@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type CheckedBlades } from '../grassOptions.ts'
-import { BLADE_NO_RECORD, BLADE_NONE, BLADE_TILE } from './seedWgsl.ts'
+import { BLADE_COUNTERS, BLADE_NO_RECORD, BLADE_NONE, BLADE_TILE } from './seedWgsl.ts'
 import {
   bladeLeaf,
   bladePlace,
@@ -85,15 +85,17 @@ function drawnAt4K(
    *  none placed twice. */
   const drawn = (ranges: number[]) => {
     const at = { ...uni, ranges: ranges as typeof uni.ranges },
-      counters = [0, 0, 0, 0],
-      taken = new Set<number>()
+      counters = new Array<number>(BLADE_COUNTERS).fill(0),
+      taken = new Set<number>(),
+      placed = [0, 0, 0]
     for (const range of own) {
       const place = bladePlace(at, counters, range, ranges[range]! + counters[1 + range]!++)
       assert.notEqual(place, BLADE_NO_RECORD, 'a blade lost')
       assert.ok(!taken.has(place), `record ${place} twice`)
       taken.add(place)
+      placed[place < ranges[1]! ? 0 : place < ranges[2]! ? 1 : 2]!++
     }
-    return [0, 1, 2].map((r) => Math.min(counters[1 + r]!, ranges[r + 1]! - ranges[r]!))
+    return placed
   }
   return { uni, own, drawn }
 }
@@ -170,4 +172,39 @@ test('short blades all drawn in the farthest range, a view wider than 2 radians:
   assert.ok(own.filter((range) => range === 2).length > uni.ranges[3] - uni.ranges[2])
   const placed = drawn(uni.ranges)
   assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
+})
+
+test('the nearest range takes no other range’s surplus: its blades keep their 13 vertices whatever order the workgroups place them in', () => {
+  for (const [blades, high, lift, look] of [
+    [
+      variety({ nearCover: 0 }, { width: [0.02, 0.04], height: [0.03, 0.06] }),
+      2.2,
+      1.7,
+      [1, -1.5, 0.2],
+    ],
+    [variety({}, { width: [0.02, 0.04], height: [0.03, 0.06] }), 1.8, 3, [1, -0.3, 0.2]],
+    [variety(), Math.PI / 3, 1.7, [1, -0.08, 0.2]],
+  ] as const) {
+    const { uni, own } = drawnAt4K(blades as CheckedBlades, high, lift, [...look])
+    const asked0 = own.filter((range) => range === 0).length
+    assert.ok(asked0 <= uni.ranges[1] - uni.ranges[0], 'the nearest range’s own fit its room')
+    // The blades placed in one order, then in the reverse, as two workgroups may interleave.
+    for (const order of [own, [...own].reverse()]) {
+      const counters = new Array<number>(BLADE_COUNTERS).fill(0)
+      let lost = 0
+      for (const range of order) {
+        const place = bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
+        if (place === BLADE_NO_RECORD) {
+          lost++
+          continue
+        }
+        // The nearest's own from its base, the same records whatever the order; a surplus never
+        // among them.
+        const own0 = place >= uni.ranges[0] && place < uni.ranges[0] + asked0
+        if (range === 0) assert.ok(own0, 'a blade of 13 vertices moved')
+        else assert.ok(!own0, 'a surplus among the nearest range’s own')
+      }
+      assert.equal(lost, 0, `${high} rad: blades lost`)
+    }
+  }
 })

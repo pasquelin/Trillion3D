@@ -14,6 +14,7 @@ import {
 } from './groundClipmapWgsl.ts'
 import {
   BLADE_ALBEDO,
+  BLADE_COUNTERS,
   BLADE_NO_RECORD,
   BLADE_NONE,
   BLADE_PYRAMID,
@@ -250,8 +251,8 @@ test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the sha
       ['bladePlace'],
       { uni, counters },
     )
-  const shader = [0, 0, 0, 0],
-    twin = [0, 0, 0, 0]
+  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
+    twin = new Array<number>(BLADE_COUNTERS).fill(0)
   const placed: number[] = []
   // Four blades of range 0, then one of range 1 and one of range 2, each at its range's next place.
   for (const range of [0, 0, 0, 0, 1, 2]) {
@@ -268,7 +269,7 @@ test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the sha
   assert.deepEqual(placed, [0, 1, 2, 3, 4, BLADE_NO_RECORD])
 })
 
-test("the farthest range's surplus takes the nearer ranges' room, and the shader places as its twin", () => {
+test("the farthest range's surplus takes the middle range's room, then the nearest's from its top, and the shader places as its twin", () => {
   const uni = valuesAt(variety(), [40, 5, 40])
   // Rooms of 2, 1 and 2 blades, every blade asking the farthest.
   uni.ranges.splice(0, 4, 0, 2, 3, 5)
@@ -278,8 +279,8 @@ test("the farthest range's surplus takes the nearer ranges' room, and the shader
       ['bladePlace'],
       { uni, counters },
     )
-  const shader = [0, 0, 0, 0],
-    twin = [0, 0, 0, 0]
+  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
+    twin = new Array<number>(BLADE_COUNTERS).fill(0)
   const placed: number[] = []
   for (let n = 0; n < 6; n++) {
     const at = uni.ranges[2]! + twin[3]!
@@ -290,6 +291,7 @@ test("the farthest range's surplus takes the nearer ranges' room, and the shader
     placed.push(place)
   }
   assert.deepEqual(shader, twin)
-  // Two in their own room, then range 0's two, range 1's one, and none past them all.
-  assert.deepEqual(placed, [3, 4, 0, 1, 2, BLADE_NO_RECORD])
+  // Two in their own room, then range 1's one, then the nearest's room from its top down, never
+  // among its own blades, which its workgroups count in blocks from its base; none past it.
+  assert.deepEqual(placed, [3, 4, 2, 1, 0, BLADE_NO_RECORD])
 })
