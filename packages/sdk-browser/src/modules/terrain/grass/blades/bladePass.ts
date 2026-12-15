@@ -7,12 +7,15 @@ import {
   preparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import { DEPTH_FORMAT } from '../../../../scene/targetFormats.ts'
-import { loadedAttachment } from '../../../../gpu/core/passTargets.ts'
+import { clearedAttachment, loadedAttachment } from '../../../../gpu/core/passTargets.ts'
 import {
   SURFACE_COLOURS_FORMAT,
   SURFACE_WORDS_FORMAT,
 } from '../../../../materials/surface/surfaceOutputs.ts'
-import { HIZ_LEVEL0_FORMAT } from '../../../../visibility/hiz/gpu/level0.ts'
+import {
+  askHizSceneDepthBuild,
+  hizSceneDepthPipelines,
+} from '../../../../visibility/hiz/gpu/pipelines.ts'
 import { WIND } from '../../../../scene/wind/windWgsl.ts'
 import type { UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
@@ -22,14 +25,21 @@ import { describePushUpdate, PUSH_FIELD_FORMAT, pushUpdateWgsl } from './pushWgs
 import { pushReadGroup, pushReadLayout, pushUpdateLayout } from './pushPass.ts'
 import type { PushField } from './pushers.ts'
 import { BLADE_LOD_VERTICES, bladeDrawArgsOffset } from './seedWgsl.ts'
-import { BLADE_DRAW, BLADE_DRAW_BINDINGS, BLADE_DRAW_WGSL } from './bladeWgsl.ts'
+import {
+  BLADE_DRAW,
+  BLADE_DRAW_BINDINGS,
+  BLADE_DRAW_WGSL,
+  BLADE_VECTOR_FORMAT,
+} from './bladeWgsl.ts'
 
 /**
  * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its three pipelines — one a
  * range, nearest first, its blades of 13, 9 and 5 vertices —, their layout, the push field's pass,
  * a variety's bind group, and the render pass that draws the three ranges of every variety into
  * the surfaces the resolve wrote, nearest first: the base colour, the normal, the flags, the thin
- * transmission, the depth pyramid's level 0 as a colour, and the depth.
+ * transmission, the blades' own reprojection vectors (cleared to 0 by the pass), and the depth —
+ * the depth pyramid built again over it once they are drawn (`encodeFromDepth`, whose program the
+ * blades wait for with their own).
  */
 
 /** The raster's pass. */
@@ -38,14 +48,17 @@ export const GRASS_BLADES_DRAW_PASS = `${GRASS_BLADES_PASS_PREFIX}draw`
 export const GRASS_BLADES_SEAL_PASS = `${GRASS_BLADES_PASS_PREFIX}seal`
 
 /** What the raster's pixels write, in the order of `BladeOut`. 8 + 8 + 4 + 8 + 4 = 32 bytes a
- *  pixel, the most every WebGPU device holds. */
+ *  pixel, the most every WebGPU device holds: the vectors take the place a colour copy of the
+ *  depth would, the pyramid's level 0 written from the depth itself. */
 const BLADE_TARGET_FORMATS: readonly GPUTextureFormat[] = [
   SURFACE_COLOURS_FORMAT,
   SURFACE_COLOURS_FORMAT,
   SURFACE_WORDS_FORMAT,
   SURFACE_COLOURS_FORMAT,
-  HIZ_LEVEL0_FORMAT,
+  BLADE_VECTOR_FORMAT,
 ]
+/** The vectors' attachment, the last colour target. */
+const VECTORS_TARGET = BLADE_TARGET_FORMATS.length - 1
 
 const VERTEX = 1,
   FRAGMENT = 2
@@ -108,15 +121,20 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** Asks every program the blades bind (`PassSlotCode.ask`): the frames wait for them. */
+/** Asks every program the blades bind (`PassSlotCode.ask`), the pyramid's build over the depth
+ *  they are sealed by among them: the frames wait for them. */
 export function askBladeDrawPrograms(device: GPUDevice) {
   const programs = bladeDrawPrograms(device)
   for (const range of programs.ranges) range.ask()
   programs.push.ask()
+  askHizSceneDepthBuild(device)
 }
 
-/** The three pipelines, none while one compiles: the blades are then drawn by none of them. */
+/** The three pipelines, none while one compiles — or while the pyramid's build over the depth
+ *  does, which seals them —: the blades are then drawn by none of them. */
 export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
+  const seal = hizSceneDepthPipelines(device)
+  if (!seal.build.get() || !seal.full.get()) return false
   const { ranges } = bladeDrawPrograms(device)
   for (let r = 0; r < ranges.length; r++) {
     const made = ranges[r]!.get()
@@ -177,7 +195,10 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
 } {
   return {
     label: GRASS_BLADES_DRAW_PASS,
-    colorAttachments: BLADE_TARGET_FORMATS.map(() => loadedAttachment()),
+    // The vectors cleared: 0 where no blade moved by itself.
+    colorAttachments: BLADE_TARGET_FORMATS.map((_, k) =>
+      k === VECTORS_TARGET ? clearedAttachment() : loadedAttachment(),
+    ),
     depthStencilAttachment: {
       view: undefined as unknown as GPUTextureView,
       depthLoadOp: 'load',

@@ -7,8 +7,9 @@ import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceMode
 import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
 import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
 import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
-import { pushAtWgsl, pushBendWgsl, pushFieldBindings } from './pushWgsl.ts'
-import { BLADE_RECORD_WGSL } from './seedWgsl.ts'
+import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './pushWgsl.ts'
+import { VECTOR_CODEC_WGSL } from '../../../../post/taa/velocityWgsl.ts'
+import { BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
 
 /**
  * THE BLADES DRAWN, a raster of the GPU's own triangles straight into the surfaces the opaque
@@ -35,10 +36,14 @@ import { BLADE_RECORD_WGSL } from './seedWgsl.ts'
  * root, joining the ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a
  * physical surface of no metal, a thin sheet that lets `transmission` of its colour through and
  * stops `opacity` of the light behind it (`SUBSURFACE_FLAG`), taking no tyre mark. It writes the
- * depth (reverse-Z) and, as a colour, the depth pyramid's level 0 the same: no `discard`, no
- * `frag_depth` — the early depth test holds.
+ * depth (reverse-Z) — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a
+ * colour, its own reprojection vector where the wind or a push moved it since the image before
+ * (`bladeVector`; 0 where it stood, the velocity stage's camera motion at its depth then standing):
+ * no `discard`, no `frag_depth` — the early depth test holds.
  */
 
+/** The format of the blades' own reprojection vectors: a word a pixel (`bladeVector`). */
+export const BLADE_VECTOR_FORMAT: GPUTextureFormat = 'r32uint'
 /** The salt of a blade's own hash in the raster (`bladeJitter`), apart from the seeding's. */
 export const BLADE_DRAW_SALT = 0x6b6c
 /** The wind's speed, m/s, at which a blade of stiffness 0 gives half of what it can. */
@@ -62,8 +67,9 @@ export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MA
 
 /**
  * A variety's draw uniform for one view, written whole at each image (`writeBladeDraw`): the
- * world relative to the eye to clip space, the image's jitter in it (`worldToClip`); the
- * terrain's local axes in the world (`axisX`…, its matrix's linear part) and their normals'
+ * world relative to the eye to clip space, the image's jitter in it (`worldToClip`), the same
+ * with no jitter (`viewToClip`) and to the image before's clip space by its camera (`beforeToClip`,
+ * the velocity stage's `prevViewProj`); the terrain's local axes in the world (`axisX`…, its matrix's linear part) and their normals'
  * (`normalX`…, its inverse transpose); the eye in the terrain's local metres and in the world;
  * the view's forward, its focal length in pixels at a unit depth and its near plane; the blades'
  * tallest height (`heightMax`) and their widths, in the world's metres; their shape (`bend`,
@@ -72,6 +78,8 @@ export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MA
  */
 export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['worldToClip', 'mat4x4f'],
+  ['viewToClip', 'mat4x4f'],
+  ['beforeToClip', 'mat4x4f'],
   ['axisX', 'vec4f'],
   ['axisY', 'vec4f'],
   ['axisZ', 'vec4f'],
@@ -160,10 +168,10 @@ export const bladeLookWgsl = wgslFn(
  *  its own, apart from the seeding's hashes: how it leans, gives and twists. */
 export const bladeJitterWgsl = wgslFn(
   'bladeJitter',
-  [rand4dPcg32, CONSTS_WGSL],
+  [rand4dPcg32, CONSTS_WGSL, bladeUnitWgsl],
   `fn bladeJitter(root:vec2f)->f32{
  let h=rand4dPcg32(vec4i(bitcast<i32>(root.x),bitcast<i32>(root.y),BLADE_DRAW_SALT,0)).x;
- return f32(h>>8u)*(1.0/16777216.0);
+ return bladeUnit(h);
 }`,
 )
 
@@ -307,20 +315,50 @@ export const bladeColourWgsl = wgslFn(
 )
 
 /** What a blade's vertex hands its pixels: the colour, the strip's normal, the ground's normal and
- *  how much of it the pixel takes, and how far the colour joined the ground's. */
+ *  how much of it the pixel takes, how far the colour joined the ground's, and the vertex's clip
+ *  place now and at the image before, unjittered, with whether its blade moved by itself (`moves`). */
 const BLADE_VARY_WGSL = wgslStruct(
   'BladeVary',
   [],
   `struct BladeVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
-@location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32}`,
+@location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
+@location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32}`,
+)
+
+/** The tilts of a blade (`bladeTilt`) at the image before: the wind as it blew then
+ *  (`Wind.prev`), the push as the field held it then (`pushPrevAt`), at its root `world`. */
+export const bladeTiltBeforeWgsl = wgslFn(
+  'bladeTiltBefore',
+  [bladeTiltWgsl, WIND_AT_WGSL, pushPrevAtWgsl, pushBendWgsl],
+  `fn bladeTiltBefore(facing:vec2f,world:vec2f,u:f32)->vec4f{
+ return bladeTilt(facing,windAt(world,wind.prev),pushBend(pushPrevAt(world),draw.stiffness),u);
+}`,
+)
+
+/**
+ * The reprojection vector of a blade's surface point (`encodeOwnVector`, the velocity stage's own
+ * word): its device place now (`now`, its clip position unjittered) less the one it had at the
+ * image before (`before`, where its blade stood then, by the camera then), flagged as a surface's own
+ * motion — never 0, the word of a pixel no blade moved on (`grassVelocity`). A point behind the
+ * camera then left no trace and is put off its screen, as the stage puts it (`lastScreenMotion`).
+ */
+export const bladeVectorWgsl = wgslFn(
+  'bladeVector',
+  [VECTOR_CODEC_WGSL],
+  `fn bladeVector(now:vec4f,before:vec4f)->u32{
+ let screen=now.xy/now.w;
+ if(before.w<=0.0){return encodeOwnVector(vec2f(4.0),true);}
+ return encodeOwnVector(screen-before.xy/before.w,true);
+}`,
 )
 
 /** What a blade's pixel writes: the base colour and metalness, the normal and roughness, the
- *  surface flags, the thin transmission and opacity, and the depth the pyramid's level 0 holds. */
+ *  surface flags, the thin transmission and opacity, and its reprojection vector (`bladeVector`, 0
+ *  where its blade stood). */
 const BLADE_OUT_WGSL = wgslStruct(
   'BladeOut',
   [],
-  `struct BladeOut{@location(0) base:vec4f,@location(1) normal:vec4f,@location(2) flags:u32,@location(3) thin:vec4f,@location(4) depth:f32}`,
+  `struct BladeOut{@location(0) base:vec4f,@location(1) normal:vec4f,@location(2) flags:u32,@location(3) thin:vec4f,@location(4) vector:u32}`,
 )
 
 /** The world's wind, read at group 0 (`Wind`). */
@@ -357,6 +395,8 @@ override BLADE_ROWS:u32=6u;
  let push=pushBend(pushAt(world),draw.stiffness);
  let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
  let curve=bladeCurve(look.height,tilt);
+ let tiltBefore=bladeTiltBefore(facing,world,u);
+ let moves=any(tiltBefore!=tilt);
  let depth=max(dot(rel,draw.forward),draw.near);
  let pixels=look.width*draw.focal/depth;
  let far=1.0-smoothstep(0.75,4.0,pixels);
@@ -364,7 +404,10 @@ override BLADE_ROWS:u32=6u;
  let across=rel.xz;
  let toEye=select(vec2f(1.0,0.0),-across*inverseSqrt(dot(across,across)),dot(across,across)>1e-12);
  let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
- let v=bladeVertexAt(i,BLADE_ROWS,curve,look.yaw,toEye,mix(0.2,0.8,far),twist,width);
+ let turn=mix(0.2,0.8,far);
+ let v=bladeVertexAt(i,BLADE_ROWS,curve,look.yaw,toEye,turn,twist,width);
+ var before=v.offset;
+ if(moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
  let tint=bladeTintOf(r.tint);
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
@@ -373,13 +416,17 @@ override BLADE_ROWS:u32=6u;
  out.ground=groundN;
  out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
  out.fade=tint.a;
+ out.now=draw.viewToClip*vec4f(rel+v.offset,1.0);
+ out.before=draw.beforeToClip*vec4f(rel+before,1.0);
+ out.moves=select(0u,1u,moves);
  return out;
 }
 @fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
  let face=normalize(select(-vary.normal,vary.normal,front));
  let n=normalize(mix(face,vary.ground,vary.blend));
  return BladeOut(vec4f(vary.colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
-  vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),vary.position.z);
+  vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),
+  select(0u,bladeVector(vary.now,vary.before),vary.moves!=0u));
 }`,
   [
     DRAW_UNIFORM_WGSL,
@@ -393,12 +440,15 @@ override BLADE_ROWS:u32=6u;
     groundAtWgsl,
     WIND_AT_WGSL,
     pushAtWgsl,
+    pushPrevAtWgsl,
     pushBendWgsl,
     bladeLookWgsl,
     bladeJitterWgsl,
     bladeTiltWgsl,
+    bladeTiltBeforeWgsl,
     bladeCurveWgsl,
     bladeVertexAtWgsl,
+    bladeVectorWgsl,
     bladeTintOfWgsl,
     bladeColourWgsl,
   ],

@@ -7,12 +7,13 @@
 // family arrived (`frame/slots/run.ts`).
 import type { PassSlotCode } from '../../../../frame/slots/passSlot.ts'
 import { releaseEveryView } from '../../../../frame/backend/state/view.ts'
+import { askGrassVelocity } from '../../../../post/taa/velocityFrame.ts'
 import { releaseBladeListsView } from './bladeLists.ts'
 import { askBladeDrawPrograms } from './bladePass.ts'
 import { bladesMoving, encodeBlades, releaseBladesView } from './bladesFrame.ts'
 import { releaseGroundClipmapView } from './groundClipmap.ts'
 import { releasePushFieldView } from './pushers.ts'
-import { bladeSeedPrograms } from './seedPass.ts'
+import { askBladeSeedPrograms } from './seedPass.ts'
 
 /** Everything the view of `gpu` holds of the blades given back: its draws, its lists, its
  *  clipmaps and its push field. Whether it held any. */
@@ -27,13 +28,11 @@ export const passSlot: PassSlotCode = {
   encode(rt, _point, { device, encoder, cam }) {
     rt.run.gpuDrawCalls += encodeBlades(rt, device, encoder, cam)
   },
-  ask(_rt, device) {
-    const seed = bladeSeedPrograms(device)
-    seed.tiles.ask()
-    seed.cells.ask()
-    seed.tileArgs.ask()
-    seed.drawArgs.ask()
+  ask(rt, device) {
+    askBladeSeedPrograms(device)
     askBladeDrawPrograms(device)
+    // The velocity stage's patch of their own vectors, where a pass reads the vectors.
+    askGrassVelocity(rt, device)
   },
   drawsAgain: bladesMoving,
   movesBySelf: bladesMoving,

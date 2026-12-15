@@ -16,6 +16,7 @@ import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
 import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
+import { HIZ_SCENE_DEPTH_SOURCE } from '../../visibility/hiz/gpu/sceneDepthSource.ts'
 import {
   closureClassifyWgsl,
   reflectionTraceShader,
@@ -141,6 +142,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   HIZ_SHADER,
   HIZ_WORK_SHADER: hizBuildShader(HIZ_IMAGE_LEVEL0, hizWorkSource(true)),
   HIZ_WORK_SHADER_NARROW: hizBuildShader(HIZ_IMAGE_LEVEL0, hizWorkSource(false)),
+  HIZ_SCENE_DEPTH_SHADER: hizBuildShader(HIZ_IMAGE_LEVEL0, HIZ_SCENE_DEPTH_SOURCE),
   REFLECTION_TRACE_SHADER: reflectionTraceShader(false),
   REFLECTION_TRACE_STATISTICS_SHADER: reflectionTraceShader(true),
   // The transparents' front stage, each of what its pass writes (`blend/frontStage.ts`).
