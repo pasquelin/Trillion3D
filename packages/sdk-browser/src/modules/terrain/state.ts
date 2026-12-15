@@ -37,6 +37,12 @@ export type TerrainView = {
   readonly perspective: boolean
 }
 
+/** What lays a grass's ground cover on a terrain's material (`TerrainState.cover`). */
+export interface TerrainCover {
+  /** What the components wear for the page's `material`: a copy of it that covers, or itself. */
+  wear(material: Material): Material
+}
+
 /**
  * WHAT A TERRAIN HOLDS BETWEEN FRAMES: its samples, the components it holds and the views it last
  * chose their levels for; `pending` keeps the frames choosing while a write or a hand-over has
@@ -44,7 +50,17 @@ export type TerrainView = {
  */
 export type TerrainState = {
   readonly data: TerrainSamples
+  /** The page's material (`Terrain.material`): what it gave, what its collision wears. */
   material: Material
+  /** What its components wear: `material`, or the copy of it its grass's ground cover lays the
+   *  bottom of the blades' canopy on (`cover`); made again by `wearCover`. */
+  worn: Material
+  /** What lays the grass's ground cover on `material` (`grass/groundCover.ts`), none while no
+   *  blades grow on it. */
+  cover: TerrainCover | null
+  /** The main view's focal length in pixels at a unit depth, written each frame it is bound (0
+   *  before): what the blades' rings thin by (`grass/groundCover.ts`). */
+  focal: number
   /** The node its meshes hang under: the terrain itself. */
   readonly root: Object3D
   readonly held: (HeldComponent | undefined)[]
@@ -96,6 +112,9 @@ export function terrainState(
   return {
     data,
     material,
+    worn: material,
+    cover: null,
+    focal: 0,
     root,
     held: new Array<HeldComponent | undefined>(count),
     loadingRange: Infinity,
