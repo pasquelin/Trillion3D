@@ -3,6 +3,7 @@ import { hizUniformSlots } from './uniforms.ts'
 import { HIZ_LEVELS } from './pyramidTexture.ts'
 import { createHizPipelines, createHizWorkPipelines, hizSceneDepthPipelines } from './pipelines.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
+import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import type { HizWorkSource } from './workDepthSource.ts'
 import { encodePrimedLayer } from './primed.ts'
 import { destroyAll } from '../../../gpu/core/errorScope.ts'
@@ -94,7 +95,7 @@ function hizState(
     bindGroup: undefined,
     work,
     source: { identity: createWebgpuBindIdentity(), group: undefined },
-    scene: { depth: undefined, group: undefined },
+    scene: createCachedGroup(),
   }
 }
 
@@ -133,7 +134,8 @@ function encodeFromDepth(h: HizState, open: OpenPass, depth: GPUTextureView, ful
   bindHiz(h)
   const { at } = h
   if (!pipeline || h.disposed || !at) return false
-  const group = bindSceneDepth(h, at, open, depth)
+  const { group, source } = bindSceneDepth(h, at, depth)
+  open.pass.setBindGroup(1, source)
   // The first pass runs over the whole of level 0: it writes the background past the drawn size.
   encodeHizPyramid(open.pass, group, pipeline, at.drawn.passes, at.drawn.slots, at)
   return true

@@ -88,7 +88,6 @@ export function session(store: GrassBladesStore) {
     vis: {
       gpuHiz: {
         level0,
-        level0View: level0.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 }),
         depth: () => depth,
         // The build over the scene's depth, named by what it reads and the layers it builds.
         encodeFromDepth: (

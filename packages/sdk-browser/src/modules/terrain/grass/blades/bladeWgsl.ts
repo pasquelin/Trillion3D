@@ -424,9 +424,11 @@ override BLADE_ROWS:u32=6u;
 @fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
  let face=normalize(select(-vary.normal,vary.normal,front));
  let n=normalize(mix(face,vary.ground,vary.blend));
+ // A branch, not a select, which would measure the vector of a still blade too.
+ var vector=0u;
+ if(vary.moves!=0u){vector=bladeVector(vary.now,vary.before);}
  return BladeOut(vec4f(vary.colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
-  vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),
-  select(0u,bladeVector(vary.now,vary.before),vary.moves!=0u));
+  vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),vector);
 }`,
   [
     DRAW_UNIFORM_WGSL,
