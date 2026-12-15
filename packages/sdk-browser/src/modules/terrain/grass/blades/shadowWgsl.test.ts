@@ -15,6 +15,7 @@ import {
   bladeShadowPose,
   bladeShadowRows,
   bladeShadowSlab,
+  bladeShadowSpan,
   bladeShadowSpace,
   bladeShadowTexels,
   bladeShadowToLight,
@@ -31,6 +32,7 @@ import {
   bladeShadowPoseWgsl,
   bladeShadowRowsWgsl,
   bladeShadowSlabWgsl,
+  bladeShadowSpanWgsl,
   bladeShadowSpaceWgsl,
   bladeShadowToLightWgsl,
 } from './shadowWgsl.ts'
@@ -68,6 +70,7 @@ const run = shaderRun<{
   ): number[]
   bladeShadowNear(s: BladeShadowSpace, c: V2, half: number, y: V2, eye: V3, lo: V2, hi: V2): boolean
   bladeShadowCover(a: V3, b: V3, c: V3, p: V2): number[]
+  bladeShadowSpan(a: V3, b: V3, c: V3, y: number): number[]
   bladeShadowRows(tall: number): number
   bladeShadowToLight(d: V3): number[]
 }>(
@@ -78,6 +81,7 @@ const run = shaderRun<{
     bladeShadowSlabWgsl,
     bladeShadowNearWgsl,
     bladeShadowCoverWgsl,
+    bladeShadowSpanWgsl,
     bladeShadowRowsWgsl,
     bladeShadowToLightWgsl,
   ),
@@ -88,6 +92,7 @@ const run = shaderRun<{
     'bladeShadowSlab',
     'bladeShadowNear',
     'bladeShadowCover',
+    'bladeShadowSpan',
     'bladeShadowRows',
     'bladeShadowToLight',
   ],
@@ -224,6 +229,10 @@ test('the shader and its twin find the same view, slab, nearness, cover, rows an
       const p: V2 = [x + 0.5, y + 0.5]
       close(run.bladeShadowCover(...tri, p), bladeShadowCover(...tri, p), 1e-6, 'cover')
     }
+  for (let y = 0; y < 100; y += 3) {
+    const ours = bladeShadowSpan(...tri, y + 0.5)
+    close(run.bladeShadowSpan(...tri, y + 0.5), ours, 1e-3, 'span')
+  }
 })
 
 test("the slabs' boxes hold every root whose UV lies in the page at a height between theirs", () => {
@@ -290,4 +299,30 @@ test("a triangle covers the texels whose centres it holds, once each, its depth 
   // A sliver thinner than a texel covers the centres it passes over, as a thin blade does.
   const thin = bladeShadowTexels([0, 64.4, 0.5], [128, 64.4, 0.5], [128, 64.7, 0.5], 128)
   assert.ok(thin.length > 0 && thin.length < 128 && thin.every(([, y]) => y === 64))
+})
+
+test("the rows' spans hold every centre the triangle covers, and a thin blade across a page tests its own", () => {
+  // Every texel whose centre a triangle covers, found by testing the whole page.
+  const brute = (a: V3, b: V3, c: V3) => {
+    const out: string[] = []
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++)
+        if (bladeShadowCover(a, b, c, [x + 0.5, y + 0.5])[0]) out.push(`${x},${y}`)
+    return out.sort()
+  }
+  for (let n = 0; n < 60; n++) {
+    const r = (k: number) => (((n * 7919 + k * 104729) % 2003) / 2003) * 180 - 26
+    const tri: [V3, V3, V3] = [
+      [r(1), r(2), 0.1],
+      [r(3), r(4), 0.2],
+      [r(5), r(6), 0.3],
+    ]
+    const ours = bladeShadowTexels(...tri, 128).map(([x, y]) => `${x},${y}`)
+    assert.deepEqual(ours.sort(), brute(...tri), `triangle ${n}`)
+  }
+  // A blade 4 texels wide lying corner to corner: its own texels tested, not the page's square.
+  const thin = bladeShadowTexels([0, 2, 0], [126, 128, 0], [128, 126, 0], 128)
+  assert.ok(thin.length > 200)
+  assert.ok(thin.tested! < 4 * thin.length, `${thin.tested} tested for ${thin.length}`)
+  assert.equal(bladeShadowTexels([1, 1, 0], [50, 50, 0], [100, 100, 0], 128).tested, 0, 'no area')
 })
