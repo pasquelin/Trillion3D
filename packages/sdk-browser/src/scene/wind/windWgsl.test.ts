@@ -84,7 +84,7 @@ test('the wind at a point is continuous in time: small steps move it a little, a
   let largest = 0
   // 3 m/s over 2 m cells: the drift crosses the 256-cell period after about 171 s.
   for (let k = 0; k < 240 * 200; k++) {
-    wind.advance(settings, step)
+    wind.advance(settings, { seconds: step })
     wind.write(words)
     const now = windAt(p, windStateOf(words, 'now'))
     if (before) largest = Math.max(largest, Math.hypot(now[0] - before[0], now[1] - before[1]))

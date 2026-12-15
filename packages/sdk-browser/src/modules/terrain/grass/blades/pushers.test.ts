@@ -25,7 +25,7 @@ function bench() {
   const frame = (x: number, z: number, seconds: number, pushers: number[][] = [], ready = true) => {
     const list = new Float32Array(Math.max(pushers.length, 1) * 6)
     pushers.forEach((p, k) => list.set(p, k * 6))
-    const drawn = stepPushField(field, x, z, seconds, list, pushers.length, ready)
+    const drawn = stepPushField(field, [x, 0, z], { seconds }, list, pushers.length, ready)
     assert.equal(drawn, field.drawn)
     if (drawn) {
       passes++
