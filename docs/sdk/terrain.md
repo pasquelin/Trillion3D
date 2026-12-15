@@ -358,8 +358,10 @@ a hidden node, and the engine's own nodes (a grass's copies, the helpers) clear 
 A compiled model clears by its collision surface (`model.surface()`), each placement and each
 copy of its instances, read once a model the first time; a model compiled with no cook, or in a
 world whose foliage module is off, clears nothing — its surface let go as the module stops, read
-again as it runs again. A surface refused (a read that failed) is asked again after an image, then
-twice as long each time it is refused again, up to about half a minute. A skinned part holds no
+again as it runs again. A surface refused for a cause that may pass (the network, the cache, the
+module stopped during the read) is asked again after an image, then twice as long each time it is
+refused again, up to about half a minute; one refused for good (no cook, a cook of no surface, a
+file refused with a 4xx) is asked again only as the module turns or for a new load of the model. A skinned part holds no
 collision surface and clears nothing. A page's mesh (`object.mesh`, `object.instanced`) clears by
 the triangles it draws, each copy of an instanced one: its geometry is read once, and again only
 when its `version` moves, never copied at an image; a mesh bent by a skin, a morph or the waves

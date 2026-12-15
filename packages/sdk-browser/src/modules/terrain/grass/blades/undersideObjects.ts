@@ -12,6 +12,7 @@ import {
   offsetSwitchEdits,
   offsetSwitchesOf,
 } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { retriableError } from '../../../../geometry/cluster/checked.ts'
 import { carriedByMovingBody } from '../../../../geometry/rows/page/offsetRow.ts'
 import { families } from '../../../../session/host/families.ts'
 import { isHelper } from '../../../../session/world/helperMark.ts'
@@ -57,9 +58,11 @@ import type { UndersideShape } from './undersideRaster.ts'
  *
  * A model whose surface is refused clears nothing: compiled with no cook, a read that failed, or
  * the foliage module of its world off — and a surface held is let go as the module stops. A refused
- * surface is asked again: at once as its world's module turns, else after an image, then twice as
- * many each time it is refused again, up to `RETRY_MOST` images; never by time while the module
- * that refused it stays off.
+ * surface is asked again at once as its world's module turns, and a new record of its model is
+ * asked; else, for a refusal that may pass — the network, the cache, the module stopped during the
+ * read —, after an image, then twice as many each time it is refused again, up to `RETRY_MOST`
+ * images; never by time while the module that refused it stays off, nor for a refusal that lasts
+ * — a compile of no cook or of a cook of no surface, a file refused for good (`lasting`).
  *
  * At each image, an object is looked at in O(1) — its world's version, its switches' revision and
  * the count of every node's (a body that moves set on it or above it, `noteBodySet`: then whether
@@ -126,8 +129,9 @@ type Triangles = {
 
 /** A model's surface as read, by its record, shared by every placement of it: `held`, its triangles
  *  and the settings of the world it was read in, whose foliage module stopped lets it go; `asked`,
- *  on its way; `refused` at image `at`, asked again once `wait` images passed or once its world's
- *  module turned from what it was then (`on`), never by time while it is off. */
+ *  on its way; `refused` at image `at`, asked again once `wait` images passed (`Infinity` for a
+ *  refusal that lasts) or once its world's module turned from what it was then (`on`), never by
+ *  time while it is off. */
 type Read =
   | (Triangles & { readonly kind: 'held'; readonly settings: WorldSettings | undefined })
   | { readonly kind: 'asked' }
@@ -141,9 +145,8 @@ type Read =
 const reads = new WeakMap<object, Read>()
 const ASKED: Read = { kind: 'asked' }
 
-/** Images a refused surface waits before it is asked again, the first time and at most: doubled
- *  at each refusal between (a model compiled with no cook is refused for good, a tile that failed
- *  once may read the next time). */
+/** Images a surface refused for a cause that may pass waits before it is asked again, the first
+ *  time and at most: doubled at each refusal between. */
 const RETRY_FIRST = 1,
   RETRY_MOST = 2048
 /** The images of every world's grass, counted (`update`): what a refusal waits by. */
@@ -184,9 +187,24 @@ function ask(model: LoadedModel, wait: number) {
   model.surface().then(
     (surface) =>
       reads.set(record, { kind: 'held', surface, box: boxOf(surface.positions), settings }),
-    () => reads.set(record, { kind: 'refused', settings, on: runsIn(settings), at: tick, wait }),
+    (error: unknown) =>
+      reads.set(record, {
+        kind: 'refused',
+        settings,
+        on: runsIn(settings),
+        at: tick,
+        wait: lasting(error) ? Infinity : wait,
+      }),
   )
 }
+
+/** Whether a surface refused with `error` is refused again whatever the wait: its model's compile
+ *  holds no cook, or a cook of no surface (`details.lasting`), or a file of it was refused for good
+ *  (a 4xx, an address cut off: not `retriableError`). It is asked again then only as its world's
+ *  module turns, or for a new record. */
+const lasting = (error: unknown) =>
+  (error as { details?: { lasting?: unknown } } | null)?.details?.lasting === true ||
+  !retriableError(error)
 
 /** A geometry's triangles as read at its `version`, shared by every mesh wearing it; `null` where
  *  it draws none. */

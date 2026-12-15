@@ -67,9 +67,14 @@ const held = new WeakMap<object, HeldSurface>(),
 /** The surface `model`'s record holds once read, none before: what a query reads at once. */
 export const heldSurface = (model: Model): HeldSurface | undefined => held.get(model.record)
 
-/** The refusal of a model's surface, naming its model (`MODEL_SURFACE`). */
-const refused = (model: Model, why: string) =>
-  new EngineError('MODEL_SURFACE', `${model.record.base}: ${why}`, { model: model.record.base })
+/** The refusal of a model's surface, naming its model (`MODEL_SURFACE`); `lasting` where its
+ *  record will be refused again whenever asked — its compile holds no cook, or a cook of no
+ *  surface —: what a reader that asks again on its own reads to ask no more (`details.lasting`). */
+const refused = (model: Model, why: string, lasting = false) =>
+  new EngineError('MODEL_SURFACE', `${model.record.base}: ${why}`, {
+    model: model.record.base,
+    ...(lasting && { lasting }),
+  })
 
 /** A task's turn given back to the page between two tiles: a tree is built on its main thread, a
  *  tile at a time. */
@@ -88,7 +93,7 @@ type TileReads = { files: TileFiles; trees: Map<TileRead, TileSurface>; signal: 
 function tileFile(model: Model, tile: CookedTile, { files, signal }: TileReads) {
   const url: unknown = tile.surface?.url
   if (typeof url !== 'string')
-    throw refused(model, 'its cook holds no surface (cooked before stage 13): recompile it')
+    throw refused(model, 'its cook holds no surface (cooked before stage 13): recompile it', true)
   let read = files.get(url)
   if (!read) {
     read = checked(cookedHref(model, url), signal).then(async (response) =>
@@ -224,7 +229,7 @@ export function modelSurface(model: Model): Promise<ModelSurface> {
 async function readHeld(model: Model, signal: AbortSignal) {
   try {
     const cooked = await cookedPhysics(model, signal)
-    if (!cooked) throw refused(model, 'it was compiled with no physics cook')
+    if (!cooked) throw refused(model, 'it was compiled with no physics cook', true)
     const surface = await assemble(model, cooked, signal)
     signal.throwIfAborted()
     held.set(model.record, surface)
