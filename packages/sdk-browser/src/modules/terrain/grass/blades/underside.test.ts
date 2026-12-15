@@ -435,3 +435,32 @@ test('the map counts its sends and the box they cover since its image began', ()
   assert.ok(x0! <= 1 && z0! <= 1 && x1! >= 6 && z1! >= 2, `${[...map.sentBox]}`)
   assert.ok(x1! - x0! < 64, `${[...map.sentBox]}`)
 })
+
+// A terrain moved while a chunk was drawn, an object gone from under it meanwhile: the chunk given
+// up with what it was to forget, in the old frame — none of it laid over the next chunk.
+test('a terrain moved under a chunk being drawn forgets nothing of it in the new frame', () => {
+  const [rock] = rocks(1)
+  const slab = boxShape([-29.2, 0.3, -30.3], [-28.6, 0.5, -29.7])
+  const kit = mapOf([rock!, slab], -30, -30)
+  const moving = (dx: number, revision: number) => {
+    const placements = Float64Array.from(rock!.placements)
+    placements[12] += dx
+    return { revision, shapes: [{ ...rock!, placements }, slab] }
+  }
+  // A chunk begun about the rock, then the rock gone from where it was while it is drawn.
+  followUnderside(kit.map, eyeAt(-30, -30), moving(0.02, 2), terrainOf(IDENTITY), 1, 0)
+  const last = moving(0.04, 3)
+  followUnderside(kit.map, eyeAt(-30, -30), last, terrainOf(IDENTITY), 1, 0)
+  // The terrain moved half a metre along x: drawn whole again.
+  const world = Float64Array.from(IDENTITY)
+  world[12] = 0.5
+  followUnderside(kit.map, eyeAt(-30, -30), last, terrainOf(world), 2, Infinity)
+  const fresh = undersideDevice(),
+    map = ensureUndersideMap(fresh.device, {}, {}, true)
+  followUnderside(map, eyeAt(-30, -30), last, terrainOf(world), 2, Infinity)
+  // Every texel known as a map drawn anew knows it: none forgotten by the chunk given up.
+  let unknown = 0
+  for (let t = 0; t < map.mirrorEdges.length; t++)
+    if ((kit.map.mirrorEdges[t] === 0) !== (map.mirrorEdges[t] === 0)) unknown++
+  assert.equal(unknown, 0, `${unknown} texels known otherwise`)
+})
