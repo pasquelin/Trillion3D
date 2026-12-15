@@ -188,8 +188,8 @@ export function setComponent(state: TerrainState, x: number, z: number, present:
     flag = present ? 1 : 0
   if (data.present[rank] !== flag) {
     data.present[rank] = flag
-    data.revisions[rank]++
-    data.revision++
+    const { grain } = grid
+    revised(data, [x * grain, z * grain, (x + 1) * grain - 1, (z + 1) * grain - 1], true)
   }
   const held = state.held[rank]
   if (!present && held) unload(state, held)

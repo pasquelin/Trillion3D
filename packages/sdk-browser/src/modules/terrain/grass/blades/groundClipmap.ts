@@ -2,6 +2,7 @@ import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { componentRank } from '../../grid.ts'
 import { blockHolds, type TerrainSamples } from '../../samples.ts'
 import {
   GROUND_BLOCK_MAX,
@@ -60,7 +61,7 @@ const heightsStaging = new Float32Array(LAYER_TEXELS),
   blockMaxima = new Uint8Array(BLOCKS * BLOCKS)
 
 /** Bytes a clipmap holds on the device: its two textures, its block. */
-export const GROUND_CLIPMAP_BYTES =
+const GROUND_CLIPMAP_BYTES =
   GROUND_CLIPMAP_LEVELS * LAYER_TEXELS * (4 + 4) + GROUND_CLIPMAP_BLOCK_BYTES
 
 /** A view's clipmaps, by terrain: let go with the view (`releaseGroundClipmapView`). */
@@ -180,9 +181,12 @@ function weightAt(clip: GroundClipmap, l: number, u: number, v: number) {
  *  level's quad lies in one component: a component is 16 quads a side at least, a level's quad 16
  *  at most. */
 function quadHole(data: TerrainSamples, i: number, j: number, size: number) {
-  const { samplesX, grain, componentsX } = data.grid,
-    qi = Math.min(i, samplesX - 1 - size)
-  if (data.present[Math.floor(j / grain) * componentsX + Math.floor(qi / grain)] === 0) return true
+  const { grid } = data,
+    qi = Math.min(i, grid.samplesX - 1 - size)
+  if (
+    data.present[componentRank(grid, Math.floor(qi / grid.grain), Math.floor(j / grid.grain))] === 0
+  )
+    return true
   return !blockHolds(data, qi, j, size, 0)
 }
 
@@ -251,19 +255,22 @@ function sendTexels(
       wordsStaging[o + 3] = 0
     }
   }
+  // The texels written alone, not the whole staging list: the queue copies every byte it is handed.
   const queue = clip.device.queue,
+    texels = width * depth,
     origin = { x: u & (SIDE - 1), y: v & (SIDE - 1), z: l },
+    layout = { offset: 0, bytesPerRow: 4 * width, rowsPerImage: depth },
     extent = { width, height: depth, depthOrArrayLayers: 1 }
   queue.writeTexture(
     { texture: clip.heights, origin },
-    heightsStaging,
-    { offset: 0, bytesPerRow: 4 * width, rowsPerImage: depth },
+    heightsStaging.subarray(0, texels),
+    layout,
     extent,
   )
   queue.writeTexture(
     { texture: clip.words, origin },
-    wordsStaging,
-    { offset: 0, bytesPerRow: 4 * width, rowsPerImage: depth },
+    wordsStaging.subarray(0, 4 * texels),
+    layout,
     extent,
   )
 }

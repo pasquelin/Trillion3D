@@ -163,11 +163,11 @@ test('a step of the eye sends the texels it brings in alone, toric, each once; a
 
 test('a still eye and an unwritten terrain send nothing', () => {
   const { clip, take, fake } = clipmapAt(31, 17)
-  const blocks = fake.writes.length
+  const bufferWrites = fake.writes.length
   assert.equal(followEye(clip, 31.2, 17.3), false)
   assert.equal(followWrites(clip), false)
   assert.equal(take(clip).count, 0)
-  assert.equal(fake.writes.length, blocks)
+  assert.equal(fake.writes.length, bufferWrites)
 })
 
 test('a write of the terrain sends again the texels it changed, about its components alone', () => {
@@ -335,8 +335,8 @@ test("the ground read at a point is the CPU grass's: its height, normal, weight 
   const piece = { x: 0, z: 0, extent, cells: 48, seed: 11, halton: 3 }
   for (let k = 0; k < 48 * 48; k++)
     scattered.push([
-      piece.x + haltonAt(k + piece.halton, 2) * extent,
-      piece.z + haltonAt(k + piece.halton, 3) * extent,
+      piece.x + halton(k + piece.halton, 2) * extent,
+      piece.z + halton(k + piece.halton, 3) * extent,
     ])
   for (const [grid, points, p] of [
     [true, onGrid, { ...piece, cells, seed: 5 }],
@@ -362,8 +362,6 @@ test("the ground read at a point is the CPU grass's: its height, normal, weight 
     Math.abs(ground(16 * quad, 9.25 * quad).height - (h(16, 9) * 0.75 + h(16, 10) * 0.25)) < 1e-6,
   )
 })
-
-const haltonAt = halton
 
 test('the WGSL reads the ground as its twin does', () => {
   const { clip, texels, data } = clipmapAt(-12, 40)
