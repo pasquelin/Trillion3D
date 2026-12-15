@@ -86,6 +86,9 @@ export type UndersideMap = {
   sends: number
   sentFrom: number
   readonly sentBox: Float64Array
+  /** The windows a jump left since the image began, `[x0, z0, x1, z1]` (empty: `x0 > x1`), apart
+   *  from `sentBox`: joined, the two would cover all the ground between them. */
+  readonly leftBox: Float64Array
   /** The image of its view `sentFrom` and `sentBox` are of (`followUnderside`'s `image`): a reader
    *  at another image reads none of them as its own. */
   sentImage: number
@@ -224,7 +227,8 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     sends: 0,
     sentFrom: 0,
     sentImage: NaN,
-    sentBox: Float64Array.from([Infinity, Infinity, -Infinity, -Infinity]),
+    sentBox: Float64Array.from(EMPTY_BOX),
+    leftBox: Float64Array.from(EMPTY_BOX),
     drawShapes: [],
     drawBoxes: [],
     raster: null,
@@ -896,6 +900,7 @@ export function followUnderside(
   // An image's sends begin: none yet, an empty box.
   map.sentFrom = map.sends
   map.sentBox.set(EMPTY_BOX)
+  map.leftBox.set(EMPTY_BOX)
   map.sentImage = image
   const x = eye[0]!,
     z = eye[2]!
@@ -942,8 +947,9 @@ export function followUnderside(
       abandonChunk(map)
     if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE) {
       if (filled[l]) {
-        // The window left forgotten with the one come (`sentBox`): both read anew.
-        noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE)
+        // The window left forgotten with the one come: both read anew, the one left apart
+        // (`leftBox`), never the ground between them.
+        noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE, map.leftBox)
         forgetLevel(map, l)
       }
       markPending(map, l, nx, nz, nx + SIDE, nz + SIDE)
@@ -977,10 +983,17 @@ export function followUnderside(
 }
 
 /** What `map` sent of level `l`'s texels `[u0, u1) × [v0, v1)`: one more send, its box joined to
- *  the image's (`UndersideMap.sentBox`). */
-function noteSent(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
-  const s = UNDERSIDE_TEXEL * 2 ** l,
-    box = map.sentBox
+ *  `box` — the image's (`UndersideMap.sentBox`), or its windows left (`leftBox`). */
+function noteSent(
+  map: UndersideMap,
+  l: number,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+  box = map.sentBox,
+) {
+  const s = UNDERSIDE_TEXEL * 2 ** l
   map.sends++
   box[0] = Math.min(box[0]!, u0 * s)
   box[1] = Math.min(box[1]!, v0 * s)
