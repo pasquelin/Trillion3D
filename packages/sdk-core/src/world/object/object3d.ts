@@ -16,7 +16,7 @@ import {
   noteRowField,
   type ShadowCacheInvalidation,
 } from './offsetSwitches.ts'
-import type { ObjectMobility } from '../../contracts/objectAbi.ts'
+import type { GrassUnder, ObjectMobility } from '../../contracts/objectAbi.ts'
 import { defineRenamedFields } from '../../contracts/renamedNames.ts'
 import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { MarkedDepthStencilWriteMask } from '../../contracts/markedDepthAbi.ts'
@@ -271,6 +271,14 @@ export class Object3D extends TransformNode {
    *  as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An
    *  instanced mesh's instances are each tested at their centre. @defaultValue 0 @unit metres */
   declare maxDrawDistance: number
+  /** What the object does to a terrain's blades of grass under it: `auto` clears them where it is
+   *  fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque —
+   *  no see-through nor cut-out surface —, and the grass clears under objects
+   *  (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass
+   *  shown under it even in auto. A blade is cleared only where the object comes lower than its
+   *  tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled
+   *  model clears by its collision surface (`model.surface()`). @defaultValue "auto" */
+  declare grassUnder: GrassUnder
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
   }
