@@ -8,7 +8,7 @@ the world, for whatever the wind moves to read. The quality levels write none of
 - `windSpeed` (`3`, at least `0`): metres per second between gusts. `0` is still air.
 - `windGustStrength` (`0.5`, `0` to `1`): how much a gust adds to the speed at its height. `1`
   doubles it, `0` gives no gust.
-- `windGustFrequency` (`0.2`, at least `0`): gusts a second on average. `0` gives none; a gust under
+- `windGustFrequency` (`0.2`, `0` to `10`): gusts a second on average. `0` gives none; a gust under
   way when it is set ends as it began.
 - `windScale` (`30`, above `0`): metres across the wind's swirls, the patches of stronger and weaker
   air that drift over the ground.
@@ -25,7 +25,9 @@ world.wind = { windSpeed: null } // back to the default, 3 m/s
 The gusts are drawn from a fixed seed: a world gets the same gusts on every run. Each gust waits a
 calm drawn at random, then rises, holds and falls over a length drawn between 0.4 and 0.8 of the
 mean period, `1 / windGustFrequency`. Its rise and its fall are smooth steps, so the wind never
-jumps. Its height is drawn between half and all of `windGustStrength`.
+jumps. Its height is drawn between half and all of `windGustStrength`. A step of the clock
+past more than 16 mean periods since the last gust skips the gusts between: the next is drawn from
+the step's end.
 
 ## Swirls
 

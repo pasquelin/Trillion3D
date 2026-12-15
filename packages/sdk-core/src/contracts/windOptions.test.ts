@@ -29,6 +29,8 @@ test('each wind setting refuses a value out of its range by its name', () => {
     ['windGustStrength', -0.1],
     ['windGustFrequency', -1],
     ['windGustFrequency', Infinity],
+    ['windGustFrequency', 10.5],
+    ['windGustFrequency', 1e300],
     ['windScale', 0],
     ['windScale', 'wide'],
   ]
@@ -38,11 +40,13 @@ test('each wind setting refuses a value out of its range by its name', () => {
       new RegExp(field),
       `${field}: ${String(value)}`,
     )
-  // The ends of each range are taken: still air, no gust, a full gust, a full turn.
+  // The ends of each range are taken: still air, no gust, a full gust, a full turn, ten gusts a
+  // second.
   assert.equal(resolveSetting(WIND_RULES.windDirection, 360), 360)
   assert.equal(resolveSetting(WIND_RULES.windSpeed, 0), 0)
   assert.equal(resolveSetting(WIND_RULES.windGustStrength, 1), 1)
   assert.equal(resolveSetting(WIND_RULES.windGustFrequency, 0), 0)
+  assert.equal(resolveSetting(WIND_RULES.windGustFrequency, 10), 10)
 })
 
 test("the wind is a scene family of the world's registry that no quality level writes", () => {
