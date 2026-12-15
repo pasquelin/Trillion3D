@@ -78,7 +78,7 @@ export const BLADE_SILHOUETTE = 0.75
  * nearest ring's within the frustum: four per cent more than `(3π/4) across²`, which lost them in
  * the farthest range. `across` is `BLADE_TILE · BLADE_RING_TILES` at most, so the records are
  * bounded whatever the density (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter each
- * the others': a surplus passes to the next range (`bladePlace`).
+ * the others': a surplus passes to the other ranges (`bladePlace`).
  */
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
@@ -352,9 +352,9 @@ export function bladeSeedValues(
     (view.albedo ? BLADE_ALBEDO : 0) |
     (view.underside ? BLADE_UNDERSIDE : 0)
   bladeNearValues(variety, d0, view.focal, into)
-  // The near rings' blades added to the farthest range's room, which every range's surplus reaches
-  // (`bladePlace`): short ones are drawn there however near, tall ones pass to it only once the
-  // nearest range, half the rings' room, is full.
+  // The near rings' blades added to the farthest range's room: every range's surplus reaches it
+  // (`bladePlace`), short ones drawn there however near, tall ones only once the nearest range,
+  // half the rings' room, is full.
   const records = bladeRecordsFor(across),
     ranges = into.ranges
   ranges[1] = records / 2
@@ -961,8 +961,9 @@ export function bladeRange(uni: BladeSeedValues, s: BladeSeed, hides: PyramidHid
  *  where no range has room left. */
 export function bladePlace(uni: BladeSeedValues, counters: number[], range: number, at: number) {
   let place = at
-  for (let r = range; r < 3; r++) {
-    if (r > range) place = uni.ranges[r]! + counters[1 + r]!++
+  for (let i = 0; i < 3; i++) {
+    const r = (range + i) % 3
+    if (i > 0) place = uni.ranges[r]! + counters[1 + r]!++
     if (place < uni.ranges[r + 1]!) return place
   }
   return BLADE_NO_RECORD
