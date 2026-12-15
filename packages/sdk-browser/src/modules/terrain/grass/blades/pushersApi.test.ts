@@ -1,0 +1,124 @@
+// The pushers a frame gathers (`pusherList.ts`) and the page's own (`pushersApi.ts`): refusals by
+// name, a node's velocity from where it stood over the world's seconds, a destroyed node let go,
+// the character in hand where no physics runs, the physics' list after the page's, and the part of
+// a sphere that meets the blades.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
+import { createRestingBody } from '../../../../camera/controls/restingBody.ts'
+import {
+  createPusherList,
+  footprintRadius,
+  gatherPushers,
+  type PusherSources,
+} from './pusherList.ts'
+import { createMeadowPushers, MAX_PUSHER_RADIUS } from './pushersApi.ts'
+import { MAX_PUSHERS } from './pushWgsl.ts'
+
+const sources = (more: Partial<PusherSources> = {}): PusherSources => ({
+  pages: [],
+  bodiesNear: null,
+  character: null,
+  groundAt: null,
+  reachUp: 0.6,
+  ...more,
+})
+const row = (list: ReturnType<typeof createPusherList>, k: number) =>
+  Array.from(list.floats.subarray(k * 6, k * 6 + 6))
+
+test('a pusher is refused by name: a radius not above 0, past the most, or no number; a node destroyed', () => {
+  const pushers = createMeadowPushers(),
+    node = new Group()
+  for (const radius of [0, -1, NaN, Infinity, MAX_PUSHER_RADIUS + 0.01, '1'])
+    assert.throws(
+      () => pushers.add(node, { radius } as never),
+      { code: 'INVALID_GRASS' },
+      `${radius}`,
+    )
+  assert.throws(() => pushers.add(node, undefined as never), { code: 'INVALID_GRASS' })
+  assert.throws(() => pushers.add({} as never, { radius: 1 }), { code: 'INVALID_GRASS' })
+  const gone = new Group()
+  gone.destroy()
+  assert.throws(() => pushers.add(gone, { radius: 1 }), { code: 'INVALID_GRASS' })
+  assert.equal(pushers.count, 0)
+  pushers.add(node, { radius: MAX_PUSHER_RADIUS })
+  pushers.add(node, { radius: 0.5 })
+  assert.equal(pushers.count, 1, 'a node added again takes its new radius')
+  assert.equal(pushers.remove(node), true)
+  assert.equal(pushers.remove(node), false)
+})
+
+test("a page's node pushes at its velocity over the world's seconds, none paused, let go destroyed", () => {
+  const pushers = createMeadowPushers(),
+    node = new Group(),
+    list = createPusherList()
+  pushers.add(node, { radius: 0.5 })
+  node.position.set(1, 0.2, 2)
+  const at = sources({ pages: [pushers] })
+  assert.equal(gatherPushers(list, 0, 0, 0.1, at), 1)
+  assert.deepEqual(row(list, 0).slice(3), [0.5, 0, 0], 'no velocity at its first frame')
+  node.position.set(1.3, 0.2, 1.9)
+  gatherPushers(list, 0, 0, 0.1, at)
+  const [x, , z, , vx, vz] = row(list, 0)
+  assert.ok(Math.abs(x - 1.3) < 1e-6 && Math.abs(z - 1.9) < 1e-6)
+  assert.ok(Math.abs(vx - 3) < 1e-4 && Math.abs(vz + 1) < 1e-4, `${vx}, ${vz}`)
+  node.position.set(2, 0.2, 2)
+  gatherPushers(list, 0, 0, 0, at)
+  assert.deepEqual(row(list, 0).slice(4), [0, 0], 'paused: no velocity')
+  // Far past the field: not listed, but followed.
+  node.position.set(100, 0, 0)
+  assert.equal(gatherPushers(list, 0, 0, 0.1, at), 0)
+  node.destroy()
+  assert.equal(gatherPushers(list, 0, 0, 0.1, at), 0)
+  assert.equal(pushers.count, 0, 'a destroyed node let go')
+})
+
+test("the character in hand with no physics pushes where it stands: its capsule's lower sphere", () => {
+  // `kind = 'character'` with the world's physics off: the resting body, standing where it was put.
+  const body = createRestingBody()
+  body.place(3, 1, -2)
+  const character = { feet: body.feet, velocity: body.velocity, settings: { capsuleRadius: 0.34 } }
+  const list = createPusherList()
+  assert.equal(gatherPushers(list, 0, 0, 1 / 60, sources({ character })), 1)
+  const [x, y, z, r, vx, vz] = row(list, 0)
+  assert.deepEqual([x, z, vx, vz], [3, -2, 0, 0])
+  assert.ok(Math.abs(y - 1.34) < 1e-6 && Math.abs(r - 0.34) < 1e-6)
+  // With the physics running, its own list holds the character (`bodiesNear`): not twice.
+  const bodiesNear = () => 0
+  assert.equal(gatherPushers(list, 0, 0, 1 / 60, sources({ character, bodiesNear })), 0)
+})
+
+test("the page's pushers first, then the physics', MAX_PUSHERS at most", () => {
+  const pushers = createMeadowPushers(),
+    node = new Group()
+  node.position.set(-1, 0, 0)
+  pushers.add(node, { radius: 0.7 })
+  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array) => {
+    const n = out.length / 6
+    for (let k = 0; k < n; k++) out.set([k, 0, 1, 0.3, 2, 0], k * 6)
+    return n
+  }
+  const list = createPusherList()
+  assert.equal(
+    gatherPushers(list, 0, 0, 0.1, sources({ pages: [pushers], bodiesNear })),
+    MAX_PUSHERS,
+  )
+  assert.deepEqual(row(list, 0).slice(0, 4), [-1, 0, 0, 0.7].map(Math.fround))
+  assert.deepEqual(row(list, 1), [0, 0, 1, 0.3, 2, 0].map(Math.fround))
+})
+
+test('a sphere meets the blades by its widest section within their layer, none above nor below', () => {
+  assert.equal(footprintRadius(0.5, 0.3, 0.6), 0.5, 'its centre within the blades')
+  assert.equal(footprintRadius(0.5, 0, 0.6), 0.5)
+  assert.ok(Math.abs(footprintRadius(0.5, 0.9, 0.6) - 0.4) < 1e-12, 'above: 0.3 m over the tips')
+  assert.ok(Math.abs(footprintRadius(0.5, -0.3, 0.6) - 0.4) < 1e-12, 'sunk 0.3 m')
+  assert.equal(footprintRadius(0.5, 1.2, 0.6), 0, 'past the tips')
+  // A ball flying over the meadow pushes nothing; one rolling in it does.
+  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array) => {
+    out.set([1, 10, 1, 0.5, 3, 0, 2, 0.4, 2, 0.5, 3, 0])
+    return 2
+  }
+  const list = createPusherList()
+  assert.equal(gatherPushers(list, 0, 0, 0.1, sources({ bodiesNear, groundAt: () => 0 })), 1)
+  assert.equal(row(list, 0)[0], 2)
+})
