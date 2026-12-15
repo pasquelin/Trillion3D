@@ -79,7 +79,7 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
     run: { gpuDrawCalls: 0 },
     // Drawing the main view, with the session's pipelines (`drawnRaster`).
     setup: {},
-    views: { active: { role: 0 } },
+    views: { active: { role: VIEW_ROLE.main } },
   } as unknown as WebgpuPagesRuntime
 
   drawVis(rt, device, pass, false)
@@ -97,10 +97,33 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
   assert.equal(rt.run.gpuDrawCalls, 2 * half.length)
 })
 
-/** The pipelines drawVis sets over a session of one granted coplanar layer, on a device without the
- *  64-bit word — each face mode's pipeline with its twins by kind, the own-depth ones of layer 0
- *  past them (`twinOf`) —, its detector's placements lifted as deep as `deepest`; and the own-depth
- *  twins among them. */
+/** A set of the raster's pipelines named `name`, on a device without the 64-bit word: each face
+ *  mode's pipeline with its twins by kind, the own-depth ones of layer 0 past them (`twinOf`); the
+ *  twin a slot of `bin` on layer `layer` draws with, and the own-depth twins among them. */
+function twinnedSet(name: string) {
+  const ownDepth = new Set<object>()
+  const twins = new Map<object, { kinds: object[] }>()
+  const pipelines = ['back', 'none', 'front'].map((cull) => {
+    const pipeline = { name, cull }
+    const kinds = Array.from({ length: 2 * BIN_KINDS }, (_, k) => ({ name, cull, k }))
+    kinds.slice(BIN_KINDS).forEach((twin) => ownDepth.add(twin))
+    twins.set(pipeline, { kinds })
+    return pipeline
+  })
+  const [visPipelineBack, visPipelineNone, visPipelineFront] = pipelines
+  const twinAt = (layer: number, bin: number) =>
+    twins.get(pipelines[bin % CULL_BINS])!.kinds[
+      (layer === 0 ? BIN_KINDS : 0) + Math.floor(bin / CULL_BINS)
+    ]
+  return {
+    set: { visPipelineBack, visPipelineNone, visPipelineFront, raster: { twins } },
+    twinAt,
+    ownDepth,
+  }
+}
+
+/** The pipelines drawVis sets over a session of one granted coplanar layer (`twinnedSet`), its
+ *  detector's placements lifted as deep as `deepest`; and the own-depth twins among them. */
 function drawnOnOneLayer(deepest: number) {
   const set: unknown[] = []
   const pass = {
@@ -111,22 +134,11 @@ function drawnOnOneLayer(deepest: number) {
   } as unknown as GPURenderPassEncoder
   const { device } = fakeDevice()
   const { visBundles, materialTable } = createWebgpuVisState()
-  const ownDepth = new Set<object>()
-  const twins = new Map<object, { cull: string; kinds: object[] }>()
-  const pipelines = ['back', 'none', 'front'].map((cull) => {
-    const pipeline = { cull }
-    const kinds = Array.from({ length: 2 * BIN_KINDS }, (_, k) => ({ cull, k }))
-    kinds.slice(BIN_KINDS).forEach((twin) => ownDepth.add(twin))
-    twins.set(pipeline, { cull, kinds })
-    return pipeline
-  })
+  const session = twinnedSet('session')
   const rt = {
     vis: {
       drawLayerSlots: 1,
-      visPipelineBack: pipelines[0],
-      visPipelineNone: pipelines[1],
-      visPipelineFront: pipelines[2],
-      raster: { twins },
+      ...session.set,
       coplanar: { layers: { deepest } },
       ...boundResources(),
       gpuRaster: { hardwareGroup: {}, wide: false },
@@ -138,10 +150,10 @@ function drawnOnOneLayer(deepest: number) {
     run: { gpuDrawCalls: 0 },
     // Drawing the main view, with the session's pipelines (`drawnRaster`).
     setup: {},
-    views: { active: { role: 0 } },
+    views: { active: { role: VIEW_ROLE.main } },
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, false)
-  return { set, ownDepth: set.filter((pipeline) => ownDepth.has(pipeline as object)) }
+  return { set, ownDepth: set.filter((pipeline) => session.ownDepth.has(pipeline as object)) }
 }
 
 test('while a lifted placement waits for its slots, layer 0 draws with the twins that write each row its key', () => {
@@ -153,6 +165,54 @@ test('while a lifted placement waits for its slots, layer 0 draws with the twins
   const lifted = drawnOnOneLayer(1)
   assert.ok(lifted.set.length > 0, 'the slots drawn')
   assert.deepEqual(lifted.ownDepth, [], 'no row drawn without its coplanar units')
+})
+
+test("a planar mirror's view draws with its own set's twins, its bundles under keys of their own", () => {
+  const set: unknown[] = []
+  const pass = {
+    setPipeline: (pipeline: unknown) => void set.push(pipeline),
+    setBindGroup() {},
+    drawIndirect() {},
+    executeBundles: (bundles: GPURenderBundle[]): void => replayBundles(pass, bundles),
+  } as unknown as GPURenderPassEncoder
+  const { device, bundles } = fakeDevice()
+  const { visBundles, materialTable } = createWebgpuVisState()
+  const session = twinnedSet('session'),
+    mirror = twinnedSet('mirror')
+  const rt = {
+    vis: {
+      drawLayerSlots: 2,
+      ...session.set,
+      // The set made apart for a view that cuts at its plane while the session's do not
+      // (`drawnRaster`, `viewClipping`).
+      clipped: { clipping: 'pixel', made: mirror.set },
+      ...boundResources(),
+      gpuRaster: { hardwareGroup: {}, wide: false },
+      visBundles,
+      materialTable,
+      graphFrame: createGraphFrame(),
+    },
+    gpu: { cache: { buffer: {} }, device },
+    run: { gpuDrawCalls: 0 },
+    // The session's programs do not cut at a view's plane; a planar mirror's view does.
+    setup: { clipping: undefined, planeClipping: 'pixel' },
+    views: { active: { role: VIEW_ROLE.main } },
+  } as unknown as WebgpuPagesRuntime
+  // Each layer's opaque then cutout slots: layer 0 with its own-depth twins, layer 1 with the
+  // others.
+  const half = Array.from({ length: BIN_KIND.VOXEL * CULL_BINS }, (_, bin) => bin)
+  const expected = (raster: ReturnType<typeof twinnedSet>) =>
+    [0, 1].flatMap((layer) => half.map((bin) => raster.twinAt(layer, bin)))
+  const drawn = () => {
+    set.length = 0
+    drawVis(rt, device, pass, false)
+    return [...set]
+  }
+  assert.deepEqual(drawn(), expected(session), "the main view draws with the session's twins")
+  const recorded = bundles.length
+  rt.views.active = { role: VIEW_ROLE.planarReflection } as typeof rt.views.active
+  assert.deepEqual(drawn(), expected(mirror), "the mirror's view draws with its own set's twins")
+  assert.equal(bundles.length, recorded + 1, "the mirror's view records under a key of its own")
 })
 
 // uniforms.ts
