@@ -1,6 +1,7 @@
+import { boxFromPoints } from '../../../../../../math/src/geometry/box.ts'
+import { copyMatrix4, multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { alphaModeOf } from '../../../../../../sdk-core/src/contracts/material.ts'
 import type { GrassUnder } from '../../../../../../sdk-core/src/contracts/objectAbi.ts'
-import { bodyOfNode } from '../../../../../../sdk-core/src/physics/objectPhysics.ts'
 import { readPoints } from '../../../../../../sdk-core/src/world/geometry/bounds.ts'
 import { drawnGroups } from '../../../../../../sdk-core/src/world/geometry/corners.ts'
 import type { Geometry } from '../../../../../../sdk-core/src/world/geometry/geometry.ts'
@@ -8,6 +9,7 @@ import { isInternal } from '../../../../../../sdk-core/src/world/object/internal
 import type { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { offsetSwitchesOf } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { carriedByMovingBody } from '../../../../geometry/rows/page/offsetRow.ts'
 import { isHelper } from '../../../../session/world/helperMark.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import { meshes } from '../../../../scene/meshes.ts'
@@ -137,12 +139,8 @@ function trianglesOf(shape: Geometry) {
 
 /** The box of `positions`, three floats a vertex. */
 function boxOf(positions: ArrayLike<number>) {
-  const box = new Float64Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity])
-  for (let k = 0; k < positions.length; k += 3)
-    for (let a = 0; a < 3; a++) {
-      box[a] = Math.min(box[a], positions[k + a])
-      box[3 + a] = Math.max(box[3 + a], positions[k + a])
-    }
+  const box = new Float64Array(6)
+  boxFromPoints(box, 0, positions, 0, positions.length / 3)
   return box
 }
 
@@ -150,15 +148,6 @@ function boxOf(positions: ArrayLike<number>) {
 function shownOf(node: Object3D) {
   for (let walk: Object3D | null = node; walk; walk = walk.parent)
     if (!walk.visible || isInternal(walk) || isHelper(walk)) return false
-  return true
-}
-
-/** Whether no node from `node` up holds a body the physics moves. */
-function stillOf(node: Object3D) {
-  for (let walk: Object3D | null = node; walk; walk = walk.parent) {
-    const body = bodyOfNode(walk)
-    if (body && body.type !== 'static') return false
-  }
   return true
 }
 
@@ -202,19 +191,24 @@ const meshDrawnAsRead = (mesh: Mesh) =>
   !mesh.waves &&
   !mesh.geometry.morphAttributes.position?.length
 
-/** What `node` clears with, `mode` its setting: `clear`, `keep`, or `auto` where it is fixed —
- *  its mobility not `movable`, no body moving it, `fixed` — and `opaque`. */
-function modeOf(
-  node: Object3D,
+/** What `node` clears with, `mode` its setting (`keep` never asked: such a node reads no
+ *  triangles): `clear`, or `auto` where it is fixed — its mobility not `movable`, no body moving
+ *  it, `fixed` — and `opaque`. */
+function modeOf<N extends Object3D>(
+  node: N,
   mode: GrassUnder,
   fixed: boolean,
-  opaque: (node: never) => boolean,
+  opaque: (node: N) => boolean,
 ) {
-  if (mode === 'keep') return NONE
   if (mode === 'clear') return CLEAR
-  if (!fixed || offsetSwitchesOf(node).mobility === 'movable' || !stillOf(node)) return NONE
-  return opaque(node as never) ? AUTO : NONE
+  if (!fixed || offsetSwitchesOf(node).mobility === 'movable' || carriedByMovingBody(node))
+    return NONE
+  return opaque(node) ? AUTO : NONE
 }
+
+/** A copy's matrix and its world, as `shapeOf` reads them. */
+const copy = new Float64Array(16),
+  product = new Float64Array(16)
 
 /** The shape of `node` (`UndersideShape`): its triangles at its world, or each copy's. */
 function shapeOf(node: Object3D, read: Triangles) {
@@ -225,13 +219,11 @@ function shapeOf(node: Object3D, read: Triangles) {
     count = copies.count
     placements = new Float64Array(16 * count)
     const m = copies.instanceMatrix.array
-    for (let c = 0; c < count; c++)
-      for (let col = 0; col < 4; col++)
-        for (let row = 0; row < 4; row++) {
-          let sum = 0
-          for (let k = 0; k < 4; k++) sum += world[4 * k + row] * m[16 * c + 4 * col + k]
-          placements[16 * c + 4 * col + row] = sum
-        }
+    for (let c = 0; c < count; c++) {
+      copyMatrix4(copy, m, 0, 16 * c)
+      multiplyMatrix4(product, world, copy)
+      placements.set(product, 16 * c)
+    }
   } else {
     count = 1
     placements = Float64Array.from(world)
@@ -271,8 +263,8 @@ export function createUndersideObjects(): UndersideObjects {
   /** `node`'s entry brought level with it: `read` its triangles where it may clear (none yet, or
    *  none), `source`, `form`, `material` and `worn` what they are read at, `fixed` and `opaque`
    *  what `auto` asks. */
-  function look(
-    node: Object3D,
+  function look<N extends Object3D>(
+    node: N,
     shown: boolean,
     read: Triangles | null | undefined,
     source: object | null,
@@ -280,7 +272,7 @@ export function createUndersideObjects(): UndersideObjects {
     material: unknown,
     worn: number,
     fixed: boolean,
-    opaque: (node: never) => boolean,
+    opaque: (node: N) => boolean,
   ) {
     const switches = offsetSwitchesOf(node),
       copies = node as unknown as Partial<Copies>,
@@ -332,8 +324,7 @@ export function createUndersideObjects(): UndersideObjects {
     const shown = model._alive && shownOf(model)
     const read =
       shown && offsetSwitchesOf(model).grassUnder !== 'keep' ? surfaceOf(model) : undefined
-    const dress = (model as { _dressVersion?: number })._dressVersion ?? 0
-    look(model, shown, read, null, 0, null, dress, true, opaqueOf)
+    look(model, shown, read, null, 0, null, model._dressVersion, true, opaqueOf)
   }
   const lookMesh = (mesh: Mesh) => {
     const shown = mesh._alive && shownOf(mesh) && meshDrawnAsRead(mesh)

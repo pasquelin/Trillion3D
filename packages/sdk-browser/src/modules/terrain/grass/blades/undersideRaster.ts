@@ -1,5 +1,6 @@
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { length2 } from '../../../../../../math/src/vector/vector.ts'
+import { segmentDistance2 } from '../../../../../../math/src/geometry/planarDistance.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { UNDERSIDE_EDGE, UNDERSIDE_NONE, UNDERSIDE_SIDE } from './undersideWgsl.ts'
 
@@ -75,39 +76,24 @@ export const createUndersideRaster = (): UndersideRaster => ({
   triangle: 0,
 })
 
-/** The raster `rasterUnderside` draws at once. */
-const once = createUndersideRaster()
-/** The lists of the raster being drawn, read by the loops below. */
-let lows = once.lows,
-  distances = once.distances,
-  marks = once.marks
+/** The lists of the raster being drawn (`drawUnderside`, `endUnderside`), read by the loops
+ *  below. */
+let lows = new Float64Array(0),
+  distances = new Float64Array(0),
+  marks = new Uint8Array(0)
 /** Triangles drawn between two looks at the clock (`drawUnderside`). */
 const TRIANGLES_A_LOOK = 32
 /** A placement's matrix into the terrain, and its vertices there. */
 const local = new Float64Array(16)
 let vertices = new Float64Array(3 * 1024)
 
-/** What a raster answers (`rasterUnderside`), read before the next: the texels of the area,
- *  `width` × `depth` from `(u, v)`. */
+/** What a raster answers (`endUnderside`), read before the next: the texels of the area,
+ *  `width` × `depth` from its least corner. */
 export const undersideArea = {
-  u: 0,
-  v: 0,
   width: 0,
   depth: 0,
   heights: new Float32Array(UNDERSIDE_SIDE * UNDERSIDE_SIDE),
   edges: new Int8Array(UNDERSIDE_SIDE * UNDERSIDE_SIDE),
-}
-
-/** Distance from `(px, pz)` to the segment from `(ax, az)` to `(bx, bz)`. */
-function segmentDistance(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
-  const dx = bx - ax,
-    dz = bz - az,
-    length = dx * dx + dz * dz
-  let t = length > 0 ? ((px - ax) * dx + (pz - az) * dz) / length : 0
-  t = t < 0 ? 0 : t > 1 ? 1 : t
-  const ex = px - ax - t * dx,
-    ez = pz - az - t * dz
-  return Math.sqrt(ex * ex + ez * ez)
 }
 
 /** Whether the triangle's projection `(ax, az)`, `(bx, bz)`, `(cx, cz)` and the square of centre
@@ -151,7 +137,12 @@ export function beginUnderside(
   u1: number,
   v1: number,
 ) {
-  Object.assign(r, { s, u0, v0, u1, v1, shape: 0, placement: 0, triangle: 0 })
+  r.s = s
+  r.u0 = u0
+  r.v0 = v0
+  r.u1 = u1
+  r.v1 = v1
+  r.shape = r.placement = r.triangle = 0
   const cells = (u1 - u0 + 2 * MARGIN) * (v1 - v0 + 2 * MARGIN)
   r.lows.fill(UNDERSIDE_NONE, 0, cells)
   r.distances.fill(E * s, 0, cells)
@@ -237,23 +228,6 @@ export function endUnderside(r: UndersideRaster) {
   answer(s, u0, v0, u1, v1, cu, cv, width)
 }
 
-/** The triangles of `shapes` (`drawUnderside`) drawn over level texels `[u0, u1) × [v0, v1)` of
- *  `s` metres at once, into `undersideArea`. */
-export function rasterUnderside(
-  shapes: readonly UndersideShape[],
-  boxes: readonly ArrayLike<number>[],
-  toLocal: Float64Array,
-  s: number,
-  u0: number,
-  v0: number,
-  u1: number,
-  v1: number,
-) {
-  beginUnderside(once, s, u0, v0, u1, v1)
-  drawUnderside(once, shapes, boxes, toLocal, Infinity)
-  endUnderside(once)
-}
-
 /** The triangle of vertices at `a`, `b`, `c` of `vertices` drawn into the area from texel
  *  `(cu, cv)`, `width` × `depth`. */
 function drawTriangle(
@@ -326,13 +300,13 @@ function drawTriangle(
         distances[at] = 0
       } else {
         const d = Math.min(
-          segmentDistance(px, pz, ax, az, bx, bz),
-          segmentDistance(px, pz, bx, bz, cx, cz),
-          segmentDistance(px, pz, cx, cz, ax, az),
+          segmentDistance2(px, pz, ax, az, bx, bz),
+          segmentDistance2(px, pz, bx, bz, cx, cz),
+          segmentDistance2(px, pz, cx, cz, ax, az),
         )
         if (d < distances[at]) distances[at] = d
       }
-      if (u < su0 || u > su1 || v < sv0 || v > sv1) continue
+      if (apart) continue
       if (
         !overlapsAlong(ax, az, bx, bz, ax, az, bx, bz, cx, cz, px, pz, half) ||
         !overlapsAlong(bx, bz, cx, cz, ax, az, bx, bz, cx, cz, px, pz, half) ||
@@ -392,8 +366,6 @@ function answer(
   const area = undersideArea,
     across = u1 - u0,
     down = v1 - v0
-  area.u = u0
-  area.v = v0
   area.width = across
   area.depth = down
   for (let y = 0; y < down; y++)
