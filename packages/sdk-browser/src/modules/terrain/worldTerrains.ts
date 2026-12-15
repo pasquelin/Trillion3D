@@ -32,7 +32,7 @@ export function createWorldTerrains() {
   const terrains = new Set<TerrainLife>(),
     grasses = new Set<GrassLife>(),
     // Made here, its code none: the core holds no byte of the grass for it.
-    blades: GrassBladesStore = { entries: [], revision: 0 }
+    blades: GrassBladesStore = { entries: [], revision: 0, pushers: null }
   let on = false,
     grass = false
   /** The grass part switched to `next`: each grass grown — its blades held — or released — let go
