@@ -1,3 +1,4 @@
+import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
@@ -33,10 +34,13 @@ import {
   BLADE_SEED_WGSL,
 } from './seedWgsl.ts'
 
-/** The labels of the seeding's passes and programs open with this. */
-const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
 /** The seeding's compute pass: tiles, their dispatch, cells, the draws' arguments. */
 export const GRASS_BLADES_SEED_PASS = `${GRASS_BLADES_PASS_PREFIX}seed`
+/** The arguments' program and group. */
+const ARGUMENTS_LABEL = `${GRASS_BLADES_PASS_PREFIX}arguments`
+
+/** The seeding pass's descriptor, made once. */
+const SEED_PASS: GPUComputePassDescriptor = { label: GRASS_BLADES_SEED_PASS }
 
 /** The layout of the seeding's two passes (`BLADE_SEED_BINDINGS`). */
 const bladeSeedLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
@@ -65,12 +69,7 @@ export const bladeSeedPrograms = oncePerDevice((device: GPUDevice) => {
     bladeSeedLayoutEntries(),
     BLADE_SEED_WGSL,
   )
-  const args = labelledProgramParts(
-    device,
-    `${GRASS_BLADES_PASS_PREFIX}arguments`,
-    argsLayoutEntries(),
-    BLADE_ARGS_WGSL,
-  )
+  const args = labelledProgramParts(device, ARGUMENTS_LABEL, argsLayoutEntries(), BLADE_ARGS_WGSL)
   const stage = (parts: typeof seed, entry: string, constants?: Record<string, number>) =>
     moduleStageOver(
       device,
@@ -98,18 +97,45 @@ export interface BladeSeedTargets {
   readonly albedo: GPUTextureView
 }
 
-/** The bind groups of `lists`: the seeding's, made again where one of what it names changed — a
- *  resize, a terrain's clipmap, the tiles grown —; the arguments', made once. */
+/** The bind groups of `lists`, each made again where one of what it names changed — a resize, a
+ *  terrain's clipmap, the tiles or the records grown, a replaced device. */
 const groups = new WeakMap<
   BladeLists,
-  { seed: ReturnType<typeof createCachedGroup>; args?: GPUBindGroup }
+  { seed: ReturnType<typeof createCachedGroup>; args: ReturnType<typeof createCachedGroup> }
 >()
-/** What the seeding's group names, written in place at each image. */
+/** What the seeding's group and the arguments' name, written in place at each image. */
 const seedResources: unknown[] = []
+const argsResources: unknown[] = []
+
+/** What the group being made names, set in place before each ask: the entries' one function reads
+ *  them, made once, so that an image allocates nothing. */
+const naming = {
+  lists: undefined as unknown as BladeLists,
+  targets: undefined as unknown as BladeSeedTargets,
+}
+const seedEntries = (): GPUBindGroupEntry[] => {
+  const { lists } = naming,
+    { ground, depth, albedo } = naming.targets
+  return [
+    { binding: BLADE_SEED_BINDINGS.uni, resource: { buffer: lists.uniform.buffer } },
+    ...sequentialEntries(
+      [{ buffer: ground.block }, ground.heightsView, ground.wordsView],
+      BLADE_SEED_BINDINGS.ground,
+    ),
+    ...hizDepthBindEntries(BLADE_SEED_BINDINGS.hiz, depth),
+    { binding: BLADE_SEED_BINDINGS.albedo, resource: albedo },
+    { binding: BLADE_SEED_BINDINGS.tiles, resource: { buffer: lists.tiles } },
+    { binding: BLADE_SEED_BINDINGS.counters, resource: { buffer: lists.counters } },
+    { binding: BLADE_SEED_BINDINGS.records, resource: { buffer: lists.records } },
+    { binding: BLADE_SEED_BINDINGS.ranges, resource: ground.rangesView },
+  ]
+}
+const argsEntries = () =>
+  bufferEntries([naming.lists.uniform.buffer, naming.lists.counters, naming.lists.args])
 
 function groupsOf(lists: BladeLists) {
   let held = groups.get(lists)
-  if (!held) groups.set(lists, (held = { seed: createCachedGroup() }))
+  if (!held) groups.set(lists, (held = { seed: createCachedGroup(), args: createCachedGroup() }))
   return held
 }
 
@@ -117,53 +143,36 @@ function seedGroup(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   lists: BladeLists,
-  { ground, depth, albedo }: BladeSeedTargets,
+  targets: BladeSeedTargets,
 ) {
-  const [view, pyramid, levels] = depth.resources
-  seedResources[0] = ground
-  seedResources[1] = view
-  seedResources[2] = pyramid
-  seedResources[3] = levels.buffer
-  seedResources[4] = albedo
+  const resources = targets.depth.resources
+  seedResources[0] = targets.ground
+  seedResources[1] = resources[0]
+  seedResources[2] = resources[1]
+  seedResources[3] = resources[2].buffer
+  seedResources[4] = targets.albedo
   seedResources[5] = lists.tiles
-  return groupsOf(lists).seed(
-    device,
-    layout,
-    seedResources,
-    () => [
-      { binding: BLADE_SEED_BINDINGS.uni, resource: { buffer: lists.uniform.buffer } },
-      ...sequentialEntries(
-        [{ buffer: ground.block }, ground.heightsView, ground.wordsView],
-        BLADE_SEED_BINDINGS.ground,
-      ),
-      ...hizDepthBindEntries(BLADE_SEED_BINDINGS.hiz, depth),
-      { binding: BLADE_SEED_BINDINGS.albedo, resource: albedo },
-      { binding: BLADE_SEED_BINDINGS.tiles, resource: { buffer: lists.tiles } },
-      { binding: BLADE_SEED_BINDINGS.counters, resource: { buffer: lists.counters } },
-      { binding: BLADE_SEED_BINDINGS.records, resource: { buffer: lists.records } },
-      { binding: BLADE_SEED_BINDINGS.ranges, resource: ground.rangesView },
-    ],
-    GRASS_BLADES_SEED_PASS,
-  )
+  seedResources[6] = lists.records
+  naming.lists = lists
+  naming.targets = targets
+  return groupsOf(lists).seed(device, layout, seedResources, seedEntries, GRASS_BLADES_SEED_PASS)
 }
 
 function argsGroup(device: GPUDevice, layout: GPUBindGroupLayout, lists: BladeLists) {
-  const held = groupsOf(lists)
-  return (held.args ??= device.createBindGroup({
-    label: `${GRASS_BLADES_PASS_PREFIX}arguments`,
-    layout,
-    entries: bufferEntries([lists.uniform.buffer, lists.counters, lists.args]),
-  }))
+  argsResources[0] = lists.args
+  naming.lists = lists
+  return groupsOf(lists).args(device, layout, argsResources, argsEntries, ARGUMENTS_LABEL)
 }
 
 /**
  * The blades of one variety sown for this image into `lists` (`ensureBladeLists`, with room for
- * `bladeTileThreads(values)` tiles), on `encoder`: the uniform written from `values`, the counters
+ * `values` — its own, `bladeSeedValuesOf`), on `encoder`: the uniform written from `values`, the counters
  * emptied, then one compute pass — the tiles of every ring tested (`bladeTiles`, a fixed count of
  * threads), the second pass's dispatch written (`bladeTileArgs`), the listed tiles' cells sown and
  * placed by range (`bladeCells`, indirect), the three draws' arguments written (`bladeDrawArgs`).
  * Whether it ran: nothing while a stage compiles, and the draws then draw nothing of `lists` this
- * image. Allocates nothing once its bind groups are made.
+ * image. Allocates nothing once its bind groups are made: the targets and the lists the same, an
+ * image makes no group and no entry.
  */
 export function encodeBladeSeed(
   device: GPUDevice,
@@ -183,7 +192,7 @@ export function encodeBladeSeed(
   encoder.clearBuffer(lists.counters)
   const seed = seedGroup(device, programs.seedLayout, lists, targets),
     args = argsGroup(device, programs.argsLayout, lists)
-  const pass = encoder.beginComputePass({ label: GRASS_BLADES_SEED_PASS })
+  const pass = encoder.beginComputePass(SEED_PASS)
   pass.setPipeline(tiles)
   pass.setBindGroup(0, seed)
   dispatchRows(
