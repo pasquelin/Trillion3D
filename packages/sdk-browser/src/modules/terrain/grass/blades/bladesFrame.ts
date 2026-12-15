@@ -124,6 +124,9 @@ interface BladesWind {
   buffer: GPUBuffer | undefined
 }
 
+/** The clock the view's push field is stepped by (`FieldClock`), written in place each image. */
+const fieldClock = { time: 0, image: 0 }
+
 const winds = new WeakMap<GrassBladesStore, BladesWind>()
 
 /** Each device's buffers of the worlds' winds, with the advance each holds: the session's own,
@@ -746,7 +749,9 @@ export function encodeBlades(
   // The eye and the world's seconds read in place (`PushClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   const list = view.pushers.list.floats
-  stepPushField(field, eye, world, list, count, !!pushPipeline, view.wake)
+  fieldClock.time = world.time
+  fieldClock.image = rt.run.images
+  stepPushField(field, eye, fieldClock, list, count, !!pushPipeline, view.wake)
   // A wake whose image is too short to sink it lives all the same: the view is drawn again.
   view.pushing = field.drawn || field.live
   encodePushField(field, encoder, pushPipeline)

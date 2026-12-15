@@ -3,7 +3,6 @@ import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
-import type { PushClock } from './pusherList.ts'
 import { NEAR_BODY_FLOATS } from '../../../../physics/bodies/engine.ts'
 import {
   MAX_PUSHERS,
@@ -45,6 +44,10 @@ export type PushField = {
   /** A bound of the push's length over the field now and before: 0 for a field all upright. */
   bound: number
   boundBefore: number
+  /** The world's time at the view's last image that stepped the field, and that image's number
+   *  (`FieldClock`): -1 before its first. */
+  clockAt: number
+  image: number
   /** The world's seconds the field has not yet sunk by: gathered over frames till they sink it
    *  by `PUSH_FALL_STEP` or more. */
   pending: number
@@ -104,7 +107,16 @@ function createField(device: GPUDevice): PushField {
     view: uniformBlock(device, 'Trillion3D grass push view', PUSH_FIELD_VIEW.words * 4),
     update: uniformBlock(device, 'Trillion3D grass push update', PUSH_UPDATE.words * 4),
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
-    ...{ bound: 0, boundBefore: 0, pending: 0, drawn: false, live: false, floor: PUSH_FLOOR },
+    ...{
+      bound: 0,
+      boundBefore: 0,
+      clockAt: 0,
+      image: -1,
+      pending: 0,
+      drawn: false,
+      live: false,
+      floor: PUSH_FLOOR,
+    },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
   }
@@ -181,9 +193,19 @@ function writeView(field: PushField) {
   field.view.send()
 }
 
+/** The clock a view's field is stepped by: the world's `time` at the view's image, and the view's
+ *  counted `image` (`run.images`). Read where it is used, never handed as a number. */
+export interface FieldClock {
+  readonly time: number
+  readonly image: number
+}
+
 /**
- * The frame's step of `field` for the eye `eye` (in the world: x at 0, z at 2), `clock` the
- * world's seconds after the frame before (0 paused, `PushClock`), under the first `count` pushers of `pushers` (`NEAR_BODY_FLOATS`
+ * The frame's step of `field` for the eye `eye` (in the world: x at 0, z at 2), `clock` the world's
+ * time and the view's counted image (`FieldClock`) — the field sinks by the world's seconds since
+ * the view's own last image, so a view drawn one image in several sinks by them all, and an image
+ * redone at its number steps nothing: the field, its blocks and its pass as the image first left
+ * them, drawn again alike (`drawn`) —, under the first `count` pushers of `pushers` (`NEAR_BODY_FLOATS`
  * each; `MAX_PUSHERS` at most are taken): the window snapped to the eye's cell, the blocks written,
  * and whether the frame draws the pass (`encodePushField`). It draws where a pusher pushes —
  * none while paused — or where a push is left to sink or to move into a new window; else the
@@ -200,15 +222,18 @@ function writeView(field: PushField) {
 export function stepPushField(
   field: PushField,
   eye: ArrayLike<number>,
-  clock: PushClock,
+  clock: FieldClock,
   pushers: Float32Array,
   count: number,
   ready: boolean,
   wake = PUSH_LIFE_SECONDS,
 ) {
+  if (clock.image === field.image) return field.drawn
   const eyeX = eye[0]!,
     eyeZ = eye[2]!,
-    seconds = clock.seconds
+    seconds = field.image < 0 ? 0 : clock.time - field.clockAt
+  field.clockAt = clock.time
+  field.image = clock.image
   // Not ready reads as a frame with no time and no move: the field stands as the frame before left it.
   const ox = ready ? pushWindowOrigin(eyeX) : field.origin[0],
     oz = ready ? pushWindowOrigin(eyeZ) : field.origin[1],
