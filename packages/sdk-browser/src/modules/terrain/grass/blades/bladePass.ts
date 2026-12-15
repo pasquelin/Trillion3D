@@ -7,6 +7,7 @@ import {
   preparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import { DEPTH_FORMAT } from '../../../../scene/targetFormats.ts'
+import { loadedAttachment } from '../../../../gpu/core/passTargets.ts'
 import {
   SURFACE_COLOURS_FORMAT,
   SURFACE_WORDS_FORMAT,
@@ -38,7 +39,7 @@ export const GRASS_BLADES_SEAL_PASS = `${GRASS_BLADES_PASS_PREFIX}seal`
 
 /** What the raster's pixels write, in the order of `BladeOut`. 8 + 8 + 4 + 8 + 4 = 32 bytes a
  *  pixel, the most every WebGPU device holds. */
-export const BLADE_TARGET_FORMATS: readonly GPUTextureFormat[] = [
+const BLADE_TARGET_FORMATS: readonly GPUTextureFormat[] = [
   SURFACE_COLOURS_FORMAT,
   SURFACE_COLOURS_FORMAT,
   SURFACE_WORDS_FORMAT,
@@ -50,7 +51,7 @@ const VERTEX = 1,
   FRAGMENT = 2
 
 /** The raster's group 0 on `device` (`BLADE_DRAW_BINDINGS`). */
-export const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
+const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: GRASS_BLADES_DRAW_PASS,
     entries: [
@@ -140,7 +141,7 @@ const named: unknown[] = []
 
 /** `draw`'s group over the world's wind buffer `wind`, made again where its lists, its clipmap or
  *  the wind's buffer changed, found again else at no allocation. */
-export function bladeDrawGroup(device: GPUDevice, draw: BladeDraw, wind: GPUBuffer) {
+function bladeDrawGroup(device: GPUDevice, draw: BladeDraw, wind: GPUBuffer) {
   const lists = draw.lists!,
     ground = draw.ground!
   named[0] = draw.uniform.buffer
@@ -169,14 +170,9 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
   colorAttachments: GPURenderPassColorAttachment[]
   depthStencilAttachment: GPURenderPassDepthStencilAttachment
 } {
-  const loaded = (): GPURenderPassColorAttachment => ({
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  })
   return {
     label: GRASS_BLADES_DRAW_PASS,
-    colorAttachments: BLADE_TARGET_FORMATS.map(loaded),
+    colorAttachments: BLADE_TARGET_FORMATS.map(() => loadedAttachment()),
     depthStencilAttachment: {
       view: undefined as unknown as GPUTextureView,
       depthLoadOp: 'load',
@@ -195,6 +191,9 @@ export type BladeDrawTargets = readonly [
   GPUTextureView,
   GPUTextureView,
 ]
+
+/** Each variety's group, found once an image before its three ranges are drawn. */
+const groups: GPUBindGroup[] = []
 
 /** The draws of a view's varieties `draws` (`count` of them, each sown this image) into `pass`
  *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range, then
@@ -217,12 +216,13 @@ export function encodeBladeDraws(
   const render = encoder.beginRenderPass(pass)
   render.setViewport(0, 0, size[0], size[1], 0, 1)
   render.setBindGroup(1, pushReadGroup(field))
+  groups.length = count
+  for (let k = 0; k < count; k++) groups[k] = bladeDrawGroup(device, draws[k]!, wind)
   for (let r = 0; r < pipelines.length; r++) {
     render.setPipeline(pipelines[r]!)
     for (let k = 0; k < count; k++) {
-      const draw = draws[k]!
-      render.setBindGroup(0, bladeDrawGroup(device, draw, wind))
-      render.drawIndirect(draw.lists!.args, bladeDrawArgsOffset(r))
+      render.setBindGroup(0, groups[k]!)
+      render.drawIndirect(draws[k]!.lists!.args, bladeDrawArgsOffset(r))
     }
   }
   render.end()

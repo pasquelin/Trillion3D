@@ -132,10 +132,14 @@ function lifetime(
   }
 }
 
+/** The controller in hand: the one in place, or the character let go. */
+const controllerInHand = (state: ControlState) =>
+  (state.hands?.parked ?? state.current) as Record<string, unknown> | null
+
 /** The character's readings of the controller in place, or of the character let go; zero for any
  *  other. */
 const characterReads = (state: ControlState) => {
-  const character = () => (state.hands?.parked ?? state.current) as Record<string, unknown> | null
+  const character = () => controllerInHand(state)
   const read = (name: string) => character()?.[name] as ArrayLike<number> | undefined
   return {
     /** Character only: the body's velocity in metres per second, a copy; zero otherwise. */
@@ -279,10 +283,7 @@ export function worldControlsHandle(
     possessing(state, hands),
   ) as typeof handle & Kept & ReturnType<typeof characterReads> & ReturnType<typeof possessing>
   loops.set(controls, loop)
-  inHand.set(
-    controls,
-    () => (state.hands?.parked ?? state.current) as Record<string, unknown> | null,
-  )
+  inHand.set(controls, () => controllerInHand(state))
   avatarSwitches.set(controls, avatarSwitch(state, rebuild, loop.fit, invalidate, deps.lost))
   return controls
 }

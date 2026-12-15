@@ -89,10 +89,6 @@ export class TerrainGrass {
   removePusher(node: Object3D) {
     return this.#pushers.remove(node)
   }
-  /** @internal Its page pushers, which the blades' passes read every frame. */
-  get _pushers() {
-    return this.#pushers
-  }
   /**
    * Changes the variety of blades the page wrote at rank `index` of `varieties`: `changes` laid
    * over it as if the page had written it so (`GrassBladesChanges`: a field left out keeps its

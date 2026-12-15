@@ -52,7 +52,7 @@ export const BLADE_TILT_MOST = 0.97
 /** How far a blade's normal leans off its middle at its edges: the round of its width. */
 export const BLADE_ROUND = 0.6
 /** How much of the ground's normal a blade's takes once it is under a pixel wide. */
-export const BLADE_NORMAL_FAR = 0.8
+const BLADE_NORMAL_FAR = 0.8
 /** How dark a blade's root is, of its colour, rising to none by `BLADE_ROOT_SHADE_HEIGHT` of its
  *  length. */
 export const BLADE_ROOT_SHADE = 0.55,
@@ -111,7 +111,7 @@ export const BLADE_DRAW_BINDINGS = {
   records: 5,
 } as const
 /** The push field's group. */
-export const BLADE_PUSH_GROUP = 1
+const BLADE_PUSH_GROUP = 1
 
 const DRAW_STRUCT_WGSL = wgslStruct(BLADE_DRAW.name, [], BLADE_DRAW.wgsl)
 const DRAW_UNIFORM_WGSL = wgslBlock(
@@ -136,7 +136,7 @@ const BLADE_DRAW_SALT=${BLADE_DRAW_SALT};`,
 
 /** A blade as its record's `packed` word holds it (`bladeLook`): its height and width in the
  *  world's metres, its facing in radians, its dryness and its tone from 0 to 1. */
-export const BLADE_LOOK_WGSL = wgslStruct(
+const BLADE_LOOK_WGSL = wgslStruct(
   'BladeLook',
   [],
   'struct BladeLook{height:f32,yaw:f32,width:f32,dry:f32,tone:f32}',
@@ -208,15 +208,15 @@ const bladeLeanWgsl = wgslFn(
 
 /** A blade's spine, from its root (`bladeCurve`): its Bézier's middle and last control points, in
  *  the world's metres from the root. */
-export const BLADE_CURVE_WGSL = wgslStruct('BladeCurve', [], 'struct BladeCurve{p1:vec3f,p2:vec3f}')
+const BLADE_CURVE_WGSL = wgslStruct('BladeCurve', [], 'struct BladeCurve{p1:vec3f,p2:vec3f}')
 
 /**
  * The spine of a blade of `height` under the tilts `tilt` (`bladeTilt`): half its height along the
  * way it leaves its root, half along the way it reaches its tip — a polyline of the blade's
  * length —, the curve scaled so that its length is the height: the length of a quadratic is the
  * integral of its speed `|2 · p1 + 2 · (p2 − 2 · p1) · t|`, which three Gauss–Legendre nodes take
- * within a thousandth of a blade bent one way, two hundredths of one bent back on itself — both ways off the root lie above the ground, so the speed never
- * nears 0 and stays smooth.
+ * within a thousandth of a blade bent one way, two hundredths of one bent back on itself — both
+ * ways off the root lie above the ground, so the speed never nears 0 and stays smooth.
  */
 export const bladeCurveWgsl = wgslFn(
   'bladeCurve',
@@ -234,7 +234,7 @@ export const bladeCurveWgsl = wgslFn(
 
 /** A vertex of a blade (`bladeVertexAt`): its place from the root in the world's metres, its
  *  normal on the side its strip faces, and its height along the blade from 0 to 1. */
-export const BLADE_VERTEX_WGSL = wgslStruct(
+const BLADE_VERTEX_WGSL = wgslStruct(
   'BladeVertex',
   [],
   'struct BladeVertex{offset:vec3f,normal:vec3f,t:f32}',
@@ -260,7 +260,8 @@ export const bladeVertexAtWgsl = wgslFn(
  var tangent=curve.p1*(2.0*(1.0-t))+(curve.p2-curve.p1)*(2.0*t);
  tangent=select(vec3f(0.0,1.0,0.0),normalize(tangent),dot(tangent,tangent)>1e-20);
  let own=vec2f(cos(yaw),sin(yaw));
- let seen=vec2f(toEye.y,-toEye.x)*select(-1.0,1.0,dot(own,vec2f(toEye.y,-toEye.x))>=0.0);
+ let perp=vec2f(toEye.y,-toEye.x);
+ let seen=perp*select(-1.0,1.0,dot(own,perp)>=0.0);
  var across=mix(own,seen,turn);
  across=select(own,normalize(across),dot(across,across)>1e-12);
  let a=twist*t;

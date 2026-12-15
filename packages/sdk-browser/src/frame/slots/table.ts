@@ -25,10 +25,9 @@ import { SHADOWS_SLOT } from '../../modules/shadows/engine.ts'
 import { SKY_SLOT } from '../../modules/sky/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
-/** The rows: the grass blades' before the decals', so over the written surfaces
- *  (`writtenSurfaces`) a decal lies over the blades it covers, as a road's paint over its verge;
- *  the decals' before the tyre marks', so over the written surfaces (`writtenSurfaces`)
- *  the rubber lies over a road's painted lines; the decals' before the path tracing's, so at the lit
+/** The rows: over the written surfaces (`writtenSurfaces`), the grass blades' before the decals',
+ *  so a decal lies over the blades it covers, as a road's paint over its verge, and the decals'
+ *  before the tyre marks', so the rubber lies over a road's painted lines; the decals' before the path tracing's, so at the lit
  *  surfaces (`overLitImage`) the decals' emissions are added before a traced image is laid over
  *  them, and the sampled lighting's
  *  before the subsurface scattering's, so over the composed image (`overImage`) the sampled
