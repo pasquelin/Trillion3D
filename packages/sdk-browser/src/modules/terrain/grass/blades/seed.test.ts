@@ -1,0 +1,556 @@
+// The blades sown with no memory (`seedWgsl.ts`, its twin `seed.ts`): a nested lattice — a blade of
+// level k is one of level k − 1, at the same place —, rings of leaves as many wherever the eye
+// stands, the same blades at the same places and sizes from any eye, thinned by their own hashes,
+// the layer's weight a chance and its holes none, sub-pixel widening that keeps the coverage; the
+// shader's text run on the processor answers as the twin.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
+import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
+import type { TerrainLayer } from '../../layers.ts'
+import { ensureGroundClipmap, followEye } from './groundClipmap.ts'
+import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
+import {
+  GROUND_CLIPMAP_SIDE as SIDE,
+  groundAt,
+  groundClipmapBindings,
+} from './groundClipmapWgsl.ts'
+import {
+  BLADE_ALBEDO,
+  BLADE_HEIGHT_LAYER,
+  BLADE_NONE,
+  BLADE_PYRAMID,
+  BLADE_SEED,
+  BLADE_SEED_WGSL,
+  BLADE_ARGS_WGSL,
+  BLADE_TILE,
+  GROUND_HEIGHT_WEIGHT,
+  bladeLeafWgsl,
+  bladeRangeWgsl,
+  bladeSeedWgsl,
+  bladeTileShownWgsl,
+  bladeTintWgsl,
+} from './seedWgsl.ts'
+import {
+  bladeCarried,
+  bladeCell,
+  bladeChild,
+  bladeHash,
+  bladeLeaf,
+  bladeRange,
+  bladeSeed,
+  bladeSeedOf,
+  bladeSeedValues,
+  bladeTileShown,
+  bladeTileThreads,
+  bladeTint,
+  bladeUnit,
+  forEachRingCell,
+  ringRadius,
+  writeBladeSeed,
+  type BladeSeed,
+  type BladeSeedValues,
+  type GroundRead,
+} from './seed.ts'
+
+const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
+
+/** A variety of blades checked as the page would write it, `blades` and the rest its fields. */
+function variety(fields: Record<string, unknown> = {}, blades: Record<string, unknown> = {}) {
+  const grass = checkedGrass(
+    { layer: 'grass', varieties: [{ blades, ...fields } as never] },
+    LAYERS,
+  )
+  return grass.blades[0] as CheckedBlades
+}
+
+/** A view from `eye` (the terrain's local metres) looking along `look`, `focal` pixels at a unit
+ *  depth, 400 × 300 pixels, reverse-Z with an infinite far plane. */
+function view(
+  eye: [number, number, number],
+  look: [number, number, number] = [1, -0.3, 0.2],
+  focal = 200,
+  { lift = 1.7, pyramid = false, albedo = false } = {},
+) {
+  const length = Math.hypot(...look)
+  const f = look.map((v) => v / length) as [number, number, number]
+  const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]
+  const width = 400,
+    height = 300,
+    near = 0.1,
+    sx = (2 * focal) / width,
+    sy = (2 * focal) / height
+  // Column-major: clip.x = sx·(r·p), clip.y = sy·(u·p), clip.z = near, clip.w = f·p.
+  const m = new Array<number>(16).fill(0)
+  for (let c = 0; c < 3; c++) {
+    m[4 * c] = sx * r[c]!
+    m[4 * c + 1] = sy * u[c]!
+    m[4 * c + 3] = f[c]!
+  }
+  m[14] = near
+  return { eye, lift, localToClip: m, forward: f, focal, near, width, height, pyramid, albedo }
+}
+
+/** The hills terrain's grass layer as a clipmap about `(x, z)`, read as the twin reads it, its
+ *  heights times `steep` (its hills rise hundreds of metres across the terrain). */
+function groundNear(x: number, z: number, steep = 1): GroundRead {
+  const kit = clipmapDevice(),
+    data = hillsTerrain(1.5, 8)
+  for (let s = 0; s < data.heights.length; s++) data.heights[s] *= steep
+  const clip = ensureGroundClipmap(kit.device, data, 1, {})
+  followEye(clip, x, z)
+  kit.take(clip)
+  return {
+    texels: kit.texels,
+    origins: clip.origins,
+    grid: data.grid,
+  }
+}
+
+const SEED = bladeSeedOf('meadow', 0)
+
+/** The seeding's values for `blades` seen from `eye`. */
+function valuesAt(
+  blades: CheckedBlades,
+  eye: [number, number, number],
+  options: Parameters<typeof view>[3] = {},
+  look?: [number, number, number],
+  focal?: number,
+) {
+  return bladeSeedValues(blades, 1, SEED, view(eye, look, focal, options), [-10, 20])!
+}
+
+/** The seeding's values for `blades` seen from 1.7 m over `ground` at `(x, z)`, looking a little
+ *  down, `focal` 600, the terrain's ground from the lowest of its texels to the highest. */
+function valuesOver(
+  ground: GroundRead,
+  blades: CheckedBlades,
+  x: number,
+  z: number,
+  options: Parameters<typeof view>[3] = {},
+) {
+  const under = groundAt(ground.texels, ground.origins, ground.grid, x, z).height
+  const range: [number, number] = [
+    ground.texels.heights.reduce((a, b) => Math.min(a, b)),
+    ground.texels.heights.reduce((a, b) => Math.max(a, b)),
+  ]
+  return bladeSeedValues(
+    blades,
+    1,
+    SEED,
+    view([x, under + 1.7, z], [1, -0.2, 0.3], 600, options),
+    range,
+  )!
+}
+
+/** Every leaf of every ring, as the passes walk them. */
+function leaves(uni: BladeSeedValues) {
+  const all: [number, number, number][] = []
+  for (let k = 0; k < uni.rings; k++) forEachRingCell(uni, k, (x, z) => all.push([x, z, k]))
+  return all
+}
+
+test('a blade of level k is one of level k − 1, at the same place: the nested lattice', () => {
+  const uni = valuesAt(variety(), [40, 5, 40])
+  for (let n = 0; n < 4000; n++) {
+    const k = 1 + (n % 6),
+      x = ((n * 7919) % 2001) - 1000,
+      z = ((n * 104729) % 1999) - 999
+    const [cx, cz] = bladeChild(uni, x, z, k)
+    const child: [number, number] = [2 * x + cx, 2 * z + cz]
+    assert.deepEqual(bladeCell(uni, x, z, k), bladeCell(uni, ...child, k - 1))
+    assert.ok(bladeCarried(uni, ...child, k - 1), 'the chosen child knows its parent carries it')
+    for (let other = 0; other < 4; other++) {
+      const o: [number, number] = [2 * x + (other & 1), 2 * z + (other >> 1)]
+      if (o[0] !== child[0] || o[1] !== child[1]) assert.ok(!bladeCarried(uni, ...o, k - 1))
+    }
+  }
+})
+
+test('the rings are a partition: each blade is found in one leaf at most, every leaf within the tiles the first pass walks', () => {
+  const uni = valuesAt(variety({ endCullDistance: 100 }), [40, 5, 40])
+  assert.ok(uni.rings >= 3, `${uni.rings} rings`)
+  const seen = new Set<string>()
+  for (const [x, z, k] of leaves(uni)) {
+    const id = bladeCell(uni, x, z, k).join(',')
+    assert.ok(!seen.has(id), `blade ${id} twice`)
+    seen.add(id)
+  }
+  // A brute-force walk of each level over a square well past the tiles finds no leaf outside them.
+  for (let k = 0; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[k]!,
+      side = uni.tileSide * BLADE_TILE,
+      pad = 24
+    for (let z = oz - pad; z < oz + side + pad; z++)
+      for (let x = ox - pad; x < ox + side + pad; x++) {
+        const inside = x >= ox && z >= oz && x < ox + side && z < oz + side
+        if (!inside) assert.ok(!bladeLeaf(uni, x, z, k), `leaf ${x}, ${z} of level ${k} outside`)
+      }
+  }
+})
+
+test('the cells evaluated are as many wherever the eye stands and however fast it goes', () => {
+  const blades = variety({ endCullDistance: 100 })
+  const counts: number[] = [],
+    threads = new Set<number>()
+  for (const eye of [
+    [40, 1.7, 40],
+    [40.37, 1.7, 39.11],
+    [-913.2, 1.7, 2711.9],
+    [12345.6, 1.7, -777.7],
+    [3.3, 1.7, 3.3],
+  ] as [number, number, number][]) {
+    const uni = valuesAt(blades, eye)
+    threads.add(bladeTileThreads(uni))
+    counts.push(leaves(uni).length)
+    // No memory: the same eye after any other gives the same values.
+    assert.deepEqual(valuesAt(blades, eye), uni)
+  }
+  assert.equal(threads.size, 1, 'the first pass runs as many threads from any eye')
+  const least = minOf(counts),
+    most = maxOf(counts)
+  assert.ok(most / least < 1.02, `leaves ${counts.join(', ')}`)
+})
+
+/** Every kept blade of the rings from `uni`, by its level-0 cell. */
+function keptBlades(uni: BladeSeedValues, ground: GroundRead, within?: (s: BladeSeed) => boolean) {
+  const kept = new Map<string, BladeSeed>()
+  for (const [x, z, k] of leaves(uni)) {
+    const s = bladeSeed(uni, ground, x, z, k)
+    if (s.kept && (!within || within(s))) kept.set(bladeCell(uni, x, z, k).join(','), s)
+  }
+  return kept
+}
+
+test('an eye crossing a ring keeps every blade at its place and size, the same ones thinned first', () => {
+  // Dense enough for blades to thin within the terrain (cell 0.2 m, first ring 16 m).
+  const blades = variety({ endCullDistance: 60, startCullDistance: 40 })
+  const ground = groundNear(96, 96)
+  const steps: Map<string, BladeSeed>[] = []
+  const uni0 = valuesAt(blades, [60, 3, 96])
+  const boundary = ringRadius(uni0, 0)
+  // The eye walks 4 m in 0.25 m steps, the blades on a strip across ring 0's edge watched.
+  const strip = (s: BladeSeed) =>
+    Math.abs(s.root[2] - 96) < 3 && s.root[0] > 60 + boundary - 6 && s.root[0] < 60 + boundary + 6
+  for (let step = 0; step <= 16; step++) {
+    const uni = valuesAt(blades, [60 - 0.25 * step, 3, 96])
+    steps.push(keptBlades(uni, ground, strip))
+  }
+  const all = new Map<string, BladeSeed>()
+  let back = 0,
+    kept = 0
+  for (const [id] of steps[0]!) {
+    let gone = false
+    for (const step of steps) {
+      const s = step.get(id)
+      if (!s) {
+        gone = true
+        continue
+      }
+      if (gone) back++
+    }
+  }
+  for (const step of steps)
+    for (const [id, s] of step) {
+      kept++
+      const first = all.get(id)
+      if (!first) all.set(id, s)
+      else {
+        assert.deepEqual(s.root, first.root, `blade ${id} moved`)
+        assert.equal(s.height, first.height, `blade ${id} grew`)
+        assert.equal(s.width, first.width)
+        assert.equal(s.packed, first.packed)
+      }
+    }
+  assert.ok(all.size > 200, `${all.size} blades watched`)
+  // Moving away, a blade let go never comes back but at a cell's width of a ring's edge.
+  assert.ok(back <= 0.01 * all.size, `${back} of ${all.size} came back (${kept} kept in all)`)
+})
+
+test("a blade's height and width never move with the distance: only how many are kept does", () => {
+  const blades = variety({ endCullDistance: 200, startCullDistance: 150 })
+  const ground = groundNear(96, 96)
+  const near = keptBlades(valuesAt(blades, [90, 3, 96]), ground)
+  const far = keptBlades(valuesAt(blades, [30, 3, 96]), ground)
+  let both = 0
+  for (const [id, s] of far) {
+    const t = near.get(id)
+    if (!t) continue
+    both++
+    assert.equal(s.height, t.height)
+    assert.equal(s.width, t.width)
+    assert.equal(s.packed, t.packed)
+  }
+  assert.ok(both > 1000, `${both} blades seen from both`)
+})
+
+test('the layer weighs as a chance: none in a hole, none outside the allowed weights, kept as the weight says', () => {
+  const blades = variety({ endCullDistance: 200, startCullDistance: 200 }, { clumping: 0 })
+  const ground = groundNear(96, 96)
+  // Within half the first ring no blade thins: the weight alone takes them.
+  const uni = { ...valuesAt(blades, [96, 3, 96], {}, undefined, 600), densityScale: 0.8 }
+  const bins = Array.from({ length: 5 }, () => ({ cells: 0, kept: 0, weight: 0 }))
+  for (const [x, z, k] of leaves(uni)) {
+    const s = bladeSeed(uni, ground, x, z, k)
+    const [bx, bz] = bladeCell(uni, x, z, k)
+    const a = bladeHash(uni, bx, bz, -1)
+    const px = (bx + bladeUnit(a[0]!)) * uni.cell,
+      pz = (bz + bladeUnit(a[1]!)) * uni.cell
+    const g = groundAt(ground.texels, ground.origins, ground.grid, px, pz)
+    if (s.kept) {
+      assert.ok(!g.hole, 'no blade in a hole')
+      assert.ok(g.weight > 0)
+    }
+    if (s.distance > ringRadius(uni, 0) / 2 || g.hole || g.level < 0) continue
+    const bin = bins[Math.min(4, Math.floor(g.weight * 5))]!
+    bin.cells++
+    bin.weight += g.weight
+    if (s.kept) bin.kept++
+  }
+  for (const { cells, kept, weight } of bins) {
+    assert.ok(cells > 1500, `${cells} cells`)
+    const expected = (0.8 * weight) / cells
+    assert.ok(Math.abs(kept / cells - expected) < 0.035, `kept ${kept / cells} for ${expected}`)
+  }
+  const ranged = variety(
+    { endCullDistance: 200, startCullDistance: 200, allowedDensityRange: [0.4, 0.6] },
+    { clumping: 0 },
+  )
+  const narrow = valuesAt(ranged, [96, 3, 96])
+  for (const s of keptBlades(narrow, ground).values()) {
+    const g = groundAt(ground.texels, ground.origins, ground.grid, s.root[0], s.root[2])
+    assert.ok(g.weight > 0.4 && g.weight <= 0.6, `weight ${g.weight}`)
+  }
+})
+
+test("a height layer's weight lowers the blades, none where it weighs nothing", () => {
+  const blades = variety({ endCullDistance: 30, startCullDistance: 30 }, { heightLayer: 'rock' })
+  const ground = groundNear(96, 96)
+  const words = ground.texels.words
+  // The fourth channel half on even texels, nothing on odd ones.
+  for (let t = 0; t < words.length / 4; t++)
+    words[4 * t + GROUND_HEIGHT_WEIGHT] = (t & 1) === 0 ? 128 : 0
+  const uni = valuesAt(blades, [96, 3, 96])
+  assert.ok(uni.flags & BLADE_HEIGHT_LAYER)
+  const plain = { ...uni, flags: uni.flags & ~BLADE_HEIGHT_LAYER }
+  let lower = 0
+  for (const [x, z, k] of leaves(uni).slice(0, 40000)) {
+    const s = bladeSeed(uni, ground, x, z, k),
+      t = bladeSeed(plain, ground, x, z, k)
+    if (s.kept) {
+      assert.ok(t.kept && s.height <= t.height * 0.51 + 1 / 255)
+      lower++
+    }
+  }
+  assert.ok(lower > 100)
+})
+
+test('a blade thinner than a pixel is widened to one and kept with the chance of its width: the coverage stays', () => {
+  const uni = valuesAt(variety(), [0, 1.7, 0], {}, [1, 0, 0], 200)
+  for (const wide of [0.05, 0.3, 0.7]) {
+    // Blades 10 m ahead whose width spans `wide` pixels.
+    let covered = 0
+    const count = 20000
+    for (let i = 0; i < count; i++) {
+      const s: BladeSeed = {
+        kept: true,
+        root: [10, 0, ((i % 200) - 100) * 0.05],
+        height: 0.4,
+        width: (wide * 10) / 200,
+        distance: 10,
+        widen: bladeUnit(bladeHash(uni, i, 7, -9)[0]!),
+        packed: 0,
+      }
+      if (bladeRange(uni, s, () => false) !== BLADE_NONE) covered += 1
+    }
+    assert.ok(Math.abs(covered / count - wide) < 0.015, `${covered / count} for ${wide}`)
+  }
+  // A blade a pixel wide or more is always kept.
+  const s: BladeSeed = {
+    kept: true,
+    root: [10, 0, 0],
+    height: 0.4,
+    width: 0.06,
+    distance: 10,
+    widen: 0.99,
+    packed: 0,
+  }
+  assert.equal(
+    bladeRange(uni, s, () => false),
+    2,
+  )
+})
+
+test('the uniform is laid as its structure: each member at its word', () => {
+  const uni = valuesAt(variety(), [3, 2, 1])
+  const words = new ArrayBuffer(4 * BLADE_SEED.words)
+  writeBladeSeed(words, uni)
+  const f = new Float32Array(words),
+    i = new Int32Array(words),
+    u = new Uint32Array(words)
+  assert.deepEqual([...f.subarray(BLADE_SEED.at.eye, BLADE_SEED.at.eye + 3)], [3, 2, 1])
+  assert.equal(i[BLADE_SEED.at.seed], SEED)
+  assert.equal(u[BLADE_SEED.at.rings], uni.rings)
+  assert.equal(f[BLADE_SEED.at.cell], Math.fround(uni.cell))
+  assert.deepEqual(
+    [...i.subarray(BLADE_SEED.at.ringOrigin + 4, BLADE_SEED.at.ringOrigin + 6)],
+    uni.ringOrigin[1]!.slice(0, 2),
+  )
+  assert.deepEqual([...u.subarray(BLADE_SEED.at.ranges, BLADE_SEED.at.ranges + 4)], uni.ranges)
+})
+
+/** The shader's functions run on `uni` and `ground`'s texels, the pyramid answering by `hides`,
+ *  the drawn surfaces by `depth` and `albedo`. */
+function runner(
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  hides: (rect: number[], nearest: number) => boolean = () => false,
+  depth = (_x: number, _y: number) => 0,
+  albedo = (_x: number, _y: number) => [0, 0, 0],
+) {
+  const load = (texture: string, c: number[], layer: number) => {
+    if (texture === 'albedo') return [...albedo(c[0]!, c[1]!), 1]
+    const at = (layer * SIDE + c[1]!) * SIDE + c[0]!
+    return texture === 'heights'
+      ? [ground.texels.heights[at], 0, 0, 1]
+      : [...ground.texels.words.subarray(4 * at, 4 * at + 4)].map((b) => b / 255)
+  }
+  const origin = Array.from({ length: 5 }, (_, l) => [
+    ground.origins[2 * l],
+    ground.origins[2 * l + 1],
+    0,
+    0,
+  ])
+  const { quad, samplesX, samplesZ } = ground.grid
+  return shaderRun<{
+    bladeLeaf(c: number[], k: number): boolean
+    bladeSeed(c: number[], k: number): BladeSeed
+    bladeTileShown(k: number, first: number[]): boolean
+    bladeRange(s: BladeSeed): number
+    bladeTint(s: BladeSeed): number
+  }>(
+    wgslModule(
+      groundClipmapBindings(0, 1),
+      bladeLeafWgsl,
+      bladeSeedWgsl,
+      bladeTileShownWgsl,
+      bladeRangeWgsl,
+      bladeTintWgsl,
+    ),
+    ['bladeLeaf', 'bladeSeed', 'bladeTileShown', 'bladeRange', 'bladeTint'],
+    {
+      uni: { ...uni, localToClip: new Mat(uni.localToClip) },
+      groundBlock: { origin, quad: [quad, (samplesX - 1) * quad, (samplesZ - 1) * quad, 0] },
+      groundHeights: 'heights',
+      groundWords: 'words',
+      groundAlbedo: 'albedo',
+      textureLoad: load,
+      hiddenByPyramid: hides,
+      hizOpaqueDepth: (p: number[]) => depth(p[0]!, p[1]!),
+    },
+  )
+}
+
+test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', () => {
+  const blades = variety(
+    { endCullDistance: 60, startCullDistance: 30 },
+    { heightLayer: 'rock', width: [0.02, 0.05] },
+  )
+  const ground = groundNear(96, 96, 0.02)
+  for (let t = 0; t < ground.texels.words.length / 4; t++)
+    ground.texels.words[4 * t + GROUND_HEIGHT_WEIGHT] = (t * 37) & 255
+  const uni = valuesOver(ground, blades, 80, 90, { pyramid: true, albedo: true })
+  // A pyramid hiding a box by a hash of its rectangle; the drawn depth the root's on even columns.
+  const hides = (rect: number[], nearest: number) =>
+    ((rect[0]! * 31 + rect[3]!) & 3) === 0 && nearest > 0
+  const depth = (x: number, y: number) => ((x & 1) === 0 ? 0.01 : 0.9) + 0 * y
+  const albedo = (x: number, y: number) => [(x % 7) / 7, (y % 5) / 5, 0.25]
+  const run = runner(uni, ground, hides, depth, albedo)
+  const drawn = { depth, albedo }
+  let kept = 0,
+    ranged = 0
+  const all = leaves(uni)
+  for (let n = 0; n < all.length; n += 13) {
+    const [x, z, k] = all[n]!
+    assert.equal(run.bladeLeaf([x, z], k), true)
+    assert.equal(run.bladeLeaf([x + 1, z], k), bladeLeaf(uni, x + 1, z, k))
+    const s = bladeSeed(uni, ground, x, z, k),
+      w = run.bladeSeed([x, z], k)
+    assert.equal(w.kept, s.kept, `cell ${x}, ${z} of level ${k}`)
+    assert.equal(w.distance, s.distance)
+    if (!s.kept) continue
+    kept++
+    assert.deepEqual(
+      [w.root, w.height, w.width, w.widen, w.packed],
+      [s.root, s.height, s.width, s.widen, s.packed],
+    )
+    const range = bladeRange(uni, s, hides)
+    assert.equal(run.bladeRange(w), range)
+    if (range === BLADE_NONE) continue
+    ranged++
+    assert.equal(run.bladeTint(w), bladeTint(uni, s, drawn))
+  }
+  assert.ok(kept > 300 && ranged > 50, `${kept} kept, ${ranged} drawn`)
+  for (let k = 0; k < uni.rings; k++)
+    for (let j = 0; j < uni.tileSide ** 2; j += 3) {
+      const [ox, oz] = uni.ringOrigin[k]!
+      const first = [
+        ox + (j % uni.tileSide) * BLADE_TILE,
+        oz + Math.floor(j / uni.tileSide) * BLADE_TILE,
+      ]
+      assert.equal(
+        run.bladeTileShown(k, first),
+        bladeTileShown(uni, ground, k, first[0]!, first[1]!, hides),
+        `tile ${j} of ring ${k}`,
+      )
+    }
+  assert.ok(uni.flags & BLADE_PYRAMID && uni.flags & BLADE_ALBEDO)
+})
+
+test('a tile the first pass drops holds no drawn blade', () => {
+  const blades = variety({ endCullDistance: 60, startCullDistance: 30 })
+  const ground = groundNear(96, 96, 0.02)
+  const uni = valuesOver(ground, blades, 80, 90)
+  for (let k = 0; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[k]!
+    for (let j = 0; j < uni.tileSide ** 2; j++) {
+      const fx = ox + (j % uni.tileSide) * BLADE_TILE,
+        fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
+      if (bladeTileShown(uni, ground, k, fx, fz, () => false)) continue
+      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
+        const x = fx + (c % BLADE_TILE),
+          z = fz + Math.floor(c / BLADE_TILE)
+        if (!bladeLeaf(uni, x, z, k)) continue
+        const s = bladeSeed(uni, ground, x, z, k)
+        if (s.kept)
+          assert.equal(
+            bladeRange(uni, s, () => false),
+            BLADE_NONE,
+            `tile ${j} of ring ${k}`,
+          )
+      }
+    }
+  }
+})
+
+test('the programs name every binding they read and compile to one text each', () => {
+  for (const program of [BLADE_SEED_WGSL, BLADE_ARGS_WGSL]) {
+    assert.ok(typeof program === 'string' && program.length > 0)
+    for (const name of ['uni', 'counters'])
+      assert.match(program, new RegExp(`var(<[^>]+>)? ${name}:`))
+  }
+  for (const name of [
+    'groundBlock',
+    'hizPyramid',
+    'hizLevels',
+    'hizDepth',
+    'groundAlbedo',
+    'tiles',
+    'records',
+  ])
+    assert.match(BLADE_SEED_WGSL, new RegExp(`var(<[^>]+>)? ${name}:`))
+})
