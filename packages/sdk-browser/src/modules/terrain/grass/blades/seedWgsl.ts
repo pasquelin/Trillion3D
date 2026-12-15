@@ -50,7 +50,7 @@ export const BLADE_TILE = 16
 /** Rings at most: level `k` up to `BLADE_MAX_RINGS − 1`. */
 export const BLADE_MAX_RINGS = 16
 /** The vertices of a blade of each level of detail, nearest first: the three draws' counts. */
-const BLADE_LOD_VERTICES = [13, 9, 5] as const
+export const BLADE_LOD_VERTICES = [13, 9, 5] as const
 /** The height in pixels from which a blade is drawn with 13 vertices, then with 9; 5 below. */
 export const BLADE_LOD_PIXELS = [32, 10] as const
 /** The narrowest a blade is drawn, in pixels: a thinner one is widened to it and kept with the
@@ -147,7 +147,8 @@ const BLADE_RECORD = fieldLayout('BladeRecord', [
   ['packed', 'u32'],
   ['tint', 'u32'],
 ] as const)
-const BLADE_RECORD_WGSL = wgslStruct(BLADE_RECORD.name, [], BLADE_RECORD.wgsl)
+/** The record as the raster reads it too (`bladeWgsl.ts`). */
+export const BLADE_RECORD_WGSL = wgslStruct(BLADE_RECORD.name, [], BLADE_RECORD.wgsl)
 export const BLADE_RECORD_BYTES = 4 * BLADE_RECORD.words
 
 const SEED_STRUCT_WGSL = wgslStruct(BLADE_SEED.name, [], BLADE_SEED.wgsl)
@@ -178,6 +179,9 @@ export const BLADE_COUNTERS = 4
 /** Words of the arguments buffer: the second pass's dispatch (three), then the three draws' (four
  *  each: vertices, instances, first vertex, first instance — always 0). */
 export const BLADE_ARGS_WORDS = 3 + 4 * 3
+/** Where range `r`'s draw arguments start in the arguments buffer, in bytes: past the dispatch's
+ *  three words, four words a draw. */
+export const bladeDrawArgsOffset = (r: number) => 4 * (3 + 4 * r)
 
 const HEIGHT_WEIGHT_CONSTS = wgslConst(
   'GROUND_HEIGHT_WEIGHT',

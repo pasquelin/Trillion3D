@@ -244,7 +244,7 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
 // ---- The twin of `seedWgsl.ts` ----
 
 /** `rand4dPcg32`'s twin: four 32-bit words of a 4D integer point. */
-function rand4dPcg32(p: readonly number[]) {
+export function rand4dPcg32(p: readonly number[]) {
   const v = p.map((c) => (Math.imul(c >>> 0, 1664525) + 1013904223) >>> 0)
   const round = () => {
     v[0] = (v[0]! + Math.imul(v[1]!, v[3]!)) >>> 0
