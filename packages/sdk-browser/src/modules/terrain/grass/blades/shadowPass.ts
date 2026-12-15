@@ -43,8 +43,10 @@ import {
   BLADE_SHADOW_CELLS_WGSL,
   BLADE_SHADOW_COUNTERS,
   BLADE_SHADOW_ITEM_BYTES,
+  BLADE_SHADOW_MAPS_GROUP,
   BLADE_SHADOW_PAGES_SPECS,
   BLADE_SHADOW_PAGES_WGSL,
+  BLADE_SHADOW_PUSH_GROUP,
   BLADE_SHADOW_ROOM,
 } from './shadowWgsl.ts'
 
@@ -61,7 +63,6 @@ import {
 
 /** The shadows' compute pass (filed with the shadows, `GRASS_BLADES_SHADOW_PASS`), and its programs'
  *  labels. */
-export { GRASS_BLADES_SHADOW_PASS }
 const PAGES_LABEL = `${GRASS_BLADES_PASS_PREFIX}shadow pages`,
   CELLS_LABEL = `${GRASS_BLADES_PASS_PREFIX}shadow cells`
 const SHADOW_PASS: GPUComputePassDescriptor = { label: GRASS_BLADES_SHADOW_PASS }
@@ -286,7 +287,11 @@ const naming = {
   res: undefined as unknown as PagedShadowResources,
   underside: undefined as unknown as UndersideBound,
 }
-const resources: unknown[] = []
+/** The resources each group names, of fixed length and written in place: an array emptied by
+ *  `length = 0` gives its store back (`cachedGroup.ts`). Cleared after the image, holding nothing. */
+const pagesResources: unknown[] = [undefined, undefined, undefined]
+const cellsResources: unknown[] = [undefined, undefined, undefined, undefined]
+const mapsResources: unknown[] = [undefined]
 
 /** Group 0's entries both passes share. */
 function shared(): GPUBindGroupEntry[] {
@@ -392,39 +397,43 @@ export function encodeBladeShadows(
     naming.image = image
     naming.res = res
     naming.underside = underside
-    resources[0] = variety.ground
-    resources[1] = variety.draw
-    resources[2] = image.wind
-    const own = lists.groups.pages(device, programs.pages.own, resources, pagesEntries, PAGES_LABEL)
-    resources[3] = underside
+    pagesResources[0] = cellsResources[0] = variety.ground
+    pagesResources[1] = cellsResources[1] = variety.draw
+    pagesResources[2] = cellsResources[2] = image.wind
+    cellsResources[3] = underside
+    mapsResources[0] = res.current
+    const own = lists.groups.pages(
+      device,
+      programs.pages.own,
+      pagesResources,
+      pagesEntries,
+      PAGES_LABEL,
+    )
     const cells = lists.groups.cells(
       device,
       programs.cells.own,
-      resources,
+      cellsResources,
       cellsEntries,
       CELLS_LABEL,
     )
-    resources.length = 0
-    resources[0] = res.current
     const pagesMaps = lists.groups.pagesMaps(
       device,
       programs.pages.maps,
-      resources,
+      mapsResources,
       pagesMapsEntries,
       PAGES_LABEL,
     )
     const cellsMaps = lists.groups.cellsMaps(
       device,
       programs.cells.maps,
-      resources,
+      mapsResources,
       cellsMapsEntries,
       CELLS_LABEL,
     )
-    resources.length = 0
     pass = encoder.beginComputePass(SHADOW_PASS)
     pass.setBindGroup(0, own)
-    pass.setBindGroup(1, empty)
-    pass.setBindGroup(2, pagesMaps)
+    pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, empty)
+    pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, pagesMaps)
     pass.setPipeline(moving)
     dispatchRows(pass, threads, 1, width)
     pass.setPipeline(still)
@@ -433,10 +442,13 @@ export function encodeBladeShadows(
     pass.dispatchWorkgroups(1)
     pass.setPipeline(sow)
     pass.setBindGroup(0, cells)
-    pass.setBindGroup(1, push)
-    pass.setBindGroup(2, cellsMaps)
+    pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, push)
+    pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, cellsMaps)
     pass.dispatchWorkgroupsIndirect(lists.counters, 4)
   }
   pass?.end()
+  pagesResources.fill(undefined)
+  cellsResources.fill(undefined)
+  mapsResources[0] = undefined
   return pass !== undefined
 }

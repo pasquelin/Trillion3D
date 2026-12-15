@@ -50,11 +50,11 @@ export function shadowLevelOf(metres: number) {
   return cm >= 1 ? Math.floor(Math.log2(cm)) : BLADE_SHADOW_NO_LEVEL
 }
 
-/** The last level a variety's blades cast into: the one holding its shadow's distance, times the
- *  world's scale (`grassShadowDistanceScale`); none where the variety casts no shadow, or at a
- *  distance of 0. */
-export const bladeShadowLast = (castShadow: boolean, distance: number, scale: number) =>
-  castShadow ? shadowLevelOf(distance * scale) : BLADE_SHADOW_NO_LEVEL
+/** The last level a variety's blades cast into: the one holding its shadow's `distance` (metres,
+ *  the world's scale `grassShadowDistanceScale` in it); none where the variety casts no shadow, or
+ *  at a distance of 0. */
+export const bladeShadowLast = (castShadow: boolean, distance: number) =>
+  castShadow ? shadowLevelOf(distance) : BLADE_SHADOW_NO_LEVEL
 
 /** What the wind's share of a blade's sway reads of the world's wind: its speed between gusts and
  *  the share of it a gust adds (`world.wind`). */
@@ -70,13 +70,16 @@ export interface BladeShadowWind {
 export function bladeSway(wind: BladeShadowWind, height: number, stiffness: number) {
   const speed = Math.max(0, wind.speed)
   if (!(speed > 0 && height > 0)) return 0
-  const give = 1 / (1 + 2 * stiffness * 0.7),
-    tilt = (v: number) => (give * v) / (v + BLADE_WIND_HALF)
+  const give = 1 / (1 + 2 * stiffness * 0.7)
   const most = speed * (1 + Math.max(0, wind.gustStrength)) * (1 + WIND_SWIRL),
     least = speed * (1 - WIND_SWIRL)
-  const mean = tilt(speed)
-  return height * HALF_PI * Math.max(tilt(most) - mean, mean - tilt(least))
+  const mean = swayTilt(give, speed)
+  return height * HALF_PI * Math.max(swayTilt(give, most) - mean, mean - swayTilt(give, least))
 }
+
+/** A blade's tilt of give `give` under a wind of `v`, over a quarter turn: no closure made per
+ *  image. */
+const swayTilt = (give: number, v: number) => (give * v) / (v + BLADE_WIND_HALF)
 
 /**
  * The first level the wind leaves still — every level from it on drawn in the mean pose, cached —

@@ -4,6 +4,7 @@
 // the sweep, with the view, and at once on a replaced device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { GRASS_BLADES_SHADOW_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
@@ -13,7 +14,6 @@ import { ensurePushField } from './pushers.ts'
 import { createBladeSeedValues } from './seed.ts'
 import {
   BLADE_SHADOW_LISTS_BYTES,
-  GRASS_BLADES_SHADOW_PASS,
   bladeShadowBytes,
   bladeShadowPrograms,
   encodeBladeShadows,
