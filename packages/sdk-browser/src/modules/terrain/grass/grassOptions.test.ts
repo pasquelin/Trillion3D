@@ -246,6 +246,41 @@ test('a field of blades out of its range, of another kind or of a variety of cop
   assert.deepEqual(held.blades.heightVariation, { scale: 10, amount: 0.5 })
 })
 
+test('a fade that begins past its end is refused by name, in copies and in blades; one end given alone moves the start within it', () => {
+  const { loaded } = loadedModel(meshLinks(1))
+  /** Refused as the grass's, its details naming the start and its end, its words the order. */
+  const named = (error: { code?: string; message?: string; details?: object }) =>
+    error.code === 'INVALID_GRASS' &&
+    /startCullDistance.*endCullDistance/.test(error.message ?? '') &&
+    Object.keys(error.details ?? {}).join() === 'startCullDistance,endCullDistance'
+  const grass = (variety: object) =>
+    checkedGrass({ layer: 0, varieties: [variety as never] }, LAYERS)
+  for (const [kind, base] of [
+    ['copies', { model: loaded }],
+    ['blades', { blades: {} }],
+  ] as const)
+    for (const cull of [
+      { startCullDistance: 80, endCullDistance: 50 },
+      // Past the end by default: 100 m, copies and blades alike.
+      { startCullDistance: 150 },
+    ])
+      assert.throws(() => grass({ ...base, ...cull }), named, `${kind} ${JSON.stringify(cull)}`)
+  const copies = (cull: object) => grass({ model: loaded, ...cull }).varieties[0]!
+  const blades = (cull: object) => grass({ blades: {}, ...cull }).blades[0]!
+  const ends = (v: { startCullDistance: number; endCullDistance: number }) => [
+    v.startCullDistance,
+    v.endCullDistance,
+  ]
+  // The defaults, an equal start and end, and an end given alone nearer than the start's default.
+  assert.deepEqual(ends(copies({})), [100, 100])
+  assert.deepEqual(ends(blades({})), [60, 100])
+  assert.deepEqual(ends(copies({ startCullDistance: 70, endCullDistance: 70 })), [70, 70])
+  assert.deepEqual(ends(copies({ endCullDistance: 10 })), [10, 10])
+  assert.deepEqual(ends(blades({ endCullDistance: 40 })), [40, 40])
+  assert.deepEqual(ends(blades({ endCullDistance: 0 })), [0, 0])
+  assert.deepEqual(ends(blades({ endCullDistance: 80 })), [60, 80])
+})
+
 test('a write counts one more on each component whose samples it meets, a border its neighbours’', () => {
   const { terrain, state } = bareTerrain({ components: [3, 2], grain: 16, layers: LAYERS })
   const counts = () => [...state.data.revisions]
