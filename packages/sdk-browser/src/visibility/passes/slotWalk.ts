@@ -86,7 +86,8 @@ export type SlotWalk = { draws: number; complete: boolean }
  * `raster`'s voxel twin (`voxelTwinOf`) —, else draws with the one its caller set for every slot;
  * then binds its group and draws its indirect command. A slot with a pipeline whose group cannot be
  * made yet leaves the walk incomplete. A coplanar layer is one more set of slots, drawn in the same
- * order with the same pipelines: its clusters carry their layer in their row (`page.depthBias`).
+ * order with the same pipelines and twins but layer 0's own-depth ones: its clusters carry their
+ * layer in their row (`page.depthBias`).
  * The raster's halves (`recordSlots`, `own` true) and the x-ray and mesh edge passes (`./xray.ts`,
  * `./meshEdges.ts`, `software` true: the software raster's rows too) walk them so.
  */
