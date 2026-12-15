@@ -171,9 +171,13 @@ export const BLADE_SEED_BINDINGS = {
   ranges: 11,
 } as const
 
-/** The counters (`counters`): the tiles listed, then the blades of each range placed — past its
- *  room too, the draws take the room alone (`bladeDrawArgs`). */
+/** The counters (`counters`): the tiles listed, then the blades of each range placed — its own and
+ *  the surplus the nearer range passed it (`bladePlace`), past its room too: the draws take the room
+ *  alone (`bladeDrawArgs`). */
 export const BLADE_COUNTERS = 4
+
+/** No record: a blade the farthest range has no room left for (`bladePlace`). */
+export const BLADE_NO_RECORD = 0xffffffff
 
 /** Words of the arguments buffer: the second pass's dispatch (three), then the three draws' (four
  *  each: vertices, instances, first vertex, first instance — always 0). */
@@ -588,13 +592,37 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 )
 
 /**
+ * The record a blade of range `range` is written at, its place `at` among the records taken by its
+ * workgroup's share of the range's counter: there while the range has room; past it, the blade passes
+ * to the next range — 13 vertices to 9, 9 to 5 —, taking a place of that range's counter one at a
+ * time, its size the same; `BLADE_NO_RECORD` past the farthest's room. However the workgroups
+ * interleave, each range's count is its own blades and the nearer one's surplus: the draws draw as
+ * many of each (`bladeDrawArgs`), and no blade is lost while the three rooms hold them all
+ * (`bladeRecordsFor`). TypeScript twin: `bladePlace`.
+ */
+export const bladePlaceWgsl = wgslFn(
+  'bladePlace',
+  [],
+  `fn bladePlace(range:u32,at:u32)->u32{
+ var place=at;
+ for(var r=range;r<3u;r++){
+  if(r>range){place=uni.ranges[r]+atomicAdd(&counters[1u+r],1u);}
+  if(place<uni.ranges[r+1u]){return place;}
+ }
+ return ${BLADE_NO_RECORD}u;
+}`,
+)
+
+/**
  * THE SEEDING'S TWO PASSES, one program:
  *  - `bladeTiles`, a thread a tile of every ring (`rings · tileSide²`, a count fixed by the rings
  *    alone): the tiles that may hold a drawn blade (`bladeTileShown`) listed, `ring << 16 | rank`;
  *  - `bladeCells`, a workgroup a listed tile (`dispatchWorkgroupsIndirect`), a thread a cell: the
  *    leaves' blades (`bladeLeaf`, `bladeSeed`) that are drawn (`bladeRange`), each workgroup placing
  *    its blades of each range with one atomic of the counters, written from the range's base
- *    (`ranges`) while its room lasts.
+ *    (`ranges`), a range's surplus passed to the next (`bladePlace`).
+ * A rejection of a blade by what stands on the ground goes in `bladeCells` with the others, before
+ * `bladeRange`: a blade dropped there takes no place.
  */
 export const BLADE_SEED_WGSL = wgslProgram(
   `var<workgroup> rangeCount:array<atomic<u32>,3>;
@@ -639,8 +667,8 @@ var<workgroup> rangeFirst:array<u32,3>;
  }
  workgroupBarrier();
  if(range<${BLADE_NONE}u){
-  let at=uni.ranges[range]+rangeFirst[range]+slot;
-  if(at<uni.ranges[range+1u]){records[at]=record;}
+  let at=bladePlace(range,uni.ranges[range]+rangeFirst[range]+slot);
+  if(at!=${BLADE_NO_RECORD}u){records[at]=record;}
  }
 }`,
   [
@@ -656,6 +684,7 @@ var<workgroup> rangeFirst:array<u32,3>;
     bladeSeedWgsl,
     bladeRangeWgsl,
     bladeTintWgsl,
+    bladePlaceWgsl,
   ],
 )
 

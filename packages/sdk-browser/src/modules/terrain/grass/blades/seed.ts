@@ -23,6 +23,7 @@ import {
   BLADE_LOD_PIXELS,
   BLADE_MAX_RINGS,
   BLADE_MIN_PIXELS,
+  BLADE_NO_RECORD,
   BLADE_NONE,
   BLADE_PYRAMID,
   BLADE_SALT,
@@ -43,17 +44,23 @@ const BLADE_SPACING_PIXELS = 2.5
 /** The most a ring's radius may hold of its tiles' side, `d0 / (BLADE_TILE · cell)`: what bounds
  *  the cells a ring holds, a narrow view thinning sooner. */
 const BLADE_RING_TILES = 40
-/** The room of each range, in blades, nearest first. */
-const BLADE_RANGE_ROOM = [1 << 16, 1 << 17, 1 << 18] as const
-/** Blades the records hold, the three ranges' room. */
-export const BLADE_RECORDS = BLADE_RANGE_ROOM[0] + BLADE_RANGE_ROOM[1] + BLADE_RANGE_ROOM[2]
-/** The ranges' bases then their end (`BladeSeedUni.ranges`): range `r` from `[r]` to `[r + 1]`. */
-const BLADE_RANGES: Vec4 = [
-  0,
-  BLADE_RANGE_ROOM[0],
-  BLADE_RANGE_ROOM[0] + BLADE_RANGE_ROOM[1],
-  BLADE_RECORDS,
-]
+/** The ranges' rooms are counted in whole steps of this many blades: they move by steps alone. */
+const BLADE_ROOM_STEP = 1 << 12
+
+/**
+ * The blades a variety's three ranges hold for rings of `across` cells a radius (`d0 / cell`): the
+ * cells a ring holds, `(3π/4) across²` (`seedWgsl.ts`), in whole steps — the first ring's disc is a
+ * third more, but each ring keeps about half its cells (`bladeThinKeeps`) and the frustum a share of
+ * the ring; a farther ring's blades thin by their width in pixels (`bladeRange`). `across` is
+ * `BLADE_TILE · BLADE_RING_TILES` at most, so the records are bounded whatever the density
+ * (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter each the others': a surplus passes
+ * to the next range (`bladePlace`).
+ */
+export const bladeRecordsFor = (across: number) =>
+  BLADE_ROOM_STEP * Math.ceil((((3 * Math.PI) / 4) * across * across) / BLADE_ROOM_STEP)
+
+/** The most blades a variety's ranges hold: the rings at their widest. */
+export const BLADE_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
 
 type Vec2 = [number, number]
 type Vec3 = [number, number, number]
@@ -119,19 +126,60 @@ export const bladeSeedOf = (grass: string, rank: number) => fnv1a(`${grass}#${ra
 /** The engine's frustum planes (`frustumPlanesFromMatrix`), read from here into the uniform. */
 const FRUSTUM_PLANES = new Float64Array(24)
 
-/** The planes of the frustum of `m`, inward and unit, in the engine's slots; a plane of no normal
- *  — an infinite far — holds every point. */
-function bladeFrustumPlanes(m: ArrayLike<number>): Vec4[] {
+/** The planes of the frustum of `m` into `planes`, inward and unit, in the engine's slots; a plane
+ *  of no normal — an infinite far — holds every point. */
+function bladeFrustumPlanes(planes: Vec4[], m: ArrayLike<number>) {
   frustumPlanesFromMatrix(FRUSTUM_PLANES, m)
-  return [0, 4, 8, 12, 16, 20].map((at) => [...FRUSTUM_PLANES.subarray(at, at + 4)] as Vec4)
+  for (let p = 0; p < 6; p++) for (let c = 0; c < 4; c++) planes[p]![c] = FRUSTUM_PLANES[4 * p + c]!
 }
+
+const vec4s = (count: number) => Array.from({ length: count }, (): Vec4 => [0, 0, 0, 0])
+
+/** A seeding's uniform to fill (`bladeSeedValues`): what a variety's lists hold, filled in place at
+ *  each image. */
+export const createBladeSeedValues = (): BladeSeedValues => ({
+  localToClip: new Array<number>(16).fill(0),
+  planes: vec4s(6),
+  eye: [0, 0, 0],
+  lift: 0,
+  forward: [0, 0, 0],
+  focal: 0,
+  rootColor: [0, 0, 0],
+  near: 0,
+  bladeHeight: [0, 0],
+  bladeWidth: [0, 0],
+  ground: [0, 0],
+  allowed: [0, 0],
+  cell: 0,
+  d0: 0,
+  start: 0,
+  end: 0,
+  densityScale: 0,
+  clumpSize: 0,
+  clumping: 0,
+  variationScale: 0,
+  variationAmount: 0,
+  dryness: 0,
+  drynessVariation: 0,
+  seed: 0,
+  width: 0,
+  height: 0,
+  rings: 0,
+  tileSide: 0,
+  flags: 0,
+  ranges: [0, 0, 0, 0],
+  ringOrigin: vec4s(BLADE_MAX_RINGS),
+})
 
 /**
  * The seeding's uniform for `variety` on a view (`BladeSeedView`): the lattice's cell from its
  * density, the first ring's radius where the cells shrink to `BLADE_SPACING_PIXELS` (no further
  * than `BLADE_RING_TILES` tiles), the rings to reach its end — `BLADE_MAX_RINGS` at most —, the
  * tiles a side that hold a ring and each ring's first cell about the eye; `densityScale` the
- * world's density factor where the variety follows it, read at each image; `ground` the terrain's lowest and highest heights. None where no blade can grow.
+ * world's density factor where the variety follows it, read at each image; `ground` the terrain's
+ * lowest and highest heights; the ranges' bases from the rings' cells (`bladeRecordsFor`). Written
+ * into `into` — the variety's own (`bladeSeedValuesOf`), filled at each image allocating nothing —
+ * and answered; none where no blade can grow.
  */
 export function bladeSeedValues(
   variety: CheckedBlades,
@@ -139,91 +187,84 @@ export function bladeSeedValues(
   seed: number,
   view: BladeSeedView,
   ground: readonly [number, number],
+  into: BladeSeedValues = createBladeSeedValues(),
 ): BladeSeedValues | undefined {
   const { blades, density, endCullDistance: end } = variety
   if (!(density > 0 && densityScale > 0 && end > 0 && blades.height[1] > 0 && view.focal > 0))
     return undefined
   const cell = 10 / Math.sqrt(density)
-  const d0 =
-    BLADE_TILE * cell * Math.min(view.focal / (BLADE_TILE * BLADE_SPACING_PIXELS), BLADE_RING_TILES)
+  const across =
+    BLADE_TILE * Math.min(view.focal / (BLADE_TILE * BLADE_SPACING_PIXELS), BLADE_RING_TILES)
+  const d0 = across * cell
   // Past the last ring no blade is sown: `d0 · 2^15`, hundreds of kilometres at the least density.
   const top = clamp(Math.ceil(Math.log2(end / d0)), 0, BLADE_MAX_RINGS - 1)
-  const half = Math.ceil(d0 / (BLADE_TILE * cell) + 1.25 / BLADE_TILE),
-    ringOrigin: Vec4[] = []
+  const half = Math.ceil(d0 / (BLADE_TILE * cell) + 1.25 / BLADE_TILE)
   for (let k = 0; k < BLADE_MAX_RINGS; k++) {
-    const tile = BLADE_TILE * cell * 2 ** k
-    ringOrigin.push([
-      BLADE_TILE * (Math.floor(view.eye[0] / tile) - half),
-      BLADE_TILE * (Math.floor(view.eye[2] / tile) - half),
-      0,
-      0,
-    ])
+    const tile = BLADE_TILE * cell * 2 ** k,
+      origin = into.ringOrigin[k]!
+    origin[0] = BLADE_TILE * (Math.floor(view.eye[0] / tile) - half)
+    origin[1] = BLADE_TILE * (Math.floor(view.eye[2] / tile) - half)
   }
-  const [h0, h1] = blades.height
-  const flags =
+  const h0 = blades.height[0],
+    h1 = blades.height[1]
+  const records = bladeRecordsFor(across),
+    ranges = into.ranges
+  ranges[1] = records / 2
+  ranges[2] = (3 * records) / 4
+  ranges[3] = records
+  // Each list written member by member: a helper shared by lists of several kinds was not inlined
+  // and boxed the numbers it moved, 352 bytes an image (`seedAlloc.test.ts`).
+  const m = view.localToClip
+  for (let k = 0; k < 16; k++) into.localToClip[k] = m[k]!
+  bladeFrustumPlanes(into.planes, m)
+  for (let k = 0; k < 3; k++) {
+    into.eye[k] = view.eye[k]!
+    into.forward[k] = view.forward[k]!
+    into.rootColor[k] = blades.rootColor[k]!
+  }
+  into.lift = Math.max(0, view.lift)
+  into.focal = view.focal
+  into.near = view.near
+  into.bladeHeight[0] = h0
+  into.bladeHeight[1] = h1
+  into.bladeWidth[0] = blades.width[0]
+  into.bladeWidth[1] = blades.width[1]
+  into.ground[0] = ground[0]
+  into.ground[1] = ground[1]
+  into.allowed[0] = variety.allowedDensityRange[0]
+  into.allowed[1] = variety.allowedDensityRange[1]
+  into.cell = cell
+  into.d0 = d0
+  into.start = variety.startCullDistance
+  into.end = end
+  into.densityScale = densityScale
+  into.clumpSize = Math.max(1.5 * (h0 + h1), 4 * cell)
+  into.clumping = blades.clumping
+  into.variationScale = blades.heightVariation.scale
+  into.variationAmount = blades.heightVariation.amount
+  into.dryness = blades.dryness
+  into.drynessVariation = blades.drynessVariation
+  into.seed = seed
+  into.width = view.width
+  into.height = view.height
+  into.rings = top + 1
+  into.tileSide = 2 * half + 1
+  into.flags =
     (view.pyramid ? BLADE_PYRAMID : 0) |
     (blades.heightLayer !== null ? BLADE_HEIGHT_LAYER : 0) |
     (view.albedo ? BLADE_ALBEDO : 0)
-  return {
-    localToClip: Array.from(view.localToClip),
-    planes: bladeFrustumPlanes(view.localToClip),
-    eye: [...view.eye],
-    lift: Math.max(0, view.lift),
-    forward: [...view.forward],
-    focal: view.focal,
-    rootColor: [...blades.rootColor],
-    near: view.near,
-    bladeHeight: [h0, h1],
-    bladeWidth: [...blades.width],
-    ground: [...ground],
-    allowed: [...variety.allowedDensityRange],
-    cell,
-    d0,
-    start: variety.startCullDistance,
-    end,
-    densityScale,
-    clumpSize: Math.max(1.5 * (h0 + h1), 4 * cell),
-    clumping: blades.clumping,
-    variationScale: blades.heightVariation.scale,
-    variationAmount: blades.heightVariation.amount,
-    dryness: blades.dryness,
-    drynessVariation: blades.drynessVariation,
-    seed,
-    width: view.width,
-    height: view.height,
-    rings: top + 1,
-    tileSide: 2 * half + 1,
-    flags,
-    ranges: BLADE_RANGES,
-    ringOrigin,
-  }
+  return into
 }
 
 /** The first pass's threads, a tile of every ring: fixed by the rings alone, whatever the eye. */
 export const bladeTileThreads = (uni: BladeSeedValues) => uni.rings * uni.tileSide ** 2
-
-/** The uniform's members written alike, as floats then as unsigned words. */
-const FLOAT_MEMBERS = [
-  'cell',
-  'd0',
-  'start',
-  'end',
-  'densityScale',
-  'clumpSize',
-  'clumping',
-  'variationScale',
-  'variationAmount',
-  'dryness',
-  'drynessVariation',
-] as const
-const UNSIGNED_MEMBERS = ['width', 'height', 'rings', 'tileSide', 'flags'] as const
 
 /** `uni` written into the uniform's words `words` (`BLADE_SEED.words` of them). */
 export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
   const { f, i, u } = wordViews(words),
     at = BLADE_SEED.at
   f.set(uni.localToClip, at.localToClip)
-  uni.planes.forEach((plane, k) => f.set(plane, at.planes + 4 * k))
+  for (let k = 0; k < 6; k++) f.set(uni.planes[k]!, at.planes + 4 * k)
   f.set(uni.eye, at.eye)
   f[at.lift] = uni.lift
   f.set(uni.forward, at.forward)
@@ -234,11 +275,27 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
   f.set(uni.bladeWidth, at.bladeWidth)
   f.set(uni.ground, at.ground)
   f.set(uni.allowed, at.allowed)
-  for (const name of FLOAT_MEMBERS) f[at[name]] = uni[name]
+  // Each member by its name: one read by a key computed at run time is a generic load, which
+  // boxes a fraction.
+  f[at.cell] = uni.cell
+  f[at.d0] = uni.d0
+  f[at.start] = uni.start
+  f[at.end] = uni.end
+  f[at.densityScale] = uni.densityScale
+  f[at.clumpSize] = uni.clumpSize
+  f[at.clumping] = uni.clumping
+  f[at.variationScale] = uni.variationScale
+  f[at.variationAmount] = uni.variationAmount
+  f[at.dryness] = uni.dryness
+  f[at.drynessVariation] = uni.drynessVariation
   i[at.seed] = uni.seed
-  for (const name of UNSIGNED_MEMBERS) u[at[name]] = uni[name]
+  u[at.width] = uni.width
+  u[at.height] = uni.height
+  u[at.rings] = uni.rings
+  u[at.tileSide] = uni.tileSide
+  u[at.flags] = uni.flags
   u.set(uni.ranges, at.ranges)
-  uni.ringOrigin.forEach((origin, k) => i.set(origin, at.ringOrigin + 4 * k))
+  for (let k = 0; k < BLADE_MAX_RINGS; k++) i.set(uni.ringOrigin[k]!, at.ringOrigin + 4 * k)
 }
 
 // ---- The twin of `seedWgsl.ts` ----
@@ -630,6 +687,18 @@ export function bladeRange(uni: BladeSeedValues, s: BladeSeed, hides: PyramidHid
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1
   return 2
+}
+
+/** `bladePlace`'s twin: the record a blade of range `range` is written at from its place `at`, the
+ *  counters `counters` (`BLADE_COUNTERS`) counted on as the shader's atomics; `BLADE_NO_RECORD`
+ *  where no range has room left. */
+export function bladePlace(uni: BladeSeedValues, counters: number[], range: number, at: number) {
+  let place = at
+  for (let r = range; r < 3; r++) {
+    if (r > range) place = uni.ranges[r]! + counters[1 + r]!++
+    if (place < uni.ranges[r + 1]!) return place
+  }
+  return BLADE_NO_RECORD
 }
 
 /** `bladePackTint`'s twin. */

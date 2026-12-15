@@ -14,8 +14,10 @@ import type { TerrainLayer } from '../../layers.ts'
 import { ensureGroundClipmap, followEye } from './groundClipmap.ts'
 import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 import {
+  GROUND_CLIPMAP_LEVELS,
   GROUND_CLIPMAP_SIDE as SIDE,
   GROUND_HEIGHT_WEIGHT,
+  GROUND_RANGE_SIDE,
   groundAt,
   groundBlockRange,
   groundClipmapBindings,
@@ -24,6 +26,7 @@ import {
 import {
   BLADE_ALBEDO,
   BLADE_HEIGHT_LAYER,
+  BLADE_NO_RECORD,
   BLADE_NONE,
   BLADE_PYRAMID,
   BLADE_SEED,
@@ -31,6 +34,7 @@ import {
   BLADE_ARGS_WGSL,
   BLADE_TILE,
   bladeLeafWgsl,
+  bladePlaceWgsl,
   bladeRangeWgsl,
   bladeSeedWgsl,
   bladeTileShownWgsl,
@@ -42,7 +46,9 @@ import {
   bladeChild,
   bladeHash,
   bladeLeaf,
+  bladePlace,
   bladeRange,
+  BLADE_RECORDS_MOST,
   bladeSeed,
   bladeSeedOf,
   bladeSeedValues,
@@ -601,4 +607,137 @@ test('the programs name every binding they read and compile to one text each', (
     'records',
   ])
     assert.match(BLADE_SEED_WGSL, new RegExp(`var(<[^>]+>)? ${name}:`))
+})
+
+test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the shader places as its twin", () => {
+  const uni = valuesAt(variety(), [40, 5, 40])
+  // Rooms of 2, 1 and 2 blades.
+  uni.ranges.splice(0, 4, 0, 2, 3, 5)
+  const run = (counters: number[]) =>
+    shaderRun<{ bladePlace(range: number, at: number): number }>(
+      wgslModule(bladePlaceWgsl),
+      ['bladePlace'],
+      { uni, counters },
+    )
+  const shader = [0, 0, 0, 0],
+    twin = [0, 0, 0, 0]
+  const placed: number[] = []
+  // Four blades of range 0, then one of range 1 and one of range 2, each at its range's next place.
+  for (const range of [0, 0, 0, 0, 1, 2]) {
+    const at = uni.ranges[range]! + twin[1 + range]!
+    twin[1 + range]!++
+    shader[1 + range]!++
+    const place = bladePlace(uni, twin, range, at)
+    assert.equal(run(shader).bladePlace(range, at), place)
+    placed.push(place)
+  }
+  assert.deepEqual(shader, twin)
+  // Range 0 holds two; its next two pass to range 1, whose room takes one, the last to range 2;
+  // range 1's own passes to range 2, which then has none left for its own.
+  assert.deepEqual(placed, [0, 1, 2, 3, 4, BLADE_NO_RECORD])
+})
+
+/** A flat ground the layer weighs 1 on everywhere, about `(x, z)`. */
+function meadowAround(x: number, z: number): GroundRead {
+  const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
+    words = new Uint8Array(4 * texels)
+  for (let t = 0; t < texels; t++) words.set([255, 0, 255, 255], 4 * t)
+  return {
+    texels: {
+      heights: new Float32Array(texels),
+      words,
+      ranges: new Float32Array(2 * GROUND_CLIPMAP_LEVELS * GROUND_RANGE_SIDE ** 2),
+    },
+    origins: Array.from(
+      { length: 2 * GROUND_CLIPMAP_LEVELS },
+      (_, i) => Math.floor((i & 1 ? z : x) / 2 ** (i >> 1)) - SIDE / 2,
+    ),
+    grid: { quad: 1, samplesX: 100_001, samplesZ: 100_001 },
+  }
+}
+
+test('at the most density on a 4K screen, every blade the passes draw finds a record, bounded whatever the density', () => {
+  const blades = variety({ density: 500_000 })
+  // 3840 × 2160 pixels, 60° high, 1.7 m over the ground looking a little down.
+  const width = 3840,
+    height = 2160,
+    focal = height / 2 / Math.tan(Math.PI / 6)
+  const look = [1, -0.08, 0.2].map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
+  const r = [look[2], 0, -look[0]].map((v, _, a) => v / Math.hypot(...a))
+  const u = [
+    r[1]! * look[2] - r[2]! * look[1],
+    r[2]! * look[0] - r[0]! * look[2],
+    r[0]! * look[1] - r[1]! * look[0],
+  ]
+  const m = new Array<number>(16).fill(0)
+  for (let c = 0; c < 3; c++) {
+    m[4 * c] = ((2 * focal) / width) * r[c]!
+    m[4 * c + 1] = ((2 * focal) / height) * u[c]!
+    m[4 * c + 3] = look[c]!
+  }
+  m[14] = 0.1
+  const eye: [number, number, number] = [5000.3, 1.7, 5000.7]
+  const uni = bladeSeedValues(
+    blades,
+    1,
+    SEED,
+    {
+      eye,
+      lift: 1.7,
+      localToClip: m,
+      forward: look,
+      focal,
+      near: 0.1,
+      width,
+      height,
+      pyramid: false,
+      albedo: false,
+    },
+    [0, 0],
+  )!
+  const ground = meadowAround(eye[0], eye[2]),
+    none = () => false
+  // The two passes as the shader runs them: the tiles shown, their leaves' blades and ranges.
+  const own: number[] = []
+  for (let k = 0; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[k]!
+    for (let j = 0; j < uni.tileSide ** 2; j++) {
+      const fx = ox + (j % uni.tileSide) * BLADE_TILE,
+        fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
+      if (!bladeTileShown(uni, ground, k, fx, fz, none)) continue
+      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
+        const x = fx + (c % BLADE_TILE),
+          z = fz + Math.floor(c / BLADE_TILE)
+        if (!bladeLeaf(uni, x, z, k)) continue
+        const s = bladeSeed(uni, ground, x, z, k)
+        if (s.kept) {
+          const range = bladeRange(uni, s, none)
+          if (range < BLADE_NONE) own.push(range)
+        }
+      }
+    }
+  }
+  /** The blades drawn in each range, placed as `bladeCells` places them in `ranges`. */
+  const drawn = (ranges: number[]) => {
+    const at = { ...uni, ranges: ranges as typeof uni.ranges },
+      counters = [0, 0, 0, 0],
+      taken = new Set<number>()
+    for (const range of own) {
+      const place = bladePlace(at, counters, range, ranges[range]! + counters[1 + range]!++)
+      assert.notEqual(place, BLADE_NO_RECORD, 'a blade lost')
+      assert.ok(!taken.has(place), `record ${place} twice`)
+      taken.add(place)
+    }
+    return [0, 1, 2].map((r) => Math.min(counters[1 + r]!, ranges[r + 1]! - ranges[r]!))
+  }
+  const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
+  assert.ok(counted[0]! > 1 << 16, `${counted[0]} blades of 13 vertices`)
+  // The rooms the rings give hold every range's own.
+  assert.deepEqual(drawn(uni.ranges), counted)
+  assert.ok(uni.ranges[3] <= BLADE_RECORDS_MOST)
+  // Rooms of 64 Ki, 128 Ki and 256 Ki blades: the nearest range's surplus is drawn with 9
+  // vertices, none lost.
+  const small = drawn([0, 1 << 16, 3 << 16, 7 << 16])
+  assert.equal(small[0], 1 << 16)
+  assert.equal(small[0]! + small[1]! + small[2]!, own.length)
 })

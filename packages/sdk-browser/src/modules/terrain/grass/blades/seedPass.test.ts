@@ -11,10 +11,11 @@ import { hillsTerrain } from './groundClipmap.fixture.ts'
 import {
   BLADE_LISTS_BYTES,
   bladeListsBytes,
+  bladeSeedValuesOf,
   ensureBladeLists,
   releaseBladeListsView,
 } from './bladeLists.ts'
-import { bladeSeedValues, bladeTileThreads } from './seed.ts'
+import { bladeSeedValues, bladeTileThreads, type BladeSeedView } from './seed.ts'
 import { bladeSeedPrograms, encodeBladeSeed, GRASS_BLADES_SEED_PASS } from './seedPass.ts'
 
 const blades = checkedGrass({ layer: 'grass', varieties: [{ blades: {} } as never] }, [
@@ -27,24 +28,18 @@ m[2 * 4] = 1
 m[1 * 4 + 1] = 1
 m[0 * 4 + 3] = 1
 m[14] = 0.1
-const values = bladeSeedValues(
-  blades,
-  1,
-  7,
-  {
-    eye: [20, 3, 20],
-    lift: 1.7,
-    localToClip: m,
-    forward: [1, 0, 0],
-    focal: 600,
-    near: 0.1,
-    width: 640,
-    height: 480,
-    pyramid: true,
-    albedo: true,
-  },
-  [-5, 5],
-)!
+const VIEW: BladeSeedView = {
+  eye: [20, 3, 20],
+  lift: 1.7,
+  localToClip: m,
+  forward: [1, 0, 0],
+  focal: 600,
+  near: 0.1,
+  width: 640,
+  height: 480,
+  pyramid: true,
+  albedo: true,
+}
 
 test('one compute pass sows a variety: tiles, their dispatch, the cells indirect, the draws', async () => {
   const fake = fakeDevice(),
@@ -54,7 +49,8 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
   await Promise.all(
     [programs.tiles, programs.cells, programs.tileArgs, programs.drawArgs].map((s) => s.prepare()),
   )
-  const lists = ensureBladeLists(device, gpu, blades, bladeTileThreads(values))
+  const values = bladeSeedValues(blades, 1, 7, VIEW, [-5, 5], bladeSeedValuesOf(gpu, blades))!
+  const lists = ensureBladeLists(device, gpu, blades)
   const ground = ensureGroundClipmap(device, hillsTerrain(), 1, gpu)
   const texture = device.createTexture({
     size: [4, 4, 1],
@@ -97,8 +93,11 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
   const groups = fake.bindGroups.length
   encodeBladeSeed(device, device.createCommandEncoder(), lists, values, targets)
   assert.equal(fake.bindGroups.length, groups)
-  assert.equal(ensureBladeLists(device, gpu, blades, bladeTileThreads(values)), lists)
-  assert.equal(bladeListsBytes(gpu), BLADE_LISTS_BYTES + 4 * bladeTileThreads(values))
+  assert.equal(ensureBladeLists(device, gpu, blades), lists)
+  assert.equal(
+    bladeListsBytes(gpu),
+    BLADE_LISTS_BYTES + 4 * bladeTileThreads(values) + 16 * values.ranges[3],
+  )
   assert.equal(releaseBladeListsView(gpu), true)
   assert.equal(bladeListsBytes(gpu), 0)
 })
