@@ -7,10 +7,15 @@
 // and all a session or a view holds of them given back — as the pass slots call them once the
 // family arrived (`frame/slots/run.ts`).
 import type { PassSlotCode } from '../../../../frame/slots/passSlot.ts'
-import { releaseEveryView } from '../../../../frame/backend/state/view.ts'
 import { askGrassVelocity } from '../../../../post/taa/velocityFrame.ts'
 import { askBladeDrawPrograms } from './bladePass.ts'
-import { bladesMoveBySelf, bladesMoving, encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
+import {
+  bladesMoveBySelf,
+  bladesMoving,
+  encodeBlades,
+  releaseBladesOfSession,
+  releaseBladesOfView,
+} from './bladesFrame.ts'
 import { askBladeSeedPrograms } from './seedPass.ts'
 import { encodeBladeShadowsAt } from './shadowFrame.ts'
 import { askBladeShadowPrograms } from './shadowPass.ts'
@@ -33,6 +38,6 @@ export const passSlot: PassSlotCode = {
   },
   drawsAgain: bladesMoving,
   movesBySelf: bladesMoveBySelf,
-  release: (rt) => releaseEveryView(rt, releaseBladesOfView),
+  release: releaseBladesOfSession,
   releaseView: releaseBladesOfView,
 }

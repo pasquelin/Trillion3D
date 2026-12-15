@@ -63,13 +63,17 @@ export function session(store: GrassBladesStore) {
     ],
   }
   const clock = new Float64Array([10])
+  const shown = {}
   const rt = {
     // Tracked, as a session's is: a setting is read once a write, not at each read.
     context: trackSettings({ grassBlades: store, worldClock: clock, windSpeed: 3 }),
     run: { frame: 1, images: 1, diagnostic: 'beauty', hizPyramidFresh: true, gpuDrawCalls: 0 },
     timing: { clock: { images: 1, startMs: 0 }, mainImage: 0 },
-    views: { active: {} },
+    // One view, the main: what a session's close walks (`releaseEveryView`).
+    views: { active: shown, main: shown, persistent: [] },
     gpu: {
+      // The session's handle: what its close gives the blades' own back on (`releaseSlotsHeld`).
+      device,
       viewKey: {},
       surfaces: {
         width: 64,
