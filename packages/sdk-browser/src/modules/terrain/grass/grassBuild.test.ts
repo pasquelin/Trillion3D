@@ -176,6 +176,24 @@ test('a copy on a quad’s diagonal leans as the triangle its height is read on'
   near(column(matrices, 0, 1), [0, Math.SQRT1_2, -Math.SQRT1_2], 'and its normal', NEAR)
 })
 
+test('a copy on a line of the grid leans as the slope it stands on', () => {
+  // The plane y = x + 2z; no jitter, a cell a metre from half a metre in: every copy on a sample,
+  // the terrain's last row and column among them, its up the plane's normal, never straight up.
+  const slope = field((i, j) => i + 2 * j)
+  const { matrices } = grown(
+    slope,
+    { x: 0.5, z: 0.5, extent: 16, cells: 16, seed: 7, halton: 1 },
+    variety({ placementJitter: 0, randomRotation: false }),
+  )
+  assert.equal(matrices.length / 16, 256)
+  const normal = [-1, 1, -2].map((c) => c / Math.sqrt(6))
+  for (let k = 0; k < 256; k++) {
+    const [x, y, z] = column(matrices, k, 3)
+    near(y, x + 2 * z, `its height at ${x}, ${z}`, NEAR)
+    near(column(matrices, k, 1), normal, `its normal at ${x}, ${z}`, NEAR)
+  }
+})
+
 test('a copy is kept where its bilinear weight lies in the range and is not below a number drawn', () => {
   // Samples painted on even columns alone: at a quarter in from one the weight is 3/4, from an
   // unpainted one 1/4.

@@ -310,11 +310,8 @@ test("the ground read at a point is the CPU grass's: its height, normal, weight 
       assert.equal(copies[o + 12], Math.fround(x))
       assert.equal(copies[o + 14], Math.fround(z))
       assert.ok(Math.abs(copies[o + 13] - g.height) < 1e-5, `height at ${x}, ${z}`)
-      // On a line of the grid the CPU's grass stands up, its quad's two samples one (`sampleAt`).
-      const onLine = Number.isInteger(x / quad) || Number.isInteger(z / quad)
       for (let c = 0; c < 3; c++)
-        if (!onLine)
-          assert.ok(Math.abs(copies[o + 4 + c] - g.normal[c]) < 1e-5, `normal at ${x}, ${z}`)
+        assert.ok(Math.abs(copies[o + 4 + c] - g.normal[c]) < 1e-5, `normal at ${x}, ${z}`)
     })
   }
   // On a component's edge and on a sample, the height of the samples and the line between them.
