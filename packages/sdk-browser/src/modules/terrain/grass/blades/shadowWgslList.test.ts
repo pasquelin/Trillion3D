@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { bladeShadowLevels } from './shadowLevels.ts'
-import { bladeShadowDrawnLayer } from './shadow.ts'
+import { bladeShadowBoxCost, bladeShadowDrawnLayer } from './shadow.ts'
 import {
   BLADE_SHADOW_MOVING,
   BLADE_SHADOW_STILL,
@@ -14,6 +14,7 @@ import {
   BLADE_SHADOW_FULL,
   BLADE_SHADOW_LISTED,
   bladeShadowListWgsl,
+  bladeShadowBoxCostWgsl,
   bladeShadowDrawnLayerWgsl,
   bladeShadowLevelsWgsl,
 } from './shadowWgsl.ts'
@@ -131,4 +132,29 @@ test('a page is marked drawn in the layer the maps read it from: the dynamic for
   assert.equal(bladeShadowDrawnLayer(BLADE_SHADOW_STILL, true), 0, 'uncached: the dynamic')
   assert.equal(bladeShadowDrawnLayer(BLADE_SHADOW_STILL, false), 1)
   assert.equal(bladeShadowDrawnLayer(BLADE_SHADOW_MOVING, false), 0)
+})
+
+test('the cost of a box is the cells and the items its listing takes: the shader as its twin', () => {
+  const cost = shaderRun<{ bladeShadowBoxCost(box: number[]): number[] }>(
+    wgslModule(bladeShadowBoxCostWgsl),
+    ['bladeShadowBoxCost'],
+    { uni: { cell: 0.25 } },
+  )
+  for (const box of [
+    [0, 0, 0, 0],
+    [0.1, 0.2, 7.9, 8.1],
+    [-3.3, 1.7, 12.6, 2.2],
+    [5, 5, 40.5, 33.25],
+  ]) {
+    const ours = bladeShadowBoxCost(box, 0.25)
+    assert.deepEqual(cost.bladeShadowBoxCost(box), ours, `${box}`)
+    // Listed whole, the box takes as many cells and items as it costs.
+    const { run } = listRun(1, 1 << 20, 1 << 30)
+    const scaled = box.map((v) => v / 0.25)
+    assert.deepEqual(
+      run.bladeShadowList(7, 1, 0, 0, scaled, [0, 1], [0, 0], 7).slice(1),
+      ours,
+      `listed ${box}`,
+    )
+  }
 })
