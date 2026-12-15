@@ -1,3 +1,4 @@
+import { GRASS_BLADES_PUSH_FIELD_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
@@ -84,7 +85,7 @@ function createField(device: GPUDevice): PushField {
   const textures = [texture(0), texture(1)] as const
   const views = [textures[0].createView(), textures[1].createView()] as const
   const pass = (k: 0 | 1): GPURenderPassDescriptor => ({
-    label: 'Trillion3D grass push field',
+    label: GRASS_BLADES_PUSH_FIELD_PASS,
     colorAttachments: [{ view: views[k], loadOp: 'clear', storeOp: 'store' }],
   })
   return {
