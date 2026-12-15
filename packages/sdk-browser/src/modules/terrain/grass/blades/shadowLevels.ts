@@ -2,7 +2,8 @@ import {
   PAGED_SHADOW_CM_PER_UNIT,
   PAGED_SHADOW_LEVEL0_TEXELS,
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
-import { HALF_PI } from '../../../../../../math/src/constants.ts'
+import { pagedShadowClipmapLevelRadiusCm } from '../../../shadows/pagedShadow/engine.ts'
+import { HALF_PI, TAU } from '../../../../../../math/src/constants.ts'
 import { WIND_SWIRL } from '../../../../scene/wind/windWgsl.ts'
 import { BLADE_WIND_HALF } from './bladeWgsl.ts'
 
@@ -11,8 +12,8 @@ import { BLADE_WIND_HALF } from './bladeWgsl.ts'
  * maps (`shadowPass.ts` draws them): the processor's half of the blades' shadows.
  *
  * A sun's clipmap level `l` is a map `4 · 2^(l+1)` centimetres across (`../../../shadows/pagedShadow/
- * clipmap.ts`), `PAGED_SHADOW_LEVEL0_TEXELS` texels a side: a pixel `d` centimetres from the eye
- * reads about level `⌊log2 d⌋`. The blades cast into every level up to the one that holds their
+ * clipmap.ts`), `PAGED_SHADOW_LEVEL0_TEXELS` texels a side: a pixel `d` centimetres from the
+ * clipmaps' origin reads level `⌊log2 d + b⌋`, `b` the map's resolution bias — about 2 at 1080p. The blades cast into every level up to the one that holds their
  * shadow's distance (`bladeShadowLast`): their shadows reach that level's outer ring, between the
  * distance and twice it, and stop at a level's edge, which moves with the eye as the levels do —
  * a page of a level, once drawn, holds the same blades whatever the eye, so a cached page never
@@ -29,32 +30,71 @@ import { BLADE_WIND_HALF } from './bladeWgsl.ts'
 /** The share of the blades' shadow distance their shadows move with the wind out to, at most: 10 m
  *  of the default 30. */
 export const BLADE_SHADOW_WIND_SHARE = 1 / 3
-/** How far, in the outer radii of the last level the wind moves, the box the blades stale the
- *  dynamic layer by reaches from the eye (`bladeShadowWindBox`): that level's ring, its pages read a
- *  little past it. */
+/** How far, in the outer radii of the last level the wind moves, the light's cylinder the blades
+ *  stale the dynamic layer by reaches from the clipmaps' origin (`bladeShadowWindBox`): that
+ *  level's ring, its pages read a little past it. */
 export const BLADE_SHADOW_WIND_BOX = 1.25
 /** No level: the blades cast into none (`bladeShadowLast`), or the wind moves none
  *  (`bladeShadowWindLevel`). */
 export const BLADE_SHADOW_NO_LEVEL = -1
 
-/** A sun clipmap level's outer radius, in metres: `2^(l+1)` centimetres. */
-export const shadowLevelRadius = (level: number) => 2 ** (level + 1) / PAGED_SHADOW_CM_PER_UNIT
+/** A sun clipmap level's outer radius, in metres: `2^(l+1)` centimetres
+ *  (`pagedShadowClipmapLevelRadiusCm`). */
+export const shadowLevelRadius = (level: number) =>
+  pagedShadowClipmapLevelRadiusCm(level) / PAGED_SHADOW_CM_PER_UNIT
 /** A sun clipmap level's texel, in metres: its four radii over its texels. */
 export const shadowLevelTexel = (level: number) =>
   (4 * shadowLevelRadius(level)) / PAGED_SHADOW_LEVEL0_TEXELS
 
-/** The level a pixel `metres` from the eye reads: `⌊log2⌋` of its centimetres;
- *  `BLADE_SHADOW_NO_LEVEL` at no distance. */
-export function shadowLevelOf(metres: number) {
+/** The level a pixel `metres` from the clipmaps' origin reads under the resolution bias `bias`
+ *  (the map's `levelBias`): `⌊log2 + bias⌋` of its centimetres, as the maps sample
+ *  (`pagedShadowSampledLevel`); `BLADE_SHADOW_NO_LEVEL` at no distance. TypeScript twin of
+ *  `bladeShadowLevelAt`. */
+export function shadowLevelOf(metres: number, bias = 0) {
   const cm = metres * PAGED_SHADOW_CM_PER_UNIT
-  return cm >= 1 ? Math.floor(Math.log2(cm)) : BLADE_SHADOW_NO_LEVEL
+  return cm >= 1 ? Math.floor(Math.log2(cm) + bias) : BLADE_SHADOW_NO_LEVEL
 }
 
 /** The last level a variety's blades cast into: the one holding its shadow's `distance` (metres,
- *  the world's scale `grassShadowDistanceScale` in it); none where the variety casts no shadow, or
- *  at a distance of 0. */
-export const bladeShadowLast = (castShadow: boolean, distance: number) =>
-  castShadow ? shadowLevelOf(distance) : BLADE_SHADOW_NO_LEVEL
+ *  the world's scale `grassShadowDistanceScale` in it) under the resolution bias `bias`; none where
+ *  the variety casts no shadow, or at a distance of 0. */
+export const bladeShadowLast = (castShadow: boolean, distance: number, bias = 0) =>
+  castShadow ? shadowLevelOf(distance, bias) : BLADE_SHADOW_NO_LEVEL
+
+/** The most the maps' resolution bias may be over the suns' clipmaps `suns` (their first `count`),
+ *  as the processor bounds the levels with: each map's own may part from its clipmap's (the
+ *  compute throttle's), so the largest is raised to the next whole level and one more. 0 with no
+ *  sun planned yet. */
+export function bladeShadowBiasOf(suns: readonly BladeShadowSun[], count: number) {
+  let most = -Infinity
+  for (let k = 0; k < count; k++) most = Math.max(most, suns[k]!.levelBias)
+  return count ? Math.ceil(most) + 1 : 0
+}
+
+/** The steps the wind the still pose leans under is held to (`bladeShadowStillWind`): half a metre
+ *  a second, and a sixty-fourth of a turn. */
+export const BLADE_SHADOW_STILL_STEP = 0.5,
+  BLADE_SHADOW_STILL_TURNS = 64
+
+/**
+ * The wind the still pose leans under, into `out` (x and z, metres a second): the wind's mean
+ * `speed` and its `degrees` (`world.wind`) held to their steps (`BLADE_SHADOW_STILL_STEP`,
+ * `BLADE_SHADOW_STILL_TURNS`), so a script that turns the wind a little at each image never draws
+ * the static layer again, and a page drawn later leans as one drawn before. Answers the step of the
+ * speed and of the way, what the static layer is keyed by.
+ */
+export function bladeShadowStillWind(out: Float64Array, speed: number, degrees: number) {
+  const steps = Math.round(Math.max(0, speed) / BLADE_SHADOW_STILL_STEP),
+    turns =
+      ((Math.round((degrees / 360) * BLADE_SHADOW_STILL_TURNS) % BLADE_SHADOW_STILL_TURNS) +
+        BLADE_SHADOW_STILL_TURNS) %
+      BLADE_SHADOW_STILL_TURNS
+  const v = steps * BLADE_SHADOW_STILL_STEP,
+    angle = (turns / BLADE_SHADOW_STILL_TURNS) * TAU
+  out[0] = steps ? Math.cos(angle) * v : 0
+  out[1] = steps ? Math.sin(angle) * v : 0
+  return steps * BLADE_SHADOW_STILL_TURNS + (steps ? turns : 0)
+}
 
 /** What the wind's share of a blade's sway reads of the world's wind: its speed between gusts and
  *  the share of it a gust adds (`world.wind`). */
@@ -85,8 +125,8 @@ const swayTilt = (give: number, v: number) => (give * v) / (v + BLADE_WIND_HALF)
  * The first level the wind leaves still — every level from it on drawn in the mean pose, cached —
  * for a variety casting up to level `last`, whose blades sway `sway` metres (`bladeSway`):
  * `bias` levels finer than the first whose texel spans the sway, never past the level holding
- * `BLADE_SHADOW_WIND_SHARE` of the shadow's distance `distance` (metres, the world's scale in it),
- * past `last` no further. A push under way (`pushing`) moves the blades out to that share whatever
+ * `BLADE_SHADOW_WIND_SHARE` of the shadow's distance `distance` (metres, the world's scale in it)
+ * under the maps' resolution bias `levelBias`, past `last` no further. A push under way (`pushing`) moves the blades out to that share whatever
  * the wind. `BLADE_SHADOW_NO_LEVEL` where nothing moves: every level still.
  */
 export function bladeShadowWindLevel(
@@ -95,9 +135,10 @@ export function bladeShadowWindLevel(
   pushing: boolean,
   distance: number,
   bias: number,
+  levelBias = 0,
 ) {
   if (last < 0) return BLADE_SHADOW_NO_LEVEL
-  const share = shadowLevelOf(distance * BLADE_SHADOW_WIND_SHARE) + 1
+  const share = shadowLevelOf(distance * BLADE_SHADOW_WIND_SHARE, levelBias) + 1
   let level = BLADE_SHADOW_NO_LEVEL
   if (sway > 0) level = Math.ceil(Math.log2(sway / shadowLevelTexel(0))) - bias
   if (pushing) level = Math.max(level, share)
@@ -111,35 +152,109 @@ export interface BladeShadowPlan {
   windLevel: number
 }
 
-/** The world's box of `half` metres about the eye `(x, z)` on the ground, from `low` to `high`:
- *  six values, its least corner then its most. */
-function boxAbout(
-  out: Float64Array,
-  x: number,
-  z: number,
-  half: number,
-  low: number,
-  high: number,
-) {
-  out[0] = x - half
-  out[1] = low
-  out[2] = z - half
-  out[3] = x + half
-  out[4] = high
-  out[5] = z + half
-  return out
+/**
+ * The levels a map of resolution bias `bias` takes the blades in: its last — the variety's
+ * `lastLevel` bound, the one holding `distance` under the map's own bias —, and the first the wind
+ * leaves still — `windLevel` bound, past neither the share of the distance nor the last, -1 for
+ * none. TypeScript twin of `bladeShadowLevels`.
+ */
+export function bladeShadowLevels(
+  distance: number,
+  bias: number,
+  windLevel: number,
+  lastLevel: number,
+): [number, number] {
+  const last = Math.min(lastLevel, shadowLevelOf(distance, bias))
+  if (last < 0) return [BLADE_SHADOW_NO_LEVEL, BLADE_SHADOW_NO_LEVEL]
+  const wind = Math.min(
+    windLevel,
+    shadowLevelOf(distance * BLADE_SHADOW_WIND_SHARE, bias) + 1,
+    last + 1,
+  )
+  return [last, wind > 0 ? wind : BLADE_SHADOW_NO_LEVEL]
 }
 
-/** The half extent of the box the blades of `plan` stale the dynamic layer by about the eye at
- *  each image: the outer ring of the last level the wind moves, by `BLADE_SHADOW_WIND_BOX`; 0
- *  where the wind moves none. */
+/** A sun's clipmaps as the blades tell their changes by them: their origin in the world, the way
+ *  their light travels (unit) and their resolution bias (`pagedShadowViewSuns`). */
+export interface BladeShadowSun {
+  readonly originWorld: ArrayLike<number>
+  readonly lightDirection: ArrayLike<number>
+  readonly levelBias: number
+}
+
+/**
+ * Into `out` (six values, its least corner then its most), the world's box of the ground from
+ * `low` to `high` metres whose points lie within `radius` metres of the light's line through
+ * `sun`'s origin — what its clipmaps' windows of that radius see —, held to the terrain's
+ * `extent` (`[x0, z0, x1, z1]`, the world's): the line's cylinder cut at both heights, each cut an
+ * ellipse `radius · √(1 + (d.x / d.y)²)` across along x and so along z about where the line meets
+ * it. A sun low over the ground sees far along its way: the box stretches toward it, never past
+ * the terrain; a sun along the ground, the whole terrain. Whether it holds any of it.
+ */
+export function bladeShadowLightBox(
+  out: Float64Array,
+  sun: BladeShadowSun,
+  radius: number,
+  low: number,
+  high: number,
+  extent: ArrayLike<number>,
+) {
+  return lightBox(out, sun, { radius, low, high, extent })
+}
+
+/** The cylinder a box is told of (`lightBox`): its radius, its heights, the terrain's extent. */
+type Cylinder = { radius: number; low: number; high: number; extent: ArrayLike<number> }
+
+/** `bladeShadowLightBox` of the cylinder `at`: a double handed to a call the optimiser leaves in
+ *  place is boxed, at each image — its fields are read in place. */
+function lightBox(out: Float64Array, sun: BladeShadowSun, at: Cylinder) {
+  const { radius, low, high, extent } = at
+  const o = sun.originWorld,
+    d = sun.lightDirection
+  const dx = d[0]!,
+    dy = d[1]!,
+    dz = d[2]!
+  let x0 = extent[0]!,
+    z0 = extent[1]!,
+    x1 = extent[2]!,
+    z1 = extent[3]!
+  if (Math.abs(dy) > 1e-6) {
+    const tl = (low - o[1]!) / dy,
+      th = (high - o[1]!) / dy
+    const rx = dx / dy,
+      rz = dz / dy
+    // Two terms alone, no rest argument a call makes (`Math.hypot`'s).
+    const ex = radius * Math.sqrt(1 + rx * rx),
+      ez = radius * Math.sqrt(1 + rz * rz)
+    const xl = o[0]! + tl * dx,
+      xh = o[0]! + th * dx,
+      zl = o[2]! + tl * dz,
+      zh = o[2]! + th * dz
+    x0 = Math.max(x0, Math.min(xl, xh) - ex)
+    x1 = Math.min(x1, Math.max(xl, xh) + ex)
+    z0 = Math.max(z0, Math.min(zl, zh) - ez)
+    z1 = Math.min(z1, Math.max(zl, zh) + ez)
+  }
+  out[0] = x0
+  out[1] = low
+  out[2] = z0
+  out[3] = x1
+  out[4] = high
+  out[5] = z1
+  return x0 <= x1 && z0 <= z1 && low <= high
+}
+
+/** The radius of the light's cylinder the blades of `plan` stale the dynamic layer by about the
+ *  clipmaps' origin at each image: the outer ring of the last level the wind moves, by
+ *  `BLADE_SHADOW_WIND_BOX`; 0 where the wind moves none. */
 export const bladeShadowWindBox = (plan: BladeShadowPlan) =>
   plan.windLevel > 0 ? BLADE_SHADOW_WIND_BOX * shadowLevelRadius(plan.windLevel - 1) : 0
 
-/** The half extent the pages of every level up to `last` lie within about the eye: the level's
- *  two radii, and the reach of a blade's shadow past it. */
+/** The radius of the light's cylinder the pages of every level up to `last` lie within about the
+ *  clipmaps' origin: the corner of the level's window (two radii a side), half a radius more for
+ *  its snap, and the reach of a blade's shadow past it. */
 export const bladeShadowReach = (last: number, reach: number) =>
-  last < 0 ? 0 : 2 * shadowLevelRadius(last) + reach
+  last < 0 ? 0 : 2.5 * Math.SQRT2 * shadowLevelRadius(last) + reach
 
 /** The engine's shadow changes (`sdk-core/src/scene/light/shadow/changes.ts`), as the blades tell
  *  them: a world box, the moving casters' layer alone where `movingOnly`. */
@@ -149,16 +264,17 @@ export interface BladeShadowChanges {
 
 /**
  * What a variety's shadows told the maps, for one view: the plan and the words they were drawn
- * from (`key`, the seeding's and the raster's uniforms and the wind's mean), and the box their
+ * from (`key`, the seeding's and the raster's uniforms and the wind's mean), and the cylinder their
  * pages lay within. Made once a variety and a view, filled in place.
  */
 export interface BladeShadowFollow {
   readonly plan: BladeShadowPlan
   readonly key: Float64Array
-  /** The half extent its last pages lay within (`bladeShadowReach`); 0 before any. */
+  /** The radius its last pages lay within (`bladeShadowReach`); 0 before any. */
   reach: number
-  /** The box declared, rewritten in place. */
+  /** The box declared, rewritten in place, and the cylinder it is told of (`lightBox`). */
   readonly box: Float64Array
+  readonly told: Cylinder
   /** Its lowest and highest corners, views of `box` made once: what the maps are told. */
   readonly lo: Float64Array
   readonly hi: Float64Array
@@ -172,31 +288,54 @@ export function createBladeShadowFollow(words: number): BladeShadowFollow {
     key: new Float64Array(words).fill(NaN),
     reach: 0,
     box,
+    told: { radius: 0, low: 0, high: 0, extent: box },
     lo: box.subarray(0, 3),
     hi: box.subarray(3, 6),
   }
 }
 
-/** What a variety's image of shadows is told from: the eye in the world, the world's ground under
- *  the pages from `low` to `high` metres (its tallest blade in it), the variety's blades' reach,
- *  and its key at this image (`BladeShadowFollow.key`'s words). */
+/** What a variety's image of shadows is told from: the suns' clipmaps the view planned (`suns`,
+ *  their first `sunCount`), the world's ground under the pages from `low` to `high` metres (its
+ *  tallest blade in it), the terrain's extent in the world (`[x0, z0, x1, z1]`), the variety's
+ *  blades' reach, and its key at this image (`BladeShadowFollow.key`'s words). */
 export interface BladeShadowImage {
-  readonly eye: ArrayLike<number>
+  readonly suns: readonly BladeShadowSun[]
+  readonly sunCount: number
   readonly low: number
   readonly high: number
+  readonly extent: ArrayLike<number>
   readonly reach: number
   readonly key: ArrayLike<number>
 }
 
+/** The box about each sun of `image` of `follow.told.radius` metres told the maps: their static layer, or their
+ *  moving casters' alone where `moving`. */
+function tellAbout(
+  follow: BladeShadowFollow,
+  image: BladeShadowImage,
+  moving: boolean,
+  changes: BladeShadowChanges,
+) {
+  const told = follow.told
+  told.low = image.low
+  told.high = image.high
+  told.extent = image.extent
+  for (let k = 0; k < image.sunCount; k++)
+    if (lightBox(follow.box, image.suns[k]!, told))
+      changes.worldChanged(follow.lo, follow.hi, moving)
+  // The image's extent named no more.
+  told.extent = follow.box
+}
+
 /**
- * The changes a variety's shadows tell the maps at an image, `plan` its plan for it: where its
- * key or its last level moved — a change of the variety, its density, the wind's mean, a cast
- * turned on or off —, the static layer of every page its shadows lay in, then or now, drawn again
- * once (a box over both reaches); where the levels the wind moves alone changed, the static layer
- * of those levels' pages alone; and, while the wind moves a level, the
- * dynamic layer of the pages about the eye (`bladeShadowWindBox`), drawn at every image. Nothing
- * where nothing moved and nothing sways: a still meadow costs its shadows nothing. Allocates
- * nothing.
+ * The changes a variety's shadows tell the maps at an image, `plan` its plan for it, each about the
+ * clipmaps' origin of each sun along its light (`bladeShadowLightBox`): where its key or its last
+ * level moved — a change of the variety, its density, the wind's mean, a cast turned on or off —,
+ * the static layer of every page its shadows lay in, then or now, drawn again once (a cylinder over
+ * both reaches); where the levels the wind moves alone changed, the static layer of those levels'
+ * pages alone; and, while the wind moves a level, the dynamic layer of the pages about the origin
+ * (`bladeShadowWindBox`), drawn at every image. Nothing where nothing moved and nothing sways: a
+ * still meadow costs its shadows nothing. Allocates nothing.
  */
 export function followBladeShadows(
   follow: BladeShadowFollow,
@@ -204,7 +343,7 @@ export function followBladeShadows(
   image: BladeShadowImage,
   changes: BladeShadowChanges,
 ) {
-  const { key, box } = follow
+  const { key } = follow
   let moved = plan.last !== follow.plan.last
   for (let k = 0; k < key.length; k++)
     if (key[k] !== image.key[k]) {
@@ -212,41 +351,33 @@ export function followBladeShadows(
       key[k] = image.key[k]!
     }
   const reach = bladeShadowReach(plan.last, image.reach)
-  const x = image.eye[0]!,
-    z = image.eye[2]!
   // The blades changed: every page they lay in. The wind's levels alone changed: the pages of the
   // levels that moved from one layer to the other, finer than the finer of the two.
-  let half = moved ? Math.max(reach, follow.reach) : 0
+  let radius = moved ? Math.max(reach, follow.reach) : 0
   const windLevel = Math.max(plan.windLevel, follow.plan.windLevel)
   if (!moved && plan.windLevel !== follow.plan.windLevel && windLevel > 0)
-    half = 2 * shadowLevelRadius(windLevel - 1) + image.reach
-  if (half > 0) {
-    boxAbout(box, x, z, half, image.low, image.high)
-    changes.worldChanged(follow.lo, follow.hi, false)
-  }
+    radius = bladeShadowReach(windLevel - 1, image.reach)
+  follow.told.radius = radius
+  if (radius > 0) tellAbout(follow, image, false, changes)
   follow.plan.last = plan.last
   follow.plan.windLevel = plan.windLevel
   follow.reach = reach
-  const wind = bladeShadowWindBox(plan)
+  const wind = (follow.told.radius = bladeShadowWindBox(plan))
   if (wind > 0) {
-    boxAbout(box, x, z, wind, image.low, image.high)
-    changes.worldChanged(follow.lo, follow.hi, true)
+    follow.told.radius += image.reach
+    tellAbout(follow, image, true, changes)
   }
 }
 
 /** A variety's shadows gone — its grass ended, its view let go —: the static layer of the pages
- *  they lay in about `eye` drawn again without them, from `low` to `high`. */
+ *  they lay in about each sun of `image` drawn again without them. */
 export function forgetBladeShadows(
   follow: BladeShadowFollow,
-  eye: ArrayLike<number>,
-  low: number,
-  high: number,
+  image: BladeShadowImage,
   changes: BladeShadowChanges,
 ) {
-  if (follow.reach > 0) {
-    boxAbout(follow.box, eye[0]!, eye[2]!, follow.reach, low, high)
-    changes.worldChanged(follow.lo, follow.hi, false)
-  }
+  follow.told.radius = follow.reach
+  if (follow.reach > 0) tellAbout(follow, image, false, changes)
   follow.reach = 0
   follow.plan.last = follow.plan.windLevel = BLADE_SHADOW_NO_LEVEL
   follow.key.fill(NaN)

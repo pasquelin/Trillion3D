@@ -45,20 +45,29 @@ async function kit(context: Record<string, unknown> = {}, prepared = true) {
     await Promise.all(
       [programs.moving, programs.still, programs.args, programs.sow].map((s) => s.prepare()),
     )
-  const boxes: { moving: boolean }[] = []
+  const boxes: { moving: boolean }[] = [],
+    told: { lo: number[]; hi: number[]; moving: boolean }[] = []
+  // One sun overhead, its clipmaps about the eye, as the view planned it at the image before.
+  const sun = { originWorld: [10, 2, 10], lightDirection: [0, -1, 0], levelBias: 0 }
   const rt = {
     gpu,
     context,
+    views: { active: { id: '' } },
     lights: {
       changes: {
-        worldChanged: (_lo: ArrayLike<number>, _hi: ArrayLike<number>, moving = false) =>
-          void boxes.push({ moving }),
+        worldChanged: (lo: ArrayLike<number>, hi: ArrayLike<number>, moving = false) => {
+          boxes.push({ moving })
+          told.push({ lo: Array.from(lo), hi: Array.from(hi), moving })
+        },
+      },
+      pagedShadow: {
+        state: { cache: { entryList: [{ view: '', typeTag: 0, clipmap: sun }] } },
       },
     },
   } as unknown as WebgpuPagesRuntime
   const data = hillsTerrain()
   const entry = {
-    land: { matrixWorld: { elements: IDENTITY } },
+    land: { matrixWorld: { elements: IDENTITY }, _worldVersion: 1 },
     samples: data,
     layer: 1,
     grass: 'meadow',
@@ -80,7 +89,7 @@ async function kit(context: Record<string, unknown> = {}, prepared = true) {
     fullMapCapacity: 7,
     poolPages: 512,
   })
-  return { fake, device, rt, entry, sown, image, res, boxes }
+  return { fake, device, rt, entry, sown, image, res, boxes, told, sun, data }
 }
 
 const GROUND = () => [-3, 9] as const
@@ -263,5 +272,94 @@ test("a variety sown no more is named by none of the view's lists", async () => 
   encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
   assert.ok(await collectUntil(() => !gone.deref()), 'let go')
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test("a brush's stroke draws again the pages over the component it wrote, never the variety's whole", async () => {
+  const { rt, sown, image, told, data } = await kit()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  told.length = 0
+  // One component written.
+  data.revisions[1]!++
+  data.revision++
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(told.length, 1)
+  const side = data.grid.grain * data.grid.quad,
+    [box] = told
+  assert.ok(!box!.moving)
+  assert.ok(box!.hi[0]! - box!.lo[0]! < side + 2, 'the component alone')
+  assert.ok(box!.lo[0]! > side - 1, 'the second component')
+  // Nothing written since: nothing more.
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(told.length, 1)
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test('a wind turned or quickened a little draws no static page again; a step past it does, once', async () => {
+  const { rt, sown, image, told } = await kit({ windSpeed: 3, windDirection: 40 })
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  told.length = 0
+  const context = rt.context as { windSpeed: number; windDirection: number }
+  for (let k = 0; k < 20; k++) {
+    context.windSpeed = 3 + 0.01 * k
+    context.windDirection = 40 + 0.05 * k
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  }
+  assert.equal(told.filter((b) => !b.moving).length, 0)
+  context.windSpeed = 5
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(told.filter((b) => !b.moving).length, 1)
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test("the boxes are told about the view's clipmaps' origin, an orthographic view's target", async () => {
+  const { rt, sown, image, told, sun } = await kit()
+  // Its clipmaps about the eye: the terrain's pages told.
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.ok(told.length > 0)
+  releaseBladeShadowFrameView(rt.gpu)
+  told.length = 0
+  // The view stands at the eye, its clipmaps centred 2 km away on what it looks at: no page of
+  // theirs holds the terrain, none told.
+  sun.originWorld = [2010, 2, 10]
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image)
+  assert.equal(told.length, 0)
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test('the undersides drawn again draw the static pages over what they sent, the whole where sends were missed', async () => {
+  const { rt, sown, image, told, data } = await kit()
+  const map = {
+    ...{
+      sends: 0,
+      sentFrom: 0,
+      sentBox: Float64Array.from([Infinity, Infinity, -Infinity, -Infinity]),
+    },
+  }
+  const under = { ...sown, underside: map as never }
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  told.length = 0
+  // The map's image sends a chunk about (20, 30).
+  map.sentFrom = map.sends
+  map.sends += 2
+  map.sentBox.set([18, 28, 22, 32])
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  assert.equal(told.length, 1)
+  assert.ok(told[0]!.lo[0]! > 17 && told[0]!.hi[0]! < 23 && told[0]!.lo[2]! > 27, 'its box')
+  // Nothing sent: nothing told.
+  map.sentFrom = map.sends
+  map.sentBox.set([Infinity, Infinity, -Infinity, -Infinity])
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  assert.equal(told.length, 1)
+  // Sends of images not noted: the variety's static layer whole, once.
+  map.sends += 3
+  map.sentFrom = map.sends - 1
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image)
+  assert.equal(told.length, 2)
+  const width = (data.grid.samplesX - 1) * data.grid.quad
+  assert.ok(told[1]!.lo[0]! <= 0 && told[1]!.hi[0]! >= width, 'the whole')
   releaseBladeShadowFrameView(rt.gpu)
 })

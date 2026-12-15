@@ -8,9 +8,11 @@ import {
   WORKGROUP_THREADS_WGSL,
 } from '../../../../gpu/dispatch/grid.ts'
 import {
+  PAGED_SHADOW_CM_PER_UNIT,
   PAGED_SHADOW_CONSTANTS_WGSL,
   PAGED_SHADOW_PAGE_TEXELS,
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import { BLADE_SHADOW_WIND_SHARE } from './shadowLevels.ts'
 import { PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import {
   PAGED_SHADOW_FORWARD_LAYOUT,
@@ -101,7 +103,11 @@ export const BLADE_SHADOW_NONE = 0,
  * as two floats (`eyeHigh + eyeLow`), the first level the wind leaves still (`windLevel`, -1 for
  * none) and the last level the blades cast into (`lastLevel`, -1 for none), how far a blade reaches
  * from its root in the world's metres (`reach`, its tallest and widest), the items' room and the
- * cells' (`BLADE_SHADOW_ROOM`, `BLADE_SHADOW_CELLS`) and the flags (`BLADE_SHADOW_CACHED`).
+ * cells' (`BLADE_SHADOW_ROOM`, `BLADE_SHADOW_CELLS`), the flags (`BLADE_SHADOW_CACHED`), the
+ * shadow's distance in the world's metres (`distance`, each map's last level and the wind's share
+ * read from it under the map's own resolution bias, `bladeShadowLevels`) and the wind the still
+ * pose leans under (`still`, x and z metres a second: the wind's mean, in steps, so a page drawn
+ * later leans as one drawn before).
  */
 export const BLADE_SHADOW = fieldLayout('BladeShadowUni', [
   ['eyeHigh', 'vec3f'],
@@ -112,6 +118,8 @@ export const BLADE_SHADOW = fieldLayout('BladeShadowUni', [
   ['room', 'u32'],
   ['cells', 'u32'],
   ['flags', 'u32'],
+  ['distance', 'f32'],
+  ['still', 'vec2f'],
 ] as const)
 
 /** An item: its page — its pool index, its slice at bit 30, moving at bit 31 —, its map, its page's
@@ -199,6 +207,34 @@ export const bladeShadowPoseWgsl = wgslFn(
  if(slice!=0u){return select(${BLADE_SHADOW_NONE}u,${BLADE_SHADOW_STILL}u,!moving&&!uncached);}
  if(moving){return ${BLADE_SHADOW_MOVING}u;}
  return select(${BLADE_SHADOW_NONE}u,${BLADE_SHADOW_STILL}u,uncached);
+}`,
+)
+
+/** The level a pixel `metres` from the clipmaps' origin reads under the resolution bias `bias`,
+ *  as the maps sample (`pagedShadowSampledLevel`); -1 at no distance. TypeScript twin:
+ *  `shadowLevelOf`. */
+export const bladeShadowLevelAtWgsl = wgslFn(
+  'bladeShadowLevelAt',
+  [],
+  `fn bladeShadowLevelAt(metres:f32,bias:f32)->i32{
+ let cm=metres*${PAGED_SHADOW_CM_PER_UNIT}.0;
+ if(cm<1.0){return -1;}
+ return i32(floor(log2(cm)+bias));
+}`,
+)
+
+/** The last level a map of resolution bias `bias` takes the blades in and the first the wind
+ *  leaves still there (-1 for none), the variety's bounds `lastLevel` and `windLevel` held to the
+ *  shadow's `distance` and its wind's share under the map's own bias. TypeScript twin:
+ *  `bladeShadowLevels`. */
+export const bladeShadowLevelsWgsl = wgslFn(
+  'bladeShadowLevels',
+  [bladeShadowLevelAtWgsl],
+  `fn bladeShadowLevels(distance:f32,bias:f32,windLevel:i32,lastLevel:i32)->vec2i{
+ let last=min(lastLevel,bladeShadowLevelAt(distance,bias));
+ if(last<0){return vec2i(-1);}
+ let wind=min(windLevel,min(bladeShadowLevelAt(distance*${BLADE_SHADOW_WIND_SHARE},bias)+1,last+1));
+ return vec2i(last,select(-1,wind,wind>0));
 }`,
 )
 
@@ -419,7 +455,7 @@ const bladeShadowBladeWgsl = wgslFn(
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
  let world=draw.eyeWorld.xz+rel.xz;
  let facing=vec2f(-sin(look.yaw),cos(look.yaw));
- var windV=wind.now.direction*wind.now.speed;
+ var windV=shade.still;
  var push=vec2f(0.0);
  if(moving){
   windV=windAt(world,wind.now);
@@ -525,7 +561,8 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
  let rec=pagedShadowProjectionData[info.mapId];
  if(rec.lightKind!=LIGHT_KIND_DIRECTIONAL||(rec.flags&(PAGED_SHADOW_MAP_DISTANT|PAGED_SHADOW_MAP_FIRST_PERSON))!=0u){return;}
  let uncached=(shade.flags&BLADE_SHADOW_CACHED)==0u||(info.flags&PAGED_SHADOW_META_VIEW_UNCACHED)!=0u||(rec.flags&PAGED_SHADOW_MAP_UNCACHED)!=0u;
- let pose=bladeShadowPose(slice,rec.mapLevel,shade.windLevel,shade.lastLevel,uncached);
+ let levels=bladeShadowLevels(shade.distance,rec.levelBias,shade.windLevel,shade.lastLevel);
+ let pose=bladeShadowPose(slice,rec.mapLevel,levels.y,levels.x,uncached);
  if(pose==${BLADE_SHADOW_NONE}u||(pose==${BLADE_SHADOW_MOVING}u)!=(BLADE_SHADOW_PHASE==0u)){return;}
  let space=bladeShadowSpaceOf(rec);
  let det=bladeShadowDet(space);
@@ -591,6 +628,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
     GROUP_GRID_WGSL,
     indirectArgsWgsl('counters', { base: '1u', atomic: true }),
     bladeShadowPoseWgsl,
+    bladeShadowLevelsWgsl,
     bladeShadowSpaceOfWgsl,
     bladeShadowDetWgsl,
     bladeShadowSlabWgsl,
