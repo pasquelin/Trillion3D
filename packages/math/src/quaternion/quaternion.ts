@@ -224,13 +224,13 @@ export function angularVelocityBetween(
     by = to[toAt + 1],
     bz = to[toAt + 2],
     bw = to[toAt + 3]
-  const sign = bw * aw - bx * ax - by * ay - bz * az < 0 ? -1 : 1,
-    x = sign * (bw * ax + bx * aw + by * az - bz * ay),
-    y = sign * (bw * ay - bx * az + by * aw + bz * ax),
-    z = sign * (bw * az + bx * ay - by * ax + bz * aw),
-    w = sign * (bw * aw - bx * ax - by * ay - bz * az),
+  // The product's `w` taken positive: its sign flips the axis, never the angle.
+  const w = bw * aw - bx * ax - by * ay - bz * az,
+    x = bw * ax + bx * aw + by * az - bz * ay,
+    y = bw * ay - bx * az + by * aw + bz * ax,
+    z = bw * az + bx * ay - by * ax + bz * aw,
     s = plainLength3(x, y, z),
-    k = s > 0 ? (2 * Math.atan2(s, w)) / (s * time) : 0
+    k = s > 0 ? ((w < 0 ? -2 : 2) * Math.atan2(s, Math.abs(w))) / (s * time) : 0
   out[outAt] = x * k
   out[outAt + 1] = y * k
   out[outAt + 2] = z * k

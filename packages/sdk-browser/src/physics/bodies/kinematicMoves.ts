@@ -1,4 +1,5 @@
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import {
   angularVelocityBetween,
   normalizeQuaternion,
@@ -23,12 +24,11 @@ const POSE = 7
  *  speed and its arc's rate (`speed`, m/s, `spin`, rad/s, 0 over no known seconds), what each
  *  gained per second of it on the move before, and the speed and arc's rate it went at as measured
  *  (`speedGain`, `spinGain`, `pace`, `turnPace`, `passMove`); that body's generation, and whether
- *  the frames' commands drive it (`listed`). The pose its last move sent drives its body to
- *  (`sent`, `sentTurn`), and where its body stands when the moves sent before it ran out (`at`,
- *  `atTurn`, for the body of generation `atBody`, -1 none), views of a second array (`ends`);
- *  whether a move sent waits for steps to run over (`pending`), whether the velocity its last
- *  steps ran at is not zero (`moving`), and whether it is on the list of those (`told`,
- *  `tellVelocities`). */
+ *  the frames' commands drive it (`listed`). The pose its last move sent drives its body to,
+ *  then where its body stands when the moves sent before it ran out, for the body of generation
+ *  `atBody`, -1 none — two poses of one array (`ends`) —; whether a move sent waits for steps to
+ *  run over (`pending`), and whether it is on the list of those, or of those whose last steps ran
+ *  at a velocity (`told`, `tellVelocities`). */
 type FollowedNode = {
   slot: number
   poses: Float64Array
@@ -53,20 +53,14 @@ type FollowedNode = {
   generation: number
   listed: boolean
   ends: Float64Array
-  sent: Float64Array
-  sentTurn: Float64Array
-  at: Float64Array
-  atTurn: Float64Array
   atBody: number
   pending: boolean
-  moving: boolean
   told: boolean
 }
 
 /** Slot `slot`'s `FollowedNode`, made the first time a kinematic body in it moves. */
 function followedNode(slot: number): FollowedNode {
-  const poses = new Float64Array(2 * POSE),
-    ends = new Float64Array(2 * POSE)
+  const poses = new Float64Array(2 * POSE)
   return {
     slot,
     poses,
@@ -77,17 +71,13 @@ function followedNode(slot: number): FollowedNode {
     ...{ moved: -1, late: false, span: 0, lag: 0, generation: -1, listed: false },
     ...{ covered: NaN, swept: NaN, speed: 0, spin: 0, speedGain: 0, spinGain: 0 },
     ...{ held: 0, turnHeld: 0, pace: 0, turnPace: 0 },
-    ends,
-    sent: ends.subarray(0, 3),
-    sentTurn: ends.subarray(3, POSE),
-    at: ends.subarray(POSE, POSE + 3),
-    atTurn: ends.subarray(POSE + 3),
-    ...{ atBody: -1, pending: false, moving: false, told: false },
+    ends: new Float64Array(2 * POSE),
+    ...{ atBody: -1, pending: false, told: false },
   }
 }
 
 /** What the moves write of a kinematic body's state, by slot (`ObjectPhysics._state`). */
-type KinematicState = { readonly velocity: Float32Array; readonly stamp: Uint32Array }
+type KinematicState = Pick<NonNullable<ObjectPhysics['_state']>, 'velocity' | 'stamp'>
 
 /** The bodies whose velocity the moves set (`tellVelocities`): what each frame's moves write. */
 type Velocities = {
@@ -110,8 +100,9 @@ function sendMove(
   turn: ArrayLike<number>,
 ) {
   writer.moveKinematic(node.slot, place, turn)
-  for (let k = 0; k < 3; k++) node.sent[k] = place[k]
-  for (let k = 0; k < 4; k++) node.sentTurn[k] = turn[k]
+  const ends = node.ends
+  for (let k = 0; k < 3; k++) ends[k] = place[k]
+  for (let k = 0; k < 4; k++) ends[3 + k] = turn[k]
   node.pending = true
   if (!node.told) {
     node.told = true
@@ -135,14 +126,15 @@ function tellVelocities(velocities: Velocities, seconds: number) {
     { velocity, stamp } = velocities.state
   let kept = 0
   for (let i = 0; i < told.length; i++) {
-    const node = told[i]
-    node.moving = node.pending && node.atBody === node.generation
+    const node = told[i],
+      ends = node.ends,
+      moving = node.pending && node.atBody === node.generation
     if (generation[node.slot] === node.generation) {
       const v = node.slot * 6
-      if (node.moving) {
-        angularVelocityBetween(spin, 0, node.atTurn, 0, node.sentTurn, 0, seconds)
+      if (moving) {
+        angularVelocityBetween(spin, 0, ends, POSE + 3, ends, 3, seconds)
         for (let k = 0; k < 3; k++) {
-          velocity[v + k] = (node.sent[k] - node.at[k]) / seconds
+          velocity[v + k] = (ends[k] - ends[POSE + k]) / seconds
           velocity[v + 3 + k] = spin[k]
         }
       } else velocity.fill(0, v, v + 6)
@@ -150,11 +142,11 @@ function tellVelocities(velocities: Velocities, seconds: number) {
       stamp[node.slot]++
     }
     if (node.pending) {
-      node.ends.copyWithin(POSE, 0, POSE)
+      ends.copyWithin(POSE, 0, POSE)
       node.atBody = node.generation
       node.pending = false
     }
-    if (node.moving) told[kept++] = node
+    if (moving) told[kept++] = node
     else node.told = false
   }
   told.length = kept

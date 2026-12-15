@@ -74,12 +74,10 @@ export function createListeners<Args extends unknown[] = []>(): {
   subscribe(this: object, listener: (...args: Args) => void): () => void
   unsubscribe(this: object, listener: (...args: Args) => void): void
   emit(this: object, ...args: Args): void
-  /** Only for listeners that take no arguments. */
-  notify(this: object, ...none: Args extends [] ? [] : [never]): void
   tell(this: object, report: (error: unknown) => void, ...args: Args): void
   clear(this: object): void
-} {
-  return new ListenerSet<Args>()
+} & (Args extends [] ? { notify(this: object): void } : unknown) {
+  return new ListenerSet<Args>() as ListenerSet<Args> & { notify(this: object): void }
 }
 
 /** The listeners of something that tells them. */
