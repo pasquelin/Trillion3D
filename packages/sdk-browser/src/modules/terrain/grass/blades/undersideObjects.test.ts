@@ -452,3 +452,28 @@ test('a file refused with another 4xx — a bad request, gone, withheld — is a
     assert.equal(rock.asks, 1, `${status}`)
   }
 })
+
+test('a surface held is let go once no world clears by it — its module stopped in each —, kept while one does', async () => {
+  const one = worldScene(),
+    two = worldScene()
+  const here = modelIn(one.scene, one.settings, 0),
+    there = modelIn(two.scene, two.settings, 5)
+  ;(there as unknown as { record: object }).record = here.record
+  const first = createUndersideObjects(),
+    second = createUndersideObjects()
+  await images(first, [here], 1)
+  await images(second, [there], 1)
+  assert.equal(here.asks + there.asks, 1, 'read once for the record')
+  turnFoliage(one.settings as never, false)
+  first.update([here])
+  await images(second, [there], 1)
+  assert.equal(second.auto.shapes.length, 1, 'the second world clears by it still')
+  assert.equal(here.asks + there.asks, 1, 'not read again')
+  turnFoliage(two.settings as never, false)
+  second.update([there])
+  turnFoliage(one.settings as never, true)
+  turnFoliage(two.settings as never, true)
+  await images(first, [here], 1)
+  assert.equal(here.asks + there.asks, 2, 'let go once none cleared by it: read again')
+  assert.equal(first.auto.shapes.length, 1)
+})
