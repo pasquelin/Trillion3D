@@ -529,3 +529,14 @@ test("a clipmap is the view's and the terrain's: found again, sent anew for anot
   assert.equal(groundClipmapBytes(gpu), 0)
   assert.ok(fake.textures.every((t) => t.label?.startsWith('Trillion3D grass ground')))
 })
+
+test('a clipmap made on a replaced device is destroyed at once, the old device running nothing more', () => {
+  const { clip, data, gpu, fake } = clipmapAt()
+  const next = clipmapDevice()
+  const made = ensureGroundClipmap(next.device, data, LAYER, gpu)
+  assert.notEqual(made, clip)
+  assert.equal(made.device, next.device)
+  // The old textures and block destroyed now, not left on a retire list no submit will walk.
+  for (const resource of [clip.heights, clip.words, clip.block])
+    assert.ok(fake.destroyed.includes(resource as never), resource.label)
+})
