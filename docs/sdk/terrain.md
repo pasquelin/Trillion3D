@@ -366,7 +366,7 @@ world whose foliage module is off, clears nothing — each placement by its own 
 model drawn in two worlds clearing in the one whose module runs. A surface refused for a cause
 that may pass (the network, the cache, a 401, 403 or 404 of a tile, the module stopped during the
 read) is asked again after an image, then twice as long each time it is refused again, up to about
-half a minute; one refused for good (no cook, a cook that does not read, an address cut off) is
+half a minute; one refused for good (no cook, a cook that does not read, an address cut off, any other 4xx) is
 asked again only as the module turns on or for a new load of the model. A skinned part holds no collision surface and
 clears nothing. A page's mesh (`object.mesh`, `object.instanced`) clears by
 the triangles it draws, each copy of an instanced one: its geometry is read once, and again only
