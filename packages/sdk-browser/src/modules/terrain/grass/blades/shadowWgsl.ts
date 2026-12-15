@@ -340,18 +340,47 @@ export const bladeShadowToLightWgsl = wgslFn(
 }`,
 )
 
+/**
+ * The centres along the row at height `y` the triangle `a`, `b`, `c` may hold: the least and the
+ * most `x` each edge's side leaves (`x` past `y` where none), the edges read as `bladeShadowCover`
+ * reads them, either winding; none for a triangle of no area. A thin blade lying across a page is walked along its own texels,
+ * never over the square its corners span. TypeScript twin: `bladeShadowSpan`.
+ */
+export const bladeShadowSpanWgsl = wgslFn(
+  'bladeShadowSpan',
+  [],
+  `fn bladeShadowSpan(a:vec3f,b:vec3f,c:vec3f,y:f32)->vec2f{
+ let s=sign((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x));
+ if(s==0.0){return vec2f(1.0,0.0);}
+ var span=vec2f(-1e30,1e30);
+ for(var e=0;e<3;e++){
+  let p=select(select(a,c,e==1),b,e==0);
+  let q=select(select(b,a,e==1),c,e==0);
+  let k=-s*(q.y-p.y);
+  let m=s*((q.x-p.x)*(y-p.y)+(q.y-p.y)*p.x);
+  if(k>0.0){span.x=max(span.x,-m/k);}
+  else if(k<0.0){span.y=min(span.y,-m/k);}
+  else if(m<0.0){return vec2f(1.0,0.0);}
+ }
+ return span;
+}`,
+)
+
 /** The triangle `a`, `b`, `c` (texels of the page, its depth) rastered over the page's texels by
- *  their centres (`bladeShadowCover`), each depth joined to the pool texel of the page at `pool` in
- *  `slice` (`pagedShadowPoolAtomicMax`). */
+ *  their centres, row by row along its span (`bladeShadowSpan`, `bladeShadowCover`), each depth
+ *  joined to the pool texel of the page at `pool` in `slice` (`pagedShadowPoolAtomicMax`). */
 const bladeShadowTriangleWgsl = wgslFn(
   'bladeShadowTriangle',
-  [bladeShadowCoverWgsl, PAGED_SHADOW_RENDER_DEPTH_WGSL],
+  [bladeShadowSpanWgsl, bladeShadowCoverWgsl, PAGED_SHADOW_RENDER_DEPTH_WGSL],
   `fn bladeShadowTriangle(a:vec3f,b:vec3f,c:vec3f,pool:vec2u,slice:u32){
  let last=f32(${PAGED_SHADOW_PAGE_TEXELS - 1});
- let lo=vec2u(clamp(ceil(min(a.xy,min(b.xy,c.xy))-0.5),vec2f(0.0),vec2f(last+1.0)));
- let hi=vec2i(clamp(floor(max(a.xy,max(b.xy,c.xy))-0.5),vec2f(-1.0),vec2f(last)));
- for(var y=i32(lo.y);y<=hi.y;y++){
-  for(var x=i32(lo.x);x<=hi.x;x++){
+ let y0=i32(clamp(ceil(min(a.y,min(b.y,c.y))-0.5),0.0,last+1.0));
+ let y1=i32(clamp(floor(max(a.y,max(b.y,c.y))-0.5),-1.0,last));
+ for(var y=y0;y<=y1;y++){
+  let span=bladeShadowSpan(a,b,c,f32(y)+0.5);
+  let x0=i32(clamp(ceil(span.x-0.5),0.0,last+1.0));
+  let x1=i32(clamp(floor(span.y-0.5),-1.0,last));
+  for(var x=x0;x<=x1;x++){
    let r=bladeShadowCover(a,b,c,vec2f(f32(x),f32(y))+0.5);
    if(r.x>0.0){pagedShadowPoolAtomicMax(pool+vec2u(u32(x),u32(y)),slice,pagedShadowRenderDepth(r.y));}
   }
