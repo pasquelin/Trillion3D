@@ -3,10 +3,12 @@ import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import {
   copyMaterial,
+  FORGET_FIELDS,
   materialParameters,
   ownCopy,
 } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { Observed } from '../../../../../sdk-core/src/world/observed.ts'
 import type { World } from '../../../session/world/world.ts'
 import { writeGraphValues } from '../../../session/world/repaint.ts'
@@ -366,10 +368,19 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
 }
 
 /** Whether the colour or vector `a` holds the numbers `b` holds. */
-const sameNumbers = (a: unknown, b: unknown) => {
-  const x = (a as { toArray(): number[] }).toArray(),
-    y = (b as { toArray(): number[] }).toArray()
-  return x.length === y.length && x.every((v, k) => v === y[k])
+const sameNumbers = (a: Observed, b: Observed) => {
+  type Numbers = Partial<Record<'r' | 'g' | 'b' | 'x' | 'y' | 'z' | 'w', number>>
+  const x = a as Numbers,
+    y = b as Numbers
+  return (
+    x.r === y.r &&
+    x.g === y.g &&
+    x.b === y.b &&
+    x.x === y.x &&
+    x.y === y.y &&
+    x.z === y.z &&
+    x.w === y.w
+  )
 }
 
 /** What a slot last wrote: the variety it was written from and the world's density then. */
@@ -396,6 +407,18 @@ class GroundCover implements TerrainCover {
   /** The page's graph and its program the copy was made from. */
   private graph: MaterialGraph | null = null
   private signature = ''
+  /** The page's fields but its graph, by name, read when it tells a change (`follow`). */
+  private fields: string[] = []
+  /** The textures the page holds — its fields', its graph's —, shared with the copy, which they
+   *  tell themselves: a tell of theirs is no change to follow (`told`). */
+  private textures: Texture[] = []
+  /** The page's version last followed, and the changes of it since that are explained: a value of
+   *  its graph written in place, a shared texture told. */
+  private seen = 0
+  private explained = 0
+  private readonly told = () => {
+    this.explained++
+  }
   /** Whether the page told a change that is not of its graph's values. */
   private moved = false
   private readonly stop: () => void
@@ -415,6 +438,7 @@ class GroundCover implements TerrainCover {
 
   private readonly heard = (values?: boolean) => {
     if (values) {
+      this.explained++
       if (this.worn && this.page) writeGraphValues(this.worn, this.page)
       return
     }
@@ -441,6 +465,17 @@ class GroundCover implements TerrainCover {
       : undefined
     this.graph = page
     this.signature = page?.signature() ?? ''
+    this.fields = []
+    this.textures = page ? page.readTextures() : []
+    for (const [key, value] of materialParameters(material)) {
+      if (key === 'graph') continue
+      this.fields.push(key)
+      if ((value as Texture | null)?.isTexture && !this.textures.includes(value as Texture))
+        this.textures.push(value as Texture)
+    }
+    for (const texture of this.textures) texture._listeners?.subscribe(this.told)
+    this.seen = material.version
+    this.explained = 0
     if (!graph) return material
     this.slots = [...this.entries]
     this.written = this.slots.map(() => ({ variety: null, scale: NaN }))
@@ -459,7 +494,10 @@ class GroundCover implements TerrainCover {
 
   /** Lets go of the copy: its graph's listens on the page's textures, its fields' on theirs. */
   private dropCopy() {
+    for (const texture of this.textures) texture._listeners?.unsubscribe(this.told)
+    this.textures = []
     this.worn?.graph?.dispose()
+    this.worn?.[FORGET_FIELDS]()
     this.worn?.dispose()
     this.worn = null
     this.slots = []
@@ -467,9 +505,14 @@ class GroundCover implements TerrainCover {
   }
 
   private frame() {
-    if (this.moved) {
+    const page = this.page
+    if (this.moved && page) {
+      // A change that only a shared texture or a value of its graph told is none to follow.
+      const unexplained = page.version - this.seen - this.explained
       this.moved = false
-      this.follow()
+      this.seen = page.version
+      this.explained = 0
+      if (unexplained > 0) this.follow()
     }
     this.write()
   }
@@ -478,7 +521,9 @@ class GroundCover implements TerrainCover {
    * The page's change that is not of its graph's values followed: a graph of another program, or
    * one now worn where none covered, makes the copy again at the terrain's next frame; so does a
    * field that holds another object (a texture, a graph); a number, a flag or a name is written to
-   * the copy's field, a colour or a vector copied into the copy's own.
+   * the copy's field, a colour or a vector copied into the copy's own; a texture they share told
+   * at each image — a video, a canvas — costs a walk of its fields and makes nothing. The values of
+   * its graph come by their own tellings (`heard`).
    */
   private follow() {
     const page = this.page,
@@ -487,16 +532,17 @@ class GroundCover implements TerrainCover {
     const graph = page.graph instanceof MaterialGraph ? page.graph : null
     if (graph !== this.graph || (graph?.signature() ?? '') !== this.signature) return this.remake()
     if (!worn) return
-    for (const [key, value] of materialParameters(page)) {
-      if (key === 'graph') continue
-      const mine = worn[key]
+    const fields = this.fields
+    for (let k = 0; k < fields.length; k++) {
+      const key = fields[k]!,
+        value = page[key],
+        mine = worn[key]
       if (value instanceof Observed && mine instanceof Observed) {
         if (!sameNumbers(mine, value)) (mine as unknown as { copy(v: unknown): void }).copy(value)
       } else if (value !== null && typeof value === 'object') {
         if (mine !== value) return this.remake()
       } else if (mine !== value) worn[key] = value
     }
-    writeGraphValues(worn, page)
   }
 
   /** The copy made again at the terrain's next frame, the world drawn again. */

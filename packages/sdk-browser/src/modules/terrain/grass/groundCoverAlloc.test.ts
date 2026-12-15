@@ -3,6 +3,7 @@ import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
+import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { World } from '../../../session/world/world.ts'
 import { followCover } from '../component.ts'
@@ -13,8 +14,8 @@ import { hillsTerrain } from './blades/groundClipmap.fixture.ts'
 import { variety } from './blades/seed.fixture.ts'
 import { holdGroundCover } from './groundCover.ts'
 
-// A meadow of two varieties over a still page's material, at every image: its values found as they
-// were, nothing written, nothing made.
+// A meadow of two varieties over a page's material whose video texture is told at every image: its
+// values found as they were, the copy kept, nothing written, nothing made.
 test('a ground cover whose varieties and density stay allocates nothing an image', () => {
   const g = material.graph('surface')
   const layers = [{ name: 'soil' }, { name: 'grass' }]
@@ -22,7 +23,9 @@ test('a ground cover whose varieties and density stay allocates nothing an image
     'baseColor',
     blendLayers(g, layers, [g.constant(0.3, 0.2, 0.1), g.constant(0.1, 0.3, 0)]),
   )
-  const page = material.meshStandard({ graph: g })
+  // A video's texture, told at each image: shared with the copy, it tells the copy itself.
+  const video = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  const page = material.meshStandard({ graph: g, map: video })
   const state = terrainState(hillsTerrain(), {} as Object3D, page, () => undefined)
   const steps: (() => void)[] = []
   const world = {
@@ -38,10 +41,17 @@ test('a ground cover whose varieties and density stay allocates nothing an image
   followCover(state)
   const graph = state.worn.graph!,
     version = graph.version
+  const worn = state.worn
+  // What the texture's own tell costs, its listeners the cover's among them: the measure's floor.
+  const told = grown(() => {
+    video.needsUpdate = true
+  }, [])
   const bytes = grown(() => {
+    video.needsUpdate = true
     step()
     followCover(state)
   }, [step, followCover])
+  assert.equal(state.worn, worn, 'the copy kept')
   assert.equal(graph.version, version, 'nothing written')
-  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+  assert.ok(bytes - told < SAMPLES, `${bytes - told} bytes over ${SAMPLES} frames past the tell's`)
 })
