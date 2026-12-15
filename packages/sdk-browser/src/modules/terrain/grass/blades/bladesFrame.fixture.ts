@@ -5,12 +5,13 @@ import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { stampMainImage } from '../../../../frame/prepare/timing.ts'
+import { hizSceneDepthPipelines } from '../../../../visibility/hiz/gpu/pipelines.ts'
 import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
 import type { GrassBladesEntry, GrassBladesStore } from '../bladesStore.ts'
 import type { Terrain } from '../../terrain.ts'
 import { createMeadowPushers } from './pushersApi.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
-import { bladeSeedPrograms } from './seedPass.ts'
+import { bladeSeedStages } from './seedPass.ts'
 import { bladeDrawPrograms } from './bladePass.ts'
 
 export const blades = checkedGrass({ layer: 'grass', varieties: [{ blades: {} } as never] }, [
@@ -52,6 +53,7 @@ export function session(store: GrassBladesStore) {
   surfaceViews.push(words.createView({ dimension: '2d', baseArrayLayer: 0 }))
   const levels = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM })
   const builds: string[] = []
+  const depthView = depthTexture.createView()
   const depth = {
     resources: [
       level0.createView({ dimension: '2d-array' }),
@@ -77,7 +79,7 @@ export function session(store: GrassBladesStore) {
         views: () => surfaceViews,
         subsurfaceView: colours.createView({ dimension: '2d', baseArrayLayer: 3 }),
       },
-      depthView: depthTexture.createView(),
+      depthView,
       targetSize: [64, 48],
       reflection: undefined,
     },
@@ -86,13 +88,17 @@ export function session(store: GrassBladesStore) {
         level0,
         level0View: level0.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 }),
         depth: () => depth,
-        encodeFull: (open: { pass: GPUComputePassEncoder }) => {
-          builds.push('full')
+        // The build over the scene's depth, named by what it reads and the layers it builds.
+        encodeFromDepth: (
+          open: { pass: GPUComputePassEncoder },
+          view: GPUTextureView,
+          full: boolean,
+        ) => {
+          builds.push(
+            view !== depthView ? 'another view' : full ? 'full over depth' : 'pyramid over depth',
+          )
           open.pass.dispatchWorkgroups(1)
-        },
-        encodePyramid: (open: { pass: GPUComputePassEncoder }) => {
-          builds.push('pyramid')
-          open.pass.dispatchWorkgroups(1)
+          return true
         },
       },
     },
@@ -122,10 +128,10 @@ export function grassOn(samples = hillsTerrain(1.5, 4)) {
 }
 
 export async function ready(device: GPUDevice) {
-  const seed = bladeSeedPrograms(device),
-    draw = bladeDrawPrograms(device)
+  const draw = bladeDrawPrograms(device)
+  const seal = hizSceneDepthPipelines(device)
   await Promise.all(
-    [seed.tiles, seed.cells, seed.tileArgs, seed.drawArgs, ...draw.ranges, draw.push].map((p) =>
+    [...bladeSeedStages(device), ...draw.ranges, draw.push, seal.build, seal.full].map((p) =>
       p.prepare(),
     ),
   )

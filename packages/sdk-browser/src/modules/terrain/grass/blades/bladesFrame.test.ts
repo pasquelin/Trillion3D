@@ -41,11 +41,12 @@ test('an image sows, draws the three ranges nearest first into the surfaces, the
     'rgba16float',
     'r32uint',
     'rgba16float',
-    'r32float',
+    'r32uint',
   ])
-  assert.ok(
-    draw.colors.every((c) => c?.loadOp === 'load'),
-    'over the surfaces the resolve wrote',
+  assert.deepEqual(
+    draw.colors.map((c) => c?.loadOp),
+    ['load', 'load', 'load', 'load', 'clear'],
+    'over the surfaces the resolve wrote, their own vectors cleared to none',
   )
   assert.equal(draw.depth?.depthLoadOp, 'load')
   const offsets = commandArgs(draw.commands, 'drawIndirect').map(([, offset]) => offset)
@@ -55,7 +56,7 @@ test('an image sows, draws the three ranges nearest first into the surfaces, the
   )
   assert.deepEqual(entries.length, 3)
   assert.ok(fake.computePasses.some(({ label }) => label === GRASS_BLADES_SEAL_PASS))
-  assert.deepEqual(builds, ['pyramid'], 'the culling pyramid built again over the blades')
+  assert.deepEqual(builds, ['pyramid over depth'], 'the culling pyramid built again over the depth')
 })
 
 test('a second image makes no bind group, no buffer and no texture', async () => {
@@ -134,7 +135,12 @@ test('the wind moves the blades only while the world’s clock runs and the air 
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(bladesMoving(rt), false, 'paused: the image before stands as this one')
+  // The wind falls to nothing: the image it falls at carries the blades back up, the next stands.
   ;(rt.context as { windSpeed: number }).windSpeed = 0
+  clock[0] += 0.5
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesMoving(rt), true, 'the wind fell: the blades stand back up')
   clock[0] += 0.5
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
