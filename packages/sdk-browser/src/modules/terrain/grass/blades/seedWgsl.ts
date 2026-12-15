@@ -381,6 +381,13 @@ const BLADE_SEED_STRUCT_WGSL = wgslStruct(
   'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32}',
 )
 
+/** A blade not kept at distance `d`, its fade `fade`. TypeScript twin: `unkept`. */
+const bladeUnkeptWgsl = wgslFn(
+  'bladeUnkept',
+  [BLADE_SEED_STRUCT_WGSL],
+  `fn bladeUnkept(d:f32,fade:f32)->BladeSeed{return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade);}`,
+)
+
 /**
  * The blade at `xz` of cell `b` — of level 0, or of near level `−o`, its look's and shape's salts
  * offset by `BLADE_NEAR_SALT · o` —, at distance `d`, its share against the density `dense`, its fade
@@ -394,7 +401,7 @@ const BLADE_SEED_STRUCT_WGSL = wgslStruct(
 const bladeGrowWgsl = wgslFn(
   'bladeGrow',
   [
-    BLADE_SEED_STRUCT_WGSL,
+    bladeUnkeptWgsl,
     bladeCullKeepsWgsl,
     bladeUnitWgsl,
     bladeNoiseWgsl,
@@ -402,7 +409,7 @@ const bladeGrowWgsl = wgslFn(
     groundAtWgsl,
   ],
   `fn bladeGrow(b:vec2i,o:i32,xz:vec2f,d:f32,dense:u32,fade:f32)->BladeSeed{
- var s=BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade);
+ var s=bladeUnkept(d,fade);
  let e=bladeHash(b,${BLADE_SALT.look}-${BLADE_NEAR_SALT}*o);
  if(!bladeCullKeeps(d,bladeUnit(e.x))){return s;}
  let g=groundAt(xz);
@@ -439,20 +446,13 @@ const bladeGrowWgsl = wgslFn(
  */
 export const bladeSeedWgsl = wgslFn(
   'bladeSeed',
-  [
-    BLADE_SEED_STRUCT_WGSL,
-    bladeCellWgsl,
-    bladeCarriedWgsl,
-    bladeThinKeepsWgsl,
-    bladeGrowWgsl,
-    RING_WGSL,
-  ],
+  [bladeUnkeptWgsl, bladeCellWgsl, bladeCarriedWgsl, bladeThinKeepsWgsl, bladeGrowWgsl, RING_WGSL],
   `fn bladeSeed(c:vec2i,k:u32)->BladeSeed{
  let b=bladeCell(c,k);
  let a=bladeHash(b,${BLADE_SALT.place});
  let xz=(vec2f(b)+vec2f(bladeUnit(a.x),bladeUnit(a.y)))*uni.cell;
  let d=ringDistance(xz);
- if(!bladeThinKeeps(d,k,bladeCarried(c,k),bladeUnit(a.w))){return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,0.0);}
+ if(!bladeThinKeeps(d,k,bladeCarried(c,k),bladeUnit(a.w))){return bladeUnkept(d,0.0);}
  return bladeGrow(b,0,xz,d,a.z,0.0);
 }`,
 )
@@ -486,7 +486,7 @@ const bladeNearShareWgsl = wgslFn(
  */
 const bladeNearSeedWgsl = wgslFn(
   'bladeNearSeed',
-  [bladeSeedWgsl, bladeNearShareWgsl, bladeGrowWgsl, RING_WGSL],
+  [bladeSeedWgsl, bladeUnkeptWgsl, bladeNearShareWgsl, bladeGrowWgsl, RING_WGSL],
   `fn bladeNearSeed(c:vec2i,j:u32)->BladeSeed{
  var o=0u;
  var b=c>>vec2u(j);
@@ -502,7 +502,7 @@ const bladeNearSeedWgsl = wgslFn(
  let d=ringDistance(xz);
  let keep=bladeNearShare(d,o);
  let u=bladeUnit(a.w);
- if(u>=keep){return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,1.0);}
+ if(u>=keep){return bladeUnkept(d,1.0);}
  return bladeGrow(b,i32(o),xz,d,a.z,saturate(1.0-(keep-u)/${BLADE_NEAR_FADE}));
 }`,
 )
