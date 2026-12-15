@@ -175,7 +175,7 @@ export function encodeMeshEdges(
   pass.setPipeline(program)
   pass.setBindGroup(1, group)
   for (const rest of HALVES)
-    run.gpuDrawCalls += walkSlots(rt, device, pass, rest, undefined, true).draws
+    run.gpuDrawCalls += walkSlots(rt, device, pass, rest, false, undefined, true).draws
   pass.end()
   return true
 }

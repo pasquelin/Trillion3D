@@ -136,6 +136,9 @@ function drawnOnOneLayer(deepest: number) {
     },
     gpu: { cache: { buffer: {} }, device },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: 0 } },
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, false)
   return { set, ownDepth: set.filter((pipeline) => ownDepth.has(pipeline as object)) }
