@@ -6,7 +6,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
   BLADE_LISTS_BYTES,
+  BLADE_RECORDS_SHRINK_IMAGES,
   bladeListsBytes,
+  bladeRecordsRoom,
   bladeSeedValuesOf,
   ensureBladeLists,
   releaseBladeListsView,
@@ -42,7 +44,7 @@ test('a variety not sown at an image is let go by the sweep, the others kept, th
   assert.equal(bladeSeedValuesOf(gpu, a), values, 'the values found again')
   assert.equal(ensureBladeLists(device, gpu, a), first, 'the lists found again')
   const one = BLADE_LISTS_BYTES + first.tiles.size + first.records.size
-  assert.equal(first.records.size, BLADE_RECORD_BYTES * bladeRecordsFor(100))
+  assert.equal(first.records.size, BLADE_RECORD_BYTES * bladeRecordsRoom(bladeRecordsFor(100)))
   // An image that sows `a` alone: `b`'s lists retired, its values forgotten.
   sweepBladeLists(gpu)
   assert.equal(bladeListsBytes(gpu), one)
@@ -105,5 +107,32 @@ test('lists made on a replaced device are destroyed at once and made again', () 
     first.args,
   ])
     assert.ok(old.destroyed.includes(buffer as never), buffer.label)
+  releaseBladeListsView(gpu)
+})
+
+test('the records follow the need, up and down: grown to it and a quarter, shrunk once under half of them a while, never back and forth', () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice,
+    gpu = {},
+    key = {}
+  const size = (across: number) => BLADE_RECORD_BYTES * bladeRecordsRoom(bladeRecordsFor(across))
+  written(gpu, key, 600)
+  const large = ensureBladeLists(device, gpu, key).records
+  assert.equal(large.size, size(600), 'its need and a quarter, not twice what it held')
+  // One image of a large need after a small one grows to it, not to the most.
+  written(gpu, key, 200)
+  for (let image = 1; image < BLADE_RECORDS_SHRINK_IMAGES; image++)
+    assert.equal(ensureBladeLists(device, gpu, key).records, large, `image ${image}: kept`)
+  const small = ensureBladeLists(device, gpu, key).records
+  assert.notEqual(small, large, 'shrunk once the need stayed under half')
+  assert.equal(small.size, size(200))
+  // A need moving within the band holds the buffer.
+  for (const across of [180, 210, 220, 160, 200]) {
+    written(gpu, key, across)
+    for (let image = 0; image < 2 * BLADE_RECORDS_SHRINK_IMAGES; image++)
+      assert.equal(ensureBladeLists(device, gpu, key).records, small, `${across}: held`)
+  }
+  written(gpu, key, 600)
+  assert.equal(ensureBladeLists(device, gpu, key).records.size, size(600), 'grown again')
   releaseBladeListsView(gpu)
 })

@@ -63,7 +63,7 @@ const BLADE_SPACING_PIXELS = 2.5
  *  the cells a ring holds, a narrow view thinning sooner. */
 const BLADE_RING_TILES = 40
 /** The ranges' rooms are counted in whole steps of this many blades: they move by steps alone. */
-const BLADE_ROOM_STEP = 1 << 12
+export const BLADE_ROOM_STEP = 1 << 12
 /** The share of the ground the blades hide near the eye that the near rings hold (`nearCover`'s
  *  default): the density there rises until the blades, seen at their distance and the eye's height,
  *  hide this much of it (`bladeNearValues`). */
