@@ -252,3 +252,37 @@ test('a near blade’s height and width are the variety’s, never its distance�
   }
   assert.ok(both > 1000, `${both} added blades seen from both`)
 })
+
+test('the density asked moves with no step as the eye rises or the view zooms', () => {
+  const short = variety({}, { width: [0.02, 0.04], height: [0.03, 0.06] })
+  const at = (lift: number, focal: number) =>
+    bladeSeedValues(
+      short,
+      1,
+      SEED,
+      view([500.3, lift, 500.6], [1, -0.2, 0.3], focal, { lift }),
+      [0, 0],
+    )!
+  /** The density asked a horizontal `h` metres from the eye, its height counted. */
+  const asked = (uni: BladeSeedValues, h: number) => bladeNearDensity(uni, Math.hypot(h, uni.lift))
+  const close = (a: number, b: number, what: string) =>
+    assert.ok(Math.abs(a - b) <= 0.03 * Math.max(a, b) + 0.02, `${a} to ${b}, ${what}`)
+  for (const focal of [600, 1080, 1870]) {
+    let last = at(0.05, focal)
+    for (let lift = 0.05; lift < 20; lift *= 1.0005) {
+      const now = at(lift, focal)
+      for (const h of [0.3, 1, 3])
+        close(asked(last, h), asked(now, h), `${h} m out, the eye rising to ${lift} m`)
+      last = now
+    }
+  }
+  for (const lift of [0.5, 1.309, 1.7, 11.4]) {
+    let last = at(lift, 200)
+    for (let focal = 200; focal < 4000; focal *= 1.0005) {
+      const now = at(lift, focal)
+      for (const h of [0.3, 1, 3])
+        close(asked(last, h), asked(now, h), `${h} m out, the focal ${focal} from ${lift} m`)
+      last = now
+    }
+  }
+})
