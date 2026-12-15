@@ -159,7 +159,7 @@ class GrassNode extends Group {
 
 /** What the world's parts are, a stand-in's none, and the settings a grass hears its density in. */
 type Parts = ReturnType<typeof worldPartsOf>
-type Settings = NonNullable<Parts>['switches']['settings']
+export type Settings = NonNullable<Parts>['switches']['settings']
 
 /** The field of `grass` on the terrain `state` holds at `density`, its copies hung under `node`,
  *  `parts` telling whether the world draws a piece's copies and hearing a variety left out. */

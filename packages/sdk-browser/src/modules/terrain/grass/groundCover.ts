@@ -4,7 +4,6 @@ import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/
 import { copyMaterial, ownCopy } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { World } from '../../../session/world/world.ts'
-import type { worldPartsOf } from '../../../session/world/session.ts'
 import { writeGraphValues } from '../../../session/world/repaint.ts'
 import { wearCover } from '../component.ts'
 import { weightsRead, type Pin } from '../layerBlend.ts'
@@ -12,9 +11,15 @@ import { weightsParameter } from '../layerTextures.ts'
 import type { TerrainCover, TerrainState } from '../state.ts'
 import type { GrassBladesEntry } from './bladesStore.ts'
 import type { CheckedBlades } from './grassOptions.ts'
+import type { Settings } from './grassCode.ts'
 import { bladeLeafArea } from './blades/blade.ts'
 import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './blades/bladeWgsl.ts'
-import { bladeSeedValues, createBladeSeedValues, type BladeSeedView } from './blades/seed.ts'
+import {
+  BLADE_SILHOUETTE,
+  bladeSeedValues,
+  createBladeSeedValues,
+  type BladeSeedView,
+} from './blades/seed.ts'
 
 /**
  * THE GROUND UNDER A MEADOW OF BLADES: the bottom of the canopy, laid on the terrain's surface where
@@ -28,7 +33,7 @@ import { bladeSeedValues, createBladeSeedValues, type BladeSeedView } from './bl
  * variety's `λ`, the optical depth of the canopy the image does not draw:
  * `λ = groundCover · G · L · cot α · max(w − min(w·s, 1) · ring(d) · (1 − fade(d)), 0)`,
  * `L` the variety's leaf area (`bladeLeafArea`), `G` the share of it a blade shows across
- * (`COVER_PROJECTION`), `α` the view's angle over the ground, `w` the layer's weight (none outside
+ * (`BLADE_SILHOUETTE`), `α` the view's angle over the ground, `w` the layer's weight (none outside
  * the variety's `allowedDensityRange`), `s` the world's density factor where the variety follows it,
  * `ring` the share of blades the rings keep at `d` and `fade` the share the fade takes (`ringShare`,
  * `fadeShare`, twins of the seeding's). The blades drawn and the cover make the whole canopy:
@@ -41,8 +46,6 @@ import { bladeSeedValues, createBladeSeedValues, type BladeSeedView } from './bl
  * moved. Without blades the terrain wears the page's material itself.
  */
 
-/** The share of a blade's leaf area seen across, its blades standing with some lean (`G`). */
-export const COVER_PROJECTION = 0.75
 /** Where along its height the cover takes a blade's colour: the root's mix with the tip's the
  *  ground under a canopy shows on average. */
 export const COVER_HEIGHT = 0.3
@@ -190,9 +193,9 @@ const RING_VIEW: { -readonly [K in keyof BladeSeedView]: BladeSeedView[K] } = {
 const RING_GROUND: readonly [number, number] = [0, 0]
 const ringValues = createBladeSeedValues()
 
-/** `into` written for `variety` — its `groundCover` share of the canopy —, seen at `focal` pixels at a unit depth, the
- *  world's density factor `scale` (`coverValues`): its rings' `d0` and its cull distances the
- *  seeding's own (`bladeSeedValues`); none drawn where it grows none. */
+/** `into` written for `variety` — its `groundCover` share of the canopy —, seen at `focal` pixels
+ *  at a unit depth, the world's density factor `scale` (`coverValues`): its rings' `d0` and its
+ *  cull distances the seeding's own (`bladeSeedValues`); none drawn where it grows none. */
 export function coverValues(
   variety: CheckedBlades,
   focal: number,
@@ -207,7 +210,7 @@ export function coverValues(
   const s = variety.enableDensityScaling ? scale : 1
   RING_VIEW.focal = focal
   const rings = bladeSeedValues(variety, Math.max(s, 1e-6), 0, RING_VIEW, RING_GROUND, ringValues)
-  into.reach[0] = variety.groundCover * COVER_PROJECTION * bladeLeafArea(variety)
+  into.reach[0] = variety.groundCover * BLADE_SILHOUETTE * bladeLeafArea(variety)
   // Where it grows none, its rings draw nothing: past `end` from the first metre.
   into.reach[1] = rings ? rings.d0 : 1
   into.reach[3] = rings ? rings.end : 0
@@ -261,9 +264,10 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
     colour: Pin = g.constant(0, 0, 0)
   layers.forEach((layer, slot) => {
     const w = g.channel(weightsOf(g, layer >> 2, reads), 'rgba'[layer & 3]!)
-    const c = g.vectorParameter(coverParameter(slot, 'colour'), [0, 0, 0, 0])
-    const reach = g.vectorParameter(coverParameter(slot, 'reach'), [0, 1, -1, 0])
-    const grow = g.vectorParameter(coverParameter(slot, 'grow'), [1, 0, 1, 0.5])
+    const unwritten = createCoverValues()
+    const c = g.vectorParameter(coverParameter(slot, 'colour'), unwritten.colour)
+    const reach = g.vectorParameter(coverParameter(slot, 'reach'), unwritten.reach)
+    const grow = g.vectorParameter(coverParameter(slot, 'grow'), unwritten.grow)
     const [lambda, d0, start, end] = ['r', 'g', 'b', 'a'].map((m) => g.channel(reach, m))
     const [scale, low, high, r] = ['r', 'g', 'b', 'a'].map((m) => g.channel(grow, m))
     const within = g.multiply(
@@ -294,9 +298,6 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
   if (roughness) g.output('roughness', g.lerp(roughness, g.multiply(rough, inverse), cover))
   return g
 }
-
-/** The settings a world's foliage is read from (`grassDensityScale`), none in a stand-in. */
-type Settings = NonNullable<ReturnType<typeof worldPartsOf>>['switches']['settings']
 
 /**
  * THE GROUND COVER OF ONE TERRAIN (`TerrainState.cover`): the varieties of blades growing on it
