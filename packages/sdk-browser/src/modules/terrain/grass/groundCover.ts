@@ -410,15 +410,16 @@ class GroundCover implements TerrainCover {
   /** The page's fields but its graph, by name, read when it tells a change (`follow`). */
   private fields: string[] = []
   /** The textures the page holds — its fields', its graph's —, shared with the copy, which they
-   *  tell themselves: a tell of theirs is no change to follow (`told`). */
-  private textures: Texture[] = []
-  /** The page's version last followed, and the changes of it since that are explained: a value of
-   *  its graph written in place, a shared texture told. */
+   *  tell themselves: a tell of theirs is no change to follow. Each heard by its own hook, which
+   *  counts it while the page still holds it: a field's while the field holds it, a graph's until
+   *  a value of the graph is written (`stale`), the list then made again. */
+  private textures: { texture: Texture; hook: () => void }[] = []
+  /** The page's version at the last image, and the changes of it since that are explained: a value
+   *  of its graph written in place, a shared texture told. Counted again at each image. */
   private seen = 0
   private explained = 0
-  private readonly told = () => {
-    this.explained++
-  }
+  /** Whether a value of the page's graph was written: the textures it reads may be others. */
+  private stale = false
   /** Whether the page told a change that is not of its graph's values. */
   private moved = false
   private readonly stop: () => void
@@ -439,6 +440,7 @@ class GroundCover implements TerrainCover {
   private readonly heard = (values?: boolean) => {
     if (values) {
       this.explained++
+      this.stale = true
       if (this.worn && this.page) writeGraphValues(this.worn, this.page)
       return
     }
@@ -466,16 +468,8 @@ class GroundCover implements TerrainCover {
     this.graph = page
     this.signature = page?.signature() ?? ''
     this.fields = []
-    this.textures = page ? page.readTextures() : []
-    for (const [key, value] of materialParameters(material)) {
-      if (key === 'graph') continue
-      this.fields.push(key)
-      if ((value as Texture | null)?.isTexture && !this.textures.includes(value as Texture))
-        this.textures.push(value as Texture)
-    }
-    for (const texture of this.textures) texture._listeners?.subscribe(this.told)
-    this.seen = material.version
-    this.explained = 0
+    for (const [key] of materialParameters(material)) if (key !== 'graph') this.fields.push(key)
+    this.listen(material)
     if (!graph) return material
     this.slots = [...this.entries]
     this.written = this.slots.map(() => ({ variety: null, scale: NaN }))
@@ -492,10 +486,34 @@ class GroundCover implements TerrainCover {
     material?._listeners.subscribe(this.heard)
   }
 
+  /** The textures `page` holds now heard, the counts started again from its version. */
+  private listen(page: Material) {
+    this.unlisten()
+    const hook = (texture: Texture, key: string | null) => () => {
+      if (key === null || this.page?.[key] === texture) this.explained++
+    }
+    const graph = page.graph instanceof MaterialGraph ? page.graph : null
+    for (const texture of graph?.readTextures() ?? [])
+      this.textures.push({ texture, hook: hook(texture, null) })
+    for (const key of this.fields) {
+      const value = page[key] as Texture | null
+      if (value?.isTexture) this.textures.push({ texture: value, hook: hook(value, key) })
+    }
+    for (const { texture, hook: told } of this.textures) texture._listeners?.subscribe(told)
+    this.seen = page.version
+    this.explained = 0
+    this.stale = false
+  }
+
+  /** Stops hearing the page's textures. */
+  private unlisten() {
+    for (const { texture, hook } of this.textures) texture._listeners?.unsubscribe(hook)
+    this.textures = []
+  }
+
   /** Lets go of the copy: its graph's listens on the page's textures, its fields' on theirs. */
   private dropCopy() {
-    for (const texture of this.textures) texture._listeners?.unsubscribe(this.told)
-    this.textures = []
+    this.unlisten()
     this.worn?.graph?.dispose()
     this.worn?.[FORGET_FIELDS]()
     this.worn?.dispose()
@@ -506,13 +524,19 @@ class GroundCover implements TerrainCover {
 
   private frame() {
     const page = this.page
-    if (this.moved && page) {
+    if (page && this.stale) {
+      // A value of its graph written: the textures it reads heard again, the page followed once.
+      this.moved = false
+      this.listen(page)
+      this.follow()
+    } else if (page) {
       // A change that only a shared texture or a value of its graph told is none to follow.
-      const unexplained = page.version - this.seen - this.explained
+      const unexplained = page.version - this.seen - this.explained,
+        moved = this.moved
       this.moved = false
       this.seen = page.version
       this.explained = 0
-      if (unexplained > 0) this.follow()
+      if (moved && unexplained > 0) this.follow()
     }
     this.write()
   }
@@ -539,7 +563,11 @@ class GroundCover implements TerrainCover {
         mine = worn[key]
       if (value instanceof Observed && mine instanceof Observed) {
         if (!sameNumbers(mine, value)) (mine as unknown as { copy(v: unknown): void }).copy(value)
-      } else if (value !== null && typeof value === 'object') {
+      } else if (
+        (value !== null && typeof value === 'object') ||
+        (mine !== null && typeof mine === 'object')
+      ) {
+        // Another object, or one taken away (`map = null`): the copy and its listens made again.
         if (mine !== value) return this.remake()
       } else if (mine !== value) worn[key] = value
     }
