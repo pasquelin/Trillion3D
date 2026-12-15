@@ -118,6 +118,40 @@ test('a change while its grass does not grow is held when it grows again', () =>
   assert.equal(store.entries[0]!.variety.blades.dryness, 0.9)
 })
 
+test('a list or record the page writes into after giving it moves nothing it gave', () => {
+  const at = moduleWorld()
+  const land = createTerrain(at.world, OPTIONS)
+  written(land)
+  const store = at.modules.terrains.blades
+  const tip = [0, 1, 0],
+    variation = { scale: 4, amount: 0.5 },
+    range = [0, 1]
+  const grass = createGrass(at.world, land, {
+    layer: 'grass',
+    varieties: [
+      { blades: { tipColor: tip, heightVariation: variation }, allowedDensityRange: range },
+    ],
+  })
+  at.frame(4)
+  // The page reuses what it gave as its buffers: out of range, then a value nobody asked for.
+  tip[0] = 5
+  variation.amount = 2
+  range[0] = 3
+  grass.setVariety(0, { density: 100 })
+  const v = () => store.entries[0]!.variety
+  assert.deepEqual(
+    [v().blades.tipColor, v().blades.heightVariation, v().allowedDensityRange, v().density],
+    [[0, 1, 0], { scale: 4, amount: 0.5 }, [0, 1], 100],
+    'the variety written at the making kept, its own',
+  )
+  // A change's lists too: written into after, the next change keeps what was given.
+  const dry = [0.5, 0.4, 0.3]
+  grass.setVariety(0, { blades: { dryColor: dry } })
+  dry[0] = 0.9
+  grass.setVariety(0, { density: 200 })
+  assert.deepEqual(v().blades.dryColor, [0.5, 0.4, 0.3])
+})
+
 test('the published defaults are those a variety left at its defaults is checked as, frozen', () => {
   assert.equal(terrain.grassBladeDefaults, GRASS_BLADE_DEFAULTS)
   assert.equal(terrain.grassModelDefaults, GRASS_MODEL_DEFAULTS)
