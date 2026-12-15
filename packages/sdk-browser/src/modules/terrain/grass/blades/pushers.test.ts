@@ -320,7 +320,9 @@ test("a path stays in the box of the bent blades as long as the half floats' sin
   // for as long as they bend at all.
   const dt = 1 / 60,
     probe = 0.125
-  for (const wake of [2, 5, PUSH_LIFE_SECONDS])
+  for (const wake of [2, 5, PUSH_LIFE_SECONDS]) {
+    // The margin is the lag's, not a wake's more.
+    assert.ok(bentLag(wake) < wake / 4)
     for (const [name, store] of [
       ['to the nearest', (x: number) => Math.f16round(x)],
       ['toward zero', towardZero16],
@@ -346,7 +348,6 @@ test("a path stays in the box of the bent blades as long as the half floats' sin
         )
       }
       assert.ok(t < 2 * PUSH_LIFE_SECONDS, `${wake} s, ${name}: stands again`)
-      // The margin is the lag's, not a wake's more.
-      assert.ok(bentLag(wake) < wake / 4)
     }
+  }
 })
