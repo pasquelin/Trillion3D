@@ -12,6 +12,7 @@ import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import { syncFeedbackTarget } from './feedbackVariant.ts'
 import { mainViewGpu } from '../backend/state/view.ts'
 import {
+  asideTargets,
   destroyAside,
   emptySet,
   releaseSet,
@@ -33,12 +34,6 @@ import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.
  * all but the size (`requestFrameTargets`, #1576), else the targets are asked the held way. The way
  * `setWebgpuMemoryBudgets` rebuilds the pools while the old live.
  */
-
-/** The drawn view's targets made aside, while it has some: its grant, asked aside. */
-export const asideTargets = (rt: WebgpuPagesRuntime) => {
-  const grant = rt.gpu.targetGrant
-  return grant?.mode === 'aside' ? grant : undefined
-}
 
 /** Whether targets made aside — the main view's, the one view they are made for (`asksAside`) — are
  *  still asked of the device, or granted and not yet swapped in: a frame held meanwhile is not the

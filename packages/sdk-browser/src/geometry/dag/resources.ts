@@ -51,7 +51,6 @@ type CutParts = {
   share: number
   admit: CutAdmission
   bounds: RequestBounds
-  clipPlane: boolean
 }
 
 /** The cut over its parts: the resources, its readbacks and its lists' feedback. */
@@ -66,9 +65,6 @@ function assembleCut(parts: CutParts) {
     textures: rest.textures,
     own: rest.own,
     ...pipeline,
-    /** The project switch its text was made with (`dagSelectionShader`): its variant for a session
-     *  that draws copies is made with it too (`cutCopies.ts`). */
-    clipPlane: rest.clipPlane,
     occlusion: rest.occlusion,
     /** Destroys every buffer and texture the cut made and its pyramid. */
     release: rest.release,
@@ -145,7 +141,7 @@ function cutSetup(device: GPUDevice, admit: CutAdmission, share: number) {
  * throws, by its own name, when it cannot fund it. `steps`: each sub-step named as it begins, timed
  * (`cut/cutSteps.ts`). `lists`: the caps its lists are laid out for (`lists/cutListCaps.ts`), the
  * session's settings. `requests`: the least and the most ranks the readout holds, the session's
- * settings. `clipPlane`: the project switch, the cut culls by a view's clip plane.
+ * settings.
  */
 export async function createDagResources(
   device: GPUDevice,
@@ -158,7 +154,6 @@ export async function createDagResources(
   steps?: CutSteps,
   lists: CutListCaps = cutListCaps(),
   requests: RequestBounds = requestBounds(),
-  clipPlane = false,
 ) {
   const { bounds, ranks } = readoutSizing(device, packed, listCap, requests)
   const { buffers, textures, own, ownTexture, release, held } = cutSetup(device, admit, share)
@@ -173,7 +168,7 @@ export async function createDagResources(
     // The stages and the arming kernel, asked in one batch under one validation scope.
     const arm = { work, args: dispatchArgs, base: made.workLayout.base }
     const layout = occlusion.layout
-    const compiled = await createDagPipeline(device, group, frames, arm, layout, steps, clipPlane)
+    const compiled = await createDagPipeline(device, group, frames, arm, layout, steps)
     const pipeline = compiled.value
     if (!pipeline) {
       release()
@@ -195,7 +190,6 @@ export async function createDagResources(
       share,
       admit,
       bounds,
-      clipPlane,
     })
   } catch (error) {
     refused(error instanceof Error ? error.message : String(error))

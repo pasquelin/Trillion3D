@@ -54,7 +54,7 @@ export function followCutCopies(resources: DagResources, records: GPUBuffer, rea
 function makeVariant(resources: DagResources, records: GPUBuffer, ready: () => boolean) {
   const made: Variant = { running: false, records }
   variants.set(resources, made)
-  const { device, frames, clipPlane } = resources
+  const { device, frames } = resources
   const arm = {
     work: resources.work,
     args: resources.dispatchArgs,
@@ -64,7 +64,7 @@ function makeVariant(resources: DagResources, records: GPUBuffer, ready: () => b
   const layout = resources.occlusion.layout
   const refuse = (why: string | undefined) =>
     log.warn(`GPU cut: its variant for copies refused, ${why}`)
-  createDagPipeline(device, group, frames, arm, layout, undefined, clipPlane, true).then(
+  createDagPipeline(device, group, frames, arm, layout, undefined, true).then(
     ({ value, refused }) => {
       if (!value) return refuse(refused)
       made.made = value

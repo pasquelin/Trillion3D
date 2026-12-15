@@ -4,7 +4,8 @@
 // again by itself, no frame held for it. Where the set only grew: the visibility and shadow
 // rasters held every cutout and offset a page ever edited. After the session's first image the set
 // is made aside and swapped in: no frame held, a page's read waiting for it, its landing drawing the
-// view again, the set it replaced let go.
+// view again, the set it replaced let go; a planar mirror's set made apart to cut at its plane is made
+// over the new outputs with it and swapped in together, never a frame of the mirror drawn uncut (#1565).
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -233,4 +234,30 @@ test('a graph written in place waits for the rasters holding its program, the se
   const keys = rt.vis.rasters.pixelPrograms.map((program) => program.key)
   for (const { key } of before.pixelPrograms)
     assert.ok(keys.includes(key), 'the program the held rows carry is kept')
+})
+
+// A mirror's view draws with a set of the raster made apart to cut at its plane (`../render/clippedRaster.ts`), over the
+// graph outputs in place. Before, a rebuild swapped the session's set alone: the mirror's no longer matched, was let go
+// and asked again, and until it landed — a compile's time, from run to run — the mirror drew uncut, the part of an
+// object under its plane reflected.
+test('a mirror’s set cut at its plane is made over the new outputs and swapped in with the session’s, the one before let go', async () => {
+  const armedRt = armed(),
+    { rt } = armedRt
+  Object.assign(rt.diag, { engineDiagnostic() {} })
+  const scene = census([5])
+  await opened(armedRt, scene, [{ graph: cutOut(7) }])
+  const before = { raster: {} }
+  rt.vis.clipped = { clipping: 'pixel', rasters: rt.vis.rasters, made: before as never }
+  scene.surfaces.push({ graph: cutOut(8) })
+  scene.moved()
+  askFramePipelines(rt)
+  await rebuilt(armedRt)
+  const clipped = rt.vis.clipped as
+    { clipping: string; rasters: unknown; made?: unknown } | undefined
+  assert.equal(clipped?.rasters, rt.vis.rasters, 'made over the outputs in place')
+  assert.equal(clipped?.clipping, 'pixel', 'cut the way it was')
+  assert.ok(
+    clipped?.made && clipped.made !== before,
+    'landed with the swap: no frame of the mirror uncut',
+  )
 })

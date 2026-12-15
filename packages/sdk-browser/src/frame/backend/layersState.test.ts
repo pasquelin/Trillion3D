@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { BASE_SLOTS, HALF_SLOTS } from '../../visibility/bins/contract.ts'
-import { createWebgpuVisState } from './state/vis.ts'
+import { createWebgpuVisState } from './state/visState.ts'
 import { createWebgpuPagesLayout } from '../prepare/layout.ts'
 import type { WebgpuPagesSetup } from '../prepare/setup.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
@@ -47,6 +47,10 @@ test('visSlotPipeline draws a coplanar-layer slot with its face mode’s pipelin
       visPipelineFront: front,
     },
     layout: { selectionRoots: [{ world: new Matrix4() }] },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: 0 } },
+    gpu: {},
   } as unknown as WebgpuPagesCore
   assert.equal(visSlotPipeline(rt, BASE_SLOTS), back, 'layer 1, occluder, back cull')
   assert.equal(visSlotPipeline(rt, BASE_SLOTS + 1), none, 'layer 1, occluder, no cull')

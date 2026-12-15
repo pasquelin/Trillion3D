@@ -35,9 +35,7 @@ type Twins = readonly (readonly [string, string])[]
 
 /** Each culling program of a session that draws no copy, beside its copies' twin. */
 const pairs = (): Record<'cut' | 'candidates' | 'sceneCull' | 'leaves', Twins> => ({
-  cut: [false, true].map(
-    (clip) => [dagSelectionShader(clip), dagSelectionShader(clip, true)] as const,
-  ),
+  cut: [[dagSelectionShader(), dagSelectionShader(true)]],
   candidates: [[pagedShadowRenderCandidatesWgsl(), pagedShadowRenderCandidatesWgsl(true)]],
   sceneCull: [[SCENE_CULL_WGSL, sceneCullWgsl(true)]],
   leaves: [[TREE_LEAVES_WGSL, treeLeavesWgsl(true)]],
@@ -80,16 +78,14 @@ test('the plain layouts are develop’s: the cut’s fourteen bindings, the cand
 })
 
 test('the copies’ variants are other texts, which name the copies’ cull point', () => {
-  for (const clip of [false, true]) {
-    assert.notEqual(dagSelectionShader(clip, true), dagSelectionShader(clip))
-    assert.match(dagSelectionShader(clip, true), /copyCullPoint\(w\)/)
-  }
+  assert.notEqual(dagSelectionShader(true), dagSelectionShader())
+  assert.match(dagSelectionShader(true), /copyCullPoint\(w\)/)
   assert.match(pagedShadowRenderCandidatesWgsl(true), /copyCullCentre\(w,pose,object\.xyz\)/)
   assert.match(treeLeavesWgsl(true), /leafWithCullPoint\(w,world,carriedBox\(world,lo,hi\)\)/)
   // The groups' test by their farthest distance is the same text in both: the leaves hold the
   // copies' cull points.
   const groupTest = (text: string) => /fn outsideGroupDrawDistance[\s\S]*?\n}/.exec(text)?.[0]
-  const plain = groupTest(dagSelectionShader(false))
+  const plain = groupTest(dagSelectionShader())
   assert.ok(plain, 'the groups’ test found')
-  assert.equal(groupTest(dagSelectionShader(false, true)), plain)
+  assert.equal(groupTest(dagSelectionShader(true)), plain)
 })

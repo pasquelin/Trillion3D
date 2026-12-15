@@ -1,3 +1,4 @@
+import { gpuFeaturesOff } from '../../gpu/core/gpuCaps.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { pageDeviceLost } from '../../api/capability/capabilities.ts'
 import { later } from '../../frame/scheduling.ts'
@@ -26,6 +27,8 @@ export const DEVICE_REST_MS = LINGER_MS
  *  holding it as a world does. */
 type SharedDevice = {
   held: HeldWorldDevice
+  /** The features the page's address named off when it was asked (`trillion3dGpuFeaturesOff`). */
+  off: string
   worlds: Set<{ regranted: (lostAt: number) => void }>
   refused: boolean
   wake: (() => void) | undefined
@@ -40,15 +43,25 @@ let current: SharedDevice | undefined
 const watchGrant = (shared: SharedDevice, asked: Promise<void>) =>
   void asked.catch(() => void (shared.refused = true))
 
-/** The device the engine hands out, where one is and was not refused. */
-const liveDevice = () => (current && !current.refused ? current : undefined)
+/** The features the page's address names off now (`gpuFeaturesOff`), as one key. */
+const featuresOff = () => gpuFeaturesOff().join(',')
+
+/** The device the engine hands out, where one is, was not refused, and was asked under the features
+ *  the address names off now: one asked under another switch is no world's to take. */
+const liveDevice = () =>
+  current && !current.refused && current.off === featuresOff() ? current : undefined
 
 /** The device the engine hands out now, asked anew where none is or the last was refused. */
 function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice) {
   const live = liveDevice()
   if (live) return wakeDevice(live)
+  // One asked under another switch of features off: given back where no world draws on it, else left to its worlds;
+  // one a preparation still runs on, given back once the last settles (`keepWorldDevice`'s `preparing`).
+  if (current && !current.refused && current.worlds.size === 0 && current.preparing === 0)
+    letGo(current)
   const worlds: SharedDevice['worlds'] = new Set()
   const shared: SharedDevice = {
+    off: featuresOff(),
     worlds,
     refused: false,
     wake: undefined,
@@ -111,7 +124,8 @@ function wakeDevice(shared: SharedDevice) {
  * settles with its first grant; `preparing` holds the device while the preparation it is handed
  * runs: the last world disposed meanwhile rests it kept (`shareWorldDevice`), never given back
  * under it, and kept it stays once the preparation settled, as a prepared device is — until a
- * world takes it or the page hides. `hold` stands for the engine's holder.
+ * world takes it or the page hides. A world asked under another switch of features off meanwhile
+ * asks a device of its own, this one given back once the last preparation on it settled. `hold` stands for the engine's holder.
  */
 export function keepWorldDevice(
   hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
@@ -129,7 +143,11 @@ export function keepWorldDevice(
     },
     preparing(settled: Promise<void>) {
       shared.preparing++
-      void settled.finally(() => void shared.preparing--)
+      void settled.finally(() => {
+        // The engine's device is another now, asked under another switch: this one, no world on it, goes.
+        if (--shared.preparing === 0 && current !== shared && shared.worlds.size === 0)
+          letGo(shared)
+      })
     },
   }
 }

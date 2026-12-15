@@ -8,7 +8,12 @@ import { openDefaultWorld } from '../../kit/device/defaultWorld.ts'
 import type { MeasuredWorld } from '../../../packages/sdk-browser/src/session/explorer.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import type { SceneLight } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
-import { animationFrame, compiledFrame, compilesFlushed } from '../../kit/device/frame.ts'
+import {
+  animationFrame,
+  compiledFrame,
+  compilesFlushed,
+  untilFound,
+} from '../../kit/device/frame.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
@@ -77,31 +82,39 @@ export async function defaultWorldImage(manifestUrl: string, lights: SceneLight[
   }
 }
 
-/** The most frames a world is given to open its session: it opens once the levels of its first
- *  image are written and its models are loaded, and a frame drawn before draws nothing. */
-const OPENING_FRAMES = 1200
+/** The most frames a world is given to open its session, and past them the time: it opens once the levels of its first
+ *  image are written and its models are loaded, and a frame drawn before draws nothing; a cold compile on a busy machine
+ *  eats frames, so the wait lasts the compiles' own limit (`COMPILES_WITHIN_MS`, `frame.ts`) at least. */
+const OPENING_FRAMES = 1200,
+  OPENING_MS = 60_000
 
 /** What `found` finds in the session drawing `world` (`createWorld`), once the frames drawn opened
  *  it: each frame drawn then waited for, or waited for then drawn where `waitFirst`; `what` names the
- *  world where it never finds it. */
+ *  world where it never finds it (`untilFound`: the frames and the time both run out). */
 async function drawnUntil<T>(
   world: { render(): void },
   found: (session: ReturnType<typeof sessionOf>) => T | undefined,
   what: string,
   waitFirst: boolean,
 ) {
-  for (let i = 0; i < OPENING_FRAMES; i++) {
+  const tick = async () => {
     if (waitFirst) await animationFrame()
     world.render()
     if (!waitFirst) await animationFrame()
-    try {
-      const value = found(sessionOf(world))
-      if (value !== undefined) return value
-    } catch {
-      /* not drawing yet */
-    }
   }
-  throw new Error(`${what} drew nothing after ${OPENING_FRAMES} frames`)
+  const value = await untilFound(
+    tick,
+    () => {
+      try {
+        return found(sessionOf(world))
+      } catch {
+        return undefined // not drawing yet
+      }
+    },
+    { frames: OPENING_FRAMES, ms: OPENING_MS },
+  )
+  if (value !== undefined) return value
+  throw new Error(`${what} drew nothing after ${OPENING_FRAMES} frames and ${OPENING_MS / 1000} s`)
 }
 
 /** The session drawing `world`, from the first frame it opens on, its device there or not

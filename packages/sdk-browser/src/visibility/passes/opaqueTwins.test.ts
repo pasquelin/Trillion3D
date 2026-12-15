@@ -21,7 +21,7 @@ import { VIS_OWN_DEPTH_FRAGMENT } from '../shader/visWgsl.ts'
 import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { drawVis } from './drawVis.ts'
 import { encodeXray } from './xray.ts'
-import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { replayBundles } from '../../../../../tests/kit/fakeDevice/fakeBundles.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
@@ -153,6 +153,10 @@ async function drawn(rest: boolean) {
       visBundles: createWebgpuVisState().visBundles,
     },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: 0 } },
+    gpu: {},
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, rest)
   const stage = ({ fragment }: GPURenderPipelineDescriptor) =>
