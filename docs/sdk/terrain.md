@@ -348,16 +348,20 @@ legs clear what they stand on. What clears it is said twice:
   and whatever the variety says; `'keep'` never does, the grass shown under it even in auto.
 
 Fixed: its `mobility` is not `'movable'` — what a page says of an object it moves often, as for
-its shadows —, and no node from it up holds a dynamic, kinematic or soft body. Opaque: every
-surface it wears, its file's or the page's (`setMaterial`), is drawn opaque — none blended
-(`transparent`), none cut out (`alphaTest`). A glass table, a hedge of cut-out leaves, a rolling
+its shadows —, no node from it up holds a dynamic, kinematic or soft body, and a mesh's geometry
+is not `'dynamic'`. Opaque: every surface it wears, its file's or the page's (`setMaterial`, a
+mesh's `material`), is drawn opaque — none blended (`transparent`), none cut out (`alphaTest`); a
+material made see-through or opaque, written in place or swapped, counts from the next image. A glass table, a hedge of cut-out leaves, a rolling
 ball keep the grass under them in auto; set them `'clear'` to clear it. A hidden object, one under
 a hidden node, and the engine's own nodes (a grass's copies, the helpers) clear nothing.
 
-An object clears by its collision surface (`model.surface()`): a compiled model, each placement
-and each copy of its instances, read once a model the first time; a model compiled with no cook,
-or in a world whose foliage module is off, clears nothing. A skinned part holds no collision
-surface and clears nothing.
+A compiled model clears by its collision surface (`model.surface()`), each placement and each
+copy of its instances, read once a model the first time; a model compiled with no cook, or in a
+world whose foliage module is off, clears nothing. A skinned part holds no collision surface and
+clears nothing. A page's mesh (`object.mesh`, `object.instanced`) clears by the triangles it
+draws, each copy of an instanced one: its geometry is read once, and again only when its
+`version` moves, never copied at an image; a mesh bent by a skin, a morph or the waves clears
+nothing.
 
 ```ts
 rock.grassUnder = 'auto' // the default: a fixed, opaque rock clears the blades under it
@@ -374,17 +378,24 @@ lies inside or outside their outline: read between four centres, the outline fal
 triangles' edge does, within a hundredth of a metre at the finest level, never at a texel's
 border, so a rock has no empty ring about it and no blade rooted inside its edge pierces it. An
 object thinner than a texel (a post, a rail, a leg) clears the texel that holds it and no more.
+A blade's tip stands where it stands in the world: on a terrain stretched up, a blade is as tall
+as on any other, and clears by that height.
 A blade is tested where it is sown, before it takes a place, and so are the blades the shadows
 sow: a cleared blade casts no shadow. A tile of the first pass whose every root lies under an
 object lower than it is dropped whole.
 
 The map is drawn on the processor and sent only as it changes: an object that comes, goes, moves
-or changes its `grassUnder`, its mobility or its visibility is drawn again about where it stood
-and where it stands; a step of the eye draws the rows and columns it brings in; a still eye over
-still objects draws and sends nothing, an image costing a look at each model (under a
-microsecond for a hundred). A material swapped on an object that does not move is read at its
-next change. Each view holds 2.7 MB on the device and 2.6 MB on the processor for each terrain
-whose varieties read it.
+or changes its `grassUnder`, its mobility, its material or its visibility is drawn again about
+where it stood and where it stands; a level's window follows the eye once it lies more than a
+texel from its middle, drawing the rows and columns it brings in, so an eye that shakes about a
+texel's border redraws nothing and flips no blade; a still eye over still objects draws and sends
+nothing, an image costing a look at each object (under a microsecond for a hundred) and
+allocating nothing. The drawing is spread over the images, about a millisecond each, the finest
+level first and, within it, the nearest the eye: a drag in a dense scene never stalls an image.
+Until a texel is drawn, the blades there read the next level that knows it, or none: where an
+object stood the grass grows back at once; where one comes the grass shows a moment under it,
+never a hole where nothing stands. Each view holds 2.7 MB on the device and 2.6 MB on the
+processor for each terrain whose varieties read it, and 1.2 MB more once it first draws.
 
 `terrain.grassBladeDefaults` and `terrain.grassModelDefaults` hold every field of a variety of
 blades and of copies (but its `model`) at its default, frozen to their lists, read without
