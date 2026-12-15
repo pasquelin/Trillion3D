@@ -405,3 +405,27 @@ test('the undersides drawn again draw the static pages over what they sent, the 
   assert.equal(told.length, 1, 'told whole once')
   releaseBladeShadowFrameView(rt.gpu)
 })
+
+test('a terrain whose pose is written again in place draws nothing again; one moved does, once', async () => {
+  const { rt, sown, image, told, entry } = await kit()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  told.length = 0
+  const land = entry.land as unknown as {
+    _worldVersion: number
+    matrixWorld: { elements: number[] }
+  }
+  // Its pose written again, its parent worked again: a version more, the same matrix.
+  for (let k = 0; k < 10; k++) {
+    land._worldVersion++
+    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  }
+  assert.equal(told.length, 0)
+  // Moved a metre: once.
+  land.matrixWorld.elements = [...land.matrixWorld.elements]
+  land.matrixWorld.elements[12] = 1
+  land._worldVersion++
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  assert.equal(told.filter((b) => !b.moving).length, 1)
+  releaseBladeShadowFrameView(rt.gpu)
+})
