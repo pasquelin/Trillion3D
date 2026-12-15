@@ -16,15 +16,24 @@ const GUST_SHORTEST = 0.4,
   GUST_MEAN_CALM = 1 - GUST_SHORTEST - GUST_SPREAD / 2
 /** The least height of a gust, of 1: each is drawn between it and 1. */
 const GUST_LEAST = 0.5
+/** The mean periods a step may leave behind its last gust's end before the gusts between are
+ *  skipped, the next drawn from the step's end: a step of hours draws no gust one by one. */
+const GUSTS_BEHIND = 16
+/** The most gusts one step draws: past the seconds a gust's length still adds to, the gusts stop
+ *  where they are rather than draw without end. */
+const MOST_DRAWS = 64
 
 /**
  * THE GUSTS OF A WORLD'S WIND: a state machine on the CPU, deterministic, that advances by the
  * world's seconds alone — never by the frames —, so its gust at a time is the same whatever steps
- * reached it. Each gust is drawn from the seed in turn as the one before ends: the calm before it
- * (exponential, so the gusts come as a Poisson process), its length and its height; it rises and
- * falls by a smooth step over `GUST_RAMP` of its length each, held at its height between. While
- * the frequency is 0 no gust is drawn — one under way ends as drawn —, and the next is drawn from
- * the start of the first step it is above 0 again.
+ * reached it, short of one of more than `GUSTS_BEHIND` mean periods. Each gust is drawn from the
+ * seed in turn as the one before ends: the calm before it (exponential, so the gusts come as a
+ * Poisson process), its length and its height; it rises and falls by a smooth step over
+ * `GUST_RAMP` of its length each, held at its height between. While the frequency is 0 no gust is
+ * drawn — one under way ends as drawn —, and the next is drawn from the start of the first step it
+ * is above 0 again. A step that passes more than `GUSTS_BEHIND` mean periods beyond the last gust
+ * skips the gusts between and draws the next from its end: the same gusts for the same steps and
+ * settings.
  */
 export class WindGusts {
   readonly #random: Random
@@ -58,7 +67,9 @@ export class WindGusts {
     // The first gust after a calm of no frequency is drawn from the step's start, whatever its
     // length: the same gusts however the seconds are cut.
     if (this.#idle) this.#draw(from, frequency)
-    while (this.#time >= this.#end) this.#draw(this.#end, frequency)
+    const behind = GUSTS_BEHIND / frequency
+    for (let draws = 0; this.#time >= this.#end && draws < MOST_DRAWS; draws++)
+      this.#draw(this.#time - this.#end > behind ? this.#time : this.#end, frequency)
   }
 
   /** The gust under way, from 0 to 1: 0 in a calm, its height between its rise and its fall. */

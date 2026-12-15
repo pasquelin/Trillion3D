@@ -74,6 +74,24 @@ test('no gust comes while the frequency is 0; one under way ends as drawn', () =
   assert.ok(after.slice(end).every((v) => v === 0))
 })
 
+test('a step of years at the most gusts a second ends at once, in a gust or a calm, and goes on', () => {
+  const started = performance.now()
+  const gusts = new WindGusts(13)
+  gusts.advance(1e9, 10)
+  assert.ok(gusts.value >= 0 && gusts.value <= 1)
+  // Past the seconds a gust's length still adds to, the gusts still end.
+  gusts.advance(1e17, 10)
+  gusts.advance(1 / 60, 10)
+  assert.ok(gusts.value >= 0 && gusts.value <= 1)
+  assert.ok(performance.now() - started < 1000, 'no gust drawn one by one through the years')
+  // The same steps make the same gusts.
+  const a = new WindGusts(13),
+    b = new WindGusts(13)
+  a.advance(5e4, 10)
+  b.advance(5e4, 10)
+  assert.deepEqual(sampled(a, 5, 1 / 16, 10), sampled(b, 5, 1 / 16, 10))
+})
+
 test("the wind's state: the image before kept beside this one, its drift the integral of its speed", () => {
   const wind = new WorldWind(1)
   const words = new Float32Array(WIND.words)
