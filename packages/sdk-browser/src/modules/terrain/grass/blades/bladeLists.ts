@@ -108,6 +108,17 @@ export function ensureBladeLists(
   return lists
 }
 
+/** The lists of the variety `key` for the view of `gpu` let go — a grass that ended, a variety let
+ *  go —, retired with the image that may name them: whether it held them. */
+export function releaseBladeLists(gpu: { viewKey?: object }, key: object) {
+  const all = held.get(gpu),
+    lists = all?.get(key)
+  if (!lists) return false
+  all!.delete(key)
+  retireLists(lists)
+  return true
+}
+
 /** Every list of the view of `gpu` let go: whether it held any. */
 export const releaseBladeListsView = (gpu: { viewKey?: object }) => held.release(gpu)
 

@@ -1,0 +1,448 @@
+import { mix, saturate, smoothstep as smooth } from '../../../../../../math/src/scalar/reals.ts'
+import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
+import type { CheckedBlades } from '../grassOptions.ts'
+import { rand4dPcg32 } from './seed.ts'
+import {
+  BLADE_DRAW,
+  BLADE_DRAW_SALT,
+  BLADE_PUSH_ROOT,
+  BLADE_ROOT_SHADE,
+  BLADE_ROOT_SHADE_HEIGHT,
+  BLADE_ROUND,
+  BLADE_TILT_MOST,
+  BLADE_WIND_HALF,
+  BLADE_WIND_ROOT,
+} from './bladeWgsl.ts'
+
+/**
+ * THE BLADES DRAWN, ON THE PROCESSOR: what the host writes the raster's uniform from
+ * (`writeBladeDraw`), the terrain's frame the blades are carried by and the seeding's variety in
+ * its local metres (`bladeSpace`, `localBlades`), and the TypeScript twin of the raster's
+ * functions (`bladeWgsl.ts`), step for step: a test runs both on the same values.
+ */
+
+type Vec2 = [number, number]
+type Vec3 = [number, number, number]
+type Vec4 = [number, number, number, number]
+
+/** The raster's uniform by its members, as the shader runner builds a structure. */
+export interface BladeDrawValues {
+  worldToClip: number[]
+  axisX: Vec4
+  axisY: Vec4
+  axisZ: Vec4
+  normalX: Vec4
+  normalY: Vec4
+  normalZ: Vec4
+  eyeLocal: Vec3
+  focal: number
+  eyeWorld: Vec3
+  near: number
+  forward: Vec3
+  heightMax: number
+  rootColor: Vec3
+  bend: number
+  tipColor: Vec3
+  lean: number
+  dryColor: Vec3
+  twist: number
+  width: Vec2
+  tipTaper: number
+  stiffness: number
+  colorVariation: number
+  groundTint: number
+  roughness: number
+  transmission: number
+  opacity: number
+  minPixels: number
+  ranges: Vec4
+}
+
+/**
+ * A TERRAIN'S FRAME AS THE BLADES READ IT: its matrix's linear part (`axes`, a column a local axis:
+ * where the local x, y and z units lie in the world), its inverse transpose (`normals`, what
+ * carries a normal), the stretch of each axis (`scale`, the columns' lengths), and the scales the
+ * seeding's local metres are told in — `least`, the least of the three, which no size is
+ * underestimated by, and `across`, `√(sx · sz)`, the ground's mean stretch. Written in place.
+ */
+export interface BladeSpace {
+  readonly axes: Float64Array
+  readonly normals: Float64Array
+  readonly scale: Float64Array
+  least: number
+  across: number
+}
+
+export const createBladeSpace = (): BladeSpace => ({
+  axes: new Float64Array(9),
+  normals: new Float64Array(9),
+  scale: new Float64Array(3),
+  least: 1,
+  across: 1,
+})
+
+/** `space` written from `m`, a terrain's world matrix (column-major, 16 numbers). Whether it is a
+ *  frame the blades can stand in: none of its axes flat. */
+export function bladeSpace(space: BladeSpace, m: ArrayLike<number>) {
+  const a = space.axes,
+    n = space.normals,
+    s = space.scale
+  for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < 3; r++) a[3 * c + r] = m[4 * c + r]!
+    s[c] = length3(a[3 * c]!, a[3 * c + 1]!, a[3 * c + 2]!)
+  }
+  // The inverse transpose: the cofactors over the determinant, column c the cross of the others.
+  const det =
+    a[0]! * (a[4]! * a[8]! - a[5]! * a[7]!) -
+    a[3]! * (a[1]! * a[8]! - a[2]! * a[7]!) +
+    a[6]! * (a[1]! * a[5]! - a[2]! * a[4]!)
+  if (!(Math.abs(det) > 1e-12) || !(Math.min(s[0]!, s[1]!, s[2]!) > 0)) return false
+  const cross = (i: number, j: number, out: number) => {
+    n[out] = (a[i + 1]! * a[j + 2]! - a[i + 2]! * a[j + 1]!) / det
+    n[out + 1] = (a[i + 2]! * a[j]! - a[i]! * a[j + 2]!) / det
+    n[out + 2] = (a[i]! * a[j + 1]! - a[i + 1]! * a[j]!) / det
+  }
+  cross(3, 6, 0)
+  cross(6, 0, 3)
+  cross(0, 3, 6)
+  space.least = Math.min(s[0]!, s[1]!, s[2]!)
+  space.across = Math.sqrt(s[0]! * s[2]!)
+  return true
+}
+
+/**
+ * The variety the seeding sows in the terrain's local metres for a terrain stretched as `space`
+ * says, so that its blades are the world's: the density a local 100 m² holds — the world's times
+ * `sx · sz`, so the blades a world's square metre holds are the variety's whatever the stretch —;
+ * heights and widths in the least scale's local metres, so its boxes never fall short; distances
+ * and the swells' size by the ground's mean stretch. The raster draws each blade's height and
+ * width from the variety's own metres (`bladeLook`): only their shares travel in the records. The
+ * variety itself where the terrain is not stretched.
+ */
+export function localBlades(variety: CheckedBlades, space: BladeSpace): CheckedBlades {
+  const [sx, , sz] = space.scale,
+    { least, across } = space
+  if (sx === 1 && space.scale[1] === 1 && sz === 1) return variety
+  const { blades } = variety
+  return {
+    ...variety,
+    density: variety.density * sx! * sz!,
+    startCullDistance: variety.startCullDistance / across,
+    endCullDistance: variety.endCullDistance / across,
+    blades: {
+      ...blades,
+      height: [blades.height[0] / least, blades.height[1] / least],
+      width: [blades.width[0] / least, blades.width[1] / least],
+      heightVariation: {
+        scale: blades.heightVariation.scale / across,
+        amount: blades.heightVariation.amount,
+      },
+    },
+  }
+}
+
+/** What the raster's uniform is written from beside the variety: the view and the terrain's
+ *  frame at this image. */
+export interface BladeDrawFrame {
+  /** The world relative to the eye to clip space, column-major, the image's jitter in it. */
+  readonly worldToClip: ArrayLike<number>
+  readonly space: BladeSpace
+  /** The eye in the terrain's local metres and in the world. */
+  readonly eyeLocal: ArrayLike<number>
+  readonly eyeWorld: ArrayLike<number>
+  /** The view's forward in the world, unit; its focal length in pixels at a unit depth; its near
+   *  plane. */
+  readonly forward: ArrayLike<number>
+  readonly focal: number
+  readonly near: number
+  /** Each range's first record, then the end (`BladeSeedValues.ranges`). */
+  readonly ranges: ArrayLike<number>
+  /** The narrowest a blade is drawn, in pixels. */
+  readonly minPixels: number
+}
+
+/** The raster's uniform for `variety` at `frame`, into `words` (`BLADE_DRAW.words` of them, read
+ *  as floats `f` and unsigned `u`). Allocates nothing. */
+export function writeBladeDraw(
+  f: Float32Array,
+  u: Uint32Array,
+  variety: CheckedBlades,
+  frame: BladeDrawFrame,
+) {
+  const at = BLADE_DRAW.at,
+    { blades } = variety,
+    { axes, normals } = frame.space
+  f.set(frame.worldToClip as ArrayLike<number>, at.worldToClip)
+  const column = (from: Float64Array, c: number, to: number) => {
+    f[to] = from[3 * c]!
+    f[to + 1] = from[3 * c + 1]!
+    f[to + 2] = from[3 * c + 2]!
+    f[to + 3] = 0
+  }
+  column(axes, 0, at.axisX)
+  column(axes, 1, at.axisY)
+  column(axes, 2, at.axisZ)
+  column(normals, 0, at.normalX)
+  column(normals, 1, at.normalY)
+  column(normals, 2, at.normalZ)
+  for (let k = 0; k < 3; k++) {
+    f[at.eyeLocal + k] = frame.eyeLocal[k]!
+    f[at.eyeWorld + k] = frame.eyeWorld[k]!
+    f[at.forward + k] = frame.forward[k]!
+    f[at.rootColor + k] = blades.rootColor[k]!
+    f[at.tipColor + k] = blades.tipColor[k]!
+    f[at.dryColor + k] = blades.dryColor[k]!
+  }
+  f[at.focal] = frame.focal
+  f[at.near] = frame.near
+  f[at.heightMax] = blades.height[1]
+  f[at.bend] = blades.bend
+  f[at.lean] = blades.lean
+  f[at.twist] = blades.twist
+  f[at.width] = blades.width[0]
+  f[at.width + 1] = blades.width[1]
+  f[at.tipTaper] = blades.tipTaper
+  f[at.stiffness] = blades.stiffness
+  f[at.colorVariation] = blades.colorVariation
+  f[at.groundTint] = blades.groundTint
+  f[at.roughness] = blades.roughness
+  f[at.transmission] = blades.transmission
+  f[at.opacity] = blades.opacity
+  f[at.minPixels] = frame.minPixels
+  for (let k = 0; k < 4; k++) u[at.ranges + k] = frame.ranges[k]!
+}
+
+/** The uniform's words read back by member (`writeBladeDraw` undone): what the twin and the shader
+ *  runner read. */
+export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValues {
+  const at = BLADE_DRAW.at
+  const v2 = (k: number): Vec2 => [f[k]!, f[k + 1]!]
+  const v3 = (k: number): Vec3 => [f[k]!, f[k + 1]!, f[k + 2]!]
+  const v4 = (k: number): Vec4 => [f[k]!, f[k + 1]!, f[k + 2]!, f[k + 3]!]
+  return {
+    worldToClip: Array.from(f.subarray(at.worldToClip, at.worldToClip + 16)),
+    axisX: v4(at.axisX),
+    axisY: v4(at.axisY),
+    axisZ: v4(at.axisZ),
+    normalX: v4(at.normalX),
+    normalY: v4(at.normalY),
+    normalZ: v4(at.normalZ),
+    eyeLocal: v3(at.eyeLocal),
+    focal: f[at.focal]!,
+    eyeWorld: v3(at.eyeWorld),
+    near: f[at.near]!,
+    forward: v3(at.forward),
+    heightMax: f[at.heightMax]!,
+    rootColor: v3(at.rootColor),
+    bend: f[at.bend]!,
+    tipColor: v3(at.tipColor),
+    lean: f[at.lean]!,
+    dryColor: v3(at.dryColor),
+    twist: f[at.twist]!,
+    width: v2(at.width),
+    tipTaper: f[at.tipTaper]!,
+    stiffness: f[at.stiffness]!,
+    colorVariation: f[at.colorVariation]!,
+    groundTint: f[at.groundTint]!,
+    roughness: f[at.roughness]!,
+    transmission: f[at.transmission]!,
+    opacity: f[at.opacity]!,
+    minPixels: f[at.minPixels]!,
+    ranges: [u[at.ranges]!, u[at.ranges + 1]!, u[at.ranges + 2]!, u[at.ranges + 3]!],
+  }
+}
+
+// ---- The twin of `bladeWgsl.ts` ----
+
+/** A blade as `bladeLook` answers it. */
+export interface BladeLook {
+  height: number
+  yaw: number
+  width: number
+  dry: number
+  tone: number
+}
+
+/** `bladeLook`'s twin. */
+export const bladeLook = (draw: BladeDrawValues, packed: number): BladeLook => ({
+  height: ((packed & 255) / 255) * draw.heightMax,
+  yaw: ((packed >>> 8) & 255) * (6.283185307179586 / 256),
+  width: mix(draw.width[0], draw.width[1], ((packed >>> 16) & 15) / 15),
+  dry: ((packed >>> 20) & 15) / 15,
+  tone: (packed >>> 24) / 255,
+})
+
+const bits = new Float32Array(2),
+  ints = new Int32Array(bits.buffer)
+
+/** `bladeJitter`'s twin: `root` read as the shader's `f32` words. */
+export function bladeJitter(root: readonly number[]) {
+  bits[0] = root[0]!
+  bits[1] = root[1]!
+  const h = rand4dPcg32([ints[0]!, ints[1]!, BLADE_DRAW_SALT, 0])[0]!
+  return (h >>> 8) * (1 / 16777216)
+}
+
+const cut = (t: Vec2): Vec2 => {
+  const l = length2(t[0], t[1])
+  return l > BLADE_TILT_MOST ? [(t[0] * BLADE_TILT_MOST) / l, (t[1] * BLADE_TILT_MOST) / l] : t
+}
+
+/** `bladeTilt`'s twin. */
+export function bladeTilt(
+  draw: BladeDrawValues,
+  facing: readonly number[],
+  windV: readonly number[],
+  push: readonly number[],
+  u: number,
+): Vec4 {
+  const give = 1 / (1 + 2 * draw.stiffness * (0.7 + 0.6 * u))
+  const k = give / (length2(windV[0]!, windV[1]!) + BLADE_WIND_HALF)
+  const w = [windV[0]! * k, windV[1]! * k]
+  const lean = draw.lean * (0.6 + 0.8 * u)
+  const rest = [facing[0]! * lean, facing[1]! * lean]
+  const root = cut([
+    rest[0]! + w[0]! * BLADE_WIND_ROOT + push[0]! * BLADE_PUSH_ROOT,
+    rest[1]! + w[1]! * BLADE_WIND_ROOT + push[1]! * BLADE_PUSH_ROOT,
+  ])
+  const tip = cut([
+    rest[0]! + facing[0]! * draw.bend + w[0]! + push[0]!,
+    rest[1]! + facing[1]! * draw.bend + w[1]! + push[1]!,
+  ])
+  return [root[0], root[1], tip[0], tip[1]]
+}
+
+/** `bladeLean`'s twin. */
+function bladeLean(tx: number, tz: number): Vec3 {
+  const l = length2(tx, tz),
+    a = l * 1.5707963267948966
+  const dx = l > 1e-6 ? tx / l : 0,
+    dz = l > 1e-6 ? tz / l : 0
+  return [dx * Math.sin(a), Math.cos(a), dz * Math.sin(a)]
+}
+
+/** A spine as `bladeCurve` answers it. */
+export interface BladeCurve {
+  p1: Vec3
+  p2: Vec3
+}
+
+/** `bladeCurve`'s twin. */
+export function bladeCurve(height: number, tilt: readonly number[]): BladeCurve {
+  const a = bladeLean(tilt[0]!, tilt[1]!),
+    b = bladeLean(tilt[2]!, tilt[3]!)
+  const p1 = a.map((v) => v * 0.5 * height) as Vec3
+  const p2 = p1.map((v, i) => v + b[i]! * 0.5 * height) as Vec3
+  const speed = (t: number) =>
+    length3(...(p1.map((v, k) => 2 * v + 2 * (p2[k]! - 2 * v) * t) as Vec3))
+  const l = (5 * speed(0.1127016653792583) + 8 * speed(0.5) + 5 * speed(0.8872983346207417)) / 18
+  const s = l > 0 ? height / l : 1
+  return { p1: p1.map((v) => v * s) as Vec3, p2: p2.map((v) => v * s) as Vec3 }
+}
+
+/** The length of a spine's Bézier, summed over `steps` chords: what the tests hold the curve's
+ *  length to. */
+export function bladeCurveLength({ p1, p2 }: BladeCurve, steps = 512) {
+  let sum = 0,
+    last: Vec3 = [0, 0, 0]
+  for (let k = 1; k <= steps; k++) {
+    const t = k / steps,
+      a = 2 * (1 - t) * t,
+      b = t * t
+    const p: Vec3 = [a * p1[0] + b * p2[0], a * p1[1] + b * p2[1], a * p1[2] + b * p2[2]]
+    sum += length3(p[0] - last[0], p[1] - last[1], p[2] - last[2])
+    last = p
+  }
+  return sum
+}
+
+/** A vertex as `bladeVertexAt` answers it. */
+export interface BladeVertex {
+  offset: Vec3
+  normal: Vec3
+  t: number
+}
+
+const unit3 = (v: readonly number[]): Vec3 => {
+  const l = length3(v[0]!, v[1]!, v[2]!)
+  return [v[0]! / l, v[1]! / l, v[2]! / l]
+}
+const dot3 = (a: readonly number[], b: readonly number[]) =>
+  a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
+
+/** `bladeVertexAt`'s twin. */
+export function bladeVertexAt(
+  draw: BladeDrawValues,
+  i: number,
+  rows: number,
+  curve: BladeCurve,
+  yaw: number,
+  toEye: readonly number[],
+  turn: number,
+  twist: number,
+  width: number,
+): BladeVertex {
+  const tip = i >= 2 * rows
+  const t = tip ? 1 : Math.floor(i / 2) / rows
+  const edge = tip ? 0 : (i & 1) === 1 ? 1 : -1
+  const { p1, p2 } = curve
+  const point = [0, 1, 2].map((k) => p1[k]! * (2 * (1 - t) * t) + p2[k]! * t * t)
+  let tangent: Vec3 = [0, 1, 2].map(
+    (k) => p1[k]! * (2 * (1 - t)) + (p2[k]! - p1[k]!) * (2 * t),
+  ) as Vec3
+  tangent = dot3(tangent, tangent) > 1e-20 ? unit3(tangent) : [0, 1, 0]
+  const own: Vec2 = [Math.cos(yaw), Math.sin(yaw)]
+  const square2: Vec2 = [toEye[1]!, -toEye[0]!]
+  const sign = own[0] * square2[0] + own[1] * square2[1] >= 0 ? 1 : -1
+  let across: Vec2 = [mix(own[0], square2[0] * sign, turn), mix(own[1], square2[1] * sign, turn)]
+  const al = length2(across[0], across[1])
+  across = al * al > 1e-12 ? [across[0] / al, across[1] / al] : own
+  const a = twist * t,
+    c = Math.cos(a),
+    s = Math.sin(a)
+  const side0: Vec3 = [across[0] * c - across[1] * s, 0, across[0] * s + across[1] * c]
+  const d = dot3(side0, tangent)
+  const square = side0.map((v, k) => v - tangent[k]! * d)
+  const side = dot3(square, square) > 1e-12 ? unit3(square) : side0
+  const normal = unit3([
+    side[1] * tangent[2] - side[2] * tangent[1],
+    side[2] * tangent[0] - side[0] * tangent[2],
+    side[0] * tangent[1] - side[1] * tangent[0],
+  ])
+  const p = mix(4, 1, draw.tipTaper)
+  const w = width * (1 - t ** p)
+  return {
+    offset: point.map((v, k) => v + side[k]! * 0.5 * edge * w) as Vec3,
+    normal: unit3(normal.map((v, k) => v + side[k]! * edge * BLADE_ROUND)),
+    t,
+  }
+}
+
+/** `bladeTintOf`'s twin. */
+export function bladeTintOf(tint: number): Vec4 {
+  const q = [tint & 255, (tint >>> 8) & 255, (tint >>> 16) & 255, tint >>> 24].map((v) => v / 255)
+  return [q[0]! * q[0]!, q[1]! * q[1]!, q[2]! * q[2]!, q[3]!]
+}
+
+/** WGSL's `smoothstep`. */
+const smoothstep = (e0: number, e1: number, x: number) => smooth(saturate((x - e0) / (e1 - e0)))
+
+/** `bladeColour`'s twin. */
+export function bladeColour(
+  draw: BladeDrawValues,
+  look: BladeLook,
+  tint: readonly number[],
+  t: number,
+): Vec3 {
+  const v = draw.colorVariation * (2 * look.tone - 1)
+  const tone = [1.1, 1, 0.7],
+    shade = mix(BLADE_ROOT_SHADE, 1, smoothstep(0, BLADE_ROOT_SHADE_HEIGHT, t)),
+    dry = Math.max(0, 1 + 0.5 * v)
+  return [0, 1, 2].map((k) => {
+    const root = mix(draw.rootColor[k]!, tint[k]!, draw.groundTint)
+    let c = mix(root, draw.tipColor[k]!, t) * Math.max(0, 1 + v * tone[k]!)
+    c = mix(c, draw.dryColor[k]! * dry, look.dry)
+    c *= shade
+    return saturate(mix(c, tint[k]!, tint[3]!))
+  }) as Vec3
+}

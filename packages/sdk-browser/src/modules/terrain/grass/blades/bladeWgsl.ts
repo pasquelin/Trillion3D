@@ -1,0 +1,407 @@
+import { wgslBlock, wgslConst, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
+import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
+import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
+import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceModel.ts'
+import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
+import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
+import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
+import { pushAtWgsl, pushBendWgsl, pushFieldBindings } from './pushWgsl.ts'
+import { BLADE_RECORD_WGSL } from './seedWgsl.ts'
+
+/**
+ * THE BLADES DRAWN, a raster of the GPU's own triangles straight into the surfaces the opaque
+ * resolve wrote (`bladePass.ts` draws it, `blade.ts` is the TypeScript twin, step for step): each
+ * blade a strip of `2 · rows + 1` vertices, a pair across its width at each of `rows` heights and
+ * one at its tip, instanced over the blades the seeding placed (`BladeRecord`, three ranges, one
+ * draw each). Its root stands on the ground the clipmap holds (`groundAt`), in the terrain's local
+ * metres, carried into the world by the terrain's matrix; every size of the blade is the world's
+ * metres — the terrain stretched or not, a blade never is.
+ *
+ * The blade's spine is a quadratic Bézier from its root: the first half of its length along the
+ * way it leaves the root, the second along the way it reaches its tip, the two laid off upright by
+ * tilts in quarter turns (`bladeTilt`) — at rest its own lean, its bend added at the tip, then the
+ * wind (`windAt`, gentler at the root) and the push of what passes (`pushBend(pushAt)`), a softer
+ * blade giving more —, the curve scaled back to the blade's length: the wind bends a blade, never
+ * stretches it. Its width runs across the spine, turned by its facing, its twist, and toward the
+ * eye as it narrows on screen; it narrows to its tip by `tipTaper`, and is never drawn thinner
+ * than `minPixels` (the seeding kept a blade thinner than that by the chance of its width, so its
+ * coverage is its own).
+ *
+ * Its surface: a normal rounded across its width, turned to the side the eye sees and blended
+ * into the ground's as the blade narrows on screen; a colour from its root's to its tip's, the
+ * ground's colour under it taken at the root (`groundTint`), its tone, its dryness, darker at the
+ * root, joining the ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a
+ * physical surface of no metal, a thin sheet that lets `transmission` of its colour through and
+ * stops `opacity` of the light behind it (`SUBSURFACE_FLAG`), taking no tyre mark. It writes the
+ * depth (reverse-Z) and, as a colour, the depth pyramid's level 0 the same: no `discard`, no
+ * `frag_depth` — the early depth test holds.
+ */
+
+/** The salt of a blade's own hash in the raster (`bladeJitter`), apart from the seeding's. */
+export const BLADE_DRAW_SALT = 0x6b6c
+/** The wind's speed, m/s, at which a blade of stiffness 0 gives half of what it can. */
+export const BLADE_WIND_HALF = 6
+/** The share of the wind's tilt, and of the push's, its root takes: a blade bends mostly at its
+ *  top under the wind, all along under a foot. */
+export const BLADE_WIND_ROOT = 0.25,
+  BLADE_PUSH_ROOT = 0.6
+/** The most a blade tilts, in quarter turns: never quite flat. */
+export const BLADE_TILT_MOST = 0.97
+/** How far a blade's normal leans off its middle at its edges: the round of its width. */
+export const BLADE_ROUND = 0.6
+/** How much of the ground's normal a blade's takes once it is under a pixel wide. */
+export const BLADE_NORMAL_FAR = 0.8
+/** How dark a blade's root is, of its colour, rising to none by `BLADE_ROOT_SHADE_HEIGHT` of its
+ *  length. */
+export const BLADE_ROOT_SHADE = 0.55,
+  BLADE_ROOT_SHADE_HEIGHT = 0.4
+/** The surface flags the blades write: lit, physical, a thin transmitting sheet, no tyre mark. */
+export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MARKS_SURFACE_FLAG
+
+/**
+ * A variety's draw uniform for one view, written whole at each image (`writeBladeDraw`): the
+ * world relative to the eye to clip space, the image's jitter in it (`worldToClip`); the
+ * terrain's local axes in the world (`axisX`…, its matrix's linear part) and their normals'
+ * (`normalX`…, its inverse transpose); the eye in the terrain's local metres and in the world;
+ * the view's forward, its focal length in pixels at a unit depth and its near plane; the blades'
+ * tallest height (`heightMax`) and their widths, in the world's metres; their shape (`bend`,
+ * `lean`, `twist`, `tipTaper`, `stiffness`); their colours and how they take the light; the
+ * narrowest they are drawn (`minPixels`); each range's first record (`ranges`).
+ */
+export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
+  ['worldToClip', 'mat4x4f'],
+  ['axisX', 'vec4f'],
+  ['axisY', 'vec4f'],
+  ['axisZ', 'vec4f'],
+  ['normalX', 'vec4f'],
+  ['normalY', 'vec4f'],
+  ['normalZ', 'vec4f'],
+  ['eyeLocal', 'vec3f'],
+  ['focal', 'f32'],
+  ['eyeWorld', 'vec3f'],
+  ['near', 'f32'],
+  ['forward', 'vec3f'],
+  ['heightMax', 'f32'],
+  ['rootColor', 'vec3f'],
+  ['bend', 'f32'],
+  ['tipColor', 'vec3f'],
+  ['lean', 'f32'],
+  ['dryColor', 'vec3f'],
+  ['twist', 'f32'],
+  ['width', 'vec2f'],
+  ['tipTaper', 'f32'],
+  ['stiffness', 'f32'],
+  ['colorVariation', 'f32'],
+  ['groundTint', 'f32'],
+  ['roughness', 'f32'],
+  ['transmission', 'f32'],
+  ['opacity', 'f32'],
+  ['minPixels', 'f32'],
+  ['ranges', 'vec4u'],
+] as const)
+
+/** The bindings of the raster, group 0: its uniform, the world's wind, the clipmap (three), the
+ *  records; group 1 is the push field's (`pushFieldBindings`). */
+export const BLADE_DRAW_BINDINGS = {
+  draw: 0,
+  wind: 1,
+  ground: 2,
+  records: 5,
+} as const
+/** The push field's group. */
+export const BLADE_PUSH_GROUP = 1
+
+const DRAW_STRUCT_WGSL = wgslStruct(BLADE_DRAW.name, [], BLADE_DRAW.wgsl)
+const DRAW_UNIFORM_WGSL = wgslBlock(
+  'BLADE_DRAW_UNIFORM',
+  [DRAW_STRUCT_WGSL],
+  `@group(0) @binding(${BLADE_DRAW_BINDINGS.draw}) var<uniform> draw:BladeDrawUni;`,
+)
+
+const CONSTS_WGSL = wgslConst(
+  'BLADE_DRAW_CONSTS',
+  [],
+  `const BLADE_WIND_HALF=${BLADE_WIND_HALF}.0;
+const BLADE_WIND_ROOT=${BLADE_WIND_ROOT};
+const BLADE_PUSH_ROOT=${BLADE_PUSH_ROOT};
+const BLADE_TILT_MOST=${BLADE_TILT_MOST};
+const BLADE_ROUND=${BLADE_ROUND};
+const BLADE_NORMAL_FAR=${BLADE_NORMAL_FAR};
+const BLADE_ROOT_SHADE=${BLADE_ROOT_SHADE};
+const BLADE_ROOT_SHADE_HEIGHT=${BLADE_ROOT_SHADE_HEIGHT};
+const BLADE_DRAW_SALT=${BLADE_DRAW_SALT};`,
+)
+
+/** A blade as its record's `packed` word holds it (`bladeLook`): its height and width in the
+ *  world's metres, its facing in radians, its dryness and its tone from 0 to 1. */
+export const BLADE_LOOK_WGSL = wgslStruct(
+  'BladeLook',
+  [],
+  'struct BladeLook{height:f32,yaw:f32,width:f32,dry:f32,tone:f32}',
+)
+
+/** The blade of `packed` (`BladeRecord.packed`, `seedWgsl.ts` lays its bits out). */
+export const bladeLookWgsl = wgslFn(
+  'bladeLook',
+  [BLADE_LOOK_WGSL],
+  `fn bladeLook(packed:u32)->BladeLook{
+ let h=f32(packed&255u)*(1.0/255.0)*draw.heightMax;
+ let yaw=f32((packed>>8u)&255u)*(6.283185307179586/256.0);
+ let w=mix(draw.width.x,draw.width.y,f32((packed>>16u)&15u)*(1.0/15.0));
+ let dry=f32((packed>>20u)&15u)*(1.0/15.0);
+ let tone=f32(packed>>24u)*(1.0/255.0);
+ return BladeLook(h,yaw,w,dry,tone);
+}`,
+)
+
+/** A share from 0 to 1 of the blade rooted at `root` (the terrain's local metres along x and z),
+ *  its own, apart from the seeding's hashes: how it leans, gives and twists. */
+export const bladeJitterWgsl = wgslFn(
+  'bladeJitter',
+  [rand4dPcg32, CONSTS_WGSL],
+  `fn bladeJitter(root:vec2f)->f32{
+ let h=rand4dPcg32(vec4i(bitcast<i32>(root.x),bitcast<i32>(root.y),BLADE_DRAW_SALT,0)).x;
+ return f32(h>>8u)*(1.0/16777216.0);
+}`,
+)
+
+/** A tilt `t` (quarter turns along the ground's x and z) cut to `BLADE_TILT_MOST`. */
+const bladeTiltCutWgsl = wgslFn(
+  'bladeTiltCut',
+  [CONSTS_WGSL],
+  `fn bladeTiltCut(t:vec2f)->vec2f{let l=length(t);return select(t,t*(BLADE_TILT_MOST/l),l>BLADE_TILT_MOST);}`,
+)
+
+/**
+ * The tilts of a blade (`xy` at its root, `zw` at its tip), in quarter turns along the ground's x
+ * and z: its lean along its facing `facing` (a unit vector on the ground), by its own share `u`
+ * between 0.6 and 1.4 of it; its bend added at the tip; the wind `windV` (m/s on the ground) as a
+ * blade gives to it, more as it is softer, at most a quarter turn; the push `push` (`pushBend`).
+ * The wind and the push tilt the root by `BLADE_WIND_ROOT` and `BLADE_PUSH_ROOT` of their tip's.
+ */
+export const bladeTiltWgsl = wgslFn(
+  'bladeTilt',
+  [bladeTiltCutWgsl],
+  `fn bladeTilt(facing:vec2f,windV:vec2f,push:vec2f,u:f32)->vec4f{
+ let give=1.0/(1.0+2.0*draw.stiffness*(0.7+0.6*u));
+ let w=windV*(give/(length(windV)+BLADE_WIND_HALF));
+ let rest=facing*(draw.lean*(0.6+0.8*u));
+ let root=bladeTiltCut(rest+w*BLADE_WIND_ROOT+push*BLADE_PUSH_ROOT);
+ let tip=bladeTiltCut(rest+facing*draw.bend+w+push);
+ return vec4f(root,tip);
+}`,
+)
+
+/** The unit way a tilt `t` (quarter turns on the ground) leans off the world's up. */
+const bladeLeanWgsl = wgslFn(
+  'bladeLean',
+  [],
+  `fn bladeLean(t:vec2f)->vec3f{
+ let l=length(t);
+ let a=l*1.5707963267948966;
+ let d=select(vec2f(0.0),t/l,l>1e-6);
+ return vec3f(d.x*sin(a),cos(a),d.y*sin(a));
+}`,
+)
+
+/** A blade's spine, from its root (`bladeCurve`): its Bézier's middle and last control points, in
+ *  the world's metres from the root. */
+export const BLADE_CURVE_WGSL = wgslStruct('BladeCurve', [], 'struct BladeCurve{p1:vec3f,p2:vec3f}')
+
+/**
+ * The spine of a blade of `height` under the tilts `tilt` (`bladeTilt`): half its height along the
+ * way it leaves its root, half along the way it reaches its tip — a polyline of the blade's
+ * length —, the curve scaled so that its length is the height: the length of a quadratic is the
+ * integral of its speed `|2 · p1 + 2 · (p2 − 2 · p1) · t|`, which three Gauss–Legendre nodes take
+ * within a thousandth of a blade bent one way, two hundredths of one bent back on itself — both ways off the root lie above the ground, so the speed never
+ * nears 0 and stays smooth.
+ */
+export const bladeCurveWgsl = wgslFn(
+  'bladeCurve',
+  [BLADE_CURVE_WGSL, bladeLeanWgsl],
+  `fn bladeCurve(height:f32,tilt:vec4f)->BladeCurve{
+ let p1=bladeLean(tilt.xy)*(0.5*height);
+ let p2=p1+bladeLean(tilt.zw)*(0.5*height);
+ let a=2.0*(p2-2.0*p1);
+ let b=2.0*p1;
+ let l=(5.0*length(b+a*0.1127016653792583)+8.0*length(b+a*0.5)+5.0*length(b+a*0.8872983346207417))*(1.0/18.0);
+ let s=select(1.0,height/l,l>0.0);
+ return BladeCurve(p1*s,p2*s);
+}`,
+)
+
+/** A vertex of a blade (`bladeVertexAt`): its place from the root in the world's metres, its
+ *  normal on the side its strip faces, and its height along the blade from 0 to 1. */
+export const BLADE_VERTEX_WGSL = wgslStruct(
+  'BladeVertex',
+  [],
+  'struct BladeVertex{offset:vec3f,normal:vec3f,t:f32}',
+)
+
+/**
+ * Vertex `i` of a blade of `rows` pairs (`2 · rows + 1` vertices: pair `k` at height `k / rows`,
+ * its left first, then the tip) on the spine `curve`: across it by `side`, its facing's width
+ * axis on the ground turned toward the eye's — `toEye` on the ground, unit — by `turn`, then by
+ * its twist `twist` (radians at its tip, straight at its root), kept square to the spine; `width`
+ * wide at the root, narrowing to the tip as `1 − t^p`, `p` from 4 (blunt) to 1 (sharp) by
+ * `tipTaper`. Its normal is the strip's — its width axis across its spine, toward the side the
+ * strip faces — leaned out at its edges by `BLADE_ROUND`.
+ */
+export const bladeVertexAtWgsl = wgslFn(
+  'bladeVertexAt',
+  [BLADE_VERTEX_WGSL, BLADE_CURVE_WGSL, CONSTS_WGSL],
+  `fn bladeVertexAt(i:u32,rows:u32,curve:BladeCurve,yaw:f32,toEye:vec2f,turn:f32,twist:f32,width:f32)->BladeVertex{
+ let tip=i>=2u*rows;
+ let t=select(f32(i/2u)/f32(rows),1.0,tip);
+ let edge=select(select(-1.0,1.0,(i&1u)==1u),0.0,tip);
+ let point=curve.p1*(2.0*(1.0-t)*t)+curve.p2*(t*t);
+ var tangent=curve.p1*(2.0*(1.0-t))+(curve.p2-curve.p1)*(2.0*t);
+ tangent=select(vec3f(0.0,1.0,0.0),normalize(tangent),dot(tangent,tangent)>1e-20);
+ let own=vec2f(cos(yaw),sin(yaw));
+ let seen=vec2f(toEye.y,-toEye.x)*select(-1.0,1.0,dot(own,vec2f(toEye.y,-toEye.x))>=0.0);
+ var across=mix(own,seen,turn);
+ across=select(own,normalize(across),dot(across,across)>1e-12);
+ let a=twist*t;
+ let c=cos(a);let s=sin(a);
+ let side0=vec3f(across.x*c-across.y*s,0.0,across.x*s+across.y*c);
+ let square=side0-tangent*dot(side0,tangent);
+ let side=select(side0,normalize(square),dot(square,square)>1e-12);
+ let normal=normalize(cross(side,tangent));
+ let p=mix(4.0,1.0,draw.tipTaper);
+ let w=width*(1.0-pow(t,p));
+ return BladeVertex(point+side*(0.5*edge*w),normalize(normal+side*(edge*BLADE_ROUND)),t);
+}`,
+)
+
+/** The linear colour `tint` (`BladeRecord.tint`): its first three bytes squared, and its top byte —
+ *  how far the blade's colour has joined the ground's. */
+export const bladeTintOfWgsl = wgslFn(
+  'bladeTintOf',
+  [],
+  `fn bladeTintOf(tint:u32)->vec4f{
+ let q=vec4f(f32(tint&255u),f32((tint>>8u)&255u),f32((tint>>16u)&255u),f32(tint>>24u))*(1.0/255.0);
+ return vec4f(q.rgb*q.rgb,q.a);
+}`,
+)
+
+/**
+ * The linear colour of blade `look` at height `t` along it, over the ground's `tint`
+ * (`bladeTintOf`): from its root's — the ground's colour taken by `groundTint` — to its tip's; its
+ * tone raising or lowering it by `colorVariation`, a little warmer when lighter; its dryness
+ * drawing it to `dryColor`; darker at its root; joining the ground's colour by the tint's share.
+ */
+export const bladeColourWgsl = wgslFn(
+  'bladeColour',
+  [BLADE_LOOK_WGSL, CONSTS_WGSL],
+  `fn bladeColour(look:BladeLook,tint:vec4f,t:f32)->vec3f{
+ let root=mix(draw.rootColor,tint.rgb,draw.groundTint);
+ let v=draw.colorVariation*(2.0*look.tone-1.0);
+ var c=mix(root,draw.tipColor,t)*max(vec3f(0.0),1.0+v*vec3f(1.1,1.0,0.7));
+ c=mix(c,draw.dryColor*max(0.0,1.0+0.5*v),look.dry);
+ c=c*mix(BLADE_ROOT_SHADE,1.0,smoothstep(0.0,BLADE_ROOT_SHADE_HEIGHT,t));
+ return saturate(mix(c,tint.rgb,tint.a));
+}`,
+)
+
+/** What a blade's vertex hands its pixels: the colour, the strip's normal, the ground's normal and
+ *  how much of it the pixel takes, and how far the colour joined the ground's. */
+const BLADE_VARY_WGSL = wgslStruct(
+  'BladeVary',
+  [],
+  `struct BladeVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
+@location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32}`,
+)
+
+/** What a blade's pixel writes: the base colour and metalness, the normal and roughness, the
+ *  surface flags, the thin transmission and opacity, and the depth the pyramid's level 0 holds. */
+const BLADE_OUT_WGSL = wgslStruct(
+  'BladeOut',
+  [],
+  `struct BladeOut{@location(0) base:vec4f,@location(1) normal:vec4f,@location(2) flags:u32,@location(3) thin:vec4f,@location(4) depth:f32}`,
+)
+
+/** The world's wind, read at group 0 (`Wind`). */
+const WIND_UNIFORM_WGSL = wgslBlock(
+  'BLADE_WIND_UNIFORM',
+  [WIND_WGSL],
+  `@group(0) @binding(${BLADE_DRAW_BINDINGS.wind}) var<uniform> wind:Wind;`,
+)
+
+/** The records the seeding placed, read at group 0. */
+const RECORDS_WGSL = wgslBlock(
+  'BLADE_DRAW_RECORDS',
+  [BLADE_RECORD_WGSL],
+  `@group(0) @binding(${BLADE_DRAW_BINDINGS.records}) var<storage,read> bladeRecords:array<BladeRecord>;`,
+)
+
+/**
+ * The raster's program: `bladeVertex` and `bladeFragment`. Two overrides choose a draw's range: its
+ * records from `draw.ranges[BLADE_RANGE]` on, its blades of `BLADE_ROWS` pairs.
+ */
+export const BLADE_DRAW_WGSL = wgslProgram(
+  `override BLADE_RANGE:u32=0u;
+override BLADE_ROWS:u32=6u;
+@vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
+ let r=bladeRecords[draw.ranges[BLADE_RANGE]+n];
+ let g=groundAt(r.rootXZ);
+ let d=vec3f(r.rootXZ.x,g.height,r.rootXZ.y)-draw.eyeLocal;
+ let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
+ let groundN=normalize(draw.normalX.xyz*g.normal.x+draw.normalY.xyz*g.normal.y+draw.normalZ.xyz*g.normal.z);
+ let world=draw.eyeWorld.xz+rel.xz;
+ let look=bladeLook(r.packed);
+ let u=bladeJitter(r.rootXZ);
+ let facing=vec2f(-sin(look.yaw),cos(look.yaw));
+ let push=pushBend(pushAt(world),draw.stiffness);
+ let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
+ let curve=bladeCurve(look.height,tilt);
+ let depth=max(dot(rel,draw.forward),draw.near);
+ let pixels=look.width*draw.focal/depth;
+ let far=1.0-smoothstep(0.75,4.0,pixels);
+ let width=max(look.width,draw.minPixels*depth/draw.focal);
+ let across=rel.xz;
+ let toEye=select(vec2f(1.0,0.0),-across*inverseSqrt(dot(across,across)),dot(across,across)>1e-12);
+ let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
+ let v=bladeVertexAt(i,BLADE_ROWS,curve,look.yaw,toEye,mix(0.2,0.8,far),twist,width);
+ let tint=bladeTintOf(r.tint);
+ var out:BladeVary;
+ out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
+ out.colour=bladeColour(look,tint,v.t);
+ out.normal=v.normal;
+ out.ground=groundN;
+ out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
+ out.fade=tint.a;
+ return out;
+}
+@fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
+ let face=normalize(select(-vary.normal,vary.normal,front));
+ let n=normalize(mix(face,vary.ground,vary.blend));
+ return BladeOut(vec4f(vary.colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
+  vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),vary.position.z);
+}`,
+  [
+    DRAW_UNIFORM_WGSL,
+    WIND_UNIFORM_WGSL,
+    groundClipmapBindings(0, BLADE_DRAW_BINDINGS.ground),
+    RECORDS_WGSL,
+    pushFieldBindings(BLADE_PUSH_GROUP),
+    CONSTS_WGSL,
+    BLADE_VARY_WGSL,
+    BLADE_OUT_WGSL,
+    groundAtWgsl,
+    WIND_AT_WGSL,
+    pushAtWgsl,
+    pushBendWgsl,
+    bladeLookWgsl,
+    bladeJitterWgsl,
+    bladeTiltWgsl,
+    bladeCurveWgsl,
+    bladeVertexAtWgsl,
+    bladeTintOfWgsl,
+    bladeColourWgsl,
+  ],
+)
+
+/** The pieces a test runs on the processor, with the uniform they read. */
+export const BLADE_DRAW_PARTS_WGSL = [DRAW_UNIFORM_WGSL, CONSTS_WGSL] as const
