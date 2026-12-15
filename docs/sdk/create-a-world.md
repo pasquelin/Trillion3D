@@ -117,6 +117,9 @@ graph is never written, its rest every placement's. A pose written before the mo
 or while it is out of one — a saved pose applied as the model loads —, is drawn once it joins, its
 cells read where it stands. A placement's own switches (`model.mobility`,
 `visibleInReflections`…) reach every row it draws where the node leaves them at their default.
+What a placement does to the grass under it (`model.grassUnder`: `'auto'`, `'clear'` or
+`'keep'`, [no grass under the objects](terrain.md#no-grass-under-the-objects-standing-on-it)) is
+read on the placement alone, its whole collision surface at once.
 The HLOD stand-ins draw the placement as it was cooked. Thousands of
 copies of a model are one
 object, `object.instances(model, { capacity })`, one row per copy and mesh rather than one

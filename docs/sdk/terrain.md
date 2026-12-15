@@ -244,8 +244,8 @@ Its `blades` take, with their defaults, in real units:
 The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, at most 500 000),
 `startCullDistance` (60 m) and `endCullDistance` (100 m; 0 draws none) — a start past the end
 read as the end, a sharp cut there: two settings a form moves apart are never refused for their
-order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`) and
-its own `enableDensityScaling`, its grass's where it gives none.
+order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`), `clearUnderObjects`
+(`true`, below) and its own `enableDensityScaling`, its grass's where it gives none.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
 cull distances are distances of thinning, not of shrinking: from `startCullDistance` to
@@ -254,7 +254,8 @@ the ground's. The quality changes the number of blades alone.
 
 Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
 other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
-`alignToSurface` in a variety of blades, `enableDensityScaling` in a variety of copies. The grass
+`alignToSurface` in a variety of blades, `enableDensityScaling` or `clearUnderObjects` in a variety
+of copies. The grass
 keeps its own frozen copy of every field. It grows no copy on the CPU: while its grass grows — the
 terrain module and its part `grass` on — each variety of blades is held among the world's blades
 — its terrain, its layer, its fields —, which every session of the world reads, and is let go as
@@ -303,6 +304,56 @@ view takes the 64 nearest pushers within 32 m of its eye, a push fading out over
 meadow.addPusher(ball, { radius: 0.3 }) // the ball lays the blades down as it rolls
 meadow.removePusher(ball)
 ```
+
+### No grass under the objects standing on it
+
+A blade grows nowhere an object comes lower than its tip: a rock, a floor, a slab or a deck clear
+the grass under them, a high table keeps it — a 0.5 m blade stands under a 0.72 m top — and its
+legs clear what they stand on. What clears it is said twice:
+
+- the variety's `clearUnderObjects` (`true`): the objects that leave it to them clear its blades;
+- each object's `grassUnder` (`'auto'`): `'auto'` clears them where the object is fixed and opaque
+  and the variety says `clearUnderObjects`; `'clear'` always clears them, whatever the object is
+  and whatever the variety says; `'keep'` never does, the grass shown under it even in auto.
+
+Fixed: its `mobility` is not `'movable'` — what a page says of an object it moves often, as for
+its shadows —, and no node from it up holds a dynamic, kinematic or soft body. Opaque: every
+surface it wears, its file's or the page's (`setMaterial`), is drawn opaque — none blended
+(`transparent`), none cut out (`alphaTest`). A glass table, a hedge of cut-out leaves, a rolling
+ball keep the grass under them in auto; set them `'clear'` to clear it. A hidden object, one under
+a hidden node, and the engine's own nodes (a grass's copies, the helpers) clear nothing.
+
+An object clears by its collision surface (`model.surface()`): a compiled model, each placement
+and each copy of its instances, read once a model the first time; a model compiled with no cook,
+or in a world whose foliage module is off, clears nothing. A skinned part holds no collision
+surface and clears nothing.
+
+```ts
+rock.grassUnder = 'auto' // the default: a fixed, opaque rock clears the blades under it
+glassTable.grassUnder = 'clear' // see-through, yet no grass through its top
+bridge.grassUnder = 'keep' // the grass shown under it even in auto
+terrain.grass({ layer: 'grass', varieties: [{ blades: {}, clearUnderObjects: false }] })
+```
+
+How it is drawn: the objects that clear are seen from below, orthographically, in the terrain's
+own metres, into eight nested levels of 256² texels about the eye, the finest a texel of 1/16 m
+(16 m across), each level twice the last (the eighth 2 048 m across). A texel holds the lowest
+point of the objects over it — a lower bound, never above any triangle — and how far its centre
+lies inside or outside their outline: read between four centres, the outline falls where the
+triangles' edge does, within a hundredth of a metre at the finest level, never at a texel's
+border, so a rock has no empty ring about it and no blade rooted inside its edge pierces it. An
+object thinner than a texel (a post, a rail, a leg) clears the texel that holds it and no more.
+A blade is tested where it is sown, before it takes a place, and so are the blades the shadows
+sow: a cleared blade casts no shadow. A tile of the first pass whose every root lies under an
+object lower than it is dropped whole.
+
+The map is drawn on the processor and sent only as it changes: an object that comes, goes, moves
+or changes its `grassUnder`, its mobility or its visibility is drawn again about where it stood
+and where it stands; a step of the eye draws the rows and columns it brings in; a still eye over
+still objects draws and sends nothing, an image costing a look at each model (under a
+microsecond for a hundred). A material swapped on an object that does not move is read at its
+next change. Each view holds 2.7 MB on the device and 2.6 MB on the processor for each terrain
+whose varieties read it.
 
 `terrain.grassBladeDefaults` and `terrain.grassModelDefaults` hold every field of a variety of
 blades and of copies (but its `model`) at its default, frozen to their lists, read without
