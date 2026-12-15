@@ -171,6 +171,10 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** What the world's animation module lets its frames do, read live (`world.modules`): off, no
    *  frame waits for the mixers' rich update (`frameFamilies.ts`). None: they wait, as ever. */
   animation?: import('../modules/animation/engine.ts').AnimationRuns
+  /** The varieties of blades the world's growing grass holds (`WorldTerrains.blades`), read live
+   *  by the frame and by the code it asks. None: no blade is drawn (a measurement's session, whose
+   *  world grows none). */
+  grassBlades?: import('../modules/terrain/grass/engine.ts').GrassBladesStore
   /** The world's controls (`world.controls`), read live: while they wait for the avatar family — the
    *  character or an avatar asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */

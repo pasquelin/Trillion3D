@@ -1,8 +1,8 @@
 // A terrain's varieties of blades in a world: none grows a copy on the CPU; each is held among the
-// world's blades, which its sessions read (`EngineContext.grassBladesGate`) — its terrain, its
-// layer and its fields, frozen —, at the world's grass density, which moves a factor and grows
-// nothing; the grass disposed, its terrain disposed or its node destroyed lets them go. An image
-// wants them while the terrain module and its part `grass` run and one is held
+// world's blades while its grass grows, which its sessions read (`EngineContext.grassBlades`) —
+// its terrain, its layer and its fields, frozen —; the world's grass density, the sessions' own
+// setting, moves nothing of them; the terrain module or its part `grass` off, the grass disposed,
+// its terrain disposed or its node destroyed lets them go. An image wants them while one is held
 // (`grassBladesWanted`), never in a session no world opened.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,13 +27,20 @@ function meadowWorld() {
   written(land)
   const store = at.modules.terrains.blades
   /** A session of the world, as the frame reads its context. */
-  const rt = { context: { grassBladesGate: store } }
+  const rt = { context: { grassBlades: store } }
   return { ...at, land, store, wanted: () => grassBladesWanted(rt as never) }
 }
 
-/** What the GPU's code reads of each variety held: its terrain, layer and grass by name, height. */
+/** What the GPU's code reads of each variety held: its terrain, its layer by rank and by the name
+ *  its samples hold, its grass by name, its height. */
 const read = (store: GrassBladesStore) =>
-  store.entries.map((e) => [e.land, e.layer, e.layerName, e.grass, e.variety.blades.height[1]])
+  store.entries.map((e) => [
+    e.land,
+    e.layer,
+    e.samples.layers[e.layer]!.name,
+    e.grass,
+    e.variety.blades.height[1],
+  ])
 
 test('a variety of blades grows no copy: it is held among the world’s blades, its fields frozen', () => {
   const { world, land, store, frame } = meadowWorld()
@@ -86,27 +93,42 @@ test('the grass’s terrain disposed, or its node destroyed, lets its blades go'
   assert.equal(store.entries.length, 0, 'its terrain disposed')
 })
 
-test('the world’s grass density is a factor of the blades that scale with it, nothing grown again', () => {
+test('the world’s grass density moves nothing of the blades: the sessions read it as a setting', () => {
   const { world, land, store, steps } = meadowWorld()
   const settings = worldPartsOf(world)!.switches.settings
-  settings.set('grassDensityScale', 0.5, 'page')
   createGrass(world, land, {
     layer: 0,
-    varieties: [{ blades: {} }, { blades: {}, enableDensityScaling: false }],
+    enableDensityScaling: false,
+    varieties: [{ blades: {}, enableDensityScaling: true }, { blades: {} }],
   })
-  const hooks = steps.size
   assert.deepEqual(
-    store.entries.map((e) => e.densityScale),
-    [0.5, 1],
+    store.entries.map((e) => e.variety.enableDensityScaling),
+    [true, false],
+    'each variety says whether it scales, its grass’s where it gives none',
   )
+  const hooks = steps.size
   const revision = store.revision
   settings.set('grassDensityScale', 0.25, 'page')
-  assert.deepEqual(
-    store.entries.map((e) => e.densityScale),
-    [0.25, 1],
-  )
-  assert.equal(store.revision, revision + 1)
+  assert.equal(store.revision, revision, 'no change of the blades: nothing is built again')
   assert.equal(steps.size, hooks, 'no step more: nothing grows on the CPU')
+})
+
+test('the blades are held while their grass grows: its part `grass` or its module off lets them go', () => {
+  const { world, land, store, modules } = meadowWorld()
+  createGrass(world, land, { layer: 0, name: 'a', varieties: [{ blades: {} }] })
+  createGrass(world, land, { layer: 0, name: 'b', varieties: [{ blades: {} }, { blades: {} }] })
+  const revision = store.revision
+  modules.page.set('terrain', { grass: false })
+  assert.equal(store.entries.length, 0, 'its part `grass` off')
+  assert.equal(store.revision, revision + 2, 'one change for each grass let go')
+  modules.page.set('terrain', true)
+  assert.deepEqual(
+    store.entries.map((e) => e.grass),
+    ['a', 'b', 'b'],
+  )
+  assert.equal(store.revision, revision + 4, 'one change for each grass held again')
+  modules.page.set('terrain', false)
+  assert.equal(store.entries.length, 0, 'the module off')
 })
 
 test('an image wants the blades while the terrain module and its part `grass` run and one is held', () => {
