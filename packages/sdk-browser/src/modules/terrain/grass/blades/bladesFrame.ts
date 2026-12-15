@@ -42,7 +42,7 @@ import { ensurePushField, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
 import { bladeSeedOf, bladeSeedValues, type BladeSeedView } from './seed.ts'
 import { encodeBladeSeed, type BladeSeedTargets } from './seedPass.ts'
-import { ensureUndersideMap, followUnderside } from './underside.ts'
+import { ensureUndersideMap, followUnderside, releaseUndersideMap } from './underside.ts'
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
 import {
@@ -320,6 +320,7 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
   for (const data of view.terrains)
     if (!store.entries.some((entry) => entry.samples === data)) {
       releaseGroundClipmap(data, gpu)
+      releaseUndersideMap(data, gpu)
       view.terrains.delete(data)
     }
   for (const land of view.frames.keys())
