@@ -34,7 +34,7 @@ test('a physical material’s restitution, rubber and print are each a number fr
         `${field} ${String(share)}`,
       )
   const sand = { name: 'sand', restitution: 0, rubber: 0.05, print: 1 }
-  assert.equal(checkedPhysicalMaterial(sand), sand, 'shares within 0 to 1')
+  assert.deepEqual(checkedPhysicalMaterial(sand), sand, 'shares within 0 to 1')
 })
 
 test('a layer’s minimumWeight is a number from 0 to 1, else refused: a value any other kind is not read as one', () => {
@@ -264,4 +264,25 @@ test('the blend leaves a mask out: no input, no weight in the mix, the graph of 
     (error: { code?: string; details?: { layer?: string } }) =>
       error.code === 'INVALID_TERRAIN' && error.details?.layer === 'grass',
   )
+})
+
+test('a terrain’s layers are its own and read-only: a page writing into them moves nothing', () => {
+  const page: TerrainLayer[] = [
+    { name: 'grass', physicalMaterial: { name: 'turf', friction: 0.9 } },
+    { name: 'mown', mask: true },
+  ]
+  const { terrain } = bareTerrain({ ...options, layers: page })
+  page[1]!.mask = false
+  page[0]!.physicalMaterial!.friction = 0.1
+  assert.deepEqual(
+    [terrain.layers[1]!.mask, terrain.layers[0]!.physicalMaterial!.friction],
+    [true, 0.9],
+    'copies of their own',
+  )
+  const layer = terrain.layers[1] as TerrainLayer
+  assert.throws(() => (layer.mask = false), TypeError, 'a mask stays one')
+  assert.throws(() => ((layer as { minimumWeight?: number }).minimumWeight = 1), TypeError)
+  assert.throws(() => (terrain.layers[0]!.physicalMaterial!.friction = 0), TypeError)
+  assert.throws(() => (terrain.layers as TerrainLayer[]).push({ name: 'sand' }), TypeError)
+  assert.equal(terrain.layers.length, 2)
 })

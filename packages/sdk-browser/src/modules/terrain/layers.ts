@@ -42,8 +42,11 @@ export type TerrainLayer = {
 
 /** `material` checked: none, or named, its friction a number from 0 up, its restitution, rubber
  *  and print within 0 to 1 — what the physics and the tyre marks take
- *  (`PhysicsHeightField.materials`). */
-export function checkedPhysicalMaterial(material: TerrainPhysicalMaterial | undefined) {
+ *  (`PhysicsHeightField.materials`); a frozen copy of its own, so a page writing into its record
+ *  later moves none of what the physics, the surface and a save read. */
+export function checkedPhysicalMaterial(
+  material: TerrainPhysicalMaterial | undefined,
+): Readonly<TerrainPhysicalMaterial> | undefined {
   if (material === undefined) return material
   const { name, friction = 0, restitution = 0, rubber = 1, print = 0 } = material
   if (
@@ -57,7 +60,7 @@ export function checkedPhysicalMaterial(material: TerrainPhysicalMaterial | unde
       'a physical material is named, its friction 0 and up, its restitution, rubber and print within 0 to 1',
       { material },
     )
-  return material
+  return Object.freeze({ ...material })
 }
 
 /** The fields of a layer drawn in the surface, none a mask's (`TerrainLayer.mask`). */
@@ -80,18 +83,23 @@ function checkedMask(layer: TerrainLayer) {
 
 /** `layers` checked: named, at most `MAX_TERRAIN_LAYERS`, weights within 0 to 1, each physical
  *  material too (`checkedPhysicalMaterial`), a mask none of a drawn layer's fields
- *  (`checkedMask`). */
-export function checkedLayers(layers: readonly TerrainLayer[] | undefined) {
+ *  (`checkedMask`). Frozen copies, the list and each layer with its physical material: what a
+ *  layer is — a mask, its least weight (`TerrainSamples.leastSums`), what the physics and a save
+ *  read — is set at the terrain's making and never moves. */
+export function checkedLayers(
+  layers: readonly TerrainLayer[] | undefined,
+): readonly TerrainLayer[] {
   const list = layers ?? []
   if (list.length > MAX_TERRAIN_LAYERS)
     throw terrainRefusal(`at most ${MAX_TERRAIN_LAYERS} layers`, { layers: list.length })
-  for (const layer of list) {
+  const checked = list.map((layer) => {
     if (typeof layer.name !== 'string' || !isShare(layer.minimumWeight ?? 0))
       throw terrainRefusal('a layer is named and its minimumWeight lies within 0 to 1', { layer })
-    checkedPhysicalMaterial(layer.physicalMaterial)
+    const physicalMaterial = checkedPhysicalMaterial(layer.physicalMaterial)
     checkedMask(layer)
-  }
-  return list.map((layer) => ({ ...layer }))
+    return Object.freeze(physicalMaterial ? { ...layer, physicalMaterial } : { ...layer })
+  })
+  return Object.freeze(checked)
 }
 
 /** `layer` of `data`, or a refusal. */
