@@ -3,7 +3,13 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { FrameBudget } from '../../geometry/integration/frameBudget.ts'
 import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { componentRank } from './grid.ts'
-import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './component.ts'
+import {
+  dropLevel,
+  followCover,
+  holdComponent,
+  measureWritten,
+  type HeldComponent,
+} from './component.ts'
 import { holdsAt } from './streaming.ts'
 import { BOX, COLLISION, LOADED, levelFor, runBuilds } from './builds.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
@@ -183,6 +189,7 @@ export function terrainFrame(
   extra: TerrainSources,
   budget: FrameBudget,
 ) {
+  followCover(state)
   state.root.updateWorldMatrix(true, false)
   inverse.copy(state.root.matrixWorld).invert()
   const looked = viewsMoved(state, views),

@@ -41,6 +41,8 @@ export type TerrainView = {
 export interface TerrainCover {
   /** What the components wear for the page's `material`: a copy of it that covers, or itself. */
   wear(material: Material): Material
+  /** Lets go of the copy and of the page's material: the terrain lets its components go. */
+  end(): void
 }
 
 /**
@@ -58,9 +60,10 @@ export type TerrainState = {
   /** What lays the grass's ground cover on `material` (`grass/groundCover.ts`), none while no
    *  blades grow on it. */
   cover: TerrainCover | null
-  /** The main view's focal length in pixels at a unit depth, written each frame it is bound (0
-   *  before): what the blades' rings thin by (`grass/groundCover.ts`). */
-  focal: number
+  /** Whether what its components wear is to be made again (`followCover`): a grass that starts
+   *  or stops covering, or a change of the page's material its copy cannot follow in place — done
+   *  at its next frame, none once it leaves its world. */
+  coverMoved: boolean
   /** The node its meshes hang under: the terrain itself. */
   readonly root: Object3D
   readonly held: (HeldComponent | undefined)[]
@@ -114,7 +117,7 @@ export function terrainState(
     material,
     worn: material,
     cover: null,
-    focal: 0,
+    coverMoved: false,
     root,
     held: new Array<HeldComponent | undefined>(count),
     loadingRange: Infinity,

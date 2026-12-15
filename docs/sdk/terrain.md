@@ -273,20 +273,26 @@ default density, less as the rings thin them far off and the fade takes them to
 `endCullDistance` —, and where the variety's layer weighs, the terrain's surface takes the rest of
 the canopy. Its colour goes toward the blades' mean colour — the root's mixed with the tip's a third
 of the way up, tinted by the ground by `groundTint`, dried by `dryness`, darkened as deep in the
-canopy — and its roughness toward theirs, by `1 − exp(−λ)`, `λ` the depth of the canopy the image
-does not draw: the variety's leaf area, seen at the view's angle over the ground, its weight, less
-what the blades drawn there cover at that distance, after the world's density, the rings and the
-fade. The blades drawn and this cover make the whole canopy at every distance, so no edge shows
-where the rings thin nor where the fade ends, and a meadow past `endCullDistance` stays a meadow.
-Several varieties on a layer lay theirs by their share of the canopy. `groundCover` (1, from 0 to
+canopy as the layer's weight makes it — and its roughness toward theirs, by `1 − exp(−λ)`, `λ` the
+depth of the canopy the image does not draw: the variety's leaf area, seen at the view's angle
+over the ground, its weight, less what the blades drawn there cover at that distance, after the
+world's density, the rings and the fade, the rings' radii those of the view that draws the pixel
+(its own focal length, at the size its image is drawn). The blades drawn and this cover make the
+whole canopy at every distance and weight, in every view, so no edge shows where the rings thin nor
+where the fade ends, and a meadow past `endCullDistance` stays a meadow. The blades take their root
+tint and their fade from the ground drawn under them, cover included: the cover's colour is the
+blades' mean over that covered ground, so the two read as one canopy. Several varieties on a layer
+lay theirs by their share of the canopy.
 
-1. is the share of the canopy laid: 0 shows the terrain's material between the blades drawn, as
-   for a sparse grass on sand. It is laid after the page's own graph, on its `baseColor` and
-   `roughness` outputs — `blendLayers` or a graph of its own alike —, in a copy of the terrain's
-   `material` its components wear while blades grow on it, which follows the page's material (a
-   parameter written in place, any other change made again at the next image); without blades the
-   components wear the page's material itself. A graph of no `baseColor`, of closures, or no graph,
-   takes none.
+A variety's `groundCover`, from 0 to 1 (1), is the share of the canopy laid: 0 shows the terrain's
+material between the blades drawn, as for a sparse grass on sand. It is laid after the page's own
+graph, on its `baseColor` and `roughness` outputs — `blendLayers` or a graph of its own alike —, in
+a copy of the terrain's `material` its components wear while blades grow on it. The copy follows
+the page's material in place — a value of its graph, a number, a colour; a texture it shares tells
+it itself —, and is made again, its program with it, only for a graph of another program or a
+field given another object, a texture or a graph; a graph the page gives later is covered then.
+Without blades the components wear the page's material itself. A graph of no `baseColor`, of
+closures, or no graph, takes none.
 
 Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
 other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
@@ -512,7 +518,7 @@ and a moving eye's 3.5 µs for 64 pieces. Each copy is one row of its model's ba
 instanced static mesh's: no node, no placement, no light nor body of its own.
 
 The blades' ground cover costs one more program for the terrain's material, compiled as a grass
-of blades starts or stops on it; per pixel of the terrain some forty arithmetic operations a
+of blades starts or stops on it; per pixel of the terrain some fifty arithmetic operations a
 variety and no texture read where the page's graph reads the layer's weights already
-(`blendLayers`), one where it does not; per image, three vectors a variety compared and written
-where they moved.
+(`blendLayers`), one where it does not; per image, a comparison a variety, its four vectors written
+again only when its fields or the world's density change.
