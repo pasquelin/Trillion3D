@@ -473,7 +473,8 @@ function ownBlades(variety: BladesVariety): BladesVariety {
       tipColor: ownList(b.tipColor),
       dryColor: ownList(b.dryColor),
       heightVariation:
-        variation === undefined ? undefined : { scale: variation.scale, amount: variation.amount },
+        // A `null` a page's JSON writes is read as the default (`checkedBlades`): kept as none.
+        variation == null ? undefined : { scale: variation.scale, amount: variation.amount },
     } satisfies Required<{ [K in keyof BladesVariety['blades']]: unknown }>,
   } satisfies Required<{ [K in keyof BladesVariety]: unknown }>
 }

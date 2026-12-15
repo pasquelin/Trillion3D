@@ -10,7 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../../session/world/models/models.fixture.ts'
 import { bareTerrain } from '../terrainFrame.fixture.ts'
-import { checkedGrass, type ModelVariety } from './grassOptions.ts'
+import { checkedGrass, writtenBlades, type ModelVariety } from './grassOptions.ts'
 
 const LAYERS = [{ name: 'grass' }, { name: 'flowers' }]
 const refused = { code: 'INVALID_GRASS' }
@@ -287,4 +287,11 @@ test('a write counts one more on each component whose samples it meets, a border
   assert.equal(state.data.revision, 3, 'and the terrain one each')
   terrain.writeOffsets({ x: 0, z: 0, width: 1, depth: 1 }, [0.1, 0])
   assert.equal(state.data.revision, 3, 'an offset moves no grass: it stands on the grid')
+})
+
+test('a `null` height variation, as a JSON page writes it, takes the default and is copied as none', () => {
+  const varieties = [{ blades: { heightVariation: null } } as never]
+  const grass = checkedGrass({ layer: 0, varieties }, LAYERS)
+  assert.deepEqual(grass.blades[0]!.blades.heightVariation, { scale: 25, amount: 0.3 })
+  assert.equal(writtenBlades(varieties)[0]!.blades.heightVariation, undefined)
 })
