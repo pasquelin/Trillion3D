@@ -249,7 +249,8 @@ The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, a
 `startCullDistance` (60 m) and `endCullDistance` (100 m; 0 draws none) — a start past the end
 read as the end, a sharp cut there: two settings a form moves apart are never refused for their
 order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`), `clearUnderObjects`
-(`true`, below) and its own `enableDensityScaling`, its grass's where it gives none.
+(`true`, below), `groundCover` (1, below) and its own `enableDensityScaling`, its grass's where it
+gives none.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
 cull distances are distances of thinning, not of shrinking: from `startCullDistance` to
@@ -265,6 +266,27 @@ distance, so they hide about that share at every distance, and it comes back smo
 follows the view's focal length. The added blades follow the same law of size as the others and
 never cast a shadow; each comes and goes with its colour at the ground's, as the eye moves, never
 popping. `world.foliage.grassDensityScale` thins them as it thins the others.
+
+The ground under the blades reads as the bottom of the grass, never as the terrain's bare
+material: the blades an image draws hide only a share of it — a few per cent at 5 m at the
+default density, less as the rings thin them far off and the fade takes them to
+`endCullDistance` —, and where the variety's layer weighs, the terrain's surface takes the rest of
+the canopy. Its colour goes toward the blades' mean colour — the root's mixed with the tip's a third
+of the way up, tinted by the ground by `groundTint`, dried by `dryness`, darkened as deep in the
+canopy — and its roughness toward theirs, by `1 − exp(−λ)`, `λ` the depth of the canopy the image
+does not draw: the variety's leaf area, seen at the view's angle over the ground, its weight, less
+what the blades drawn there cover at that distance, after the world's density, the rings and the
+fade. The blades drawn and this cover make the whole canopy at every distance, so no edge shows
+where the rings thin nor where the fade ends, and a meadow past `endCullDistance` stays a meadow.
+Several varieties on a layer lay theirs by their share of the canopy. `groundCover` (1, from 0 to
+
+1. is the share of the canopy laid: 0 shows the terrain's material between the blades drawn, as
+   for a sparse grass on sand. It is laid after the page's own graph, on its `baseColor` and
+   `roughness` outputs — `blendLayers` or a graph of its own alike —, in a copy of the terrain's
+   `material` its components wear while blades grow on it, which follows the page's material (a
+   parameter written in place, any other change made again at the next image); without blades the
+   components wear the page's material itself. A graph of no `baseColor`, of closures, or no graph,
+   takes none.
 
 Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
 other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
@@ -486,3 +508,9 @@ Grass, in Node on the same machine: a piece of 16 384 cells (a 64 m component at
 grows in 3.3 ms (203 ns a cell), 13 µs a step; with every piece grown, a still frame costs 0.2 µs
 and a moving eye's 3.5 µs for 64 pieces. Each copy is one row of its model's batch, as an
 instanced static mesh's: no node, no placement, no light nor body of its own.
+
+The blades' ground cover costs one more program for the terrain's material, compiled as a grass
+of blades starts or stops on it; per pixel of the terrain some forty arithmetic operations a
+variety and no texture read where the page's graph reads the layer's weights already
+(`blendLayers`), one where it does not; per image, three vectors a variety compared and written
+where they moved.
