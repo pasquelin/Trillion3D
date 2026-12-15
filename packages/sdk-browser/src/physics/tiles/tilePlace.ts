@@ -34,8 +34,14 @@ export type Model = Object3D & {
   /** Whether source node `index` draws a mesh bent by a skin (`drawsThroughSkin`). */
   _skinned?(index: number): boolean
 }
-/** A source node of a model: its scene node, the source indices below it, its drawn radius. */
-export type ModelNode = { node: Object3D; indices: number[]; radius: number }
+/** A source node of a model: its scene node, the source indices below it, its drawn radius, and
+ *  the box it draws in its own frame (`graphSubtree`), if read. */
+export type ModelNode = {
+  node: Object3D
+  indices: number[]
+  radius: number
+  box?: ArrayLike<number>
+}
 export const isModel: (node: Object3D) => node is Model = isLoadedModel
 
 /** One cooked tile placed by one instance: its world box, and whether its body is in. */

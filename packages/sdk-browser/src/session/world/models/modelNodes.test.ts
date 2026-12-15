@@ -8,7 +8,10 @@ import { placedMatrix } from './placementPose.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { Scene } from '../scene.ts'
 import { noModels } from './models.fixture.ts'
-import { localPose, POSE_VALUES } from './modelNodes.ts'
+import { graphSubtree, localPose, POSE_VALUES } from './modelNodes.ts'
+import { box } from '../../../../../sdk-core/src/world/geometry/basic.ts'
+import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 
 /** A compiled model's graph as its loader builds it: a root, a turbine and its rotor, and a
  *  crane nobody looks up. */
@@ -139,6 +142,27 @@ test('a source node is reached by its index, with the indices below it; none whi
   assert.deepEqual(model._nodeAt(0)!.indices, [0, 1], 'beside a hole, the subtree still read')
   scene.nodes = null
   assert.equal(model._nodeAt(0), null, 'a replicated scene numbers its nodes otherwise')
+})
+
+test('a source node’s subtree reads the box it draws in its own frame, off its origin', () => {
+  // A mast 20 m tall, 40 cm wide, its origin at its foot, placed and turned in its graph.
+  const root = new Object3D(),
+    mast = new Object3D(),
+    trunk = new Mesh(box(0.4, 20, 0.4), new Material('meshStandard'))
+  mast.position.set(10, 0, -3)
+  mast.rotation.set(0, HALF_PI, 0)
+  trunk.position.set(0, 10, 0)
+  root.add(mast)
+  mast.add(trunk)
+  const found = graphSubtree([mast, trunk], 0)
+  const want = [-0.2, 0, -0.2, 0.2, 20, 0.2]
+  assert.ok(
+    want.every((v, i) => Math.abs(found.box[i] - v) < 1e-9),
+    `${Array.from(found.box)}: along its own axes, over its foot`,
+  )
+  assert.ok(Math.abs(found.radius - Math.hypot(0.2, 10, 0.2)) < 1e-9, 'its radius about its middle')
+  const empty = graphSubtree([new Object3D()], 0)
+  assert.ok(empty.box[3] < empty.box[0], 'nothing drawn: an empty box')
 })
 
 test('the cells of a model hold a node while no cell draws it, or one has placed it', () => {
