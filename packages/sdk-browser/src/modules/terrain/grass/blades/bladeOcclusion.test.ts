@@ -1,7 +1,7 @@
 // The light a blade takes under its canopy (`bladeOcclusion`, `bladeShade`): the leaves above a
 // point of a blade hide the sky from it as Beer's law says, by the variety's leaf area its uniform
-// carries (`leafArea`) times the layer's weight at its root (the share of the blades the seeding
-// keeps there), within a floor and full light; a blade laid by a step lies in the open, so the push
+// carries (`leafArea`) times the layer's weight at its root (the share the seeding keeps at a
+// density scale of 1), within a floor and full light; a blade laid by a step lies in the open, so the push
 // lifts that shade by how far it lies, its tilt in quarter turns. The shader run on the processor
 // answers as its twin.
 import test from 'node:test'
@@ -67,7 +67,7 @@ test('a blade laid by a step lies in the open: the push lifts the shade by its t
   assert.ok(bladeShade(shallow, 0, [0.2, 0]) < 0.35, 'its root still in the shade')
 })
 
-test("the canopy is the blades the seeding keeps: the layer's weight thins it", () => {
+test("the layer's weight at a blade's root thins its canopy", () => {
   const draw = drawOf(DENSE)
   near(bladeOcclusion(draw, 0, 1), bladeOcclusion(draw, 0), 0, 'a full weight, the variety')
   const thin = bladeOcclusion(draw, 0, 0.05)

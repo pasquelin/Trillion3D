@@ -321,7 +321,7 @@ blended into the ground's as it narrows on screen, its colour from `rootColor` (
 ground's colour by `groundTint`) to `tipColor`, dried by `dryness`, joining the ground's past
 `startCullDistance`. The canopy shades each blade down to its root by Beer's law, from the
 variety's leaf area — its blades a square metre times their mean height and root width — times the
-layer's weight at its root, never below a floor: a denser or taller meadow is darker at its foot,
+layer's weight at its root (the share the seeding keeps at a density scale of 1), never below a floor: a denser or taller meadow is darker at its foot,
 while a sparse one — the defaults, 25 blades a square metre — is lit nearly to its root (0.98 of
 the full light there, 0.99 on average along the blade). A blade a step lays down lies in the open,
 its shade lifted by its tilt, the full light once flat. A blade thinner than a pixel is drawn a
