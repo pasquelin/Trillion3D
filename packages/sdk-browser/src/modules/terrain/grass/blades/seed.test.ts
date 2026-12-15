@@ -40,6 +40,7 @@ import {
   bladeTileShownWgsl,
   bladeTintWgsl,
 } from './seedWgsl.ts'
+import { UNDERSIDE_TEXEL } from './undersideWgsl.ts'
 import {
   bladeCarried,
   bladeCell,
@@ -461,6 +462,8 @@ function runner(
       groundWords: 'words',
       groundRanges: 'ranges',
       groundAlbedo: 'albedo',
+      // The map of nothing's block: its rise 1, read by the first pass's boxes.
+      undersideBlock: { origin: [], texel: [UNDERSIDE_TEXEL, 1, 0, 0] },
       textureLoad: load,
       hiddenByPyramid: hides,
       hizOpaqueDepth: (p: number[]) => depth(p[0]!, p[1]!),
