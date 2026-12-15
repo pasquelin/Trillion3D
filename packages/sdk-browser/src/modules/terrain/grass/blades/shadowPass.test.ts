@@ -11,6 +11,7 @@ import { createPagedShadowResources } from '../../../../lighting/shadows/pagedSh
 import { ensureGroundClipmap } from './groundClipmap.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { ensurePushField } from './pushers.ts'
+import { pushReadGroup } from './pushPass.ts'
 import { createBladeSeedValues } from './seed.ts'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import {
@@ -153,4 +154,12 @@ test('an image of shadows names none of its maps, varieties nor image once cast'
   })()
   releaseBladeShadowsView(gpu)
   assert.ok(await collectUntil(() => held.every((ref) => !ref.deref())), 'let go')
+})
+
+test("the cells read the push field through its own group, the blades' raster's", async () => {
+  const { device, gpu, res, variety, image, key, fake } = await kit()
+  encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
+  const pass = fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).at(-1)!
+  const groups = commandArgs(pass.commands, 'setBindGroup').filter(([at]) => at === 1)
+  assert.equal(groups.at(-1)![1], pushReadGroup(image.field))
 })
