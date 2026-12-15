@@ -33,13 +33,14 @@ import { BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
  * Its surface: a normal rounded across its width, turned to the side the eye sees and blended
  * into the ground's as the blade narrows on screen; a colour from its root's to its tip's, the
  * ground's colour under it taken at the root (`groundTint`), its tone, its dryness, shaded by the
- * canopy above each point of it (`bladeOcclusion`) less as a step lays it down, joining the ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a
- * physical surface of no metal, a thin sheet that lets `transmission` of its colour through and
- * stops `opacity` of the light behind it (`SUBSURFACE_FLAG`), taking no tyre mark. It writes the
- * depth (reverse-Z) — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a
- * colour, its own reprojection vector where the wind or a push moved it since the image before
- * (`bladeVector`; 0 where it stood, the velocity stage's camera motion at its depth then standing):
- * no `discard`, no `frag_depth` — the early depth test holds.
+ * canopy above each point of it (`bladeOcclusion`) less as a step lays it down, joining the
+ * ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a physical surface
+ * of no metal, a thin sheet that lets `transmission` of its colour through and stops `opacity` of
+ * the light behind it (`SUBSURFACE_FLAG`), taking no tyre mark. It writes the depth (reverse-Z)
+ * — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a colour, its own
+ * reprojection vector where the wind or a push moved it since the image before (`bladeVector`; 0
+ * where it stood, the velocity stage's camera motion at its depth then standing): no `discard`, no
+ * `frag_depth` — the early depth test holds.
  */
 
 /** The format of the blades' own reprojection vectors: a word a pixel (`bladeVector`). */
@@ -83,8 +84,8 @@ export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MA
  * the view's forward, its focal length in pixels at a unit depth and its near plane; the blades'
  * tallest height (`heightMax`) and their widths, in the world's metres; their shape (`bend`,
  * `lean`, `twist`, `tipTaper`, `stiffness`); their colours and how they take the light; the
- * narrowest they are drawn (`minPixels`); their leaf area (`leafArea`, `bladeOcclusion`); their wake under a step (`trample`, `bladeTrample`); each
- * range's first record (`ranges`).
+ * narrowest they are drawn (`minPixels`); their leaf area (`leafArea`, `bladeOcclusion`); their
+ * wake under a step (`trample`, `bladeTrample`); each range's first record (`ranges`).
  */
 export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['worldToClip', 'mat4x4f'],
