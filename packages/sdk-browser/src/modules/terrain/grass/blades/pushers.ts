@@ -44,6 +44,11 @@ export type PushField = {
   /** A bound of the push's length over the field now and before: 0 for a field all upright. */
   bound: number
   boundBefore: number
+  /** The world's box along x and z (`[x0, z0, x1, z1]`) that holds every blade the field bends: the
+   *  paths of the pushers taken since it was last all upright, each by its radius
+   *  (`pushDeposit`'s capsule); empty (`x0 > x1`) while the field is upright. What the blades'
+   *  shadows move within (`shadowFrame.ts`). */
+  readonly bent: Float64Array
   /** The world's time at the view's last image that stepped the field, and that image's number
    *  (`FieldClock`): -1 before its first. */
   clockAt: number
@@ -105,6 +110,7 @@ function createField(device: GPUDevice): PushField {
     update: uniformBlock(device, 'Trillion3D grass push update', PUSH_UPDATE.words * 4),
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
     ...{ bound: 0, boundBefore: 0, clockAt: 0, image: -1 },
+    bent: Float64Array.from(UPRIGHT),
     ...{ pending: 0, drawn: false, live: false },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
@@ -126,6 +132,9 @@ export function ensurePushField(device: GPUDevice, gpu: { viewKey?: object }) {
 
 /** The field of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held one. */
 export const releasePushFieldView = (gpu: { viewKey?: object }) => fields.release(gpu)
+
+/** The box of a field that bends no blade (`PushField.bent`): empty. */
+const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infinity])
 
 /** The window's least cell along one axis for an eye at `eye` metres: the eye's cell, less half
  *  the side. */
@@ -249,6 +258,23 @@ export function stepPushField(
   field.origin[1] = oz
   field.boundBefore = drawn ? field.bound : carried
   field.bound = drawn && taken > 0 ? 1 : carried
+  // The blades bent lie on the paths taken since the field was last upright — each pusher's
+  // capsule, `pushDeposit`'s: from where it stood `dt` before to where it stands, its radius about
+  // it —; upright, none.
+  const bent = field.bent
+  if (field.bound === 0) bent.set(UPRIGHT)
+  for (let k = 0; k < taken; k++) {
+    const p = k * NEAR_BODY_FLOATS
+    for (let a = 0; a < 2; a++) {
+      const at = pushers[p + 2 * a]!,
+        from = at - pushers[p + 4 + a]! * dt,
+        r = pushers[p + 3]!
+      const lo = (at < from ? at : from) - r,
+        hi = (at > from ? at : from) + r
+      if (lo < bent[a]!) bent[a] = lo
+      if (hi > bent[2 + a]!) bent[2 + a] = hi
+    }
+  }
   field.then = field.now
   field.drawn = drawn
   field.live = drawn || (carried > 0 && dt > 0)

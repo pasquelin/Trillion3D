@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import {
+  bladeShadowBent,
   bladeShadowCover,
   bladeShadowDet,
   bladeShadowNear,
@@ -38,6 +39,33 @@ test('a page takes the blades in the layer its level asks, none past the last le
   // A variety that casts no shadow (`lastLevel` -1) and still air (`windLevel` -1): nothing.
   for (let level = 0; level < 20; level++)
     for (const slice of [0, 1]) assert.equal(bladeShadowPose(slice, level, -1, -1, true), 0)
+})
+
+test('a push moves the pages its bent blades cast into alone: the shader as its twin', () => {
+  const eye: V3 = [1234.5678, 37.25, -987.125]
+  const y: V2 = [-1.5, 0.5]
+  for (const sun of SUNS) {
+    const { m, args } = spaceOf(sun, AXES[0]!, eye)
+    const base = bladeShadowSpace(m, ...args).base.slice(0, 2) as V2
+    // A box of four metres a side, two to its east and north of the eye.
+    const bent = [2, 2, 6, 6]
+    let under = 0
+    for (let i = -8; i <= 8; i++)
+      for (let j = -8; j <= 8; j++) {
+        // Pages of a twentieth of the map's UV about the eye's.
+        const lo: V2 = [base[0] + 0.01 * i, base[1] + 0.01 * j],
+          hi: V2 = [lo[0] + 0.01, lo[1] + 0.01]
+        const ours = bladeShadowBent(m, base, lo, hi, bent, y)
+        assert.equal(run.bladeShadowBent(new Mat(m), base, lo, hi, bent, y), ours)
+        if (ours) under++
+      }
+    // The box casts into a few pages of the window, never all of them.
+    assert.ok(under > 0 && under < (17 * 17) / 4, `${under} pages moved under ${sun}`)
+    // A box that holds nothing moves none.
+    const page: V2 = [base[0], base[1]]
+    assert.equal(bladeShadowBent(m, base, page, [1, 1], [1, 1, -1, -1], y), false)
+    assert.equal(run.bladeShadowBent(new Mat(m), base, page, [1, 1], [1, 1, -1, -1], y), false)
+  }
 })
 
 test('the shader and its twin find the same view, slab, nearness, cover, rows and way to the sun', () => {

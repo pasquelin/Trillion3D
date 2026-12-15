@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { sameElements } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
@@ -110,6 +111,8 @@ interface VarietyShadows {
   version: number
   readonly matrix: Float64Array
   moves: number
+  /** The first level the push left still at the image before (`BladeShadowPlan.pushLevel`). */
+  pushLevel: number
 }
 
 type ShadowValues = {
@@ -120,6 +123,10 @@ type ShadowValues = {
   cached: boolean
   distance: number
   readonly still: Float64Array
+  pushLevel: number
+  /** The view's box of the blades the push bends, from the eye, and its heights from the eye's. */
+  readonly bent: Float64Array
+  readonly bentY: Float64Array
 }
 
 /** A view's shadows: its varieties' by their entries, those noted at this image in order, the
@@ -137,7 +144,19 @@ interface ViewShadows {
   /** The suns' clipmaps the view last planned (`pagedShadowViewSuns`), the first `sunCount`. */
   readonly suns: PagedShadowClipmap[]
   sunCount: number
+  /** The box of the blades the push field bends (`PushField.bent`) held to whole steps
+   *  (`BLADE_SHADOW_PUSH_STEP`), at this image and the one before; empty: `x0 > x1`. */
+  readonly bent: Float64Array
+  readonly was: Float64Array
 }
+
+/** The step the box of the blades a push bends is grown to, in metres: a body that walks in the
+ *  grass turns the pages about it moving a few metres ahead at once, and draws their static layer
+ *  again only as it crosses a step — not at each image. */
+export const BLADE_SHADOW_PUSH_STEP = 4
+
+/** A box that holds nothing. */
+const EMPTY = [Infinity, Infinity, -Infinity, -Infinity]
 
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
@@ -164,6 +183,9 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
             shadow: {
               ...{ eye, windLevel: -1, lastLevel: -1, reach: 0, cached: true, distance: 0 },
               still: stillWind,
+              pushLevel: BLADE_SHADOW_NO_LEVEL,
+              bent: Float64Array.from(EMPTY),
+              bentY: new Float64Array(2),
             },
           },
         },
@@ -185,6 +207,7 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         version: sown.entry.land._worldVersion,
         matrix: Float64Array.from(sown.entry.land.matrixWorld.elements),
         moves: 0,
+        pushLevel: BLADE_SHADOW_NO_LEVEL,
       }),
     )
   }
@@ -207,16 +230,20 @@ const ask: BladeShadowAsk = {
   ...{ still: true, pushing: false, height: 0, stiffness: 0, sway: 0 },
 }
 /** The plan told to `followBladeShadows`, rewritten in place at each variety. */
-const plan: BladeShadowPlan = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL }
+const plan: BladeShadowPlan = {
+  last: BLADE_SHADOW_NO_LEVEL,
+  windLevel: BLADE_SHADOW_NO_LEVEL,
+  pushLevel: BLADE_SHADOW_NO_LEVEL,
+}
 
 /**
  * The varieties `varieties` (their first `count`) the view of `rt.gpu` sowed at this image, planned
  * and their changes told to the shadow maps (`rt.lights.changes`), before the maps read the
  * image's changes: `eye` the eye in the world, `still` whether the wind moves no blade (still air,
- * or the world's clock paused), `pushing` whether the push field bends any (`PushField.bound`: a
- * body in the grass, standing or walking, or its wake till it stands again — the near levels moved
- * while it does, their static layer drawn again in the pose of the rest the image it stands), `wind` its buffer and
- * `field` the push field the image read, `stamped` the view's (`BladesView`: its image `stamp`, what
+ * or the world's clock paused), `wind` its buffer and `field` the push field the image read — the
+ * blades it bends (`PushField.bent`: a body in the grass, standing or walking, or its wake till it
+ * stands again) move the pages of the near levels they cast into alone, those pages' static layer
+ * drawn again as they turn moving or still (`followBent`) —, `stamped` the view's (`BladesView`: its image `stamp`, what
  * its maps of the undersides are followed at — handed in its record: a double handed to a call the
  * optimiser leaves in place is boxed, at each image). The ground under the pages is the terrain's lowest and
  * highest (`ground`, in its local metres) carried into the world by its matrix. Allocates nothing
@@ -229,7 +256,6 @@ export function noteBladeShadows(
   count: number,
   ground: (sown: BladeShadowSown) => readonly [number, number],
   still: boolean,
-  pushing: boolean,
   image: { wind: GPUBuffer; field: PushField },
   stamped: { readonly stamp: number },
 ) {
@@ -246,6 +272,8 @@ export function noteBladeShadows(
         changes: undefined,
         suns: [],
         sunCount: 0,
+        bent: Float64Array.from(EMPTY),
+        was: Float64Array.from(EMPTY),
       }),
     )
   view.image.wind = image.wind
@@ -267,7 +295,8 @@ export function noteBladeShadows(
   ask.levelBias = bladeShadowBiasOf(suns, sunCount)
   ask.bias = bias
   ask.still = still
-  ask.pushing = pushing
+  const bentMoved = stepBent(view, image.field.bent)
+  ask.pushing = view.bent[0]! <= view.bent[2]!
   view.count = 0
   for (let v = 0; v < count; v++) {
     const sown = varieties[v]!
@@ -299,6 +328,7 @@ export function noteBladeShadows(
     shadow.eye[0] = eye[0]!
     shadow.eye[1] = eye[1]!
     shadow.eye[2] = eye[2]!
+    shadow.pushLevel = plan.pushLevel!
     const land = sown.entry.land,
       m = land.matrixWorld.elements,
       grid = sown.entry.samples.grid
@@ -324,6 +354,7 @@ export function noteBladeShadows(
     at.high = told[4]!
     at.reach = shadow.reach
     at.sunCount = sunCount
+    bentFrom(shadow, view.bent, at)
     key[0] = held.turn
     key[1] = sown.values.densityScale
     key[2] = stillStep
@@ -334,15 +365,100 @@ export function noteBladeShadows(
     followUnderside(held, sown.underside, stamped)
     if (changes) {
       followBladeShadows(held.follow, plan, at, changes)
+      followBent(held, view, at, bentMoved, changes)
       // Their ground's heights and reach kept in `local`: each box below its own place alone.
       followWrites(held, sown, changes)
       if (held.follow.reach > 0) tellUnderside(held, sown, changes)
     }
+    held.pushLevel = plan.pushLevel!
     if (last >= 0) view.cast[view.count++] = held.cast
   }
   emptyCast(view)
   // A variety sown no more: its pages drawn again without it, once.
   view.varieties.forEach(forgetUnnoted, view)
+}
+
+/** The view's box of the blades the push bends, from the field's (`bent`), grown to whole steps
+ *  (`BLADE_SHADOW_PUSH_STEP`); the one before kept. Whether it moved. */
+function stepBent(view: ViewShadows, bent: Float64Array) {
+  const now = view.bent,
+    was = view.was
+  was.set(now)
+  if (bent[0]! > bent[2]!) now.set(EMPTY)
+  else {
+    const step = BLADE_SHADOW_PUSH_STEP
+    now[0] = Math.floor(bent[0]! / step) * step
+    now[1] = Math.floor(bent[1]! / step) * step
+    now[2] = ceilDiv(bent[2]!, step) * step
+    now[3] = ceilDiv(bent[3]!, step) * step
+  }
+  return now[0] !== was[0] || now[1] !== was[1] || now[2] !== was[2] || now[3] !== was[3]
+}
+
+/** The shaders' box of the blades the push bends (`BLADE_SHADOW`'s `bent`, `bentY`): the view's
+ *  `bent` from the eye, between the variety's ground's lowest and highest in the world (`at`). */
+function bentFrom(shadow: ShadowValues, bent: Float64Array, at: VarietyShadows['image']) {
+  const out = shadow.bent,
+    eye = shadow.eye
+  if (bent[0]! > bent[2]!) {
+    out[0] = out[1] = 1
+    out[2] = out[3] = -1
+  } else {
+    out[0] = bent[0]! - eye[0]!
+    out[1] = bent[1]! - eye[2]!
+    out[2] = bent[2]! - eye[0]!
+    out[3] = bent[3]! - eye[2]!
+  }
+  shadow.bentY[0] = at.low - eye[1]!
+  shadow.bentY[1] = at.high - eye[1]!
+}
+
+/**
+ * The pages of the near levels the push moves (`bladeShadowBent`) told the maps: the static layer
+ * over the box of the blades it bends now and before, grown by twice their reach, where it moved
+ * or the levels it moves did — each page that turns moving is drawn again without the blades there,
+ * each that turns still with them, in the pose of the rest —, and while it bends any the dynamic
+ * layer over it, at each image. Nothing where no push bends a blade.
+ */
+function followBent(
+  held: VarietyShadows,
+  view: ViewShadows,
+  at: VarietyShadows['image'],
+  moved: boolean,
+  changes: BladeShadowChanges,
+) {
+  const now = view.bent,
+    was = view.was,
+    level = plan.pushLevel!
+  if (moved || level !== held.pushLevel) {
+    told[0] = Math.min(now[0]!, was[0]!)
+    told[2] = Math.min(now[1]!, was[1]!)
+    told[3] = Math.max(now[2]!, was[2]!)
+    told[5] = Math.max(now[3]!, was[3]!)
+    tellBent(at, false, changes)
+  }
+  if (level > 0 && now[0]! <= now[2]!) {
+    told[0] = now[0]!
+    told[2] = now[1]!
+    told[3] = now[2]!
+    told[5] = now[3]!
+    tellBent(at, true, changes)
+  }
+}
+
+/** The world's box along x and z in `told` (`[x0, , z0, x1, , z1]`) told the maps, grown by twice
+ *  the blades' reach, between the ground's lowest and highest (`at`) grown by it: their static
+ *  layer, or the moving casters' alone where `moving`. An empty box, nothing. */
+function tellBent(at: VarietyShadows['image'], moving: boolean, changes: BladeShadowChanges) {
+  if (!(told[0]! <= told[3]! && told[2]! <= told[5]!)) return
+  const grow = 2 * at.reach
+  told[0] = told[0]! - grow
+  told[2] = told[2]! - grow
+  told[3] = told[3]! + grow
+  told[5] = told[5]! + grow
+  told[1] = at.low - at.reach
+  told[4] = at.high + at.reach
+  changes.worldChanged(toldLo, toldHi, moving)
 }
 
 /**

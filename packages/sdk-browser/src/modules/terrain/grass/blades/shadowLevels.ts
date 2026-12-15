@@ -1,3 +1,4 @@
+import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import {
   PAGED_SHADOW_CM_PER_UNIT,
   PAGED_SHADOW_LEVEL0_TEXELS,
@@ -22,9 +23,11 @@ import { BLADE_WIND_HALF } from './bladeWgsl.ts'
  * The wind is cut by level too (`bladeShadowWindLevel`): a level whose texel is wider than the
  * blades' sway under the wind sees no motion, and is drawn once in the mean pose under the
  * wind's mean — the static layer, cached, never staled by the wind —; the finer levels, where the
- * sway spans texels, are drawn at every image with the wind and the push — the dynamic layer —,
+ * sway spans texels, are drawn at every image with the wind — the dynamic layer —,
  * `grassWindShadowLevelBias` levels finer than the sway alone would ask (a sway under `2^bias`
- * texels is let go), and never past `BLADE_SHADOW_WIND_SHARE` of the shadow's distance.
+ * texels is let go), and never past `BLADE_SHADOW_WIND_SHARE` of the shadow's distance. A push
+ * moves the levels out to that share (`BladeShadowPlan.pushLevel`) in the pages the blades it bends
+ * cast into alone (`bladeShadowBent`): the rest of the meadow keeps its cache.
  */
 
 /** The share of the blades' shadow distance their shadows move with the wind out to, at most: 10 m
@@ -130,7 +133,7 @@ export function bladeSway(wind: BladeShadowWind, height: number, stiffness: numb
  * `bias` levels finer than the first whose texel spans the sway, never past the level holding
  * `BLADE_SHADOW_WIND_SHARE` of the shadow's distance `distance` (metres, the world's scale in it)
  * under the maps' resolution bias `levelBias`, past `last` no further. A push under way (`pushing`) moves the blades out to that share whatever
- * the wind. `BLADE_SHADOW_NO_LEVEL` where nothing moves: every level still.
+ * the wind (`BladeShadowPlan.pushLevel`), where the blades it bends cast alone. `BLADE_SHADOW_NO_LEVEL` where nothing moves: every level still.
  */
 export function bladeShadowWindLevel(
   last: number,
@@ -147,12 +150,16 @@ export function bladeShadowWindLevel(
   helperAsk.bias = bias
   helperAsk.levelBias = levelBias
   windLevelOf(helperPlan, helperAsk)
-  return helperPlan.windLevel
+  pushLevelOf(helperPlan, helperAsk)
+  return pushing ? helperPlan.pushLevel! : helperPlan.windLevel
 }
-/** What a variety casts at an image: its last level and the first the wind leaves still. */
+/** What a variety casts at an image: its last level, the first the wind leaves still, and the
+ *  first a push leaves still — the levels it moves where it bends blades alone
+ *  (`bladeShadowBent`), never every page of them. */
 export interface BladeShadowPlan {
   last: number
   windLevel: number
+  pushLevel?: number
 }
 
 /** What a variety's plan is read from at an image (`planBladeShadow`), written in place. */
@@ -186,6 +193,7 @@ export function planBladeShadow(plan: BladeShadowPlan, ask: BladeShadowAsk, wind
   if (ask.still) ask.sway = 0
   else swayOf(ask, wind)
   windLevelOf(plan, ask)
+  pushLevelOf(plan, ask)
 }
 
 /** The last level `ask`'s variety casts into, into `plan.last`: the one holding its distance under
@@ -214,7 +222,7 @@ function swayOf(ask: BladeShadowAsk, wind: BladeShadowWind) {
 }
 
 /** The first level the wind leaves still for `plan.last` and `ask.sway`, into `plan.windLevel`
- *  (`bladeShadowWindLevel`). */
+ *  (`bladeShadowWindLevel`): every page of the levels finer moves. */
 function windLevelOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
   const last = plan.last
   let level = BLADE_SHADOW_NO_LEVEL
@@ -222,10 +230,25 @@ function windLevelOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
     const share = shadowLevelOf(ask.distance * BLADE_SHADOW_WIND_SHARE, ask.levelBias) + 1
     const sway = ask.sway
     if (sway > 0) level = Math.ceil(Math.log2(sway / shadowLevelTexel(0))) - ask.bias
-    if (ask.pushing) level = Math.max(level, share)
     level = Math.min(level, share, last + 1)
   }
   plan.windLevel = level > 0 ? level : BLADE_SHADOW_NO_LEVEL
+}
+
+/** The first level a push under way (`ask.pushing`) leaves still, into `plan.pushLevel`: out to
+ *  the share of the distance whatever the wind, past `last` no further, the wind's own where it
+ *  moves more; none where no push bends a blade. The pages of the levels finer move where the
+ *  blades it bends cast alone (`bladeShadowBent`). */
+function pushLevelOf(plan: BladeShadowPlan, ask: BladeShadowAsk) {
+  const last = plan.last
+  let level = BLADE_SHADOW_NO_LEVEL
+  if (ask.pushing && last >= 0)
+    level = clampLowWins(
+      shadowLevelOf(ask.distance * BLADE_SHADOW_WIND_SHARE, ask.levelBias) + 1,
+      plan.windLevel,
+      last + 1,
+    )
+  plan.pushLevel = level > 0 ? level : BLADE_SHADOW_NO_LEVEL
 }
 
 /** The helpers' own records (`bladeShadowLast`, `bladeSway`, `bladeShadowWindLevel`): the frame's
@@ -237,6 +260,7 @@ const helperAsk: BladeShadowAsk = {
 const helperPlan: BladeShadowPlan = {
   last: BLADE_SHADOW_NO_LEVEL,
   windLevel: BLADE_SHADOW_NO_LEVEL,
+  pushLevel: BLADE_SHADOW_NO_LEVEL,
 }
 
 /**
