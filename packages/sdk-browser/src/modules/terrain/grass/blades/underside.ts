@@ -69,6 +69,15 @@ export type UndersideMap = {
    *  it and their boxes as it began, and its raster, made at the first chunk. */
   drawing: number
   readonly drawRect: Int32Array
+  /** The rectangles of the chunk's level whose objects went while it was drawn, `forgets` of them,
+   *  four numbers each: forgotten again once it is drawn, which wrote what it read before. */
+  readonly afterChunk: Int32Array
+  forgets: number
+  /** The chunks taken (`takeNearest`), and each pending slot's rank among them when last taken:
+   *  one taken among the last `REDRAW_WAIT` waits while another does, so a chunk an object changes
+   *  at each image starves none. */
+  takes: number
+  readonly takenAt: Int32Array
   readonly drawShapes: UndersideShape[]
   readonly drawBoxes: Float64Array[]
   raster: UndersideRaster | null
@@ -109,10 +118,14 @@ const SIDE = UNDERSIDE_SIDE,
   /** Texels a side of a chunk drawn at once (`drawPending`), and the slots a side of a level that
    *  hold them: a window meets `SIDE / CHUNK + 1` chunks a side. */
   CHUNK = 32,
+  /** Chunks taken before a slot drawn is taken again while another waits (`takeNearest`): the
+   *  four an object's rectangle may span at a level. */
+  REDRAW_WAIT = 4,
   SLOTS = SIDE / CHUNK + 1
 
 /** Milliseconds an image draws the undersides for at most, a chunk past them (`followUnderside`). */
 export const UNDERSIDE_BUDGET_MS = 1
+
 /** Texels the eye's may lie from a level's middle along an axis before its window follows. */
 const UNDERSIDE_LAG = 1
 
@@ -191,6 +204,10 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     chunks: new Int32Array(2 * UNDERSIDE_LEVELS * SLOTS * SLOTS),
     drawing: -1,
     drawRect: new Int32Array(4),
+    afterChunk: new Int32Array(4 * MOST_BOXES),
+    forgets: 0,
+    takes: 0,
+    takenAt: new Int32Array(UNDERSIDE_LEVELS * SLOTS * SLOTS).fill(-REDRAW_WAIT - 1),
     drawShapes: [],
     drawBoxes: [],
     raster: null,
@@ -452,6 +469,11 @@ function endChunk(map: UndersideMap) {
   sendBlocks(map, l, u0, v0, u1, v1)
   map.drawShapes.length = 0
   map.drawBoxes.length = 0
+  // What went while it was drawn: forgotten again, left to draw.
+  const after = map.afterChunk
+  for (let k = 0; k < map.forgets; k++)
+    forgetRegion(map, l, after[4 * k], after[4 * k + 1], after[4 * k + 2], after[4 * k + 3])
+  map.forgets = 0
 }
 
 /** The chunk being drawn given up — what it read changed, or the window left it —, its texels left
@@ -462,6 +484,7 @@ function abandonChunk(map: UndersideMap) {
   map.drawing = -1
   map.drawShapes.length = 0
   map.drawBoxes.length = 0
+  map.forgets = 0
   const r = map.drawRect
   markPending(map, l, r[0], r[1], r[2], r[3])
 }
@@ -561,12 +584,19 @@ export function undersidePending(map: UndersideMap) {
  *  at `(x, z)` its window holds; taken out of the pending. False where none is left. A chunk the
  *  window left is dropped. */
 function takeNearest(map: UndersideMap, x: number, z: number, set: UndersideSet) {
-  const { pending } = map
+  // The slots drawn among the last `REDRAW_WAIT` wait their turn while another is left: an object
+  // changed at each image marks its own again at each, and would starve every other.
+  return takeFrom(map, x, z, set, true) || takeFrom(map, x, z, set, false)
+}
+
+function takeFrom(map: UndersideMap, x: number, z: number, set: UndersideSet, fair: boolean) {
+  const { pending, takenAt } = map
   let best = -1,
     nearest = Infinity
   for (let slot = 0; slot < pending.length / 4; slot++) {
     const p = 4 * slot
     if (pending[p] >= pending[p + 2]) continue
+    if (fair && map.takes - takenAt[slot]! <= REDRAW_WAIT) continue
     const l = Math.floor(slot / (SLOTS * SLOTS))
     if (best >= 0 && l > Math.floor(best / (SLOTS * SLOTS))) break
     if (!clampToWindow(map, l, pending[p], pending[p + 1], pending[p + 2], pending[p + 3])) {
@@ -583,6 +613,7 @@ function takeNearest(map: UndersideMap, x: number, z: number, set: UndersideSet)
     }
   }
   if (best < 0) return false
+  takenAt[best] = ++map.takes
   const p = 4 * best,
     u0 = pending[p]
   pending[p] = pending[p + 2]
@@ -668,6 +699,8 @@ function takeSet(map: UndersideMap, set: UndersideSet) {
   taking = null
   map.spare = map.held
   map.held = next
+  // The shapes that went held no longer: their boxes are in `gone` for this call alone.
+  map.spare.clear()
   map.revision = set.revision
 }
 
@@ -722,15 +755,21 @@ function takeChanged(map: UndersideMap) {
   }
 }
 
-/** The first `n` rectangles of `rects` at level `l` left to draw, the chunk being drawn given up
- *  where it meets one, and forgotten at once where `forget`. */
+/** The first `n` rectangles of `rects` at level `l` left to draw, and forgotten at once where
+ *  `forget`. The chunk being drawn goes on — given up, one an object changes at each image would
+ *  never end —: a rectangle it meets is drawn again after it, and one forgotten forgotten again once
+ *  it is drawn (`afterChunk`), the chunk given up only past `MOST_BOXES` of those. */
 function redrawAbout(map: UndersideMap, l: number, n: number, forget: boolean) {
   for (let k = n; k-- > 0;) {
     const a = rects[4 * k],
       b = rects[4 * k + 1],
       c = rects[4 * k + 2],
       d = rects[4 * k + 3]
-    if (meetsChunk(map, l, a, b, c, d)) abandonChunk(map)
+    if (forget && meetsChunk(map, l, a, b, c, d)) {
+      if (map.forgets < MOST_BOXES) {
+        map.afterChunk.set(rects.subarray(4 * k, 4 * k + 4), 4 * map.forgets++)
+      } else abandonChunk(map)
+    }
     if (forget) forgetRegion(map, l, a, b, c, d)
     markPending(map, l, a, b, c, d)
   }
@@ -829,6 +868,7 @@ export function followUnderside(
     map.pending.fill(0)
     map.drawing = -1
     map.held.clear()
+    map.spare.clear()
     map.revision = -1
     moved = true
   }

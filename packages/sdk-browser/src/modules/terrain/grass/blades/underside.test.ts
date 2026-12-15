@@ -385,3 +385,36 @@ test('a texel not drawn yet is read at the next level that knows it, by the WGSL
   }
   assert.ok(cleared > 20 && coarse > 0, `${cleared} cleared, ${coarse} read past level 0`)
 })
+
+// An object whose shape changes at every image — a new shape each — gives no chunk up: the chunk
+// begun is drawn whole, what went forgotten again after it, and the others drawn in turn: a rock
+// that came beside it is cleared, though the changing one is nearer the eye.
+test('an object changed at every image starves no other: the chunk begun drawn whole, the others in turn', () => {
+  // A rock of 1 152 triangles at (-30, -30), drawn 32 triangles an image (budget 0).
+  const [rock] = rocks(1)
+  const kit = mapOf([rock!], -30, -30)
+  const slab = boxShape([-27.5, 0.3, -30.5], [-26.5, 0.5, -29.5])
+  let cleared = -1
+  for (let image = 0; image < 400 && cleared < 0; image++) {
+    const placements = Float64Array.from(rock!.placements)
+    placements[12] += 0.001 * (image % 2)
+    const set = { revision: 2 + image, shapes: [{ ...rock!, placements }, slab] }
+    followUnderside(kit.map, eyeAt(-30, -30), set, terrainOf(IDENTITY), 1, 0)
+    kit.take(kit.map)
+    if (kit.under(-27, -30, 1)) cleared = image
+  }
+  assert.ok(cleared >= 0, 'the slab beside the changing rock never cleared')
+})
+
+// A set's shapes that went are held no longer once it is taken; nor any when the terrain moves.
+test('the shapes that went are let go with the set that dropped them', () => {
+  const [a, b] = rocks(2)
+  const kit = mapOf([a!, b!], 0, 0)
+  followUnderside(kit.map, eyeAt(0, 0), { revision: 2, shapes: [a!] }, terrainOf(IDENTITY), 1, 0)
+  assert.equal(kit.map.spare.size, 0, 'the spare holds no shape gone')
+  assert.deepEqual([...kit.map.held.keys()], [a])
+  const moved = Float64Array.from(IDENTITY)
+  moved[12] = 1
+  followUnderside(kit.map, eyeAt(0, 0), { revision: 3, shapes: [a!] }, terrainOf(moved), 2, 0)
+  assert.equal(kit.map.spare.size, 0)
+})
