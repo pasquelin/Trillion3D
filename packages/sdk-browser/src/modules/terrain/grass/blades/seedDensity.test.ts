@@ -3,42 +3,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type CheckedBlades } from '../grassOptions.ts'
-import {
-  GROUND_CLIPMAP_LEVELS,
-  GROUND_CLIPMAP_SIDE as SIDE,
-  GROUND_RANGE_SIDE,
-} from './groundClipmapWgsl.ts'
 import { BLADE_NO_RECORD, BLADE_NONE, BLADE_TILE } from './seedWgsl.ts'
 import {
   bladeLeaf,
   bladePlace,
   bladeRange,
   BLADE_RECORDS_MOST,
-  bladeSeed,
+  bladeLevelSeed,
   bladeSeedValues,
   bladeTileShown,
-  type GroundRead,
+  ringSlot,
 } from './seed.ts'
-import { variety, SEED } from './seed.fixture.ts'
-
-/** A flat ground the layer weighs 1 on everywhere, about `(x, z)`. */
-function meadowAround(x: number, z: number): GroundRead {
-  const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
-    words = new Uint8Array(4 * texels)
-  for (let t = 0; t < texels; t++) words.set([255, 0, 255, 255], 4 * t)
-  return {
-    texels: {
-      heights: new Float32Array(texels),
-      words,
-      ranges: new Float32Array(2 * GROUND_CLIPMAP_LEVELS * GROUND_RANGE_SIDE ** 2),
-    },
-    origins: Array.from(
-      { length: 2 * GROUND_CLIPMAP_LEVELS },
-      (_, i) => Math.floor((i & 1 ? z : x) / 2 ** (i >> 1)) - SIDE / 2,
-    ),
-    grid: { quad: 1, samplesX: 100_001, samplesZ: 100_001 },
-  }
-}
+import { meadowAround, variety, SEED } from './seed.fixture.ts'
 
 /**
  * The blades the two passes draw at the most density on a 4K screen (3840 × 2160 pixels), `high`
@@ -87,8 +63,8 @@ function drawnAt4K(
   const ground = meadowAround(eye[0], eye[2]),
     none = () => false
   const own: number[] = []
-  for (let k = 0; k < uni.rings; k++) {
-    const [ox, oz] = uni.ringOrigin[k]!
+  for (let k = -uni.fine; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
     for (let j = 0; j < uni.tileSide ** 2; j++) {
       const fx = ox + (j % uni.tileSide) * BLADE_TILE,
         fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
@@ -97,7 +73,7 @@ function drawnAt4K(
         const x = fx + (c % BLADE_TILE),
           z = fz + Math.floor(c / BLADE_TILE)
         if (!bladeLeaf(uni, x, z, k)) continue
-        const s = bladeSeed(uni, ground, x, z, k)
+        const s = bladeLevelSeed(uni, ground, x, z, k)
         if (s.kept) {
           const range = bladeRange(uni, s, none)
           if (range < BLADE_NONE) own.push(range)
@@ -155,4 +131,12 @@ test('an eye low over the ground looking along it, a wide view, broad blades: ev
   assert.ok(own.length > (3 / 4) * uni.ranges[3], `${own.length} blades in ${uni.ranges[3]}`)
   const placed = drawn(uni.ranges)
   assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
+})
+
+test('the near rings on a 4K screen: the blades they add near the eye find their records', () => {
+  // 60° high, 1.7 m over the ground looking a little down, the variety's own density.
+  const { uni, own, drawn } = drawnAt4K(variety(), Math.PI / 3, 1.7, [1, -0.08, 0.2])
+  assert.equal(uni.fine, 3)
+  const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
+  assert.deepEqual(drawn(uni.ranges), counted)
 })

@@ -4,10 +4,15 @@ import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
 import type { TerrainLayer } from '../../layers.ts'
 import { ensureGroundClipmap, followEye } from './groundClipmap.ts'
 import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
-import { groundAt } from './groundClipmapWgsl.ts'
 import {
-  bladeCell,
-  bladeSeed,
+  GROUND_CLIPMAP_LEVELS,
+  GROUND_CLIPMAP_SIDE as SIDE,
+  GROUND_RANGE_SIDE,
+  groundAt,
+} from './groundClipmapWgsl.ts'
+import {
+  bladeKey,
+  bladeLevelSeed,
   bladeSeedOf,
   bladeSeedValues,
   forEachRingCell,
@@ -111,14 +116,15 @@ export function valuesOver(
   )!
 }
 
-/** Every leaf of every ring, as the passes walk them. */
+/** Every leaf of every ring, the near ones too, as the passes walk them. */
 export function leaves(uni: BladeSeedValues) {
   const all: [number, number, number][] = []
-  for (let k = 0; k < uni.rings; k++) forEachRingCell(uni, k, (x, z) => all.push([x, z, k]))
+  for (let k = -uni.fine; k < uni.rings; k++) forEachRingCell(uni, k, (x, z) => all.push([x, z, k]))
   return all
 }
 
-/** Every kept blade of the rings from `uni`, by its level-0 cell. */
+/** Every kept blade of the rings from `uni`, by its cell and the level it is its own at
+ *  (`bladeKey`). */
 export function keptBlades(
   uni: BladeSeedValues,
   ground: GroundRead,
@@ -126,8 +132,27 @@ export function keptBlades(
 ) {
   const kept = new Map<string, BladeSeed>()
   for (const [x, z, k] of leaves(uni)) {
-    const s = bladeSeed(uni, ground, x, z, k)
-    if (s.kept && (!within || within(s))) kept.set(bladeCell(uni, x, z, k).join(','), s)
+    const s = bladeLevelSeed(uni, ground, x, z, k)
+    if (s.kept && (!within || within(s))) kept.set(bladeKey(uni, x, z, k), s)
   }
   return kept
+}
+
+/** A flat ground the layer weighs 1 on everywhere, about `(x, z)`. */
+export function meadowAround(x: number, z: number): GroundRead {
+  const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
+    words = new Uint8Array(4 * texels)
+  for (let t = 0; t < texels; t++) words.set([255, 0, 255, 255], 4 * t)
+  return {
+    texels: {
+      heights: new Float32Array(texels),
+      words,
+      ranges: new Float32Array(2 * GROUND_CLIPMAP_LEVELS * GROUND_RANGE_SIDE ** 2),
+    },
+    origins: Array.from(
+      { length: 2 * GROUND_CLIPMAP_LEVELS },
+      (_, i) => Math.floor((i & 1 ? z : x) / 2 ** (i >> 1)) - SIDE / 2,
+    ),
+    grid: { quad: 1, samplesX: 100_001, samplesZ: 100_001 },
+  }
 }

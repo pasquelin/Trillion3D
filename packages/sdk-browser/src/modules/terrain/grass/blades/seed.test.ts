@@ -9,9 +9,11 @@ import {
   bladeCarried,
   bladeCell,
   bladeChild,
+  bladeKey,
   bladeLeaf,
   bladeTileThreads,
   ringRadius,
+  ringSlot,
   type BladeSeed,
 } from './seed.ts'
 import { variety, groundNear, valuesAt, leaves, keptBlades } from './seed.fixture.ts'
@@ -38,13 +40,13 @@ test('the rings are a partition: each blade is found in one leaf at most, every 
   assert.ok(uni.rings >= 3, `${uni.rings} rings`)
   const seen = new Set<string>()
   for (const [x, z, k] of leaves(uni)) {
-    const id = bladeCell(uni, x, z, k).join(',')
+    const id = bladeKey(uni, x, z, k)
     assert.ok(!seen.has(id), `blade ${id} twice`)
     seen.add(id)
   }
   // A brute-force walk of each level over a square well past the tiles finds no leaf outside them.
-  for (let k = 0; k < uni.rings; k++) {
-    const [ox, oz] = uni.ringOrigin[k]!,
+  for (let k = -uni.fine; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!,
       side = uni.tileSide * BLADE_TILE,
       pad = 24
     for (let z = oz - pad; z < oz + side + pad; z++)

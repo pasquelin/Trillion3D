@@ -256,6 +256,16 @@ cull distances are distances of thinning, not of shrinking: from `startCullDista
 `endCullDistance` the blades thin out, the same ones always taken first, and their colour goes to
 the ground's. The quality changes the number of blades alone.
 
+Near the eye the blades are sown denser than `density`, by default: seen from above, the ground
+would show between them. Within the distance where the variety's own blades, seen from the eye's
+height, hide less than `nearCover` of the ground (`0.6`, from 0 to 1; 0 adds none) — their leaf
+area, their mean height times their mean width, making it —, the density rises as one over the
+distance, so they hide about that share at every distance, and it comes back smoothly to
+`density` by the near zone's end: no farther than where the mean blade narrows to a pixel, so it
+follows the view's focal length. The added blades follow the same law of size as the others and
+never cast a shadow; each comes and goes with its colour at the ground's, as the eye moves, never
+popping. `world.foliage.grassDensityScale` thins them as it thins the others.
+
 Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
 other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
 `alignToSurface` in a variety of blades, `enableDensityScaling` or `clearUnderObjects` in a variety
