@@ -222,6 +222,14 @@ export function slotDrawsAgain(rt: WebgpuPagesRuntime, term: EveryImageTerm) {
   return !!(slot && slotCode(slot)?.drawsAgain?.(rt))
 }
 
+/** Whether a row whose code arrived drew something into the image being encoded that moved by
+ *  itself (`PassSlotCode.movesBySelf`): none while its code is absent, which drew nothing. Read
+ *  every image: allocation-free. */
+export function slotsMoveBySelf(rt: WebgpuPagesRuntime) {
+  for (const slot of PASS_SLOTS) if (slotCode(slot)?.movesBySelf?.(rt)) return true
+  return false
+}
+
 /** What each arrived code keeps on `device` for the classes a census let go, pruned
  *  (`PassSlotCode.prune`), beside the classes' own prune (`../loop/framePipelines.ts`). */
 export function pruneSlots(device: GPUDevice) {
