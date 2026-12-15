@@ -25,6 +25,8 @@ import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
 import { groundClipmapLayoutEntries, groundRangesLayoutEntry } from './groundClipmapWgsl.ts'
 import type { BladeLists } from './bladeLists.ts'
+import { noUnderside, type UndersideBound } from './underside.ts'
+import { undersideLayoutEntries } from './undersideWgsl.ts'
 import { bladeTileThreads, writeBladeSeed, type BladeSeedValues } from './seed.ts'
 import {
   BLADE_ARGS_BINDINGS,
@@ -52,6 +54,7 @@ const bladeSeedLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
   computeStorageEntry(BLADE_SEED_BINDINGS.counters, true),
   computeStorageEntry(BLADE_SEED_BINDINGS.records, true),
   groundRangesLayoutEntry(BLADE_SEED_BINDINGS.ranges),
+  ...undersideLayoutEntries(BLADE_SEED_BINDINGS.underside),
 ]
 
 /** The layout of the arguments' program (`BLADE_ARGS_BINDINGS`). */
@@ -90,11 +93,14 @@ export const bladeSeedPrograms = oncePerDevice((device: GPUDevice) => {
 })
 
 /** What the seeding reads that the frame holds: the variety's ground clipmap, this image's depth
- *  and its pyramid (`GpuHiz.depth`), the surfaces' base colour (`colours[base]`). */
+ *  and its pyramid (`GpuHiz.depth`), the surfaces' base colour (`colours[base]`), and the objects'
+ *  undersides over its terrain (`ensureUndersideMap`) — none, a map of nothing (`noUnderside`),
+ *  read by no blade while the values leave `BLADE_UNDERSIDE` off. */
 export interface BladeSeedTargets {
   readonly ground: GroundClipmap
   readonly depth: HizDepth
   readonly albedo: GPUTextureView
+  readonly underside?: UndersideBound
 }
 
 /** The bind groups of `lists`, each made again where one of what it names changed — a resize, a
@@ -112,9 +118,10 @@ const argsResources: unknown[] = []
 const naming = {
   lists: undefined as unknown as BladeLists,
   targets: undefined as unknown as BladeSeedTargets,
+  underside: undefined as unknown as UndersideBound,
 }
 const seedEntries = (): GPUBindGroupEntry[] => {
-  const { lists } = naming,
+  const { lists, underside: under } = naming,
     { ground, depth, albedo } = naming.targets
   return [
     { binding: BLADE_SEED_BINDINGS.uni, resource: { buffer: lists.uniform.buffer } },
@@ -128,6 +135,10 @@ const seedEntries = (): GPUBindGroupEntry[] => {
     { binding: BLADE_SEED_BINDINGS.counters, resource: { buffer: lists.counters } },
     { binding: BLADE_SEED_BINDINGS.records, resource: { buffer: lists.records } },
     { binding: BLADE_SEED_BINDINGS.ranges, resource: ground.rangesView },
+    ...sequentialEntries(
+      [{ buffer: under.block }, under.heightsView, under.edgesView, under.blocksView],
+      BLADE_SEED_BINDINGS.underside,
+    ),
   ]
 }
 const argsEntries = () =>
@@ -153,8 +164,11 @@ function seedGroup(
   seedResources[4] = targets.albedo
   seedResources[5] = lists.tiles
   seedResources[6] = lists.records
+  const underside = targets.underside ?? noUnderside(device)
+  seedResources[7] = underside
   naming.lists = lists
   naming.targets = targets
+  naming.underside = underside
   return groupsOf(lists).seed(device, layout, seedResources, seedEntries, GRASS_BLADES_SEED_PASS)
 }
 
