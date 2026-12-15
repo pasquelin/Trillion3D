@@ -16,10 +16,15 @@ import {
   GROUND_WEIGHT,
 } from './groundClipmapWgsl.ts'
 
+/** The components a terrain holds, as its frames chose them (`TerrainState.held`, by rank): one is
+ *  drawn where it is held at a level, as the CPU's grass reads it (`../grassReach.ts`). */
+export type GroundHeld = ArrayLike<{ readonly level: number } | undefined>
+
 /**
  * A TERRAIN'S GROUND AS THE GPU'S GRASS READS IT, for one view: the clipmap `groundClipmapWgsl.ts`
  * reads, centred on the eye, written from the terrain's own samples — its heights and their range
- * by block, the layer's weights and the height layer's, its holes, no copy of them kept —, each level's texels sent once as they enter its
+ * by block, the layer's weights and the height layer's, its holes and the components it does not
+ * draw, no copy of them kept —, each level's texels sent once as they enter its
  * window: a step of the eye sends the rows and columns it brings in alone, a write of the terrain
  * the texels it changed alone (`followWrites`), a jump past a level's window the level whole
  * (about 2.8 MB for the five, sent at once, never waited for). An eye that stands still sends
@@ -33,6 +38,11 @@ export type GroundClipmap = {
   /** The layer whose weight multiplies the blades' height (`GROUND_HEIGHT_WEIGHT`), `null` for
    *  none: the clipmap's key in its view with the terrain. */
   readonly heightLayer: number | null
+  /** The components the terrain holds (`GroundHeld`), as last asked; none, every one drawn. */
+  held: GroundHeld | undefined
+  /** Whether each component was drawn (1) as the texels hold it, and how many were not. */
+  readonly drawn: Uint8Array
+  undrawn: number
   /** The heights (r32float) and the ground words (rgba8unorm), `GROUND_CLIPMAP_LEVELS` layers; the
    *  blocks' ranges (rg32float, `GROUND_RANGE_SIDE`² a layer). */
   readonly heights: GPUTexture
@@ -120,6 +130,10 @@ function retireClipmap(clip: GroundClipmap, replaced = false) {
   retire(clip.device, clip.block, replaced)
 }
 
+/** Whether component `k` is drawn by `held`'s word — held at a level —, every one where none. */
+const drawnOf = (held: GroundHeld | undefined, k: number) =>
+  !held || (held[k] !== undefined && held[k].level >= 0) ? 1 : 0
+
 /** A clipmap of `data`'s layer `layer` and height layer `heightLayer` on `device`, nothing sent:
  *  the first eye sends it whole. */
 function createClipmap(
@@ -127,6 +141,7 @@ function createClipmap(
   data: TerrainSamples,
   layer: number,
   heightLayer: number | null,
+  held: GroundHeld | undefined,
 ): GroundClipmap {
   const texture = (name: string, format: GPUTextureFormat, side = SIDE) =>
     device.createTexture({
@@ -137,7 +152,8 @@ function createClipmap(
     })
   const heights = texture('heights', 'r32float'),
     words = texture('words', 'rgba8unorm'),
-    ranges = texture('ranges', 'rg32float', GROUND_RANGE_SIDE)
+    ranges = texture('ranges', 'rg32float', GROUND_RANGE_SIDE),
+    drawn = Uint8Array.from(data.revisions, (_, k) => drawnOf(held, k))
   const block = device.createBuffer({
     label: 'Trillion3D grass ground block',
     size: GROUND_CLIPMAP_BLOCK_BYTES,
@@ -155,6 +171,9 @@ function createClipmap(
     data,
     layer,
     heightLayer,
+    held,
+    drawn,
+    undrawn: drawn.length - drawn.reduce((sum, d) => sum + d, 0),
     heights,
     words,
     ranges,
@@ -174,7 +193,8 @@ function createClipmap(
 
 /**
  * The clipmap of `data`'s layer `layer` and height layer `heightLayer` for the view of `gpu` on
- * `device`: made at its first ask (2.8 MB, nothing sent), found again after — at no allocation —, every level sent anew
+ * `device`, its components drawn as `held` says (`GroundHeld`; every one where none): made at its
+ * first ask (2.8 MB, nothing sent), found again after — at no allocation —, every level sent anew
  * by the next eye when its layer changed. A view holds one a height layer its terrain's varieties
  * ask: one asked for none is any of the terrain's — its readers read no height layer
  * (`GROUND_HEIGHT_WEIGHT`) —, so that varieties with and without one share it. Those made on
@@ -186,6 +206,7 @@ export function ensureGroundClipmap(
   layer: number,
   gpu: { viewKey?: object },
   heightLayer: number | null = null,
+  held?: GroundHeld,
 ) {
   let terrains = clipmaps.get(gpu)
   if (!terrains) clipmaps.set(gpu, (terrains = new Map()))
@@ -199,11 +220,12 @@ export function ensureGroundClipmap(
   let clip: GroundClipmap | undefined
   for (let k = 0; k < list.length; k++) if (list[k].heightLayer === heightLayer) clip = list[k]
   if (!clip && heightLayer === null) clip = list[0]
-  if (!clip) list.push((clip = createClipmap(device, data, layer, heightLayer)))
+  if (!clip) list.push((clip = createClipmap(device, data, layer, heightLayer, held)))
   else if (clip.layer !== layer) {
     clip.layer = layer
     clip.filled.fill(0)
   }
+  clip.held = held
   return clip
 }
 
@@ -318,7 +340,8 @@ function holesOf(data: TerrainSamples) {
 
 /** Whether level `l`'s quad from sample `(i, j)` — `j` held within the terrain, `i` held here, both
  *  multiples of `2^l` as the terrain's edge is — is a hole in `clip`: its component absent
- *  (`setComponent`), nothing drawn there, or every level-0 quad under it a hole (`HoleLevels`). A level's quad lies in one component: a component is 16 quads a
+ *  (`setComponent`) or not drawn (`GroundClipmap.drawn`), nothing drawn there, or every level-0 quad
+ *  under it a hole (`HoleLevels`). A level's quad lies in one component: a component is 16 quads a
  *  side at least, a level's quad 16 at most. One read. */
 function quadHole(clip: GroundClipmap, holes: HoleLevels, i: number, j: number, l: number) {
   const { data } = clip,
@@ -326,7 +349,7 @@ function quadHole(clip: GroundClipmap, holes: HoleLevels, i: number, j: number, 
     quadsX = grid.samplesX - 1,
     qi = Math.min(i, quadsX - 2 ** l),
     rank = componentRank(grid, Math.floor(qi / grid.grain), Math.floor(j / grid.grain))
-  if (data.present[rank] === 0) return true
+  if (data.present[rank] === 0 || clip.drawn[rank] === 0) return true
   if (!data.holeCount) return false
   if (l === 0) return data.holes[j * quadsX + qi] !== 0
   return holes.flags[holes.start[l] + (j >> l) * (quadsX >> l) + (qi >> l)] !== 0
@@ -451,7 +474,7 @@ function sendRanges(
  * 2^l` — its height (the nearest sample's off the terrain), the layer's weight and the height
  * layer's (0 off it; 1 where none is asked) —, its quad's hole flag — at a coarser level, a hole
  * where every level-0 quad under it is one, as the mesh leaves a level's quad out (`HoleLevels`), a
- * quad of an absent component one —, its block's most weight; then the range of every
+ * quad of an absent or undrawn component one —, its block's most weight; then the range of every
  * block they meet, a block's read from the terrain whole, whatever of it the window holds.
  */
 function sendTexels(
@@ -675,24 +698,37 @@ function sendMarked(clip: GroundClipmap, l: number, ox: number, oz: number) {
 }
 
 /**
- * The texels of `clip` the terrain's writes since the last changed sent again: those of each
- * filled level within each component written — its samples, the hole flags of its quads, its
- * presence —, widened to the blocks their weights and heights weigh in, and to the window's edge
- * past the terrain's edge (the heights there repeat it), within the level's window; components
- * apart sent apart, a texel two of them share once (`sendMarked`). O(components) once the terrain
- * was written, O(1) and no allocation else. Whether any was sent.
+ * The texels of `clip` the terrain's writes since the last changed sent again, and those of the
+ * components it began or stopped drawing (`GroundClipmap.held`): those of each filled level within
+ * each component written or so changed — its samples, the hole flags of its quads, its presence —,
+ * widened to the blocks their weights and heights weigh in, and to the window's edge past the
+ * terrain's edge (the heights there repeat it), within the level's window; components apart sent
+ * apart, a texel two of them share once (`sendMarked`). O(components) once the terrain was
+ * written or while its components drawn are followed, O(1) else; no allocation. Whether any was
+ * sent.
  */
 export function followWrites(clip: GroundClipmap) {
-  const { data, seen, changed, origins, filled } = clip
-  if (data.revision === clip.revision) return false
+  const { data, seen, changed, origins, filled, drawn, held } = clip
+  const written = data.revision !== clip.revision
+  // Every component drawn and followed by none: a write alone changes the texels.
+  if (!written && !held && !clip.undrawn) return false
   clip.revision = data.revision
   const { componentsX, componentsZ, grain } = data.grid,
     revisions = data.revisions
   let count = 0
   for (let k = 0; k < revisions.length; k++) {
-    if (revisions[k] === seen[k]) continue
-    seen[k] = revisions[k]
-    changed[count++] = k
+    let hit = false
+    if (written && revisions[k] !== seen[k]) {
+      seen[k] = revisions[k]
+      hit = true
+    }
+    const d = drawnOf(held, k)
+    if (d !== drawn[k]) {
+      drawn[k] = d
+      clip.undrawn += d ? -1 : 1
+      hit = true
+    }
+    if (hit) changed[count++] = k
   }
   if (!count) return false
   let sent = false
