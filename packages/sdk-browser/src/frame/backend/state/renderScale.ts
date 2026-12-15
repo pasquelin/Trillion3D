@@ -12,10 +12,12 @@ import { imageTimeMs } from '../../../materials/graph/clocks.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
 import { replacesStages } from '../../../diagnostic/experiments/gpuVariant.ts'
+import { mainWrites } from './mainWrites.ts'
 
 /** The main view's render scale, asked from its next image (`Engine.setRenderScale`): its bounds,
- *  and the resources the image reads moved. */
+ *  and the resources the image reads moved; the write counted (`mainWrites`). */
 export function setMainRenderScale(rt: WebgpuPagesRuntime, scale: RenderScale | undefined) {
+  mainWrites(rt).scale++
   rt.views.main.scale.set(scale)
   rt.run.gate.resourcesChanged(CAUSE.renderScale)
 }
@@ -40,11 +42,12 @@ function scaledBounds(rt: WebgpuPagesRuntime): RenderScaleBounds | undefined {
  *  runs on every image until its history is whole, then the still view is held on its converged
  *  image (`taaConverging`, `holdWebgpuFrame`). A capture holds a pass only for the images that
  *  accumulate (`startCaptureAccumulation`): the others hold none, or have it off, and run none. */
-export const taaRuns = (rt: WebgpuPagesRuntime) =>
-  !!rt.gpu.temporal &&
-  taaWanted(rt.gpu) &&
-  drawsLit(rt.run.diagnostic) &&
-  rt.run.diagnostic !== 'no-temporal-aa'
+export const taaRuns = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal && taaDraws(rt, rt.gpu)
+
+/** Whether a view's temporal pass, rigged or not, draws: its level switched on, in a lit image other than the view that
+ *  bypasses it (`no-temporal-aa`) — what the pass does, never the level alone (`taaRuns`, the reference capture's stand). */
+export const taaDraws = (rt: WebgpuPagesRuntime, gpu: Parameters<typeof taaWanted>[0]) =>
+  taaWanted(gpu) && drawsLit(rt.run.diagnostic) && rt.run.diagnostic !== 'no-temporal-aa'
 
 /** Render pixels per CSS pixel: the host's ratio times the render-to-display one, so a line drawn
  *  below the display keeps its display width. The host's own at native size. */
@@ -128,9 +131,24 @@ export const displayApart = (gpu: WebgpuPagesRuntime['gpu']) =>
  */
 export function renderedSize(rt: WebgpuPagesRuntime, scale: number, out: number[]) {
   const { allocatedSize, allocatedScale, displaySize } = rt.gpu
-  if (!displayApart(rt.gpu)) {
-    out[0] = allocatedSize[0]
-    out[1] = allocatedSize[1]
+  return sizeDrawnIn(displayApart(rt.gpu), allocatedSize, allocatedScale, displaySize, scale, out)
+}
+
+/** The size an image asked at `scale` takes in targets of `allocatedSize` made at `allocatedScale` for a display of
+ *  `displaySize`, written into `out`, and the scale it is drawn at (`renderedSize`): where the display colour is
+ *  apart, `scale` up to the one they were made at; else their whole size, at 1. Those in place (`renderedSize`), or
+ *  those an image's entry is about to swap in (`aheadImageSize`). */
+export function sizeDrawnIn(
+  apart: boolean,
+  allocatedSize: ArrayLike<number>,
+  allocatedScale: number,
+  displaySize: ArrayLike<number>,
+  scale: number,
+  out: number[],
+) {
+  if (!apart) {
+    out[0] = allocatedSize[0]!
+    out[1] = allocatedSize[1]!
     return 1
   }
   const drawn = Math.min(scale, allocatedScale)
@@ -176,8 +194,9 @@ export function scaleOfImage(rt: WebgpuPagesRuntime, bypass: boolean) {
 }
 const chosen = { scale: 1, steered: false }
 
-/** The frame each runtime's main view was counted ahead for (`countMainImage`). */
-const countedAhead = new WeakMap<WebgpuPagesRuntime, number>()
+/** The runtimes whose main image about to be drawn was counted ahead and has not entered yet (`countMainImage`): a
+ *  mark, not the frame's start, which a page with no document reads from the CPU clock, another at each read. */
+const countedAhead = new WeakSet<WebgpuPagesRuntime>()
 
 /** Each runtime's main view on the image's own clock (`imageTimeMs`), ms: when its last image began
  *  (`countMainImage`), and the interval from the one before (`imageIntervalMs`), NaN after the first. */
@@ -210,17 +229,18 @@ function imageBegins(rt: WebgpuPagesRuntime, now: number) {
 /**
  * Counts the main view's image about to be drawn: its scale controller reads the display's cadence at the frame's start, the image's own
  * clock moves the interval between images on (`imageIntervalMs`), and the image is numbered among the main view's. The image's entry does
- * it (`ahead` false); a pass that must know the size of the image before then (the marked depth) does it first (`ahead`), and the entry of
- * the same frame leaves it as done. An image withheld while the view loads (`../../loop/firstImage.ts`, read as the last image left it)
+ * it (`ahead` false); the frame does it first (`ahead`), before the views it draws ahead of the main one for its image — a mirror's, the
+ * marked depth's —, which read the scale the controller chose at that tick (`aheadImageSize`): once a frame, a second ask ahead moving
+ * nothing, and the entry of the same frame leaves it as done. An image withheld while the view loads (`../../loop/firstImage.ts`, read as the last image left it)
  * paces nothing.
  */
 export function countMainImage(rt: WebgpuPagesRuntime, ahead = false) {
-  const at = frameStart()
-  if (!ahead && countedAhead.get(rt) === at) {
-    countedAhead.delete(rt)
+  if (countedAhead.has(rt)) {
+    if (!ahead) countedAhead.delete(rt)
     return
   }
-  if (ahead) countedAhead.set(rt, at)
+  if (ahead) countedAhead.add(rt)
+  const at = frameStart()
   rt.views.main.scale.tick(at, rt.timing.gpuTiming?.supported === true, rt.run.imageWithheld)
   imageBegins(rt, imageTimeMs(rt))
   rt.views.mainImages++

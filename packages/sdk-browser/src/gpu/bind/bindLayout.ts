@@ -272,9 +272,12 @@ export const BLEND_LIGHT_PROFILE_RECT_BINDINGS = {
  *  grants it (`grantsShadowEdges`, `../../blend/groupLayouts.ts`); else the trace reads every tap. */
 export const BLEND_SHADOW_EDGES_BINDING = 56
 /** What a transparent's fragment traces its shadow with (`directShadowWgsl`): the blue noise is a
- *  read-only storage texture, read by load (`loadOnly`). */
+ *  read-only storage texture, read by load (`loadOnly`); the front's traced radiance, whose band of
+ *  the suns' shadow a fragment of the nearest translucent layer reads before it traces (`front`,
+ *  `../../lighting/direct/frontShadowWgsl.ts`). */
 export const BLEND_TRACE_BINDINGS = {
   view: BLEND_BINDINGS.shadowView,
   noise: BLEND_BINDINGS.shadowNoise,
   loadOnly: true,
+  front: BLEND_BINDINGS.frontTraced,
 }

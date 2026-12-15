@@ -1,6 +1,7 @@
 // What the tests of the world's device (`device.test.ts`, `sharedDevice.test.ts`) run its holder on.
 import assert from 'node:assert/strict'
-import type { DeviceClock } from './device.ts'
+import { holdWorldDevice, type DeviceClock } from './device.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** A clock whose waits end at once, each recorded; `at.now` the time it reads. */
 export function instantClock() {
@@ -18,3 +19,22 @@ export async function settle(until: () => boolean) {
     await new Promise((r) => setTimeout(r, 1))
   }
 }
+
+/** `n` devices granted in turn, how many were asked, and the engine's holder over them on a clock
+ *  whose waits end at once (`clock.waits` the waits asked). */
+export function engineDevices(n: number) {
+  const devices = Array.from({ length: n }, () => fakeDevice())
+  const asked = { count: 0 },
+    { clock, waits, at } = instantClock()
+  const probe = async () => {
+    const granted = devices[asked.count++]
+    if (!granted) throw new Error('WEBGPU_UNAVAILABLE: none granted again')
+    return granted.device as unknown as GPUDevice
+  }
+  const hold = (told: (lostAt: number) => void) => holdWorldDevice(told, probe, clock)
+  return { devices, asked, at, waits, hold }
+}
+
+/** Whether the `index`-th device of `devices` was given back. */
+export const givenBack = (devices: ReturnType<typeof engineDevices>['devices'], index: number) =>
+  devices[index].destroyed.includes(devices[index].device)

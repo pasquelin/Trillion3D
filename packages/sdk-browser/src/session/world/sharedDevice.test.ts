@@ -7,8 +7,8 @@
 // preparation's own.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { holdWorldDevice, REGRANT_WAITS_MS, STEADY_MS } from './device.ts'
-import { instantClock, settle } from './device.fixture.ts'
+import { REGRANT_WAITS_MS, STEADY_MS } from './device.ts'
+import { engineDevices, givenBack, settle } from './device.fixture.ts'
 import {
   DEVICE_REST_MS,
   heldUntilOpened,
@@ -19,25 +19,6 @@ import {
 import { fakePage } from './fakePage.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-
-/** `n` devices granted in turn, how many were asked, and the engine's holder over them on a clock
- *  whose waits end at once (`clock.waits` the waits asked). */
-function engineDevices(n: number) {
-  const devices = Array.from({ length: n }, () => fakeDevice())
-  const asked = { count: 0 },
-    { clock, waits, at } = instantClock()
-  const probe = async () => {
-    const granted = devices[asked.count++]
-    if (!granted) throw new Error('WEBGPU_UNAVAILABLE: none granted again')
-    return granted.device as unknown as GPUDevice
-  }
-  const hold = (told: (lostAt: number) => void) => holdWorldDevice(told, probe, clock)
-  return { devices, asked, at, waits, hold }
-}
-
-/** Whether the `index`-th device of `devices` was given back. */
-const givenBack = (devices: ReturnType<typeof engineDevices>['devices'], index: number) =>
-  devices[index].destroyed.includes(devices[index].device)
 
 test('two worlds draw on one device, asked once, given back as the page hides once none draws', async (t) => {
   const page = fakePage(t)

@@ -421,7 +421,7 @@ export function encodeSampledFront(
     FRONT_MARK.lit +
     (values.sampledLightsFrontLayerSpecularOnly ? FRONT_MARK.specularOnly : 0) +
     (values.sampledLightsDirectional ? 0 : FRONT_MARK.sunsApart)
-  // The layer's light goes where the blend's fragments read it (`frontLightWgsl.ts`): the second half of the front's traced radiance.
+  // The layer's light goes where the blend's fragments read it (`frontLightWgsl.ts`): its band of the front's traced radiance (`growFrontBands`).
   const packed =
     !!result &&
     kit.packFrontLight(
