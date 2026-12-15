@@ -42,8 +42,9 @@ const risen = new Float64Array(3),
  * its origin (Jolt's `MeshShape`, of no volume); a compound, its parts weighed by their volumes
  * (`StaticCompoundShape`). A hull's — the centroid of the volume of the hull the module builds,
  * which the page never builds — is guessed at the middle of the box its vertices span: right for
- * a hull symmetric about it (a door, a plank, a wheel), off by up to a sixth of its size for any
- * other (a wedge, a blade, a rock) until the module's comes. A cooked shape — whose points the
+ * a hull symmetric about it (a door, a plank, a wheel), off by up to a quarter of its size along
+ * an axis for any other (a wedge a sixth, a pyramid or a pointed rock a quarter) until the
+ * module's comes. A cooked shape — whose points the
  * page never reads — is guessed at the origin here, at its mass frame's centre where it is made
  * (`../cooked/cookedBodies.ts`); a height field never moves: the origin.
  */
