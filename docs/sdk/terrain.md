@@ -324,12 +324,17 @@ number from 0 to 8) levels finer than the first level whose texel spans the sway
 of them still and costs less —, and never past a third of the shadow's distance (10 m of the
 default 30). Still air moves none; a push moves them out to that third, and keeps them moving
 about ten seconds after the last, so a body that stops and walks on never draws them again at each
-step. A change of a variety, of
-the density, of the wind's mean or of the two settings draws the shadows again once.
+step. The still shadows lean under the wind's mean held to steps of half a metre a second and a
+sixty-fourth of a turn: a wind turned a little at each image draws none of them again. A change of a
+variety, of the density, of the wind's mean past a step, of the terrain's place or of the two
+settings draws the shadows again once; a brush's stroke, or an object's underside drawn into the
+grass, draws again the shadows over the ground it changed alone.
 
-Each image casts at most 2048 pieces of a page and 262 144 cells of the lattice a variety: an
-image that clears more pages — the first, a cut of the camera — casts what fits and the rest at the
-next images, and never costs more than that.
+Each image casts at most 2048 pieces of a page and 262 144 cells of the lattice a variety, the
+shadows moving with the wind half of them at most: an image that clears more pages — the first, a
+cut of the camera — casts what fits and the rest at the next images, and never costs more than
+that. A page takes half of them at most: under a sun low over high relief its far blades are cut
+there rather than drawn again at every image.
 
 ```ts
 world.foliage = { grassShadowDistanceScale: 0.5 } // the blades' shadows to half their distance
