@@ -111,6 +111,12 @@ bool add(const uint32_t *w) {
   // A height field keeps its samples a side and its scale: its writes are read in them.
   if (w[4] == HEIGHT_FIELD) slot.fieldSamples = w[ADD_WORDS], slot.fieldScale = Float3(f32(w + 13), f32(w + 14), f32(w + 15));
   world.engineOf[body->GetID().GetIndex()] = engine;
+  // The point a kinematic body is moved by, its shape's centre of mass, told the page once: what
+  // it reads the body's velocity at — a hull's centroid, which the page never builds.
+  if (type == EMotionType::Kinematic) {
+    Vec3 centre = body->GetShape()->GetCenterOfMass();
+    world.centred.emplace_back(engine, Float3(centre.GetX(), centre.GetY(), centre.GetZ()));
+  }
   return true;
 }
 
