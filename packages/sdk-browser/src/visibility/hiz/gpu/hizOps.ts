@@ -4,12 +4,17 @@ import { HIZ_SLOT_WORDS, HIZ_UNI } from './uniforms.ts'
 import { HIZ_LEVELS_FRONT_WORD, HIZ_LEVELS_PLANES_WORD } from './levelsUniform.ts'
 import type { UniformSlots } from '../../../session/memory/pools.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'
-import type { createHizPipelines, createHizWorkPipelines } from './pipelines.ts'
+import {
+  hizSceneDepthPipelines,
+  type createHizPipelines,
+  type createHizWorkPipelines,
+} from './pipelines.ts'
 import type { HizWorkSource } from './workDepthSource.ts'
 import { VIS_UNIFORM_BYTES } from '../../../gpu/bind/bindLayout.ts'
 import type { WebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import type { GpuHiz } from './types.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
+import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 
 export type HizPipelines = NonNullable<Awaited<ReturnType<typeof createHizPipelines>>>
 export type HizWorkPipelines = NonNullable<Awaited<ReturnType<typeof createHizWorkPipelines>>>
@@ -37,6 +42,9 @@ export type HizState = HizPipelines & {
    *  of the buffer's resources with the identity that tells when one moved. */
   work: HizWorkPipelines
   source: { identity: WebgpuBindIdentity; group: GPUBindGroup | undefined }
+  /** The build over the scene's depth (`encodeFromDepth`): the group of the depth it was made
+   *  for, made again where the depth moved. */
+  scene: { depth: GPUTextureView | undefined; group: GPUBindGroup | undefined }
 }
 
 /** The drawn pyramid's bind group, made with the pyramid, never per swap: its own views and the
@@ -156,6 +164,31 @@ export function bindWork(h: HizState, at: Pyramid, source: HizWorkSource) {
     })
   return (at.workGroup ??= h.device.createBindGroup({
     layout: h.work.layout,
+    entries: sequentialEntries([
+      at.pyramidView,
+      at.level0View,
+      { buffer: h.uniforms, size: HIZ_SLOT_WORDS * 4 },
+      at.frontView,
+    ]),
+  }))
+}
+
+/** The build over the scene's depth `depth`'s groups (`encodeFromDepth`): the drawn pyramid's with
+ *  level 0 written (made with it) and the depth's (made again where the depth moved), the second
+ *  bound; returns the first. */
+export function bindSceneDepth(h: HizState, at: Pyramid, open: OpenPass, depth: GPUTextureView) {
+  const { layout, sourceLayout } = hizSceneDepthPipelines(h.device)
+  const { scene } = h
+  if (scene.depth !== depth || !scene.group) {
+    scene.group = h.device.createBindGroup({
+      layout: sourceLayout,
+      entries: sequentialEntries([depth]),
+    })
+    scene.depth = depth
+  }
+  open.pass.setBindGroup(1, scene.group)
+  return (at.sceneGroup ??= h.device.createBindGroup({
+    layout,
     entries: sequentialEntries([
       at.pyramidView,
       at.level0View,
