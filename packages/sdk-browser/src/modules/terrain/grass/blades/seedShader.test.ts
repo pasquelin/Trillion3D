@@ -267,3 +267,29 @@ test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the sha
   // range 1's own passes to range 2, which then has none left for its own.
   assert.deepEqual(placed, [0, 1, 2, 3, 4, BLADE_NO_RECORD])
 })
+
+test("the farthest range's surplus takes the nearer ranges' room, and the shader places as its twin", () => {
+  const uni = valuesAt(variety(), [40, 5, 40])
+  // Rooms of 2, 1 and 2 blades, every blade asking the farthest.
+  uni.ranges.splice(0, 4, 0, 2, 3, 5)
+  const run = (counters: number[]) =>
+    shaderRun<{ bladePlace(range: number, at: number): number }>(
+      wgslModule(bladePlaceWgsl),
+      ['bladePlace'],
+      { uni, counters },
+    )
+  const shader = [0, 0, 0, 0],
+    twin = [0, 0, 0, 0]
+  const placed: number[] = []
+  for (let n = 0; n < 6; n++) {
+    const at = uni.ranges[2]! + twin[3]!
+    twin[3]!++
+    shader[3]!++
+    const place = bladePlace(uni, twin, 2, at)
+    assert.equal(run(shader).bladePlace(2, at), place)
+    placed.push(place)
+  }
+  assert.deepEqual(shader, twin)
+  // Two in their own room, then range 0's two, range 1's one, and none past them all.
+  assert.deepEqual(placed, [3, 4, 0, 1, 2, BLADE_NO_RECORD])
+})
