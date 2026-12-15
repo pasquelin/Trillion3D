@@ -293,11 +293,12 @@ export function stepPushField(
     }
   }
   for (let a = 0; a < 2; a++) {
-    const w = field.origin[a]! * PUSH_FIELD_TEXEL
+    const w0 = field.origin[a]! * PUSH_FIELD_TEXEL,
+      w1 = w0 + SIDE * PUSH_FIELD_TEXEL
     const lo = now[a]! < old[a]! ? now[a]! : old[a]!,
       hi = now[2 + a]! > old[2 + a]! ? now[2 + a]! : old[2 + a]!
-    bent[a] = lo > w ? lo : w
-    bent[2 + a] = hi < w + SIDE * PUSH_FIELD_TEXEL ? hi : w + SIDE * PUSH_FIELD_TEXEL
+    bent[a] = lo > w0 ? lo : w0
+    bent[2 + a] = hi < w1 ? hi : w1
   }
   field.then = field.now
   field.drawn = drawn
