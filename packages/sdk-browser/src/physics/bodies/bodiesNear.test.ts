@@ -16,7 +16,7 @@ import type { CookedMadeBody } from '../cooked/cookedBodies.ts'
 import type { Model } from '../tiles/tilePlace.ts'
 import type { Bodied } from './bodied.ts'
 import { bodiesNear, createNearQuery, nearWalk, type NearSources } from './bodiesNear.ts'
-import { extentOf } from './bodyFrame.ts'
+import { extentOf, reachOf, type BodyExtent } from './bodyFrame.ts'
 import { createPhysicsBodies } from './bodies.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
@@ -147,7 +147,7 @@ test('a tall body pushes at its foot by its own width; lying, by its length', ()
   const w = world()
   const mast = { shape: SHAPE.box, size: [0.2, 10, 0.2] as [number, number, number], triangles: 0 }
   const index = w.page('kinematic', [0, 10, 0], 10.004, [0, 0, 0, 0, 0, 0])
-  const owner = w.slots.at(index) as { extent?: readonly [number, number, number] }
+  const owner = w.slots.at(index) as { extent?: BodyExtent }
   owner.extent = extentOf(mast)
   const out = new Float32Array(4 * NEAR_BODY_FLOATS)
   bodiesNear(w.sources, nearWalk(), 0, 0, 5, out)
@@ -163,19 +163,47 @@ test('a tall body pushes at its foot by its own width; lying, by its length', ()
   assert.ok(Math.abs(lying - 10) < 1e-5)
 })
 
-test("a shape's box about its origin: a primitive's sides, a hull's farthest vertex by axis, a compound's parts", () => {
+test('a mast whose origin is at its foot pushes at its foot standing, along its length lying', () => {
+  const w = world()
+  // A hull 20 m tall, 40 cm wide, its origin at its foot: an imported tree or post.
+  const mast = {
+    shape: SHAPE.hull,
+    size: [0, 0, 0] as [number, number, number],
+    triangles: 0,
+    vertices: new Float32Array([-0.2, 0, -0.2, 0.2, 0, 0.2, -0.2, 20, -0.2, 0.2, 20, 0.2]),
+  }
+  const index = w.page('kinematic', [0, 0, 0], reachOf(mast), [0, 0, 0, 0, 0, 0])
+  const owner = w.slots.at(index) as { extent?: BodyExtent }
+  owner.extent = extentOf(mast)
+  const out = new Float32Array(4 * NEAR_BODY_FLOATS)
+  bodiesNear(w.sources, nearWalk(), 0, 0, 5, out)
+  const [x, y, z, radius] = rows(out, 1)[0]
+  const wide = Math.hypot(0.2, 0.2)
+  assert.ok(Math.abs(radius - wide) < 1e-6, `${radius}: its width`)
+  assert.ok(Math.abs(y - wide) < 1e-5, `${y}: its foot's sphere, on the ground, not under it`)
+  assert.ok(Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6, `${x}, ${z}: over its foot`)
+  // Laid along -x from its foot: its middle 10 m off its origin, on the ground, as long as it lies.
+  w.slots.meshes[index]!.rotation.set(0, 0, Math.PI / 2)
+  bodiesNear(w.sources, nearWalk(), 0, 0, 5, out)
+  const [ax, ay, az, across] = rows(out, 1)[0]
+  assert.ok(Math.abs(ax + 10) < 1e-4, `${ax}: its middle`)
+  assert.ok(Math.abs(ay) < 1e-5 && Math.abs(az) < 1e-6, `${ay}, ${az}`)
+  assert.ok(Math.abs(across - Math.hypot(10, 0.2)) < 1e-4, `${across}`)
+})
+
+test("a shape's box along its axes: a primitive's sides, a hull's lowest and highest vertex by axis, a compound's parts", () => {
   assert.deepEqual(
     extentOf({ shape: SHAPE.capsule, size: [0.5, 0.2, 0], triangles: 0 }),
-    [0.2, 0.7, 0.2],
+    [-0.2, -0.7, -0.2, 0.2, 0.7, 0.2],
   )
   assert.deepEqual(
     extentOf({ shape: SHAPE.cylinder, size: [0.4, 0.1, 0.3], triangles: 0 }),
-    [0.3, 0.4, 0.3],
+    [-0.3, -0.4, -0.3, 0.3, 0.4, 0.3],
   )
   const hull = { shape: SHAPE.hull, size: [0, 0, 0] as [number, number, number], triangles: 0 }
   assert.deepEqual(
     extentOf({ ...hull, vertices: new Float32Array([1, -2, 0.5, -3, 1, 0]) }),
-    [3, 2, 0.5],
+    [-3, -2, 0, 1, 1, 0.5],
   )
   const parts = [
     {
@@ -193,7 +221,7 @@ test("a shape's box about its origin: a primitive's sides, a hull's farthest ver
   ]
   assert.deepEqual(
     extentOf({ shape: SHAPE.compound, size: [0, 0, 0], parts, triangles: 0 } as never),
-    [0.5, 0.5, 2.5],
+    [-0.5, -0.5, -2.5, 0.5, 0.5, 2],
   )
 })
 
