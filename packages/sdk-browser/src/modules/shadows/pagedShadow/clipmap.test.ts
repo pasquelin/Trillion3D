@@ -10,6 +10,7 @@ import {
   PAGED_SHADOW_SUN_DEPTH_KEEP,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import {
+  pagedShadowViewSuns,
   type PagedShadowClipmap,
   type PagedShadowDirectionalLightInput,
   type PagedShadowViewport,
@@ -252,4 +253,15 @@ test("the width floor is the sun's alone: a local light keeps the drawn size", (
   assert.deepEqual(data(floored), data(drawn))
   // The display's size would have sharpened this spot: the floor must not reach it.
   assert.ok(setup(display).finestMip < setup(drawn).finestMip)
+})
+
+test("a view's suns are the regular clipmaps its plan kept, none of another view's", () => {
+  const cache = new PagedShadowCacheManager()
+  const sun = frame(cache, [5, 1, 5])
+  const out: PagedShadowClipmap[] = []
+  assert.equal(pagedShadowViewSuns(cache, '', out), 1)
+  assert.equal(out[0], sun)
+  assert.deepEqual(sun.originWorld, [5, 1, 5])
+  assert.equal(pagedShadowViewSuns(cache, 'other', out), 0)
+  assert.equal(pagedShadowViewSuns(undefined, '', out), 0)
 })
