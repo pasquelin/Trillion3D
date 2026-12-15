@@ -2,6 +2,7 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
 import { fieldLayout, vec4Array } from '../../../../gpu/core/fieldLayout.ts'
+import { madeOnce } from '../../../../gpu/core/madeOnce.ts'
 import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 
 /**
@@ -120,7 +121,7 @@ export const pushDepositWgsl = wgslFn(
 
 /** The pass's program: group 0 its block and the field before; each texel written as the header
  *  says. */
-const updateProgram = () =>
+const updateProgram = madeOnce(() =>
   wgslProgram(
     `${PUSH_UPDATE.wgsl}
 @group(0) @binding(${PUSH_UPDATE_BINDING.update}) var<uniform> pushUpdate:PushUpdate;
@@ -142,15 +143,15 @@ const updateProgram = () =>
  return vec4f(v,0.0,0.0);
 }`,
     [FULLSCREEN_VERTEX, CONSTS, pushDepositWgsl],
-  )
+  ),
+)
 
-let updateCode: string | undefined
 /** What the pass is (`pushers.ts` draws it): its program, made on the first ask, its entries, seen
  *  by the fragment stage, and its target's format. */
 export function describePushUpdate() {
   const stage = GPUShaderStage.FRAGMENT
   return {
-    code: (updateCode ??= updateProgram()),
+    code: updateProgram(),
     vertexEntry: PUSH_UPDATE_ENTRY.vertex,
     fragmentEntry: PUSH_UPDATE_ENTRY.fragment,
     entries: [
@@ -165,36 +166,37 @@ export function describePushUpdate() {
   }
 }
 
-/** The bindings the blades read the field through, from binding `first` of group `group` — the
- *  block `pushView`, the field now `pushNow` and before `pushThen` —, which `pushAtWgsl` and
- *  `pushPrevAtWgsl` read; one block a placement, made once. Their group is the field's own
+/** The bindings the blades read the field through, bindings 0 to 2 of group `group` — the block
+ *  `pushView`, the field now `pushNow` and before `pushThen` —, which `pushAtWgsl` and
+ *  `pushPrevAtWgsl` read; one block a group, made once. Their group is the field's own
  *  (`pushReadGroup`). */
-const bindingBlocks = new Map<string, ReturnType<typeof wgslBlock>>()
-export function pushFieldBindings(group: number, first = 0) {
-  const key = `${group}_${first}`
-  let block = bindingBlocks.get(key)
+const bindingBlocks = new Map<number, ReturnType<typeof wgslBlock>>()
+export function pushFieldBindings(group: number) {
+  let block = bindingBlocks.get(group)
   if (!block)
     bindingBlocks.set(
-      key,
+      group,
       (block = wgslBlock(
         'PUSH_FIELD_BINDINGS',
         [],
         `${PUSH_FIELD_VIEW.wgsl}
-@group(${group}) @binding(${first}) var<uniform> pushView:PushFieldView;
-@group(${group}) @binding(${first + 1}) var pushNow:texture_2d<f32>;
-@group(${group}) @binding(${first + 2}) var pushThen:texture_2d<f32>;`,
+@group(${group}) @binding(0) var<uniform> pushView:PushFieldView;
+@group(${group}) @binding(1) var pushNow:texture_2d<f32>;
+@group(${group}) @binding(2) var pushThen:texture_2d<f32>;`,
       )),
     )
   return block
 }
 
-/** The layout entries of `pushFieldBindings(group, first)`, seen by `visibility` (the vertex stage
- *  by default, the blades'). */
-export const pushFieldLayoutEntries = (first = 0, visibility: number = GPUShaderStage.VERTEX) => [
-  computeUniformEntry(first, { minBindingSize: PUSH_FIELD_VIEW.words * 4 }, visibility),
-  computeTextureEntry(first + 1, 'unfilterable-float', '2d', visibility),
-  computeTextureEntry(first + 2, 'unfilterable-float', '2d', visibility),
-]
+/** The layout entries of `pushFieldBindings`, seen by the blades' vertex stage. */
+export function pushFieldLayoutEntries() {
+  const stage = GPUShaderStage.VERTEX
+  return [
+    computeUniformEntry(0, { minBindingSize: PUSH_FIELD_VIEW.words * 4 }, stage),
+    computeTextureEntry(1, 'unfilterable-float', '2d', stage),
+    computeTextureEntry(2, 'unfilterable-float', '2d', stage),
+  ]
+}
 
 /**
  * The push of `field`, whose window's origin is `o`, at `p` (world metres along x and z): bilinear

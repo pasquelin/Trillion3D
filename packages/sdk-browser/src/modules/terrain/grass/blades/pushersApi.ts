@@ -17,7 +17,6 @@ type PageEntry = {
   readonly node: Object3D
   radius: number
   x: number
-  y: number
   z: number
   seen: boolean
 }
@@ -72,7 +71,7 @@ export function createMeadowPushers() {
       const radius = checkedRadius(options)
       const k = indexOf(node)
       if (k >= 0) entries[k].radius = radius
-      else entries.push({ node, radius, x: 0, y: 0, z: 0, seen: false })
+      else entries.push({ node, radius, x: 0, z: 0, seen: false })
     },
     /** `node` pushes no more: whether it did. */
     remove(node: Object3D) {
@@ -107,9 +106,9 @@ export function createMeadowPushers() {
         const vx = moves ? (px - entry.x) / seconds : 0,
           vz = moves ? (pz - entry.z) / seconds : 0
         entry.x = px
-        entry.y = py
         entry.z = pz
         entry.seen = true
+        // Written here, not through `writeNearRow`: a call handed these numbers boxes them.
         const o = at * NEAR_BODY_FLOATS,
           dx = px - x,
           dz = pz - z,

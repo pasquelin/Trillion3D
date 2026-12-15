@@ -100,11 +100,12 @@ export function createPhysicsSession(
     ...{ stats: parts.stats, writer },
     characterBody: createPhysicsCharacter.bind(null, parts.character),
     /** The moving bodies and the possessed character within `r` metres of `(x, z)` along the
-     *  ground, written into `out` (`bodiesNear`, `NEAR_BODY_FLOATS` numbers each): their count. */
-    bodiesNear(x: number, z: number, r: number, out: Float32Array) {
+     *  ground, written into `out` from row `at` (`bodiesNear`, `NEAR_BODY_FLOATS` numbers each):
+     *  the count written so far. */
+    bodiesNear(x: number, z: number, r: number, out: Float32Array, at = 0) {
       near.velocity = parts.bodies.state.velocity
       near.character = parts.character.body
-      return bodiesNear(near, walk, x, z, r, out)
+      return bodiesNear(near, walk, x, z, r, out, at)
     },
     ...controls,
     // The possessed avatars' sweeps; the tree's changes heard by them, then by the controls.
