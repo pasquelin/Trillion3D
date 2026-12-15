@@ -182,6 +182,7 @@ test('a field of blades out of its range, of another kind or of a variety of cop
     ['heightVariation', 25],
     ['heightVariation', { scale: 25 }],
     ['heightVariation', { scale: -1, amount: 0.3 }],
+    ['heightVariation', { scale: 0, amount: 0.3 }],
     ['heightVariation', { scale: Infinity, amount: 0.3 }],
     ['heightVariation', { scale: 25, amount: 1.5 }],
     ['heightLayer', 'rock'],

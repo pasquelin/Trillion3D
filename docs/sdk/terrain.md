@@ -219,10 +219,10 @@ Its `blades` take, with their defaults, in real units:
 - its shape, each from 0 to 1: `tipTaper` (0.8: 1 a sharp point, 0 a round end), `bend` (0.35),
   `lean` at rest (0.15), `twist` along its length (0.2) and `stiffness` (0.5);
 - `clumping` (0.3, 0 to 1): the blades of a clump share their height, facing and colour;
-  `heightVariation`, slow swells of the height over wide stretches, their `scale` in metres and
-  the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a painted
-  layer of the terrain, by its name or its rank, whose weight multiplies the height — a mown strip,
-  a path, a roadside —, none by default: a layer the terrain does not paint is refused;
+  `heightVariation`, slow swells of the height over wide stretches, their `scale` in metres, above
+  0, and the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a
+  painted layer of the terrain, by its name or its rank, whose weight multiplies the height — a
+  mown strip, a path, a roadside —, none by default: a layer the terrain does not paint is refused;
 - its colours in linear red, green and blue from 0 to 1: `rootColor` (`[0.03, 0.08, 0.012]`),
   `tipColor` (`[0.22, 0.35, 0.045]`) and `dryColor`, straw (`[0.45, 0.36, 0.13]`), with
   `dryness` (0.1), `drynessVariation` in patches (0.3), `colorVariation` (0.15) and `groundTint`
