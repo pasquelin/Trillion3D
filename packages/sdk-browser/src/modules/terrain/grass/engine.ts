@@ -6,6 +6,6 @@
  */
 export type { TerrainGrass } from './grassCode.ts'
 export type { TerrainGrassOptions } from './grassOptions.ts'
-export type { GrassBladesEntry, GrassBladesStore } from './bladesStore.ts'
+export type { GrassBladesEntry, GrassBladesStore, GrassPusherReads } from './bladesStore.ts'
 export { drawnGrassBlades, grassBladesWanted } from './wanted.ts'
 export { GRASS_BLADE_DEFAULTS, GRASS_MODEL_DEFAULTS } from './varietyDefaults.ts'
