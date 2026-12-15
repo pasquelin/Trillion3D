@@ -2,9 +2,11 @@ import { families } from '../session/host/families.ts'
 import type { World } from '../session/world/world.ts'
 import { loadModuleFamily, refuseModuleOff } from '../session/world/liveModuleState.ts'
 import type { Terrain as TerrainNode, TerrainOptions } from '../modules/terrain/engine.ts'
-import type {
-  TerrainGrass as GrassNode,
-  TerrainGrassOptions,
+import {
+  GRASS_BLADE_DEFAULTS,
+  GRASS_MODEL_DEFAULTS,
+  type TerrainGrass as GrassNode,
+  type TerrainGrassOptions,
 } from '../modules/terrain/grass/engine.ts'
 
 /** Refuses `call` while `world`'s terrain module is off, or, `grass` asked, its part `grass`, or
@@ -60,6 +62,19 @@ export const terrain = {
     const code = await loadModuleFamily(families.terrainGrass, refuse)
     return code.createGrass(world, land, options)
   },
+  /**
+   * Every field of a variety of blades of `terrain.grass` at its default, frozen to its lists — the
+   * record `{ blades: {} }` is grown as —, read without fetching the grass's code: what a form or a
+   * preset starts from instead of copying the guide. `heightLayer` has none; `startCullDistance` is
+   * brought to an `endCullDistance` given nearer; `enableDensityScaling` is the grass's where the
+   * variety gives none.
+   * @example meadow.setVariety(0, { blades: { tipColor: terrain.grassBladeDefaults.blades.tipColor } })
+   */
+  grassBladeDefaults: GRASS_BLADE_DEFAULTS,
+  /** Every field of a variety of copies of `terrain.grass` at its default but its `model`, frozen
+   *  to its lists, read without fetching the grass's code; `startCullDistance` is brought to an
+   *  `endCullDistance` given nearer. */
+  grassModelDefaults: GRASS_MODEL_DEFAULTS,
 }
 
 /** A terrain `terrain.create` made: a node of the scene, its components hanging under it

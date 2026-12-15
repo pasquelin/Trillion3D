@@ -18,7 +18,9 @@ export interface GrassBladesEntry {
   readonly samples: TerrainSamples
   readonly layer: number
   readonly grass: string
-  readonly variety: CheckedBlades
+  /** Replaced whole, never written into, by a change of its fields (`TerrainGrass.setVariety`,
+   *  `changeBlades`): the store's `revision` tells it. */
+  variety: CheckedBlades
 }
 
 /**
@@ -27,7 +29,9 @@ export interface GrassBladesEntry {
  * (`EngineContext.grassBlades`), so each reads it live: every variety of blades a growing grass
  * holds (`entries`, in the order held) — a grass grows while the terrain module and its part
  * `grass` run, so none is held while either is off — and the changes they had (`revision`: one
- * more at each grass's varieties held or let go), which the GPU's tables are built again from.
+ * more at each grass's varieties held or let go, and at each held variety's fields changed —
+ * `GrassBladesEntry.variety` replaced —), which the GPU's tables and uniforms are read again from;
+ * a change grows nothing again: no blade is seeded anew on the CPU, no clipmap is sent again.
  * Empty, the blades' code is never fetched (`./wanted.ts`).
  */
 export interface GrassBladesStore {
@@ -51,4 +55,15 @@ export function holdBlades(store: GrassBladesStore, entries: readonly GrassBlade
     all.length = kept
     store.revision++
   }
+}
+
+/** `entry`'s variety replaced by `variety` (`TerrainGrass.setVariety`): one more change of `store`
+ *  where it holds `entry`; one it does not hold — its grass not growing — reads it when held. */
+export function changeBlades(
+  store: GrassBladesStore,
+  entry: GrassBladesEntry,
+  variety: CheckedBlades,
+) {
+  entry.variety = variety
+  if (store.entries.includes(entry)) store.revision++
 }
