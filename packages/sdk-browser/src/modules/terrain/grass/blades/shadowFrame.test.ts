@@ -9,7 +9,6 @@ import { createPagedShadowResources } from '../../../../lighting/shadows/pagedSh
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import { bladeListsBytes, releaseBladeListsView, sweepBladeLists } from './bladeLists.ts'
 import {
-  BLADE_SHADOW_PUSH_HOLD,
   encodeBladeShadowsAt,
   noteBladeShadows,
   releaseBladeShadowFrameView,
@@ -136,7 +135,7 @@ test('an image whose programs still compile tells the static layer again until o
   releaseBladeShadowFrameView(rt.gpu)
 })
 
-test('a push held a while: a body stopping and walking on in the grass stales the static layer once', async () => {
+test('a push: the near levels dynamic while the field bends a blade, static again the image it stands', async () => {
   const { rt, sown, image, boxes } = await kit()
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
   boxes.length = 0
@@ -147,15 +146,17 @@ test('a push held a while: a body stopping and walking on in the grass stales th
     [false, true],
   )
   boxes.length = 0
-  // Stopping and walking on: nothing more told the static layer.
-  for (let k = 0; k < 40; k++)
-    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, k % 7 < 3, image, ONE)
+  // A body standing or walking, then its wake: the field bends blades, nothing more told the
+  // static layer.
+  for (let k = 0; k < 40; k++) noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, true, image, ONE)
   assert.ok(boxes.length === 40 && boxes.every((b) => b.moving))
   boxes.length = 0
-  // Long still: the levels back to the static layer, once, then nothing.
-  for (let k = 0; k < BLADE_SHADOW_PUSH_HOLD + 5; k++)
-    noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
-  assert.equal(boxes.filter((b) => !b.moving).length, 1)
+  // The field upright: the levels back to the static layer at once, drawn whole in the pose of the
+  // rest, then nothing.
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  assert.deepEqual(boxes, [{ moving: false }])
+  for (let k = 0; k < 5; k++) noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, false, image, ONE)
+  assert.deepEqual(boxes, [{ moving: false }])
   releaseBladeShadowFrameView(rt.gpu)
 })
 

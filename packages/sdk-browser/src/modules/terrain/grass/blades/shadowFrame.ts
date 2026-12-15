@@ -134,17 +134,10 @@ interface ViewShadows {
   readonly image: { wind: GPUBuffer | undefined; field: PushField | undefined }
   /** The engine's changes the varieties told, kept to tell a variety's end. */
   changes: BladeShadowChanges | undefined
-  /** Images since the push field last moved the blades (`BLADE_SHADOW_PUSH_HOLD`). */
-  sincePush: number
   /** The suns' clipmaps the view last planned (`pagedShadowViewSuns`), the first `sunCount`. */
   readonly suns: PagedShadowClipmap[]
   sunCount: number
 }
-
-/** Images the shadows keep moving after the push field last moved the blades: a body that stops
- *  and walks on in the grass does not turn the levels it moves from one layer to the other, and
- *  draw their static layer again, at each step. */
-export const BLADE_SHADOW_PUSH_HOLD = 600
 
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
@@ -220,7 +213,9 @@ const plan: BladeShadowPlan = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SH
  * The varieties `varieties` (their first `count`) the view of `rt.gpu` sowed at this image, planned
  * and their changes told to the shadow maps (`rt.lights.changes`), before the maps read the
  * image's changes: `eye` the eye in the world, `still` whether the wind moves no blade (still air,
- * or the world's clock paused), `pushing` whether the push field moves them (held `BLADE_SHADOW_PUSH_HOLD` images after), `wind` its buffer and
+ * or the world's clock paused), `pushing` whether the push field bends any (`PushField.bound`: a
+ * body in the grass, standing or walking, or its wake till it stands again — the near levels moved
+ * while it does, their static layer drawn again in the pose of the rest the image it stands), `wind` its buffer and
  * `field` the push field the image read, `stamped` the view's (`BladesView`: its image `stamp`, what
  * its maps of the undersides are followed at — handed in its record: a double handed to a call the
  * optimiser leaves in place is boxed, at each image). The ground under the pages is the terrain's lowest and
@@ -249,7 +244,6 @@ export function noteBladeShadows(
         count: 0,
         image: { wind: undefined, field: undefined },
         changes: undefined,
-        sincePush: BLADE_SHADOW_PUSH_HOLD,
         suns: [],
         sunCount: 0,
       }),
@@ -258,8 +252,6 @@ export function noteBladeShadows(
   view.image.field = image.field
   // A runtime of no lights (a test's) tells nothing.
   const changes = (view.changes = (rt.lights as Partial<typeof rt.lights> | undefined)?.changes)
-  view.sincePush = pushing ? 0 : view.sincePush + 1
-  const pushed = pushing || view.sincePush < BLADE_SHADOW_PUSH_HOLD
   const scale = readFoliage(rt, 'grassShadowDistanceScale'),
     bias = readFoliage(rt, 'grassWindShadowLevelBias')
   wind.speed = readWind(rt, 'windSpeed')
@@ -275,7 +267,7 @@ export function noteBladeShadows(
   ask.levelBias = bladeShadowBiasOf(suns, sunCount)
   ask.bias = bias
   ask.still = still
-  ask.pushing = pushed
+  ask.pushing = pushing
   view.count = 0
   for (let v = 0; v < count; v++) {
     const sown = varieties[v]!
