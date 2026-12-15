@@ -1,3 +1,4 @@
+import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
@@ -34,13 +35,27 @@ export interface BladeLists {
 /** Bytes the lists hold beside their tiles and their records. */
 export const BLADE_LISTS_BYTES = 4 * BLADE_SEED.words + 4 * BLADE_COUNTERS + 4 * BLADE_ARGS_WORDS
 
+/** What a variety holds for a view beside the lists it is sown into — its shadows'
+ *  (`shadowPass.ts`) —: made by its owner at its first ask, kept while asked at each image, let go
+ *  with the variety and the view, or at once on a replaced device (`ensureBladeSideLists`). */
+export interface BladeSideLists {
+  readonly device: GPUDevice
+  /** The bytes it holds. */
+  readonly bytes: number
+  /** Its buffers retired with the image that may name them; at once where `replaced`. */
+  retire(replaced: boolean): void
+}
+
 /** A variety of a view: its seeding's values (`bladeSeedValuesOf`), its lists once sown
- *  (`ensureBladeLists`), and whether each was asked since the last sweep (`sweepBladeLists`). */
+ *  (`ensureBladeLists`), what it holds beside them (`ensureBladeSideLists`), and whether each was
+ *  asked since the last sweep (`sweepBladeLists`). */
 interface HeldVariety {
   readonly values: BladeSeedValues
   lists: BladeLists | undefined
+  side: BladeSideLists | undefined
   asked: boolean
   sown: boolean
+  sideAsked: boolean
 }
 
 /** A view's varieties by the key its caller holds each by — one that stays while the variety's
@@ -53,6 +68,7 @@ const bytesOf = (lists: BladeLists) => BLADE_LISTS_BYTES + lists.tiles.size + li
 let counted = 0
 function countVariety(variety: HeldVariety) {
   if (variety.lists) counted += bytesOf(variety.lists)
+  if (variety.side) counted += variety.side.bytes
 }
 const sumBytes = (all: ViewVarieties) => {
   counted = 0
@@ -62,6 +78,7 @@ const sumBytes = (all: ViewVarieties) => {
 
 function retireVariety(variety: HeldVariety) {
   if (variety.lists) retireLists(variety.lists)
+  variety.side?.retire(false)
 }
 
 /** A view's varieties, let go with the view (`releaseBladeListsView`). */
@@ -92,10 +109,7 @@ const tilesBuffer = (device: GPUDevice, held: GPUBuffer | undefined, tiles: numb
 function recordsBuffer(device: GPUDevice, held: GPUBuffer | undefined, records: number) {
   const bytes = BLADE_RECORD_BYTES * Math.max(records, 1)
   if (held && held.size >= bytes) return held
-  const grown = Math.min(
-    Math.max(bytes, held ? 2 * held.size : 0),
-    BLADE_RECORD_BYTES * BLADE_RECORDS_MOST,
-  )
+  const grown = clamp(held ? 2 * held.size : 0, bytes, BLADE_RECORD_BYTES * BLADE_RECORDS_MOST)
   return sizedBuffer(
     device,
     held,
@@ -136,7 +150,10 @@ function varietyOf(gpu: { viewKey?: object }, key: object) {
   if (!variety)
     all.set(
       key,
-      (variety = { values: createBladeSeedValues(), lists: undefined, asked: false, sown: false }),
+      (variety = {
+        ...{ values: createBladeSeedValues(), lists: undefined, side: undefined },
+        ...{ asked: false, sown: false, sideAsked: false },
+      }),
     )
   return variety
 }
@@ -174,22 +191,49 @@ export function ensureBladeLists(device: GPUDevice, gpu: { viewKey?: object }, k
   return lists
 }
 
+/**
+ * What the variety `key` holds for the view of `gpu` on `device` beside its sown lists, made by
+ * `make` at the first ask, found again after at no allocation; made again on a replaced device, the
+ * old one retired at once. Kept while asked at each image (`sweepBladeLists`).
+ */
+export function ensureBladeSideLists<L extends BladeSideLists>(
+  device: GPUDevice,
+  gpu: { viewKey?: object },
+  key: object,
+  make: (device: GPUDevice) => L,
+): L {
+  const variety = varietyOf(gpu, key)
+  variety.sideAsked = true
+  let side = variety.side as L | undefined
+  if (side && side.device !== device) {
+    side.retire(true)
+    side = undefined
+  }
+  if (!side) variety.side = side = make(device)
+  return side
+}
+
 let sweeping: ViewVarieties | undefined
 function sweepVariety(variety: HeldVariety, key: object) {
   if (!variety.sown && variety.lists) {
     retireLists(variety.lists)
     variety.lists = undefined
   }
+  if (!variety.sideAsked && variety.side) {
+    variety.side.retire(false)
+    variety.side = undefined
+  }
   // A key deleted while the map is walked: the walk goes on past it, as `forEach` says.
-  if (!variety.asked) sweeping!.delete(key)
-  variety.asked = variety.sown = false
+  if (!variety.asked && !variety.sideAsked) sweeping!.delete(key)
+  variety.asked = variety.sown = variety.sideAsked = false
 }
 
 /**
  * The view of `gpu`'s varieties after an image sowed them all: the lists of a variety not sown at
  * this image (`ensureBladeLists`) let go — a variety whose values were none, a grass that ended, a
- * terrain gone —, retired with the image that may name them; a variety not asked at all
- * (`bladeSeedValuesOf`) forgotten. Allocates nothing.
+ * terrain gone —, and what it holds beside them not asked since the last sweep
+ * (`ensureBladeSideLists`), retired with the image that may name them; a variety not asked at all
+ * forgotten. Allocates nothing.
  */
 export function sweepBladeLists(gpu: { viewKey?: object }) {
   const all = held.get(gpu)

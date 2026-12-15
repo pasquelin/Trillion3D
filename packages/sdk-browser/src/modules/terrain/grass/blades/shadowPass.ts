@@ -3,7 +3,6 @@ import {
   GRASS_BLADES_SHADOW_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
   COMPUTE,
@@ -32,6 +31,7 @@ import { groundClipmapLayoutEntries, groundRangesLayoutEntry } from './groundCli
 import type { PushField } from './pushers.ts'
 import { pushReadGroup, pushReadLayout } from './pushPass.ts'
 import type { BladeSeedValues } from './seed.ts'
+import { ensureBladeSideLists, type BladeSideLists } from './bladeLists.ts'
 import { BLADE_SEED } from './seedWgsl.ts'
 import { noUnderside, type UndersideBound } from './underside.ts'
 import { undersideLayoutEntries } from './undersideWgsl.ts'
@@ -57,8 +57,9 @@ import {
  * pool. Run by the shadow maps between their raster and their pages' merge, over the pages the image
  * clears (`PagedShadowResources.pagesToClear`): a frame that clears none lists nothing and draws
  * nothing. Each view holds, for each variety, two uniforms, the items (`BLADE_SHADOW_ROOM` of
- * `BLADE_SHADOW_ITEM_BYTES`, 80 kB) and the counters: made at its first image, the same after, let
- * go with the view or the variety, destroyed at once where the device was replaced.
+ * `BLADE_SHADOW_ITEM_BYTES`, 80 kB) and the counters, beside the lists it is sown into
+ * (`bladeLists.ts`): made at its first image, the same after, let go with the view or the variety,
+ * destroyed at once where the device was replaced.
  */
 
 /** The shadows' compute pass (filed with the shadows, `GRASS_BLADES_SHADOW_PASS`), and its programs'
@@ -163,8 +164,9 @@ export interface BladeShadowImage {
   readonly field: PushField
 }
 
-/** A variety's lists of shadows for a view (above). */
-interface ShadowLists {
+/** A variety's lists of shadows for a view (above), held beside its sown ones
+ *  (`ensureBladeSideLists`). */
+interface ShadowLists extends BladeSideLists {
   readonly device: GPUDevice
   readonly seed: UniformBlock
   readonly shade: UniformBlock
@@ -176,8 +178,6 @@ interface ShadowLists {
     cells: ReturnType<typeof createCachedGroup>
     cellsMaps: ReturnType<typeof createCachedGroup>
   }
-  /** Asked at the last image (`sweepBladeShadows`). */
-  asked: boolean
 }
 
 /** Bytes a variety's lists hold. */
@@ -188,6 +188,8 @@ export const BLADE_SHADOW_LISTS_BYTES =
 function createLists(device: GPUDevice): ShadowLists {
   return {
     device,
+    bytes: BLADE_SHADOW_LISTS_BYTES,
+    retire: retireLists,
     seed: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow seed`, 4 * BLADE_SEED.words),
     shade: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow`, 4 * BLADE_SHADOW.words),
     items: device.createBuffer({
@@ -206,73 +208,23 @@ function createLists(device: GPUDevice): ShadowLists {
       cells: createCachedGroup(),
       cellsMaps: createCachedGroup(2),
     },
-    asked: false,
   }
 }
 
-/** `lists` retired with the image that may name them; at once where their device was replaced. */
-function retireLists(lists: ShadowLists, replaced = false) {
-  const { device } = lists
-  retire(device, lists.seed.buffer, replaced)
-  retire(device, lists.shade.buffer, replaced)
-  retire(device, lists.items, replaced)
-  retire(device, lists.counters, replaced)
+/** Its lists retired with the image that may name them; at once where their device was replaced. */
+function retireLists(this: ShadowLists, replaced: boolean) {
+  const { device } = this
+  retire(device, this.seed.buffer, replaced)
+  retire(device, this.shade.buffer, replaced)
+  retire(device, this.items, replaced)
+  retire(device, this.counters, replaced)
 }
 
-/** A view's lists by the key its caller holds each variety by. */
-type ViewLists = Map<object, ShadowLists>
-
-const views = viewState<ViewLists>(
-  (all) => {
-    all.forEach((lists) => retireLists(lists))
-    all.clear()
-  },
-  (all) => all.size * BLADE_SHADOW_LISTS_BYTES,
-)
-
-/** The lists of variety `key` for the view of `gpu` on `device`: made at the first ask, found again
- *  at no allocation; made again on a replaced device, the old ones destroyed at once. */
-export function ensureBladeShadowLists(device: GPUDevice, gpu: { viewKey?: object }, key: object) {
-  let all = views.get(gpu)
-  if (!all) views.set(gpu, (all = new Map()))
-  let lists = all.get(key)
-  if (lists && lists.device !== device) {
-    retireLists(lists, true)
-    lists = undefined
-  }
-  if (!lists) all.set(key, (lists = createLists(device)))
-  lists.asked = true
-  return lists
-}
-
-let sweeping: ViewLists | undefined
-function sweepLists(lists: ShadowLists, key: object) {
-  if (!lists.asked) {
-    retireLists(lists)
-    sweeping!.delete(key)
-  }
-  lists.asked = false
-}
-
-/** The view of `gpu`'s lists after an image cast every variety: those not asked at this image
- *  (`ensureBladeShadowLists`) let go — a variety that casts no more, a grass that ended —, retired
- *  with the image that may name them. Allocates nothing. */
-export function sweepBladeShadows(gpu: { viewKey?: object }) {
-  const all = views.get(gpu)
-  if (!all) return
-  sweeping = all
-  all.forEach(sweepLists)
-  sweeping = undefined
-}
-
-/** Every list of the view of `gpu` let go: whether it held any. */
-export const releaseBladeShadowsView = (gpu: { viewKey?: object }) => views.release(gpu)
-
-/** The bytes the view of `gpu`'s lists hold. */
-export function bladeShadowBytes(gpu: { viewKey?: object }) {
-  const all = views.get(gpu)
-  return all ? all.size * BLADE_SHADOW_LISTS_BYTES : 0
-}
+/** The lists of variety `key` for the view of `gpu` on `device`, held beside its sown ones
+ *  (`ensureBladeSideLists`: made at the first ask, found again at no allocation, kept while asked
+ *  at each image, let go with the variety and the view, made again on a replaced device). */
+export const ensureBladeShadowLists = (device: GPUDevice, gpu: { viewKey?: object }, key: object) =>
+  ensureBladeSideLists(device, gpu, key, createLists)
 
 /** What the group being made names, set in place before each ask, so that an image allocates
  *  nothing; let go once the image cast (`forgetNaming`). */
