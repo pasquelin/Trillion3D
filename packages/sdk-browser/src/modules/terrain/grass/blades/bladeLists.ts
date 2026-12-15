@@ -137,12 +137,10 @@ const recordsMade = (device: GPUDevice, held: GPUBuffer | undefined, records: nu
  *  band makes no buffer. */
 function fitRecords(device: GPUDevice, lists: BladeLists, records: number) {
   const bytes = BLADE_RECORD_BYTES * Math.max(records, 1),
-    size = lists.records.size
-  if (size < bytes) {
-    lists.records = recordsMade(device, lists.records, records)
-    lists.recordsSpare = 0
-  } else if (2 * bytes > size) lists.recordsSpare = 0
-  else if (++lists.recordsSpare >= BLADE_RECORDS_SHRINK_IMAGES) {
+    size = lists.records.size,
+    short = size < bytes
+  if (!short && 2 * bytes > size) lists.recordsSpare = 0
+  else if (short || ++lists.recordsSpare >= BLADE_RECORDS_SHRINK_IMAGES) {
     lists.records = recordsMade(device, lists.records, records)
     lists.recordsSpare = 0
   }
