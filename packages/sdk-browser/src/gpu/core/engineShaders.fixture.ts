@@ -61,6 +61,7 @@ import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
 import { pagedShadowVariants } from './engineShaders.pagedShadow.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
+import { BLADE_ARGS_WGSL, BLADE_SEED_WGSL } from '../../modules/terrain/grass/blades/seedWgsl.ts'
 import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.ts'
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
@@ -257,6 +258,9 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...DECAL_SHADERS,
   // The tyre marks' one program (`../../modules/marks/markWgsl.ts`).
   MARKS_WGSL: markWgsl(),
+  // The grass blades' seeding and its arguments (`../../modules/terrain/grass/blades/seedWgsl.ts`).
+  BLADE_SEED_WGSL,
+  BLADE_ARGS_WGSL,
   ...PREVIEW_SHADERS,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,
