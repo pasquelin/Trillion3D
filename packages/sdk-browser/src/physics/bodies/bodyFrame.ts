@@ -61,3 +61,47 @@ export function reachOf(shape: ResolvedShape) {
     most = Math.max(most, length3(at[0], at[1], at[2]) + primitiveReach(kind, size))
   return most
 }
+
+/** The half sides of the box about the centre a primitive of kind `shape` and sizes `size` lies
+ *  within, along its own axes, kept in `out` where wider (a capsule and a cylinder stand along
+ *  y); 0 for any other. */
+function primitiveExtent(shape: number, size: ArrayLike<number>, out: number[]) {
+  const [a, b, c] =
+    shape === SHAPE.box
+      ? [size[0], size[1], size[2]]
+      : shape === SHAPE.sphere
+        ? [size[0], size[0], size[0]]
+        : shape === SHAPE.capsule
+          ? [size[1], size[0] + size[1], size[1]]
+          : shape === SHAPE.cylinder
+            ? [Math.max(size[1], size[2]), size[0], Math.max(size[1], size[2])]
+            : [0, 0, 0]
+  out[0] = Math.max(out[0], a)
+  out[1] = Math.max(out[1], b)
+  out[2] = Math.max(out[2], c)
+}
+
+/**
+ * The half sides, along its own x, y and z, of the box about its origin a moving body's resolved
+ * `shape` lies within — at its world scale, in its own frame —, cached when its slot is claimed: a
+ * primitive's, a hull's farthest vertex along each axis, a compound's farthest part (its offset
+ * and its own sides, a turned part its whole reach). What the grass reads of a body
+ * (`bodiesNear`): how wide it stands along the ground and how far below its origin it reaches,
+ * turned as its node is — a mast 20 m tall is 40 cm wide, not a 20 m disk.
+ */
+export function extentOf(shape: ResolvedShape): [number, number, number] {
+  const out = [0, 0, 0]
+  const { vertices, parts } = shape
+  if (vertices)
+    for (let i = 0; i < vertices.length; i += 3)
+      for (let k = 0; k < 3; k++) out[k] = Math.max(out[k], Math.abs(vertices[i + k]))
+  else if (!parts) primitiveExtent(shape.shape, shape.size, out)
+  else
+    for (const { shape: kind, size, position: at, quaternion: q } of parts) {
+      const part = [0, 0, 0]
+      if (q[0] === 0 && q[1] === 0 && q[2] === 0) primitiveExtent(kind, size, part)
+      else part.fill(primitiveReach(kind, size))
+      for (let k = 0; k < 3; k++) out[k] = Math.max(out[k], Math.abs(at[k]) + part[k])
+    }
+  return [out[0], out[1], out[2]]
+}
