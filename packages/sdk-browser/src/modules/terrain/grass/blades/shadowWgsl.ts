@@ -63,7 +63,8 @@ import { undersideBindings } from './undersideWgsl.ts'
  *    than its room. The moving pages are listed first (`BLADE_SHADOW_PHASE` 0), half the room
  *    theirs at most, the still ones after, so neither starves the other; a page takes half the
  *    room at most, its box cut past it and never retried (`bladeShadowList`). A page that takes an
- *    item is marked drawn in its pose's layer, so the maps never skip it as still empty.
+ *    item is marked drawn in the layer the maps would mark it in (`bladeShadowDrawnLayer`), so they
+ *    never skip it as still empty.
  *  - `bladeShadowCells`, a workgroup an item, a thread a cell: the blade of the cell sown as the
  *    image's seeding sows it (`bladeSeed` of level 0, the same hashes, the ground, its holes and
  *    weights, the objects over it, `bladeCleared`), the eye's thinning left out — the shadow's
@@ -235,6 +236,18 @@ export const bladeShadowLevelsWgsl = wgslFn(
  if(last<0){return vec2i(-1);}
  let wind=min(windLevel,min(bladeShadowLevelAt(distance*${BLADE_SHADOW_WIND_SHARE},bias)+1,last+1));
  return vec2i(last,select(-1,wind,wind>0));
+}`,
+)
+
+/** The layer a page the blades are listed into is marked drawn in (the raster's marks: 0 the
+ *  dynamic, 1 the static), as the maps mark a caster's: the moving pose's and every pose of a map
+ *  drawn uncached — both land in the dynamic slice, the one the maps read — in the dynamic, the
+ *  still pose of a cached map in the static. TypeScript twin: `bladeShadowDrawnLayer`. */
+export const bladeShadowDrawnLayerWgsl = wgslFn(
+  'bladeShadowDrawnLayer',
+  [],
+  `fn bladeShadowDrawnLayer(pose:u32,uncached:bool)->u32{
+ return select(1u,0u,pose==${BLADE_SHADOW_MOVING}u||uncached);
 }`,
 )
 
@@ -591,9 +604,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
  let extent=vec4f(0.0,0.0,groundBlock.quad.yz);
  let word=poolIndex|(slice<<30u)|select(0u,1u<<31u,pose==${BLADE_SHADOW_MOVING}u);
  let address=info.pageAddress.x|(info.pageAddress.y<<16u);
- // Drawn in the layer of its pose, as the maps mark a caster's: a still pose in a map drawn
- // uncached marks the static layer though it lands in the dynamic slice.
- let mark=poolIndex+select(1u,0u,pose==${BLADE_SHADOW_MOVING}u)*pages;
+ let mark=poolIndex+bladeShadowDrawnLayer(pose,uncached)*pages;
  var taken=vec2u(0u);
  for(var k=0u;k<slabs;k++){
   var y=vec2f(g0+step*f32(k),select(g0+step*f32(k+1u),g1,k+1u==slabs));
@@ -639,6 +650,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
     indirectArgsWgsl('counters', { base: '1u', atomic: true }),
     bladeShadowPoseWgsl,
     bladeShadowLevelsWgsl,
+    bladeShadowDrawnLayerWgsl,
     bladeShadowSpaceOfWgsl,
     bladeShadowDetWgsl,
     bladeShadowSlabWgsl,

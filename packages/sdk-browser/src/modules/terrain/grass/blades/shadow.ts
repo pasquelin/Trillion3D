@@ -273,3 +273,8 @@ export function bladeShadowTexels(a: Vec3, b: Vec3, c: Vec3, side: number) {
   out.tested = tested
   return out
 }
+
+/** `bladeShadowDrawnLayer`'s twin: the layer a page the blades are listed into is marked drawn in,
+ *  0 the dynamic, 1 the static. */
+export const bladeShadowDrawnLayer = (pose: number, uncached: boolean) =>
+  pose === BLADE_SHADOW_MOVING || uncached ? 0 : 1
