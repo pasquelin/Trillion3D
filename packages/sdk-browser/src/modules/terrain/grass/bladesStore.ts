@@ -62,12 +62,13 @@ export function holdBlades(store: GrassBladesStore, entries: readonly GrassBlade
 }
 
 /** `entry`'s variety replaced by `variety` (`TerrainGrass.setVariety`): one more change of `store`
- *  where it holds `entry`; one it does not hold — its grass not growing — reads it when held. */
+ *  where it holds `entry`; one it does not hold — its grass not growing — or none — a world of no
+ *  modules — reads it when held. */
 export function changeBlades(
-  store: GrassBladesStore,
+  store: GrassBladesStore | undefined,
   entry: GrassBladesEntry,
   variety: CheckedBlades,
 ) {
   entry.variety = variety
-  if (store.entries.includes(entry)) store.revision++
+  if (store?.entries.includes(entry)) store.revision++
 }
