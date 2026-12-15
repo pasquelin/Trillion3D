@@ -45,7 +45,7 @@ const readWind = contextReader(WIND_RULES)
 
 /** The words of a variety's key (`BladeShadowFollow.key`): its fields' turn (one more each time
  *  they are replaced), the seeding's density, the still wind's step (`bladeShadowStillWind`), its
- *  distance, the wind's bias and its terrain's place in the world. A write of the terrain is no
+ *  distance, the wind's bias and its terrain's moves in the world (`followPlace`). A write of the terrain is no
  *  word of it: the components written alone are told (`followWrites`), and so are the undersides
  *  drawn again (`followUnderside`). */
 const KEY_WORDS = 6
@@ -104,6 +104,11 @@ interface VarietyShadows {
   sends: number
   /** Whether the map's image sent what it is told of at this image (`tellUnderside`). */
   sent: boolean
+  /** Its terrain's place in the world its shadows were drawn at: the version read last, the matrix,
+   *  and how many times it moved (`followPlace`, its key's word). */
+  version: number
+  readonly matrix: Float64Array
+  moves: number
 }
 
 type ShadowValues = {
@@ -183,6 +188,9 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         under: undefined,
         sends: 0,
         sent: false,
+        version: sown.entry.land._worldVersion,
+        matrix: Float64Array.from(sown.entry.land.matrixWorld.elements),
+        moves: 0,
       }),
     )
   }
@@ -328,7 +336,7 @@ export function noteBladeShadows(
     key[2] = stillStep
     key[3] = ask.distance
     key[4] = bias
-    key[5] = land._worldVersion
+    key[5] = followPlace(held, land)
     // Before the follow: a map whose sends were missed tells the whole layer at this image, once.
     followUnderside(held, sown.underside, stamped)
     if (changes) {
@@ -393,6 +401,24 @@ function followWrites(held: VarietyShadows, sown: BladeShadowSown, changes: Blad
     worldBoxOf(m)
     changes.worldChanged(toldLo, toldHi, false)
   }
+}
+
+/** How many times `held`'s terrain moved in the world: its version read, its matrix compared
+ *  where the version moved — a pose written again in place, a parent worked again, moves no page. */
+function followPlace(held: VarietyShadows, land: GrassBladesEntry['land']) {
+  const version = land._worldVersion
+  if (version === held.version) return held.moves
+  held.version = version
+  const m = land.matrixWorld.elements,
+    kept = held.matrix
+  let moved = false
+  for (let k = 0; k < 16; k++)
+    if (kept[k] !== m[k]) {
+      kept[k] = m[k]!
+      moved = true
+    }
+  if (moved) held.moves++
+  return held.moves
 }
 
 /**
