@@ -1,19 +1,24 @@
 // The ground under a meadow of blades (`groundCover.ts`): the cover's colour is the blades' mean
-// colour, the rings' share it completes is the one the seeding keeps, the blades drawn and the cover
-// make the whole canopy at every distance — no edge at the rings nor at the fade —, the covered graph
-// computes the twin's arithmetic, and a terrain with no blades wears the page's material itself.
+// colour over the covered ground, shaded at the layer's weight; the rings' share it completes is the
+// one the seeding keeps in the view that draws it; the blades drawn and the cover make the whole
+// canopy at every distance and weight — no edge at the rings nor at the fade —; the covered graph
+// computes the twin's arithmetic; the copy follows the page's material without a new program for
+// what it can write in place, and nothing of it is left once its blades or its terrain go.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import { outputMasks } from '../../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph.ts'
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { World } from '../../../session/world/world.ts'
 import { compileGraph } from '../../../materials/graph/compile.ts'
 import { COLOR_SAMPLE_WGSL } from '../../../materials/virtual/wgsl.ts'
+import { followCover } from '../component.ts'
 import { blendLayers } from '../layerBlend.ts'
-import { terrainState } from '../state.ts'
+import { terrainState, type TerrainState } from '../state.ts'
+import { releaseTerrain } from '../terrain.ts'
 import type { GrassBladesEntry } from './bladesStore.ts'
 import { bladeColour, bladeLeafArea, bladeOcclusion, type BladeDrawValues } from './blades/blade.ts'
 import { hillsTerrain } from './blades/groundClipmap.fixture.ts'
@@ -29,12 +34,14 @@ import {
   coverColour,
   coverGraph,
   coverParameter,
+  coverShade,
   coveredSurface,
   coverValues,
   drawnShare,
   fadeShare,
   holdGroundCover,
   missingDepth,
+  ringRadiusAt,
   ringShare,
   viewCotangent,
   type CoverValues,
@@ -42,31 +49,43 @@ import {
 
 const near = (a: number, b: number, tolerance = 1e-9) => Math.abs(a - b) <= tolerance
 
-test('the cover is the colour the blades show on average over the ground they stand on', () => {
+/** A blade's colour as the raster draws it (`bladeColour`), its tone the mean, its dryness the
+ *  variety's, over `tint` — the ground drawn at its root —, at `COVER_HEIGHT`, shaded at weight
+ *  `w`. */
+function bladeMean(blades: ReturnType<typeof variety>, tint: readonly number[], w: number) {
+  const draw = { ...blades.blades, leafArea: bladeLeafArea(blades) } as unknown as BladeDrawValues
+  return bladeColour(
+    draw,
+    { height: 0, yaw: 0, width: 0, dry: blades.blades.dryness, tone: 0.5 },
+    [...tint, 0],
+    COVER_HEIGHT,
+    bladeOcclusion(draw, COVER_HEIGHT, w),
+  )
+}
+
+test('the cover is the colour the blades show on average over the ground, shaded at its weight', () => {
   for (const blades of [
     variety(),
     variety({ density: 8000 }, { dryness: 0.6, groundTint: 0.2, tipColor: [0.3, 0.4, 0.1] }),
   ]) {
     const [a, b] = coverColour(blades)
-    const draw = {
-      ...blades.blades,
-      leafArea: bladeLeafArea(blades),
-    } as unknown as BladeDrawValues
-    const shade = bladeOcclusion(draw, COVER_HEIGHT)
-    for (const ground of [
-      [0.2, 0.12, 0.05],
-      [0.5, 0.45, 0.3],
-    ]) {
-      // A tone of one half is the variation's mean: the colour is linear in it.
-      const blade = bladeColour(
-        draw,
-        { height: 0, yaw: 0, width: 0, dry: blades.blades.dryness, tone: 0.5 },
-        [...ground, 0],
-        COVER_HEIGHT,
-        shade,
+    const values = coverValues(blades, 1)
+    for (const w of [1, 0.5, 0.1]) {
+      assert.equal(
+        coverShade(values, w),
+        bladeOcclusion({ leafArea: bladeLeafArea(blades) }, COVER_HEIGHT, w),
       )
-      for (let k = 0; k < 3; k++)
-        assert.ok(near(a[k]! + b * ground[k]!, blade[k]!, 1e-12), `${k}: ${blade[k]}`)
+      for (const ground of [
+        [0.2, 0.12, 0.05],
+        [0.5, 0.45, 0.3],
+      ]) {
+        const blade = bladeMean(blades, ground, w)
+        for (let k = 0; k < 3; k++)
+          assert.ok(
+            near((a[k]! + b * ground[k]!) * coverShade(values, w), blade[k]!, 1e-12),
+            `w ${w}, ${k}: ${blade[k]}`,
+          )
+      }
     }
   }
 })
@@ -95,8 +114,9 @@ test('the share of the blades the cover completes is the one the seeding keeps, 
   const blades = variety({ density: 178, startCullDistance: 60, endCullDistance: 100 })
   const eye: [number, number, number] = [50_000, 1.7, 50_000]
   const uni = bladeSeedValues(blades, 1, SEED, view(eye), [0, 0])!
-  const values = coverValues(blades, 200, 1)
-  assert.equal(values.reach[1], uni.d0)
+  const values = coverValues(blades, 1)
+  const focal = view(eye).focal
+  assert.equal(ringRadiusAt(values, focal), uni.d0)
   assert.ok(near(uni.d0, 60, 1), `d0 ${uni.d0}`)
   // The near rings (`nearCover`) sow more than the canopy nearer than the bins: none walked here.
   assert.equal(uni.fine, 0)
@@ -123,7 +143,7 @@ test('the share of the blades the cover completes is the one the seeding keeps, 
     for (let d = lo!; d < hi!; d += 0.01) {
       const r0 = Math.sqrt(d * d - lift * lift),
         r1 = Math.sqrt((d + 0.01) ** 2 - lift * lift)
-      expected += Math.PI * (r1 * r1 - r0 * r0) * perMetre * drawnShare(values, 1, d + 0.005)
+      expected += Math.PI * (r1 * r1 - r0 * r0) * perMetre * drawnShare(values, 1, d + 0.005, focal)
     }
     const spread = 4 * Math.sqrt(expected) + 0.01 * expected
     assert.ok(
@@ -133,57 +153,103 @@ test('the share of the blades the cover completes is the one the seeding keeps, 
   })
 })
 
-/** The cover's values of the default variety seen at a 1080-line view of 70° (`d0` some 60 m). */
-const DEFAULT_VALUES = coverValues(variety(), 540 / Math.tan((35 * Math.PI) / 180), 1)
-
-test('the blades drawn and the cover make the whole canopy at every distance, its rings and its fade', () => {
-  const values = DEFAULT_VALUES
-  const d0 = values.reach[1]
-  assert.ok(d0 > 55 && d0 < 65, `d0 ${d0}`)
-  for (const facing of [0.05, 0.3, 0.9])
-    for (const w of [1, 0.6, 0.2]) {
-      const whole = values.reach[0] * viewCotangent(facing) * w
-      for (const d of [5, 20, d0 / 2, 30, 45, d0, 60, 80, 99.99, 100, 150]) {
-        const cot = viewCotangent(facing)
-        const drawn = values.reach[0] * cot * drawnShare(values, w, d),
-          missing = missingDepth(values, w, d, cot)
-        assert.ok(near(drawn + missing, whole, 1e-12), `${d} m, w ${w}: ${drawn} + ${missing}`)
-        // The ground still seen through the blades drawn, then through the cover, is the canopy's.
-        const seen = coveredSurface(
-          { colour: [0.3, 0.2, 0.1], roughness: 0.9 },
-          [{ values, w }],
-          d,
-          facing,
-        )
-        assert.ok(near(Math.exp(-drawn) * (1 - seen.cover), Math.exp(-whole), 1e-12), `${d} m`)
-      }
+test('the rings the cover completes are the seeding’s in each view, whatever its focal length', () => {
+  for (const blades of [variety(), variety({ density: 178 }), variety({ density: 40000 })]) {
+    const values = coverValues(blades, 1)
+    // A small view, a 1080-line one, a 4K one, a narrow zoom: each its own first radius.
+    for (const focal of [200, 771, 1543, 9000]) {
+      const uni = bladeSeedValues(blades, 1, SEED, view([0, 1.7, 0], undefined, focal), [0, 0])!
+      assert.ok(near(ringRadiusAt(values, focal), uni.d0, 1e-9), `focal ${focal}: ${uni.d0}`)
     }
-  // No edge: the share drawn is continuous across the rings and the fade.
-  for (const d of [d0 / 2, d0, 2 * d0, values.reach[2], values.reach[3]])
-    assert.ok(
-      near(drawnShare(values, 1, d - 1e-6), drawnShare(values, 1, d + 1e-6), 1e-5),
-      `edge at ${d} m`,
-    )
-  assert.equal(ringShare(d0 / 4, d0), 1)
-  assert.ok(near(ringShare(d0, d0), 1 / 4) && near(ringShare(2 * d0, d0), 1 / 16))
-  assert.equal(fadeShare(values.reach[3], values.reach[2], values.reach[3]), 1)
-  assert.equal(drawnShare(values, 1, 100), 0, 'none drawn past the end: all the canopy covered')
+  }
+})
+
+/** The focal length of a 1080-line view of 70° (`d0` some 60 m at the default density). */
+const FOCAL = 540 / Math.tan((35 * Math.PI) / 180)
+/** The cover's values of the default variety. */
+const DEFAULT_VALUES = coverValues(variety(), 1)
+
+test('the blades drawn and the cover make the whole canopy at every distance and weight', () => {
+  const values = DEFAULT_VALUES
+  for (const focal of [FOCAL, FOCAL / 2, 3 * FOCAL]) {
+    const d0 = ringRadiusAt(values, focal)
+    for (const facing of [0.05, 0.3, 0.9])
+      for (const w of [1, 0.8, 0.6, 0.35, 0.2, 0.05]) {
+        const cot = viewCotangent(facing)
+        const whole = values.reach[0] * cot * w
+        for (const d of [5, 20, d0 / 2, 30, 45, d0, 60, 80, 99.99, 100, 150]) {
+          const drawn = values.reach[0] * cot * drawnShare(values, w, d, focal),
+            missing = missingDepth(values, w, d, cot, focal)
+          assert.ok(near(drawn + missing, whole, 1e-12), `${d} m, w ${w}: ${drawn} + ${missing}`)
+          // The ground still seen through the blades drawn, then through the cover, is the canopy's.
+          const seen = coveredSurface(
+            { colour: [0.3, 0.2, 0.1], roughness: 0.9 },
+            [{ values, w }],
+            d,
+            facing,
+            focal,
+          )
+          assert.ok(near(Math.exp(-drawn) * (1 - seen.cover), Math.exp(-whole), 1e-12), `${d} m`)
+        }
+      }
+    // No edge: the share drawn is continuous across the rings and the fade.
+    for (const d of [d0 / 2, d0, 2 * d0, values.reach[1], values.reach[2]])
+      assert.ok(
+        near(drawnShare(values, 1, d - 1e-6, focal), drawnShare(values, 1, d + 1e-6, focal), 1e-5),
+        `edge at ${d} m`,
+      )
+    assert.equal(ringShare(d0 / 4, d0), 1)
+    assert.ok(near(ringShare(d0, d0), 1 / 4) && near(ringShare(2 * d0, d0), 1 / 16))
+  }
+  assert.equal(fadeShare(values.reach[2], values.reach[1], values.reach[2]), 1)
+  assert.equal(drawnShare(values, 1, 100, FOCAL), 0, 'none drawn past the end: all covered')
+})
+
+test('the cover is one canopy’s colour with the blades drawn over it, who read it at their root', () => {
+  const thin = coverValues(variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] }), 1)
+  const kinds = [variety(), variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] })]
+  const laidOf = (w: number) => [
+    { values: DEFAULT_VALUES, w },
+    { values: thin, w },
+  ]
+  for (const w of [1, 0.5, 0.15])
+    for (const d of [40, 80, 140]) {
+      const ground = [0.3, 0.2, 0.1]
+      const cot = viewCotangent(0.2)
+      const seen = coveredSurface({ colour: ground, roughness: 0.9 }, laidOf(w), d, 0.2, FOCAL)
+      // The blades' mean colour over the covered ground, each variety by its share of the depth.
+      const shares = laidOf(w).map(({ values }) => missingDepth(values, w, d, cot, FOCAL))
+      const depth = shares[0]! + shares[1]!
+      const mean = [0, 1, 2].map(
+        (k) =>
+          kinds.reduce(
+            (sum, blades, v) => sum + shares[v]! * bladeMean(blades, seen.colour, w)[k]!,
+            0,
+          ) / depth,
+      )
+      for (let k = 0; k < 3; k++)
+        assert.ok(
+          near(seen.colour[k], ground[k]! + (mean[k]! - ground[k]!) * seen.cover, 1e-12),
+          `w ${w}, ${d} m: ${seen.colour} is the canopy's over itself`,
+        )
+    }
 })
 
 test('the cover follows the world density, the weights grown at and its own share', () => {
   const blades = variety({ allowedDensityRange: [0.2, 0.8] })
-  const half = coverValues(blades, 800, 0.5),
-    whole = coverValues(blades, 800, 1)
+  const half = coverValues(blades, 0.5),
+    whole = coverValues(blades, 1)
   // Half the blades drawn near the eye: the cover lays the other half.
-  assert.ok(near(missingDepth(half, 0.8, 5, 1), whole.reach[0] * 0.4))
-  assert.equal(missingDepth(whole, 0.8, 5, 1), 0, 'all drawn: nothing laid')
-  assert.equal(missingDepth(whole, 0.1, 150, 1), 0, 'under the weights it grows at')
-  assert.equal(missingDepth(whole, 0.9, 150, 1), 0, 'over them')
-  assert.ok(missingDepth(whole, 0.5, 150, 1) > 0)
-  const fixed = coverValues(variety({ enableDensityScaling: false }), 800, 0.5)
+  assert.ok(near(missingDepth(half, 0.8, 5, 1, FOCAL), whole.reach[0] * 0.4))
+  assert.equal(missingDepth(whole, 0.8, 5, 1, FOCAL), 0, 'all drawn: nothing laid')
+  assert.equal(missingDepth(whole, 0.1, 150, 1, FOCAL), 0, 'under the weights it grows at')
+  assert.equal(missingDepth(whole, 0.2, 150, 1, FOCAL), 0, 'the least weight excluded, as sown')
+  assert.ok(missingDepth(whole, 0.8, 150, 1, FOCAL) > 0, 'the most included')
+  assert.equal(missingDepth(whole, 0.9, 150, 1, FOCAL), 0, 'over them')
+  const fixed = coverValues(variety({ enableDensityScaling: false }), 0.5)
   assert.equal(fixed.grow[0], 1, 'a variety that does not scale draws all its blades')
-  assert.equal(coverValues(variety({ groundCover: 0 }), 800, 1).reach[0], 0)
-  assert.ok(near(coverValues(variety({ groundCover: 0.5 }), 800, 1).reach[0], whole.reach[0] / 2))
+  assert.equal(coverValues(variety({ groundCover: 0 }), 1).reach[0], 0)
+  assert.ok(near(coverValues(variety({ groundCover: 0.5 }), 1).reach[0], whole.reach[0] / 2))
 })
 
 /** The value of `pin` in `g` at a pixel: its node computed as the program does, for the kinds a
@@ -191,7 +257,7 @@ test('the cover follows the world density, the weights grown at and its own shar
 function evaluate(
   g: MaterialGraph,
   pin: Pin,
-  at: { weights: number[]; eye: number[]; world: number[]; normal: number[] },
+  at: { weights: number[]; eye: number[]; world: number[]; normal: number[]; focal: number },
 ): number[] {
   const node = g.nodes[pin.node]!
   const p = node.props as Record<string, unknown>
@@ -235,6 +301,9 @@ function evaluate(
       value = toEye.map((v) => v / l)
       break
     }
+    case 'viewFocal':
+      value = [at.focal]
+      break
     case 'vertexNormal':
       value = at.normal
       break
@@ -306,7 +375,7 @@ function pageGraph() {
 
 const reads = (g: MaterialGraph) => g.nodes.filter((n) => n.kind === 'textureSample').length
 
-test('the covered graph computes the twin’s cover over the page’s own surface', () => {
+test('the covered graph computes the twin’s cover over the page’s own surface, in each view', () => {
   const page = pageGraph()
   const g = coverGraph(page, [1, 1])!
   assert.equal(reads(g), reads(page), 'the weights the page reads, read again by none')
@@ -314,69 +383,112 @@ test('the covered graph computes the twin’s cover over the page’s own surfac
   assert.ok(program.functions.baseColor && program.functions.roughness, 'its program compiles')
   // A layer the page reads no weights of — a mask — is read by the cover itself.
   assert.equal(reads(coverGraph(page, [5])!), reads(page) + 1)
-  const thin = coverValues(variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] }), 900, 1)
+  const thin = coverValues(variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] }), 1)
   const laid: CoverValues[] = [DEFAULT_VALUES, thin]
   laid.forEach((values, slot) => {
-    for (const part of ['colour', 'reach', 'grow'] as const)
+    for (const part of ['colour', 'reach', 'rings', 'grow'] as const)
       g.set(coverParameter(slot, part), values[part])
   })
-  for (const [weights, eye, world] of [
-    [
-      [0.2, 0.8, 0, 0],
-      [0, 1.7, 0],
-      [3, 0, 4],
-    ],
-    [
-      [0, 1, 0, 0],
-      [0, 1.7, 0],
-      [40, 0, 20],
-    ],
-    [
-      [0, 1, 0, 0],
-      [0, 25, 0],
-      [5, 0, 1],
-    ],
-    [
-      [0.5, 0.5, 0, 0],
-      [0, 2, 0],
-      [80, 0, 30],
-    ],
-    [
-      [0, 1, 0, 0],
-      [0, 1.7, 0],
-      [130, 0, 0],
-    ],
-  ]) {
-    const at = { weights: weights!, eye: eye!, world: world!, normal: [0, 1, 0] }
-    const toEye = at.eye.map((e, k) => e - at.world[k]!),
-      d = Math.hypot(...toEye)
-    const ground = [0.35, 0.25, 0.15].map(
-      (soil, k) => soil * weights![0]! + [0.1, 0.3, 0.05][k]! * weights![1]!,
-    )
-    const twin = coveredSurface(
-      { colour: ground, roughness: 0.9 },
-      laid.map((values) => ({ values, w: weights![1]! })),
-      d,
-      toEye[1]! / d,
-    )
-    const colour = evaluate(g, g.outputs.baseColor!, at),
-      rough = evaluate(g, g.outputs.roughness!, at)
-    for (let k = 0; k < 3; k++)
-      assert.ok(near(colour[k]!, twin.colour[k], 1e-9), `${d} m: ${colour} ≠ ${twin.colour}`)
-    assert.ok(near(rough[0]!, twin.roughness, 1e-9), `${d} m roughness`)
-    // All the blades are drawn nearer than the first ring's half, `d0 / 2` (some 31 m): the cover
-    // lays nothing there.
-    assert.equal(twin.cover > 0, d > 31, `${d} m covers`)
-  }
+  // One material for every view: each view's own focal length, its own rings.
+  for (const focal of [FOCAL, FOCAL / 3, 4 * FOCAL])
+    for (const [weights, eye, world] of [
+      [
+        [0.2, 0.8, 0, 0],
+        [0, 1.7, 0],
+        [3, 0, 4],
+      ],
+      [
+        [0, 1, 0, 0],
+        [0, 1.7, 0],
+        [40, 0, 20],
+      ],
+      [
+        [0, 1, 0, 0],
+        [0, 25, 0],
+        [5, 0, 1],
+      ],
+      [
+        [0.5, 0.5, 0, 0],
+        [0, 2, 0],
+        [80, 0, 30],
+      ],
+      [
+        [0.7, 0.3, 0, 0],
+        [0, 2, 0],
+        [55, 0, 10],
+      ],
+      [
+        [0, 1, 0, 0],
+        [0, 1.7, 0],
+        [130, 0, 0],
+      ],
+    ]) {
+      const at = { weights: weights!, eye: eye!, world: world!, normal: [0, 1, 0], focal }
+      const toEye = at.eye.map((e, k) => e - at.world[k]!),
+        d = Math.hypot(...toEye)
+      const ground = [0.35, 0.25, 0.15].map(
+        (soil, k) => soil * weights![0]! + [0.1, 0.3, 0.05][k]! * weights![1]!,
+      )
+      const twin = coveredSurface(
+        { colour: ground, roughness: 0.9 },
+        laid.map((values) => ({ values, w: weights![1]! })),
+        d,
+        toEye[1]! / d,
+        focal,
+      )
+      const colour = evaluate(g, g.outputs.baseColor!, at),
+        rough = evaluate(g, g.outputs.roughness!, at)
+      for (let k = 0; k < 3; k++)
+        assert.ok(near(colour[k]!, twin.colour[k], 1e-9), `${d} m: ${colour} ≠ ${twin.colour}`)
+      assert.ok(near(rough[0]!, twin.roughness, 1e-9), `${d} m roughness`)
+      // All the blades are drawn nearer than the first ring's half: the cover lays nothing there.
+      const d0 = Math.min(ringRadiusAt(laid[0]!, focal), ringRadiusAt(laid[1]!, focal))
+      assert.equal(twin.cover > 0, d > d0 / 2, `${d} m covers, focal ${focal}`)
+    }
 })
+
+/** A world that runs its steps when asked, and counts what asks it to draw again. */
+function standIn() {
+  const steps: (() => void)[] = []
+  let asked = 0
+  const world = {
+    beforeFrame: (step: () => void) => (
+      steps.push(step),
+      () => void steps.splice(steps.indexOf(step), 1)
+    ),
+    invalidate: () => void asked++,
+  } as unknown as World
+  return {
+    world,
+    steps,
+    asked: () => asked,
+    /** An image: its steps, then the terrain's dressing (`followCover`, its frame). */
+    image(state: TerrainState) {
+      for (const step of [...steps]) step()
+      followCover(state)
+    },
+  }
+}
+
+/** A terrain's state wearing `material`, and a variety of blades on its layer 1. */
+function covered(material: Material) {
+  const state = terrainState(hillsTerrain(), {} as Object3D, material, () => undefined)
+  const entry = { layer: 1, variety: variety() } as GrassBladesEntry
+  return { state, entry }
+}
 
 test('with no blades nothing is covered: the page’s material is worn, its graph untouched', () => {
   const page = pageGraph()
   const g = coverGraph(page, [])!
-  const at = { weights: [0.3, 0.7, 0, 0], eye: [0, 1.7, 0], world: [3, 0, 4], normal: [0, 1, 0] }
-  const colour = evaluate(g, g.outputs.baseColor!, at)
+  const at = {
+    weights: [0.3, 0.7, 0, 0],
+    eye: [0, 1.7, 0],
+    world: [3, 0, 4],
+    normal: [0, 1, 0],
+    focal: FOCAL,
+  }
   const plain = evaluate(page, page.outputs.baseColor!, at)
-  assert.deepEqual(colour, plain)
+  assert.deepEqual(evaluate(g, g.outputs.baseColor!, at), plain)
   // A slot whose values are not written yet covers nothing.
   const unwritten = coverGraph(page, [1])!
   assert.deepEqual(evaluate(unwritten, unwritten.outputs.baseColor!, at), plain)
@@ -384,31 +496,105 @@ test('with no blades nothing is covered: the page’s material is worn, its grap
 
   const material = new Material('meshStandard')
   material.graph = page
-  const state = terrainState(hillsTerrain(), {} as Object3D, material, () => undefined)
+  const { state, entry } = covered(material)
+  const { world, steps, image } = standIn()
   assert.equal(state.worn, material)
-  const frames: (() => void)[] = []
-  const world = {
-    beforeFrame: (step: () => void) => (
-      frames.push(step),
-      () => frames.splice(frames.indexOf(step), 1)
-    ),
-    invalidate: () => {},
-  } as unknown as World
-  assert.equal(holdGroundCover(world, state, undefined, [])(), undefined)
+  holdGroundCover(world, state, undefined, [])()
   assert.equal(state.worn, material, 'no variety of blades: the page’s material itself')
   assert.equal(state.cover, null)
-  const entry = { layer: 1, variety: variety() } as GrassBladesEntry
   const release = holdGroundCover(world, state, undefined, [entry])
+  image(state)
   assert.notEqual(state.worn, material)
   assert.ok(state.worn.graph!.nodes.length > page.nodes.length, 'the copy covers')
   assert.equal(page.nodes.length, pageGraph().nodes.length, 'the page’s graph untouched')
-  state.focal = 900
-  frames.forEach((step) => step())
-  assert.deepEqual(state.worn.graph!.values.get(coverParameter(0, 'reach')), [
-    ...coverValues(entry.variety, 900, 1).reach,
+  assert.deepEqual(state.worn.graph!.values.get(coverParameter(0, 'rings')), [
+    ...coverValues(entry.variety, 1).rings,
   ])
   release()
+  image(state)
   assert.equal(state.worn, material, 'the blades gone: the page’s material again')
   assert.equal(state.cover, null)
-  assert.equal(frames.length, 0, 'no image followed')
+  assert.equal(steps.length, 0, 'no image followed')
+})
+
+test('the copy follows the page in place: a colour, a number, a texture told, a graph value', () => {
+  const texture = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  const g = pageGraph()
+  g.output('roughness', g.scalarParameter('rough', 0.9))
+  const material = new Material('meshStandard', { map: texture })
+  material.graph = g
+  const { state, entry } = covered(material)
+  const { world, image, asked } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  const copy = state.worn
+  const told = asked()
+  material.color.setRGB(0.25, 0.5, 0.75)
+  assert.ok(asked() > told, 'a change of the page draws the world again')
+  material.metalness = 0.5
+  texture.needsUpdate = true
+  g.set('rough', 0.4)
+  image(state)
+  assert.equal(state.worn, copy, 'no copy made again, no program compiled again')
+  assert.deepEqual(copy.color.toArray(), [0.25, 0.5, 0.75])
+  assert.equal(copy.metalness, 0.5)
+  assert.equal(copy.map, texture, 'the texture shared, told by itself')
+  assert.equal(copy.graph!.values.get('rough'), 0.4)
+  // Another texture, another program: the copy made again.
+  material.map = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  image(state)
+  image(state)
+  assert.notEqual(state.worn, copy)
+  assert.equal(state.worn.map, material.map)
+})
+
+test('a graph the page wears after its blades grow is covered', () => {
+  const material = new Material('meshStandard')
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  assert.equal(state.worn, material, 'no graph: nothing to cover')
+  material.graph = pageGraph()
+  image(state)
+  image(state)
+  assert.notEqual(state.worn, material, 'its graph covered')
+  assert.ok(state.worn.graph!.nodes.length > material.graph.nodes.length)
+})
+
+test('blades that come and go, and a terrain that leaves, leave no listener on the page', () => {
+  const field = new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
+    read = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  const g = pageGraph()
+  g.output('emissive', g.channel(g.textureSample(read, { uv: g.texCoord(0) }), 'rgb'))
+  const material = new Material('meshStandard', { map: field })
+  material.graph = g
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  const before = [field, read, material].map((held) => held._listeners.size)
+  for (let cycle = 0; cycle < 5; cycle++) {
+    const release = holdGroundCover(world, state, undefined, [entry])
+    image(state)
+    assert.notEqual(state.worn, material)
+    release()
+    image(state)
+  }
+  assert.deepEqual(
+    [field, read, material].map((held) => held._listeners.size),
+    before,
+    'as many listeners as before',
+  )
+  // Gone with its terrain before an image dresses it again: nothing made, nothing held.
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  const release = holdGroundCover(world, state, undefined, [{ ...entry }])
+  release()
+  releaseTerrain(state)
+  assert.equal(state.cover, null)
+  assert.equal(state.coverMoved, false, 'no dressing left for a terrain gone')
+  assert.equal(state.worn, material)
+  assert.deepEqual(
+    [field, read, material].map((held) => held._listeners.size),
+    before,
+  )
 })

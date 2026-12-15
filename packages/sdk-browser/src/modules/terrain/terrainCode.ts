@@ -31,14 +31,13 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
  */
 
 /** A view a world draws, as a terrain chooses its levels by (`TerrainView`), rewritten in place. */
-type HeldView = { eye: Float64Array; scale: number; perspective: boolean; focal: number }
+type HeldView = { eye: Float64Array; scale: number; perspective: boolean }
 
 const drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
 
 /** `view` written from `camera`, drawn over `rect` of `canvas` (the whole of it for none): its eye,
- *  its focal length in pixels at a unit depth, and the scale of an error on its picture at the
- *  world's `pixelError` (`lod.ts`), at the zoom the engine draws it with — its overscan widening it
- *  (`drawnZoom`). */
+ *  and the scale of an error on its picture at the world's `pixelError` (`lod.ts`), at the zoom the
+ *  engine draws it with — its overscan widening it (`drawnZoom`). */
 function readView(
   world: World,
   camera: Camera,
@@ -57,7 +56,6 @@ function readView(
   const slope = view.perspective
     ? perspectiveSlope(camera.fov, zoom)
     : (camera.top - camera.bottom) / (2 * zoom)
-  view.focal = height / 2 / slope
   view.scale = lodScale(height, slope, world.pixelError)
 }
 
@@ -66,7 +64,7 @@ function readView(
 function readViews(world: World, views: HeldView[]): readonly TerrainView[] {
   const sights = viewSightsIn(world)
   while (views.length < 1 + sights.length)
-    views.push({ eye: new Float64Array(3), scale: 0, perspective: true, focal: 0 })
+    views.push({ eye: new Float64Array(3), scale: 0, perspective: true })
   views.length = 1 + sights.length
   readView(world, world.camera, world.canvas, mainRectIn(world), views[0])
   for (let s = 0; s < sights.length; s++)
@@ -149,8 +147,7 @@ function dropClock(world: World, held: TerrainBudget) {
 }
 
 /** The terrain `state` holds bound to `world`: its levels and its streaming followed at each frame the world
- *  draws — before the frame, its levels from every view it draws, the main view's focal length kept
- *  (`TerrainState.focal`), its components streamed by the
+ *  draws — before the frame, its levels from every view it draws, its components streamed by the
  *  world's streaming sources (`readSources`, `frame.ts`), its builds in the world's terrain budget
  *  (`terrainBudget`); still views and sources cost a comparison each. Its components are chosen
  *  again at the next frame; `detach` lets the world go (`releaseTerrain`). */
@@ -161,7 +158,6 @@ function bind(world: World, state: TerrainState) {
   const stop = world.beforeFrame(() => {
     held.clock.resume()
     terrainFrame(state, readViews(world, views), readSources(world, sources), held.clock)
-    state.focal = views[0]!.focal
     held.clock.pause()
     // A build left, or a level waiting on its hand-over, asks the frame that goes on with it.
     if (state.pending) world.invalidate()

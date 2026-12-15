@@ -68,6 +68,12 @@ export const heldStateOf = (land: unknown) => states.get(land as Terrain)
  *  (`terrainCode.ts`), its samples and what was written into them kept. */
 export function releaseTerrain(state: TerrainState) {
   for (const held of state.held) if (held) unload(state, held)
+  // What its grass laid on its surface goes with what wore it: no copy of the page's material is
+  // made again for components let go.
+  state.cover?.end()
+  state.cover = null
+  state.worn = state.material
+  state.coverMoved = false
   state.detach?.()
   state.detach = null
 }

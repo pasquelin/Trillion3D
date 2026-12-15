@@ -125,6 +125,26 @@ test('each component wears an instance holding its weights; a write paints its t
   assert.deepEqual(texelRows(textures(2)[1]), [4, 5], "and component 0,1's: it shares sample 16")
 })
 
+test('a component dressed again keeps the weights textures its new material reads, unwritten', () => {
+  const { terrain, frame, state } = bareTerrain(options)
+  const blended = () => {
+    const g = material.graph('surface')
+    const colours = [0.1, 0.2, 0.3, 0.4, 0.5].map((c) => g.constant(c, c, c))
+    g.output('baseColor', terrain.blendLayers(g, colours))
+    return material.meshStandard({ graph: g })
+  }
+  terrain.material = blended()
+  frame([0, 5, 0], 30)
+  const held = state.held[0]!
+  const [first, second] = held.dress.textures
+  const versions = [first!.version, second!.version]
+  terrain.material = blended()
+  assert.equal(held.dress.textures[0], first, 'the same texture')
+  assert.equal(held.dress.textures[1], second)
+  assert.deepEqual([first!.version, second!.version], versions, 'none of its texels written again')
+  assert.equal((held.mesh.material as MaterialInstance).parent, terrain.material)
+})
+
 /** The rows the last write of `texture` moved. */
 const texelRows = (texture: Texture) => rowsSince(texture, texture.version - 1, [0, 0])
 

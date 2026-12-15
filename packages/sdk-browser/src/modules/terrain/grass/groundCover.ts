@@ -1,11 +1,15 @@
 import { saturate } from '../../../../../math/src/scalar/reals.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
-import { copyMaterial, ownCopy } from '../../../../../sdk-core/src/world/material/material.ts'
+import {
+  copyMaterial,
+  materialParameters,
+  ownCopy,
+} from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { Observed } from '../../../../../sdk-core/src/world/observed.ts'
 import type { World } from '../../../session/world/world.ts'
 import { writeGraphValues } from '../../../session/world/repaint.ts'
-import { wearCover } from '../component.ts'
 import { weightsRead, type Pin } from '../layerBlend.ts'
 import { weightsParameter } from '../layerTextures.ts'
 import type { TerrainCover, TerrainState } from '../state.ts'
@@ -13,6 +17,7 @@ import type { GrassBladesEntry } from './bladesStore.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { Settings } from './grassCode.ts'
 import { bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
+import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './blades/bladeWgsl.ts'
 import {
   BLADE_SILHOUETTE,
   bladeSeedValues,
@@ -35,14 +40,22 @@ import {
  * (`BLADE_SILHOUETTE`), `α` the view's angle over the ground, `w` the layer's weight (none outside
  * the variety's `allowedDensityRange`), `s` the world's density factor where the variety follows it,
  * `ring` the share of blades the rings keep at `d` and `fade` the share the fade takes (`ringShare`,
- * `fadeShare`, twins of the seeding's). The blades drawn and the cover make the whole canopy:
- * `exp(−λ_drawn) · exp(−λ) = exp(−groundCover · G · L · cot α · w)` at every distance, so neither the
- * rings at `d0 / 2`, `d0`, … nor the fade from `startCullDistance` to `endCullDistance` leave an edge.
+ * `fadeShare`, twins of the seeding's), the rings' first radius `d0` from the focal length of the
+ * view that draws the pixel (`viewFocal`), as the seeding takes it for that view. The blades drawn
+ * and the cover make the whole canopy: `exp(−λ_drawn) · exp(−λ) = exp(−groundCover · G · L · cot α ·
+ * w)` at every distance, so neither the rings at `d0 / 2`, `d0`, … nor the fade from
+ * `startCullDistance` to `endCullDistance` leave an edge, in any view at any size it is drawn at.
+ *
+ * A blade's colour is the ground's drawn under it — this cover included — tinted at its root and
+ * the colour it fades to (`bladeTint`): the cover's colour is the blades' mean over the covered
+ * ground, the fixed point `C = ground + (mean(C) − ground) · cover` solved in closed form, so the
+ * blades drawn and the cover laid are one canopy's colour. Each blade's shade follows the layer's
+ * weight at its root (`bladeOcclusion`): the cover's, the weight at the pixel.
  *
  * Its cost: one copy of the page's graph and program, compiled once a grass starts or stops; per
- * pixel some forty operations a variety and no texture read where the page's graph reads the layer's
- * weights already (`blendLayers`); per image, three vectors a variety compared, written where they
- * moved. Without blades the terrain wears the page's material itself.
+ * pixel some fifty operations a variety and no texture read where the page's graph reads the
+ * layer's weights already (`blendLayers`); per image, one comparison a variety, its values written
+ * only when its fields or the world's density change.
  */
 
 /** Where along its height the cover takes a blade's colour: the root's mix with the tip's the
@@ -53,24 +66,31 @@ export const COVER_HEIGHT = 0.3
 const FACING_LEAST = 1e-3
 /** The least optical depth the cover divides its colour by. */
 const DEPTH_LEAST = 1e-6
+/** The parts of a variety's values, in the order its vector parameters are written. */
+const PARTS = ['colour', 'reach', 'rings', 'grow'] as const
 
 type Vec3 = [number, number, number]
 type Vec4 = [number, number, number, number]
 
-/** What one variety lays, as its three vector parameters hold it (`coverParameter`): its cover's
- *  colour `a + b · ground` (`colour`, `b` its alpha), its reach — its canopy's depth at weight 1
- *  seen across (`depth`, `groundCover · G · L`), its rings' first radius `d0`, `start` and `end` —
- *  and its growth — its density factor `scale`, the weights it grows at, its roughness. */
+/** What one variety lays, as its four vector parameters hold it (`coverParameter`):
+ *  - `colour`, its blades' mean colour unshaded `a + b · ground` (`b` its alpha, `coverColour`);
+ *  - `reach`, its canopy's depth at weight 1 seen across (`groundCover · G · L`), `start`, `end`,
+ *    and its leaf area `L`, which shades its blades (`coverShade`);
+ *  - `rings`, its rings' first radius at a unit focal length and at its widest: `d0` is
+ *    `min(focal · slope, widest)`, as the seeding finds it (`bladeSeedValues`);
+ *  - `grow`, its density factor `scale`, the weights it grows at, its roughness. */
 export interface CoverValues {
   colour: Vec4
   reach: Vec4
+  rings: Vec4
   grow: Vec4
 }
 
-/** The cover values to fill (`coverValues`). */
+/** The cover values to fill (`coverValues`): those a slot holds until written, which lay none. */
 export const createCoverValues = (): CoverValues => ({
   colour: [0, 0, 0, 0],
-  reach: [0, 1, -1, 0],
+  reach: [0, -1, 0, 0],
+  rings: [1, 1, 0, 0],
   grow: [1, 0, 1, 0.5],
 })
 
@@ -79,23 +99,32 @@ export const coverParameter = (slot: number, part: keyof CoverValues) =>
   `terrainGrassCover${slot}${part[0]!.toUpperCase()}${part.slice(1)}`
 
 /**
- * The mean colour of `variety`'s blades over `ground`, as `[a, b]`: `a + b · ground`, linear. A
- * blade's colour (`bladeColour`) at `COVER_HEIGHT` along it — its root tinted by the ground by
- * `groundTint` — dried by `dryness`, its tone's variation even on average, shaded by its canopy's
- * occlusion there (`bladeOcclusion`).
+ * The mean colour of `variety`'s blades over `ground`, unshaded, as `[a, b]`: `a + b · ground`,
+ * linear. A blade's colour (`bladeColour`) at `COVER_HEIGHT` along it — its root tinted by the
+ * ground by `groundTint` — dried by `dryness`, its tone's variation even on average; its shade
+ * (`coverShade`) the layer's weight's.
  */
 export function coverColour(variety: CheckedBlades): [Vec3, number] {
+  const into: Vec4 = [0, 0, 0, 0]
+  writeCoverColour(variety, into)
+  return [[into[0], into[1], into[2]], into[3]]
+}
+
+/** `coverColour` written into `into`, `b` its fourth. */
+function writeCoverColour(variety: CheckedBlades, into: Vec4) {
   const { rootColor, tipColor, dryColor, groundTint, dryness } = variety.blades
   const t = COVER_HEIGHT
-  const shade = bladeOcclusion({ leafArea: bladeLeafArea(variety) }, t)
-  const a = [0, 1, 2].map(
-    (k) =>
-      shade *
-      ((1 - dryness) * ((1 - t) * (1 - groundTint) * rootColor[k]! + t * tipColor[k]!) +
-        dryness * dryColor[k]!),
-  ) as Vec3
-  return [a, shade * (1 - dryness) * (1 - t) * groundTint]
+  for (let k = 0; k < 3; k++)
+    into[k] =
+      (1 - dryness) * ((1 - t) * (1 - groundTint) * rootColor[k]! + t * tipColor[k]!) +
+      dryness * dryColor[k]!
+  into[3] = (1 - dryness) * (1 - t) * groundTint
 }
+
+/** The shade of `values`' blades at `COVER_HEIGHT` at weight `w`: a blade's (`bladeOcclusion`), the
+ *  weight its root's. */
+export const coverShade = (values: CoverValues, w: number) =>
+  bladeOcclusion({ leafArea: values.reach[3] }, COVER_HEIGHT, w)
 
 /** The share of a variety's blades the rings keep at `d` from the eye, `d0` their first radius:
  *  all nearer than `d0 / 2`; past it, in the ring of level `k`, the level's `4^−k` less the share
@@ -114,16 +143,25 @@ export function fadeShare(d: number, start: number, end: number) {
   return t * t * (3 - 2 * t)
 }
 
-/** The share of a variety's canopy the image draws at weight `w`, `d` from the eye (`drawnShare ·
- *  depth · cot α` its blades' optical depth): its blades kept by the weight — `w · s`, at most all
- *  —, the rings and the fade. */
-export function drawnShare(values: CoverValues, w: number, d: number) {
-  const [, d0, start, end] = values.reach
-  return Math.min(w * values.grow[0], 1) * ringShare(d, d0) * (1 - fadeShare(d, start, end))
+/** The rings' first radius of `values`' variety in a view of `focal` pixels at a unit depth. */
+export const ringRadiusAt = (values: CoverValues, focal: number) =>
+  Math.min(focal * values.rings[0], values.rings[1])
+
+/** The share of a variety's canopy the image draws at weight `w`, `d` from the eye in a view of
+ *  `focal` pixels at a unit depth (`drawnShare · depth · cot α` its blades' optical depth): its
+ *  blades kept by the weight — `w · s`, at most all —, the rings and the fade. */
+export function drawnShare(values: CoverValues, w: number, d: number, focal: number) {
+  const [, start, end] = values.reach
+  return (
+    Math.min(w * values.grow[0], 1) *
+    ringShare(d, ringRadiusAt(values, focal)) *
+    (1 - fadeShare(d, start, end))
+  )
 }
 
-/** Whether a variety grows at weight `w`: within its `allowedDensityRange`, ends counted in. */
-const grows = (values: CoverValues, w: number) => w >= values.grow[1] && values.grow[2] >= w
+/** Whether a variety grows at weight `w`: above the first of its `allowedDensityRange`, up to the
+ *  second, as the seeding keeps a blade (`bladeSeed`). */
+const grows = (values: CoverValues, w: number) => w > values.grow[1] && values.grow[2] >= w
 
 /** The cotangent of the view's angle over the ground, `facing` the cosine of its angle to the
  *  ground's normal, held above `FACING_LEAST`. */
@@ -133,20 +171,33 @@ export function viewCotangent(facing: number) {
 }
 
 /** The optical depth of the canopy of a variety the image does not draw, at weight `w`, `d` from
- *  the eye, `cot` the view's cotangent over the ground (`viewCotangent`): what the cover lays. */
-export function missingDepth(values: CoverValues, w: number, d: number, cot: number) {
+ *  the eye, `cot` the view's cotangent over the ground (`viewCotangent`), in a view of `focal`
+ *  pixels at a unit depth: what the cover lays. */
+export function missingDepth(
+  values: CoverValues,
+  w: number,
+  d: number,
+  cot: number,
+  focal: number,
+) {
   if (!grows(values, w)) return 0
-  return values.reach[0] * cot * Math.max(w - drawnShare(values, w, d), 0)
+  return values.reach[0] * cot * Math.max(w - drawnShare(values, w, d, focal), 0)
 }
 
-/** The colour and roughness a covered graph gives over `ground` (its colour and roughness), the
- *  varieties `laid` at their weights, `d` from the eye, `facing` the view to the ground's normal:
- *  the graph's arithmetic (`coverGraph`). */
+/**
+ * The colour and roughness a covered graph gives over `ground` (its colour and roughness), the
+ * varieties `laid` at their weights, `d` from the eye, `facing` the view to the ground's normal, in a
+ * view of `focal` pixels at a unit depth: the graph's arithmetic (`coverGraph`). Its colour `C` is
+ * the fixed point `C = ground + (mean − ground) · cover`, `mean` the blades' over `C`
+ * (`Σ λ · shade · (a + b · C) / Σ λ`): `C = (ground · (1 − cover) + cover · P / D) / (1 − cover ·
+ * Q / D)`, `P` and `Q` the sums of `λ · shade · a` and `λ · shade · b`, `D` of `λ`.
+ */
 export function coveredSurface(
   ground: { colour: readonly number[]; roughness: number },
   laid: readonly { values: CoverValues; w: number }[],
   d: number,
   facing: number,
+  focal: number,
 ) {
   const cot = viewCotangent(facing)
   let depth = 0,
@@ -154,20 +205,21 @@ export function coveredSurface(
     rough = 0
   const colour = [0, 0, 0]
   for (const { values, w } of laid) {
-    const l = missingDepth(values, w, d, cot)
+    const l = missingDepth(values, w, d, cot, focal),
+      lit = l * coverShade(values, w)
     depth += l
-    tint += l * values.colour[3]
+    tint += lit * values.colour[3]
     rough += l * values.grow[3]
-    for (let k = 0; k < 3; k++) colour[k] += l * values.colour[k]!
+    for (let k = 0; k < 3; k++) colour[k] += lit * values.colour[k]!
   }
   const inverse = 1 / Math.max(depth, DEPTH_LEAST),
     cover = 1 - Math.exp(-depth)
-  const mix = (a: number, b: number) => a + (b - a) * cover
+  const held = 1 / (1 - cover * tint * inverse)
   return {
-    colour: [0, 1, 2].map((k) =>
-      mix(ground.colour[k]!, (colour[k]! + tint * ground.colour[k]!) * inverse),
+    colour: [0, 1, 2].map(
+      (k) => (ground.colour[k]! * (1 - cover) + cover * colour[k]! * inverse) * held,
     ) as Vec3,
-    roughness: mix(ground.roughness, rough * inverse),
+    roughness: ground.roughness + (rough * inverse - ground.roughness) * cover,
     cover,
   }
 }
@@ -187,29 +239,38 @@ const RING_VIEW: { -readonly [K in keyof BladeSeedView]: BladeSeedView[K] } = {
 }
 const RING_GROUND: readonly [number, number] = [0, 0]
 const ringValues = createBladeSeedValues()
+/** A focal length past which every variety's rings are at their widest. */
+const FOCAL_WIDEST = 1e9
 
-/** `into` written for `variety` — its `groundCover` share of the canopy —, seen at `focal` pixels
- *  at a unit depth, the world's density factor `scale` (`coverValues`): its rings' `d0` and its
- *  cull distances the seeding's own (`bladeSeedValues`); none drawn where it grows none. */
+/** The rings' first radius the seeding gives `variety` at `focal` pixels at a unit depth
+ *  (`bladeSeedValues`), none where it grows none. */
+function seedRadius(variety: CheckedBlades, scale: number, focal: number) {
+  RING_VIEW.focal = focal
+  return bladeSeedValues(variety, scale, 0, RING_VIEW, RING_GROUND, ringValues)
+}
+
+/** `into` written for `variety` — its `groundCover` share of the canopy —, the world's density
+ *  factor `scale`: its colour (`coverColour`), its rings' first radius at a unit focal length and
+ *  at its widest and its cull distances the seeding's own (`bladeSeedValues`); none drawn where it
+ *  grows none. */
 export function coverValues(
   variety: CheckedBlades,
-  focal: number,
   scale: number,
   into: CoverValues = createCoverValues(),
 ): CoverValues {
-  const [a, b] = coverColour(variety)
-  into.colour[0] = a[0]
-  into.colour[1] = a[1]
-  into.colour[2] = a[2]
-  into.colour[3] = b
-  const s = variety.enableDensityScaling ? scale : 1
-  RING_VIEW.focal = focal
-  const rings = bladeSeedValues(variety, Math.max(s, 1e-6), 0, RING_VIEW, RING_GROUND, ringValues)
-  into.reach[0] = variety.groundCover * BLADE_SILHOUETTE * bladeLeafArea(variety)
+  writeCoverColour(variety, into.colour)
+  const s = variety.enableDensityScaling ? scale : 1,
+    seeded = Math.max(s, 1e-6),
+    leaf = bladeLeafArea(variety)
+  into.reach[0] = variety.groundCover * BLADE_SILHOUETTE * leaf
+  const unit = seedRadius(variety, seeded, 1)
   // Where it grows none, its rings draw nothing: past `end` from the first metre.
-  into.reach[1] = rings ? rings.d0 : 1
-  into.reach[3] = rings ? rings.end : 0
-  into.reach[2] = Math.min(rings ? rings.start : -1, into.reach[3] - 1e-3)
+  const end = unit ? unit.end : 0
+  into.reach[1] = Math.min(unit ? unit.start : -1, end - 1e-3)
+  into.reach[2] = end
+  into.reach[3] = leaf
+  into.rings[0] = unit ? unit.d0 : 1
+  into.rings[1] = unit ? seedRadius(variety, seeded, FOCAL_WIDEST)!.d0 : 1
   into.grow[0] = s
   into.grow[1] = variety.allowedDensityRange[0]
   into.grow[2] = variety.allowedDensityRange[1]
@@ -252,6 +313,7 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
   const d = g.length(g.subtract(g.cameraPosition(), g.worldPosition()))
   const mu = g.max(g.dot(g.cameraVector(), g.vertexNormal()), FACING_LEAST)
   const cot = g.divide(g.sqrt(g.max(g.oneMinus(g.multiply(mu, mu)), 0)), mu)
+  const focal = g.viewFocal()
   const reads = new Map<number, Pin>()
   let depth: Pin = zero,
     tint: Pin = zero,
@@ -260,16 +322,19 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
   layers.forEach((layer, slot) => {
     const w = g.channel(weightsOf(g, layer >> 2, reads), 'rgba'[layer & 3]!)
     const unwritten = createCoverValues()
-    const c = g.vectorParameter(coverParameter(slot, 'colour'), unwritten.colour)
-    const reach = g.vectorParameter(coverParameter(slot, 'reach'), unwritten.reach)
-    const grow = g.vectorParameter(coverParameter(slot, 'grow'), unwritten.grow)
-    const [lambda, d0, start, end] = ['r', 'g', 'b', 'a'].map((m) => g.channel(reach, m))
-    const [scale, low, high, r] = ['r', 'g', 'b', 'a'].map((m) => g.channel(grow, m))
+    const [c, reach, rings, grow] = PARTS.map((part) =>
+      g.vectorParameter(coverParameter(slot, part), unwritten[part]),
+    )
+    const [lambda, start, end, leaf] = ['r', 'g', 'b', 'a'].map((m) => g.channel(reach!, m))
+    const [slope, widest] = ['r', 'g'].map((m) => g.channel(rings!, m))
+    const [scale, low, high, r] = ['r', 'g', 'b', 'a'].map((m) => g.channel(grow!, m))
+    // Above the least weight, the least excluded, up to the most, the most included.
     const within = g.multiply(
-      g.if(w, low!, one, undefined, zero),
+      g.if(low!, w, zero, undefined, one),
       g.if(high!, w, one, undefined, zero),
     )
-    const x = g.max(g.add(g.log2(g.divide(d, d0!)), 1), 0)
+    const d0 = g.min(g.multiply(focal, slope!), widest!)
+    const x = g.max(g.add(g.log2(g.divide(d, d0)), 1), 0)
     const ring = g.multiply(
       g.exp2(g.multiply(g.floor(x), -2)),
       g.subtract(1, g.multiply(g.frac(x), 0.75)),
@@ -281,113 +346,196 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
       g.multiply(g.multiply(lambda!, cot), within),
       g.max(g.subtract(w, drawn), 0),
     )
+    // `bladeOcclusion` at `COVER_HEIGHT`, the layer's weight at the pixel the blades' at their root.
+    const shading = g.multiply(g.multiply(leaf!, w), -BLADE_OCCLUSION_K * (1 - COVER_HEIGHT))
+    const shade = g.min(g.max(g.exp(shading), BLADE_OCCLUSION_FLOOR), 1)
+    const lit = g.multiply(l, shade)
     depth = g.add(depth, l)
-    tint = g.add(tint, g.multiply(l, g.channel(c, 'a')))
+    tint = g.add(tint, g.multiply(lit, g.channel(c!, 'a')))
     rough = g.add(rough, g.multiply(l, r!))
-    colour = g.add(colour, g.multiply(l, g.channel(c, 'rgb')))
+    colour = g.add(colour, g.multiply(lit, g.channel(c!, 'rgb')))
   })
   const inverse = g.divide(1, g.max(depth, DEPTH_LEAST))
   const cover = g.oneMinus(g.exp(g.multiply(depth, -1)))
-  const laid = g.multiply(g.add(colour, g.multiply(tint, ground)), inverse)
-  g.output('baseColor', g.lerp(ground, laid, cover))
+  const bare = g.multiply(ground, g.oneMinus(cover))
+  const laid = g.add(bare, g.multiply(cover, g.multiply(colour, inverse)))
+  const held = g.divide(1, g.subtract(1, g.multiply(cover, g.multiply(tint, inverse))))
+  g.output('baseColor', g.multiply(laid, held))
   if (roughness) g.output('roughness', g.lerp(roughness, g.multiply(rough, inverse), cover))
   return g
 }
 
+/** Whether the colour or vector `a` holds the numbers `b` holds. */
+const sameNumbers = (a: unknown, b: unknown) => {
+  const x = (a as { toArray(): number[] }).toArray(),
+    y = (b as { toArray(): number[] }).toArray()
+  return x.length === y.length && x.every((v, k) => v === y[k])
+}
+
+/** What a slot last wrote: the variety it was written from and the world's density then. */
+type Written = { variety: CheckedBlades | null; scale: number }
+
 /**
  * THE GROUND COVER OF ONE TERRAIN (`TerrainState.cover`): the varieties of blades growing on it
  * (`entries`), the copy of the page's material it dresses its components in (`wear`), its graph
- * covered for them (`coverGraph`) and its parameters written at each image from the varieties as
- * they are now (`setVariety`), the main view's focal length (`TerrainState.focal`) and the world's
- * density. It hears the page's material: values written to its graph are written to the copy's in
- * place (`writeGraphValues`), any other change makes the copy again at the next image.
+ * covered for them (`coverGraph`) and its parameters written from the varieties as they are now
+ * (`setVariety`) and the world's density, where either changed. It hears the page's material while
+ * it holds a variety, whether its graph covers or not: values written to the page's graph are
+ * written to the copy's in place (`writeGraphValues`); a number, a flag, a colour of the page
+ * written to the copy's own (`follow`); a texture it shares told by the texture itself; and only a
+ * graph of another program or a field that holds another object makes the copy again, at the
+ * terrain's next frame (`TerrainState.coverMoved`), the world drawn again.
  */
 class GroundCover implements TerrainCover {
   readonly entries: GrassBladesEntry[] = []
   /** The entries the worn copy's graph holds a slot for, in their order. */
   private slots: GrassBladesEntry[] = []
-  private written: CoverValues[] = []
+  private written: Written[] = []
   private worn: Material | null = null
   private page: Material | null = null
-  private stale = false
+  /** The page's graph and its program the copy was made from. */
+  private graph: MaterialGraph | null = null
+  private signature = ''
+  /** Whether the page told a change that is not of its graph's values. */
+  private moved = false
   private readonly stop: () => void
+  /** Whether it ended: a variety held again makes a new one. */
+  stopped = false
   private readonly scratch = createCoverValues()
   private readonly state: TerrainState
   private readonly settings: Settings | undefined
+  private readonly world: World
 
   constructor(state: TerrainState, settings: Settings | undefined, world: World) {
     this.state = state
     this.settings = settings
+    this.world = world
     this.stop = world.beforeFrame(() => this.frame())
   }
 
   private readonly heard = (values?: boolean) => {
-    if (values && this.worn && this.page) writeGraphValues(this.worn, this.page)
-    else this.stale = true
+    if (values) {
+      if (this.worn && this.page) writeGraphValues(this.worn, this.page)
+      return
+    }
+    this.moved = true
+    this.world.invalidate()
   }
 
   wear(material: Material) {
-    this.let()
-    const graph =
-      this.entries.length && material.graph instanceof MaterialGraph
-        ? coverGraph(
-            material.graph,
-            this.entries.map((entry) => entry.layer),
-          )
-        : undefined
+    this.dropCopy()
+    if (!this.entries.length) {
+      // The last variety let go: the terrain wears the page's material again, and nothing of the
+      // cover is left.
+      this.end()
+      if (this.state.cover === this) this.state.cover = null
+      return material
+    }
+    this.hear(material)
+    const page = material.graph instanceof MaterialGraph ? material.graph : null
+    const graph = page
+      ? coverGraph(
+          page,
+          this.entries.map((entry) => entry.layer),
+        )
+      : undefined
+    this.graph = page
+    this.signature = page?.signature() ?? ''
     if (!graph) return material
     this.slots = [...this.entries]
-    this.written = this.slots.map(() => createCoverValues())
-    this.page = material
-    material._listeners.subscribe(this.heard)
-    this.worn = copyMaterial(material, (value) =>
-      value === material.graph ? graph : ownCopy(value),
-    )
-    this.write(true)
+    this.written = this.slots.map(() => ({ variety: null, scale: NaN }))
+    this.worn = copyMaterial(material, (value) => (value === page ? graph : ownCopy(value)))
+    this.write()
     return this.worn
   }
 
-  /** Lets go of the copy and of the page's material. */
-  private let() {
+  /** Hears `material` — the page's —, and no other. */
+  private hear(material: Material | null) {
+    if (this.page === material) return
     this.page?._listeners.unsubscribe(this.heard)
+    this.page = material
+    material?._listeners.subscribe(this.heard)
+  }
+
+  /** Lets go of the copy: its graph's listens on the page's textures, its fields' on theirs. */
+  private dropCopy() {
+    this.worn?.graph?.dispose()
     this.worn?.dispose()
-    this.page = this.worn = null
+    this.worn = null
     this.slots = []
-    this.stale = false
+    this.written = []
   }
 
   private frame() {
-    if (this.stale) wearCover(this.state)
-    this.write(false)
+    if (this.moved) {
+      this.moved = false
+      this.follow()
+    }
+    this.write()
   }
 
-  /** Each slot's values written to the copy's graph where they moved, or all of them (`all`). */
-  private write(all: boolean) {
-    const graph = this.worn?.graph,
-      focal = this.state.focal
-    if (!graph || !(focal > 0)) return
+  /**
+   * The page's change that is not of its graph's values followed: a graph of another program, or
+   * one now worn where none covered, makes the copy again at the terrain's next frame; so does a
+   * field that holds another object (a texture, a graph); a number, a flag or a name is written to
+   * the copy's field, a colour or a vector copied into the copy's own.
+   */
+  private follow() {
+    const page = this.page,
+      worn = this.worn
+    if (!page) return
+    const graph = page.graph instanceof MaterialGraph ? page.graph : null
+    if (graph !== this.graph || (graph?.signature() ?? '') !== this.signature) return this.remake()
+    if (!worn) return
+    for (const [key, value] of materialParameters(page)) {
+      if (key === 'graph') continue
+      const mine = worn[key]
+      if (value instanceof Observed && mine instanceof Observed) {
+        if (!sameNumbers(mine, value)) (mine as unknown as { copy(v: unknown): void }).copy(value)
+      } else if (value !== null && typeof value === 'object') {
+        if (mine !== value) return this.remake()
+      } else if (mine !== value) worn[key] = value
+    }
+    writeGraphValues(worn, page)
+  }
+
+  /** The copy made again at the terrain's next frame, the world drawn again. */
+  private remake() {
+    this.state.coverMoved = true
+    this.world.invalidate()
+  }
+
+  /** Each slot's values written to the copy's graph where its variety or the world's density
+   *  changed since it was last written. */
+  private write() {
+    const graph = this.worn?.graph
+    if (!graph) return
     const scale = this.settings?.get('grassDensityScale') ?? 1
-    this.slots.forEach((entry, slot) => {
-      const now = coverValues(entry.variety, focal, scale, this.scratch)
-      const was = this.written[slot]!
-      for (const part of ['colour', 'reach', 'grow'] as const)
-        if (all || now[part].some((v, k) => v !== was[part][k])) {
-          was[part] = [...now[part]] as Vec4
-          graph.set(coverParameter(slot, part), was[part])
-        }
-    })
+    for (let slot = 0; slot < this.slots.length; slot++) {
+      const variety = this.slots[slot]!.variety,
+        was = this.written[slot]!
+      if (was.variety === variety && was.scale === scale) continue
+      was.variety = variety
+      was.scale = scale
+      const now = coverValues(variety, scale, this.scratch)
+      for (const part of PARTS) graph.set(coverParameter(slot, part), [...now[part]])
+    }
   }
 
-  /** Stops following the images and lets go of the copy. */
+  /** Stops following the images, lets go of the copy and of the page's material. */
   end() {
+    this.stopped = true
     this.stop()
-    this.let()
+    this.dropCopy()
+    this.hear(null)
+    this.graph = null
   }
 }
 
 /** The varieties of blades `entries` laying their ground cover on the terrain `state` holds while
- *  they grow (`GroundCover`), its components dressed again; returns what lets them go, once — the
- *  last gone, the terrain wears the page's material again. */
+ *  they grow (`GroundCover`), its components dressed again at its next frame
+ *  (`TerrainState.coverMoved`); returns what lets them go, once — the last gone, the terrain
+ *  wears the page's material again. */
 export function holdGroundCover(
   world: World,
   state: TerrainState,
@@ -396,11 +544,11 @@ export function holdGroundCover(
 ) {
   if (!entries.length) return () => {}
   const cover =
-    state.cover instanceof GroundCover
+    state.cover instanceof GroundCover && !state.cover.stopped
       ? state.cover
       : (state.cover = new GroundCover(state, settings, world))
   appendAll(cover.entries, entries)
-  wearCover(state)
+  state.coverMoved = true
   world.invalidate()
   let held = true
   return () => {
@@ -410,11 +558,9 @@ export function holdGroundCover(
     let kept = 0
     for (let k = 0; k < all.length; k++) if (!entries.includes(all[k]!)) all[kept++] = all[k]!
     all.length = kept
-    if (!kept) {
-      cover.end()
-      if (state.cover === cover) state.cover = null
-    }
-    wearCover(state)
+    // Dressed again at the terrain's next frame: none, where it leaves its world
+    // (`releaseTerrain` ends the cover).
+    state.coverMoved = true
     world.invalidate()
   }
 }

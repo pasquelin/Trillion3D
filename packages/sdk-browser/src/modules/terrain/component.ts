@@ -179,7 +179,7 @@ export function dressHeld(
   held: HeldComponent,
   written = true,
 ) {
-  held.dress = dressComponent(state.data, held, state.worn, written)
+  held.dress = dressComponent(state.data, held, state.worn, written, held.dress.textures)
   held.mesh.material = held.dress.material
   if (held.collider) held.collider.material = state.material
   for (const kept of held.kept) if (kept) kept.keeper.material = held.dress.material
@@ -189,8 +189,15 @@ export function dressHeld(
  *  lays on it (`TerrainState.cover`) — and every held one dressed in it: what a new material and a
  *  grass that starts or stops covering run. */
 export function wearCover(state: TerrainState) {
+  state.coverMoved = false
   state.worn = state.cover?.wear(state.material) ?? state.material
   for (const held of state.held) if (held) dressHeld(state, held)
+}
+
+/** What `state`'s components wear made again where its cover moved (`TerrainState.coverMoved`): at
+ *  each of its frames, so a terrain that leaves its world dresses nothing again. */
+export function followCover(state: TerrainState) {
+  if (state.coverMoved) wearCover(state)
 }
 
 /** Level `level` of `held` kept, its `lists` built at `place`: a hidden keeper wearing them added
