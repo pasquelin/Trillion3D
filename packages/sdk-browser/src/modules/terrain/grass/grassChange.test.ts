@@ -10,6 +10,7 @@ import { loadedModel, meshLinks } from '../../../session/world/models/models.fix
 import { terrain } from '../../../api/terrainFamily.ts'
 import { createTerrain } from '../terrainCode.ts'
 import { moduleWorld, OPTIONS, written } from '../terrainModule.fixture.ts'
+import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { createGrass } from './grassCode.ts'
 import { checkedGrass } from './grassOptions.ts'
 import { GRASS_BLADE_DEFAULTS, GRASS_MODEL_DEFAULTS } from './varietyDefaults.ts'
@@ -150,6 +151,50 @@ test('a list or record the page writes into after giving it moves nothing it gav
   dry[0] = 0.9
   grass.setVariety(0, { density: 200 })
   assert.deepEqual(v().blades.dryColor, [0.5, 0.4, 0.3])
+})
+
+test('a change giving a model, or a field it does not know holding a scene, is refused or left, never walked', () => {
+  const at = moduleWorld()
+  const land = createTerrain(at.world, OPTIONS)
+  written(land)
+  const store = at.modules.terrains.blades
+  // A scene's object holds its parent and its children: walked down, it never ends.
+  const scene = new Object3D()
+  scene.add(new Object3D())
+  const grass = createGrass(at.world, land, {
+    layer: 'grass',
+    varieties: [{ blades: { height: [0.1, 0.2] }, extra: scene } as never],
+  })
+  at.frame(4)
+  const { loaded } = loadedModel(meshLinks(1))
+  assert.throws(() => grass.setVariety(0, { model: loaded } as never), refused('model'))
+  assert.throws(() => grass.setVariety(0, { model: scene } as never), refused('model'))
+  grass.setVariety(0, { density: 100, extra: scene } as never)
+  assert.equal(store.entries[0]!.variety.density, 100)
+})
+
+test('a height variation read by its accessors is kept by their values', () => {
+  const at = moduleWorld()
+  const land = createTerrain(at.world, OPTIONS)
+  written(land)
+  const store = at.modules.terrains.blades
+  class Variation {
+    get scale() {
+      return 4
+    }
+    get amount() {
+      return 0.5
+    }
+  }
+  const grass = createGrass(at.world, land, {
+    layer: 'grass',
+    varieties: [{ blades: { heightVariation: new Variation() } }],
+  })
+  at.frame(4)
+  grass.setVariety(0, { density: 100 })
+  grass.setVariety(0, { blades: { heightVariation: new Variation() } })
+  grass.setVariety(0, { density: 200 })
+  assert.deepEqual(store.entries[0]!.variety.blades.heightVariation, { scale: 4, amount: 0.5 })
 })
 
 test('the published defaults are those a variety left at its defaults is checked as, frozen', () => {
