@@ -305,6 +305,37 @@ meadow.addPusher(ball, { radius: 0.3 }) // the ball lays the blades down as it r
 meadow.removePusher(ball)
 ```
 
+### The blades' shadows
+
+A variety with `castShadow` casts its blades' shadows into the sun's shadow maps, on the ground,
+on the other blades and on anything under them: the very blades the image draws — the same
+places, sizes, holes, layer weights and objects over them —, their width turned toward the sun.
+They reach the level of the sun's clipmap holding `shadowDistance` times
+`world.foliage.grassShadowDistanceScale` (1, from 0 to 4; 0 casts none): out to between that
+distance and twice it, the edge of a level, which moves with the eye. Past it the contact shadows
+and the ambient occlusion shade the grass; a variety with `castShadow: false` casts none.
+
+Near the eye, the shadows move with the wind and with what pushes the blades, image after image;
+farther, they are drawn once in the blades' pose under the wind's mean speed and kept in the maps'
+cache — the gusts and the swirls never draw them again, so a still or a steady meadow costs its
+shadows nothing once drawn. The shadows move at the levels of the sun's clipmap where the blades'
+sway under the wind spans several texels: `world.foliage.grassWindShadowLevelBias` (3, a whole
+number from 0 to 8) levels finer than the first level whose texel spans the sway — more keeps more
+of them still and costs less —, and never past a third of the shadow's distance (10 m of the
+default 30). Still air moves none; a push moves them out to that third, and keeps them moving
+about ten seconds after the last, so a body that stops and walks on never draws them again at each
+step. A change of a variety, of
+the density, of the wind's mean or of the two settings draws the shadows again once.
+
+Each image casts at most 2048 pieces of a page and 262 144 cells of the lattice a variety: an
+image that clears more pages — the first, a cut of the camera — casts what fits and the rest at the
+next images, and never costs more than that.
+
+```ts
+world.foliage = { grassShadowDistanceScale: 0.5 } // the blades' shadows to half their distance
+world.foliage = { grassWindShadowLevelBias: 5 } // fewer levels of shadows moving with the wind
+```
+
 ### No grass under the objects standing on it
 
 A blade grows nowhere an object comes lower than its tip: a rock, a floor, a slab or a deck clear
