@@ -45,11 +45,10 @@ interface JoltExports {
   jolt_refused(i: number): number
   jolt_diverged_count(): number
   jolt_diverged(i: number): number
-  /** The kinematic bodies the last step added, and each one's centre of mass; absent from a
-   *  module built before them. */
-  jolt_centred_count?(): number
-  jolt_centred?(i: number): number
-  jolt_centre?(i: number, axis: number): number
+  /** The kinematic bodies the last step added, and each one's centre of mass. */
+  jolt_centred_count(): number
+  jolt_centred(i: number): number
+  jolt_centre(i: number, axis: number): number
   jolt_error(): number
   /** The digest of the word layouts it was built from (`layoutDigest.ts`); absent before them. */
   jolt_layout_digest?(): number
@@ -143,16 +142,16 @@ const listed = (count: number, at: (i: number) => number) =>
 
 /** The kinematic bodies the last step of `jolt` added, by engine id (`bodies`), and the centre
  *  of mass of the shape the module built each on, three numbers a body, metres in its frame at its
- *  scale (`centres`): what its velocity is read at (`../bodies/kinematicMoves.ts`). None from a
- *  module built before it told them: the page's own estimate stands (`centreOf`). */
+ *  scale (`centres`): what its velocity is read at (`../bodies/kinematicMoves.ts`); null for
+ *  none. */
 function centredOf(jolt: JoltExports) {
-  const count = jolt.jolt_centred_count?.() ?? 0
+  const count = jolt.jolt_centred_count()
   if (!count) return null
   const bodies: number[] = [],
     centres: number[] = []
   for (let i = 0; i < count; i++) {
-    bodies.push(jolt.jolt_centred!(i))
-    for (let k = 0; k < 3; k++) centres.push(jolt.jolt_centre!(i, k))
+    bodies.push(jolt.jolt_centred(i))
+    for (let k = 0; k < 3; k++) centres.push(jolt.jolt_centre(i, k))
   }
   return { bodies, centres }
 }
