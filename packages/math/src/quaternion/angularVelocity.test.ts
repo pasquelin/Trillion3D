@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  angularVelocityBetween,
   axisAngleQuaternion,
   multiplyQuaternion,
   normalizeQuaternion,
@@ -73,4 +74,22 @@ test('turnByAngularVelocity is the axis-angle turn, and many steps are the one',
       assert.ok(Math.abs(many[k] - one[k]) <= 1e-13, `${i}.${k}: ${many[k]} ${one[k]}`)
     }
   }
+})
+
+test('angularVelocityBetween undoes turnByAngularVelocity the shorter way round, either sign of its quaternions', () => {
+  const from = new Float64Array(4),
+    to = new Float64Array(4),
+    w = new Float64Array(3),
+    back = new Float64Array(3)
+  for (let i = 1; i <= HALTON_SWEEP; i++) {
+    from.set(haltonQuaternion(i))
+    // Under half a turn in `time`: the shorter way is the one turned.
+    for (let k = 0; k < 3; k++) w[k] = haltonSpan(i, [11, 13, 17][k], -1.7, 1.7)
+    const time = haltonSpan(i, 19, 0.01, 1)
+    turnByAngularVelocity(to, 0, from, 0, w, 0, time / 2)
+    if (i % 2) for (let k = 0; k < 4; k++) to[k] = -to[k]
+    angularVelocityBetween(back, 0, from, 0, to, 0, time)
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(back[k] - w[k]) < 1e-9, `${back} for ${w}`)
+  }
+  assert.deepEqual([...angularVelocityBetween(back, 0, from, 0, from, 0, 0.5)], [0, 0, 0])
 })
