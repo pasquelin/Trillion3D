@@ -11,6 +11,7 @@ import { assignOffsetSwitches } from '../../../../../../sdk-core/src/world/objec
 import { markInternal } from '../../../../../../sdk-core/src/world/object/internalNode.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import { createUndersideObjects } from './undersideObjects.ts'
+import { EngineError } from '../../../../../../sdk-core/src/contracts/cache.ts'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { InstancedMesh } from '../../../../../../sdk-core/src/world/object/instancedMesh.ts'
 import { Matrix4 } from '../../../../../../sdk-core/src/world/math/matrix4.ts'
@@ -325,4 +326,38 @@ test('the copies the foliage density leaves out clear nothing, as they are not d
     expected,
     'the copies the rows draw, by the same rule',
   )
+})
+
+test('a model compiled with no cook is asked no more, but as its module turns or for a new record', async () => {
+  const { scene, settings } = worldScene()
+  const rock = modelIn(scene, settings)
+  rock.surface = async () => {
+    rock.asks++
+    throw new EngineError('MODEL_SURFACE', 'rock: it was compiled with no physics cook', {
+      lasting: true,
+    })
+  }
+  const objects = createUndersideObjects()
+  await images(objects, [rock], 2)
+  assert.equal(rock.asks, 1)
+  for (let k = 0; k < 10_000; k++) objects.update([rock])
+  await landed()
+  assert.equal(rock.asks, 1, 'none over 10 000 images')
+  // A file refused for good (a 404 of a tile) is not asked again either.
+  const tile = modelIn(scene, settings)
+  tile.surface = async () => {
+    tile.asks++
+    throw new EngineError('RESOURCE_HTTP_ERROR', 'tile.bin: 404', { status: 404 })
+  }
+  await images(objects, [tile], 2)
+  for (let k = 0; k < 10_000; k++) objects.update([tile])
+  assert.equal(tile.asks, 1)
+  turnFoliage(settings as never, false)
+  await images(objects, [rock], 1)
+  turnFoliage(settings as never, true)
+  await images(objects, [rock], 1)
+  assert.equal(rock.asks, 3, 'asked as the module turned off, then on')
+  ;(rock as unknown as { record: object }).record = { scene: rock.record.scene }
+  await images(objects, [rock], 1)
+  assert.equal(rock.asks, 4, 'a new record asked')
 })
