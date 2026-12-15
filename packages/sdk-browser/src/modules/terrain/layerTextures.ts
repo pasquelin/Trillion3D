@@ -4,6 +4,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import { materialInstance } from '../../../../sdk-core/src/world/material/materialInstance.ts'
 import type { HeldComponent } from './component.ts'
 import type { TerrainSamples } from './samples.ts'
+import type { TerrainLayer } from './layers.ts'
 import { spanWithin } from './grid.ts'
 
 /**
@@ -12,15 +13,25 @@ import { spanWithin } from './grid.ts'
  * texel coordinate (`levelMesh.ts`) under the texture parameters `terrainWeights0`,
  * `terrainWeights1`… the terrain's material names (`blendLayers`). Each held component wears an instance of the terrain's material holding its own textures
  * (`material.instance`): one program, no compile. A material that names none is worn as it is.
+ * A four of masks alone (`TerrainLayer.mask`) has no texture: the graph never reads it.
  */
 
 /** The name of the texture parameter of the weights of layers `4k` to `4k + 3`. */
 export const weightsParameter = (group: number) => `terrainWeights${group}`
 
-/** Whether `material`'s graph reads the terrain's weights. */
+/** A name `weightsParameter` gives, whatever its four. */
+const WEIGHTS_NAME = /^terrainWeights\d+$/
+
+/** Whether layers `4 · group` to `4 · group + 3` of `layers` hold one drawn: a four the surface
+ *  reads, a texture of its own; a four of masks alone, none. */
+export const groupDrawn = (layers: readonly TerrainLayer[], group: number) =>
+  layers.slice(4 * group, 4 * group + 4).some((layer) => !layer.mask)
+
+/** Whether `material`'s graph reads the terrain's weights: any of its fours' parameters, the
+ *  first a four of masks alone never names. */
 const readsWeights = (material: Material) =>
   !!material.graph?.nodes.some(
-    (node) => node.kind === 'textureParameter' && node.props.name === weightsParameter(0),
+    (node) => node.kind === 'textureParameter' && WEIGHTS_NAME.test(String(node.props.name)),
   )
 
 /** The weights of layers `4 · group` to `4 · group + 3` over samples `[x0, z0, x1, z1]` of `held`,
@@ -57,8 +68,9 @@ function weightsTexture(texels: Uint8Array, side: number) {
 }
 
 /** What `held` wears: an instance of `material` holding its weights' textures, made with them —
- *  zero but `written`, their rows written one at a time by a load (`weightsMoved`) —; or
- *  `material` itself, which reads none. */
+ *  zero but `written`, their rows written one at a time by a load (`weightsMoved`) —, `textures`
+ *  by their four, none at a four of masks alone (`groupDrawn`); or `material` itself, which reads
+ *  none. */
 export function dressComponent(
   data: TerrainSamples,
   held: HeldComponent,
@@ -72,6 +84,7 @@ export function dressComponent(
   const textures: Texture[] = []
   const values: Record<string, Texture> = {}
   for (let group = 0; group < ceilDiv(data.layers.length, 4); group++) {
+    if (!groupDrawn(data.layers, group)) continue
     const texels = new Uint8Array(4 * side * side)
     if (written) writeTexels(data, held, group, texels, all)
     values[weightsParameter(group)] = textures[group] = weightsTexture(texels, side)
