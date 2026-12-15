@@ -460,7 +460,7 @@ const bladeBoxHiddenWgsl = wgslFn(
  * lowest and highest ground (`uni.ground`) where nothing is known. TypeScript twin:
  * `bladeTileGround`.
  */
-const bladeTileGroundWgsl = wgslFn(
+export const bladeTileGroundWgsl = wgslFn(
   'bladeTileGround',
   [groundBlockMaxWgsl, groundBlockRangeWgsl],
   `fn bladeTileGround(lo:vec2f,hi:vec2f)->vec3f{
