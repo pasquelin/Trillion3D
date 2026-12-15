@@ -4,48 +4,131 @@ import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
 import { sourceRecord } from '../../../session/world/models/modelInstances.ts'
 import type { TerrainLayer } from '../layers.ts'
 
-/** One kind of grass a terrain's grass grows. */
-export type GrassVariety = {
-  /** The compiled model each copy draws: copies of it, a model's instances a part of
-   *  the terrain each (`object.instances`). */
-  model: LoadedModel
-  /** Copies per 100 m² — a square 10 m a side — where the layer weighs 1, 0 to 1000
-   *  @defaultValue 400 */
-  density?: number
-  /** Copies on a jittered grid; `false`, on the points of a Halton sequence.
-   *  @defaultValue true */
-  useGrid?: boolean
-  /** How far a copy may stand off its grid point, 0 to 1 of half a cell, held below 0.99
-   *  @defaultValue 1 */
-  placementJitter?: number
-  /** Metres from the eye at which a copy's fade begins, which a graph reads
-   *  (`perInstanceFadeAmount`). @defaultValue 100 */
-  startCullDistance?: number
-  /** Metres from the eye past which a copy is not drawn; copies are grown
-   *  within 1.3 times it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
-  endCullDistance?: number
-  /** The layer weights a copy grows at: above the first, up to the second
-   *  @defaultValue [0, 1] */
-  allowedDensityRange?: readonly [number, number]
-  /** How a copy's scale is drawn (`Scaling`): `'uniform'` every axis from `scaleX`; `'free'` each
-   *  axis from its own range; `'lockXZ'` x and z alike from `scaleX`, y — up — from `scaleY`.
-   *  @defaultValue "uniform" */
-  scaling?: 'uniform' | 'free' | 'lockXZ'
-  /** The range each axis's scale is drawn within, y up: a range of
-   *  no width above 0 is that scale, none drawn. @defaultValue [1, 1] */
-  scaleX?: readonly [number, number]
-  /** The range the y — up — scale is drawn within (`scaling`); 1 by default. */
-  scaleY?: readonly [number, number]
-  /** The range the z scale is drawn within (`scaling`); 1 by default. */
-  scaleZ?: readonly [number, number]
-  /** Each copy turned about its up by an angle of its own. @defaultValue true */
-  randomRotation?: boolean
-  /** Each copy's up along the normal of the triangle it stands on.
-   *  @defaultValue true */
-  alignToSurface?: boolean
-  /** Whether its copies cast shadows. @defaultValue true */
-  castShadow?: boolean
-}
+/** One kind of grass a terrain's grass grows: copies of a compiled model (`model`), or blades the
+ *  GPU draws (`blades`). A field of the one kind given to the other is refused by its name. */
+export type GrassVariety =
+  | {
+      /** The compiled model each copy draws: copies of it, a model's instances a part of
+       *  the terrain each (`object.instances`). */
+      model: LoadedModel
+      /** Copies per 100 m² — a square 10 m a side — where the layer weighs 1, 0 to 1000
+       *  @defaultValue 400 */
+      density?: number
+      /** Copies on a jittered grid; `false`, on the points of a Halton sequence.
+       *  @defaultValue true */
+      useGrid?: boolean
+      /** How far a copy may stand off its grid point, 0 to 1 of half a cell, held below 0.99
+       *  @defaultValue 1 */
+      placementJitter?: number
+      /** Metres from the eye at which a copy's fade begins, which a graph reads
+       *  (`perInstanceFadeAmount`). @defaultValue 100 */
+      startCullDistance?: number
+      /** Metres from the eye past which a copy is not drawn; copies are grown
+       *  within 1.3 times it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
+      endCullDistance?: number
+      /** The layer weights a copy grows at: above the first, up to the second
+       *  @defaultValue [0, 1] */
+      allowedDensityRange?: readonly [number, number]
+      /** How a copy's scale is drawn (`Scaling`): `'uniform'` every axis from `scaleX`; `'free'`
+       *  each axis from its own range; `'lockXZ'` x and z alike from `scaleX`, y — up — from
+       *  `scaleY`. @defaultValue "uniform" */
+      scaling?: 'uniform' | 'free' | 'lockXZ'
+      /** The range each axis's scale is drawn within, y up: a range of
+       *  no width above 0 is that scale, none drawn. @defaultValue [1, 1] */
+      scaleX?: readonly [number, number]
+      /** The range the y — up — scale is drawn within (`scaling`); 1 by default. */
+      scaleY?: readonly [number, number]
+      /** The range the z scale is drawn within (`scaling`); 1 by default. */
+      scaleZ?: readonly [number, number]
+      /** Each copy turned about its up by an angle of its own. @defaultValue true */
+      randomRotation?: boolean
+      /** Each copy's up along the normal of the triangle it stands on.
+       *  @defaultValue true */
+      alignToSurface?: boolean
+      /** Whether its copies cast shadows. @defaultValue true */
+      castShadow?: boolean
+    }
+  | {
+      /** The blades the GPU draws where the layer is painted, each a curved strip rooted on the
+       *  terrain: their shape, their colours and how they take the light. */
+      blades: {
+        /** The range a blade's height is drawn within, in metres: a mown lawn stands 0.03 to
+         *  0.08 m, a meadow 0.2 to 0.8 m. Never moved by the distance or the quality.
+         *  @defaultValue [0.25, 0.6] */
+        height?: readonly [number, number]
+        /** The range a blade's width at its root is drawn within, in metres. Never moved by the
+         *  distance or the quality. @defaultValue [0.004, 0.009] */
+        width?: readonly [number, number]
+        /** How sharp a blade's tip is, 0 a round end to 1 a sharp point. @defaultValue 0.8 */
+        tipTaper?: number
+        /** How far a blade at rest bends over, 0 upright to 1 laid down. @defaultValue 0.35 */
+        bend?: number
+        /** How far a blade at rest leans off upright from its root, 0 to 1. @defaultValue 0.15 */
+        lean?: number
+        /** How far a blade twists along its length, 0 to 1. @defaultValue 0.2 */
+        twist?: number
+        /** How hard a blade stands against the wind and what pushes it, 0 to 1.
+         *  @defaultValue 0.5 */
+        stiffness?: number
+        /** How much the blades gather in clumps, 0 spread evenly to 1, the blades of a clump
+         *  sharing their height, their facing and their colour. @defaultValue 0.3 */
+        clumping?: number
+        /** Slow swells of the blades' height over wide stretches: their size in metres (`scale`)
+         *  and how much of the height they take away, 0 to 1 (`amount`).
+         *  @defaultValue { scale: 25, amount: 0.3 } */
+        heightVariation?: { readonly scale: number; readonly amount: number }
+        /** A painted layer of the terrain, by its name or its rank, whose weight multiplies the
+         *  blades' height: a mown strip, a path, a roadside. None by default. */
+        heightLayer?: string | number
+        /** The colour at a blade's root, linear red, green and blue from 0 to 1.
+         *  @defaultValue [0.03, 0.08, 0.012] */
+        rootColor?: readonly [number, number, number]
+        /** The colour at a blade's tip, linear red, green and blue from 0 to 1.
+         *  @defaultValue [0.22, 0.35, 0.045] */
+        tipColor?: readonly [number, number, number]
+        /** The colour of a dry blade, straw, linear red, green and blue from 0 to 1.
+         *  @defaultValue [0.45, 0.36, 0.13] */
+        dryColor?: readonly [number, number, number]
+        /** How dry the blades are on the whole, 0 green to 1 straw. @defaultValue 0.1 */
+        dryness?: number
+        /** How far the dryness strays in patches, 0 to 1. @defaultValue 0.3 */
+        drynessVariation?: number
+        /** How far a blade's colour strays from blade to blade, 0 to 1. @defaultValue 0.15 */
+        colorVariation?: number
+        /** How much of the ground's colour under a blade's root tints it, 0 to 1.
+         *  @defaultValue 0.6 */
+        groundTint?: number
+        /** The roughness of a blade's surface, 0 to 1. @defaultValue 0.7 */
+        roughness?: number
+        /** How much light passes through a blade to its other side, 0 to 1. @defaultValue 0.5 */
+        transmission?: number
+        /** How much of the light behind a blade it stops, 0 to 1. @defaultValue 0.6 */
+        opacity?: number
+        /** Metres from the eye past which the blades cast no shadow. @defaultValue 30 */
+        shadowDistance?: number
+      }
+      /** Blades per 100 m² — a square 10 m a side — where the layer weighs 1, 0 to 500 000;
+       *  the quality changes only this number. @defaultValue 2500 */
+      density?: number
+      /** Metres from the eye at which the blades begin to thin out — the same ones always taken
+       *  first, never shrunk —, their colour going to the ground's. @defaultValue 60 */
+      startCullDistance?: number
+      /** Metres from the eye past which every blade is thinned out; 0 draws none.
+       *  @defaultValue 100 */
+      endCullDistance?: number
+      /** The layer weights a blade grows at: above the first, up to the second
+       *  @defaultValue [0, 1] */
+      allowedDensityRange?: readonly [number, number]
+      /** Whether its blades cast shadows. @defaultValue true */
+      castShadow?: boolean
+      /** Whether its density follows the world's (`world.foliage.grassDensityScale`); left out,
+       *  its grass's `enableDensityScaling`. */
+      enableDensityScaling?: boolean
+    }
+
+/** A variety of copies of a compiled model, and one of blades the GPU draws (`GrassVariety`). */
+type ModelVariety = Extract<GrassVariety, { model: LoadedModel }>
+type BladesVariety = Extract<GrassVariety, { blades: object }>
 
 /** What `terrain.grass` grows on a terrain. */
 export type TerrainGrassOptions = {
@@ -59,8 +142,41 @@ export type TerrainGrassOptions = {
   enableDensityScaling?: boolean
 }
 
-/** A variety checked, every field given. */
-export type CheckedVariety = Required<Omit<GrassVariety, 'model'>> & { model: LoadedModel }
+/** A variety of copies checked, every field given, and its rank among the varieties the page
+ *  wrote. */
+export type CheckedVariety = Required<Omit<ModelVariety, 'model'>> & {
+  model: LoadedModel
+  rank: number
+}
+
+/** A variety of blades checked, every field given — `enableDensityScaling` its grass's where it
+ *  gives none —, its rank among the varieties the page wrote; frozen, its lists too. */
+export type CheckedBlades = Readonly<
+  Required<Omit<BladesVariety, 'blades'>> & {
+    blades: Readonly<
+      Required<Omit<BladesVariety['blades'], 'heightLayer'>> & {
+        /** The rank of the layer whose weight multiplies the height, `null` for none. */
+        heightLayer: number | null
+      }
+    >
+    rank: number
+  }
+>
+
+/** The fields a variety of copies alone takes, and those a variety of blades alone takes: either
+ *  given to the other kind is refused by its name. */
+const MODEL_FIELDS = [
+  'model',
+  'useGrid',
+  'placementJitter',
+  'scaling',
+  'scaleX',
+  'scaleY',
+  'scaleZ',
+  'randomRotation',
+  'alignToSurface',
+] as const
+const BLADES_FIELDS = ['blades', 'enableDensityScaling'] as const
 
 /** A refusal of a terrain's grass, by name. */
 const refusal = (what: string, details: Record<string, unknown>) =>
@@ -98,14 +214,79 @@ function checkedWithin(name: string, value: number, top?: number) {
   return value
 }
 
+/** The rank of the layer of `layers` that `value` names, by its name or its rank, refused by name
+ *  (`name`) unless it names one. */
+function layerRank(name: string, value: unknown, layers: readonly TerrainLayer[]) {
+  const rank = typeof value === 'string' ? layers.findIndex((l) => l.name === value) : value
+  if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 0 || rank >= layers.length)
+    throw refusal(`\`${name}\` names one of the terrain’s layers`, { [name]: value })
+  return rank
+}
+
+/** `variation`, refused by name unless a record of a `scale` in metres, a finite number 0 or more,
+ *  and an `amount` from 0 to 1; a record of its own, frozen. */
+function checkedVariation(variation: unknown) {
+  const { scale, amount } = (variation ?? {}) as { scale?: unknown; amount?: unknown }
+  if (
+    typeof variation !== 'object' ||
+    variation === null ||
+    typeof scale !== 'number' ||
+    !(scale >= 0 && Number.isFinite(scale)) ||
+    typeof amount !== 'number' ||
+    !(amount >= 0 && amount <= 1)
+  )
+    throw refusal(
+      '`heightVariation` is a `scale` in metres, a finite number 0 or more, and an `amount` from 0 to 1',
+      { heightVariation: variation },
+    )
+  return Object.freeze({ scale, amount })
+}
+
+/** `range`, refused by name unless two numbers 0 or more, the first not above the second
+ *  (`checkedRange`); a list of its own. */
+function checkedSpan(name: string, range: unknown) {
+  const span = checkedRange(name, range)
+  if (span[0] < 0)
+    throw refusal(`\`${name}\` is two numbers 0 or more, the first not above the second`, {
+      [name]: range,
+    })
+  return span
+}
+
+/** `color`, refused by name unless a list of three numbers from 0 to 1 — linear red, green and
+ *  blue —, checked before it is read; a list of its own. */
+function checkedColor(name: string, color: unknown): readonly [number, number, number] {
+  if (
+    !Array.isArray(color) ||
+    color.length !== 3 ||
+    !color.every((c) => typeof c === 'number' && c >= 0 && c <= 1)
+  )
+    throw refusal(`\`${name}\` is three numbers from 0 to 1`, { [name]: color })
+  return Object.freeze([color[0], color[1], color[2]] as const)
+}
+
+/** `variety`'s fields `fields` refused by name where the page gave one: each a field of a `kind`
+ *  variety, never of a `not` one — the kind `variety` is. */
+function refuseFields(variety: object, fields: readonly string[], kind: string, not: string) {
+  for (const field of fields) {
+    const value = (variety as Record<string, unknown>)[field]
+    if (value !== undefined)
+      throw refusal(`\`${field}\` is a ${kind} variety's field, never a ${not} variety's`, {
+        [field]: value,
+      })
+  }
+}
+
 /**
- * `variety` checked, its defaults, every field refused by name before it is read:
- * a model that cannot be copied — none, or one streamed by cells — refused as `object.instances`
- * refuses it (`INVALID_INSTANCES`). One record of every field, whatever the page wrote.
+ * `variety`, the `rank`-th the page wrote, checked, its defaults, every field refused by name
+ * before it is read — a field of blades among them (`BLADES_FIELDS`) —: a model that cannot be
+ * copied — none, or one streamed by cells — refused as `object.instances` refuses it
+ * (`INVALID_INSTANCES`). One record of every field, whatever the page wrote.
  */
-function checkedVariety(variety: GrassVariety): CheckedVariety {
+function checkedVariety(variety: ModelVariety, rank: number): CheckedVariety {
   if (!variety?.model || !isLoadedModel(variety.model))
-    throw refusal('a variety draws a compiled model', { model: variety?.model })
+    throw refusal('a variety draws a compiled model or blades', { model: variety?.model })
+  refuseFields(variety, BLADES_FIELDS, 'blades', 'model')
   sourceRecord(variety.model, 0)
   const scaling = variety.scaling ?? 'uniform'
   if (scaling !== 'uniform' && scaling !== 'free' && scaling !== 'lockXZ')
@@ -125,29 +306,109 @@ function checkedVariety(variety: GrassVariety): CheckedVariety {
     randomRotation: checkedFlag('randomRotation', variety.randomRotation, true),
     alignToSurface: checkedFlag('alignToSurface', variety.alignToSurface, true),
     castShadow: checkedFlag('castShadow', variety.castShadow, true),
+    rank,
   }
 }
 
+/** The fields of a variety's blades from 0 to 1. */
+type UnitField =
+  | 'tipTaper'
+  | 'bend'
+  | 'lean'
+  | 'twist'
+  | 'stiffness'
+  | 'dryness'
+  | 'drynessVariation'
+  | 'colorVariation'
+  | 'groundTint'
+  | 'roughness'
+  | 'transmission'
+  | 'opacity'
+  | 'clumping'
+
+/** The fields of `blades` checked, their defaults (`GrassVariety`), each refused by name before
+ *  it is read — its `heightLayer` one of `layers`, kept by its rank —; frozen, its ranges, colours
+ *  and height variation of its own. */
+function checkedBladeFields(blades: BladesVariety['blades'], layers: readonly TerrainLayer[]) {
+  if (typeof blades !== 'object' || blades === null || Array.isArray(blades))
+    throw refusal('`blades` is a record of the blades’ fields', { blades })
+  const unit = (name: UnitField, fallback: number) =>
+    checkedWithin(name, blades[name] ?? fallback, 1)
+  return Object.freeze({
+    height: Object.freeze(checkedSpan('height', blades.height ?? [0.25, 0.6])),
+    width: Object.freeze(checkedSpan('width', blades.width ?? [0.004, 0.009])),
+    tipTaper: unit('tipTaper', 0.8),
+    bend: unit('bend', 0.35),
+    lean: unit('lean', 0.15),
+    twist: unit('twist', 0.2),
+    stiffness: unit('stiffness', 0.5),
+    clumping: unit('clumping', 0.3),
+    heightVariation: checkedVariation(blades.heightVariation ?? { scale: 25, amount: 0.3 }),
+    heightLayer:
+      blades.heightLayer === undefined
+        ? null
+        : layerRank('heightLayer', blades.heightLayer, layers),
+    rootColor: checkedColor('rootColor', blades.rootColor ?? [0.03, 0.08, 0.012]),
+    tipColor: checkedColor('tipColor', blades.tipColor ?? [0.22, 0.35, 0.045]),
+    dryColor: checkedColor('dryColor', blades.dryColor ?? [0.45, 0.36, 0.13]),
+    dryness: unit('dryness', 0.1),
+    drynessVariation: unit('drynessVariation', 0.3),
+    colorVariation: unit('colorVariation', 0.15),
+    groundTint: unit('groundTint', 0.6),
+    roughness: unit('roughness', 0.7),
+    transmission: unit('transmission', 0.5),
+    opacity: unit('opacity', 0.6),
+    shadowDistance: checkedWithin('shadowDistance', blades.shadowDistance ?? 30),
+  })
+}
+
+/** `variety`, the `rank`-th the page wrote, a variety of blades checked, its defaults — its density
+ *  following the world's as its grass's does (`scaled`) unless it says —, every field refused by
+ *  name before it is read, a field of copies among them (`MODEL_FIELDS`). Frozen: what the GPU's
+ *  code reads of it never moves. */
+function checkedBlades(
+  variety: BladesVariety,
+  rank: number,
+  scaled: boolean,
+  layers: readonly TerrainLayer[],
+): CheckedBlades {
+  refuseFields(variety, MODEL_FIELDS, 'model', 'blades')
+  return Object.freeze({
+    blades: checkedBladeFields(variety.blades, layers),
+    density: checkedWithin('density', variety.density ?? 2500, 500000),
+    startCullDistance: checkedWithin('startCullDistance', variety.startCullDistance ?? 60),
+    endCullDistance: checkedWithin('endCullDistance', variety.endCullDistance ?? 100),
+    allowedDensityRange: Object.freeze(
+      checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
+    ),
+    castShadow: checkedFlag('castShadow', variety.castShadow, true),
+    enableDensityScaling: checkedFlag('enableDensityScaling', variety.enableDensityScaling, scaled),
+    rank,
+  })
+}
+
+/** Whether `variety` is one of blades: it gives `blades`, whatever else it gives. */
+const isBlades = (variety: GrassVariety): variety is BladesVariety =>
+  (variety as { blades?: unknown } | undefined)?.blades !== undefined
+
 /** `options` checked against the terrain's `layers`: its layer's rank, its name — a text —, its
- *  varieties, whether it follows the world's density; refused by name (`INVALID_GRASS`) before
- *  anything grows. */
+ *  varieties of copies (`varieties`) and of blades (`blades`), each knowing its rank among those
+ *  the page wrote, whether it follows the world's density; refused by name (`INVALID_GRASS`)
+ *  before anything grows. */
 export function checkedGrass(options: TerrainGrassOptions, layers: readonly TerrainLayer[]) {
-  const layer =
-    typeof options?.layer === 'string'
-      ? layers.findIndex((l) => l.name === options.layer)
-      : options?.layer
-  if (!Number.isInteger(layer) || layer < 0 || layer >= layers.length)
-    throw refusal('`layer` names one of the terrain’s layers', { layer: options?.layer })
+  const layer = layerRank('layer', options?.layer, layers)
   if (!Array.isArray(options.varieties))
     throw refusal('`varieties` is a list', { varieties: options.varieties })
   const name: unknown = options.name ?? layers[layer].name
   if (typeof name !== 'string') throw refusal('`name` is a text', { name })
-  return {
-    layer,
-    name,
-    varieties: options.varieties.map(checkedVariety),
-    enableDensityScaling: checkedFlag('enableDensityScaling', options.enableDensityScaling, true),
-  }
+  const scaled = checkedFlag('enableDensityScaling', options.enableDensityScaling, true)
+  const varieties: CheckedVariety[] = [],
+    blades: CheckedBlades[] = []
+  options.varieties.forEach((variety, rank) => {
+    if (isBlades(variety)) blades.push(checkedBlades(variety, rank, scaled, layers))
+    else varieties.push(checkedVariety(variety, rank))
+  })
+  return { layer, name, varieties, blades, enableDensityScaling: scaled }
 }
 
 /** A terrain's grass checked (`checkedGrass`). */

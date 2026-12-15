@@ -101,8 +101,9 @@ export const FILLED_MODULE_NAMES: readonly FilledModule[] = SLOT_MODULE_NAMES.fi
 /** `A`, which the types hold to be one of `B`. */
 type Within<A extends B, B> = A
 
-/** The gates the sessions read (`WorldModuleGates`) but the effects', which says what each holds. */
-type GateName = Exclude<keyof WorldModuleGates, 'effectsGate'>
+/** The gates the sessions read (`WorldModuleGates`) but the effects', which says what each holds,
+ *  and the terrain's blades, which the world's terrains hold (`WorldTerrains.blades`). */
+type GateName = Exclude<keyof WorldModuleGates, 'effectsGate' | 'grassBladesGate'>
 
 /** The gates the world makes: the deformation's and each slot module's, each one the sessions read. */
 type MadeGate = Within<`${SlotModule}Gate` | 'deformationGate', GateName>

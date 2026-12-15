@@ -10,6 +10,7 @@ import type { TerrainState } from '../state.ts'
 import { checkedGrass, type CheckedGrass, type TerrainGrassOptions } from './grassOptions.ts'
 import { createField, dropField, fieldDensity, fieldFrame } from './grassField.ts'
 import type { GrassField } from './grassPieces.ts'
+import { holdBlades, writeBladesDensity, type GrassBladesEntry } from './bladesStore.ts'
 
 /**
  * THE TERRAIN GRASS FAMILY: the code of `terrain.grass`, a chunk of its own that a page growing no
@@ -33,7 +34,10 @@ import type { GrassField } from './grassPieces.ts'
  * and faded per copy on the GPU, decoration (no collision), passed by a pick and a query
  * (`world.raycast`, `world.raycastNow`; `helpers` meets it), never saved — the page grows its grass
  * again. The terrain module's part `grass` switched off — or the module — lets every copy go and
- * stops it growing, its handle and its node kept; switched on again, it grows anew.
+ * stops it growing, its handle and its node kept; switched on again, it grows anew. A variety of
+ * blades grows no copy: it is held among the world's blades (`WorldTerrains.blades`,
+ * `./bladesStore.ts`) — its terrain, its layer and its fields, frozen —, which the GPU's code draws
+ * while the module and its part `grass` run, and is let go with its grass.
  */
 export class TerrainGrass {
   /** The node its copies hang under: a child of its terrain, its pieces' instances its children. */
@@ -47,7 +51,8 @@ export class TerrainGrass {
     this.#field = field
     this.#stop = stop
   }
-  /** The copies grown now, every standing piece's. Copies the page destroyed itself under `node`
+  /** The copies grown now, every standing piece's — a variety of blades grows none, the GPU drawing
+   *  them. Copies the page destroyed itself under `node`
    *  count as none: no world draws them, though their piece stands until it is let go or grown
    *  again. */
   get instanceCount() {
@@ -65,8 +70,8 @@ export class TerrainGrass {
   get growing() {
     return this.#field.pending
   }
-  /** Lets every copy go — those standing and the outgrown ones waiting, each destroyed once — and
-   *  stops growing; its node is destroyed with it. A second call does nothing. Its terrain
+  /** Lets every copy go — those standing and the outgrown ones waiting, each destroyed once —, lets
+   *  its blades go from the world's and stops growing; its node is destroyed with it. A second call does nothing. Its terrain
    *  disposed or destroyed disposes it, its node destroyed ends it (`_end`), at once, whether its
    *  module runs or not. */
   dispose() {
@@ -176,13 +181,52 @@ function heldGrass(
   return forget
 }
 
+/** The varieties of blades of `grass` on `land` held among the world's blades (`parts`',
+ *  `WorldTerrains.blades`), each at the world's density where it scales with it, which they
+ *  follow — a factor the GPU's code reads, nothing grown again; returns what lets them go and
+ *  stops following, once. Nothing for a grass of none, nor in a world of no modules (a stand-in),
+ *  whose images draw none. */
+function heldBlades(
+  world: World,
+  land: Terrain,
+  state: TerrainState,
+  grass: CheckedGrass,
+  parts: Parts,
+) {
+  const store = parts?.modules?.terrains?.blades
+  if (!parts || !store || !grass.blades.length) return undefined
+  const settings = parts.switches.settings
+  const density = settings.get('grassDensityScale') ?? 1
+  const entries = grass.blades.map((variety): GrassBladesEntry => ({
+    land,
+    samples: state.data,
+    layer: grass.layer,
+    layerName: state.data.layers[grass.layer].name,
+    grass: grass.name,
+    variety,
+    densityScale: variety.enableDensityScaling ? density : 1,
+  }))
+  const release = holdBlades(store, entries)
+  const unwatch = grass.blades.some((v) => v.enableDensityScaling)
+    ? settings.watch('grassDensityScale', (written) => {
+        if (writeBladesDensity(store, entries, written)) world.invalidate()
+      })
+    : undefined
+  return () => {
+    unwatch?.()
+    release()
+  }
+}
+
 /**
  * Grass of `options` grown on `land` in `world` (`TerrainGrass`), its density the world's
  * (`world.foliage.grassDensityScale`) unless it scales with none: a new density grows it anew.
- * Refused by name (`INVALID_GRASS`): a layer the terrain does not paint, a variety drawing no
- * compiled model, a field out of its range or of another kind — a range no list of two ordered
- * numbers, a flag not `true` or `false`, a `name` no text —, anything but a terrain standing in a
- * world (`terrain.create`, not disposed).
+ * Its varieties of blades are held among the world's blades (`heldBlades`), never grown here.
+ * Refused by name (`INVALID_GRASS`): a layer the terrain does not paint, a variety drawing neither
+ * a compiled model nor blades, a field of the other kind of variety, a field out of its range or of
+ * another kind — a range no list of two ordered numbers, a colour no three numbers from 0 to 1, a
+ * flag not `true` or `false`, a `name` no text —, anything but a terrain standing in a world
+ * (`terrain.create`, not disposed).
  */
 export function createGrass(world: World, land: Terrain, options: TerrainGrassOptions) {
   // The terrain's family arrived with the terrain: the state of a terrain it made, none else.
@@ -199,9 +243,11 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const field = grassField(state, grass, density, node, parts)
   const life = grassLife(world, state, field, settings, density)
   const forget = heldGrass(world, parts, life, field)
+  const blades = heldBlades(world, land, state, grass, parts)
   const handle = new TerrainGrass(field, () => {
     life.stop()
     forget?.()
+    blades?.()
     state.grasses.delete(handle)
   })
   // Its terrain's end is its end (`Terrain.dispose`), its node's too (`GrassNode`).

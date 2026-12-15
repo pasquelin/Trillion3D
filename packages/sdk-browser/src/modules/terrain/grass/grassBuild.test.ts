@@ -32,7 +32,7 @@ const variety = (overrides: Partial<CheckedVariety> = {}): CheckedVariety => ({
   ...{ model: undefined as never, density: 400, useGrid: true, placementJitter: 1 },
   ...{ startCullDistance: 100, endCullDistance: 100, allowedDensityRange: [0, 1] },
   ...{ scaling: 'uniform', scaleX: [1, 1], scaleY: [1, 1], scaleZ: [1, 1] },
-  ...{ randomRotation: true, alignToSurface: true, castShadow: true },
+  ...{ randomRotation: true, alignToSurface: true, castShadow: true, rank: 0 },
   ...overrides,
 })
 
