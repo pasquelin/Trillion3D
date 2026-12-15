@@ -18,7 +18,7 @@ import {
   encodeBlades,
   groundHeightAt,
   groundRange,
-  releaseBladesView,
+  releaseBladesOfView,
 } from './bladesFrame.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
@@ -109,7 +109,7 @@ test("a grass that ends gives its terrain's clipmap back; a view released, every
   passSlot.releaseView!(rt.gpu)
   assert.equal(groundClipmapBytes(rt.gpu), 0)
   assert.equal(bladeListsBytes(rt.gpu), 0)
-  assert.equal(releaseBladesView(rt.gpu), false, 'nothing left')
+  assert.equal(releaseBladesOfView(rt.gpu), false, 'nothing left')
 })
 
 test("a variety let go gives its lists back at the next image, not at the view's end", async () => {
@@ -126,7 +126,22 @@ test("a variety let go gives its lists back at the next image, not at the view's
   encodeBlades(rt, device, device.createCommandEncoder(), camera())
   const one = bladeListsBytes(rt.gpu)
   assert.ok(one > 0 && one < both, `${one} bytes held of ${both}`)
-  releaseBladesView(rt.gpu)
+  releaseBladesOfView(rt.gpu)
+})
+
+test('a world that grows no blade any more gives back at its next image all its view held', async () => {
+  const { store } = grassOn()
+  const { device, rt } = session(store)
+  await ready(device)
+  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  assert.ok(bladeListsBytes(rt.gpu) > 0 && groundClipmapBytes(rt.gpu) > 0)
+  // Its last grass ends, the module still on: the frames go on calling the row.
+  store.entries.length = 0
+  store.revision++
+  assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), camera()), 0)
+  assert.equal(bladeListsBytes(rt.gpu), 0, 'its lists')
+  assert.equal(groundClipmapBytes(rt.gpu), 0, 'its clipmaps')
+  assert.equal(releaseBladesOfView(rt.gpu), false, 'nothing left')
 })
 
 test('the wind moves the blades only while the world’s clock runs and the air moves', async () => {
@@ -256,7 +271,7 @@ test("the blades' vectors are one texture a view, handed to the velocity stage, 
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(handed.length, 2, 'no pass reads the vectors: none handed')
-  releaseBladesView(rt.gpu)
+  releaseBladesOfView(rt.gpu)
   destroyRetired(device)
   assert.ok(fake.destroyed.includes(vectors()[0]!), 'given back with the view')
 })
