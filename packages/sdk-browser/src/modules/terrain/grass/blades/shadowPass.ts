@@ -30,7 +30,7 @@ import { BLADE_DRAW } from './bladeWgsl.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
 import { groundClipmapLayoutEntries, groundRangesLayoutEntry } from './groundClipmapWgsl.ts'
 import type { PushField } from './pushers.ts'
-import { pushFieldLayoutEntries } from './pushWgsl.ts'
+import { pushReadGroup, pushReadLayout } from './pushPass.ts'
 import type { BladeSeedValues } from './seed.ts'
 import { BLADE_SEED } from './seedWgsl.ts'
 import { noUnderside, type UndersideBound } from './underside.ts'
@@ -99,17 +99,13 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
       computeStorageEntry(BLADE_SHADOW_BINDINGS.counters, false),
       ...undersideLayoutEntries(BLADE_SHADOW_BINDINGS.underside),
     ]),
-    push: layout(
-      CELLS_LABEL,
-      pushFieldLayoutEntries().map((entry) => ({ ...entry, visibility: COMPUTE })),
-    ),
     maps: layout(CELLS_LABEL, pagedShadowBindGroupLayoutEntries(BLADE_SHADOW_CELLS_SPECS, COMPUTE)),
     module: device.createShaderModule({ label: CELLS_LABEL, code: BLADE_SHADOW_CELLS_WGSL }),
   }
   // The pages' pass binds no push field: its group 1 is empty.
   const empty = layout(PAGES_LABEL, [])
   const pagesLayouts = [pages.own, empty, pages.maps],
-    cellsLayouts = [cells.own, cells.push, cells.maps]
+    cellsLayouts = [cells.own, pushReadLayout(device), cells.maps]
   const stage = (
     layouts: GPUBindGroupLayout[],
     module: GPUShaderModule,
@@ -344,24 +340,6 @@ const emptyGroup = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The compute twin of the field's read group (`pushReadGroup`), by the textures' turn: four at
- *  most a field, each made once. */
-const pushGroups = new WeakMap<PushField, (GPUBindGroup | undefined)[]>()
-function pushGroup(device: GPUDevice, field: PushField) {
-  let held = pushGroups.get(field)
-  if (!held) pushGroups.set(field, (held = []))
-  const at = field.now * 2 + field.then
-  return (held[at] ??= device.createBindGroup({
-    label: CELLS_LABEL,
-    layout: bladeShadowPrograms(device).cells.push,
-    entries: [
-      { binding: 0, resource: { buffer: field.view.buffer } },
-      { binding: 1, resource: field.views[field.now] },
-      { binding: 2, resource: field.views[field.then] },
-    ],
-  }))
-}
-
 /**
  * The shadows of `varieties` (their first `count`) cast into the pages the shadow maps `res` clear
  * at this image, for the view of `gpu`, on `encoder`: one compute pass. Whether it ran: nothing while
@@ -387,7 +365,7 @@ export function encodeBladeShadows(
   const threads = ceilDiv(2 * res.layout.poolPages, WORKGROUP_THREADS),
     width = groupWidth(device.limits)
   const empty = emptyGroup(device),
-    push = pushGroup(device, image.field)
+    push = pushReadGroup(image.field)
   let pass: GPUComputePassEncoder | undefined
   for (let v = 0; v < count; v++) {
     const { key, variety } = varieties[v]!
