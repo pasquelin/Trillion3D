@@ -9,7 +9,7 @@ import {
   type GraphSurface,
   type SurfaceProgram,
 } from '../materials/graph/surfaceProgram.ts'
-import { VIEW_FORWARD_WGSL } from '../materials/graph/programText.ts'
+import { VIEW_FOCAL_WGSL, VIEW_FORWARD_WGSL } from '../materials/graph/programText.ts'
 import {
   GRAPH_SHADING_MODELS,
   THIN_TRANSLUCENT_OUTPUTS,
@@ -111,6 +111,7 @@ function contextOf({ compiled }: SurfaceProgram, lobes: boolean) {
  ctx.uvs=array<vec2f,8>(${sets.join(',')});
  ctx.world=in.view;ctx.eye=uni.eye.xyz;ctx.origin=vec3f(0.0);
  ctx.viewForward=mgViewForward(uni.viewProj,uni.eye.xyz,in.view);
+ ctx.viewFocal=mgViewFocal(uni.viewProj,uni.viewport.y);
  ctx.vertexNormal=unitOrZero(in.normal.xyz);ctx.pixelNormal=ctx.vertexNormal;
 ${compiled.uses.colour ? ' ctx.vertexColor=in.color;\n' : ''}${compiled.uses.instance ? ' mgInstance=blendCopyOf(in.bary.w);\n' : ''} ctx.time=uni.time;ctx.realTime=uni.realTime;
 `
@@ -266,6 +267,7 @@ ${cases}
         ...(model ? [shadingFlagsOfNumber] : []),
         ...(readsCopies(programs) ? [BLEND_COPY_OF_WGSL] : []),
         VIEW_FORWARD_WGSL,
+        VIEW_FOCAL_WGSL,
         materialTableWgsl(binding),
         ...programs.flatMap((p) => [p.compiled.wgsl, graphLoadWgsl(p.compiled, binding)]),
       ],
