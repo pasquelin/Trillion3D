@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addGpuPasses, directLightTimings, gpuPassStageOf } from './mapping.ts'
+import { addGpuPasses, directLightTimings, gpuPassBlockOf, gpuPassStageOf } from './mapping.ts'
 import { WEBGPU_STAGES } from './passDeclaration.ts'
 import type { GpuPassTimings } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { referenceDirectLightTimings } from '../../../../../../bench/oracles/browser/stage-profile.ts'
-import { SURFACE_COLOUR_PASS, LIGHT_TILES_PASS, PAGED_SHADOW_PASS_PREFIX } from './passLabels.ts'
+import {
+  GRASS_BLADES_PASS_PREFIX,
+  LIGHT_TILES_PASS,
+  PAGED_SHADOW_PASS_PREFIX,
+  SURFACE_COLOUR_PASS,
+} from './passLabels.ts'
 
 /** A pass of the paged shadow maps: timed with the Shadows stage by its family's prefix. */
 const PAGED_SHADOW_PASS = `${PAGED_SHADOW_PASS_PREFIX}pass`
@@ -76,6 +81,13 @@ for (const [name, passes, deposits] of [
 
 test('an unknown label names no stage', () => {
   assert.equal(gpuPassStageOf('never-seen pass'), undefined)
+})
+
+test("the grass blades' passes are filed with the geometry, never unclassified", () => {
+  for (const pass of ['seed', 'draw', 'seal', 'push field']) {
+    assert.equal(gpuPassStageOf(`${GRASS_BLADES_PASS_PREFIX}${pass}`), 'geometry', pass)
+    assert.equal(gpuPassBlockOf(`${GRASS_BLADES_PASS_PREFIX}${pass}`), 'other', pass)
+  }
 })
 
 test('a missing sample deposits no stage', () => {
