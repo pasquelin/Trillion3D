@@ -7,9 +7,13 @@ const SURFACE_VERSION = 1
 /** Bytes of the head: the magic, the version, the vertex count and the triangle count. */
 const HEAD_BYTES = 16
 
-/** A surface's bytes refused, naming why (`SURFACE_FORMAT`). */
+/** A surface's bytes refused, naming why (`SURFACE_FORMAT`): the same bytes are refused again
+ *  whenever read, until the model is compiled anew (`details.lasting`). */
 const refused = (why: string, details: Record<string, unknown> = {}) =>
-  new EngineError('SURFACE_FORMAT', `A tile's surface ${why}: recompile the model.`, details)
+  new EngineError('SURFACE_FORMAT', `A tile's surface ${why}: recompile the model.`, {
+    ...details,
+    lasting: true,
+  })
 
 /**
  * THE SURFACE OF A COLLISION TILE as the compiler writes it (`physics_cook/surface.rs`): the

@@ -1,4 +1,4 @@
-import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { readCookedPhysics } from '../../../../sdk-core/src/physics/cooked.ts'
 import type { SharedShape } from '../sharedShapes.ts'
 import { cookedHref, type Model } from '../tiles/tilePlace.ts'
@@ -12,10 +12,21 @@ async function cookedBytes(href: string, signal: AbortSignal) {
 }
 
 /** The cooked physics beside `model`'s manifest (`physics.json`), until `signal` aborts; `null`
- *  for a model compiled before the cook, which has none. */
+ *  for a model compiled before the cook, which has none. A file that is no JSON is refused as
+ *  one of another format (`PHYSICS_FORMAT`, `details.lasting`): read again, it is the same. */
 export async function cookedPhysics(model: Model, signal: AbortSignal) {
   const response = await optionalFile(cookedHref(model, 'physics.json'), signal)
-  return response && readCookedPhysics(await response.json())
+  if (!response) return null
+  const text = await response.text()
+  let file: unknown
+  try {
+    file = JSON.parse(text)
+  } catch {
+    throw new EngineError('PHYSICS_FORMAT', 'physics.json is no JSON: recompile the model.', {
+      lasting: true,
+    })
+  }
+  return readCookedPhysics(file)
 }
 
 /** What a read of a refused object rejects with: its refusal, reported already. */

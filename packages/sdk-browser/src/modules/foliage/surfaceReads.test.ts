@@ -8,7 +8,8 @@ import type { Model } from '../../physics/tiles/engine.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { families } from '../../session/host/families.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
-import { served } from './surface.fixture.ts'
+import { floorAt, served } from './surface.fixture.ts'
+import { JOLT_COMMIT } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 
 test('a tile that names its surface with no address is refused by name, nothing fetched for it', async (t) => {
   const fetched = served(t, { surface: { sha256: 'b'.repeat(64), bytes: 88 } })
@@ -26,6 +27,48 @@ test('a read whose record’s last placement is destroyed stops, rejected by nam
   const reading = loaded.surface()
   await new Promise((done) => setTimeout(done, 1))
   loaded.destroy()
-  await assert.rejects(reading, { code: 'MODEL_SURFACE' })
+  await assert.rejects(reading, (error: { code: string; details: { lasting?: unknown } }) => {
+    assert.equal(error.code, 'MODEL_SURFACE')
+    assert.equal(error.details.lasting, undefined, 'a new placement may read it')
+    return true
+  })
   assert.equal(heldSurface(loaded), undefined)
+})
+
+/** A rock of its own record, its files at `name/`. */
+const rockAt = (name: string) =>
+  Object.assign(new Object3D(), {
+    isLoadedModel: true as const,
+    record: { base: `https://models.test/${name}/` },
+  }) as Model
+
+test('a refusal that asking again would meet again says so (`details.lasting`), one that may pass does not', async (t) => {
+  const tile = { url: 'objects/floor.bin', sha256: 'a'.repeat(64), bytes: 64, triangles: 2 }
+  const cook = (tiles: object[]) => ({
+    ...{ formatVersion: 2, jolt: JOLT_COMMIT },
+    colliders: [{ kind: 'mesh', primitive: 0, material: 7, tiles }],
+    instances: [floorAt(3, 0, 1)],
+  })
+  const bodies: Record<string, string | null> = {
+    none: null,
+    unnamed: JSON.stringify(cook([{ ...tile, bounds: [-1, 0, -1, 1, 0, 1] }])),
+    format: JSON.stringify({ ...cook([]), formatVersion: 99 }),
+    illegible: '{"formatVersion": 2, "col',
+    bytes: JSON.stringify(
+      cook([{ ...tile, bounds: [-1, 0, -1, 1, 0, 1], surface: { url: 'objects/s.bin' } }]),
+    ),
+  }
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const name = url.split('/')[3]
+    if (!url.endsWith('physics.json')) return new Response(new Uint8Array(8))
+    const body = bodies[name]
+    return body === null ? new Response('', { status: 404 }) : new Response(body)
+  })
+  for (const name of Object.keys(bodies)) {
+    const error = await modelSurface(rockAt(name)).then(
+      () => null,
+      (refusal: unknown) => refusal as { code?: string; details?: { lasting?: unknown } },
+    )
+    assert.equal(error?.details?.lasting, true, `${name}: ${error?.code}`)
+  }
 })
