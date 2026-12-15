@@ -227,19 +227,45 @@ export function bladeShadowToLight(d: ArrayLike<number>): Vec2 {
   return l > 1e-12 ? [x / Math.sqrt(l), z / Math.sqrt(l)] : [1, 0]
 }
 
+/** `bladeShadowSpan`'s twin: the centres along the row at `y` the triangle may hold. */
+export function bladeShadowSpan(a: Vec3, b: Vec3, c: Vec3, y: number): Vec2 {
+  const s = Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+  if (s === 0) return [1, 0]
+  const span: Vec2 = [-1e30, 1e30]
+  const edges = [
+    [b, c],
+    [c, a],
+    [a, b],
+  ] as const
+  for (const [p, q] of edges) {
+    const k = -s * (q[1] - p[1]),
+      m = s * ((q[0] - p[0]) * (y - p[1]) + (q[1] - p[1]) * p[0])
+    if (k > 0) span[0] = Math.max(span[0], -m / k)
+    else if (k < 0) span[1] = Math.min(span[1], -m / k)
+    else if (m < 0) return [1, 0]
+  }
+  return span
+}
+
 /** The texels of a page `side` texels a side the triangle `a`, `b`, `c` covers by their centres,
- *  each `[x, y, depth]`: what `bladeShadowTriangle` joins to the pool, read by the tests. */
+ *  each `[x, y, depth]`, row by row along its span: what `bladeShadowTriangle` joins to the pool,
+ *  read by the tests; and how many centres it tested (`tested`). */
 export function bladeShadowTexels(a: Vec3, b: Vec3, c: Vec3, side: number) {
-  const out: Vec3[] = []
+  const out: Vec3[] & { tested?: number } = []
   const last = side - 1
-  const x0 = clamp(Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5), 0, last + 1),
-    y0 = clamp(Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5), 0, last + 1),
-    x1 = clamp(Math.floor(Math.max(a[0], b[0], c[0]) - 0.5), -1, last),
+  let tested = 0
+  const y0 = clamp(Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5), 0, last + 1),
     y1 = clamp(Math.floor(Math.max(a[1], b[1], c[1]) - 0.5), -1, last)
-  for (let y = y0; y <= y1; y++)
+  for (let y = y0; y <= y1; y++) {
+    const span = bladeShadowSpan(a, b, c, y + 0.5)
+    const x0 = clamp(Math.ceil(span[0] - 0.5), 0, last + 1),
+      x1 = clamp(Math.floor(span[1] - 0.5), -1, last)
     for (let x = x0; x <= x1; x++) {
+      tested++
       const [inside, depth] = bladeShadowCover(a, b, c, [x + 0.5, y + 0.5])
       if (inside) out.push([x, y, depth])
     }
+  }
+  out.tested = tested
   return out
 }
