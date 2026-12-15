@@ -49,10 +49,12 @@ test('the fourth range alone discards: the others keep their early depth test', 
   assert.doesNotMatch(body('bladeSurface'), /discard/)
   assert.match(body('bladeFragmentDithered'), /if\(bladeDitherCut\([^)]*\)\)\{discard;\}/)
   assert.doesNotMatch(String(BLADE_DRAW_WGSL), /frag_depth/)
-  // Its vertices hand the share gone apart and draw the blade in its own colour, not the ground's.
+  // Its vertices read the share gone and the colour's fade apart, fifteenths each (`bladeTint`).
   assert.match(
     body('bladeVertex'),
-    new RegExp(`if\\(BLADE_RANGE==${BLADE_DITHER_RANGE}u\\)\\{gone=tint\\.a;tint\\.a=0\\.0;\\}`),
+    new RegExp(
+      `if\\(BLADE_RANGE==${BLADE_DITHER_RANGE}u\\)\\{let top=r\\.tint>>24u;gone=f32\\(top>>4u\\)/15\\.0;tint\\.a=f32\\(top&15u\\)/15\\.0;\\}`,
+    ),
   )
   // The frame and the noise it is cut by are bound.
   assert.match(
