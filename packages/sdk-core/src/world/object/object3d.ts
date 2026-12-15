@@ -504,15 +504,24 @@ defineRenamedFields(Object3D.prototype)
 export const bodyMoves = (body: ObjectPhysics | null | undefined) =>
   !!body && body.type !== 'static'
 
+let bodiesTurned = 0
+
+/** How many times a node's body set turned whether a body that moves carries it and its children
+ *  (`noteBodySet`): a reader that holds what carries a node under a count reads it again when the
+ *  count moves — no other write moves it, where the count of switch edits moves at any. */
+export const bodyTurns = () => bodiesTurned
+
 /** `node`'s body set, `before` the one it held: its rows and its children's carry whether a body
  *  that moves carries them (no tyre mark), so where that turns (`bodyMoves`) their readers hear it
- *  as they hear a switch's write. */
+ *  as they hear a switch's write, and the count of turns moves (`bodyTurns`). */
 export function noteBodySet(
   node: Object3D,
   before: ObjectPhysics | null | undefined,
   after: ObjectPhysics | null | undefined,
 ) {
-  if (bodyMoves(after) !== bodyMoves(before)) noteRowField(node)
+  if (bodyMoves(after) === bodyMoves(before)) return
+  bodiesTurned++
+  noteRowField(node)
 }
 
 /** A node that groups others: one body of the physics, its children moving with it, when its
