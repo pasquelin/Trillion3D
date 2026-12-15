@@ -30,12 +30,12 @@ import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 
-test('an image sows, draws the three ranges nearest first into the surfaces, then seals the pyramid', async () => {
+test('an image sows, draws the three ranges nearest first, then the dithered fourth, into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
   const { fake, device, rt, builds } = session(store)
   await ready(device)
   const encoder = device.createCommandEncoder()
-  assert.equal(encodeBlades(rt, device, encoder, camera()), 3)
+  assert.equal(encodeBlades(rt, device, encoder, camera()), 4)
   const draw = fake.passes.find(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
   assert.ok(draw, 'one render pass')
   assert.deepEqual(draw.formats, [
@@ -52,11 +52,12 @@ test('an image sows, draws the three ranges nearest first into the surfaces, the
   )
   assert.equal(draw.depth?.depthLoadOp, 'load')
   const offsets = commandArgs(draw.commands, 'drawIndirect').map(([, offset]) => offset)
-  assert.deepEqual(offsets, [12, 28, 44], 'the nearest range first')
+  assert.deepEqual(offsets, [12, 28, 44, 60], 'the nearest range first, the dithered last')
   const entries = commandArgs(draw.commands, 'setPipeline').map(
     ([p]) => (p as { label?: string }).label,
   )
-  assert.deepEqual(entries.length, 3)
+  assert.deepEqual(entries.length, 4)
+  assert.match(String(entries[3]), /dithered$/)
   assert.ok(fake.computePasses.some(({ label }) => label === GRASS_BLADES_SEAL_PASS))
   assert.deepEqual(builds, ['pyramid over depth'], 'the culling pyramid built again over the depth')
 })

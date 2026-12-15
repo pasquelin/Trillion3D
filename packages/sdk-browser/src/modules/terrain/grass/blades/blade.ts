@@ -515,6 +515,19 @@ export function bladeColour(
   }) as Vec3
 }
 
+/** `bladeDitherCut`'s twin: the graph frame's `eye.w` and `frame` and the image's blue noise
+ *  `noise` given. */
+export function bladeDitherCut(
+  pixel: readonly number[],
+  gone: number,
+  eyeW: number,
+  frame: number,
+  noise: (coord: number[], frame: number) => number,
+) {
+  if (eyeW === 0) return gone >= 0.5
+  return gone >= 1 || noise([Math.trunc(pixel[0]!), Math.trunc(pixel[1]!)], frame) < gone
+}
+
 /** `bladeVector`'s twin, the vector before its code: the device place of `now` (a clip position)
  *  less the one of `before`, or off the screen where `before` lies behind the camera then. */
 export function bladeVector(now: readonly number[], before: readonly number[]): Vec2 {

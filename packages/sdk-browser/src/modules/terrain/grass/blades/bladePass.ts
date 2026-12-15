@@ -1,6 +1,16 @@
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
-import { computeBufferEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
+import {
+  computeBufferEntry,
+  computeUniformEntry,
+  storageTextureLayout,
+} from '../../../../gpu/core/computeBindings.ts'
+import {
+  BLUE_NOISE_FORMAT,
+  blueNoiseNow,
+  noiseViewOn,
+} from '../../../../gpu/noise/blueNoiseTextures.ts'
+import { graphFrameEntry } from '../../../../visibility/shader/graphFrameWgsl.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
   preparedFullscreenCode,
@@ -24,7 +34,7 @@ import type { BladeLists } from './bladeLists.ts'
 import { describePushUpdate, PUSH_FIELD_FORMAT, pushUpdateWgsl } from './pushWgsl.ts'
 import { pushReadGroup, pushReadLayout, pushUpdateLayout } from './pushPass.ts'
 import type { PushField } from './pushers.ts'
-import { BLADE_LOD_VERTICES, bladeDrawArgsOffset } from './seedWgsl.ts'
+import { BLADE_DITHER_RANGE, BLADE_LOD_VERTICES, bladeDrawArgsOffset } from './seedWgsl.ts'
 import {
   BLADE_DRAW,
   BLADE_DRAW_BINDINGS,
@@ -33,9 +43,11 @@ import {
 } from './bladeWgsl.ts'
 
 /**
- * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its three pipelines — one a
- * range, nearest first, its blades of 13, 9 and 5 vertices —, their layout, the push field's pass,
- * a variety's bind group, and the render pass that draws the three ranges of every variety into
+ * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its four pipelines — one a
+ * range, nearest first, its blades of 13, 9 and 5 vertices, then the fourth's, the near blades
+ * coming or going, of 13 vertices, their pixels cut by the blue noise (`bladeFragmentDithered`, the
+ * one pipeline that discards) —, their layout, the push field's pass, a variety's bind group, and
+ * the render pass that draws the four ranges of every variety into
  * the surfaces the resolve wrote, nearest first: the base colour, the normal, the flags, the thin
  * transmission, the blades' own reprojection vectors (cleared to 0 by the pass), and the depth —
  * the depth pyramid built again over it once they are drawn (`encodeFromDepth`, whose program the
@@ -75,11 +87,18 @@ const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
       computeUniformEntry(BLADE_DRAW_BINDINGS.wind, { minBindingSize: 4 * WIND.words }, VERTEX),
       ...groundClipmapLayoutEntries(BLADE_DRAW_BINDINGS.ground, VERTEX),
       computeBufferEntry(BLADE_DRAW_BINDINGS.records, 'read-only-storage', VERTEX),
+      // The graph frame and the blue noise the fourth range's pixels are cut by, read by load.
+      graphFrameEntry(BLADE_DRAW_BINDINGS.frame, FRAGMENT),
+      {
+        binding: BLADE_DRAW_BINDINGS.noise,
+        visibility: FRAGMENT,
+        ...storageTextureLayout(BLUE_NOISE_FORMAT),
+      },
     ],
   }),
 )
 
-/** The raster's three pipelines on `device`, one a range, and the push field's pass, prepared
+/** The raster's four pipelines on `device`, one a range, and the push field's pass, prepared
  *  off the frame. */
 export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: GRASS_BLADES_DRAW_PASS, code: BLADE_DRAW_WGSL })
@@ -87,9 +106,9 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
     label: GRASS_BLADES_DRAW_PASS,
     bindGroupLayouts: [bladeDrawLayout(device), pushReadLayout(device)],
   })
-  const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
+  const pipeline = (range: number, vertices: number, fragment: string, label: string) =>
     preparedPipeline(device, {
-      label: `${GRASS_BLADES_DRAW_PASS} ${vertices}`,
+      label: `${GRASS_BLADES_DRAW_PASS} ${label}`,
       layout,
       vertex: {
         module,
@@ -98,14 +117,25 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
       },
       fragment: {
         module,
-        entryPoint: 'bladeFragment',
+        entryPoint: fragment,
         targets: BLADE_TARGET_FORMATS.map((format) => ({ format })),
       },
       // A strip a blade, both of its sides drawn: its pixel turns its normal to the side seen.
       primitive: { topology: 'triangle-strip', cullMode: 'none', frontFace: 'ccw' },
       // Reverse-Z: the nearer is the greater. Written, the early test keeps what lies behind out.
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
-    }),
+    })
+  const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
+    pipeline(range, vertices, 'bladeFragment', `${vertices}`),
+  )
+  // The fourth range last, the nearest's vertices: its pixels cut, no early depth test of its own.
+  ranges.push(
+    pipeline(
+      BLADE_DITHER_RANGE,
+      BLADE_LOD_VERTICES[0],
+      'bladeFragmentDithered',
+      `${BLADE_LOD_VERTICES[0]} dithered`,
+    ),
   )
   return {
     ranges,
@@ -129,7 +159,7 @@ export function askBladeDrawPrograms(device: GPUDevice) {
   askHizSceneDepthBuild(device)
 }
 
-/** The three pipelines, none while one compiles — or while the pyramid's build over the depth
+/** The four pipelines, none while one compiles — or while the pyramid's build over the depth
  *  does, which seals them —: the blades are then drawn by none of them. */
 export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
   const seal = hizSceneDepthPipelines(device)
@@ -154,14 +184,16 @@ export interface BladeDraw {
 
 /** What a variety's group names, written in place at each image. */
 const named: unknown[] = []
-/** The draw and the wind buffer the group is made for, read by `drawEntries`: one function for
- *  every group, never a closure an image. */
+/** The draw, the wind buffer, the graph frame and the blue noise the group is made for, read by
+ *  `drawEntries`: one function for every group, never a closure an image. */
 const naming = {
   draw: undefined as unknown as BladeDraw,
   wind: undefined as unknown as GPUBuffer,
+  frame: undefined as unknown as GPUBuffer,
+  noise: undefined as unknown as GPUTextureView,
 }
 const drawEntries = (): GPUBindGroupEntry[] => {
-  const { draw, wind } = naming,
+  const { draw, wind, frame, noise } = naming,
     lists = draw.lists!,
     ground = draw.ground!
   return [
@@ -171,18 +203,31 @@ const drawEntries = (): GPUBindGroupEntry[] => {
     { binding: BLADE_DRAW_BINDINGS.ground + 1, resource: ground.heightsView },
     { binding: BLADE_DRAW_BINDINGS.ground + 2, resource: ground.wordsView },
     { binding: BLADE_DRAW_BINDINGS.records, resource: { buffer: lists.records } },
+    { binding: BLADE_DRAW_BINDINGS.frame, resource: { buffer: frame } },
+    { binding: BLADE_DRAW_BINDINGS.noise, resource: noise },
   ]
 }
 
-/** `draw`'s group over the world's wind buffer `wind`, made again where its lists, its clipmap or
- *  the wind's buffer changed, found again else at no allocation. */
-function bladeDrawGroup(device: GPUDevice, draw: BladeDraw, wind: GPUBuffer) {
+/** `draw`'s group over the world's wind buffer `wind`, the graph frame `frame` and the blue noise
+ *  `noise`, made again where its lists, its clipmap, the wind's buffer, the frame's or the noise
+ *  changed, found again else at no allocation. */
+function bladeDrawGroup(
+  device: GPUDevice,
+  draw: BladeDraw,
+  wind: GPUBuffer,
+  frame: GPUBuffer,
+  noise: GPUTextureView,
+) {
   named[0] = draw.uniform.buffer
   named[1] = wind
   named[2] = draw.ground!
   named[3] = draw.lists!.records
+  named[4] = frame
+  named[5] = noise
   naming.draw = draw
   naming.wind = wind
+  naming.frame = frame
+  naming.noise = noise
   const group = draw.group(
     device,
     bladeDrawLayout(device),
@@ -194,6 +239,8 @@ function bladeDrawGroup(device: GPUDevice, draw: BladeDraw, wind: GPUBuffer) {
   for (let k = 0; k < named.length; k++) named[k] = undefined
   naming.draw = undefined as unknown as BladeDraw
   naming.wind = undefined as unknown as GPUBuffer
+  naming.frame = undefined as unknown as GPUBuffer
+  naming.noise = undefined as unknown as GPUTextureView
   return group
 }
 
@@ -221,13 +268,14 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
  *  `BLADE_TARGET_FORMATS`, then the depth. */
 export type BladeDrawTargets = readonly GPUTextureView[]
 
-/** Each variety's group, found once an image before its three ranges are drawn. */
+/** Each variety's group, found once an image before its four ranges are drawn. */
 const groups: GPUBindGroup[] = []
 
 /** The draws of a view's varieties `draws` (each sown this image) into `pass`
  *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range, then
  *  every one's middle, then the farthest — nearest first, so the early depth test keeps the most
- *  out. Allocates nothing once its groups are made. */
+ *  out —, then every one's fourth, its pixels cut by the blue noise over the graph frame `frame`
+ *  (the device's noise, asked here). Allocates nothing once its groups are made. */
 export function encodeBladeDraws(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -238,6 +286,7 @@ export function encodeBladeDraws(
   draws: readonly BladeDraw[],
   wind: GPUBuffer,
   field: PushField,
+  frame: GPUBuffer,
 ) {
   const colours = BLADE_TARGET_FORMATS.length,
     count = draws.length
@@ -247,7 +296,11 @@ export function encodeBladeDraws(
   render.setViewport(0, 0, size[0], size[1], 0, 1)
   render.setBindGroup(1, pushReadGroup(field))
   groups.length = count
-  for (let k = 0; k < count; k++) groups[k] = bladeDrawGroup(device, draws[k]!, wind)
+  // The device's blue noise asked (`blueNoiseNow`): the neutral texel bound till it lands, the graph
+  // frame saying so (`bladeDitherCut`).
+  blueNoiseNow(device)
+  const noise = noiseViewOn(device)
+  for (let k = 0; k < count; k++) groups[k] = bladeDrawGroup(device, draws[k]!, wind, frame, noise)
   for (let r = 0; r < pipelines.length; r++) {
     render.setPipeline(pipelines[r]!)
     for (let k = 0; k < count; k++) {

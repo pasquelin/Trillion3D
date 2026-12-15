@@ -9,7 +9,7 @@ import { camera, grassOn, ready, session } from './bladesFrame.fixture.ts'
 
 // A whole image of the blades, image after image as the world's clock runs: the wind advanced and
 // written, the pushers gathered over each terrain's frame, every variety sown and its uniform
-// written, the three ranges drawn and the pyramid sealed — where each image made the seeding's
+// written, the four ranges drawn and the pyramid sealed — where each image made the seeding's
 // view, its targets, and every variety's terrain frame again.
 test('an image of the blades, sown and drawn, allocates nothing', async () => {
   const { store } = grassOn()
@@ -65,7 +65,7 @@ test('an image of the blades, sown and drawn, allocates nothing', async () => {
     cam.eye[0] = 24.31 + 2.5 * Math.cos(walk[0]!)
     cam.eye[1] = 8.07 + 0.1 * Math.sin(3 * walk[0]!)
     cam.eye[2] = 30.43 + 2.5 * Math.sin(walk[0]!)
-    if (encodeBlades(rt, device, encoder, cam) !== 3) missed++
+    if (encodeBlades(rt, device, encoder, cam) !== 4) missed++
   }
   image()
   const groups = fake.bindGroups.length,

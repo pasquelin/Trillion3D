@@ -28,6 +28,8 @@ import {
 } from './undersideWgsl.ts'
 import {
   BLADE_ALBEDO,
+  BLADE_COUNTERS,
+  BLADE_DITHER_RANGE,
   BLADE_DRY_PATCH,
   BLADE_HEIGHT_LAYER,
   BLADE_LOD_PIXELS,
@@ -83,9 +85,11 @@ export const BLADE_SILHOUETTE = 0.75
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
-/** The most blades a variety's ranges hold: the rings at their widest, and as many again for the
- *  near rings' (`bladeNearRecords`). */
-export const BLADE_RECORDS_MOST = 2 * bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
+/** The most blades a variety's ranges hold: the rings at their widest, as many again for the near
+ *  rings' (`bladeNearRecords`), and half that for the fourth range's (`bladeDitherRecords`). */
+export const BLADE_RECORDS_MOST =
+  2 * bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES) +
+  alignUp(bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES) / 2, BLADE_ROOM_STEP)
 
 /** Steps of the sum of the near rings' blades over their zone (`bladeNearRecords`). */
 const BLADE_NEAR_STEPS = 64
@@ -112,6 +116,14 @@ function bladeNearRecords(uni: BladeSeedValues, density: number, densityScale: n
   const blades = ((density / 100) * Math.min(densityScale, 1) * TAU * (sum * step)) / 3
   return alignUp(blades, BLADE_ROOM_STEP)
 }
+
+/**
+ * The fourth range's room (`BLADE_DITHER_RANGE`), past the three: half the near rings' `near`, in
+ * whole steps — the near blades coming or going are their own blades near their level's share, some
+ * two fifths of the near zone's blades every way about the eye; past it, they take their own range's
+ * place (`bladeDitherPlace`).
+ */
+const bladeDitherRecords = (near: number) => alignUp(near / 2, BLADE_ROOM_STEP)
 
 type Vec2 = [number, number]
 type Vec3 = [number, number, number]
@@ -153,6 +165,7 @@ export interface BladeSeedValues {
   tileSide: number
   flags: number
   fine: number
+  ditherEnd: number
   ranges: Vec4
   nearRadius: Vec4
   ringOrigin: Vec4[]
@@ -230,6 +243,7 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
   tileSide: 0,
   flags: 0,
   fine: 0,
+  ditherEnd: 0,
   ranges: [0, 0, 0, 0],
   nearRadius: [0, 0, 0, 0],
   ringOrigin: vec4s(BLADE_RING_SLOTS),
@@ -355,11 +369,14 @@ export function bladeSeedValues(
   // The near rings' blades added to the farthest range's room: every range's surplus reaches it
   // (`bladePlace`), short ones drawn there however near, tall ones only once the nearest range,
   // half the rings' room, is full.
+  // The fourth range past them, for the near blades coming or going (`bladeDitherRecords`).
   const records = bladeRecordsFor(across),
-    ranges = into.ranges
+    ranges = into.ranges,
+    near = bladeNearRecords(into, density, densityScale)
   ranges[1] = records / 2
   ranges[2] = (3 * records) / 4
-  ranges[3] = records + bladeNearRecords(into, density, densityScale)
+  ranges[3] = records + near
+  into.ditherEnd = ranges[3] + bladeDitherRecords(near)
   return into
 }
 
@@ -412,6 +429,7 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
   u[at.tileSide] = uni.tileSide
   u[at.flags] = uni.flags
   u[at.fine] = uni.fine
+  u[at.ditherEnd] = uni.ditherEnd
   u.set(uni.ranges, at.ranges)
   f.set(uni.nearRadius, at.nearRadius)
   for (let k = 0; k < BLADE_RING_SLOTS; k++) i.set(uni.ringOrigin[k]!, at.ringOrigin + 4 * k)
@@ -967,6 +985,17 @@ export function bladePlace(uni: BladeSeedValues, counters: number[], range: numb
     if (place < uni.ranges[r + 1]!) return place
   }
   return BLADE_NO_RECORD
+}
+
+/** `bladeDithers`'s twin. */
+export const bladeDithers = (uni: BladeSeedValues, s: BladeSeed) =>
+  s.fade > 0 && bladeFade(uni, s.distance) <= 0
+
+/** `bladeDitherPlace`'s twin, the counters counted on as `bladePlace`'s. */
+export function bladeDitherPlace(uni: BladeSeedValues, counters: number[], range: number) {
+  const place = uni.ranges[BLADE_DITHER_RANGE]! + counters[BLADE_COUNTERS - 1]!++
+  if (place < uni.ditherEnd) return place
+  return bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
 }
 
 /** `bladePackTint`'s twin. */
