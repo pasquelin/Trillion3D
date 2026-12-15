@@ -615,3 +615,53 @@ test('a page’s material disposed then worn again is heard as ever', () => {
   page.color.setRGB(0.1, 0.2, 0.3)
   assert.ok(told > 0, 'its colour written in place repaints its wearers')
 })
+
+test('a texture the page no longer holds explains no change: the next is followed', () => {
+  const video = new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
+    other = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  // (a) a video its graph read, replaced by another texture.
+  const g = pageGraph()
+  g.output(
+    'emissive',
+    g.channel(
+      g.textureSample(undefined, { texture: g.textureParameter('tex', other), uv: g.texCoord(0) }),
+      'rgb',
+    ),
+  )
+  // The video a value of the graph, over the parameter's own texture: let go once replaced.
+  g.set('tex', video)
+  const read = new Material('meshStandard')
+  read.graph = g
+  const a = covered(read)
+  const first = standIn()
+  holdGroundCover(first.world, a.state, undefined, [a.entry])
+  first.image(a.state)
+  g.set('tex', other)
+  first.image(a.state)
+  for (let k = 0; k < 3; k++) {
+    video.needsUpdate = true
+    if (k === 2) read.roughness = 0.25
+    first.image(a.state)
+  }
+  assert.equal(a.state.worn.roughness, 0.25, 'the page’s roughness followed')
+  // (b) a video in a field taken away.
+  const before = video._listeners.size
+  const field = new Material('meshStandard', { map: video })
+  field.graph = pageGraph()
+  const b = covered(field)
+  const second = standIn()
+  holdGroundCover(second.world, b.state, undefined, [b.entry])
+  second.image(b.state)
+  field.map = null
+  video.needsUpdate = true
+  second.image(b.state)
+  second.image(b.state)
+  assert.equal(b.state.worn.map, null, 'the copy holds the map no more')
+  assert.equal(video._listeners.size, before, 'and nothing of the cover hears the video')
+  for (let k = 0; k < 3; k++) {
+    video.needsUpdate = true
+    if (k === 2) field.metalness = 0.75
+    second.image(b.state)
+  }
+  assert.equal(b.state.worn.metalness, 0.75, 'and follows the page after')
+})
