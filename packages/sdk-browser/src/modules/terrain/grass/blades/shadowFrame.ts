@@ -1,3 +1,4 @@
+import { sameElements } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
 import { FOLIAGE_RULES } from '../../../../../../sdk-core/src/contracts/foliageOptions.ts'
@@ -409,15 +410,11 @@ function followPlace(held: VarietyShadows, land: GrassBladesEntry['land']) {
   const version = land._worldVersion
   if (version === held.version) return held.moves
   held.version = version
-  const m = land.matrixWorld.elements,
-    kept = held.matrix
-  let moved = false
-  for (let k = 0; k < 16; k++)
-    if (kept[k] !== m[k]) {
-      kept[k] = m[k]!
-      moved = true
-    }
-  if (moved) held.moves++
+  const m = land.matrixWorld.elements
+  if (!sameElements(held.matrix, m)) {
+    held.matrix.set(m)
+    held.moves++
+  }
   return held.moves
 }
 
@@ -452,7 +449,6 @@ function followUnderside(
  *  layer (`followUnderside`): the box its texels sent cover and, apart, the windows it left. */
 function tellUnderside(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
   if (!held.sent) return
-  held.sent = false
   const map = sown.underside!
   tellLocal(map.sentBox!, sown, changes)
   tellLocal(map.leftBox!, sown, changes)
