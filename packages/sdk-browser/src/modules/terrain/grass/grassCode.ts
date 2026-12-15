@@ -20,6 +20,7 @@ import {
 import { createField, dropField, fieldDensity, fieldFrame } from './grassField.ts'
 import type { GrassField } from './grassPieces.ts'
 import { changeBlades, holdBlades, type GrassBladesEntry } from './bladesStore.ts'
+import { holdGroundCover } from './groundCover.ts'
 import { createMeadowPushers, type MeadowPushers, type PusherOptions } from './blades/pushersApi.ts'
 
 /**
@@ -185,8 +186,9 @@ function grassField(
 /** What grows the grass of `field` at `first`'s density and stops it: `grow` follows its frames in
  *  its terrain's budget, which its terrain's module may have made anew, hears the density — a
  *  density written while it did not grow laid out first — and holds its varieties of blades among
- *  the world's (`blades`, none in a world of no modules, a stand-in, whose images draw none);
- *  `stop` follows neither and lets them go. */
+ *  the world's (`blades`, none in a world of no modules, a stand-in, whose images draw none), their
+ *  ground cover laid on its terrain's surface (`holdGroundCover`, the world's density read from
+ *  `foliage`); `stop` follows neither and lets them go. */
 function grassLife(
   world: World,
   state: TerrainState,
@@ -194,6 +196,7 @@ function grassLife(
   settings: Settings | undefined,
   first: number,
   blades: ReturnType<typeof bladesOf>,
+  foliage: Settings | undefined,
 ) {
   let density = first
   let stops: ((() => void) | undefined)[] = []
@@ -209,6 +212,7 @@ function grassLife(
         world.invalidate()
       }),
       blades.store && holdBlades(blades.store, blades.entries),
+      blades.store && holdGroundCover(world, state, foliage, blades.entries),
     ]
   }
   const stop = () => {
@@ -312,7 +316,8 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const field = grassField(state, grass, density, node, parts)
   const pushers = createMeadowPushers()
   const blades = bladesOf(land, state, grass, parts, pushers)
-  const life = grassLife(world, state, field, settings, density, blades)
+  const foliage = parts?.switches.settings
+  const life = grassLife(world, state, field, settings, density, blades, foliage)
   const forget = heldGrass(world, parts, life, field)
   const change = bladesChanger(
     world,

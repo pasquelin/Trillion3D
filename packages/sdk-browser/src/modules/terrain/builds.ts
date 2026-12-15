@@ -144,7 +144,7 @@ function loadPiece(state: TerrainState, held: HeldComponent, build: Build & { ki
     takeErrors(held.measured)
     return nextPart(held, build)
   } else if (held.loaded === WEIGHTS) {
-    if (row === 0) dressHeld(data, held, state.material, false)
+    if (row === 0) dressHeld(state, held, false)
     // A material that reads no weights holds no texture: nothing to write.
     if (!held.dress.textures.length) return nextPart(held, build)
     weightsMoved(data, held, span)

@@ -12,6 +12,15 @@ export type Pin = ReturnType<MaterialGraph['constant']>
 const NO_WEIGHTS = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
 NO_WEIGHTS.colorSpace = 'linear'
 
+/** The weights of layers `4 · group` to `4 · group + 3`, read in `g` from the component's texture
+ *  (`weightsParameter`) at `uv`, the vertex's texel coordinate (`texCoord(0)`): one read, its
+ *  channels `'rgba'` the four layers' weights. */
+export const weightsRead = (g: MaterialGraph, group: number, uv: Pin = g.texCoord(0)) =>
+  g.textureSample(undefined, {
+    texture: g.textureParameter(weightsParameter(group), NO_WEIGHTS),
+    uv,
+  })
+
 /** The weight of each layer of `layers` drawn, read in `g` from the component's textures at the
  *  vertex's texel coordinate (`texCoord(0)`): one read a four layers holding one drawn — none for a
  *  four of masks alone —, a mask's weight none (`TerrainLayer.mask`). */
@@ -19,11 +28,7 @@ function layerWeightPins(g: MaterialGraph, layers: readonly TerrainLayer[]) {
   const uv = g.texCoord(0)
   const reads: Pin[] = []
   for (let group = 0; group < ceilDiv(layers.length, 4); group++)
-    if (groupDrawn(layers, group))
-      reads[group] = g.textureSample(undefined, {
-        texture: g.textureParameter(weightsParameter(group), NO_WEIGHTS),
-        uv,
-      })
+    if (groupDrawn(layers, group)) reads[group] = weightsRead(g, group, uv)
   return layers.map((layer, l) =>
     layer.mask ? undefined : g.channel(reads[l >> 2]!, 'rgba'[l & 3]),
   )

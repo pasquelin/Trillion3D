@@ -17,7 +17,7 @@ import {
   type TerrainSurface,
 } from './layers.ts'
 import { blendLayers, type Pin } from './layerBlend.ts'
-import { dressHeld } from './component.ts'
+import { wearCover } from './component.ts'
 import { colliderMaterialsMoved } from './collision.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { unload } from './frame.ts'
@@ -113,7 +113,7 @@ export class Terrain extends Group {
   set material(material: Material) {
     const state = stateOf(this)
     state.material = material
-    for (const held of state.held) if (held) dressHeld(state.data, held, material)
+    wearCover(state)
   }
   /** Its painted layers, in order (`TerrainOptions.layers`). */
   get layers(): readonly TerrainLayer[] {
