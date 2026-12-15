@@ -513,8 +513,9 @@ export const BLADE_SHADOW_LISTED = 0,
  * empty. A page takes half the image's room and cells at most, whatever the slope of the sun and
  * the relief under it — past that its box is cut, never retried, so no page lists past the room
  * at every image —; the moving pages (`BLADE_SHADOW_PHASE` 0) take half of the image's together,
- * so the still ones, listed after, always find a page's share. Answers the outcome and the page's
- * cells and items taken after.
+ * so the still ones, listed after, always find a page's share. A refusal gives its counts back:
+ * the items' count is never past the last written. Answers the outcome and the page's cells and
+ * items taken after.
  */
 export const bladeShadowListWgsl = wgslFn(
   'bladeShadowList',
@@ -533,9 +534,18 @@ fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f,taken:
    let size=vec2u(min(c1-lo+1,vec2i(i32(BLADE_SHADOW_CHUNK))));
    let cells=size.x*size.y;
    if(t.x+cells>share.x||t.y+1u>share.y){return vec3u(${BLADE_SHADOW_CAPPED}u,t);}
-   if(atomicAdd(&counters[4],cells)>=limit.x){return vec3u(${BLADE_SHADOW_FULL}u,t);}
+   // Refused, a count given back: the next phase lists from the last item written, and the cells'
+   // dispatch reads none left unwritten.
+   if(atomicAdd(&counters[4],cells)>=limit.x){
+    atomicSub(&counters[4],cells);
+    return vec3u(${BLADE_SHADOW_FULL}u,t);
+   }
    let at=atomicAdd(&counters[0],1u);
-   if(at>=limit.y){return vec3u(${BLADE_SHADOW_FULL}u,t);}
+   if(at>=limit.y){
+    atomicSub(&counters[0],1u);
+    atomicSub(&counters[4],cells);
+    return vec3u(${BLADE_SHADOW_FULL}u,t);
+   }
    items[at]=BladeShadowItem(page,map,address,mip,lo,size,y);
    pagedShadowRasterMarksStore(mark,1u);
    t+=vec2u(cells,1u);
