@@ -8,7 +8,10 @@
 //    path at the same depth, which the walk never touched, does: the blades lie down there;
 //  - 7 s after, past the lift (`trampleDuration`, 5 s by default), the band is back to its rest
 //    image, as close to it as the witness is, and its change a small share of the one at 0.5 s;
-//  - 3.5 s and 5 s are read and printed, the lift under way, never judged.
+//  - 3.5 s and 5 s are read and printed, the lift under way, never judged;
+//  - at rest and at each read, the band's mean luminance against the witness's (`laidGround`): the
+//    fine grass under the blades laid where the walker trod (`layPass.ts`), lighter while it lies,
+//    back to its rest's gap once it stands up. Printed, not judged till a run sets its bound.
 //
 // Each read prints, beside its numbers, what the blades' shadows counted at its image, their
 // counters copied back once it landed (`BLADE_SHADOW_WORD`): the pages drawn in the moving pose,
@@ -52,6 +55,23 @@ const GRASS_SHARE = 0.12
 /** Rec. 709 luminance of pixel `i` of `pixels`, 0 to 255. */
 const luminance = (pixels: Uint8Array, i: number) =>
   0.2126 * pixels[4 * i]! + 0.7152 * pixels[4 * i + 1]! + 0.0722 * pixels[4 * i + 2]!
+
+/** The mean Rec. 709 luminance of a box of `pixels` (`width` pixels a row), 0 to 255. */
+function meanLuminance(pixels: Uint8Array, box: Box, width: number) {
+  let sum = 0,
+    n = 0
+  for (let y = box.y0; y < box.y1; y++)
+    for (let x = box.x0; x < box.x1; x++) {
+      sum += luminance(pixels, y * width + x)
+      n++
+    }
+  return sum / n
+}
+
+/** The band's mean luminance less the witness's in `pixels`: how much lighter the trodden path
+ *  reads than the grass beside it. */
+const bandOverWitness = (pixels: Uint8Array, band: Box, witness: Box, width: number) =>
+  meanLuminance(pixels, band, width) - meanLuminance(pixels, witness, width)
 
 /** What a box of `image` shows against the same box of `rest` (`width` pixels a row): the mean of
  *  its pixels' channel steps from it (`change`), the mean step of its luminance, signed — lighter
@@ -144,6 +164,15 @@ test(
       }),
     )
     for (const read of reads) console.log(JSON.stringify(read))
+    // The laid fine grass: the band's luminance over the witness's at rest, then at each read and
+    // how far that gap moved from its rest's.
+    const gapAtRest = bandOverWitness(rest.pixels, band, witness, size.width)
+    console.log(JSON.stringify({ laidGround: { atRest: Number(gapAtRest.toFixed(3)) } }))
+    for (const s of shots) {
+      const gap = bandOverWitness(s.pixels, band, witness, size.width)
+      const after = Number(s.after.toFixed(3))
+      console.log(JSON.stringify({ laidGround: { after, gap, lighter: gap - gapAtRest } }))
+    }
 
     assert.ok(
       band.x1 - band.x0 >= 8 && band.y1 - band.y0 >= 4,
