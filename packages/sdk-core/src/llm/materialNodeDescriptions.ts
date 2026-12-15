@@ -39,6 +39,8 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
   vertexColor:
     'The colour painted on the vertices, interpolated: its outputs are rgb, r, g, b and a.',
   cameraVector: 'The unit vector from the point shaded to the camera, in the world.',
+  viewFocal:
+    'The focal length of the view drawing the point, in pixels at a unit depth: the pixels a metre across spans a metre ahead, at the size the image is drawn.',
   sceneTexture:
     "The scene texture `id` — `sceneColor`, `sceneDepth`, `markedDepth`, `customStencil` or `postProcessInput0` (the image so far) — read at `uv` (the pixel's place in the image, 0 to 1, where not wired), `filtered` with bilinear weights; its outputs are rgba, r, g, b and a. The depths are in metres along the view axis, the stencil the value written by the object. Only a post-process material has scene textures.",
   sceneTextureSize: 'The size in pixels of the scene texture `id` (`inverse`: one over it).',

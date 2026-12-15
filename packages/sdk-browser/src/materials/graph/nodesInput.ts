@@ -90,12 +90,13 @@ const WORLD_DOMAINS: Record<MaterialDomain, readonly NodeKind[]> = {
   lightPattern: ['objectPosition'],
   volume: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
   postProcess: ['vertexColor'],
-  deferredDecal: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
+  deferredDecal: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector', 'viewFocal'],
   surface: [
     'worldPosition',
     'cameraPosition',
     'objectPosition',
     'cameraVector',
+    'viewFocal',
     'vertexNormal',
     'pixelNormal',
     'vertexColor',
@@ -120,6 +121,13 @@ const world =
       ? s.e.local('f3', `(${s.context}.${field}-${s.context}.eye)`)
       : { type: 'f3', code: `${s.context}.${field}` }
   }
+
+/** The focal length of the view drawing the point, in pixels at a unit depth (`mgViewFocal`): the
+ *  host's, from its view. */
+const viewFocal: Handler = (s, n) => {
+  assertWorld(s, n, 'viewFocal')
+  return { type: 'flex', code: `${s.context}.viewFocal` }
+}
 
 /** The world position of the point, absolute or relative to the camera by the node's flag. */
 export const worldPosition = world('world', 'worldPosition', false)
@@ -185,4 +193,5 @@ export const INPUT_HANDLERS: Partial<Record<NodeKind, Handler>> = {
   pixelNormal,
   vertexColor,
   cameraVector,
+  viewFocal,
 }

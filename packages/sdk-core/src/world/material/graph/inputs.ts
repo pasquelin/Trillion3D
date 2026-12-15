@@ -153,6 +153,12 @@ export class InputGraph extends MathGraph {
   cameraPosition() {
     return this.addNode('cameraPosition')
   }
+  /** The focal length of the view drawing the point, in its pixels at a unit depth: how many
+   *  pixels a metre across spans a metre ahead — the image's height over twice the tangent of half
+   *  its vertical field —, each view its own, at the size the image is drawn. */
+  viewFocal() {
+    return this.addNode('viewFocal')
+  }
   /** The position of the object (of the light, in a light pattern). */
   objectPosition(cameraRelative = false) {
     return this.addNode('objectPosition', { cameraRelative })
