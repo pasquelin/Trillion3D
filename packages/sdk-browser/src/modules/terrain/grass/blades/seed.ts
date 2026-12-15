@@ -13,6 +13,7 @@ import {
   GROUND_CLIPMAP_SIDE,
   groundAt,
   groundBlockMax,
+  groundBlockRange,
   type GroundTexels,
 } from './groundClipmapWgsl.ts'
 import {
@@ -28,7 +29,6 @@ import {
   BLADE_SEED,
   BLADE_TILE,
   BLADE_TINT_DEPTH,
-  GROUND_HEIGHT_WEIGHT,
 } from './seedWgsl.ts'
 
 /**
@@ -380,25 +380,6 @@ export interface GroundRead {
   readonly grid: { readonly quad: number; readonly samplesX: number; readonly samplesZ: number }
 }
 
-/** `groundHeightWeight`'s twin. */
-function groundHeightWeight(ground: GroundRead, x: number, z: number, level: number) {
-  if (level < 0) return 0
-  const s = ground.grid.quad * 2 ** level,
-    tx = x / s,
-    tz = z / s,
-    u = Math.floor(tx),
-    v = Math.floor(tz),
-    fx = tx - u,
-    fz = tz - v,
-    m = GROUND_CLIPMAP_SIDE - 1
-  const at = (a: number, b: number) =>
-    ground.texels.words[
-      4 * ((level * GROUND_CLIPMAP_SIDE + (b & m)) * GROUND_CLIPMAP_SIDE + (a & m)) +
-        GROUND_HEIGHT_WEIGHT
-    ]! / 255
-  return lerp(lerp(at(u, v), at(u + 1, v), fx), lerp(at(u, v + 1), at(u + 1, v + 1), fx), fz)
-}
-
 /** A blade as `bladeSeed` answers it. */
 export interface BladeSeed {
   kept: boolean
@@ -453,7 +434,7 @@ export function bladeSeed(
       (1 -
         uni.variationAmount *
           bladeNoise(uni, px / uni.variationScale, pz / uni.variationScale, BLADE_SALT.swell))
-  if (uni.flags & BLADE_HEIGHT_LAYER) h = h * groundHeightWeight(ground, px, pz, g.level)
+  if (uni.flags & BLADE_HEIGHT_LAYER) h = h * g.heightWeight
   const hq = Math.trunc(saturate(h / uni.bladeHeight[1]) * 255 + 0.5)
   if (hq === 0) return s
   const f = bladeHash(uni, bx, bz, BLADE_SALT.shape)
@@ -539,8 +520,15 @@ const ndcToPixel = (x: number, y: number, width: number, height: number): Vec2 =
   (-0.5 * y + 0.5) * height,
 ]
 
-/** `bladeTileWeight`'s twin. */
-function bladeTileWeight(ground: GroundRead, lo: readonly number[], hi: readonly number[]) {
+/** `bladeTileGround`'s twin: `[most weight, least height, most height]`, `uni.ground` where
+ *  nothing is known. */
+function bladeTileGround(
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  lo: readonly number[],
+  hi: readonly number[],
+) {
+  const none = [1, uni.ground[0], uni.ground[1]] as const
   const quad = ground.grid.quad,
     o = ground.origins,
     side = GROUND_CLIPMAP_SIDE
@@ -560,23 +548,29 @@ function bladeTileWeight(ground: GroundRead, lo: readonly number[], hi: readonly
         fbz = Math.floor(hi[1]! / (0.5 * s)),
         fox = o[2 * (l - 1)]!,
         foz = o[2 * (l - 1) + 1]!
-      if (fbx >= fox && fbz >= foz && fax < fox + side && faz < foz + side) return 1
+      if (fbx >= fox && fbz >= foz && fax < fox + side && faz < foz + side) return none
     }
     const bax = ax >> 2,
       baz = az >> 2,
       bbx = bx >> 2,
       bbz = bz >> 2
-    if (bbx - bax > 2 || bbz - baz > 2) return 1
-    let most = 0
+    if (bbx - bax > 2 || bbz - baz > 2) return none
+    let most = 0,
+      low = 1e30,
+      high = -1e30
     for (let v = baz; v <= bbz; v++)
-      for (let u = bax; u <= bbx; u++)
+      for (let u = bax; u <= bbx; u++) {
+        const [a, b] = groundBlockRange(ground.texels, u, v, l)
         most = Math.max(
           most,
           groundBlockMax(ground.texels, o, quad, (u * 4 + 0.5) * s, (v * 4 + 0.5) * s, l),
         )
-    return most
+        low = Math.min(low, a)
+        high = Math.max(high, b)
+      }
+    return [most, low, high] as const
   }
-  return 1
+  return none
 }
 
 /** `bladeTileShown`'s twin. */
@@ -606,11 +600,17 @@ export function bladeTileShown(
   const [tx, tz] = clampTo(lo, hi)
   if (ringDistance(uni, tx!, tz!) >= uni.end) return false
   const reach = uni.bladeHeight[1] + uni.bladeWidth[1]
-  const blo = [lo[0]! - reach, uni.ground[0], lo[1]! - reach],
-    bhi = [hi[0]! + reach, uni.ground[1] + uni.bladeHeight[1], hi[1]! + reach]
-  if (bladeBoxOutside(uni, blo, bhi)) return false
-  if (bladeTileWeight(ground, lo, hi) <= uni.allowed[0]) return false
-  return !bladeBoxHidden(uni, blo, bhi, hides)
+  const box = (low: number, high: number) => [
+    [lo[0]! - reach, low, lo[1]! - reach],
+    [hi[0]! + reach, high + uni.bladeHeight[1], hi[1]! + reach],
+  ]
+  const [glo, ghi] = box(uni.ground[0], uni.ground[1])
+  if (bladeBoxOutside(uni, glo!, ghi!)) return false
+  const [most, low, high] = bladeTileGround(uni, ground, lo, hi)
+  if (most <= uni.allowed[0]) return false
+  const [blo, bhi] = box(low, high)
+  if (bladeBoxOutside(uni, blo!, bhi!)) return false
+  return !bladeBoxHidden(uni, blo!, bhi!, hides)
 }
 
 /** `bladeRange`'s twin. */
