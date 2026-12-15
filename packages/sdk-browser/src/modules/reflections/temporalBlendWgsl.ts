@@ -63,7 +63,7 @@ export const REFLECTION_TEMPORAL_BLEND_WGSL = wgslBlock(
  *  a near mirror's history read at rest, the setting's: a read that softens nothing, its images averaging noise alone. In motion every
  *  history is resampled, each image softening what it holds, and the short law holds: a sharper kernel keeps more of the noise at every
  *  frequency it keeps more of the content at, so no longer law read through it stays as near the truth as the short one read
- *  bilinearly for every share of noise (\`docs/engine/light-that-bounces/reflection-rays-the-screens-answer.md\`). A history settled at rest, the clamp leaving it in place,
+ *  bilinearly for every share of noise (\`docs/engine/light-that-bounces.md\`). A history settled at rest, the clamp leaving it in place,
  *  holds more, whatever it is read from (\`temporalRestImages\`). Where the pixel's light is a mover's (\`mover\`) at full resolution, a true
  *  mirror's ray is its own pixel's, exact, and its history either resampled where the moving reflection's image stood, each image blurring
  *  its edges, or read where it no longer stands: one image, lerped up to the setting's by the roughness over the mirror's. Held to two,
