@@ -79,7 +79,7 @@ function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: Co
   const mass = declaredMass(body, scale)
   // A kinematic one's velocity is its centre of mass's: the one its mass frame names, as the
   // module turns the shape about it, else its primitive's own (`centreOf`).
-  const centre = moving ? undefined : (mass.massFrame?.slice(0, 3) ?? centreOf(resolved))
+  const centre = moving ? undefined : (mass.massFrame ?? centreOf(resolved))
   const owner = { model, body: made }
   made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, owner, centre)
   const matter = physicsMatterOf(body)

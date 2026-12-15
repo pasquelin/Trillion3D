@@ -1,3 +1,4 @@
+import { boxCenterFrom, boxFromPoints } from '../../../../math/src/geometry/box.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import type { ResolvedShape } from '../../../../sdk-core/src/physics/shape.ts'
@@ -27,8 +28,9 @@ function primitiveRise(shape: number, size: readonly number[]) {
   return fromBottom - half
 }
 
-/** A compound part's turned rise, scratch written and read at once. */
-const risen = new Float64Array(3)
+/** A compound part's turned rise, and a hull's vertices' box, scratch written and read at once. */
+const risen = new Float64Array(3),
+  span = new Float64Array(6)
 
 /**
  * The centre of mass of a body's resolved `shape`, metres in its node's frame at its scale, as the
@@ -45,15 +47,9 @@ export function centreOf(shape: ResolvedShape): [number, number, number] {
   const { vertices, parts } = shape
   const centre: [number, number, number] = [0, 0, 0]
   if (shape.shape === SHAPE.hull && vertices) {
-    const low = [Infinity, Infinity, Infinity],
-      high = [-Infinity, -Infinity, -Infinity]
-    for (let i = 0; i < vertices.length; i += 3)
-      for (let k = 0; k < 3; k++) {
-        low[k] = Math.min(low[k], vertices[i + k])
-        high[k] = Math.max(high[k], vertices[i + k])
-      }
-    if (vertices.length) for (let k = 0; k < 3; k++) centre[k] = (low[k] + high[k]) / 2
-    return centre
+    if (!vertices.length) return centre
+    boxFromPoints(span, 0, vertices, 0, vertices.length / 3)
+    return boxCenterFrom(centre, 0, span, 0, 0, 0, 0)
   }
   if (!parts) {
     centre[1] = primitiveRise(shape.shape, shape.size)

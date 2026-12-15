@@ -7,7 +7,7 @@ import {
   slerpArc,
   slerpOnArc,
 } from '../../../../math/src/quaternion/quaternion.ts'
-import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
+import { distanceVector3, subVector3 } from '../../../../math/src/vector/vector.ts'
 import { clamp, lerp } from '../../../../math/src/scalar/reals.ts'
 
 /** Numbers of a pose: a place's three, then a turn's four. */
@@ -123,17 +123,14 @@ function sendMove(
  *  (`atTurn`) to the turn its last move sent (`sentTurn`): `R₁·c − R₀·c`, 0 for a centre on its
  *  origin. */
 function centreShift(out: Float64Array, node: FollowedNode) {
-  const [x, y, z] = node.centre
+  const c = node.centre,
+    x = c[0],
+    y = c[1],
+    z = c[2]
   if (x === 0 && y === 0 && z === 0) return out.fill(0)
-  rotateByQuaternion(out, node.sentTurn, x, y, z)
-  const tx = out[0],
-    ty = out[1],
-    tz = out[2]
-  rotateByQuaternion(out, node.atTurn, x, y, z)
-  out[0] = tx - out[0]
-  out[1] = ty - out[1]
-  out[2] = tz - out[2]
-  return out
+  rotateByQuaternion(sentCentre, node.sentTurn, x, y, z)
+  rotateByQuaternion(atCentre, node.atTurn, x, y, z)
+  return subVector3(out, sentCentre, atCentre)
 }
 
 /**
@@ -183,12 +180,15 @@ function tellVelocities(velocities: Velocities, seconds: number) {
 }
 
 /** Where a move carried on from its node's last pose sends its body, its place then its turn, and
- *  that move's arc (`slerpArc`): scratch every world shares, written and read at once. */
+ *  that move's arc (`slerpArc`); a body's spin, its centre's shift and that centre turned at either
+ *  end (`centreShift`): scratch every world shares, written and read at once. */
 const alongPlace = new Float64Array(3),
   alongTurn = new Float64Array(4),
   alongArc = new Float64Array(3),
   spin = new Float64Array(3),
-  shift = new Float64Array(3)
+  shift = new Float64Array(3),
+  sentCentre = new Float64Array(3),
+  atCentre = new Float64Array(3)
 
 /** `node`'s body left its slot, or another took it: no pose of a body is known, no move waits —
  *  the next body's first move is read from none, whatever its 7-bit generation (`GENERATIONS`). */
@@ -439,9 +439,11 @@ export function createKinematicMoves(
     },
     /** Slot `slot` taken by a new body (`claim`), the centre of mass of its shape `centre`, metres
      *  in its node's frame, at its scale (`centreOf`), its origin's by default: nothing known of
-     *  the body that left it (`forget`), whatever its generation. */
+     *  the body that left it (`forget`), whatever its generation. A slot no body moved yet gets
+     *  its node only for a centre off the origin, the one a new node starts at. */
     taken(slot: number, centre?: ArrayLike<number>) {
-      const node = followed[slot] ?? (centre ? (followed[slot] = followedNode(slot)) : null)
+      const off = !!centre && (centre[0] !== 0 || centre[1] !== 0 || centre[2] !== 0)
+      const node = followed[slot] ?? (off ? (followed[slot] = followedNode(slot)) : null)
       if (!node) return
       forget(node)
       node.generation = -1
