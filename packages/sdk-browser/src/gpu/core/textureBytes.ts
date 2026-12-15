@@ -1,39 +1,28 @@
 import { ceilDiv, mipSize } from '../../../../math/src/scalar/integers.ts'
 import { textureExtent } from './textureExtent.ts'
 
-/** Bytes per texel of the uncompressed formats the engine may allocate. */
+/** The formats a texel at a time: every one but the block-compressed. */
+type UncompressedFormat = Exclude<
+  GPUTextureFormat,
+  `bc${string}` | `etc2${string}` | `eac${string}` | `astc${string}`
+>
+
+/** Bytes per texel of every uncompressed format (the spec's texel block size), the compiler
+ *  holding the table whole: a format the engine makes is never refused as unknown by the ledger. */
 const BYTES_PER_TEXEL: Partial<Record<GPUTextureFormat, number>> = {
-  r8unorm: 1,
-  r8uint: 1,
-  r8snorm: 1,
-  stencil8: 1,
-  r16float: 2,
-  r16uint: 2,
-  rg8unorm: 2,
-  rg8uint: 2,
-  depth16unorm: 2,
-  r32float: 4,
-  r32uint: 4,
-  rg16float: 4,
-  rg16uint: 4,
-  rgba8unorm: 4,
-  'rgba8unorm-srgb': 4,
-  bgra8unorm: 4,
-  'bgra8unorm-srgb': 4,
-  rgba8uint: 4,
-  rgb10a2unorm: 4,
-  rg11b10ufloat: 4,
-  depth24plus: 4,
-  'depth24plus-stencil8': 4,
-  depth32float: 4,
-  'depth32float-stencil8': 5,
-  rg32float: 8,
-  rg32uint: 8,
-  rgba16float: 8,
-  rgba16uint: 8,
-  rgba32float: 16,
-  rgba32uint: 16,
-}
+  ...{ r8unorm: 1, r8snorm: 1, r8uint: 1, r8sint: 1, stencil8: 1 },
+  ...{ r16unorm: 2, r16snorm: 2, r16uint: 2, r16sint: 2, r16float: 2, depth16unorm: 2 },
+  ...{ rg8unorm: 2, rg8snorm: 2, rg8uint: 2, rg8sint: 2 },
+  ...{ r32uint: 4, r32sint: 4, r32float: 4 },
+  ...{ rg16unorm: 4, rg16snorm: 4, rg16uint: 4, rg16sint: 4, rg16float: 4 },
+  ...{ rgba8unorm: 4, 'rgba8unorm-srgb': 4, rgba8snorm: 4, rgba8uint: 4, rgba8sint: 4 },
+  ...{ bgra8unorm: 4, 'bgra8unorm-srgb': 4 },
+  ...{ rgb9e5ufloat: 4, rgb10a2uint: 4, rgb10a2unorm: 4, rg11b10ufloat: 4 },
+  ...{ depth24plus: 4, 'depth24plus-stencil8': 4, depth32float: 4, 'depth32float-stencil8': 5 },
+  ...{ rg32uint: 8, rg32sint: 8, rg32float: 8 },
+  ...{ rgba16unorm: 8, rgba16snorm: 8, rgba16uint: 8, rgba16sint: 8, rgba16float: 8 },
+  ...{ rgba32uint: 16, rgba32sint: 16, rgba32float: 16 },
+} satisfies Record<UncompressedFormat, number>
 /** Bytes per 4×4 block of the compressed formats: what T5 will allocate. */
 const BYTES_PER_BLOCK: Partial<Record<GPUTextureFormat, number>> = {
   'bc1-rgba-unorm': 8,
@@ -52,8 +41,7 @@ const BYTES_PER_BLOCK: Partial<Record<GPUTextureFormat, number>> = {
   'eac-rg11unorm': 16,
 }
 
-/** Bytes of one texel of `format`, as the device ledger counts it; 0 for a format outside the
- *  table of uncompressed formats. */
+/** Bytes of one texel of `format`, as the device ledger counts it; 0 for a compressed format. */
 export const texelBytesOf = (format: GPUTextureFormat) => BYTES_PER_TEXEL[format] ?? 0
 
 /** Bytes a texel of `format` costs: its own, or a sixteenth of its 4×4 block's; 0 outside both

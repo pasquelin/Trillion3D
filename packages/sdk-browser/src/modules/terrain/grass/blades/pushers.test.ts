@@ -1,7 +1,7 @@
 // A view's push field over frames (`pushers.ts`), its pass run by the shader's twin
 // (`pushField.fixture.ts`) on the words the frame wrote: sunk by the world's clock however the
-// frames cut it, leaving a wake that stands back up, still while paused, bent along the motion and bounded, following the eye on its
-// torus, and drawn only where something changes.
+// frames cut it, leaving a wake that stands back up, still while paused, bent along the motion and
+// bounded, following the eye on its torus, and drawn only where something changes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -73,10 +73,9 @@ function runPass(field: PushField, texels: readonly [Float64Array, Float64Array]
 
 const length = (v: number[]) => Math.hypot(v[0], v[1])
 
-/** A blade's bend, in quarter turns, under the push `push`, its variety's at its defaults. */
+/** The wake of a variety at its defaults (`bladeTrample`). */
 const trample = new Float32Array(4)
 bladeTrample(trample, 0, GRASS_BLADE_DEFAULTS.blades)
-const bladeBend = (push: number[]) => pushBend(push, trample)
 
 test('the field sinks by t / PUSH_LIFE_SECONDS of the world’s clock, however the frames cut it', () => {
   const one = bench(),
@@ -242,7 +241,7 @@ test('a pass leaves a wake: the blades stay laid down some 2.5 s, then stand bac
     b.frame(0, 0, dt, [[x, 0, probe, r, speed, 0]])
     if (left < 0 && x - probe >= r) left = frame
     if (left >= 0 && (frame - left) % 30 === 0)
-      bends.push(Math.hypot(...bladeBend(b.at(probe, probe))) * 90)
+      bends.push(Math.hypot(...pushBend(b.at(probe, probe), trample)) * 90)
   }
   const shown = bends.map((d, t) => `${t} s: ${d.toFixed(1)}°`).join(', ')
   for (let t = 0; t <= 2; t++) assert.ok(bends[t] >= 70, `laid down at ${t} s — ${shown}`)

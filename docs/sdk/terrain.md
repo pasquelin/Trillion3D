@@ -300,8 +300,8 @@ the blades down as they pass, along the way they move and away from their path, 
 under the sole the blades lie `trampleDepth` over for `trampleHold` seconds, then stand back up in a
 soft lift, upright by `trampleDuration` — on the world's clock, the lift half again as long for the
 softest `stiffness` and half as long for the stiffest. The rim of a step is brushed rather than
-crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. A page adds its own: `meadow.addPusher(node, { radius })` makes `node` bend
-the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
+crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. A page
+adds its own: `meadow.addPusher(node, { radius })` makes `node` bend the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
 refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
 it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each
 view takes the 64 nearest pushers within 32 m of its eye, a push fading out over its last 2 m.
