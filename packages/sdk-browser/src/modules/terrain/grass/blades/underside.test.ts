@@ -418,3 +418,20 @@ test('the shapes that went are let go with the set that dropped them', () => {
   followUnderside(kit.map, eyeAt(0, 0), { revision: 3, shapes: [a!] }, terrainOf(moved), 2, 0)
   assert.equal(kit.map.spare.size, 0)
 })
+
+// The map tells what it sent since its image began: one send more each, and the box they cover in
+// the terrain's local metres, a reader's own drawn again over that box alone.
+test('the map counts its sends and the box they cover since its image began', () => {
+  const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
+  const map = kit.map
+  followUnderside(map, eyeAt(0, 0), kit.set, terrainOf(IDENTITY), 1, Infinity, 1)
+  assert.equal(map.sends, map.sentFrom, 'nothing sent at a still image')
+  assert.ok(map.sentBox[0]! > map.sentBox[2]!, 'an empty box')
+  const set = { revision: 2, shapes: [boxShape([5, 0.3, 1], [6, 0.5, 2])] }
+  followUnderside(map, eyeAt(0, 0), set, terrainOf(IDENTITY), 1, Infinity, 2)
+  assert.ok(map.sends > map.sentFrom, 'a shape came and went: sent')
+  const [x0, z0, x1, z1] = map.sentBox
+  // Both the box gone and the one come, at the coarsest level that holds them, within its texels.
+  assert.ok(x0! <= 1 && z0! <= 1 && x1! >= 6 && z1! >= 2, `${[...map.sentBox]}`)
+  assert.ok(x1! - x0! < 64, `${[...map.sentBox]}`)
+})
