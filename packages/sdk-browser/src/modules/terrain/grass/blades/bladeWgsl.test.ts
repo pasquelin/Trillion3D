@@ -25,7 +25,6 @@ import {
 import {
   bladeColour,
   bladeCurve,
-  bladeCurveLength,
   bladeDrawValues,
   bladeJitter,
   bladeLook,
@@ -43,6 +42,27 @@ import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
 import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
 import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceModel.ts'
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
+import { length3 } from '../../../../../../math/src/vector/vector.ts'
+
+/** The length of a spine's Bézier, summed over `steps` chords: what the tests hold the curve's
+ *  length to. */
+function bladeCurveLength({ p1, p2 }: BladeCurve, steps = 512) {
+  let sum = 0,
+    last: [number, number, number] = [0, 0, 0]
+  for (let k = 1; k <= steps; k++) {
+    const t = k / steps,
+      a = 2 * (1 - t) * t,
+      b = t * t
+    const p: [number, number, number] = [
+      a * p1[0] + b * p2[0],
+      a * p1[1] + b * p2[1],
+      a * p1[2] + b * p2[2],
+    ]
+    sum += length3(p[0] - last[0], p[1] - last[1], p[2] - last[2])
+    last = p
+  }
+  return sum
+}
 
 const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
 

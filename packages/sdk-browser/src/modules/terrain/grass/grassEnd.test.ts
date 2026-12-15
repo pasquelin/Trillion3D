@@ -151,7 +151,7 @@ test('disposed, its grass lets every copy go once — those standing and those w
   )
   const pusher = new Object3D()
   grass.addPusher(pusher, { radius: 0.5 })
-  assert.equal(grass._pushers.count, 1)
+  assert.equal(pushers.count, 1)
   // Each copy destroyed once: a second would be refused (`STALE_SCENE_NODE`).
   grass.dispose()
   assert.equal(made.size, 3)

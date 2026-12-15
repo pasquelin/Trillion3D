@@ -28,7 +28,10 @@ export const passSlot: PassSlotCode = {
   },
   ask(_rt, device) {
     const seed = bladeSeedPrograms(device)
-    for (const stage of [seed.tiles, seed.cells, seed.tileArgs, seed.drawArgs]) stage.ask()
+    seed.tiles.ask()
+    seed.cells.ask()
+    seed.tileArgs.ask()
+    seed.drawArgs.ask()
     askBladeDrawPrograms(device)
   },
   drawsAgain: bladesMoving,
