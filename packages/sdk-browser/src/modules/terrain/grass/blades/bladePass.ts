@@ -184,7 +184,18 @@ function bladeDrawGroup(device: GPUDevice, draw: BladeDraw, wind: GPUBuffer) {
   named[3] = draw.lists!.records
   naming.draw = draw
   naming.wind = wind
-  return draw.group(device, bladeDrawLayout(device), named, drawEntries, GRASS_BLADES_DRAW_PASS)
+  const group = draw.group(
+    device,
+    bladeDrawLayout(device),
+    named,
+    drawEntries,
+    GRASS_BLADES_DRAW_PASS,
+  )
+  // Named no longer once found: no closed session's draw nor buffer is held here.
+  for (let k = 0; k < named.length; k++) named[k] = undefined
+  naming.draw = undefined as unknown as BladeDraw
+  naming.wind = undefined as unknown as GPUBuffer
+  return group
 }
 
 /** The raster's pass over a view's targets, its views set in place at each image
@@ -246,5 +257,7 @@ export function encodeBladeDraws(
     }
   }
   render.end()
+  // Held no longer: the next image finds them again.
+  for (let k = 0; k < count; k++) groups[k] = undefined as unknown as GPUBindGroup
   return pipelines.length * count
 }
