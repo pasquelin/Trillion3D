@@ -62,7 +62,8 @@ test('a refusal that asking again would meet again says so (`details.lasting`), 
     const name = url.split('/')[3]
     if (!url.endsWith('physics.json')) return new Response(new Uint8Array(8))
     const body = bodies[name]
-    return body === null ? new Response('', { status: 404 }) : new Response(body)
+    const headers = { 'content-type': 'application/json' }
+    return body === null ? new Response('', { status: 404 }) : new Response(body, { headers })
   })
   for (const name of Object.keys(bodies)) {
     const error = await modelSurface(rockAt(name)).then(
@@ -71,4 +72,23 @@ test('a refusal that asking again would meet again says so (`details.lasting`), 
     )
     assert.equal(error?.details?.lasting, true, `${name}: ${error?.code}`)
   }
+})
+
+test('a page served in the place of physics.json is refused as one that may pass, naming what came', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response('<!doctype html><title>Sign in</title>', {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+  )
+  const error = (await modelSurface(rockAt('portal')).then(
+    () => null,
+    (refusal: unknown) => refusal,
+  )) as { code: string; message: string; details: { lasting?: unknown } }
+  assert.equal(error.code, 'PHYSICS_FORMAT')
+  assert.equal(error.details.lasting, undefined, 'a portal, a page rewritten: it may pass')
+  assert.match(error.message, /200/)
+  assert.match(error.message, /text\/html/)
 })
