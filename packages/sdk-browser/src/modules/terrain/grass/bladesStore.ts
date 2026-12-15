@@ -4,6 +4,7 @@ import type { Terrain } from '../terrain.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { MeadowPushers } from './blades/pushersApi.ts'
 import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
+import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { PusherSources } from './blades/pusherList.ts'
 
 /**
@@ -51,6 +52,9 @@ export interface GrassBladesStore {
    *  clear the blades under them (`undersideObjects.ts`): installed by the world with its runtime,
    *  none in a world that installs none — nothing cleared then. */
   models?: (() => Iterable<LoadedModel>) | null
+  /** The meshes the world's scene draws now — a page's own made in code among them —, read with
+   *  the models (`models`): installed by the world with its runtime, none else. */
+  meshes?: (() => Iterable<Mesh>) | null
 }
 
 /** What pushes a world's blades at an image beside its page pushers: the moving bodies and the
