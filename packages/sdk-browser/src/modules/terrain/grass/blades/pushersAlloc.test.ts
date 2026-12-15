@@ -25,7 +25,7 @@ test('a frame of the pushers — gathered, stepped, moving, paused — allocates
   const body = { feet: new Float64Array([0, 0, 0]), velocity: new Float64Array([1.2, 0, 0.3]) }
   // The physics' list as the session writes it (`bodiesNear`, measured on its own in
   // `physics/bodies/bodiesNearAlloc.test.ts`): the character, then a rolling ball.
-  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array, at: number) => {
+  const bodiesNear = (_eye: ArrayLike<number>, _r: number, out: Float32Array, at: number) => {
     const o = at * 6
     out[o] = body.feet[0]
     out[o + 1] = 0.34

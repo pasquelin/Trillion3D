@@ -26,7 +26,7 @@ export const createPusherList = (): PusherList => ({
 export type PusherSources = {
   readonly pages: readonly MeadowPushers[]
   readonly bodiesNear:
-    ((x: number, z: number, r: number, out: Float32Array, at: number) => number) | null
+    ((eye: ArrayLike<number>, r: number, out: Float32Array, at: number) => number) | null
   readonly character: NearCharacter | null
   readonly groundAt: ((x: number, z: number) => number) | null
   readonly reachUp: number
@@ -70,7 +70,7 @@ export function gatherPushers(
   for (let k = 0; k < pages.length; k++)
     n = pages[k].write(floats, n, eye, PUSHER_REACH, frame, clock)
   // The physics lists its own character; with none running, the one in hand stands on its own.
-  if (bodiesNear) n = bodiesNear(eye[0]!, eye[2]!, PUSHER_REACH, floats, n)
+  if (bodiesNear) n = bodiesNear(eye, PUSHER_REACH, floats, n)
   else if (character) n = writeNearCharacter(floats, n, character)
   let kept = 0
   for (let p = 0; p < n; p++) {
