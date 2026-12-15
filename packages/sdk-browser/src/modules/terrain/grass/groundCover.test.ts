@@ -98,6 +98,8 @@ test('the share of the blades the cover completes is the one the seeding keeps, 
   const values = coverValues(blades, 200, 1)
   assert.equal(values.reach[1], uni.d0)
   assert.ok(near(uni.d0, 60, 1), `d0 ${uni.d0}`)
+  // The near rings (`nearCover`) sow more than the canopy nearer than the bins: none walked here.
+  assert.equal(uni.fine, 0)
   const ground = meadowAround(eye[0], eye[2])
   const bins = [
     [12, 26],
