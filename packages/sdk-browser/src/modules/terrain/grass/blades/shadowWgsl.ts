@@ -50,8 +50,9 @@ import { undersideBindings } from './undersideWgsl.ts'
  *  - `bladeShadowPages`, a thread a page of the image's list of pages to clear (`pagesToClear`): a
  *    page of a sun's clipmap level no coarser than the variety's last (`lastLevel`) takes the
  *    blades in the layer it clears where the level asks them there (`bladeShadowPose`): a level the
- *    wind moves (finer than `windLevel`) in its dynamic layer, posed by the wind and the push of
- *    this image; a still level in its static layer, posed under the wind's mean, cached until a
+ *    wind moves (finer than `windLevel`), or the push where the blades it bends cast into the page
+ *    (finer than `pushLevel`, `bladeShadowBent`), in its dynamic layer, posed by the wind and the
+ *    push of this image; a still level in its static layer, posed under the wind's mean, cached until a
  *    change of the blades stales it; every level in the dynamic layer of a map drawn uncached. The
  *    roots whose blades may reach the page lie under it along the sun, between the ground's
  *    lowest and highest: that strip is cut in slabs of height (`bladeShadowSlab`), each slab's box
@@ -108,7 +109,11 @@ export const BLADE_SHADOW_NONE = 0,
  * shadow's distance in the world's metres (`distance`, each map's last level and the wind's share
  * read from it under the map's own resolution bias, `bladeShadowLevels`) and the wind the still
  * pose leans under (`still`, x and z metres a second: the wind's mean, in steps, so a page drawn
- * later leans as one drawn before).
+ * later leans as one drawn before); the first level the push leaves still (`pushLevel`, -1 for
+ * none) and the world's box that holds every blade it bends (`bent`, `[x0, z0, x1, z1]` from the
+ * eye, empty where `x0 > x1`, between the heights `bentY` from the eye's): a page of a level finer
+ * than `pushLevel` takes the moving pose where that box casts into it, the still pose elsewhere
+ * (`bladeShadowBent`).
  */
 export const BLADE_SHADOW = fieldLayout('BladeShadowUni', [
   ['eyeHigh', 'vec3f'],
@@ -121,6 +126,9 @@ export const BLADE_SHADOW = fieldLayout('BladeShadowUni', [
   ['flags', 'u32'],
   ['distance', 'f32'],
   ['still', 'vec2f'],
+  ['pushLevel', 'i32'],
+  ['bent', 'vec4f'],
+  ['bentY', 'vec2f'],
 ] as const)
 
 /** An item: its page — its pool index, its slice at bit 30, moving at bit 31 —, its map, its page's
@@ -265,6 +273,31 @@ export const bladeShadowMapOfWgsl = wgslFn(
   'bladeShadowMapOf',
   [],
   `fn bladeShadowMapOf(m:mat4x4f,v:vec3f)->vec3f{return m[0].xyz*v.x+m[1].xyz*v.y+m[2].xyz*v.z;}`,
+)
+
+/**
+ * Whether the box `bent` (the world's `[x0, z0, x1, z1]` from the eye, between the heights `y`
+ * from the eye's) casts into the page `[lo, hi]` of the map `m` whose UV at the eye is `base`: the
+ * UV box of its eight corners meets the page's. Empty (`x0 > x1`), never. The processor tells the
+ * static layer over that box grown by the blades' reach wherever it changes (`shadowFrame.ts`), so
+ * a page that turns moving or still is drawn again in both layers. TypeScript twin:
+ * `bladeShadowBent`.
+ */
+export const bladeShadowBentWgsl = wgslFn(
+  'bladeShadowBent',
+  [bladeShadowMapOfWgsl],
+  `fn bladeShadowBent(m:mat4x4f,base:vec2f,lo:vec2f,hi:vec2f,bent:vec4f,y:vec2f)->bool{
+ if(bent.x>bent.z||bent.y>bent.w){return false;}
+ var a=vec2f(1e30);
+ var b=vec2f(-1e30);
+ for(var k=0u;k<8u;k++){
+  let p=vec3f(select(bent.x,bent.z,(k&1u)!=0u),select(y.x,y.y,(k&2u)!=0u),select(bent.y,bent.w,(k&4u)!=0u));
+  let uv=base+bladeShadowMapOf(m,p).xy;
+  a=min(a,uv);
+  b=max(b,uv);
+ }
+ return all(a<=hi)&&all(b>=lo);
+}`,
 )
 
 /**
@@ -585,8 +618,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
  if(rec.lightKind!=LIGHT_KIND_DIRECTIONAL||(rec.flags&(PAGED_SHADOW_MAP_DISTANT|PAGED_SHADOW_MAP_FIRST_PERSON))!=0u){return;}
  let uncached=(shade.flags&BLADE_SHADOW_CACHED)==0u||(info.flags&PAGED_SHADOW_META_VIEW_UNCACHED)!=0u||(rec.flags&PAGED_SHADOW_MAP_UNCACHED)!=0u;
  let levels=bladeShadowLevels(shade.distance,rec.levelBias,shade.windLevel,shade.lastLevel);
- let pose=bladeShadowPose(slice,rec.mapLevel,levels.y,levels.x,uncached);
- if(pose==${BLADE_SHADOW_NONE}u||(pose==${BLADE_SHADOW_MOVING}u)!=(BLADE_SHADOW_PHASE==0u)){return;}
+ if(rec.mapLevel>levels.x){return;}
  let space=bladeShadowSpaceOf(rec);
  let det=bladeShadowDet(space);
  if(abs(det)<1e-12){return;}
@@ -594,6 +626,12 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
  let grow=vec2f(shade.reach*space.scale);
  let lo=vec2f(info.pageAddress*PAGED_SHADOW_PAGE_TEXELS)/texels-grow;
  let hi=vec2f((info.pageAddress+1u)*PAGED_SHADOW_PAGE_TEXELS)/texels+grow;
+ // The levels the push moves, where the box of the blades it bends casts into the page alone.
+ var moving=levels.y;
+ let push=bladeShadowLevels(shade.distance,rec.levelBias,shade.pushLevel,shade.lastLevel).y;
+ if(rec.mapLevel<push&&push>moving&&bladeShadowBent(rec.shiftedToMapUv,space.base.xy,lo,hi,shade.bent,shade.bentY)){moving=push;}
+ let pose=bladeShadowPose(slice,rec.mapLevel,moving,levels.x,uncached);
+ if(pose==${BLADE_SHADOW_NONE}u||(pose==${BLADE_SHADOW_MOVING}u)!=(BLADE_SHADOW_PHASE==0u)){return;}
  let eye=draw.eyeLocal;
  let g0=uni.ground.x;
  let g1=uni.ground.y;
@@ -653,6 +691,7 @@ export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
     bladeShadowDrawnLayerWgsl,
     bladeShadowSpaceOfWgsl,
     bladeShadowDetWgsl,
+    bladeShadowBentWgsl,
     bladeShadowSlabWgsl,
     bladeShadowShiftWgsl,
     bladeTileGroundWgsl,
