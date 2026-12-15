@@ -484,7 +484,7 @@ export function bladeTintOf(tint: number): Vec4 {
 }
 
 /** `bladeOcclusion`'s twin. */
-export const bladeOcclusion = (draw: BladeDrawValues, t: number) =>
+export const bladeOcclusion = (draw: Pick<BladeDrawValues, 'leafArea'>, t: number) =>
   clamp(Math.exp(-BLADE_OCCLUSION_K * draw.leafArea * (1 - t)), BLADE_OCCLUSION_FLOOR, 1)
 
 /** `bladeShade`'s twin. */
