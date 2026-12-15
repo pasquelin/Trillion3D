@@ -23,8 +23,8 @@ export type GrassVariety =
        *  @defaultValue 1 */
       placementJitter?: number
       /** Metres from the eye at which a copy's fade begins, which a graph reads
-       *  (`perInstanceFadeAmount`), not above `endCullDistance`; the end when only a nearer end is
-       *  given. @defaultValue 100 */
+       *  (`perInstanceFadeAmount`); one past `endCullDistance` is read as it, a sharp cut there.
+       *  @defaultValue 100 */
       startCullDistance?: number
       /** Metres from the eye past which a copy is not drawn; copies are grown within 1.3 times
        *  it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
@@ -114,8 +114,8 @@ export type GrassVariety =
        *  the quality changes only this number. @defaultValue 2500 */
       density?: number
       /** Metres from the eye at which the blades begin to thin out — the same ones always taken
-       *  first, never shrunk —, their colour going to the ground's; not above `endCullDistance`,
-       *  the end when only a nearer end is given. @defaultValue 60 */
+       *  first, never shrunk —, their colour going to the ground's; one past `endCullDistance` is
+       *  read as it, a sharp cut there. @defaultValue 60 */
       startCullDistance?: number
       /** Metres from the eye past which every blade is thinned out; 0 draws none.
        *  @defaultValue 100 */
@@ -227,8 +227,9 @@ function checkedWithin(name: string, value: number, top?: number) {
 }
 
 /** A variety's `startCullDistance` and `endCullDistance`, each finite, 0 or more (`checkedWithin`),
- *  those of `defaults` unless the page gives them — the start brought to an end given nearer —:
- *  refused by name unless the start is not above the end. */
+ *  those of `defaults` unless the page gives them — the start brought to an end given nearer —; a
+ *  start past the end read as the end, a sharp cut there: two settings a form moves apart, never
+ *  refused for their order. */
 function checkedCull(
   variety: { readonly startCullDistance?: number; readonly endCullDistance?: number },
   defaults: { readonly startCullDistance: number; readonly endCullDistance: number },
@@ -237,16 +238,11 @@ function checkedCull(
     'endCullDistance',
     variety.endCullDistance ?? defaults.endCullDistance,
   )
-  const startCullDistance = checkedWithin(
+  const start = checkedWithin(
     'startCullDistance',
-    variety.startCullDistance ?? Math.min(defaults.startCullDistance, endCullDistance),
+    variety.startCullDistance ?? defaults.startCullDistance,
   )
-  if (startCullDistance > endCullDistance)
-    throw refusal('`startCullDistance` is not above `endCullDistance`', {
-      startCullDistance,
-      endCullDistance,
-    })
-  return { startCullDistance, endCullDistance }
+  return { startCullDistance: Math.min(start, endCullDistance), endCullDistance }
 }
 
 /** The rank of the layer of `layers` that `value` names, by its name or its rank, refused by name

@@ -243,29 +243,10 @@ test('a field of blades out of its range, of another kind or of a variety of cop
   assert.deepEqual(held.blades.heightVariation, { scale: 10, amount: 0.5 })
 })
 
-test('a fade that begins past its end is refused by name, in copies and in blades; one end given alone moves the start within it', () => {
+test('a fade that begins past its end is read as its end, a sharp cut, in copies and in blades; one end given alone moves the start within it', () => {
   const { loaded } = loadedModel(meshLinks(1))
-  /** Refused as the grass's, its details naming the start and its end, its words the order. */
-  const disordered = (error: { code?: string; message?: string; details?: object }) =>
-    named('startCullDistance')(error) &&
-    named('endCullDistance')(error) &&
-    /startCullDistance.*endCullDistance/.test(error.message ?? '')
   const grass = (variety: object) =>
     checkedGrass({ layer: 0, varieties: [variety as never] }, LAYERS)
-  for (const [kind, base] of [
-    ['copies', { model: loaded }],
-    ['blades', { blades: {} }],
-  ] as const)
-    for (const cull of [
-      { startCullDistance: 80, endCullDistance: 50 },
-      // Past the end by default: 100 m, copies and blades alike.
-      { startCullDistance: 150 },
-    ])
-      assert.throws(
-        () => grass({ ...base, ...cull }),
-        disordered,
-        `${kind} ${JSON.stringify(cull)}`,
-      )
   const copies = (cull: object) => grass({ model: loaded, ...cull }).varieties[0]!
   const blades = (cull: object) => grass({ blades: {}, ...cull }).blades[0]!
   const ends = (v: { startCullDistance: number; endCullDistance: number }) => [
@@ -280,6 +261,12 @@ test('a fade that begins past its end is refused by name, in copies and in blade
   assert.deepEqual(ends(blades({ endCullDistance: 40 })), [40, 40])
   assert.deepEqual(ends(blades({ endCullDistance: 0 })), [0, 0])
   assert.deepEqual(ends(blades({ endCullDistance: 80 })), [60, 80])
+  // Two settings a form moves apart: a start past the end is the end, never a refusal.
+  for (const v of [copies, blades]) {
+    assert.deepEqual(ends(v({ startCullDistance: 80, endCullDistance: 50 })), [50, 50])
+    assert.deepEqual(ends(v({ startCullDistance: 60, endCullDistance: 0 })), [0, 0], 'none drawn')
+    assert.deepEqual(ends(v({ startCullDistance: 150 })), [100, 100], 'past the default end')
+  }
 })
 
 test('a write counts one more on each component whose samples it meets, a border its neighbours’', () => {

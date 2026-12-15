@@ -68,6 +68,11 @@ test('a change lays its fields over the variety, the same entry holding it, noth
   const first = store.entries[0]!.variety
   assert.deepEqual([first.startCullDistance, first.endCullDistance], [30, 30])
   assert.equal(first.blades.heightLayer, 0)
+  // The end drawn below the start, then to 0, as a form's two settings move: a sharp cut, none.
+  grass.setVariety(0, { startCullDistance: 60, endCullDistance: 40 })
+  assert.deepEqual([store.entries[0]!.variety.startCullDistance, first.endCullDistance], [40, 30])
+  grass.setVariety(0, { endCullDistance: 0 })
+  assert.equal(store.entries[0]!.variety.endCullDistance, 0, 'none drawn, never refused')
   grass.setVariety(0, { blades: { heightLayer: undefined } })
   assert.equal(store.entries[0]!.variety.blades.heightLayer, null, 'no height layer again')
 })
@@ -86,7 +91,7 @@ test('a bad change is refused by name and changes nothing', () => {
     [0, { blades: { tipColor: [2, 0, 0] } }, 'tipColor'],
     [0, { blades: { heightLayer: 'rock' } }, 'heightLayer'],
     [0, { density: 600000 }, 'density'],
-    [0, { startCullDistance: 200 }, 'startCullDistance'],
+    [0, { startCullDistance: -1 }, 'startCullDistance'],
     [0, { useGrid: false }, 'useGrid'],
     [0, { castShadow: 'yes' }, 'castShadow'],
   ]
