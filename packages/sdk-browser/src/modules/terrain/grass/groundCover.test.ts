@@ -10,6 +10,7 @@ import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/
 import { outputMasks } from '../../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph.ts'
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { material as materials } from '../../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { World } from '../../../session/world/world.ts'
@@ -564,14 +565,21 @@ test('a graph the page wears after its blades grow is covered', () => {
 
 test('blades that come and go, and a terrain that leaves, leave no listener on the page', () => {
   const field = new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
-    read = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+    read = new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
+    called = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
   const g = pageGraph()
-  g.output('emissive', g.channel(g.textureSample(read, { uv: g.texCoord(0) }), 'rgb'))
+  // A function of the page's that samples a texture: the copy's own copy of it hears it.
+  const fn = materials.function('Speckle')
+  fn.output('colour', fn.channel(fn.textureSample(called, { uv: fn.texCoord(0) }), 'rgb'))
+  g.output(
+    'emissive',
+    g.add(g.channel(g.textureSample(read, { uv: g.texCoord(0) }), 'rgb'), g.call(fn).colour!),
+  )
   const material = new Material('meshStandard', { map: field })
   material.graph = g
   const { state, entry } = covered(material)
   const { world, image } = standIn()
-  const before = [field, read, material].map((held) => held._listeners.size)
+  const before = [field, read, called, material, fn].map((held) => held._listeners.size)
   for (let cycle = 0; cycle < 5; cycle++) {
     const release = holdGroundCover(world, state, undefined, [entry])
     image(state)
@@ -580,7 +588,7 @@ test('blades that come and go, and a terrain that leaves, leave no listener on t
     image(state)
   }
   assert.deepEqual(
-    [field, read, material].map((held) => held._listeners.size),
+    [field, read, called, material, fn].map((held) => held._listeners.size),
     before,
     'as many listeners as before',
   )
@@ -594,7 +602,16 @@ test('blades that come and go, and a terrain that leaves, leave no listener on t
   assert.equal(state.coverMoved, false, 'no dressing left for a terrain gone')
   assert.equal(state.worn, material)
   assert.deepEqual(
-    [field, read, material].map((held) => held._listeners.size),
+    [field, read, called, material, fn].map((held) => held._listeners.size),
     before,
   )
+})
+
+test('a page’s material disposed then worn again is heard as ever', () => {
+  const page = new Material('meshStandard')
+  page.dispose()
+  let told = 0
+  page._listeners.subscribe(() => void told++)
+  page.color.setRGB(0.1, 0.2, 0.3)
+  assert.ok(told > 0, 'its colour written in place repaints its wearers')
 })
