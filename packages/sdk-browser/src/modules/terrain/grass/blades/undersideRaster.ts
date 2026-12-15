@@ -1,10 +1,10 @@
 import { boxTransform, BOX_VALUES } from '../../../../../../math/src/geometry/box.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
-import { UNDERSIDE_BLOCK, UNDERSIDE_EDGE, UNDERSIDE_NONE, UNDERSIDE_SIDE } from './undersideWgsl.ts'
+import { UNDERSIDE_EDGE, UNDERSIDE_NONE, UNDERSIDE_SIDE } from './undersideWgsl.ts'
 
 /**
  * THE UNDERSIDES DRAWN FROM BELOW ON THE PROCESSOR, ORTHOGRAPHIC: the texels of one level of the
- * map (`undersideWgsl.ts`) over a run of whole blocks, from the triangles of the objects that clear
+ * map (`undersideWgsl.ts`) over a rectangle, from the triangles of the objects that clear
  * the grass, in the terrain's local metres. Drawn only when an object or the window changed
  * (`underside.ts`), never at an image. A texel's square takes the lowest height of every triangle
  * that meets it — the triangle's plane at the square's corners, never below the triangle's own
@@ -31,11 +31,11 @@ export interface UndersideShape {
   readonly count: number
 }
 
-/** Texels about the area a raster answers for that it reads: the ring of its blocks, the
- *  neighbours a distance within reads, theirs a thin object's mark reads. */
-const MARGIN = 3
-/** Texels a side of the largest area drawn at once: a window's side and the blocks about it. */
-const CAP = UNDERSIDE_SIDE + 2 * UNDERSIDE_BLOCK + 2 * MARGIN
+/** Texels about the area a raster answers for that it reads: the neighbours a distance within
+ *  reads, theirs a thin object's mark reads. */
+const MARGIN = 2
+/** Texels a side of the largest area drawn at once: a window's side and the margin about it. */
+const CAP = UNDERSIDE_SIDE + 2 * MARGIN
 const E = UNDERSIDE_EDGE
 
 /** The area drawn, `CAP`² at most: the lowest heights, the distance to the triangles, and the mark
@@ -48,19 +48,15 @@ const local = new Float64Array(16),
   localBox = new Float64Array(BOX_VALUES)
 let vertices = new Float64Array(3 * 1024)
 
-/** What a raster answers (`rasterUnderside`), read before the next: the texels of the area and of
- *  the ring about it, `width` × `depth` from `(u, v)`, and the value of each of its blocks. */
+/** What a raster answers (`rasterUnderside`), read before the next: the texels of the area,
+ *  `width` × `depth` from `(u, v)`. */
 export const undersideArea = {
   u: 0,
   v: 0,
   width: 0,
   depth: 0,
-  heights: new Float32Array(CAP * CAP),
-  edges: new Int8Array(CAP * CAP),
-  /** Blocks `blocksAcross` × `blocksDown` from block `(u + 1, v + 1) / UNDERSIDE_BLOCK`. */
-  blocks: new Float32Array((CAP / UNDERSIDE_BLOCK) ** 2),
-  blocksAcross: 0,
-  blocksDown: 0,
+  heights: new Float32Array(UNDERSIDE_SIDE * UNDERSIDE_SIDE),
+  edges: new Int8Array(UNDERSIDE_SIDE * UNDERSIDE_SIDE),
 }
 
 /** Distance from `(px, pz)` to the segment from `(ax, az)` to `(bx, bz)`. */
@@ -109,8 +105,7 @@ function overlapsAlong(
 /**
  * The triangles of `shapes`, placed by `toLocal` times each of their matrices (`toLocal` the
  * world to the terrain's local metres), drawn over level texels `[u0, u1) × [v0, v1)` of `s`
- * metres — whole blocks, `u0`, `v0`, `u1`, `v1` multiples of `UNDERSIDE_BLOCK` — into
- * `undersideArea`: their texels and the ring about them, and their blocks. A shape whose box does
+ * metres, a window's side at most, into `undersideArea`. A shape whose box does
  * not come within a texel of the area is passed by whole, a triangle as well.
  */
 export function rasterUnderside(
@@ -225,6 +220,12 @@ function drawTriangle(
     for (let u = tu0; u <= tu1; u++) {
       const px = (u + 0.5) * s,
         at = row + u
+      // A centre the triangle's box lies no nearer than what it holds, and a square it does not
+      // meet: nothing to take from it.
+      const gx = px < minX ? minX - px : px > maxX ? px - maxX : 0,
+        gz = pz < minZ ? minZ - pz : pz > maxZ ? pz - maxZ : 0,
+        apart = u < su0 || u > su1 || v < sv0 || v > sv1
+      if (apart && gx * gx + gz * gz >= distances[at] * distances[at]) continue
       const w0 = (bx - ax) * (pz - az) - (bz - az) * (px - ax),
         w1 = (cx - bx) * (pz - bz) - (cz - bz) * (px - bx),
         w2 = (ax - cx) * (pz - cz) - (az - cz) * (px - cx)
@@ -286,8 +287,8 @@ const edgeByte = (d: number, s: number, inside: boolean) => {
   return inside ? Math.min(-1, Math.max(-127, -q)) : Math.max(1, Math.min(127, q))
 }
 
-/** The area's texels and the ring about them written into `undersideArea`, from the drawn area
- *  from `(cu, cv)` of `width` a row; then the value of each block of `[u0, u1) × [v0, v1)`. */
+/** The area's texels `[u0, u1) × [v0, v1)` written into `undersideArea`, from the drawn area
+ *  from `(cu, cv)` of `width` a row. */
 function answer(
   s: number,
   u0: number,
@@ -299,15 +300,15 @@ function answer(
   width: number,
 ) {
   const area = undersideArea,
-    across = u1 - u0 + 2,
-    down = v1 - v0 + 2
-  area.u = u0 - 1
-  area.v = v0 - 1
+    across = u1 - u0,
+    down = v1 - v0
+  area.u = u0
+  area.v = v0
   area.width = across
   area.depth = down
   for (let y = 0; y < down; y++)
     for (let x = 0; x < across; x++) {
-      const at = (v0 - 1 + y - cv) * width + (u0 - 1 + x - cu),
+      const at = (v0 + y - cv) * width + (u0 + x - cu),
         to = y * across + x
       area.heights[to] = lows[at]
       const mark = marks[at]
@@ -326,25 +327,5 @@ function answer(
           }
         area.edges[to] = edgeByte(Math.max(within, 0), s, true)
       }
-    }
-  const blocksAcross = (u1 - u0) / UNDERSIDE_BLOCK,
-    blocksDown = (v1 - v0) / UNDERSIDE_BLOCK
-  area.blocksAcross = blocksAcross
-  area.blocksDown = blocksDown
-  for (let b = 0; b < blocksDown; b++)
-    for (let a = 0; a < blocksAcross; a++) {
-      // Every centre of the block and of its ring covered: the block's highest underside.
-      let high = -Infinity
-      for (let y = 0; y < UNDERSIDE_BLOCK + 2 && high !== UNDERSIDE_NONE; y++)
-        for (let x = 0; x < UNDERSIDE_BLOCK + 2; x++) {
-          const to = (b * UNDERSIDE_BLOCK + y) * across + a * UNDERSIDE_BLOCK + x
-          if (area.edges[to] > 0) {
-            high = UNDERSIDE_NONE
-            break
-          }
-          const inner = x > 0 && y > 0 && x <= UNDERSIDE_BLOCK && y <= UNDERSIDE_BLOCK
-          if (inner && area.heights[to] > high) high = area.heights[to]
-        }
-      area.blocks[b * blocksAcross + a] = high
     }
 }
