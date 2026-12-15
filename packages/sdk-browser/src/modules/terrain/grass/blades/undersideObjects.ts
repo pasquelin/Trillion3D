@@ -16,7 +16,7 @@ import { isHelper } from '../../../../session/world/helperMark.ts'
 import { settingsOf } from '../../../../session/world/models/copyDensity.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import type { ModelInstances } from '../../../../session/world/models/modelInstances.ts'
-import { foliageDrawnIn } from '../../../foliage/world/engine.ts'
+import { foliageDrawnIn, foliageTurnsIn } from '../../../foliage/world/engine.ts'
 import { meshes } from '../../../../scene/meshes.ts'
 import { tableRankOf } from '../../../../scene/host/prepared/materials.ts'
 import type { UndersideSet } from './underside.ts'
@@ -109,8 +109,10 @@ type Entry = {
   scale: number
   seed: number
   shown: boolean
-  /** Whether the foliage module of a model's world ran at its last image (`surfaceOf`). */
-  runs?: boolean
+  /** The count of turns of its world's foliage module (`foliageTurnsIn`) when a model's surface
+   *  was last asked for it (`surfaceOf`): another, a turn since, while it was hidden or between two
+   *  images. */
+  turns?: number
   surface: Triangles | null
   source: object | null
   form: number
@@ -161,16 +163,10 @@ const RETRY_FIRST = 1,
 /** The images of every world's grass, counted (`update`): what a refusal waits by. */
 let tick = 0
 
-/** Whether the foliage module of the world whose scene holds `model` runs: always out of any. */
-function runsFor(model: LoadedModel) {
-  const settings = settingsOf(model)
-  return !settings || foliageDrawnIn(settings)
-}
-
 /** The surface `model`'s record holds (`model.surface()`), `runs` whether the foliage module of
- *  `model`'s world runs, `turned` whether it was off at this placement's last image: none while it
+ *  `model`'s world runs, `turned` whether it turned since this placement last asked: none while it
  *  is off, nor asked — none clears then —; none until it lands; a refused one asked again at once
- *  as the module turns on, else as `Read` says. */
+ *  as the module turned, else as `Read` says. */
 function surfaceOf(model: LoadedModel, runs: boolean, turned: boolean) {
   if (!runs) return undefined
   const read = reads.get(model.record)
@@ -399,13 +395,19 @@ export function createUndersideObjects(): UndersideObjects {
   const auto = { revision: 0, shapes: [] as UndersideShape[] },
     clear = { revision: 0, shapes: [] as UndersideShape[] }
   let frame = 0,
-    changed = false
+    changed = false,
+    /** The word of the foliage module of the world whose models these are, read at this image's
+     *  first model (`worldRead`): whether it runs, and its count of turns. */
+    worldRead = false,
+    worldRuns = true,
+    worldTurns = 0
 
   /** `node`'s entry brought level with it: `read` its triangles where it may clear (none yet, or
    *  none), `source`, `form`, `material` and `worn` what they are read at, `fixed` and `opaque`
    *  what `auto` asks. */
   function look<N extends Object3D>(
     node: N,
+    held: Entry | undefined,
     shown: boolean,
     read: Triangles | null | undefined,
     source: object | null,
@@ -426,7 +428,7 @@ export function createUndersideObjects(): UndersideObjects {
       seed = copies.instancingRandomSeed ?? 0,
       bodies = bodyTurns(),
       surface = read ?? null
-    let entry = entries.get(node)
+    let entry = held
     if (
       entry &&
       entry.world === world &&
@@ -483,15 +485,21 @@ export function createUndersideObjects(): UndersideObjects {
   /** Each model and mesh looked at, and each entry swept, by a function made once: a closure made
    *  at a call, an iterator or a pair destructured are an image's garbage. */
   const lookModel = (model: LoadedModel) => {
-    const shown = model._alive && shownOf(model),
-      runs = runsFor(model),
-      turned = entries.get(model)?.runs === false && runs
-    const read =
-      shown && offsetSwitchesOf(model).grassUnder !== 'keep'
-        ? surfaceOf(model, runs, turned)
-        : undefined
-    look(model, shown, read, null, 0, null, model._dressVersion, true, opaqueOf)
-    entries.get(model)!.runs = runs
+    if (!worldRead) {
+      // One world's models: its module's word read once an image, from the first.
+      const settings = settingsOf(model)
+      worldRuns = !settings || foliageDrawnIn(settings)
+      worldTurns = settings ? foliageTurnsIn(settings) : 0
+      worldRead = true
+    }
+    const entry = entries.get(model),
+      shown = model._alive && shownOf(model),
+      asks = shown && offsetSwitchesOf(model).grassUnder !== 'keep'
+    const turned = entry !== undefined && entry.turns !== worldTurns
+    const read = asks ? surfaceOf(model, worldRuns, turned) : undefined
+    look(model, entry, shown, read, null, 0, null, model._dressVersion, true, opaqueOf)
+    // Only a placement asked takes the count: a turn while it was not is heard as it is.
+    if (asks) (entry ?? entries.get(model)!).turns = worldTurns
   }
   const lookMesh = (mesh: Mesh) => {
     const shown = mesh._alive && shownOf(mesh) && meshDrawnAsRead(mesh)
@@ -500,6 +508,7 @@ export function createUndersideObjects(): UndersideObjects {
       shown && offsetSwitchesOf(mesh).grassUnder !== 'keep' ? trianglesOf(shape) : undefined
     look(
       mesh,
+      entries.get(mesh),
       shown,
       read,
       shape,
@@ -528,6 +537,7 @@ export function createUndersideObjects(): UndersideObjects {
     update(models, meshes = NO_MESHES) {
       frame++
       tick++
+      worldRead = false
       changed = false
       visit(models, lookModel)
       visit(meshes, lookMesh)
