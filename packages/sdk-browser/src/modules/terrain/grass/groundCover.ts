@@ -117,15 +117,20 @@ export function coverColour(variety: CheckedBlades): [Vec3, number] {
   return [[into[0], into[1], into[2]], into[3]]
 }
 
-/** `coverColour` written into `into`, `b` its fourth. */
-function writeCoverColour(variety: CheckedBlades, into: Vec4) {
+/** `coverColour` written into `into` from `at`, `b` its fourth: a blade's colour at `t` along it,
+ *  `COVER_HEIGHT` where unsaid. */
+export function writeCoverColour(
+  variety: CheckedBlades,
+  into: { [k: number]: number },
+  at = 0,
+  t = COVER_HEIGHT,
+) {
   const { rootColor, tipColor, dryColor, groundTint, dryness } = variety.blades
-  const t = COVER_HEIGHT
   for (let k = 0; k < 3; k++)
-    into[k] =
+    into[at + k] =
       (1 - dryness) * ((1 - t) * (1 - groundTint) * rootColor[k]! + t * tipColor[k]!) +
       dryness * dryColor[k]!
-  into[3] = (1 - dryness) * (1 - t) * groundTint
+  into[at + 3] = (1 - dryness) * (1 - t) * groundTint
 }
 
 /** The shade of `values`' blades at `COVER_HEIGHT` at weight `w`: a blade's (`bladeOcclusion`), the

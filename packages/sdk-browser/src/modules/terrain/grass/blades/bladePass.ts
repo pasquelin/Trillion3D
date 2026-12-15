@@ -29,6 +29,7 @@ import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
 import type { BladeLists } from './bladeLists.ts'
 import { describePushUpdate, PUSH_FIELD_FORMAT, pushUpdateWgsl } from './pushWgsl.ts'
 import { pushReadGroup, pushReadLayout, pushUpdateLayout } from './pushPass.ts'
+import { grassLayProgram } from './layPass.ts'
 import type { PushField } from './pushers.ts'
 import {
   BLADE_DITHER_RANGE,
@@ -166,6 +167,7 @@ export function askBladeDrawPrograms(device: GPUDevice) {
   const programs = bladeDrawPrograms(device)
   for (const range of programs.ranges) range.ask()
   programs.push.ask()
+  grassLayProgram(device).ask()
   askHizSceneDepthBuild(device)
 }
 
