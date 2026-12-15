@@ -127,6 +127,10 @@ const SELF: unique symbol = Symbol('material')
  *  world's repaint and an animation write past the check every write of a page passes. */
 export const HOLD: unique symbol = Symbol('hold')
 
+/** The key of a material's own letting go of what its fields hold (`Material[FORGET_FIELDS]`), the
+ *  engine's alone. */
+export const FORGET_FIELDS: unique symbol = Symbol('forget fields')
+
 /** Each parameter `material` has, as `[name, value]`: its own fields but its kind and its
  *  bookkeeping, one it leaves unset too (every material has each field it takes by name from the
  *  start). What its copy and a repaint read. */
@@ -456,14 +460,17 @@ export class Material {
   clone() {
     return copyMaterial(this)
   }
-  /** Forgets the wearers, and stops hearing its graph and what its fields hold — a colour, a
-   *  vector, a texture shared with other materials —: a disposed material repaints nobody, and
-   *  nothing it held holds it. Its graph, which other materials may wear, is left as it is. */
+  /** Forgets the wearers: a disposed material repaints nobody. */
   dispose() {
     forgetLightPatternMaterial(this)
     this.graph?._listeners.unsubscribe(this.heard)
-    for (const key in this) this.unhear(this[key])
     this._listeners.clear()
+  }
+  /** @internal Stops hearing what its fields hold — a colour, a vector, a texture shared with other
+   *  materials —: a copy the engine made for itself and lets go for good (`grass/groundCover.ts`)
+   *  holds no listener on what outlives it. Never a page's: one disposed is worn again as it was. */
+  [FORGET_FIELDS]() {
+    for (const key in this) this.unhear(this[key])
   }
 }
 
