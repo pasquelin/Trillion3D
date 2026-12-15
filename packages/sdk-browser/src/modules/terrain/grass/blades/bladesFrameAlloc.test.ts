@@ -52,7 +52,7 @@ test('an image of the blades, sown and drawn, allocates nothing', async () => {
   // it (`stampMainImage`, whose own clock in milliseconds is the frame's to measure, not the
   // blades').
   const timing = rt.timing as { mainImage: number },
-    run = rt.run as { images: number }
+    run = rt.run as { images: number; viewImages: number }
   const firstImage = run.images
   const image = () => {
     clock[0] += 1 / 60
@@ -60,6 +60,7 @@ test('an image of the blades, sown and drawn, allocates nothing', async () => {
     // An image counted, as a drawn one is (`advanceImageNumber`): the view's wind moves its image
     // before on, never the branch of an image redone at its number.
     run.images++
+    run.viewImages++
     walk[0] += 0.0137
     cam.eye[0] = 24.31 + 2.5 * Math.cos(walk[0]!)
     cam.eye[1] = 8.07 + 0.1 * Math.sin(3 * walk[0]!)
