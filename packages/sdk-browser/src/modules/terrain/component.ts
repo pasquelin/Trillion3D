@@ -9,6 +9,7 @@ import { samplePosition, type TerrainSamples } from './samples.ts'
 import { remeasure, unmeasured, type LevelErrors } from './levelErrors.ts'
 import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { releaseInstance } from '../../../../sdk-core/src/world/material/materialInstance.ts'
 import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { spanWithin } from './grid.ts'
 import type { TerrainState } from './state.ts'
@@ -180,7 +181,7 @@ export function dressHeld(
   written = true,
 ) {
   // The instance it wore lets go of the textures it keeps: they are worn again, by the new one.
-  if (held.dress.textures.length) held.dress.material.graph?.dispose()
+  if (held.dress.textures.length) releaseInstance(held.dress.material)
   held.dress = dressComponent(state.data, held, state.worn, written, held.dress.textures)
   held.mesh.material = held.dress.material
   if (held.collider) held.collider.material = state.material

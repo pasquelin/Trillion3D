@@ -149,6 +149,34 @@ test('a component dressed again keeps the weights textures its new material read
   assert.deepEqual([first!._listeners.size, second!._listeners.size], heard, 'no listener left')
 })
 
+test('a material whose graph changes, worn again, leaves no listener on the weights textures', () => {
+  const { terrain, frame, state } = bareTerrain(options)
+  const graph = (c: number) => {
+    const g = material.graph('surface')
+    const colours = [0.1, 0.2, 0.3, 0.4, c].map((v) => g.constant(v, v, v))
+    g.output('baseColor', terrain.blendLayers(g, colours))
+    return g
+  }
+  const worn = material.meshStandard({ graph: graph(0.5) })
+  terrain.material = worn
+  frame([0, 5, 0], 30)
+  const held = state.held[0]!
+  const textures = held.dress.textures.filter(Boolean)
+  const heard = textures.map((t) => t._listeners.size)
+  for (let k = 0; k < 4; k++) {
+    // Read before it is worn again: its instance made anew over the new graph.
+    void (held.mesh.material as MaterialInstance).graph
+    worn.graph = graph(0.6 + k / 10)
+    void (held.mesh.material as MaterialInstance).graph
+    terrain.material = worn
+  }
+  assert.deepEqual(
+    textures.map((t) => t._listeners.size),
+    heard,
+    'as many listeners however often its graph changes',
+  )
+})
+
 /** The rows the last write of `texture` moved. */
 const texelRows = (texture: Texture) => rowsSince(texture, texture.version - 1, [0, 0])
 
