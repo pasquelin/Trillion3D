@@ -423,7 +423,6 @@ class GroundCover implements TerrainCover {
   }
 
   wear(material: Material) {
-    this.dropCopy()
     if (!this.entries.length) {
       // The last variety let go: the terrain wears the page's material again, and nothing of the
       // cover is left.
@@ -431,6 +430,7 @@ class GroundCover implements TerrainCover {
       if (this.state.cover === this) this.state.cover = null
       return material
     }
+    this.dropCopy()
     this.hear(material)
     const page = material.graph instanceof MaterialGraph ? material.graph : null
     const graph = page
