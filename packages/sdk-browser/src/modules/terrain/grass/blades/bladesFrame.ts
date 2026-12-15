@@ -222,6 +222,7 @@ function forgetWindsLeft(rt: WebgpuPagesRuntime, device: GPUDevice) {
     if (!drawsWind(rt, held)) {
       retire(device, buffer)
       buffers.delete(held)
+      if (held.buffer === buffer) held.buffer = undefined
     }
 }
 
@@ -436,7 +437,8 @@ function createView(device: GPUDevice): BladesView {
  *  blade and the longest wake (`BladesView.wake`), the varieties let go forgotten — their uniforms
  *  retired —, the clipmaps and the frames of the terrains no variety grows on let go. */
 function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
-  if (view.revision === store.revision) return
+  // Every world is born at revision 0: a view that changed worlds follows the new one whatever its number.
+  if (view.store === store && view.revision === store.revision) return
   view.revision = store.revision
   const sources = view.pushers.sources
   const pages = sources.pages as MeadowPushers[]
@@ -746,7 +748,7 @@ export function encodeBlades(
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   const list = view.pushers.list.floats
   fieldClock.time = world.time
-  fieldClock.image = rt.run.images
+  fieldClock.image = rt.run.viewImages
   stepPushField(field, eye, fieldClock, list, count, !!pushPipeline, view.wake)
   // A wake whose image is too short to sink it lives all the same: the view is drawn again.
   view.pushing = field.live
@@ -800,7 +802,8 @@ export function encodeBlades(
   drawn.length = sown
   // What the view sowed moves by itself where its wind or its push field moved it: nothing sown,
   // nothing of its image moves.
-  view.movesBySelf = sown > 0 && (windMoving || view.pushing)
+  // An image that only gathers the field's seconds turns none of it (`field.drawn`): nothing moved.
+  view.movesBySelf = sown > 0 && (windMoving || field.drawn)
   view.sown = sown > 0
   // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
   sweepBladeLists(gpu)
@@ -969,14 +972,19 @@ function sowVariety(
 }
 
 /** Whether a quiet view is drawn again for the blades (`PassSlotCode.drawsAgain`): what it sowed
- *  moved by itself at its last image (`bladesMoveBySelf`), a map of the objects' undersides it
+ *  moved by itself at its last image (`bladesMoveBySelf`), its push field lives — a wake gathering
+ *  its seconds too (`PushField.live`) —, a map of the objects' undersides it
  *  reads is not drawn whole yet, or the world's wind blew since its last image, which another view
  *  drew (`windRoseSince`). */
 export function bladesMoving(rt: WebgpuPagesRuntime) {
   const store = drawnGrassBlades(rt),
     view = views.get(rt.gpu)
   if (!store || !view) return false
-  return view.movesBySelf || view.undersidesPending || (view.sown && windRoseSince(store, view))
+  return (
+    view.movesBySelf ||
+    view.undersidesPending ||
+    (view.sown && (view.pushing || windRoseSince(store, view)))
+  )
 }
 
 /** Whether the world's wind of `store` moved blades since `view`'s last image: another view drew
@@ -1020,6 +1028,9 @@ export function releaseBladesOfSession(rt: WebgpuPagesRuntime) {
     buffers = device && windBuffers.known(device)
   if (!buffers) return held
   windBuffers.forget(device)
-  for (const { buffer } of buffers.values()) retire(device, buffer)
+  for (const [held, { buffer }] of buffers) {
+    retire(device, buffer)
+    if (held.buffer === buffer) held.buffer = undefined
+  }
   return buffers.size > 0 || held
 }
