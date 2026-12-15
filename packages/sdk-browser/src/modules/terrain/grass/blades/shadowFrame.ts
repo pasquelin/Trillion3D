@@ -62,7 +62,12 @@ interface CastVariety {
 
 /** A variety's state in a view: what it casts at this image, and what it told the maps. */
 interface VarietyShadows {
-  readonly cast: { readonly key: object; readonly variety: CastVariety }
+  readonly cast: {
+    readonly key: object
+    readonly variety: CastVariety
+    /** What it told the maps: forgotten where an image could not cast it. */
+    readonly follow: BladeShadowFollow
+  }
   readonly follow: BladeShadowFollow
   readonly image: { eye: Float64Array; low: number; high: number; reach: number; key: Float64Array }
   /** The fields it was planned with last, and their turn. */
@@ -99,7 +104,8 @@ const views = viewState<ViewShadows>((view) => {
 function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
   let held = view.varieties.get(sown.entry)
   if (!held) {
-    const eye = new Float64Array(3)
+    const eye = new Float64Array(3),
+      follow = createBladeShadowFollow(KEY_WORDS)
     view.varieties.set(
       sown.entry,
       (held = {
@@ -112,8 +118,9 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
             underside: sown.underside,
             shadow: { eye, windLevel: -1, lastLevel: -1, reach: 0, cached: true },
           },
+          follow,
         },
-        follow: createBladeShadowFollow(KEY_WORDS),
+        follow,
         image: { eye, low: 0, high: 0, reach: 0, key: new Float64Array(KEY_WORDS) },
         of: undefined,
         turn: 0,
@@ -221,7 +228,8 @@ function forgetUnnoted(this: ViewShadows, held: VarietyShadows, entry: GrassBlad
  * The shadows the view of `rt.gpu` noted at this image cast into the pages the shadow maps `res`
  * cleared (`shadowPagesCleared`), on `encoder`: their lists swept after (`sweepBladeShadows`). The
  * maps keep their pages from frame to frame where `res`'s layout says so: a still level's blades go
- * in the static layer then, in the dynamic one else. Whether any was cast.
+ * in the static layer then, in the dynamic one else. An image that could not cast them — a program
+ * still compiling — tells their static layer again at the next. Whether any was cast.
  */
 export function encodeBladeShadowsAt(
   rt: WebgpuPagesRuntime,
@@ -234,6 +242,9 @@ export function encodeBladeShadowsAt(
   const cached = res.layout.cacheEnabled
   for (let k = 0; k < view.count; k++) view.cast[k]!.variety.shadow.cached = cached
   const cast = encodeBladeShadows(device, encoder, rt.gpu, res, view.image, view.cast, view.count)
+  // Not cast — a program still compiling —: the pages this image cleared hold none of the blades,
+  // so their static layer is told again at the next image, and again until one casts.
+  if (!cast) for (let k = 0; k < view.count; k++) view.cast[k]!.follow.key.fill(NaN)
   sweepBladeShadows(rt.gpu)
   // Noted again at the next image: none cast from an image that sowed none.
   view.count = 0
