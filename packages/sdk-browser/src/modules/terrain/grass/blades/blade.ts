@@ -525,7 +525,8 @@ export function bladeDitherCut(
   noise: (coord: number[], frame: number) => number,
 ) {
   if (eyeW === 0) return gone >= 0.5
-  return gone >= 1 || noise([Math.trunc(pixel[0]!), Math.trunc(pixel[1]!)], frame) < gone
+  const walked = eyeW >= 1.5 ? frame : 0
+  return gone >= 1 || noise([Math.trunc(pixel[0]!), Math.trunc(pixel[1]!)], walked) < gone
 }
 
 /** `bladeVector`'s twin, the vector before its code: the device place of `now` (a clip position)
