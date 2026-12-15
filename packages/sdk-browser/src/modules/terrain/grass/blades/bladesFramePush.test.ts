@@ -149,3 +149,33 @@ test('a pusher that walks into a held view draws it again; one standing out of r
   node.updateWorldMatrix(true, false)
   assert.equal(bladesMoving(kit.rt), true, 'it walks: drawn again')
 })
+
+test('a wake stood back up turns the shadows’ near levels back to the static layer at once, drawn whole again', async () => {
+  const { rt, image } = await trodden()
+  // A sun overhead, its clipmaps about the eye, and the changes the blades tell its maps: a moving
+  // box for the dynamic layer, a still one for the static.
+  const told: boolean[] = []
+  const sun = { originWorld: [24, 2, 26], lightDirection: [0, -1, 0], levelBias: 0 }
+  ;(rt as { lights: unknown }).lights = {
+    changes: { worldChanged: (_lo: unknown, _hi: unknown, moving = false) => told.push(moving) },
+    pagedShadow: {
+      state: { cache: { entryList: [{ view: rt.views.active.id, typeTag: 0, clipmap: sun }] } },
+    },
+  }
+  let moved = false,
+    seconds = 0
+  while (seconds < 10) {
+    told.length = 0
+    image(1 / 60)
+    seconds += 1 / 60
+    moved ||= told.includes(true)
+    if (!bladesMoving(rt)) break
+  }
+  assert.ok(moved, 'the wake lying: the near levels drawn in the dynamic layer')
+  // The image the wake stands again: the near levels' static layer drawn again, whole, in the pose
+  // of the rest, and their dynamic layer no more — not a hold of images later.
+  assert.deepEqual(told, [false], `${seconds.toFixed(2)} s: the static layer told once`)
+  told.length = 0
+  for (let k = 0; k < 3; k++) image(1 / 60)
+  assert.deepEqual(told, [], 'still after: nothing more')
+})
