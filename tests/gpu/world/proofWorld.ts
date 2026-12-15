@@ -54,7 +54,7 @@ export async function settleBy<M extends { frameHeld?: boolean | null }>(
 export const preparationSettled = (world: MeasuredWorld) => compilesFlushed(world.gpuDevice)
 
 /** The compiled full manifest of a bench scene (`.mesure/assets/<scene>-derived`, off git:
- *  `bench/runner/README.md` § Assets) as a file address; a scene not compiled there throws. */
+ *  `bench/runner/readme/assets-references-and-reports.md` § Assets) as a file address; a scene not compiled there throws. */
 export const benchManifest = (scene: string) =>
   pathToFileURL(join(ASSETS, assetsManifest(scene, true).slice('/benchmark-assets/'.length))).href
 
