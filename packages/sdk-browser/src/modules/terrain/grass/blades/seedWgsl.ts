@@ -500,7 +500,8 @@ export const bladeTileGroundWgsl = wgslFn(
  * of its cells may be a leaf — not all opened, the parents not all past ring `k` —, it lies before
  * `end`, the layer may weigh more there than the least it grows at (`bladeTileGround`), and its box —
  * the cells, the reach of a blade about them, the ground under the tile to its highest blade — is
- * neither outside the frustum nor hidden by the pyramid; the box over the terrain's whole ground
+ * neither outside the frustum nor hidden by the pyramid, its tallest blade rising by the terrain's
+ * rise (`UndersideBlock`, as `bladeUnderObject` reads it); the box over the terrain's whole ground
  * tested first, outside the frustum, before the clipmap is read; and, the objects' undersides bound
  * (`BLADE_UNDERSIDE`), not every root of it under an object lower than it (`undersideTileClears`).
  * Its host lists `undersideBindings`. TypeScript twin: `bladeTileShown`.
@@ -527,12 +528,13 @@ export const bladeTileShownWgsl = wgslFn(
  if(nearest-s>=ringRadius(k)){return false;}
  if(ringDistance(clamp(e,lo,hi))>=uni.end){return false;}
  let reach=uni.bladeHeight.y+uni.bladeWidth.y;
- if(bladeBoxOutside(vec3f(lo.x-reach,uni.ground.x,lo.y-reach),vec3f(hi.x+reach,uni.ground.y+uni.bladeHeight.y,hi.y+reach))){return false;}
+ let tall=uni.bladeHeight.y*undersideBlock.texel.y;
+ if(bladeBoxOutside(vec3f(lo.x-reach,uni.ground.x,lo.y-reach),vec3f(hi.x+reach,uni.ground.y+tall,hi.y+reach))){return false;}
  let g=bladeTileGround(lo,hi);
  if(g.x<=uni.allowed.x){return false;}
  if((uni.flags&${BLADE_UNDERSIDE}u)!=0u&&undersideTileClears(lo,hi,g.y)){return false;}
  let blo=vec3f(lo.x-reach,g.y,lo.y-reach);
- let bhi=vec3f(hi.x+reach,g.z+uni.bladeHeight.y,hi.y+reach);
+ let bhi=vec3f(hi.x+reach,g.z+tall,hi.y+reach);
  if(bladeBoxOutside(blo,bhi)){return false;}
  return !bladeBoxHidden(blo,bhi);
 }`,
