@@ -426,3 +426,24 @@ test("two varieties on one terrain spend its undersides' budget once an image", 
   }
   assert.equal(await reads(2), await reads(1))
 })
+
+// A map of the undersides drawn a budget an image goes on being drawn in a still view, the wind
+// still and nothing pushing, until it is whole: the view is drawn again for it.
+test('a still view is drawn again while its undersides are not drawn whole', async (t) => {
+  const { store, entry } = grassOn()
+  const ground = groundHeightAt(entry.samples, 24, 26)
+  const models = [slab(24, 26, ground + 0.1)]
+  store.models = () => models
+  const kit = session(store)
+  windSpeed(kit.rt, 0)
+  await ready(kit.device)
+  stillImage(kit)
+  await new Promise((done) => setTimeout(done, 0))
+  const clock = slowClock(t)
+  stillImage(kit)
+  assert.equal(bladesMoving(kit.rt), true, 'its map not drawn whole: drawn again')
+  clock.restore()
+  for (let image = 0; image < 200 && bladesMoving(kit.rt); image++) stillImage(kit)
+  assert.equal(bladesMoving(kit.rt), false, 'drawn whole: at rest')
+  releaseBladesOfView(kit.rt.gpu)
+})
