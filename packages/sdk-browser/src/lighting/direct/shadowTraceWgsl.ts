@@ -10,6 +10,7 @@ import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { pagedShadowReceiverTraceWgsl } from '../shadows/pagedShadow/trace/receiverTraceWgsl.ts'
 import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
+import { frontShadowWgsl } from './frontShadowWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_VIEW_STRUCT } from '../shadows/pagedShadow/projection/projectionView.ts'
 import { pagedShadowTraceLightWgsl } from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import { pagedShadowSampleLightWgsl } from '../shadows/pagedShadow/sampleLightWgsl.ts'
@@ -35,6 +36,10 @@ ${PAGED_SHADOW_PROJECTION_VIEW_STRUCT}
 @group(${group}) @binding(${binding}) var<uniform> pagedShadowView:PagedShadowProjectionView;`,
   )
 
+/** What the trace's doc says of a fragment that reads its sun's share in the nearest translucent layer's band first. */
+const FRONT_SHARE_DOC =
+  "a sun's in the band of the nearest translucent layer where the\n *  fragment is that layer's (pagedShadowFrontShare), else "
+
 /**
  * A blended surface's trace (`pagedShadowTraceFactor`): the receiver's trace of the
  * projection (`pagedShadowReceiverTraceWgsl`), lone, at the fragment's point. Its pixel is the fragment's,
@@ -59,42 +64,67 @@ export const pagedShadowFragmentTraceWgsl = (
 ) =>
   wgslBlock(
     `pagedShadowFragmentTraceWgsl(${pool}, ${pagedShadowTraceBindingsLabel(t)}, ${kinds}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${edges === undefined ? '' : `, edges ${edges}`})`,
-    [
-      pagedShadowTraceViewWgsl(t.view, kinds),
-      blueNoiseWgsl(0, t.noise, t.loadOnly),
-      ...(edges === undefined
-        ? []
-        : [
-            pagedShadowBindingsWgsl(
-              0,
-              [{ resource: 'edgeBounds', binding: edges }],
-              PAGED_SHADOW_FORWARD_LAYOUT,
-            ),
-          ]),
-      pagedShadowReceiverTraceWgsl({
-        pool: forwardPool(pool),
-        noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
-        hiz: [REFLECTION_GROUP, REFLECTION_DEPTH_BINDING],
-        lone: true,
-        kinds,
-        rays,
-        classic,
-        edge: edges !== undefined,
-      }),
-      PAGED_SHADOW_MAP_FILTER_WGSL,
-    ],
-    `
+    fragmentTraceDeps(pool, t, kinds, rays, classic, edges),
+    fragmentTraceText(t.front !== undefined),
+  )
+
+/** What the fragment's trace (`pagedShadowFragmentTraceWgsl`) reads: the view, the blue noise, the pool's edge bounds at
+ *  `edges`, the receiver's trace, the map's filter and, with `t.front`, the front layer's band of the suns' shadow. */
+const fragmentTraceDeps = (
+  pool: number,
+  t: PagedShadowTraceBindings,
+  kinds: number,
+  rays: number | undefined,
+  classic: boolean,
+  edges: number | undefined,
+) => [
+  pagedShadowTraceViewWgsl(t.view, kinds),
+  blueNoiseWgsl(0, t.noise, t.loadOnly),
+  ...(edges === undefined
+    ? []
+    : [
+        pagedShadowBindingsWgsl(
+          0,
+          [{ resource: 'edgeBounds', binding: edges }],
+          PAGED_SHADOW_FORWARD_LAYOUT,
+        ),
+      ]),
+  pagedShadowReceiverTraceWgsl({
+    pool: forwardPool(pool),
+    noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
+    hiz: [REFLECTION_GROUP, REFLECTION_DEPTH_BINDING],
+    lone: true,
+    kinds,
+    rays,
+    classic,
+    edge: edges !== undefined,
+  }),
+  PAGED_SHADOW_MAP_FILTER_WGSL,
+  ...(t.front === undefined ? [] : [frontShadowWgsl(t.front)]),
+]
+
+/** The fragment's trace's own text: its pixel and depth setter and `pagedShadowTraceFactor`, which with `front` returns the
+ *  share the front layer's band holds for the fragment before it traces. */
+const fragmentTraceText = (front: boolean) => `
 var<private> pagedShadowTracePixel:vec2u=vec2u(0u);
-/** The fragment the lights that follow are traced at (pixel, its framebuffer position). */
-fn pagedShadowTraceAt(pixel:vec2f){pagedShadowTracePixel=vec2u(pixel);}
-/** Light channel's share at P, of normal N: the share of its rays that missed, dithered
+var<private> pagedShadowTraceDepth:f32=0.0;
+/** The fragment the lights that follow are traced at (pixel, its framebuffer position; z, its depth). */
+fn pagedShadowTraceAt(pixel:vec2f,z:f32){pagedShadowTracePixel=vec2u(pixel);pagedShadowTraceDepth=z;}
+/** Light channel's share at P, of normal N: ${front ? FRONT_SHARE_DOC : ''}the share of its rays that missed, dithered
  *  (pagedShadowFilterShadow), or its filtered read where it takes no ray, as it is. */
 fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
+ let shifted=(P+pagedShadowView.originShiftHigh)+pagedShadowView.originShiftLow;${
+   front
+     ? `
+ let front=pagedShadowFrontShare(channel,shifted,N);
+ if(front>=0.0){return front;}`
+     : ''
+ }
  var r:PagedShadowPixel;
  r.pos=pagedShadowTracePixel;
  r.inRect=true;
  r.info=PagedShadowSurfaceInfo(true,thinSurface(),false,false,normalize(N),-1.0,false,false,0.0);
- r.shifted=(P+pagedShadowView.originShiftHigh)+pagedShadowView.originShiftLow;
+ r.shifted=shifted;
  r.sceneDepth=(pagedShadowView.shiftedToView*vec4f(r.shifted,1.0)).z;
  r.screenRayWorld=(pagedShadowView.screenRayScale.xy*(pagedShadow.screenRayLength*r.sceneDepth)+pagedShadowView.screenRayScale.zw).y;
  r.noise=blueNoiseScalar(r.pos,pagedShadowView.frameIndex);
@@ -102,15 +132,14 @@ fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
  // A light of no ray reads its map through the filter: its share holds no noise, and none is added.
  let kindRays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,pagedShadowLightIsDirectional(pagedShadowView.lights[channel]));
  return select(share,pagedShadowFilterShadow(share,r.noise),kindRays>0u);
-}`,
-  )
+}`
 
 /** The trace's pixel setter (`pagedShadowFragmentTraceWgsl`) where no read takes a pixel: a sample, or no
  *  read at all. */
 export const PAGED_SHADOW_NO_PIXEL_WGSL = wgslFn(
   'pagedShadowTraceAt',
   [],
-  'fn pagedShadowTraceAt(pixel:vec2f){}',
+  'fn pagedShadowTraceAt(pixel:vec2f,z:f32){}',
 )
 
 /**

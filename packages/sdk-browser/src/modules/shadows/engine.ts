@@ -52,7 +52,7 @@ export type { PerLightLights } from './pagedShadow/projection/perLightPass.ts'
 export type {
   PagedShadowPerLightState,
   PagedShadowProjectionState,
-  PagedShadowWaterProjectionState,
+  PagedShadowSunMaskState,
 } from './pagedShadow/projection/projectionStore.ts'
 export type { PagedShadowWaterSunSource } from './pagedShadow/projection/waterSunProjection.ts'
 export type { PagedShadowRenderStats } from './pagedShadow/render/renderPass.ts'

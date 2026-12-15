@@ -29,6 +29,9 @@ export type SelectionUniforms = {
   /** The culls the host turned off (`CULL_FRUSTUM_OFF`, `CULL_MIN_LOD_OFF`,
    *  `CULL_DRAW_DISTANCE_OFF`, `../../geometry/dag/shader/viewsWgsl.ts`); none when absent. */
   cullOff?: number
+  /** What the view does with its clip plane beside the cull (`CLIP_PLANE_RASTER`, `CLIP_PLANE_RESTING`,
+   *  `../../geometry/dag/shader/viewsWgsl.ts`); none when absent. */
+  clipFlags?: number
   /** The scale every draw distance of an instance of an instanced mesh is multiplied by
    *  (`cutViewDistanceScale`, `../../geometry/dag/shader/drawDistanceWgsl.ts`); 1 when absent. */
   viewDistanceScale?: number

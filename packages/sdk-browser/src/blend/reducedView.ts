@@ -1,6 +1,7 @@
 import { VIEW } from './viewLayout.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { depthOwner, layersApart, type TranslucencyTargets } from './translucency.ts'
+import { layersApart, type TranslucencyTargets } from './translucency.ts'
+import { depthOwner } from './translucencyReduced.ts'
 import { drawnSide, runtimeTranslucencyFraction } from './translucencyScale.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'

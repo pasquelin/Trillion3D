@@ -8,7 +8,7 @@ import '../../../wasm/sdkWasm.fixture.ts'
 import { keysOf, queueOf, rec, world } from '../../residency/sets.fixture.ts'
 import { createWebgpuRunState } from '../../../frame/backend/state/runState.ts'
 import { createWebgpuGpuState } from '../../../frame/backend/state/gpu.ts'
-import { createWebgpuVisState } from '../../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../../frame/backend/state/visState.ts'
 import {
   createWebgpuView,
   createWebgpuViews,

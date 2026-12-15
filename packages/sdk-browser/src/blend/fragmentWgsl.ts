@@ -78,13 +78,13 @@ fn blendLights(in:VSOut,front:bool,g:BlendGrads,s:BlendSurface,V:vec3f)->vec3f{
 }
 `
 
-/** The nearest translucent layer lit by the sampled lighting (\`sampledLightsFrontLayer\`): the light the sampled lighting left for the pixel lies in the second half of the front's traced radiance
- *  (\`frontTraced\`, twice the view tall while the layer is lit by it, \`frontLayer.ts\`), as three half floats and a mark in two words; a fragment of the front's depth reads it where the mark is set,
+/** The nearest translucent layer lit by the sampled lighting (\`sampledLightsFrontLayer\`): the light the sampled lighting left for the pixel lies in its band of the front's traced radiance
+ *  (\`frontTraced\`, from the row \`uni.frontLit\`, \`frontLayer.ts\`), as three half floats and a mark in two words; a fragment of the front's depth reads it where the mark is set,
  *  un-exposed to go through the blend's pre-exposure again, and only where this image packed it (\`uni.frontLit\`): an image that packed none walks the layer's lights. */
 const frontLitText =
-  () => `fn frontLitRow(position:vec4f)->vec2i{return vec2i(i32(position.x),i32(position.y)+i32(textureDimensions(frontTraced).y/2u));}
+  () => `fn frontLitRow(position:vec4f)->vec2i{return vec2i(i32(position.x),i32(position.y)+i32(uni.frontLit));}
 fn frontLitHere(position:vec4f)->bool{
- return uni.frontLit!=0u&&textureDimensions(frontTraced).y>=2u*u32(uni.viewport.y)&&frontDepthMatches(vec2i(position.xy),position.z)&&textureLoad(frontTraced,frontLitRow(position)).y!=0u;
+ return uni.frontLit!=0u&&textureDimensions(frontTraced).y>=uni.frontLit+u32(uni.viewport.y)&&frontDepthMatches(vec2i(position.xy),position.z)&&textureLoad(frontTraced,frontLitRow(position)).y!=0u;
 }
 fn frontLitLight(position:vec4f)->vec3f{
  let t=textureLoad(frontTraced,frontLitRow(position));
@@ -94,7 +94,7 @@ fn frontLitLight(position:vec4f)->vec3f{
 fn frontLitMark(position:vec4f)->u32{return u32(unpack2x16float(textureLoad(frontTraced,frontLitRow(position)).y).y+0.5);}
 /** The suns' light of the layer by the forward loop, where the sampled light holds none (the directional lights are not part of it): the lights of the cell the fragment stands in that are suns. */
 fn frontSunLighting(s:BlendSurface,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->vec3f{
- pagedShadowTraceAt(pixel);
+ pagedShadowTraceAt(pixel,z);
  let slice=cellSlice(gridCell(pixel,z,vec2u(uni.lightTiles)));
  var result=vec3f(0.0);
  let shading=clothSurface(lobeSurface(s.rgb,s.metal,s.rough,s.N,V));lobeView(shading);

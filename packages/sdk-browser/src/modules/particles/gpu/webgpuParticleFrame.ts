@@ -75,7 +75,8 @@ export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const fail = (error: unknown) => rt.diag.diagnosticFailure('particles-unavailable', error)
     const code = particleCode()
     if (!code) return
-    rt.gpu.particles = code.createWebgpuParticles(device, fail, rt.setup.clipping)
+    // Cut at a view's plane in every world: a planar mirror's view writes its plane (`planeClippingFor`).
+    rt.gpu.particles = code.createWebgpuParticles(device, fail, rt.setup.planeClipping)
   }
   if (!drawsParticles(rt)) return
   const pools = rt.context.particles

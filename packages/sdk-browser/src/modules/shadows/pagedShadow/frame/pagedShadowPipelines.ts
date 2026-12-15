@@ -139,7 +139,10 @@ function compilePagedShadowPipelines(
     ...(pagedShadowThrottled(shadows)
       ? throttledPipelines(rt, device, layout, marking).map(compileOf)
       : []),
-    ...pagedShadowProjectionStages(device, layout, maskFormat).map(compileOf),
+    // The suns' pass over the nearest translucent layer where its shadow is traced: compiled with the opaque one, never a frame's.
+    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt)).map(
+      compileOf,
+    ),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
@@ -423,7 +426,7 @@ function maskFormatLanded(
   const variant = pagedShadow.frameScratch?.variant
   let ready = true
   for (const stage of [
-    ...pagedShadowProjectionStages(device, layout, format),
+    ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt)),
     ...maskFormatStages(rt, device, layout, variant, shadows, format),
   ])
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -526,7 +529,7 @@ function setStages(
   maskFormat: MaskFormat,
   rasters: GraphRasters = rt.vis.rasters,
 ) {
-  const projection = pagedShadowProjectionStages(device, layout, maskFormat)
+  const projection = pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt))
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels }))

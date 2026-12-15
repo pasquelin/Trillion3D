@@ -22,12 +22,8 @@ import { wordsOf } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { readSeparateTranslucencySetting } from '../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import { layersLayout } from './translucencyLayers.ts'
-import {
-  layersApart,
-  settle,
-  type TranslucencyTargets,
-  type UpsampleState,
-} from './translucency.ts'
+import { layersApart, settle, type TranslucencyTargets } from './translucency.ts'
+import type { UpsampleState } from './translucencyReduced.ts'
 import {
   BLEND_EQUATIONS,
   COLOUR_ONLY,
@@ -280,6 +276,7 @@ function composeSet(
   }
   settle(set)
   if (!count) return 0
+  set.composed = true
   const colour = composeColour[count - 1]
   for (let k = 0; k < count; k++) colour[k].view = onto[k]
   COMPOSE.colorAttachments = colour

@@ -15,7 +15,7 @@ import {
 } from './surfaceClasses.ts'
 import { disposeVis } from '../../frame/io/drops.ts'
 import { settledRt } from '../../frame/loop/hold.fixture.ts'
-import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { sessionHandle, sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import { pipelinesKept } from '../../gpu/core/pipelineCache.ts'
