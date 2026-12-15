@@ -52,6 +52,7 @@ import {
   ensureUndersideMap,
   followUnderside,
   releaseUndersideMap,
+  undersidePending,
   releaseUndersideView,
   UNDERSIDE_BUDGET_MS,
 } from './underside.ts'
@@ -264,6 +265,9 @@ interface BladesView {
   readonly pipelines: GPURenderPipeline[]
   /** The push field moves: drawn, or relaxing. */
   pushing: boolean
+  /** A map of the objects' undersides it read at its last image still holds texels to draw
+   *  (`undersidePending`): drawn a budget an image, a still view goes on drawing until it is whole. */
+  undersidesPending: boolean
   /** The blades' own reprojection vectors (`bladeVector`), the surfaces' size, read by the velocity
    *  stage's patch (`grassVelocity`). */
   readonly vectors: ReturnType<typeof createLayer>
@@ -310,6 +314,7 @@ function createView(device: GPUDevice): BladesView {
     drawn: [],
     pipelines: [],
     pushing: false,
+    undersidesPending: false,
     vectors: createLayer(device, vectorsTexture),
   }
   return view
@@ -642,6 +647,7 @@ export function encodeBlades(
   seedTargets.albedo = own[BASE_VIEW]!
   const drawn = view.drawn
   let sown = 0
+  view.undersidesPending = false
   for (let k = 0; k < store.entries.length; k++) {
     const entry = store.entries[k]!,
       variety = varietyView(view, entry)
@@ -785,6 +791,7 @@ function sowVariety(
     // (its budget spent once), on the terrain's frame of this image.
     const version = entry.land._worldVersion
     followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
+    if (undersidePending(map)) view.undersidesPending = true
   }
   seedView.underside = !!map
   seedTargets.underside = map
@@ -825,11 +832,13 @@ function sowVariety(
 }
 
 /** Whether a quiet view is drawn again for the blades (`PassSlotCode.drawsAgain`): the world's wind
- *  moved them at its last image, or its push field moves — both on the world's clock. */
+ *  moved them at its last image, or its push field moves — both on the world's clock —, or a map of
+ *  the objects' undersides it reads is not drawn whole yet. */
 export function bladesMoving(rt: WebgpuPagesRuntime) {
   const store = drawnGrassBlades(rt)
   if (!store) return false
-  return bladesWindMoving(store) || !!views.get(rt.gpu)?.pushing
+  const view = views.get(rt.gpu)
+  return bladesWindMoving(store) || (!!view && (view.pushing || view.undersidesPending))
 }
 
 /** Everything the view of `gpu` holds of the blades given back (`PassSlotCode.releaseView`): its
