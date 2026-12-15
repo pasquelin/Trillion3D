@@ -100,8 +100,9 @@ import type { CheckedBlades } from '../grassOptions.ts'
  * THE BLADES OF AN IMAGE, at the `writtenSurfaces` point (`bladesCode.ts`): for the view drawn,
  * the world's wind advanced by the world's clock and written, the push field stepped by the
  * frame's pushers and drawn, each variety sown over this image's depth pyramid and base colour
- * (`encodeBladeSeed`), then every variety's three ranges drawn into the surfaces, nearest first,
- * their own reprojection vectors beside them, handed to the velocity stage (`Velocity.drawGrass`),
+ * (`encodeBladeSeed`), then every variety's five draws into the surfaces in `BLADE_DRAW_ORDER` —
+ * the nearest range and its room's top, the middle, the farthest, the fourth, whose pixels are
+ * cut —, their own reprojection vectors beside them, handed to the velocity stage (`Velocity.drawGrass`),
  * and the depth pyramid built again over the depth they drew, level 0 with it
  * (`encodeFromDepth`): every pass after reads the blades as the surface they are. Nothing is drawn of a variety whose
  * seeding did not run this image, nor while a program compiles.
