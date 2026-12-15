@@ -58,8 +58,10 @@ import { undersideBindings } from './undersideWgsl.ts'
  *    are `room` at most: a page whose items find none left is marked to draw again at the next
  *    image (the raster's marks, `rasterMarks`, its layer's invalidation), so a frame that clears
  *    every page — a cut of the camera — spreads the blades over the next images and costs no more
- *    than its room. The moving pages are listed first (`BLADE_SHADOW_PHASE` 0), the still ones
- *    after, so a wind that moves the blades is never starved by a cache filling.
+ *    than its room. The moving pages are listed first (`BLADE_SHADOW_PHASE` 0), half the room
+ *    theirs at most, the still ones after, so neither starves the other; a page takes half the
+ *    room at most, its box cut past it and never retried (`bladeShadowList`). A page that takes an
+ *    item is marked drawn in its pose's layer, so the maps never skip it as still empty.
  *  - `bladeShadowCells`, a workgroup an item, a thread a cell: the blade of the cell sown as the
  *    image's seeding sows it (`bladeSeed` of level 0, the same hashes, the ground, its holes and
  *    weights, the objects over it, `bladeCleared`), the eye's thinning left out — the shadow's
@@ -461,31 +463,58 @@ const bladeShadowSpaceOfWgsl = wgslFn(
 }`,
 )
 
+/** What `bladeShadowList` answers of a page's box: listed whole, cut at the page's own share
+ *  (`BLADE_SHADOW_CAPPED`), or stopped where the image's room ran out (`BLADE_SHADOW_FULL`). */
+export const BLADE_SHADOW_LISTED = 0,
+  BLADE_SHADOW_CAPPED = 1,
+  BLADE_SHADOW_FULL = 2
+
+/**
+ * The cells of the box `box` (the terrain's local metres, `y` the heights its roots lie between)
+ * listed in items for the page of word `page`, map `map`, address `address` and mip `mip`, the
+ * page `taken` cells and items in already: each item marks the page drawn (`mark`, its layer's
+ * drawn word of the raster's marks), so the maps fold it as drawn and never skip it as still
+ * empty. A page takes half the image's room and cells at most, whatever the slope of the sun and
+ * the relief under it — past that its box is cut, never retried, so no page lists past the room
+ * at every image —; the moving pages (`BLADE_SHADOW_PHASE` 0) take half of the image's together,
+ * so the still ones, listed after, always find a page's share. Answers the outcome and the page's
+ * cells and items taken after.
+ */
+export const bladeShadowListWgsl = wgslFn(
+  'bladeShadowList',
+  [ITEM_WGSL, CONSTS_WGSL],
+  `override BLADE_SHADOW_PHASE:u32=0u;
+fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f,taken:vec2u,mark:u32)->vec3u{
+ let c0=vec2i(floor(box.xy/uni.cell));
+ let c1=vec2i(floor(box.zw/uni.cell));
+ let n=vec2u(c1-c0)/BLADE_SHADOW_CHUNK+1u;
+ let share=vec2u(shade.cells,shade.room)/2u;
+ let limit=select(vec2u(shade.cells,shade.room),share,BLADE_SHADOW_PHASE==0u);
+ var t=taken;
+ for(var j=0u;j<n.y;j++){
+  for(var i=0u;i<n.x;i++){
+   let lo=c0+vec2i(vec2u(i,j)*BLADE_SHADOW_CHUNK);
+   let size=vec2u(min(c1-lo+1,vec2i(i32(BLADE_SHADOW_CHUNK))));
+   let cells=size.x*size.y;
+   if(t.x+cells>share.x||t.y+1u>share.y){return vec3u(${BLADE_SHADOW_CAPPED}u,t);}
+   if(atomicAdd(&counters[4],cells)>=limit.x){return vec3u(${BLADE_SHADOW_FULL}u,t);}
+   let at=atomicAdd(&counters[0],1u);
+   if(at>=limit.y){return vec3u(${BLADE_SHADOW_FULL}u,t);}
+   items[at]=BladeShadowItem(page,map,address,mip,lo,size,y);
+   pagedShadowRasterMarksStore(mark,1u);
+   t+=vec2u(cells,1u);
+  }
+ }
+ return vec3u(${BLADE_SHADOW_LISTED}u,t);
+}`,
+)
+
 /**
  * THE PAGES' PASS (`bladeShadowPages`, above) and the cells' dispatch (`bladeShadowArgs`). The
  * override `BLADE_SHADOW_PHASE` picks the pages a dispatch lists: 0 the moving ones, 1 the still.
  */
 export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
-  `override BLADE_SHADOW_PHASE:u32=0u;
-/** Cells of the box \`box\` listed in items, the page's word \`page\` and its place: false where the room of
- *  items or of cells ran out. */
-fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f)->bool{
- let c0=vec2i(floor(box.xy/uni.cell));
- let c1=vec2i(floor(box.zw/uni.cell));
- let n=vec2u(c1-c0)/BLADE_SHADOW_CHUNK+1u;
- for(var j=0u;j<n.y;j++){
-  for(var i=0u;i<n.x;i++){
-   let lo=c0+vec2i(vec2u(i,j)*BLADE_SHADOW_CHUNK);
-   let size=vec2u(min(c1-lo+1,vec2i(i32(BLADE_SHADOW_CHUNK))));
-   if(atomicAdd(&counters[4],size.x*size.y)>=shade.cells){return false;}
-   let at=atomicAdd(&counters[0],1u);
-   if(at>=shade.room){return false;}
-   items[at]=BladeShadowItem(page,map,address,mip,lo,size,y);
-  }
- }
- return true;
-}
-@compute @workgroup_size(WORKGROUP_THREADS) fn bladeShadowPages(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
+  `@compute @workgroup_size(WORKGROUP_THREADS) fn bladeShadowPages(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let i=flatIndex(id,n,WORKGROUP_THREADS);
  if(i>=pagedShadowClearArgsLoad(1u)){return;}
  let pages=pagedShadow.poolPages;
@@ -515,6 +544,10 @@ fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f)->bool
  let extent=vec4f(0.0,0.0,groundBlock.quad.yz);
  let word=poolIndex|(slice<<30u)|select(0u,1u<<31u,pose==${BLADE_SHADOW_MOVING}u);
  let address=info.pageAddress.x|(info.pageAddress.y<<16u);
+ // Drawn in the layer of its pose, as the maps mark a caster's: a still pose in a map drawn
+ // uncached marks the static layer though it lands in the dynamic slice.
+ let mark=poolIndex+select(1u,0u,pose==${BLADE_SHADOW_MOVING}u)*pages;
+ var taken=vec2u(0u);
  for(var k=0u;k<slabs;k++){
   var y=vec2f(g0+step*f32(k),select(g0+step*f32(k+1u),g1,k+1u==slabs));
   var box=bladeShadowSlab(space,det,lo,hi,y.x,y.y,eye);
@@ -527,11 +560,14 @@ fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f)->bool
   box=bladeShadowSlab(space,det,lo,hi,y.x,y.y,eye);
   box=vec4f(max(box.xy,extent.xy),min(box.zw,extent.zw));
   if(any(box.xy>box.zw)){continue;}
-  if(!bladeShadowList(word,info.mapId,address,info.mipLevel,box,y)){
-   // No room left: the page is drawn again, whole, at the next image.
+  let listed=bladeShadowList(word,info.mapId,address,info.mipLevel,box,y,taken,mark);
+  taken=listed.yz;
+  if(listed.x==${BLADE_SHADOW_FULL}u){
+   // No room left at this image: the page is drawn again, whole, at the next.
    pagedShadowRasterMarksStore(poolIndex+(2u+slice)*pages,1u);
    return;
   }
+  if(listed.x==${BLADE_SHADOW_CAPPED}u){return;}
  }
 }
 @compute @workgroup_size(1) fn bladeShadowArgs(){
@@ -560,6 +596,7 @@ fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f)->bool
     bladeShadowSlabWgsl,
     bladeShadowShiftWgsl,
     bladeTileGroundWgsl,
+    bladeShadowListWgsl,
   ],
 )
 
