@@ -146,6 +146,12 @@ export type GrassVariety =
        *  a floor, a slab; a high table keeps the grass under it. An object set `clear` clears it
        *  whatever this says, one set `keep` never does. @defaultValue true */
       clearUnderObjects?: boolean
+      /** How much of the canopy its blades make the ground under them shows, 0 to 1: at 1 the
+       *  ground where its layer weighs reads as the bottom of the grass — its blades' colour and
+       *  roughness laid on the terrain's surface for the share of the canopy the image does not
+       *  draw, near and far —, at 0 as the terrain's own material between the blades drawn.
+       *  @defaultValue 1 */
+      groundCover?: number
       /** Whether its density follows the world's (`world.foliage.grassDensityScale`); left out,
        *  its grass's `enableDensityScaling`. */
       enableDensityScaling?: boolean
@@ -208,7 +214,12 @@ const MODEL_FIELDS = [
   'randomRotation',
   'alignToSurface',
 ] as const
-const BLADES_FIELDS = ['blades', 'enableDensityScaling', 'clearUnderObjects'] as const
+const BLADES_FIELDS = [
+  'blades',
+  'enableDensityScaling',
+  'clearUnderObjects',
+  'groundCover',
+] as const
 
 /** A refusal of a terrain's grass, by name. */
 const refusal = (what: string, details: Record<string, unknown>) =>
@@ -442,6 +453,7 @@ function checkedBlades(
       variety.clearUnderObjects,
       BD.clearUnderObjects,
     ),
+    groundCover: checkedWithin('groundCover', variety.groundCover ?? BD.groundCover, 1),
     enableDensityScaling: checkedFlag('enableDensityScaling', variety.enableDensityScaling, scaled),
     rank,
   })
@@ -468,6 +480,7 @@ function ownBlades(variety: BladesVariety): BladesVariety {
     castShadow: variety.castShadow,
     enableDensityScaling: variety.enableDensityScaling,
     clearUnderObjects: variety.clearUnderObjects,
+    groundCover: variety.groundCover,
     blades: {
       tipTaper: b.tipTaper,
       bend: b.bend,
