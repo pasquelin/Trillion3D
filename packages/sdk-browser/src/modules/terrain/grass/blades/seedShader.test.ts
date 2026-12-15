@@ -23,7 +23,7 @@ import {
   bladeLeafWgsl,
   bladePlaceWgsl,
   bladeRangeWgsl,
-  bladeSeedWgsl,
+  bladeLevelSeedWgsl,
   bladeTileShownWgsl,
   bladeTintWgsl,
 } from './seedWgsl.ts'
@@ -32,9 +32,10 @@ import {
   bladeLeaf,
   bladePlace,
   bladeRange,
-  bladeSeed,
+  bladeLevelSeed,
   bladeTileShown,
   bladeTint,
+  ringSlot,
   type BladeSeed,
   type BladeSeedValues,
   type GroundRead,
@@ -67,7 +68,7 @@ function runner(
   const { quad, samplesX, samplesZ } = ground.grid
   return shaderRun<{
     bladeLeaf(c: number[], k: number): boolean
-    bladeSeed(c: number[], k: number): BladeSeed
+    bladeLevelSeed(c: number[], k: number): BladeSeed
     bladeTileShown(k: number, first: number[]): boolean
     bladeRange(s: BladeSeed): number
     bladeTint(s: BladeSeed): number
@@ -76,12 +77,12 @@ function runner(
       groundClipmapBindings(0, 1),
       groundRangesBinding(0, 4),
       bladeLeafWgsl,
-      bladeSeedWgsl,
+      bladeLevelSeedWgsl,
       bladeTileShownWgsl,
       bladeRangeWgsl,
       bladeTintWgsl,
     ),
-    ['bladeLeaf', 'bladeSeed', 'bladeTileShown', 'bladeRange', 'bladeTint'],
+    ['bladeLeaf', 'bladeLevelSeed', 'bladeTileShown', 'bladeRange', 'bladeTint'],
     {
       uni: { ...uni, localToClip: new Mat(uni.localToClip) },
       groundBlock: { origin, quad: [quad, (samplesX - 1) * quad, (samplesZ - 1) * quad, 0] },
@@ -121,15 +122,15 @@ test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', 
     const [x, z, k] = all[n]!
     assert.equal(run.bladeLeaf([x, z], k), true)
     assert.equal(run.bladeLeaf([x + 1, z], k), bladeLeaf(uni, x + 1, z, k))
-    const s = bladeSeed(uni, ground, x, z, k),
-      w = run.bladeSeed([x, z], k)
+    const s = bladeLevelSeed(uni, ground, x, z, k),
+      w = run.bladeLevelSeed([x, z], k)
     assert.equal(w.kept, s.kept, `cell ${x}, ${z} of level ${k}`)
     assert.equal(w.distance, s.distance)
     if (!s.kept) continue
     kept++
     assert.deepEqual(
-      [w.root, w.height, w.width, w.widen, w.packed],
-      [s.root, s.height, s.width, s.widen, s.packed],
+      [w.root, w.height, w.width, w.widen, w.packed, w.fade],
+      [s.root, s.height, s.width, s.widen, s.packed, s.fade],
     )
     const range = bladeRange(uni, s, hides)
     assert.equal(run.bladeRange(w), range)
@@ -138,9 +139,9 @@ test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', 
     assert.equal(run.bladeTint(w), bladeTint(uni, s, drawn))
   }
   assert.ok(kept > 300 && ranged > 50, `${kept} kept, ${ranged} drawn`)
-  for (let k = 0; k < uni.rings; k++)
+  for (let k = -uni.fine; k < uni.rings; k++)
     for (let j = 0; j < uni.tileSide ** 2; j += 3) {
-      const [ox, oz] = uni.ringOrigin[k]!
+      const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
       const first = [
         ox + (j % uni.tileSide) * BLADE_TILE,
         oz + Math.floor(j / uni.tileSide) * BLADE_TILE,
@@ -158,8 +159,8 @@ test('a tile the first pass drops holds no drawn blade', () => {
   const blades = variety({ endCullDistance: 60, startCullDistance: 30 })
   const ground = groundNear(96, 96, 0.02)
   const uni = valuesOver(ground, blades, 80, 90)
-  for (let k = 0; k < uni.rings; k++) {
-    const [ox, oz] = uni.ringOrigin[k]!
+  for (let k = -uni.fine; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
     for (let j = 0; j < uni.tileSide ** 2; j++) {
       const fx = ox + (j % uni.tileSide) * BLADE_TILE,
         fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
@@ -168,7 +169,7 @@ test('a tile the first pass drops holds no drawn blade', () => {
         const x = fx + (c % BLADE_TILE),
           z = fz + Math.floor(c / BLADE_TILE)
         if (!bladeLeaf(uni, x, z, k)) continue
-        const s = bladeSeed(uni, ground, x, z, k)
+        const s = bladeLevelSeed(uni, ground, x, z, k)
         if (s.kept)
           assert.equal(
             bladeRange(uni, s, () => false),
@@ -192,8 +193,8 @@ test("the first pass boxes a tile on its own ground, not the terrain's: fewer ti
   const loose: GroundRead = { ...ground, texels: { ...ground.texels, ranges } }
   let tight = 0,
     wide = 0
-  for (let k = 0; k < uni.rings; k++) {
-    const [ox, oz] = uni.ringOrigin[k]!
+  for (let k = -uni.fine; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
     for (let j = 0; j < uni.tileSide ** 2; j++) {
       const fx = ox + (j % uni.tileSide) * BLADE_TILE,
         fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
@@ -207,7 +208,7 @@ test("the first pass boxes a tile on its own ground, not the terrain's: fewer ti
         const x = fx + (c % BLADE_TILE),
           z = fz + Math.floor(c / BLADE_TILE)
         if (!bladeLeaf(uni, x, z, k)) continue
-        const s = bladeSeed(uni, ground, x, z, k)
+        const s = bladeLevelSeed(uni, ground, x, z, k)
         if (s.kept)
           assert.equal(
             bladeRange(uni, s, () => false),

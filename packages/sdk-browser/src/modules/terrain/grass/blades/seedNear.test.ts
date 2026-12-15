@@ -1,0 +1,254 @@
+// The near rings (`seedWgsl.ts`, its twin `seed.ts`): a finer lattice near the eye whose blades sum to a
+// density rising as 1/d toward it, back to the variety's own with no step, the same blades at the same
+// places and sizes from any eye, coming and going by a fade, none of the added ones in the shadows.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { smoothstep } from '../../../../../../math/src/scalar/reals.ts'
+import { bladeShadowSeedValues } from './shadow.ts'
+import {
+  BLADE_NEAR_COVER,
+  BLADE_SILHOUETTE,
+  bladeKey,
+  bladeLeaf,
+  bladeLevelSeed,
+  bladeNearDensity,
+  bladeSeed,
+  bladeSeedValues,
+  createBladeSeedValues,
+  ringRadius,
+  type BladeSeed,
+  type BladeSeedValues,
+  type GroundRead,
+} from './seed.ts'
+import { meadowAround, SEED, variety, view } from './seed.fixture.ts'
+
+const EYE: [number, number, number] = [500.3, 1.7, 500.6]
+const blades = variety()
+
+/** The seeding's values from `eye`, its height over a flat meadow, `focal` 600, looking a little
+ *  down. */
+const valuesFrom = (eye = EYE, fields: Record<string, unknown> = {}) =>
+  bladeSeedValues(
+    { ...blades, ...fields },
+    1,
+    SEED,
+    view(eye, [1, -0.2, 0.3], 600, { lift: eye[1] }),
+    [0, 0],
+  )!
+
+/** Every blade the rings keep within `reach` metres of the eye, by its key (`bladeKey`): each level's
+ *  leaves walked over the square that holds them there. */
+function sownWithin(uni: BladeSeedValues, ground: GroundRead, reach: number) {
+  const kept = new Map<string, BladeSeed>()
+  for (let k = -uni.fine; k <= 0; k++) {
+    const size = uni.cell * 2 ** k,
+      half = Math.min(reach, k < 0 ? ringRadius(uni, k) : reach) + 2 * size
+    const x0 = Math.floor((uni.eye[0] - half) / size),
+      x1 = Math.floor((uni.eye[0] + half) / size),
+      z0 = Math.floor((uni.eye[2] - half) / size),
+      z1 = Math.floor((uni.eye[2] + half) / size)
+    for (let z = z0; z <= z1; z++)
+      for (let x = x0; x <= x1; x++) {
+        if (!bladeLeaf(uni, x, z, k)) continue
+        const s = bladeLevelSeed(uni, ground, x, z, k)
+        if (s.kept && s.distance < reach) kept.set(bladeKey(uni, x, z, k), s)
+      }
+  }
+  return kept
+}
+
+/** The density the near rings ask at `d`, as a multiple of the variety's, from its law alone. */
+const asked = (uni: BladeSeedValues, d: number) =>
+  Math.min(
+    uni.nearMost,
+    1 +
+      Math.max(uni.nearSpan / d - 1, 0) *
+        (1 - smoothstep(Math.min(Math.max((d - uni.nearEnd / 2) / (uni.nearEnd / 2), 0), 1))),
+  )
+
+/** Blades a square metre the variety grows where the layer weighs 1. */
+const OWN = blades.density / 100
+
+test('the near rings follow the cover asked: their span from the leaf area, their end within the pixel and the first ring', () => {
+  const uni = valuesFrom()
+  const { height, width } = blades.blades
+  const leaf = OWN * 0.25 * (height[0] + height[1]) * (width[0] + width[1]) * 0.55
+  const span = (-Math.log(1 - BLADE_NEAR_COVER) * EYE[1]) / (leaf * BLADE_SILHOUETTE)
+  assert.ok(Math.abs(uni.nearSpan - span) < 1e-9 * span, `${uni.nearSpan} for ${span}`)
+  // The mean blade narrows to a pixel at 0.0065 · 600 = 3.9 m, nearer than the span.
+  assert.ok(Math.abs(uni.nearEnd - 0.5 * (width[0] + width[1]) * 600) < 1e-9)
+  assert.equal(uni.fine, 3)
+  for (let j = 1; j <= uni.fine; j++) assert.ok(ringRadius(uni, -j) <= uni.d0 * 2 ** -j)
+  // None where the blades already hide the ground, nor where the eye stands past the near zone.
+  assert.equal(valuesFrom(EYE, { nearCover: 0 }).fine, 0)
+  assert.equal(valuesFrom([500.3, 30, 500.6]).fine, 0)
+  assert.ok(valuesFrom(EYE, { nearCover: 0.9 }).nearSpan > uni.nearSpan)
+})
+
+test('the blades sown near the eye follow the density asked, tranche by tranche, the variety’s own past the near zone', () => {
+  const uni = valuesFrom()
+  const kept = sownWithin(uni, meadowAround(EYE[0], EYE[2]), 12)
+  const bands = [1.8, 2.2, 2.6, 3.0, 3.4, 3.9, 5, 8, 12]
+  for (let b = 0; b + 1 < bands.length; b++) {
+    const lo = bands[b]!,
+      hi = bands[b + 1]!
+    // The ground between two distances from the eye: 2π d dd, d counted from the eye.
+    let expected = 0
+    const steps = 400
+    for (let i = 0; i < steps; i++) {
+      const d = lo + ((i + 0.5) / steps) * (hi - lo)
+      expected += OWN * asked(uni, d) * 2 * Math.PI * d * ((hi - lo) / steps)
+    }
+    let count = 0
+    for (const s of kept.values()) if (s.distance >= lo && s.distance < hi) count++
+    assert.ok(
+      Math.abs(count / expected - 1) < 0.06,
+      `${count} blades from ${lo} to ${hi} m for ${expected.toFixed(0)}`,
+    )
+  }
+  // Within the near zone the blades are many times the variety's own; past it, its own.
+  assert.ok(asked(uni, 2) > 20 && asked(uni, uni.nearEnd) === 1)
+})
+
+test('the density asked joins the variety’s own at the near end with no step, its levels summing to it', () => {
+  const uni = valuesFrom()
+  let last = bladeNearDensity(uni, EYE[1])
+  for (let d = EYE[1]; d < 2 * uni.nearEnd; d += 0.001) {
+    const now = bladeNearDensity(uni, d)
+    assert.ok(Math.abs(now - asked(uni, d)) < 1e-9, `${now} at ${d} m for ${asked(uni, d)}`)
+    assert.ok(Math.abs(now - last) < 0.05, `a step of ${now - last} at ${d} m`)
+    assert.ok(now <= last + 1e-12, `rising at ${d} m`)
+    last = now
+  }
+  assert.equal(bladeNearDensity(uni, uni.nearEnd), 1)
+  // Counted: the blades a square metre just within the end are the law's, just past it the
+  // variety's own.
+  const kept = sownWithin(uni, meadowAround(EYE[0], EYE[2]), uni.nearEnd + 1)
+  const per = (lo: number, hi: number) => {
+    let count = 0
+    for (const s of kept.values()) if (s.distance >= lo && s.distance < hi) count++
+    return count / (Math.PI * (hi * hi - lo * lo))
+  }
+  const lo = uni.nearEnd - 0.4,
+    within = per(lo, uni.nearEnd),
+    law = (OWN * (asked(uni, lo) + 4 * asked(uni, lo + 0.2) + asked(uni, uni.nearEnd))) / 6,
+    past = per(uni.nearEnd, uni.nearEnd + 0.4)
+  assert.ok(Math.abs(within / law - 1) < 0.12, `${within} a m² within the end for ${law}`)
+  assert.ok(Math.abs(past / OWN - 1) < 0.1, `${past} a m² past the end`)
+})
+
+test('an eye moving a fraction of a cell keeps every blade at its place and size; one taken or let go is nearly the ground’s colour', () => {
+  const ground = meadowAround(EYE[0], EYE[2])
+  const before = valuesFrom()
+  const finest = before.cell * 2 ** -before.fine
+  const a = sownWithin(before, ground, before.nearEnd)
+  for (const step of [0.25 * finest, 0.5 * finest, 0.25 * before.cell]) {
+    const after = valuesFrom([EYE[0] + step, EYE[1], EYE[2] + 0.5 * step])
+    const b = sownWithin(after, ground, before.nearEnd - 1)
+    let toggled = 0,
+      faint = 1
+    for (const [id, s] of b) {
+      const t = a.get(id)
+      if (t) {
+        assert.deepEqual(
+          [s.root, s.height, s.width, s.packed],
+          [t.root, t.height, t.width, t.packed],
+          `blade ${id} moved`,
+        )
+        continue
+      }
+      toggled++
+      faint = Math.min(faint, s.fade)
+    }
+    for (const [id, t] of a)
+      if (t.distance < before.nearEnd - 1.1 && !b.has(id)) {
+        toggled++
+        faint = Math.min(faint, t.fade)
+      }
+    const bound = step < before.cell / 8 ? 0.8 : 0.3
+    assert.ok(
+      faint >= bound,
+      `a blade popped at ${faint} of the ground's colour, a step of ${step} m`,
+    )
+    assert.ok(toggled < 0.02 * b.size, `${toggled} of ${b.size} taken or let go`)
+    let added = 0
+    for (const id of b.keys()) if (!id.startsWith('0:')) added++
+    assert.ok(added > 2000 && toggled > 0, `${added} added blades, ${toggled} taken or let go`)
+  }
+})
+
+test('the shadows cast the variety’s own blades near the eye, none of those the near rings add', () => {
+  const ground = meadowAround(EYE[0], EYE[2])
+  const uni = valuesFrom()
+  const shade = bladeShadowSeedValues(uni, createBladeSeedValues())
+  const reach = uni.nearEnd
+  const image = sownWithin(uni, ground, reach)
+  // The shadows sow level 0 alone (`bladeShadowCells`), every blade the ground grows.
+  const cast = new Map<string, BladeSeed>()
+  const c = uni.cell
+  for (let z = Math.floor((EYE[2] - reach) / c); z <= Math.floor((EYE[2] + reach) / c); z++)
+    for (let x = Math.floor((EYE[0] - reach) / c); x <= Math.floor((EYE[0] + reach) / c); x++) {
+      const s = bladeSeed(shade, ground, x, z, 0)
+      if (s.kept) cast.set(s.root.join(','), s)
+    }
+  let own = 0,
+    added = 0
+  for (const [id, s] of image) {
+    const shadow = cast.get(s.root.join(','))
+    if (id.startsWith('0:')) {
+      own++
+      assert.ok(shadow && shadow.packed === s.packed, `the variety's blade ${id} casts`)
+    } else {
+      added++
+      assert.equal(shadow, undefined, `the added blade ${id} casts`)
+    }
+  }
+  assert.ok(own > 500 && added > 5 * own, `${own} of the variety's, ${added} added`)
+})
+
+test('a near blade’s height and width are the variety’s, never its distance’s nor its level’s', () => {
+  const ground = meadowAround(EYE[0], EYE[2])
+  const uni = valuesFrom()
+  const kept = sownWithin(uni, ground, 12)
+  const mean = (pick: (s: BladeSeed, own: boolean) => boolean, of: (s: BladeSeed) => number) => {
+    let sum = 0,
+      n = 0
+    for (const [id, s] of kept)
+      if (pick(s, id.startsWith('0:'))) {
+        sum += of(s)
+        n++
+      }
+    return { value: sum / n, n }
+  }
+  // The variety's own blades out to 12 m, as the rings sow them without the near ones.
+  const midH = mean(
+      (_, own) => own,
+      (s) => s.height,
+    ).value,
+    midW = mean(
+      (_, own) => own,
+      (s) => s.width,
+    ).value
+  for (const [lo, hi] of [
+    [1.7, 2.4],
+    [2.4, 3],
+    [3, uni.nearEnd],
+  ] as const) {
+    const band = (s: BladeSeed, own: boolean) => !own && s.distance >= lo && s.distance < hi
+    const h = mean(band, (s) => s.height),
+      w = mean(band, (s) => s.width)
+    assert.ok(h.n > 300, `${h.n} blades from ${lo} to ${hi} m`)
+    assert.ok(Math.abs(h.value / midH - 1) < 0.06, `height ${h.value} from ${lo} to ${hi} m`)
+    assert.ok(Math.abs(w.value / midW - 1) < 0.06, `width ${w.value} from ${lo} to ${hi} m`)
+  }
+  // The same blade from another eye: the same in every word.
+  const other = sownWithin(valuesFrom([EYE[0] + 0.7, EYE[1], EYE[2] - 0.4]), ground, 3)
+  let both = 0
+  for (const [id, s] of other) {
+    const t = kept.get(id)
+    if (!t || id.startsWith('0:')) continue
+    both++
+    assert.deepEqual([s.root, s.height, s.width, s.packed], [t.root, t.height, t.width, t.packed])
+  }
+  assert.ok(both > 1000, `${both} added blades seen from both`)
+})

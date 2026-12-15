@@ -7,6 +7,7 @@ import { BLADE_HEIGHT_LAYER, BLADE_NONE, BLADE_SEED } from './seedWgsl.ts'
 import {
   bladeCell,
   bladeHash,
+  bladeLevelSeed,
   bladeRange,
   bladeSeed,
   bladeUnit,
@@ -20,7 +21,8 @@ test('the layer weighs as a chance: none in a hole, none outside the allowed wei
   const blades = variety({ endCullDistance: 200, startCullDistance: 200 }, { clumping: 0 })
   const ground = groundNear(96, 96)
   // Within half the first ring no blade thins: the weight alone takes them.
-  const uni = { ...valuesAt(blades, [96, 3, 96], {}, undefined, 600), densityScale: 0.8 }
+  // The near rings left out: their own blades are kept by their own share (`seedNear.test.ts`).
+  const uni = { ...valuesAt(blades, [96, 3, 96], {}, undefined, 600), densityScale: 0.8, fine: 0 }
   const bins = Array.from({ length: 5 }, () => ({ cells: 0, kept: 0, weight: 0 }))
   for (const [x, z, k] of leaves(uni)) {
     const s = bladeSeed(uni, ground, x, z, k)
@@ -64,8 +66,8 @@ test("a height layer's weight lowers the blades, none where it weighs nothing", 
   const plain = { ...uni, flags: uni.flags & ~BLADE_HEIGHT_LAYER }
   let lower = 0
   for (const [x, z, k] of leaves(uni).slice(0, 40000)) {
-    const s = bladeSeed(uni, ground, x, z, k),
-      t = bladeSeed(plain, ground, x, z, k)
+    const s = bladeLevelSeed(uni, ground, x, z, k),
+      t = bladeLevelSeed(plain, ground, x, z, k)
     if (!t.kept) continue
     const w = groundAt(ground.texels, ground.origins, ground.grid, t.root[0], t.root[2])
     if (!s.kept) {
@@ -93,6 +95,7 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
         distance: 10,
         widen: bladeUnit(bladeHash(uni, i, 7, -9)[0]!),
         packed: 0,
+        fade: 0,
       }
       if (bladeRange(uni, s, () => false) !== BLADE_NONE) covered += 1
     }
@@ -107,6 +110,7 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
     distance: 10,
     widen: 0.99,
     packed: 0,
+    fade: 0,
   }
   assert.equal(
     bladeRange(uni, s, () => false),

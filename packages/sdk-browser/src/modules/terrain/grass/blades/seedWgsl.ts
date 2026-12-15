@@ -50,12 +50,37 @@ import {
  * height and width never move with the distance nor the quality; only its colour joins the
  * ground's, past `start` (`bladeTint`). A blade thinner than a pixel is drawn a pixel wide and kept
  * with the chance of its width in pixels, so its expected coverage is its own (`bladeRange`).
+ *
+ * The near rings: near the eye the ground shows between blades seen from above, so the lattice goes
+ * finer there, `fine` levels under level 0 (`BLADE_NEAR_LEVELS` at most): a cell of level `−j` is
+ * `cell / 2^j` a side, and carries the blade of its parent where that blade's root lies in it — the
+ * root's place read in its hash's top bits, so the parent's blade is found again at the same place —
+ * or else a blade of its own, hashed from the fine cell with its salts offset by `BLADE_NEAR_SALT · j`
+ * (`bladeNearSeed`). Level `−j`'s ring reaches `nearRadius[j − 1]`, the rings' quadtree opening a
+ * cell of level 0 or under as it opens the others (`bladeLeaf`). A blade of its own at level `−j` is
+ * kept while its hash stays under its level's share of the density asked at its distance
+ * (`bladeNearShare`), a density that rises as `nearSpan / d` toward the eye and comes back to the
+ * variety's own, smoothly, by `nearEnd`; one near its threshold takes the ground's colour
+ * (`BladeSeed.fade`), so a blade comes and goes by a fade, never a pop. The blades of level 0 are
+ * the same at the same places: the shadows, which sow level 0 alone, cast none of the added ones.
  */
 
 /** Cells a side of a tile, the first pass's unit (`bladeTiles`) and the second's workgroup. */
 export const BLADE_TILE = 16
 /** Rings at most: level `k` up to `BLADE_MAX_RINGS − 1`. */
 export const BLADE_MAX_RINGS = 16
+/** The near rings at most, levels `−1` to `−BLADE_NEAR_LEVELS` under level 0: up to 64 times the
+ *  variety's density near the eye. */
+export const BLADE_NEAR_LEVELS = 3
+/** The rings' slots in the uniform (`ringOrigin`): the rings from level 0 up, then the near rings
+ *  from level `−1` down (`ringLevel`). */
+export const BLADE_RING_SLOTS = BLADE_MAX_RINGS + BLADE_NEAR_LEVELS
+/** How far apart the salts of a near level's own blades lie from the next level's: past the
+ *  `BLADE_SALT`s, so no hash of a blade is another level's. */
+export const BLADE_NEAR_SALT = 16
+/** The share of a near level's density over which a blade it keeps goes from the ground's colour to
+ *  its own (`bladeNearSeed`): what it keeps or lets go is always near the ground's colour. */
+export const BLADE_NEAR_FADE = 0.25
 /** The vertices of a blade of each level of detail, nearest first: the three draws' counts. */
 export const BLADE_LOD_VERTICES = [13, 9, 5] as const
 /** The height in pixels from which a blade is drawn with 13 vertices, then with 9; 5 below. */
@@ -99,11 +124,12 @@ export const BLADE_NONE = 3
  * unit depth (`focal`) and its near plane; the blades' root colour, heights and widths; the
  * terrain's lowest and highest ground; the layer weights a blade grows at; the lattice's cell, the
  * first ring's radius `d0`, the thinning's `start` and `end`; the density scale; the clumps' size
- * and share; the height swells' size and share; the dryness and its variation; the variety's seed;
- * the viewport (`width`, `height`, as `hizClipRect` reads them); the rings and their tiles a side;
- * the flags (`BLADE_PYRAMID`…); the ranges' bases then their end (`ranges`: range `r` from
- * `ranges[r]` to `ranges[r + 1]`);
- * each ring's first cell, its tiles' origin.
+ * and share; the height swells' size and share; the dryness and its variation; the near rings'
+ * density (`nearSpan`, `nearEnd`, `nearMost`: `bladeNearShare`); the variety's seed; the viewport
+ * (`width`, `height`, as `hizClipRect` reads them); the rings and their tiles a side; the flags
+ * (`BLADE_PYRAMID`…); the near rings (`fine`); the ranges' bases then their end (`ranges`: range `r`
+ * from `ranges[r]` to `ranges[r + 1]`); the near rings' radii, level `−1` first (`nearRadius`);
+ * each ring's first cell, its tiles' origin, by its slot (`ringLevel`).
  */
 export const BLADE_SEED = fieldLayout('BladeSeedUni', [
   ['localToClip', 'mat4x4f'],
@@ -129,14 +155,22 @@ export const BLADE_SEED = fieldLayout('BladeSeedUni', [
   ['variationAmount', 'f32'],
   ['dryness', 'f32'],
   ['drynessVariation', 'f32'],
+  ['nearSpan', 'f32'],
+  ['nearEnd', 'f32'],
+  ['nearMost', 'f32'],
   ['seed', 'i32'],
   ['width', 'u32'],
   ['height', 'u32'],
   ['rings', 'u32'],
   ['tileSide', 'u32'],
   ['flags', 'u32'],
+  ['fine', 'u32'],
   ['ranges', 'vec4u'],
-  ['ringOrigin', { wgsl: `array<vec4i,${BLADE_MAX_RINGS}>`, words: 4 * BLADE_MAX_RINGS, align: 4 }],
+  ['nearRadius', 'vec4f'],
+  [
+    'ringOrigin',
+    { wgsl: `array<vec4i,${BLADE_RING_SLOTS}>`, words: 4 * BLADE_RING_SLOTS, align: 4 },
+  ],
 ] as const)
 
 /**
@@ -211,27 +245,30 @@ export const bladeUnitWgsl = wgslFn(
 )
 
 /** The rings' measures: a cell's centre, the distance of a point of the ground from the eye — its
- *  height over the ground counted (`lift`) —, ring `k`'s outer radius `d0 · 2^k`. */
+ *  height over the ground counted (`lift`) —, ring `k`'s outer radius, `d0 · 2^k` from level 0 up and
+ *  `nearRadius` under it; the level of slot `r` (`ringOrigin`): the rings up, then the near rings
+ *  down. */
 const RING_WGSL = wgslBlock(
   'BLADE_RING_WGSL',
   [],
-  `fn ringCentre(c:vec2i,k:u32)->vec2f{return (vec2f(c)+0.5)*(uni.cell*exp2(f32(k)));}
+  `fn ringCentre(c:vec2i,k:i32)->vec2f{return (vec2f(c)+0.5)*(uni.cell*exp2(f32(k)));}
 fn ringDistance(p:vec2f)->f32{let d=p-uni.eye.xz;return sqrt(dot(d,d)+uni.lift*uni.lift);}
-fn ringRadius(k:u32)->f32{return uni.d0*exp2(f32(k));}`,
+fn ringRadius(k:i32)->f32{if(k<0){return uni.nearRadius[u32(-1-k)];}return uni.d0*exp2(f32(k));}
+fn ringLevel(r:u32)->i32{return select(i32(uni.rings)-1-i32(r),i32(r),r<uni.rings);}`,
 )
 
 /** Whether cell `c` of level `k` is a leaf of the rings' quadtree: not opened — its centre no nearer
- *  than ring `k − 1`'s radius, or of level 0 —, its parent and every ancestor up to the level past
- *  the last ring opened. TypeScript twin: `bladeLeaf`. */
+ *  than ring `k − 1`'s radius, or of the lowest level, `−fine` —, its parent and every ancestor up to
+ *  the level past the last ring opened. TypeScript twin: `bladeLeaf`. */
 export const bladeLeafWgsl = wgslFn(
   'bladeLeaf',
   [RING_WGSL],
-  `fn bladeLeaf(c:vec2i,k:u32)->bool{
- if(k>0u&&ringDistance(ringCentre(c,k))<ringRadius(k-1u)){return false;}
+  `fn bladeLeaf(c:vec2i,k:i32)->bool{
+ if(k>-i32(uni.fine)&&ringDistance(ringCentre(c,k))<ringRadius(k-1)){return false;}
  var a=c;
- for(var m=k+1u;m<=uni.rings;m++){
+ for(var m=k+1;m<=i32(uni.rings);m++){
   a=a>>vec2u(1u);
-  if(ringDistance(ringCentre(a,m))>=ringRadius(m-1u)){return false;}
+  if(ringDistance(ringCentre(a,m))>=ringRadius(m-1)){return false;}
  }
  return true;
 }`,
@@ -336,50 +373,41 @@ const bladeClumpWgsl = wgslFn(
 
 /** A blade found from its cell (`bladeSeed`): whether it grows, its root in the terrain's local
  *  metres, its height and width — never moved by the distance —, its distance, its share against
- *  sub-pixel widening, its packed words (`BladeRecord.packed`). */
+ *  sub-pixel widening, its packed words (`BladeRecord.packed`), how far its colour joins the
+ *  ground's as a near ring takes it or lets it go (`bladeNearSeed`; 0 for the others). */
 const BLADE_SEED_STRUCT_WGSL = wgslStruct(
   'BladeSeed',
   [],
-  'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32}',
+  'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32}',
 )
 
 /**
- * The blade of leaf `c` of level `k`, or none (`kept` false): its level-0 cell (`bladeCell`), its
- * root at the hashed point of it; kept by the rings' thinning (`bladeThinKeeps`) and the end's
- * (`bladeCullKeeps`), by the ground — no hole, the layer's weight within `allowed`, its share under
- * the weight times the density scale —; its height drawn between the variety's, shared with its
- * clump by `clumping`, lowered by the swells (`variationScale`, `variationAmount`) and by the height
- * layer's weight, none under a 255th of the tallest; its width, facing, dryness and tone. Every
- * hash is the blade's own: the same blade, the same answer, whatever the eye. Its host lists
- * `groundClipmapBindings`. TypeScript twin: `bladeSeed`.
+ * The blade at `xz` of cell `b` — of level 0, or of near level `−o`, its look's and shape's salts
+ * offset by `BLADE_NEAR_SALT · o` —, at distance `d`, its share against the density `dense`, its fade
+ * `fade`, or none (`kept` false): kept by the end's thinning (`bladeCullKeeps`), by the ground — no
+ * hole, the layer's weight within `allowed`, its share under the weight times the density scale —;
+ * its height drawn between the variety's, shared with its clump by `clumping`, lowered by the swells
+ * (`variationScale`, `variationAmount`) and by the height layer's weight, none under a 255th of the
+ * tallest; its width, facing, dryness and tone: never by its distance nor its level. TypeScript
+ * twin: `bladeGrow`.
  */
-export const bladeSeedWgsl = wgslFn(
-  'bladeSeed',
+const bladeGrowWgsl = wgslFn(
+  'bladeGrow',
   [
     BLADE_SEED_STRUCT_WGSL,
-    bladeCellWgsl,
-    bladeCarriedWgsl,
-    bladeThinKeepsWgsl,
     bladeCullKeepsWgsl,
     bladeUnitWgsl,
     bladeNoiseWgsl,
     bladeClumpWgsl,
     groundAtWgsl,
-    RING_WGSL,
   ],
-  `fn bladeSeed(c:vec2i,k:u32)->BladeSeed{
- var s=BladeSeed(false,vec3f(0.0),0.0,0.0,0.0,0.0,0u);
- let b=bladeCell(c,k);
- let a=bladeHash(b,${BLADE_SALT.place});
- let xz=(vec2f(b)+vec2f(bladeUnit(a.x),bladeUnit(a.y)))*uni.cell;
- let d=ringDistance(xz);
- s.distance=d;
- if(!bladeThinKeeps(d,k,bladeCarried(c,k),bladeUnit(a.w))){return s;}
- let e=bladeHash(b,${BLADE_SALT.look});
+  `fn bladeGrow(b:vec2i,o:i32,xz:vec2f,d:f32,dense:u32,fade:f32)->BladeSeed{
+ var s=BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade);
+ let e=bladeHash(b,${BLADE_SALT.look}-${BLADE_NEAR_SALT}*o);
  if(!bladeCullKeeps(d,bladeUnit(e.x))){return s;}
  let g=groundAt(xz);
  if(g.hole||!(g.weight>uni.allowed.x&&g.weight<=uni.allowed.y)){return s;}
- if(bladeUnit(a.z)>=g.weight*uni.densityScale){return s;}
+ if(bladeUnit(dense)>=g.weight*uni.densityScale){return s;}
  let clump=bladeHash(bladeClump(xz),${BLADE_SALT.clumpLook});
  let share=uni.clumping;
  var h=mix(uni.bladeHeight.x,uni.bladeHeight.y,mix(bladeUnit(e.z),bladeUnit(clump.x),share));
@@ -387,7 +415,7 @@ export const bladeSeedWgsl = wgslFn(
  if((uni.flags&${BLADE_HEIGHT_LAYER}u)!=0u){h=h*g.heightWeight;}
  let hq=u32(saturate(h/uni.bladeHeight.y)*255.0+0.5);
  if(hq==0u){return s;}
- let f=bladeHash(b,${BLADE_SALT.shape});
+ let f=bladeHash(b,${BLADE_SALT.shape}-${BLADE_NEAR_SALT}*o);
  let wq=f.x>>28u;
  let yaw=u32(fract(bladeUnit(clump.y)+(bladeUnit(f.y)-0.5)*(1.0-share))*256.0)&255u;
  let tone=u32(mix(bladeUnit(f.z),bladeUnit(clump.z),share)*255.0+0.5);
@@ -400,6 +428,92 @@ export const bladeSeedWgsl = wgslFn(
  s.widen=bladeUnit(e.y);
  s.packed=hq|(yaw<<8u)|(wq<<16u)|(dq<<20u)|(tone<<24u);
  return s;
+}`,
+)
+
+/**
+ * The blade of leaf `c` of level `k`, or none (`kept` false): its level-0 cell (`bladeCell`), its
+ * root at the hashed point of it; kept by the rings' thinning (`bladeThinKeeps`), then grown as
+ * every blade (`bladeGrow`). Every hash is the blade's own: the same blade, the same answer, whatever
+ * the eye. Its host lists `groundClipmapBindings`. TypeScript twin: `bladeSeed`.
+ */
+export const bladeSeedWgsl = wgslFn(
+  'bladeSeed',
+  [
+    BLADE_SEED_STRUCT_WGSL,
+    bladeCellWgsl,
+    bladeCarriedWgsl,
+    bladeThinKeepsWgsl,
+    bladeGrowWgsl,
+    RING_WGSL,
+  ],
+  `fn bladeSeed(c:vec2i,k:u32)->BladeSeed{
+ let b=bladeCell(c,k);
+ let a=bladeHash(b,${BLADE_SALT.place});
+ let xz=(vec2f(b)+vec2f(bladeUnit(a.x),bladeUnit(a.y)))*uni.cell;
+ let d=ringDistance(xz);
+ if(!bladeThinKeeps(d,k,bladeCarried(c,k),bladeUnit(a.w))){return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,0.0);}
+ return bladeGrow(b,0,xz,d,a.z,0.0);
+}`,
+)
+
+/**
+ * The share of near level `−o`'s own blades kept at distance `d`: the density asked there, as a
+ * multiple of the variety's — `nearSpan / d`, where the ground the blades hide stays the same as the
+ * eye looks steeper, coming back smoothly to 1 from `nearEnd / 2` to `nearEnd`, `nearMost` at most —
+ * less the `4^(o − 1)` the levels above give, over the `3 · 4^(o − 1)` this level adds. So the
+ * blades of the near rings sum to the density asked, with no step at `nearEnd` nor between levels.
+ * TypeScript twin: `bladeNearShare`.
+ */
+const bladeNearShareWgsl = wgslFn(
+  'bladeNearShare',
+  [],
+  `fn bladeNearShare(d:f32,o:u32)->f32{
+ let asked=min(uni.nearMost,1.0+max(uni.nearSpan/d-1.0,0.0)*(1.0-smoothstep(0.5*uni.nearEnd,uni.nearEnd,d)));
+ let above=exp2(2.0*f32(o)-2.0);
+ return saturate((asked-above)/(3.0*above));
+}`,
+)
+
+/**
+ * The blade of leaf `c` of near level `−j`, or none: from its level-0 cell down, each finer cell
+ * carries the blade above it where that blade's root lies in it — read in the top bits of its place's
+ * hash, exactly —, or else holds its own; a blade of level 0 is `bladeSeed`'s, the same in every
+ * word. A blade of near level `−o`'s own stands at the hashed point of its cell (`cell / 2^o`), its
+ * salts offset by `BLADE_NEAR_SALT · o`, kept while its hash stays under its level's share
+ * (`bladeNearShare`), its colour joining the ground's as it nears that share (`BLADE_NEAR_FADE`), and
+ * grown as every blade (`bladeGrow`). TypeScript twin: `bladeNearSeed`.
+ */
+const bladeNearSeedWgsl = wgslFn(
+  'bladeNearSeed',
+  [bladeSeedWgsl, bladeNearShareWgsl, bladeGrowWgsl, RING_WGSL],
+  `fn bladeNearSeed(c:vec2i,j:u32)->BladeSeed{
+ var o=0u;
+ var b=c>>vec2u(j);
+ var a=bladeHash(b,${BLADE_SALT.place});
+ for(var i=1u;i<=j;i++){
+  let f=c>>vec2u(j-i);
+  let n=i-o;
+  let at=(b<<vec2u(n))+vec2i(vec2u(a.x>>(32u-n),a.y>>(32u-n)));
+  if(any(at!=f)){o=i;b=f;a=bladeHash(b,${BLADE_SALT.place}-${BLADE_NEAR_SALT}*i32(i));}
+ }
+ if(o==0u){return bladeSeed(b,0u);}
+ let xz=(vec2f(b)+vec2f(bladeUnit(a.x),bladeUnit(a.y)))*(uni.cell*exp2(-f32(o)));
+ let d=ringDistance(xz);
+ let keep=bladeNearShare(d,o);
+ let u=bladeUnit(a.w);
+ if(u>=keep){return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,1.0);}
+ return bladeGrow(b,i32(o),xz,d,a.z,saturate(1.0-(keep-u)/${BLADE_NEAR_FADE}));
+}`,
+)
+
+/** The blade of leaf `c` of level `k`, a near level's (`bladeNearSeed`) or another's (`bladeSeed`). */
+export const bladeLevelSeedWgsl = wgslFn(
+  'bladeLevelSeed',
+  [bladeSeedWgsl, bladeNearSeedWgsl],
+  `fn bladeLevelSeed(c:vec2i,k:i32)->BladeSeed{
+ if(k<0){return bladeNearSeed(c,u32(-k));}
+ return bladeSeed(c,u32(k));
 }`,
 )
 
@@ -496,8 +610,9 @@ export const bladeTileGroundWgsl = wgslFn(
 )
 
 /**
- * Whether the tile of `BLADE_TILE`² cells of level `k` from cell `first` may hold a drawn blade: one
- * of its cells may be a leaf — not all opened, the parents not all past ring `k` —, it lies before
+ * Whether the tile of `BLADE_TILE`² cells of level `k` — a near level under 0 — from cell `first` may
+ * hold a drawn blade: one of its cells may be a leaf — not all opened, the parents not all past ring
+ * `k` —, it lies before
  * `end`, the layer may weigh more there than the least it grows at (`bladeTileGround`), and its box —
  * the cells, the reach of a blade about them, the ground under the tile to its highest blade — is
  * neither outside the frustum nor hidden by the pyramid, its tallest blade rising by the terrain's
@@ -515,7 +630,7 @@ export const bladeTileShownWgsl = wgslFn(
     bladeBoxHiddenWgsl,
     undersideTileClearsWgsl,
   ],
-  `fn bladeTileShown(k:u32,first:vec2i)->bool{
+  `fn bladeTileShown(k:i32,first:vec2i)->bool{
  let s=uni.cell*exp2(f32(k));
  let lo=vec2f(first)*s;
  let hi=lo+${BLADE_TILE}.0*s;
@@ -524,7 +639,7 @@ export const bladeTileShownWgsl = wgslFn(
  let e=uni.eye.xz;
  let nearest=ringDistance(clamp(e,clo,chi));
  let farthest=ringDistance(select(clo,chi,abs(chi-e)>abs(clo-e)));
- if(k>0u&&farthest<ringRadius(k-1u)){return false;}
+ if(k>-i32(uni.fine)&&farthest<ringRadius(k-1)){return false;}
  if(nearest-s>=ringRadius(k)){return false;}
  if(ringDistance(clamp(e,lo,hi))>=uni.end){return false;}
  let reach=uni.bladeHeight.y+uni.bladeWidth.y;
@@ -595,7 +710,8 @@ const bladePackTintWgsl = wgslFn(
  * Blade `s`'s tint (`BladeRecord.tint`): the colour the image drew at its root's pixel — the
  * ground's, read in the surfaces' base colour `groundAlbedo` — where the depth drawn there lies
  * within `BLADE_TINT_DEPTH` of the root's, else the variety's root colour; and how far it has joined
- * the ground's (`bladeFade`). Its host binds `groundAlbedo` and the depth (`hizDepthWgsl`).
+ * the ground's (`bladeFade`, or the near rings' fade, `BladeSeed.fade`, the more). Its host binds
+ * `groundAlbedo` and the depth (`hizDepthWgsl`).
  */
 export const bladeTintWgsl = wgslFn(
   'bladeTint',
@@ -612,7 +728,7 @@ export const bladeTintWgsl = wgslFn(
    if(abs(hizOpaqueDepth(px)-n.z)<=${BLADE_TINT_DEPTH}*n.z){colour=textureLoad(groundAlbedo,px,0).rgb;}
   }
  }
- return bladePackTint(colour,bladeFade(s.distance));
+ return bladePackTint(colour,max(bladeFade(s.distance),s.fade));
 }`,
 )
 
@@ -650,10 +766,11 @@ export const bladePlaceWgsl = wgslFn(
 
 /**
  * THE SEEDING'S TWO PASSES, one program:
- *  - `bladeTiles`, a thread a tile of every ring (`rings · tileSide²`, a count fixed by the rings
- *    alone): the tiles that may hold a drawn blade (`bladeTileShown`) listed, `ring << 16 | rank`;
+ *  - `bladeTiles`, a thread a tile of every ring (`(rings + fine) · tileSide²`, a count fixed by the
+ *    rings alone): the tiles that may hold a drawn blade (`bladeTileShown`) listed, `slot << 16 | rank`
+ *    (`ringLevel`);
  *  - `bladeCells`, a workgroup a listed tile (`dispatchWorkgroupsIndirect`), a thread a cell: the
- *    leaves' blades (`bladeLeaf`, `bladeSeed`) that are drawn (`bladeRange`), each workgroup placing
+ *    leaves' blades (`bladeLeaf`, `bladeLevelSeed`) that are drawn (`bladeRange`), each workgroup placing
  *    its blades of each range with one atomic of the counters, written from the range's base
  *    (`ranges`), a range's surplus passed to the next (`bladePlace`).
  * A rejection of a blade by what stands on the ground goes in `bladeCells` with the others, before
@@ -665,12 +782,12 @@ var<workgroup> rangeFirst:array<u32,3>;
 @compute @workgroup_size(WORKGROUP_THREADS) fn bladeTiles(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let i=flatIndex(id,n,WORKGROUP_THREADS);
  let side=uni.tileSide*uni.tileSide;
- let k=i/side;
- if(k>=uni.rings){return;}
- let j=i-k*side;
- let first=uni.ringOrigin[k].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE};
- if(!bladeTileShown(k,first)){return;}
- tiles[atomicAdd(&counters[0],1u)]=(k<<16u)|j;
+ let r=i/side;
+ if(r>=uni.rings+uni.fine){return;}
+ let j=i-r*side;
+ let first=uni.ringOrigin[r].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE};
+ if(!bladeTileShown(ringLevel(r),first)){return;}
+ tiles[atomicAdd(&counters[0],1u)]=(r<<16u)|j;
 }
 @compute @workgroup_size(${BLADE_TILE},${BLADE_TILE}) fn bladeCells(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  if(lane<3u){atomicStore(&rangeCount[lane],0u);}
@@ -681,11 +798,12 @@ var<workgroup> rangeFirst:array<u32,3>;
  var slot=0u;
  if(rank<atomicLoad(&counters[0])){
   let tile=tiles[rank];
-  let k=tile>>16u;
+  let r=tile>>16u;
+  let k=ringLevel(r);
   let j=tile&0xffffu;
-  let c=uni.ringOrigin[k].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE}+vec2i(local.xy);
+  let c=uni.ringOrigin[r].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE}+vec2i(local.xy);
   if(bladeLeaf(c,k)){
-   let s=bladeSeed(c,k);
+   let s=bladeLevelSeed(c,k);
    if(s.kept&&!bladeCleared(s)){
     range=bladeRange(s);
     if(range<${BLADE_NONE}u){
@@ -717,7 +835,7 @@ var<workgroup> rangeFirst:array<u32,3>;
     WORKGROUP_THREADS_WGSL,
     bladeTileShownWgsl,
     bladeLeafWgsl,
-    bladeSeedWgsl,
+    bladeLevelSeedWgsl,
     bladeClearedWgsl,
     bladeRangeWgsl,
     bladeTintWgsl,

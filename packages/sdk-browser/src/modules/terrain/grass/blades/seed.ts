@@ -9,6 +9,7 @@ import {
 import { frustumPlanesFromMatrix } from '../../../../../../math/src/geometry/frustum/frustum.ts'
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
+import { bladeLeafArea } from './blade.ts'
 import {
   GROUND_CLIPMAP_LEVELS,
   GROUND_CLIPMAP_SIDE,
@@ -30,9 +31,13 @@ import {
   BLADE_LOD_PIXELS,
   BLADE_MAX_RINGS,
   BLADE_MIN_PIXELS,
+  BLADE_NEAR_FADE,
+  BLADE_NEAR_LEVELS,
+  BLADE_NEAR_SALT,
   BLADE_NO_RECORD,
   BLADE_NONE,
   BLADE_PYRAMID,
+  BLADE_RING_SLOTS,
   BLADE_SALT,
   BLADE_SEED,
   BLADE_TILE,
@@ -54,6 +59,13 @@ const BLADE_SPACING_PIXELS = 2.5
 const BLADE_RING_TILES = 40
 /** The ranges' rooms are counted in whole steps of this many blades: they move by steps alone. */
 const BLADE_ROOM_STEP = 1 << 12
+/** The share of the ground the blades hide near the eye that the near rings hold (`nearCover`'s
+ *  default): the density there rises until the blades, seen at their distance and the eye's height,
+ *  hide this much of it (`bladeNearValues`). */
+export const BLADE_NEAR_COVER = 0.6
+/** The mean share of a blade's leaf its outline shows to an eye looking along the ground, its faces
+ *  turned every way: what makes a leaf area seen at a grazing angle a hidden share. */
+export const BLADE_SILHOUETTE = 0.75
 
 /**
  * The blades a variety's three ranges hold for rings of `across` cells a radius (`d0 / cell`):
@@ -102,13 +114,18 @@ export interface BladeSeedValues {
   variationAmount: number
   dryness: number
   drynessVariation: number
+  nearSpan: number
+  nearEnd: number
+  nearMost: number
   seed: number
   width: number
   height: number
   rings: number
   tileSide: number
   flags: number
+  fine: number
   ranges: Vec4
+  nearRadius: Vec4
   ringOrigin: Vec4[]
 }
 
@@ -174,15 +191,58 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
   variationAmount: 0,
   dryness: 0,
   drynessVariation: 0,
+  nearSpan: 0,
+  nearEnd: 0,
+  nearMost: 0,
   seed: 0,
   width: 0,
   height: 0,
   rings: 0,
   tileSide: 0,
   flags: 0,
+  fine: 0,
   ranges: [0, 0, 0, 0],
-  ringOrigin: vec4s(BLADE_MAX_RINGS),
+  nearRadius: [0, 0, 0, 0],
+  ringOrigin: vec4s(BLADE_RING_SLOTS),
 })
+
+/** A variety as the near rings read it: its share of the ground hidden near the eye (`nearCover`,
+ *  from 0 to 1; `BLADE_NEAR_COVER` where it gives none). */
+type NearVariety = CheckedBlades & { readonly nearCover?: number }
+
+/**
+ * The near rings of `variety` on a view, written into `into`: the distance `nearSpan` within which
+ * the variety's own blades hide less than `nearCover` of the ground — a leaf area `L`
+ * (`bladeLeafArea`) seen from `lift` metres at a distance `d` hides `1 − exp(−L · BLADE_SILHOUETTE ·
+ * d / lift)` —, so the density asked rises as `nearSpan / d` within it to hide that share at every
+ * distance; the near zone's end `nearEnd`, no farther than `nearSpan`, than where the mean blade
+ * narrows to `BLADE_MIN_PIXELS` (past it a blade is drawn by its chance, `bladeRange`) nor than
+ * within half the first ring; and the near levels, `fine`: level `−j` while the density asked
+ * passes `4^(j − 1)` somewhere past the eye's height, its ring a parent cell past where it does
+ * (`nearRadius`), no wider than `d0 · 2^−j` — the tiles of every ring —, `BLADE_NEAR_LEVELS` at most;
+ * the density asked held to `4^fine` (`nearMost`). None with no lift, no leaf or no room.
+ */
+function bladeNearValues(variety: NearVariety, d0: number, focal: number, into: BladeSeedValues) {
+  const { cell, lift } = into,
+    leaf = bladeLeafArea(variety),
+    cover = clamp(variety.nearCover ?? BLADE_NEAR_COVER, 0, 0.99),
+    span = leaf > 0 ? (-Math.log(1 - cover) * lift) / (leaf * BLADE_SILHOUETTE) : 0,
+    wide = 0.5 * (variety.blades.width[0] + variety.blades.width[1]),
+    end = Math.min(span, (wide * focal) / BLADE_MIN_PIXELS, 0.5 * d0 - 2 * cell)
+  let fine = 0
+  for (let j = 1; j <= BLADE_NEAR_LEVELS; j++) {
+    const reach = Math.min(end, span / 4 ** (j - 1)),
+      radius = reach + cell * 2 ** (1 - j)
+    if (!(reach > lift && radius <= d0 * 2 ** -j)) break
+    into.nearRadius[j - 1] = radius
+    fine = j
+  }
+  for (let j = fine; j < 4; j++) into.nearRadius[j] = 0
+  into.fine = fine
+  into.nearSpan = fine > 0 ? span : 0
+  into.nearEnd = fine > 0 ? end : 0
+  into.nearMost = 4 ** fine
+}
 
 /**
  * The seeding's uniform for `variety` on a view (`BladeSeedView`): the lattice's cell from its
@@ -190,12 +250,13 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
  * than `BLADE_RING_TILES` tiles), the rings to reach its end — `BLADE_MAX_RINGS` at most —, the
  * tiles a side that hold a ring and each ring's first cell about the eye; `densityScale` the
  * world's density factor where the variety follows it, read at each image; `ground` the terrain's
- * lowest and highest heights; the ranges' bases from the rings' cells (`bladeRecordsFor`). Written
+ * lowest and highest heights; the near rings (`bladeNearValues`); the ranges' bases from the rings'
+ * cells (`bladeRecordsFor`). Written
  * into `into` — the variety's own (`bladeSeedValuesOf`), filled at each image allocating nothing —
  * and answered; none where no blade can grow.
  */
 export function bladeSeedValues(
-  variety: CheckedBlades,
+  variety: NearVariety,
   densityScale: number,
   seed: number,
   view: BladeSeedView,
@@ -212,9 +273,9 @@ export function bladeSeedValues(
   // Past the last ring no blade is sown: `d0 · 2^15`, hundreds of kilometres at the least density.
   const top = clamp(Math.ceil(Math.log2(end / d0)), 0, BLADE_MAX_RINGS - 1)
   const half = Math.ceil(d0 / (BLADE_TILE * cell) + 1.25 / BLADE_TILE)
-  for (let k = 0; k < BLADE_MAX_RINGS; k++) {
-    const tile = BLADE_TILE * cell * 2 ** k,
-      origin = into.ringOrigin[k]!
+  for (let r = 0; r < BLADE_RING_SLOTS; r++) {
+    const tile = BLADE_TILE * cell * 2 ** (r <= top ? r : top - r),
+      origin = into.ringOrigin[r]!
     origin[0] = BLADE_TILE * (Math.floor(view.eye[0] / tile) - half)
     origin[1] = BLADE_TILE * (Math.floor(view.eye[2] / tile) - half)
   }
@@ -267,11 +328,19 @@ export function bladeSeedValues(
     (blades.heightLayer !== null ? BLADE_HEIGHT_LAYER : 0) |
     (view.albedo ? BLADE_ALBEDO : 0) |
     (view.underside ? BLADE_UNDERSIDE : 0)
+  bladeNearValues(variety, d0, view.focal, into)
   return into
 }
 
-/** The first pass's threads, a tile of every ring: fixed by the rings alone, whatever the eye. */
-export const bladeTileThreads = (uni: BladeSeedValues) => uni.rings * uni.tileSide ** 2
+/** The first pass's threads, a tile of every ring, the near ones too: fixed by the rings alone. */
+export const bladeTileThreads = (uni: BladeSeedValues) => (uni.rings + uni.fine) * uni.tileSide ** 2
+
+/** `ringLevel`'s twin: the level of slot `r` of `ringOrigin`. */
+export const ringLevel = (uni: BladeSeedValues, r: number) =>
+  r < uni.rings ? r : uni.rings - 1 - r
+
+/** The slot of level `k` in `ringOrigin`: `ringLevel`'s inverse. */
+export const ringSlot = (uni: BladeSeedValues, k: number) => (k >= 0 ? k : uni.rings - 1 - k)
 
 /** `uni` written into the uniform's words `words` (`BLADE_SEED.words` of them). */
 export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
@@ -302,14 +371,19 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
   f[at.variationAmount] = uni.variationAmount
   f[at.dryness] = uni.dryness
   f[at.drynessVariation] = uni.drynessVariation
+  f[at.nearSpan] = uni.nearSpan
+  f[at.nearEnd] = uni.nearEnd
+  f[at.nearMost] = uni.nearMost
   i[at.seed] = uni.seed
   u[at.width] = uni.width
   u[at.height] = uni.height
   u[at.rings] = uni.rings
   u[at.tileSide] = uni.tileSide
   u[at.flags] = uni.flags
+  u[at.fine] = uni.fine
   u.set(uni.ranges, at.ranges)
-  for (let k = 0; k < BLADE_MAX_RINGS; k++) i.set(uni.ringOrigin[k]!, at.ringOrigin + 4 * k)
+  f.set(uni.nearRadius, at.nearRadius)
+  for (let k = 0; k < BLADE_RING_SLOTS; k++) i.set(uni.ringOrigin[k]!, at.ringOrigin + 4 * k)
 }
 
 // ---- The twin of `seedWgsl.ts` ----
@@ -344,12 +418,13 @@ function ringDistance(uni: BladeSeedValues, x: number, z: number) {
     dz = z - uni.eye[2]
   return Math.sqrt(dx * dx + dz * dz + uni.lift * uni.lift)
 }
-export const ringRadius = (uni: BladeSeedValues, k: number) => uni.d0 * 2 ** k
+export const ringRadius = (uni: BladeSeedValues, k: number) =>
+  k < 0 ? uni.nearRadius[-1 - k]! : uni.d0 * 2 ** k
 
 /** `bladeLeaf`'s twin. */
 export function bladeLeaf(uni: BladeSeedValues, x: number, z: number, k: number) {
   if (
-    k > 0 &&
+    k > -uni.fine &&
     ringDistance(uni, ringCentre(uni, x, k), ringCentre(uni, z, k)) < ringRadius(uni, k - 1)
   )
     return false
@@ -453,7 +528,7 @@ export interface GroundRead {
   readonly grid: { readonly quad: number; readonly samplesX: number; readonly samplesZ: number }
 }
 
-/** A blade as `bladeSeed` answers it. */
+/** A blade as `bladeSeed` answers it, `BladeSeed`'s members. */
 export interface BladeSeed {
   kept: boolean
   root: Vec3
@@ -462,37 +537,39 @@ export interface BladeSeed {
   distance: number
   widen: number
   packed: number
+  fade: number
 }
 
-/** `bladeSeed`'s twin: the blade of leaf `(x, z)` of level `k`. */
-export function bladeSeed(
+const unkept = (distance: number, fade: number): BladeSeed => ({
+  kept: false,
+  root: [0, 0, 0],
+  height: 0,
+  width: 0,
+  distance,
+  widen: 0,
+  packed: 0,
+  fade,
+})
+
+/** `bladeGrow`'s twin. */
+export function bladeGrow(
   uni: BladeSeedValues,
   ground: GroundRead,
-  x: number,
-  z: number,
-  k: number,
+  bx: number,
+  bz: number,
+  o: number,
+  px: number,
+  pz: number,
+  d: number,
+  dense: number,
+  fade: number,
 ): BladeSeed {
-  const s: BladeSeed = {
-    kept: false,
-    root: [0, 0, 0],
-    height: 0,
-    width: 0,
-    distance: 0,
-    widen: 0,
-    packed: 0,
-  }
-  const [bx, bz] = bladeCell(uni, x, z, k)
-  const a = bladeHash(uni, bx, bz, BLADE_SALT.place)
-  const px = (bx + bladeUnit(a[0]!)) * uni.cell,
-    pz = (bz + bladeUnit(a[1]!)) * uni.cell
-  const d = ringDistance(uni, px, pz)
-  s.distance = d
-  if (!bladeThinKeeps(uni, d, k, bladeCarried(uni, x, z, k), bladeUnit(a[3]!))) return s
-  const e = bladeHash(uni, bx, bz, BLADE_SALT.look)
+  const s = unkept(d, fade)
+  const e = bladeHash(uni, bx, bz, BLADE_SALT.look - BLADE_NEAR_SALT * o)
   if (!bladeCullKeeps(uni, d, bladeUnit(e[0]!))) return s
   const g = groundAt(ground.texels, ground.origins, ground.grid, px, pz)
   if (g.hole || !(g.weight > uni.allowed[0] && g.weight <= uni.allowed[1])) return s
-  if (bladeUnit(a[2]!) >= g.weight * uni.densityScale) return s
+  if (bladeUnit(dense) >= g.weight * uni.densityScale) return s
   const [cx, cz] = bladeClump(uni, px, pz)
   const clump = bladeHash(uni, cx, cz, BLADE_SALT.clumpLook)
   const share = uni.clumping
@@ -510,7 +587,7 @@ export function bladeSeed(
   if (uni.flags & BLADE_HEIGHT_LAYER) h = h * g.heightWeight
   const hq = Math.trunc(saturate(h / uni.bladeHeight[1]) * 255 + 0.5)
   if (hq === 0) return s
-  const f = bladeHash(uni, bx, bz, BLADE_SALT.shape)
+  const f = bladeHash(uni, bx, bz, BLADE_SALT.shape - BLADE_NEAR_SALT * o)
   const wq = f[0]! >>> 28
   const turn = bladeUnit(clump[1]!) + (bladeUnit(f[1]!) - 0.5) * (1 - share)
   const yaw = Math.trunc((turn - Math.floor(turn)) * 256) & 255
@@ -528,6 +605,112 @@ export function bladeSeed(
   s.widen = bladeUnit(e[1]!)
   s.packed = (hq | (yaw << 8) | (wq << 16) | (dq << 20) | (tone << 24)) >>> 0
   return s
+}
+
+/** `bladeSeed`'s twin: the blade of leaf `(x, z)` of level `k`, 0 or more. */
+export function bladeSeed(
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  x: number,
+  z: number,
+  k: number,
+): BladeSeed {
+  const [bx, bz] = bladeCell(uni, x, z, k)
+  const a = bladeHash(uni, bx, bz, BLADE_SALT.place)
+  const px = (bx + bladeUnit(a[0]!)) * uni.cell,
+    pz = (bz + bladeUnit(a[1]!)) * uni.cell
+  const d = ringDistance(uni, px, pz)
+  if (!bladeThinKeeps(uni, d, k, bladeCarried(uni, x, z, k), bladeUnit(a[3]!))) return unkept(d, 0)
+  return bladeGrow(uni, ground, bx, bz, 0, px, pz, d, a[2]!, 0)
+}
+
+/** `bladeNearShare`'s twin. */
+export function bladeNearShare(uni: BladeSeedValues, d: number, o: number) {
+  const asked = Math.min(
+    uni.nearMost,
+    1 +
+      Math.max(uni.nearSpan / d - 1, 0) *
+        (1 - smoothstepBetween(0.5 * uni.nearEnd, uni.nearEnd, d)),
+  )
+  const above = 2 ** (2 * o - 2)
+  return saturate((asked - above) / (3 * above))
+}
+
+/** The density the near rings ask at distance `d`, as a multiple of the variety's: what their levels'
+ *  shares (`bladeNearShare`) sum to, `1` where there is no near ring. */
+export function bladeNearDensity(uni: BladeSeedValues, d: number) {
+  let sum = 1
+  for (let o = 1; o <= uni.fine; o++) sum += 3 * 4 ** (o - 1) * bladeNearShare(uni, d, o)
+  return sum
+}
+
+/** The cell whose blade leaf `(x, z)` of near level `−j` holds, `[x, z, o]`: of level 0 (`o` 0) or of
+ *  near level `−o`'s own (`bladeNearSeed`'s walk). */
+export function bladeNearOwner(uni: BladeSeedValues, x: number, z: number, j: number) {
+  let o = 0,
+    bx = x >> j,
+    bz = z >> j,
+    a = bladeHash(uni, bx, bz, BLADE_SALT.place)
+  for (let i = 1; i <= j; i++) {
+    const fx = x >> (j - i),
+      fz = z >> (j - i),
+      n = i - o
+    if ((bx << n) + (a[0]! >>> (32 - n)) !== fx || (bz << n) + (a[1]! >>> (32 - n)) !== fz) {
+      o = i
+      bx = fx
+      bz = fz
+      a = bladeHash(uni, bx, bz, BLADE_SALT.place - BLADE_NEAR_SALT * i)
+    }
+  }
+  return { x: bx, z: bz, o, a }
+}
+
+/** `bladeNearSeed`'s twin. */
+export function bladeNearSeed(
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  x: number,
+  z: number,
+  j: number,
+): BladeSeed {
+  const { x: bx, z: bz, o, a } = bladeNearOwner(uni, x, z, j)
+  if (o === 0) return bladeSeed(uni, ground, bx, bz, 0)
+  const size = uni.cell * 2 ** -o,
+    px = (bx + bladeUnit(a[0]!)) * size,
+    pz = (bz + bladeUnit(a[1]!)) * size
+  const d = ringDistance(uni, px, pz)
+  const keep = bladeNearShare(uni, d, o),
+    u = bladeUnit(a[3]!)
+  if (u >= keep) return unkept(d, 1)
+  return bladeGrow(
+    uni,
+    ground,
+    bx,
+    bz,
+    o,
+    px,
+    pz,
+    d,
+    a[2]!,
+    saturate(1 - (keep - u) / BLADE_NEAR_FADE),
+  )
+}
+
+/** `bladeLevelSeed`'s twin: the blade of leaf `(x, z)` of level `k`, a near level under 0. */
+export const bladeLevelSeed = (
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  x: number,
+  z: number,
+  k: number,
+) => (k < 0 ? bladeNearSeed(uni, ground, x, z, -k) : bladeSeed(uni, ground, x, z, k))
+
+/** Which blade leaf `(x, z)` of level `k` holds, the same key whichever leaf finds it: its cell and
+ *  the level it is its own at, `o:x,z`. */
+export function bladeKey(uni: BladeSeedValues, x: number, z: number, k: number) {
+  if (k >= 0) return `0:${bladeCell(uni, x, z, k).join(',')}`
+  const { x: bx, z: bz, o } = bladeNearOwner(uni, x, z, -k)
+  return `${o}:${bx},${bz}`
 }
 
 /** A point of the terrain's local metres in clip space (`bladeClip`). */
@@ -697,7 +880,7 @@ export function bladeTileShown(
     Math.abs(chi[i]! - e[i]!) > Math.abs(clo[i]! - e[i]!) ? chi[i]! : clo[i]!,
   )
   const farthest = ringDistance(uni, far[0]!, far[1]!)
-  if (k > 0 && farthest < ringRadius(uni, k - 1)) return false
+  if (k > -uni.fine && farthest < ringRadius(uni, k - 1)) return false
   if (nearest - s >= ringRadius(uni, k)) return false
   const [tx, tz] = clampTo(lo, hi)
   if (ringDistance(uni, tx!, tz!) >= uni.end) return false
@@ -780,17 +963,18 @@ export function bladeTint(uni: BladeSeedValues, s: BladeSeed, drawn: DrawnSurfac
       if (Math.abs(drawn.depth(x, y) - nz) <= BLADE_TINT_DEPTH * nz) colour = drawn.albedo(x, y)
     }
   }
-  return bladePackTint(colour, bladeFade(uni, s.distance))
+  return bladePackTint(colour, Math.max(bladeFade(uni, s.distance), s.fade))
 }
 
-/** Every leaf of ring `k`'s tiles, as the first pass lists the tiles and the second runs their
- *  cells, each `visit(x, z)` — the twin of the passes' walk, the tiles not culled. */
+/** Every leaf of ring `k`'s tiles — a near ring under 0 —, as the first pass lists the tiles and the
+ *  second runs their cells, each `visit(x, z)` — the twin of the passes' walk, the tiles not
+ *  culled. */
 export function forEachRingCell(
   uni: BladeSeedValues,
   k: number,
   visit: (x: number, z: number) => void,
 ) {
-  const [ox, oz] = uni.ringOrigin[k]!
+  const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
   const side = uni.tileSide * BLADE_TILE
   for (let j = 0; j < side; j++)
     for (let i = 0; i < side; i++) if (bladeLeaf(uni, ox + i, oz + j, k)) visit(ox + i, oz + j)
