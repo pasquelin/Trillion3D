@@ -26,6 +26,10 @@ import {
   BLADE_SHADOW_MOVING,
   BLADE_SHADOW_NONE,
   BLADE_SHADOW_STILL,
+  BLADE_SHADOW_CAPPED,
+  BLADE_SHADOW_FULL,
+  BLADE_SHADOW_LISTED,
+  bladeShadowListWgsl,
   bladeShadowCoverWgsl,
   bladeShadowDetWgsl,
   bladeShadowNearWgsl,
@@ -325,4 +329,59 @@ test("the rows' spans hold every centre the triangle covers, and a thin blade ac
   assert.ok(thin.length > 200)
   assert.ok(thin.tested! < 4 * thin.length, `${thin.tested} tested for ${thin.length}`)
   assert.equal(bladeShadowTexels([1, 1, 0], [50, 50, 0], [100, 100, 0], 128).tested, 0, 'no area')
+})
+
+/** `bladeShadowList` run over a scope of its own: the cells of a metre, the image's room and cells
+ *  (`room`, `cells`), the counters and the items, the marks it stores, the phase. */
+function listRun(phase: number, room: number, cells: number) {
+  const scope = {
+    uni: { cell: 1 },
+    shade: { room, cells },
+    counters: [0, 0, 0, 0, 0, 0, 0, 0],
+    items: [] as unknown[],
+    marks: [] as number[],
+    pagedShadowRasterMarksStore: (at: number, value: number) => void scope.marks.push(at, value),
+    BLADE_SHADOW_PHASE: phase,
+  }
+  const run = shaderRun<{
+    bladeShadowList(
+      page: number,
+      map: number,
+      address: number,
+      mip: number,
+      box: number[],
+      y: V2,
+      taken: V2,
+      mark: number,
+    ): number[]
+  }>(wgslModule(bladeShadowListWgsl), ['bladeShadowList'], scope)
+  return { run, scope }
+}
+
+test('a page listed marks its layer drawn, takes a share of the room at most, and the moving pages half of it', () => {
+  // A box of 40 × 40 cells: four items, the page marked drawn at its layer's word for each.
+  const { run, scope } = listRun(1, 2048, 1 << 18)
+  const listed = run.bladeShadowList(7, 1, 0, 0, [0, 0, 39.5, 39.5], [0, 1], [0, 0], 512 + 7)
+  assert.deepEqual(listed, [BLADE_SHADOW_LISTED, 1600, 4])
+  assert.equal(scope.items.length, 4)
+  assert.deepEqual(scope.marks, [519, 1, 519, 1, 519, 1, 519, 1])
+  // A page whose band alone outgrows half the room: cut there, never listed as full.
+  const big = listRun(1, 16, 1 << 18)
+  const cut = big.run.bladeShadowList(7, 1, 0, 0, [0, 0, 400, 400], [0, 1], [0, 0], 7)
+  assert.equal(cut[0], BLADE_SHADOW_CAPPED)
+  assert.equal(cut[2], 8, 'half the room')
+  assert.equal(big.scope.counters[0], 8)
+  // The moving pages stop at half the image's room together; the still ones go on to the whole.
+  const moving = listRun(0, 16, 1 << 18)
+  moving.scope.counters[0] = 8
+  assert.equal(
+    moving.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_FULL,
+  )
+  const still = listRun(1, 16, 1 << 18)
+  still.scope.counters[0] = 8
+  assert.equal(
+    still.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_LISTED,
+  )
 })
