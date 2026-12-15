@@ -124,9 +124,7 @@ export class GraphStore {
    *  copy the engine made for itself — holds no listener on a texture that outlives it. What hears
    *  it is told nothing more. */
   dispose() {
-    for (const texture of this.textures.values()) texture._listeners?.unsubscribe(this.heard)
-    for (const value of this.values.values())
-      if ((value as Texture).isTexture) (value as Texture)._listeners?.unsubscribe(this.heard)
+    for (const texture of this.readTextures()) texture._listeners?.unsubscribe(this.heard)
     this._listeners.clear()
   }
 
