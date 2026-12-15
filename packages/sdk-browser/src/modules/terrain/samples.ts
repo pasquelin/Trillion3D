@@ -15,8 +15,9 @@ export type TerrainSamples = {
   /** How many quads are holes: none, and no quad's holes are read. */
   holeCount: number
   readonly present: Uint8Array
-  /** The writes of heights, weights or holes each component's samples were met by, and of them all:
-   *  what grass grown over a component reads to grow it again (`grass/grassField.ts`). */
+  /** The writes of heights, weights or holes each component's samples were met by, and its
+   *  changes of presence (`setComponent`), and of them all: what grass grown over a component
+   *  reads to grow it again (`grass/grassField.ts`, `grass/blades/groundClipmap.ts`). */
   readonly revisions: Uint32Array
   revision: number
   readonly layers: readonly TerrainLayer[]
