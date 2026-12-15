@@ -127,14 +127,31 @@ type Triangles = {
 }
 
 /** A model's surface as read, by its record, shared by every placement of it — of any world —:
- *  `held`, its triangles; `asked`, on its way; `refused` at image `at`, asked again once `wait`
+ *  `held`, its triangles, and how many objects' entries clear by them (`users`: let go as none does
+ *  more — the foliage module stopped in each world that drew them, their placements hidden, kept
+ *  or gone —, as the module lets go of its own, `releaseSurface`); `asked`, on its way; `refused` at image `at`, asked again once `wait`
  *  images passed (`Infinity` for a refusal that lasts). What the foliage module of a placement's
  *  world says is read of that placement alone, at each image (`surfaceOf`): no world's word held. */
 type Read =
-  | (Triangles & { readonly kind: 'held' })
+  | Held
   | { readonly kind: 'asked' }
   | { readonly kind: 'refused'; readonly at: number; readonly wait: number }
+type Held = Triangles & { readonly kind: 'held'; readonly record: object; users: number }
 const reads = new WeakMap<object, Read>()
+
+/** An entry clears by `read` from now on: a model's surface held counts it. */
+function take(read: Triangles | null) {
+  const held = read as Partial<Held> | null
+  if (held?.kind === 'held') held.users!++
+}
+
+/** An entry clears by `read` no more: a model's surface none clears by is let go, read again by the
+ *  next placement that asks it. */
+function letGo(read: Triangles | null) {
+  const held = read as Held | null
+  if (held?.kind !== 'held' || --held.users > 0) return
+  if (reads.get(held.record) === held) reads.delete(held.record)
+}
 const ASKED: Read = { kind: 'asked' }
 
 /** Images a surface refused for a cause that may pass waits before it is asked again, the first
@@ -173,7 +190,14 @@ function ask(model: LoadedModel, wait: number) {
   const record = model.record
   reads.set(record, ASKED)
   model.surface().then(
-    (surface) => reads.set(record, { kind: 'held', surface, box: boxOf(surface.positions) }),
+    (surface) =>
+      reads.set(record, {
+        kind: 'held',
+        surface,
+        box: boxOf(surface.positions),
+        record,
+        users: 0,
+      }),
     (error: unknown) =>
       reads.set(record, { kind: 'refused', at: tick, wait: lasting(error) ? Infinity : wait }),
   )
@@ -429,7 +453,11 @@ export function createUndersideObjects(): UndersideObjects {
     const mode = shown && read ? modeOf(node, switches.grassUnder, fixed, carried, opaque) : NONE
     const shape = mode === NONE || !read ? null : shapeOf(node, read, kept)
     if (shape || entry?.shape) changed = true
-    if (!entry) entries.set(node, (entry = { materials: [] as unknown[] } as Entry))
+    if (!entry) entries.set(node, (entry = { materials: [] as unknown[], surface: null } as Entry))
+    if (entry.surface !== surface) {
+      letGo(entry.surface)
+      take(surface)
+    }
     holdWorn(entry.materials, material)
     Object.assign(entry, {
       seen: frame,
@@ -485,6 +513,7 @@ export function createUndersideObjects(): UndersideObjects {
   const sweep = (entry: Entry, node: object) => {
     if (entry.seen === frame) return
     if (entry.shape) changed = true
+    letGo(entry.surface)
     entries.delete(node)
   }
   const gather = (entry: Entry) => {
