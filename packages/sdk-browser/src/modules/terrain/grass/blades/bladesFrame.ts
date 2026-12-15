@@ -52,9 +52,11 @@ import {
   ensureUndersideMap,
   followUnderside,
   releaseUndersideMap,
+  releaseUndersideMapOf,
   undersidePending,
   releaseUndersideView,
   UNDERSIDE_BUDGET_MS,
+  type UndersideMap,
 } from './underside.ts'
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
@@ -782,19 +784,9 @@ function sowVariety(
   const data = entry.samples
   // The undersides of the objects that clear this variety's blades, about the eye: those of auto
   // too where it clears under objects, the `clear` ones alone else; no map where none stands.
-  const set = blades.clearUnderObjects ? objects.auto : objects.clear
-  const map = set.shapes.length
-    ? ensureUndersideMap(device, data, gpu, blades.clearUnderObjects)
-    : undefined
-  if (map) {
-    // One map a terrain and a set, whichever varieties read it: followed once an image of the view
-    // (its budget spent once), on the terrain's frame of this image.
-    const version = entry.land._worldVersion
-    followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
-    if (undersidePending(map)) view.undersidesPending = true
-  }
-  seedView.underside = !!map
-  seedTargets.underside = map
+  const set = blades.clearUnderObjects ? objects.auto : objects.clear,
+    clears = set.shapes.length > 0
+  seedView.underside = clears
   // The ground under the eye written in place: a height handed back would be boxed.
   groundHeightInto(heightAt, data, eyeLocal)
   seedView.lift = ((eyeLocal[1] - heightAt[0]!) * space.scale[1]!) / space.across
@@ -807,6 +799,18 @@ function sowVariety(
     bladeSeedValuesOf(gpu, entry),
   )
   if (!values) return false
+  // The map made for a variety sown alone — held with its terrain (`view.terrains`) —, let go once
+  // no object of its set stands.
+  let map: UndersideMap | undefined
+  if (clears) {
+    map = ensureUndersideMap(device, data, gpu, blades.clearUnderObjects)
+    // One map a terrain and a set, whichever varieties read it: followed once an image of the view
+    // (its budget spent once), on the terrain's frame of this image.
+    const version = entry.land._worldVersion
+    followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
+    if (undersidePending(map)) view.undersidesPending = true
+  } else releaseUndersideMapOf(data, gpu, blades.clearUnderObjects)
+  seedTargets.underside = map
   const held = families.terrain.get()?.heldStateOf(entry.land)?.held
   const ground: GroundClipmap = ensureGroundClipmap(
     device,

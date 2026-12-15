@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
 import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -446,4 +447,34 @@ test('a still view is drawn again while its undersides are not drawn whole', asy
   for (let image = 0; image < 200 && bladesMoving(kit.rt); image++) stillImage(kit)
   assert.equal(bladesMoving(kit.rt), false, 'drawn whole: at rest')
   releaseBladesOfView(kit.rt.gpu)
+})
+
+// A variety that sows nothing holds no map of the undersides: none made for it, though objects
+// stand over its terrain.
+test('a variety that sows nothing makes no map of the undersides', async () => {
+  const { store, entry } = grassOn()
+  entry.variety = checkedGrass(
+    { layer: 'grass', varieties: [{ blades: {}, density: 0 } as never] },
+    [{ name: 'rock' }, { name: 'grass' }],
+  ).blades[0] as CheckedBlades
+  const ground = groundHeightAt(entry.samples, 24, 26)
+  const models = [slab(24, 26, ground + 0.1)]
+  store.models = () => models
+  const kit = session(store)
+  await ready(kit.device)
+  stillImage(kit)
+  await new Promise((done) => setTimeout(done, 0))
+  stillImage(kit)
+  assert.equal(undersideBytes(kit.rt.gpu), 0)
+  releaseBladesOfView(kit.rt.gpu)
+})
+
+// The last object over a terrain gone, its map of the undersides goes at the next image.
+test("a terrain's map of the undersides goes with the last object over it", async () => {
+  const { rt, store, device } = await slabSession()
+  assert.ok(undersideBytes(rt.gpu) > 0)
+  store.models = () => []
+  stillImage({ rt, device } as ReturnType<typeof session>)
+  assert.equal(undersideBytes(rt.gpu), 0)
+  releaseBladesOfView(rt.gpu)
 })
