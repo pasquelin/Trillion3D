@@ -16,6 +16,7 @@ export { capsuleComposeShader, capsuleUpsampleShader } from './bodyShadows/upsam
 export { type CapsuleShape, ensureCapsuleView } from './bodyShadows/view.ts'
 export { atlasBudgetOf, cascadeResolutionIn } from './classic/atlas/atlasBudget.ts'
 export { pagedShadowAtlasBinWgsl } from './classic/atlas/atlasBinWgsl.ts'
+export { frontShadowPackWgsl } from './pagedShadow/projection/frontShadowPack.ts'
 export {
   pagedShadowAtlasCopyInWgsl,
   pagedShadowAtlasCopyOutWgsl,

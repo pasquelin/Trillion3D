@@ -10,7 +10,7 @@ import type {
   PagedShadowPerLightState,
   PagedShadowRenderContext,
   PagedShadowThrottleState,
-  PagedShadowWaterProjectionState,
+  PagedShadowSunMaskState,
 } from '../../../modules/shadows/engine.ts'
 import { PAGED_SHADOW_PROJECTION_VIEW_BYTES } from './projection/projectionView.ts'
 import type { PagedShadowResources } from './resources.ts'
@@ -65,10 +65,11 @@ export const pagedShadowProjectionHeldBytes = (res: PagedShadowResources) =>
   (res.projection?.uniform ? PAGED_SHADOW_PROJECTION_VIEW_BYTES : 0) +
   (res.projection?.lightGrid?.size ?? 0) +
   perLightHeldBytes(res.projection?.perLight) +
-  waterHeldBytes(res.projection?.water)
+  sunMaskHeldBytes(res.projection?.water) +
+  sunMaskHeldBytes(res.projection?.front)
 
-/** Bytes the water's sun mask holds. */
-const waterHeldBytes = (held: PagedShadowWaterProjectionState | undefined) =>
+/** Bytes a sun mask past the opaque one's holds: the water's, the nearest translucent layer's. */
+const sunMaskHeldBytes = (held: PagedShadowSunMaskState | undefined) =>
   held?.mask ? madeTextureBytes(held.mask) : 0
 
 /** Bytes the per-light path of a projection holds: its records. */
@@ -151,6 +152,8 @@ export function releasePagedShadowProjection(res: PagedShadowResources) {
   releasePerLight(state.perLight)
   state.water?.mask?.destroy()
   state.water = undefined
+  state.front?.mask?.destroy()
+  state.front = undefined
   state.visualize?.suns?.destroy()
   state.visualize?.locals?.destroy()
   state.visualize?.params.destroy()
