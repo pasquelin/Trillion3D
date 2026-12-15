@@ -12,7 +12,7 @@ import { bareTerrain } from './terrainFrame.fixture.ts'
 import { blendLayers } from './layerBlend.ts'
 import { checkedLayers, checkedPhysicalMaterial, type TerrainLayer } from './layers.ts'
 import { rowsSince } from '../../../../sdk-core/src/texture/contract.ts'
-import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 
 const grass = { name: 'grass', friction: 0.9 },
   rock = { name: 'rock', friction: 0.6, restitution: 0.1 }
@@ -290,6 +290,36 @@ test('four masks then a layer drawn: the drawn one reads its weights, the masks�
   const version = textures[1]!.version
   terrain.writeWeights(0, { x: 1, z: 2, width: 1, depth: 1 }, [1])
   assert.equal(textures[1]!.version, version + 1, 'its own texture sent again alone')
+})
+
+test('a graph of its own naming a four of masks’ weights is dressed with them, the masks’ written', () => {
+  const masks = [0, 1, 2, 3].map((k) => ({ name: `mown${k}`, mask: true }))
+  const { terrain, frame, state } = bareTerrain({
+    ...options,
+    layers: [...masks, { name: 'grass' }],
+  })
+  // A graph written by hand reads the masks' weights by their public name, not by `blendLayers`.
+  const g = material.graph('surface')
+  const read = g.textureSample(undefined, {
+    texture: g.textureParameter(
+      'terrainWeights0',
+      new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
+    ),
+    uv: g.texCoord(0),
+  })
+  g.output('baseColor', g.channel(read, 'r'))
+  terrain.material = material.meshStandard({ graph: g })
+  frame([0, 5, 0], 30)
+  const held = state.held[0]!
+  assert.equal((held.mesh.material as MaterialInstance).parent, terrain.material, 'dressed')
+  const { textures } = held.dress
+  assert.deepEqual(
+    [0, 1].map((group) => group in textures),
+    [true, false],
+    'the four it reads, the masks’; none for the one it never names',
+  )
+  terrain.writeWeights(0, { x: 1, z: 2, width: 1, depth: 1 }, [1])
+  assert.equal((textures[0]!.image as { data: Uint8Array }).data[4 * (2 * 17 + 1)], 255)
 })
 
 test('a terrain’s layers are its own and read-only: a page writing into them moves nothing', () => {
