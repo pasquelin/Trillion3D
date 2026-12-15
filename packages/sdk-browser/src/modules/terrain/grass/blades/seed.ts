@@ -590,7 +590,7 @@ const ndcToPixel = (x: number, y: number, width: number, height: number): Vec2 =
 
 /** `bladeTileGround`'s twin: `[most weight, least height, most height]`, `uni.ground` where
  *  nothing is known. */
-function bladeTileGround(
+export function bladeTileGround(
   uni: BladeSeedValues,
   ground: GroundRead,
   lo: readonly number[],
