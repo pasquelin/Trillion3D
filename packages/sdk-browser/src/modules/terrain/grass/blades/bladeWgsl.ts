@@ -32,8 +32,8 @@ import { BLADE_RECORD_WGSL, bladeUnitWgsl } from './seedWgsl.ts'
  *
  * Its surface: a normal rounded across its width, turned to the side the eye sees and blended
  * into the ground's as the blade narrows on screen; a colour from its root's to its tip's, the
- * ground's colour under it taken at the root (`groundTint`), its tone, its dryness, darker at the
- * root, joining the ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a
+ * ground's colour under it taken at the root (`groundTint`), its tone, its dryness, shaded by the
+ * canopy above each point of it (`bladeOcclusion`) less as a step lays it down, joining the ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a
  * physical surface of no metal, a thin sheet that lets `transmission` of its colour through and
  * stops `opacity` of the light behind it (`SUBSURFACE_FLAG`), taking no tyre mark. It writes the
  * depth (reverse-Z) — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a
@@ -58,10 +58,19 @@ export const BLADE_TILT_MOST = 0.97
 export const BLADE_ROUND = 0.6
 /** How much of the ground's normal a blade's takes once it is under a pixel wide. */
 const BLADE_NORMAL_FAR = 0.8
-/** How dark a blade's root is, of its colour, rising to none by `BLADE_ROOT_SHADE_HEIGHT` of its
- *  length. */
-export const BLADE_ROOT_SHADE = 0.55,
-  BLADE_ROOT_SHADE_HEIGHT = 0.4
+/**
+ * The light of the sky a point of a blade takes under its canopy (`bladeOcclusion`): Beer's law,
+ * `exp(−K · L · (1 − t))`, the leaves above a point at height `t` of the blade (0 at its root, 1
+ * at its tip) its share `1 − t` of the variety's leaf area `L` (`leafArea`, square metres of leaf
+ * a square metre of ground), `K` the extinction of leaves standing nearly upright under a diffuse
+ * sky. `L` is the variety's blades a square metre times their mean height and root width times
+ * `BLADE_LEAF_SHAPE`, a tapered blade's share of that rectangle (`bladeLeafArea`). Never below
+ * `BLADE_OCCLUSION_FLOOR`: the leaves pass and scatter some of what they stop, so the deepest root
+ * is never black.
+ */
+export const BLADE_OCCLUSION_K = 0.5,
+  BLADE_LEAF_SHAPE = 0.55,
+  BLADE_OCCLUSION_FLOOR = 0.15
 /** The surface flags the blades write: lit, physical, a thin transmitting sheet, no tyre mark. */
 export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MARKS_SURFACE_FLAG
 
@@ -74,7 +83,7 @@ export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MA
  * the view's forward, its focal length in pixels at a unit depth and its near plane; the blades'
  * tallest height (`heightMax`) and their widths, in the world's metres; their shape (`bend`,
  * `lean`, `twist`, `tipTaper`, `stiffness`); their colours and how they take the light; the
- * narrowest they are drawn (`minPixels`); their wake under a step (`trample`, `bladeTrample`); each
+ * narrowest they are drawn (`minPixels`); their leaf area (`leafArea`, `bladeOcclusion`); their wake under a step (`trample`, `bladeTrample`); each
  * range's first record (`ranges`).
  */
 export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
@@ -108,6 +117,7 @@ export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['transmission', 'f32'],
   ['opacity', 'f32'],
   ['minPixels', 'f32'],
+  ['leafArea', 'f32'],
   ['trample', 'vec4f'],
   ['ranges', 'vec4u'],
 ] as const)
@@ -139,8 +149,8 @@ const BLADE_PUSH_ROOT=${BLADE_PUSH_ROOT};
 const BLADE_TILT_MOST=${BLADE_TILT_MOST};
 const BLADE_ROUND=${BLADE_ROUND};
 const BLADE_NORMAL_FAR=${BLADE_NORMAL_FAR};
-const BLADE_ROOT_SHADE=${BLADE_ROOT_SHADE};
-const BLADE_ROOT_SHADE_HEIGHT=${BLADE_ROOT_SHADE_HEIGHT};
+const BLADE_OCCLUSION_K=${BLADE_OCCLUSION_K};
+const BLADE_OCCLUSION_FLOOR=${BLADE_OCCLUSION_FLOOR};
 const BLADE_DRAW_SALT=${BLADE_DRAW_SALT};`,
 )
 
@@ -297,21 +307,46 @@ export const bladeTintOfWgsl = wgslFn(
 }`,
 )
 
+/** The share of the sky's light a blade standing in its canopy takes at height `t` along it
+ *  (`BLADE_OCCLUSION_K`): 1 at its tip, less down to its root, never below the floor. */
+export const bladeOcclusionWgsl = wgslFn(
+  'bladeOcclusion',
+  [CONSTS_WGSL],
+  `fn bladeOcclusion(t:f32)->f32{
+ return clamp(exp(-BLADE_OCCLUSION_K*draw.leafArea*(1.0-t)),BLADE_OCCLUSION_FLOOR,1.0);
+}`,
+)
+
+/** The light a blade takes at height `t` under the push `push` (`pushBend`): its canopy's
+ *  (`bladeOcclusion`), lifted to the open sky's as it lies — by its bend's share of the variety's
+ *  `trampleDepth`, a blade laid flat lying above the others; none lifted where the variety lays
+ *  none down. */
+export const bladeShadeWgsl = wgslFn(
+  'bladeShade',
+  [bladeOcclusionWgsl],
+  `fn bladeShade(t:f32,push:vec2f)->f32{
+ let depth=draw.trample.z;
+ let laid=select(0.0,min(length(push)/depth,1.0),depth>0.0);
+ return mix(bladeOcclusion(t),1.0,laid);
+}`,
+)
+
 /**
  * The linear colour of blade `look` at height `t` along it, over the ground's `tint`
  * (`bladeTintOf`): from its root's — the ground's colour taken by `groundTint` — to its tip's; its
  * tone raising or lowering it by `colorVariation`, a little warmer when lighter; its dryness
- * drawing it to `dryColor`; darker at its root; joining the ground's colour by the tint's share.
+ * drawing it to `dryColor`; times the light its canopy lets it take (`shade`, `bladeShade`);
+ * joining the ground's colour by the tint's share.
  */
 export const bladeColourWgsl = wgslFn(
   'bladeColour',
-  [BLADE_LOOK_WGSL, CONSTS_WGSL],
-  `fn bladeColour(look:BladeLook,tint:vec4f,t:f32)->vec3f{
+  [BLADE_LOOK_WGSL],
+  `fn bladeColour(look:BladeLook,tint:vec4f,t:f32,shade:f32)->vec3f{
  let root=mix(draw.rootColor,tint.rgb,draw.groundTint);
  let v=draw.colorVariation*(2.0*look.tone-1.0);
  var c=mix(root,draw.tipColor,t)*max(vec3f(0.0),1.0+v*vec3f(1.1,1.0,0.7));
  c=mix(c,draw.dryColor*max(0.0,1.0+0.5*v),look.dry);
- c=c*mix(BLADE_ROOT_SHADE,1.0,smoothstep(0.0,BLADE_ROOT_SHADE_HEIGHT,t));
+ c=c*shade;
  return saturate(mix(c,tint.rgb,tint.a));
 }`,
 )
@@ -413,7 +448,7 @@ override BLADE_ROWS:u32=6u;
  let tint=bladeTintOf(r.tint);
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
- out.colour=bladeColour(look,tint,v.t);
+ out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push));
  out.normal=v.normal;
  out.ground=groundN;
  out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
@@ -454,6 +489,8 @@ override BLADE_ROWS:u32=6u;
     bladeVertexAtWgsl,
     bladeVectorWgsl,
     bladeTintOfWgsl,
+    bladeOcclusionWgsl,
+    bladeShadeWgsl,
     bladeColourWgsl,
   ],
 )

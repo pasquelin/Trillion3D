@@ -13,6 +13,8 @@ import {
   bladeCurveWgsl,
   bladeJitterWgsl,
   bladeLookWgsl,
+  bladeOcclusionWgsl,
+  bladeShadeWgsl,
   bladeTiltWgsl,
   bladeTintOfWgsl,
   bladeVertexAtWgsl,
@@ -109,10 +111,13 @@ export function runner(draw: BladeDrawValues) {
       width: number,
     ): { offset: number[]; normal: number[]; t: number }
     bladeTintOf(tint: number): number[]
+    bladeOcclusion(t: number): number
+    bladeShade(t: number, push: number[]): number
     bladeColour(
       look: { height: number; yaw: number; width: number; dry: number; tone: number },
       tint: number[],
       t: number,
+      shade: number,
     ): number[]
   }>(
     wgslModule(
@@ -123,6 +128,8 @@ export function runner(draw: BladeDrawValues) {
       bladeCurveWgsl,
       bladeVertexAtWgsl,
       bladeTintOfWgsl,
+      bladeOcclusionWgsl,
+      bladeShadeWgsl,
       bladeColourWgsl,
     ),
     [
@@ -132,6 +139,8 @@ export function runner(draw: BladeDrawValues) {
       'bladeCurve',
       'bladeVertexAt',
       'bladeTintOf',
+      'bladeOcclusion',
+      'bladeShade',
       'bladeColour',
     ],
     { draw: { ...draw, worldToClip: new Mat(draw.worldToClip) } },

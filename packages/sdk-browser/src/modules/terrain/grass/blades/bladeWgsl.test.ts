@@ -81,10 +81,11 @@ test('the shader and its twin draw the same blade: its look, tilts, spine, verti
       }
     const tint = (Math.imul(n + 7, 0x9e3779b1) >>> 0) | 0
     close(run.bladeTintOf(tint >>> 0), bladeTintOf(tint >>> 0), 1e-7, 'tint')
-    const t = (n % 7) / 6
+    const t = (n % 7) / 6,
+      shade = 0.3 + (n % 5) * 0.15
     close(
-      run.bladeColour(look, bladeTintOf(tint >>> 0), t),
-      bladeColour(DRAW, look, bladeTintOf(tint >>> 0), t),
+      run.bladeColour(look, bladeTintOf(tint >>> 0), t, shade),
+      bladeColour(DRAW, look, bladeTintOf(tint >>> 0), t, shade),
       1e-6,
       'colour',
     )
@@ -193,9 +194,9 @@ test('the colour runs from the root to the tip and joins the ground by the tintâ
   const draw = drawOf(variety({}, { colorVariation: 0, dryness: 0, groundTint: 0 }))
   const look = bladeLook(draw, 255)
   const ground = [0.2, 0.1, 0.05, 0]
-  const top = bladeColour(draw, look, ground, 1)
+  const top = bladeColour(draw, look, ground, 1, 1)
   close(top, draw.tipColor, 1e-6, 'the tip its colour')
-  const gone = bladeColour(draw, look, [0.2, 0.1, 0.05, 1], 0.5)
+  const gone = bladeColour(draw, look, [0.2, 0.1, 0.05, 1], 0.5, 0.4)
   close(gone, [0.2, 0.1, 0.05], 1e-6, 'past the end, the ground')
 })
 
