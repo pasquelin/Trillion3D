@@ -21,7 +21,8 @@ import {
   releaseBladeShadowFrameView,
   type BladeShadowSown,
 } from './shadowFrame.ts'
-import { bladeShadowPrograms, bladeShadowBytes, GRASS_BLADES_SHADOW_PASS } from './shadowPass.ts'
+import { GRASS_BLADES_SHADOW_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { bladeShadowPrograms, bladeShadowBytes } from './shadowPass.ts'
 
 const varietyOf = (blades: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) =>
   checkedGrass({ layer: 'grass', varieties: [{ blades, ...fields } as never] }, [

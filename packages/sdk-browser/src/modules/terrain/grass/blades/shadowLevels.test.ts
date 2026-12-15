@@ -44,23 +44,19 @@ test("a level's radius and texel: 2^(l+1) cm, four radii over its texels; a dist
 })
 
 test('the blades cast up to the level holding their distance; none cast none, none past it', () => {
-  assert.equal(bladeShadowLast(true, 30, 1), 11)
-  assert.equal(bladeShadowLast(true, 30, 0.5), 10)
-  assert.equal(bladeShadowLast(false, 30, 1), BLADE_SHADOW_NO_LEVEL)
-  assert.equal(bladeShadowLast(true, 0, 1), BLADE_SHADOW_NO_LEVEL)
-  assert.equal(bladeShadowLast(true, 30, 0), BLADE_SHADOW_NO_LEVEL)
+  assert.equal(bladeShadowLast(true, 30), 11)
+  assert.equal(bladeShadowLast(true, 15), 10)
+  assert.equal(bladeShadowLast(false, 30), BLADE_SHADOW_NO_LEVEL)
+  assert.equal(bladeShadowLast(true, 0), BLADE_SHADOW_NO_LEVEL)
   // A page of a level past the last takes no blade in either layer, a variety casting none takes
   // none anywhere.
-  const last = bladeShadowLast(true, 30, 1)
+  const last = bladeShadowLast(true, 30)
   for (let level = last + 1; level < 23; level++)
     for (const slice of [0, 1])
       for (const uncached of [false, true])
         assert.equal(bladeShadowPose(slice, level, last, last, uncached), BLADE_SHADOW_NONE)
   for (let level = 0; level < 23; level++)
-    assert.equal(
-      bladeShadowPose(0, level, -1, bladeShadowLast(false, 30, 1), true),
-      BLADE_SHADOW_NONE,
-    )
+    assert.equal(bladeShadowPose(0, level, -1, bladeShadowLast(false, 30), true), BLADE_SHADOW_NONE)
 })
 
 test('the wind moves the levels its sway spans, past the bias, never past a third of the distance', () => {

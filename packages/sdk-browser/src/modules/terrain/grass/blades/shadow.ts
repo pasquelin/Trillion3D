@@ -1,5 +1,6 @@
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
+import { writeSplitDouble } from '../../../../../../math/src/float/splitDouble.ts'
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import { BLADE_LOD_PIXELS, BLADE_SEED } from './seedWgsl.ts'
 import { writeBladeSeed, type BladeSeedValues } from './seed.ts'
@@ -35,7 +36,7 @@ export const BLADE_SHADOW_ENDLESS = 1e30
  */
 export function writeBladeShadowSeed(words: ArrayBuffer, values: BladeSeedValues) {
   writeBladeSeed(words, values)
-  const f = new Float32Array(words),
+  const { f } = wordViews(words),
     at = BLADE_SEED.at
   f[at.d0] = BLADE_SHADOW_ENDLESS
   f[at.start] = BLADE_SHADOW_ENDLESS
@@ -65,11 +66,7 @@ export interface BladeShadowValues {
 export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) {
   const { f, i, u } = wordViews(words),
     at = BLADE_SHADOW.at
-  for (let k = 0; k < 3; k++) {
-    const high = Math.fround(values.eye[k]!)
-    f[at.eyeHigh + k] = high
-    f[at.eyeLow + k] = values.eye[k]! - high
-  }
+  for (let k = 0; k < 3; k++) writeSplitDouble(f, at.eyeHigh + k, at.eyeLow + k, values.eye[k]!)
   i[at.windLevel] = values.windLevel
   i[at.lastLevel] = values.lastLevel
   f[at.reach] = values.reach

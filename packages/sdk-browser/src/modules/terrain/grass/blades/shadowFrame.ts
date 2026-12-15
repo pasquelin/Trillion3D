@@ -9,6 +9,7 @@ import type { GroundClipmap } from './groundClipmap.ts'
 import type { PushField } from './pushers.ts'
 import type { BladeSeedValues } from './seed.ts'
 import {
+  BLADE_SHADOW_NO_LEVEL,
   bladeShadowLast,
   bladeShadowWindLevel,
   bladeSway,
@@ -17,6 +18,7 @@ import {
   forgetBladeShadows,
   type BladeShadowChanges,
   type BladeShadowFollow,
+  type BladeShadowPlan,
 } from './shadowLevels.ts'
 import { encodeBladeShadows, releaseBladeShadowsView, sweepBladeShadows } from './shadowPass.ts'
 import type { UndersideBound } from './underside.ts'
@@ -65,8 +67,6 @@ interface VarietyShadows {
   readonly cast: {
     readonly key: object
     readonly variety: CastVariety
-    /** What it told the maps: forgotten where an image could not cast it. */
-    readonly follow: BladeShadowFollow
   }
   readonly follow: BladeShadowFollow
   readonly image: { eye: Float64Array; low: number; high: number; reach: number; key: Float64Array }
@@ -111,8 +111,7 @@ const views = viewState<ViewShadows>((view) => {
 function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
   let held = view.varieties.get(sown.entry)
   if (!held) {
-    const eye = new Float64Array(3),
-      follow = createBladeShadowFollow(KEY_WORDS)
+    const eye = new Float64Array(3)
     view.varieties.set(
       sown.entry,
       (held = {
@@ -125,9 +124,8 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
             underside: sown.underside,
             shadow: { eye, windLevel: -1, lastLevel: -1, reach: 0, cached: true },
           },
-          follow,
         },
-        follow,
+        follow: createBladeShadowFollow(KEY_WORDS),
         image: { eye, low: 0, high: 0, reach: 0, key: new Float64Array(KEY_WORDS) },
         of: undefined,
         turn: 0,
@@ -140,6 +138,8 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
 
 /** The wind's settings, read again at each image into this record. */
 const wind = { speed: 0, gustStrength: 0, direction: 0 }
+/** The plan told to `followBladeShadows`, rewritten in place at each variety. */
+const plan: BladeShadowPlan = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL }
 
 /**
  * The varieties `varieties` (their first `count`) the view of `rt.gpu` sowed at this image, planned
@@ -202,7 +202,7 @@ export function noteBladeShadows(
       held.turn++
     }
     const distance = blades.shadowDistance * scale
-    const last = bladeShadowLast(variety.castShadow, blades.shadowDistance, scale)
+    const last = bladeShadowLast(variety.castShadow, distance)
     const sway = still ? 0 : bladeSway(wind, blades.height[1], blades.stiffness)
     const shadow = cast.shadow
     shadow.lastLevel = last
@@ -227,7 +227,9 @@ export function noteBladeShadows(
     key[4] = wind.direction
     key[5] = distance
     key[6] = bias
-    if (changes) followBladeShadows(held.follow, { last, windLevel: shadow.windLevel }, at, changes)
+    plan.last = last
+    plan.windLevel = shadow.windLevel
+    if (changes) followBladeShadows(held.follow, plan, at, changes)
     if (last >= 0) view.cast[view.count++] = held.cast
   }
   // A variety sown no more: its pages drawn again without it, once.
@@ -292,7 +294,8 @@ function forgetHeld(this: ViewShadows, held: VarietyShadows) {
  *  the view or the session ends —, the static layer of the pages they lay in drawn again without
  *  them, once: whether it held any. */
 export function releaseBladeShadowFrameView(gpu: { viewKey?: object }) {
-  views.get(gpu)?.varieties.forEach(forgetHeld, views.get(gpu))
+  const view = views.get(gpu)
+  view?.varieties.forEach(forgetHeld, view)
   const held = views.release(gpu)
   return releaseBladeShadowsView(gpu) || held
 }
