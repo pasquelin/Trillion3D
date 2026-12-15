@@ -1,4 +1,4 @@
-import { clamp, saturate } from '../../../../../math/src/scalar/reals.ts'
+import { saturate } from '../../../../../math/src/scalar/reals.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import { copyMaterial, ownCopy } from '../../../../../sdk-core/src/world/material/material.ts'
@@ -12,8 +12,7 @@ import type { TerrainCover, TerrainState } from '../state.ts'
 import type { GrassBladesEntry } from './bladesStore.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { Settings } from './grassCode.ts'
-import { bladeLeafArea } from './blades/blade.ts'
-import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './blades/bladeWgsl.ts'
+import { bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
 import {
   BLADE_SILHOUETTE,
   bladeSeedValues,
@@ -88,11 +87,7 @@ export const coverParameter = (slot: number, part: keyof CoverValues) =>
 export function coverColour(variety: CheckedBlades): [Vec3, number] {
   const { rootColor, tipColor, dryColor, groundTint, dryness } = variety.blades
   const t = COVER_HEIGHT
-  const shade = clamp(
-    Math.exp(-BLADE_OCCLUSION_K * bladeLeafArea(variety) * (1 - t)),
-    BLADE_OCCLUSION_FLOOR,
-    1,
-  )
+  const shade = bladeOcclusion({ leafArea: bladeLeafArea(variety) }, t)
   const a = [0, 1, 2].map(
     (k) =>
       shade *
