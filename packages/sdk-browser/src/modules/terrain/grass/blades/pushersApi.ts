@@ -105,8 +105,9 @@ export function createMeadowPushers() {
     /**
      * The pushers within `reach` metres of `(x, z)` along the ground written into `out` from pusher
      * `at` (`NEAR_BODY_FLOATS` numbers each: `x, y, z, radius, vx, vz`) as room is left, at frame
-     * `frame` (one more each frame), `seconds` of the world's clock after the frame before; the count
-     * written so far. Every node is read — where it stands kept for its next velocity —, a destroyed
+     * `frame` — the world's image number (`rt.timing.mainImage`), one for every view of an image and
+     * one more each image, paused too; never the session's count —, `seconds` the world's clock
+     * moved over that image, the same for every view, 0 paused; the count written so far. Every node is read — where it stands kept for its next velocity —, a destroyed
      * one let go. Each view of a frame writes the velocity its first read found: the frame's, not
      * zero for the second. Allocates nothing.
      */
