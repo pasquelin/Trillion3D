@@ -120,6 +120,16 @@ export class GraphStore {
     this.domain = domain
   }
 
+  /** Stops hearing the textures its nodes and its parameters hold: a graph let go for good — a
+   *  copy the engine made for itself — holds no listener on a texture that outlives it. What hears
+   *  it is told nothing more. */
+  dispose() {
+    for (const texture of this.textures.values()) texture._listeners?.unsubscribe(this.heard)
+    for (const value of this.values.values())
+      if ((value as Texture).isTexture) (value as Texture)._listeners?.unsubscribe(this.heard)
+    this._listeners.clear()
+  }
+
   /** Tells the material holding this graph that it changed: `values` when only the values written
    *  to its parameters did (`set`), its program and its textures as they were. */
   protected changed(values = false) {
