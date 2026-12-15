@@ -25,8 +25,8 @@ export type GrassVariety =
        *  (`perInstanceFadeAmount`), not above `endCullDistance`; the end when only a nearer end is
        *  given. @defaultValue 100 */
       startCullDistance?: number
-      /** Metres from the eye past which a copy is not drawn; copies are grown
-       *  within 1.3 times it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
+      /** Metres from the eye past which a copy is not drawn; copies are grown within 1.3 times
+       *  it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
       endCullDistance?: number
       /** The layer weights a copy grows at: above the first, up to the second
        *  @defaultValue [0, 1] */

@@ -82,8 +82,8 @@ function handOver(field: GrassField) {
 
 /** Variety `variety` left out of `field` for good, told once by name — its rank among the
  *  varieties the page wrote — with `reason` (`FieldWorld.leftOut`): none of its pieces wanted
- *  again, those standing let go — their outgrown copies at the next hand-over —; the rest grows on. A lap under way begins again: the standing
- *  pieces moved. */
+ *  again, those standing let go — their outgrown copies at the next hand-over —; the rest grows
+ *  on. A lap under way begins again: the standing pieces moved. */
 function leaveOut(field: GrassField, variety: number, reason: string) {
   field.leftOut[variety] = true
   const { standing } = field
