@@ -415,10 +415,11 @@ const BLADE_OUT_WGSL = wgslStruct(
 
 /**
  * Whether the pixel `pixel` of a blade the share `gone` of which is not yet drawn is cut: where the
- * image's blue noise there falls under that share (`blueNoiseScalar`, walked by the view's image
- * number, `graphFrame.frame`), so the blade covers `1 − gone` of its pixels, image after image, a
- * coverage the temporal pass averages; one gone whole cut everywhere. Where no noise is bound (the
- * graph frame's `eye.w` 0), the blade is cut whole from half gone. TypeScript twin:
+ * image's blue noise there falls under that share (`blueNoiseScalar`), so the blade covers
+ * `1 − gone` of its pixels; one gone whole cut everywhere. The noise walks by the view's image
+ * number (`graphFrame.frame`) only where a temporal pass averages it (the graph frame's `eye.w` 2,
+ * as `maskNoise` reads it); bound but not averaged (1), it holds still, a pattern that does not
+ * shimmer; where no noise is bound (0), the blade is cut whole from half gone. TypeScript twin:
  * `bladeDitherCut`.
  */
 export const bladeDitherCutWgsl = wgslFn(
@@ -426,7 +427,8 @@ export const bladeDitherCutWgsl = wgslFn(
   [graphFrameWgsl(BLADE_DRAW_BINDINGS.frame), blueNoiseWgsl(0, BLADE_DRAW_BINDINGS.noise, true)],
   `fn bladeDitherCut(pixel:vec2f,gone:f32)->bool{
  if(graphFrame.eye.w==0.0){return gone>=0.5;}
- return gone>=1.0||blueNoiseScalar(vec2u(pixel),graphFrame.frame)<gone;
+ let frame=select(0u,graphFrame.frame,graphFrame.eye.w>=1.5);
+ return gone>=1.0||blueNoiseScalar(vec2u(pixel),frame)<gone;
 }`,
 )
 
