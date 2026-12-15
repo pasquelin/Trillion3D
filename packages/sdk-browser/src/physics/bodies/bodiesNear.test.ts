@@ -15,7 +15,15 @@ import { createCharacterPort, createPhysicsCharacter } from '../character/physic
 import type { CookedMadeBody } from '../cooked/cookedBodies.ts'
 import type { Model } from '../tiles/tilePlace.ts'
 import type { Bodied } from './bodied.ts'
-import { bodiesNear, nearWalk, type NearSources } from './bodiesNear.ts'
+import { bodiesNear, createNearQuery, nearWalk, type NearSources } from './bodiesNear.ts'
+import { extentOf } from './bodyFrame.ts'
+import { createPhysicsBodies } from './bodies.ts'
+import { createPhysicsPoses } from '../poses.ts'
+import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
+import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import { DEFAULT_PHYSICS_BUDGET, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
 import { NEAR_BODY_FLOATS } from './nearBody.ts'
 
@@ -114,4 +122,131 @@ test('as many as the room given: the rest left out', () => {
     rows(out, 4).map((r) => r[0]),
     [0, 1, 2, 3],
   )
+})
+
+test('a kinematic mesh under a group is read where it stands in the world, not by its local place', () => {
+  const w = world()
+  const index = w.page('kinematic', [1, 0, 0], 0.5, [0, 0, 0, 0, 0, 0])
+  const group = new Group()
+  group.position.set(10, 2, -4)
+  group.add(w.slots.meshes[index]!)
+  const out = new Float32Array(4 * NEAR_BODY_FLOATS)
+  assert.equal(bodiesNear(w.sources, nearWalk(), 11, -4, 1, out), 1)
+  assert.deepEqual(rows(out, 1)[0].slice(0, 3), [11, 2, -4])
+})
+
+test('a mesh whose physics a hook took off this frame is read by the type its body was made with', () => {
+  const w = world()
+  const index = w.page('dynamic', [1, 0, 0], 0.5, [2, 0, 0, 0, 0, 0])
+  w.slots.meshes[index]!.physics = null as never
+  const out = new Float32Array(4 * NEAR_BODY_FLOATS)
+  assert.equal(bodiesNear(w.sources, nearWalk(), 0, 0, 5, out), 1)
+})
+
+test('a tall body pushes at its foot by its own width; lying, by its length', () => {
+  const w = world()
+  const mast = { shape: SHAPE.box, size: [0.2, 10, 0.2] as [number, number, number], triangles: 0 }
+  const index = w.page('kinematic', [0, 10, 0], 10.004, [0, 0, 0, 0, 0, 0])
+  const owner = w.slots.at(index) as { extent?: readonly [number, number, number] }
+  owner.extent = extentOf(mast)
+  const out = new Float32Array(4 * NEAR_BODY_FLOATS)
+  bodiesNear(w.sources, nearWalk(), 0, 0, 5, out)
+  const [, y, , radius] = rows(out, 1)[0]
+  const wide = Math.hypot(0.2, 0.2)
+  assert.ok(Math.abs(radius - wide) < 1e-6, `${radius}: its width, not 10 m`)
+  assert.ok(Math.abs(y - wide) < 1e-5, `${y}: its foot's sphere`)
+  // Laid along x: as long as it lies, its centre where it lies.
+  w.slots.meshes[index]!.rotation.set(0, 0, Math.PI / 2)
+  bodiesNear(w.sources, nearWalk(), 0, 0, 5, out)
+  const [, lying, , across] = rows(out, 1)[0]
+  assert.ok(Math.abs(across - Math.hypot(10, 0.2)) < 1e-4, `${across}`)
+  assert.ok(Math.abs(lying - 10) < 1e-5)
+})
+
+test("a shape's box about its origin: a primitive's sides, a hull's farthest vertex by axis, a compound's parts", () => {
+  assert.deepEqual(
+    extentOf({ shape: SHAPE.capsule, size: [0.5, 0.2, 0], triangles: 0 }),
+    [0.2, 0.7, 0.2],
+  )
+  assert.deepEqual(
+    extentOf({ shape: SHAPE.cylinder, size: [0.4, 0.1, 0.3], triangles: 0 }),
+    [0.3, 0.4, 0.3],
+  )
+  const hull = { shape: SHAPE.hull, size: [0, 0, 0] as [number, number, number], triangles: 0 }
+  assert.deepEqual(
+    extentOf({ ...hull, vertices: new Float32Array([1, -2, 0.5, -3, 1, 0]) }),
+    [3, 2, 0.5],
+  )
+  const parts = [
+    {
+      shape: SHAPE.box,
+      size: [0.5, 0.2, 1] as const,
+      position: [0, 0, 1],
+      quaternion: [0, 0, 0, 1],
+    },
+    {
+      shape: SHAPE.sphere,
+      size: [0.5, 0, 0] as const,
+      position: [0, 0, -2],
+      quaternion: [0, 0.7071, 0, 0.7071],
+    },
+  ]
+  assert.deepEqual(
+    extentOf({ shape: SHAPE.compound, size: [0, 0, 0], parts, triangles: 0 } as never),
+    [0.5, 0.5, 2.5],
+  )
+})
+
+test("a slot taken again starts at zero velocity, never its last body's", () => {
+  const scene = new Group()
+  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 4 }
+  const { state } = createPhysicsPoses(budget.bodies, scene)
+  const bodies = createPhysicsBodies(new CommandWriter(), budget, {} as PhysicsHost, scene, state, {
+    fixedStep: PHYSICS_STEP,
+  })
+  const mesh = (physics: PhysicsOption) => {
+    const made = new Mesh(box(1, 1, 1), new Material('meshStandard'))
+    made.physics = physics
+    scene.add(made)
+    bodies.add(made as Bodied)
+    return made.physics!._index
+  }
+  const first = mesh('dynamic')
+  bodies.state.velocity.set([8, 0, 3, 1, 1, 1], first * 6)
+  bodies.removeAt(first)
+  const platform = mesh('kinematic')
+  assert.equal(platform, first, 'the same slot')
+  assert.deepEqual(
+    Array.from(bodies.state.velocity.subarray(first * 6, first * 6 + 6)),
+    [0, 0, 0, 0, 0, 0],
+  )
+})
+
+test("a walk and a session's query hold nothing of the caller's past the call", async () => {
+  const w = world()
+  w.page('dynamic', [1, 0, 0], 0.5, [0, 0, 0, 0, 0, 0])
+  const walk = nearWalk(),
+    out = new Float32Array(4 * NEAR_BODY_FLOATS)
+  bodiesNear(w.sources, walk, 0, 0, 5, out)
+  assert.notEqual(walk.out, out)
+  assert.notEqual(walk.velocity, w.velocity)
+  const state = { velocity: new Float32Array(SIZE * 6) as Float32Array }
+  const port = {
+    body: {
+      feet: [0, 0, 0],
+      velocity: [0, 0, 0],
+      settings: { capsuleRadius: 0.3 },
+    } as NonNullable<NearSources['character']> | null,
+  }
+  const query = createNearQuery(w.slots, state, port)
+  let refs: WeakRef<object>[] = []
+  ;(() => {
+    const given = new Float32Array(4 * NEAR_BODY_FLOATS)
+    assert.equal(query(0, 0, 5, given), 2)
+    refs = [new WeakRef(given), new WeakRef(state.velocity), new WeakRef(port.body!)]
+    // The array swapped and the character let go, as the session does.
+    state.velocity = new Float32Array(SIZE * 6)
+    port.body = null
+  })()
+  assert.ok(await collectUntil(() => refs.every((ref) => ref.deref() === undefined)), 'all let go')
 })
