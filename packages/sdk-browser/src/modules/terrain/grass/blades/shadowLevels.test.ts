@@ -1,8 +1,7 @@
-// The levels the blades cast into and what they tell the shadow maps (`shadowLevels.ts`): every
-// level up to the one holding the shadow's distance, none for a variety that casts none or past it;
-// the wind moves the levels whose texels its sway spans, never past a third of the distance; still
-// air moves none and stales nothing; the wind's motion never stales the static layer, a change of
-// the blades does, once; a variety gone stales its pages once.
+// The levels the blades cast into (`shadowLevels.ts`): every level up to the one holding the shadow's
+// distance, none for a variety that casts none or past it; the wind moves the levels whose texels its
+// sway spans, never past a third of the distance; the levels a map reads under its resolution bias;
+// a low sun's cylinder; the boxes told about each sun's clipmaps' origin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -11,31 +10,15 @@ import {
   bladeShadowLast,
   bladeShadowLevels,
   bladeShadowLightBox,
-  bladeShadowStillWind,
-  bladeShadowReach,
-  bladeShadowWindBox,
   bladeShadowWindLevel,
   bladeSway,
-  createBladeShadowFollow,
-  followBladeShadows,
-  forgetBladeShadows,
   shadowLevelOf,
   shadowLevelRadius,
   shadowLevelTexel,
 } from './shadowLevels.ts'
 import { bladeShadowPose } from './shadow.ts'
 import { BLADE_SHADOW_NONE } from './shadowWgsl.ts'
-
-/** A list of the changes told: each box and whether it holds the moving casters alone. */
-function changesList() {
-  const boxes: { lo: number[]; hi: number[]; moving: boolean }[] = []
-  return {
-    boxes,
-    worldChanged(lo: ArrayLike<number>, hi: ArrayLike<number>, moving = false) {
-      boxes.push({ lo: Array.from(lo), hi: Array.from(hi), moving })
-    },
-  }
-}
+import { overhead, EVERYWHERE } from './shadowLevels.fixture.ts'
 
 test("a level's radius and texel: 2^(l+1) cm, four radii over its texels; a distance's level", () => {
   assert.equal(shadowLevelRadius(10), 20.48)
@@ -93,107 +76,6 @@ test('the wind moves the levels its sway spans, past the bias, never past a thir
   assert.equal(bladeShadowWindLevel(-1, gale, true, 30, 3), BLADE_SHADOW_NO_LEVEL)
 })
 
-/** A sun overhead whose clipmaps are centred on `origin`. */
-const overhead = (origin: number[]) => ({
-  originWorld: origin,
-  lightDirection: [0, -1, 0],
-  levelBias: 0,
-})
-const EVERYWHERE = [-1e6, -1e6, 1e6, 1e6]
-const IMAGE = (origin: number[], key: number[]) => ({
-  suns: [overhead(origin)],
-  sunCount: 1,
-  low: -2,
-  high: 5,
-  extent: EVERYWHERE,
-  reach: 0.61,
-  key,
-})
-
-test("the wind's motion never stales the static layer: the dynamic layer about the eye alone, every image", () => {
-  const follow = createBladeShadowFollow(3),
-    changes = changesList()
-  const plan = { last: 11, windLevel: 10 }
-  followBladeShadows(follow, plan, IMAGE([0, 2, 0], [1, 2, 3]), changes)
-  // The first image: the static layer over the levels' reach, once, and the wind's box.
-  assert.deepEqual(
-    changes.boxes.map((b) => b.moving),
-    [false, true],
-  )
-  assert.equal(changes.boxes[0]!.hi[0], bladeShadowReach(11, 0.61))
-  changes.boxes.length = 0
-  // The wind blowing image after image, the eye walking: the moving casters' layer alone.
-  for (let image = 1; image < 30; image++) {
-    followBladeShadows(follow, plan, IMAGE([image * 0.3, 2, 0], [1, 2, 3]), changes)
-    assert.equal(changes.boxes.length, 1)
-    assert.equal(changes.boxes[0]!.moving, true)
-    const half = bladeShadowWindBox(plan) + 0.61
-    assert.ok(Math.abs(changes.boxes[0]!.hi[0]! - image * 0.3 - half) < 1e-9)
-    assert.ok(half < shadowLevelRadius(10), 'within the moving levels')
-    changes.boxes.length = 0
-  }
-})
-
-test('still air stales nothing image after image; a change of the blades stales the static layer once', () => {
-  const follow = createBladeShadowFollow(2),
-    changes = changesList()
-  const still = { last: 11, windLevel: BLADE_SHADOW_NO_LEVEL }
-  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 8]), changes)
-  assert.equal(changes.boxes.length, 1)
-  changes.boxes.length = 0
-  for (let image = 0; image < 20; image++)
-    followBladeShadows(follow, still, IMAGE([5 + image, 1, 5], [7, 8]), changes)
-  assert.equal(changes.boxes.length, 0, 'a still meadow costs nothing')
-  // The density changed (a word of the key): the static layer, once.
-  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 9]), changes)
-  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 9]), changes)
-  assert.deepEqual(
-    changes.boxes.map((b) => b.moving),
-    [false],
-  )
-  changes.boxes.length = 0
-  // The wind rose: the levels it moves changed, the static layer drawn again once — without the
-  // blades it now moves —, then the dynamic layer alone.
-  const windy = { last: 11, windLevel: 9 }
-  followBladeShadows(follow, windy, IMAGE([5, 1, 5], [7, 9]), changes)
-  followBladeShadows(follow, windy, IMAGE([5, 1, 5], [7, 9]), changes)
-  assert.deepEqual(
-    changes.boxes.map((b) => b.moving),
-    [false, true, true],
-  )
-  // Over the levels the wind moves alone, never every page the blades lie in.
-  assert.equal(changes.boxes[0]!.hi[0], 5 + bladeShadowReach(8, 0.61))
-  assert.ok(changes.boxes[0]!.hi[0]! < 5 + bladeShadowReach(11, 0.61) / 4)
-  changes.boxes.length = 0
-  // The wind fell: the same levels, back to the static layer, once.
-  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 9]), changes)
-  followBladeShadows(follow, still, IMAGE([5, 1, 5], [7, 9]), changes)
-  assert.equal(changes.boxes.length, 1)
-  assert.equal(changes.boxes[0]!.hi[0], 5 + bladeShadowReach(8, 0.61))
-  changes.boxes.length = 0
-  // The cast turned off: the static layer once over the reach the shadows had, then nothing.
-  const none = { last: BLADE_SHADOW_NO_LEVEL, windLevel: BLADE_SHADOW_NO_LEVEL }
-  followBladeShadows(follow, none, IMAGE([5, 1, 5], [7, 9]), changes)
-  followBladeShadows(follow, none, IMAGE([5, 1, 5], [7, 9]), changes)
-  assert.equal(changes.boxes.length, 1)
-  assert.equal(changes.boxes[0]!.hi[0], 5 + bladeShadowReach(11, 0.61))
-})
-
-test('a variety gone stales the static layer of its pages once, then holds nothing', () => {
-  const follow = createBladeShadowFollow(1),
-    changes = changesList()
-  followBladeShadows(follow, { last: 10, windLevel: 8 }, IMAGE([0, 0, 0], [1]), changes)
-  changes.boxes.length = 0
-  forgetBladeShadows(follow, IMAGE([1, 0, 1], [1]), changes)
-  assert.equal(changes.boxes.length, 1)
-  assert.equal(changes.boxes[0]!.moving, false)
-  forgetBladeShadows(follow, IMAGE([1, 0, 1], [1]), changes)
-  assert.equal(changes.boxes.length, 1, 'nothing more')
-  // Followed again, it is told whole.
-  followBladeShadows(follow, { last: 10, windLevel: 8 }, IMAGE([0, 0, 0], [1]), changes)
-  assert.equal(changes.boxes.length, 3)
-})
-
 test('the levels a map takes the blades in are read under its resolution bias, as the maps sample', () => {
   // At 1080p the screen's bias is about 2.1: 30 m reads level 13, not 11.
   assert.equal(shadowLevelOf(30, 2.1), 13)
@@ -244,58 +126,4 @@ test("a low sun's cylinder holds every ground point its clipmaps' windows see, h
   bladeShadowLightBox(out, sun, radius, -2, 5, [0, 0, 10, 10])
   assert.ok(out[0]! >= 0 && out[3]! <= 10 && out[2]! >= 0 && out[5]! <= 10)
   assert.equal(bladeShadowLightBox(out, sun, radius, -2, 5, [500, 500, 600, 600]), false)
-})
-
-test("the boxes are told about each sun's clipmaps' origin, an orthographic view's target, not the eye", () => {
-  const follow = createBladeShadowFollow(1),
-    changes = changesList()
-  // The view looks at (100, 0, 100) from far: its clipmaps are centred there.
-  followBladeShadows(follow, { last: 10, windLevel: 8 }, IMAGE([100, 0, 100], [1]), changes)
-  for (const box of changes.boxes) {
-    assert.ok(box.lo[0]! < 100 && box.hi[0]! > 100 && box.lo[2]! < 100 && box.hi[2]! > 100)
-    assert.ok(box.lo[0]! > 0, 'not about the eye at the origin')
-  }
-  // No sun planned: no page holds a blade, nothing told.
-  changes.boxes.length = 0
-  followBladeShadows(
-    follow,
-    { last: 10, windLevel: 8 },
-    { ...IMAGE([0, 0, 0], [2]), sunCount: 0 },
-    changes,
-  )
-  assert.equal(changes.boxes.length, 0)
-})
-
-test('the still pose leans under the wind held to its steps: a wind turned a little draws nothing again', () => {
-  const out = new Float64Array(2)
-  const a = bladeShadowStillWind(out, { speed: 6.1, direction: 90.5 })
-  assert.ok(Math.abs(out[0]!) < 1e-9 && Math.abs(out[1]! - 6) < 1e-9)
-  assert.equal(bladeShadowStillWind(out, { speed: 6.2, direction: 91 }), a)
-  assert.notEqual(bladeShadowStillWind(out, { speed: 7, direction: 90 }), a)
-  assert.notEqual(bladeShadowStillWind(out, { speed: 6, direction: 100 }), a)
-  assert.equal(
-    bladeShadowStillWind(out, { speed: 6, direction: 360 }),
-    bladeShadowStillWind(out, { speed: 6, direction: 0 }),
-  )
-  assert.equal(bladeShadowStillWind(out, { speed: 0, direction: 45 }), 0)
-  assert.deepEqual(Array.from(out), [0, 0])
-})
-
-test('a terrain moved draws again the pages over the ground it left as over the one it came to', () => {
-  const follow = createBladeShadowFollow(1),
-    changes = changesList()
-  const at = (extent: number[], key: number) => ({ ...IMAGE([50, 0, 50], [key]), extent })
-  followBladeShadows(follow, { last: 10, windLevel: -1 }, at([0, 0, 10, 10], 1), changes)
-  changes.boxes.length = 0
-  // Moved 90 m along x and z: its key moved, the two places apart, each its own box.
-  followBladeShadows(follow, { last: 10, windLevel: -1 }, at([90, 90, 100, 100], 2), changes)
-  assert.equal(changes.boxes.length, 2)
-  const [left, come] = changes.boxes
-  assert.ok(left!.lo[0]! <= 0 && left!.hi[0]! < 50, `the ground left: ${left!.lo}, ${left!.hi}`)
-  assert.ok(come!.lo[0]! > 50 && come!.hi[0]! >= 100, `the ground come: ${come!.lo}, ${come!.hi}`)
-  changes.boxes.length = 0
-  // Moved 5 m: the two places meet, one box over both.
-  followBladeShadows(follow, { last: 10, windLevel: -1 }, at([95, 95, 105, 105], 3), changes)
-  assert.equal(changes.boxes.length, 1)
-  assert.ok(changes.boxes[0]!.lo[0]! <= 90 && changes.boxes[0]!.hi[0]! >= 105)
 })

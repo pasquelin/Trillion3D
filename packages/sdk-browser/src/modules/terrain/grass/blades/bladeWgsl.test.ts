@@ -4,161 +4,31 @@
 // faces the side it is seen from; its colour joins the ground's as the seeding says.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
-import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
-import type { TerrainLayer } from '../../layers.ts'
-import {
-  BLADE_DRAW,
-  BLADE_DRAW_PARTS_WGSL,
-  BLADE_DRAW_WGSL,
-  BLADE_SURFACE_FLAGS,
-  bladeColourWgsl,
-  bladeCurveWgsl,
-  bladeJitterWgsl,
-  bladeLookWgsl,
-  bladeTiltBeforeWgsl,
-  bladeTiltWgsl,
-  bladeTintOfWgsl,
-  bladeVectorWgsl,
-  bladeVertexAtWgsl,
-} from './bladeWgsl.ts'
+import { BLADE_DRAW, BLADE_DRAW_WGSL, BLADE_SURFACE_FLAGS } from './bladeWgsl.ts'
 import {
   bladeColour,
   bladeCurve,
-  bladeDrawValues,
   bladeJitter,
   bladeLook,
   bladeSpace,
   bladeTilt,
   bladeTintOf,
-  bladeVector,
   bladeVertexAt,
   createBladeSpace,
   localBlades,
-  writeBladeDraw,
-  type BladeCurve,
-  type BladeDrawValues,
 } from './blade.ts'
 import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
 import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
 import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceModel.ts'
-import { wordViews } from '../../../../gpu/core/wordViews.ts'
-import { length3 } from '../../../../../../math/src/vector/vector.ts'
-
-/** The length of a spine's Bézier, summed over `steps` chords: what the tests hold the curve's
- *  length to. */
-function bladeCurveLength({ p1, p2 }: BladeCurve, steps = 512) {
-  let sum = 0,
-    last: [number, number, number] = [0, 0, 0]
-  for (let k = 1; k <= steps; k++) {
-    const t = k / steps,
-      a = 2 * (1 - t) * t,
-      b = t * t
-    const p: [number, number, number] = [
-      a * p1[0] + b * p2[0],
-      a * p1[1] + b * p2[1],
-      a * p1[2] + b * p2[2],
-    ]
-    sum += length3(p[0] - last[0], p[1] - last[1], p[2] - last[2])
-    last = p
-  }
-  return sum
-}
-
-const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
-
-function variety(fields: Record<string, unknown> = {}, blades: Record<string, unknown> = {}) {
-  const grass = checkedGrass(
-    { layer: 'grass', varieties: [{ blades, ...fields } as never] },
-    LAYERS,
-  )
-  return grass.blades[0] as CheckedBlades
-}
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-
-/** The raster's uniform for `blades` on a terrain of world matrix `m`, written then read back. */
-function drawOf(blades: CheckedBlades, m: number[] = IDENTITY): BladeDrawValues {
-  const space = createBladeSpace()
-  assert.ok(bladeSpace(space, m))
-  const words = wordViews(new ArrayBuffer(4 * BLADE_DRAW.words))
-  writeBladeDraw(words.f, words.u, blades, {
-    worldToClip: IDENTITY,
-    viewToClip: IDENTITY,
-    beforeToClip: IDENTITY,
-    space,
-    eyeLocal: [3, 2, -4],
-    eyeWorld: [103, 2, 96],
-    forward: [0, 0, 1],
-    focal: 900,
-    near: 0.1,
-    ranges: [0, 65536, 196608, 458752],
-    minPixels: 1,
-  })
-  return bladeDrawValues(words.f, words.u)
-}
-
-const DRAW = drawOf(variety({}, { lean: 0.3, bend: 0.5, twist: 0.4, tipTaper: 0.7 }))
-
-function runner(draw: BladeDrawValues) {
-  return shaderRun<{
-    bladeLook(packed: number): {
-      height: number
-      yaw: number
-      width: number
-      dry: number
-      tone: number
-    }
-    bladeJitter(root: number[]): number
-    bladeTilt(facing: number[], windV: number[], push: number[], u: number): number[]
-    bladeCurve(height: number, tilt: number[]): BladeCurve
-    bladeVertexAt(
-      i: number,
-      rows: number,
-      curve: BladeCurve,
-      yaw: number,
-      toEye: number[],
-      turn: number,
-      twist: number,
-      width: number,
-    ): { offset: number[]; normal: number[]; t: number }
-    bladeTintOf(tint: number): number[]
-    bladeColour(
-      look: { height: number; yaw: number; width: number; dry: number; tone: number },
-      tint: number[],
-      t: number,
-    ): number[]
-  }>(
-    wgslModule(
-      ...BLADE_DRAW_PARTS_WGSL,
-      bladeLookWgsl,
-      bladeJitterWgsl,
-      bladeTiltWgsl,
-      bladeCurveWgsl,
-      bladeVertexAtWgsl,
-      bladeTintOfWgsl,
-      bladeColourWgsl,
-    ),
-    [
-      'bladeLook',
-      'bladeJitter',
-      'bladeTilt',
-      'bladeCurve',
-      'bladeVertexAt',
-      'bladeTintOf',
-      'bladeColour',
-    ],
-    { draw: { ...draw, worldToClip: new Mat(draw.worldToClip) } },
-  )
-}
-
-const close = (a: readonly number[], b: readonly number[], tolerance: number, what: string) => {
-  assert.equal(a.length, b.length, what)
-  for (let k = 0; k < a.length; k++)
-    assert.ok(Math.abs(a[k]! - b[k]!) <= tolerance, `${what}: ${a} against ${b}`)
-}
+import {
+  bladeCurveLength,
+  variety,
+  IDENTITY,
+  drawOf,
+  DRAW,
+  runner,
+  close,
+} from './bladeWgsl.fixture.ts'
 
 test("the uniform's layout holds every member on WGSL's boundaries, and reads back as written", () => {
   assert.equal(BLADE_DRAW.at.worldToClip, 0)
@@ -335,118 +205,4 @@ test('the program assembles with its entries, the range read from the uniform', 
   assert.match(text, /@fragment fn bladeFragment/)
   assert.match(text, /draw\.ranges\[BLADE_RANGE\]/)
   assert.doesNotMatch(text, /discard|frag_depth/)
-})
-
-/** The tilts at the image before and a pixel's vector, run on the processor: the wind at a point by
- *  `wind` (its state, then the point), the push as the field held it by `pushThen`. */
-function motionRunner(
-  draw: BladeDrawValues,
-  wind: { now: unknown; prev: unknown },
-  windAt: (p: number[], state: unknown) => number[],
-  pushPrevAt: (p: number[]) => number[],
-) {
-  return shaderRun<{
-    bladeTiltBefore(facing: number[], world: number[], u: number): number[]
-    bladeVector(now: number[], before: number[]): number
-    decodeVector(word: number): number[]
-    encodeOwnVector(v: number[], own: boolean): number
-    hasOwnMotion(word: number): boolean
-  }>(
-    wgslModule(...BLADE_DRAW_PARTS_WGSL, bladeTiltWgsl, bladeTiltBeforeWgsl, bladeVectorWgsl),
-    ['bladeTiltBefore', 'bladeVector', 'decodeVector', 'encodeOwnVector', 'hasOwnMotion'],
-    {
-      draw: { ...draw, worldToClip: new Mat(draw.worldToClip) },
-      wind,
-      windAt,
-      pushPrevAt,
-      // The push's bend is the twin's input here: the field's value as given.
-      pushBend: (push: number[]) => push,
-    },
-  )
-}
-
-// A blade's own motion is its tilts now against its tilts at the image before, by the wind as it
-// blew then and the push as the field held it then; where both stand, the tilts are the same to the
-// bit and the blade writes no vector: the velocity stage's own stands, the camera's alone at the
-// blade's depth, the ground's motion to the bit. A paused world advances its wind by nothing, its
-// state before the same as now: the camera alone moves its blades.
-test('a blade moves by itself by the wind and the push of the image before, and stands to the bit where they stand', () => {
-  const still = { speed: 0 },
-    blowing = { speed: 5 },
-    gust = { speed: 7 }
-  const windAt = (p: number[], state: unknown) => {
-    const speed = (state as { speed: number }).speed
-    return [speed * Math.cos(p[0]!), speed * Math.sin(p[1]!)]
-  }
-  for (let n = 0; n < 30; n++) {
-    const root = [n * 1.37 - 20, 31.25 - n * 0.71]
-    const u = bladeJitter(root)
-    const yaw = n * 0.41
-    const facing = [-Math.sin(yaw), Math.cos(yaw)]
-    const push = n % 3 === 0 ? [0.3, -0.2] : [0, 0]
-    // Still air, no push moving: the tilts before are the tilts now, to the bit.
-    const standing = motionRunner(DRAW, { now: still, prev: still }, windAt, () => push)
-    const now = bladeTilt(DRAW, facing, windAt(root, still), push, u)
-    assert.deepEqual(
-      standing.bladeTiltBefore(facing, root, u).map(Math.fround),
-      now.map(Math.fround),
-      'still air',
-    )
-    // Paused while it blows: the state before is the state now.
-    const paused = motionRunner(DRAW, { now: blowing, prev: blowing }, windAt, () => push)
-    assert.deepEqual(
-      paused.bladeTiltBefore(facing, root, u).map(Math.fround),
-      bladeTilt(DRAW, facing, windAt(root, blowing), push, u).map(Math.fround),
-      'paused',
-    )
-    // A gust since the image before, and a push relaxing: the tilts the twin gives with them.
-    const pushBefore = [push[0]! + 0.1, push[1]!]
-    const moving = motionRunner(DRAW, { now: gust, prev: blowing }, windAt, () => pushBefore)
-    const before = bladeTilt(DRAW, facing, windAt(root, blowing), pushBefore, u)
-    close(moving.bladeTiltBefore(facing, root, u), before, 1e-6, 'tilts before')
-    const tiltNow = bladeTilt(DRAW, facing, windAt(root, gust), push, u)
-    assert.ok(
-      tiltNow.some((t, k) => t !== before[k]),
-      'the gust moved it',
-    )
-  }
-})
-
-// A blade's vector is its point's device place now less where it stood at the image before, the
-// velocity stage's own code (`encodeOwnVector`), flagged as a surface's own motion — never 0, the
-// word of a pixel no blade moved on —; a point behind the camera then is put off the screen.
-test("a blade's vector is its own motion on the screen, in the velocity stage's code, never the word of none", () => {
-  const run = motionRunner(
-    DRAW,
-    { now: {}, prev: {} },
-    () => [0, 0],
-    () => [0, 0],
-  )
-  const cases: [number[], number[]][] = [
-    [
-      [0.2, -0.1, 0.5, 2],
-      [0.21, -0.12, 0.5, 2.01],
-    ],
-    [
-      [-1.5, 0.75, 0.1, 3],
-      [-1.2, 0.5, 0.1, 2.5],
-    ],
-    [
-      [0.3, 0.3, 0.2, 1],
-      [0.3, 0.3, 0.2, 1],
-    ],
-    [
-      [0.1, 0.2, 0.3, 1],
-      [0.1, 0.2, 0.3, -1],
-    ],
-  ]
-  for (const [now, before] of cases) {
-    const word = run.bladeVector(now, before)
-    assert.notEqual(word, 0, 'never the word of none')
-    assert.equal(run.hasOwnMotion(word), true, 'its own motion')
-    const twin = bladeVector(now, before)
-    if (before[3]! <= 0) assert.equal(word, run.encodeOwnVector(twin, true), 'off the screen')
-    // The code keeps a vector to its 16-bit square root's step.
-    else close(run.decodeVector(word), twin, 2e-4, 'vector')
-  }
 })

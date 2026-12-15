@@ -1,0 +1,158 @@
+// The blades the two passes draw at the most density (`seed.ts`): on a 4K screen, and an eye low over
+// the ground looking along it, every blade still finds a record.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { type CheckedBlades } from '../grassOptions.ts'
+import {
+  GROUND_CLIPMAP_LEVELS,
+  GROUND_CLIPMAP_SIDE as SIDE,
+  GROUND_RANGE_SIDE,
+} from './groundClipmapWgsl.ts'
+import { BLADE_NO_RECORD, BLADE_NONE, BLADE_TILE } from './seedWgsl.ts'
+import {
+  bladeLeaf,
+  bladePlace,
+  bladeRange,
+  BLADE_RECORDS_MOST,
+  bladeSeed,
+  bladeSeedValues,
+  bladeTileShown,
+  type GroundRead,
+} from './seed.ts'
+import { variety, SEED } from './seed.fixture.ts'
+
+/** A flat ground the layer weighs 1 on everywhere, about `(x, z)`. */
+function meadowAround(x: number, z: number): GroundRead {
+  const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
+    words = new Uint8Array(4 * texels)
+  for (let t = 0; t < texels; t++) words.set([255, 0, 255, 255], 4 * t)
+  return {
+    texels: {
+      heights: new Float32Array(texels),
+      words,
+      ranges: new Float32Array(2 * GROUND_CLIPMAP_LEVELS * GROUND_RANGE_SIDE ** 2),
+    },
+    origins: Array.from(
+      { length: 2 * GROUND_CLIPMAP_LEVELS },
+      (_, i) => Math.floor((i & 1 ? z : x) / 2 ** (i >> 1)) - SIDE / 2,
+    ),
+    grid: { quad: 1, samplesX: 100_001, samplesZ: 100_001 },
+  }
+}
+
+/**
+ * The blades the two passes draw at the most density on a 4K screen (3840 × 2160 pixels), `high`
+ * radians of view from top to bottom, the eye `lift` metres over a flat meadow looking along
+ * `look`: the seeding's values, and the range each drawn blade asks, as the shader runs them — the
+ * tiles shown, their leaves' blades and ranges.
+ */
+function drawnAt4K(
+  blades: CheckedBlades,
+  high: number,
+  lift: number,
+  look: [number, number, number],
+) {
+  const width = 3840,
+    height = 2160,
+    focal = height / 2 / Math.tan(high / 2)
+  const f = look.map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
+  const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a))
+  const u = [r[1]! * f[2] - r[2]! * f[1], r[2]! * f[0] - r[0]! * f[2], r[0]! * f[1] - r[1]! * f[0]]
+  const m = new Array<number>(16).fill(0)
+  for (let c = 0; c < 3; c++) {
+    m[4 * c] = ((2 * focal) / width) * r[c]!
+    m[4 * c + 1] = ((2 * focal) / height) * u[c]!
+    m[4 * c + 3] = f[c]!
+  }
+  m[14] = 0.1
+  const eye: [number, number, number] = [5000.3, lift, 5000.7]
+  const uni = bladeSeedValues(
+    blades,
+    1,
+    SEED,
+    {
+      eye,
+      lift,
+      localToClip: m,
+      forward: f,
+      focal,
+      near: 0.1,
+      width,
+      height,
+      pyramid: false,
+      albedo: false,
+    },
+    [0, 0],
+  )!
+  const ground = meadowAround(eye[0], eye[2]),
+    none = () => false
+  const own: number[] = []
+  for (let k = 0; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[k]!
+    for (let j = 0; j < uni.tileSide ** 2; j++) {
+      const fx = ox + (j % uni.tileSide) * BLADE_TILE,
+        fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
+      if (!bladeTileShown(uni, ground, k, fx, fz, none)) continue
+      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
+        const x = fx + (c % BLADE_TILE),
+          z = fz + Math.floor(c / BLADE_TILE)
+        if (!bladeLeaf(uni, x, z, k)) continue
+        const s = bladeSeed(uni, ground, x, z, k)
+        if (s.kept) {
+          const range = bladeRange(uni, s, none)
+          if (range < BLADE_NONE) own.push(range)
+        }
+      }
+    }
+  }
+  /** The blades drawn in each range, placed as `bladeCells` places them in `ranges`: none lost,
+   *  none placed twice. */
+  const drawn = (ranges: number[]) => {
+    const at = { ...uni, ranges: ranges as typeof uni.ranges },
+      counters = [0, 0, 0, 0],
+      taken = new Set<number>()
+    for (const range of own) {
+      const place = bladePlace(at, counters, range, ranges[range]! + counters[1 + range]!++)
+      assert.notEqual(place, BLADE_NO_RECORD, 'a blade lost')
+      assert.ok(!taken.has(place), `record ${place} twice`)
+      taken.add(place)
+    }
+    return [0, 1, 2].map((r) => Math.min(counters[1 + r]!, ranges[r + 1]! - ranges[r]!))
+  }
+  return { uni, own, drawn }
+}
+
+test('at the most density on a 4K screen, every blade the passes draw finds a record, bounded whatever the density', () => {
+  // 60° high, 1.7 m over the ground looking a little down.
+  const { uni, own, drawn } = drawnAt4K(
+    variety({ density: 500_000 }),
+    Math.PI / 3,
+    1.7,
+    [1, -0.08, 0.2],
+  )
+  const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
+  assert.ok(counted[0]! > 1 << 16, `${counted[0]} blades of 13 vertices`)
+  // The rooms the rings give hold every range's own.
+  assert.deepEqual(drawn(uni.ranges), counted)
+  assert.ok(uni.ranges[3] <= BLADE_RECORDS_MOST)
+  // Rooms of 64 Ki, 128 Ki and 256 Ki blades: the nearest range's surplus is drawn with 9
+  // vertices, none lost.
+  const small = drawn([0, 1 << 16, 3 << 16, 7 << 16])
+  assert.equal(small[0], 1 << 16)
+  assert.equal(small[0]! + small[1]! + small[2]!, own.length)
+})
+
+test('an eye low over the ground looking along it, a wide view, broad blades: every blade still finds a record', () => {
+  // 90° high, 30 cm over the ground looking level, blades 5 to 10 cm wide: the nearest ring nearly
+  // whole within the frustum, its blades kept by their width far off.
+  const { uni, own, drawn } = drawnAt4K(
+    variety({ density: 500_000 }, { width: [0.05, 0.1] }),
+    Math.PI / 2,
+    0.3,
+    [1, 0, 0.2],
+  )
+  // More than the rings' cells, `(3π/4) across²`, which once sized the rooms and lost 4 % of them.
+  assert.ok(own.length > (3 / 4) * uni.ranges[3], `${own.length} blades in ${uni.ranges[3]}`)
+  const placed = drawn(uni.ranges)
+  assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
+})
