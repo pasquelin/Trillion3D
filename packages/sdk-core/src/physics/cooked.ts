@@ -159,28 +159,31 @@ export interface CookedPhysics {
   report: CookReport
 }
 
+/** `physics.json` refused, naming why (`PHYSICS_FORMAT`): the same file is refused again
+ *  whenever read, until its model is compiled anew (`details.lasting`). */
+const refusedCook = (why: string, details: Record<string, unknown> = {}) =>
+  new EngineError('PHYSICS_FORMAT', why, { ...details, lasting: true })
+
 /**
  * Reads a `physics.json` body: another format version, or shapes cooked by another build, is
- * refused by name (`PHYSICS_FORMAT`), never read as something it is not.
+ * refused by name (`PHYSICS_FORMAT`, `details.lasting`), never read as something it is not.
  */
 export function readCookedPhysics(file: unknown, jolt = JOLT_COMMIT): CookedPhysics {
   const cooked = file as Partial<CookedPhysics> | null
   if (!cooked || !PHYSICS_FORMAT_VERSIONS.includes(cooked.formatVersion))
-    throw new EngineError(
-      'PHYSICS_FORMAT',
+    throw refusedCook(
       `physics.json format ${cooked?.formatVersion} is not ${PHYSICS_FORMAT_VERSIONS.join(' or ')}: recompile the model.`,
       { formatVersion: cooked?.formatVersion ?? null },
     )
   if (cooked.jolt !== jolt)
-    throw new EngineError(
-      'PHYSICS_FORMAT',
+    throw refusedCook(
       `physics.json was cooked with Jolt ${cooked.jolt}, the engine runs ${jolt}: recompile the model.`,
       { jolt: cooked.jolt ?? null },
     )
   if (!Array.isArray(cooked.colliders) || !Array.isArray(cooked.instances))
-    throw new EngineError('PHYSICS_FORMAT', 'physics.json lists no colliders or instances.')
+    throw refusedCook('physics.json lists no colliders or instances.')
   for (const key of ['softBodies', 'bodies'] as const)
     if (cooked[key] !== undefined && !Array.isArray(cooked[key]))
-      throw new EngineError('PHYSICS_FORMAT', `physics.json ${key} is no list.`)
+      throw refusedCook(`physics.json ${key} is no list.`)
   return cooked as CookedPhysics
 }
