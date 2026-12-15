@@ -36,6 +36,7 @@ import {
   coverGraph,
   coverParameter,
   coverShade,
+  coverDepth,
   coveredSurface,
   coverValues,
   drawnShare,
@@ -170,8 +171,8 @@ const FOCAL = 540 / Math.tan((35 * Math.PI) / 180)
 /** The cover's values of the default variety. */
 const DEFAULT_VALUES = coverValues(variety(), 1)
 
-test('the blades drawn and the cover make the whole canopy at every distance and weight', () => {
-  const values = DEFAULT_VALUES
+test('with no fine grass the blades drawn and the cover make the whole canopy, bit for bit as before', () => {
+  const values = coverValues(variety({ groundCover: 0 }), 1)
   for (const focal of [FOCAL, FOCAL / 2, 3 * FOCAL]) {
     const d0 = ringRadiusAt(values, focal)
     for (const facing of [0.05, 0.3, 0.9])
@@ -182,6 +183,7 @@ test('the blades drawn and the cover make the whole canopy at every distance and
           const drawn = values.reach[0] * cot * drawnShare(values, w, d, focal),
             missing = missingDepth(values, w, d, cot, focal)
           assert.ok(near(drawn + missing, whole, 1e-12), `${d} m, w ${w}: ${drawn} + ${missing}`)
+          assert.equal(coverDepth(values, w, d, cot, focal), missing, 'no fine grass: none added')
           // The ground still seen through the blades drawn, then through the cover, is the canopy's.
           const seen = coveredSurface(
             { colour: [0.3, 0.2, 0.1], roughness: 0.9 },
@@ -190,6 +192,7 @@ test('the blades drawn and the cover make the whole canopy at every distance and
             facing,
             focal,
           )
+          assert.equal(seen.cover, 1 - Math.exp(-missing), 'the cover of before, bit for bit')
           assert.ok(near(Math.exp(-drawn) * (1 - seen.cover), Math.exp(-whole), 1e-12), `${d} m`)
         }
       }
@@ -206,6 +209,42 @@ test('the blades drawn and the cover make the whole canopy at every distance and
   assert.equal(drawnShare(values, 1, 100, FOCAL), 0, 'none drawn past the end: all covered')
 })
 
+test('the fine grass hides its share of the ground under the blades at every distance, no edge', () => {
+  for (const fine of [0.85, 0.5, 1]) {
+    const values = coverValues(variety({ groundCover: fine }), 1)
+    assert.equal(values.rings[2], fine)
+    for (const focal of [FOCAL, 3 * FOCAL]) {
+      const d0 = ringRadiusAt(values, focal)
+      for (const facing of [0.05, 0.3, 0.9])
+        for (const w of [1, 0.6, 0.2]) {
+          const cot = viewCotangent(facing)
+          const coverAt = (d: number) =>
+            coveredSurface(
+              { colour: [0.3, 0.2, 0.1], roughness: 0.9 },
+              [{ values, w }],
+              d,
+              facing,
+              focal,
+            ).cover
+          for (const d of [5, 20, d0 / 2, 30, 45, d0, 60, 80, 99.99, 100, 150]) {
+            const missing = missingDepth(values, w, d, cot, focal)
+            const expected = 1 - Math.max(1 - fine * w, 1e-6) * Math.exp(-missing)
+            assert.ok(near(coverAt(d), expected, 1e-12), `${fine}, ${d} m, w ${w}: ${coverAt(d)}`)
+          }
+          // Near the eye, every blade drawn: the fine grass's share of the layer alone.
+          assert.ok(near(coverAt(5), Math.min(fine * w, 1 - 1e-6), 1e-12), `near the eye, w ${w}`)
+          // No edge at the rings nor at the fade.
+          for (const d of [d0 / 2, d0, 2 * d0, values.reach[1], values.reach[2]])
+            assert.ok(near(coverAt(d - 1e-6), coverAt(d + 1e-6), 1e-5), `edge at ${d} m`)
+          // Past the end, no blade drawn: the fine grass and the whole canopy over it.
+          const whole = values.reach[0] * cot * w
+          assert.ok(near(coverAt(150), 1 - Math.max(1 - fine * w, 1e-6) * Math.exp(-whole), 1e-12))
+        }
+    }
+  }
+  assert.equal(variety().groundCover, 0.85, 'the default')
+})
+
 test('the cover is one canopy’s colour with the blades drawn over it, who read it at their root', () => {
   const thin = coverValues(variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] }), 1)
   const kinds = [variety(), variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] })]
@@ -219,7 +258,7 @@ test('the cover is one canopy’s colour with the blades drawn over it, who read
       const cot = viewCotangent(0.2)
       const seen = coveredSurface({ colour: ground, roughness: 0.9 }, laidOf(w), d, 0.2, FOCAL)
       // The blades' mean colour over the covered ground, each variety by its share of the depth.
-      const shares = laidOf(w).map(({ values }) => missingDepth(values, w, d, cot, FOCAL))
+      const shares = laidOf(w).map(({ values }) => coverDepth(values, w, d, cot, FOCAL))
       const depth = shares[0]! + shares[1]!
       const mean = [0, 1, 2].map(
         (k) =>
@@ -247,10 +286,12 @@ test('the cover follows the world density, the weights grown at and its own shar
   assert.equal(missingDepth(whole, 0.2, 150, 1, FOCAL), 0, 'the least weight excluded, as sown')
   assert.ok(missingDepth(whole, 0.8, 150, 1, FOCAL) > 0, 'the most included')
   assert.equal(missingDepth(whole, 0.9, 150, 1, FOCAL), 0, 'over them')
+  assert.equal(coverDepth(whole, 0.1, 5, 1, FOCAL), 0, 'no fine grass where it grows not')
+  assert.ok(coverDepth(whole, 0.5, 5, 1, FOCAL) > 0, 'its fine grass where it grows')
   const fixed = coverValues(variety({ enableDensityScaling: false }), 0.5)
   assert.equal(fixed.grow[0], 1, 'a variety that does not scale draws all its blades')
-  assert.equal(coverValues(variety({ groundCover: 0 }), 1).reach[0], 0)
-  assert.ok(near(coverValues(variety({ groundCover: 0.5 }), 1).reach[0], whole.reach[0] / 2))
+  assert.equal(coverValues(variety({ groundCover: 0 }), 1).reach[0], whole.reach[0], 'the canopy')
+  assert.equal(coverValues(variety({ groundCover: 0.5 }), 1).rings[2], 0.5, 'the fine grass')
 })
 
 /** The value of `pin` in `g` at a pixel: its node computed as the program does, for the kinds a
@@ -346,6 +387,7 @@ function evaluate(
         sqrt: Math.sqrt,
         oneMinus: (v) => 1 - v,
         log2: Math.log2,
+        log: Math.log,
         exp2: (v) => 2 ** v,
         exp: Math.exp,
         floor: Math.floor,
@@ -442,9 +484,8 @@ test('the covered graph computes the twin’s cover over the page’s own surfac
       for (let k = 0; k < 3; k++)
         assert.ok(near(colour[k]!, twin.colour[k], 1e-9), `${d} m: ${colour} ≠ ${twin.colour}`)
       assert.ok(near(rough[0]!, twin.roughness, 1e-9), `${d} m roughness`)
-      // All the blades are drawn nearer than the first ring's half: the cover lays nothing there.
-      const d0 = Math.min(ringRadiusAt(laid[0]!, focal), ringRadiusAt(laid[1]!, focal))
-      assert.equal(twin.cover > 0, d > d0 / 2, `${d} m covers, focal ${focal}`)
+      // The fine grass covers its share of the layer at every distance.
+      assert.ok(twin.cover > 0, `${d} m covers, focal ${focal}`)
     }
 })
 

@@ -249,7 +249,7 @@ The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, a
 `startCullDistance` (60 m) and `endCullDistance` (100 m; 0 draws none) — a start past the end
 read as the end, a sharp cut there: two settings a form moves apart are never refused for their
 order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`), `clearUnderObjects`
-(`true`, below), `groundCover` (1, below) and its own `enableDensityScaling`, its grass's where it
+(`true`, below), `groundCover` (0.85, below) and its own `enableDensityScaling`, its grass's where it
 gives none.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
@@ -286,10 +286,17 @@ tint and their fade from the ground drawn under them, cover included: the cover'
 blades' mean over that covered ground, so the two read as one canopy. Several varieties on a layer
 lay theirs by their share of the canopy.
 
-A variety's `groundCover`, from 0 to 1 (1), is the share of the canopy laid: 0 shows the terrain's
-material between the blades drawn, as for a sparse grass on sand. It is laid after the page's own
-graph, on its `baseColor` and `roughness` outputs — `blendLayers` or a graph of its own alike —, in
-a copy of the terrain's `material` its components wear while blades grow on it. The copy follows
+Under the blades a fine grass grows too, as in a real meadow: a variety's `groundCover`, from 0 to
+1 (0.85), is the share of the ground it hides, at every distance, where its layer weighs fully —
+less where it weighs less. Near the eye, where every blade is drawn, the ground shows that share
+of grass between the blades; farther, the canopy the image no longer draws is laid over it, so the
+cover only grows with the distance: in all, it hides `1 − (1 − groundCover · weight) · exp(−λ)` of
+the ground, the blades drawn over it as ever. At 0 only the canopy not drawn is laid, and the
+terrain's own material shows between the blades near the eye, as for a sparse grass on sand.
+
+The cover is laid after the page's own graph, on its `baseColor` and `roughness` outputs —
+`blendLayers` or a graph of its own alike —, in a copy of the terrain's `material` its components
+wear while blades grow on it. The copy follows
 the page's material in place — a value of its graph, a number, a colour; a texture it shares tells
 it itself —, and is made again, its program with it, only for a graph of another program or a
 field given another object, a texture or a graph; a graph the page gives later is covered then.
