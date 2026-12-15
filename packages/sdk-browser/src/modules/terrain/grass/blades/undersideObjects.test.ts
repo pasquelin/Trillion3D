@@ -477,3 +477,55 @@ test('a surface held is let go once no world clears by it — its module stopped
   assert.equal(here.asks + there.asks, 2, 'let go once none cleared by it: read again')
   assert.equal(first.auto.shapes.length, 1)
 })
+
+/** A model of `modelIn` refused for good at every ask. */
+function refusedIn(scene: object, settings: object) {
+  const rock = modelIn(scene, settings)
+  rock.surface = async () => {
+    rock.asks++
+    throw new EngineError('MODEL_SURFACE', 'rock: no cook', { lasting: true })
+  }
+  return rock
+}
+
+test('a turn of the module while a placement is hidden, or between two images, is heard', async () => {
+  const { scene, settings } = worldScene()
+  const objects = createUndersideObjects()
+  const hidden = refusedIn(scene, settings)
+  await images(objects, [hidden], 2)
+  assert.equal(hidden.asks, 1)
+  hidden.visible = false
+  turnFoliage(settings as never, false)
+  objects.update([hidden])
+  turnFoliage(settings as never, true)
+  objects.update([hidden])
+  hidden.visible = true
+  await images(objects, [hidden], 1)
+  assert.equal(hidden.asks, 2, 'off then on while hidden: asked as it shows')
+  const between = refusedIn(scene, settings)
+  await images(objects, [between], 2)
+  turnFoliage(settings as never, false)
+  turnFoliage(settings as never, true)
+  await images(objects, [between], 1)
+  assert.equal(between.asks, 2, 'off then on between two images: asked')
+})
+
+test('the module of the world is read once an image, not walked up from each model', async () => {
+  const { scene, settings } = worldScene()
+  const models = [0, 1, 2].map((x) => modelIn(scene, settings, x))
+  let reads = 0
+  for (const rock of models)
+    Object.defineProperty(rock, 'parent', {
+      configurable: true,
+      get() {
+        reads++
+        return scene
+      },
+    })
+  const objects = createUndersideObjects()
+  await images(objects, models, 1)
+  reads = 0
+  objects.update(models)
+  // Each model walked up once to say it is shown, and one of them once more for its world.
+  assert.ok(reads <= models.length + 2, `${reads} reads of a parent`)
+})
