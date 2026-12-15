@@ -146,12 +146,13 @@ export const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infini
  * How late the age the shaders read may come after the true one, for blades that stand again
  * `wake` seconds after a step: a path is kept in the box of the bent blades so long past its
  * `wake`. The field sinks by whole falls of `PUSH_FALL_STEP` at least, four steps of a half float's
- * precision near 1 (finer below), and each texel stored rounds its fall: to the nearest, it loses
- * half a step at most, so its age runs an eighth slow at most — some 6 % at a screen's 1/60 s, a
- * fall of 4.27 steps stored as 4 —; toward zero, it sinks faster. Then two falls more: the seconds
- * gathered before a fall, and a frame.
+ * precision near 1 (finer below), and each texel's two components are stored rounded apart, each
+ * sinking by at least 2 steps per component a fall rounding to the nearest — a push across the
+ * axes, its smaller component's fall nearest a step —, so its age runs a sixth slow at most — some 6 % along an axis at a screen's 1/60 s, a
+ * fall of 4.27 steps stored as 4, more across them —; toward zero, it sinks faster. Then two falls
+ * more: the seconds gathered before a fall, and a frame.
  */
-export const bentLag = (wake: number) => wake / 8 + 2 * PUSH_FALL_STEP * PUSH_LIFE_SECONDS
+export const bentLag = (wake: number) => wake / 6 + 2 * PUSH_FALL_STEP * PUSH_LIFE_SECONDS
 
 /** The window's least cell along one axis for an eye at `eye` metres: the eye's cell, less half
  *  the side. */

@@ -314,29 +314,43 @@ function towardZero16(x: number) {
 }
 
 test("a path stays in the box of the bent blades as long as the half floats' sinking lags its wake", () => {
-  // The field's half floats sink by whole steps of their precision: at a screen's 1/60 s, a step of
-  // 4.27 near 1 stored as 4, the age the blades read runs some 6 % slow. A path laid the frame
-  // before its box turns old is kept `wake + bentLag(wake)` more; its blades must lie in the box
-  // for as long as they bend at all.
-  const dt = 1 / 60,
-    probe = 0.125
-  for (const wake of [2, 5, PUSH_LIFE_SECONDS]) {
+  // The field's half floats sink by whole steps of their precision, each component apart: at a
+  // screen's 1/60 s, a step of 4.27 near 1 stored as 4, the age the blades read runs some 6 % slow;
+  // a push across the axes, its smaller component a step or two a fall, slower still. A path laid
+  // the frame before its box turns old is kept `wake + bentLag(wake)` more; its blades must lie in
+  // the box for as long as they bend at all.
+  const probe = 0.125,
+    diagonal = (35 * Math.PI) / 180
+  const cases: [wake: number, hz: number, angle: number][] = [
+    [2, 60, 0],
+    [5, 60, 0],
+    [PUSH_LIFE_SECONDS, 60, 0],
+    [1, 60, diagonal],
+    [1, 240, diagonal],
+  ]
+  for (const [wake, hz, angle] of cases) {
     // The margin is the lag's, not a wake's more.
     assert.ok(bentLag(wake) < wake / 4)
+    const dt = 1 / hz,
+      vx = Math.cos(angle),
+      vz = Math.sin(angle)
     for (const [name, store] of [
       ['to the nearest', (x: number) => Math.f16round(x)],
       ['toward zero', towardZero16],
     ] as const) {
+      const what = `${wake} s, ${hz} Hz, ${Math.round((angle * 180) / Math.PI)}°, ${name}`
       const b = bench(wake, store)
       const bend = [wake / 2, wake, 0.9, 0]
       // A walker 4 m off keeps the field alive, along x at 1 m/s.
       let x = -4
       const walk = () => [(x += dt), 0, 4, 0.3, 1, 0]
       b.frame(0, 0, dt, [walk()])
-      // The frame before the box turns, a foot on the probe.
+      // The frame before the box turns, a foot crossing the probe at 1 m/s along `angle`: the push
+      // there lies along its way, whole.
       while (b.field.bentFor + 2 * dt < wake + bentLag(wake)) b.frame(0, 0, dt, [walk()])
-      b.frame(0, 0, dt, [walk(), [probe - 0.02, 0, probe, 0.3, 1, 0]])
-      assert.ok(Math.hypot(...b.at(probe, probe)) > 0.9, `${wake} s, ${name}: laid`)
+      const foot = [probe + (vx * dt) / 2, 0, probe + (vz * dt) / 2, 0.3, vx, vz]
+      b.frame(0, 0, dt, [walk(), foot])
+      assert.ok(Math.hypot(...b.at(probe, probe)) > 0.9, `${what}: laid`)
       let t = 0
       for (; t < 2 * PUSH_LIFE_SECONDS; t += dt) {
         b.frame(0, 0, dt, [walk()])
@@ -344,10 +358,10 @@ test("a path stays in the box of the bent blades as long as the half floats' sin
         const box = b.field.bent
         assert.ok(
           box[0]! <= probe && probe <= box[2]! && box[1]! <= probe && probe <= box[3]!,
-          `${wake} s, ${name}: bent ${t.toFixed(3)} s after the step, out of the box ${Array.from(box)}`,
+          `${what}: bent ${t.toFixed(3)} s after the step, out of the box ${Array.from(box)}`,
         )
       }
-      assert.ok(t < 2 * PUSH_LIFE_SECONDS, `${wake} s, ${name}: stands again`)
+      assert.ok(t < 2 * PUSH_LIFE_SECONDS, `${what}: stands again`)
     }
   }
 })
