@@ -424,11 +424,21 @@ function checkedBlades(
 const isBlades = (variety: GrassVariety): variety is BladesVariety =>
   (variety as { blades?: unknown } | undefined)?.blades !== undefined
 
+/** `value` copied all the way down, each list and record of it one of its own; any other value
+ *  kept as it is. */
+function ownCopy<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(ownCopy) as T
+  if (!isRecord(value)) return value
+  const copy: Record<string, unknown> = {}
+  for (const key of Object.keys(value)) copy[key] = ownCopy(value[key])
+  return copy as T
+}
+
 /** The varieties of blades of `varieties` as the page wrote them, each by its rank, a copy of its
- *  own — its `blades` too —, so a page writing into its records later changes none; `undefined` at
- *  a variety of copies. Read after `checkedGrass` accepted them. */
+ *  own down to its lists and records (`ownCopy`), so a page writing into what it gave later changes
+ *  none; `undefined` at a variety of copies. Read after `checkedGrass` accepted them. */
 export const writtenBlades = (varieties: readonly GrassVariety[]) =>
-  varieties.map((v) => (isBlades(v) ? { ...v, blades: { ...v.blades } } : undefined))
+  varieties.map((v) => (isBlades(v) ? ownCopy(v) : undefined))
 
 /** The variety of blades of `written` (`writtenBlades`) at `index`, the rank the page wrote it at:
  *  refused by name unless `index` names one of its varieties, and one of blades — a variety of
@@ -451,10 +461,10 @@ function refuseNoRecord(blades: unknown) {
 
 /**
  * The variety of blades `written`, the `rank`-th its grass's page wrote, with `changes` laid over
- * it (`GrassBladesChanges`) as if the page had written it so: the variety written (`written`, the
- * next change's start) and checked (`checked`, `checkedBlades`) — every field refused by name as at
- * its grass's making, before anything changes; `layer`, its grass's, refused by name too: a grass
- * on another layer is grown again (`terrain.grass`).
+ * it (`GrassBladesChanges`) as if the page had written it so: the variety written (`written`, a
+ * copy of its own, the next change's start) and checked (`checked`, `checkedBlades`) — every field
+ * refused by name as at its grass's making, before anything changes; `layer`, its grass's, refused
+ * by name too: a grass on another layer is grown again (`terrain.grass`).
  */
 export function changedBlades(
   written: BladesVariety,
@@ -474,7 +484,9 @@ export function changedBlades(
     ...changes,
     blades: { ...written.blades, ...changes.blades },
   }
-  return { written: next, checked: checkedBlades(next, rank, scaled, layers) }
+  // Checked first, what the page gave named in a refusal; kept as its own copy (`ownCopy`).
+  const checked = checkedBlades(next, rank, scaled, layers)
+  return { written: ownCopy(next), checked }
 }
 
 /** `options` checked against the terrain's `layers`: its layer's rank, its name — a text —, its
