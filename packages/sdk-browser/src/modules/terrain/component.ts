@@ -11,6 +11,7 @@ import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { spanWithin } from './grid.ts'
+import type { TerrainState } from './state.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */
 const OWN = -1
@@ -171,17 +172,25 @@ export function holdComponent(
   }
 }
 
-/** `held` and its keepers dressed again in `material` (`dressComponent`), its weights `written`. */
+/** `held` and its keepers dressed again in what `state`'s components wear (`dressComponent`,
+ *  `TerrainState.worn`), its weights `written`; its collision in the page's material. */
 export function dressHeld(
-  data: TerrainSamples,
+  state: Pick<TerrainState, 'data' | 'material' | 'worn'>,
   held: HeldComponent,
-  material: Material,
   written = true,
 ) {
-  held.dress = dressComponent(data, held, material, written)
+  held.dress = dressComponent(state.data, held, state.worn, written)
   held.mesh.material = held.dress.material
-  if (held.collider) held.collider.material = material
+  if (held.collider) held.collider.material = state.material
   for (const kept of held.kept) if (kept) kept.keeper.material = held.dress.material
+}
+
+/** What `state`'s components wear made again — the page's material, or the copy its ground cover
+ *  lays on it (`TerrainState.cover`) — and every held one dressed in it: what a new material and a
+ *  grass that starts or stops covering run. */
+export function wearCover(state: TerrainState) {
+  state.worn = state.cover?.wear(state.material) ?? state.material
+  for (const held of state.held) if (held) dressHeld(state, held)
 }
 
 /** Level `level` of `held` kept, its `lists` built at `place`: a hidden keeper wearing them added

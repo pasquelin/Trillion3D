@@ -62,10 +62,10 @@ function viewsMoved(state: TerrainState, views: readonly TerrainView[]) {
 /** Component `rank` held now, nothing of it built yet: its load is built over the next frames
  *  (`builds.ts`), its collision first. */
 function load(state: TerrainState, x: number, z: number, rank: number) {
-  const mesh = markInternal(new Mesh(undefined, state.material))
+  const mesh = markInternal(new Mesh(undefined, state.worn))
   mesh.name = `terrain component ${x},${z}`
   const from = state.collision ? COLLISION : BOX
-  state.held[rank] = holdComponent(state.data, x, z, mesh, state.material, from)
+  state.held[rank] = holdComponent(state.data, x, z, mesh, state.worn, from)
 }
 
 /** Component `held` let go: its meshes leave, its resources with them, its neighbours' sides drawn
