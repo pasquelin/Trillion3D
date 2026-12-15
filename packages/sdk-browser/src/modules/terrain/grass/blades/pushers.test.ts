@@ -274,11 +274,11 @@ test('the box of the bent blades keeps to the window and to the wake: a long wal
   const { field, frame } = bench()
   // A body walks 200 m along x at 2 m/s, the eye following it: the box never spans more than the
   // field's window, nor the way walked over the wake's seconds.
+  const side = PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL
   let x = 0
   for (let k = 0; k < 6000; k++) {
     x += 2 / 60
     frame(x, 0, 1 / 60, [[x, 0.3, 0, 0.5, 2, 0]])
-    const side = PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL
     assert.ok(field.bent[2]! - field.bent[0]! <= side, `${k}: ${Array.from(field.bent)}`)
     const w = field.origin[0]! * PUSH_FIELD_TEXEL
     assert.ok(field.bent[0]! >= w && field.bent[2]! <= w + side, `${k}: within the window`)
