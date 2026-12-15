@@ -78,6 +78,14 @@ export type UndersideMap = {
    *  at each image starves none. */
   takes: number
   readonly takenAt: Int32Array
+  /** The texels' sends to the device — blocks of a chunk drawn, of a region or a level forgotten,
+   *  of a window moved —, one more each; `sends` as the image began (`followUnderside`); and the
+   *  terrain's local metres all sent since then covers, `[x0, z0, x1, z1]` (empty: `x0 > x1`), a
+   *  level forgotten whole its window: what a reader of the map's blades, the shadows', holds its
+   *  own against, and the box it draws again. */
+  sends: number
+  sentFrom: number
+  readonly sentBox: Float64Array
   readonly drawShapes: UndersideShape[]
   readonly drawBoxes: Float64Array[]
   raster: UndersideRaster | null
@@ -126,6 +134,8 @@ const SIDE = UNDERSIDE_SIDE,
 /** Milliseconds an image draws the undersides for at most, a chunk past them (`followUnderside`). */
 export const UNDERSIDE_BUDGET_MS = 1
 
+/** A box of nothing (`UndersideMap.sentBox`). */
+const EMPTY_BOX = [Infinity, Infinity, -Infinity, -Infinity] as const
 /** Texels the eye's may lie from a level's middle along an axis before its window follows. */
 const UNDERSIDE_LAG = 1
 
@@ -208,6 +218,9 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     forgets: 0,
     takes: 0,
     takenAt: new Int32Array(UNDERSIDE_LEVELS * SLOTS * SLOTS).fill(-REDRAW_WAIT - 1),
+    sends: 0,
+    sentFrom: 0,
+    sentBox: Float64Array.from([Infinity, Infinity, -Infinity, -Infinity]),
     drawShapes: [],
     drawBoxes: [],
     raster: null,
@@ -394,6 +407,7 @@ function writeWrapped(
 /** The blocks of level `l` whose texels or ring `[u0, u1) × [v0, v1)` holds — within the window's
  *  — found again from the mirror and sent. */
 function sendBlocks(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
+  noteSent(map, l, u0, v0, u1, v1)
   const ox = map.origins[2 * l],
     oz = map.origins[2 * l + 1]
   const bu0 = Math.max(Math.floor((u0 - 1) / BLOCK), Math.floor(ox / BLOCK)),
@@ -521,6 +535,9 @@ function forgetRegion(
 
 /** Level `l` forgotten whole — a jump past its window, a terrain moved —, in two writes. */
 function forgetLevel(map: UndersideMap, l: number) {
+  const ox = map.origins[2 * l]!,
+    oz = map.origins[2 * l + 1]!
+  noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE)
   map.mirrorEdges.fill(0, l * SIDE * SIDE, (l + 1) * SIDE * SIDE)
   const queue = map.device.queue
   queue.writeTexture(
@@ -855,6 +872,9 @@ export function followUnderside(
 ) {
   if (image === map.image) return false
   map.image = image
+  // An image's sends begin: none yet, an empty box.
+  map.sentFrom = map.sends
+  map.sentBox.set(EMPTY_BOX)
   const x = eye[0]!,
     z = eye[2]!
   const { origins, filled } = map
@@ -927,4 +947,16 @@ export function followUnderside(
   }
   const drew = drawPending(map, x, z, set, budget)
   return sent || moved || drew
+}
+
+/** What `map` sent of level `l`'s texels `[u0, u1) × [v0, v1)`: one more send, its box joined to
+ *  the image's (`UndersideMap.sentBox`). */
+function noteSent(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
+  const s = UNDERSIDE_TEXEL * 2 ** l,
+    box = map.sentBox
+  map.sends++
+  box[0] = Math.min(box[0]!, u0 * s)
+  box[1] = Math.min(box[1]!, v0 * s)
+  box[2] = Math.max(box[2]!, u1 * s)
+  box[3] = Math.max(box[3]!, v1 * s)
 }
