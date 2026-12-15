@@ -50,6 +50,9 @@ export type PushField = {
   pending: number
   /** Whether this frame draws the pass (`stepPushField`). */
   drawn: boolean
+  /** Whether the field lives: it holds a wake and the clock ran, so it goes on sinking — drawn at
+   *  this frame or gathering its seconds (`pending`). The view is drawn again while it does. */
+  live: boolean
   /** The pass's groups, reading each texture (made at its first draw), and its target's
    *  descriptors, writing each. */
   readonly updateGroups: (GPUBindGroup | null)[]
@@ -98,7 +101,7 @@ function createField(device: GPUDevice): PushField {
     view: uniformBlock(device, 'Trillion3D grass push view', PUSH_FIELD_VIEW.words * 4),
     update: uniformBlock(device, 'Trillion3D grass push update', PUSH_UPDATE.words * 4),
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
-    ...{ bound: 0, boundBefore: 0, pending: 0, drawn: false },
+    ...{ bound: 0, boundBefore: 0, pending: 0, drawn: false, live: false },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
   }
@@ -225,6 +228,7 @@ export function stepPushField(
   field.bound = drawn && taken > 0 ? 1 : carried
   field.then = field.now
   field.drawn = drawn
+  field.live = carried > 0 && dt > 0
   if (drawn) {
     field.now = field.now === 0 ? 1 : 0
     writeUpdate(field, falls ? fall : 0, dt, pushers, taken)
