@@ -17,6 +17,12 @@ import {
   type GroundTexels,
 } from './groundClipmapWgsl.ts'
 import {
+  bladeUnderObject,
+  UNDERSIDE_TEXEL,
+  undersideTileClears,
+  type UndersideTexels,
+} from './undersideWgsl.ts'
+import {
   BLADE_ALBEDO,
   BLADE_DRY_PATCH,
   BLADE_HEIGHT_LAYER,
@@ -30,6 +36,7 @@ import {
   BLADE_SEED,
   BLADE_TILE,
   BLADE_TINT_DEPTH,
+  BLADE_UNDERSIDE,
 } from './seedWgsl.ts'
 
 /**
@@ -106,7 +113,9 @@ export interface BladeSeedValues {
  *  over the ground under it (`lift`); the terrain's local metres relative to the eye to clip space,
  *  column-major (`localToClip`, reverse-Z, depth from 0 far to 1 near); the view's forward there, its
  *  focal length in pixels at a unit depth, its near plane and its size in pixels; whether the depth
- *  pyramid is this image's (`pyramid`) and the surfaces' base colour drawn (`albedo`). */
+ *  pyramid is this image's (`pyramid`) and the surfaces' base colour drawn (`albedo`); whether the
+ *  objects' undersides over the terrain are bound and clear the blades under them (`underside`,
+ *  `BLADE_UNDERSIDE`; none, no blade cleared). */
 export interface BladeSeedView {
   readonly eye: readonly [number, number, number]
   readonly lift: number
@@ -118,6 +127,7 @@ export interface BladeSeedView {
   readonly height: number
   readonly pyramid: boolean
   readonly albedo: boolean
+  readonly underside?: boolean
 }
 
 /** The seed of a variety: its grass's name and its rank among the grass's varieties. */
@@ -252,7 +262,8 @@ export function bladeSeedValues(
   into.flags =
     (view.pyramid ? BLADE_PYRAMID : 0) |
     (blades.heightLayer !== null ? BLADE_HEIGHT_LAYER : 0) |
-    (view.albedo ? BLADE_ALBEDO : 0)
+    (view.albedo ? BLADE_ALBEDO : 0) |
+    (view.underside ? BLADE_UNDERSIDE : 0)
   return into
 }
 
@@ -630,7 +641,31 @@ function bladeTileGround(
   return none
 }
 
-/** `bladeTileShown`'s twin. */
+/** The objects' undersides as the twins read them (`underside.ts`): their texels and each level's
+ *  origin, two numbers a level. */
+export interface UndersideRead {
+  readonly texels: UndersideTexels
+  readonly origins: ArrayLike<number>
+}
+
+/** `bladeCleared`'s twin. */
+export const bladeCleared = (
+  uni: BladeSeedValues,
+  under: UndersideRead | undefined,
+  s: BladeSeed,
+) =>
+  (uni.flags & BLADE_UNDERSIDE) !== 0 &&
+  under !== undefined &&
+  bladeUnderObject(
+    under.texels,
+    under.origins,
+    UNDERSIDE_TEXEL,
+    s.root[0],
+    s.root[2],
+    s.root[1] + s.height,
+  )
+
+/** `bladeTileShown`'s twin, the objects' undersides `under` read where the values say. */
 export function bladeTileShown(
   uni: BladeSeedValues,
   ground: GroundRead,
@@ -638,6 +673,7 @@ export function bladeTileShown(
   fx: number,
   fz: number,
   hides: PyramidHides,
+  under?: UndersideRead,
 ) {
   const s = uni.cell * 2 ** k
   const lo = [fx * s, fz * s],
@@ -665,6 +701,12 @@ export function bladeTileShown(
   if (bladeBoxOutside(uni, glo!, ghi!)) return false
   const [most, low, high] = bladeTileGround(uni, ground, lo, hi)
   if (most <= uni.allowed[0]) return false
+  if (
+    (uni.flags & BLADE_UNDERSIDE) !== 0 &&
+    under &&
+    undersideTileClears(under.texels, under.origins, UNDERSIDE_TEXEL, lo, hi, low)
+  )
+    return false
   const [blo, bhi] = box(low, high)
   if (bladeBoxOutside(uni, blo!, bhi!)) return false
   return !bladeBoxHidden(uni, blo!, bhi!, hides)
