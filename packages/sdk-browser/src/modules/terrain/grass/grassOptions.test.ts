@@ -103,7 +103,7 @@ test('a variety of blades takes its defaults, frozen, its density following its 
     },
     ...{ density: 2500, startCullDistance: 60, endCullDistance: 100 },
     ...{ allowedDensityRange: [0, 1], castShadow: true, clearUnderObjects: true },
-    ...{ groundCover: 1, nearCover: 0.6, enableDensityScaling: true, rank: 0 },
+    ...{ groundCover: 0.85, nearCover: 0.6, enableDensityScaling: true, rank: 0 },
   })
   const held = grass.blades[0]!
   for (const frozen of [

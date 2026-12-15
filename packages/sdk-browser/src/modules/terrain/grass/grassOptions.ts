@@ -146,11 +146,12 @@ export type GrassVariety =
        *  a floor, a slab; a high table keeps the grass under it. An object set `clear` clears it
        *  whatever this says, one set `keep` never does. @defaultValue true */
       clearUnderObjects?: boolean
-      /** How much of the canopy its blades make the ground under them shows, 0 to 1: at 1 the
-       *  ground where its layer weighs reads as the bottom of the grass — its blades' colour and
-       *  roughness laid on the terrain's surface for the share of the canopy the image does not
-       *  draw, near and far —, at 0 as the terrain's own material between the blades drawn.
-       *  @defaultValue 1 */
+      /** How much of the ground under its blades a fine grass hides, 0 to 1, at every distance:
+       *  where its layer weighs, the ground reads as the bottom of a meadow, never bare soil,
+       *  near the eye as far off. Farther, where the image draws fewer blades, the colour and
+       *  roughness of the blades not drawn are laid on it too, so the meadow keeps its look at
+       *  every distance. 0 lays only those, the terrain's own material showing between the
+       *  blades near the eye, as for a sparse grass on sand. @defaultValue 0.85 */
       groundCover?: number
       /** How much of the ground its blades hide near the eye, 0 to 1: the density rises toward
        *  the eye until they hide this share, back to `density` by where a blade narrows to a

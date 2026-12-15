@@ -35,18 +35,22 @@ import {
  * sand. Here the material its components wear (`TerrainState.worn`) is a copy of the page's whose
  * graph mixes, after the page's own outputs, its base colour and roughness toward the blades':
  *
- * `albedo = mix(ground, cover, 1 − exp(−Σ λ))`, the cover the blades' mean colour weighted by each
- * variety's `λ`, the optical depth of the canopy the image does not draw:
- * `λ = groundCover · G · L · cot α · max(w − min(w·s, 1) · ring(d) · (1 − fade(d)), 0)`,
+ * `albedo = mix(ground, cover, 1 − exp(−Σ (λ + μ)))`, the cover the blades' mean colour weighted by
+ * each variety's depth: `λ`, the optical depth of the canopy the image does not draw,
+ * `λ = G · L · cot α · max(w − min(w·s, 1) · ring(d) · (1 − fade(d)), 0)`, and `μ`, the fine grass
+ * under the blades, which hides `groundCover · w` of the ground at every distance,
+ * `μ = −ln(1 − groundCover · w)`: the cover lays `1 − (1 − groundCover · w) · exp(−λ)`,
+ * `groundCover · w` near the eye where every blade is drawn, the whole canopy far off where none is,
  * `L` the variety's leaf area (`bladeLeafArea`), `G` the share of it a blade shows across
  * (`BLADE_SILHOUETTE`), `α` the view's angle over the ground, `w` the layer's weight (none outside
  * the variety's `allowedDensityRange`), `s` the world's density factor where the variety follows it,
  * `ring` the share of blades the rings keep at `d` and `fade` the share the fade takes (`ringShare`,
  * `fadeShare`, twins of the seeding's), the rings' first radius `d0` from the focal length of the
  * view that draws the pixel (`viewFocal`), as the seeding takes it for that view. The blades drawn
- * and the cover make the whole canopy: `exp(−λ_drawn) · exp(−λ) = exp(−groundCover · G · L · cot α ·
- * w)` at every distance, so neither the rings at `d0 / 2`, `d0`, … nor the fade from
- * `startCullDistance` to `endCullDistance` leave an edge, in any view at any size it is drawn at.
+ * and the cover make the whole canopy over the fine grass: `exp(−λ_drawn) · exp(−λ) = exp(−G · L ·
+ * cot α · w)` at every distance, so neither the rings at `d0 / 2`, `d0`, … nor the fade from
+ * `startCullDistance` to `endCullDistance` leave an edge, in any view at any size it is drawn at;
+ * with no fine grass (`groundCover` 0, `μ` 0) the cover is that complement alone.
  *
  * A blade's colour is the ground's drawn under it — this cover included — tinted at its root and
  * the colour it fades to (`bladeTint`): the cover's colour is the blades' mean over the covered
@@ -76,10 +80,11 @@ type Vec4 = [number, number, number, number]
 
 /** What one variety lays, as its four vector parameters hold it (`coverParameter`):
  *  - `colour`, its blades' mean colour unshaded `a + b · ground` (`b` its alpha, `coverColour`);
- *  - `reach`, its canopy's depth at weight 1 seen across (`groundCover · G · L`), `start`, `end`,
- *    and its leaf area `L`, which shades its blades (`coverShade`);
+ *  - `reach`, its canopy's depth at weight 1 seen across (`G · L`), `start`, `end`, and its leaf
+ *    area `L`, which shades its blades (`coverShade`);
  *  - `rings`, its rings' first radius at a unit focal length and at its widest: `d0` is
- *    `min(focal · slope, widest)`, as the seeding finds it (`bladeSeedValues`);
+ *    `min(focal · slope, widest)`, as the seeding finds it (`bladeSeedValues`); then its
+ *    `groundCover`, the share of the ground its fine grass hides at weight 1;
  *  - `grow`, its density factor `scale`, the weights it grows at, its roughness. */
 export interface CoverValues {
   colour: Vec4
@@ -186,6 +191,21 @@ export function missingDepth(
   return values.reach[0] * cot * Math.max(w - drawnShare(values, w, d, focal), 0)
 }
 
+/** The least share of the ground the fine grass leaves seen: its depth `μ` stays finite. */
+const FINE_LEAST = 1e-6
+
+/** The optical depth of the fine grass under a variety's blades at weight `w`: `−ln(1 −
+ *  groundCover · w)`, the ground it hides at every distance, none where the variety grows none. */
+export function fineDepth(values: CoverValues, w: number) {
+  if (!grows(values, w)) return 0
+  return -Math.log(Math.max(1 - values.rings[2] * w, FINE_LEAST))
+}
+
+/** What the cover lays of a variety at weight `w`, `d` from the eye: the canopy the image does not
+ *  draw (`missingDepth`) and the fine grass under it (`fineDepth`). */
+export const coverDepth = (values: CoverValues, w: number, d: number, cot: number, focal: number) =>
+  missingDepth(values, w, d, cot, focal) + fineDepth(values, w)
+
 /**
  * The colour and roughness a covered graph gives over `ground` (its colour and roughness), the
  * varieties `laid` at their weights, `d` from the eye, `facing` the view to the ground's normal, in a
@@ -207,7 +227,7 @@ export function coveredSurface(
     rough = 0
   const colour = [0, 0, 0]
   for (const { values, w } of laid) {
-    const l = missingDepth(values, w, d, cot, focal),
+    const l = coverDepth(values, w, d, cot, focal),
       lit = l * coverShade(values, w)
     depth += l
     tint += lit * values.colour[3]
@@ -251,7 +271,7 @@ function seedRadius(variety: CheckedBlades, scale: number, focal: number) {
   return bladeSeedValues(variety, scale, 0, RING_VIEW, RING_GROUND, ringValues)
 }
 
-/** `into` written for `variety` — its `groundCover` share of the canopy —, the world's density
+/** `into` written for `variety` — its fine grass's share of the ground (`groundCover`) —, the world's density
  *  factor `scale`: its colour (`coverColour`), its rings' first radius at a unit focal length and
  *  at its widest and its cull distances the seeding's own (`bladeSeedValues`); none drawn where it
  *  grows none. */
@@ -264,7 +284,7 @@ export function coverValues(
   const s = variety.enableDensityScaling ? scale : 1,
     seeded = Math.max(s, 1e-6),
     leaf = bladeLeafArea(variety)
-  into.reach[0] = variety.groundCover * BLADE_SILHOUETTE * leaf
+  into.reach[0] = BLADE_SILHOUETTE * leaf
   const unit = seedRadius(variety, seeded, 1)
   // Where it grows none, its rings draw nothing: past `end` from the first metre.
   const end = unit ? unit.end : 0
@@ -273,6 +293,7 @@ export function coverValues(
   into.reach[3] = leaf
   into.rings[0] = unit ? unit.d0 : 1
   into.rings[1] = unit ? seedRadius(variety, seeded, FOCAL_WIDEST)!.d0 : 1
+  into.rings[2] = variety.groundCover
   into.grow[0] = s
   into.grow[1] = variety.allowedDensityRange[0]
   into.grow[2] = variety.allowedDensityRange[1]
@@ -328,7 +349,7 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
       g.vectorParameter(coverParameter(slot, part), unwritten[part]),
     )
     const [lambda, start, end, leaf] = ['r', 'g', 'b', 'a'].map((m) => g.channel(reach!, m))
-    const [slope, widest] = ['r', 'g'].map((m) => g.channel(rings!, m))
+    const [slope, widest, fine] = ['r', 'g', 'b'].map((m) => g.channel(rings!, m))
     const [scale, low, high, r] = ['r', 'g', 'b', 'a'].map((m) => g.channel(grow!, m))
     // Above the least weight, the least excluded, up to the most, the most included.
     const within = g.multiply(
@@ -344,10 +365,13 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
     const t = g.saturate(g.divide(g.subtract(d, start!), g.subtract(end!, start!)))
     const fade = g.multiply(g.multiply(t, t), g.subtract(3, g.multiply(t, 2)))
     const drawn = g.multiply(g.multiply(g.min(g.multiply(w, scale!), 1), ring), g.oneMinus(fade))
-    const l = g.multiply(
+    const missing = g.multiply(
       g.multiply(g.multiply(lambda!, cot), within),
       g.max(g.subtract(w, drawn), 0),
     )
+    // The fine grass under the blades: `−ln(1 − groundCover · w)` where the variety grows.
+    const left = g.max(g.oneMinus(g.multiply(g.multiply(fine!, w), within)), FINE_LEAST)
+    const l = g.add(missing, g.multiply(g.log(left), -1))
     // `bladeOcclusion` at `COVER_HEIGHT`, the layer's weight at the pixel the blades' at their root.
     const shading = g.multiply(g.multiply(leaf!, w), -BLADE_OCCLUSION_K * (1 - COVER_HEIGHT))
     const shade = g.min(g.max(g.exp(shading), BLADE_OCCLUSION_FLOOR), 1)
