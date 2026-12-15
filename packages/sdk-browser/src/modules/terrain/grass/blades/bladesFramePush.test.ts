@@ -8,6 +8,7 @@ import { bladesMoveBySelf, bladesMoving, encodeBlades, groundHeightAt } from './
 import { blades, camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { ensurePushField } from './pushers.ts'
+import { PUSHER_REACH } from './pusherList.ts'
 import { PUSH_LIFE_SECONDS, PUSH_UPDATE } from './pushWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 
@@ -112,4 +113,39 @@ test('a view that changes to a world at the same revision follows its wake: its 
   image()
   image()
   assert.equal(ensurePushField(kit.device, kit.rt.gpu).drawn, true, 'the foot sinks the field')
+})
+
+test('a pusher that walks into a held view draws it again; one standing out of reach does not', async () => {
+  const { store, entry } = grassOn()
+  const kit = session(store)
+  await ready(kit.device)
+  windSpeed(kit.rt, 0)
+  const cam = camera()
+  const image = () => {
+    kit.clock[0] += 1 / 60
+    nextImage(kit.rt)
+    encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
+  }
+  // A held view: an image drawn, no wind, no pusher.
+  image()
+  assert.equal(bladesMoving(kit.rt), false, 'nothing moves: the view is held')
+  // A node standing still far out of the field's reach changes nothing.
+  const far = new Group()
+  far.position.set(24, 0, 30 + 3 * PUSHER_REACH)
+  far.updateWorldMatrix(true, false)
+  entry.pushers.add(far, { radius: 0.5 })
+  assert.equal(bladesMoving(kit.rt), false, 'a pusher out of reach: still held')
+  far.position.x += 1
+  far.updateWorldMatrix(true, false)
+  assert.equal(bladesMoving(kit.rt), false, 'moving out of reach: still held')
+  // A node that walks into the grass of the held view: its wake is drawn.
+  const node = new Group()
+  node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+  node.updateWorldMatrix(true, false)
+  entry.pushers.add(node, { radius: 0.5 })
+  assert.equal(bladesMoving(kit.rt), true, 'a pusher arrived within reach: drawn again')
+  image()
+  node.position.x += 0.05
+  node.updateWorldMatrix(true, false)
+  assert.equal(bladesMoving(kit.rt), true, 'it walks: drawn again')
 })

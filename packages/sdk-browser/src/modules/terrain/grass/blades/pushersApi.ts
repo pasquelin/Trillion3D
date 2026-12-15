@@ -75,6 +75,66 @@ export function createMeadowPushers() {
   const prune = () => {
     for (let k = entries.length - 1; k >= 0; k--) if (!entries[k].node._alive) drop(k)
   }
+  /** `write` at frame `frame` over `clock`; with no clock, `look`: every node read where it stands
+   *  now, nothing kept, none let go. */
+  const read = (
+    out: Float32Array,
+    at: number,
+    eye: ArrayLike<number>,
+    reach: number,
+    frame: number,
+    clock: PushClock | null,
+  ) => {
+    const x = eye[0]!,
+      z = eye[2]!
+    for (let k = entries.length - 1; k >= 0; k--) {
+      const entry = entries[k],
+        { node } = entry
+      if (!node._alive) {
+        if (clock) drop(k)
+        continue
+      }
+      let px = entry.x,
+        py = entry.y,
+        pz = entry.z
+      if (!clock || entry.frame !== frame) {
+        // The frame's first read; the views after it read where that one found it.
+        const w = resolveCameraWorld(node).matrixWorld.elements
+        px = w[12]
+        py = w[13]
+        pz = w[14]
+        if (clock) {
+          // From where it stood at the frame before, read then; else, or past the fastest a node
+          // moves, it starts still.
+          const seconds = clock.seconds,
+            moves = followsLast(entry.frame, frame) && seconds > 0
+          let vx = moves ? (px - entry.x) / seconds : 0,
+            vz = moves ? (pz - entry.z) / seconds : 0
+          if (vx * vx + vz * vz > MAX_PUSHER_SPEED * MAX_PUSHER_SPEED) vx = vz = 0
+          entry.vx = vx
+          entry.vz = vz
+          entry.x = px
+          entry.y = py
+          entry.z = pz
+          entry.frame = frame
+        }
+      }
+      // Written here, not through `writeNearRow`: a call handed these numbers boxes them.
+      const o = at * NEAR_BODY_FLOATS,
+        dx = px - x,
+        dz = pz - z,
+        within = reach + entry.radius
+      if (o + NEAR_BODY_FLOATS > out.length || dx * dx + dz * dz > within * within) continue
+      out[o] = px
+      out[o + 1] = py
+      out[o + 2] = pz
+      out[o + 3] = entry.radius
+      out[o + 4] = entry.vx
+      out[o + 5] = entry.vz
+      at++
+    }
+    return at
+  }
   return {
     /** How many nodes push now. */
     get count() {
@@ -120,50 +180,13 @@ export function createMeadowPushers() {
       frame: number,
       clock: PushClock,
     ) {
-      const x = eye[0]!,
-        z = eye[2]!,
-        seconds = clock.seconds
-      for (let k = entries.length - 1; k >= 0; k--) {
-        const entry = entries[k],
-          { node } = entry
-        if (!node._alive) {
-          drop(k)
-          continue
-        }
-        if (entry.frame !== frame) {
-          // The frame's first read; the views after it read where that one found it.
-          const w = resolveCameraWorld(node).matrixWorld.elements,
-            px = w[12],
-            pz = w[14]
-          // From where it stood at the frame before, read then; else, or past the fastest a node
-          // moves, it starts still.
-          const moves = followsLast(entry.frame, frame) && seconds > 0
-          let vx = moves ? (px - entry.x) / seconds : 0,
-            vz = moves ? (pz - entry.z) / seconds : 0
-          if (vx * vx + vz * vz > MAX_PUSHER_SPEED * MAX_PUSHER_SPEED) vx = vz = 0
-          entry.vx = vx
-          entry.vz = vz
-          entry.x = px
-          entry.y = w[13]
-          entry.z = pz
-          entry.frame = frame
-        }
-        const { x: px, y: py, z: pz } = entry
-        // Written here, not through `writeNearRow`: a call handed these numbers boxes them.
-        const o = at * NEAR_BODY_FLOATS,
-          dx = px - x,
-          dz = pz - z,
-          within = reach + entry.radius
-        if (o + NEAR_BODY_FLOATS > out.length || dx * dx + dz * dz > within * within) continue
-        out[o] = px
-        out[o + 1] = py
-        out[o + 2] = pz
-        out[o + 3] = entry.radius
-        out[o + 4] = entry.vx
-        out[o + 5] = entry.vz
-        at++
-      }
-      return at
+      return read(out, at, eye, reach, frame, clock)
+    },
+    /** The pushers as `write` writes them, each where its node stands now, at the velocity its
+     *  last read found, nothing kept nor let go: what a held view looks at to know whether a pusher
+     *  came, went or moved since its image (`pushersMovedSince`). Allocates nothing. */
+    look(out: Float32Array, at: number, eye: ArrayLike<number>, reach: number) {
+      return read(out, at, eye, reach, -Infinity, null)
     },
   }
 }

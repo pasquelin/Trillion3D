@@ -48,7 +48,12 @@ import {
   releaseGroundClipmapView,
   type GroundClipmap,
 } from './groundClipmap.ts'
-import { createPusherList, gatherPushers, type PusherSources } from './pusherList.ts'
+import {
+  createPusherList,
+  gatherPushers,
+  pushersMovedSince,
+  type PusherSources,
+} from './pusherList.ts'
 import { encodePushField } from './pushPass.ts'
 import { ensurePushField, releasePushFieldView, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
@@ -350,7 +355,14 @@ interface BladesView {
   store: GrassBladesStore | undefined
   /** The world's blades' revision the view last read. */
   revision: number
-  readonly pushers: { list: ReturnType<typeof createPusherList>; sources: Sources }
+  /** Its pushers: the list its last image gathered, `count` of them, about the eye it stood at
+   *  (`eye`), and what they are read from. */
+  readonly pushers: {
+    list: ReturnType<typeof createPusherList>
+    count: number
+    readonly eye: Float64Array
+    sources: Sources
+  }
   readonly pass: ReturnType<typeof bladeDrawPass>
   readonly drawn: VarietyView[]
   readonly pipelines: GPURenderPipeline[]
@@ -412,6 +424,8 @@ function createView(device: GPUDevice): BladesView {
     revision: -1,
     pushers: {
       list: createPusherList(),
+      count: 0,
+      eye: new Float64Array(3),
       sources: {
         pages,
         bodiesNear: null,
@@ -752,6 +766,9 @@ export function encodeBlades(
   const eye = cam.eye
   // The eye and the clocks read in place (`PushClock`, `FieldClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
+  // What a held view's next frame looks at again (`bladesMoving`).
+  view.pushers.count = count
+  view.pushers.eye.set(eye)
   const list = view.pushers.list.floats
   fieldClock.time = world.time
   fieldClock.image = rt.run.viewImages
@@ -980,8 +997,10 @@ function sowVariety(
 /** Whether a quiet view is drawn again for the blades (`PassSlotCode.drawsAgain`): what it sowed
  *  moved by itself at its last image (`bladesMoveBySelf`), its push field lives — a wake gathering
  *  its seconds too (`PushField.live`) —, a map of the objects' undersides it
- *  reads is not drawn whole yet, or the world's wind blew since its last image, which another view
- *  drew (`windRoseSince`). */
+ *  reads is not drawn whole yet, the world's wind blew since its last image, which another view
+ *  drew (`windRoseSince`), or a pusher came into its field's reach, left it or moved since that
+ *  image (`pushersMovedSince`): a node or a body walking into the grass of a still view. Read at
+ *  every frame of a held view: allocates nothing. */
 export function bladesMoving(rt: WebgpuPagesRuntime) {
   const store = drawnGrassBlades(rt),
     view = views.get(rt.gpu)
@@ -989,8 +1008,17 @@ export function bladesMoving(rt: WebgpuPagesRuntime) {
   return (
     view.movesBySelf ||
     view.undersidesPending ||
-    (view.sown && (view.pushing || windRoseSince(store, view)))
+    (view.sown && (view.pushing || windRoseSince(store, view) || pushersMoved(store, view)))
   )
+}
+
+/** Whether a pusher of the world's blades `store` came, left or moved about `view`'s eye since its
+ *  last image (`pushersMovedSince`), its sources read now: a physics started or stopped since is
+ *  the one that runs now. */
+function pushersMoved(store: GrassBladesStore, view: BladesView) {
+  const { pushers } = view
+  store.pushers?.(pushers.sources)
+  return pushersMovedSince(pushers.list, pushers.count, pushers.eye, pushers.sources)
 }
 
 /** Whether the world's wind of `store` moved blades since `view`'s last image: another view drew
