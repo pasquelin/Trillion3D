@@ -1,6 +1,10 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ComputeRun, dispatchTiled } from '../../gpu/core/lazyComputePass.ts'
-import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
+import {
+  computeStorageTextureEntry,
+  computeTextureEntry,
+  namedEntries,
+} from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage, type ComputeStage } from '../../gpu/core/computeStages.ts'
 import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
@@ -137,13 +141,7 @@ function hairPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPU
 function grassPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPUShaderModule) {
   const grassLayout = device.createBindGroupLayout({
     label: `${VELOCITY_PASS} grass`,
-    entries: [
-      {
-        binding: GRASS_VELOCITY_BINDING,
-        visibility: GPUShaderStage.COMPUTE,
-        texture: { sampleType: 'uint' },
-      },
-    ],
+    entries: [computeTextureEntry(GRASS_VELOCITY_BINDING, 'uint')],
   })
   return {
     layout: grassLayout,
@@ -407,6 +405,8 @@ function velocityPass(
   const identity = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined, last: readonly number[] | undefined
   let drew: GPUComputePipeline | undefined
+  // The vectors the grass's blades drew this image (`drawGrass`), patched by its next measure alone.
+  let grass: GPUTextureView | undefined
   const waters = waterPatch(device, programs),
     hairs = hairPatch(device, programs),
     grasses = grassPatch(device, programs)
@@ -416,8 +416,9 @@ function velocityPass(
       inputs: VelocityInputs,
       render: readonly number[],
       tessellated: boolean,
-      grass?: GPUTextureView,
     ) {
+      const drawn = grass
+      grass = undefined
       const { next } = identity
       nameVelocityInputs(next, inputs, target.view)
       if (identity.moved() || !group) group = velocityGroup(device, layout, inputs, uniform, target)
@@ -429,7 +430,7 @@ function velocityPass(
       const compute = encoder.beginComputePass(PASS)
       dispatchTiled(compute, pipeline, group, render[0], render[1], TEXEL_TILE)
       // The grass's own vectors over the stage's, where its blades drew them this image.
-      if (grass) grasses.encode(compute, grass, group, render)
+      if (drawn) grasses.encode(compute, drawn, group, render)
       compute.end()
       return true
     },
@@ -444,6 +445,12 @@ function velocityPass(
      *  at once where a sample moves faster than `threshold` (`HairVelocityInputs`). None before the stage ran this image. */
     encodeHair(steps: ComputeRun, hair: HairVelocityInputs) {
       if (group && last) hairs.encode(steps, hair, group, last)
+    },
+    /** The grass's blades drew their own vectors into `vectors` this image (`grassVelocity`): the
+     *  measure that follows writes them over its own, in its pass. `undefined`, at each image's
+     *  entry (`followVelocity`), forgets an image's that no measure followed. */
+    drawGrass(vectors: GPUTextureView | undefined) {
+      grass = vectors
     },
     /** The group names the target no more. */
     forget() {
@@ -494,8 +501,6 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
   const target = vectorTarget(device)
   const pass = velocityPass(device, target, uniform, wpo)
   const size = [0, 0]
-  // The vectors the grass's blades drew this image (`drawGrass`), patched by its next measure alone.
-  let grass: GPUTextureView | undefined
   const release = () => {
     target.release()
     pass.forget()
@@ -531,22 +536,9 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
      *  (`TaaFrameState.tessellated`), or the one drawn with last while the flat one compiles
      *  (`velocityPass`), then the grass's own vectors over it where its blades drew some this image
      *  (`drawGrass`); whether it was encoded: not where no program landed yet. */
-    encode(
-      encoder: GPUCommandEncoder,
-      inputs: VelocityInputs,
-      render: readonly number[],
-      tessellated: boolean,
-    ) {
-      const drawn = grass
-      grass = undefined
-      return pass.encode(encoder, inputs, render, tessellated, drawn)
-    },
-    /** The grass's blades drew their own vectors into `vectors` this image (`grassVelocity`): the
-     *  stage's measure that follows writes them over its own, in its pass. `undefined`, at each
-     *  image's entry (`followVelocity`), forgets an image's that no measure followed. */
-    drawGrass(vectors: GPUTextureView | undefined) {
-      grass = vectors
-    },
+    encode: pass.encode,
+    /** The grass's blades drew their own vectors this image (`velocityPass`). */
+    drawGrass: pass.drawGrass,
     /** Rewrites the vectors of the texels the thin water covers (`velocityPass`). */
     encodeWater: pass.encodeWater,
     /** Rewrites the vectors of the texels the hair strands cover (`velocityPass`). */
