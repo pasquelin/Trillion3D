@@ -10,7 +10,8 @@ import {
  * THE GROUND CLIPMAP AS A SHADER READS IT (`groundClipmap.ts` writes it): `GROUND_CLIPMAP_LEVELS`
  * levels of `GROUND_CLIPMAP_SIDE`² texels, a texture array of heights (r32float) and one of ground
  * words (rgba8unorm: the layer's weight, the hole flag, the weight's most over the texel's block of
- * `GROUND_CLIPMAP_BLOCK`² texels, nothing). Texel `(u, v)` of level `l` is the terrain's sample
+ * `GROUND_CLIPMAP_BLOCK`² texels, the height layer's weight), and the least and most height of each
+ * block (`groundBlockRange`). Texel `(u, v)` of level `l` is the terrain's sample
  * `(u · 2^l, v · 2^l)`, at the terrain's local `(u, v) · quad · 2^l` — never resampled, as a mesh
  * level keeps one sample in `2^l` —; it lies at `(u, v) mod GROUND_CLIPMAP_SIDE` of its layer
  * (toric addressing), and its level holds it while it lies within the level's window, the
@@ -24,18 +25,29 @@ export const GROUND_CLIPMAP_SIDE = 256
 export const GROUND_CLIPMAP_LEVELS = 5
 /** Texels a side of a block whose most weight a texel holds (`groundBlockMax`). */
 export const GROUND_CLIPMAP_BLOCK = 4
+/** Blocks a side of a level's ranges (`groundBlockRange`): a level's window meets 65 blocks at most,
+ *  each at its own place, its index modulo this. */
+export const GROUND_RANGE_SIDE = GROUND_CLIPMAP_SIDE / GROUND_CLIPMAP_BLOCK + 1
 /** Bytes of the clipmap's block: an origin a level (four words), then the quad (four floats). */
 export const GROUND_CLIPMAP_BLOCK_BYTES = 16 * GROUND_CLIPMAP_LEVELS + 16
 
-/** The ground word's channels: the weight, the hole flag, the block's most weight. */
+/** The ground word's channels: the weight, the hole flag, the block's most weight, the height
+ *  layer's weight (`heightLayer`; 1 where the clipmap was asked for none — its readers know they
+ *  have none and read it not: a clipmap asked for none may be one asked for a height layer). */
 export const GROUND_WEIGHT = 0,
   GROUND_HOLE = 1,
-  GROUND_BLOCK_MAX = 2
+  GROUND_BLOCK_MAX = 2,
+  GROUND_HEIGHT_WEIGHT = 3
 
 const SIDE_WGSL = wgslConst(
   'GROUND_CLIPMAP_SIDE',
   [],
   `const GROUND_CLIPMAP_SIDE=${GROUND_CLIPMAP_SIDE};`,
+)
+const RANGE_SIDE_WGSL = wgslConst(
+  'GROUND_RANGE_SIDE',
+  [],
+  `const GROUND_RANGE_SIDE=${GROUND_RANGE_SIDE};`,
 )
 const LEVELS_WGSL = wgslConst(
   'GROUND_CLIPMAP_LEVELS',
@@ -53,17 +65,18 @@ export const GROUND_CLIPMAP_BLOCK_WGSL = wgslStruct(
 )
 
 /** The ground at a point (`groundAt`): its height and unit normal on the triangle under it, the
- *  layer's weight (0 to 1), whether its quad is a hole, and the level it was read at, -1 past the
- *  coarsest window (weight 0, flat at 0). */
+ *  layer's weight (0 to 1), the height layer's (`GROUND_HEIGHT_WEIGHT`, read as the layer's but
+ *  never cut at the terrain's edge), whether its quad is a hole, and the level it was read at, -1
+ *  past the coarsest window (both weights 0, flat at 0). */
 export const GROUND_SAMPLE_WGSL = wgslStruct(
   'GroundSample',
   [],
-  `struct GroundSample{height:f32,normal:vec3f,weight:f32,hole:bool,level:i32}`,
+  `struct GroundSample{height:f32,normal:vec3f,weight:f32,heightWeight:f32,hole:bool,level:i32}`,
 )
 
-/** The bindings of the clipmap's three resources, from binding `first` of group `group` — the
- *  block `groundBlock`, the heights `groundHeights`, the ground words `groundWords` — that the
- *  functions below read; one block a placement, made once. */
+/** The bindings of the clipmap's four resources, from binding `first` of group `group` — the
+ *  block `groundBlock`, the heights `groundHeights`, the ground words `groundWords`, the blocks'
+ *  height ranges `groundRanges` — that the functions below read; one block a placement, made once. */
 const bindingBlocks = new Map<string, ReturnType<typeof wgslBlock>>()
 export function groundClipmapBindings(group: number, first: number) {
   const key = `${group}_${first}`
@@ -76,7 +89,8 @@ export function groundClipmapBindings(group: number, first: number) {
         [GROUND_CLIPMAP_BLOCK_WGSL],
         `@group(${group}) @binding(${first}) var<uniform> groundBlock:GroundClipmapBlock;
 @group(${group}) @binding(${first + 1}) var groundHeights:texture_2d_array<f32>;
-@group(${group}) @binding(${first + 2}) var groundWords:texture_2d_array<f32>;`,
+@group(${group}) @binding(${first + 2}) var groundWords:texture_2d_array<f32>;
+@group(${group}) @binding(${first + 3}) var groundRanges:texture_2d_array<f32>;`,
       )),
     )
   return block
@@ -88,6 +102,7 @@ export const groundClipmapLayoutEntries = (first: number, visibility = COMPUTE) 
   computeUniformEntry(first, { minBindingSize: GROUND_CLIPMAP_BLOCK_BYTES }, visibility),
   computeTextureEntry(first + 1, 'unfilterable-float', '2d-array', visibility),
   computeTextureEntry(first + 2, 'unfilterable-float', '2d-array', visibility),
+  computeTextureEntry(first + 3, 'unfilterable-float', '2d-array', visibility),
 ]
 
 /** Texel `c`'s place in its level's layer: `c` modulo the side, for any sign. */
@@ -129,7 +144,7 @@ export const groundPlaceAtWgsl = wgslFn(
 /**
  * The ground at `p`, the terrain's local metres (`GroundSample`), read at its place `place`
  * (`groundPlaceAt(p)`) as the CPU's grass reads it (`../grassBuild.ts`): the weight bilinear
- * between the four texels about it; the height on the triangle of their quad it falls in — the
+ * between the four texels about it, the height layer's as well; the height on the triangle of their quad it falls in — the
  * quad cut along the diagonal from its least x and z to its most, as the mesh cuts it, a point on
  * the diagonal read on the triangle of its first row's two texels —, the normal of that triangle,
  * up; the hole flag of the quad. Off the terrain, the weight is 0: the bilinear weight does not
@@ -140,7 +155,7 @@ export const groundAtPlaceWgsl = wgslFn(
   [GROUND_SAMPLE_WGSL, GROUND_PLACE_WGSL, groundTexel],
   `fn groundAtPlace(p:vec2f,place:GroundPlace)->GroundSample{
  let l=place.level;
- if(l<0){return GroundSample(0.0,vec3f(0.0,1.0,0.0),0.0,false,-1);}
+ if(l<0){return GroundSample(0.0,vec3f(0.0,1.0,0.0),0.0,0.0,false,-1);}
  let s=place.size;
  let f=place.fraction;
  let i=place.cell;
@@ -153,11 +168,10 @@ export const groundAtPlaceWgsl = wgslFn(
  let h12=textureLoad(groundHeights,d,l,0).x;
  let h22=textureLoad(groundHeights,e,l,0).x;
  let g11=textureLoad(groundWords,a,l,0);
- let w21=textureLoad(groundWords,b,l,0).x;
- let w12=textureLoad(groundWords,d,l,0).x;
- let w22=textureLoad(groundWords,e,l,0).x;
- let low=g11.x+(w21-g11.x)*f.x;
- let high=w12+(w22-w12)*f.x;
+ let g21=textureLoad(groundWords,b,l,0);
+ let g12=textureLoad(groundWords,d,l,0);
+ let g22=textureLoad(groundWords,e,l,0);
+ let w=mix(mix(vec2f(g11.x,g11.w),vec2f(g21.x,g21.w),f.x),mix(vec2f(g12.x,g12.w),vec2f(g22.x,g22.w),f.x),f.y);
  var height:f32;
  var n:vec3f;
  if(f.x<f.y){
@@ -168,7 +182,7 @@ export const groundAtPlaceWgsl = wgslFn(
   n=vec3f(h11-h21,s,h21-h22);
  }
  let on=all(p>=vec2f(0.0))&&all(p<=groundBlock.quad.yz);
- return GroundSample(height,normalize(n),select(0.0,low+(high-low)*f.y,on),g11.y>0.5,l);
+ return GroundSample(height,normalize(n),select(0.0,w.x,on),w.y,g11.y>0.5,l);
 }`,
 )
 
@@ -207,11 +221,29 @@ export const groundBlockMaxWgsl = wgslFn(
 }`,
 )
 
+/**
+ * The least and most height of the ground over block `b` of level `level` — its texels from `4b`
+ * to `4b + 4` both, the quads of its texels whole, so that every height `groundAt` reads at that
+ * level over the block lies within —, as `(least, most)`: a block that meets the level's window
+ * alone, its caller's to check (`groundBlockMax` reads the same blocks). Its host lists
+ * `groundClipmapBindings`. TypeScript twin: `groundBlockRange`.
+ */
+export const groundBlockRangeWgsl = wgslFn(
+  'groundBlockRange',
+  [RANGE_SIDE_WGSL],
+  `fn groundBlockRange(b:vec2i,level:i32)->vec2f{
+ let r=vec2i(GROUND_RANGE_SIDE);
+ return textureLoad(groundRanges,(b%r+r)%r,level,0).xy;
+}`,
+)
+
 /** The clipmap's texels on the CPU, laid as its textures' — level after level, row after row —:
- *  the heights, and the ground words (four bytes a texel). What the tests hold of the writes. */
+ *  the heights, the ground words (four bytes a texel), the blocks' ranges (two floats a block,
+ *  `GROUND_RANGE_SIDE`² a level). What the tests hold of the writes. */
 export type GroundTexels = {
   readonly heights: Float32Array
   readonly words: Uint8Array
+  readonly ranges: Float32Array
 }
 
 /** The ground at a point, as `groundAt` answers it. */
@@ -219,6 +251,7 @@ export type GroundSample = {
   height: number
   normal: [number, number, number]
   weight: number
+  heightWeight: number
   hole: boolean
   level: number
 }
@@ -272,7 +305,8 @@ export function groundAtPlace(
   place: GroundPlace,
 ): GroundSample {
   const { level: l, size: s, u, v, fx, fz } = place
-  if (l < 0) return { height: 0, normal: [0, 1, 0], weight: 0, hole: false, level: -1 }
+  if (l < 0)
+    return { height: 0, normal: [0, 1, 0], weight: 0, heightWeight: 0, hole: false, level: -1 }
   const a = rankOf(l, u, v),
     b = rankOf(l, u + 1, v),
     d = rankOf(l, u, v + 1),
@@ -282,9 +316,12 @@ export function groundAtPlace(
     h21 = h[b],
     h12 = h[d],
     h22 = h[e]
-  const weight = (rank: number) => w[4 * rank + GROUND_WEIGHT] / 255
-  const low = weight(a) + (weight(b) - weight(a)) * fx,
-    high = weight(d) + (weight(e) - weight(d)) * fx
+  const blend = (channel: number) => {
+    const at = (rank: number) => w[4 * rank + channel] / 255,
+      low = at(a) + (at(b) - at(a)) * fx,
+      high = at(d) + (at(e) - at(d)) * fx
+    return low + (high - low) * fz
+  }
   let height: number, nx: number, nz: number
   if (fx < fz) {
     height = h11 * (1 - fz) + h22 * fx + h12 * (fz - fx)
@@ -301,7 +338,8 @@ export function groundAtPlace(
   return {
     height,
     normal: [nx / length, s / length, nz / length],
-    weight: on ? low + (high - low) * fz : 0,
+    weight: on ? blend(GROUND_WEIGHT) : 0,
+    heightWeight: blend(GROUND_HEIGHT_WEIGHT),
     hole: w[4 * a + GROUND_HOLE] / 255 > 0.5,
     level: l,
   }
@@ -338,4 +376,11 @@ export function groundBlockMax(
     oz = origins[2 * level + 1]
   if (u < ox || v < oz || u >= ox + SIDE || v >= oz + SIDE) return 1
   return texels.words[4 * rankOf(level, u, v) + GROUND_BLOCK_MAX] / 255
+}
+
+/** `groundBlockRange`'s twin: block `(bu, bv)` of level `level`, `[least, most]`. */
+export function groundBlockRange(texels: GroundTexels, bu: number, bv: number, level: number) {
+  const r = GROUND_RANGE_SIDE,
+    at = 2 * ((level * r + (((bv % r) + r) % r)) * r + (((bu % r) + r) % r))
+  return [texels.ranges[at], texels.ranges[at + 1]] as const
 }
