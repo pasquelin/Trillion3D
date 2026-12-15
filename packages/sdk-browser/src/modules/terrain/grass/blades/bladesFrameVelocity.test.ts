@@ -113,9 +113,10 @@ test('a view drawn one image in several measures its blades from its own image b
   assert.deepEqual([...wind().slice(prev, prev + n)], [...seen], "the view's own image before")
   assert.equal(bladesMoveBySelf(rt), true, 'the wind moved them since')
   // A new image of the view drawn within the same image of the world: they stood.
-  const run = rt.run as { frame: number; images: number }
+  const run = rt.run as { frame: number; images: number; viewImages: number }
   run.frame++
   run.images++
+  run.viewImages++
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.deepEqual(
     [...wind().slice(prev, prev + n)],
