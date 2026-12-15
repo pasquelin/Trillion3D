@@ -78,9 +78,9 @@ export const createUndersideRaster = (): UndersideRaster => ({
 
 /** The lists of the raster being drawn (`drawUnderside`, `endUnderside`), read by the loops
  *  below. */
-let lows = new Float64Array(0),
-  distances = new Float64Array(0),
-  marks = new Uint8Array(0)
+let lows: UndersideRaster['lows'] = new Float64Array(0),
+  distances: UndersideRaster['distances'] = new Float64Array(0),
+  marks: UndersideRaster['marks'] = new Uint8Array(0)
 /** Triangles drawn between two looks at the clock (`drawUnderside`). */
 const TRIANGLES_A_LOOK = 32
 /** A placement's matrix into the terrain, and its vertices there. */
