@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Plays an example page of the site — or an engine chart's page (`--chart`, `chartPage.ts`) — in
 // the system's Chrome against the engine of a chosen checkout, and writes its cadence the boss's
-// way (bench/runner/README.md, "Site pages in Chrome"):
+// way (bench/runner/readme/site-pages-in-chrome.md):
 //   node bench/runner/sitePlay/sitePlay.ts --page <example> | --chart <id>
 //        [--paths <control>[:<s>],set:<key>=<value>[:<s>],turn,…]
 //        [--engine site|<checkout>|<commit>] [--passes 3] [--warm 10] [--lock <file>] …
