@@ -157,3 +157,17 @@ test('short broad blades on a 4K screen, a wide view: the near rings’ blades a
     assert.ok(uni.ranges[3] <= BLADE_RECORDS_MOST)
   }
 })
+
+test('short blades all drawn in the farthest range, a view wider than 2 radians: its surplus takes the nearer ranges’ room', () => {
+  // Blades 3 to 6 cm high are under ten pixels from the eye's feet on: every one asks the farthest
+  // range, which holds a quarter of the room.
+  const { uni, own, drawn } = drawnAt4K(
+    variety({ nearCover: 0 }, { width: [0.02, 0.04], height: [0.03, 0.06] }),
+    2.2,
+    1.7,
+    [1, -1.5, 0.2],
+  )
+  assert.ok(own.filter((range) => range === 2).length > uni.ranges[3] - uni.ranges[2])
+  const placed = drawn(uni.ranges)
+  assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
+})

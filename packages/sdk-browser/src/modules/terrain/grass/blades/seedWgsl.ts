@@ -214,8 +214,8 @@ export const BLADE_SEED_BINDINGS = {
 } as const
 
 /** The counters (`counters`): the tiles listed, then the blades of each range placed — its own and
- *  the surplus the nearer range passed it (`bladePlace`), past its room too: the draws take the room
- *  alone (`bladeDrawArgs`). */
+ *  the surplus the other ranges passed it (`bladePlace`), past its room too: the draws take the
+ *  room alone (`bladeDrawArgs`). */
 export const BLADE_COUNTERS = 4
 
 /** No record: a blade the farthest range has no room left for (`bladePlace`). */
@@ -745,19 +745,21 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 /**
  * The record a blade of range `range` is written at, its place `at` among the records taken by its
  * workgroup's share of the range's counter: there while the range has room; past it, the blade passes
- * to the next range — 13 vertices to 9, 9 to 5 —, taking a place of that range's counter one at a
- * time, its size the same; `BLADE_NO_RECORD` past the farthest's room. However the workgroups
- * interleave, each range's count is its own blades and the nearer one's surplus: the draws draw as
- * many of each (`bladeDrawArgs`), and no blade is lost while the three rooms hold them all
- * (`bladeRecordsFor`). TypeScript twin: `bladePlace`.
+ * to the next range — 13 vertices to 9, 9 to 5 —, then from the farthest back to the nearest ones,
+ * a far blade drawn with more vertices rather than lost; it takes a place of that range's counter
+ * one at a time, its size the same; `BLADE_NO_RECORD` once every range is full. However the
+ * workgroups interleave, each range's count is its own blades and the others' surplus: the draws
+ * draw as many of each (`bladeDrawArgs`), and no blade is lost while the three rooms hold them all
+ * (`bladeRecordsFor`), whatever ranges they ask. TypeScript twin: `bladePlace`.
  */
 export const bladePlaceWgsl = wgslFn(
   'bladePlace',
   [],
   `fn bladePlace(range:u32,at:u32)->u32{
  var place=at;
- for(var r=range;r<3u;r++){
-  if(r>range){place=uni.ranges[r]+atomicAdd(&counters[1u+r],1u);}
+ for(var i=0u;i<3u;i++){
+  let r=(range+i)%3u;
+  if(i>0u){place=uni.ranges[r]+atomicAdd(&counters[1u+r],1u);}
   if(place<uni.ranges[r+1u]){return place;}
  }
  return ${BLADE_NO_RECORD}u;
@@ -772,7 +774,7 @@ export const bladePlaceWgsl = wgslFn(
  *  - `bladeCells`, a workgroup a listed tile (`dispatchWorkgroupsIndirect`), a thread a cell: the
  *    leaves' blades (`bladeLeaf`, `bladeLevelSeed`) that are drawn (`bladeRange`), each workgroup placing
  *    its blades of each range with one atomic of the counters, written from the range's base
- *    (`ranges`), a range's surplus passed to the next (`bladePlace`).
+ *    (`ranges`), a range's surplus passed to the others (`bladePlace`).
  * A rejection of a blade by what stands on the ground goes in `bladeCells` with the others, before
  * `bladeRange`: a blade dropped there takes no place.
  */
