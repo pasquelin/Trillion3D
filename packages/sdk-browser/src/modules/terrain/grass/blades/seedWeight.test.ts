@@ -1,0 +1,133 @@
+// The blades sown by the layer's weight (`seed.ts`): a chance, none in a hole, sub-pixel widening that
+// keeps the coverage, and the uniform laid as its structure.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { groundAt } from './groundClipmapWgsl.ts'
+import { BLADE_HEIGHT_LAYER, BLADE_NONE, BLADE_SEED } from './seedWgsl.ts'
+import {
+  bladeCell,
+  bladeHash,
+  bladeRange,
+  bladeSeed,
+  bladeUnit,
+  ringRadius,
+  writeBladeSeed,
+  type BladeSeed,
+} from './seed.ts'
+import { variety, groundNear, SEED, valuesAt, leaves, keptBlades } from './seed.fixture.ts'
+
+test('the layer weighs as a chance: none in a hole, none outside the allowed weights, kept as the weight says', () => {
+  const blades = variety({ endCullDistance: 200, startCullDistance: 200 }, { clumping: 0 })
+  const ground = groundNear(96, 96)
+  // Within half the first ring no blade thins: the weight alone takes them.
+  const uni = { ...valuesAt(blades, [96, 3, 96], {}, undefined, 600), densityScale: 0.8 }
+  const bins = Array.from({ length: 5 }, () => ({ cells: 0, kept: 0, weight: 0 }))
+  for (const [x, z, k] of leaves(uni)) {
+    const s = bladeSeed(uni, ground, x, z, k)
+    const [bx, bz] = bladeCell(uni, x, z, k)
+    const a = bladeHash(uni, bx, bz, -1)
+    const px = (bx + bladeUnit(a[0]!)) * uni.cell,
+      pz = (bz + bladeUnit(a[1]!)) * uni.cell
+    const g = groundAt(ground.texels, ground.origins, ground.grid, px, pz)
+    if (s.kept) {
+      assert.ok(!g.hole, 'no blade in a hole')
+      assert.ok(g.weight > 0)
+    }
+    if (s.distance > ringRadius(uni, 0) / 2 || g.hole || g.level < 0) continue
+    const bin = bins[Math.min(4, Math.floor(g.weight * 5))]!
+    bin.cells++
+    bin.weight += g.weight
+    if (s.kept) bin.kept++
+  }
+  for (const { cells, kept, weight } of bins) {
+    assert.ok(cells > 1500, `${cells} cells`)
+    const expected = (0.8 * weight) / cells
+    assert.ok(Math.abs(kept / cells - expected) < 0.035, `kept ${kept / cells} for ${expected}`)
+  }
+  const ranged = variety(
+    { endCullDistance: 200, startCullDistance: 200, allowedDensityRange: [0.4, 0.6] },
+    { clumping: 0 },
+  )
+  const narrow = valuesAt(ranged, [96, 3, 96])
+  for (const s of keptBlades(narrow, ground).values()) {
+    const g = groundAt(ground.texels, ground.origins, ground.grid, s.root[0], s.root[2])
+    assert.ok(g.weight > 0.4 && g.weight <= 0.6, `weight ${g.weight}`)
+  }
+})
+
+test("a height layer's weight lowers the blades, none where it weighs nothing", () => {
+  const blades = variety({ endCullDistance: 30, startCullDistance: 30 }, { heightLayer: 'rock' })
+  // The rock's weight as the clipmap asked for it holds it, blended at each root.
+  const ground = groundNear(96, 96, 1, true)
+  const uni = valuesAt(blades, [96, 3, 96])
+  assert.ok(uni.flags & BLADE_HEIGHT_LAYER)
+  const plain = { ...uni, flags: uni.flags & ~BLADE_HEIGHT_LAYER }
+  let lower = 0
+  for (const [x, z, k] of leaves(uni).slice(0, 40000)) {
+    const s = bladeSeed(uni, ground, x, z, k),
+      t = bladeSeed(plain, ground, x, z, k)
+    if (!t.kept) continue
+    const w = groundAt(ground.texels, ground.origins, ground.grid, t.root[0], t.root[2])
+    if (!s.kept) {
+      assert.ok(w.heightWeight * t.height < 1.5 / 255, `${w.heightWeight}`)
+      continue
+    }
+    assert.ok(Math.abs(s.height - t.height * w.heightWeight) <= 1 / 255 + 1e-9)
+    if (w.heightWeight < 0.5) lower++
+  }
+  assert.ok(lower > 100, `${lower} lower`)
+})
+
+test('a blade thinner than a pixel is widened to one and kept with the chance of its width: the coverage stays', () => {
+  const uni = valuesAt(variety(), [0, 1.7, 0], {}, [1, 0, 0], 200)
+  for (const wide of [0.05, 0.3, 0.7]) {
+    // Blades 10 m ahead whose width spans `wide` pixels.
+    let covered = 0
+    const count = 20000
+    for (let i = 0; i < count; i++) {
+      const s: BladeSeed = {
+        kept: true,
+        root: [10, 0, ((i % 200) - 100) * 0.05],
+        height: 0.4,
+        width: (wide * 10) / 200,
+        distance: 10,
+        widen: bladeUnit(bladeHash(uni, i, 7, -9)[0]!),
+        packed: 0,
+      }
+      if (bladeRange(uni, s, () => false) !== BLADE_NONE) covered += 1
+    }
+    assert.ok(Math.abs(covered / count - wide) < 0.015, `${covered / count} for ${wide}`)
+  }
+  // A blade a pixel wide or more is always kept.
+  const s: BladeSeed = {
+    kept: true,
+    root: [10, 0, 0],
+    height: 0.4,
+    width: 0.06,
+    distance: 10,
+    widen: 0.99,
+    packed: 0,
+  }
+  assert.equal(
+    bladeRange(uni, s, () => false),
+    2,
+  )
+})
+
+test('the uniform is laid as its structure: each member at its word', () => {
+  const uni = valuesAt(variety(), [3, 2, 1])
+  const words = new ArrayBuffer(4 * BLADE_SEED.words)
+  writeBladeSeed(words, uni)
+  const f = new Float32Array(words),
+    i = new Int32Array(words),
+    u = new Uint32Array(words)
+  assert.deepEqual([...f.subarray(BLADE_SEED.at.eye, BLADE_SEED.at.eye + 3)], [3, 2, 1])
+  assert.equal(i[BLADE_SEED.at.seed], SEED)
+  assert.equal(u[BLADE_SEED.at.rings], uni.rings)
+  assert.equal(f[BLADE_SEED.at.cell], Math.fround(uni.cell))
+  assert.deepEqual(
+    [...i.subarray(BLADE_SEED.at.ringOrigin + 4, BLADE_SEED.at.ringOrigin + 6)],
+    uni.ringOrigin[1]!.slice(0, 2),
+  )
+  assert.deepEqual([...u.subarray(BLADE_SEED.at.ranges, BLADE_SEED.at.ranges + 4)], uni.ranges)
+})

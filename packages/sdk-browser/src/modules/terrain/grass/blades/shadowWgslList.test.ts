@@ -1,0 +1,134 @@
+// The blades' shadows' list of a page (`shadowWgsl.ts`, `bladeShadowList`) run on the processor: a page
+// listed marks its layer drawn, takes a share of the room at most; the maps' levels as the device reads
+// them; a page the room refuses leaves the counters as it found them.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { bladeShadowLevels } from './shadowLevels.ts'
+import { bladeShadowDrawnLayer } from './shadow.ts'
+import {
+  BLADE_SHADOW_MOVING,
+  BLADE_SHADOW_STILL,
+  BLADE_SHADOW_CAPPED,
+  BLADE_SHADOW_FULL,
+  BLADE_SHADOW_LISTED,
+  bladeShadowListWgsl,
+  bladeShadowDrawnLayerWgsl,
+  bladeShadowLevelsWgsl,
+} from './shadowWgsl.ts'
+import { type V2 } from './shadowWgsl.fixture.ts'
+
+/** `bladeShadowList` run over a scope of its own: the cells of a metre, the image's room and cells
+ *  (`room`, `cells`), the counters and the items, the marks it stores, the phase. */
+function listRun(phase: number, room: number, cells: number) {
+  const scope = {
+    uni: { cell: 1 },
+    shade: { room, cells },
+    counters: [0, 0, 0, 0, 0, 0, 0, 0],
+    items: [] as unknown[],
+    marks: [] as number[],
+    pagedShadowRasterMarksStore: (at: number, value: number) => void scope.marks.push(at, value),
+    atomicSub: (p: { get(): number; set(v: number): void }, value: number) => {
+      const old = p.get()
+      p.set(old - value)
+      return old
+    },
+    BLADE_SHADOW_PHASE: phase,
+  }
+  const run = shaderRun<{
+    bladeShadowList(
+      page: number,
+      map: number,
+      address: number,
+      mip: number,
+      box: number[],
+      y: V2,
+      taken: V2,
+      mark: number,
+    ): number[]
+  }>(wgslModule(bladeShadowListWgsl), ['bladeShadowList'], scope)
+  return { run, scope }
+}
+
+test('a page listed marks its layer drawn, takes a share of the room at most, and the moving pages half of it', () => {
+  // A box of 40 × 40 cells: four items, the page marked drawn at its layer's word for each.
+  const { run, scope } = listRun(1, 2048, 1 << 18)
+  const listed = run.bladeShadowList(7, 1, 0, 0, [0, 0, 39.5, 39.5], [0, 1], [0, 0], 512 + 7)
+  assert.deepEqual(listed, [BLADE_SHADOW_LISTED, 1600, 4])
+  assert.equal(scope.items.length, 4)
+  assert.deepEqual(scope.marks, [519, 1, 519, 1, 519, 1, 519, 1])
+  // A page whose band alone outgrows half the room: cut there, never listed as full.
+  const big = listRun(1, 16, 1 << 18)
+  const cut = big.run.bladeShadowList(7, 1, 0, 0, [0, 0, 400, 400], [0, 1], [0, 0], 7)
+  assert.equal(cut[0], BLADE_SHADOW_CAPPED)
+  assert.equal(cut[2], 8, 'half the room')
+  assert.equal(big.scope.counters[0], 8)
+  // The moving pages stop at half the image's room together; the still ones go on to the whole.
+  const moving = listRun(0, 16, 1 << 18)
+  moving.scope.counters[0] = 8
+  assert.equal(
+    moving.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_FULL,
+  )
+  const still = listRun(1, 16, 1 << 18)
+  still.scope.counters[0] = 8
+  assert.equal(
+    still.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_LISTED,
+  )
+})
+
+test("each map's levels are read on the device as the processor reads them, under the map's own bias", () => {
+  const run = shaderRun<{
+    bladeShadowLevels(distance: number, bias: number, wind: number, last: number): number[]
+  }>(wgslModule(bladeShadowLevelsWgsl), ['bladeShadowLevels'], {})
+  for (const distance of [0, 0.004, 3, 10, 30, 47, 120])
+    for (const bias of [0, 0.7, 2.1, 4])
+      for (const [wind, last] of [
+        [-1, 20],
+        [9, 20],
+        [99, 11],
+        [3, 2],
+      ] as const)
+        assert.deepEqual(
+          run.bladeShadowLevels(distance, bias, wind, last),
+          bladeShadowLevels(distance, bias, wind, last),
+          `${distance} m, ${bias}, ${wind}, ${last}`,
+        )
+})
+
+test('a page the room refuses leaves the counters as it found them: the next phase lists from the last written', () => {
+  // The moving phase's half of the items taken: refused, the items' count unmoved, nor the cells'.
+  const items = listRun(0, 16, 1 << 18)
+  items.scope.counters[0] = 8
+  items.scope.counters[4] = 100
+  assert.equal(
+    items.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_FULL,
+  )
+  assert.deepEqual([items.scope.counters[0], items.scope.counters[4]], [8, 100])
+  // The cells' half taken: refused, both unmoved.
+  const cells = listRun(0, 16, 64)
+  cells.scope.counters[4] = 32
+  assert.equal(
+    cells.run.bladeShadowList(7, 1, 0, 0, [0, 0, 1, 1], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_FULL,
+  )
+  assert.deepEqual([cells.scope.counters[0], cells.scope.counters[4]], [0, 32])
+  assert.equal(cells.scope.items.length, 0)
+})
+
+test('a page is marked drawn in the layer the maps read it from: the dynamic for every pose of a map drawn uncached', () => {
+  const run = shaderRun<{ bladeShadowDrawnLayer(pose: number, uncached: boolean): number }>(
+    wgslModule(bladeShadowDrawnLayerWgsl),
+    ['bladeShadowDrawnLayer'],
+    {},
+  )
+  for (const pose of [BLADE_SHADOW_STILL, BLADE_SHADOW_MOVING])
+    for (const uncached of [false, true])
+      assert.equal(run.bladeShadowDrawnLayer(pose, uncached), bladeShadowDrawnLayer(pose, uncached))
+  assert.equal(bladeShadowDrawnLayer(BLADE_SHADOW_STILL, true), 0, 'uncached: the dynamic')
+  assert.equal(bladeShadowDrawnLayer(BLADE_SHADOW_STILL, false), 1)
+  assert.equal(bladeShadowDrawnLayer(BLADE_SHADOW_MOVING, false), 0)
+})

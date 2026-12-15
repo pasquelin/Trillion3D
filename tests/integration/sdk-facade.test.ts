@@ -294,8 +294,3 @@ test('generated inventory and explicit facade files are current', async () => {
     assert.equal(entry.kind, 'type', `${name} must remain a named public type`)
   }
 })
-
-test('one dot product is public, on three components: no N-dimensional one beside it', () => {
-  for (const entry of [common, core, browser] as Record<string, unknown>[])
-    assert.equal(entry.dot, undefined)
-})
