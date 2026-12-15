@@ -1,4 +1,5 @@
 import { fnv1a } from '../../../../../../math/src/scalar/textHash.ts'
+import { alignUp } from '../../../../../../math/src/scalar/integers.ts'
 import {
   clamp,
   lerp,
@@ -55,16 +56,18 @@ const BLADE_RING_TILES = 40
 const BLADE_ROOM_STEP = 1 << 12
 
 /**
- * The blades a variety's three ranges hold for rings of `across` cells a radius (`d0 / cell`): the
- * cells a ring holds, `(3π/4) across²` (`seedWgsl.ts`), in whole steps — the first ring's disc is a
- * third more, but each ring keeps about half its cells (`bladeThinKeeps`) and the frustum a share of
- * the ring; a farther ring's blades thin by their width in pixels (`bladeRange`). `across` is
- * `BLADE_TILE · BLADE_RING_TILES` at most, so the records are bounded whatever the density
- * (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter each the others': a surplus passes
- * to the next range (`bladePlace`).
+ * The blades a variety's three ranges hold for rings of `across` cells a radius (`d0 / cell`):
+ * `π across²` in whole steps — a ring holds `(3π/4) across²` cells (`seedWgsl.ts`) and keeps about
+ * half of them (`bladeThinKeeps`), the frustum a share of the ring, a farther ring's blades thinned
+ * by their width in pixels (`bladeRange`); but the first ring's disc holds a third more cells, and
+ * an eye low over the ground looking along it with a wide view at 4K keeps nearly all of its
+ * nearest ring's within the frustum: four per cent more than `(3π/4) across²`, which lost them in
+ * the farthest range. `across` is `BLADE_TILE · BLADE_RING_TILES` at most, so the records are
+ * bounded whatever the density (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter each
+ * the others': a surplus passes to the next range (`bladePlace`).
  */
 export const bladeRecordsFor = (across: number) =>
-  BLADE_ROOM_STEP * Math.ceil((((3 * Math.PI) / 4) * across * across) / BLADE_ROOM_STEP)
+  alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
 /** The most blades a variety's ranges hold: the rings at their widest. */
 export const BLADE_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
@@ -326,8 +329,10 @@ export function rand4dPcg32(p: readonly number[]) {
   return v
 }
 
-/** WGSL's `smoothstep`. */
-const smoothstep = (e0: number, e1: number, x: number) => smooth(saturate((x - e0) / (e1 - e0)))
+/** WGSL's `smoothstep`, from `e0` to `e1`: what the twins of the seeding and of the raster
+ *  (`blade.ts`) read. */
+export const smoothstepBetween = (e0: number, e1: number, x: number) =>
+  smooth(saturate((x - e0) / (e1 - e0)))
 
 export const bladeHash = (uni: BladeSeedValues, x: number, z: number, salt: number) =>
   rand4dPcg32([x, z, salt, uni.seed])
@@ -393,7 +398,7 @@ function bladeThinKeeps(uni: BladeSeedValues, d: number, k: number, carried: boo
 function bladeFade(uni: BladeSeedValues, d: number) {
   if (d >= uni.end) return 1
   if (uni.start >= uni.end) return 0
-  return smoothstep(uni.start, uni.end, d)
+  return smoothstepBetween(uni.start, uni.end, d)
 }
 
 /** `bladeCullKeeps`'s twin. */
