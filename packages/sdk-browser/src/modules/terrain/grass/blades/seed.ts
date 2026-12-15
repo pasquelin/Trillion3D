@@ -214,10 +214,14 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
  * d / lift)` —, so the density asked rises as `nearSpan / d` within it to hide that share at every
  * distance; the near zone's end `nearEnd`, no farther than `nearSpan`, than where the mean blade
  * narrows to `BLADE_MIN_PIXELS` (past it a blade is drawn by its chance, `bladeRange`) nor than
- * within half the first ring; and the near levels, `fine`: level `−j` while the density asked
- * passes `4^(j − 1)` somewhere past the eye's height, its ring a parent cell past where it does
- * (`nearRadius`), no wider than `d0 · 2^−j` — the tiles of every ring —, `BLADE_NEAR_LEVELS` at most;
- * the density asked held to `4^fine` (`nearMost`). None with no lift, no leaf or no room.
+ * where the finest near ring would pass `d0 / 8`, a parent cell short — so every near ring lies
+ * within `d0 · 2^−j`, the tiles of every ring, whatever the eye's height and the focal length —;
+ * and the near levels, `fine`: level `−j` while the density asked passes
+ * `4^(j − 1)` somewhere past the eye's height, its ring a parent cell past where it does
+ * (`nearRadius`), `BLADE_NEAR_LEVELS` at most; the density asked held to `4^fine` (`nearMost`),
+ * which it never passes past the eye's height. So the density asked at a distance moves with the
+ * eye's height and the focal length with no step: a level comes or goes only where it holds no
+ * blade. None with no lift, no leaf or no room.
  */
 function bladeNearValues(variety: CheckedBlades, d0: number, focal: number, into: BladeSeedValues) {
   const { cell, lift } = into,
@@ -225,13 +229,12 @@ function bladeNearValues(variety: CheckedBlades, d0: number, focal: number, into
     cover = Math.min(variety.nearCover, 0.99),
     span = leaf > 0 ? (-Math.log(1 - cover) * lift) / (leaf * BLADE_SILHOUETTE) : 0,
     wide = 0.5 * (variety.blades.width[0] + variety.blades.width[1]),
-    end = Math.min(span, (wide * focal) / BLADE_MIN_PIXELS, 0.5 * d0 - 2 * cell)
+    end = Math.min(span, (wide * focal) / BLADE_MIN_PIXELS, d0 / 8 - cell / 4)
   let fine = 0
   for (let j = 1; j <= BLADE_NEAR_LEVELS; j++) {
-    const reach = Math.min(end, span / 4 ** (j - 1)),
-      radius = reach + cell * 2 ** (1 - j)
-    if (!(reach > lift && radius <= d0 * 2 ** -j)) break
-    into.nearRadius[j - 1] = radius
+    const reach = Math.min(end, span / 4 ** (j - 1))
+    if (!(reach > lift)) break
+    into.nearRadius[j - 1] = reach + cell * 2 ** (1 - j)
     fine = j
   }
   into.nearRadius.fill(0, fine)
