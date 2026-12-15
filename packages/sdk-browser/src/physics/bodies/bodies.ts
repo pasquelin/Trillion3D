@@ -209,7 +209,8 @@ function createBodyAdder(
       )
     }
     const shape = resolveShape(mesh.geometry, size, p.type, p.shape, mesh.name)
-    if (p.type === 'dynamic') owner.reach = reachOf(shape)
+    // A moving body's reach: the tiles a dynamic one loads around, the grass a moving one bends.
+    if (p.type !== 'static') owner.reach = reachOf(shape)
     const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner)
     const type = p.type // not a soft one: it returned above
     const filter = writer.filter(
