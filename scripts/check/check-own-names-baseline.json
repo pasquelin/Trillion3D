@@ -89,7 +89,7 @@
   "bench/runner/harness/options.ts": {
     "the reference": 1
   },
-  "bench/runner/README.md": {
+  "bench/runner/readme/gpu-bench-dissect-truth-ghost-and-tools.md": {
     "the reference": 6
   },
   "bench/runner/references/imageDiff.test.ts": {
