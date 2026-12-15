@@ -111,8 +111,8 @@ export function runner(draw: BladeDrawValues) {
       width: number,
     ): { offset: number[]; normal: number[]; t: number }
     bladeTintOf(tint: number): number[]
-    bladeOcclusion(t: number): number
-    bladeShade(t: number, push: number[]): number
+    bladeOcclusion(t: number, weight: number): number
+    bladeShade(t: number, push: number[], weight: number): number
     bladeColour(
       look: { height: number; yaw: number; width: number; dry: number; tone: number },
       tint: number[],

@@ -1,14 +1,15 @@
 // The light a blade takes under its canopy (`bladeOcclusion`, `bladeShade`): the leaves above a
 // point of a blade hide the sky from it as Beer's law says, by the variety's leaf area its uniform
-// carries (`leafArea`), within a floor and full light; a blade laid by a step lies in the open, so
-// the push lifts that shade by how far it lies of the variety's `trampleDepth`. The shader run on
-// the processor answers as its twin.
+// carries (`leafArea`) times the layer's weight at its root (the share of the blades the seeding
+// keeps there), within a floor and full light; a blade laid by a step lies in the open, so the push
+// lifts that shade by how far it lies, its tilt in quarter turns. The shader run on the processor
+// answers as its twin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BLADE_LEAF_SHAPE, BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'
 import { bladeLeafArea, bladeOcclusion, bladeShade } from './blade.ts'
 import { close, drawOf, runner, variety } from './bladeWgsl.fixture.ts'
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { clamp, mix } from '../../../../../../math/src/scalar/reals.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 
 const near = (a: number, b: number, tolerance: number, what: string) =>
@@ -50,18 +51,33 @@ test("the canopy's shade: Beer's law down the blade, full light at its tip, a fl
   for (const t of [0, 0.4, 0.9]) assert.ok(bladeOcclusion(dense, t) < bladeOcclusion(sparse, t))
 })
 
-test('a blade laid by a step lies in the open: the push lifts the shade by how far it lies', () => {
+test('a blade laid by a step lies in the open: the push lifts the shade by its tilt', () => {
   const draw = drawOf(DENSE)
-  const depth = draw.trample[2]
-  near(depth, GRASS_BLADE_DEFAULTS.blades.trampleDepth, 1e-7, 'the default depth')
+  near(draw.trample[2], GRASS_BLADE_DEFAULTS.blades.trampleDepth, 1e-7, 'the default depth')
   const occl = bladeOcclusion(draw, 0)
   near(bladeShade(draw, 0, [0, 0]), occl, 1e-12, 'upright: the canopy')
-  near(bladeShade(draw, 0, [depth, 0]), 1, 1e-7, 'laid flat: the open sky')
-  near(bladeShade(draw, 0, [0, -depth / 2]), (occl + 1) / 2, 1e-7, 'half laid: halfway')
+  // The push is a tilt in quarter turns (`pushBend`): a quarter turn lies flat, in the open sky.
+  near(bladeShade(draw, 0, [1, 0]), 1, 1e-12, 'laid flat: the open sky')
+  near(bladeShade(draw, 0, [0, -0.5]), (occl + 1) / 2, 1e-12, 'half a quarter turn: halfway')
   near(bladeShade(draw, 0, [3, 4]), 1, 1e-12, 'never past the open sky')
-  // No wake in the variety: no lift, whatever the push.
-  const none = drawOf(variety({ density: 400000 }, { height: [0.4, 0.8], trampleDepth: 0 }))
-  near(bladeShade(none, 0, [0.5, 0]), bladeOcclusion(none, 0), 0, 'trampleDepth 0')
+  // A shallow wake leans a blade a little and lifts its shade as little, whatever its depth: a
+  // variety laid 0.2 over at most, its blades at the full of their wake, some 18°.
+  const shallow = drawOf(
+    variety({ density: 400000 }, { height: [0.4, 0.8], width: [0.006, 0.012], trampleDepth: 0.2 }),
+  )
+  near(bladeShade(shallow, 0, [0.2, 0]), mix(occl, 1, 0.2), 1e-12, 'a shallow wake')
+  assert.ok(bladeShade(shallow, 0, [0.2, 0]) < 0.35, 'its root still in the shade')
+})
+
+test("the canopy is the blades the seeding keeps: the layer's weight thins it", () => {
+  const draw = drawOf(DENSE)
+  near(bladeOcclusion(draw, 0, 1), bladeOcclusion(draw, 0), 0, 'a full weight, the variety')
+  const thin = bladeOcclusion(draw, 0, 0.05)
+  near(thin, Math.exp(-0.5 * draw.leafArea * 0.05), 1e-12, 'a twentieth of the leaves')
+  assert.ok(thin > 0.5, `lone blades on a faint layer stand nearly in the open: ${thin}`)
+  near(bladeOcclusion(draw, 0.3, 0), 1, 0, 'no layer, no canopy')
+  near(bladeShade(draw, 0, [0, 0], 0.05), thin, 1e-12, 'the shade upright, thinned')
+  near(bladeShade(draw, 0, [0.5, 0], 0.05), mix(thin, 1, 0.5), 1e-12, 'and lifted')
 })
 
 test('the shader and its twin shade the same: the occlusion and its lift', () => {
@@ -71,20 +87,27 @@ test('the shader and its twin shade the same: the occlusion and its lift', () =>
     drawOf(variety({ density: 60000 }, { trampleDepth: 0 })),
   ]) {
     const run = runner(draw)
-    for (const t of [0, 0.2, 0.4, 0.7, 1]) {
-      near(run.bladeOcclusion(t), bladeOcclusion(draw, t), 1e-6, `occlusion at ${t}`)
-      for (const push of [
-        [0, 0],
-        [0.3, -0.2],
-        [0.9, 0],
-        [2, 2],
-      ])
-        close([run.bladeShade(t, push)], [bladeShade(draw, t, push)], 1e-6, `shade at ${t}`)
-    }
+    for (const t of [0, 0.2, 0.4, 0.7, 1])
+      for (const weight of [1, 0.4, 0.05, 0]) {
+        const occl = bladeOcclusion(draw, t, weight)
+        near(run.bladeOcclusion(t, weight), occl, 1e-6, `occlusion at ${t}, ${weight}`)
+        for (const push of [
+          [0, 0],
+          [0.3, -0.2],
+          [0.9, 0],
+          [2, 2],
+        ])
+          close(
+            [run.bladeShade(t, push, weight)],
+            [bladeShade(draw, t, push, weight)],
+            1e-6,
+            `shade at ${t}, ${weight}`,
+          )
+      }
   }
 })
 
-test('the defaults keep their look: the mean light over a blade, old root shade against the canopy', () => {
+test("the defaults' sparse canopy lights the foot of the blades: the old root shade's 0.55 to 0.98, the mean 0.91 to 0.99", () => {
   const draw = drawOf(variety({}, {}))
   // The fixed root shade it replaces: 0.55 at the root, rising to none by 0.4 of the length.
   const old = (t: number) => {
