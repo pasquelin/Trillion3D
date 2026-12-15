@@ -155,3 +155,10 @@ test('a preview that reads a texture binds it with its mips at its rank, a blank
   )
   assert.deepEqual(previewProgram(g, g.textureObject(map)).textures, [map], 'an object is read')
 })
+
+test('a preview’s view is the unit square a unit away, its height its pixels: its focal length', () => {
+  const g = material.graph('surface')
+  const focal = g.viewFocal()
+  assert.deepEqual(pixel(g, focal, 0, 0, 4, 2).slice(0, 3), [2, 2, 2])
+  assert.deepEqual(pixel(g, focal, 1, 1, 8, 6).slice(0, 3), [6, 6, 6])
+})

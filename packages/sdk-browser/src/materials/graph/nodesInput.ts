@@ -126,6 +126,13 @@ const world =
  *  host's, from its view. */
 const viewFocal: Handler = (s, n) => {
   assertWorld(s, n, 'viewFocal')
+  // A vertex is placed once for every view, the shadow maps' among them: no view's focal length.
+  if (s.output === 'worldPositionOffset')
+    throw graphError('Invalid node viewFocal used for the worldPositionOffset output.', {
+      node: n.id,
+    })
+  // The camera's, as the camera's vector: an output a raster reads blind refuses it.
+  s.uses.position = true
   return { type: 'flex', code: `${s.context}.viewFocal` }
 }
 
