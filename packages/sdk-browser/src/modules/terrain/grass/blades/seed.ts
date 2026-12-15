@@ -234,7 +234,7 @@ function bladeNearValues(variety: CheckedBlades, d0: number, focal: number, into
     into.nearRadius[j - 1] = radius
     fine = j
   }
-  for (let j = fine; j < 4; j++) into.nearRadius[j] = 0
+  into.nearRadius.fill(0, fine)
   into.fine = fine
   into.nearSpan = fine > 0 ? span : 0
   into.nearEnd = fine > 0 ? end : 0
@@ -270,8 +270,9 @@ export function bladeSeedValues(
   // Past the last ring no blade is sown: `d0 · 2^15`, hundreds of kilometres at the least density.
   const top = clamp(Math.ceil(Math.log2(end / d0)), 0, BLADE_MAX_RINGS - 1)
   const half = Math.ceil(d0 / (BLADE_TILE * cell) + 1.25 / BLADE_TILE)
+  into.rings = top + 1
   for (let r = 0; r < BLADE_RING_SLOTS; r++) {
-    const tile = BLADE_TILE * cell * 2 ** (r <= top ? r : top - r),
+    const tile = BLADE_TILE * cell * 2 ** ringLevel(into, r),
       origin = into.ringOrigin[r]!
     origin[0] = BLADE_TILE * (Math.floor(view.eye[0] / tile) - half)
     origin[1] = BLADE_TILE * (Math.floor(view.eye[2] / tile) - half)
@@ -318,7 +319,6 @@ export function bladeSeedValues(
   into.seed = seed
   into.width = view.width
   into.height = view.height
-  into.rings = top + 1
   into.tileSide = 2 * half + 1
   into.flags =
     (view.pyramid ? BLADE_PYRAMID : 0) |
@@ -537,6 +537,7 @@ export interface BladeSeed {
   fade: number
 }
 
+/** `bladeUnkept`'s twin. */
 const unkept = (distance: number, fade: number): BladeSeed => ({
   kept: false,
   root: [0, 0, 0],
