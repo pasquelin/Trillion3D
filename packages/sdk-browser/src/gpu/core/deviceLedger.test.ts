@@ -47,7 +47,11 @@ test('the ledger sees each allocation, returns it on destroy and installs once',
 test('a format outside the table counts zero bytes and declares itself, never an estimate', () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device)
-  device.createTexture({ size: [8, 8], format: 'r8snorm', usage: GPUTextureUsage.TEXTURE_BINDING })
+  device.createTexture({
+    size: [8, 8],
+    format: 'rgba8snorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  })
   assert.deepEqual(ledger.snapshot(), {
     bytes: 0,
     byLabel: { unlabeled: 0 },

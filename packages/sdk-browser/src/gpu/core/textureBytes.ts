@@ -5,6 +5,7 @@ import { textureExtent } from './textureExtent.ts'
 const BYTES_PER_TEXEL: Partial<Record<GPUTextureFormat, number>> = {
   r8unorm: 1,
   r8uint: 1,
+  r8snorm: 1,
   stencil8: 1,
   r16float: 2,
   r16uint: 2,
