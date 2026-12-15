@@ -12,7 +12,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
-import type { CookedMadeBody } from '../cooked/cookedBodies.ts'
+import { nodeMove, type CookedMadeBody } from '../cooked/cookedBodies.ts'
 import type { Model } from '../tiles/tilePlace.ts'
 import type { Bodied } from './bodied.ts'
 import { bodiesNear, createNearQuery, nearWalk, type NearSources } from './bodiesNear.ts'
@@ -21,6 +21,7 @@ import { createPhysicsBodies } from './bodies.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
+import type { ResolvedShape } from '../../../../sdk-core/src/physics/shape.ts'
 import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { DEFAULT_PHYSICS_BUDGET, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
@@ -69,19 +70,59 @@ test('the dynamic and kinematic bodies within reach, at their velocity; static, 
   ])
 })
 
+/** A compiled model's dynamic body moving `node`, its shape `shape`, its subtree drawing `box` in
+ *  its frame, of radius `radius`, at unit scale, as its slot holds it (`nodeMove`): its slot. */
+function nested(
+  w: ReturnType<typeof world>,
+  node: Group,
+  shape: ResolvedShape,
+  radius: number,
+  box?: number[],
+) {
+  const moves = nodeMove({ node, indices: [0], radius, box }, 1, shape, [1, 1, 1])
+  const body = { moves } as CookedMadeBody
+  return w.slots.take({ model: {} as Model, body }) & 0xff
+}
+
 test("a compiled model's body is read where its node stands, its velocity by its slot", () => {
   const w = world(),
     node = new Group()
   node.position.set(4, 1, -3)
-  const index =
-    w.slots.take({
-      model: {} as Model,
-      body: { moves: { node, reach: 0.8, scale: [1, 1, 1] } } as unknown as CookedMadeBody,
-    }) & 0xff
+  const ball = { shape: SHAPE.sphere, size: [0.8, 0, 0] as [number, number, number], triangles: 0 }
+  const index = nested(w, node, ball, 0.8)
   w.velocity.set([0.5, 0, -0.25], index * 6)
   const out = new Float32Array(4 * NEAR_BODY_FLOATS)
   assert.equal(bodiesNear(w.sources, nearWalk(), 0, 0, 10, out), 1)
   assert.deepEqual(rows(out, 1)[0], [4, 1, -3, 0.8, 0.5, -0.25].map(Math.fround))
+})
+
+test("a compiled model's dynamic mast whose origin is at its foot pushes at its foot standing, along its length lying", () => {
+  const w = world(),
+    node = new Group()
+  // A cooked hull 20 m tall, 40 cm wide, its origin at its foot: an imported tree or post, its
+  // subtree's drawn radius about its middle, 10 m, its box read off what it draws.
+  const hull = { shape: SHAPE.cooked, size: [1, 1, 1] as [number, number, number], triangles: 0 }
+  const index = nested(w, node, hull, Math.hypot(0.2, 10, 0.2), [-0.2, 0, -0.2, 0.2, 20, 0.2])
+  w.velocity.set([0.5, 0, -0.25], index * 6)
+  const out = new Float32Array(4 * NEAR_BODY_FLOATS)
+  const near = (x: number, z: number, r: number) => bodiesNear(w.sources, nearWalk(), x, z, r, out)
+  assert.equal(near(0, 0, 5), 1)
+  const [x, y, z, radius, vx, vz] = rows(out, 1)[0]
+  const wide = Math.hypot(0.2, 0.2)
+  assert.ok(Math.abs(radius - wide) < 1e-6, `${radius}: its width, not a 10 m disk`)
+  assert.ok(Math.abs(y - wide) < 1e-5, `${y}: its foot's sphere, on the ground`)
+  assert.ok(Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6, `${x}, ${z}: over its foot`)
+  assert.deepEqual([vx, vz], [0.5, -0.25].map(Math.fround))
+  assert.equal(near(5, 0, 1), 0, '5 m from its foot, standing: out of its reach')
+  // Laid along -x from its foot: its middle 10 m off its origin, on the ground, as long as it lies.
+  node.rotation.set(0, 0, Math.PI / 2)
+  assert.equal(near(0, 0, 5), 1)
+  const [ax, ay, az, across] = rows(out, 1)[0]
+  assert.ok(Math.abs(ax + 10) < 1e-4, `${ax}: its middle, not its foot`)
+  assert.ok(Math.abs(ay) < 1e-5 && Math.abs(az) < 1e-6, `${ay}, ${az}`)
+  assert.ok(Math.abs(across - Math.hypot(10, 0.2)) < 1e-4, `${across}`)
+  // By its tip, 19 m from its foot, past its subtree's radius about its foot: still read.
+  assert.equal(near(-19, 0, 0.5), 1, 'its tip reaches')
 })
 
 test('the possessed character first, its capsule’s lower sphere where it is drawn; none once let go', () => {

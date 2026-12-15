@@ -1,6 +1,8 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { length2, length3 } from '../../../../math/src/vector/vector.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
+import type { NodeMove } from '../cooked/cookedBodies.ts'
+import type { BodyExtent } from './bodyFrame.ts'
 import type { createBodySlots, SlotOwner } from './bodySlots.ts'
 import {
   NEAR_BODY_FLOATS,
@@ -26,6 +28,9 @@ type NearWalk = {
   z: number
   r: number
   n: number
+  /** The radius about its origin the body `writeBox` reads next lies within: set on the walk, not
+   *  given as an argument, so a call that is not inlined boxes no number. */
+  reach: number
 }
 
 /** What a walk and the sources hold between two calls: nothing of the caller's. */
@@ -35,7 +40,7 @@ const NONE = new Float32Array(0)
 export const nearWalk = (): NearWalk => ({
   out: NONE,
   velocity: NONE,
-  ...{ x: 0, z: 0, r: 0, n: 0 },
+  ...{ x: 0, z: 0, r: 0, n: 0, reach: 0 },
 })
 
 /** Whether a body at `(x, z)` reaching `reach` reaches within `walk.r` of `(walk.x, walk.z)`. */
@@ -59,38 +64,21 @@ function writeNear(
   if (reaches(walk, x, z, reach)) walk.n = writeNearRow(walk.out, walk.n, x, y, z, reach, vx, vz)
 }
 
-/** A compiled model's body moving its node, at `slot`, written into the walk it is told as its
- *  `this` (`bodiesNear`). */
-function writeNested(this: NearWalk, moves: { node: Object3D; reach: number }, slot: number) {
-  if ((this.n + 1) * NEAR_BODY_FLOATS > this.out.length) return
-  // Its translation alone, read off its world matrix: no decomposition.
-  const w = resolveCameraWorld(moves.node).matrixWorld.elements,
-    v = slot * 6
-  writeNear(this, w[12], w[13], w[14], moves.reach, this.velocity[v], this.velocity[v + 2])
-}
-
 /**
- * A page's moving mesh held by `owner`, in slot `slot`, written into `walk` where it reaches: where
- * it is drawn in the world, under a group as directly under the scene. Its box (`extentOf`), turned
- * as its node is — off its origin where its shape is, a mast whose origin is at its foot standing
- * over it —, says where it stands along the ground, how wide — its radius, never past the sphere
- * its shape lies within (`reachOf`) — and how low it reaches: the row's centre at the box's middle,
- * lowered to that radius above its lowest point, so a tall body pushes the blades at its foot by its
- * own width.
+ * A moving body drawn by world matrix `w`, in slot `slot`, written into `walk` where it reaches —
+ * past the room left, nothing —: out of reach by `walk.reach`, the radius about its origin it lies
+ * within, it is not read further. Its box `e` (`BodyExtent`), turned as its node is — off its
+ * origin where its shape is, a mast whose origin is at its foot standing over it —, says where it
+ * stands along the ground, how wide — its radius, never past that reach — and how low it reaches:
+ * the row's centre at the box's middle, lowered to that radius above its lowest point, so a tall
+ * body pushes the blades at its foot by its own width. No box: its origin, by that reach.
  */
-function writeMesh(
-  walk: NearWalk,
-  mesh: Object3D,
-  owner: Extract<SlotOwner, { mesh: unknown }>,
-  slot: number,
-) {
+function writeBox(walk: NearWalk, w: ArrayLike<number>, e: BodyExtent | undefined, slot: number) {
   if ((walk.n + 1) * NEAR_BODY_FLOATS > walk.out.length) return
-  const w = resolveCameraWorld(mesh).matrixWorld.elements,
-    v = slot * 6,
-    reach = owner.reach ?? 0,
-    e = owner.extent
+  const reach = walk.reach
   // Out of reach by the sphere it lies within, out of reach by the narrower width too.
   if (!reaches(walk, w[12], w[14], reach)) return
+  const v = slot * 6
   let radius = reach,
     x = w[12],
     y = w[13],
@@ -122,17 +110,40 @@ function writeMesh(
   writeNear(walk, x, y, z, radius, walk.velocity[v], walk.velocity[v + 2])
 }
 
+/** A compiled model's body moving its node, at `slot`, written into the walk it is told as its
+ *  `this` (`bodiesNear`) by the box its slot cached (`NodeMove`, `writeBox`): where its node is
+ *  drawn, under its model as any node. */
+function writeNested(this: NearWalk, moves: NodeMove, slot: number) {
+  const w = resolveCameraWorld(moves.node).matrixWorld.elements
+  this.reach = moves.within
+  writeBox(this, w, moves.extent, slot)
+}
+
+/** A page's moving mesh held by `owner`, in slot `slot`, written into `walk` where it reaches
+ *  (`writeBox`): where it is drawn in the world, under a group as directly under the scene, by
+ *  the box its slot cached (`extentOf`) within the sphere its shape lies within (`reachOf`). */
+function writeMesh(
+  walk: NearWalk,
+  mesh: Object3D,
+  owner: Extract<SlotOwner, { mesh: unknown }>,
+  slot: number,
+) {
+  const w = resolveCameraWorld(mesh).matrixWorld.elements
+  walk.reach = owner.reach ?? 0
+  writeBox(walk, w, owner.extent, slot)
+}
+
 /**
  * The bodies that move and reach within `r` metres of `(x, z)` along the ground, written into `out`
  * as `NEAR_BODY_FLOATS` numbers each — `x, y, z`, a radius, its velocity along x and z —, as many
  * as `out` holds from row `at`; the count written so far. The possessed character first, its
  * capsule's lower sphere — the part of it the ground meets —, then each page's dynamic or kinematic
- * mesh by the width it stands along the ground (`writeMesh`), then each compiled model's body moving
- * its node, the sphere its shape lies within; each where it is drawn now, its velocity the one its
- * last step left (zero asleep). A static body, a soft body and a ragdoll's part are not listed, nor
- * a mesh whose `physics` was taken off since its body was made: its type is the one it was made
- * with. Reads typed arrays and the nodes' poses alone: nothing allocated, nothing of the caller's
- * kept past the call.
+ * mesh, then each compiled model's body moving its node, each by the width it stands along the
+ * ground (`writeBox`); each where it is drawn now, its velocity the one its last step left (zero
+ * asleep). A static body, a soft body and a ragdoll's part are not listed, nor a mesh whose
+ * `physics` was taken off since its body was made: its type is the one it was made with. Reads
+ * typed arrays and the nodes' poses alone: nothing allocated, nothing of the caller's kept past
+ * the call.
  */
 export function bodiesNear(
   sources: NearSources,
