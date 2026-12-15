@@ -31,6 +31,9 @@ import { passSlot } from './bladesCode.ts'
 import { stampMainImage } from '../../../../frame/prepare/timing.ts'
 import { ensurePushField } from './pushers.ts'
 import { PUSH_UPDATE } from './pushWgsl.ts'
+import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
+import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
+import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 
 const blades = checkedGrass({ layer: 'grass', varieties: [{ blades: {} } as never] }, [
   { name: 'rock' },
@@ -276,4 +279,31 @@ test('two views of one image read a pusher at one speed: the image of the world,
   encodeBlades(besides, device, device.createCommandEncoder(), cam)
   assert.ok(Math.abs(speed(rt.gpu) - 5) < 1e-3, `the main view: ${speed(rt.gpu)} m/s`)
   assert.ok(Math.abs(speed(aside) - 5) < 1e-3, `the view beside: ${speed(aside)} m/s`)
+})
+
+// An image whose world grows blades is still where they are: the wind standing and no push
+// relaxing, the velocity stage judges it moving by the camera alone (`imageMovers`, by the row's
+// `movesBySelf`); the wind blowing on the world's clock, it moves by itself.
+test('grass with no wind nor pusher leaves the image still; the wind blowing, it moves by itself', async (t) => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  ;(rt as { vis: { drawnClasses: unknown } }).vis.drawnClasses = createPresentClasses()
+  const served = servedFamily('grassBlades', async () => ({ passSlot }))
+  served.open()
+  t.after(served.restore)
+  await served.demand.load()
+  await ready(device)
+  const cam = camera()
+  ;(rt.context as { windSpeed: number }).windSpeed = 0
+  for (let image = 0; image < 3; image++) {
+    clock[0] += 1 / 60
+    nextImage(rt)
+    encodeBlades(rt, device, device.createCommandEncoder(), cam)
+    assert.equal(imageMovers(rt, false), false, `still air, image ${image}: the camera alone`)
+  }
+  ;(rt.context as { windSpeed: number }).windSpeed = 3
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(imageMovers(rt, false), true, 'the wind blows: the blades move by themselves')
 })

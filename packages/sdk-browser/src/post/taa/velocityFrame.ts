@@ -7,7 +7,7 @@ import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
 import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { firstImageShown, programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { motionWanted } from '../../modules/effects/engine.ts'
-import { grassBladesWanted } from '../../modules/terrain/grass/engine.ts'
+import { slotsMoveBySelf } from '../../frame/slots/run.ts'
 import {
   cameraSeen,
   NEVER_SEEN,
@@ -137,11 +137,11 @@ function deformationMoving({ vis }: WebgpuPagesRuntime) {
 }
 
 /** @internal Whether something in the image moves by itself: a placement moved (`moved`), a
- *  deformation or an offset that reads a clock (`offsetsMoving`), the grass's blades, which the
- *  wind and the pushers bend (`grassBladesWanted`). Where nothing does, every point of the image
- *  moves by the camera alone. */
+ *  deformation or an offset that reads a clock (`offsetsMoving`), what a pass slot's row drew that
+ *  moved since the last image (`slotsMoveBySelf`: the grass's blades while the wind blows or a push
+ *  relaxes). Where nothing does, every point of the image moves by the camera alone. */
 export const imageMovers = (rt: WebgpuPagesRuntime, moved: boolean) =>
-  moved || deformationMoving(rt) || offsetsMoving(rt) || grassBladesWanted(rt)
+  moved || deformationMoving(rt) || offsetsMoving(rt) || slotsMoveBySelf(rt)
 
 /** @internal Whether a see-through surface moves by itself this image: a transparent item whose
  *  world this image's walk of the poses found moved, or whose records were written whole

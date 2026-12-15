@@ -1,7 +1,8 @@
 // THE GRASS BLADES' CODE, the `grassBlades` family (`session/host/families.ts`): the world's
 // varieties of blades sown and drawn into the surfaces the opaque resolve wrote, at the
 // `writtenSurfaces` point, before the decals (`./bladesFrame.ts`); their programs asked at each
-// frame's entry; a quiet view drawn again while the wind or a push moves them on the world's clock;
+// frame's entry; a quiet view drawn again, and its image judged moving by itself, while the wind or
+// a push moves them on the world's clock;
 // and all a session or a view holds of them given back — as the pass slots call them once the
 // family arrived (`frame/slots/run.ts`).
 import type { PassSlotCode } from '../../../../frame/slots/passSlot.ts'
@@ -35,6 +36,7 @@ export const passSlot: PassSlotCode = {
     askBladeDrawPrograms(device)
   },
   drawsAgain: bladesMoving,
+  movesBySelf: bladesMoving,
   release: (rt) => releaseEveryView(rt, releaseView),
   releaseView,
 }
