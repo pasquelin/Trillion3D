@@ -31,9 +31,10 @@ const MOST_DRAWS = 64
  * Poisson process), its length and its height; it rises and falls by a smooth step over
  * `GUST_RAMP` of its length each, held at its height between. While the frequency is 0 no gust is
  * drawn — one under way ends as drawn —, and the next is drawn from the start of the first step it
- * is above 0 again. A step that passes more than `GUSTS_BEHIND` mean periods beyond the last gust
- * skips the gusts between and draws the next from its end: the same gusts for the same steps and
- * settings.
+ * is above 0 again. A new frequency draws again the gust still to come from the start of the step
+ * it is set at — its calm memoryless, the gusts stay a Poisson process —; one under way ends as
+ * drawn. A step that passes more than `GUSTS_BEHIND` mean periods beyond the last gust skips the
+ * gusts between and draws the next from its end: the same gusts for the same steps and settings.
  */
 export class WindGusts {
   readonly #random: Random
@@ -41,10 +42,12 @@ export class WindGusts {
   #time = 0
   /** No gust is drawn: the frequency was 0. */
   #idle = true
-  /** The gust drawn last: its start and end, in the world's seconds, and its height. */
+  /** The gust drawn last: its start and end, in the world's seconds, its height and the
+   *  frequency it was drawn at. */
   #start = 0
   #end = 0
   #height = 0
+  #frequency = 0
 
   constructor(seed = WIND_SEED) {
     this.#random = mulberry32(seed)
@@ -65,8 +68,10 @@ export class WindGusts {
       return
     }
     // The first gust after a calm of no frequency is drawn from the step's start, whatever its
-    // length: the same gusts however the seconds are cut.
-    if (this.#idle) this.#draw(from, frequency)
+    // length: the same gusts however the seconds are cut. So is the gust still to come under a
+    // frequency that changed: the new one acts from this step.
+    if (this.#idle || (frequency !== this.#frequency && from < this.#start))
+      this.#draw(from, frequency)
     const behind = GUSTS_BEHIND / frequency
     for (let draws = 0; this.#time >= this.#end && draws < MOST_DRAWS; draws++)
       this.#draw(this.#time - this.#end > behind ? this.#time : this.#end, frequency)
@@ -87,6 +92,7 @@ export class WindGusts {
     this.#start = from - Math.log(1 - this.#random()) * GUST_MEAN_CALM * period
     this.#end = this.#start + (GUST_SHORTEST + GUST_SPREAD * this.#random()) * period
     this.#height = GUST_LEAST + (1 - GUST_LEAST) * this.#random()
+    this.#frequency = frequency
     this.#idle = false
   }
 }
