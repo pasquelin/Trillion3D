@@ -30,14 +30,15 @@ import {
   BLADE_SEED_WGSL,
   BLADE_UNDERSIDE,
   bladeClearedWgsl,
-  bladeSeedWgsl,
+  bladeLevelSeedWgsl,
   bladeTileShownWgsl,
 } from './seedWgsl.ts'
 import {
   bladeCleared,
-  bladeSeed,
+  bladeLevelSeed,
   bladeTileShown,
   forEachRingCell,
+  ringSlot,
   type BladeSeed,
   type BladeSeedValues,
   type GroundRead,
@@ -66,7 +67,7 @@ function seedRun(g: GroundRead, under: UndersideRead, uni: BladeSeedValues) {
     Array.from({ length: n }, (_, l) => [o[2 * l], o[2 * l + 1], 0, 0])
   const { quad, samplesX, samplesZ } = g.grid
   return shaderRun<{
-    bladeSeed(c: number[], k: number): BladeSeed
+    bladeLevelSeed(c: number[], k: number): BladeSeed
     bladeCleared(s: BladeSeed): boolean
     bladeTileShown(k: number, first: number[]): boolean
   }>(
@@ -74,11 +75,11 @@ function seedRun(g: GroundRead, under: UndersideRead, uni: BladeSeedValues) {
       groundClipmapBindings(0, 1),
       groundRangesBinding(0, 4),
       undersideBindings(0, 12),
-      bladeSeedWgsl,
+      bladeLevelSeedWgsl,
       bladeClearedWgsl,
       bladeTileShownWgsl,
     ),
-    ['bladeSeed', 'bladeCleared', 'bladeTileShown'],
+    ['bladeLevelSeed', 'bladeCleared', 'bladeTileShown'],
     {
       uni: { ...uni, localToClip: new Mat(uni.localToClip) },
       groundBlock: {
@@ -106,18 +107,21 @@ test('the shader clears as its twin: blades and tiles', () => {
     under = objects(g),
     uni = values(g, true)
   const run = seedRun(g, under, uni)
-  let cleared = 0
-  for (let k = 0; k < uni.rings; k++) {
+  let cleared = 0,
+    near = 0
+  assert.ok(uni.fine > 0)
+  for (let k = -uni.fine; k < uni.rings; k++) {
     let n = 0
     forEachRingCell(uni, k, (x, z) => {
       if (n++ % 7) return
-      const s = bladeSeed(uni, g, x, z, k)
+      const s = bladeLevelSeed(uni, g, x, z, k)
       if (!s.kept) return
       const twin = bladeCleared(uni, under, s)
-      assert.equal(run.bladeCleared(run.bladeSeed([x, z], k)), twin, `${x}, ${z} of ${k}`)
+      assert.equal(run.bladeCleared(run.bladeLevelSeed([x, z], k)), twin, `${x}, ${z} of ${k}`)
       if (twin) cleared++
+      if (twin && k < 0) near++
     })
-    const [ox, oz] = uni.ringOrigin[k]!
+    const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
     for (let j = 0; j < uni.tileSide ** 2; j += 2) {
       const first = [
         ox + (j % uni.tileSide) * BLADE_TILE,
@@ -129,7 +133,7 @@ test('the shader clears as its twin: blades and tiles', () => {
       )
     }
   }
-  assert.ok(cleared > 20, `${cleared} cleared`)
+  assert.ok(cleared > 20 && near > 20, `${cleared} cleared, ${near} of the near rings`)
 })
 
 test('on a terrain stretched up, a blade is cleared by where its tip stands in the world, not by its height read in local metres', () => {

@@ -8,7 +8,7 @@ import { ensureUndersideMap, followUnderside } from './underside.ts'
 import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
 import {
   bladeCleared,
-  bladeSeed,
+  bladeLevelSeed,
   bladeSeedOf,
   bladeSeedValues,
   forEachRingCell,
@@ -103,11 +103,11 @@ export function objects(g: GroundRead): UndersideRead {
 
 /** Each blade sown by the twin, with whether it is cleared. */
 export function sown(uni: BladeSeedValues, g: GroundRead, under: UndersideRead) {
-  const all: { s: BladeSeed; cleared: boolean }[] = []
-  for (let k = 0; k < uni.rings; k++)
+  const all: { s: BladeSeed; cleared: boolean; k: number }[] = []
+  for (let k = -uni.fine; k < uni.rings; k++)
     forEachRingCell(uni, k, (x, z) => {
-      const s = bladeSeed(uni, g, x, z, k)
-      if (s.kept) all.push({ s, cleared: bladeCleared(uni, under, s) })
+      const s = bladeLevelSeed(uni, g, x, z, k)
+      if (s.kept) all.push({ s, cleared: bladeCleared(uni, under, s), k })
     })
   return all
 }

@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BLADE_TILE, BLADE_UNDERSIDE } from './seedWgsl.ts'
-import { bladeCleared, bladeLeaf, bladeSeed, bladeTileShown } from './seed.ts'
+import { bladeCleared, bladeLeaf, bladeLevelSeed, bladeTileShown, ringSlot } from './seed.ts'
 import { ground, values, objects, sown, inside } from './seedUnderside.fixture.ts'
 
 test('a blade under a slab is cleared, one under a high table or beside them kept; none without the undersides bound', () => {
@@ -18,6 +18,8 @@ test('a blade under a slab is cleared, one under a high table or beside them kep
     table = all.filter(({ s }) => inside(s, 95.05, 100.95)),
     beside = all.filter(({ s }) => s.root[0] < 81.95 || s.root[2] < 81.95 || s.root[2] > 98.05)
   assert.ok(slab.length > 50 && table.length > 50 && beside.length > 50)
+  // The near rings' blades under the slab too, those of their own levels.
+  assert.ok(slab.filter(({ k }) => k < 0).length > 50, 'near blades under the slab')
   assert.ok(
     slab.every(({ cleared }) => cleared),
     'under the slab',
@@ -40,8 +42,9 @@ test('a tile the first pass drops under an object holds no blade the second woul
     uni = values(g, true),
     none = () => false
   let dropped = 0
-  for (let k = 0; k < uni.rings; k++) {
-    const [ox, oz] = uni.ringOrigin[k]!
+  assert.ok(uni.fine > 0)
+  for (let k = -uni.fine; k < uni.rings; k++) {
+    const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
     for (let j = 0; j < uni.tileSide ** 2; j++) {
       const fx = ox + (j % uni.tileSide) * BLADE_TILE,
         fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
@@ -55,7 +58,7 @@ test('a tile the first pass drops under an object holds no blade the second woul
         const x = fx + (c % BLADE_TILE),
           z = fz + Math.floor(c / BLADE_TILE)
         if (!bladeLeaf(uni, x, z, k)) continue
-        const s = bladeSeed(uni, g, x, z, k)
+        const s = bladeLevelSeed(uni, g, x, z, k)
         if (s.kept) assert.equal(bladeCleared(uni, under, s), true, `tile ${j} of ring ${k}`)
       }
     }
