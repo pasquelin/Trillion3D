@@ -357,8 +357,33 @@ test('a model compiled with no cook is asked no more, but as its module turns or
   await images(objects, [rock], 1)
   turnFoliage(settings as never, true)
   await images(objects, [rock], 1)
-  assert.equal(rock.asks, 3, 'asked as the module turned off, then on')
+  assert.equal(rock.asks, 2, 'asked as the module turned on again, never while off')
   ;(rock as unknown as { record: object }).record = { scene: rock.record.scene }
   await images(objects, [rock], 1)
-  assert.equal(rock.asks, 4, 'a new record asked')
+  assert.equal(rock.asks, 3, 'a new record asked')
+})
+
+test('a model drawn by two worlds clears by the word of the foliage module of each', async () => {
+  const one = worldScene(),
+    two = worldScene()
+  const here = modelIn(one.scene, one.settings, 0),
+    there = modelIn(two.scene, two.settings, 5)
+  ;(there as unknown as { record: object }).record = here.record
+  const first = createUndersideObjects(),
+    second = createUndersideObjects()
+  await images(first, [here], 1)
+  await images(second, [there], 1)
+  assert.equal(first.auto.shapes.length, 1)
+  assert.equal(second.auto.shapes.length, 1)
+  turnFoliage(one.settings as never, false)
+  first.update([here])
+  second.update([there])
+  assert.equal(first.auto.shapes.length, 0, 'off in the first world')
+  assert.equal(second.auto.shapes.length, 1, 'the second world’s module runs')
+  turnFoliage(two.settings as never, false)
+  turnFoliage(one.settings as never, true)
+  await images(first, [here], 1)
+  await images(second, [there], 1)
+  assert.equal(first.auto.shapes.length, 1, 'on again in the first')
+  assert.equal(second.auto.shapes.length, 0, 'off in the second')
 })
