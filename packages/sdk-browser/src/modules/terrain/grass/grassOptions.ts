@@ -74,8 +74,8 @@ export type GrassVariety =
         /** How much the blades gather in clumps, 0 spread evenly to 1, the blades of a clump
          *  sharing their height, their facing and their colour. @defaultValue 0.3 */
         clumping?: number
-        /** Slow swells of the blades' height over wide stretches: their size in metres (`scale`)
-         *  and how much of the height they take away, 0 to 1 (`amount`).
+        /** Slow swells of the blades' height over wide stretches: their size in metres (`scale`),
+         *  above 0, and how much of the height they take away, 0 to 1 (`amount`).
          *  @defaultValue { scale: 25, amount: 0.3 } */
         heightVariation?: { readonly scale: number; readonly amount: number }
         /** A painted layer of the terrain, by its name or its rank, whose weight multiplies the
@@ -224,18 +224,18 @@ function layerRank(name: string, value: unknown, layers: readonly TerrainLayer[]
   return rank
 }
 
-/** `variation`, refused by name unless a record of a `scale` in metres, a finite number 0 or more,
+/** `variation`, refused by name unless a record of a `scale` in metres, a finite number above 0,
  *  and an `amount` from 0 to 1; a record of its own, frozen. */
 function checkedVariation(variation: unknown) {
   const { scale, amount } = (variation ?? {}) as { scale?: unknown; amount?: unknown }
   if (
     typeof variation !== 'object' ||
     variation === null ||
-    !(isFiniteNumber(scale) && scale >= 0) ||
+    !(isFiniteNumber(scale) && scale > 0) ||
     !isShare(amount)
   )
     throw refusal(
-      '`heightVariation` is a `scale` in metres, a finite number 0 or more, and an `amount` from 0 to 1',
+      '`heightVariation` is a `scale` in metres, a finite number above 0, and an `amount` from 0 to 1',
       { heightVariation: variation },
     )
   return Object.freeze({ scale, amount })
