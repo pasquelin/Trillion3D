@@ -472,7 +472,7 @@ const bladeShadowBladeWgsl = wgslFn(
  var push=vec2f(0.0);
  if(moving){
   windV=windAt(world,wind.now);
-  push=pushBend(pushAt(world),draw.stiffness);
+  push=pushBend(pushAt(world),draw.trample);
  }
  let curve=bladeCurve(look.height,bladeTilt(facing,windV,push,u));
  let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);

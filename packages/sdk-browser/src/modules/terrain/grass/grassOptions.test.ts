@@ -94,6 +94,7 @@ test('a variety of blades takes its defaults, frozen, its density following its 
     blades: {
       ...{ height: [0.25, 0.6], width: [0.004, 0.009], tipTaper: 0.8, bend: 0.35 },
       ...{ lean: 0.15, twist: 0.2, stiffness: 0.5, clumping: 0.3 },
+      ...{ trampleHold: 2.5, trampleDuration: 5, trampleDepth: 0.9 },
       ...{ heightVariation: { scale: 25, amount: 0.3 }, heightLayer: null },
       ...{ rootColor: [0.03, 0.08, 0.012], tipColor: [0.22, 0.35, 0.045] },
       ...{ dryColor: [0.45, 0.36, 0.13], dryness: 0.1, drynessVariation: 0.3 },
@@ -159,6 +160,8 @@ test('a field of blades out of its range, of another kind or of a variety of cop
     ['width', [0.01]],
     ['bend', 1.5],
     ['stiffness', -0.1],
+    ['trampleHold', 9],
+    ['trampleDepth', 1.1],
     ['colorVariation', Number.NaN],
     ['groundTint', '0.5'],
     ['roughness', 2],
