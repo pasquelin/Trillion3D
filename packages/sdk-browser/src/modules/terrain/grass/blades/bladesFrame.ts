@@ -204,16 +204,13 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
   return held
 }
 
-/** Whether a view of the session `rt` draws the world whose wind is `held`. */
+/** Whether a view of the session `rt` draws the world whose wind is `held`: each view asked once,
+ *  as a stop gives them back (`releaseEveryView`). */
 function drawsWind(rt: WebgpuPagesRuntime, held: BladesWind) {
-  const { active, main, persistent } = rt.views
-  const draws = (gpu: { viewKey?: object } | undefined) => {
-    const store = gpu && views.get(gpu)?.store
+  return releaseEveryView(rt, (gpu) => {
+    const store = views.get(gpu)?.store
     return !!store && winds.get(store) === held
-  }
-  if (draws(rt.gpu) || (main !== active && draws(main.gpu))) return true
-  for (const view of persistent) if (view !== active && draws(view.gpu)) return true
-  return false
+  })
 }
 
 /** The wind buffers of the worlds no view of the session `rt` draws any more retired: a session
@@ -435,9 +432,9 @@ function createView(device: GPUDevice): BladesView {
   return view
 }
 
-/** `view` follows the world's blades `store` where they changed: its pushers' pages, the
- *  tallest blade and the longest wake (`BladesView.wake`), the varieties let go forgotten — their uniforms retired —, the clipmaps and the
- *  frames of the terrains no variety grows on let go. */
+/** `view` follows the world's blades `store` where they changed: its pushers' pages, the tallest
+ *  blade and the longest wake (`BladesView.wake`), the varieties let go forgotten — their uniforms
+ *  retired —, the clipmaps and the frames of the terrains no variety grows on let go. */
 function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
   if (view.revision === store.revision) return
   view.revision = store.revision
@@ -708,14 +705,13 @@ export function encodeBlades(
     depth = hiz?.depth()
   // The world grows no blade any more — its last grass or terrain gone, the module still on —:
   // everything the view held of them goes at once, not with the view.
-  if (!store && views.get(gpu)) {
-    const device = views.get(gpu)!.device
+  const held = views.get(gpu)
+  if (!store && held) {
     releaseBladesOfView(gpu)
-    forgetWindsLeft(rt, device)
+    forgetWindsLeft(rt, held.device)
   }
   // Nothing moves in a view that draws no blade at this image: neither its push field nor a map of
   // the undersides it no longer follows draws it again.
-  const held = views.get(gpu)
   if (held) held.pushing = held.undersidesPending = held.movesBySelf = held.sown = false
   if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
   if (!gpu.depthView || !hiz || !depth) return 0
@@ -746,14 +742,14 @@ export function encodeBlades(
   const sources = view.pushers.sources
   store.pushers?.(sources)
   const eye = cam.eye
-  // The eye and the world's seconds read in place (`PushClock`): no number crosses a call.
+  // The eye and the clocks read in place (`PushClock`, `FieldClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   const list = view.pushers.list.floats
   fieldClock.time = world.time
   fieldClock.image = rt.run.images
   stepPushField(field, eye, fieldClock, list, count, !!pushPipeline, view.wake)
   // A wake whose image is too short to sink it lives all the same: the view is drawn again.
-  view.pushing = field.drawn || field.live
+  view.pushing = field.live
   encodePushField(field, encoder, pushPipeline)
   // The view's projection with its jitter, the eye at the origin: the opaque raster's own.
   taaRenderProjection(rt, cam, projection)
