@@ -1,7 +1,8 @@
 import { mix, saturate, smoothstep as smooth } from '../../../../../../math/src/scalar/reals.ts'
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { rand4dPcg32 } from './seed.ts'
+import { bladeUnit, rand4dPcg32 } from './seed.ts'
+import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
   BLADE_DRAW,
   BLADE_DRAW_SALT,
@@ -120,9 +121,9 @@ export function bladeSpace(space: BladeSpace, m: ArrayLike<number>) {
  * variety itself where the terrain is not stretched.
  */
 export function localBlades(variety: CheckedBlades, space: BladeSpace): CheckedBlades {
-  const [sx, , sz] = space.scale,
+  const [sx, sy, sz] = space.scale,
     { least, across } = space
-  if (sx === 1 && space.scale[1] === 1 && sz === 1) return variety
+  if (sx === 1 && sy === 1 && sz === 1) return variety
   const { blades } = variety
   return {
     ...variety,
@@ -161,6 +162,11 @@ export interface BladeDrawFrame {
   readonly minPixels: number
 }
 
+/** Column `c` of the 3×3 `from` (column-major) into `f` at `to`, as a `vec4f` its fourth 0. */
+function writeColumn(f: Float32Array, from: Float64Array, c: number, to: number) {
+  putVec4(f, to, from[3 * c]!, from[3 * c + 1]!, from[3 * c + 2]!)
+}
+
 /** The raster's uniform for `variety` at `frame`, into `words` (`BLADE_DRAW.words` of them, read
  *  as floats `f` and unsigned `u`). Allocates nothing. */
 export function writeBladeDraw(
@@ -172,19 +178,13 @@ export function writeBladeDraw(
   const at = BLADE_DRAW.at,
     { blades } = variety,
     { axes, normals } = frame.space
-  f.set(frame.worldToClip as ArrayLike<number>, at.worldToClip)
-  const column = (from: Float64Array, c: number, to: number) => {
-    f[to] = from[3 * c]!
-    f[to + 1] = from[3 * c + 1]!
-    f[to + 2] = from[3 * c + 2]!
-    f[to + 3] = 0
-  }
-  column(axes, 0, at.axisX)
-  column(axes, 1, at.axisY)
-  column(axes, 2, at.axisZ)
-  column(normals, 0, at.normalX)
-  column(normals, 1, at.normalY)
-  column(normals, 2, at.normalZ)
+  f.set(frame.worldToClip, at.worldToClip)
+  writeColumn(f, axes, 0, at.axisX)
+  writeColumn(f, axes, 1, at.axisY)
+  writeColumn(f, axes, 2, at.axisZ)
+  writeColumn(f, normals, 0, at.normalX)
+  writeColumn(f, normals, 1, at.normalY)
+  writeColumn(f, normals, 2, at.normalZ)
   for (let k = 0; k < 3; k++) {
     f[at.eyeLocal + k] = frame.eyeLocal[k]!
     f[at.eyeWorld + k] = frame.eyeWorld[k]!
@@ -209,7 +209,8 @@ export function writeBladeDraw(
   f[at.transmission] = blades.transmission
   f[at.opacity] = blades.opacity
   f[at.minPixels] = frame.minPixels
-  for (let k = 0; k < 4; k++) u[at.ranges + k] = frame.ranges[k]!
+  const { ranges } = frame
+  putVec4(u, at.ranges, ranges[0]!, ranges[1]!, ranges[2]!, ranges[3]!)
 }
 
 /** The uniform's words read back by member (`writeBladeDraw` undone): what the twin and the shader
@@ -280,7 +281,7 @@ export function bladeJitter(root: readonly number[]) {
   bits[0] = root[0]!
   bits[1] = root[1]!
   const h = rand4dPcg32([ints[0]!, ints[1]!, BLADE_DRAW_SALT, 0])[0]!
-  return (h >>> 8) * (1 / 16777216)
+  return bladeUnit(h)
 }
 
 const cut = (t: Vec2): Vec2 => {
@@ -338,22 +339,6 @@ export function bladeCurve(height: number, tilt: readonly number[]): BladeCurve 
   const l = (5 * speed(0.1127016653792583) + 8 * speed(0.5) + 5 * speed(0.8872983346207417)) / 18
   const s = l > 0 ? height / l : 1
   return { p1: p1.map((v) => v * s) as Vec3, p2: p2.map((v) => v * s) as Vec3 }
-}
-
-/** The length of a spine's Bézier, summed over `steps` chords: what the tests hold the curve's
- *  length to. */
-export function bladeCurveLength({ p1, p2 }: BladeCurve, steps = 512) {
-  let sum = 0,
-    last: Vec3 = [0, 0, 0]
-  for (let k = 1; k <= steps; k++) {
-    const t = k / steps,
-      a = 2 * (1 - t) * t,
-      b = t * t
-    const p: Vec3 = [a * p1[0] + b * p2[0], a * p1[1] + b * p2[1], a * p1[2] + b * p2[2]]
-    sum += length3(p[0] - last[0], p[1] - last[1], p[2] - last[2])
-    last = p
-  }
-  return sum
 }
 
 /** A vertex as `bladeVertexAt` answers it. */

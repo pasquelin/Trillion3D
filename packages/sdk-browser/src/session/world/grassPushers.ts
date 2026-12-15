@@ -1,5 +1,4 @@
 import type { GrassPusherReads } from '../../modules/terrain/grass/engine.ts'
-import type { NearCharacter } from '../../physics/bodies/engine.ts'
 
 /** What a world's physics answers: its session while it runs, which lists the bodies about a
  *  point (`PhysicsSession.bodiesNear`). */
@@ -24,11 +23,11 @@ export function grassPushersOf(
   physics: PhysicsReads,
   inHand: () => Record<string, unknown> | null,
 ) {
-  const held = { feet: [0, 0, 0], velocity: [0, 0, 0], settings: { capsuleRadius: 0 } } as {
+  const held: {
     feet: ArrayLike<number>
     velocity: ArrayLike<number>
     settings: { capsuleRadius: number }
-  }
+  } = { feet: [0, 0, 0], velocity: [0, 0, 0], settings: { capsuleRadius: 0 } }
   return (into: GrassPusherReads) => {
     into.bodiesNear = physics.session()?.bodiesNear ?? null
     into.character = null
@@ -40,6 +39,6 @@ export function grassPushersOf(
     held.feet = hand.feet
     held.velocity = hand.velocity
     held.settings.capsuleRadius = radius
-    into.character = held as NearCharacter
+    into.character = held
   }
 }
