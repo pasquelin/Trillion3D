@@ -48,8 +48,8 @@ const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false
   })
   const { visPipelineBack, visPipelineNone, visPipelineFront } = raster
   /** `pipeline`'s twin of `kind` in the session's raster. */
-  const twin = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer?: boolean) =>
-    twinOf(raster.raster, pipeline, kind, firstLayer)
+  const twin = (pipeline: GPURenderPipeline, kind: BinKind, ownDepth?: boolean) =>
+    twinOf(raster.raster, pipeline, kind, ownDepth)
   return {
     device,
     raster,
@@ -122,9 +122,9 @@ test('the hardware raster draws once: into the depth test and the identifiers wi
 
 test('a diagnostic raster stage imposes itself: no twin', async () => {
   const { all, twin } = await build('geometry-flat')
-  for (const firstLayer of [false, true])
+  for (const ownDepth of [false, true])
     for (const kind of [BIN_KIND.OPAQUE, BIN_KIND.CUTOUT])
-      assert.ok(all.every((pipeline) => !twin(pipeline, kind, firstLayer)))
+      assert.ok(all.every((pipeline) => !twin(pipeline, kind, ownDepth)))
 })
 
 /** The pipelines `drawVis` sets and the indirect offsets it draws. */
