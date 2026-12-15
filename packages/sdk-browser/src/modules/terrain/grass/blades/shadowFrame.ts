@@ -54,7 +54,7 @@ const KEY_WORDS = 6
 /** What a map of the undersides tells of its sends (`UndersideMap`): read where the map holds
  *  them, none where the seeding reads a map of nothing. */
 type UndersideSends = UndersideBound &
-  Partial<Pick<UndersideMap, 'sends' | 'sentFrom' | 'sentBox' | 'leftBox' | 'sentImage'>>
+  Partial<Pick<UndersideMap, 'sends' | 'sentFrom' | 'sentBoxes' | 'sentCount' | 'sentImage'>>
 
 /** What a variety's image of shadows is sown and planned from (`noteBladeShadows`'s `varieties`):
  *  its entry, the seeding's values the image wrote for it, the draw's uniform, the ground clipmap
@@ -449,19 +449,23 @@ function followUnderside(
  *  layer (`followUnderside`): the box its texels sent cover and, apart, the windows it left. */
 function tellUnderside(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
   if (!held.sent) return
-  const map = sown.underside!
-  tellLocal(map.sentBox!, sown, changes)
-  tellLocal(map.leftBox!, sown, changes)
+  const map = sown.underside!,
+    boxes = map.sentBoxes!
+  for (let k = 0; k < map.sentCount!; k++) tellLocal(boxes, 4 * k, sown, changes)
 }
 
-/** The terrain's local box `box` (`[x0, z0, x1, z1]`, none where empty) told the maps' static
- *  layer, over the ground's heights and reach `local` holds. */
-function tellLocal(box: Float64Array, sown: BladeShadowSown, changes: BladeShadowChanges) {
-  if (box[0]! > box[2]!) return
-  local[0] = box[0]!
-  local[1] = box[1]!
-  local[2] = box[2]!
-  local[3] = box[3]!
+/** The terrain's local box of `boxes` from `at` (`[x0, z0, x1, z1]`) told the maps' static layer,
+ *  over the ground's heights and reach `local` holds. */
+function tellLocal(
+  boxes: Float64Array,
+  at: number,
+  sown: BladeShadowSown,
+  changes: BladeShadowChanges,
+) {
+  local[0] = boxes[at]!
+  local[1] = boxes[at + 1]!
+  local[2] = boxes[at + 2]!
+  local[3] = boxes[at + 3]!
   worldBoxOf(sown.entry.land.matrixWorld.elements)
   changes.worldChanged(toldLo, toldHi, false)
 }

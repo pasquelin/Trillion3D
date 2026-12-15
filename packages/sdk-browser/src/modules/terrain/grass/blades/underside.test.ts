@@ -419,21 +419,29 @@ test('the shapes that went are let go with the set that dropped them', () => {
   assert.equal(kit.map.spare.size, 0)
 })
 
-// The map tells what it sent since its image began: one send more each, and the box they cover in
-// the terrain's local metres, a reader's own drawn again over that box alone.
-test('the map counts its sends and the box they cover since its image began', () => {
+/** The boxes `map` sent since its image began (`sentBoxes`, its first `sentCount`), each
+ *  `[x0, z0, x1, z1]` in the terrain's local metres. */
+const sentOf = (map: { sentBoxes: Float64Array; sentCount: number }) =>
+  Array.from({ length: map.sentCount }, (_, k) => [...map.sentBoxes.subarray(4 * k, 4 * k + 4)])
+/** Whether a box of `boxes` holds the point `(x, z)`. */
+const holds = (boxes: number[][], x: number, z: number) =>
+  boxes.some(([x0, z0, x1, z1]) => x >= x0! && x <= x1! && z >= z0! && z <= z1!)
+
+// The map tells what it sent since its image began: one send more each, and the boxes they cover
+// in the terrain's local metres, a reader's own drawn again over them alone.
+test('the map counts its sends and the boxes they cover since its image began', () => {
   const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
   const map = kit.map
   followUnderside(map, eyeAt(0, 0), kit.set, terrainOf(IDENTITY), 1, Infinity, 1)
   assert.equal(map.sends, map.sentFrom, 'nothing sent at a still image')
-  assert.ok(map.sentBox[0]! > map.sentBox[2]!, 'an empty box')
+  assert.equal(map.sentCount, 0, 'no box')
   const set = { revision: 2, shapes: [boxShape([5, 0.3, 1], [6, 0.5, 2])] }
   followUnderside(map, eyeAt(0, 0), set, terrainOf(IDENTITY), 1, Infinity, 2)
   assert.ok(map.sends > map.sentFrom, 'a shape came and went: sent')
-  const [x0, z0, x1, z1] = map.sentBox
+  const boxes = sentOf(map)
   // Both the box gone and the one come, at the coarsest level that holds them, within its texels.
-  assert.ok(x0! <= 1 && z0! <= 1 && x1! >= 6 && z1! >= 2, `${[...map.sentBox]}`)
-  assert.ok(x1! - x0! < 64, `${[...map.sentBox]}`)
+  assert.ok(holds(boxes, 1.5, 1.5) && holds(boxes, 5.5, 1.5), `${boxes}`)
+  for (const [x0, , x1] of boxes) assert.ok(x1! - x0! < 64, `${boxes}`)
 })
 
 // A terrain moved while a chunk was drawn, an object gone from under it meanwhile: the chunk given
@@ -496,19 +504,35 @@ test('a chunk is never taken at a coarser level while a finer one has texels lef
 })
 
 // What a map sent at an image covers the windows it left too, and says which image it is of.
-test("a level's window jumped: the windows left and come in two boxes, never the band between, of its own image", () => {
+test("a level's window jumped: the windows left and come in boxes of their own, never the band between, of its own image", () => {
   const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
   followUnderside(kit.map, eyeAt(5000, 5000), kit.set, terrainOf(IDENTITY), 1, Infinity, 7)
-  const [x0, z0, x1, z1] = kit.map.sentBox
-  assert.ok(x1! >= 5000 && z1! >= 5000, `the windows come: ${[...kit.map.sentBox]}`)
-  assert.ok(x0! > 1000 && z0! > 1000, `the band between not: ${[...kit.map.sentBox]}`)
-  const [l0, m0, l1, m1] = kit.map.leftBox
-  assert.ok(l0! <= 0 && m0! <= 0, `the windows left: ${[...kit.map.leftBox]}`)
-  assert.ok(l1! < 4000 && m1! < 4000, `the band between not: ${[...kit.map.leftBox]}`)
+  const boxes = sentOf(kit.map)
+  assert.ok(holds(boxes, 5000, 5000), `the windows come: ${boxes}`)
+  assert.ok(holds(boxes, 1, 1), `the windows left: ${boxes}`)
+  assert.ok(!holds(boxes, 2500, 2500), `the band between not: ${boxes}`)
   assert.equal(kit.map.sentImage, 7)
-  // The next image begins both empty.
+  // The next image begins with none.
   followUnderside(kit.map, eyeAt(5000, 5000), kit.set, terrainOf(IDENTITY), 1, Infinity, 8)
-  assert.ok(kit.map.leftBox[0]! > kit.map.leftBox[2]!)
+  assert.equal(kit.map.sentCount, 0)
+})
+
+test('the coarse levels a move slides tell their strips sent, never the window they lie along', () => {
+  // A leap of 600 m: the fine levels jump, the two coarsest slide.
+  const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
+  followUnderside(kit.map, eyeAt(600, 600), kit.set, terrainOf(IDENTITY), 1, Infinity, 7)
+  const leap = sentOf(kit.map)
+  assert.ok(leap.length > 0)
+  assert.ok(!holds(leap, 300, 300), `the band between not: ${leap}`)
+  // A walk of a texel of the coarsest level (8 m) and some: every level slides, a strip or a band
+  // a step wide each, none the 2 km window whole.
+  const walk = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
+  followUnderside(walk.map, eyeAt(17, 0), walk.set, terrainOf(IDENTITY), 1, Infinity, 7)
+  const steps = sentOf(walk.map)
+  assert.ok(steps.length > 0)
+  for (const [x0, z0, x1, z1] of steps)
+    assert.ok(Math.min(x1! - x0!, z1! - z0!) < 64, `a strip or a band: ${[x0, z0, x1, z1]}`)
+  assert.ok(!holds(steps, 500, 500), `the window along them not: ${steps}`)
 })
 
 test('a terrain whose world version moves at the same matrix forgets nothing: nothing sent, nothing pending', () => {
