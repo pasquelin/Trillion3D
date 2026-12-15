@@ -7,11 +7,8 @@ import { drawnGroups } from '../../../../../../sdk-core/src/world/geometry/corne
 import type { Geometry } from '../../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { isInternal } from '../../../../../../sdk-core/src/world/object/internalNode.ts'
 import type { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
-import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
-import {
-  offsetSwitchEdits,
-  offsetSwitchesOf,
-} from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { bodyTurns, type Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
+import { offsetSwitchesOf } from '../../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { cutOffError } from '../../../../geometry/cluster/checked.ts'
 import { carriedByMovingBody } from '../../../../geometry/rows/page/offsetRow.ts'
 import { families } from '../../../../session/host/families.ts'
@@ -64,12 +61,12 @@ import type { UndersideShape } from './undersideRaster.ts'
  * time for a refusal that lasts — a compile of no cook or of a cook that does not read, a file at
  * an address cut off (`lasting`).
  *
- * At each image, an object is looked at in O(1) — its world's version, its switches' revision and
- * the count of every node's (a body that moves set on it or above it, `noteBodySet`: then whether
- * one carries it walked up again), its copies' version, count, visibility and density, its
- * surface's arrival, a model's dress's version (`_dressVersion`: a slot dressed, or a material it
- * wears written, as its world hears them), a mesh's geometry and each material it wears and their
- * versions —, nothing made: an object that changed gets a new shape (a shape is never changed), and
+ * At each image, an object is looked at in O(1) — its world's version, its switches' revision,
+ * the count of every node's body turned moving or still (`bodyTurns`, which no other write moves:
+ * then whether one carries it walked up again), its copies' version, count, visibility and
+ * density, its surface's arrival, a model's dress's version (`_dressVersion`: a slot dressed, or a
+ * material it wears written, as its world hears them), a mesh's geometry and each material it
+ * wears and their versions —, nothing made: an object that changed gets a new shape (a shape is never changed), and
  * the sets a new revision; the maps then draw only about what changed. A material made see-through
  * or opaque on an object that does not move is so read at the next image.
  */
@@ -95,8 +92,8 @@ const NONE = 0,
   CLEAR = 1,
   AUTO = 2
 
-/** What an object is read at, the values its shape was made at: the count of every node's switch
- *  edits (`edits`) and whether a body that moves carries it then (`carried`); its copies' version,
+/** What an object is read at, the values its shape was made at: the count of every node's body
+ *  turned (`bodies`, `bodyTurns`) and whether a body that moves carries it then (`carried`); its copies' version,
  *  count, visibility (`hides`), density (`scale`) and seed; for a model its dress's version (`worn`);
  *  for a mesh its geometry (`source`) and its version (`form`), each material it wears (`materials`)
  *  and the sum of their versions (`worn`), which any write moves. */
@@ -104,7 +101,7 @@ type Entry = {
   seen: number
   world: number
   switches: number
-  edits: number
+  bodies: number
   carried: boolean
   copies: number
   count: number
@@ -396,7 +393,7 @@ export function createUndersideObjects(): UndersideObjects {
       kept = keptOf(copies),
       scale = kept?.scale ?? 1,
       seed = copies.instancingRandomSeed ?? 0,
-      edits = offsetSwitchEdits(),
+      bodies = bodyTurns(),
       surface = read ?? null
     let entry = entries.get(node)
     if (
@@ -416,9 +413,9 @@ export function createUndersideObjects(): UndersideObjects {
       wearsAsHeld(entry.materials, material)
     ) {
       entry.seen = frame
-      if (entry.edits === edits) return
-      // Some node's switch written: whether a body that moves carries it walked up again alone.
-      entry.edits = edits
+      if (entry.bodies === bodies) return
+      // Some node's body turned moving or still: whether one carries this walked up again alone.
+      entry.bodies = bodies
       if (carriedByMovingBody(node) === entry.carried) return
     }
     const carried = carriedByMovingBody(node)
@@ -431,7 +428,7 @@ export function createUndersideObjects(): UndersideObjects {
       seen: frame,
       world,
       switches: switches.revision,
-      edits,
+      bodies,
       carried,
       copies: version,
       count,
