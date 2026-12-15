@@ -277,3 +277,17 @@ test('the still pose leans under the wind held to its steps: a wind turned a lit
   assert.equal(bladeShadowStillWind(out, 0, 45), 0)
   assert.deepEqual(Array.from(out), [0, 0])
 })
+
+test('a terrain moved draws again the pages over the ground it left as over the one it came to', () => {
+  const follow = createBladeShadowFollow(1),
+    changes = changesList()
+  const at = (extent: number[], key: number) => ({ ...IMAGE([50, 0, 50], [key]), extent })
+  followBladeShadows(follow, { last: 10, windLevel: -1 }, at([0, 0, 10, 10], 1), changes)
+  changes.boxes.length = 0
+  // Moved 90 m along x and z: its key moved, the box spans both places.
+  followBladeShadows(follow, { last: 10, windLevel: -1 }, at([90, 90, 100, 100], 2), changes)
+  assert.equal(changes.boxes.length, 1)
+  const [box] = changes.boxes
+  assert.ok(box!.lo[0]! <= 0 && box!.lo[2]! <= 0, `the ground left: ${box!.lo}`)
+  assert.ok(box!.hi[0]! >= 100 && box!.hi[2]! >= 100, `the ground come: ${box!.hi}`)
+})

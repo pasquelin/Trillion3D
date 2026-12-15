@@ -278,6 +278,11 @@ export interface BladeShadowFollow {
   /** Its lowest and highest corners, views of `box` made once: what the maps are told. */
   readonly lo: Float64Array
   readonly hi: Float64Array
+  /** The ground it last told the maps of — the terrain's extent in the world, `[x0, z0, x1, z1]`,
+   *  then its lowest and highest —, and the span of it and the image's (`spanOf`): a terrain moved
+   *  draws again the pages over the ground it left as over the one it came to. */
+  readonly ground: Float64Array
+  readonly span: Float64Array
 }
 
 /** A follow of `words` words of key, its plan drawing nothing yet. */
@@ -291,6 +296,8 @@ export function createBladeShadowFollow(words: number): BladeShadowFollow {
     told: { radius: 0, low: 0, high: 0, extent: box },
     lo: box.subarray(0, 3),
     hi: box.subarray(3, 6),
+    ground: Float64Array.from([Infinity, Infinity, -Infinity, -Infinity, Infinity, -Infinity]),
+    span: new Float64Array(4),
   }
 }
 
@@ -320,11 +327,44 @@ function tellAbout(
   told.low = image.low
   told.high = image.high
   told.extent = image.extent
+  tellTold(follow, image, moving, changes)
+}
+
+/** The box about each sun of `image` of the cylinder `follow.told` told the maps. */
+function tellTold(
+  follow: BladeShadowFollow,
+  image: BladeShadowImage,
+  moving: boolean,
+  changes: BladeShadowChanges,
+) {
   for (let k = 0; k < image.sunCount; k++)
-    if (lightBox(follow.box, image.suns[k]!, told))
+    if (lightBox(follow.box, image.suns[k]!, follow.told))
       changes.worldChanged(follow.lo, follow.hi, moving)
   // The image's extent named no more.
-  told.extent = follow.box
+  follow.told.extent = follow.box
+}
+
+/** The ground `follow` last told the maps of joined to `image`'s, into its cylinder
+ *  (`follow.told`, its extent `follow.span`); then `image`'s kept as the last. */
+function spanOf(follow: BladeShadowFollow, image: BladeShadowImage) {
+  const { ground, span, told } = follow,
+    e = image.extent
+  span[0] = Math.min(ground[0]!, e[0]!)
+  span[1] = Math.min(ground[1]!, e[1]!)
+  span[2] = Math.max(ground[2]!, e[2]!)
+  span[3] = Math.max(ground[3]!, e[3]!)
+  told.low = Math.min(ground[4]!, image.low)
+  told.high = Math.max(ground[5]!, image.high)
+  told.extent = span
+}
+
+/** `image`'s ground kept as the last `follow` told the maps of. */
+function keepGround(follow: BladeShadowFollow, image: BladeShadowImage) {
+  const { ground } = follow,
+    e = image.extent
+  for (let k = 0; k < 4; k++) ground[k] = e[k]!
+  ground[4] = image.low
+  ground[5] = image.high
 }
 
 /**
@@ -358,7 +398,13 @@ export function followBladeShadows(
   if (!moved && plan.windLevel !== follow.plan.windLevel && windLevel > 0)
     radius = bladeShadowReach(windLevel - 1, image.reach)
   follow.told.radius = radius
-  if (radius > 0) tellAbout(follow, image, false, changes)
+  if (radius > 0) {
+    // Over the ground told before and now: a terrain moved draws again where it lay as where it
+    // lies.
+    spanOf(follow, image)
+    tellTold(follow, image, false, changes)
+  }
+  keepGround(follow, image)
   follow.plan.last = plan.last
   follow.plan.windLevel = plan.windLevel
   follow.reach = reach
