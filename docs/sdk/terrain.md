@@ -212,8 +212,8 @@ flag that is not `true` or `false`, a `name` that is no text — is refused by n
 changes nothing. `enableDensityScaling` (`true`) makes the grass follow
 `world.foliage.grassDensityScale` (the foliage quality group).
 
-A variety that gives `blades` in place of `model` is one of blades, which the GPU is to draw from
-its fields rather than copies the CPU places:
+A variety that gives `blades` in place of `model` is one of blades, which the GPU sows and draws
+from its fields rather than copies the CPU places:
 
 ```ts
 const lawn = await terrain.grass(world, land, {
@@ -274,6 +274,34 @@ copies (grow the grass again), `layer` (the grass's: grow the grass again), a gr
 
 ```ts
 meadow.setVariety(0, { density: 4000, blades: { tipColor: [0.3, 0.4, 0.05], height: undefined } })
+```
+
+Each image, for each view, the GPU sows the blades about the eye and draws them as the surface
+they are: a strip curved from its root, standing on the terrain as drawn, written into the image
+like any opaque surface — lit, shadowed and fogged as the ground under it is, a thin sheet the sun
+shines through from behind (`transmission`, `opacity`), its normal rounded across its width and
+blended into the ground's as it narrows on screen, its colour from `rootColor` (tinted by the
+ground's colour by `groundTint`) to `tipColor`, dried by `dryness`, joining the ground's past
+`startCullDistance`. A blade thinner than a pixel is drawn a pixel wide and kept by the chance of
+its width, so a far meadow keeps its coverage, never shimmers out. The wind bends the blades
+([Wind](wind.md): its gusts and swirls), the softer (`stiffness`) the more, on the world's clock: a
+paused world's grass stands still, and a still camera over waving grass is drawn again each image
+while the wind blows. A blade's size is the world's metres whatever the terrain's own scale: a
+terrain stretched along x or z keeps its blades as tall, as wide and as many to a square metre.
+A component the terrain holds but does not draw yet grows no blade.
+
+The bodies that move — the physics' moving bodies and the character in hand, with no call — lay
+the blades down as they pass, along the way they move and away from their path; the blades stand
+back up by the world's clock, in about 3 s for the softest, 1.5 s at the default `stiffness` and
+1 s for the stiffest. A page adds its own: `meadow.addPusher(node, { radius })` makes `node` bend
+the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
+refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
+it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each
+view takes the 64 nearest pushers within 32 m of its eye, a push fading out over its last 2 m.
+
+```ts
+meadow.addPusher(ball, { radius: 0.3 }) // the ball lays the blades down as it rolls
+meadow.removePusher(ball)
 ```
 
 `terrain.grassBladeDefaults` and `terrain.grassModelDefaults` hold every field of a variety of

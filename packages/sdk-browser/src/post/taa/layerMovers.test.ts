@@ -55,3 +55,17 @@ test('the velocity stage tells a see-through surface’s motion apart from the i
   frame(true)
   assert.deepEqual(told(), [false, false], 'nothing moves')
 })
+
+test("a world's grass blades move the image by themselves: the wind and the pushers bend them", () => {
+  const { rt, frame } = runtime()
+  frame(true)
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, false, 'nothing moves')
+  ;(rt.context as { grassBlades?: object }).grassBlades = {
+    entries: [{}],
+    revision: 1,
+    pushers: null,
+  }
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, true, 'the blades move by themselves')
+})
