@@ -14,7 +14,7 @@ import { VIS_UNIFORM_BYTES } from '../../../gpu/bind/bindLayout.ts'
 import type { WebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import type { GpuHiz } from './types.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
-import type { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
+import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 
 export type HizPipelines = NonNullable<Awaited<ReturnType<typeof createHizPipelines>>>
 export type HizWorkPipelines = NonNullable<Awaited<ReturnType<typeof createHizWorkPipelines>>>
@@ -42,9 +42,6 @@ export type HizState = HizPipelines & {
    *  of the buffer's resources with the identity that tells when one moved. */
   work: HizWorkPipelines
   source: { identity: WebgpuBindIdentity; group: GPUBindGroup | undefined }
-  /** The build over the scene's depth (`encodeFromDepth`): the group of the depth it was made
-   *  for, made again where the depth moved. */
-  scene: ReturnType<typeof createCachedGroup>
 }
 
 /** The drawn pyramid's bind group, made with the pyramid, never per swap: its own views and the
@@ -179,14 +176,22 @@ function level0WrittenEntries(h: HizState, at: Pyramid) {
   ])
 }
 
-/** The build over the scene's depth `depth`'s groups (`encodeFromDepth`): the drawn pyramid's with
- *  level 0 written (made with it) and the depth's (made again where the depth moved); returns both. */
-export function bindSceneDepth(h: HizState, at: Pyramid, depth: GPUTextureView) {
+/** The build over the scene's depth `depth`'s groups (`encodeFromDepth`), both held by the drawn
+ *  pyramid — each view its own, as it holds its own depth —: the pyramid's with level 0 written
+ *  (made with it) and the depth's (made again where the view's depth moved), the second bound in
+ *  `open`; returns the first. Allocates nothing once made. */
+export function bindSceneDepth(h: HizState, at: Pyramid, open: OpenPass, depth: GPUTextureView) {
   const { layout, sourceLayout } = hizSceneDepthPipelines(h.device)
-  const source = h.scene(h.device, sourceLayout, [depth], () => sequentialEntries([depth]))
-  const group = (at.sceneGroup ??= h.device.createBindGroup({
+  if (at.sceneDepth !== depth || !at.sceneSource) {
+    at.sceneSource = h.device.createBindGroup({
+      layout: sourceLayout,
+      entries: [{ binding: 0, resource: depth }],
+    })
+    at.sceneDepth = depth
+  }
+  open.pass.setBindGroup(1, at.sceneSource)
+  return (at.sceneGroup ??= h.device.createBindGroup({
     layout,
     entries: level0WrittenEntries(h, at),
   }))
-  return { group, source }
 }
