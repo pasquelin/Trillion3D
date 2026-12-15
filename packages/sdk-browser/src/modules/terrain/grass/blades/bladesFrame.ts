@@ -28,7 +28,7 @@ import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
 import type { TerrainSamples } from '../../samples.ts'
 import type { GrassBladesEntry, GrassBladesStore, GrassPusherReads } from '../bladesStore.ts'
 import { drawnGrassBlades } from '../wanted.ts'
-import { ensureBladeLists } from './bladeLists.ts'
+import { bladeSeedValuesOf, ensureBladeLists } from './bladeLists.ts'
 import {
   ensureGroundClipmap,
   followEye,
@@ -40,7 +40,7 @@ import { createPusherList, gatherPushers, type PusherSources } from './pusherLis
 import { encodePushField } from './pushPass.ts'
 import { ensurePushField, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
-import { bladeSeedOf, bladeSeedValues, bladeTileThreads } from './seed.ts'
+import { bladeSeedOf, bladeSeedValues } from './seed.ts'
 import { encodeBladeSeed } from './seedPass.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
 import {
@@ -596,6 +596,7 @@ function sowVariety(
       albedo: true,
     },
     groundRange(data),
+    bladeSeedValuesOf(gpu, entry),
   )
   if (!values) return false
   const held = families.terrain.get()?.heldStateOf(entry.land)?.held
@@ -610,7 +611,7 @@ function sowVariety(
   view.terrains.add(data)
   followWrites(ground)
   followEye(ground, eyeLocal[0]!, eyeLocal[2]!)
-  const lists = ensureBladeLists(device, gpu, entry, bladeTileThreads(values))
+  const lists = ensureBladeLists(device, gpu, entry)
   const depth = vis.gpuHiz!.depth()!
   if (!encodeBladeSeed(device, encoder, lists, values, { ground, depth, albedo })) return false
   variety.lists = lists
