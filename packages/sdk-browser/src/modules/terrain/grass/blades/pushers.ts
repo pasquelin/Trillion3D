@@ -3,6 +3,7 @@ import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
+import type { PushClock } from './pusherList.ts'
 import { NEAR_BODY_FLOATS } from '../../../../physics/bodies/engine.ts'
 import {
   MAX_PUSHERS,
@@ -171,8 +172,8 @@ function writeView(field: PushField) {
 }
 
 /**
- * The frame's step of `field` for an eye at `(eyeX, eyeZ)`, `seconds` of the world's clock after
- * the frame before (0 paused), under the first `count` pushers of `pushers` (`NEAR_BODY_FLOATS`
+ * The frame's step of `field` for the eye `eye` (in the world: x at 0, z at 2), `clock` the
+ * world's seconds after the frame before (0 paused, `PushClock`), under the first `count` pushers of `pushers` (`NEAR_BODY_FLOATS`
  * each; `MAX_PUSHERS` at most are taken): the window snapped to the eye's cell, the blocks written,
  * and whether the frame draws the pass (`encodePushField`). It draws where a pusher pushes —
  * none while paused — or where a push is left to relax or to move into a new window; else the
@@ -182,13 +183,15 @@ function writeView(field: PushField) {
  */
 export function stepPushField(
   field: PushField,
-  eyeX: number,
-  eyeZ: number,
-  seconds: number,
+  eye: ArrayLike<number>,
+  clock: PushClock,
   pushers: Float32Array,
   count: number,
   ready: boolean,
 ) {
+  const eyeX = eye[0]!,
+    eyeZ = eye[2]!,
+    seconds = clock.seconds
   // Not ready reads as a frame with no time and no move: the field stands as the frame before left it.
   const ox = ready ? pushWindowOrigin(eyeX) : field.origin[0],
     oz = ready ? pushWindowOrigin(eyeZ) : field.origin[1],

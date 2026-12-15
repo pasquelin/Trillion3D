@@ -53,32 +53,34 @@ test('a frame of the pushers — gathered, stepped, moving, paused — allocates
   }
   const list = createPusherList()
   let drawn = 0
-  // Each frame's numbers are literals of its own: a number a test computes and hands on is boxed by
-  // the call, which is the test's allocation, not the frame's. The page moves its node by the
-  // node's own setter (`setPosition`).
+  // The eye and the clock read in place, as a view's frame hands them: no number crosses a call.
+  // The page moves its node by the node's own setter (`setPosition`).
+  const eye = new Float64Array(3),
+    clock = { seconds: 0 }
+  const step = (x: number, z: number, seconds: number, i: number) => {
+    eye[0] = x
+    eye[2] = z
+    clock.seconds = seconds
+    const n = gatherPushers(list, eye, i, clock, sources)
+    if (stepPushField(field, eye, clock, list.floats, n, true)) drawn++
+  }
   const frame = (i: number) => {
     const k = i & 3
     if (k === 0) {
       body.feet[0] = 3.25
       node.setPosition(2, 0, 0)
-      const n = gatherPushers(list, 3.25, 0, i, 0.016, sources)
-      if (stepPushField(field, 3.25, 0, 0.016, list.floats, n, true)) drawn++
+      step(3.25, 0, 0.016, i)
     } else if (k === 1) {
       body.feet[0] = 3.6
       node.setPosition(2.5, 0, 0)
-      const n = gatherPushers(list, 3.6, 0.5, i, 0.016, sources)
-      if (stepPushField(field, 3.6, 0.5, 0.016, list.floats, n, true)) drawn++
-    } else if (k === 2) {
-      // Paused, the eye still moving.
-      const n = gatherPushers(list, 9.75, 0.5, i, 0, sources)
-      if (stepPushField(field, 9.75, 0.5, 0, list.floats, n, true)) drawn++
+      step(3.6, 0.5, 0.016, i)
     } else {
-      const n = gatherPushers(list, 9.75, 0.5, i, 0, sources)
-      if (stepPushField(field, 9.75, 0.5, 0, list.floats, n, true)) drawn++
+      // Paused, the eye still moving, then still.
+      step(9.75, 0.5, 0, i)
     }
   }
   for (let i = 0; i < 100; i++) frame(i)
   assert.ok(drawn > 0)
-  const bytes = grown(frame, [frame, gatherPushers, stepPushField])
+  const bytes = grown(frame, [frame, step, gatherPushers, stepPushField])
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
 })

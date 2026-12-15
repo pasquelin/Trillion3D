@@ -2,6 +2,7 @@
 // device, a variety of blades on the hills, a camera over them, the programs made ready.
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
+import { trackSettings } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { stampMainImage } from '../../../../frame/prepare/timing.ts'
@@ -63,7 +64,8 @@ export function session(store: GrassBladesStore) {
   }
   const clock = new Float64Array([10])
   const rt = {
-    context: { grassBlades: store, worldClock: clock, windSpeed: 3 },
+    // Tracked, as a session's is: a setting is read once a write, not at each read.
+    context: trackSettings({ grassBlades: store, worldClock: clock, windSpeed: 3 }),
     run: { frame: 1, diagnostic: 'beauty', hizPyramidFresh: true, gpuDrawCalls: 0 },
     timing: { clock: { images: 1, startMs: 0 }, mainImage: 0 },
     views: { active: {} },

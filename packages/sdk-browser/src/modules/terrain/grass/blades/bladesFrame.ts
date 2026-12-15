@@ -152,13 +152,14 @@ function bladesWind(rt: WebgpuPagesRuntime, device: GPUDevice, store: GrassBlade
     )
   const image = rt.timing.mainImage
   if (held.image !== image) {
-    const seconds = (held.seconds = Math.max(0, now - held.time))
+    held.seconds = Math.max(0, now - held.time)
     windValues.windDirection = readWind(rt, 'windDirection')
     windValues.windSpeed = readWind(rt, 'windSpeed')
     windValues.windGustStrength = readWind(rt, 'windGustStrength')
     windValues.windGustFrequency = readWind(rt, 'windGustFrequency')
     windValues.windScale = readWind(rt, 'windScale')
-    held.wind.advance(windValues, seconds)
+    // The seconds read in place (`held`): a number handed to a call is boxed by it.
+    held.wind.advance(windValues, held)
     held.wind.write(held.words)
     // The air moved the blades if it blows now or blew at the image before: the image the wind
     // falls to nothing still carries their way back.
@@ -458,23 +459,35 @@ export function groundRange(data: TerrainSamples) {
   return held.range
 }
 
-/** The height of `data` at local `(x, z)`, bilinear between its four samples about it, the
- *  nearest edge's past its edge. */
-export function groundHeightAt(data: TerrainSamples, x: number, z: number) {
+/** The height of `data` at local `at` (x at 0, z at 2) into `out[0]`, bilinear between its four
+ *  samples about it, the nearest edge's past its edge: written, not handed back — a number a call
+ *  hands back is boxed. Allocates nothing. */
+export function groundHeightInto(out: Float64Array, data: TerrainSamples, at: ArrayLike<number>) {
   const { grid, heights } = data,
     q = grid.quad,
-    fx = clamp(x / q, 0, grid.samplesX - 1),
-    fz = clamp(z / q, 0, grid.samplesZ - 1),
+    fx = clamp(at[0]! / q, 0, grid.samplesX - 1),
+    fz = clamp(at[2]! / q, 0, grid.samplesZ - 1),
     i = Math.min(Math.floor(fx), grid.samplesX - 2),
     j = Math.min(Math.floor(fz), grid.samplesZ - 2),
     u = fx - i,
     v = fz - j,
-    at = j * grid.samplesX + i
-  const a = heights[at]!,
-    b = heights[at + 1]!,
-    c = heights[at + grid.samplesX]!,
-    d = heights[at + grid.samplesX + 1]!
-  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+    k = j * grid.samplesX + i
+  const a = heights[k]!,
+    b = heights[k + 1]!,
+    c = heights[k + grid.samplesX]!,
+    d = heights[k + grid.samplesX + 1]!
+  out[0] = (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+}
+
+const heightAt = new Float64Array(1),
+  pointAt = new Float64Array(3)
+
+/** The height of `data` at local `(x, z)` (`groundHeightInto`). */
+export function groundHeightAt(data: TerrainSamples, x: number, z: number) {
+  pointAt[0] = x
+  pointAt[2] = z
+  groundHeightInto(heightAt, data, pointAt)
+  return heightAt[0]!
 }
 
 /** Scratch of an image: the jittered projection, the eye-relative world to clip, the terrain's
@@ -586,7 +599,6 @@ export function encodeBlades(
   view.stamp++
   // The image of the world and its seconds, the same for every view drawn in it.
   const world = bladesWind(rt, device, store),
-    seconds = world.seconds,
     wind = world.buffer!
   // The objects that clear the blades under them, read once an image of the world.
   const objects = bladesUndersides(rt, store)
@@ -597,9 +609,10 @@ export function encodeBlades(
   const sources = view.pushers.sources
   store.pushers?.(sources)
   const eye = cam.eye
-  const count = gatherPushers(view.pushers.list, eye[0]!, eye[2]!, world.image, seconds, sources)
+  // The eye and the world's seconds read in place (`PushClock`): no number crosses a call.
+  const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   const list = view.pushers.list.floats
-  view.pushing = stepPushField(field, eye[0]!, eye[2]!, seconds, list, count, !!pushPipeline)
+  view.pushing = stepPushField(field, eye, world, list, count, !!pushPipeline)
   encodePushField(field, encoder, pushPipeline)
   // The view's projection with its jitter, the eye at the origin: the opaque raster's own.
   taaRenderProjection(rt, cam, projection)
@@ -779,9 +792,9 @@ function sowVariety(
   }
   seedView.underside = !!map
   seedTargets.underside = map
-  seedView.lift =
-    ((eyeLocal[1] - groundHeightAt(data, eyeLocal[0], eyeLocal[2])) * space.scale[1]!) /
-    space.across
+  // The ground under the eye written in place: a height handed back would be boxed.
+  groundHeightInto(heightAt, data, eyeLocal)
+  seedView.lift = ((eyeLocal[1] - heightAt[0]!) * space.scale[1]!) / space.across
   const values = bladeSeedValues(
     localOf(variety, entry, space),
     blades.enableDensityScaling ? density : 1,

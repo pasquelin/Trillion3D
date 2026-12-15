@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts'
 import { saturate, smoothstep, wrap } from '../../../../math/src/scalar/reals.ts'
 import { WIND_RULES } from '../../../../sdk-core/src/contracts/windOptions.ts'
@@ -26,8 +27,7 @@ const GUSTS_BEHIND = 600
  *  each gust passes at least `GUST_SHORTEST` of a period, so these draws reach the step's end; past
  *  the seconds a gust's length still adds to, the gusts stop where they are rather than draw
  *  without end. */
-const MOST_DRAWS =
-  Math.ceil((GUSTS_BEHIND * WIND_RULES.windGustFrequency.range[1]) / GUST_SHORTEST) + 1
+const MOST_DRAWS = ceilDiv(GUSTS_BEHIND * WIND_RULES.windGustFrequency.range[1], GUST_SHORTEST) + 1
 
 /**
  * THE GUSTS OF A WORLD'S WIND: a state machine on the CPU, deterministic, that advances by the
@@ -127,9 +127,11 @@ export class WorldWind {
    * The wind moved on by `seconds` of the world's clock under `values`: the state written last
    * kept as the image before's, then this image's written.
    * @param values - The world's wind settings (`world.wind`).
-   * @param seconds - The world's seconds since the last image, 0 while it is paused.
+   * @param clock - Its `seconds`: the world's seconds since the last image, 0 while it is paused,
+   *   read here — a number handed to a call is boxed by it, at each image.
    */
-  advance(values: FamilyValues<'wind'>, seconds: number) {
+  advance(values: FamilyValues<'wind'>, clock: { readonly seconds: number }) {
+    const seconds = clock.seconds
     const words = this.#words
     words.copyWithin(WIND.at.prev, WIND.at.now, WIND.at.now + WIND_STATE.words)
     this.#gusts.advance(seconds, values.windGustFrequency)
