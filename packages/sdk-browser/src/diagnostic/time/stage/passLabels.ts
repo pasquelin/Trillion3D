@@ -298,10 +298,16 @@ const HAIR_STRANDS_PASSES = definePassFamily({
   stage: 'geometry',
   block: 'other',
 })
-/** The grass blades' passes — their push field, their seeding, their raster into the surfaces and
- *  the depth pyramid sealed over them —; their labels open with this. Their family, its stage and
- *  block, is the passes' labels' lot to declare. */
+/** The grass blades' passes (`../../../modules/terrain/grass/blades/`) — their push field, their
+ *  seeding, their raster into the surfaces and the depth pyramid sealed over them —; their labels
+ *  open with this. They form one family, filed with the geometry they write into the surfaces. */
 export const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
+/** The family of the grass blades' passes. */
+const GRASS_BLADES_PASSES = definePassFamily({
+  prefix: GRASS_BLADES_PASS_PREFIX,
+  stage: 'geometry',
+  block: 'other',
+})
 
 /** The surface atlas's update (`../../../lighting/surfaceAtlas/frame.ts`): the captures of the pages the image asks for — their
  *  surfaces shaded, resolved to the imprints' encodings, copied into the atlas — in one compute pass. */
@@ -329,6 +335,7 @@ export const OTHER_PASS_FAMILIES = [
   ...family('residency', 'Trillion3D page install'),
   ...family('selection', 'Trillion3D ray query'),
   HAIR_STRANDS_PASSES,
+  GRASS_BLADES_PASSES,
   // The distance fields and what traces them: the shadow of the sun is a shadow, the rest light.
   ...family('shadows', 'Trillion3D sun field shadow'),
   ...family(
