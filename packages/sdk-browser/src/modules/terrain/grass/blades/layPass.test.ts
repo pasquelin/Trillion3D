@@ -1,0 +1,125 @@
+// The fine grass laid by a step in the blades' image (`layPass.ts`, `bladesFrame.ts`): its pass is
+// encoded while the push field holds a push alone, before the blades are drawn over it, held by a
+// scissor to the box the field bends, its roughness the laid grass's; a variety that lies down
+// none, or grows no fine grass, lays none.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
+import { engineCameraAt } from '../../../../camera/engineCamera.ts'
+import { encodeBlades, groundHeightAt, releaseBladesOfView } from './bladesFrame.ts'
+import { blades, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
+import { windSpeed } from './bladesFrameKit.fixture.ts'
+import { GRASS_BLADES_LAY_PASS, grassLayProgram } from './layPass.ts'
+import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
+import { LAID_ROUGHNESS } from './layWgsl.ts'
+import type { CheckedBlades } from '../grassOptions.ts'
+
+type Recorded = {
+  commands: string[]
+  passes: { label?: string; commands: [string, unknown[]][] }[]
+}
+
+/** A still session of a variety on the hills, the lay's program ready, and its next image. */
+async function meadow(variety: CheckedBlades = blades) {
+  const { store, entry } = grassOn()
+  entry.variety = variety
+  const kit = session(store)
+  await ready(kit.device)
+  await grassLayProgram(kit.device).prepare()
+  windSpeed(kit.rt, 0)
+  // The fixture's camera stands under these hills: this one 2 m over the ground 4 m behind the
+  // step, looking down at it.
+  const a = -0.3,
+    y = groundHeightAt(entry.samples, 24, 30) + 2
+  const world = [1, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0]
+  const cam = engineCameraAt([...world, 24, y, 30, 1], {
+    fov: 60,
+    aspect: 4 / 3,
+    near: 0.1,
+    far: 1000,
+    zoom: 1,
+  })
+  const commands = (kit.fake as unknown as Recorded).commands
+  /** The image's render passes, by label. */
+  const image = (seconds = 1 / 60) => {
+    kit.clock[0] += seconds
+    nextImage(kit.rt)
+    const from = commands.length
+    encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
+    return commands.slice(from).filter((c) => c.startsWith('render '))
+  }
+  /** A node of half a metre's reach set on the grass at (24, 26), pushing it. */
+  const tread = () => {
+    const node = new Group()
+    node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+    node.updateWorldMatrix(true, false)
+    entry.pushers.add(node, { radius: 0.5 })
+    return node
+  }
+  return { ...kit, entry, image, tread }
+}
+
+const LAY = `render ${GRASS_BLADES_LAY_PASS}`,
+  DRAW = `render ${GRASS_BLADES_DRAW_PASS}`
+
+test('the fine grass is laid while a push is held, before the blades are drawn, and no more once the wake stands up', async () => {
+  const { rt, entry, image, tread } = await meadow()
+  assert.ok(!image().includes(LAY), 'no step, no pass')
+  const node = tread()
+  image()
+  node.position.x += 0.05
+  node.updateWorldMatrix(true, false)
+  const trodden = image()
+  assert.ok(trodden.includes(LAY), 'laid under a step')
+  assert.ok(trodden.indexOf(LAY) < trodden.indexOf(DRAW), 'before the blades are drawn')
+  entry.pushers.remove(node)
+  let seconds = 0,
+    laid = true
+  while (laid && seconds < 10) {
+    seconds += 1 / 30
+    laid = image(1 / 30).includes(LAY)
+  }
+  // The default variety stands again 5 s after a step (`trampleDuration`): the field's floor
+  // then (`stepPushField`), a frame or so after.
+  assert.ok(!laid && seconds > 4.8 && seconds < 5.3, `laid for ${seconds.toFixed(2)} s`)
+  releaseBladesOfView(rt.gpu)
+})
+
+test('a variety that lies down none, or grows no fine grass, lays none', async () => {
+  for (const variety of [
+    { ...blades, groundCover: 0 },
+    { ...blades, blades: { ...blades.blades, trampleDepth: 0 } },
+  ] as CheckedBlades[]) {
+    const { rt, image, tread } = await meadow(variety)
+    const node = tread()
+    image()
+    node.position.x += 0.05
+    node.updateWorldMatrix(true, false)
+    assert.ok(!image().includes(LAY))
+    releaseBladesOfView(rt.gpu)
+  }
+})
+
+test("the lay's pass is held to the bent box and lays the laid grass's roughness", async () => {
+  const { rt, fake, image, tread } = await meadow()
+  const node = tread()
+  image()
+  node.position.x += 0.05
+  node.updateWorldMatrix(true, false)
+  image()
+  const pass = (fake as unknown as Recorded).passes.findLast(
+    (p) => p.label === GRASS_BLADES_LAY_PASS,
+  )
+  assert.ok(pass, 'a lay pass recorded')
+  const { commands } = pass
+  const scissor = commands.find(([name]) => name === 'setScissorRect')?.[1] as number[]
+  const constant = commands.find(([name]) => name === 'setBlendConstant')?.[1][0] as {
+    a: number
+  }
+  assert.ok(scissor, 'a scissor set')
+  // The step's half metre about (24, 26), seen from 2 m above (24, 30): far less than the image.
+  assert.ok(scissor[2]! * scissor[3]! < 64 * 48, `${scissor} smaller than the image`)
+  assert.ok(scissor[2]! > 0 && scissor[3]! > 0)
+  assert.equal(constant.a, LAID_ROUGHNESS * blades.blades.roughness)
+  releaseBladesOfView(rt.gpu)
+})

@@ -2,6 +2,8 @@ import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
+import { boxTransform } from '../../../../../../math/src/geometry/box.ts'
+import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
 import { FOLIAGE_RULES } from '../../../../../../sdk-core/src/contracts/foliageOptions.ts'
@@ -94,6 +96,15 @@ import {
   type BladeDraw,
 } from './bladePass.ts'
 import { BLADE_DRAW, BLADE_VECTOR_FORMAT } from './bladeWgsl.ts'
+import {
+  encodeGrassLay,
+  grassLayProgram,
+  laysGrass,
+  writeGrassLay,
+  type GrassLayDraw,
+  type GrassLayTargets,
+} from './layPass.ts'
+import { GRASS_LAY } from './layWgsl.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 
 /**
@@ -320,7 +331,7 @@ function bladesUndersides(rt: WebgpuPagesRuntime, store: GrassBladesStore) {
 /** A variety's state in a view: its drawing (`BladeDraw`), and the variety in the terrain's local
  *  metres the seeding reads (`localBlades`) with its seed (`bladeSeedOf`), made again where its
  *  variety or the terrain's stretch changed. */
-interface VarietyView extends BladeDraw {
+interface VarietyView extends BladeDraw, GrassLayDraw {
   local: CheckedBlades | undefined
   seed: number
   localOf: CheckedBlades | undefined
@@ -397,13 +408,22 @@ interface BladesView {
 
 const views = viewState<BladesView>(
   (view) => {
-    for (const variety of view.varieties.values()) retire(view.device, variety.uniform.buffer)
+    for (const variety of view.varieties.values()) retireVariety(view.device, variety)
     view.varieties.clear()
     view.vectors.release()
     retire(view.device, view.wind.buffer)
   },
-  (view) => view.varieties.size * 4 * BLADE_DRAW.words + 4 * WIND.words + view.vectors.bytes,
+  (view) =>
+    view.varieties.size * 4 * (BLADE_DRAW.words + GRASS_LAY.words) +
+    4 * WIND.words +
+    view.vectors.bytes,
 )
+
+/** A variety's uniforms retired with the image that may still read them. */
+function retireVariety(device: GPUDevice, variety: VarietyView) {
+  retire(device, variety.uniform.buffer)
+  retire(device, variety.layUniform.buffer)
+}
 
 /** The vectors' texture of a size: drawn into, read by the velocity stage. */
 const vectorsTexture = (width: number, height: number): GPUTextureDescriptor => ({
@@ -476,7 +496,7 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
   view.wake = wake
   for (const [entry, variety] of view.varieties)
     if (!store.entries.includes(entry)) {
-      retire(view.device, variety.uniform.buffer)
+      retireVariety(view.device, variety)
       view.varieties.delete(entry)
     }
   for (const data of view.terrains)
@@ -521,6 +541,9 @@ function varietyView(view: BladesView, entry: GrassBladesEntry) {
       (variety = {
         uniform: uniformBlock(view.device, 'Trillion3D grass blades draw', 4 * BLADE_DRAW.words),
         group: createCachedGroup(),
+        layUniform: uniformBlock(view.device, 'Trillion3D grass lay', 4 * GRASS_LAY.words),
+        layGroup: createCachedGroup(),
+        layRect: new Float64Array(4),
         lists: undefined,
         ground: undefined,
         local: undefined,
@@ -602,6 +625,29 @@ export function groundRange(data: TerrainSamples) {
   held.range[0] = low
   held.range[1] = high
   return held.range
+}
+
+/** Into `box` (six bounds in the terrain's metres), its least and most heights the lowest and
+ *  highest of `data`'s samples over its x and z — the quads it meets whole, so the ground drawn
+ *  over them lies within. At most the push field's window, `PUSH_FIELD_SIDE`² texels of a quarter
+ *  metre: some sixteen thousand reads. Allocates nothing. */
+function groundRangeOver(data: TerrainSamples, box: Float64Array) {
+  const { grid, heights } = data,
+    q = grid.quad
+  const i0 = clamp(Math.floor(box[0]! / q), 0, grid.samplesX - 1),
+    i1 = clamp(ceilDiv(box[3]!, q), 0, grid.samplesX - 1),
+    j0 = clamp(Math.floor(box[2]! / q), 0, grid.samplesZ - 1),
+    j1 = clamp(ceilDiv(box[5]!, q), 0, grid.samplesZ - 1)
+  let low = Infinity,
+    high = -Infinity
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const h = heights[j * grid.samplesX + i]!
+      if (h < low) low = h
+      if (h > high) high = h
+    }
+  box[1] = low
+  box[4] = high
 }
 
 /** The height of `data` at local `at` (x at 0, z at 2) into `out[0]`, bilinear between its four
@@ -841,6 +887,11 @@ export function encodeBlades(
     forgetImage()
     return 0
   }
+  // The fine grass the field bends laid before the blades are drawn over it.
+  layTargets.base = own[BASE_VIEW]!
+  layTargets.normal = own[NORMAL_VIEW]!
+  layTargets.depth = gpu.depthView
+  layVarieties(device, encoder, view, field, sown, layTargets, gpu.targetSize)
   targets[0] = own[BASE_VIEW]!
   targets[1] = own[NORMAL_VIEW]!
   targets[2] = own[FLAGS_VIEW]!
@@ -870,6 +921,118 @@ export function encodeBlades(
   hiz.encodeFromDepth(open, gpu.depthView, buildsTraceLayers(rt))
   sealPass.end()
   forgetImage()
+  return draws
+}
+
+/** What an image's laying reads, in place: the clip space's inverse, the varieties laid and their
+ *  blades' roughness. */
+const clipToEye = new Float64Array(16)
+const layFrame = {
+  clipToEye,
+  worldToClip,
+  eyeWorld,
+  size: undefined as unknown as readonly [number, number],
+}
+const laid: VarietyView[] = [],
+  laidRoughness: number[] = []
+/** The box the field bends over a terrain's ground, in the world and in the terrain's metres. */
+const layBox = new Float64Array(6),
+  layLocal = new Float64Array(6)
+
+/**
+ * Into `layBox`, the world's box relative to the eye (`eyeWorld`) the field bends over the ground of
+ * `entry`'s terrain, `inverse` its matrix's inverse, `bent` the field's box (`PushField.bent`): the
+ * terrain's box cut to the bent one along x and z, carried into its metres and cut to its extent,
+ * its heights there the ground's under it (`groundRangeOver`), carried back and cut again. Whether
+ * any is left. Allocates nothing.
+ */
+function bentOver(entry: GrassBladesEntry, inverse: Float64Array, bent: Float64Array) {
+  const data = entry.samples,
+    { grid } = data,
+    range = groundRange(data),
+    m = entry.land.matrixWorld.elements,
+    ex = (grid.samplesX - 1) * grid.quad,
+    ez = (grid.samplesZ - 1) * grid.quad
+  layLocal[0] = layLocal[2] = 0
+  layLocal[1] = range[0]
+  layLocal[3] = ex
+  layLocal[4] = range[1]
+  layLocal[5] = ez
+  boxTransform(layBox, 0, layLocal, 0, m)
+  if (!cutToBent(bent)) return false
+  boxTransform(layLocal, 0, layBox, 0, inverse)
+  layLocal[0] = Math.max(layLocal[0]!, 0)
+  layLocal[2] = Math.max(layLocal[2]!, 0)
+  layLocal[3] = Math.min(layLocal[3]!, ex)
+  layLocal[5] = Math.min(layLocal[5]!, ez)
+  if (!(layLocal[0] <= layLocal[3]!) || !(layLocal[2] <= layLocal[5]!)) return false
+  groundRangeOver(data, layLocal)
+  boxTransform(layBox, 0, layLocal, 0, m)
+  if (!cutToBent(bent)) return false
+  for (let a = 0; a < 3; a++) {
+    layBox[a] -= eyeWorld[a]!
+    layBox[3 + a] -= eyeWorld[a]!
+  }
+  return true
+}
+
+/** `layBox` cut to `bent` along x and z: whether any is left. */
+function cutToBent(bent: Float64Array) {
+  layBox[0] = Math.max(layBox[0]!, bent[0]!)
+  layBox[2] = Math.max(layBox[2]!, bent[1]!)
+  layBox[3] = Math.min(layBox[3]!, bent[2]!)
+  layBox[5] = Math.min(layBox[5]!, bent[3]!)
+  return layBox[0] <= layBox[3]! && layBox[2] <= layBox[5]!
+}
+/** The surfaces' views the laying reads and writes, set in place at each image. */
+const layTargets = {
+  base: undefined as unknown as GPUTextureView,
+  normal: undefined as unknown as GPUTextureView,
+  depth: undefined as unknown as GPUTextureView,
+}
+
+/**
+ * The fine grass of the `sown` varieties of `view` laid where `field` bends it (`encodeGrassLay`),
+ * over the surfaces' `base` and `normal`: none where the field holds no push, the pass's program
+ * still compiles, or no variety lays any. The draws encoded.
+ */
+function layVarieties(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  view: BladesView,
+  field: ReturnType<typeof ensurePushField>,
+  sown: number,
+  targets: GrassLayTargets,
+  size: readonly [number, number],
+) {
+  if (!(field.bound > 0)) return 0
+  const pipeline = grassLayProgram(device).get()
+  if (!pipeline) return 0
+  invertMatrix4(clipToEye, worldToClip)
+  layFrame.size = size
+  let count = 0
+  for (let k = 0; k < sown; k++) {
+    const entry = shadowSown[k]!.entry,
+      variety = view.drawn[k]!
+    if (!laysGrass(entry.variety)) continue
+    const frame = terrainFrame(view, entry.land)
+    if (!bentOver(entry, frame.inverse, field.bent)) continue
+    if (!writeGrassLay(variety, entry.variety, layFrame, frame.inverse, layBox)) continue
+    laidRoughness[count] = entry.variety.blades.roughness
+    laid[count++] = variety
+  }
+  const draws = encodeGrassLay(
+    device,
+    encoder,
+    pipeline,
+    field,
+    laid,
+    laidRoughness,
+    count,
+    targets,
+    size,
+  )
+  for (let k = 0; k < count; k++) laid[k] = undefined as unknown as VarietyView
   return draws
 }
 
@@ -903,6 +1066,8 @@ function forgetImage() {
     sown.underside = undefined
   }
   drawFrame.space = undefined as unknown as BladeSpace
+  layFrame.size = undefined as unknown as readonly [number, number]
+  layTargets.base = layTargets.normal = layTargets.depth = undefined as unknown as GPUTextureView
   drawFrame.ranges = NO_RANGES
   for (let k = 0; k < targets.length; k++) targets[k] = undefined as unknown as GPUTextureView
 }

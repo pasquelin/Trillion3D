@@ -1,0 +1,248 @@
+import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
+import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { loadedAttachment } from '../../../../gpu/core/passTargets.ts'
+import type { UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { preparedFullscreenCode } from '../../../../lighting/deferred/fullscreen.ts'
+import { SURFACE_COLOURS_FORMAT } from '../../../../materials/surface/surfaceOutputs.ts'
+import { boxRect } from '../../../effects/rootsRect.ts'
+import { writeCoverColour } from '../groundCover.ts'
+import type { CheckedBlades } from '../grassOptions.ts'
+import { bladeLeafArea, bladeTrample } from './blade.ts'
+import type { GroundClipmap } from './groundClipmap.ts'
+import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
+import {
+  GRASS_LAY,
+  GRASS_LAY_BINDINGS,
+  GRASS_LAY_ENTRY,
+  grassLayWgsl,
+  LAID_HEIGHT,
+  LAID_ROUGHNESS,
+} from './layWgsl.ts'
+import { pushReadGroup, pushReadLayout } from './pushPass.ts'
+import type { PushField } from './pushers.ts'
+
+/**
+ * THE FINE GRASS LAID BY A STEP ON THE DEVICE (`layWgsl.ts` is its program): at the blades'
+ * `writtenSurfaces` point, once the varieties are sown and before their blades are drawn, one
+ * full-screen triangle a variety that lies down and grows a fine grass, over the surfaces' base
+ * colour and roughness, held by a scissor to the box the push field bends (`PushField.bent`) over
+ * the variety's terrain. Encoded only where the field holds a push (`PushField.bound`): a meadow no
+ * one walks costs nothing, and its surfaces are left bit for bit.
+ */
+
+/** The pass's label. */
+export const GRASS_BLADES_LAY_PASS = `${GRASS_BLADES_PASS_PREFIX}lay`
+
+const FRAGMENT = 2
+
+/** The pass's group 0 on `device` (`GRASS_LAY_BINDINGS`). */
+const layLayout = oncePerDevice((device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: GRASS_BLADES_LAY_PASS,
+    entries: [
+      computeUniformEntry(
+        GRASS_LAY_BINDINGS.lay,
+        { minBindingSize: 4 * GRASS_LAY.words },
+        FRAGMENT,
+      ),
+      computeTextureEntry(GRASS_LAY_BINDINGS.depth, 'depth', '2d', FRAGMENT),
+      ...groundClipmapLayoutEntries(GRASS_LAY_BINDINGS.ground, FRAGMENT),
+    ],
+  }),
+)
+
+/** The base colour's blend: `dst · src.a + src`, the shader's `1 + k·b` and `k·a`
+ *  (`layWgsl.ts`) — a float target, its factor never clamped —, the metalness kept. */
+const BASE: GPUBlendState = {
+  color: { srcFactor: 'one', dstFactor: 'src-alpha', operation: 'add' },
+  alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+}
+/** The roughness's blend: toward the blend constant's alpha by the shader's share, the normal
+ *  kept. */
+const ROUGH: GPUBlendState = {
+  color: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+  alpha: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+}
+
+/** @internal The pass's targets: the base colour, its colour alone written; the normal and
+ *  roughness, the roughness alone. */
+export const layTargets = (): GPUColorTargetState[] => [
+  { format: SURFACE_COLOURS_FORMAT, blend: BASE, writeMask: 7 },
+  { format: SURFACE_COLOURS_FORMAT, blend: ROUGH, writeMask: 8 },
+]
+
+/** The pass's pipeline on `device`, prepared off the frame. */
+export const grassLayProgram = oncePerDevice((device: GPUDevice) =>
+  preparedFullscreenCode(
+    device,
+    GRASS_BLADES_LAY_PASS,
+    grassLayWgsl(),
+    [layLayout(device), pushReadLayout(device)],
+    GRASS_LAY_ENTRY,
+    layTargets(),
+  ),
+)
+
+/** A variety's laying in a view: its uniform and group, its clipmap this image, and the
+ *  rectangle its scissor holds (`[x0, y0, x1, y1]` pixels). */
+export interface GrassLayDraw {
+  readonly layUniform: UniformBlock
+  readonly layGroup: ReturnType<typeof createCachedGroup>
+  readonly layRect: Float64Array
+  ground: GroundClipmap | undefined
+}
+
+/** Whether `variety` lays any fine grass under a step: it lies down and grows a fine grass. */
+export const laysGrass = (variety: CheckedBlades) =>
+  variety.groundCover > 0 && variety.blades.trampleDepth > 0
+
+/** The image of a view a variety is laid in. */
+export interface GrassLayFrame {
+  /** From clip space to the world relative to the eye (`GRASS_LAY.clipToEye`). */
+  readonly clipToEye: Float64Array
+  /** The world relative to the eye to clip space: the rectangle's projection. */
+  readonly worldToClip: Float64Array
+  readonly eyeWorld: ArrayLike<number>
+  readonly size: readonly [number, number]
+}
+
+/**
+ * `draw`'s uniform written for `variety` on the terrain whose matrix's inverse is `inverse`, and its
+ * scissor's rectangle: `box`, the world's box relative to the eye the field bends over the ground
+ * (six bounds), projected (`boxRect`). Whether it lays any pixel: a rectangle of no area lays
+ * none. Allocates nothing.
+ */
+export function writeGrassLay(
+  draw: GrassLayDraw,
+  variety: CheckedBlades,
+  frame: GrassLayFrame,
+  inverse: ArrayLike<number>,
+  box: Float64Array,
+) {
+  const eye = frame.eyeWorld,
+    width = frame.size[0],
+    height = frame.size[1],
+    rect = boxRect(draw.layRect, box, frame.worldToClip, width, height)
+  if (!(rect[2]! > rect[0]!) || !(rect[3]! > rect[1]!)) return false
+  const { f } = draw.layUniform.words,
+    { at } = GRASS_LAY
+  f.set(frame.clipToEye, at.clipToEye)
+  for (let c = 0; c < 3; c++) {
+    const to = at.toLocalX + 4 * c
+    for (let r = 0; r < 3; r++) f[to + r] = inverse[4 * c + r]!
+    f[to + 3] = 0
+  }
+  for (let r = 0; r < 3; r++)
+    f[at.eyeLocal + r] =
+      inverse[r]! * eye[0]! +
+      inverse[4 + r]! * eye[1]! +
+      inverse[8 + r]! * eye[2]! +
+      inverse[12 + r]!
+  f[at.eyeLocal + 3] = 0
+  for (let r = 0; r < 3; r++) f[at.eyeWorld + r] = eye[r]!
+  f[at.eyeWorld + 3] = 0
+  f[at.viewport] = width
+  f[at.viewport + 1] = height
+  f[at.viewport + 2] = f[at.viewport + 3] = 0
+  writeCoverColour(variety, f, at.colour, LAID_HEIGHT)
+  bladeTrample(f, at.trample, variety.blades)
+  f[at.cover] = variety.groundCover
+  f[at.cover + 1] = bladeLeafArea(variety)
+  f[at.cover + 2] = variety.allowedDensityRange[0]
+  f[at.cover + 3] = variety.allowedDensityRange[1]
+  draw.layUniform.send()
+  return true
+}
+
+/** What a group names, written in place. */
+const named: unknown[] = []
+const naming = {
+  draw: undefined as unknown as GrassLayDraw,
+  depth: undefined as unknown as GPUTextureView,
+}
+const layEntries = (): GPUBindGroupEntry[] => {
+  const { draw, depth } = naming,
+    ground = draw.ground!
+  return [
+    { binding: GRASS_LAY_BINDINGS.lay, resource: { buffer: draw.layUniform.buffer } },
+    { binding: GRASS_LAY_BINDINGS.depth, resource: depth },
+    { binding: GRASS_LAY_BINDINGS.ground, resource: { buffer: ground.block } },
+    { binding: GRASS_LAY_BINDINGS.ground + 1, resource: ground.heightsView },
+    { binding: GRASS_LAY_BINDINGS.ground + 2, resource: ground.wordsView },
+  ]
+}
+
+/** `draw`'s group over the scene's depth `depth`, made again where one of what it names moved. */
+function layGroup(device: GPUDevice, draw: GrassLayDraw, depth: GPUTextureView) {
+  named[0] = draw.layUniform.buffer
+  named[1] = depth
+  named[2] = draw.ground!
+  naming.draw = draw
+  naming.depth = depth
+  const group = draw.layGroup(device, layLayout(device), named, layEntries, GRASS_BLADES_LAY_PASS)
+  for (let k = 0; k < named.length; k++) named[k] = undefined
+  naming.draw = undefined as unknown as GrassLayDraw
+  naming.depth = undefined as unknown as GPUTextureView
+  return group
+}
+
+/** The surfaces' base colour and normal the pass lays over, and the scene's depth it reads. */
+export interface GrassLayTargets {
+  readonly base: GPUTextureView
+  readonly normal: GPUTextureView
+  readonly depth: GPUTextureView
+}
+
+/** The pass's record, its views set in place at each image. */
+const layPass = frameRecord({
+  label: GRASS_BLADES_LAY_PASS,
+  colorAttachments: [loadedAttachment(), loadedAttachment()],
+})
+/** The blend constant, its alpha the laid roughness, written in place. */
+const constant = frameRecord({ r: 0, g: 0, b: 0, a: 0 })
+const NO_VIEW = undefined as unknown as GPUTextureView
+
+/**
+ * The varieties `draws[0..count)` (`writeGrassLay` said each lays some pixel), their blades'
+ * `roughness` beside them, laid over `targets` (`GrassLayTargets`) of the image of `size` through
+ * `pipeline`, the field's group bound: the draws encoded. Allocates nothing once its groups
+ * are made.
+ */
+export function encodeGrassLay(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  pipeline: GPURenderPipeline,
+  field: PushField,
+  draws: readonly GrassLayDraw[],
+  roughness: readonly number[],
+  count: number,
+  targets: GrassLayTargets,
+  size: readonly [number, number],
+) {
+  if (!count) return 0
+  const { depth } = targets
+  layPass.colorAttachments[0]!.view = targets.base
+  layPass.colorAttachments[1]!.view = targets.normal
+  const pass = encoder.beginRenderPass(layPass)
+  pass.setViewport(0, 0, size[0], size[1], 0, 1)
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(1, pushReadGroup(field))
+  for (let k = 0; k < count; k++) {
+    const draw = draws[k]!,
+      rect = draw.layRect
+    constant.a = LAID_ROUGHNESS * roughness[k]!
+    pass.setBlendConstant(constant)
+    pass.setBindGroup(0, layGroup(device, draw, depth))
+    // Whole pixels as integers: a float handed to a call is boxed.
+    const x = rect[0]! | 0,
+      y = rect[1]! | 0
+    pass.setScissorRect(x, y, (rect[2]! | 0) - x, (rect[3]! | 0) - y)
+    pass.draw(3)
+  }
+  pass.end()
+  layPass.colorAttachments[0]!.view = layPass.colorAttachments[1]!.view = NO_VIEW
+  return count
+}
