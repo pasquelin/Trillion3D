@@ -275,6 +275,21 @@ export function releaseUndersideMap(terrain: object, gpu: { viewKey?: object }) 
   return list.length > 0
 }
 
+/** The map of `terrain` of the objects that clear in auto too (`auto`), or of the `clear` ones
+ *  alone, for the view of `gpu` let go — no object of its set stands any more —: whether there was
+ *  one. */
+export function releaseUndersideMapOf(terrain: object, gpu: { viewKey?: object }, auto: boolean) {
+  const list = maps.get(gpu)?.get(terrain)
+  if (!list) return false
+  for (let k = 0; k < list.length; k++)
+    if (list[k]!.auto === auto) {
+      retireMap(list[k]!)
+      list.splice(k, 1)
+      return true
+    }
+  return false
+}
+
 /** Every map of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held any. */
 export const releaseUndersideView = (gpu: { viewKey?: object }) => maps.release(gpu)
 
