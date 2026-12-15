@@ -29,6 +29,7 @@ import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
+import { readFileSync } from 'node:fs'
 
 test('an image sows, draws the three ranges nearest first, then the dithered fourth, into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
@@ -258,4 +259,17 @@ test('grass with no wind nor pusher leaves the image still; the wind blowing, it
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
   assert.equal(imageMovers(rt, false), true, 'the wind blows: the blades move by themselves')
+})
+
+// The kit device reads the noise's file at once, so its landing is not seen here
+// (`gpu/noise/blueNoiseLanding.test.ts` holds it back): blades growing ask it at the frame's entry
+// through the runtime, as every pass that cuts by it does, whose landing draws a held view again.
+test('blades growing ask the blue noise their fourth range is cut by, through the runtime', () => {
+  const entry = readFileSync(
+    new URL('../../../../frame/loop/framePipelines.ts', import.meta.url),
+    'utf8',
+  )
+  const pass = readFileSync(new URL('./bladePass.ts', import.meta.url), 'utf8')
+  assert.match(entry, /\|\| grassBladesWanted\(rt\)\)\s*askDeviceNoise\(rt, device\)/)
+  assert.doesNotMatch(pass, /blueNoiseNow\(/, 'no ask the runtime is not told of')
 })
