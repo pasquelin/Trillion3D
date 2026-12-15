@@ -96,6 +96,15 @@ its quads are made of where it dominates (`physicalMaterial`: `name`, `friction`
 ([Tyre marks](../engine/tyre-marks.md)) — any other is refused, `INVALID_TERRAIN`, as it is for the
 terrain's and a component's) and the least weight that lets it dominate (`minimumWeight`).
 
+A layer `mask: true` is painted only to be read by what names it — a grass's `layer` or
+`heightLayer`: a mown strip, a path, a roadside —, never drawn: `blendLayers` takes no input for it
+(left out or `undefined` at its rank; one given is never read) and leaves it out of the mix and of
+the height layers' renormalising, it dominates no quad (`surfaceAt`, the physics), and it takes
+no `blend`, `physicalMaterial` nor `minimumWeight` (each refused by name, `INVALID_TERRAIN`). Its
+weights are written and read as any layer's and ride in the components' weight textures; a
+terrain's surface graph with masks is the graph of its drawn layers alone, and a four of masks
+alone is never read.
+
 The agents' tools (`trillion3d_create_terrain`, `trillion3d_write_terrain_*`,
 `trillion3d_set_terrain_*`, `trillion3d_get_terrain_surface`, `trillion3d_dispose_terrain`) name
 their terrain by the `id` it was created with, as a light's do.
@@ -112,7 +121,8 @@ land.writeWeights(1, { x: 40, z: 40, width: 3, depth: 3 }, new Array(9).fill(1))
 land.surfaceAt(41, 41) // { quad, layer: 1, name: 'rock', physicalMaterial }
 ```
 
-`blendLayers(g, inputs, heights?)` mixes one wire a layer: a weight layer adds its input times its
+`blendLayers(g, inputs, heights?)` mixes one wire a layer drawn, by its rank (a layer drawn
+without its input is refused by name, `INVALID_TERRAIN`): a weight layer adds its input times its
 weight, a height layer's weight is `clamp(lerp(-1, 1, w) + height, 0.0001, 1)` and every weighted
 layer is then renormalised by their sum, an alpha layer is laid over the others by its weight. The
 weights are read under the texture parameters `terrainWeights0`… : each component wears an
@@ -252,6 +262,23 @@ its grass's copies are: the module or its part switched off, the grass, its terr
 gone. `world.foliage.grassDensityScale` is a factor the GPU reads from the session's settings for
 the varieties that scale with it: a new density grows nothing again. A variety's rank among those
 the page wrote seeds its pieces and names it in a notice, whatever kind the others are.
+
+`meadow.setVariety(index, changes)` changes the variety of blades the page wrote at rank `index`
+live: `changes` is laid over it as if the page had written it so — a field left out keeps its
+value, one given as `undefined` goes back to its default, `blades` field by field — and checked as
+at the making, each bad field refused by name (`INVALID_GRASS`) with nothing changed. Its shape,
+colours, light, density, distances, shadows and `heightLayer` change; no blade is grown again and
+no clipmap sent again: the world's blades hold the new fields from the next frame, their
+`revision` one more. Refused by name too: an `index` naming none of its varieties, a variety of
+copies (grow the grass again), `layer` (the grass's: grow the grass again), a grass disposed.
+
+```ts
+meadow.setVariety(0, { density: 4000, blades: { tipColor: [0.3, 0.4, 0.05], height: undefined } })
+```
+
+`terrain.grassBladeDefaults` and `terrain.grassModelDefaults` hold every field of a variety of
+blades and of copies (but its `model`) at its default, frozen to their lists, read without
+fetching the grass's code: what a form or a preset starts from, the values above in one record.
 
 Grown as follows: each variety over each component, cut
 into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
