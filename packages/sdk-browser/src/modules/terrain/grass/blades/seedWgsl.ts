@@ -943,23 +943,17 @@ export const BLADE_ARGS_WGSL = wgslProgram(
 }
 @compute @workgroup_size(1) fn bladeDrawArgs(){
  let vertices=vec3u(${BLADE_LOD_VERTICES.join('u,')}u);
- for(var r=0u;r<3u;r++){
-  args[3u+4u*r]=vertices[r];
-  args[4u+4u*r]=min(counters[1u+r],uni.ranges[r+1u]-uni.ranges[r]);
-  args[5u+4u*r]=0u;
-  args[6u+4u*r]=0u;
- }
- let d=4u*${BLADE_DITHER_RANGE}u;
- args[3u+d]=vertices[0];
- args[4u+d]=min(counters[${BLADE_DITHER_COUNTER}],uni.ditherEnd-uni.ranges[${BLADE_DITHER_RANGE}]);
- args[5u+d]=0u;
- args[6u+d]=0u;
+ for(var r=0u;r<3u;r++){drawArgs(r,vertices[r],min(counters[1u+r],uni.ranges[r+1u]-uni.ranges[r]));}
+ drawArgs(${BLADE_DITHER_RANGE}u,vertices[0],min(counters[${BLADE_DITHER_COUNTER}],uni.ditherEnd-uni.ranges[${BLADE_DITHER_RANGE}]));
  let room=uni.ranges[1]-uni.ranges[0];
- let t=4u*${BLADE_TOP_RANGE}u;
- args[3u+t]=vertices[0];
- args[4u+t]=min(counters[${BLADE_TOP_COUNTER}],room-min(counters[1],room));
- args[5u+t]=0u;
- args[6u+t]=0u;
+ drawArgs(${BLADE_TOP_RANGE}u,vertices[0],min(counters[${BLADE_TOP_COUNTER}],room-min(counters[1],room)));
+}
+fn drawArgs(r:u32,vertices:u32,instances:u32){
+ let a=3u+4u*r;
+ args[a]=vertices;
+ args[a+1u]=instances;
+ args[a+2u]=0u;
+ args[a+3u]=0u;
 }`,
   [seedUniform(BLADE_ARGS_BINDINGS.uni), GROUP_GRID_WGSL, indirectArgsWgsl('args')],
 )
