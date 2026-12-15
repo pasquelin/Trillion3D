@@ -8,6 +8,7 @@ import type { WebgpuPagesSetup } from '../prepare/setup.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
 import { visSlotPipeline } from '../prepare/pipelineFor.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 // The coplanar-layer lot was reapplied in eleven WebGPU modules; each test below exercises the
 // layer in a module that `../../geometry/cluster/placementInfo.test.ts` (the placement record's layer) does not cover.
@@ -49,7 +50,7 @@ test('visSlotPipeline draws a coplanar-layer slot with its face mode’s pipelin
     layout: { selectionRoots: [{ world: new Matrix4() }] },
     // Drawing the main view, with the session's pipelines (`drawnRaster`).
     setup: {},
-    views: { active: { role: 0 } },
+    views: { active: { role: VIEW_ROLE.main } },
     gpu: {},
   } as unknown as WebgpuPagesCore
   assert.equal(visSlotPipeline(rt, BASE_SLOTS), back, 'layer 1, occluder, back cull')
