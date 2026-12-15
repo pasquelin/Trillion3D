@@ -53,6 +53,7 @@ import {
   followUnderside,
   releaseUndersideMap,
   releaseUndersideView,
+  UNDERSIDE_BUDGET_MS,
 } from './underside.ts'
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_MIN_PIXELS } from './seedWgsl.ts'
@@ -780,15 +781,10 @@ function sowVariety(
     ? ensureUndersideMap(device, data, gpu, blades.clearUnderObjects)
     : undefined
   if (map) {
-    const land = entry.land
-    followUnderside(
-      map,
-      eyeLocal[0],
-      eyeLocal[2],
-      set,
-      land.matrixWorld.elements,
-      land._worldVersion,
-    )
+    // One map a terrain and a set, whichever varieties read it: followed once an image of the view
+    // (its budget spent once), on the terrain's frame of this image.
+    const version = entry.land._worldVersion
+    followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
   }
   seedView.underside = !!map
   seedTargets.underside = map

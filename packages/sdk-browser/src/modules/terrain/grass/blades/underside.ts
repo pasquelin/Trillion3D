@@ -1,8 +1,6 @@
 import { boxTransform, BOX_VALUES } from '../../../../../../math/src/geometry/box.ts'
 import { wrap } from '../../../../../../math/src/scalar/reals.ts'
-import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
-import { length3 } from '../../../../../../math/src/vector/vector.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
@@ -82,6 +80,8 @@ export type UndersideMap = {
   spare: Map<UndersideShape, Float64Array>
   /** The terrain's world as last read (`_worldVersion`), and the world to its local metres. */
   terrainVersion: number
+  /** The image of its view it was last followed at (`followUnderside`). */
+  image: number
   readonly toLocal: Float64Array
   /** The block's words, written whole when an origin moved, its origins' words and its rise's
    *  (`UndersideBlock`) in them. */
@@ -112,7 +112,7 @@ const SIDE = UNDERSIDE_SIDE,
   SLOTS = SIDE / CHUNK + 1
 
 /** Milliseconds an image draws the undersides for at most, a chunk past them (`followUnderside`). */
-const UNDERSIDE_BUDGET_MS = 1
+export const UNDERSIDE_BUDGET_MS = 1
 /** Texels the eye's may lie from a level's middle along an axis before its window follows. */
 const UNDERSIDE_LAG = 1
 
@@ -198,6 +198,7 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     held: new Map(),
     spare: new Map(),
     terrainVersion: -1,
+    image: NaN,
     toLocal: new Float64Array(16),
     blockWords,
     blockOrigins: new Int32Array(blockWords, 0, 4 * UNDERSIDE_LEVELS),
@@ -767,16 +768,11 @@ function mergeRects(n: number) {
   return n
 }
 
-/** The rise of a terrain of world `m` (column-major, `UndersideBlock`): the local metres up a blade
- *  standing up in the world rises by for each of its height's metres, told in the least scale's
- *  metres (`localBlades`) — the least column's length times the inverse's y of y. */
-function riseOf(m: ArrayLike<number>, inverse: ArrayLike<number>) {
-  const least = Math.min(
-    length3(m[0], m[1], m[2]),
-    length3(m[4], m[5], m[6]),
-    length3(m[8], m[9], m[10]),
-  )
-  return least * inverse[5]
+/** A terrain's frame at this image as the blades read it (`bladesFrame.ts`, `TerrainFrame`): its
+ *  world's inverse, column-major, and the least scale of its axes (`BladeSpace.least`). */
+export interface UndersideTerrain {
+  readonly inverse: ArrayLike<number>
+  readonly space: { readonly least: number }
 }
 
 /** The texels a window brought in over `[u0, u1) × [v0, v1)` of level `l`: forgotten, and left
@@ -787,10 +783,13 @@ function enterRegion(map: UndersideMap, l: number, u0: number, v0: number, u1: n
 }
 
 /**
- * `map` brought level with the eye at `(x, z)` (the terrain's local metres), the objects of `set`
- * and the terrain's world `terrainWorld` (column-major), whose `_worldVersion` is
- * `terrainVersion`. What it knows is never wrong, only late:
- *  - a terrain moved forgets every level, its rise written again;
+ * `map` brought level with the eye `eye` (the terrain's local metres, x at 0, z at 2), the objects
+ * of `set` and the terrain's frame `terrain`, whose world's `_worldVersion` is `terrainVersion`;
+ * once an image `image` of its view — whichever varieties read it, its budget spent once —, every
+ * call where none is given. What it knows is never wrong, only late:
+ *  - a terrain moved forgets every level, its rise written again — the local metres up a blade
+ *    standing up in the world rises by for each of its height's metres, told in the least scale's
+ *    metres (`localBlades`): the least scale times the inverse's y of y;
  *  - the shapes that came and went since its last set: the texels about where one stood forgotten
  *    at once, those about either left to draw (`takeChanged`);
  *  - each level's window follows the eye by whole texels, once the eye's texel lies more than
@@ -808,19 +807,23 @@ function enterRegion(map: UndersideMap, l: number, u0: number, v0: number, u1: n
  */
 export function followUnderside(
   map: UndersideMap,
-  x: number,
-  z: number,
+  eye: ArrayLike<number>,
   set: UndersideSet,
-  terrainWorld: ArrayLike<number>,
+  terrain: UndersideTerrain,
   terrainVersion: number,
   budget = UNDERSIDE_BUDGET_MS,
+  image = NaN,
 ) {
+  if (image === map.image) return false
+  map.image = image
+  const x = eye[0]!,
+    z = eye[2]!
   const { origins, filled } = map
   let moved = false
   if (terrainVersion !== map.terrainVersion) {
     map.terrainVersion = terrainVersion
-    invertMatrix4(map.toLocal, terrainWorld)
-    map.blockRise[0] = riseOf(terrainWorld, map.toLocal)
+    map.toLocal.set(terrain.inverse)
+    map.blockRise[0] = terrain.space.least * map.toLocal[5]!
     for (let l = 0; l < UNDERSIDE_LEVELS; l++) if (filled[l]) forgetLevel(map, l)
     filled.fill(0)
     map.pending.fill(0)

@@ -22,7 +22,7 @@ import {
   groundRangesBinding,
 } from './groundClipmapWgsl.ts'
 import { ensureUndersideMap, followUnderside } from './underside.ts'
-import { boxShape, IDENTITY, undersideDevice } from './underside.fixture.ts'
+import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
 import {
   edgeOf,
   UNDERSIDE_BLOCK_SIDE as R,
@@ -123,7 +123,14 @@ function objects(g: GroundRead): UndersideRead {
     boxShape([82, low - 1, 82], [94, high + 0.05, 98]),
     boxShape([95, high + 0.9, 86], [101, high + 0.95, 94]),
   ]
-  followUnderside(map, EYE[0], EYE[1], { revision: 1, shapes }, IDENTITY, 1, Infinity)
+  followUnderside(
+    map,
+    eyeAt(EYE[0], EYE[1]),
+    { revision: 1, shapes },
+    terrainOf(IDENTITY),
+    1,
+    Infinity,
+  )
   kit.take(map)
   return { texels: kit.texels, origins: map.origins, rise: map.blockRise[0] }
 }
@@ -287,7 +294,7 @@ test('on a terrain stretched up, a blade is cleared by where its tip stands in t
   const map = ensureUndersideMap(kit.device, {}, {}, true)
   // A table whose top's underside stands 0.4 m up in the world, 0.2 local.
   const shapes = [boxShape([-1, 0.4, -1], [1, 0.5, 1])]
-  followUnderside(map, 0, 0, { revision: 1, shapes }, world, 1, Infinity)
+  followUnderside(map, eyeAt(0, 0), { revision: 1, shapes }, terrainOf(world), 1, Infinity)
   kit.take(map)
   const under: UndersideRead = { texels: kit.texels, origins: map.origins, rise: map.blockRise[0] }
   const uni = { flags: BLADE_UNDERSIDE } as BladeSeedValues

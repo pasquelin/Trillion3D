@@ -384,3 +384,45 @@ test("a page's mesh made in code clears the blades under it", async () => {
   assert.ok(undersideBytes(rt.gpu) > 0, 'its map made')
   releaseBladesOfView(rt.gpu)
 })
+
+/** `performance.now` made to move on by `step` milliseconds at each read: a map of the undersides
+ *  then draws one chunk an image, its budget spent at the first. Given back after `t`. */
+function slowClock(t: { after(fn: () => void): void }, step = 2) {
+  const now = performance.now
+  let at = now.call(performance),
+    reads = 0
+  performance.now = () => (reads++, (at += step))
+  t.after(() => (performance.now = now))
+  return { reads: () => reads, restore: () => (performance.now = now) }
+}
+
+/** An image of `store`'s blades from the slab's camera, the world's clock still. */
+function stillImage(kit: ReturnType<typeof session>) {
+  nextImage(kit.rt)
+  return encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), camera())
+}
+
+// The map of a terrain's undersides is one for every variety that reads it: followed once an image,
+// its budget spent once, however many varieties grow on the terrain.
+test("two varieties on one terrain spend its undersides' budget once an image", async (t) => {
+  const reads = async (varieties: number) => {
+    const { store, entry } = grassOn()
+    for (let v = 1; v < varieties; v++) store.entries.push({ ...entry, grass: `meadow ${v}` })
+    const ground = groundHeightAt(entry.samples, 24, 26)
+    const models = [slab(24, 26, ground + 0.1)]
+    store.models = () => models
+    const kit = session(store)
+    windSpeed(kit.rt, 0)
+    await ready(kit.device)
+    // The slab's surface read: its shape given at the next image.
+    stillImage(kit)
+    await new Promise((done) => setTimeout(done, 0))
+    const clock = slowClock(t)
+    stillImage(kit)
+    const counted = clock.reads()
+    clock.restore()
+    releaseBladesOfView(kit.rt.gpu)
+    return counted
+  }
+  assert.equal(await reads(2), await reads(1))
+})

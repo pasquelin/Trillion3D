@@ -30,7 +30,7 @@ import {
   undersideTileClears,
   undersideTileClearsWgsl,
 } from './undersideWgsl.ts'
-import { boxShape, IDENTITY, undersideDevice } from './underside.fixture.ts'
+import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
 import type { UndersideShape } from './undersideRaster.ts'
 
 const BYTES = LEVELS * (SIDE * SIDE * 5 + R * R * 4) + 16 * LEVELS + 16
@@ -42,7 +42,7 @@ function mapOf(shapes: UndersideShape[], x = 0, z = 0) {
     terrain = {}
   const map = ensureUndersideMap(kit.device, terrain, gpu, true)
   const set = { revision: 1, shapes }
-  followUnderside(map, x, z, set, IDENTITY, 1, Infinity)
+  followUnderside(map, eyeAt(x, z), set, terrainOf(IDENTITY), 1, Infinity)
   const first = kit.take(map)
   const under = (px: number, pz: number, top: number) =>
     bladeUnderObject(kit.texels, map.origins, TEXEL, px, pz, top, 0)
@@ -108,11 +108,25 @@ test('nothing is drawn nor sent at an image where nothing changed; a move draws 
   const { map, take, set, fake, first, under } = mapOf([rock])
   assert.equal(first.count, LEVELS * SIDE * SIDE, 'the first eye sends every level whole')
   const writes = fake.textureWrites.length
-  followUnderside(map, 0, 0, set, IDENTITY, 1, Infinity)
-  followUnderside(map, 0.01, 0.01, { revision: 2, shapes: [rock] }, IDENTITY, 1, Infinity)
+  followUnderside(map, eyeAt(0, 0), set, terrainOf(IDENTITY), 1, Infinity)
+  followUnderside(
+    map,
+    eyeAt(0.01, 0.01),
+    { revision: 2, shapes: [rock] },
+    terrainOf(IDENTITY),
+    1,
+    Infinity,
+  )
   assert.equal(fake.textureWrites.length, writes, 'a still eye, the same shapes: nothing')
   const moved = boxShape([0, 0, 0], [0.5, 0.4, 0.5], [[1, 0, 0]])
-  followUnderside(map, 0.01, 0.01, { revision: 3, shapes: [moved] }, IDENTITY, 1, Infinity)
+  followUnderside(
+    map,
+    eyeAt(0.01, 0.01),
+    { revision: 3, shapes: [moved] },
+    terrainOf(IDENTITY),
+    1,
+    Infinity,
+  )
   const sent = take(map)
   assert.ok(sent.count > 0 && sent.count < 4000, `${sent.count} texels about the rock`)
   assert.equal(under(1.25, 0.25, 1), true, 'where it stands now')
@@ -123,10 +137,10 @@ test('a step of the eye sends the texels it brings in, as a jump the levels whol
   const shapes = [boxShape([2, 0, 2], [3, 0.4, 3]), boxShape([-40, 0, 10], [-30, 1, 12])]
   const kit = mapOf(shapes)
   // One texel of level 0 along x: within its lag, nothing.
-  followUnderside(kit.map, TEXEL, 0, kit.set, IDENTITY, 1, Infinity)
+  followUnderside(kit.map, eyeAt(TEXEL, 0), kit.set, terrainOf(IDENTITY), 1, Infinity)
   assert.equal(kit.take(kit.map).count, 0, 'within the lag')
   // Two: its two columns alone at level 0.
-  followUnderside(kit.map, 2 * TEXEL, 0, kit.set, IDENTITY, 1, Infinity)
+  followUnderside(kit.map, eyeAt(2 * TEXEL, 0), kit.set, terrainOf(IDENTITY), 1, Infinity)
   assert.equal(kit.take(kit.map).count, 2 * SIDE, 'two columns')
   // Every answer the same as a map drawn there at once.
   const fresh = mapOf(shapes, 2 * TEXEL, 0)
@@ -224,7 +238,7 @@ test('a terrain moved draws every level anew, in its local metres', () => {
   const kit = mapOf([boxShape([1, 0, 1], [2, 0.5, 2])])
   const moved = Float64Array.from(IDENTITY)
   moved[12] = 1
-  followUnderside(kit.map, 0, 0, kit.set as UndersideSet, moved, 2, Infinity)
+  followUnderside(kit.map, eyeAt(0, 0), kit.set as UndersideSet, terrainOf(moved), 2, Infinity)
   assert.equal(kit.take(kit.map).count, LEVELS * SIDE * SIDE)
   // The rock at world x 1 to 2 now lies at the terrain's local 0 to 1.
   assert.equal(kit.under(0.5, 1.5, 1), true)
@@ -287,7 +301,7 @@ test('a drag is drawn over the images, a chunk at most an image, the finest leve
   ])
   let images = 0
   do {
-    followUnderside(kit.map, 0, 0, set, IDENTITY, 1, 0)
+    followUnderside(kit.map, eyeAt(0, 0), set, terrainOf(IDENTITY), 1, 0)
     const sent = kit.take(kit.map)
     images++
     assert.ok(sent.count <= 32 * 32, `${sent.count} texels drawn at one image`)
@@ -311,7 +325,7 @@ test('an eye shaking about a texel border moves no window: a point near a window
   const answers = new Set<string>()
   for (let image = 0; image < 20; image++) {
     const x = image % 2 ? -0.001 : 0.001
-    followUnderside(kit.map, x, 0, kit.set, IDENTITY, 1, Infinity)
+    followUnderside(kit.map, eyeAt(x, 0), kit.set, terrainOf(IDENTITY), 1, Infinity)
     kit.take(kit.map)
     assert.deepEqual(Array.from(kit.map.origins), origins, `image ${image}`)
     const row: boolean[] = []
@@ -326,9 +340,9 @@ test('a texel not drawn yet is read at the next level that knows it, by the WGSL
   const kit = undersideDevice(),
     map = ensureUndersideMap(kit.device, {}, {}, true),
     set = { revision: 1, shapes }
-  followUnderside(map, 0, 0, set, IDENTITY, 1, Infinity)
+  followUnderside(map, eyeAt(0, 0), set, terrainOf(IDENTITY), 1, Infinity)
   // A step of 3 m along x, one chunk drawn: the columns level 0 brings in unknown, read at level 1.
-  followUnderside(map, 3, 0, set, IDENTITY, 1, 0)
+  followUnderside(map, eyeAt(3, 0), set, terrainOf(IDENTITY), 1, 0)
   kit.take(map)
   const { texels } = kit
   const origin = Array.from({ length: LEVELS }, (_, l) => [

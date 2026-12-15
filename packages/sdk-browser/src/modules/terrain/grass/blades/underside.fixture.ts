@@ -1,7 +1,9 @@
 // The objects' undersides on the tests' device (`tests/kit/fakeDevice`): boxes as shapes, and the
 // map's texels as its writes left them (`undersideDevice`).
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { UndersideMap } from './underside.ts'
+import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
+import { bladeSpace, createBladeSpace } from './blade.ts'
+import type { UndersideMap, UndersideTerrain } from './underside.ts'
 import type { UndersideShape } from './undersideRaster.ts'
 import {
   UNDERSIDE_BLOCK_SIDE,
@@ -46,6 +48,19 @@ export function boxShape(
 
 /** The world matrix of a terrain at the origin. */
 export const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+
+/** The frame of a terrain of world `world` (column-major) as the blades read it at an image
+ *  (`bladesFrame.ts`): its inverse and its least scale. */
+export function terrainOf(world: ArrayLike<number> = IDENTITY): UndersideTerrain {
+  const space = createBladeSpace(),
+    inverse = new Float64Array(16)
+  bladeSpace(space, world)
+  invertMatrix4(inverse, world)
+  return { inverse, space }
+}
+
+/** The eye at local `(x, z)`, as the frame hands it. */
+export const eyeAt = (x: number, z: number) => [x, 0, z]
 
 /** A fake device, and the map's texels as its recorded writes left them (`texels`: as a new
  *  texture's at first — every edge 0, unknown —, the blocks of nothing). */
