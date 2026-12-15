@@ -92,6 +92,17 @@ export const bladeSeedPrograms = oncePerDevice((device: GPUDevice) => {
   }
 })
 
+/** The seeding's four stages on `device`, in the order an image runs them (`bladeSeedPrograms`). */
+export function bladeSeedStages(device: GPUDevice) {
+  const { tiles, cells, tileArgs, drawArgs } = bladeSeedPrograms(device)
+  return [tiles, tileArgs, cells, drawArgs]
+}
+
+/** Asks every stage of the seeding (`PassSlotCode.ask`): the frames wait for them. */
+export function askBladeSeedPrograms(device: GPUDevice) {
+  for (const stage of bladeSeedStages(device)) stage.ask()
+}
+
 /** What the seeding reads that the frame holds: the variety's ground clipmap, this image's depth
  *  and its pyramid (`GpuHiz.depth`), the surfaces' base colour (`colours[base]`), and the objects'
  *  undersides over its terrain (`ensureUndersideMap`) — none, a map of nothing (`noUnderside`),
