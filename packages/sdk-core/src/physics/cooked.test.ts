@@ -12,6 +12,8 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 /** The formats the compiler's cook writes (`physics_cook.rs`): plain, and with its pieces. */
 const read = [PHYSICS_FORMAT_VERSION, PIECES_FORMAT_VERSION]
 const file = { formatVersion: read[0], jolt: JOLT_COMMIT, colliders: [], instances: [] }
+/** What every refusal of a cook says: read again, it is refused again. */
+const LASTING = { lasting: true }
 /** A version that is none of those read. */
 const unread = maxOf(read) + 1
 
@@ -36,6 +38,7 @@ test('another format, or none, is refused naming the version found and, one by o
   ] as const) {
     const message = refuses(() => readCookedPhysics(wrong), 'PHYSICS_FORMAT', {
       formatVersion: found,
+      lasting: true,
     })
     assert.ok(message.includes(String(found ?? undefined)), message)
     for (const version of read) assert.match(message, new RegExp(`\\b${version}\\b`))
@@ -44,20 +47,20 @@ test('another format, or none, is refused naming the version found and, one by o
 
 test('shapes cooked by another build are refused naming both builds', () => {
   for (const jolt of [undefined, '', '0'.repeat(40)])
-    refuses(() => readCookedPhysics({ ...file, jolt }), 'PHYSICS_FORMAT', { jolt: jolt ?? null }, [
-      String(jolt),
-      JOLT_COMMIT,
-    ])
+    refuses(
+      () => readCookedPhysics({ ...file, jolt }),
+      'PHYSICS_FORMAT',
+      { jolt: jolt ?? null, lasting: true },
+      [String(jolt), JOLT_COMMIT],
+    )
 })
 
 test('a list missing or not a list is refused by name', () => {
   for (const key of ['colliders', 'instances', 'softBodies', 'bodies'])
     for (const value of [null, {}, 'bad'])
-      refuses(() => readCookedPhysics({ ...file, [key]: value }), 'PHYSICS_FORMAT', undefined, [
-        key,
-      ])
+      refuses(() => readCookedPhysics({ ...file, [key]: value }), 'PHYSICS_FORMAT', LASTING, [key])
   for (const key of ['colliders', 'instances'] as const) {
     const { [key]: _, ...without } = file
-    refuses(() => readCookedPhysics(without), 'PHYSICS_FORMAT', undefined, [key])
+    refuses(() => readCookedPhysics(without), 'PHYSICS_FORMAT', LASTING, [key])
   }
 })
