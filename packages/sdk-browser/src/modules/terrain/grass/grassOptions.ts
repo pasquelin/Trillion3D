@@ -90,7 +90,7 @@ export type GrassVariety =
          *  @defaultValue 0.9 */
         trampleDepth?: number
         /** How much the blades gather in clumps, 0 spread evenly to 1, the blades of a clump
-         *  sharing their height, their facing and their colour. @defaultValue 0.3 */
+         *  sharing their height, their facing and their colour. @defaultValue 0.5 */
         clumping?: number
         /** Slow swells of the blades' height over wide stretches: their size in metres (`scale`),
          *  above 0, and how much of the height they take away, 0 to 1 (`amount`).
