@@ -249,8 +249,8 @@ terrain module and its part `grass` on — each variety of blades is held among 
 — its terrain, its layer, its fields —, which every session of the world reads, and is let go as
 its grass's copies are: the module or its part switched off, the grass, its terrain or its node
 gone. `world.foliage.grassDensityScale` is a factor the GPU reads from the session's settings for
-the varieties that scale with it: a new density grows nothing again. A variety's rank among those the page wrote seeds its pieces and names
-it in a notice, whatever kind the others are.
+the varieties that scale with it: a new density grows nothing again. A variety's rank among those
+the page wrote seeds its pieces and names it in a notice, whatever kind the others are.
 
 Grown as follows: each variety over each component, cut
 into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
