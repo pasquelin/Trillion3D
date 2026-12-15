@@ -73,14 +73,16 @@ function weightsTexture(texels: Uint8Array, side: number) {
 }
 
 /** What `held` wears: an instance of `material` holding the textures of the weights its graph
- *  reads (`groupsRead`), made with them — zero but `written`, their rows written one at a time by a
- *  load (`weightsMoved`) —, `textures` by their four, none at a four it never names; or `material`
+ *  reads (`groupsRead`) — those of `kept`, which it wore before, as they are, its weights kept
+ *  written in them (`weightsMoved`); the others made, zero but `written`, their rows written one at
+ *  a time by a load —, `textures` by their four, none at a four it never names; or `material`
  *  itself, which reads none. */
 export function dressComponent(
   data: TerrainSamples,
   held: HeldComponent,
   material: Material,
   written = true,
+  kept: readonly (Texture | undefined)[] = [],
 ) {
   const groups = groupsRead(material, data.layers)
   if (!groups.length) return { material, textures: [] }
@@ -90,6 +92,11 @@ export function dressComponent(
   const textures: Texture[] = []
   const values: Record<string, Texture> = {}
   for (const group of groups) {
+    const had = kept[group]
+    if (had) {
+      values[weightsParameter(group)] = textures[group] = had
+      continue
+    }
     const texels = new Uint8Array(4 * side * side)
     if (written) writeTexels(data, held, group, texels, all)
     values[weightsParameter(group)] = textures[group] = weightsTexture(texels, side)
