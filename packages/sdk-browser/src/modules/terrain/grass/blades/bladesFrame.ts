@@ -592,6 +592,10 @@ export function encodeBlades(
   // The world grows no blade any more — its last grass or terrain gone, the module still on —:
   // everything the view held of them goes at once, not with the view.
   if (!store && views.get(gpu)) releaseBladesOfView(gpu)
+  // Nothing moves in a view that draws no blade at this image: neither its push field nor a map of
+  // the undersides it no longer follows draws it again.
+  const held = views.get(gpu)
+  if (held) held.pushing = held.undersidesPending = false
   if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
   if (!gpu.depthView || !hiz || !depth) return 0
   // The pyramid's level 0 is built again over the depth the blades draw into: one size.
@@ -649,7 +653,6 @@ export function encodeBlades(
   seedTargets.albedo = own[BASE_VIEW]!
   const drawn = view.drawn
   let sown = 0
-  view.undersidesPending = false
   for (let k = 0; k < store.entries.length; k++) {
     const entry = store.entries[k]!,
       variety = varietyView(view, entry)

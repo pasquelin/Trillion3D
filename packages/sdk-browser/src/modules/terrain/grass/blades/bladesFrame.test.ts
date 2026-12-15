@@ -478,3 +478,25 @@ test("a terrain's map of the undersides goes with the last object over it", asyn
   assert.equal(undersideBytes(rt.gpu), 0)
   releaseBladesOfView(rt.gpu)
 })
+
+// A view that draws no blade at an image — a view the lit image does not hold — is drawn again
+// for neither a map it no longer follows nor a push field it no longer steps.
+test('a view that draws no blade at an image is not drawn again for its blades', async (t) => {
+  const { store, entry } = grassOn()
+  const ground = groundHeightAt(entry.samples, 24, 26)
+  const models = [slab(24, 26, ground + 0.1)]
+  store.models = () => models
+  const kit = session(store)
+  windSpeed(kit.rt, 0)
+  await ready(kit.device)
+  stillImage(kit)
+  await new Promise((done) => setTimeout(done, 0))
+  const clock = slowClock(t)
+  stillImage(kit)
+  clock.restore()
+  assert.equal(bladesMoving(kit.rt), true)
+  ;(kit.rt.run as { diagnostic: string }).diagnostic = 'wireframe'
+  assert.equal(stillImage(kit), 0)
+  assert.equal(bladesMoving(kit.rt), false, 'a wireframe view: at rest')
+  releaseBladesOfView(kit.rt.gpu)
+})
