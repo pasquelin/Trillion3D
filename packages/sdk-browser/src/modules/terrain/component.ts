@@ -179,6 +179,8 @@ export function dressHeld(
   held: HeldComponent,
   written = true,
 ) {
+  // The instance it wore lets go of the textures it keeps: they are worn again, by the new one.
+  if (held.dress.textures.length) held.dress.material.graph?.dispose()
   held.dress = dressComponent(state.data, held, state.worn, written, held.dress.textures)
   held.mesh.material = held.dress.material
   if (held.collider) held.collider.material = state.material
