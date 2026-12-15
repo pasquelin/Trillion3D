@@ -6,6 +6,8 @@ import type { GpuPassTimings } from '../../../../../sdk-core/src/contracts/metri
 import { referenceDirectLightTimings } from '../../../../../../bench/oracles/browser/stage-profile.ts'
 import {
   GRASS_BLADES_PASS_PREFIX,
+  GRASS_BLADES_PUSH_FIELD_PASS,
+  GRASS_BLADES_SHADOW_PASS,
   LIGHT_TILES_PASS,
   PAGED_SHADOW_PASS_PREFIX,
   SURFACE_COLOUR_PASS,
@@ -84,10 +86,18 @@ test('an unknown label names no stage', () => {
 })
 
 test("the grass blades' passes are filed with the geometry, never unclassified", () => {
-  for (const pass of ['seed', 'draw', 'seal', 'push field']) {
+  for (const pass of ['seed', 'draw', 'seal']) {
     assert.equal(gpuPassStageOf(`${GRASS_BLADES_PASS_PREFIX}${pass}`), 'geometry', pass)
     assert.equal(gpuPassBlockOf(`${GRASS_BLADES_PASS_PREFIX}${pass}`), 'other', pass)
   }
+  // Their push field's pass, by the name it is given.
+  assert.equal(gpuPassStageOf(GRASS_BLADES_PUSH_FIELD_PASS), 'geometry')
+  assert.equal(gpuPassBlockOf(GRASS_BLADES_PUSH_FIELD_PASS), 'other')
+})
+
+test("the grass blades' shadows are filed with the shadows, by the name their pass is given", () => {
+  assert.equal(gpuPassStageOf(GRASS_BLADES_SHADOW_PASS), 'shadows')
+  assert.equal(gpuPassBlockOf(GRASS_BLADES_SHADOW_PASS), 'other')
 })
 
 test('a missing sample deposits no stage', () => {

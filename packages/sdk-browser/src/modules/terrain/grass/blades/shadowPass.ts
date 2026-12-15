@@ -1,4 +1,7 @@
-import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import {
+  GRASS_BLADES_PASS_PREFIX,
+  GRASS_BLADES_SHADOW_PASS,
+} from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
@@ -56,8 +59,9 @@ import {
  * go with the view or the variety, destroyed at once where the device was replaced.
  */
 
-/** The shadows' compute pass, and its programs' labels. */
-export const GRASS_BLADES_SHADOW_PASS = `${GRASS_BLADES_PASS_PREFIX}shadow`
+/** The shadows' compute pass (filed with the shadows, `GRASS_BLADES_SHADOW_PASS`), and its programs'
+ *  labels. */
+export { GRASS_BLADES_SHADOW_PASS }
 const PAGES_LABEL = `${GRASS_BLADES_PASS_PREFIX}shadow pages`,
   CELLS_LABEL = `${GRASS_BLADES_PASS_PREFIX}shadow cells`
 const SHADOW_PASS: GPUComputePassDescriptor = { label: GRASS_BLADES_SHADOW_PASS }
