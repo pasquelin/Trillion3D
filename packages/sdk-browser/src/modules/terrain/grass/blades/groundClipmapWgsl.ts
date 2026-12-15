@@ -97,42 +97,53 @@ const groundTexel = wgslFn(
   `fn groundTexel(c:vec2i)->vec2i{return c&vec2i(GROUND_CLIPMAP_SIDE-1);}`,
 )
 
-/** The finest level whose window holds the four texels about `p` (the terrain's local metres), -1
- *  for none. Its host lists `groundClipmapBindings`. */
-export const groundLevelAtWgsl = wgslFn(
-  'groundLevelAt',
-  [SIDE_WGSL, LEVELS_WGSL],
-  `fn groundLevelAt(p:vec2f)->i32{
+/** Where a point lies in the clipmap (`groundPlaceAt`): the texel `cell` of level `level` whose quad
+ *  holds it, its place within that quad (`fraction`, 0 to 1 along x and z), the quad's side in
+ *  metres (`size`); level -1 past the coarsest window. */
+export const GROUND_PLACE_WGSL = wgslStruct(
+  'GroundPlace',
+  [],
+  `struct GroundPlace{cell:vec2i,fraction:vec2f,size:f32,level:i32}`,
+)
+
+/** Where `p` (the terrain's local metres) lies at the finest level whose window holds the four
+ *  texels about it (`GroundPlace`), its level and texel worked out once for every read after it
+ *  (`groundAtPlace`, `groundBlockMaxAt`). Its host lists `groundClipmapBindings`. TypeScript twin:
+ *  `groundPlaceAt`. */
+export const groundPlaceAtWgsl = wgslFn(
+  'groundPlaceAt',
+  [GROUND_PLACE_WGSL, SIDE_WGSL, LEVELS_WGSL],
+  `fn groundPlaceAt(p:vec2f)->GroundPlace{
  for(var l=0;l<GROUND_CLIPMAP_LEVELS;l++){
-  let c=vec2i(floor(p/(groundBlock.quad.x*exp2(f32(l)))));
+  let s=groundBlock.quad.x*exp2(f32(l));
+  let t=p/s;
+  let c=floor(t);
+  let i=vec2i(c);
   let o=groundBlock.origin[l].xy;
-  if(all(c>=o)&&all(c+1<o+GROUND_CLIPMAP_SIDE)){return l;}
+  if(all(i>=o)&&all(i+1<o+GROUND_CLIPMAP_SIDE)){return GroundPlace(i,t-c,s,l);}
  }
- return -1;
+ return GroundPlace(vec2i(0,0),vec2f(0.0,0.0),0.0,-1);
 }`,
 )
 
 /**
- * The ground at `p`, the terrain's local metres (`GroundSample`), read at the finest level that
- * holds it (`groundLevelAt`) as the CPU's grass reads it (`../grassBuild.ts`): the weight bilinear
+ * The ground at `p`, the terrain's local metres (`GroundSample`), read at its place `place`
+ * (`groundPlaceAt(p)`) as the CPU's grass reads it (`../grassBuild.ts`): the weight bilinear
  * between the four texels about it; the height on the triangle of their quad it falls in — the
  * quad cut along the diagonal from its least x and z to its most, as the mesh cuts it, a point on
  * the diagonal read on the triangle of its first row's two texels —, the normal of that triangle,
  * up; the hole flag of the quad. Off the terrain, the weight is 0: the bilinear weight does not
- * leak past its edge. Its host lists `groundClipmapBindings`. TypeScript twin:
- * `groundAt`.
+ * leak past its edge. Its host lists `groundClipmapBindings`. TypeScript twin: `groundAtPlace`.
  */
-export const groundAtWgsl = wgslFn(
-  'groundAt',
-  [GROUND_SAMPLE_WGSL, groundLevelAtWgsl, groundTexel],
-  `fn groundAt(p:vec2f)->GroundSample{
- let l=groundLevelAt(p);
+export const groundAtPlaceWgsl = wgslFn(
+  'groundAtPlace',
+  [GROUND_SAMPLE_WGSL, GROUND_PLACE_WGSL, groundTexel],
+  `fn groundAtPlace(p:vec2f,place:GroundPlace)->GroundSample{
+ let l=place.level;
  if(l<0){return GroundSample(0.0,vec3f(0.0,1.0,0.0),0.0,false,-1);}
- let s=groundBlock.quad.x*exp2(f32(l));
- let t=p/s;
- let c=floor(t);
- let f=t-c;
- let i=vec2i(c);
+ let s=place.size;
+ let f=place.fraction;
+ let i=place.cell;
  let a=groundTexel(i);
  let b=groundTexel(i+vec2i(1,0));
  let d=groundTexel(i+vec2i(0,1));
@@ -158,6 +169,26 @@ export const groundAtWgsl = wgslFn(
  }
  let on=all(p>=vec2f(0.0))&&all(p<=groundBlock.quad.yz);
  return GroundSample(height,normalize(n),select(0.0,low+(high-low)*f.y,on),g11.y>0.5,l);
+}`,
+)
+
+/** The ground at `p` (`groundAtPlace` at `groundPlaceAt(p)`). Its host lists
+ *  `groundClipmapBindings`. TypeScript twin: `groundAt`. */
+export const groundAtWgsl = wgslFn(
+  'groundAt',
+  [groundPlaceAtWgsl, groundAtPlaceWgsl],
+  `fn groundAt(p:vec2f)->GroundSample{return groundAtPlace(p,groundPlaceAt(p));}`,
+)
+
+/** The most weight the layer has over the block of texels holding `place`'s texel, at its level
+ *  (`groundBlockMax` at `place`'s level, the texel known): 1 past the coarsest window. Its host
+ *  lists `groundClipmapBindings`. TypeScript twin: `groundBlockMaxAt`. */
+export const groundBlockMaxAtWgsl = wgslFn(
+  'groundBlockMaxAt',
+  [GROUND_PLACE_WGSL, groundTexel],
+  `fn groundBlockMaxAt(place:GroundPlace)->f32{
+ if(place.level<0){return 1.0;}
+ return textureLoad(groundWords,groundTexel(place.cell),place.level,0).z;
 }`,
 )
 
@@ -198,40 +229,50 @@ const texelOf = (c: number) => c & (SIDE - 1)
 /** The rank of texel `(u, v)` of level `l` in `GroundTexels`' lists. */
 const rankOf = (l: number, u: number, v: number) => (l * SIDE + texelOf(v)) * SIDE + texelOf(u)
 
-/** `groundLevelAt`'s twin: `origins` two numbers a level, `quad` the terrain's. */
-export function groundLevelAt(origins: ArrayLike<number>, quad: number, x: number, z: number) {
+/** Where a point lies in the clipmap, as `groundPlaceAt` answers it. */
+export type GroundPlace = {
+  u: number
+  v: number
+  fx: number
+  fz: number
+  size: number
+  level: number
+}
+
+/** `groundPlaceAt`'s twin: `origins` two numbers a level, `quad` the terrain's. */
+export function groundPlaceAt(
+  origins: ArrayLike<number>,
+  quad: number,
+  x: number,
+  z: number,
+): GroundPlace {
   for (let l = 0; l < GROUND_CLIPMAP_LEVELS; l++) {
     const s = quad * 2 ** l,
-      u = Math.floor(x / s),
-      v = Math.floor(z / s),
+      tx = x / s,
+      tz = z / s,
+      u = Math.floor(tx),
+      v = Math.floor(tz),
       ox = origins[2 * l],
       oz = origins[2 * l + 1]
-    if (u >= ox && v >= oz && u + 1 < ox + SIDE && v + 1 < oz + SIDE) return l
+    if (u >= ox && v >= oz && u + 1 < ox + SIDE && v + 1 < oz + SIDE)
+      return { u, v, fx: tx - u, fz: tz - v, size: s, level: l }
   }
-  return -1
+  return { u: 0, v: 0, fx: 0, fz: 0, size: 0, level: -1 }
 }
 
 /** The terrain's grid as the block holds it: its quad, its samples along x and z. */
 type GroundGrid = { readonly quad: number; readonly samplesX: number; readonly samplesZ: number }
 
-/** `groundAt`'s twin, over the texels `texels` of a clipmap at `origins` on a terrain of `grid`. */
-export function groundAt(
+/** `groundAtPlace`'s twin, over the texels `texels` of a clipmap on a terrain of `grid`. */
+export function groundAtPlace(
   texels: GroundTexels,
-  origins: ArrayLike<number>,
   grid: GroundGrid,
   x: number,
   z: number,
+  place: GroundPlace,
 ): GroundSample {
-  const { quad } = grid
-  const l = groundLevelAt(origins, quad, x, z)
+  const { level: l, size: s, u, v, fx, fz } = place
   if (l < 0) return { height: 0, normal: [0, 1, 0], weight: 0, hole: false, level: -1 }
-  const s = quad * 2 ** l,
-    tx = x / s,
-    tz = z / s,
-    u = Math.floor(tx),
-    v = Math.floor(tz),
-    fx = tx - u,
-    fz = tz - v
   const a = rankOf(l, u, v),
     b = rankOf(l, u + 1, v),
     d = rankOf(l, u, v + 1),
@@ -254,7 +295,8 @@ export function groundAt(
     nx = h11 - h21
     nz = h21 - h22
   }
-  const length = length3(nx, s, nz),
+  const { quad } = grid,
+    length = length3(nx, s, nz),
     on = x >= 0 && z >= 0 && x <= (grid.samplesX - 1) * quad && z <= (grid.samplesZ - 1) * quad
   return {
     height,
@@ -264,6 +306,21 @@ export function groundAt(
     level: l,
   }
 }
+
+/** `groundAt`'s twin, over the texels `texels` of a clipmap at `origins` on a terrain of `grid`. */
+export const groundAt = (
+  texels: GroundTexels,
+  origins: ArrayLike<number>,
+  grid: GroundGrid,
+  x: number,
+  z: number,
+) => groundAtPlace(texels, grid, x, z, groundPlaceAt(origins, grid.quad, x, z))
+
+/** `groundBlockMaxAt`'s twin. */
+export const groundBlockMaxAt = (texels: GroundTexels, place: GroundPlace) =>
+  place.level < 0
+    ? 1
+    : texels.words[4 * rankOf(place.level, place.u, place.v) + GROUND_BLOCK_MAX] / 255
 
 /** `groundBlockMax`'s twin. */
 export function groundBlockMax(
