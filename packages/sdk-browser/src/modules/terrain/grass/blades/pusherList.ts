@@ -3,7 +3,7 @@ import {
   writeNearCharacter,
   type NearCharacter,
 } from '../../../../physics/bodies/engine.ts'
-import type { MeadowPushers } from './pushersApi.ts'
+import { MAX_PUSHER_RADIUS, type MeadowPushers } from './pushersApi.ts'
 import { MAX_PUSHERS, PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
 /** Metres about the eye a pusher is looked for within: the field's corner. */
@@ -43,15 +43,18 @@ export function footprintRadius(radius: number, gap: number, reachUp: number) {
 }
 
 /**
- * The frame's pushers about the eye at `(eyeX, eyeZ)`, `seconds` of the world's clock after the frame
+ * The pushers of frame `frame` (one more each frame: every view of it reads the page's nodes at the
+ * one velocity) about the eye at `(eyeX, eyeZ)`, `seconds` of the world's clock after the frame
  * before, into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
- * physics' bodies; each radius the part of its sphere that meets the blades (`footprintRadius`), a pusher
- * that meets none left out. Their count. Allocates nothing.
+ * physics' bodies; each radius, at most `MAX_PUSHER_RADIUS` — the widest a page may name, a body's
+ * held to it too —, the part of its sphere that meets the blades (`footprintRadius`), a pusher that
+ * meets none left out. Their count. Allocates nothing.
  */
 export function gatherPushers(
   list: PusherList,
   eyeX: number,
   eyeZ: number,
+  frame: number,
   seconds: number,
   sources: PusherSources,
 ) {
@@ -59,7 +62,7 @@ export function gatherPushers(
     { pages, bodiesNear, character, groundAt, reachUp } = sources
   let n = 0
   for (let k = 0; k < pages.length; k++)
-    n = pages[k].write(floats, n, eyeX, eyeZ, PUSHER_REACH, seconds)
+    n = pages[k].write(floats, n, eyeX, eyeZ, PUSHER_REACH, frame, seconds)
   // The physics lists its own character; with none running, the one in hand stands on its own.
   if (bodiesNear) n = bodiesNear(eyeX, eyeZ, PUSHER_REACH, floats, n)
   else if (character) n = writeNearCharacter(floats, n, character)
@@ -68,9 +71,10 @@ export function gatherPushers(
     const o = p * NEAR_BODY_FLOATS
     const x = floats[o],
       z = floats[o + 2]
+    const widest = Math.min(floats[o + 3], MAX_PUSHER_RADIUS)
     const radius = groundAt
-      ? footprintRadius(floats[o + 3], floats[o + 1] - groundAt(x, z), reachUp)
-      : floats[o + 3]
+      ? footprintRadius(widest, floats[o + 1] - groundAt(x, z), reachUp)
+      : widest
     if (!(radius > 0)) continue
     const w = kept * NEAR_BODY_FLOATS
     if (w !== o) for (let k = 0; k < NEAR_BODY_FLOATS; k++) floats[w + k] = floats[o + k]
