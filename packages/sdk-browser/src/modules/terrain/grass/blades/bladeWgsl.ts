@@ -22,10 +22,11 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * THE BLADES DRAWN, a raster of the GPU's own triangles straight into the surfaces the opaque
  * resolve wrote (`bladePass.ts` draws it, `blade.ts` is the TypeScript twin, step for step): each
  * blade a strip of `2 · rows + 1` vertices, a pair across its width at each of `rows` heights and
- * one at its tip, instanced over the blades the seeding placed (`BladeRecord`, three ranges, one
- * draw each). Its root stands on the ground the clipmap holds (`groundAt`), in the terrain's local
- * metres, carried into the world by the terrain's matrix; every size of the blade is the world's
- * metres — the terrain stretched or not, a blade never is.
+ * one at its tip, instanced over the blades the seeding placed (`BladeRecord`, five draws in
+ * `BLADE_DRAW_ORDER`: the three ranges, the nearest's room's top, the fourth range). Its root
+ * stands on the ground the clipmap holds (`groundAt`), in the terrain's local metres, carried
+ * into the world by the terrain's matrix; every size of the blade is the world's metres — the
+ * terrain stretched or not, a blade never is.
  *
  * The blade's spine is a quadratic Bézier from its root: the first half of its length along the
  * way it leaves the root, the second along the way it reaches its tip, the two laid off upright by
@@ -51,7 +52,8 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * (`BLADE_DITHER_RANGE`), is drawn whole in its own colour by a pipeline of its own whose pixels
  * are cut where the image's blue noise falls under the share it is not yet drawn by
  * (`bladeDitherCut`, `bladeFragmentDithered`): its coverage, which the temporal pass averages,
- * never its size; that pipeline alone discards, drawn after the three.
+ * never its size; that pipeline alone discards, drawn after the four others
+ * (`BLADE_DRAW_ORDER`).
  */
 
 /** The format of the blades' own reprojection vectors: a word a pixel (`bladeVector`). */
