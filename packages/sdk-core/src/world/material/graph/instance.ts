@@ -77,6 +77,15 @@ export class GraphInstance extends MaterialGraph {
     this.changed(true)
   }
 
+  /** Stops hearing the textures it writes over its parent's: an instance let go for good — a
+   *  component's, dressed again (`dressHeld`) — holds no listener on a texture that outlives it.
+   *  Its parent, its nodes and its functions, the parent's, are left as they are. */
+  override dispose() {
+    for (const value of this.overrides.values())
+      if (isTexture(value)) value._listeners?.unsubscribe(this.retold)
+    this._listeners.clear()
+  }
+
   /** Drops the value written over the parameter `name`: it reads the parent's again. */
   unset(name: string) {
     const was = this.overrides.get(name)

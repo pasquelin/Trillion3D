@@ -35,6 +35,16 @@ export class CallGraph extends InputGraph {
     this.followCollections()
   }
 
+  /** Stops hearing its functions and lets each go (`GraphStore.dispose`): the copies of them its
+   *  copy made (`clone`) are its own, their textures heard by them alone. */
+  override dispose() {
+    for (const fn of this.functions.values()) {
+      fn._listeners.unsubscribe(this.reshaped)
+      fn.dispose()
+    }
+    super.dispose()
+  }
+
   /** Calls `fn` with `inputs` wired to its inputs by name; returns the wire of each of its outputs,
    *  by name. An input not wired takes what the function says (`FunctionInputOptions`). */
   call(fn: MaterialPart, inputs: Record<string, Pin> = {}): Record<string, Pin> {

@@ -143,6 +143,10 @@ test('a component dressed again keeps the weights textures its new material read
   assert.equal(held.dress.textures[1], second)
   assert.deepEqual([first!.version, second!.version], versions, 'none of its texels written again')
   assert.equal((held.mesh.material as MaterialInstance).parent, terrain.material)
+  // The instance it wore lets the textures go: as many listeners however often it is dressed.
+  const heard = [first!._listeners.size, second!._listeners.size]
+  for (let k = 0; k < 4; k++) terrain.material = blended()
+  assert.deepEqual([first!._listeners.size, second!._listeners.size], heard, 'no listener left')
 })
 
 /** The rows the last write of `texture` moved. */
