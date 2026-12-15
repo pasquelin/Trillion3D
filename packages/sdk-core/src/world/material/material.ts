@@ -452,10 +452,18 @@ export class Material {
   clone() {
     return copyMaterial(this)
   }
-  /** Forgets the wearers: a disposed material repaints nobody. */
+  /** Forgets the wearers, and stops hearing its graph and what its fields hold — a colour, a
+   *  vector, a texture shared with other materials —: a disposed material repaints nobody, and
+   *  nothing it held holds it. Its graph, which other materials may wear, is left as it is. */
   dispose() {
     forgetLightPatternMaterial(this)
     this.graph?._listeners.unsubscribe(this.heard)
+    for (const key in this) {
+      const held: unknown = this[key]
+      if (held instanceof Observed) unlisten(held, this.heard)
+      else if ((held as Heard | null)?.isTexture)
+        (held as Heard)._listeners?.unsubscribe(this.heard)
+    }
     this._listeners.clear()
   }
 }
