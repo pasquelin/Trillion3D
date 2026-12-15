@@ -232,3 +232,22 @@ test("a variety sown no more is named by none of the view's lists", async () => 
   assert.ok(await collectUntil(() => !gone.deref()), 'let go')
   releaseBladeShadowFrameView(rt.gpu)
 })
+
+test('a long walk tells the maps a bounded box: the pages of the levels the push moves about the eye alone', async () => {
+  const { rt, sown, image, told, sun } = await kit()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  told.length = 0
+  // A walk of 200 m along x, the eye and the clipmaps' origin following it: a field that would
+  // keep the whole way still tells the maps no more than the square its pushed levels cover — under
+  // the default distance and no bias, level 9's window and its snap, about 72 m a side; the field
+  // holds its own box to its window, 32 m (`pushers.test.ts`).
+  for (let x = 0; x < 200; x += 0.5) {
+    image.field.bent.set([0, 9.5, x + 0.5, 10.5])
+    ;(sun.originWorld as number[])[0] = x
+    noteBladeShadows(rt, [x, 2, 10], [sown], 1, GROUND, true, image, ONE)
+  }
+  assert.ok(told.length > 0)
+  for (const b of told)
+    assert.ok(b.hi[0] - b.lo[0] < 80 && b.hi[2] - b.lo[2] < 80, JSON.stringify(b))
+  releaseBladeShadowFrameView(rt.gpu)
+})

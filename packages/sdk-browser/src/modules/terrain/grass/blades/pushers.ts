@@ -49,6 +49,11 @@ export type PushField = {
    *  (`pushDeposit`'s capsule); empty (`x0 > x1`) while the field is upright. What the blades'
    *  shadows move within (`shadowFrame.ts`). */
   readonly bent: Float64Array
+  /** The paths laid since `bentFor` seconds ago, and those of the `wake` seconds before (`bent`
+   *  their union): a path is let go once it has lain a wake's seconds at least, its blades up. */
+  readonly bentNow: Float64Array
+  readonly bentOld: Float64Array
+  bentFor: number
   /** The world's time at the view's last image that stepped the field, and that image's number
    *  (`FieldClock`): -1 before its first. */
   clockAt: number
@@ -111,6 +116,7 @@ function createField(device: GPUDevice): PushField {
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
     ...{ bound: 0, boundBefore: 0, clockAt: 0, image: -1 },
     bent: Float64Array.from(UPRIGHT),
+    ...{ bentNow: Float64Array.from(UPRIGHT), bentOld: Float64Array.from(UPRIGHT), bentFor: 0 },
     ...{ pending: 0, drawn: false, live: false },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
@@ -260,9 +266,20 @@ export function stepPushField(
   field.bound = drawn && taken > 0 ? 1 : carried
   // The blades bent lie on the paths taken since the field was last upright — each pusher's
   // capsule, `pushDeposit`'s: from where it stood `dt` before to where it stands, its radius about
-  // it —; upright, none.
-  const bent = field.bent
-  if (field.bound === 0) bent.set(UPRIGHT)
+  // it —, those of the last `wake` seconds alone (a path older stands again), within the window
+  // (past it the field reads none); upright, none.
+  const bent = field.bent,
+    now = field.bentNow,
+    old = field.bentOld
+  if (field.bound === 0) {
+    now.set(UPRIGHT)
+    old.set(UPRIGHT)
+    field.bentFor = 0
+  } else if ((field.bentFor += dt) >= wake) {
+    old.set(now)
+    now.set(UPRIGHT)
+    field.bentFor = 0
+  }
   for (let k = 0; k < taken; k++) {
     const p = k * NEAR_BODY_FLOATS
     for (let a = 0; a < 2; a++) {
@@ -271,9 +288,16 @@ export function stepPushField(
         r = pushers[p + 3]!
       const lo = (at < from ? at : from) - r,
         hi = (at > from ? at : from) + r
-      if (lo < bent[a]!) bent[a] = lo
-      if (hi > bent[2 + a]!) bent[2 + a] = hi
+      if (lo < now[a]!) now[a] = lo
+      if (hi > now[2 + a]!) now[2 + a] = hi
     }
+  }
+  for (let a = 0; a < 2; a++) {
+    const w = field.origin[a]! * PUSH_FIELD_TEXEL
+    const lo = now[a]! < old[a]! ? now[a]! : old[a]!,
+      hi = now[2 + a]! > old[2 + a]! ? now[2 + a]! : old[2 + a]!
+    bent[a] = lo > w ? lo : w
+    bent[2 + a] = hi < w + SIDE * PUSH_FIELD_TEXEL ? hi : w + SIDE * PUSH_FIELD_TEXEL
   }
   field.then = field.now
   field.drawn = drawn

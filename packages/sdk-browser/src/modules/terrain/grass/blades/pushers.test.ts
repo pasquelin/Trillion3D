@@ -11,6 +11,7 @@ import { bladeTrample } from './blade.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 import {
   MAX_PUSHERS,
+  PUSH_FIELD_SIDE,
   PUSH_FIELD_TEXEL,
   PUSH_FIELD_VIEW,
   PUSH_FALL_STEP,
@@ -267,4 +268,22 @@ test('a view whose blades lie down under no step takes no pusher: no wake to kee
   assert.equal(stepPushField(b.field, [0, 0, 0], clock, list, 1, true, 0), false)
   assert.equal(b.field.bound, 0)
   assert.equal(b.field.live, false)
+})
+
+test('the box of the bent blades keeps to the window and to the wake: a long walk holds it bounded', () => {
+  const { field, frame } = bench()
+  // A body walks 200 m along x at 2 m/s, the eye following it: the box never spans more than the
+  // field's window, nor the way walked over the wake's seconds.
+  let x = 0
+  for (let k = 0; k < 6000; k++) {
+    x += 2 / 60
+    frame(x, 0, 1 / 60, [[x, 0.3, 0, 0.5, 2, 0]])
+    const side = PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL
+    assert.ok(field.bent[2]! - field.bent[0]! <= side, `${k}: ${Array.from(field.bent)}`)
+    const w = field.origin[0]! * PUSH_FIELD_TEXEL
+    assert.ok(field.bent[0]! >= w && field.bent[2]! <= w + side, `${k}: within the window`)
+  }
+  // Stopped: once the wake's seconds pass, the box holds the body's place alone.
+  for (let k = 0; k < 60 * 2 * PUSH_LIFE_SECONDS; k++) frame(x, 0, 1 / 60, [[x, 0.3, 0, 0.5, 0, 0]])
+  assert.ok(field.bent[2]! - field.bent[0]! <= 1.01, `${Array.from(field.bent)}: the body alone`)
 })

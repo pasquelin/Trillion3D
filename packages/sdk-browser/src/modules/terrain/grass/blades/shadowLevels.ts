@@ -314,7 +314,13 @@ export function bladeShadowLightBox(
 }
 
 /** The cylinder a box is told of (`lightBox`): its radius, its heights, the terrain's extent. */
-type Cylinder = { radius: number; low: number; high: number; extent: ArrayLike<number> }
+export type BladeShadowCylinder = {
+  radius: number
+  low: number
+  high: number
+  extent: ArrayLike<number>
+}
+type Cylinder = BladeShadowCylinder
 
 /** `bladeShadowLightBox` of the cylinder `at`: a double handed to a call the optimiser leaves in
  *  place is boxed, at each image — its fields are read in place. */
@@ -354,6 +360,9 @@ function lightBox(out: Float64Array, sun: BladeShadowSun, at: Cylinder) {
   out[5] = z1
   return x0 <= x1 && z0 <= z1 && low <= high
 }
+
+/** `bladeShadowLightBox` of the cylinder `at`, read in place: what a frame calls at each image. */
+export const bladeShadowCylinderBox = lightBox
 
 /** The radius of the light's cylinder the blades of `plan` stale the dynamic layer by about the
  *  clipmaps' origin at each image: the outer ring of the last level the wind moves, by
