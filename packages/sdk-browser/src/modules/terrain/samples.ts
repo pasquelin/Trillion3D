@@ -23,7 +23,7 @@ export type TerrainSamples = {
   readonly layers: readonly TerrainLayer[]
   readonly weights: Uint8Array
   /** The least sum of its four samples' weights by which each layer dominates a quad
-   *  (`TerrainLayer.minimumWeight`, `dominantLayer`). */
+   *  (`TerrainLayer.minimumWeight`, `dominantLayer`); a mask's infinite: it dominates none. */
   readonly leastSums: Float64Array
   /** What a quad no layer dominates is made of, when its component names nothing. */
   physicalMaterial: TerrainPhysicalMaterial | undefined
@@ -44,7 +44,9 @@ export function terrainSamples(
   return {
     layers,
     weights: new Uint8Array(count * layers.length),
-    leastSums: Float64Array.from(layers, (layer) => 4 * 255 * (layer.minimumWeight ?? 0)),
+    leastSums: Float64Array.from(layers, (layer) =>
+      layer.mask ? Infinity : 4 * 255 * (layer.minimumWeight ?? 0),
+    ),
     physicalMaterial: undefined,
     componentMaterials: new Array(grid.componentsX * grid.componentsZ).fill(undefined),
     grid,
