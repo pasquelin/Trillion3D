@@ -668,6 +668,12 @@ function forgetHeld(this: ViewShadows, held: VarietyShadows) {
   if (this.changes) forgetBladeShadows(held.follow, held.image, this.changes)
 }
 
+/** The keys of the varieties the view of `gpu` follows the shadows of, their lists' keys
+ *  (`ensureBladeShadowLists`): what a proof reads their counters back by. */
+export const bladeShadowKeys = (gpu: { viewKey?: object }): object[] => [
+  ...(views.get(gpu)?.varieties.keys() ?? []),
+]
+
 /** What the view of `gpu` holds of the blades' shadows let go — the world grows no blade any more,
  *  the view or the session ends —, the static layer of the pages they lay in drawn again without
  *  them, once: whether it held any. */

@@ -10,6 +10,10 @@
 //    image, as close to it as the witness is, and its change a small share of the one at 0.5 s;
 //  - 3.5 s and 5 s are read and printed, the lift under way, never judged.
 //
+// Each read prints, beside its numbers, what the blades' shadows counted at its image, their
+// counters copied back once it landed (`BLADE_SHADOW_WORD`): the pages drawn in the moving pose,
+// those the room refused, the cells and items the moving pages asked, the pages kept still.
+//
 // Every image is written as a PNG under `.mesure/out/grass-wake/` (rest, each second read, and the
 // 0.5 s image with the band in red and the witness in blue), for an eye to judge; rule 10 deletes
 // them once their numbers are posted.
@@ -117,10 +121,13 @@ test(
     writeImages(reading)
     const { size, rest, shots, band, witness, trample, walk, frames } = reading
     const atRest = readBox(rest.pixels, rest.pixels, band, size.width)
+    // Each read with what the blades' shadows counted at its image (`BLADE_SHADOW_WORD`): the
+    // pages listed in the moving pose, those the room refused, the cells the moving ones asked.
     const reads = shots.map((s) => ({
       after: Number(s.after.toFixed(3)),
       band: readBox(s.pixels, rest.pixels, band, size.width),
       witness: readBox(s.pixels, rest.pixels, witness, size.width),
+      shadows: s.shadows,
     }))
     // Every number first, printed whole, then judged: a check that fails hides none after it.
     console.log(
@@ -132,6 +139,7 @@ test(
         walk,
         frames,
         grassAtRest: atRest.grass,
+        shadowsAtRest: rest.shadows,
         out: OUT,
       }),
     )

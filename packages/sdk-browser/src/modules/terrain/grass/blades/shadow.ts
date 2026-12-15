@@ -8,6 +8,7 @@ import {
   BLADE_SHADOW,
   BLADE_SHADOW_CACHED,
   BLADE_SHADOW_CELLS,
+  BLADE_SHADOW_CHUNK,
   BLADE_SHADOW_MOVING,
   BLADE_SHADOW_NONE,
   BLADE_SHADOW_ROOM,
@@ -322,3 +323,15 @@ export function bladeShadowTexels(a: Vec3, b: Vec3, c: Vec3, side: number) {
  *  0 the dynamic, 1 the static. */
 export const bladeShadowDrawnLayer = (pose: number, uncached: boolean) =>
   pose === BLADE_SHADOW_MOVING || uncached ? 0 : 1
+
+/** `bladeShadowBoxCostWgsl`'s twin: the cells and the items the box `box` (`[x0, z0, x1, z1]`, the
+ *  terrain's local metres) is listed in on a lattice of `cell` metres. */
+export function bladeShadowBoxCost(box: ArrayLike<number>, cell: number): [number, number] {
+  const c0x = Math.floor(box[0]! / cell),
+    c0z = Math.floor(box[1]! / cell),
+    c1x = Math.floor(box[2]! / cell),
+    c1z = Math.floor(box[3]! / cell)
+  const nx = Math.floor((c1x - c0x) / BLADE_SHADOW_CHUNK) + 1,
+    nz = Math.floor((c1z - c0z) / BLADE_SHADOW_CHUNK) + 1
+  return [(c1x - c0x + 1) * (c1z - c0z + 1), nx * nz]
+}
