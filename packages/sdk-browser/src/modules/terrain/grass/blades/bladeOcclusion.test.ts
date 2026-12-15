@@ -13,6 +13,8 @@ import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 
 const near = (a: number, b: number, tolerance: number, what: string) =>
   assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} against ${b}`)
+/** A dense tall sward, its root deep enough to reach the floor. */
+const DENSE = variety({ density: 400000 }, { height: [0.4, 0.8], width: [0.006, 0.012] })
 
 test("the uniform carries the variety's leaf area: blades a square metre × height × root width × shape", () => {
   const blades = variety({ density: 4000 }, { height: [0.2, 0.6], width: [0.004, 0.008] })
@@ -28,7 +30,7 @@ test("the uniform carries the variety's leaf area: blades a square metre × heig
 
 test("the canopy's shade: Beer's law down the blade, full light at its tip, a floor at its root", () => {
   const sparse = drawOf(variety({}, {})),
-    dense = drawOf(variety({ density: 400000 }, { height: [0.4, 0.8], width: [0.006, 0.012] }))
+    dense = drawOf(DENSE)
   for (const draw of [sparse, dense]) {
     const law = (t: number) =>
       clamp(Math.exp(-0.5 * draw.leafArea * (1 - t)), BLADE_OCCLUSION_FLOOR, 1)
@@ -49,7 +51,7 @@ test("the canopy's shade: Beer's law down the blade, full light at its tip, a fl
 })
 
 test('a blade laid by a step lies in the open: the push lifts the shade by how far it lies', () => {
-  const draw = drawOf(variety({ density: 400000 }, { height: [0.4, 0.8], width: [0.006, 0.012] }))
+  const draw = drawOf(DENSE)
   const depth = draw.trample[2]
   near(depth, GRASS_BLADE_DEFAULTS.blades.trampleDepth, 1e-7, 'the default depth')
   const occl = bladeOcclusion(draw, 0)
@@ -65,7 +67,7 @@ test('a blade laid by a step lies in the open: the push lifts the shade by how f
 test('the shader and its twin shade the same: the occlusion and its lift', () => {
   for (const draw of [
     drawOf(variety({}, {})),
-    drawOf(variety({ density: 400000 }, { height: [0.4, 0.8], width: [0.006, 0.012] })),
+    drawOf(DENSE),
     drawOf(variety({ density: 60000 }, { trampleDepth: 0 })),
   ]) {
     const run = runner(draw)
