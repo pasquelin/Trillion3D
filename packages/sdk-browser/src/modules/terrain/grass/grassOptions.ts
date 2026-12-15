@@ -4,6 +4,7 @@ import { isLoadedModel } from '../../../../../sdk-core/src/world/object/instance
 import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
 import { sourceRecord } from '../../../session/world/models/modelInstances.ts'
 import type { TerrainLayer } from '../layers.ts'
+import { GRASS_BLADE_DEFAULTS as BD, GRASS_MODEL_DEFAULTS as MD } from './varietyDefaults.ts'
 
 /** One kind of grass a terrain's grass grows: copies of a compiled model (`model`), or blades the
  *  GPU draws (`blades`). A field of the one kind given to the other is refused by its name. */
@@ -131,7 +132,15 @@ export type GrassVariety =
 
 /** A variety of copies of a compiled model, and one of blades the GPU draws (`GrassVariety`). */
 export type ModelVariety = Extract<GrassVariety, { model: LoadedModel }>
-type BladesVariety = Extract<GrassVariety, { blades: object }>
+/** A variety of blades as the page wrote it (`GrassVariety`). */
+export type BladesVariety = Extract<GrassVariety, { blades: object }>
+
+/** What `TerrainGrass.setVariety` changes of a variety of blades: any of its fields, `blades` one
+ *  of its fields at a time — those left out keep their value, one given as `undefined` goes back to
+ *  its default. */
+export type GrassBladesChanges = Partial<Omit<BladesVariety, 'blades'>> & {
+  blades?: BladesVariety['blades']
+}
 
 /** What `terrain.grass` grows on a terrain. */
 export type TerrainGrassOptions = {
@@ -218,16 +227,19 @@ function checkedWithin(name: string, value: number, top?: number) {
 }
 
 /** A variety's `startCullDistance` and `endCullDistance`, each finite, 0 or more (`checkedWithin`),
- *  the end 100 m and the start `start` — or the end, if nearer — unless the page gives them:
+ *  those of `defaults` unless the page gives them — the start brought to an end given nearer —:
  *  refused by name unless the start is not above the end. */
 function checkedCull(
   variety: { readonly startCullDistance?: number; readonly endCullDistance?: number },
-  start: number,
+  defaults: { readonly startCullDistance: number; readonly endCullDistance: number },
 ) {
-  const endCullDistance = checkedWithin('endCullDistance', variety.endCullDistance ?? 100)
+  const endCullDistance = checkedWithin(
+    'endCullDistance',
+    variety.endCullDistance ?? defaults.endCullDistance,
+  )
   const startCullDistance = checkedWithin(
     'startCullDistance',
-    variety.startCullDistance ?? Math.min(start, endCullDistance),
+    variety.startCullDistance ?? Math.min(defaults.startCullDistance, endCullDistance),
   )
   if (startCullDistance > endCullDistance)
     throw refusal('`startCullDistance` is not above `endCullDistance`', {
@@ -305,23 +317,30 @@ function checkedVariety(variety: ModelVariety, rank: number): CheckedVariety {
     throw refusal('a variety draws a compiled model or blades', { model: variety?.model })
   refuseFields(variety, BLADES_FIELDS, 'blades', 'model')
   sourceRecord(variety.model, 0)
-  const scaling = variety.scaling ?? 'uniform'
+  const scaling = variety.scaling ?? MD.scaling
   if (scaling !== 'uniform' && scaling !== 'free' && scaling !== 'lockXZ')
     throw refusal("`scaling` is 'uniform', 'free' or 'lockXZ'", { scaling })
   return {
     model: variety.model,
-    density: checkedWithin('density', variety.density ?? 400, 1000),
-    useGrid: checkedFlag('useGrid', variety.useGrid, true),
-    placementJitter: checkedWithin('placementJitter', variety.placementJitter ?? 1, 1),
-    ...checkedCull(variety, 100),
-    allowedDensityRange: checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
+    density: checkedWithin('density', variety.density ?? MD.density, 1000),
+    useGrid: checkedFlag('useGrid', variety.useGrid, MD.useGrid),
+    placementJitter: checkedWithin(
+      'placementJitter',
+      variety.placementJitter ?? MD.placementJitter,
+      1,
+    ),
+    ...checkedCull(variety, MD),
+    allowedDensityRange: checkedRange(
+      'allowedDensityRange',
+      variety.allowedDensityRange ?? MD.allowedDensityRange,
+    ),
     scaling,
-    scaleX: checkedRange('scaleX', variety.scaleX ?? [1, 1]),
-    scaleY: checkedRange('scaleY', variety.scaleY ?? [1, 1]),
-    scaleZ: checkedRange('scaleZ', variety.scaleZ ?? [1, 1]),
-    randomRotation: checkedFlag('randomRotation', variety.randomRotation, true),
-    alignToSurface: checkedFlag('alignToSurface', variety.alignToSurface, true),
-    castShadow: checkedFlag('castShadow', variety.castShadow, true),
+    scaleX: checkedRange('scaleX', variety.scaleX ?? MD.scaleX),
+    scaleY: checkedRange('scaleY', variety.scaleY ?? MD.scaleY),
+    scaleZ: checkedRange('scaleZ', variety.scaleZ ?? MD.scaleZ),
+    randomRotation: checkedFlag('randomRotation', variety.randomRotation, MD.randomRotation),
+    alignToSurface: checkedFlag('alignToSurface', variety.alignToSurface, MD.alignToSurface),
+    castShadow: checkedFlag('castShadow', variety.castShadow, MD.castShadow),
     rank,
   }
 }
@@ -346,35 +365,34 @@ type UnitField =
  *  it is read — its `heightLayer` one of `layers`, kept by its rank —; frozen, its ranges, colours
  *  and height variation of its own. */
 function checkedBladeFields(blades: BladesVariety['blades'], layers: readonly TerrainLayer[]) {
-  if (typeof blades !== 'object' || blades === null || Array.isArray(blades))
-    throw refusal('`blades` is a record of the blades’ fields', { blades })
-  const unit = (name: UnitField, fallback: number) =>
-    checkedWithin(name, blades[name] ?? fallback, 1)
+  refuseNoRecord(blades)
+  const D = BD.blades
+  const unit = (name: UnitField) => checkedWithin(name, blades[name] ?? D[name], 1)
   return Object.freeze({
-    height: checkedSpan('height', blades.height ?? [0.25, 0.6]),
-    width: checkedSpan('width', blades.width ?? [0.004, 0.009]),
-    tipTaper: unit('tipTaper', 0.8),
-    bend: unit('bend', 0.35),
-    lean: unit('lean', 0.15),
-    twist: unit('twist', 0.2),
-    stiffness: unit('stiffness', 0.5),
-    clumping: unit('clumping', 0.3),
-    heightVariation: checkedVariation(blades.heightVariation ?? { scale: 25, amount: 0.3 }),
+    height: checkedSpan('height', blades.height ?? D.height),
+    width: checkedSpan('width', blades.width ?? D.width),
+    tipTaper: unit('tipTaper'),
+    bend: unit('bend'),
+    lean: unit('lean'),
+    twist: unit('twist'),
+    stiffness: unit('stiffness'),
+    clumping: unit('clumping'),
+    heightVariation: checkedVariation(blades.heightVariation ?? D.heightVariation),
     heightLayer:
       blades.heightLayer === undefined
         ? null
         : layerRank('heightLayer', blades.heightLayer, layers),
-    rootColor: checkedColor('rootColor', blades.rootColor ?? [0.03, 0.08, 0.012]),
-    tipColor: checkedColor('tipColor', blades.tipColor ?? [0.22, 0.35, 0.045]),
-    dryColor: checkedColor('dryColor', blades.dryColor ?? [0.45, 0.36, 0.13]),
-    dryness: unit('dryness', 0.1),
-    drynessVariation: unit('drynessVariation', 0.3),
-    colorVariation: unit('colorVariation', 0.15),
-    groundTint: unit('groundTint', 0.6),
-    roughness: unit('roughness', 0.7),
-    transmission: unit('transmission', 0.5),
-    opacity: unit('opacity', 0.6),
-    shadowDistance: checkedWithin('shadowDistance', blades.shadowDistance ?? 30),
+    rootColor: checkedColor('rootColor', blades.rootColor ?? D.rootColor),
+    tipColor: checkedColor('tipColor', blades.tipColor ?? D.tipColor),
+    dryColor: checkedColor('dryColor', blades.dryColor ?? D.dryColor),
+    dryness: unit('dryness'),
+    drynessVariation: unit('drynessVariation'),
+    colorVariation: unit('colorVariation'),
+    groundTint: unit('groundTint'),
+    roughness: unit('roughness'),
+    transmission: unit('transmission'),
+    opacity: unit('opacity'),
+    shadowDistance: checkedWithin('shadowDistance', blades.shadowDistance ?? D.shadowDistance),
   })
 }
 
@@ -391,12 +409,12 @@ function checkedBlades(
   refuseFields(variety, MODEL_FIELDS, 'model', 'blades')
   return Object.freeze({
     blades: checkedBladeFields(variety.blades, layers),
-    density: checkedWithin('density', variety.density ?? 2500, 500000),
-    ...checkedCull(variety, 60),
+    density: checkedWithin('density', variety.density ?? BD.density, 500000),
+    ...checkedCull(variety, BD),
     allowedDensityRange: Object.freeze(
-      checkedRange('allowedDensityRange', variety.allowedDensityRange ?? [0, 1]),
+      checkedRange('allowedDensityRange', variety.allowedDensityRange ?? BD.allowedDensityRange),
     ),
-    castShadow: checkedFlag('castShadow', variety.castShadow, true),
+    castShadow: checkedFlag('castShadow', variety.castShadow, BD.castShadow),
     enableDensityScaling: checkedFlag('enableDensityScaling', variety.enableDensityScaling, scaled),
     rank,
   })
@@ -405,6 +423,60 @@ function checkedBlades(
 /** Whether `variety` is one of blades: it gives `blades`, whatever else it gives. */
 const isBlades = (variety: GrassVariety): variety is BladesVariety =>
   (variety as { blades?: unknown } | undefined)?.blades !== undefined
+
+/** The varieties of blades of `varieties` as the page wrote them, each by its rank, a copy of its
+ *  own — its `blades` too —, so a page writing into its records later changes none; `undefined` at
+ *  a variety of copies. Read after `checkedGrass` accepted them. */
+export const writtenBlades = (varieties: readonly GrassVariety[]) =>
+  varieties.map((v) => (isBlades(v) ? { ...v, blades: { ...v.blades } } : undefined))
+
+/** The variety of blades of `written` (`writtenBlades`) at `index`, the rank the page wrote it at:
+ *  refused by name unless `index` names one of its varieties, and one of blades — a variety of
+ *  copies changes by its grass grown again. */
+export function bladesAt(index: number, written: readonly (BladesVariety | undefined)[]) {
+  if (!Number.isInteger(index) || index < 0 || index >= written.length)
+    throw refusal('`index` names one of its varieties, by the rank the page wrote it at', { index })
+  const variety = written[index]
+  if (!variety)
+    throw refusal('`setVariety` changes a variety of blades: one of copies is grown again', {
+      index,
+    })
+  return variety
+}
+
+/** `blades`, refused by name unless a record of the blades' fields. */
+function refuseNoRecord(blades: unknown) {
+  if (typeof blades !== 'object' || blades === null || Array.isArray(blades))
+    throw refusal('`blades` is a record of the blades’ fields', { blades })
+}
+
+/**
+ * The variety of blades `written`, the `rank`-th its grass's page wrote, with `changes` laid over
+ * it (`GrassBladesChanges`) as if the page had written it so: the variety written (`written`, the
+ * next change's start) and checked (`checked`, `checkedBlades`) — every field refused by name as at
+ * its grass's making, before anything changes; `layer`, its grass's, refused by name too: a grass
+ * on another layer is grown again (`terrain.grass`).
+ */
+export function changedBlades(
+  written: BladesVariety,
+  changes: GrassBladesChanges,
+  rank: number,
+  scaled: boolean,
+  layers: readonly TerrainLayer[],
+) {
+  if (typeof changes !== 'object' || changes === null || Array.isArray(changes))
+    throw refusal('a variety’s changes are a record of its fields', { changes })
+  const layer = (changes as { layer?: unknown }).layer
+  if (layer !== undefined)
+    throw refusal('`layer` is its grass’s, never a variety’s: grow the grass again', { layer })
+  if (changes.blades !== undefined) refuseNoRecord(changes.blades)
+  const next: BladesVariety = {
+    ...written,
+    ...changes,
+    blades: { ...written.blades, ...changes.blades },
+  }
+  return { written: next, checked: checkedBlades(next, rank, scaled, layers) }
+}
 
 /** `options` checked against the terrain's `layers`: its layer's rank, its name — a text —, its
  *  varieties of copies (`varieties`) and of blades (`blades`), each knowing its rank among those

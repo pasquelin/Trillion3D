@@ -7,10 +7,23 @@ import { markHelper } from '../../../session/world/helperMark.ts'
 import { markInternal } from '../../../../../sdk-core/src/world/object/internalNode.ts'
 import type { Terrain } from '../terrain.ts'
 import type { TerrainState } from '../state.ts'
-import { checkedGrass, type CheckedGrass, type TerrainGrassOptions } from './grassOptions.ts'
+import {
+  bladesAt,
+  changedBlades,
+  checkedGrass,
+  writtenBlades,
+  type CheckedGrass,
+  type GrassBladesChanges,
+  type TerrainGrassOptions,
+} from './grassOptions.ts'
 import { createField, dropField, fieldDensity, fieldFrame } from './grassField.ts'
 import type { GrassField } from './grassPieces.ts'
-import { holdBlades, type GrassBladesEntry, type GrassBladesStore } from './bladesStore.ts'
+import {
+  changeBlades,
+  holdBlades,
+  type GrassBladesEntry,
+  type GrassBladesStore,
+} from './bladesStore.ts'
 
 /**
  * THE TERRAIN GRASS FAMILY: the code of `terrain.grass`, a chunk of its own that a page growing no
@@ -37,19 +50,45 @@ import { holdBlades, type GrassBladesEntry, type GrassBladesStore } from './blad
  * stops it growing, its handle and its node kept; switched on again, it grows anew. A variety of
  * blades grows no copy: while its grass grows it is held among the world's blades
  * (`WorldTerrains.blades`, `./bladesStore.ts`) — its terrain, its layer and its fields, frozen —,
- * which the GPU's code draws, and let go as its grass's copies are.
+ * which the GPU's code draws, and let go as its grass's copies are; its fields change live
+ * (`setVariety`), nothing grown again.
  */
 export class TerrainGrass {
   /** The node its copies hang under: a child of its terrain, its pieces' instances its children. */
   readonly node: Group
   readonly #field: GrassField
   readonly #stop: () => void
+  readonly #change: (index: number, changes: GrassBladesChanges) => void
   #disposed = false
   /** @internal Made by `terrain.grass` (`createGrass`). */
-  constructor(field: GrassField, stop: () => void) {
+  constructor(
+    field: GrassField,
+    stop: () => void,
+    change: (index: number, changes: GrassBladesChanges) => void,
+  ) {
     this.node = field.node
     this.#field = field
     this.#stop = stop
+    this.#change = change
+  }
+  /**
+   * Changes the variety of blades the page wrote at rank `index` of `varieties`: `changes` laid
+   * over it as if the page had written it so (`GrassBladesChanges`: a field left out keeps its
+   * value, one given as `undefined` goes back to its default; `blades` field by field) — its shape,
+   * colours, light, density, distances, shadows, `heightLayer` —, live: no blade is grown again, no
+   * clipmap sent again; the world's blades (`EngineContext.grassBlades`) hold its new fields from
+   * the next frame, their `revision` one more. Refused by name (`INVALID_GRASS`), nothing changed,
+   * as its grass's making refuses a field — out of its range, of a variety of copies, a
+   * `heightLayer` its terrain does not paint —, and: an `index` naming none of its varieties, a
+   * variety of copies (grown again with its grass), `layer` (its grass's: grow the grass again),
+   * a grass disposed.
+   */
+  setVariety(index: number, changes: GrassBladesChanges) {
+    if (this.#disposed)
+      throw new EngineError('INVALID_GRASS', 'Terrain grass: a disposed grass changes no more', {
+        index,
+      })
+    this.#change(index, changes)
   }
   /** The copies grown now, every standing piece's — a variety of blades grows none, the GPU drawing
    *  them. Copies the page destroyed itself under `node`
@@ -185,11 +224,10 @@ function heldGrass(
   return forget
 }
 
-/** The varieties of blades of `grass` on `land` as the world's blades hold them (`parts`',
- *  `WorldTerrains.blades`): none for a grass of none, nor in a world of no modules (a stand-in). */
+/** The varieties of blades of `grass` on `land` as the world's blades hold them (`entries`), and
+ *  that store (`parts`', `WorldTerrains.blades`), none in a world of no modules (a stand-in). */
 function bladesOf(land: Terrain, state: TerrainState, grass: CheckedGrass, parts: Parts) {
   const store = parts?.modules?.terrains?.blades
-  if (!store || !grass.blades.length) return undefined
   const entries = grass.blades.map((variety): GrassBladesEntry => ({
     land,
     samples: state.data,
@@ -198,6 +236,28 @@ function bladesOf(land: Terrain, state: TerrainState, grass: CheckedGrass, parts
     variety,
   }))
   return { store, entries }
+}
+
+/** What changes the variety of blades of `options` at a rank (`TerrainGrass.setVariety`): checked
+ *  over its fields as last written (`changedBlades`), its entry's variety replaced
+ *  (`changeBlades`) — the store's `revision` one more where it holds it — and `world` drawn again. */
+function bladesChanger(
+  world: World,
+  state: TerrainState,
+  grass: CheckedGrass,
+  options: TerrainGrassOptions,
+  blades: ReturnType<typeof bladesOf>,
+) {
+  const written = writtenBlades(options.varieties)
+  return (index: number, changes: GrassBladesChanges) => {
+    const from = bladesAt(index, written)
+    const next = changedBlades(from, changes, index, grass.enableDensityScaling, state.data.layers)
+    written[index] = next.written
+    const entry = blades.entries.find((e) => e.variety.rank === index)!
+    if (blades.store) changeBlades(blades.store, entry, next.checked)
+    else entry.variety = next.checked
+    world.invalidate()
+  }
 }
 
 /**
@@ -225,13 +285,20 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const density = settings?.get('grassDensityScale') ?? 1
   const field = grassField(state, grass, density, node, parts)
   const blades = bladesOf(land, state, grass, parts)
-  const life = grassLife(world, state, field, settings, density, blades)
+  const { store, entries } = blades
+  const held = store && entries.length ? { store, entries } : undefined
+  const life = grassLife(world, state, field, settings, density, held)
   const forget = heldGrass(world, parts, life, field)
-  const handle = new TerrainGrass(field, () => {
-    life.stop()
-    forget?.()
-    state.grasses.delete(handle)
-  })
+  const change = bladesChanger(world, state, grass, options, blades)
+  const handle = new TerrainGrass(
+    field,
+    () => {
+      life.stop()
+      forget?.()
+      state.grasses.delete(handle)
+    },
+    change,
+  )
   // Its terrain's end is its end (`Terrain.dispose`), its node's too (`GrassNode`).
   state.grasses.add(handle)
   node.grass = handle

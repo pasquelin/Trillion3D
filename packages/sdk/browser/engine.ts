@@ -78,9 +78,14 @@ export type {
 export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
 export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
 export type {
+  GrassBladesChanges,
   GrassVariety,
   TerrainGrassOptions,
 } from '../../sdk-browser/src/modules/terrain/grass/grassOptions.ts'
+export type {
+  GrassBladeDefaults,
+  GrassModelDefaults,
+} from '../../sdk-browser/src/modules/terrain/grass/varietyDefaults.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type {
   GuideAddOptions,

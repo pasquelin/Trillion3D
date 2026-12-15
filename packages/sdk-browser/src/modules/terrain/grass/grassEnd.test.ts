@@ -105,7 +105,11 @@ test('copies the page destroyed itself are made anew when their piece grows agai
 
 test('copies the page destroyed itself are not counted among the copies grown', () => {
   const { field, node, step } = narrow()
-  const grass = new TerrainGrass(field, () => {})
+  const grass = new TerrainGrass(
+    field,
+    () => {},
+    () => {},
+  )
   settle(step)
   assert.equal(grass.instanceCount, 128, 'two components of 64')
   // The nearest copies destroyed by the page; no frame yet, their piece still standing.
@@ -135,7 +139,11 @@ function waiting() {
 test('disposed, its grass lets every copy go once — those standing and those waiting —; again, nothing', () => {
   const { field, node, made } = waiting()
   let stops = 0
-  const grass = new TerrainGrass(field, () => stops++)
+  const grass = new TerrainGrass(
+    field,
+    () => stops++,
+    () => {},
+  )
   // Each copy destroyed once: a second would be refused (`STALE_SCENE_NODE`).
   grass.dispose()
   assert.equal(made.size, 3)
