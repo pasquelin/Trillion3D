@@ -1,3 +1,4 @@
+import { lerp, wrap } from '../../../../../../math/src/scalar/reals.ts'
 import { wgslBlock, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
 import {
   COMPUTE,
@@ -42,7 +43,7 @@ export const UNDERSIDE_EDGE = 1
 export const UNDERSIDE_BLOCK_SHIFT = 3
 export const UNDERSIDE_BLOCK = 1 << UNDERSIDE_BLOCK_SHIFT
 /** Blocks a side a tile may span to be cleared whole (`undersideTileClears`). */
-export const UNDERSIDE_TILE_BLOCKS = 8
+const UNDERSIDE_TILE_BLOCKS = 8
 /** Blocks a side of a level's `blocks`: a level's window meets 33 blocks at most, each at its own
  *  place, its index modulo this. */
 export const UNDERSIDE_BLOCK_SIDE = UNDERSIDE_SIDE / UNDERSIDE_BLOCK + 1
@@ -105,7 +106,7 @@ export const undersideLayoutEntries = (first: number, visibility = COMPUTE) => [
 /** Where a point lies in the map (`undersidePlaceAt`): the first of the four texel centres about
  *  it (`cell`), its place between them (`fraction`, 0 to 1 along x and z), and the level; -1 past
  *  the coarsest window. */
-export const UNDERSIDE_PLACE_WGSL = wgslStruct(
+const UNDERSIDE_PLACE_WGSL = wgslStruct(
   'UndersidePlace',
   [],
   `struct UndersidePlace{cell:vec2i,fraction:vec2f,level:i32}`,
@@ -218,8 +219,9 @@ export type UndersideTexels = {
 }
 
 const SIDE = UNDERSIDE_SIDE
-/** The rank of texel `(u, v)` of level `l` in `UndersideTexels`' lists. */
-const rankOf = (l: number, u: number, v: number) =>
+/** The rank of texel `(u, v)` of level `l` in `UndersideTexels`' lists and a map's mirror, toric
+ *  as its textures. */
+export const undersideRank = (l: number, u: number, v: number) =>
   (l * SIDE + (v & (SIDE - 1))) * SIDE + (u & (SIDE - 1))
 /** An edge byte as the shader loads it from its r8snorm texel. */
 export const edgeOf = (byte: number) => Math.max(byte / 127, -1)
@@ -260,27 +262,26 @@ export function bladeUnderObject(
   height: number,
   rise = 1,
 ) {
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t
   for (let first = 0; ;) {
     const { u, v, fx, fz, level: l } = undersidePlaceAt(origins, texel, x, z, first)
     if (l < 0) return false
     first = l + 1
-    const at = (du: number, dv: number) => edgeOf(texels.edges[rankOf(l, u + du, v + dv)])
+    const at = (du: number, dv: number) => edgeOf(texels.edges[undersideRank(l, u + du, v + dv)])
     const a = at(0, 0),
       b = at(1, 0),
       d = at(0, 1),
       e = at(1, 1)
     if (a === 0 || b === 0 || d === 0 || e === 0) continue
-    if (mix(mix(a, b, fx), mix(d, e, fx), fz) > 0) return false
-    const t = rankOf(l, u + (fx >= 0.5 ? 1 : 0), v + (fz >= 0.5 ? 1 : 0))
+    if (lerp(lerp(a, b, fx), lerp(d, e, fx), fz) > 0) return false
+    const t = undersideRank(l, u + (fx >= 0.5 ? 1 : 0), v + (fz >= 0.5 ? 1 : 0))
     return texels.heights[t] < root + height * rise
   }
 }
 
 /** The value block `(bu, bv)` of level `l` holds in `texels`. */
-export function undersideBlockAt(texels: UndersideTexels, bu: number, bv: number, l: number) {
+function undersideBlockAt(texels: UndersideTexels, bu: number, bv: number, l: number) {
   const r = UNDERSIDE_BLOCK_SIDE
-  return texels.blocks[(l * r + (((bv % r) + r) % r)) * r + (((bu % r) + r) % r)]
+  return texels.blocks[(l * r + wrap(bv, r)) * r + wrap(bu, r)]
 }
 
 /** `undersideTileClears`' twin, over `texels` at `origins`. */
