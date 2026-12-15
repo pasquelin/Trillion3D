@@ -80,18 +80,19 @@ export type UndersideMap = {
   takes: number
   readonly takenAt: Int32Array
   /** The texels' sends to the device — blocks of a chunk drawn, of a region or a level forgotten,
-   *  of a window moved —, one more each; `sends` as the image began (`followUnderside`); and the
-   *  terrain's local metres all sent since then covers, `[x0, z0, x1, z1]` (empty: `x0 > x1`), a
-   *  level forgotten whole its window: what a reader of the map's blades, the shadows', holds its
-   *  own against, and the box it draws again. */
+   *  of a window moved or left —, one more each; `sends` as the image began (`followUnderside`);
+   *  and the boxes in the terrain's local metres they cover since then, `[x0, z0, x1, z1]` each,
+   *  the first `sentCount` of `sentBoxes` (`UNDERSIDE_SENT_BOXES` at most: past them, each joined
+   *  to the one it grows least, `noteSent`), a level forgotten whole its window: what a reader of
+   *  the map's blades, the shadows', holds its own against, and the boxes it draws again — apart,
+   *  never one box over a slid window's four strips, nor over the windows a jump left and came to
+   *  and the ground between them. */
   sends: number
   sentFrom: number
-  readonly sentBox: Float64Array
-  /** The windows a jump left since the image began, `[x0, z0, x1, z1]` (empty: `x0 > x1`), apart
-   *  from `sentBox`: joined, the two would cover all the ground between them. */
-  readonly leftBox: Float64Array
-  /** The image of its view `sentFrom` and `sentBox` are of (`followUnderside`'s `image`): a reader
-   *  at another image reads none of them as its own. */
+  readonly sentBoxes: Float64Array
+  sentCount: number
+  /** The image of its view `sentFrom` and `sentBoxes` are of (`followUnderside`'s `image`): a
+   *  reader at another image reads none of them as its own. */
   sentImage: number
   readonly drawShapes: UndersideShape[]
   readonly drawBoxes: Float64Array[]
@@ -141,8 +142,10 @@ const SIDE = UNDERSIDE_SIDE,
 /** Milliseconds an image draws the undersides for at most, a chunk past them (`followUnderside`). */
 export const UNDERSIDE_BUDGET_MS = 1
 
-/** A box of nothing (`UndersideMap.sentBox`). */
-const EMPTY_BOX = [Infinity, Infinity, -Infinity, -Infinity] as const
+/** The boxes an image's sends are told by at most (`UndersideMap.sentBoxes`): a slid level sends its
+ *  four strips and the regions it brings in, eight a level at most, the eight levels' 64, a chunk
+ *  or two drawn besides. */
+export const UNDERSIDE_SENT_BOXES = 96
 /** Texels the eye's may lie from a level's middle along an axis before its window follows. */
 const UNDERSIDE_LAG = 1
 
@@ -228,8 +231,8 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     sends: 0,
     sentFrom: 0,
     sentImage: NaN,
-    sentBox: Float64Array.from(EMPTY_BOX),
-    leftBox: Float64Array.from(EMPTY_BOX),
+    sentBoxes: new Float64Array(4 * UNDERSIDE_SENT_BOXES),
+    sentCount: 0,
     drawShapes: [],
     drawBoxes: [],
     raster: null,
@@ -898,10 +901,9 @@ export function followUnderside(
 ) {
   if (image === map.image) return false
   map.image = image
-  // An image's sends begin: none yet, an empty box.
+  // An image's sends begin: none yet, no box.
   map.sentFrom = map.sends
-  map.sentBox.set(EMPTY_BOX)
-  map.leftBox.set(EMPTY_BOX)
+  map.sentCount = 0
   map.sentImage = image
   const x = eye[0]!,
     z = eye[2]!
@@ -953,9 +955,9 @@ export function followUnderside(
       abandonChunk(map)
     if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE) {
       if (filled[l]) {
-        // The window left forgotten with the one come: both read anew, the one left apart
-        // (`leftBox`), never the ground between them.
-        noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE, map.leftBox)
+        // The window left forgotten with the one come: both read anew, each its own box, never
+        // the ground between them.
+        noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE)
         forgetLevel(map, l)
       }
       markPending(map, l, nx, nz, nx + SIDE, nz + SIDE)
@@ -988,21 +990,41 @@ export function followUnderside(
   return sent || moved || drew
 }
 
-/** What `map` sent of level `l`'s texels `[u0, u1) × [v0, v1)`: one more send, its box joined to
- *  `box` — the image's (`UndersideMap.sentBox`), or its windows left (`leftBox`). */
-function noteSent(
-  map: UndersideMap,
-  l: number,
-  u0: number,
-  v0: number,
-  u1: number,
-  v1: number,
-  box = map.sentBox,
-) {
-  const s = UNDERSIDE_TEXEL * 2 ** l
+/** What `map` sent of level `l`'s texels `[u0, u1) × [v0, v1)`: one more send, its box one more of
+ *  the image's (`UndersideMap.sentBoxes`); the list full, joined to the box it grows least. */
+function noteSent(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
+  const s = UNDERSIDE_TEXEL * 2 ** l,
+    boxes = map.sentBoxes
   map.sends++
-  box[0] = Math.min(box[0]!, u0 * s)
-  box[1] = Math.min(box[1]!, v0 * s)
-  box[2] = Math.max(box[2]!, u1 * s)
-  box[3] = Math.max(box[3]!, v1 * s)
+  const x0 = u0 * s,
+    z0 = v0 * s,
+    x1 = u1 * s,
+    z1 = v1 * s
+  let at = map.sentCount
+  if (at < UNDERSIDE_SENT_BOXES) {
+    map.sentCount++
+    boxes[4 * at] = x0
+    boxes[4 * at + 1] = z0
+    boxes[4 * at + 2] = x1
+    boxes[4 * at + 3] = z1
+    return
+  }
+  // Full: the box whose area grows least joined to it.
+  let least = Infinity
+  for (let k = 0; k < UNDERSIDE_SENT_BOXES; k++) {
+    const a = boxes[4 * k]!,
+      b = boxes[4 * k + 1]!,
+      c = boxes[4 * k + 2]!,
+      d = boxes[4 * k + 3]!
+    const grown =
+      (Math.max(c, x1) - Math.min(a, x0)) * (Math.max(d, z1) - Math.min(b, z0)) - (c - a) * (d - b)
+    if (grown < least) {
+      least = grown
+      at = k
+    }
+  }
+  boxes[4 * at] = Math.min(boxes[4 * at]!, x0)
+  boxes[4 * at + 1] = Math.min(boxes[4 * at + 1]!, z0)
+  boxes[4 * at + 2] = Math.max(boxes[4 * at + 2]!, x1)
+  boxes[4 * at + 3] = Math.max(boxes[4 * at + 3]!, z1)
 }

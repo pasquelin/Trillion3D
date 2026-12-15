@@ -343,21 +343,20 @@ test("the boxes are told about the view's clipmaps' origin, an orthographic view
 
 test('the undersides drawn again draw the static pages over what they sent, the whole where sends were missed', async () => {
   const { rt, sown, image, told, data, entry } = await kit()
-  const empty = [Infinity, Infinity, -Infinity, -Infinity]
   const map = {
     ...{ sends: 0, sentFrom: 0, sentImage: 0 },
-    ...{ sentBox: Float64Array.from(empty), leftBox: Float64Array.from(empty) },
+    ...{ sentBoxes: new Float64Array(16), sentCount: 0 },
   }
   const under = { ...sown, underside: map as never }
   let stamp = 0
   // An image of the view: its map followed first, its sends begun.
-  const next = (sent?: number[], left?: number[], sends = sent || left ? 2 : 0) => {
+  const next = (...boxes: number[][]) => {
     stamp++
     map.sentImage = stamp
     map.sentFrom = map.sends
-    map.sends += sends
-    map.sentBox.set(sent ?? empty)
-    map.leftBox.set(left ?? empty)
+    map.sends += 2 * boxes.length
+    map.sentCount = boxes.length
+    boxes.forEach((box, k) => map.sentBoxes.set(box, 4 * k))
     noteBladeShadows(rt, EYE, [under], 1, GROUND, true, false, image, { stamp })
   }
   next()
