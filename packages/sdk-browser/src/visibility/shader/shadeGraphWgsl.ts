@@ -16,7 +16,7 @@ import {
   outputCall,
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
-import { VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
+import { VIEW_FOCAL_WGSL, VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
 import { PAGE_INFO_COPY_STRUCT_WGSL } from './pageWgsl.ts'
 import {
   INSTANCE_FADE_WGSL,
@@ -84,6 +84,7 @@ const pixelWgsl = (g: CompiledGraph) =>
     [
       graphLoadWgsl(g, SHADE_BINDINGS.material),
       VIEW_FORWARD_WGSL,
+      VIEW_FOCAL_WGSL,
       ...(g.uses.instance ? [PAGE_INFO_COPY_STRUCT_WGSL, INSTANCE_FADE_WGSL] : []),
       ...(g.functions.specular ? [specularFlag] : []),
     ],
@@ -122,6 +123,7 @@ function prologue(g: CompiledGraph, copy: CopyExpressions) {
  mgPixel.vertexNormal=unitOrZero(t.n0*bary.x+t.n1*bary.y+t.n2*bary.z);
  mgPixel.pixelNormal=mgPixel.vertexNormal;
  mgPixel.viewForward=mgViewForward(uni.viewProj,uni.eye,mgPixel.world);
+ mgPixel.viewFocal=mgViewFocal(uni.viewProj,uni.viewport.y);
 ${g.uses.instance ? instanceContext(copy) : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
     neighbours
       ? ` ${near('0', 'ddx', 'bx')}
