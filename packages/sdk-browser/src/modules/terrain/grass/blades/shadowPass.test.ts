@@ -12,6 +12,7 @@ import { ensureGroundClipmap } from './groundClipmap.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { ensurePushField } from './pushers.ts'
 import { createBladeSeedValues } from './seed.ts'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import {
   BLADE_SHADOW_LISTS_BYTES,
   bladeShadowBytes,
@@ -129,4 +130,24 @@ test('lists made on a replaced device are destroyed at once and made again', asy
   for (const buffer of [first.seed.buffer, first.shade.buffer, first.items, first.counters])
     assert.ok(fake.destroyed.includes(buffer as never), buffer.label)
   releaseBladeShadowsView(gpu)
+})
+
+test('an image of shadows names none of its maps, varieties nor image once cast', async () => {
+  const { device, gpu, key } = await kit()
+  // The maps, the variety and the image made apart, held by nothing of the test once cast.
+  const held = await (async () => {
+    const { res, variety, image } = await kit()
+    encodeBladeShadows(
+      device,
+      device.createCommandEncoder(),
+      gpu,
+      res,
+      image,
+      [{ key, variety }],
+      1,
+    )
+    return [new WeakRef(res), new WeakRef(variety), new WeakRef(image)]
+  })()
+  releaseBladeShadowsView(gpu)
+  assert.ok(await collectUntil(() => held.every((ref) => !ref.deref())), 'let go')
 })
