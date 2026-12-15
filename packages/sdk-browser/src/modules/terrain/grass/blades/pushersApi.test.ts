@@ -84,7 +84,7 @@ test("the character in hand with no physics pushes where it stands: its capsule'
   assert.deepEqual([x, z, vx, vz], [3, -2, 0, 0])
   assert.ok(Math.abs(y - 1.34) < 1e-6 && Math.abs(r - 0.34) < 1e-6)
   // With the physics running, its own list holds the character (`bodiesNear`): not twice.
-  const bodiesNear = () => 0
+  const bodiesNear = (_x: number, _z: number, _r: number, _out: Float32Array, at: number) => at
   assert.equal(gatherPushers(list, 0, 0, 1 / 60, sources({ character, bodiesNear })), 0)
 })
 
@@ -93,9 +93,9 @@ test("the page's pushers first, then the physics', MAX_PUSHERS at most", () => {
     node = new Group()
   node.position.set(-1, 0, 0)
   pushers.add(node, { radius: 0.7 })
-  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array) => {
+  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array, at: number) => {
     const n = out.length / 6
-    for (let k = 0; k < n; k++) out.set([k, 0, 1, 0.3, 2, 0], k * 6)
+    for (let k = at; k < n; k++) out.set([k - at, 0, 1, 0.3, 2, 0], k * 6)
     return n
   }
   const list = createPusherList()
@@ -114,9 +114,9 @@ test('a sphere meets the blades by its widest section within their layer, none a
   assert.ok(Math.abs(footprintRadius(0.5, -0.3, 0.6) - 0.4) < 1e-12, 'sunk 0.3 m')
   assert.equal(footprintRadius(0.5, 1.2, 0.6), 0, 'past the tips')
   // A ball flying over the meadow pushes nothing; one rolling in it does.
-  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array) => {
-    out.set([1, 10, 1, 0.5, 3, 0, 2, 0.4, 2, 0.5, 3, 0])
-    return 2
+  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array, at: number) => {
+    out.set([1, 10, 1, 0.5, 3, 0, 2, 0.4, 2, 0.5, 3, 0], at * 6)
+    return at + 2
   }
   const list = createPusherList()
   assert.equal(gatherPushers(list, 0, 0, 0.1, sources({ bodiesNear, groundAt: () => 0 })), 1)

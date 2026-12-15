@@ -1,22 +1,20 @@
-import { NEAR_BODY_FLOATS, type NearCharacter } from '../../../../physics/bodies/engine.ts'
+import {
+  NEAR_BODY_FLOATS,
+  writeNearCharacter,
+  type NearCharacter,
+} from '../../../../physics/bodies/engine.ts'
 import type { MeadowPushers } from './pushersApi.ts'
 import { MAX_PUSHERS, PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
 /** Metres about the eye a pusher is looked for within: the field's corner. */
 export const PUSHER_REACH = ((PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL) / 2) * Math.SQRT2
 
-/** A view's pushers of a frame (`gatherPushers`): `count` of `floats`, `NEAR_BODY_FLOATS` each
- *  (`x, y, z, radius, vx, vz`), and the bodies' scratch the physics writes. Made once a view. */
-export type PusherList = {
-  readonly floats: Float32Array
-  readonly bodies: Float32Array
-  count: number
-}
+/** A view's pushers of a frame (`gatherPushers`): `NEAR_BODY_FLOATS` numbers each
+ *  (`x, y, z, radius, vx, vz`), `MAX_PUSHERS` at most. Made once a view. */
+export type PusherList = { readonly floats: Float32Array }
 
 export const createPusherList = (): PusherList => ({
   floats: new Float32Array(MAX_PUSHERS * NEAR_BODY_FLOATS),
-  bodies: new Float32Array(MAX_PUSHERS * NEAR_BODY_FLOATS),
-  count: 0,
 })
 
 /** Where a frame's pushers come from: the meadows' page pushers (`createMeadowPushers`), the
@@ -27,7 +25,8 @@ export const createPusherList = (): PusherList => ({
  *  tallest blade, in metres, which a sphere above the ground must reach down to. */
 export type PusherSources = {
   readonly pages: readonly MeadowPushers[]
-  readonly bodiesNear: ((x: number, z: number, r: number, out: Float32Array) => number) | null
+  readonly bodiesNear:
+    ((x: number, z: number, r: number, out: Float32Array, at: number) => number) | null
   readonly character: NearCharacter | null
   readonly groundAt: ((x: number, z: number) => number) | null
   readonly reachUp: number
@@ -56,29 +55,14 @@ export function gatherPushers(
   seconds: number,
   sources: PusherSources,
 ) {
-  const { floats, bodies } = list,
+  const { floats } = list,
     { pages, bodiesNear, character, groundAt, reachUp } = sources
   let n = 0
   for (let k = 0; k < pages.length; k++)
     n = pages[k].write(floats, n, eyeX, eyeZ, PUSHER_REACH, seconds)
   // The physics lists its own character; with none running, the one in hand stands on its own.
-  if (!bodiesNear && character && n < MAX_PUSHERS) {
-    const { feet, velocity } = character,
-      radius = character.settings.capsuleRadius,
-      o = n++ * NEAR_BODY_FLOATS
-    floats[o] = feet[0]
-    floats[o + 1] = feet[1] + radius
-    floats[o + 2] = feet[2]
-    floats[o + 3] = radius
-    floats[o + 4] = velocity[0]
-    floats[o + 5] = velocity[2]
-  }
-  if (bodiesNear) {
-    const found = bodiesNear(eyeX, eyeZ, PUSHER_REACH, bodies)
-    for (let b = 0; b < found && n < MAX_PUSHERS; b++, n++)
-      for (let k = 0; k < NEAR_BODY_FLOATS; k++)
-        floats[n * NEAR_BODY_FLOATS + k] = bodies[b * NEAR_BODY_FLOATS + k]
-  }
+  if (bodiesNear) n = bodiesNear(eyeX, eyeZ, PUSHER_REACH, floats, n)
+  else if (character) n = writeNearCharacter(floats, n, character)
   let kept = 0
   for (let p = 0; p < n; p++) {
     const o = p * NEAR_BODY_FLOATS
@@ -93,6 +77,5 @@ export function gatherPushers(
     floats[w + 3] = radius
     kept++
   }
-  list.count = kept
   return kept
 }

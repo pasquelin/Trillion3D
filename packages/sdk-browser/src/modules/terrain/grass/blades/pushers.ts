@@ -1,5 +1,7 @@
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
+import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { NEAR_BODY_FLOATS } from '../../../../physics/bodies/engine.ts'
 import {
   MAX_PUSHERS,
@@ -26,13 +28,10 @@ export type PushField = {
   /** The two textures that take turns, and a view of each. */
   readonly textures: readonly [GPUTexture, GPUTexture]
   readonly views: readonly [GPUTextureView, GPUTextureView]
-  /** The blades' block (`PUSH_FIELD_VIEW`) and the pass's (`PUSH_UPDATE`), and their words. */
-  readonly viewBuffer: GPUBuffer
-  readonly updateBuffer: GPUBuffer
-  readonly viewInts: Int32Array<ArrayBuffer>
-  readonly updateWords: ArrayBuffer
-  readonly updateFloats: Float32Array
-  readonly updateInts: Int32Array
+  /** The blades' block (`PUSH_FIELD_VIEW`) and the pass's (`PUSH_UPDATE`), each sent where its
+   *  words changed. */
+  readonly view: UniformBlock
+  readonly update: UniformBlock
   /** The texture the field now lies in, and the one the frame's motion reads (`then`): the other
    *  one where the frame draws the pass, the same where it does not. */
   now: 0 | 1
@@ -47,11 +46,9 @@ export type PushField = {
   drawn: boolean
   /** The pass's groups, reading each texture (made at its first draw), and its target's
    *  descriptors, writing each. */
-  updateLayout: GPUBindGroupLayout | null
   readonly updateGroups: (GPUBindGroup | null)[]
   readonly passes: readonly [GPURenderPassDescriptor, GPURenderPassDescriptor]
-  /** The blades' groups, by `now · 2 + then`, on `readLayout` (`pushReadGroup`). */
-  readLayout: GPUBindGroupLayout | null
+  /** The blades' groups, by `now · 2 + then` (`pushReadGroup`). */
   readonly readGroups: (GPUBindGroup | null)[]
 }
 
@@ -70,8 +67,8 @@ const fields = viewState<{ field: PushField }>(
 
 function retireField(field: PushField) {
   for (const texture of field.textures) retire(field.device, texture)
-  retire(field.device, field.viewBuffer)
-  retire(field.device, field.updateBuffer)
+  retire(field.device, field.view.buffer)
+  retire(field.device, field.update.buffer)
 }
 
 /** A field on `device`, all upright: textures are made zero. */
@@ -83,31 +80,20 @@ function createField(device: GPUDevice): PushField {
       format: PUSH_FIELD_FORMAT,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
     })
-  const buffer = (name: string, words: number) =>
-    device.createBuffer({
-      label: `Trillion3D grass push ${name}`,
-      size: words * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
   const textures = [texture(0), texture(1)] as const
   const views = [textures[0].createView(), textures[1].createView()] as const
   const pass = (k: 0 | 1): GPURenderPassDescriptor => ({
     label: 'Trillion3D grass push field',
     colorAttachments: [{ view: views[k], loadOp: 'clear', storeOp: 'store' }],
   })
-  const updateWords = new ArrayBuffer(PUSH_UPDATE.words * 4)
   return {
     ...{ device, textures, views },
-    viewBuffer: buffer('view', PUSH_FIELD_VIEW.words),
-    updateBuffer: buffer('update', PUSH_UPDATE.words),
-    viewInts: new Int32Array(PUSH_FIELD_VIEW.words),
-    updateWords,
-    updateFloats: new Float32Array(updateWords),
-    updateInts: new Int32Array(updateWords),
+    view: uniformBlock(device, 'Trillion3D grass push view', PUSH_FIELD_VIEW.words * 4),
+    update: uniformBlock(device, 'Trillion3D grass push update', PUSH_UPDATE.words * 4),
     ...{ now: 0, then: 0, origin: new Int32Array(2), before: new Int32Array(2) },
     ...{ bound: 0, boundBefore: 0, drawn: false },
-    ...{ updateLayout: null, updateGroups: [null, null], passes: [pass(0), pass(1)] },
-    ...{ readLayout: null, readGroups: [null, null, null, null] },
+    ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
+    ...{ readGroups: [null, null, null, null] },
   }
 }
 
@@ -139,7 +125,8 @@ function writeUpdate(
   pushers: Float32Array,
   count: number,
 ) {
-  const { updateFloats: f, updateInts: n, origin, before } = field,
+  const { origin, before } = field,
+    { f, i: n, u } = field.update.words,
     { at } = PUSH_UPDATE
   n[at.origins] = origin[0]
   n[at.origins + 1] = origin[1]
@@ -163,38 +150,21 @@ function writeUpdate(
     f[w + 6] = 0
     f[w + 7] = 0
   }
-  field.device.queue.writeBuffer(
-    field.updateBuffer,
-    0,
-    field.updateWords,
-    0,
-    (at.pushers + 8 * count) * 4,
-  )
+  writeChanged(field.device, field.update.buffer, u, 0, at.pushers + 8 * count)
 }
 
-/** The blades' block, written where it changed. */
+/** The blades' block, sent where it changed. */
 function writeView(field: PushField) {
-  const v = field.viewInts,
-    { at } = PUSH_FIELD_VIEW
-  const live = field.bound > 0 ? 1 : 0,
-    liveBefore = field.boundBefore > 0 ? 1 : 0
-  const { origin, before } = field
-  if (
-    v[at.origins] === origin[0] &&
-    v[at.origins + 1] === origin[1] &&
-    v[at.origins + 2] === before[0] &&
-    v[at.origins + 3] === before[1] &&
-    v[at.live] === live &&
-    v[at.live + 1] === liveBefore
-  )
-    return
+  const v = field.view.words.i,
+    { at } = PUSH_FIELD_VIEW,
+    { origin, before } = field
   v[at.origins] = origin[0]
   v[at.origins + 1] = origin[1]
   v[at.origins + 2] = before[0]
   v[at.origins + 3] = before[1]
-  v[at.live] = live
-  v[at.live + 1] = liveBefore
-  field.device.queue.writeBuffer(field.viewBuffer, 0, v)
+  v[at.live] = field.bound > 0 ? 1 : 0
+  v[at.live + 1] = field.boundBefore > 0 ? 1 : 0
+  field.view.send()
 }
 
 /**
@@ -220,27 +190,22 @@ export function stepPushField(
   const decay = Math.exp(-Math.max(seconds, 0) / PUSH_RELAX_SECONDS)
   // A bound of what the field holds once relaxed: below the floor, every texel is upright.
   const carried = field.bound * decay >= PUSH_FLOOR ? field.bound * decay : 0
-  field.drawn = taken > 0 || (carried > 0 && (seconds > 0 || moved))
-  if (!field.drawn) {
-    // Nothing changes: the field reads as it stands, now and before — the eye still, or the field
-    // all upright, which follows the eye at once, as every window of it is.
-    field.bound = carried
-    field.before[0] = field.origin[0] = ox
-    field.before[1] = field.origin[1] = oz
-    field.boundBefore = field.bound
-    field.then = field.now
-    writeView(field)
-    return false
-  }
-  field.before[0] = field.origin[0]
-  field.before[1] = field.origin[1]
+  const drawn = taken > 0 || (carried > 0 && (seconds > 0 || moved))
+  // A frame that draws reads the window before where it lay; one that does not changes nothing,
+  // and the field reads as it stands, now and before — the eye still, or the field all upright,
+  // which follows the eye at once, as every window of it is.
+  field.before[0] = drawn ? field.origin[0] : ox
+  field.before[1] = drawn ? field.origin[1] : oz
   field.origin[0] = ox
   field.origin[1] = oz
-  field.boundBefore = field.bound
-  field.bound = taken > 0 ? 1 : carried
+  field.boundBefore = drawn ? field.bound : carried
+  field.bound = drawn && taken > 0 ? 1 : carried
   field.then = field.now
-  field.now = field.now === 0 ? 1 : 0
-  writeUpdate(field, carried > 0 ? decay : 0, Math.max(seconds, 0), pushers, taken)
+  field.drawn = drawn
+  if (drawn) {
+    field.now = field.now === 0 ? 1 : 0
+    writeUpdate(field, carried > 0 ? decay : 0, Math.max(seconds, 0), pushers, taken)
+  }
   writeView(field)
-  return true
+  return drawn
 }

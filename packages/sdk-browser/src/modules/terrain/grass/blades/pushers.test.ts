@@ -37,11 +37,11 @@ function bench() {
    *  read it: none where the block says the field is all upright. */
   const live = PUSH_FIELD_VIEW.at.live
   const at = (x: number, z: number) =>
-    field.viewInts[live] === 0
+    field.view.words.i[live] === 0
       ? [0, 0]
       : pushRead(texels[field.now], [field.origin[0], field.origin[1]], x, z)
   const before = (x: number, z: number) =>
-    field.viewInts[live + 1] === 0
+    field.view.words.i[live + 1] === 0
       ? [0, 0]
       : pushRead(texels[field.then], [field.before[0], field.before[1]], x, z)
   return { field, frame, at, before, passes: () => passes, fake }
@@ -49,8 +49,7 @@ function bench() {
 
 /** The pass, as the device runs it on the words `stepPushField` wrote. */
 function runPass(field: PushField, texels: readonly [Float64Array, Float64Array]) {
-  const f = field.updateFloats,
-    n = field.updateInts,
+  const { f, i: n } = field.update.words,
     { at } = PUSH_UPDATE
   const pushers: number[][] = []
   for (let k = 0; k < n[at.count]; k++) {
@@ -83,7 +82,7 @@ test('the field relaxes by exp(−t/τ) of the world’s clock, however the fram
   assert.ok(Math.abs(length(one.at(0.6, 0.3)) - want) < 1e-6, 'one frame of a second')
   assert.ok(Math.abs(length(ten.at(0.6, 0.3)) - want) < 1e-5, 'ten frames of a tenth')
   assert.ok(
-    Math.abs(one.field.updateFloats[PUSH_UPDATE.at.decay] - Math.exp(-1 / PUSH_RELAX_SECONDS)) <
+    Math.abs(one.field.update.words.f[PUSH_UPDATE.at.decay] - Math.exp(-1 / PUSH_RELAX_SECONDS)) <
       1e-7,
   )
 })
@@ -178,5 +177,5 @@ test('a frame takes MAX_PUSHERS pushers at most', () => {
   const b = bench()
   const many = Array.from({ length: MAX_PUSHERS + 10 }, (_, k) => [k * 0.3 - 10, 0, 3, 0.2, 0, 0])
   b.frame(0, 0, 0.1, many)
-  assert.equal(b.field.updateInts[PUSH_UPDATE.at.count], MAX_PUSHERS)
+  assert.equal(b.field.update.words.i[PUSH_UPDATE.at.count], MAX_PUSHERS)
 })

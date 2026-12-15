@@ -1,3 +1,4 @@
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { drawFullscreenTriangle } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import type { PushField } from './pushers.ts'
 import { describePushUpdate, PUSH_UPDATE_BINDING, pushFieldLayoutEntries } from './pushWgsl.ts'
@@ -9,35 +10,21 @@ import { describePushUpdate, PUSH_UPDATE_BINDING, pushFieldLayoutEntries } from 
  */
 
 /** The pass's layout on `device`, made once a device. */
-const updateLayouts = new WeakMap<GPUDevice, GPUBindGroupLayout>()
-export function pushUpdateLayout(device: GPUDevice) {
-  let layout = updateLayouts.get(device)
-  if (!layout)
-    updateLayouts.set(
-      device,
-      (layout = device.createBindGroupLayout({
-        label: 'Trillion3D grass push update',
-        entries: describePushUpdate().entries,
-      })),
-    )
-  return layout
-}
+export const pushUpdateLayout = oncePerDevice((device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D grass push update',
+    entries: describePushUpdate().entries,
+  }),
+)
 
-/** The blades' layout of the field's group on `device` (`pushFieldBindings(group, 0)`, seen by the
- *  vertex stage), made once a device. */
-const readLayouts = new WeakMap<GPUDevice, GPUBindGroupLayout>()
-export function pushReadLayout(device: GPUDevice) {
-  let layout = readLayouts.get(device)
-  if (!layout)
-    readLayouts.set(
-      device,
-      (layout = device.createBindGroupLayout({
-        label: 'Trillion3D grass push field',
-        entries: pushFieldLayoutEntries(0),
-      })),
-    )
-  return layout
-}
+/** The blades' layout of the field's group on `device` (`pushFieldBindings`, seen by the vertex
+ *  stage), made once a device. */
+export const pushReadLayout = oncePerDevice((device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D grass push field',
+    entries: pushFieldLayoutEntries(),
+  }),
+)
 
 /** The pass of the frame, where `stepPushField` said it draws: the field now written from the field
  *  before by `pipeline` (`describePushUpdate`, on `pushUpdateLayout`). Nothing while the pipeline
@@ -49,16 +36,11 @@ export function encodePushField(
 ) {
   if (!field.drawn || !pipeline) return
   const { device, now, then } = field
-  const layout = pushUpdateLayout(device)
-  if (field.updateLayout !== layout) {
-    field.updateLayout = layout
-    field.updateGroups.fill(null)
-  }
   const group = (field.updateGroups[then] ??= device.createBindGroup({
     label: 'Trillion3D grass push update',
-    layout,
+    layout: pushUpdateLayout(device),
     entries: [
-      { binding: PUSH_UPDATE_BINDING.update, resource: { buffer: field.updateBuffer } },
+      { binding: PUSH_UPDATE_BINDING.update, resource: { buffer: field.update.buffer } },
       { binding: PUSH_UPDATE_BINDING.before, resource: field.views[then] },
     ],
   }))
@@ -69,16 +51,11 @@ export function encodePushField(
  *  now and the one the frame's motion reads; four made at most, each once. */
 export function pushReadGroup(field: PushField) {
   const { device, now, then } = field
-  const layout = pushReadLayout(device)
-  if (field.readLayout !== layout) {
-    field.readLayout = layout
-    field.readGroups.fill(null)
-  }
   return (field.readGroups[now * 2 + then] ??= device.createBindGroup({
     label: 'Trillion3D grass push field',
-    layout,
+    layout: pushReadLayout(device),
     entries: [
-      { binding: 0, resource: { buffer: field.viewBuffer } },
+      { binding: 0, resource: { buffer: field.view.buffer } },
       { binding: 1, resource: field.views[now] },
       { binding: 2, resource: field.views[then] },
     ],

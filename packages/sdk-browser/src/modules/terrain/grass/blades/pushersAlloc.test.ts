@@ -14,7 +14,7 @@ Object.assign(globalThis, {
 })
 const device = {
   createTexture: () => ({ createView: () => ({}) }),
-  createBuffer: () => ({}),
+  createBuffer: ({ size }: GPUBufferDescriptor) => ({ size }),
   queue: { writeBuffer() {} },
 } as unknown as GPUDevice
 
@@ -25,20 +25,21 @@ test('a frame of the pushers — gathered, stepped, moving, paused — allocates
   const body = { feet: new Float64Array([0, 0, 0]), velocity: new Float64Array([1.2, 0, 0.3]) }
   // The physics' list as the session writes it (`bodiesNear`, measured on its own in
   // `physics/bodies/bodiesNearAlloc.test.ts`): the character, then a rolling ball.
-  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array) => {
-    out[0] = body.feet[0]
-    out[1] = 0.34
-    out[2] = body.feet[2]
-    out[3] = 0.34
-    out[4] = body.velocity[0]
-    out[5] = body.velocity[2]
-    out[6] = 1
-    out[7] = 0.2
-    out[8] = 1
-    out[9] = 0.2
-    out[10] = 2
-    out[11] = 0
-    return 2
+  const bodiesNear = (_x: number, _z: number, _r: number, out: Float32Array, at: number) => {
+    const o = at * 6
+    out[o] = body.feet[0]
+    out[o + 1] = 0.34
+    out[o + 2] = body.feet[2]
+    out[o + 3] = 0.34
+    out[o + 4] = body.velocity[0]
+    out[o + 5] = body.velocity[2]
+    out[o + 6] = 1
+    out[o + 7] = 0.2
+    out[o + 8] = 1
+    out[o + 9] = 0.2
+    out[o + 10] = 2
+    out[o + 11] = 0
+    return at + 2
   }
   const page = createMeadowPushers(),
     node = new Group()
