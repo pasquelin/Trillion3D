@@ -46,9 +46,9 @@ export function footprintRadius(radius: number, gap: number, reachUp: number) {
  * The pushers of frame `frame` (one more each frame: every view of it reads the page's nodes at the
  * one velocity) about the eye at `(eyeX, eyeZ)`, `seconds` of the world's clock after the frame
  * before, into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
- * physics' bodies; each radius, at most `MAX_PUSHER_RADIUS` — the widest a page may name, a body's
- * held to it too —, the part of its sphere that meets the blades (`footprintRadius`), a pusher that
- * meets none left out. Their count. Allocates nothing.
+ * physics' bodies; each radius the part of its whole sphere that meets the blades
+ * (`footprintRadius`), then held to `MAX_PUSHER_RADIUS` — the widest a page may name, a body's held
+ * to it too —, a pusher that meets none left out. Their count. Allocates nothing.
  */
 export function gatherPushers(
   list: PusherList,
@@ -71,10 +71,12 @@ export function gatherPushers(
     const o = p * NEAR_BODY_FLOATS
     const x = floats[o],
       z = floats[o + 2]
-    const widest = Math.min(floats[o + 3], MAX_PUSHER_RADIUS)
-    const radius = groundAt
-      ? footprintRadius(widest, floats[o + 1] - groundAt(x, z), reachUp)
-      : widest
+    // The section met from the whole sphere, then held to the widest: a ball 10 m wide sitting
+    // on the ground still meets the blades, by less than its own radius.
+    const met = groundAt
+      ? footprintRadius(floats[o + 3], floats[o + 1] - groundAt(x, z), reachUp)
+      : floats[o + 3]
+    const radius = Math.min(met, MAX_PUSHER_RADIUS)
     if (!(radius > 0)) continue
     const w = kept * NEAR_BODY_FLOATS
     if (w !== o) for (let k = 0; k < NEAR_BODY_FLOATS; k++) floats[w + k] = floats[o + k]
