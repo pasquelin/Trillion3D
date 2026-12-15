@@ -201,7 +201,7 @@ const partsOf = (world: Awaited<ReturnType<typeof ragdollWorld>>) =>
   rows(world.jolt.ragdolls(), RAGDOLL_STATE_WORDS, PART_POSE_WORDS, 3)
 
 /** A world of one humanoid let fall limp from 2 m up, made by its first frame: its fall's reflexes
- *  off, their state being the module's own, which no carry hands on (docs/PHYSICS.md, "Not
+ *  off, their state being the module's own, which no carry hands on (docs/physics/world.md, "Not
  *  carried") — a fresh module begins them anew, its arms a few cm/s off the ended one's. */
 async function falling() {
   const world = await ragdollWorld()
