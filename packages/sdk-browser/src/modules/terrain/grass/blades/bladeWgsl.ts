@@ -65,7 +65,8 @@ const BLADE_NORMAL_FAR = 0.8
  * at its tip) its share `1 − t` of the variety's leaf area `L` (`leafArea`, square metres of leaf
  * a square metre of ground), `K` the extinction of leaves standing nearly upright under a diffuse
  * sky. `L` is the variety's blades a square metre times their mean height and root width times
- * `BLADE_LEAF_SHAPE`, a tapered blade's share of that rectangle (`bladeLeafArea`). Never below
+ * `BLADE_LEAF_SHAPE`, a tapered blade's share of that rectangle (`bladeLeafArea`), times the
+ * layer's weight at the blade's root — the share of them the seeding keeps there. Never below
  * `BLADE_OCCLUSION_FLOOR`: the leaves pass and scatter some of what they stop, so the deepest root
  * is never black.
  */
@@ -309,26 +310,24 @@ export const bladeTintOfWgsl = wgslFn(
 )
 
 /** The share of the sky's light a blade standing in its canopy takes at height `t` along it
- *  (`BLADE_OCCLUSION_K`): 1 at its tip, less down to its root, never below the floor. */
+ *  (`BLADE_OCCLUSION_K`), its root on a layer of weight `weight`: 1 at its tip, less down to its
+ *  root, never below the floor. */
 export const bladeOcclusionWgsl = wgslFn(
   'bladeOcclusion',
   [CONSTS_WGSL],
-  `fn bladeOcclusion(t:f32)->f32{
- return clamp(exp(-BLADE_OCCLUSION_K*draw.leafArea*(1.0-t)),BLADE_OCCLUSION_FLOOR,1.0);
+  `fn bladeOcclusion(t:f32,weight:f32)->f32{
+ return clamp(exp(-BLADE_OCCLUSION_K*draw.leafArea*weight*(1.0-t)),BLADE_OCCLUSION_FLOOR,1.0);
 }`,
 )
 
-/** The light a blade takes at height `t` under the push `push` (`pushBend`): its canopy's
- *  (`bladeOcclusion`), lifted to the open sky's as it lies — by its bend's share of the variety's
- *  `trampleDepth`, a blade laid flat lying above the others; none lifted where the variety lays
- *  none down. */
+/** The light a blade takes at height `t` under the push `push` (`pushBend`, a tilt in quarter
+ *  turns), its root on a layer of weight `weight`: its canopy's (`bladeOcclusion`), lifted to the
+ *  open sky's as it lies — by its tilt, a quarter turn flat above the others. */
 export const bladeShadeWgsl = wgslFn(
   'bladeShade',
   [bladeOcclusionWgsl],
-  `fn bladeShade(t:f32,push:vec2f)->f32{
- let depth=draw.trample.z;
- let laid=select(0.0,min(length(push)/depth,1.0),depth>0.0);
- return mix(bladeOcclusion(t),1.0,laid);
+  `fn bladeShade(t:f32,push:vec2f,weight:f32)->f32{
+ return mix(bladeOcclusion(t,weight),1.0,min(length(push),1.0));
 }`,
 )
 
@@ -449,7 +448,7 @@ override BLADE_ROWS:u32=6u;
  let tint=bladeTintOf(r.tint);
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
- out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push));
+ out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push,g.weight));
  out.normal=v.normal;
  out.ground=groundN;
  out.blend=max(far*BLADE_NORMAL_FAR,tint.a);

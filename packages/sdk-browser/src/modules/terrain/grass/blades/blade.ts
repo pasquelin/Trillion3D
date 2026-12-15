@@ -484,15 +484,16 @@ export function bladeTintOf(tint: number): Vec4 {
 }
 
 /** `bladeOcclusion`'s twin. */
-export const bladeOcclusion = (draw: Pick<BladeDrawValues, 'leafArea'>, t: number) =>
-  clamp(Math.exp(-BLADE_OCCLUSION_K * draw.leafArea * (1 - t)), BLADE_OCCLUSION_FLOOR, 1)
+export const bladeOcclusion = (draw: Pick<BladeDrawValues, 'leafArea'>, t: number, weight = 1) =>
+  clamp(Math.exp(-BLADE_OCCLUSION_K * draw.leafArea * weight * (1 - t)), BLADE_OCCLUSION_FLOOR, 1)
 
 /** `bladeShade`'s twin. */
-export function bladeShade(draw: BladeDrawValues, t: number, push: readonly number[]) {
-  const depth = draw.trample[2]
-  const laid = depth > 0 ? Math.min(length2(push[0]!, push[1]!) / depth, 1) : 0
-  return mix(bladeOcclusion(draw, t), 1, laid)
-}
+export const bladeShade = (
+  draw: Pick<BladeDrawValues, 'leafArea'>,
+  t: number,
+  push: readonly number[],
+  weight = 1,
+) => mix(bladeOcclusion(draw, t, weight), 1, Math.min(length2(push[0]!, push[1]!), 1))
 
 /** `bladeColour`'s twin. */
 export function bladeColour(
