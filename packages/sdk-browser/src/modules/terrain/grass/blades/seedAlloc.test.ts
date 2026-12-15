@@ -13,7 +13,7 @@ import {
   sweepBladeLists,
 } from './bladeLists.ts'
 import { bladeSeedValues, type BladeSeedView } from './seed.ts'
-import { bladeSeedPrograms, encodeBladeSeed } from './seedPass.ts'
+import { bladeSeedStages, encodeBladeSeed } from './seedPass.ts'
 
 // A variety sown image after image from a still eye: its values written into its own, its lists
 // found again, its groups and their entries kept, the view swept — where each image made the
@@ -45,10 +45,7 @@ test('a variety sown image after image allocates nothing', async () => {
     albedo: true,
   }
   const ground: readonly [number, number] = [-5, 5]
-  const programs = bladeSeedPrograms(device)
-  await Promise.all(
-    [programs.tiles, programs.cells, programs.tileArgs, programs.drawArgs].map((s) => s.prepare()),
-  )
+  await Promise.all(bladeSeedStages(device).map((s) => s.prepare()))
   const texture = (format: GPUTextureFormat, layers = 1) =>
     device.createTexture({
       size: [4, 4, layers],

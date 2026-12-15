@@ -16,7 +16,7 @@ import {
   releaseBladeListsView,
 } from './bladeLists.ts'
 import { bladeSeedValues, bladeTileThreads, type BladeSeedView } from './seed.ts'
-import { bladeSeedPrograms, encodeBladeSeed, GRASS_BLADES_SEED_PASS } from './seedPass.ts'
+import { bladeSeedStages, encodeBladeSeed, GRASS_BLADES_SEED_PASS } from './seedPass.ts'
 
 const blades = checkedGrass({ layer: 'grass', varieties: [{ blades: {} } as never] }, [
   { name: 'rock' },
@@ -45,10 +45,7 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
   const fake = fakeDevice(),
     device = fake.device as unknown as GPUDevice,
     gpu = {}
-  const programs = bladeSeedPrograms(device)
-  await Promise.all(
-    [programs.tiles, programs.cells, programs.tileArgs, programs.drawArgs].map((s) => s.prepare()),
-  )
+  await Promise.all(bladeSeedStages(device).map((s) => s.prepare()))
   const values = bladeSeedValues(blades, 1, 7, VIEW, [-5, 5], bladeSeedValuesOf(gpu, blades))!
   const lists = ensureBladeLists(device, gpu, blades)
   const ground = ensureGroundClipmap(device, hillsTerrain(), 1, gpu)

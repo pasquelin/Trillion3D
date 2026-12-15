@@ -202,8 +202,9 @@ const bladeHashWgsl = wgslFn(
   `fn bladeHash(c:vec2i,salt:i32)->vec4u{return rand4dPcg32(vec4i(c.x,c.y,salt,uni.seed));}`,
 )
 
-/** A hashed word as a share from 0 to 1: its top 24 bits, exact in `f32`. */
-const bladeUnitWgsl = wgslFn(
+/** A hashed word as a share from 0 to 1: its top 24 bits, exact in `f32`; the raster's own hash
+ *  reads it too (`bladeJitter`). */
+export const bladeUnitWgsl = wgslFn(
   'bladeUnit',
   [],
   `fn bladeUnit(w:u32)->f32{return f32(w>>8u)*(1.0/16777216.0);}`,
