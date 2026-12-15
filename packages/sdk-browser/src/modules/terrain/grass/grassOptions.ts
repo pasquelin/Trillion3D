@@ -1,3 +1,4 @@
+import { isFiniteNumber, isShare } from '../../../../../math/src/scalar/reals.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { isLoadedModel } from '../../../../../sdk-core/src/world/object/instances.ts'
 import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
@@ -127,7 +128,7 @@ export type GrassVariety =
     }
 
 /** A variety of copies of a compiled model, and one of blades the GPU draws (`GrassVariety`). */
-type ModelVariety = Extract<GrassVariety, { model: LoadedModel }>
+export type ModelVariety = Extract<GrassVariety, { model: LoadedModel }>
 type BladesVariety = Extract<GrassVariety, { blades: object }>
 
 /** What `terrain.grass` grows on a terrain. */
@@ -230,10 +231,8 @@ function checkedVariation(variation: unknown) {
   if (
     typeof variation !== 'object' ||
     variation === null ||
-    typeof scale !== 'number' ||
-    !(scale >= 0 && Number.isFinite(scale)) ||
-    typeof amount !== 'number' ||
-    !(amount >= 0 && amount <= 1)
+    !(isFiniteNumber(scale) && scale >= 0) ||
+    !isShare(amount)
   )
     throw refusal(
       '`heightVariation` is a `scale` in metres, a finite number 0 or more, and an `amount` from 0 to 1',
@@ -243,24 +242,20 @@ function checkedVariation(variation: unknown) {
 }
 
 /** `range`, refused by name unless two numbers 0 or more, the first not above the second
- *  (`checkedRange`); a list of its own. */
+ *  (`checkedRange`); a list of its own, frozen. */
 function checkedSpan(name: string, range: unknown) {
   const span = checkedRange(name, range)
   if (span[0] < 0)
     throw refusal(`\`${name}\` is two numbers 0 or more, the first not above the second`, {
       [name]: range,
     })
-  return span
+  return Object.freeze(span)
 }
 
 /** `color`, refused by name unless a list of three numbers from 0 to 1 — linear red, green and
  *  blue —, checked before it is read; a list of its own. */
 function checkedColor(name: string, color: unknown): readonly [number, number, number] {
-  if (
-    !Array.isArray(color) ||
-    color.length !== 3 ||
-    !color.every((c) => typeof c === 'number' && c >= 0 && c <= 1)
-  )
+  if (!Array.isArray(color) || color.length !== 3 || !color.every(isShare))
     throw refusal(`\`${name}\` is three numbers from 0 to 1`, { [name]: color })
   return Object.freeze([color[0], color[1], color[2]] as const)
 }
@@ -335,8 +330,8 @@ function checkedBladeFields(blades: BladesVariety['blades'], layers: readonly Te
   const unit = (name: UnitField, fallback: number) =>
     checkedWithin(name, blades[name] ?? fallback, 1)
   return Object.freeze({
-    height: Object.freeze(checkedSpan('height', blades.height ?? [0.25, 0.6])),
-    width: Object.freeze(checkedSpan('width', blades.width ?? [0.004, 0.009])),
+    height: checkedSpan('height', blades.height ?? [0.25, 0.6]),
+    width: checkedSpan('width', blades.width ?? [0.004, 0.009]),
     tipTaper: unit('tipTaper', 0.8),
     bend: unit('bend', 0.35),
     lean: unit('lean', 0.15),

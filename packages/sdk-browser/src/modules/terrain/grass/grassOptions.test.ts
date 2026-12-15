@@ -10,10 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../../session/world/models/models.fixture.ts'
 import { bareTerrain } from '../terrainFrame.fixture.ts'
-import { checkedGrass, type GrassVariety } from './grassOptions.ts'
-
-/** A variety of copies (`GrassVariety`). */
-type ModelVariety = Extract<GrassVariety, { model: unknown }>
+import { checkedGrass, type ModelVariety } from './grassOptions.ts'
 
 const LAYERS = [{ name: 'grass' }, { name: 'flowers' }]
 const refused = { code: 'INVALID_GRASS' }
