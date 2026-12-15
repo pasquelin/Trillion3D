@@ -99,6 +99,9 @@ export type Pyramid = HizPyramid & {
   workGroup?: GPUBindGroup
   /** Its bind group of the build over the scene's depth (`bindSceneDepth`). */
   sceneGroup?: GPUBindGroup
+  /** The scene's depth its build over it last bound, and that group (`bindSceneDepth`). */
+  sceneDepth?: GPUTextureView
+  sceneSource?: GPUBindGroup
   /** What its readers of the whole depth bind (`GpuHiz.depth`), made at the first ask. */
   depth?: HizDepth
 }
