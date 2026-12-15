@@ -1,0 +1,182 @@
+// A view's push field over frames (`pushers.ts`), its pass run by the shader's twin
+// (`pushField.fixture.ts`) on the words the frame wrote: relaxed by the world's clock however the
+// frames cut it, still while paused, bent along the motion and bounded, following the eye on its
+// torus, and drawn only where something changes.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { ensurePushField, stepPushField, type PushField } from './pushers.ts'
+import { pushRead, pushTexels, pushUpdate } from './pushField.fixture.ts'
+import {
+  MAX_PUSHERS,
+  PUSH_FIELD_TEXEL,
+  PUSH_FIELD_VIEW,
+  PUSH_RELAX_SECONDS,
+  PUSH_UPDATE,
+} from './pushWgsl.ts'
+
+/** A field on the tests' device, and its two textures' texels as the twin draws them. */
+function bench() {
+  const fake = fakeDevice()
+  const field = ensurePushField(fake.device as unknown as GPUDevice, { viewKey: {} })
+  const texels = [pushTexels(), pushTexels()] as const
+  let passes = 0
+  /** One frame: the eye at `(x, z)`, `seconds` after the last, `pushers` as `[x, y, z, r, vx, vz]`. */
+  const frame = (x: number, z: number, seconds: number, pushers: number[][] = []) => {
+    const list = new Float32Array(Math.max(pushers.length, 1) * 6)
+    pushers.forEach((p, k) => list.set(p, k * 6))
+    const drawn = stepPushField(field, x, z, seconds, list, pushers.length)
+    assert.equal(drawn, field.drawn)
+    if (drawn) {
+      passes++
+      runPass(field, texels)
+    }
+    return drawn
+  }
+  /** The push read at `(x, z)`, now and as the frame before drew it, as `pushAt` and `pushPrevAt`
+   *  read it: none where the block says the field is all upright. */
+  const live = PUSH_FIELD_VIEW.at.live
+  const at = (x: number, z: number) =>
+    field.viewInts[live] === 0
+      ? [0, 0]
+      : pushRead(texels[field.now], [field.origin[0], field.origin[1]], x, z)
+  const before = (x: number, z: number) =>
+    field.viewInts[live + 1] === 0
+      ? [0, 0]
+      : pushRead(texels[field.then], [field.before[0], field.before[1]], x, z)
+  return { field, frame, at, before, passes: () => passes, fake }
+}
+
+/** The pass, as the device runs it on the words `stepPushField` wrote. */
+function runPass(field: PushField, texels: readonly [Float64Array, Float64Array]) {
+  const f = field.updateFloats,
+    n = field.updateInts,
+    { at } = PUSH_UPDATE
+  const pushers: number[][] = []
+  for (let k = 0; k < n[at.count]; k++) {
+    const w = at.pushers + 8 * k
+    pushers.push([f[w], f[w + 1], f[w + 2], f[w + 4], f[w + 5]])
+  }
+  pushUpdate(
+    texels[field.then],
+    texels[field.now],
+    [n[at.origins], n[at.origins + 1]],
+    [n[at.origins + 2], n[at.origins + 3]],
+    f[at.decay],
+    f[at.seconds],
+    pushers,
+    n[at.carry] !== 0,
+  )
+}
+
+const length = (v: number[]) => Math.hypot(v[0], v[1])
+
+test('the field relaxes by exp(−t/τ) of the world’s clock, however the frames cut it', () => {
+  const one = bench(),
+    ten = bench()
+  for (const b of [one, ten]) b.frame(0, 0, 0.1, [[0.3, 0, 0.3, 0.6, 0, 0]])
+  const start = length(one.at(0.6, 0.3))
+  assert.ok(start > 0.5)
+  one.frame(0, 0, 1)
+  for (let k = 0; k < 10; k++) ten.frame(0, 0, 0.1)
+  const want = start * Math.exp(-1 / PUSH_RELAX_SECONDS)
+  assert.ok(Math.abs(length(one.at(0.6, 0.3)) - want) < 1e-6, 'one frame of a second')
+  assert.ok(Math.abs(length(ten.at(0.6, 0.3)) - want) < 1e-5, 'ten frames of a tenth')
+  assert.ok(
+    Math.abs(one.field.updateFloats[PUSH_UPDATE.at.decay] - Math.exp(-1 / PUSH_RELAX_SECONDS)) <
+      1e-7,
+  )
+})
+
+test('paused, nothing moves: no pass, no push taken, the field read the same now and before', () => {
+  const b = bench()
+  b.frame(0, 0, 0.1, [[0, 0, 0, 0.8, 2, 0]])
+  const held = b.at(0.2, 0.1),
+    passes = b.passes(),
+    writes = b.fake.writes.length
+  for (let k = 0; k < 20; k++)
+    assert.equal(b.frame(0.01, 0, 0, [[3, 0, 3, 1, 5, 5]]), false, 'a paused frame draws nothing')
+  assert.equal(b.passes(), passes)
+  assert.deepEqual(b.at(0.2, 0.1), held)
+  assert.deepEqual(b.before(0.2, 0.1), held, 'no motion while paused')
+  assert.equal(b.field.then, b.field.now)
+  assert.ok(b.fake.writes.length <= writes + 1, 'the blocks written once at most')
+  assert.deepEqual(b.at(3, 3), [0, 0], 'the pusher of a paused world pushes nothing')
+})
+
+test('a moving pusher bends the blades along its motion and away from its path, at most 1', () => {
+  const b = bench()
+  // Along +x at 3 m/s, a frame of a tenth: its path from x = 1.7 to 2.
+  b.frame(0, 0, 0.1, [[2, 0, 0, 0.5, 3, 0]])
+  let touched = 0
+  for (let x = 1; x <= 3; x += 0.05)
+    for (let z = -1; z <= 1; z += 0.05) {
+      const v = b.at(x, z)
+      assert.ok(length(v) <= 1 + 1e-3, `bounded at ${x}, ${z}`)
+      if (length(v) < 0.05) continue
+      touched++
+      assert.ok(v[0] > 0, `along the motion at ${x}, ${z}: ${v}`)
+      if (Math.abs(z) > 0.15) assert.ok(Math.sign(v[1]) === Math.sign(z), `away at ${x}, ${z}`)
+    }
+  assert.ok(touched > 50)
+  assert.deepEqual(b.at(1, 0.8), [0, 0], 'none past its reach')
+  // The path between the frames is pushed as a whole, not its end alone.
+  assert.ok(length(b.at(1.75, 0)) > 0.5)
+})
+
+test('the capsule sweeps the way between two frames: one frame or two lay the same trail', () => {
+  const one = bench(),
+    two = bench()
+  one.frame(0, 0, 0.2, [[2, 0, 0, 0.4, 5, 0]])
+  two.frame(0, 0, 0.1, [[1.5, 0, 0, 0.4, 5, 0]])
+  two.frame(0, 0, 0.1, [[2, 0, 0, 0.4, 5, 0]])
+  for (let x = 0.5; x <= 2.5; x += 0.1)
+    for (let z = -0.5; z <= 0.5; z += 0.1) {
+      const a = one.at(x, z),
+        c = two.at(x, z)
+      if (length(a) > 0.1) assert.ok(length(c) > 0.05, `the same blades at ${x}, ${z}`)
+      if (length(c) > 0.1) assert.ok(length(a) > 0.05, `the same blades at ${x}, ${z}`)
+      // Within the tenth's relaxation of the first half.
+      assert.ok(Math.abs(length(a) - length(c)) < 0.05, `${a} ≈ ${c} at ${x}, ${z}`)
+    }
+})
+
+test('the window follows the eye on its torus: a push stays where it was laid, the cells entering upright', () => {
+  const b = bench()
+  b.frame(0, 0, 0.1, [[5, 0, 5, 1, 0, 0]])
+  const laid = b.at(5.4, 5.2)
+  assert.ok(length(laid) > 0.3)
+  // The eye walks 9 m along x and 4 m along z, in steps that cross many cells.
+  for (let k = 1; k <= 30; k++) b.frame(k * 0.3, k * 0.1333, 1e-9)
+  assert.equal(b.field.origin[0], Math.floor(9 / PUSH_FIELD_TEXEL) - 64)
+  assert.ok(Math.abs(length(b.at(5.4, 5.2)) - length(laid)) < 1e-6, 'the push where it was laid')
+  // The cells that entered held the cells 32 m away before: upright now.
+  for (let x = 20; x < 24.5; x += 0.5) assert.deepEqual(b.at(x, 5.2), [0, 0], `entered at ${x}`)
+  // Gone past the window and back: the push left with its cells.
+  b.frame(60, 0, 1e-9)
+  b.frame(0, 0, 1e-9)
+  assert.deepEqual(b.at(5.4, 5.2), [0, 0])
+})
+
+test('a field all upright draws no pass and follows the eye at once; a field relaxed goes upright', () => {
+  const b = bench()
+  for (let k = 0; k < 5; k++) assert.equal(b.frame(k * 7, 0, 1 / 60), false)
+  assert.equal(b.passes(), 0)
+  assert.equal(b.field.origin[0], Math.floor(28 / PUSH_FIELD_TEXEL) - 64)
+  b.frame(28, 0, 1 / 60, [[28, 0, 0, 1, 1, 0]])
+  assert.equal(b.passes(), 1)
+  // Long enough for every push to sink under the floor: the passes stop.
+  for (let k = 0; k < 40; k++) b.frame(28, 0, 1)
+  const passes = b.passes()
+  assert.equal(b.frame(28, 0, 1), false)
+  assert.equal(b.passes(), passes)
+  assert.equal(b.field.bound, 0)
+  assert.deepEqual(b.at(28, 0), [0, 0])
+})
+
+test('a frame takes MAX_PUSHERS pushers at most', () => {
+  const b = bench()
+  const many = Array.from({ length: MAX_PUSHERS + 10 }, (_, k) => [k * 0.3 - 10, 0, 3, 0.2, 0, 0])
+  b.frame(0, 0, 0.1, many)
+  assert.equal(b.field.updateInts[PUSH_UPDATE.at.count], MAX_PUSHERS)
+})
