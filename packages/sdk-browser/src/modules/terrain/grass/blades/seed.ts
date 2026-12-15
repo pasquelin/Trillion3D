@@ -701,10 +701,11 @@ export function bladeTileShown(
   if (nearest - s >= ringRadius(uni, k)) return false
   const [tx, tz] = clampTo(lo, hi)
   if (ringDistance(uni, tx!, tz!) >= uni.end) return false
-  const reach = uni.bladeHeight[1] + uni.bladeWidth[1]
+  const reach = uni.bladeHeight[1] + uni.bladeWidth[1],
+    tall = uni.bladeHeight[1] * (under?.rise ?? 1)
   const box = (low: number, high: number) => [
     [lo[0]! - reach, low, lo[1]! - reach],
-    [hi[0]! + reach, high + uni.bladeHeight[1], hi[1]! + reach],
+    [hi[0]! + reach, high + tall, hi[1]! + reach],
   ]
   const [glo, ghi] = box(uni.ground[0], uni.ground[1])
   if (bladeBoxOutside(uni, glo!, ghi!)) return false

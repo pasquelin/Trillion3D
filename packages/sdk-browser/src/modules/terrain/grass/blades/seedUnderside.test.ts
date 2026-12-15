@@ -64,11 +64,12 @@ const blades = checkedGrass(
   [{ name: 'rock' }, { name: 'grass' }],
 ).blades[0] as CheckedBlades
 
-/** The hills' grass about the eye, gently sloped, as the twins read it. */
-function ground(): GroundRead {
+/** The hills' grass about the eye, gently sloped — their heights times `steep` —, as the twins
+ *  read it. */
+function ground(steep = 0.02): GroundRead {
   const kit = clipmapDevice(),
     data = hillsTerrain(1.5, 8)
-  for (let s = 0; s < data.heights.length; s++) data.heights[s] *= 0.02
+  for (let s = 0; s < data.heights.length; s++) data.heights[s] *= steep
   const clip = ensureGroundClipmap(kit.device, data, 1, {})
   followEye(clip, EYE[0], EYE[1])
   kit.take(clip)
@@ -204,10 +205,9 @@ test('a tile the first pass drops under an object holds no blade the second woul
   assert.ok(dropped > 0, 'the slab drops tiles whole')
 })
 
-test('the shader clears as its twin: blades and tiles', () => {
-  const g = ground(),
-    under = objects(g),
-    uni = values(g, true)
+/** The seeding's shader run on the processor over `g`, the undersides `under` and the values
+ *  `uni`. */
+function seedRun(g: GroundRead, under: UndersideRead, uni: BladeSeedValues) {
   const R2 = UNDERSIDE_SIDE
   const load = (texture: string, c: number[], layer: number) => {
     if (texture === 'ranges') return [...groundBlockRange(g.texels, c[0]!, c[1]!, layer), 0, 1]
@@ -225,7 +225,7 @@ test('the shader clears as its twin: blades and tiles', () => {
   const origin = (o: ArrayLike<number>, n: number) =>
     Array.from({ length: n }, (_, l) => [o[2 * l], o[2 * l + 1], 0, 0])
   const { quad, samplesX, samplesZ } = g.grid
-  const run = shaderRun<{
+  return shaderRun<{
     bladeSeed(c: number[], k: number): BladeSeed
     bladeCleared(s: BladeSeed): boolean
     bladeTileShown(k: number, first: number[]): boolean
@@ -259,6 +259,13 @@ test('the shader clears as its twin: blades and tiles', () => {
       hiddenByPyramid: () => false,
     },
   )
+}
+
+test('the shader clears as its twin: blades and tiles', () => {
+  const g = ground(),
+    under = objects(g),
+    uni = values(g, true)
+  const run = seedRun(g, under, uni)
   let cleared = 0
   for (let k = 0; k < uni.rings; k++) {
     let n = 0
@@ -315,4 +322,42 @@ test('the seeding that reads the undersides is valid WGSL (naga, where installed
   } finally {
     rmSync(dir, { recursive: true })
   }
+})
+
+// Pass A boxes a tile up to its tallest blade's tip as pass B places it: the blade's height times
+// the terrain's rise. On a terrain stretched up, a frustum whose floor lies over every tip keeps no
+// tile, though it lies under the tips' height read in local metres.
+test("on a terrain stretched up, the first pass boxes a tile to its blades' tips as they stand", () => {
+  const g = ground(0),
+    uni = values(g, true),
+    h = uni.bladeHeight[1],
+    none = () => false
+  // One plane: the world over three quarters of the tallest blade above the flat ground.
+  const floor = 0.75 * h - uni.eye[1]
+  uni.planes = [
+    [0, 1, 0, -floor],
+    ...Array.from({ length: 5 }, () => [0, 0, 0, 0]),
+  ] as typeof uni.planes
+  const shown = (rise: number) => {
+    const read = { ...objects(g), rise }
+    const run = seedRun(g, read, uni)
+    let count = 0
+    for (let k = 0; k < uni.rings; k++) {
+      const [ox, oz] = uni.ringOrigin[k]!
+      for (let j = 0; j < uni.tileSide ** 2; j += 3) {
+        const first = [
+          ox + (j % uni.tileSide) * BLADE_TILE,
+          oz + Math.floor(j / uni.tileSide) * BLADE_TILE,
+        ]
+        const twin = bladeTileShown(uni, g, k, first[0]!, first[1]!, none, read)
+        assert.equal(run.bladeTileShown(k, first), twin, `tile ${j} of ring ${k}`)
+        if (twin) count++
+      }
+    }
+    return count
+  }
+  const whole = shown(1),
+    half = shown(0.5)
+  assert.ok(whole > 0, 'not stretched: tips reach over the floor')
+  assert.equal(half, 0, `stretched twice up: ${half} tiles of ${whole} still reach it`)
 })
