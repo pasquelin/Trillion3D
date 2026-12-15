@@ -1,4 +1,4 @@
-import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import type { World } from '../../../session/world/world.ts'
 import { worldPartsOf } from '../../../session/world/session.ts'
@@ -24,6 +24,7 @@ import {
   type GrassBladesEntry,
   type GrassBladesStore,
 } from './bladesStore.ts'
+import { createMeadowPushers, type MeadowPushers, type PusherOptions } from './blades/pushersApi.ts'
 
 /**
  * THE TERRAIN GRASS FAMILY: the code of `terrain.grass`, a chunk of its own that a page growing no
@@ -59,17 +60,42 @@ export class TerrainGrass {
   readonly #field: GrassField
   readonly #stop: () => void
   readonly #change: (index: number, changes: GrassBladesChanges) => void
+  readonly #pushers: MeadowPushers
   #disposed = false
   /** @internal Made by `terrain.grass` (`createGrass`). */
   constructor(
     field: GrassField,
     stop: () => void,
     change: (index: number, changes: GrassBladesChanges) => void,
+    pushers: MeadowPushers,
   ) {
     this.node = field.node
     this.#field = field
     this.#stop = stop
     this.#change = change
+    this.#pushers = pushers
+  }
+  /**
+   * Makes `node` bend this grass's blades as a body does — a sphere of `options.radius` metres
+   * about its origin, the blades laid along the way it moves and away from its path, standing back
+   * up by the world's clock —: a node with no body, a page's animation or a thing it moves. The
+   * world's moving bodies and the possessed character push the blades with no call. A node added
+   * again takes its new radius; a node destroyed pushes no more from the next frame. Refused by
+   * name (`INVALID_GRASS`): a node that is no node of the scene or is destroyed, a radius that is
+   * not metres above 0, at most 8, a grass disposed.
+   */
+  addPusher(node: Object3D, options: PusherOptions) {
+    if (this.#disposed)
+      throw new EngineError('INVALID_GRASS', 'Terrain grass: a disposed grass takes no pusher', {})
+    this.#pushers.add(node, options)
+  }
+  /** `node` bends this grass's blades no more (`addPusher`): whether it did. */
+  removePusher(node: Object3D) {
+    return this.#pushers.remove(node)
+  }
+  /** @internal Its page pushers, which the blades' passes read every frame. */
+  get _pushers() {
+    return this.#pushers
   }
   /**
    * Changes the variety of blades the page wrote at rank `index` of `varieties`: `changes` laid
@@ -123,6 +149,7 @@ export class TerrainGrass {
     if (this.#disposed) return
     this.#disposed = true
     this.#stop()
+    this.#pushers.clear()
     dropField(this.#field)
   }
 }
@@ -226,7 +253,13 @@ function heldGrass(
 
 /** The varieties of blades of `grass` on `land` as the world's blades hold them (`entries`), and
  *  that store (`parts`', `WorldTerrains.blades`), none in a world of no modules (a stand-in). */
-function bladesOf(land: Terrain, state: TerrainState, grass: CheckedGrass, parts: Parts) {
+function bladesOf(
+  land: Terrain,
+  state: TerrainState,
+  grass: CheckedGrass,
+  parts: Parts,
+  pushers: MeadowPushers,
+) {
   const store = parts?.modules?.terrains?.blades
   const entries = grass.blades.map((variety): GrassBladesEntry => ({
     land,
@@ -234,6 +267,7 @@ function bladesOf(land: Terrain, state: TerrainState, grass: CheckedGrass, parts
     layer: grass.layer,
     grass: grass.name,
     variety,
+    pushers,
   }))
   return { store, entries }
 }
@@ -284,7 +318,8 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   node.name = `terrain grass ${grass.name}`
   const density = settings?.get('grassDensityScale') ?? 1
   const field = grassField(state, grass, density, node, parts)
-  const blades = bladesOf(land, state, grass, parts)
+  const pushers = createMeadowPushers()
+  const blades = bladesOf(land, state, grass, parts, pushers)
   const { store, entries } = blades
   const held = store && entries.length ? { store, entries } : undefined
   const life = grassLife(world, state, field, settings, density, held)
@@ -298,6 +333,7 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
       state.grasses.delete(handle)
     },
     change,
+    pushers,
   )
   // Its terrain's end is its end (`Terrain.dispose`), its node's too (`GrassNode`).
   state.grasses.add(handle)
