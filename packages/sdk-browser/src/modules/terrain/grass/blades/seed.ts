@@ -258,8 +258,12 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
  * d / lift)` —, so the density asked rises as `nearSpan / d` within it to hide that share at every
  * distance; the near zone's end `nearEnd`, no farther than `nearSpan`, than where the mean blade
  * narrows to `BLADE_MIN_PIXELS` (past it a blade is drawn by its chance, `bladeRange`) nor than
- * where the finest near ring would pass `d0 / 8`, a parent cell short — so every near ring lies
- * within `d0 · 2^−j`, the tiles of every ring, whatever the eye's height and the focal length —;
+ * where the finest near ring kept would pass its tiles: level `−j` is kept while
+ * `4^(j − 1) < nearSpan / lift`, so the finest's tiles reach `d0 · 2^−J > (d0 / 2) · √(lift /
+ * nearSpan)`, which the end keeps a cell short of — or `d0 / 8`, a parent cell short, where the
+ * third level is kept, whichever is the farther: every near ring lies within `d0 · 2^−j`, the
+ * tiles of every ring, whatever the eye's height and the focal length, and a meadow that needs
+ * one or two levels keeps the cover it asks out to their reach —;
  * and the near levels, `fine`: level `−j` while the density asked passes
  * `4^(j − 1)` somewhere past the eye's height, its ring a parent cell past where it does
  * (`nearRadius`), `BLADE_NEAR_LEVELS` at most; the density asked held to `4^fine` (`nearMost`),
@@ -273,7 +277,8 @@ function bladeNearValues(variety: CheckedBlades, d0: number, focal: number, into
     cover = Math.min(variety.nearCover, 0.99),
     span = leaf > 0 ? (-Math.log(1 - cover) * lift) / (leaf * BLADE_SILHOUETTE) : 0,
     wide = 0.5 * (variety.blades.width[0] + variety.blades.width[1]),
-    end = Math.min(span, (wide * focal) / BLADE_MIN_PIXELS, d0 / 8 - cell / 4)
+    tiles = Math.max(d0 / 8 - cell / 4, (d0 / 2) * Math.sqrt(lift / span) - cell),
+    end = Math.min(span, (wide * focal) / BLADE_MIN_PIXELS, tiles)
   let fine = 0
   for (let j = 1; j <= BLADE_NEAR_LEVELS; j++) {
     const reach = Math.min(end, span / 4 ** (j - 1))
