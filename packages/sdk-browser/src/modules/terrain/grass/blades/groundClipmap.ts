@@ -93,6 +93,53 @@ const heightsStaging = new Float32Array(LAYER_TEXELS),
   rowHighs = new Float32Array(BLOCKS),
   rangesStaging = new Float32Array(2 * BLOCKS * BLOCKS)
 
+/** The first `n` of `array`, a view made at the first ask of that length and kept (`cache`): the
+ *  queue copies every byte it is handed, and a view made at each send is one more an image while
+ *  the eye moves. As many as lengths sent: a window's columns or rows, a handful. */
+function prefix<T extends Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>>(
+  cache: Map<number, T>,
+  array: T,
+  n: number,
+) {
+  let view = cache.get(n)
+  if (!view) cache.set(n, (view = array.subarray(0, n) as T))
+  return view
+}
+const heightsViews = new Map<number, Float32Array<ArrayBuffer>>(),
+  wordsViews = new Map<number, Uint8Array<ArrayBuffer>>(),
+  rangesViews = new Map<number, Float32Array<ArrayBuffer>>()
+
+/** What a send names, written in place at each (`sendTexels`, `sendRanges`): no descriptor made
+ *  while the eye moves. */
+const target = {
+    texture: undefined as unknown as GPUTexture,
+    origin: { x: 0, y: 0, z: 0 },
+  },
+  layout = { offset: 0, bytesPerRow: 0, rowsPerImage: 0 },
+  extent = { width: 0, height: 0, depthOrArrayLayers: 1 }
+
+/** `data` written into `texture` at `(x, y)` of layer `z`, `width` × `height` texels, as `layout`
+ *  reads it (written by the caller); the target let go after. */
+function writeAt(
+  queue: GPUQueue,
+  texture: GPUTexture,
+  x: number,
+  y: number,
+  z: number,
+  data: Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>,
+  width: number,
+  height: number,
+) {
+  target.texture = texture
+  target.origin.x = x
+  target.origin.y = y
+  target.origin.z = z
+  extent.width = width
+  extent.height = height
+  queue.writeTexture(target, data, layout, extent)
+  target.texture = undefined as unknown as GPUTexture
+}
+
 /** The cells of a level's window a write changed (`followWrites`), and the rectangles of them still
  *  open and opened at a row, three numbers each (first cell, past the last, first row). */
 const marks = new Uint8Array(CELLS * CELLS),
@@ -456,12 +503,11 @@ function sendRanges(
     for (let a = 0; a < across;) {
       const x = (((bu + a) % R) + R) % R,
         columns = Math.min(across - a, R - x)
-      queue.writeTexture(
-        { texture: clip.ranges, origin: { x, y, z: l } },
-        rangesStaging.subarray(0, 2 * across * down),
-        { offset: 8 * (b * across + a), bytesPerRow: 8 * across, rowsPerImage: down },
-        { width: columns, height: rows, depthOrArrayLayers: 1 },
-      )
+      layout.offset = 8 * (b * across + a)
+      layout.bytesPerRow = 8 * across
+      layout.rowsPerImage = down
+      const staged = prefix(rangesViews, rangesStaging, 2 * across * down)
+      writeAt(queue, clip.ranges, x, y, l, staged, columns, rows)
       a += columns
     }
     b += rows
@@ -518,21 +564,15 @@ function sendTexels(
   // The texels written alone, not the whole staging list: the queue copies every byte it is handed.
   const queue = clip.device.queue,
     texels = width * depth,
-    origin = { x: u & (SIDE - 1), y: v & (SIDE - 1), z: l },
-    layout = { offset: 0, bytesPerRow: 4 * width, rowsPerImage: depth },
-    extent = { width, height: depth, depthOrArrayLayers: 1 }
-  queue.writeTexture(
-    { texture: clip.heights, origin },
-    heightsStaging.subarray(0, texels),
-    layout,
-    extent,
-  )
-  queue.writeTexture(
-    { texture: clip.words, origin },
-    wordsStaging.subarray(0, 4 * texels),
-    layout,
-    extent,
-  )
+    x = u & (SIDE - 1),
+    y = v & (SIDE - 1)
+  layout.offset = 0
+  layout.bytesPerRow = 4 * width
+  layout.rowsPerImage = depth
+  const heights = prefix(heightsViews, heightsStaging, texels),
+    words = prefix(wordsViews, wordsStaging, 4 * texels)
+  writeAt(queue, clip.heights, x, y, l, heights, width, depth)
+  writeAt(queue, clip.words, x, y, l, words, width, depth)
   sendRanges(
     clip,
     l,
@@ -565,14 +605,17 @@ function sendRegion(
 }
 
 /**
- * `clip` centred on the eye at `(x, z)`, the terrain's local metres: each level's window moved by
+ * `clip` centred on the eye `eye`, the terrain's local metres (x at 0, z at 2) — read in place: a
+ * number handed to a call is boxed by it, at each image —: each level's window moved by
  * whole texels of its own so that the eye's texel lies at its middle, the texels it brings in sent
  * — the columns entered over the window's rows, then the rows entered over the columns it kept —,
  * a level moved a window or more, or not filled, sent whole; the block written once when an origin
  * moved. An eye within the texels it stood in sends nothing and allocates nothing. Whether any
  * level moved.
  */
-export function followEye(clip: GroundClipmap, x: number, z: number) {
+export function followEyeAt(clip: GroundClipmap, eye: ArrayLike<number>) {
+  const x = eye[0]!,
+    z = eye[2]!
   const { origins, filled } = clip,
     quad = clip.data.grid.quad
   let moved = false
@@ -607,6 +650,15 @@ export function followEye(clip: GroundClipmap, x: number, z: number) {
     clip.device.queue.writeBuffer(clip.block, 0, clip.blockWords)
   }
   return moved
+}
+
+const eyePoint = new Float64Array(3)
+
+/** `followEyeAt` of the eye at local `(x, z)`. */
+export function followEye(clip: GroundClipmap, x: number, z: number) {
+  eyePoint[0] = x
+  eyePoint[2] = z
+  return followEyeAt(clip, eyePoint)
 }
 
 /** The first texel of level `l` along an axis a write of components from `from` on changed, within

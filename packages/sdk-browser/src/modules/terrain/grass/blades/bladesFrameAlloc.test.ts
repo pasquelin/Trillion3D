@@ -41,7 +41,12 @@ test('an image of the blades, sown and drawn, allocates nothing', async () => {
   // blows and advances at every image.
   ;(rt.context as { windGustFrequency?: number }).windGustFrequency = 0
   settingsWritten(rt.context)
-  const cam = camera()
+  // A camera that walks as a real one does, never on a whole metre: its eye moved in place, along
+  // a slow circle of a few metres about the hills' middle — the clipmaps' windows following it.
+  const cam = camera(),
+    walk = new Float64Array(1)
+  // The clipmaps' sends are the device's to record: the measure is the blades'.
+  device.queue.writeTexture = () => {}
   let missed = 0
   // The world's clock runs a sixtieth of a second an image, its image stamped as the frame stamps
   // it (`stampMainImage`, whose own clock in milliseconds is the frame's to measure, not the
@@ -50,6 +55,10 @@ test('an image of the blades, sown and drawn, allocates nothing', async () => {
   const image = () => {
     clock[0] += 1 / 60
     timing.mainImage++
+    walk[0] += 0.0137
+    cam.eye[0] = 24.31 + 2.5 * Math.cos(walk[0]!)
+    cam.eye[1] = 8.07 + 0.1 * Math.sin(3 * walk[0]!)
+    cam.eye[2] = 30.43 + 2.5 * Math.sin(walk[0]!)
     if (encodeBlades(rt, device, encoder, cam) !== 3) missed++
   }
   image()
