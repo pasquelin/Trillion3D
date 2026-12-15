@@ -7,6 +7,7 @@ import { markHelper } from '../../../session/world/helperMark.ts'
 import { markInternal } from '../../../../../sdk-core/src/world/object/internalNode.ts'
 import type { Terrain } from '../terrain.ts'
 import type { TerrainState } from '../state.ts'
+import type { TerrainLayer } from '../layers.ts'
 import {
   bladesAt,
   changedBlades,
@@ -18,12 +19,7 @@ import {
 } from './grassOptions.ts'
 import { createField, dropField, fieldDensity, fieldFrame } from './grassField.ts'
 import type { GrassField } from './grassPieces.ts'
-import {
-  changeBlades,
-  holdBlades,
-  type GrassBladesEntry,
-  type GrassBladesStore,
-} from './bladesStore.ts'
+import { changeBlades, holdBlades, type GrassBladesEntry } from './bladesStore.ts'
 import { createMeadowPushers, type MeadowPushers, type PusherOptions } from './blades/pushersApi.ts'
 
 /**
@@ -201,7 +197,7 @@ function grassLife(
   field: GrassField,
   settings: Settings | undefined,
   first: number,
-  blades: { store: GrassBladesStore; entries: readonly GrassBladesEntry[] } | undefined,
+  blades: ReturnType<typeof bladesOf>,
 ) {
   let density = first
   let stops: ((() => void) | undefined)[] = []
@@ -216,7 +212,7 @@ function grassLife(
         fieldDensity(field, (density = written))
         world.invalidate()
       }),
-      blades && holdBlades(blades.store, blades.entries),
+      blades.store && holdBlades(blades.store, blades.entries),
     ]
   }
   const stop = () => {
@@ -277,19 +273,18 @@ function bladesOf(
  *  (`changeBlades`) — the store's `revision` one more where it holds it — and `world` drawn again. */
 function bladesChanger(
   world: World,
-  state: TerrainState,
-  grass: CheckedGrass,
+  layers: readonly TerrainLayer[],
+  scaled: boolean,
   options: TerrainGrassOptions,
-  blades: ReturnType<typeof bladesOf>,
+  { store, entries }: ReturnType<typeof bladesOf>,
 ) {
   const written = writtenBlades(options.varieties)
+  // A rank `bladesAt` lets through is a variety of blades: one of these entries.
+  const byRank = new Map(entries.map((entry) => [entry.variety.rank, entry]))
   return (index: number, changes: GrassBladesChanges) => {
-    const from = bladesAt(index, written)
-    const next = changedBlades(from, changes, index, grass.enableDensityScaling, state.data.layers)
+    const next = changedBlades(bladesAt(index, written), changes, index, scaled, layers)
     written[index] = next.written
-    const entry = blades.entries.find((e) => e.variety.rank === index)!
-    if (blades.store) changeBlades(blades.store, entry, next.checked)
-    else entry.variety = next.checked
+    changeBlades(store, byRank.get(index)!, next.checked)
     world.invalidate()
   }
 }
@@ -320,11 +315,15 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const field = grassField(state, grass, density, node, parts)
   const pushers = createMeadowPushers()
   const blades = bladesOf(land, state, grass, parts, pushers)
-  const { store, entries } = blades
-  const held = store && entries.length ? { store, entries } : undefined
-  const life = grassLife(world, state, field, settings, density, held)
+  const life = grassLife(world, state, field, settings, density, blades)
   const forget = heldGrass(world, parts, life, field)
-  const change = bladesChanger(world, state, grass, options, blades)
+  const change = bladesChanger(
+    world,
+    state.data.layers,
+    grass.enableDensityScaling,
+    options,
+    blades,
+  )
   const handle = new TerrainGrass(
     field,
     () => {
