@@ -62,15 +62,21 @@ export function slotRank(record: ModelRecord, slot: number | string) {
 /**
  * What one placement wears in its model's slots: the page's material for each slot it dresses, by
  * rank. While its placement is in a world (`hear`), each is heard, and a write to one is told as a
- * new dress is (`tell`): the world reads it again.
+ * new dress is (`tell`): the world reads it again, and `version` moves.
  */
 export class PlacementMaterials {
   /** The material worn in each slot dressed, by rank. */
   readonly worn = new Map<number, Material>()
+  /** How many changes its world was told of: what a reader compares in O(1) to know the dress
+   *  moved — a slot dressed, or a worn material written while heard. */
+  version = 0
   private readonly tell: () => void
   private hearing = false
   constructor(tell: () => void) {
-    this.tell = tell
+    this.tell = () => {
+      this.version++
+      tell()
+    }
   }
   /** `slot` wears `material`, or its file's again for `null`. */
   set(slot: number, material: Material | null) {
