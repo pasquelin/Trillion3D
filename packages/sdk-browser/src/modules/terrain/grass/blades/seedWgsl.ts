@@ -224,12 +224,14 @@ export const BLADE_SEED_BINDINGS = {
 
 /** The counters (`counters`): the tiles listed, then the blades of each range placed — its own and
  *  the surplus the other ranges passed it (`bladePlace`), past its room too: the draws take the
- *  room alone (`bladeDrawArgs`) —, then the fourth range's (`BLADE_DITHER_COUNTER`,
- *  `bladeDitherPlace`), then the surplus the nearest range's room takes from its top
- *  (`BLADE_TOP_COUNTER`, `bladeSpill`). */
+ *  room alone (`bladeDrawArgs`); the nearest's its own placed alone (`bladeNearest`) —, then the
+ *  fourth range's (`BLADE_DITHER_COUNTER`, `bladeDitherPlace`), then the surplus the nearest
+ *  range's room takes from its top (`BLADE_TOP_COUNTER`, `bladeSpill`), then the places the
+ *  nearest range's room has given either way (`BLADE_NEAR_TAKEN`). */
 export const BLADE_DITHER_COUNTER = 4,
   BLADE_TOP_COUNTER = 5,
-  BLADE_COUNTERS = 6
+  BLADE_NEAR_TAKEN = 6,
+  BLADE_COUNTERS = 7
 
 /** The fifth draw: the other ranges' surplus in the nearest range's room, from its top down
  *  (`bladeSpill`), drawn with its vertices right after it. */
@@ -727,16 +729,34 @@ const bladePackTintWgsl = wgslFn(
 }`,
 )
 
+/** Whether blade `s` is drawn in the fourth range (`BLADE_DITHER_RANGE`): a near blade coming or
+ *  going, its share `BladeSeed.fade` above 0. TypeScript twin: `bladeDithers`. */
+export const bladeDithersWgsl = wgslFn(
+  'bladeDithers',
+  [BLADE_SEED_STRUCT_WGSL],
+  `fn bladeDithers(s:BladeSeed)->bool{return s.fade>0.0;}`,
+)
+
 /**
  * Blade `s`'s tint (`BladeRecord.tint`): the colour the image drew at its root's pixel — the
  * ground's, read in the surfaces' base colour `groundAlbedo` — where the depth drawn there lies
  * within `BLADE_TINT_DEPTH` of the root's, else the variety's root colour; and how far it has joined
- * the ground's (`bladeFade`, or the near rings' fade, `BladeSeed.fade`, the more). Its host binds
- * `groundAlbedo` and the depth (`hizDepthWgsl`).
+ * the ground's (`bladeFade`, or the near rings' fade, `BladeSeed.fade`, the more). A blade of the
+ * fourth range (`bladeDithers`) holds two shares in that top byte, fifteenths each: the share of it
+ * not yet drawn (`BladeSeed.fade`, its pixels cut) in the high four bits, its colour's toward the
+ * ground's by the thinning to the end (`bladeFade`) in the low four — read as one share where the
+ * fourth range had no room left. Its host binds `groundAlbedo` and the depth (`hizDepthWgsl`).
  */
 export const bladeTintWgsl = wgslFn(
   'bladeTint',
-  [BLADE_SEED_STRUCT_WGSL, bladeClipWgsl, ndcToPixel, bladeFadeWgsl, bladePackTintWgsl],
+  [
+    BLADE_SEED_STRUCT_WGSL,
+    bladeClipWgsl,
+    ndcToPixel,
+    bladeFadeWgsl,
+    bladePackTintWgsl,
+    bladeDithersWgsl,
+  ],
   `fn bladeTint(s:BladeSeed)->u32{
  var colour=uni.rootColor;
  let c=bladeClip(s.root);
@@ -748,6 +768,10 @@ export const bladeTintWgsl = wgslFn(
    let px=vec2i(p);
    if(abs(hizOpaqueDepth(px)-n.z)<=${BLADE_TINT_DEPTH}*n.z){colour=textureLoad(groundAlbedo,px,0).rgb;}
   }
+ }
+ if(bladeDithers(s)){
+  let q=vec2u(vec2f(saturate(s.fade),saturate(bladeFade(s.distance)))*15.0+0.5);
+  return (bladePackTint(colour,0.0)&0xffffffu)|(((q.x<<4u)|q.y)<<24u);
  }
  return bladePackTint(colour,max(bladeFade(s.distance),s.fade));
 }`,
@@ -764,15 +788,32 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 )
 
 /**
+ * The place `count` blades of the nearest range take in its room, from its base: their first, an
+ * offset of the counter `counters[1]`, or `BLADE_NO_RECORD` where the room has not that many left.
+ * The room's places are counted either way in one counter (`BLADE_NEAR_TAKEN`), the blades its
+ * workgroups place from its base and the surplus the others place from its top (`bladeSpill`): each
+ * takes its places there first, and places only where they all lie within the room, so the two
+ * never write one record, whatever the order. TypeScript twin: `bladeNearest`.
+ */
+export const bladeNearestWgsl = wgslFn(
+  'bladeNearest',
+  [],
+  `fn bladeNearest(count:u32)->u32{
+ let taken=atomicAdd(&counters[${BLADE_NEAR_TAKEN}],count);
+ if(taken+count>uni.ranges[1]-uni.ranges[0]){return ${BLADE_NO_RECORD}u;}
+ return atomicAdd(&counters[1],count);
+}`,
+)
+
+/**
  * The record a surplus blade of range `range` is written at, its own range full: the middle
  * range's, then the farthest's — 13 vertices to 9, 9 to 5, 5 to 9 —, a far blade drawn with more
  * vertices rather than lost, a place of that range's counter taken one at a time. The middle's and
  * the farthest's surplus then takes the nearest range's room from its top down
- * (`BLADE_TOP_COUNTER`), never under its own blades: the nearest range's workgroups take their
- * blades' places in blocks from its base, in no fixed order, and a surplus taking places among them
- * would push one of its own to fewer vertices at one image and not the next. Both meet only once
- * the three rooms are full: while they hold every blade, the nearest's keep their range whatever
- * the order. `BLADE_NO_RECORD` once no room is left. TypeScript twin: `bladeSpill`.
+ * (`BLADE_TOP_COUNTER`), a place counted with its own blades' (`BLADE_NEAR_TAKEN`, `bladeNearest`)
+ * and taken only within the room: the two sides never meet, and the nearest's own blades, placed
+ * in blocks from its base in no fixed order, keep their range while the three rooms hold every
+ * blade. `BLADE_NO_RECORD` once no room is left. TypeScript twin: `bladeSpill`.
  */
 export const bladeSpillWgsl = wgslFn(
   'bladeSpill',
@@ -787,11 +828,8 @@ export const bladeSpillWgsl = wgslFn(
   if(p<uni.ranges[3]){return p;}
  }
  if(range==0u){return ${BLADE_NO_RECORD}u;}
- let q=atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
- if(q<uni.ranges[1]-uni.ranges[0]&&uni.ranges[1]-1u-q>=uni.ranges[0]+atomicLoad(&counters[1])){
-  return uni.ranges[1]-1u-q;
- }
- return ${BLADE_NO_RECORD}u;
+ if(atomicAdd(&counters[${BLADE_NEAR_TAKEN}],1u)>=uni.ranges[1]-uni.ranges[0]){return ${BLADE_NO_RECORD}u;}
+ return uni.ranges[1]-1u-atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
 }`,
 )
 
@@ -800,8 +838,7 @@ export const bladeSpillWgsl = wgslFn(
  * workgroup's share of the range's counter: there while the range has room; past it, a surplus
  * (`bladeSpill`). However the workgroups interleave, each range's count is its own blades and the
  * others' surplus: the draws draw as many of each (`bladeDrawArgs`); the nearest range's blades keep
- * it while its room holds them, and the farthest's room holds the short blades a wide view asks of
- * it (`bladeShortRecords`). TypeScript twin: `bladePlace`.
+ * it while its room holds them (`bladeNearest`). TypeScript twin: `bladePlace`.
  */
 export const bladePlaceWgsl = wgslFn(
   'bladePlace',
@@ -812,28 +849,23 @@ export const bladePlaceWgsl = wgslFn(
 }`,
 )
 
-/** Whether blade `s` is drawn in the fourth range (`BLADE_DITHER_RANGE`): a near blade coming or
- *  going (`BladeSeed.fade` above 0), where no thinning to the end joins its colour to the ground's
- *  (`bladeFade`) — its tint's top byte then the share it is not yet drawn by. TypeScript twin:
- *  `bladeDithers`. */
-export const bladeDithersWgsl = wgslFn(
-  'bladeDithers',
-  [BLADE_SEED_STRUCT_WGSL, bladeFadeWgsl],
-  `fn bladeDithers(s:BladeSeed)->bool{return s.fade>0.0&&bladeFade(s.distance)<=0.0;}`,
-)
-
 /**
- * The record a blade of the fourth range is written at, `range` the one its size asks: the fourth's
- * next place, one at a time, while it has room; past it, a place of its own range as every other
- * blade takes one (`bladePlace`), drawn there in the ground's colour by its share as before.
- * TypeScript twin: `bladeDitherPlace`.
+ * The record a blade of the fourth range is written at, `range` the one its size asks, `at` its
+ * place among those its workgroup took in a block of the fourth's counter: there while the room
+ * holds it; past it, a place of its own range taken alone — the nearest's counted as its own
+ * blades' are (`bladeNearest`), a surplus where none is left (`bladeSpill`) —, drawn there in the
+ * ground's colour by its share (`bladeTint`). TypeScript twin: `bladeDitherPlace`.
  */
 export const bladeDitherPlaceWgsl = wgslFn(
   'bladeDitherPlace',
-  [bladePlaceWgsl],
-  `fn bladeDitherPlace(range:u32)->u32{
- let place=uni.ranges[${BLADE_DITHER_RANGE}]+atomicAdd(&counters[${BLADE_DITHER_COUNTER}],1u);
- if(place<uni.ditherEnd){return place;}
+  [bladePlaceWgsl, bladeNearestWgsl],
+  `fn bladeDitherPlace(range:u32,at:u32)->u32{
+ if(at<uni.ditherEnd){return at;}
+ if(range==0u){
+  let first=bladeNearest(1u);
+  if(first==${BLADE_NO_RECORD}u){return bladeSpill(0u);}
+  return uni.ranges[0]+first;
+ }
  return bladePlace(range,uni.ranges[range]+atomicAdd(&counters[1u+range],1u));
 }`,
 )
@@ -845,15 +877,16 @@ export const bladeDitherPlaceWgsl = wgslFn(
  *    (`ringLevel`);
  *  - `bladeCells`, a workgroup a listed tile (`dispatchWorkgroupsIndirect`), a thread a cell: the
  *    leaves' blades (`bladeLeaf`, `bladeLevelSeed`) that are drawn (`bladeRange`), each workgroup placing
- *    its blades of each range with one atomic of the counters, written from the range's base
- *    (`ranges`), a range's surplus passed to the others (`bladePlace`); a near blade coming or going
- *    (`bladeDithers`) placed in the fourth range, one atomic each (`bladeDitherPlace`).
+ *    its blades of each range with one atomic of the counters — the nearest's through
+ *    `bladeNearest` —, written from the range's base (`ranges`), a range's surplus passed to the
+ *    others (`bladePlace`); a near blade coming or going (`bladeDithers`) placed in the fourth range
+ *    so too, alone past its room (`bladeDitherPlace`).
  * A rejection of a blade by what stands on the ground goes in `bladeCells` with the others, before
  * `bladeRange`: a blade dropped there takes no place.
  */
 export const BLADE_SEED_WGSL = wgslProgram(
-  `var<workgroup> rangeCount:array<atomic<u32>,3>;
-var<workgroup> rangeFirst:array<u32,3>;
+  `var<workgroup> rangeCount:array<atomic<u32>,4>;
+var<workgroup> rangeFirst:array<u32,4>;
 @compute @workgroup_size(WORKGROUP_THREADS) fn bladeTiles(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let i=flatIndex(id,n,WORKGROUP_THREADS);
  let side=uni.tileSide*uni.tileSide;
@@ -865,7 +898,7 @@ var<workgroup> rangeFirst:array<u32,3>;
  tiles[atomicAdd(&counters[0],1u)]=(r<<16u)|j;
 }
 @compute @workgroup_size(${BLADE_TILE},${BLADE_TILE}) fn bladeCells(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
- if(lane<3u){atomicStore(&rangeCount[lane],0u);}
+ if(lane<4u){atomicStore(&rangeCount[lane],0u);}
  workgroupBarrier();
  let rank=flatIndex(block,blocks,1u);
  var range=${BLADE_NONE}u;
@@ -885,20 +918,24 @@ var<workgroup> rangeFirst:array<u32,3>;
     if(range<${BLADE_NONE}u){
      record=BladeRecord(s.root.xz,s.packed,bladeTint(s));
      dither=bladeDithers(s);
-     if(!dither){slot=atomicAdd(&rangeCount[range],1u);}
+     slot=atomicAdd(&rangeCount[select(range,${BLADE_DITHER_RANGE}u,dither)],1u);
     }
    }
   }
  }
  workgroupBarrier();
- if(lane<3u){
+ if(lane<4u){
   let count=atomicLoad(&rangeCount[lane]);
-  rangeFirst[lane]=select(0u,atomicAdd(&counters[1u+lane],count),count>0u);
+  if(count==0u){rangeFirst[lane]=0u;}
+  else if(lane==0u){rangeFirst[0]=bladeNearest(count);}
+  else if(lane==${BLADE_DITHER_RANGE}u){rangeFirst[lane]=atomicAdd(&counters[${BLADE_DITHER_COUNTER}],count);}
+  else{rangeFirst[lane]=atomicAdd(&counters[1u+lane],count);}
  }
  workgroupBarrier();
  if(range<${BLADE_NONE}u){
   var at=0u;
-  if(dither){at=bladeDitherPlace(range);}
+  if(dither){at=bladeDitherPlace(range,uni.ranges[${BLADE_DITHER_RANGE}]+rangeFirst[${BLADE_DITHER_RANGE}]+slot);}
+  else if(range==0u&&rangeFirst[0]==${BLADE_NO_RECORD}u){at=bladeSpill(0u);}
   else{at=bladePlace(range,uni.ranges[range]+rangeFirst[range]+slot);}
   if(at!=${BLADE_NO_RECORD}u){records[at]=record;}
  }
@@ -919,6 +956,7 @@ var<workgroup> rangeFirst:array<u32,3>;
     bladeRangeWgsl,
     bladeTintWgsl,
     bladePlaceWgsl,
+    bladeNearestWgsl,
     bladeDithersWgsl,
     bladeDitherPlaceWgsl,
   ],
