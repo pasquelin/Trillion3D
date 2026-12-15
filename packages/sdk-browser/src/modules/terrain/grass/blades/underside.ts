@@ -900,8 +900,9 @@ export function followUnderside(
     map.blockRise[0] = terrain.space.least * map.toLocal[5]!
     for (let l = 0; l < UNDERSIDE_LEVELS; l++) if (filled[l]) forgetLevel(map, l)
     filled.fill(0)
+    // The chunk under way given up, what went while it drew with it: read in the old frame.
+    abandonChunk(map)
     map.pending.fill(0)
-    map.drawing = -1
     map.held.clear()
     map.spare.clear()
     map.revision = -1
