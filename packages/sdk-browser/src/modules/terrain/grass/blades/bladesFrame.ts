@@ -318,7 +318,7 @@ interface BladesView {
   readonly pass: ReturnType<typeof bladeDrawPass>
   readonly drawn: VarietyView[]
   readonly pipelines: GPURenderPipeline[]
-  /** The push field moves: drawn, or relaxing. */
+  /** The push field moves: drawn, or living — sinking, its seconds gathered (`PushField.live`). */
   pushing: boolean
   /** The wind the view's blades are bent by (`Wind`): the world's now, and as it stood at the
    *  view's last image — not the world's last, which a view drawn one image in several skipped —,
@@ -703,7 +703,9 @@ export function encodeBlades(
   // The eye and the world's seconds read in place (`PushClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   const list = view.pushers.list.floats
-  view.pushing = stepPushField(field, eye, world, list, count, !!pushPipeline)
+  stepPushField(field, eye, world, list, count, !!pushPipeline)
+  // A wake whose image is too short to sink it lives all the same: the view is drawn again.
+  view.pushing = field.drawn || field.live
   encodePushField(field, encoder, pushPipeline)
   // The view's projection with its jitter, the eye at the origin: the opaque raster's own.
   taaRenderProjection(rt, cam, projection)
@@ -763,7 +765,7 @@ export function encodeBlades(
   shadowImage.wind = wind
   shadowImage.field = field
   const still = !bladesWindMoving(store)
-  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, view.pushing, shadowImage, view)
+  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, field.drawn, shadowImage, view)
   if (!sown || !bladeDrawPipelines(device, view.pipelines)) {
     forgetImage()
     return 0
