@@ -35,7 +35,9 @@ import { PUSH_UPDATE } from './pushWgsl.ts'
 import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
-import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
+import { destroyAllRetired, destroyRetired } from '../../../../gpu/core/frameRetire.ts'
+import { installGpuDeviceLedger } from '../../../../gpu/core/deviceLedger.ts'
+import { holdDeviceTenure } from '../../../../gpu/core/deviceTenure.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
 import { createFrameGateCore } from '../../../../frame/gate/gateCore.ts'
 import { creeRig } from '../../../../../../../tests/kit/device/cameraRig.ts'
@@ -485,6 +487,35 @@ test("the undersides' map goes with its terrain's grass, and with the view", asy
   assert.ok(undersideBytes(rt.gpu) < both, "the ended terrain's map let go")
   passSlot.releaseView!(rt.gpu)
   assert.equal(undersideBytes(rt.gpu), 0, 'the view released: every map')
+})
+
+// A session's close (`releaseSlotsHeld`) gives back all the blades held of it: the world's wind
+// written on its device, and the map of nothing the seeding bound before the slab's surface landed —
+// a stand-in of the device's tenure, gone at its end. Nothing left for the close's sweep.
+test('a session of blades over undersides, closed, leaves nothing its teardown forgot', async () => {
+  const { store, entry } = grassOn()
+  const models = [slab(24, 26, groundHeightAt(entry.samples, 24, 26) + 0.1)]
+  store.models = () => models
+  const { rt, device, clock } = session(store)
+  const ledger = installGpuDeviceLedger(device, {
+    counts: (label) => !!label?.startsWith('Trillion3D grass'),
+  })
+  const tenure = holdDeviceTenure(device)
+  await ready(device)
+  const cam = camera()
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  await new Promise((done) => setTimeout(done, 0))
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  const made = Object.keys(ledger.snapshot().byLabel)
+  for (const kind of ['Trillion3D grass wind', 'Trillion3D grass undersides none block'])
+    assert.ok(made.includes(kind), `${kind} made`)
+  assert.ok(undersideBytes(rt.gpu) > 0, 'the map of the undersides made')
+  passSlot.release!(rt)
+  destroyAllRetired(device)
+  tenure()
+  assert.deepEqual(ledger.sweep(), [])
 })
 
 // A page's own mesh made in code clears the blades under it as a model does: the world hands the
