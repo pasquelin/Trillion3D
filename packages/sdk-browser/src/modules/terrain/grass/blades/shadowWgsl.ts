@@ -1,0 +1,595 @@
+import { wgslBlock, wgslConst, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
+import {
+  FLAT_INDEX_WGSL,
+  GROUP_GRID_WGSL,
+  indirectArgsWgsl,
+  WORKGROUP_THREADS_WGSL,
+} from '../../../../gpu/dispatch/grid.ts'
+import {
+  PAGED_SHADOW_CONSTANTS_WGSL,
+  PAGED_SHADOW_PAGE_TEXELS,
+} from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import { PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
+import {
+  PAGED_SHADOW_FORWARD_LAYOUT,
+  pagedShadowBindingsWgsl,
+  type PagedShadowBindingSpec,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import { PAGED_SHADOW_RENDER_DEPTH_WGSL } from '../../../shadows/pagedShadow/engine.ts'
+import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
+import {
+  BLADE_DRAW,
+  bladeCurveWgsl,
+  bladeJitterWgsl,
+  bladeLookWgsl,
+  bladeTiltWgsl,
+  bladeVertexAtWgsl,
+} from './bladeWgsl.ts'
+import { groundClipmapBindings, groundRangesBinding } from './groundClipmapWgsl.ts'
+import { pushAtWgsl, pushBendWgsl, pushFieldBindings } from './pushWgsl.ts'
+import {
+  BLADE_LOD_PIXELS,
+  BLADE_SEED,
+  BLADE_SEED_BINDINGS,
+  bladeClearedWgsl,
+  bladeSeedWgsl,
+  bladeTileGroundWgsl,
+} from './seedWgsl.ts'
+import { undersideBindings } from './undersideWgsl.ts'
+
+/**
+ * THE BLADES' SHADOWS, cast into the pages of the suns' clipmaps the image clears and draws again
+ * (`shadowPass.ts` runs it between the shadows' raster and the pages' merge; `shadow.ts` is the
+ * TypeScript twin of its maths; `shadowLevels.ts` says which levels take them and how). Two passes
+ * a variety:
+ *
+ *  - `bladeShadowPages`, a thread a page of the image's list of pages to clear (`pagesToClear`): a
+ *    page of a sun's clipmap level no coarser than the variety's last (`lastLevel`) takes the
+ *    blades in the layer it clears where the level asks them there (`bladeShadowPose`): a level the
+ *    wind moves (finer than `windLevel`) in its dynamic layer, posed by the wind and the push of
+ *    this image; a still level in its static layer, posed under the wind's mean, cached until a
+ *    change of the blades stales it; every level in the dynamic layer of a map drawn uncached. The
+ *    roots whose blades may reach the page lie under it along the sun, between the ground's
+ *    lowest and highest: that strip is cut in slabs of height (`bladeShadowSlab`), each slab's box
+ *    on the ground narrowed to the ground's own heights under it (`bladeTileGround`), its cells
+ *    listed in items of `BLADE_SHADOW_CHUNK`² cells at most. The items a variety lists at an image
+ *    are `room` at most: a page whose items find none left is marked to draw again at the next
+ *    image (the raster's marks, `rasterMarks`, its layer's invalidation), so a frame that clears
+ *    every page — a cut of the camera — spreads the blades over the next images and costs no more
+ *    than its room. The moving pages are listed first (`BLADE_SHADOW_PHASE` 0), the still ones
+ *    after, so a wind that moves the blades is never starved by a cache filling.
+ *  - `bladeShadowCells`, a workgroup an item, a thread a cell: the blade of the cell sown as the
+ *    image's seeding sows it (`bladeSeed` of level 0, the same hashes, the ground, its holes and
+ *    weights, the objects over it, `bladeCleared`), the eye's thinning left out — the shadow's
+ *    uniform is the seeding's with the rings and the fade made endless —, so a page holds the
+ *    same blades whatever the eye; its spine posed by the draw's own tilts and curve
+ *    (`bladeTilt`, `bladeCurve`) and its strip by the draw's vertex (`bladeVertexAt`), its width
+ *    turned toward the sun as the drawn one turns toward the eye (`BLADE_SHADOW_TURN`), never
+ *    widened: a texel's centre is covered by the blade's own width, so a thin blade's shadow keeps
+ *    its share of the light at any level. Its triangles are rastered over the page's texels by
+ *    their centres, each depth joined to the pool by `atomicMax` in the layer's slice, as the
+ *    engine's own software raster joins it.
+ */
+
+/** Cells a side of an item at most: 1024 cells, sixteen of a workgroup's turns. */
+export const BLADE_SHADOW_CHUNK = 32
+/** Slabs of height a page's strip is cut in at most. */
+export const BLADE_SHADOW_SLABS = 16
+/** The items a variety lists at an image at most (`room`), and the cells they hold at most
+ *  (`cells`): what bounds a frame's cost, whatever the density and however many pages it clears. */
+export const BLADE_SHADOW_ROOM = 2048,
+  BLADE_SHADOW_CELLS = 1 << 18
+/** Words of the counters: the items listed, the cells' dispatch (three), the cells listed. */
+export const BLADE_SHADOW_COUNTERS = 8
+/** How far a blade's width turns toward the sun, as the drawn blade's turns toward the eye when
+ *  it is seen near (`bladeVertexAt`'s `turn`). */
+export const BLADE_SHADOW_TURN = 0.2
+/** The flags of `BladeShadowUni.flags`: the maps keep their pages from frame to frame. */
+export const BLADE_SHADOW_CACHED = 1
+/** No pose, a still one (the static layer's, or an uncached map's), a moving one (the dynamic
+ *  layer's): `bladeShadowPose`. */
+export const BLADE_SHADOW_NONE = 0,
+  BLADE_SHADOW_STILL = 1,
+  BLADE_SHADOW_MOVING = 2
+
+/**
+ * The shadows' uniform, one a variety and a view, written whole at each image: the eye in the world
+ * as two floats (`eyeHigh + eyeLow`), the first level the wind leaves still (`windLevel`, -1 for
+ * none) and the last level the blades cast into (`lastLevel`, -1 for none), how far a blade reaches
+ * from its root in the world's metres (`reach`, its tallest and widest), the items' room and the
+ * cells' (`BLADE_SHADOW_ROOM`, `BLADE_SHADOW_CELLS`) and the flags (`BLADE_SHADOW_CACHED`).
+ */
+export const BLADE_SHADOW = fieldLayout('BladeShadowUni', [
+  ['eyeHigh', 'vec3f'],
+  ['windLevel', 'i32'],
+  ['eyeLow', 'vec3f'],
+  ['lastLevel', 'i32'],
+  ['reach', 'f32'],
+  ['room', 'u32'],
+  ['cells', 'u32'],
+  ['flags', 'u32'],
+] as const)
+
+/** An item: its page — its pool index, its slice at bit 30, moving at bit 31 —, its map, its page's
+ *  address in the map (x | y << 16) and mip, its first cell, its cells along x and z, and the
+ *  height its roots lie between. */
+export const BLADE_SHADOW_ITEM_BYTES = 40
+
+/** The bindings of group 0, the seeding's numbers kept for what both read: the seeding's uniform
+ *  (made endless, `uni`), the ground clipmap, the draw's uniform (`draw`), the wind, the shadows'
+ *  uniform (`shade`), the items and their counters, the ground's ranges, the undersides. Group 1 is
+ *  the push field's, group 2 the shadow maps' (`BLADE_SHADOW_PAGES_SPECS`, `BLADE_SHADOW_CELLS_SPECS`). */
+export const BLADE_SHADOW_BINDINGS = {
+  uni: BLADE_SEED_BINDINGS.uni,
+  ground: BLADE_SEED_BINDINGS.ground,
+  draw: 4,
+  wind: 5,
+  shade: 6,
+  items: 7,
+  counters: 8,
+  ranges: BLADE_SEED_BINDINGS.ranges,
+  underside: BLADE_SEED_BINDINGS.underside,
+} as const
+/** The push field's group and the shadow maps'. */
+export const BLADE_SHADOW_PUSH_GROUP = 1,
+  BLADE_SHADOW_MAPS_GROUP = 2
+
+/** What the pages' pass reads of the shadow maps, group 2. */
+export const BLADE_SHADOW_PAGES_SPECS: readonly PagedShadowBindingSpec[] = [
+  { resource: 'uniforms', binding: 0 },
+  { resource: 'clearArgs', binding: 1 },
+  { resource: 'pagesToClear', binding: 2 },
+  { resource: 'poolPageInfo', binding: 3 },
+  { resource: 'projectionData', binding: 4 },
+  { resource: 'rasterMarks', binding: 5, access: 'read_write' },
+]
+/** What the cells' pass reads and writes of the shadow maps, group 2: the pool's two slices. */
+export const BLADE_SHADOW_CELLS_SPECS: readonly PagedShadowBindingSpec[] = [
+  { resource: 'uniforms', binding: 0 },
+  { resource: 'projectionData', binding: 4 },
+  { resource: 'pagePool', binding: 6, access: 'atomic' },
+]
+
+const UNIFORMS_WGSL = wgslBlock(
+  'BLADE_SHADOW_UNIFORMS',
+  [
+    wgslStruct(BLADE_SEED.name, [], BLADE_SEED.wgsl),
+    wgslStruct(BLADE_DRAW.name, [], BLADE_DRAW.wgsl),
+    wgslStruct(BLADE_SHADOW.name, [], BLADE_SHADOW.wgsl),
+    WIND_WGSL,
+  ],
+  `@group(0) @binding(${BLADE_SHADOW_BINDINGS.uni}) var<uniform> uni:BladeSeedUni;
+@group(0) @binding(${BLADE_SHADOW_BINDINGS.draw}) var<uniform> draw:BladeDrawUni;
+@group(0) @binding(${BLADE_SHADOW_BINDINGS.wind}) var<uniform> wind:Wind;
+@group(0) @binding(${BLADE_SHADOW_BINDINGS.shade}) var<uniform> shade:BladeShadowUni;`,
+)
+
+const ITEM_WGSL = wgslStruct(
+  'BladeShadowItem',
+  [],
+  'struct BladeShadowItem{page:u32,map:u32,address:u32,mip:u32,lo:vec2i,size:vec2u,y:vec2f}',
+)
+
+const CONSTS_WGSL = wgslConst(
+  'BLADE_SHADOW_CONSTS',
+  [],
+  `const BLADE_SHADOW_CHUNK:u32=${BLADE_SHADOW_CHUNK}u;
+const BLADE_SHADOW_SLABS:u32=${BLADE_SHADOW_SLABS}u;
+const BLADE_SHADOW_TURN:f32=${BLADE_SHADOW_TURN};
+const BLADE_SHADOW_CACHED:u32=${BLADE_SHADOW_CACHED}u;`,
+)
+
+/**
+ * The pose a page cleared in slice `slice` (0 the dynamic layer, 1 the static) of a map of clipmap
+ * level `level` takes the blades in: none past the last level; a level the wind moves
+ * (`level < windLevel`) in its dynamic layer alone, moving; a still level in its static layer, or
+ * in its dynamic layer where its map is drawn uncached (`uncached`), still. TypeScript twin:
+ * `bladeShadowPose`.
+ */
+export const bladeShadowPoseWgsl = wgslFn(
+  'bladeShadowPose',
+  [],
+  `fn bladeShadowPose(slice:u32,level:i32,windLevel:i32,lastLevel:i32,uncached:bool)->u32{
+ if(level>lastLevel){return ${BLADE_SHADOW_NONE}u;}
+ let moving=level<windLevel;
+ if(slice!=0u){return select(${BLADE_SHADOW_NONE}u,${BLADE_SHADOW_STILL}u,!moving&&!uncached);}
+ if(moving){return ${BLADE_SHADOW_MOVING}u;}
+ return select(${BLADE_SHADOW_NONE}u,${BLADE_SHADOW_STILL}u,uncached);
+}`,
+)
+
+/** A map's view of the terrain about the eye (`bladeShadowSpaceOf`): the map's UV and depth at
+ *  the eye (`base`), their change by a metre along each of the terrain's local axes (`ex`, `ey`,
+ *  `ez`), and the most UV a metre of the world moves (`scale`). */
+const SPACE_WGSL = wgslStruct(
+  'BladeShadowSpace',
+  [],
+  'struct BladeShadowSpace{base:vec3f,ex:vec3f,ey:vec3f,ez:vec3f,scale:f32}',
+)
+
+/** The map's UV and depth a world vector `v` moves by, under `m` (its matrix's linear part). */
+export const bladeShadowMapOfWgsl = wgslFn(
+  'bladeShadowMapOf',
+  [],
+  `fn bladeShadowMapOf(m:mat4x4f,v:vec3f)->vec3f{return m[0].xyz*v.x+m[1].xyz*v.y+m[2].xyz*v.z;}`,
+)
+
+/**
+ * The view of the map whose shifted world goes to UV by `m` (`shiftedToMapUv`, orthographic: a
+ * sun's) and whose shift is `high + low`, over the terrain's local axes (`draw.axisX`…) about the
+ * eye: the eye's shifted place summed high parts first, then low, as the maps sum theirs. TypeScript
+ * twin: `bladeShadowSpace`.
+ */
+export const bladeShadowSpaceWgsl = wgslFn(
+  'bladeShadowSpace',
+  [SPACE_WGSL, bladeShadowMapOfWgsl],
+  `fn bladeShadowSpace(m:mat4x4f,high:vec3f,low:vec3f,eyeHigh:vec3f,eyeLow:vec3f,ax:vec3f,ay:vec3f,az:vec3f)->BladeShadowSpace{
+ let eye=(eyeHigh+high)+(eyeLow+low);
+ let u=length(vec3f(m[0].x,m[1].x,m[2].x));
+ let v=length(vec3f(m[0].y,m[1].y,m[2].y));
+ return BladeShadowSpace(bladeShadowMapOf(m,eye)+m[3].xyz,bladeShadowMapOf(m,ax),bladeShadowMapOf(m,ay),bladeShadowMapOf(m,az),max(u,v));
+}`,
+)
+
+/** The terrain's local offset along x and z from the eye whose UV is `uv` at the local height
+ *  offset `dy` from the eye's: the map's 2 × 2 of x and z inverted (`det` its determinant). */
+const bladeShadowGroundAtWgsl = wgslFn(
+  'bladeShadowGroundAt',
+  [SPACE_WGSL],
+  `fn bladeShadowGroundAt(s:BladeShadowSpace,det:f32,uv:vec2f,dy:f32)->vec2f{
+ let r=uv-s.base.xy-s.ey.xy*dy;
+ return vec2f(s.ez.y*r.x-s.ez.x*r.y,s.ex.x*r.y-s.ex.y*r.x)/det;
+}`,
+)
+
+/** The determinant of the map's 2 × 2 over the ground's x and z: near 0 where the sun lies along
+ *  the ground, and no strip is bounded. */
+export const bladeShadowDetWgsl = wgslFn(
+  'bladeShadowDet',
+  [SPACE_WGSL],
+  `fn bladeShadowDet(s:BladeShadowSpace)->f32{return s.ex.x*s.ez.y-s.ez.x*s.ex.y;}`,
+)
+
+/**
+ * The box on the ground, the terrain's local metres along x and z (`lo.xy`, `hi.zw`), of the roots
+ * whose UV lies within `[lo, hi]` at a height between `y0` and `y1` (the terrain's local metres): the
+ * eight points the rect's corners take at both heights, about the eye's place `eye`. TypeScript
+ * twin: `bladeShadowSlab`.
+ */
+export const bladeShadowSlabWgsl = wgslFn(
+  'bladeShadowSlab',
+  [SPACE_WGSL, bladeShadowGroundAtWgsl],
+  `fn bladeShadowSlab(s:BladeShadowSpace,det:f32,lo:vec2f,hi:vec2f,y0:f32,y1:f32,eye:vec3f)->vec4f{
+ var a=vec2f(1e30);
+ var b=vec2f(-1e30);
+ for(var k=0;k<8;k++){
+  let uv=vec2f(select(lo.x,hi.x,(k&1)!=0),select(lo.y,hi.y,(k&2)!=0));
+  let p=bladeShadowGroundAt(s,det,uv,select(y0,y1,(k&4)!=0)-eye.y);
+  a=min(a,p);
+  b=max(b,p);
+ }
+ return vec4f(a+eye.xz,b+eye.xz);
+}`,
+)
+
+/** How far the strip under a page moves along the ground, in the terrain's local metres, for a
+ *  local metre of height. */
+const bladeShadowShiftWgsl = wgslFn(
+  'bladeShadowShift',
+  [SPACE_WGSL],
+  `fn bladeShadowShift(s:BladeShadowSpace,det:f32)->f32{
+ return length(vec2f(s.ez.y*s.ey.x-s.ez.x*s.ey.y,s.ex.x*s.ey.y-s.ex.y*s.ey.x)/det);
+}`,
+)
+
+/** Whether a root of the cell centred at `c` (the terrain's local metres, `half` a side), between
+ *  the heights `y`, may lie within `[lo, hi]` of UV: its centre's UV at their middle, held to the
+ *  cell and the heights' reach on the map. TypeScript twin: `bladeShadowNear`. */
+export const bladeShadowNearWgsl = wgslFn(
+  'bladeShadowNear',
+  [SPACE_WGSL],
+  `fn bladeShadowNear(s:BladeShadowSpace,c:vec2f,half:f32,y:vec2f,eye:vec3f,lo:vec2f,hi:vec2f)->bool{
+ let d=vec3f(c.x,0.5*(y.x+y.y),c.y)-eye;
+ let uv=s.base.xy+s.ex.xy*d.x+s.ey.xy*d.y+s.ez.xy*d.z;
+ let e=(abs(s.ex.xy)+abs(s.ez.xy))*half+abs(s.ey.xy)*(0.5*(y.y-y.x));
+ return all(uv+e>=lo)&&all(uv-e<=hi);
+}`,
+)
+
+/**
+ * Whether the texel centre `p` lies in the triangle `a`, `b`, `c` (x and y in texels, z the map's
+ * depth), either winding, its edges in, and its depth there (`y`): `x` 1 inside, 0 out — 0 for a
+ * triangle of no area. TypeScript twin: `bladeShadowCover`.
+ */
+export const bladeShadowCoverWgsl = wgslFn(
+  'bladeShadowCover',
+  [],
+  `fn bladeShadowCover(a:vec3f,b:vec3f,c:vec3f,p:vec2f)->vec2f{
+ let area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ if(abs(area)<1e-12){return vec2f(0.0);}
+ let w0=((b.x-p.x)*(c.y-p.y)-(b.y-p.y)*(c.x-p.x))/area;
+ let w1=((c.x-p.x)*(a.y-p.y)-(c.y-p.y)*(a.x-p.x))/area;
+ let w2=1.0-w0-w1;
+ if(min(w0,min(w1,w2))<0.0){return vec2f(0.0);}
+ return vec2f(1.0,w0*a.z+w1*b.z+w2*c.z);
+}`,
+)
+
+/** The rows of pairs a blade `tall` texels high is cast with: the draw's own by its height in
+ *  pixels (`BLADE_LOD_PIXELS`), 6, 4 then 2. */
+export const bladeShadowRowsWgsl = wgslFn(
+  'bladeShadowRows',
+  [],
+  `fn bladeShadowRows(tall:f32)->u32{
+ if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 6u;}
+ if(tall>=${BLADE_LOD_PIXELS[1]}.0){return 4u;}
+ return 2u;
+}`,
+)
+
+/** The way toward the sun on the ground (x and z, unit) of a light travelling along `d`; the
+ *  world's x under a sun overhead, which turns no blade. */
+export const bladeShadowToLightWgsl = wgslFn(
+  'bladeShadowToLight',
+  [],
+  `fn bladeShadowToLight(d:vec3f)->vec2f{
+ let g=-d.xz;
+ return select(vec2f(1.0,0.0),g*inverseSqrt(dot(g,g)),dot(g,g)>1e-12);
+}`,
+)
+
+/** The triangle `a`, `b`, `c` (texels of the page, its depth) rastered over the page's texels by
+ *  their centres (`bladeShadowCover`), each depth joined to the pool texel of the page at `pool` in
+ *  `slice` (`pagedShadowPoolAtomicMax`). */
+const bladeShadowTriangleWgsl = wgslFn(
+  'bladeShadowTriangle',
+  [bladeShadowCoverWgsl, PAGED_SHADOW_RENDER_DEPTH_WGSL],
+  `fn bladeShadowTriangle(a:vec3f,b:vec3f,c:vec3f,pool:vec2u,slice:u32){
+ let last=f32(${PAGED_SHADOW_PAGE_TEXELS - 1});
+ let lo=vec2u(clamp(ceil(min(a.xy,min(b.xy,c.xy))-0.5),vec2f(0.0),vec2f(last+1.0)));
+ let hi=vec2i(clamp(floor(max(a.xy,max(b.xy,c.xy))-0.5),vec2f(-1.0),vec2f(last)));
+ for(var y=i32(lo.y);y<=hi.y;y++){
+  for(var x=i32(lo.x);x<=hi.x;x++){
+   let r=bladeShadowCover(a,b,c,vec2f(f32(x),f32(y))+0.5);
+   if(r.x>0.0){pagedShadowPoolAtomicMax(pool+vec2u(u32(x),u32(y)),slice,pagedShadowRenderDepth(r.y));}
+  }
+ }
+}`,
+)
+
+/**
+ * Blade `s` cast into the page whose first texel lies at `origin` texels of its map of `texels` a
+ * side (`m` its shifted world to UV, `space` its view, `toLight` the sun's way on the ground), its
+ * pool page at `pool` in `slice`: posed moving — the wind at its root and the push of this image —
+ * or still, under the wind's mean, no push; its strip's triangles rastered.
+ */
+const bladeShadowBladeWgsl = wgslFn(
+  'bladeShadowBlade',
+  [
+    SPACE_WGSL,
+    bladeShadowMapOfWgsl,
+    bladeShadowRowsWgsl,
+    bladeShadowTriangleWgsl,
+    bladeLookWgsl,
+    bladeJitterWgsl,
+    bladeTiltWgsl,
+    bladeCurveWgsl,
+    bladeVertexAtWgsl,
+    WIND_AT_WGSL,
+    pushAtWgsl,
+    pushBendWgsl,
+  ],
+  `fn bladeShadowBlade(root:vec3f,packed:u32,m:mat4x4f,space:BladeShadowSpace,toLight:vec2f,texels:f32,origin:vec2f,moving:bool,pool:vec2u,slice:u32){
+ let look=bladeLook(packed);
+ let u=bladeJitter(root.xz);
+ let d=root-draw.eyeLocal;
+ let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
+ let world=draw.eyeWorld.xz+rel.xz;
+ let facing=vec2f(-sin(look.yaw),cos(look.yaw));
+ var windV=wind.now.direction*wind.now.speed;
+ var push=vec2f(0.0);
+ if(moving){
+  windV=windAt(world,wind.now);
+  push=pushBend(pushAt(world),draw.stiffness);
+ }
+ let curve=bladeCurve(look.height,bladeTilt(facing,windV,push,u));
+ let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
+ let rows=bladeShadowRows(look.height*space.scale*texels);
+ let at=space.base+bladeShadowMapOf(m,rel);
+ let scale=vec3f(texels,texels,1.0);
+ let base=at*scale-vec3f(origin,0.0);
+ var a=vec3f(0.0);
+ var b=vec3f(0.0);
+ for(var i=0u;i<=2u*rows;i++){
+  let v=bladeVertexAt(i,rows,curve,look.yaw,toLight,BLADE_SHADOW_TURN,twist,look.width);
+  let p=base+bladeShadowMapOf(m,v.offset)*scale;
+  if(i>=2u){bladeShadowTriangle(a,b,p,pool,slice);}
+  a=b;
+  b=p;
+ }
+}`,
+)
+
+const RESOURCES_WGSL = (cells: boolean) =>
+  wgslBlock(
+    `BLADE_SHADOW_RESOURCES(${cells})`,
+    [ITEM_WGSL],
+    cells
+      ? `@group(0) @binding(${BLADE_SHADOW_BINDINGS.items}) var<storage,read> items:array<BladeShadowItem>;
+@group(0) @binding(${BLADE_SHADOW_BINDINGS.counters}) var<storage,read> counters:array<u32,${BLADE_SHADOW_COUNTERS}>;`
+      : `@group(0) @binding(${BLADE_SHADOW_BINDINGS.items}) var<storage,read_write> items:array<BladeShadowItem>;
+@group(0) @binding(${BLADE_SHADOW_BINDINGS.counters}) var<storage,read_write> counters:array<atomic<u32>,${BLADE_SHADOW_COUNTERS}>;`,
+  )
+
+/** A map's view of the terrain about the eye, from its record `rec` (`bladeShadowSpace`). */
+const bladeShadowSpaceOfWgsl = wgslFn(
+  'bladeShadowSpaceOf',
+  [bladeShadowSpaceWgsl],
+  `fn bladeShadowSpaceOf(rec:PagedShadowProjectionRecord)->BladeShadowSpace{
+ return bladeShadowSpace(rec.shiftedToMapUv,rec.originShiftHigh,rec.originShiftLow,shade.eyeHigh,shade.eyeLow,draw.axisX.xyz,draw.axisY.xyz,draw.axisZ.xyz);
+}`,
+)
+
+/**
+ * THE PAGES' PASS (`bladeShadowPages`, above) and the cells' dispatch (`bladeShadowArgs`). The
+ * override `BLADE_SHADOW_PHASE` picks the pages a dispatch lists: 0 the moving ones, 1 the still.
+ */
+export const BLADE_SHADOW_PAGES_WGSL = wgslProgram(
+  `override BLADE_SHADOW_PHASE:u32=0u;
+/** Cells of the box \`box\` listed in items, the page's word \`page\` and its place: false where the room of
+ *  items or of cells ran out. */
+fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f)->bool{
+ let c0=vec2i(floor(box.xy/uni.cell));
+ let c1=vec2i(floor(box.zw/uni.cell));
+ let n=vec2u(c1-c0)/BLADE_SHADOW_CHUNK+1u;
+ for(var j=0u;j<n.y;j++){
+  for(var i=0u;i<n.x;i++){
+   let lo=c0+vec2i(vec2u(i,j)*BLADE_SHADOW_CHUNK);
+   let size=vec2u(min(c1-lo+1,vec2i(i32(BLADE_SHADOW_CHUNK))));
+   if(atomicAdd(&counters[4],size.x*size.y)>=shade.cells){return false;}
+   let at=atomicAdd(&counters[0],1u);
+   if(at>=shade.room){return false;}
+   items[at]=BladeShadowItem(page,map,address,mip,lo,size,y);
+  }
+ }
+ return true;
+}
+@compute @workgroup_size(WORKGROUP_THREADS) fn bladeShadowPages(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
+ let i=flatIndex(id,n,WORKGROUP_THREADS);
+ if(i>=pagedShadowClearArgsLoad(1u)){return;}
+ let pages=pagedShadow.poolPages;
+ let entry=pagedShadowPagesToClearLoad(i);
+ let slice=select(0u,1u,entry>=pages);
+ let poolIndex=entry-slice*pages;
+ let info=pagedShadowPoolPageInfo[poolIndex];
+ let rec=pagedShadowProjectionData[info.mapId];
+ if(rec.lightKind!=LIGHT_KIND_DIRECTIONAL||(rec.flags&(PAGED_SHADOW_MAP_DISTANT|PAGED_SHADOW_MAP_FIRST_PERSON))!=0u){return;}
+ let uncached=(shade.flags&BLADE_SHADOW_CACHED)==0u||(info.flags&PAGED_SHADOW_META_VIEW_UNCACHED)!=0u||(rec.flags&PAGED_SHADOW_MAP_UNCACHED)!=0u;
+ let pose=bladeShadowPose(slice,rec.mapLevel,shade.windLevel,shade.lastLevel,uncached);
+ if(pose==${BLADE_SHADOW_NONE}u||(pose==${BLADE_SHADOW_MOVING}u)!=(BLADE_SHADOW_PHASE==0u)){return;}
+ let space=bladeShadowSpaceOf(rec);
+ let det=bladeShadowDet(space);
+ if(abs(det)<1e-12){return;}
+ let texels=f32(PAGED_SHADOW_LEVEL0_TEXELS>>info.mipLevel);
+ let grow=vec2f(shade.reach*space.scale);
+ let lo=vec2f(info.pageAddress*PAGED_SHADOW_PAGE_TEXELS)/texels-grow;
+ let hi=vec2f((info.pageAddress+1u)*PAGED_SHADOW_PAGE_TEXELS)/texels+grow;
+ let eye=draw.eyeLocal;
+ let g0=uni.ground.x;
+ let g1=uni.ground.y;
+ let level=bladeShadowSlab(space,det,lo,hi,g0,g0,eye);
+ let width=max(min(level.z-level.x,level.w-level.y),uni.cell);
+ let slabs=clamp(u32(ceil((g1-g0)*bladeShadowShift(space,det)/width)),1u,BLADE_SHADOW_SLABS);
+ let step=(g1-g0)/f32(slabs);
+ let extent=vec4f(0.0,0.0,groundBlock.quad.yz);
+ let word=poolIndex|(slice<<30u)|select(0u,1u<<31u,pose==${BLADE_SHADOW_MOVING}u);
+ let address=info.pageAddress.x|(info.pageAddress.y<<16u);
+ for(var k=0u;k<slabs;k++){
+  var y=vec2f(g0+step*f32(k),select(g0+step*f32(k+1u),g1,k+1u==slabs));
+  var box=bladeShadowSlab(space,det,lo,hi,y.x,y.y,eye);
+  box=vec4f(max(box.xy,extent.xy),min(box.zw,extent.zw));
+  if(any(box.xy>box.zw)){continue;}
+  let g=bladeTileGround(box.xy,box.zw);
+  if(g.x<=uni.allowed.x){continue;}
+  y=vec2f(max(y.x,g.y),min(y.y,g.z));
+  if(y.x>y.y){continue;}
+  box=bladeShadowSlab(space,det,lo,hi,y.x,y.y,eye);
+  box=vec4f(max(box.xy,extent.xy),min(box.zw,extent.zw));
+  if(any(box.xy>box.zw)){continue;}
+  if(!bladeShadowList(word,info.mapId,address,info.mipLevel,box,y)){
+   // No room left: the page is drawn again, whole, at the next image.
+   pagedShadowRasterMarksStore(poolIndex+(2u+slice)*pages,1u);
+   return;
+  }
+ }
+}
+@compute @workgroup_size(1) fn bladeShadowArgs(){
+ let g=groupGrid(min(atomicLoad(&counters[0]),shade.room));
+ writeIndirectArgs(0u,g.x,g.y,1u);
+}`,
+  [
+    UNIFORMS_WGSL,
+    groundClipmapBindings(0, BLADE_SHADOW_BINDINGS.ground),
+    groundRangesBinding(0, BLADE_SHADOW_BINDINGS.ranges),
+    RESOURCES_WGSL(false),
+    pagedShadowBindingsWgsl(
+      BLADE_SHADOW_MAPS_GROUP,
+      BLADE_SHADOW_PAGES_SPECS,
+      PAGED_SHADOW_FORWARD_LAYOUT,
+    ),
+    PAGED_SHADOW_CONSTANTS_WGSL,
+    CONSTS_WGSL,
+    FLAT_INDEX_WGSL,
+    WORKGROUP_THREADS_WGSL,
+    GROUP_GRID_WGSL,
+    indirectArgsWgsl('counters', { base: '1u', atomic: true }),
+    bladeShadowPoseWgsl,
+    bladeShadowSpaceOfWgsl,
+    bladeShadowDetWgsl,
+    bladeShadowSlabWgsl,
+    bladeShadowShiftWgsl,
+    bladeTileGroundWgsl,
+  ],
+)
+
+/**
+ * THE CELLS' PASS (`bladeShadowCells`, above): a workgroup an item listed, dispatched from the
+ * counters' arguments (words 1 to 3).
+ */
+export const BLADE_SHADOW_CELLS_WGSL = wgslProgram(
+  `@compute @workgroup_size(WORKGROUP_THREADS) fn bladeShadowCells(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_index) lane:u32){
+ let at=flatIndex(block,blocks,1u);
+ if(at>=min(counters[0],shade.room)){return;}
+ let item=items[at];
+ let rec=pagedShadowProjectionData[item.map];
+ let space=bladeShadowSpaceOf(rec);
+ let texels=f32(PAGED_SHADOW_LEVEL0_TEXELS>>item.mip);
+ let address=vec2u(item.address&0xffffu,item.address>>16u);
+ let origin=vec2f(address*PAGED_SHADOW_PAGE_TEXELS);
+ let grow=vec2f(shade.reach*space.scale);
+ let lo=origin/texels-grow;
+ let hi=(origin+f32(PAGED_SHADOW_PAGE_TEXELS))/texels+grow;
+ let poolIndex=item.page&0x3fffffffu;
+ let slice=(item.page>>30u)&1u;
+ let moving=(item.page>>31u)!=0u;
+ let pool=pagedShadowPoolPageOf(poolIndex)*PAGED_SHADOW_PAGE_TEXELS;
+ let toLight=bladeShadowToLight(rec.lightDirection);
+ let eye=draw.eyeLocal;
+ let count=item.size.x*item.size.y;
+ for(var j=lane;j<count;j+=WORKGROUP_THREADS){
+  let c=item.lo+vec2i(vec2u(j%item.size.x,j/item.size.x));
+  if(!bladeShadowNear(space,(vec2f(c)+0.5)*uni.cell,0.5*uni.cell,item.y,eye,lo,hi)){continue;}
+  let s=bladeSeed(c,0u);
+  if(!s.kept||bladeCleared(s)){continue;}
+  let d=s.root-eye;
+  let uv=space.base.xy+space.ex.xy*d.x+space.ey.xy*d.y+space.ez.xy*d.z;
+  if(any(uv<lo)||any(uv>hi)){continue;}
+  bladeShadowBlade(s.root,s.packed,rec.shiftedToMapUv,space,toLight,texels,origin,moving,pool,slice);
+ }
+}`,
+  [
+    UNIFORMS_WGSL,
+    groundClipmapBindings(0, BLADE_SHADOW_BINDINGS.ground),
+    undersideBindings(0, BLADE_SHADOW_BINDINGS.underside),
+    pushFieldBindings(BLADE_SHADOW_PUSH_GROUP),
+    RESOURCES_WGSL(true),
+    pagedShadowBindingsWgsl(
+      BLADE_SHADOW_MAPS_GROUP,
+      BLADE_SHADOW_CELLS_SPECS,
+      PAGED_SHADOW_FORWARD_LAYOUT,
+    ),
+    PAGED_SHADOW_CONSTANTS_WGSL,
+    PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+    CONSTS_WGSL,
+    FLAT_INDEX_WGSL,
+    WORKGROUP_THREADS_WGSL,
+    bladeShadowSpaceOfWgsl,
+    bladeShadowNearWgsl,
+    bladeShadowToLightWgsl,
+    bladeSeedWgsl,
+    bladeClearedWgsl,
+    bladeShadowBladeWgsl,
+  ],
+)

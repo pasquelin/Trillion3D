@@ -1,0 +1,245 @@
+import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { length3 } from '../../../../../../math/src/vector/vector.ts'
+import { wordViews } from '../../../../gpu/core/wordViews.ts'
+import { BLADE_LOD_PIXELS, BLADE_SEED } from './seedWgsl.ts'
+import { writeBladeSeed, type BladeSeedValues } from './seed.ts'
+import {
+  BLADE_SHADOW,
+  BLADE_SHADOW_CACHED,
+  BLADE_SHADOW_CELLS,
+  BLADE_SHADOW_MOVING,
+  BLADE_SHADOW_NONE,
+  BLADE_SHADOW_ROOM,
+  BLADE_SHADOW_STILL,
+} from './shadowWgsl.ts'
+
+/**
+ * THE BLADES' SHADOWS ON THE PROCESSOR: what the host writes their uniforms from
+ * (`writeBladeShadowSeed`, `writeBladeShadow`), and the TypeScript twin of their shader's maths
+ * (`shadowWgsl.ts`), step for step: a test runs both on the same values.
+ */
+
+type Vec2 = [number, number]
+type Vec3 = [number, number, number]
+
+/** What the rings and the fade of the shadows' seeding read: endless, so no blade is thinned by
+ *  the eye's distance. A float32 holds it and its logarithm stays finite. */
+export const BLADE_SHADOW_ENDLESS = 1e30
+
+/**
+ * The seeding's uniform of the shadows, written into `words` from the image's own (`values`,
+ * `bladeSeedValues`): the same in every word — the lattice, the hashes, the ground, the heights,
+ * the layers, the density, the undersides' flag — but the first ring's radius and the fade's start
+ * and end, made endless (`BLADE_SHADOW_ENDLESS`): `bladeSeed` of a level-0 cell then keeps every
+ * blade the ground grows whatever the eye, as the image keeps them within half the first ring.
+ */
+export function writeBladeShadowSeed(words: ArrayBuffer, values: BladeSeedValues) {
+  writeBladeSeed(words, values)
+  const f = new Float32Array(words),
+    at = BLADE_SEED.at
+  f[at.d0] = BLADE_SHADOW_ENDLESS
+  f[at.start] = BLADE_SHADOW_ENDLESS
+  f[at.end] = BLADE_SHADOW_ENDLESS
+}
+
+/** The seeding's values of the shadows (`writeBladeShadowSeed`) as the twin reads them, written
+ *  into `into`. */
+export function bladeShadowSeedValues(values: BladeSeedValues, into: BladeSeedValues) {
+  Object.assign(into, values)
+  into.d0 = into.start = into.end = BLADE_SHADOW_ENDLESS
+  return into
+}
+
+/** What the shadows' uniform is written from (`BLADE_SHADOW`). */
+export interface BladeShadowValues {
+  /** The eye in the world, in metres. */
+  readonly eye: ArrayLike<number>
+  readonly windLevel: number
+  readonly lastLevel: number
+  readonly reach: number
+  readonly cached: boolean
+}
+
+/** The shadows' uniform written into `words` from `values`: the eye as a float and the float of
+ *  what it leaves, the levels, the reach, the rooms, the flags. */
+export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) {
+  const { f, i, u } = wordViews(words),
+    at = BLADE_SHADOW.at
+  for (let k = 0; k < 3; k++) {
+    const high = Math.fround(values.eye[k]!)
+    f[at.eyeHigh + k] = high
+    f[at.eyeLow + k] = values.eye[k]! - high
+  }
+  i[at.windLevel] = values.windLevel
+  i[at.lastLevel] = values.lastLevel
+  f[at.reach] = values.reach
+  u[at.room] = BLADE_SHADOW_ROOM
+  u[at.cells] = BLADE_SHADOW_CELLS
+  u[at.flags] = values.cached ? BLADE_SHADOW_CACHED : 0
+}
+
+/** `bladeShadowPose`'s twin: the pose a page cleared in `slice` of a map of level `level` takes. */
+export function bladeShadowPose(
+  slice: number,
+  level: number,
+  windLevel: number,
+  lastLevel: number,
+  uncached: boolean,
+) {
+  if (level > lastLevel) return BLADE_SHADOW_NONE
+  const moving = level < windLevel
+  if (slice !== 0) return !moving && !uncached ? BLADE_SHADOW_STILL : BLADE_SHADOW_NONE
+  if (moving) return BLADE_SHADOW_MOVING
+  return uncached ? BLADE_SHADOW_STILL : BLADE_SHADOW_NONE
+}
+
+/** A map's view of the terrain about the eye (`BladeShadowSpace`). */
+export interface BladeShadowSpace {
+  base: Vec3
+  ex: Vec3
+  ey: Vec3
+  ez: Vec3
+  scale: number
+}
+
+/** `bladeShadowMapOf`'s twin: the UV and depth a world vector `v` moves by under the column-major
+ *  `m`. */
+export const bladeShadowMapOf = (m: ArrayLike<number>, v: ArrayLike<number>): Vec3 => [
+  m[0]! * v[0]! + m[4]! * v[1]! + m[8]! * v[2]!,
+  m[1]! * v[0]! + m[5]! * v[1]! + m[9]! * v[2]!,
+  m[2]! * v[0]! + m[6]! * v[1]! + m[10]! * v[2]!,
+]
+
+/** `bladeShadowSpace`'s twin: the view of the map `m` shifted by `high + low`, the eye at
+ *  `eyeHigh + eyeLow`, over the terrain's local axes `ax`, `ay`, `az`. */
+export function bladeShadowSpace(
+  m: ArrayLike<number>,
+  high: ArrayLike<number>,
+  low: ArrayLike<number>,
+  eyeHigh: ArrayLike<number>,
+  eyeLow: ArrayLike<number>,
+  ax: ArrayLike<number>,
+  ay: ArrayLike<number>,
+  az: ArrayLike<number>,
+): BladeShadowSpace {
+  const eye = [0, 1, 2].map((k) => eyeHigh[k]! + high[k]! + (eyeLow[k]! + low[k]!))
+  const at = bladeShadowMapOf(m, eye)
+  return {
+    base: [at[0] + m[12]!, at[1] + m[13]!, at[2] + m[14]!],
+    ex: bladeShadowMapOf(m, ax),
+    ey: bladeShadowMapOf(m, ay),
+    ez: bladeShadowMapOf(m, az),
+    scale: Math.max(length3(m[0]!, m[4]!, m[8]!), length3(m[1]!, m[5]!, m[9]!)),
+  }
+}
+
+/** `bladeShadowDet`'s twin. */
+export const bladeShadowDet = (s: BladeShadowSpace) => s.ex[0] * s.ez[1] - s.ez[0] * s.ex[1]
+
+/** `bladeShadowGroundAt`'s twin. */
+function bladeShadowGroundAt(s: BladeShadowSpace, det: number, u: number, v: number, dy: number) {
+  const rx = u - s.base[0] - s.ey[0] * dy,
+    ry = v - s.base[1] - s.ey[1] * dy
+  return [(s.ez[1] * rx - s.ez[0] * ry) / det, (s.ex[0] * ry - s.ex[1] * rx) / det] as Vec2
+}
+
+/** `bladeShadowSlab`'s twin: the box on the ground of the roots whose UV lies within `[lo, hi]`
+ *  between the heights `y0` and `y1`, `[lo.x, lo.z, hi.x, hi.z]`. */
+export function bladeShadowSlab(
+  s: BladeShadowSpace,
+  det: number,
+  lo: Vec2,
+  hi: Vec2,
+  y0: number,
+  y1: number,
+  eye: Vec3,
+) {
+  const a = [Infinity, Infinity],
+    b = [-Infinity, -Infinity]
+  for (let k = 0; k < 8; k++) {
+    const p = bladeShadowGroundAt(
+      s,
+      det,
+      k & 1 ? hi[0] : lo[0],
+      k & 2 ? hi[1] : lo[1],
+      (k & 4 ? y1 : y0) - eye[1],
+    )
+    for (let c = 0; c < 2; c++) {
+      a[c] = Math.min(a[c]!, p[c]!)
+      b[c] = Math.max(b[c]!, p[c]!)
+    }
+  }
+  return [a[0]! + eye[0], a[1]! + eye[2], b[0]! + eye[0], b[1]! + eye[2]]
+}
+
+/** The UV of the terrain's local point `p` in the view `s` about the eye `eye`. */
+export function bladeShadowUv(s: BladeShadowSpace, p: ArrayLike<number>, eye: Vec3): Vec2 {
+  const dx = p[0]! - eye[0],
+    dy = p[1]! - eye[1],
+    dz = p[2]! - eye[2]
+  return [
+    s.base[0] + s.ex[0] * dx + s.ey[0] * dy + s.ez[0] * dz,
+    s.base[1] + s.ex[1] * dx + s.ey[1] * dy + s.ez[1] * dz,
+  ]
+}
+
+/** `bladeShadowNear`'s twin: whether a root of the cell centred at `c`, `half` a side, between the
+ *  heights `y`, may lie within `[lo, hi]`. */
+export function bladeShadowNear(
+  s: BladeShadowSpace,
+  c: Vec2,
+  half: number,
+  y: Vec2,
+  eye: Vec3,
+  lo: Vec2,
+  hi: Vec2,
+) {
+  const uv = bladeShadowUv(s, [c[0], 0.5 * (y[0] + y[1]), c[1]], eye)
+  for (let k = 0; k < 2; k++) {
+    const e =
+      (Math.abs(s.ex[k]!) + Math.abs(s.ez[k]!)) * half + Math.abs(s.ey[k]!) * (0.5 * (y[1] - y[0]))
+    if (uv[k]! + e < lo[k]! || uv[k]! - e > hi[k]!) return false
+  }
+  return true
+}
+
+/** `bladeShadowCover`'s twin: whether the texel centre `p` lies in the triangle `a`, `b`, `c`, and
+ *  its depth there; `[0, 0]` outside or for a triangle of no area. */
+export function bladeShadowCover(a: Vec3, b: Vec3, c: Vec3, p: Vec2): Vec2 {
+  const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  if (Math.abs(area) < 1e-12) return [0, 0]
+  const w0 = ((b[0] - p[0]) * (c[1] - p[1]) - (b[1] - p[1]) * (c[0] - p[0])) / area,
+    w1 = ((c[0] - p[0]) * (a[1] - p[1]) - (c[1] - p[1]) * (a[0] - p[0])) / area,
+    w2 = 1 - w0 - w1
+  if (Math.min(w0, w1, w2) < 0) return [0, 0]
+  return [1, w0 * a[2] + w1 * b[2] + w2 * c[2]]
+}
+
+/** `bladeShadowRows`'s twin. */
+export const bladeShadowRows = (tall: number) =>
+  tall >= BLADE_LOD_PIXELS[0] ? 6 : tall >= BLADE_LOD_PIXELS[1] ? 4 : 2
+
+/** `bladeShadowToLight`'s twin. */
+export function bladeShadowToLight(d: ArrayLike<number>): Vec2 {
+  const x = -d[0]!,
+    z = -d[2]!,
+    l = x * x + z * z
+  return l > 1e-12 ? [x / Math.sqrt(l), z / Math.sqrt(l)] : [1, 0]
+}
+
+/** The texels of a page `side` texels a side the triangle `a`, `b`, `c` covers by their centres,
+ *  each `[x, y, depth]`: what `bladeShadowTriangle` joins to the pool, read by the tests. */
+export function bladeShadowTexels(a: Vec3, b: Vec3, c: Vec3, side: number) {
+  const out: Vec3[] = []
+  const last = side - 1
+  const x0 = clamp(Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5), 0, last + 1),
+    y0 = clamp(Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5), 0, last + 1),
+    x1 = clamp(Math.floor(Math.max(a[0], b[0], c[0]) - 0.5), -1, last),
+    y1 = clamp(Math.floor(Math.max(a[1], b[1], c[1]) - 0.5), -1, last)
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const [inside, depth] = bladeShadowCover(a, b, c, [x + 0.5, y + 0.5])
+      if (inside) out.push([x, y, depth])
+    }
+  return out
+}
