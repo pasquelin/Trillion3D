@@ -10,17 +10,19 @@ import {
   GROUND_CLIPMAP_BLOCK_BYTES,
   GROUND_CLIPMAP_LEVELS,
   GROUND_CLIPMAP_SIDE,
+  GROUND_HEIGHT_WEIGHT,
   GROUND_HOLE,
+  GROUND_RANGE_SIDE,
   GROUND_WEIGHT,
 } from './groundClipmapWgsl.ts'
 
 /**
  * A TERRAIN'S GROUND AS THE GPU'S GRASS READS IT, for one view: the clipmap `groundClipmapWgsl.ts`
- * reads, centred on the eye, written from the terrain's own samples — its heights, the layer's
- * weights, its holes, no copy of them kept —, each level's texels sent once as they enter its
+ * reads, centred on the eye, written from the terrain's own samples — its heights and their range
+ * by block, the layer's weights and the height layer's, its holes, no copy of them kept —, each level's texels sent once as they enter its
  * window: a step of the eye sends the rows and columns it brings in alone, a write of the terrain
  * the texels it changed alone (`followWrites`), a jump past a level's window the level whole
- * (about 2.6 MB for the five, sent at once, never waited for). An eye that stands still sends
+ * (about 2.8 MB for the five, sent at once, never waited for). An eye that stands still sends
  * nothing and makes nothing.
  */
 export type GroundClipmap = {
@@ -28,11 +30,17 @@ export type GroundClipmap = {
   readonly data: TerrainSamples
   /** The terrain's layer whose weight the clipmap holds. */
   layer: number
-  /** The heights (r32float) and the ground words (rgba8unorm), `GROUND_CLIPMAP_LEVELS` layers. */
+  /** The layer whose weight multiplies the blades' height (`GROUND_HEIGHT_WEIGHT`), `null` for
+   *  none: the clipmap's key in its view with the terrain. */
+  readonly heightLayer: number | null
+  /** The heights (r32float) and the ground words (rgba8unorm), `GROUND_CLIPMAP_LEVELS` layers; the
+   *  blocks' ranges (rg32float, `GROUND_RANGE_SIDE`² a layer). */
   readonly heights: GPUTexture
   readonly words: GPUTexture
+  readonly ranges: GPUTexture
   readonly heightsView: GPUTextureView
   readonly wordsView: GPUTextureView
+  readonly rangesView: GPUTextureView
   /** The block the shader reads each level's origin and the quad from (`GroundClipmapBlock`). */
   readonly block: GPUBuffer
   /** Each level's origin, its window's least texel along x then z. */
@@ -62,12 +70,18 @@ const SIDE = GROUND_CLIPMAP_SIDE,
   CELLS = SIDE / BLOCK + 1
 
 /** The texels a write sends, made once for every clipmap: the queue copies them at the call; the
- *  weights their blocks span, each read once (`readWeights`), and the blocks' most. */
+ *  weights their blocks span, each read once (`readBlocks`), the blocks' most weight and their
+ *  least and most height — over a block's row first —, and the ranges sent, two floats a block. */
 const heightsStaging = new Float32Array(LAYER_TEXELS),
   wordsStaging = new Uint8Array(4 * LAYER_TEXELS),
   weightsStaging = new Uint8Array(SPAN * SPAN),
   blockMaxima = new Uint8Array(BLOCKS * BLOCKS),
-  rowMaxima = new Uint8Array(BLOCKS)
+  blockLows = new Float32Array(BLOCKS * BLOCKS),
+  blockHighs = new Float32Array(BLOCKS * BLOCKS),
+  rowMaxima = new Uint8Array(BLOCKS),
+  rowLows = new Float32Array(BLOCKS),
+  rowHighs = new Float32Array(BLOCKS),
+  rangesStaging = new Float32Array(2 * BLOCKS * BLOCKS)
 
 /** The cells of a level's window a write changed (`followWrites`), and the rectangles of them still
  *  open and opened at a row, three numbers each (first cell, past the last, first row). */
@@ -75,38 +89,55 @@ const marks = new Uint8Array(CELLS * CELLS),
   openRuns = new Int32Array(3 * CELLS),
   nextRuns = new Int32Array(3 * CELLS)
 
-/** Bytes a clipmap holds on the device: its two textures, its block. */
+/** Bytes a clipmap holds on the device: its three textures, its block. */
 const GROUND_CLIPMAP_BYTES =
-  GROUND_CLIPMAP_LEVELS * LAYER_TEXELS * (4 + 4) + GROUND_CLIPMAP_BLOCK_BYTES
+  GROUND_CLIPMAP_LEVELS * (LAYER_TEXELS * (4 + 4) + GROUND_RANGE_SIDE ** 2 * 8) +
+  GROUND_CLIPMAP_BLOCK_BYTES
 
-/** A view's clipmaps, by terrain: let go with the view (`releaseGroundClipmapView`). */
-const clipmaps = viewState<Map<TerrainSamples, GroundClipmap>>(
+/** A view's clipmaps, by terrain, one a height layer asked (`ensureGroundClipmap`): let go with the
+ *  view (`releaseGroundClipmapView`). */
+const clipmaps = viewState<Map<TerrainSamples, GroundClipmap[]>>(
   (held) => {
-    for (const clip of held.values()) retireClipmap(clip)
+    for (const list of held.values()) for (const clip of list) retireClipmap(clip)
     held.clear()
   },
-  (held) => held.size * GROUND_CLIPMAP_BYTES,
+  (held) => countOf(held) * GROUND_CLIPMAP_BYTES,
 )
+
+/** The clipmaps `held` lists. */
+function countOf(held: Map<TerrainSamples, GroundClipmap[]>) {
+  let count = 0
+  for (const list of held.values()) count += list.length
+  return count
+}
 
 /** `clip`'s resources retired with the image that may still name them; destroyed at once where its
  *  device was replaced (`replaced`), which will run nothing more (`retire`). */
 function retireClipmap(clip: GroundClipmap, replaced = false) {
   retire(clip.device, clip.heights, replaced)
   retire(clip.device, clip.words, replaced)
+  retire(clip.device, clip.ranges, replaced)
   retire(clip.device, clip.block, replaced)
 }
 
-/** A clipmap of `data`'s layer `layer` on `device`, nothing sent: the first eye sends it whole. */
-function createClipmap(device: GPUDevice, data: TerrainSamples, layer: number): GroundClipmap {
-  const texture = (name: string, format: GPUTextureFormat) =>
+/** A clipmap of `data`'s layer `layer` and height layer `heightLayer` on `device`, nothing sent:
+ *  the first eye sends it whole. */
+function createClipmap(
+  device: GPUDevice,
+  data: TerrainSamples,
+  layer: number,
+  heightLayer: number | null,
+): GroundClipmap {
+  const texture = (name: string, format: GPUTextureFormat, side = SIDE) =>
     device.createTexture({
       label: `Trillion3D grass ground ${name}`,
-      size: { width: SIDE, height: SIDE, depthOrArrayLayers: GROUND_CLIPMAP_LEVELS },
+      size: { width: side, height: side, depthOrArrayLayers: GROUND_CLIPMAP_LEVELS },
       format,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     })
   const heights = texture('heights', 'r32float'),
-    words = texture('words', 'rgba8unorm')
+    words = texture('words', 'rgba8unorm'),
+    ranges = texture('ranges', 'rg32float', GROUND_RANGE_SIDE)
   const block = device.createBuffer({
     label: 'Trillion3D grass ground block',
     size: GROUND_CLIPMAP_BLOCK_BYTES,
@@ -123,10 +154,13 @@ function createClipmap(device: GPUDevice, data: TerrainSamples, layer: number): 
     device,
     data,
     layer,
+    heightLayer,
     heights,
     words,
+    ranges,
     heightsView: heights.createView({ dimension: '2d-array' }),
     wordsView: words.createView({ dimension: '2d-array' }),
+    rangesView: ranges.createView({ dimension: '2d-array' }),
     block,
     origins: new Int32Array(2 * GROUND_CLIPMAP_LEVELS),
     filled: new Uint8Array(GROUND_CLIPMAP_LEVELS),
@@ -139,25 +173,33 @@ function createClipmap(device: GPUDevice, data: TerrainSamples, layer: number): 
 }
 
 /**
- * The clipmap of `data`'s layer `layer` for the view of `gpu` on `device`: made at its first ask
- * (2.6 MB, nothing sent), found again after — at no allocation —, every level sent anew by the next
- * eye when its layer changed. One made on another device is destroyed and made again.
+ * The clipmap of `data`'s layer `layer` and height layer `heightLayer` for the view of `gpu` on
+ * `device`: made at its first ask (2.8 MB, nothing sent), found again after — at no allocation —, every level sent anew
+ * by the next eye when its layer changed. A view holds one a height layer its terrain's varieties
+ * ask: one asked for none is any of the terrain's — its readers read no height layer
+ * (`GROUND_HEIGHT_WEIGHT`) —, so that varieties with and without one share it. Those made on
+ * another device are destroyed and made again.
  */
 export function ensureGroundClipmap(
   device: GPUDevice,
   data: TerrainSamples,
   layer: number,
   gpu: { viewKey?: object },
+  heightLayer: number | null = null,
 ) {
-  let held = clipmaps.get(gpu)
-  if (!held) clipmaps.set(gpu, (held = new Map()))
-  let clip = held.get(data)
-  if (clip && clip.device !== device) {
+  let terrains = clipmaps.get(gpu)
+  if (!terrains) clipmaps.set(gpu, (terrains = new Map()))
+  let list = terrains.get(data)
+  if (!list) terrains.set(data, (list = []))
+  if (list.length && list[0].device !== device) {
     // The device was replaced: the old one runs nothing more, its resources go at once.
-    retireClipmap(clip, true)
-    clip = undefined
+    for (const old of list) retireClipmap(old, true)
+    list.length = 0
   }
-  if (!clip) held.set(data, (clip = createClipmap(device, data, layer)))
+  let clip: GroundClipmap | undefined
+  for (let k = 0; k < list.length; k++) if (list[k].heightLayer === heightLayer) clip = list[k]
+  if (!clip && heightLayer === null) clip = list[0]
+  if (!clip) list.push((clip = createClipmap(device, data, layer, heightLayer)))
   else if (clip.layer !== layer) {
     clip.layer = layer
     clip.filled.fill(0)
@@ -165,23 +207,25 @@ export function ensureGroundClipmap(
   return clip
 }
 
-/** The clipmap of `data` for the view of `gpu` let go, its resources retired with the image that
- *  may still name them (a terrain's grass released): whether it held one. */
+/** The clipmaps of `data` for the view of `gpu` let go, their resources retired with the image
+ *  that may still name them (a terrain's grass released): whether it held any. */
 export function releaseGroundClipmap(data: TerrainSamples, gpu: { viewKey?: object }) {
-  const held = clipmaps.get(gpu),
-    clip = held?.get(data)
-  if (!clip) return false
-  held!.delete(data)
-  retireClipmap(clip)
-  return true
+  const terrains = clipmaps.get(gpu),
+    list = terrains?.get(data)
+  if (!list) return false
+  terrains!.delete(data)
+  for (const clip of list) retireClipmap(clip)
+  return list.length > 0
 }
 
 /** Every clipmap of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held any. */
 export const releaseGroundClipmapView = (gpu: { viewKey?: object }) => clipmaps.release(gpu)
 
 /** The bytes the view of `gpu`'s clipmaps hold. */
-export const groundClipmapBytes = (gpu: { viewKey?: object }) =>
-  (clipmaps.get(gpu)?.size ?? 0) * GROUND_CLIPMAP_BYTES
+export function groundClipmapBytes(gpu: { viewKey?: object }) {
+  const terrains = clipmaps.get(gpu)
+  return terrains ? countOf(terrains) * GROUND_CLIPMAP_BYTES : 0
+}
 
 /**
  * A TERRAIN'S HOLES BY LEVEL: for each level `l` from 1, whether every level-0 quad under each of
@@ -273,28 +317,42 @@ function holesOf(data: TerrainSamples) {
 }
 
 /** Whether level `l`'s quad from sample `(i, j)` — `j` held within the terrain, `i` held here, both
- *  multiples of `2^l` as the terrain's edge is — is a hole: its component absent (`setComponent`),
- *  nothing drawn there, or every level-0 quad under it a hole (`HoleLevels`). A level's quad lies
- *  in one component: a component is 16 quads a side at least, a level's quad 16 at most. One read. */
-function quadHole(data: TerrainSamples, holes: HoleLevels, i: number, j: number, l: number) {
-  const { grid } = data,
+ *  multiples of `2^l` as the terrain's edge is — is a hole in `clip`: its component absent
+ *  (`setComponent`), nothing drawn there, or every level-0 quad under it a hole (`HoleLevels`). A level's quad lies in one component: a component is 16 quads a
+ *  side at least, a level's quad 16 at most. One read. */
+function quadHole(clip: GroundClipmap, holes: HoleLevels, i: number, j: number, l: number) {
+  const { data } = clip,
+    { grid } = data,
     quadsX = grid.samplesX - 1,
-    qi = Math.min(i, quadsX - 2 ** l)
-  if (
-    data.present[componentRank(grid, Math.floor(qi / grid.grain), Math.floor(j / grid.grain))] === 0
-  )
-    return true
+    qi = Math.min(i, quadsX - 2 ** l),
+    rank = componentRank(grid, Math.floor(qi / grid.grain), Math.floor(j / grid.grain))
+  if (data.present[rank] === 0) return true
   if (!data.holeCount) return false
   if (l === 0) return data.holes[j * quadsX + qi] !== 0
   return holes.flags[holes.start[l] + (j >> l) * (quadsX >> l) + (qi >> l)] !== 0
 }
 
+/** Block `a`'s most weight and least and most height over the row, `w` and `h` its texel's. */
+function widenRow(a: number, w: number, h: number) {
+  if (w > rowMaxima[a]) rowMaxima[a] = w
+  if (h < rowLows[a]) rowLows[a] = h
+  if (h > rowHighs[a]) rowHighs[a] = h
+}
+
+/** Block `k`'s most weight and least and most height over the blocks, row block `a`'s taken. */
+function widenBlock(k: number, a: number) {
+  if (rowMaxima[a] > blockMaxima[k]) blockMaxima[k] = rowMaxima[a]
+  if (rowLows[a] < blockLows[k]) blockLows[k] = rowLows[a]
+  if (rowHighs[a] > blockHighs[k]) blockHighs[k] = rowHighs[a]
+}
+
 /** The layer's weights of level `l` over the blocks of `BLOCK`² texels that texels `[u, u + width)
  *  × [v, v + depth)` lie in, with the row and column past the last, each read once — 0 off the
- *  terrain — into `weightsStaging`, a row a `SPAN`, from the first block's first texel; and the
- *  most of each block over its texels and the row and column past it — the four the last texels'
- *  weight reads — into `blockMaxima`, `BLOCKS` a row. */
-function readWeights(
+ *  terrain — into `weightsStaging`, a row a `SPAN`, from the first block's first texel; and over
+ *  each block's texels and the row and column past it — the four the last texels' reads blend —,
+ *  the most weight into `blockMaxima`, the least and most height — the texels', the nearest
+ *  sample's off the terrain — into `blockLows` and `blockHighs`, `BLOCKS` a row. */
+function readBlocks(
   clip: GroundClipmap,
   l: number,
   u: number,
@@ -304,7 +362,7 @@ function readWeights(
 ) {
   const { data, layer } = clip,
     { samplesX, samplesZ } = data.grid,
-    { weights } = data,
+    { weights, heights } = data,
     layers = data.layers.length,
     size = 2 ** l,
     bu = Math.floor(u / BLOCK),
@@ -315,43 +373,86 @@ function readWeights(
     y0 = bv * BLOCK,
     columns = across * BLOCK + 1
   blockMaxima.fill(0, 0, down * BLOCKS)
+  blockLows.fill(Infinity, 0, down * BLOCKS)
+  blockHighs.fill(-Infinity, 0, down * BLOCKS)
   for (let r = 0; r <= down * BLOCK; r++) {
     const j = (y0 + r) * size,
-      row = r * SPAN
-    if (j < 0 || j >= samplesZ) {
-      // Off the terrain: no weight, and none above the blocks' most.
-      weightsStaging.fill(0, row, row + columns)
-      continue
-    }
-    const base = j * samplesX
+      row = r * SPAN,
+      within = j >= 0 && j < samplesZ,
+      base = clamp(j, 0, samplesZ - 1) * samplesX
+    // Off the terrain: no weight, and none above the blocks' most; the heights its edge's.
+    if (!within) weightsStaging.fill(0, row, row + columns)
     rowMaxima.fill(0, 0, across)
+    rowLows.fill(Infinity, 0, across)
+    rowHighs.fill(-Infinity, 0, across)
     for (let c = 0; c < columns; c++) {
       const i = (x0 + c) * size,
+        h = heights[base + clamp(i, 0, samplesX - 1)]
+      let w = 0
+      if (within) {
         w = i >= 0 && i < samplesX ? weights[(base + i) * layers + layer] : 0
-      weightsStaging[row + c] = w
+        weightsStaging[row + c] = w
+      }
       // A block's own columns, and the first of the next as its last: a column on a block's edge
       // weighs in both.
       const a = Math.floor(c / BLOCK)
-      if (a < across && w > rowMaxima[a]) rowMaxima[a] = w
-      if (a > 0 && c % BLOCK === 0 && w > rowMaxima[a - 1]) rowMaxima[a - 1] = w
+      if (a < across) widenRow(a, w, h)
+      if (a > 0 && c % BLOCK === 0) widenRow(a - 1, w, h)
     }
     const b = Math.floor(r / BLOCK)
     for (let a = 0; a < across; a++) {
-      const w = rowMaxima[a]
-      if (b < down && w > blockMaxima[b * BLOCKS + a]) blockMaxima[b * BLOCKS + a] = w
-      if (b > 0 && r % BLOCK === 0 && w > blockMaxima[(b - 1) * BLOCKS + a])
-        blockMaxima[(b - 1) * BLOCKS + a] = w
+      if (b < down) widenBlock(b * BLOCKS + a, a)
+      if (b > 0 && r % BLOCK === 0) widenBlock((b - 1) * BLOCKS + a, a)
     }
+  }
+}
+
+/** The ranges of blocks `[bu, bu + across) × [bv, bv + down)` of level `l` (`blockLows`,
+ *  `blockHighs`) sent, each at its index modulo `GROUND_RANGE_SIDE`: cut where the level's layer
+ *  wraps, four writes at most. */
+function sendRanges(
+  clip: GroundClipmap,
+  l: number,
+  bu: number,
+  bv: number,
+  across: number,
+  down: number,
+) {
+  const R = GROUND_RANGE_SIDE
+  for (let b = 0; b < down; b++)
+    for (let a = 0; a < across; a++) {
+      const k = b * BLOCKS + a,
+        o = 2 * (b * across + a)
+      rangesStaging[o] = blockLows[k]
+      rangesStaging[o + 1] = blockHighs[k]
+    }
+  const queue = clip.device.queue
+  for (let b = 0; b < down;) {
+    const y = (((bv + b) % R) + R) % R,
+      rows = Math.min(down - b, R - y)
+    for (let a = 0; a < across;) {
+      const x = (((bu + a) % R) + R) % R,
+        columns = Math.min(across - a, R - x)
+      queue.writeTexture(
+        { texture: clip.ranges, origin: { x, y, z: l } },
+        rangesStaging.subarray(0, 2 * across * down),
+        { offset: 8 * (b * across + a), bytesPerRow: 8 * across, rowsPerImage: down },
+        { width: columns, height: rows, depthOrArrayLayers: 1 },
+      )
+      a += columns
+    }
+    b += rows
   }
 }
 
 /**
  * Texels `[u, u + width) × [v, v + depth)` of level `l`, all within one run of the level's layer
  * (none wrapping), written into the staging lists then sent: each the terrain's sample `(u, v) ·
- * 2^l` — its height (the nearest sample's off the terrain), the layer's weight (0 off it) —, its
- * quad's hole flag — at a coarser level, a hole where every level-0 quad under it is one, as the
- * mesh leaves a level's quad out (`HoleLevels`), a quad of an absent component one —, its block's
- * most weight.
+ * 2^l` — its height (the nearest sample's off the terrain), the layer's weight and the height
+ * layer's (0 off it; 1 where none is asked) —, its quad's hole flag — at a coarser level, a hole
+ * where every level-0 quad under it is one, as the mesh leaves a level's quad out (`HoleLevels`), a
+ * quad of an absent component one —, its block's most weight; then the range of every
+ * block they meet, a block's read from the terrain whole, whatever of it the window holds.
  */
 function sendTexels(
   clip: GroundClipmap,
@@ -361,11 +462,13 @@ function sendTexels(
   width: number,
   depth: number,
 ) {
-  const { data } = clip,
+  const { data, heightLayer } = clip,
     { samplesX, samplesZ } = data.grid,
+    { weights } = data,
+    layers = data.layers.length,
     size = 2 ** l,
     holes = holesOf(data)
-  readWeights(clip, l, u, v, width, depth)
+  readBlocks(clip, l, u, v, width, depth)
   const bu = Math.floor(u / BLOCK),
     bv = Math.floor(v / BLOCK),
     // The region's first texel in `weightsStaging`, whose first is its first block's.
@@ -383,9 +486,10 @@ function sendTexels(
       heightsStaging[t] = data.heights[row + clamp(i, 0, samplesX - 1)]
       const o = 4 * t
       wordsStaging[o + GROUND_WEIGHT] = weightsStaging[weightsRow + x]
-      wordsStaging[o + GROUND_HOLE] = inside && quadHole(data, holes, i, qj, l) ? 255 : 0
+      wordsStaging[o + GROUND_HOLE] = inside && quadHole(clip, holes, i, qj, l) ? 255 : 0
       wordsStaging[o + GROUND_BLOCK_MAX] = blockMaxima[blocks + Math.floor((u + x) / BLOCK) - bu]
-      wordsStaging[o + 3] = 0
+      wordsStaging[o + GROUND_HEIGHT_WEIGHT] =
+        heightLayer === null ? 255 : inside ? weights[(row + i) * layers + heightLayer] : 0
     }
   }
   // The texels written alone, not the whole staging list: the queue copies every byte it is handed.
@@ -405,6 +509,14 @@ function sendTexels(
     wordsStaging.subarray(0, 4 * texels),
     layout,
     extent,
+  )
+  sendRanges(
+    clip,
+    l,
+    bu,
+    bv,
+    Math.floor((u + width - 1) / BLOCK) - bu + 1,
+    Math.floor((v + depth - 1) / BLOCK) - bv + 1,
   )
 }
 
@@ -565,10 +677,10 @@ function sendMarked(clip: GroundClipmap, l: number, ox: number, oz: number) {
 /**
  * The texels of `clip` the terrain's writes since the last changed sent again: those of each
  * filled level within each component written — its samples, the hole flags of its quads, its
- * presence —, widened to the blocks their weights weigh in, and to the window's edge past the
- * terrain's edge (the heights there repeat it), within the level's window; components apart sent
- * apart, a texel two of them share once (`sendMarked`). O(components) once the terrain was
- * written, O(1) and no allocation else. Whether any was sent.
+ * presence —, widened to the blocks their weights and heights weigh in, and to the window's edge
+ * past the terrain's edge (the heights there repeat it), within the level's window; components
+ * apart sent apart, a texel two of them share once (`sendMarked`). O(components) once the terrain
+ * was written, O(1) and no allocation else. Whether any was sent.
  */
 export function followWrites(clip: GroundClipmap) {
   const { data, seen, changed, origins, filled } = clip

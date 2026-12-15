@@ -36,6 +36,8 @@ import {
   groundBlockMaxAt,
   groundBlockMaxAtWgsl,
   groundBlockMaxWgsl,
+  groundBlockRange,
+  groundBlockRangeWgsl,
   groundClipmapBindings,
   groundPlaceAt,
   groundPlaceAtWgsl,
@@ -46,25 +48,41 @@ import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 
 const LAYER = 1
 
+/** The height texel `(u, v)` of level `l` should hold: the nearest sample's. */
+function expectedHeight(data: TerrainSamples, l: number, u: number, v: number) {
+  const { samplesX: sx, samplesZ: sz } = data.grid,
+    size = 2 ** l
+  return data.heights[
+    Math.min(Math.max(v * size, 0), sz - 1) * sx + Math.min(Math.max(u * size, 0), sx - 1)
+  ]
+}
+
 /** What texel `(u, v)` of level `l` should hold, read from the terrain anew: its height, weight
- *  byte, hole byte and block's most weight byte. */
-function expectedTexel(data: TerrainSamples, l: number, u: number, v: number) {
+ *  byte, hole byte, block's most weight byte and height layer's weight byte (`heightLayer`, 255
+ *  for none). */
+function expectedTexel(
+  data: TerrainSamples,
+  l: number,
+  u: number,
+  v: number,
+  heightLayer: number | null = null,
+) {
   const { samplesX: sx, samplesZ: sz } = data.grid,
     size = 2 ** l
   const on = (i: number, j: number) => i >= 0 && j >= 0 && i < sx && j < sz
-  const weight = (x: number, y: number) =>
-    on(x * size, y * size) ? data.weights[(y * size * sx + x * size) * 2 + LAYER] : 0
+  const weight = (x: number, y: number, layer = LAYER) =>
+    on(x * size, y * size) ? data.weights[(y * size * sx + x * size) * 2 + layer] : 0
   const i = u * size,
     j = v * size
-  const height =
-    data.heights[Math.min(Math.max(j, 0), sz - 1) * sx + Math.min(Math.max(i, 0), sx - 1)]
+  const height = expectedHeight(data, l, u, v)
   let hole = 0
   if (on(i, j)) {
     const qi = Math.min(i, sx - 1 - size),
       qj = Math.min(j, sz - 1 - size),
       { grain, componentsX } = data.grid
     // A quad of an absent component is a hole: nothing drawn there, no grass.
-    let solid = data.present[Math.floor(qj / grain) * componentsX + Math.floor(qi / grain)] === 1
+    const rank = Math.floor(qj / grain) * componentsX + Math.floor(qi / grain)
+    let solid = data.present[rank] === 1
     if (solid) {
       solid = false
       for (let b = 0; b < size; b++)
@@ -77,10 +95,12 @@ function expectedTexel(data: TerrainSamples, l: number, u: number, v: number) {
   let most = 0
   for (let y = bv; y <= bv + 4; y++)
     for (let x = bu; x <= bu + 4; x++) most = Math.max(most, weight(x, y))
-  return [height, weight(u, v), hole, most]
+  const heightWeight = heightLayer === null ? 255 : weight(u, v, heightLayer)
+  return [height, weight(u, v), hole, most, heightWeight]
 }
 
-/** Every texel of every level's window of `clip` in `texels` as the terrain says. */
+/** Every texel of every level's window of `clip` in `texels` as the terrain says; and the range of every block the window meets, the least and
+ *  most height of its texels and the row and column past them. */
 function assertWindows(clip: GroundClipmap, texels: GroundTexels, data: TerrainSamples) {
   for (let l = 0; l < LEVELS; l++) {
     const ox = clip.origins[2 * l],
@@ -88,10 +108,24 @@ function assertWindows(clip: GroundClipmap, texels: GroundTexels, data: TerrainS
     for (let v = oz; v < oz + SIDE; v++)
       for (let u = ox; u < ox + SIDE; u++) {
         const at = (l * SIDE + (v & (SIDE - 1))) * SIDE + (u & (SIDE - 1))
-        const [height, weight, hole, most] = expectedTexel(data, l, u, v)
-        const got = [texels.heights[at], ...texels.words.subarray(4 * at, 4 * at + 3)]
-        if (got[0] !== height || got[1] !== weight || got[2] !== hole || got[3] !== most)
-          assert.deepEqual(got, [height, weight, hole, most], `level ${l} texel ${u}, ${v}`)
+        const want = expectedTexel(data, l, u, v, clip.heightLayer)
+        const got = [texels.heights[at], ...texels.words.subarray(4 * at, 4 * at + 4)]
+        if (got.some((g, k) => g !== want[k]))
+          assert.deepEqual(got, want, `level ${l} texel ${u}, ${v}`)
+      }
+    for (let bv = Math.floor(oz / 4); bv <= Math.floor((oz + SIDE - 1) / 4); bv++)
+      for (let bu = Math.floor(ox / 4); bu <= Math.floor((ox + SIDE - 1) / 4); bu++) {
+        let low = Infinity,
+          high = -Infinity
+        for (let v = 4 * bv; v <= 4 * bv + 4; v++)
+          for (let u = 4 * bu; u <= 4 * bu + 4; u++) {
+            const h = Math.fround(expectedHeight(data, l, u, v))
+            low = Math.min(low, h)
+            high = Math.max(high, h)
+          }
+        const got = groundBlockRange(texels, bu, bv, l)
+        if (got[0] !== low || got[1] !== high)
+          assert.deepEqual(got, [low, high], `level ${l} block ${bu}, ${bv}`)
       }
   }
 }
@@ -449,6 +483,10 @@ test('the WGSL reads the ground as its twin does', () => {
     0,
   ])
   const load = (texture: string, c: number[], layer: number) => {
+    if (texture === 'ranges') {
+      const r = groundBlockRange(texels, c[0], c[1], layer)
+      return [r[0], r[1], 0, 1]
+    }
     const at = (layer * SIDE + c[1]) * SIDE + c[0]
     return texture === 'heights'
       ? [texels.heights[at], 0, 0, 1]
@@ -459,10 +497,12 @@ test('the WGSL reads the ground as its twin does', () => {
       height: number
       normal: number[]
       weight: number
+      heightWeight: number
       hole: boolean
       level: number
     }
     groundBlockMax(p: number[], level: number): number
+    groundBlockRange(b: number[], level: number): number[]
     groundPlaceAt(p: number[]): { cell: number[]; fraction: number[]; size: number; level: number }
     groundBlockMaxAt(place: object): number
   }>(
@@ -472,12 +512,14 @@ test('the WGSL reads the ground as its twin does', () => {
       groundBlockMaxWgsl,
       groundPlaceAtWgsl,
       groundBlockMaxAtWgsl,
+      groundBlockRangeWgsl,
     ),
-    ['groundAt', 'groundBlockMax', 'groundPlaceAt', 'groundBlockMaxAt'],
+    ['groundAt', 'groundBlockMax', 'groundPlaceAt', 'groundBlockMaxAt', 'groundBlockRange'],
     {
       groundBlock: { origin, quad: [quad, 32 * quad, 32 * quad, 0] },
       groundHeights: 'heights',
       groundWords: 'words',
+      groundRanges: 'ranges',
       textureLoad: load,
     },
   )
@@ -490,6 +532,7 @@ test('the WGSL reads the ground as its twin does', () => {
     assert.equal(wgsl.hole, twin.hole)
     assert.ok(Math.abs(wgsl.height - twin.height) < 1e-6)
     assert.ok(Math.abs(wgsl.weight - twin.weight) < 1e-6)
+    assert.ok(Math.abs(wgsl.heightWeight - twin.heightWeight) < 1e-6)
     for (let c = 0; c < 3; c++) assert.ok(Math.abs(wgsl.normal[c] - twin.normal[c]) < 1e-6)
     // The place read once, then the block's most at it: as the twin, and as at its level.
     const place = run.groundPlaceAt([x, z]),
@@ -502,6 +545,11 @@ test('the WGSL reads the ground as its twin does', () => {
     }
     assert.equal(run.groundBlockMaxAt(place), groundBlockMaxAt(texels, twinPlace))
     if (twin.level >= 0) {
+      // The block's range, any index modulo its side: as the twin's, about the height read there.
+      const b = [Math.floor(twinPlace.u / 4), Math.floor(twinPlace.v / 4)]
+      const range = groundBlockRange(texels, b[0], b[1], twin.level)
+      assert.deepEqual(run.groundBlockRange(b, twin.level), [...range])
+      assert.ok(range[0] <= twin.height + 1e-4 && twin.height <= range[1] + 1e-4)
       assert.equal(
         run.groundBlockMax([x, z], twin.level),
         groundBlockMax(texels, clip.origins, quad, x, z, twin.level),
@@ -517,7 +565,7 @@ test('the WGSL reads the ground as its twin does', () => {
 test("a clipmap is the view's and the terrain's: found again, sent anew for another layer, let go with the view", () => {
   const { clip, device, data, gpu, take, fake } = clipmapAt()
   assert.equal(ensureGroundClipmap(device, data, LAYER, gpu), clip)
-  assert.equal(groundClipmapBytes(gpu), 5 * SIDE * SIDE * 8 + 96)
+  assert.equal(groundClipmapBytes(gpu), 5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96)
   ensureGroundClipmap(device, data, 0, gpu)
   followEye(clip, 24, 24)
   assert.equal(take(clip).count, LEVELS * SIDE * SIDE, 'another layer: every level anew')
@@ -537,6 +585,53 @@ test('a clipmap made on a replaced device is destroyed at once, the old device r
   assert.notEqual(made, clip)
   assert.equal(made.device, next.device)
   // The old textures and block destroyed now, not left on a retire list no submit will walk.
-  for (const resource of [clip.heights, clip.words, clip.block])
+  for (const resource of [clip.heights, clip.words, clip.ranges, clip.block])
     assert.ok(fake.destroyed.includes(resource as never), resource.label)
+  assert.equal(groundClipmapBytes(gpu), 5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96, 'one held')
+})
+
+test("the height layer's weight is the fourth channel, a clipmap a height layer, one asked for none shared", () => {
+  const data = hillsTerrain()
+  const kit = clipmapDevice(),
+    gpu = {}
+  const plain = ensureGroundClipmap(kit.device, data, LAYER, gpu)
+  followEye(plain, 24, 24)
+  kit.take(plain)
+  assertWindows(plain, kit.texels, data)
+  // A clipmap asked for none holds 1 there, every texel.
+  assert.equal(groundAt(kit.texels, plain.origins, data.grid, 3.3, 7.9).heightWeight, 1)
+  // Another variety of the layer, mown by layer 0: its own clipmap, the rock's weight in it.
+  const mown = ensureGroundClipmap(kit.device, data, LAYER, gpu, 0)
+  assert.notEqual(mown, plain)
+  assert.equal(ensureGroundClipmap(kit.device, data, LAYER, gpu, 0), mown, 'found again')
+  assert.equal(ensureGroundClipmap(kit.device, data, LAYER, gpu), plain, 'none: the first')
+  assert.equal(groundClipmapBytes(gpu), 2 * (5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96))
+  followEye(mown, 24, 24)
+  kit.take(mown)
+  assertWindows(mown, kit.texels, data)
+  // Read as the layer's weight is, blended between the four texels about the point.
+  const { samplesX } = data.grid,
+    quad = data.grid.quad
+  const rock = (i: number, j: number) => data.weights[2 * (j * samplesX + i)] / 255
+  for (const [x, z] of [
+    [3.3, 7.9],
+    [20.05, 11.5],
+    [40.2, 2.25],
+  ]) {
+    const g = groundAt(kit.texels, mown.origins, data.grid, x, z)
+    assert.equal(g.level, 0)
+    const i = Math.floor(x / quad),
+      j = Math.floor(z / quad),
+      fx = x / quad - i,
+      fz = z / quad - j
+    const low = rock(i, j) + (rock(i + 1, j) - rock(i, j)) * fx,
+      high = rock(i, j + 1) + (rock(i + 1, j + 1) - rock(i, j + 1)) * fx
+    assert.ok(Math.abs(g.heightWeight - (low + (high - low) * fz)) < 1e-9, `${x}, ${z}`)
+  }
+  // Only a clipmap asked for a height layer makes none share it: one asked for none is the first.
+  const alone = {}
+  const first = ensureGroundClipmap(kit.device, data, LAYER, alone, 0)
+  assert.equal(ensureGroundClipmap(kit.device, data, LAYER, alone), first)
+  assert.equal(releaseGroundClipmap(data, gpu), true)
+  assert.equal(groundClipmapBytes(gpu), 0)
 })

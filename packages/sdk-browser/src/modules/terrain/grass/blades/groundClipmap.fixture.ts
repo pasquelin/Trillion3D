@@ -7,6 +7,7 @@ import { terrainSamples } from '../../samples.ts'
 import {
   GROUND_CLIPMAP_LEVELS,
   GROUND_CLIPMAP_SIDE,
+  GROUND_RANGE_SIDE,
   type GroundTexels,
 } from './groundClipmapWgsl.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
@@ -44,6 +45,7 @@ export function clipmapDevice() {
   const texels: GroundTexels = {
     heights: new Float32Array(GROUND_CLIPMAP_LEVELS * GROUND_CLIPMAP_SIDE ** 2),
     words: new Uint8Array(4 * GROUND_CLIPMAP_LEVELS * GROUND_CLIPMAP_SIDE ** 2),
+    ranges: new Float32Array(2 * GROUND_CLIPMAP_LEVELS * GROUND_RANGE_SIDE ** 2),
   }
   let read = 0
   return {
@@ -51,7 +53,8 @@ export function clipmapDevice() {
     device: fake.device as unknown as GPUDevice,
     texels,
     /** The writes recorded since the last call, applied to `texels`; each written texel once in
-     *  `written`, as `level,x,y`, and how many texels were written in all, twice counting twice. */
+     *  `written`, as `level,x,y`, how many texels were written in all, twice counting twice, and
+     *  how many blocks' ranges. */
     take(clip: GroundClipmap) {
       const writes = fake.textureWrites.slice(read)
       read = fake.textureWrites.length
@@ -60,15 +63,29 @@ export function clipmapDevice() {
   }
 }
 
-/** `writes` applied to `texels`, as `clipmapDevice().take` says. */
+/** `writes` applied to `texels`, as `clipmapDevice().take` says: those to `clip`'s textures alone. */
 function applyWrites(clip: GroundClipmap, writes: FakeTextureWrite[], texels: GroundTexels) {
   const written = new Set<string>()
-  let count = 0
+  let count = 0,
+    ranges = 0
   for (const { destination, data, layout, size } of writes) {
     const { x, y, z } = destination.origin as { x: number; y: number; z: number }
     const { width, height } = size as { width: number; height: number }
     const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    if (destination.texture === clip.ranges) {
+      const floats = new Float32Array(bytes.slice().buffer)
+      for (let r = 0; r < height; r++)
+        for (let c = 0; c < width; c++) {
+          const at = (z * GROUND_RANGE_SIDE + y + r) * GROUND_RANGE_SIDE + x + c,
+            from = ((layout.offset ?? 0) + r * layout.bytesPerRow!) / 4 + 2 * c
+          texels.ranges.set(floats.subarray(from, from + 2), 2 * at)
+          ranges++
+        }
+      continue
+    }
     const heights = destination.texture === clip.heights
+    // Another clipmap's writes are not this one's.
+    if (!heights && destination.texture !== clip.words) continue
     for (let r = 0; r < height; r++)
       for (let c = 0; c < width; c++) {
         const at = (z * GROUND_CLIPMAP_SIDE + y + r) * GROUND_CLIPMAP_SIDE + x + c,
@@ -80,5 +97,5 @@ function applyWrites(clip: GroundClipmap, writes: FakeTextureWrite[], texels: Gr
         } else texels.words.set(bytes.subarray(from, from + 4), 4 * at)
       }
   }
-  return { written, count }
+  return { written, count, ranges }
 }
