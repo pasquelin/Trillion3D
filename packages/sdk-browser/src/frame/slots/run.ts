@@ -12,6 +12,7 @@ import { runAll } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
+import type { PagedShadowResources } from '../../lighting/shadows/pagedShadow/resources.ts'
 import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
@@ -49,7 +50,7 @@ const CODE_LABELS = PASS_SLOTS.map((slot) => `${slot.family} code`)
 const PASSED = PASS_SLOTS.map(() => new WeakSet<object>())
 
 /** What a point hands its passes and they hand back, refilled at each call. */
-const passFrame = frameRecord({ water: undefined } as PassFrame)
+const passFrame = frameRecord({ water: undefined, shadowPages: undefined } as PassFrame)
 
 /** The ranks of the rows standing at each point, in the table's order: found once, never at a
  *  frame, so a point walks its own rows alone. */
@@ -65,18 +66,21 @@ PASS_SLOTS.forEach((slot, at) => {
 /** The passes of the rows standing at `point`, in the table's order, whose code arrived: each
  *  encoded where the renderer called it before it moved. A row whose code is absent draws nothing:
  *  the image is drawn without it while it is on its way (`askPassSlots`). Returns what the passes
- *  handed back at this point alone (`PassFrame.water`), read before the next point. */
+ *  handed back at this point alone (`PassFrame.water`), read before the next point; `shadowPages`
+ *  the shadow maps' set the point hands its passes (`shadowPagesCleared`), none elsewhere. */
 export function encodePoint(
   rt: WebgpuPagesRuntime,
   point: PassPoint,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
+  shadowPages?: PagedShadowResources,
 ): Readonly<PassFrame> {
   passFrame.device = device
   passFrame.encoder = encoder
   passFrame.cam = cam
   passFrame.water = undefined
+  passFrame.shadowPages = shadowPages
   const rows = POINT_ROWS.get(point)
   if (!rows) return passFrame
   for (let i = 0; i < rows.length; i++) {
