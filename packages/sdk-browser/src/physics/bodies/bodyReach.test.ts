@@ -18,7 +18,11 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createPhysicsPoses } from '../poses.ts'
-import { moversOf, moversWalk } from '../tiles/tilePlace.ts'
+import { moversOf, moversWalk, wantedNear, type Model, type Placed } from '../tiles/tilePlace.ts'
+import { nodeMove, type CookedMadeBody } from '../cooked/cookedBodies.ts'
+import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
+import type { ResolvedShape } from '../../../../sdk-core/src/physics/shape.ts'
+import { createBodySlots } from './bodySlots.ts'
 import type { Bodied } from './bodied.ts'
 import { createPhysicsBodies } from './bodies.ts'
 
@@ -71,4 +75,36 @@ test('a moving mesh wants ground as far as its body reaches, not its drawing: a 
   near(wantedAround(crate(), { type: 'dynamic', shape: ball }), 0.3, 'a ball: its radius')
   near(wantedAround(crate(), { type: 'dynamic', shape: capsule }), 0.7, 'a capsule: its tip')
   near(wantedAround(crate(), { type: 'dynamic', shape: cylinder }), 0.5, 'a cylinder: its wide rim')
+})
+
+/** Where a compiled model's dynamic body moving `node` wants ground (`moversOf`), its shape
+ *  `shape`, its subtree drawing `box` in its frame, of drawn radius `radius`, at unit scale. */
+function nestedWants(node: Group, shape: ResolvedShape, radius: number, box?: number[]) {
+  const slots = createBodySlots(4)
+  const moves = nodeMove({ node, indices: [0], radius, box }, 1, shape, [1, 1, 1])
+  slots.take({ model: {} as Model, body: { moves } as CookedMadeBody })
+  const out: number[] = []
+  assert.equal(moversOf(slots, new Float32Array(4 * 6), moversWalk(out)), 4, 'one body')
+  return out
+}
+
+test('a compiled model’s lying mast whose origin is at its foot wants ground under its tip; a primitive as far as it is drawn, as before', () => {
+  const node = new Group()
+  node.rotation.set(0, 0, Math.PI / 2)
+  // A cooked hull 20 m long, 40 cm wide, its origin at its foot, laid along -x: its drawn radius
+  // about its middle, 10 m, would leave its tip over ground never loaded.
+  const hull = { shape: SHAPE.cooked, size: [1, 1, 1] as [number, number, number], triangles: 0 }
+  const movers = nestedWants(node, hull, length3(0.2, 10, 0.2), [-0.2, 0, -0.2, 0.2, 20, 0.2])
+  // The tile under its tip, a metre wide, 19 to 20 m from its foot.
+  const tip = { id: -1, box: new Float64Array([-20, -1, -1, -19, 0, 1]) } as unknown as Placed
+  const at = new Float64Array(1)
+  assert.ok(wantedNear(tip, [1e6, 0, 0], 1, movers, 4, at), `${movers[3]}: its tip’s tile`)
+  assert.equal(at[0], 0, 'wanted as a mover’s, not by the eye')
+  // A box primitive, its drawn radius 1 m past its collider's corner: as far as drawn, unchanged.
+  const crate = {
+    shape: SHAPE.box,
+    size: [0.5, 0.5, 0.5] as [number, number, number],
+    triangles: 0,
+  }
+  near(nestedWants(new Group(), crate, 1)[3], 1, 'a crate: its drawn radius')
 })
