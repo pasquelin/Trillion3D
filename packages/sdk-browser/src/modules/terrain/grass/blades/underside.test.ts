@@ -464,3 +464,33 @@ test('a terrain moved under a chunk being drawn forgets nothing of it in the new
     if ((kit.map.mirrorEdges[t] === 0) !== (map.mirrorEdges[t] === 0)) unknown++
   assert.equal(unknown, 0, `${unknown} texels known otherwise`)
 })
+
+// The finest level first, always: the fair turn of the slots drawn lately is kept within a level,
+// never handing a coarser level a chunk while a finer one waits.
+test('a chunk is never taken at a coarser level while a finer one has texels left', () => {
+  const [rock] = rocks(1)
+  const kit = mapOf([rock!], -30, -30)
+  const perLevel = kit.map.pending.length / 4 / LEVELS
+  const finest = () => {
+    const pending = kit.map.pending
+    for (let slot = 0; slot < pending.length / 4; slot++)
+      if (pending[4 * slot]! < pending[4 * slot + 2]!) return Math.floor(slot / perLevel)
+    return LEVELS
+  }
+  for (let image = 0; image < 300; image++) {
+    const placements = Float64Array.from(rock!.placements)
+    placements[12] += 0.001 * (image % 2)
+    const takes = kit.map.takes
+    followUnderside(
+      kit.map,
+      eyeAt(-30, -30),
+      { revision: 2 + image, shapes: [{ ...rock!, placements }] },
+      terrainOf(IDENTITY),
+      1,
+      0,
+    )
+    // A chunk begun at this image, the last: the finest level that waits holds it.
+    if (kit.map.takes !== takes && kit.map.drawing >= 0)
+      assert.ok(kit.map.drawing <= finest(), `image ${image}: level ${kit.map.drawing} begun`)
+  }
+})
