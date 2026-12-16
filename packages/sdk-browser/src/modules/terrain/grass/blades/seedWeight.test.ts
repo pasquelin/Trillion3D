@@ -1,5 +1,6 @@
 // The blades sown by the layer's weight (`seed.ts`): a chance, none in a hole, sub-pixel widening that
-// keeps the coverage, and the uniform laid as its structure.
+// keeps the coverage, the step to one triangle spread by each blade's share, and the uniform laid as
+// its structure.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { groundAt } from './groundClipmapWgsl.ts'
@@ -98,6 +99,7 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
         fade: 0,
         normal: [0, 1, 0],
         weight: 1,
+        lod: 0,
       }
       if (bladeRange(uni, s, () => false) !== BLADE_NONE) covered += 1
     }
@@ -115,11 +117,51 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
     fade: 0,
     normal: [0, 1, 0],
     weight: 1,
+    lod: 0,
   }
   assert.equal(
     bladeRange(uni, s, () => false),
     2,
   )
+})
+
+test('a blade under 3 pixels tall is one triangle, over 5 five vertices or more; between, by its own share, the shorter the more', () => {
+  const uni = valuesAt(variety(), [0, 1.7, 0], {}, [1, 0, 0], 200)
+  // Blades 10 m ahead, 20 pixels a metre: `tall` pixels high and wide enough to be kept.
+  const at = (tall: number, lod: number): BladeSeed => ({
+    kept: true,
+    root: [10, 0, 0],
+    height: tall / 20,
+    width: 0.1,
+    distance: 10,
+    widen: 0,
+    packed: 0,
+    fade: 0,
+    normal: [0, 1, 0],
+    weight: 1,
+    lod,
+  })
+  const shares = Array.from({ length: 101 }, (_, k) => k / 100)
+  const ranges = (tall: number) => shares.map((lod) => bladeRange(uni, at(tall, lod), () => false))
+  assert.ok(ranges(2.9).every((r) => r === 3))
+  assert.ok(ranges(5.1).every((r) => r === 2))
+  assert.equal(
+    bladeRange(uni, at(9.9, 0.5), () => false),
+    2,
+  )
+  assert.equal(
+    bladeRange(uni, at(10.1, 0.5), () => false),
+    1,
+  )
+  // Within the band, the share of one triangle falls as the blade grows: a blade once of one
+  // triangle stays so as it shrinks.
+  let before = 1
+  for (const tall of [3.2, 3.6, 4, 4.4, 4.8]) {
+    const share = ranges(tall).filter((r) => r === 3).length / shares.length
+    assert.ok(share < before && share > 0, `${tall} pixels: ${share}`)
+    assert.ok(Math.abs(share - (5 - tall) / 2) < 0.03, `${tall} pixels: ${share}`)
+    before = share
+  }
 })
 
 test('the uniform is laid as its structure: each member at its word', () => {

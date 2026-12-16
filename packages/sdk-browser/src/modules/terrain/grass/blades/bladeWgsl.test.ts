@@ -73,7 +73,7 @@ test('the shader and its twin draw the same blade: its look, tilts, spine, verti
     const ranCurve = run.bladeCurve(look.height, tilt)
     close([...ranCurve.p1, ...ranCurve.p2], [...curve.p1, ...curve.p2], 1e-6, 'curve')
     const toEye = [Math.cos(n * 0.3), Math.sin(n * 0.3)]
-    for (const rows of [6, 4, 2])
+    for (const rows of [6, 4, 2, 1])
       for (let i = 0; i <= 2 * rows; i++) {
         const v = bladeVertexAt(DRAW, i, rows, curve, look.yaw, toEye, 0.4, 0.7, 0.008)
         const r = run.bladeVertexAt(i, rows, curve, look.yaw, toEye, 0.4, 0.7, 0.008)
@@ -138,6 +138,22 @@ test("a blade's width is the world's metres, never below a pixel, narrowing to a
   for (let i = 2; i < 12; i += 2) assert.ok(width(i) < width(i - 2), 'narrowing')
   const tip = bladeVertexAt(DRAW, 12, 6, curve, 0, [0, -1], 0, 0, 0.006)
   close(tip.offset, curve.p2, 1e-12, 'the tip on the spine')
+})
+
+test('a blade of 3 vertices is one triangle: its root across its width, then its tip on the spine', () => {
+  const curve = bladeCurve(0.3, [0.1, 0, 0.4, 0.1])
+  const [left, right, tip] = [0, 1, 2].map((i) =>
+    bladeVertexAt(DRAW, i, 1, curve, 0.5, [0, -1], 0.4, 0.7, 0.008),
+  )
+  assert.deepEqual([left!.t, right!.t, tip!.t], [0, 0, 1])
+  close(tip!.offset, curve.p2, 1e-9, 'the tip at the spine’s end')
+  close(
+    left!.offset.map((c, k) => c + right!.offset[k]!),
+    [0, 0, 0],
+    1e-9,
+    'the root’s two corners about the root',
+  )
+  assert.ok(Math.hypot(...left!.offset.map((c, k) => c - right!.offset[k]!)) > 0.0079)
 })
 
 test('the strip faces the side its first triangle winds counter-clockwise from', () => {
@@ -205,6 +221,8 @@ test('the program assembles with its entries, the range read from the uniform', 
   assert.match(text, /@vertex fn bladeVertex/)
   assert.match(text, /@fragment fn bladeFragment/)
   assert.match(text, /draw\.ranges\[min\(BLADE_RANGE,3u\)\]/)
-  // No pixel cut but the fourth range's (`bladeDither.test.ts`), no depth written by hand.
+  // The one-triangle range's records from 0.
+  assert.match(text, /if\(BLADE_RANGE==3u\)\{at=n;\}/)
+  // No pixel cut but the dithered range's (`bladeDither.test.ts`), no depth written by hand.
   assert.doesNotMatch(text, /frag_depth/)
 })

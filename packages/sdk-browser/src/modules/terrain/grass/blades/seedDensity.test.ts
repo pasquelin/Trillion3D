@@ -87,13 +87,13 @@ function drawnAt4K(
     const at = { ...uni, ranges: ranges as typeof uni.ranges },
       counters = new Array<number>(BLADE_COUNTERS).fill(0),
       taken = new Set<number>(),
-      placed = [0, 0, 0]
+      placed = [0, 0, 0, 0]
     for (const range of own) {
       const place = bladeOwnPlace(at, counters, range)
       assert.notEqual(place, BLADE_NO_RECORD, 'a blade lost')
       assert.ok(!taken.has(place), `record ${place} twice`)
       taken.add(place)
-      placed[place < ranges[1]! ? 0 : place < ranges[2]! ? 1 : 2]!++
+      placed[place < ranges[0]! ? 3 : place < ranges[1]! ? 0 : place < ranges[2]! ? 1 : 2]!++
     }
     return placed
   }
@@ -108,15 +108,16 @@ test('at the most density on a 4K screen, every blade the passes draw finds a re
     1.7,
     [1, -0.08, 0.2],
   )
-  const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
+  const counted = [0, 1, 2, 3].map((r) => own.filter((range) => range === r).length)
   assert.ok(counted[0]! > 1 << 16, `${counted[0]} blades of 13 vertices`)
   // The rooms the rings give hold every range's own.
   assert.deepEqual(drawn(uni.ranges), counted)
   assert.ok(uni.ranges[3] <= uni.ditherEnd && uni.ditherEnd <= BLADE_RECORDS_MOST)
-  // Rooms of 64 Ki, 128 Ki and 256 Ki blades: the nearest range's surplus is drawn with 9
-  // vertices, none lost.
+  // Rooms of 64 Ki, 128 Ki and 256 Ki blades, none of one triangle: the nearest range's surplus
+  // is drawn with 9 vertices, the one-triangle range's with 5, none lost.
   const small = drawn([0, 1 << 16, 3 << 16, 7 << 16])
   assert.equal(small[0], 1 << 16)
+  assert.equal(small[3], 0)
   assert.equal(small[0]! + small[1]! + small[2]!, own.length)
 })
 
@@ -132,14 +133,14 @@ test('an eye low over the ground looking along it, a wide view, broad blades: ev
   // More than the rings' cells, `(3π/4) across²`, which once sized the rooms and lost 4 % of them.
   assert.ok(own.length > (3 / 4) * uni.ranges[3], `${own.length} blades in ${uni.ranges[3]}`)
   const placed = drawn(uni.ranges)
-  assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
+  assert.equal(placed[0]! + placed[1]! + placed[2]! + placed[3]!, own.length)
 })
 
 test('the near rings on a 4K screen: the blades they add near the eye find their records', () => {
   // 60° high, 1.7 m over the ground looking a little down, the variety's own density.
   const { uni, own, drawn } = drawnAt4K(variety(), Math.PI / 3, 1.7, [1, -0.08, 0.2])
   assert.equal(uni.fine, 3)
-  const counted = [0, 1, 2].map((r) => own.filter((range) => range === r).length)
+  const counted = [0, 1, 2, 3].map((r) => own.filter((range) => range === r).length)
   assert.deepEqual(drawn(uni.ranges), counted)
 })
 
@@ -155,23 +156,24 @@ test('short broad blades on a 4K screen, a wide view: the near rings’ blades a
     )
     assert.ok(uni.fine > 0)
     const placed = drawn(uni.ranges)
-    assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length, `${high} rad`)
+    assert.equal(placed[0]! + placed[1]! + placed[2]! + placed[3]!, own.length, `${high} rad`)
     assert.ok(uni.ditherEnd <= BLADE_RECORDS_MOST)
   }
 })
 
-test('short blades all drawn in the farthest range, a view wider than 2 radians: its surplus takes the nearer ranges’ room', () => {
+test('short blades all drawn in the farthest ranges, a view wider than 2 radians: their surplus takes the nearer ranges’ room', () => {
   // Blades 3 to 6 cm high are under ten pixels from the eye's feet on: every one asks the farthest
-  // range, which holds a quarter of the room.
+  // range or the one-triangle range, which hold a quarter of the room together.
   const { uni, own, drawn } = drawnAt4K(
     variety({ nearCover: 0 }, { width: [0.02, 0.04], height: [0.03, 0.06] }),
     2.2,
     1.7,
     [1, -1.5, 0.2],
   )
-  assert.ok(own.filter((range) => range === 2).length > uni.ranges[3] - uni.ranges[2])
+  const short = own.filter((range) => range >= 2).length
+  assert.ok(short > uni.ranges[3] - uni.ranges[2] + uni.ranges[0], `${short} short blades`)
   const placed = drawn(uni.ranges)
-  assert.equal(placed[0]! + placed[1]! + placed[2]!, own.length)
+  assert.equal(placed[0]! + placed[1]! + placed[2]! + placed[3]!, own.length)
 })
 
 test('the nearest range takes no other range’s surplus: its blades keep their 13 vertices whatever order the workgroups place them in', () => {

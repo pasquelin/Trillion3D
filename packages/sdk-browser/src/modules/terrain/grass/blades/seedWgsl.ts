@@ -62,7 +62,7 @@ import {
  * (`bladeNearShare`), a density that rises as `nearSpan / d` toward the eye and comes back to the
  * variety's own, smoothly, by `nearEnd`; one near its threshold takes the ground's colour
  * (`BladeSeed.fade`), so a blade comes and goes by a fade, never a pop: such a blade is placed in a
- * fourth range (`BLADE_DITHER_RANGE`, `bladeDithers`), drawn with that share of its pixels cut by
+ * fifth range (`BLADE_DITHER_RANGE`, `bladeDithers`), drawn with that share of its pixels cut by
  * the image's blue noise rather than in the ground's colour — its size never changes, its colour
  * its own, its coverage what the temporal pass averages (`bladeWgsl.ts`). The blades of level 0 are
  * the same at the same places: the shadows, which sow level 0 alone, cast none of the added ones.
@@ -84,11 +84,24 @@ export const BLADE_NEAR_SALT = 16
 /** The share of a near level's density over which a blade it keeps goes from the ground's colour to
  *  its own (`bladeNearSeed`): what it keeps or lets go is always near the ground's colour. */
 export const BLADE_NEAR_FADE = 0.25
-/** The vertices of a blade of each level of detail, nearest first: the three ranges' counts, the
- *  nearest's for the fourth and the fifth draws too. */
-export const BLADE_LOD_VERTICES = [13, 9, 5] as const
-/** The height in pixels from which a blade is drawn with 13 vertices, then with 9; 5 below. */
-export const BLADE_LOD_PIXELS = [32, 10] as const
+/** The vertices of a blade of each level of detail, nearest first: the four ranges' counts, the
+ *  nearest's for the fifth and the sixth draws too. The last, 3, is one triangle — its root's two
+ *  corners and its tip —, the blade's spine drawn straight. */
+export const BLADE_LOD_VERTICES = [13, 9, 5, 3] as const
+/**
+ * The height in pixels from which a blade is drawn with 13 vertices, then with 9, then with 5; 3
+ * below. The last step is spread by the blade's own share `lod` (`BladeSeed.lod`): a blade goes
+ * to one triangle under `BLADE_LOD_PIXELS[2] · (1 − BLADE_LOD_SPREAD + 2 · BLADE_LOD_SPREAD ·
+ * lod)` pixels, so the blades about that height change one by one, in the order of their own
+ * hashes, over a band of distances, never all on one line. The straight spine of 3 vertices lies
+ * off the middle vertex of 5 by `|2 p1 − p2| / 4` (`bladeCurve`), `(h / 4) sin(Δ / 2)` for a blade
+ * `h` pixels tall whose way turns by `Δ` from its root to its tip, and its edge off the tapered one
+ * by `w (1/2 − 2^−p) / 2`, `w` its width in pixels: under the band's top, 5 pixels, both stay within
+ * a pixel for a blade the wind bends by up to 50° (`0.53` pixel), its width there a pixel at most.
+ */
+export const BLADE_LOD_PIXELS = [32, 10, 4] as const
+/** The share of `BLADE_LOD_PIXELS[2]` the step to one triangle is spread over, each side. */
+export const BLADE_LOD_SPREAD = 0.25
 /** The narrowest a blade is drawn, in pixels: a thinner one is widened to it and kept with the
  *  chance of its width over it. */
 export const BLADE_MIN_PIXELS = 1
@@ -124,10 +137,12 @@ export const BLADE_TILE_INSIDE = 2,
   BLADE_TILE_INSIDE_BIT = 0x8000
 
 /** No range: the blade is not drawn. */
-export const BLADE_NONE = 3
-/** The fourth range: the near blades coming or going (`bladeDithers`), drawn with the nearest
+export const BLADE_NONE = BLADE_LOD_VERTICES.length
+/** The ranges of the levels of detail, one a count of `BLADE_LOD_VERTICES`. */
+export const BLADE_LOD_RANGES = BLADE_LOD_VERTICES.length
+/** The fifth range: the near blades coming or going (`bladeDithers`), drawn with the nearest
  *  range's vertices and their pixels cut by the blue noise; from `ranges[3]` to `ditherEnd`. */
-export const BLADE_DITHER_RANGE = 3
+export const BLADE_DITHER_RANGE = BLADE_LOD_RANGES
 
 /**
  * The seeding's uniform, one for a variety and a view, written whole at each image
@@ -140,9 +155,11 @@ export const BLADE_DITHER_RANGE = 3
  * and share; the height swells' size and share; the dryness and its variation; the near rings'
  * density (`nearSpan`, `nearEnd`, `nearMost`: `bladeNearShare`); the variety's seed; the viewport
  * (`width`, `height`, as `hizClipRect` reads them); the rings and their tiles a side; the flags
- * (`BLADE_PYRAMID`…); the near rings (`fine`); the end of the fourth range (`ditherEnd`); the
- * ranges' bases then their end (`ranges`: range `r` from `ranges[r]` to `ranges[r + 1]`, the
- * fourth from `ranges[3]` to `ditherEnd`); the near rings' radii, level `−1` first (`nearRadius`);
+ * (`BLADE_PYRAMID`…); the near rings (`fine`); the end of the fifth range (`ditherEnd`); the
+ * ranges' bounds (`ranges`, `bladeRangeBase`, `bladeRangeEnd`: the records hold the one-triangle
+ * range from 0 to `ranges[0]`, then range `r` of the three others from `ranges[r]` to
+ * `ranges[r + 1]`, the fifth from `ranges[3]` to `ditherEnd`); the near rings' radii, level `−1`
+ * first (`nearRadius`);
  * each ring's first cell, its tiles' origin, by its slot (`ringLevel`).
  */
 export const BLADE_SEED = fieldLayout('BladeSeedUni', [
@@ -236,31 +253,31 @@ export const BLADE_SEED_BINDINGS = {
   underside: 12,
 } as const
 
-/** The counters (`counters`): the tiles listed, then the blades of each range placed — its own and
- *  the surplus the other ranges passed it (`bladePlace`), past its room too: the draws take the
- *  room alone (`bladeDrawArgs`); the nearest's its own placed alone (`bladeNearest`) —, then the
- *  fourth range's (`BLADE_DITHER_COUNTER`, `bladeDitherPlace`), then the surplus the nearest
- *  range's room takes from its top (`BLADE_TOP_COUNTER`, `bladeSpill`), then the places the
+/** The counters (`counters`): the tiles listed, then the blades of each of the four ranges placed —
+ *  its own and the surplus the other ranges passed it (`bladePlace`), past its room too: the draws
+ *  take the room alone (`bladeDrawArgs`); the nearest's its own placed alone (`bladeNearest`) —,
+ *  then the fifth range's (`BLADE_DITHER_COUNTER`, `bladeDitherPlace`), then the surplus the
+ *  nearest range's room takes from its top (`BLADE_TOP_COUNTER`, `bladeSpill`), then the places the
  *  nearest range's room has given either way (`BLADE_NEAR_TAKEN`). */
-export const BLADE_DITHER_COUNTER = 4,
-  BLADE_TOP_COUNTER = 5,
-  BLADE_NEAR_TAKEN = 6,
-  BLADE_COUNTERS = 7
+export const BLADE_DITHER_COUNTER = 1 + BLADE_DITHER_RANGE,
+  BLADE_TOP_COUNTER = BLADE_DITHER_COUNTER + 1,
+  BLADE_NEAR_TAKEN = BLADE_TOP_COUNTER + 1,
+  BLADE_COUNTERS = BLADE_NEAR_TAKEN + 1
 
-/** The fifth draw: the other ranges' surplus in the nearest range's room, from its top down
+/** The sixth draw: the other ranges' surplus in the nearest range's room, from its top down
  *  (`bladeSpill`), drawn with its vertices right after it. */
-export const BLADE_TOP_RANGE = 4
+export const BLADE_TOP_RANGE = BLADE_DITHER_RANGE + 1
 /** The order the raster draws the ranges in: the nearest first, its room's top with it, the
- *  middle, the farthest, then the fourth, whose pixels are cut. */
-export const BLADE_DRAW_ORDER = [0, BLADE_TOP_RANGE, 1, 2, 3] as const
+ *  middle, the farthest, the one-triangle range, then the fifth, whose pixels are cut. */
+export const BLADE_DRAW_ORDER = [0, BLADE_TOP_RANGE, 1, 2, 3, BLADE_DITHER_RANGE] as const
 
 /** No record: a blade the farthest range has no room left for (`bladePlace`). */
 export const BLADE_NO_RECORD = 0xffffffff
 
-/** Words of the arguments buffer: the second pass's dispatch (three), then the five draws' (four
+/** Words of the arguments buffer: the second pass's dispatch (three), then the six draws' (four
  *  each: vertices, instances, first vertex, first instance — always 0), by range
  *  (`BLADE_DITHER_RANGE`, `BLADE_TOP_RANGE`). */
-export const BLADE_ARGS_WORDS = 3 + 4 * 5
+export const BLADE_ARGS_WORDS = 3 + 4 * BLADE_DRAW_ORDER.length
 /** Where range `r`'s draw arguments start in the arguments buffer, in bytes: past the dispatch's
  *  three words, four words a draw. */
 export const bladeDrawArgsOffset = (r: number) => 4 * (3 + 4 * r)
@@ -435,18 +452,19 @@ const bladeClumpWgsl = wgslFn(
  *  metres, its height and width — never moved by the distance —, its distance, its share against
  *  sub-pixel widening, its packed words (`BladeRecord.packed`), how far its colour joins the
  *  ground's as a near ring takes it or lets it go (`bladeNearSeed`; 0 for the others), the ground's
- *  normal and the layer's weight at its root (`groundAt`). */
+ *  normal and the layer's weight at its root (`groundAt`), and its share against the step to one
+ *  triangle (`BLADE_LOD_SPREAD`). */
 const BLADE_SEED_STRUCT_WGSL = wgslStruct(
   'BladeSeed',
   [],
-  'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32,normal:vec3f,weight:f32}',
+  'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32,normal:vec3f,weight:f32,lod:f32}',
 )
 
 /** A blade not kept at distance `d`, its fade `fade`. TypeScript twin: `unkept`. */
 const bladeUnkeptWgsl = wgslFn(
   'bladeUnkept',
   [BLADE_SEED_STRUCT_WGSL],
-  `fn bladeUnkept(d:f32,fade:f32)->BladeSeed{return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade,vec3f(0.0),0.0);}`,
+  `fn bladeUnkept(d:f32,fade:f32)->BladeSeed{return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade,vec3f(0.0),0.0,0.0);}`,
 )
 
 /**
@@ -496,6 +514,7 @@ const bladeGrowWgsl = wgslFn(
  s.height=f32(hq)/255.0*uni.bladeHeight.y;
  s.width=mix(uni.bladeWidth.x,uni.bladeWidth.y,f32(wq)/15.0);
  s.widen=bladeUnit(e.y);
+ s.lod=bladeUnit(e.w);
  s.packed=hq|(yaw<<8u)|(wq<<16u)|(dq<<20u)|(tone<<24u);
  return s;
 }`,
@@ -772,10 +791,11 @@ export const bladeClearedWgsl = wgslFn(
 )
 
 /**
- * The range blade `s` is drawn in — 0, 1, 2 for 13, 9, 5 vertices —, or `BLADE_NONE`: none outside
- * the frustum or hidden by the pyramid, the box of its reach about its root tested — the frustum not
- * where its tile's box lies inside it (`inside`, `BLADE_TILE_INSIDE`), which holds it —; its size in
- * pixels at its depth picks the range (`BLADE_LOD_PIXELS`); one thinner than `BLADE_MIN_PIXELS` is
+ * The range blade `s` is drawn in — 0, 1, 2, 3 for 13, 9, 5, 3 vertices —, or `BLADE_NONE`: none
+ * outside the frustum or hidden by the pyramid, the box of its reach about its root tested — the
+ * frustum not where its tile's box lies inside it (`inside`, `BLADE_TILE_INSIDE`), which holds it —;
+ * its size in pixels at its depth picks the range (`BLADE_LOD_PIXELS`, the last step by its own
+ * share, `BLADE_LOD_SPREAD`); one thinner than `BLADE_MIN_PIXELS` is
  * kept with the chance of its width over it (`widen`), the raster widening it to it. TypeScript twin:
  * `bladeRange`.
  */
@@ -793,7 +813,8 @@ export const bladeRangeWgsl = wgslFn(
  let tall=s.height*pixels;
  if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 0u;}
  if(tall>=${BLADE_LOD_PIXELS[1]}.0){return 1u;}
- return 2u;
+ if(tall>=${BLADE_LOD_PIXELS[2]}.0*(${1 - BLADE_LOD_SPREAD}+${2 * BLADE_LOD_SPREAD}*s.lod)){return 2u;}
+ return 3u;
 }`,
 )
 
@@ -808,7 +829,7 @@ const bladePackTintWgsl = wgslFn(
 }`,
 )
 
-/** Whether blade `s` is drawn in the fourth range (`BLADE_DITHER_RANGE`): a near blade coming or
+/** Whether blade `s` is drawn in the fifth range (`BLADE_DITHER_RANGE`): a near blade coming or
  *  going, its share `BladeSeed.fade` above 0. TypeScript twin: `bladeDithers`. */
 export const bladeDithersWgsl = wgslFn(
   'bladeDithers',
@@ -821,10 +842,10 @@ export const bladeDithersWgsl = wgslFn(
  * ground's, read in the surfaces' base colour `groundAlbedo` — where the depth drawn there lies
  * within `BLADE_TINT_DEPTH` of the root's, else the variety's root colour; and how far it has joined
  * the ground's (`bladeFade`, or the near rings' fade, `BladeSeed.fade`, the more). A blade of the
- * fourth range (`bladeDithers`) holds two shares in that top byte, fifteenths each: the share of it
+ * fifth range (`bladeDithers`) holds two shares in that top byte, fifteenths each: the share of it
  * not yet drawn (`BladeSeed.fade`, its pixels cut) in the high four bits, its colour's toward the
  * ground's by the thinning to the end (`bladeFade`) in the low four — read as one share where the
- * fourth range had no room left. Its host binds `groundAlbedo` and the depth (`hizDepthWgsl`).
+ * fifth range had no room left. Its host binds `groundAlbedo` and the depth (`hizDepthWgsl`).
  */
 export const bladeTintWgsl = wgslFn(
   'bladeTint',
@@ -866,6 +887,22 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 @group(0) @binding(${BLADE_SEED_BINDINGS.records}) var<storage,read_write> records:array<BladeRecord>;`,
 )
 
+/** The first record of range `r` of the four (`BladeSeedUni.ranges`): the one-triangle range's at
+ *  0, the others' at `ranges[r]`. TypeScript twin: `bladeRangeBase`. */
+export const bladeRangeBaseWgsl = wgslFn(
+  'bladeRangeBase',
+  [],
+  `fn bladeRangeBase(r:u32)->u32{return select(uni.ranges[min(r,2u)],0u,r==3u);}`,
+)
+
+/** The record past range `r` of the four: the next range's first, the one-triangle range's
+ *  `ranges[0]`. TypeScript twin: `bladeRangeEnd`. */
+export const bladeRangeEndWgsl = wgslFn(
+  'bladeRangeEnd',
+  [],
+  `fn bladeRangeEnd(r:u32)->u32{return uni.ranges[select(r+1u,0u,r==3u)];}`,
+)
+
 /**
  * The place `count` blades of the nearest range take in its room, from its base: their first, an
  * offset of the counter `counters[1]`, or `BLADE_NO_RECORD` where the room has not that many left.
@@ -884,31 +921,43 @@ export const bladeNearestWgsl = wgslFn(
 }`,
 )
 
+/** A place of range `r` (1, 2 or 3) taken by a surplus blade, one at a time from its counter, or
+ *  `BLADE_NO_RECORD` where its room is full. TypeScript twin: `bladeSpillInto`. */
+const bladeSpillIntoWgsl = wgslFn(
+  'bladeSpillInto',
+  [bladeRangeBaseWgsl, bladeRangeEndWgsl],
+  `fn bladeSpillInto(r:u32)->u32{
+ let p=bladeRangeBase(r)+atomicAdd(&counters[1u+r],1u);
+ return select(${BLADE_NO_RECORD}u,p,p<bladeRangeEnd(r));
+}`,
+)
+
 /**
- * The record a surplus blade of range `range` is written at, its own range full: the middle
- * range's, then the farthest's — 13 vertices to 9, 9 to 5, 5 to 9 —, a far blade drawn with more
- * vertices rather than lost, a place of that range's counter taken one at a time. The middle's and
- * the farthest's surplus then takes the nearest range's room from its top down
- * (`BLADE_TOP_COUNTER`), a place counted with its own blades' (`BLADE_NEAR_TAKEN`, `bladeNearest`)
- * and taken only within the room: the two sides never meet, and the nearest's own blades, placed
- * in blocks from its base in no fixed order, keep their range while the three rooms hold every
- * blade. `BLADE_NO_RECORD` once no room is left. TypeScript twin: `bladeSpill`.
+ * The record a surplus blade of range `range` is written at, its own range full: the nearest
+ * range's to the middle's, then the farthest's, then the one-triangle range's; the middle's to the
+ * farthest's; the farthest's to the middle's; the one-triangle range's to the farthest's, then the
+ * middle's — a blade drawn with the nearest count of vertices that has room, more rather than
+ * fewer, a place of that range's counter taken one at a time (`bladeSpillInto`). The surplus of all
+ * but the nearest then takes the nearest range's room from its top down (`BLADE_TOP_COUNTER`), a
+ * place counted with its own blades' (`BLADE_NEAR_TAKEN`, `bladeNearest`) and taken only within the
+ * room: the two sides never meet, and the nearest's own blades, placed in blocks from its base in
+ * no fixed order, keep their range while the four rooms hold every blade; the middle's and the
+ * farthest's last the one-triangle range's room, drawn rather than lost. `BLADE_NO_RECORD` once no
+ * room is left. TypeScript twin: `bladeSpill`.
  */
 export const bladeSpillWgsl = wgslFn(
   'bladeSpill',
-  [],
+  [bladeSpillIntoWgsl],
   `fn bladeSpill(range:u32)->u32{
- if(range!=1u){
-  let p=uni.ranges[1]+atomicAdd(&counters[2],1u);
-  if(p<uni.ranges[2]){return p;}
+ var p=${BLADE_NO_RECORD}u;
+ if(range==3u){p=bladeSpillInto(2u);}
+ if(p==${BLADE_NO_RECORD}u&&range!=1u){p=bladeSpillInto(1u);}
+ if(p==${BLADE_NO_RECORD}u&&range<2u){p=bladeSpillInto(2u);}
+ if(p==${BLADE_NO_RECORD}u&&range!=0u&&atomicAdd(&counters[${BLADE_NEAR_TAKEN}],1u)<uni.ranges[1]-uni.ranges[0]){
+  p=uni.ranges[1]-1u-atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
  }
- if(range!=2u){
-  let p=uni.ranges[2]+atomicAdd(&counters[3],1u);
-  if(p<uni.ranges[3]){return p;}
- }
- if(range==0u){return ${BLADE_NO_RECORD}u;}
- if(atomicAdd(&counters[${BLADE_NEAR_TAKEN}],1u)>=uni.ranges[1]-uni.ranges[0]){return ${BLADE_NO_RECORD}u;}
- return uni.ranges[1]-1u-atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
+ if(p==${BLADE_NO_RECORD}u&&range!=3u){p=bladeSpillInto(3u);}
+ return p;
 }`,
 )
 
@@ -921,23 +970,23 @@ export const bladeSpillWgsl = wgslFn(
  */
 export const bladePlaceWgsl = wgslFn(
   'bladePlace',
-  [bladeSpillWgsl],
+  [bladeSpillWgsl, bladeRangeEndWgsl],
   `fn bladePlace(range:u32,at:u32)->u32{
- if(at<uni.ranges[range+1u]){return at;}
+ if(at<bladeRangeEnd(range)){return at;}
  return bladeSpill(range);
 }`,
 )
 
 /**
- * The record a blade of the fourth range is written at, `range` the one its size asks, `at` its
- * place among those its workgroup took in a block of the fourth's counter: there while the room
+ * The record a blade of the fifth range is written at, `range` the one its size asks, `at` its
+ * place among those its workgroup took in a block of the fifth's counter: there while the room
  * holds it; past it, a place of its own range taken alone — the nearest's counted as its own
  * blades' are (`bladeNearest`), a surplus where none is left (`bladeSpill`) —, drawn there in the
  * ground's colour by its share (`bladeTint`). TypeScript twin: `bladeDitherPlace`.
  */
 export const bladeDitherPlaceWgsl = wgslFn(
   'bladeDitherPlace',
-  [bladePlaceWgsl, bladeNearestWgsl],
+  [bladePlaceWgsl, bladeNearestWgsl, bladeRangeBaseWgsl],
   `fn bladeDitherPlace(range:u32,at:u32)->u32{
  if(at<uni.ditherEnd){return at;}
  if(range==0u){
@@ -945,7 +994,7 @@ export const bladeDitherPlaceWgsl = wgslFn(
   if(first==${BLADE_NO_RECORD}u){return bladeSpill(0u);}
   return uni.ranges[0]+first;
  }
- return bladePlace(range,uni.ranges[range]+atomicAdd(&counters[1u+range],1u));
+ return bladePlace(range,bladeRangeBase(range)+atomicAdd(&counters[1u+range],1u));
 }`,
 )
 
@@ -958,14 +1007,14 @@ export const bladeDitherPlaceWgsl = wgslFn(
  *    leaves' blades (`bladeLeaf`, `bladeLevelSeed`) that are drawn (`bladeRange`), each workgroup placing
  *    its blades of each range with one atomic of the counters — the nearest's through
  *    `bladeNearest` —, written from the range's base (`ranges`), a range's surplus passed to the
- *    others (`bladePlace`); a near blade coming or going (`bladeDithers`) placed in the fourth range
+ *    others (`bladePlace`); a near blade coming or going (`bladeDithers`) placed in the fifth range
  *    so too, alone past its room (`bladeDitherPlace`).
  * A rejection of a blade by what stands on the ground goes in `bladeCells` with the others, before
  * `bladeRange`: a blade dropped there takes no place.
  */
 export const BLADE_SEED_WGSL = wgslProgram(
-  `var<workgroup> rangeCount:array<atomic<u32>,4>;
-var<workgroup> rangeFirst:array<u32,4>;
+  `var<workgroup> rangeCount:array<atomic<u32>,${BLADE_DITHER_RANGE + 1}>;
+var<workgroup> rangeFirst:array<u32,${BLADE_DITHER_RANGE + 1}>;
 @compute @workgroup_size(WORKGROUP_THREADS) fn bladeTiles(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let i=flatIndex(id,n,WORKGROUP_THREADS);
  let side=uni.tileSide*uni.tileSide;
@@ -978,7 +1027,7 @@ var<workgroup> rangeFirst:array<u32,4>;
  tiles[atomicAdd(&counters[0],1u)]=(r<<16u)|j|select(0u,${BLADE_TILE_INSIDE_BIT}u,cull==${BLADE_TILE_INSIDE}u);
 }
 @compute @workgroup_size(${BLADE_TILE},${BLADE_TILE}) fn bladeCells(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
- if(lane<4u){atomicStore(&rangeCount[lane],0u);}
+ if(lane<${BLADE_DITHER_RANGE + 1}u){atomicStore(&rangeCount[lane],0u);}
  workgroupBarrier();
  let rank=flatIndex(block,blocks,1u);
  var range=${BLADE_NONE}u;
@@ -1004,7 +1053,7 @@ var<workgroup> rangeFirst:array<u32,4>;
   }
  }
  workgroupBarrier();
- if(lane<4u){
+ if(lane<${BLADE_DITHER_RANGE + 1}u){
   let count=atomicLoad(&rangeCount[lane]);
   if(count==0u){rangeFirst[lane]=0u;}
   else if(lane==0u){rangeFirst[0]=bladeNearest(count);}
@@ -1014,9 +1063,9 @@ var<workgroup> rangeFirst:array<u32,4>;
  workgroupBarrier();
  if(range<${BLADE_NONE}u){
   var at=0u;
-  if(dither){at=bladeDitherPlace(range,uni.ranges[${BLADE_DITHER_RANGE}]+rangeFirst[${BLADE_DITHER_RANGE}]+slot);}
+  if(dither){at=bladeDitherPlace(range,uni.ranges[3]+rangeFirst[${BLADE_DITHER_RANGE}]+slot);}
   else if(range==0u&&rangeFirst[0]==${BLADE_NO_RECORD}u){at=bladeSpill(0u);}
-  else{at=bladePlace(range,uni.ranges[range]+rangeFirst[range]+slot);}
+  else{at=bladePlace(range,bladeRangeBase(range)+rangeFirst[range]+slot);}
   if(at!=${BLADE_NO_RECORD}u){records[at]=record;}
  }
 }`,
@@ -1039,6 +1088,7 @@ var<workgroup> rangeFirst:array<u32,4>;
     bladeNearestWgsl,
     bladeDithersWgsl,
     bladeDitherPlaceWgsl,
+    bladeRangeBaseWgsl,
   ],
 )
 
@@ -1047,9 +1097,9 @@ export const BLADE_ARGS_BINDINGS = { uni: 0, counters: 1, args: 2 } as const
 
 /**
  * THE SEEDING'S ARGUMENTS, a thread each: `bladeTileArgs` the second pass's dispatch over the
- * listed tiles, in rows (`groupGrid`); `bladeDrawArgs` the five draws', each its range's vertices
- * (`BLADE_LOD_VERTICES`, the fourth and the fifth the nearest's) and its blades — the placed ones,
- * no more than its room; the fifth's, the surplus in the nearest range's room from its top, no
+ * listed tiles, in rows (`groupGrid`); `bladeDrawArgs` the six draws', each its range's vertices
+ * (`BLADE_LOD_VERTICES`, the fifth and the sixth the nearest's) and its blades — the placed ones,
+ * no more than its room; the sixth's, the surplus in the nearest range's room from its top, no
  * more than its own blades leave —, from vertex 0 and instance 0: a draw reads its range's base in
  * the uniform, never a first instance.
  */
@@ -1061,9 +1111,9 @@ export const BLADE_ARGS_WGSL = wgslProgram(
  writeIndirectArgs(0u,g.x,g.y,1u);
 }
 @compute @workgroup_size(1) fn bladeDrawArgs(){
- let vertices=vec3u(${BLADE_LOD_VERTICES.join('u,')}u);
- for(var r=0u;r<3u;r++){drawArgs(r,vertices[r],min(counters[1u+r],uni.ranges[r+1u]-uni.ranges[r]));}
- drawArgs(${BLADE_DITHER_RANGE}u,vertices[0],min(counters[${BLADE_DITHER_COUNTER}],uni.ditherEnd-uni.ranges[${BLADE_DITHER_RANGE}]));
+ let vertices=vec4u(${BLADE_LOD_VERTICES.join('u,')}u);
+ for(var r=0u;r<${BLADE_LOD_RANGES}u;r++){drawArgs(r,vertices[r],min(counters[1u+r],bladeRangeEnd(r)-bladeRangeBase(r)));}
+ drawArgs(${BLADE_DITHER_RANGE}u,vertices[0],min(counters[${BLADE_DITHER_COUNTER}],uni.ditherEnd-uni.ranges[3]));
  let room=uni.ranges[1]-uni.ranges[0];
  drawArgs(${BLADE_TOP_RANGE}u,vertices[0],min(counters[${BLADE_TOP_COUNTER}],room-min(counters[1],room)));
 }
@@ -1074,5 +1124,11 @@ fn drawArgs(r:u32,vertices:u32,instances:u32){
  args[a+2u]=0u;
  args[a+3u]=0u;
 }`,
-  [seedUniform(BLADE_ARGS_BINDINGS.uni), GROUP_GRID_WGSL, indirectArgsWgsl('args')],
+  [
+    seedUniform(BLADE_ARGS_BINDINGS.uni),
+    GROUP_GRID_WGSL,
+    indirectArgsWgsl('args'),
+    bladeRangeBaseWgsl,
+    bladeRangeEndWgsl,
+  ],
 )

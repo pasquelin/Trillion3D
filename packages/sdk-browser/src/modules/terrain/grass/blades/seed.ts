@@ -29,10 +29,10 @@ import {
 import {
   BLADE_ALBEDO,
   BLADE_DITHER_COUNTER,
-  BLADE_DITHER_RANGE,
   BLADE_DRY_PATCH,
   BLADE_HEIGHT_LAYER,
   BLADE_LOD_PIXELS,
+  BLADE_LOD_SPREAD,
   BLADE_MAX_RINGS,
   BLADE_MIN_PIXELS,
   BLADE_NEAR_FADE,
@@ -76,22 +76,24 @@ export const BLADE_NEAR_COVER = GRASS_BLADE_DEFAULTS.nearCover
 export const BLADE_SILHOUETTE = 0.75
 
 /**
- * The blades a variety's three ranges hold for rings of `across` cells a radius (`d0 / cell`):
+ * The blades a variety's four ranges hold for rings of `across` cells a radius (`d0 / cell`):
  * `π across²` in whole steps — a ring holds `(3π/4) across²` cells (`seedWgsl.ts`) and keeps about
  * half of them (`bladeThinKeeps`), the frustum a share of the ring, a farther ring's blades thinned
  * by their width in pixels (`bladeRange`); but the first ring's disc holds a third more cells, and
  * an eye low over the ground looking along it with a wide view at 4K keeps nearly all of its
  * nearest ring's within the frustum: four per cent more than `(3π/4) across²`, which lost them in
  * the farthest range. `across` is `BLADE_TILE · BLADE_RING_TILES` at most, so the records are
- * bounded whatever the density (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter each
- * the others': a surplus passes to the other ranges, into the nearest's from its top alone
- * (`bladeSpill`).
+ * bounded whatever the density (`BLADE_RECORDS_MOST`). Half is the nearest range's, a quarter the
+ * middle's, an eighth each the farthest's and the one-triangle range's — the blades under
+ * `BLADE_LOD_PIXELS[2]` about as many as those between it and `BLADE_LOD_PIXELS[1]`, a ring's
+ * blades halving as their height in pixels does —: a surplus passes to the other ranges, into the
+ * nearest's from its top alone (`bladeSpill`).
  */
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
 /**
- * The fourth range's room (`BLADE_DITHER_RANGE`), past the three: the near rings' own `near`
+ * The fifth range's room (`BLADE_DITHER_RANGE`), past the four: the near rings' own `near`
  * (`bladeNearRecords`). The near blades coming or going are the near levels' own blades within
  * `BLADE_NEAR_FADE` under their level's share (`bladeNearSeed`): a part of those the near rings
  * keep, which `near` counts every way about the eye — no estimate of the part. Past it, they take
@@ -102,7 +104,7 @@ const bladeDitherRecords = (near: number) => near
 /** The rings' blades at their widest (`bladeRecordsFor`). */
 const BLADE_RING_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
 /** The most blades a variety's ranges hold: the rings at their widest, as many again for the near
- *  rings' (`bladeNearRecords`), and the fourth range's room for that many (`bladeDitherRecords`). */
+ *  rings' (`bladeNearRecords`), and the fifth range's room for that many (`bladeDitherRecords`). */
 export const BLADE_RECORDS_MOST =
   2 * BLADE_RING_RECORDS_MOST + bladeDitherRecords(BLADE_RING_RECORDS_MOST)
 
@@ -378,15 +380,17 @@ export function bladeSeedValues(
     (view.albedo ? BLADE_ALBEDO : 0) |
     (view.underside ? BLADE_UNDERSIDE : 0)
   bladeNearValues(variety, d0, view.focal, into)
-  // The near rings' blades added to the farthest range's room: short ones drawn there however
-  // near, tall ones once the nearest range, half the rings' room, is full; its surplus passes to
-  // the middle's, then to the nearest's room from its top (`bladeSpill`).
-  // The fourth range past them, for the near blades coming or going (`bladeDitherRecords`).
+  // The one-triangle range first, from record 0 (`bladeRangeBase`), then the nearest, the middle
+  // and the farthest. The near rings' blades added to the farthest range's room: short ones drawn
+  // there however near, tall ones once the nearest range, half the rings' room, is full; its
+  // surplus passes to the middle's, then to the nearest's room from its top (`bladeSpill`).
+  // The fifth range past them, for the near blades coming or going (`bladeDitherRecords`).
   const records = bladeRecordsFor(across),
     ranges = into.ranges,
     near = bladeNearRecords(into, density, densityScale)
-  ranges[1] = records / 2
-  ranges[2] = (3 * records) / 4
+  ranges[0] = records / 8
+  ranges[1] = (5 * records) / 8
+  ranges[2] = (7 * records) / 8
   ranges[3] = records + near
   into.ditherEnd = ranges[3] + bladeDitherRecords(near)
   return into
@@ -633,6 +637,7 @@ export interface BladeSeed {
   fade: number
   normal: Vec3
   weight: number
+  lod: number
 }
 
 /** `bladeUnkept`'s twin. */
@@ -647,6 +652,7 @@ const unkept = (distance: number, fade: number): BladeSeed => ({
   fade,
   normal: [0, 0, 0],
   weight: 0,
+  lod: 0,
 })
 
 /** `bladeGrow`'s twin. */
@@ -703,6 +709,7 @@ export function bladeGrow(
   s.height = (hq / 255) * uni.bladeHeight[1]
   s.width = lerp(uni.bladeWidth[0], uni.bladeWidth[1], wq / 15)
   s.widen = bladeUnit(e[1]!)
+  s.lod = bladeUnit(e[3]!)
   s.packed = (hq | (yaw << 8) | (wq << 16) | (dq << 20) | (tone << 24)) >>> 0
   return s
 }
@@ -1060,23 +1067,33 @@ export function bladeRange(
   const tall = s.height * pixels
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1
-  return 2
+  if (tall >= BLADE_LOD_PIXELS[2] * (1 - BLADE_LOD_SPREAD + 2 * BLADE_LOD_SPREAD * s.lod)) return 2
+  return 3
+}
+
+/** `bladeRangeBase`'s twin: the first record of range `r` of the four. */
+export const bladeRangeBase = (uni: BladeSeedValues, r: number) => (r === 3 ? 0 : uni.ranges[r]!)
+
+/** `bladeRangeEnd`'s twin: the record past range `r` of the four. */
+export const bladeRangeEnd = (uni: BladeSeedValues, r: number) => uni.ranges[r === 3 ? 0 : r + 1]!
+
+/** `bladeSpillInto`'s twin. */
+function bladeSpillInto(uni: BladeSeedValues, counters: number[], r: number) {
+  const p = bladeRangeBase(uni, r) + counters[1 + r]!++
+  return p < bladeRangeEnd(uni, r) ? p : BLADE_NO_RECORD
 }
 
 /** `bladeSpill`'s twin, the counters counted on as the shader's atomics. */
 export function bladeSpill(uni: BladeSeedValues, counters: number[], range: number) {
   const r = uni.ranges
-  if (range !== 1) {
-    const p = r[1] + counters[2]!++
-    if (p < r[2]) return p
-  }
-  if (range !== 2) {
-    const p = r[2] + counters[3]!++
-    if (p < r[3]) return p
-  }
-  if (range === 0) return BLADE_NO_RECORD
-  if (counters[BLADE_NEAR_TAKEN]!++ >= r[1] - r[0]) return BLADE_NO_RECORD
-  return r[1] - 1 - counters[BLADE_TOP_COUNTER]!++
+  let p = BLADE_NO_RECORD
+  if (range === 3) p = bladeSpillInto(uni, counters, 2)
+  if (p === BLADE_NO_RECORD && range !== 1) p = bladeSpillInto(uni, counters, 1)
+  if (p === BLADE_NO_RECORD && range < 2) p = bladeSpillInto(uni, counters, 2)
+  if (p === BLADE_NO_RECORD && range !== 0 && counters[BLADE_NEAR_TAKEN]!++ < r[1] - r[0])
+    p = r[1] - 1 - counters[BLADE_TOP_COUNTER]!++
+  if (p === BLADE_NO_RECORD && range !== 3) p = bladeSpillInto(uni, counters, 3)
+  return p
 }
 
 /** `bladeNearest`'s twin. */
@@ -1093,7 +1110,7 @@ export function bladeNearest(uni: BladeSeedValues, counters: number[], count: nu
  *  `bladeCells`: the nearest's through `bladeNearest`, a surplus where it has no room left. */
 export function bladeOwnPlace(uni: BladeSeedValues, counters: number[], range: number) {
   if (range !== 0)
-    return bladePlace(uni, counters, range, uni.ranges[range]! + counters[1 + range]!++)
+    return bladePlace(uni, counters, range, bladeRangeBase(uni, range) + counters[1 + range]!++)
   const first = bladeNearest(uni, counters, 1)
   return first === BLADE_NO_RECORD ? bladeSpill(uni, counters, 0) : uni.ranges[0] + first
 }
@@ -1102,12 +1119,12 @@ export function bladeOwnPlace(uni: BladeSeedValues, counters: number[], range: n
  *  counters `counters` (`BLADE_COUNTERS`) counted on as the shader's atomics; `BLADE_NO_RECORD`
  *  where no range has room left. */
 export const bladePlace = (uni: BladeSeedValues, counters: number[], range: number, at: number) =>
-  at < uni.ranges[range + 1]! ? at : bladeSpill(uni, counters, range)
+  at < bladeRangeEnd(uni, range) ? at : bladeSpill(uni, counters, range)
 
 /** `bladeDithers`'s twin. */
 export const bladeDithers = (s: BladeSeed) => s.fade > 0
 
-/** `bladeDitherPlace`'s twin, `at` its place in the fourth range's room, the counters counted on as
+/** `bladeDitherPlace`'s twin, `at` its place in the fifth range's room, the counters counted on as
  *  `bladePlace`'s. */
 export function bladeDitherPlace(
   uni: BladeSeedValues,
@@ -1118,15 +1135,10 @@ export function bladeDitherPlace(
   return at < uni.ditherEnd ? at : bladeOwnPlace(uni, counters, range)
 }
 
-/** A blade of the fourth range placed alone, as a workgroup of one places it: its place in the
- *  fourth's room from its counter, then `bladeDitherPlace`. */
+/** A blade of the fifth range placed alone, as a workgroup of one places it: its place in the
+ *  fifth's room from its counter, then `bladeDitherPlace`. */
 export const bladeDitherOwnPlace = (uni: BladeSeedValues, counters: number[], range: number) =>
-  bladeDitherPlace(
-    uni,
-    counters,
-    range,
-    uni.ranges[BLADE_DITHER_RANGE]! + counters[BLADE_DITHER_COUNTER]!++,
-  )
+  bladeDitherPlace(uni, counters, range, uni.ranges[3] + counters[BLADE_DITHER_COUNTER]!++)
 
 /** `bladePackTint`'s twin. */
 function bladePackTint(colour: readonly number[], fade: number) {
