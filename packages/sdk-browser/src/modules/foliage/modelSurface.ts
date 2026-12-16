@@ -89,16 +89,19 @@ type TileReads = { files: TileFiles; trees: Map<TileRead, TileSurface>; signal: 
 /** `tile`'s file, asked once a load (`files`) under its `signal`: every file of a model asked at
  *  once, before any tree is built. A refusal is the read's that awaits it: none goes unheard
  *  meanwhile. A tile that names no surface's address — cooked before stage 13 — is refused by
- *  name. */
+ *  name; bytes that do not read are refused for good only where they are the size its cook
+ *  names. */
 function tileFile(model: Model, tile: CookedTile, { files, signal }: TileReads) {
   const url: unknown = tile.surface?.url
   if (typeof url !== 'string')
     throw refused(model, 'its cook holds no surface (cooked before stage 13): recompile it', true)
   let read = files.get(url)
   if (!read) {
-    read = checked(cookedHref(model, url), signal).then(async (response) =>
-      readSurface(new Uint8Array(await response.arrayBuffer())),
-    )
+    read = checked(cookedHref(model, url), signal).then(async (response) => {
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      // Refused for good only as the file its cook sized: else a portal's page, a body cut short.
+      return readSurface(bytes, bytes.byteLength === tile.surface?.bytes)
+    })
     read.catch(() => {})
     files.set(url, read)
   }

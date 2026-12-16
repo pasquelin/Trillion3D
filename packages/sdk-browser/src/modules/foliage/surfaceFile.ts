@@ -7,13 +7,17 @@ const SURFACE_VERSION = 1
 /** Bytes of the head: the magic, the version, the vertex count and the triangle count. */
 const HEAD_BYTES = 16
 
-/** A surface's bytes refused, naming why (`SURFACE_FORMAT`): the same bytes are refused again
- *  whenever read, until the model is compiled anew (`details.lasting`). */
-const refused = (why: string, details: Record<string, unknown> = {}) =>
-  new EngineError('SURFACE_FORMAT', `A tile's surface ${why}: recompile the model.`, {
-    ...details,
-    lasting: true,
-  })
+/** A surface's bytes refused, naming why (`SURFACE_FORMAT`); `lasting` where the bytes are
+ *  known to be the compiler's file — the same bytes are refused again whenever read, until the
+ *  model is compiled anew (`details.lasting`) —, not where they may be something else in its
+ *  place: a page a portal served, a body cut short. */
+const refusal =
+  (lasting: boolean) =>
+  (why: string, details: Record<string, unknown> = {}) =>
+    new EngineError('SURFACE_FORMAT', `A tile's surface ${why}: recompile the model.`, {
+      ...details,
+      ...(lasting && { lasting }),
+    })
 
 /**
  * THE SURFACE OF A COLLISION TILE as the compiler writes it (`physics_cook/surface.rs`): the
@@ -21,9 +25,11 @@ const refused = (why: string, details: Record<string, unknown> = {}) =>
  * Little-endian: a 16-byte head — magic `T3SF`, version, vertex count, triangle count —, three
  * floats a vertex, three ranks a triangle. Refused by name (`SURFACE_FORMAT`): another magic or
  * version, a length that is not its counts', a vertex that is not a finite number, a rank past the
- * vertices.
+ * vertices. A refusal is lasting (`details.lasting`) only where the caller knows the bytes for the
+ * compiler's file (`proven`: their size the cook's): else they may be another answer in its place.
  */
-export function readSurface(bytes: Uint8Array) {
+export function readSurface(bytes: Uint8Array, proven = false) {
+  const refused = refusal(proven)
   if (bytes.byteLength < HEAD_BYTES) throw refused('is shorter than its head')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const word = (at: number) => view.getUint32(at, true)
