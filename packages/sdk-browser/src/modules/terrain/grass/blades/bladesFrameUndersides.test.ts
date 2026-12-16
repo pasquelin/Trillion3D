@@ -3,7 +3,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
-import { encodeBlades, groundHeightAt, releaseBladesOfView } from './bladesFrame.ts'
+import {
+  bladesUndersideReadsOf,
+  encodeBlades,
+  groundHeightAt,
+  releaseBladesOfView,
+} from './bladesFrame.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { destroyAllRetired } from '../../../../gpu/core/frameRetire.ts'
@@ -57,6 +62,29 @@ test("the undersides' map goes with its terrain's grass, and with the view", asy
   assert.ok(undersideBytes(rt.gpu) < both, "the ended terrain's map let go")
   passSlot.releaseView!(rt.gpu)
   assert.equal(undersideBytes(rt.gpu), 0, 'the view released: every map')
+})
+
+// A variety that sows nothing — its density 0 — over an object that clears it: its terrain's reads
+// of the undersides go with its grass all the same, the terrain's samples not held by the view.
+test("a terrain sown nothing lets its undersides' reads go with its grass", async () => {
+  const { store, entry } = slabbedGrass()
+  entry.variety = { ...entry.variety, density: 0 }
+  const { rt, device, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  await new Promise((done) => setTimeout(done, 0))
+  clock[0] += 1 / 60
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesUndersideReadsOf(rt.gpu), 1, 'read while it grows')
+  store.entries.push(grassOn(hillsTerrain(1.5, 2)).entry)
+  store.entries.shift()
+  store.revision++
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesUndersideReadsOf(rt.gpu), 1, "the new terrain's alone: the ended one's let go")
+  releaseBladesOfView(rt.gpu)
 })
 
 // A session's close (`releaseSlotsHeld`) gives back all the blades held of it: the world's wind
