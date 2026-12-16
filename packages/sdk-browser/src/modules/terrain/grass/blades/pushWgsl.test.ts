@@ -23,8 +23,9 @@ type V2 = [number, number]
 const near = (a: readonly number[], b: readonly number[], tolerance = 1e-5) =>
   a.every((x, k) => Math.abs(x - b[k]) <= tolerance)
 
-test("the blocks' layouts: the blades' two origins and flags, the pass's head then two vec4f a pusher", () => {
-  assert.equal(PUSH_FIELD_VIEW.words, 8)
+test("the blocks' layouts: the blades' two origins, flags and boxes, the pass's head then two vec4f a pusher", () => {
+  assert.deepEqual(PUSH_FIELD_VIEW.at, { origins: 0, live: 4, bent: 8, bentThen: 12 })
+  assert.equal(PUSH_FIELD_VIEW.words, 16)
   assert.deepEqual(PUSH_UPDATE.at, {
     origins: 0,
     fall: 4,
@@ -75,7 +76,12 @@ test('the shader reads the field as its twin does, bilinear across the seam, fad
   }
   const scope = {
     textureLoad: (t: typeof texture, c: number[]) => t.load(c),
-    pushView: { origins: [-37, 250, 5, -3], live: [1, 1, 0, 0] },
+    pushView: {
+      origins: [-37, 250, 5, -3],
+      live: [1, 1, 0, 0],
+      bent: [-1e9, -1e9, 1e9, 1e9],
+      bentThen: [-1e9, -1e9, 1e9, 1e9],
+    },
     pushNow: texture,
     pushThen: texture,
   }
@@ -111,6 +117,39 @@ test('the shader reads the field as its twin does, bilinear across the seam, fad
     { ...scope },
   )
   assert.deepEqual(off.pushAt([0, 70]), [0, 0], 'a field all upright reads no texel')
+  // Past the boxes the field bends (`bent`, `bentThen`, edges held), no texel is read.
+  let loads = 0
+  const counted = {
+    ...scope,
+    textureLoad: (t: typeof texture, c: number[]) => (loads++, t.load(c)),
+    pushView: {
+      origins: [-37, 250, -37, 250],
+      live: [1, 1, 0, 0],
+      bent: [-5, 70, 10, 80],
+      bentThen: [0, 75, 20, 90],
+    },
+  }
+  const boxed = shaderRun<{ pushAt(p: V2): V2; pushPrevAt(p: V2): V2 }>(
+    wgslModule(pushFieldBindings(1), pushAtWgsl, pushPrevAtWgsl),
+    ['pushAt', 'pushPrevAt'],
+    counted,
+  )
+  for (const [p, now, then] of [
+    [[-5, 70], true, false],
+    [[10, 80], true, true],
+    [[-5.01, 75], false, false],
+    [[0, 80.01], false, true],
+    [[20.01, 85], false, false],
+  ] as [V2, boolean, boolean][]) {
+    loads = 0
+    const a = boxed.pushAt(p)
+    assert.equal(loads, now ? 4 : 0, `now at ${p}`)
+    assert.deepEqual(a, now ? pushRead(field, origin, ...p) : [0, 0])
+    loads = 0
+    const b = boxed.pushPrevAt(p)
+    assert.equal(loads, then ? 4 : 0, `before at ${p}`)
+    assert.deepEqual(b, then ? pushRead(field, origin, ...p) : [0, 0])
+  }
 })
 
 test("a blade's bend: laid along the push while fresh, standing back up smoothly as it sinks, none for none", () => {
