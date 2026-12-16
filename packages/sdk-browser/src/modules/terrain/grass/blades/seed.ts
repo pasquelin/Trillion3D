@@ -1075,9 +1075,6 @@ export function bladeRange(
     (s.root[2] - uni.eye[2]) * uni.forward[2]
   const pixels = uni.focal / Math.max(depth, uni.near)
   const tall = s.height * pixels
-  const cards = (uni.flags & BLADE_CARDS) !== 0
-  const gone = (BLADE_CARD_PIXELS[0] - tall) / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])
-  if (cards && s.card < saturate(gone)) return s.tuft < 1 / BLADE_TUFT ? 3 : BLADE_NONE
   const wide = s.width * pixels
   const fx = uni.eye[0] - rx,
     fz = uni.eye[2] - rz,
@@ -1088,6 +1085,9 @@ export function bladeRange(
   const level = h / Math.max(length3(rx - uni.eye[0], ry - uni.eye[1], rz - uni.eye[2]), 1e-6)
   const seen = wide * bladeFace(across, toEye, level)
   if (seen < BLADE_MIN_PIXELS && s.widen >= seen / BLADE_MIN_PIXELS) return BLADE_NONE
+  const cards = (uni.flags & BLADE_CARDS) !== 0
+  const gone = (BLADE_CARD_PIXELS[0] - tall) / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])
+  if (cards && s.card < saturate(gone)) return s.tuft < 1 / BLADE_TUFT ? 3 : BLADE_NONE
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1
   if (cards || tall >= BLADE_LOD_PIXELS[2] * (1 - BLADE_LOD_SPREAD + 2 * BLADE_LOD_SPREAD * s.lod))
