@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {
   DIVISOR_FLOOR,
   adjugateFactor,
+  adjugateFactorOrNaN,
   linearPartScale,
   normalizedLinearDeterminant,
 } from './singular.ts'
@@ -67,7 +68,8 @@ test('a zero, infinite or NaN scale yields no factor: the adjugate is to be repl
   ]
   for (const [quoi, m] of cas) {
     assert.ok(Number.isNaN(normalizedLinearDeterminant(m)), `${quoi}: normalised determinant NaN`)
-    assert.ok(Number.isNaN(adjugateFactor(m, 1)), `${quoi}: no factor`)
+    assert.equal(adjugateFactor(m, 1), null, `${quoi}: no factor, \`null\` as published`)
+    assert.ok(Number.isNaN(adjugateFactorOrNaN(m, 1)), `${quoi}: no factor, \`NaN\` within`)
   }
 })
 
