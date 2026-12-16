@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { createCoverValues, fineLit, writeCoverColour } from '../groundCover.ts'
 import { blades } from './bladesFrame.fixture.ts'
@@ -19,7 +20,9 @@ import {
   LAID_ROUGHNESS,
   LAY_ANGLES,
   LAY_TILE,
+  GRASS_LAY,
 } from './layWgsl.ts'
+import { writeLayCuts } from './layPass.ts'
 import { pushBend } from './pushField.fixture.ts'
 import {
   FIRST_PERSON_SURFACE_FLAG,
@@ -33,16 +36,39 @@ type V2 = [number, number]
 type V3 = [number, number, number]
 type V4 = [number, number, number, number]
 
+/** The words of the pass's uniform, `words` of them, as doubles: the exact cuts a twin is drawn
+ *  from (`writeLayCuts`). */
+const layWords = (words = GRASS_LAY.words) => ({
+  i: new Int32Array(words),
+  f: new Float64Array(words),
+})
+/** The cuts the corner of the tile `tile` adds to blades of `size` (wide, long), along each
+ *  direction: `cutWhole` and `cutPart` as the shader reads them, doubles. */
+function cutsOf(tile: V2, size: V2) {
+  const words = layWords(),
+    { at } = GRASS_LAY
+  writeLayCuts(words, tile[0], tile[1], size[0], size[1])
+  const row = (view: ArrayLike<number>, from: number, k: number) =>
+    [0, 1, 2, 3].map((c) => view[from + 4 * k + c]!) as V4
+  return {
+    cutWhole: Array.from({ length: LAY_ANGLES }, (_, k) => row(words.i, at.cutWhole, k)),
+    cutPart: Array.from({ length: LAY_ANGLES }, (_, k) => row(words.f, at.cutPart, k)),
+  }
+}
+/** The pass's uniform as the laid blades read it: the cuts of the eye's tile, the origin's at
+ *  first. */
+const lay = cutsOf([0, 0], [1, 1])
 const blade = shaderRun<{
-  grassLaidBlade(rest: V2, tile: V2, dir: V2, size: V4, b: number): V4
-}>(wgslModule(grassLaidBladeWgsl), ['grassLaidBlade'], {})
-/** The laid grass at `q`, the terrain's local x and z, taken from the origin's tile. */
-const laidAt = (q: V2, dir: V2, size: V4, b: number) =>
-  blade.grassLaidBlade(q, [0, 0], dir, size, b)
+  grassLaidBlade(rest: V2, dir: V2, size: V4, b: number): V4
+}>(wgslModule(grassLaidBladeWgsl), ['grassLaidBlade'], { lay })
+/** The laid grass at `q`, the terrain's local x and z, seen from the origin's tile. */
+const laidAt = (q: V2, dir: V2, size: V4, b: number) => blade.grassLaidBlade(q, dir, size, b)
 
 const streak = shaderRun<{
-  grassLaidStreak(q: V2, tile: V2, k: number, size: V2, salt: number): [number, number, number]
+  grassLaidStreak(q: V2, k: number, size: V2, whole: V2, part: V2, salt: number): V3
 }>(wgslModule(grassLaidStreakWgsl), ['grassLaidStreak'], {})
+
+const pcg = shaderRun<{ rand4dPcg32(p: V4): V4 }>(wgslModule(rand4dPcg32), ['rand4dPcg32'], {})
 
 const span = shaderRun<{
   grassLaySpan(rel: V3, step: V3, n: V3): number
@@ -167,11 +193,11 @@ const bladeOf = (footprint: number, variety = blades): V4 => [
   variety.blades.colorVariation,
   footprint,
 ]
-/** `n` points of a 2 m square about (1200, −830), the terrain's metres, by a fixed walk. */
-function points(n: number): V2[] {
+/** `n` points of a square `side` metres wide from (1200, −830), the terrain's metres, by a fixed walk. */
+function points(n: number, side = 2): V2[] {
   const out: V2[] = []
   for (let k = 0; k < n; k++)
-    out.push([1200 + ((k * 0.7548776662) % 1) * 2, -830 + ((k * 0.569840291) % 1) * 2])
+    out.push([1200 + ((k * 0.7548776662) % 1) * side, -830 + ((k * 0.569840291) % 1) * side])
   return out
 }
 const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length
@@ -239,15 +265,12 @@ test('the laid grass is the same wherever the eye stands, ragged at the push’s
     // Its place alone says it: read twice, read in another order, the same.
     assert.deepEqual(laidAt(q, dir, bladeOf(0.001), 0.4), laidAt(q, dir, bladeOf(0.001), 0.4))
     assert.equal(laidAt(q, dir, bladeOf(0.001), 0)[2], 0, 'no bend lays none')
-    // Taken from another tile than the origin's — an eye elsewhere —, the same blades.
-    const there = blade.grassLaidBlade(
-        [q[0] + 3 * LAY_TILE, q[1] - 7 * LAY_TILE],
-        [-3, 7],
-        dir,
-        bladeOf(0.001),
-        0.4,
-      ),
-      here = laidAt(q, dir, bladeOf(0.001), 0.4)
+    // Seen from another tile than the origin's — an eye elsewhere —, the same blades.
+    const size = bladeOf(0.001),
+      here = laidAt(q, dir, size, 0.4)
+    Object.assign(lay, cutsOf([-3, 7], [size[0], size[1]]))
+    const there = laidAt([q[0] + 3 * LAY_TILE, q[1] - 7 * LAY_TILE], dir, size, 0.4)
+    Object.assign(lay, cutsOf([0, 0], [1, 1]))
     for (let c = 0; c < 4; c++)
       assert.ok(Math.abs(there[c]! - here[c]!) < 1e-9, `${there} ≠ ${here}`)
   }
@@ -298,29 +321,42 @@ test('a blade of no width or no length lays the even laid grass, never a NaN', (
 })
 
 test('at the rim, the tufts seen one by one lie on average by the bend itself, as a pixel wider than a tuft sees it: no ring where the pixel widens', () => {
+  // Over 8 m, some ten thousand tufts: their mean is the bend's, not a few tufts' chance.
   const dir: V2 = [0.6, 0.8],
-    at = points(2000)
+    at = points(4000, 8)
   for (const b of [0.1, 0.3, 0.5, 0.7, 0.9]) {
     const near = mean(at.map((q) => laidAt(q, dir, bladeOf(0), b)[2]))
     assert.ok(Math.abs(near - b) < 0.03, `seen near, laid by ${near} on average at ${b}`)
   }
 })
 
-/** The profile across a laid blade of width `w` along the `k`-th direction (`grassLaidStreak`'s
- *  `z`) at the point `rel` metres from the eye `eye` (the terrain's local x and z), each operation
- *  rounded by `r` — `Math.fround`, the device's float32, or none, the exact profile —: the eye
- *  taken into its tile on the CPU (`writeGrassLay`), the point into its own in the shader
- *  (`grassLaidBlade`). Its point in its tile and the tile's index beside. */
-function profileTwin(eye: V2, rel: V2, k: number, w: number, r: (x: number) => number) {
-  const tile = eye.map((e) => Math.floor(e / LAY_TILE)),
-    rest = [0, 1].map((c) => r(r(eye[c]! - tile[c]! * LAY_TILE) + rel[c]!)),
-    t = rest.map((e) => Math.floor(r(e * r(1 / LAY_TILE)))),
-    q = [0, 1].map((c) => r(rest[c]! - r(t[c]! * LAY_TILE))) as V2
+/** The streak a laid blade of `size` (wide, long) draws along the `k`-th direction at the point
+ *  `rel` metres from the eye `eye` (the terrain's local x and z), each operation rounded by `r` —
+ *  `Math.fround`, the device's float32, or none, the exact streak —: the eye taken into its tile
+ *  and the cuts its corner adds counted on the CPU (`writeGrassLay`, `writeLayCuts`), the point's
+ *  metres from the corner added in the shader (`grassLaidStreak`). `cell` the four words the blade
+ *  is hashed by, `z` its profile across; the point from the corner, and the cuts, beside. */
+function streakTwin(eye: V2, rel: V2, k: number, size: V2, r: (x: number) => number) {
+  const tile = eye.map((e) => Math.floor(e / LAY_TILE)) as V2,
+    q = [0, 1].map((c) => r(r(eye[c]! - tile[c]! * LAY_TILE) + rel[c]!)) as V2
+  const { cutWhole, cutPart } = cutsOf(tile, size),
+    m = k & (LAY_ANGLES - 1),
+    whole: V2 = [cutWhole[m]![0], cutWhole[m]![2]],
+    part: V2 = [r(cutPart[m]![0]), r(cutPart[m]![2])]
   const a = r(k * r((2 * Math.PI) / LAY_ANGLES)),
     d = [r(Math.cos(a)), r(Math.sin(a))] as const
-  const v = r(r(r(q[1] * d[0]) - r(q[0] * d[1])) / w)
-  const s = r(r(2 * r(v - Math.floor(v))) - 1)
-  return { z: r(1 - r(s * s)), q, tile: [tile[0]! + t[0]!, tile[1]! + t[1]!] as V2 }
+  const v = r(part[0] + r(r(r(q[1] * d[0]) - r(q[0] * d[1])) / size[0])),
+    j = Math.floor(v),
+    i = (whole[0] + j) | 0
+  // The column's stagger: its index times 2³² over the golden ratio, wrapped (`GOLDEN_WORD`).
+  const stagger = (Math.imul(i, 0x9e3779b9) >>> 8) / 16777216
+  const u =
+    (whole[1] +
+      Math.floor(r(r(part[1] + r(r(r(q[0] * d[0]) + r(q[1] * d[1])) / size[1])) + stagger))) |
+    0
+  const s = r(r(2 * r(v - j)) - 1)
+  const cell: V4 = [i, u, m, 0]
+  return { z: r(1 - r(s * s)), cell, q, whole, part }
 }
 
 test('the profile across a laid blade keeps its precision kilometres from the terrain’s origin: no steps across a blade', () => {
@@ -329,7 +365,7 @@ test('the profile across a laid blade keeps its precision kilometres from the te
     a = (k * 2 * Math.PI) / LAY_ANGLES,
     across: V2 = [-Math.sin(a), Math.cos(a)]
   const none = (x: number) => x
-  // The twin is the shader near the origin.
+  // The twin is the shader, near the origin and kilometres out.
   for (const [eye, rel] of [
     [
       [3, 7],
@@ -339,12 +375,18 @@ test('the profile across a laid blade keeps its precision kilometres from the te
       [12.5, 40.25],
       [-2.3, 3.1],
     ],
+    [
+      [7000.37, -6811.2],
+      [-9.3, 14.1],
+    ],
   ] as [V2, V2][])
     for (let n = 0; n < 40; n++) {
       const at: V2 = [rel[0] + (across[0] * w * n) / 17, rel[1] + (across[1] * w * n) / 17]
-      const want = profileTwin(eye, at, k, w, none),
-        got = streak.grassLaidStreak(want.q, want.tile, k, [w, 0.3], 0)[2]
-      assert.ok(Math.abs(got - want.z) < 1e-6, `${got} ≠ ${want.z}`)
+      const want = streakTwin(eye, at, k, [w, 0.3], none),
+        got = streak.grassLaidStreak(want.q, k, [w, 0.3], want.whole, want.part, 0),
+        hashed = pcg.rand4dPcg32(want.cell).map((h) => Math.floor(h / 256) / 16777216)
+      assert.ok(Math.abs(got[2] - want.z) < 1e-6, `${got} ≠ ${want.z}`)
+      assert.deepEqual([got[0], got[1]], hashed.slice(0, 2), 'the blade the twin hashes')
     }
   // Seven kilometres out, stepped across two blades by a 64th of one, the device's float32 draws
   // the profile the exact arithmetic does.
@@ -355,12 +397,56 @@ test('the profile across a laid blade keeps its precision kilometres from the te
     let worst = 0
     for (let n = 0; n < 128; n++) {
       const rel: V2 = [1.3 + (across[0] * w * n) / 64, -2.1 + (across[1] * w * n) / 64]
-      const f32 = profileTwin(eye, rel, k, w, Math.fround).z,
-        exact = profileTwin(eye, rel, k, w, none).z
+      const f32 = streakTwin(eye, rel, k, [w, 0.3], Math.fround).z,
+        exact = streakTwin(eye, rel, k, [w, 0.3], none).z
       worst = Math.max(worst, Math.abs(f32 - exact))
     }
     assert.ok(worst < 0.02, `off by ${worst} at ${eye}`)
   }
+})
+
+test('the laid blades run on across the lines their tiles meet, near the terrain’s origin and 7 km out, and are the same blades from an eye in another tile', () => {
+  // Across a line x = 64 n or z = 64 n by a 256th of a blade either side, the same blade — hashed
+  // by the same four words — and its profile on as between two such points within a tile, in the
+  // device's float32; a point seen from an eye a tile or two away, the same blade.
+  const size: V2 = [0.006, 0.3],
+    e = size[0] / 256
+  let crossed = 0
+  for (const eye of [
+    [60.3, 21.7],
+    [7037.2, -6811.4],
+    [-5190.6, 7400.05],
+  ] as V2[])
+    for (const k of [3, 9, 50, 77, 120])
+      for (let m = 0; m < 24; m++) {
+        for (const axis of [0, 1]) {
+          // The line nearest the eye along this axis.
+          const line = Math.round(eye[axis]! / LAY_TILE) * LAY_TILE,
+            other = eye[1 - axis]! - 3.1 + m * 0.2591
+          const point = (off: number): V2 =>
+            (axis === 0 ? [line + off, other] : [other, line + off]) as V2
+          const rel = (p: V2): V2 => [p[0] - eye[0], p[1] - eye[1]]
+          const exact = streakTwin(eye, rel(point(0)), k, size, (x) => x)
+          // A point on a blade's edge or end is left: either side is another blade by right.
+          const a = (k * 2 * Math.PI) / LAY_ANGLES,
+            p = point(0),
+            v = (p[1] * Math.cos(a) - p[0] * Math.sin(a)) / size[0]
+          if (Math.abs(v - Math.round(v)) < 0.02) continue
+          const before = streakTwin(eye, rel(point(-e)), k, size, Math.fround),
+            after = streakTwin(eye, rel(point(e)), k, size, Math.fround)
+          crossed++
+          assert.deepEqual(after.cell, before.cell, `the same blade across ${line} at ${eye}, ${k}`)
+          assert.ok(
+            Math.abs(after.z - before.z) < 0.05,
+            `${before.z} → ${after.z} across ${line} at ${eye}, ${k}`,
+          )
+          // From an eye a tile over, the same blade at the same place.
+          const moved: V2 = [eye[0] + 1.3 * LAY_TILE, eye[1] - 0.7 * LAY_TILE],
+            seen = streakTwin(moved, [p[0] - moved[0], p[1] - moved[1]], k, size, Math.fround)
+          assert.deepEqual(seen.cell, exact.cell, `the same blade from ${moved}`)
+        }
+      }
+  assert.ok(crossed > 500, `${crossed} crossings`)
 })
 
 test('a pixel spans on the ground its step over the sine the eye sees the ground at, against the ground’s own normal', () => {

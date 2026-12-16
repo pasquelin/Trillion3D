@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../../../math/src/wgsl/projection.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
-import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
+import { fieldLayout, vec4Array } from '../../../../gpu/core/fieldLayout.ts'
 import { madeOnce } from '../../../../gpu/core/madeOnce.ts'
 import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'
@@ -30,7 +30,7 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  * the variety grows none, the pixel is left as the resolve wrote it, bit for bit.
  *
  * Laid, the fine grass shows its blades (`grassLaidBlade`): streaks a blade wide and a blade long
- * along the push, in tufts of `TUFT` blades, each of a tone of its own as a blade is
+ * along the push, in tufts of `LAY_TUFT` blades, each of a tone of its own as a blade is
  * (`colorVariation`, `bladeColour`), lit brighter along its middle than at its edges (its sheen);
  * at the push's rim a tuft lies only where the bend passes its own threshold, so the wake's edge
  * is ragged, never a line — the tufts lying, on average, by the bend itself. All of it hashed from the point's place on the terrain, the push's
@@ -60,15 +60,15 @@ export const LAID_HEIGHT = 0.5
 /** The laid grass's roughness, a share of its blades': leaves pressed flat face the sky together,
  *  their tilts no longer widening the glint. */
 export const LAID_ROUGHNESS = 0.75
-/** The side of the square tiles of the terrain the laid blades are drawn in, its local metres: a
- *  point's place is taken in its tile — the tile's index whole, the point's place in it under
- *  `LAY_TILE` —, so the streaks keep their float32 precision however far from the terrain's origin
- *  (blades of 6 mm, 7 km out, would be drawn in eighths of a blade). The streaks of a tile are
- *  hashed with its index; those of the tile at the origin are the streaks of the terrain's own
- *  place. */
+/** The side of the square tiles of the terrain the eye is taken into, its local metres: the eye's
+ *  place in its tile under `LAY_TILE` and the tile's index whole, so a point is found from the
+ *  eye's tile's corner, metres from it, with no float32 sum of kilometres (blades of 6 mm, 7 km
+ *  out, would be drawn in eighths of a blade). What the tile's corner adds to the streaks, the CPU
+ *  counts exactly (`GRASS_LAY.cutWhole`, `writeLayCuts`): the streaks run on from tile to tile,
+ *  the same blades from every eye, and those about the terrain's origin are its own. */
 export const LAY_TILE = 64
 /** Blades a tuft of laid grass holds across: the coarser streaks, seen farther than a blade. */
-const TUFT = 4
+export const LAY_TUFT = 4
 /** Directions of the push the streaks are drawn along, a turn: a push between two is drawn as
  *  the two crossfaded, each within a step (2.8°) of it — near enough that a step a tenth of a
  *  blade long along the push stays, mostly, on the blade of either. */
@@ -87,7 +87,11 @@ const RAGGED = 0.2
 const GRAZING = 0.05
 /** The least width and length a laid blade's streaks are drawn at, metres: a blade of none draws
  *  no streak (its mean alone), and no division by it is ever by 0. */
-const LEAST = 1e-6
+export const LAY_LEAST = 1e-6
+/** Round 2³² over the golden ratio: a column's index times it, wrapped to 32 bits, is the share
+ *  its cuts are staggered by — the fraction of the index over the golden ratio, exact for every
+ *  index the column's whole count wraps to. */
+const GOLDEN_WORD = 0x9e3779b9
 /** How far off the ground's height, in metres of the world, a surface is still the ground laid (and
  *  the pixel's span on the ground beside): the clipmap's triangles against the terrain's drawn ones,
  *  never a plank's thickness. */
@@ -102,7 +106,10 @@ const FINE_MOST = 1 - 1e-6
  *  the world; the drawn size; the laid colour (`a`, then `b`); the wake
  *  (`bladeTrample`); the cover — `groundCover`, the leaf area, the weights it grows at —; the laid
  *  blades — their mean width and length in the terrain's metres, `colorVariation`
- *  (`grassLaidBlade`) —, and `LAY_SLACK` in the terrain's metres up (`grassLaysOn`). */
+ *  (`grassLaidBlade`) —, and `LAY_SLACK` in the terrain's metres up (`grassLaysOn`); then, for each
+ *  of the `LAY_ANGLES` directions, the columns across a blade (`x`), across a tuft (`y`) and the
+ *  blades along (`z`) the eye's tile's corner lies on (`writeLayCuts`): their whole count, wrapped
+ *  to 32 bits as the shader's signed sums wrap (`cutWhole`), and its fraction (`cutPart`). */
 export const GRASS_LAY = fieldLayout('GrassLay', [
   ['clipToEye', 'mat4x4f'],
   ['toLocalX', 'vec4f'],
@@ -116,7 +123,18 @@ export const GRASS_LAY = fieldLayout('GrassLay', [
   ['trample', 'vec4f'],
   ['cover', 'vec4f'],
   ['blade', 'vec4f'],
+  ['cutWhole', { wgsl: `array<vec4i,${LAY_ANGLES}>`, words: 4 * LAY_ANGLES, align: 4 }],
+  ['cutPart', vec4Array(LAY_ANGLES)],
 ] as const)
+
+/** The pass's uniform, `lay`: the laid blades read their direction's cuts in it
+ *  (`grassLaidBlade`). */
+const LAY_UNIFORM = wgslBlock(
+  'GRASS_LAY_UNIFORM',
+  [],
+  `${GRASS_LAY.wgsl}
+@group(0) @binding(${GRASS_LAY_BINDINGS.lay}) var<uniform> lay:GrassLay;`,
+)
 
 const CONSTS = wgslBlock(
   'GRASS_LAY_CONSTS',
@@ -124,56 +142,56 @@ const CONSTS = wgslBlock(
   `const GRASS_LAY_K=${BLADE_OCCLUSION_K};
 const GRASS_LAY_FLOOR=${BLADE_OCCLUSION_FLOOR};
 const GRASS_LAY_FINE_MOST=${FINE_MOST};
-const GRASS_LAY_TUFT=${TUFT}.0;
+const GRASS_LAY_TUFT=${LAY_TUFT}.0;
 const GRASS_LAY_ANGLES=${LAY_ANGLES}.0;
 const GRASS_LAY_SHEEN=${SHEEN};
 const GRASS_LAY_DIM=${DIM};
 const GRASS_LAY_RAGGED=${RAGGED};
 const GRASS_LAY_GRAZING=${GRAZING};
-const GRASS_LAY_LEAST=${LEAST};
+const GRASS_LAY_LEAST=${LAY_LEAST};
 const GRASS_LAY_TILE=${LAY_TILE}.0;`,
 )
 
 /**
- * The streak a laid blade (or tuft) of `size` — wide, long — draws at the point `q` of the
- * terrain's tile `tile` (its local metres from the tile's corner, `LAY_TILE`), lying along the
- * `k`-th of `LAY_ANGLES` directions: the columns across it one blade wide, each cut along into blades
- * one long, staggered by the golden ratio column to column; `x` and `y` the blade's two hashed
- * shares (its tone, its threshold to lie), `z` its profile across, `1 − s²` from its edge (0) to
- * its middle (1). `salt` tells blades from tufts.
+ * The streak a laid blade (or tuft) of `size` — wide, long — draws at the point `q` (the terrain's
+ * local metres from the eye's tile's corner, `LAY_TILE`), lying along the `k`-th of `LAY_ANGLES`
+ * directions: the columns across it one blade wide, each cut along into blades one long, staggered
+ * by the golden ratio column to column (`GOLDEN_WORD`). `whole` and `part` are what the corner adds
+ * to the columns and to the cuts (`GRASS_LAY.cutWhole`, `cutPart`): the count whole, wrapped as
+ * the blades' indices are, and its fraction — so the indices a blade is hashed by are the
+ * terrain's own, whatever tile the eye stands in, and never a float32 of kilometres over a blade.
+ * `x` and `y` the blade's two hashed shares (its tone, its threshold to lie), `z` its profile
+ * across, `1 − s²` from its edge (0) to its middle (1). `salt` tells blades from tufts.
  */
 export const grassLaidStreakWgsl = wgslFn(
   'grassLaidStreak',
   [CONSTS, rand4dPcg32],
-  `fn grassLaidStreak(q:vec2f,tile:vec2i,k:f32,size:vec2f,salt:i32)->vec3f{
+  `fn grassLaidStreak(q:vec2f,k:f32,size:vec2f,whole:vec2i,part:vec2f,salt:i32)->vec3f{
  let a=k*(6.283185307179586/GRASS_LAY_ANGLES);
  let d=vec2f(cos(a),sin(a));
- let v=(q.y*d.x-q.x*d.y)/size.x;
- let i=floor(v);
- let u=floor(dot(q,d)/size.y+fract(i*0.6180339887));
- let h=rand4dPcg32(vec4i(i32(i),i32(u),(i32(k)&${LAY_ANGLES - 1})+${LAY_ANGLES}*tile.x,salt+2*tile.y));
+ let v=part.x+(q.y*d.x-q.x*d.y)/size.x;
+ let i=whole.x+i32(floor(v));
+ let u=whole.y+i32(floor(part.y+dot(q,d)/size.y+f32((bitcast<u32>(i)*${GOLDEN_WORD}u)>>8u)/16777216.0));
+ let h=rand4dPcg32(vec4i(i,u,i32(k)&${LAY_ANGLES - 1},salt));
  let s=2.0*fract(v)-1.0;
  return vec3f(f32(h.x>>8u)/16777216.0,f32(h.y>>8u)/16777216.0,1.0-s*s);
 }`,
 )
 
 /**
- * The fine grass laid at the point `rest` of the terrain from the corner of its tile `tile` (its
- * local metres, `LAY_TILE`: the point taken into the tile it lies in) under a push of direction `dir` bending it
- * by `b`, of blades `size` — their mean width and length, `colorVariation`, the pixel's span on
- * the ground in metres —: `x` the tone of its blade and tuft (the variation, even on average),
- * `y` its sheen (1 on average), `z` the share its tuft lies by, from 0 to 1 about the tuft's
- * threshold, `b` on average (`RAGGED`). Each scale faded to its mean as the pixel spans from half
- * of it to all of it, and wholly where the blades have no width or no length; the two directions
- * about `dir` crossfaded (`LAY_ANGLES`).
+ * The fine grass laid at the point `rest` of the terrain (its local metres from the eye's tile's
+ * corner, `LAY_TILE`) under a push of direction `dir` bending it by `b`, of blades `size` — their
+ * mean width and length, `colorVariation`, the pixel's span on the ground in metres —: `x` the tone
+ * of its blade and tuft (the variation, even on average), `y` its sheen (1 on average), `z` the
+ * share its tuft lies by, from 0 to 1 about the tuft's threshold, `b` on average (`RAGGED`). Each
+ * scale faded to its mean as the pixel spans from half of it to all of it, and wholly where the
+ * blades have no width or no length; the two directions about `dir` crossfaded (`LAY_ANGLES`),
+ * each with what the corner adds to its streaks (`lay.cutWhole`, `lay.cutPart`).
  */
 export const grassLaidBladeWgsl = wgslFn(
   'grassLaidBlade',
-  [CONSTS, grassLaidStreakWgsl],
-  `fn grassLaidBlade(rest:vec2f,tile:vec2i,dir:vec2f,size:vec4f,b:f32)->vec4f{
- let t=floor(rest*(1.0/GRASS_LAY_TILE));
- let q=rest-t*GRASS_LAY_TILE;
- let at=tile+vec2i(t);
+  [CONSTS, LAY_UNIFORM, grassLaidStreakWgsl],
+  `fn grassLaidBlade(rest:vec2f,dir:vec2f,size:vec4f,b:f32)->vec4f{
  let a=atan2(dir.y,dir.x)*(GRASS_LAY_ANGLES/6.283185307179586);
  let k=floor(a);
  let one=max(size.xy,vec2f(GRASS_LAY_LEAST));
@@ -183,8 +201,11 @@ export const grassLaidBladeWgsl = wgslFn(
  let et=select(0.0,saturate(2.0-2.0*size.w/tuft.x),some);
  var seen:array<vec4f,2>;
  for(var n=0;n<2;n++){
-  let blade=grassLaidStreak(q,at,k+f32(n),one,0);
-  let clump=grassLaidStreak(q,at,k+f32(n),tuft,1);
+  let m=(i32(k)+n)&${LAY_ANGLES - 1};
+  let whole=lay.cutWhole[m];
+  let part=lay.cutPart[m];
+  let blade=grassLaidStreak(rest,k+f32(n),one,whole.xz,part.xz,0);
+  let clump=grassLaidStreak(rest,k+f32(n),tuft,whole.yz,part.yz,1);
   let tone=size.z*(eb*(2.0*blade.x-1.0)+0.5*et*(2.0*clump.x-1.0));
   let sheen=mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*blade.z,eb)*mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*clump.z,et);
   let x=saturate((b-clump.y)/max(2.0*min(GRASS_LAY_RAGGED,min(b,1.0-b)),GRASS_LAY_LEAST)+0.5);
@@ -251,9 +272,7 @@ export const grassLaysOnWgsl = wgslFn(
 }`,
 )
 
-const SCENE = `${GRASS_LAY.wgsl}
-@group(0) @binding(${GRASS_LAY_BINDINGS.lay}) var<uniform> lay:GrassLay;
-@group(0) @binding(${GRASS_LAY_BINDINGS.depth}) var layDepth:texture_depth_2d;
+const SCENE = `@group(0) @binding(${GRASS_LAY_BINDINGS.depth}) var layDepth:texture_depth_2d;
 @group(0) @binding(${GRASS_LAY_BINDINGS.flags}) var layFlags:texture_2d<u32>;
 struct GrassLayOut{@location(0) base:vec4f,@location(1) rough:vec4f,}`
 
@@ -273,7 +292,6 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  let toLocal=mat3x3f(lay.toLocalX.xyz,lay.toLocalY.xyz,lay.toLocalZ.xyz);
  let local=toLocal*rel;
  let rest=lay.eyeLocal.xyz+local;
- let tile=vec2i(lay.eyeTile.xy);
  let p=vec3f(lay.eyeTile.x*GRASS_LAY_TILE+rest.x,rest.y,lay.eyeTile.y*GRASS_LAY_TILE+rest.z);
  let ground=groundAt(p.xz);
  if(ground.hole){discard;}
@@ -284,7 +302,7 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  if(!(k.y>0.0)){discard;}
  let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
  let b=min(length(pushBend(push,lay.trample)),1.0);
- let laid=grassLaidBlade(rest.xz,tile,dir,vec4f(lay.blade.xyz,span),b);
+ let laid=grassLaidBlade(rest.xz,dir,vec4f(lay.blade.xyz,span),b);
  let r=laid.z/b;
  let c=k.x*r*laid.y;
  let tone=max(1.0+laid.x*vec3f(1.1,1.0,0.7),vec3f(0.0));
@@ -296,6 +314,7 @@ export const grassLayWgsl = madeOnce(() =>
   wgslProgram(`${SCENE}\n${FRAGMENT}`, [
     FULLSCREEN_VERTEX,
     CONSTS,
+    LAY_UNIFORM,
     groundClipmapBindings(0, GRASS_LAY_BINDINGS.ground),
     pushFieldBindings(LAY_PUSH_GROUP),
     pixelToNdc,
