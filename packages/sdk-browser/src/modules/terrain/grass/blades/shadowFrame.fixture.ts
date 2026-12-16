@@ -23,7 +23,8 @@ export const varietyOf = (
 
 export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
-export async function kit(context: Record<string, unknown> = {}, prepared = true) {
+/** The kit over a terrain of quads `quad` metres a side (`hillsTerrain`). */
+export async function kit(context: Record<string, unknown> = {}, prepared = true, quad = 1.5) {
   const fake = fakeDevice(),
     device = fake.device as unknown as GPUDevice,
     gpu = {}
@@ -49,7 +50,7 @@ export async function kit(context: Record<string, unknown> = {}, prepared = true
       },
     },
   } as unknown as WebgpuPagesRuntime
-  const data = hillsTerrain()
+  const data = hillsTerrain(quad)
   const entry = {
     land: { matrixWorld: { elements: IDENTITY }, _worldVersion: 1 },
     samples: data,
