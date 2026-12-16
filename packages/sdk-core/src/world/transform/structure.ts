@@ -8,6 +8,7 @@ import {
   putOnList,
   takeOffList,
   unlinkTransformNode,
+  visitSubtreeAndLeaves,
 } from './links.ts'
 
 /**
@@ -76,7 +77,7 @@ export function setNodeWorldLazy(tree: TransformTree, node: number, lazy: boolea
 export function removeTreeNode(tree: TransformTree, node: number) {
   assertNode(tree, node)
   unlinkTransformNode(tree, node)
-  visitSubtree(tree, node, freeNode)
+  visitSubtreeAndLeaves(tree, node, (j) => freeNode(tree, j))
 }
 
 /**
@@ -102,13 +103,8 @@ function orphan(tree: TransformTree, first: number, clear: number) {
   }
 }
 
-/** A freed slot keeps only its place in `listed`, which the frame pass skips; the lazy leaves
- *  under it, which no subtree walk reaches, go with it. */
+/** A freed slot keeps only its place in `listed`, which the frame pass skips. */
 function freeNode(tree: TransformTree, node: number) {
-  for (let child = tree.firstLazy[node]; child >= 0; child = tree.nextSibling[child]) {
-    tree.flags[child] &= NODE_LISTED
-    tree.free[tree.freeCount++] = child
-  }
   tree.flags[node] &= NODE_LISTED
   tree.free[tree.freeCount++] = node
 }
