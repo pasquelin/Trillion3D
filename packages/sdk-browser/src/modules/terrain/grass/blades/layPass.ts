@@ -9,6 +9,7 @@ import { preparedFullscreenCode } from '../../../../lighting/deferred/fullscreen
 import { SURFACE_COLOURS_FORMAT } from '../../../../materials/surface/surfaceOutputs.ts'
 import { boxRect } from '../../../effects/rootsRect.ts'
 import { writeCoverColour } from '../groundCover.ts'
+import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 import { bladeLeafArea, bladeTrample } from './blade.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
@@ -95,9 +96,11 @@ export interface GrassLayDraw {
   ground: GroundClipmap | undefined
 }
 
-/** Whether `variety` lays any fine grass under a step: it lies down and grows a fine grass. */
-export const laysGrass = (variety: CheckedBlades) =>
-  variety.groundCover > 0 && variety.blades.trampleDepth > 0
+/** Whether `entry` lays any fine grass under a step: its variety lies down and grows a fine
+ *  grass, and its terrain wears the ground cover that lays that fine grass (`entry.covered`) —
+ *  a surface the cover leaves bare holds no fine grass to lay. */
+export const laysGrass = (entry: GrassBladesEntry) =>
+  entry.covered === true && entry.variety.groundCover > 0 && entry.variety.blades.trampleDepth > 0
 
 /** The image of a view a variety is laid in. */
 export interface GrassLayFrame {
@@ -153,6 +156,11 @@ export function writeGrassLay(
   f[at.cover + 1] = bladeLeafArea(variety)
   f[at.cover + 2] = variety.allowedDensityRange[0]
   f[at.cover + 3] = variety.allowedDensityRange[1]
+  const { width: across, height: along, colorVariation } = variety.blades
+  f[at.blade] = (across[0] + across[1]) / 2
+  f[at.blade + 1] = (along[0] + along[1]) / 2
+  f[at.blade + 2] = colorVariation
+  f[at.blade + 3] = 0
   draw.layUniform.send()
   return true
 }

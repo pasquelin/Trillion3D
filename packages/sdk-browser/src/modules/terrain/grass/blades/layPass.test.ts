@@ -1,7 +1,7 @@
 // The fine grass laid by a step in the blades' image (`layPass.ts`, `bladesFrame.ts`): its pass is
 // encoded while the push field holds a push alone, before the blades are drawn over it, held by a
 // scissor to the box the field bends, its roughness the laid grass's; a variety that lies down
-// none, or grows no fine grass, lays none.
+// none, or grows no fine grass, or whose terrain the cover leaves bare, lays none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
@@ -98,6 +98,21 @@ test('a variety that lies down none, or grows no fine grass, lays none', async (
     assert.ok(!image().includes(LAY))
     releaseBladesOfView(rt.gpu)
   }
+})
+
+test('a terrain the ground cover leaves bare lays no fine grass under a step: it holds none', async () => {
+  const { rt, entry, image, tread } = await meadow()
+  entry.covered = false
+  const node = tread()
+  image()
+  node.position.x += 0.05
+  node.updateWorldMatrix(true, false)
+  assert.ok(!image().includes(LAY), 'its blades bend, no fine grass is laid')
+  entry.covered = true
+  node.position.x += 0.05
+  node.updateWorldMatrix(true, false)
+  assert.ok(image().includes(LAY), 'covered again, laid')
+  releaseBladesOfView(rt.gpu)
 })
 
 test("the lay's pass is held to the bent box and lays the laid grass's roughness", async () => {

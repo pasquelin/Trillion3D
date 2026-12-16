@@ -28,6 +28,10 @@ export interface GrassBladesEntry {
   variety: CheckedBlades
   /** Its grass's page pushers, one list for all of the grass's varieties. */
   readonly pushers: MeadowPushers
+  /** Whether its terrain wears the copy of its material its ground cover covers
+   *  (`groundCover.ts`), written as the cover dresses it: where it does not, the surface holds
+   *  none of its fine grass, and a step lays none (`laysGrass`). */
+  covered?: boolean
 }
 
 /**
