@@ -7,6 +7,12 @@ import type { TerrainSamples } from './samples.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import { reportUncaught } from '../../session/thrown.ts'
 
+/** A terrain's components by rank, each held or not (`undefined`), and how many times one was held
+ *  or let go, or began drawing a level (`revision`): a reader of which are drawn — held at a level,
+ *  `HeldComponent.level` from -1 to 0 or more — reads them again only once it moved
+ *  (`grass/blades/groundClipmap.ts`, `GroundHeld`). */
+export type HeldComponents = (HeldComponent | undefined)[] & { revision: number }
+
 /** What a page's streaming listener threw, which the terrain goes past (`reportUncaught`). */
 const reportStreamingThrown = (error: unknown) =>
   reportUncaught("A terrain's streaming listener threw; the terrain went on", error)
@@ -66,7 +72,7 @@ export type TerrainState = {
   coverMoved: boolean
   /** The node its meshes hang under: the terrain itself. */
   readonly root: Object3D
-  readonly held: (HeldComponent | undefined)[]
+  readonly held: HeldComponents
   loadingRange: number
   /** Whether its held components are solid (`collision.ts`). */
   readonly collision: boolean
@@ -119,7 +125,7 @@ export function terrainState(
     cover: null,
     coverMoved: false,
     root,
-    held: new Array<HeldComponent | undefined>(count),
+    held: Object.assign(new Array<HeldComponent | undefined>(count), { revision: 0 }),
     loadingRange: Infinity,
     collision,
     views: new Float64Array(5),

@@ -72,6 +72,7 @@ function load(state: TerrainState, x: number, z: number, rank: number) {
   mesh.name = `terrain component ${x},${z}`
   const from = state.collision ? COLLISION : BOX
   state.held[rank] = holdComponent(state.data, x, z, mesh, state.worn, from)
+  state.held.revision++
 }
 
 /** Component `held` let go: its meshes leave, its resources with them, its neighbours' sides drawn
@@ -83,6 +84,7 @@ export function unload(state: TerrainState, held: HeldComponent) {
   for (let level = 0; level < held.kept.length; level++) dropLevel(held, level)
   state.held[componentRank(state.data.grid, held.x, held.z)] = undefined
   held.level = -1
+  state.held.revision++
   edgesMoved(state, held)
   if (told) tellStreaming(state, { x: held.x, z: held.z, loaded: false })
 }
