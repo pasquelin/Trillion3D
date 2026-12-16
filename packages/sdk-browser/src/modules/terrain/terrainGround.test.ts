@@ -120,3 +120,26 @@ test('solidAt after dispose or destroy is refused at once, as a wait it cut shor
     assert.equal(stateOf(terrain).solid, null, 'nothing left waiting')
   }
 })
+
+test('heightAt on a steep terrain turned about x is a point of its surface wherever it is a number', () => {
+  // Ridges 2 m high every other row of samples, 0.5 m apart, turned 0.3 rad about x: the vertical
+  // crosses slopes where secant steps alone wander without meeting the ground.
+  const { terrain, state } = bareTerrain({
+    components: [2, 2],
+    grain: 16,
+    quad: 0.5,
+    heights: Float32Array.from({ length: SIDE * SIDE }, (_, k) => (Math.floor(k / SIDE) % 2) * 2),
+  })
+  terrain.rotateX(0.3)
+  let met = 0
+  for (let x = 0.3; x < 16; x += 1.7)
+    for (let z = -10; z < 20; z += 0.37) {
+      const y = terrain.heightAt(x, z)
+      if (y === undefined) continue
+      met++
+      const local = terrain.worldToLocal(new Vector3(x, y, z))
+      const off = Math.abs(local.y - localHeight(state.data, local.x, local.z))
+      assert.ok(off < 1e-6, `(${x}, ${z}): ${off} m off its surface`)
+    }
+  assert.ok(met > 400, `${met} points met`)
+})
