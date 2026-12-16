@@ -55,7 +55,7 @@ export interface PushClock {
  * world's seconds over that image (the same for every view, 0 paused), into `list` (`MAX_PUSHERS` at most): the page's first, then the character, then the
  * physics' bodies; each radius the part of its whole sphere that meets the blades
  * (`footprintRadius`), then held to `MAX_PUSHER_RADIUS` — the widest a page may name, a body's held
- * to it too —, a pusher that meets none left out. Their count. Allocates nothing.
+ * to it too —, a pusher that meets none left out, taking no place. Their count. Allocates nothing.
  */
 export function gatherPushers(
   list: PusherList,
@@ -67,8 +67,42 @@ export function gatherPushers(
   return collect(list.floats, eye, frame, clock, sources)
 }
 
-/** `gatherPushers` into `floats`; with no clock, the page pushers looked at, not read
- *  (`MeadowPushers.look`). */
+/** Rows the sources may write a frame before the work list stops growing (`work`): past them, the
+ *  first written are kept. */
+const MOST_WRITTEN = MAX_PUSHERS * 64
+
+/**
+ * Every row a frame's sources write, before the rows that meet no blade are left out: a pusher
+ * high over the meadow takes no place of the `MAX_PUSHERS` a list holds — 64 birds over the
+ * grass leave the character's. Twice as large where the sources filled it, up to `MOST_WRITTEN`
+ * rows, and written again: the frames after allocate nothing. One for every view, read within
+ * the call.
+ */
+let work = new Float32Array(MAX_PUSHERS * 2 * NEAR_BODY_FLOATS)
+
+/** The sources' rows written into `work` from its start (`gatherPushers`); with no clock, the
+ *  page pushers looked at, not read (`MeadowPushers.look`). Their count. */
+function written(
+  eye: ArrayLike<number>,
+  frame: number,
+  clock: PushClock | null,
+  sources: PusherSources,
+) {
+  const { pages, bodiesNear, character } = sources
+  let n = 0
+  for (let k = 0; k < pages.length; k++)
+    n = clock
+      ? pages[k].write(work, n, eye, PUSHER_REACH, frame, clock)
+      : pages[k].look(work, n, eye, PUSHER_REACH)
+  // The physics lists its own character; with none running, the one in hand stands on its own.
+  if (bodiesNear) n = bodiesNear(eye, PUSHER_REACH, work, n)
+  else if (character) n = writeNearCharacter(work, n, character)
+  return n
+}
+
+/** `gatherPushers` into `floats`, as many as it holds, of the rows the sources wrote (`work`) that
+ *  meet the blades. A page's pushers read again at the same frame read where its first read
+ *  found them (`MeadowPushers.write`): written again into a larger list, nothing moves. */
 function collect(
   floats: Float32Array,
   eye: ArrayLike<number>,
@@ -76,28 +110,26 @@ function collect(
   clock: PushClock | null,
   sources: PusherSources,
 ) {
-  const { pages, bodiesNear, character, groundAt, reachUp } = sources
-  let n = 0
-  for (let k = 0; k < pages.length; k++)
-    n = clock
-      ? pages[k].write(floats, n, eye, PUSHER_REACH, frame, clock)
-      : pages[k].look(floats, n, eye, PUSHER_REACH)
-  // The physics lists its own character; with none running, the one in hand stands on its own.
-  if (bodiesNear) n = bodiesNear(eye, PUSHER_REACH, floats, n)
-  else if (character) n = writeNearCharacter(floats, n, character)
+  const { groundAt, reachUp } = sources
+  let n = written(eye, frame, clock, sources)
+  while (n * NEAR_BODY_FLOATS >= work.length && work.length < MOST_WRITTEN * NEAR_BODY_FLOATS) {
+    work = new Float32Array(work.length * 2)
+    n = written(eye, frame, clock, sources)
+  }
+  const room = floats.length / NEAR_BODY_FLOATS
   let kept = 0
-  for (let p = 0; p < n; p++) {
+  for (let p = 0; p < n && kept < room; p++) {
     const o = p * NEAR_BODY_FLOATS
-    const x = floats[o],
-      z = floats[o + 2]
+    const x = work[o],
+      z = work[o + 2]
     // Held after the section: a ball 10 m round sitting on the ground meets the blades by less.
     const met = groundAt
-      ? footprintRadius(floats[o + 3], floats[o + 1] - groundAt(x, z), reachUp)
-      : floats[o + 3]
+      ? footprintRadius(work[o + 3], work[o + 1] - groundAt(x, z), reachUp)
+      : work[o + 3]
     const radius = Math.min(met, MAX_PUSHER_RADIUS)
     if (!(radius > 0)) continue
     const w = kept * NEAR_BODY_FLOATS
-    if (w !== o) for (let k = 0; k < NEAR_BODY_FLOATS; k++) floats[w + k] = floats[o + k]
+    for (let k = 0; k < NEAR_BODY_FLOATS; k++) floats[w + k] = work[o + k]
     floats[w + 3] = radius
     kept++
   }
