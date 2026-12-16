@@ -192,4 +192,12 @@ test("the shadows' own uniform: the eye in two floats, the levels, the reach, th
     ...{ distance: 0, still: [0, 0] },
   })
   assert.deepEqual([i[at.windLevel], i[at.lastLevel], u[at.flags]], [-1, -1, 0])
+  // The variety's casts in the view before this one: none unless said.
+  assert.equal(u[at.turn], 0)
+  writeBladeShadow(
+    words,
+    { eye, windLevel: 9, lastLevel: 11, reach: 0.61, cached: true, distance: 30, still: [0, 0] },
+    7,
+  )
+  assert.equal(u[at.turn], 7)
 })

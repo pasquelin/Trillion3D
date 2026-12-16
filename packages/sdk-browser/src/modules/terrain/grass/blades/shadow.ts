@@ -82,8 +82,9 @@ const NO_BENT = [1, 1, -1, -1],
   NO_BENT_Y = [0, 0]
 
 /** The shadows' uniform written into `words` from `values`: the eye as a float and the float of
- *  what it leaves, the levels, the reach, the rooms, the flags, the distance and the still wind. */
-export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) {
+ *  what it leaves, the levels, the reach, the rooms, the flags, the distance and the still wind;
+ *  and `turn`, the variety's casts in the view before this one (`BLADE_SHADOW`'s `turn`). */
+export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues, turn = 0) {
   const { f, i, u } = wordViews(words),
     at = BLADE_SHADOW.at
   for (let k = 0; k < 3; k++) writeSplitDouble(f, at.eyeHigh + k, at.eyeLow + k, values.eye[k]!)
@@ -106,6 +107,7 @@ export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues) 
   }
   f[at.bentY] = bentY[0]!
   f[at.bentY + 1] = bentY[1]!
+  u[at.turn] = turn
 }
 
 /** `bladeShadowBent`'s twin: whether the box `bent` (`[x0, z0, x1, z1]` from the eye, between the

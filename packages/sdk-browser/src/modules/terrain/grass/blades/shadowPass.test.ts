@@ -25,6 +25,7 @@ import {
   ensureBladeShadowLists,
   type BladeShadowVariety,
 } from './shadowPass.ts'
+import { BLADE_SHADOW } from './shadowWgsl.ts'
 
 /** A device with the shadows' programs made, the maps' resources and a variety's inputs on it. */
 async function kit(lastLevel = 11) {
@@ -64,9 +65,9 @@ test('one compute pass casts a variety: the pages decided, admitted and listed, 
   const pipelines = commandArgs(pass.commands, 'setPipeline').map(
     ([p]) => (p as { entryPoint: string }).entryPoint,
   )
-  // The pages' eight phases (`BLADE_SHADOW_PHASE_*`), then the dispatch and the cells.
+  // The pages' nine phases (`BLADE_SHADOW_PHASE_*`), then the dispatch and the cells.
   assert.deepEqual(pipelines, [
-    ...Array<string>(8).fill('bladeShadowPages'),
+    ...Array<string>(9).fill('bladeShadowPages'),
     'bladeShadowArgs',
     'bladeShadowCells',
   ])
@@ -79,6 +80,9 @@ test('one compute pass casts a variety: the pages decided, admitted and listed, 
   const groups = fake.bindGroups.length,
     buffers = fake.buffers.length
   encodeBladeShadows(device, device.createCommandEncoder(), gpu, res, image, [{ key, variety }], 1)
+  // Its uniform says it is the variety's second cast in the view: the maps drawn uncached counted
+  // first at the first are counted last at this one.
+  assert.equal(lists.shade.words.u[BLADE_SHADOW.at.turn], 1)
   assert.equal(fake.bindGroups.length, groups)
   assert.equal(fake.buffers.length, buffers)
   // The pool's pages' records beside the lists, a word a page.
