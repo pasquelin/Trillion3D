@@ -396,12 +396,13 @@ function createGuideCounts(onChange: () => void) {
       count.shown += entry.visible ? 1 : -1
       changed(entry)
     },
-    left(entry) {
+    left(followed) {
+      const entry = followed as HeldEntry
       count.vertices -= entry.vertices
       if (entry.visible) count.shown--
-      if ((entry as HeldEntry).grid) count.grids--
-      ;(entry as HeldEntry).group.entries.delete(entry as HeldEntry)
-      ;(entry as HeldEntry).group.grids.delete(entry as HeldEntry)
+      if (entry.grid) count.grids--
+      entry.group.entries.delete(entry)
+      entry.group.grids.delete(entry)
     },
   }
   /** `entry` drawn otherwise, its pieces as they were — a grid's look written, a piece rewritten
@@ -434,7 +435,10 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     assertRoom(count.vertices, entry.vertices)
     entries.add(entry)
     group.entries.add(entry)
-    if (grid) count.grids = group.grids.add(Object.assign(entry, { grid })) && count.grids + 1
+    if (grid) {
+      group.grids.add(Object.assign(entry, { grid }))
+      count.grids++
+    }
     count.vertices += entry.vertices
     count.shown++
     followNode(entry)

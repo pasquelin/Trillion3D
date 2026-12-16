@@ -94,26 +94,17 @@ function viewOf(u: Float32Array) {
   }
 }
 
-type Point = { ink: number[]; depth: number }
-type Run = {
-  gridAt: (pixel: number[]) => Point
-  wayInk: (at: number, foot: number, read: number, way: number) => number[]
-}
-
-/** The shipped grid program's functions, run on the uniform `u`. */
-export const gridRun = (u: Float32Array) =>
-  shaderRun<Run>(GRID_WGSL, ['gridAt', 'wayInk'], { view: viewOf(u) })
-
 /** The grid of the uniform `u` over an image `width` pixels wide, its rows `from` to the one
  *  before `to`: its premultiplied ink, four numbers a pixel, top row first, as the shipped `gridAt`
  *  lays it. */
 export function gridInk(u: Float32Array, width: number, from: number, to: number) {
-  const { gridAt } = gridRun(u)
+  const { gridAt } = shaderRun<{ gridAt: (pixel: number[]) => number[] }>(GRID_WGSL, ['gridAt'], {
+    view: viewOf(u),
+  })
   const ink = new Float64Array(width * (to - from) * 4)
   for (let row = from; row < to; row++)
     for (let column = 0; column < width; column++) {
-      const { ink: laid } = gridAt([column + 0.5, row + 0.5])
-      ink.set(laid, ((row - from) * width + column) * 4)
+      ink.set(gridAt([column + 0.5, row + 0.5]), ((row - from) * width + column) * 4)
     }
   return ink
 }
