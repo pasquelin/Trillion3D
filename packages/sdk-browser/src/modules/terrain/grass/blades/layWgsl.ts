@@ -1,3 +1,4 @@
+import { TAU } from '../../../../../../math/src/constants.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../../../math/src/wgsl/projection.ts'
@@ -72,6 +73,22 @@ export const LAY_TUFT = 4
  *  the two crossfaded, each within a step (2.8°) of it — near enough that a step a tenth of a
  *  blade long along the push stays, mostly, on the blade of either. */
 export const LAY_ANGLES = 128
+/** The `LAY_ANGLES` directions the streaks are drawn along, `(cos, sin)` of `k · τ / LAY_ANGLES`
+ *  as float32 words, written once: the shader reads them as its constant `GRASS_LAY_DIRECTION`
+ *  (`grassLaidStreak`) and the CPU counts the cuts from them (`writeLayCuts`), so the columns a
+ *  tile's corner adds and those a point adds from it are cut along the same line to the bit. A
+ *  device's own `cos` and `sin` (2⁻¹¹ off, and only within ±π) would turn the streaks by enough to
+ *  shift them some blades across the 64 m from the corner, and the pattern would jump where the eye
+ *  crosses a tile's line. */
+export const LAY_DIRECTIONS = /* @__PURE__ */ (() => {
+  const out = new Float32Array(2 * LAY_ANGLES)
+  for (let k = 0; k < LAY_ANGLES; k++) {
+    const a = (k * TAU) / LAY_ANGLES
+    out[2 * k] = Math.cos(a)
+    out[2 * k + 1] = Math.sin(a)
+  }
+  return out
+})()
 /** How much brighter a laid blade's middle is than its mean, its edges `DIM` of it: the profile
  *  `1 − s²` across it averages ⅔, so `DIM + SHEEN · ⅔ = 1`. */
 const SHEEN = 0.45
@@ -151,11 +168,30 @@ const GRASS_LAY_LEAST=${LAY_LEAST};
 const GRASS_LAY_TILE=${LAY_TILE}.0;`,
 )
 
+/** A float32 word written as its exact value, the shortest decimal its double reads back as: the
+ *  device rounds it to that very float32, and a run in doubles (`shaderRun`) reads the same word,
+ *  where nine digits (`wgslF32`) name it only once rounded to a float32. */
+const exactWord = (word: number) => {
+  const text = String(word)
+  return /[.e]/.test(text) ? text : `${text}.0`
+}
+/** `LAY_DIRECTIONS`, the shader's constant table, each word written exactly (`exactWord`). */
+const DIRECTIONS = wgslBlock(
+  'GRASS_LAY_DIRECTIONS',
+  [],
+  `const GRASS_LAY_DIRECTION=array<vec2f,${LAY_ANGLES}>(${Array.from(
+    { length: LAY_ANGLES },
+    (_, k) =>
+      `vec2f(${exactWord(LAY_DIRECTIONS[2 * k]!)},${exactWord(LAY_DIRECTIONS[2 * k + 1]!)})`,
+  ).join(',')});`,
+)
+
 /**
  * The streak a laid blade (or tuft) of `size` — wide, long — draws at the point `q` (the terrain's
- * local metres from the eye's tile's corner, `LAY_TILE`), lying along the `k`-th of `LAY_ANGLES`
- * directions: the columns across it one blade wide, each cut along into blades one long, staggered
- * by the golden ratio column to column (`GOLDEN_WORD`). `whole` and `part` are what the corner adds
+ * local metres from the eye's tile's corner, `LAY_TILE`), lying along the `m`-th of `LAY_ANGLES`
+ * directions (`LAY_DIRECTIONS`, read from its table, never a device's `cos`): the columns across
+ * it one blade wide, each cut along into blades one long, staggered by the golden ratio column to
+ * column (`GOLDEN_WORD`). `whole` and `part` are what the corner adds
  * to the columns and to the cuts (`GRASS_LAY.cutWhole`, `cutPart`): the count whole, wrapped as
  * the blades' indices are, and its fraction — so the indices a blade is hashed by are the
  * terrain's own, whatever tile the eye stands in, and never a float32 of kilometres over a blade.
@@ -164,14 +200,13 @@ const GRASS_LAY_TILE=${LAY_TILE}.0;`,
  */
 export const grassLaidStreakWgsl = wgslFn(
   'grassLaidStreak',
-  [CONSTS, rand4dPcg32],
-  `fn grassLaidStreak(q:vec2f,k:f32,size:vec2f,whole:vec2i,part:vec2f,salt:i32)->vec3f{
- let a=k*(6.283185307179586/GRASS_LAY_ANGLES);
- let d=vec2f(cos(a),sin(a));
+  [DIRECTIONS, rand4dPcg32],
+  `fn grassLaidStreak(q:vec2f,m:i32,size:vec2f,whole:vec2i,part:vec2f,salt:i32)->vec3f{
+ let d=GRASS_LAY_DIRECTION[m];
  let v=part.x+(q.y*d.x-q.x*d.y)/size.x;
  let i=whole.x+i32(floor(v));
  let u=whole.y+i32(floor(part.y+dot(q,d)/size.y+f32((bitcast<u32>(i)*${GOLDEN_WORD}u)>>8u)/16777216.0));
- let h=rand4dPcg32(vec4i(i,u,i32(k)&${LAY_ANGLES - 1},salt));
+ let h=rand4dPcg32(vec4i(i,u,m,salt));
  let s=2.0*fract(v)-1.0;
  return vec3f(f32(h.x>>8u)/16777216.0,f32(h.y>>8u)/16777216.0,1.0-s*s);
 }`,
@@ -203,8 +238,8 @@ export const grassLaidBladeWgsl = wgslFn(
   let m=(i32(k)+n)&${LAY_ANGLES - 1};
   let whole=lay.cutWhole[m];
   let part=lay.cutPart[m];
-  let blade=grassLaidStreak(rest,k+f32(n),one,whole.xz,part.xz,0);
-  let clump=grassLaidStreak(rest,k+f32(n),tuft,whole.yz,part.yz,1);
+  let blade=grassLaidStreak(rest,m,one,whole.xz,part.xz,0);
+  let clump=grassLaidStreak(rest,m,tuft,whole.yz,part.yz,1);
   let tone=size.z*(eb*(2.0*blade.x-1.0)+0.5*et*(2.0*clump.x-1.0));
   let sheen=mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*blade.z,eb)*mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*clump.z,et);
   let x=(b-clump.y)/max(2.0*min(GRASS_LAY_RAGGED,min(b,1.0-b)),GRASS_LAY_LEAST)+0.5;

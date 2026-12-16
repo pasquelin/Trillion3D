@@ -1,4 +1,3 @@
-import { TAU } from '../../../../../../math/src/constants.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
@@ -24,6 +23,7 @@ import {
   LAID_HEIGHT,
   LAID_ROUGHNESS,
   LAY_ANGLES,
+  LAY_DIRECTIONS,
   LAY_LEAST,
   LAY_SLACK,
   LAY_TILE,
@@ -158,7 +158,8 @@ function splitCut(words: LayWords, cut: number, part: number, value: number) {
 
 /**
  * Into `words` (`GRASS_LAY`), what the corner of the eye's tile `(tileX, tileZ)` (`LAY_TILE`) adds
- * to the laid blades' streaks along each of the `LAY_ANGLES` directions (`grassLaidStreak`), for
+ * to the laid blades' streaks along each of the `LAY_ANGLES` directions — the float32 words the
+ * shader reads (`LAY_DIRECTIONS`), so its cuts and the shader's run along the same line —, for
  * blades `width` wide and `length` long in the terrain's metres as the shader draws them (its
  * float32 words, `LAY_LEAST` at least): the columns across a blade and across a tuft
  * (`LAY_TUFT` blades) and the blades along, counted in doubles — their whole count wrapped and its
@@ -176,9 +177,8 @@ export function writeLayCuts(
     x = tileX * LAY_TILE,
     z = tileZ * LAY_TILE
   for (let k = 0; k < LAY_ANGLES; k++) {
-    const a = (k * TAU) / LAY_ANGLES,
-      dx = Math.cos(a),
-      dy = Math.sin(a),
+    const dx = LAY_DIRECTIONS[2 * k]!,
+      dy = LAY_DIRECTIONS[2 * k + 1]!,
       across = z * dx - x * dy,
       w = at.cutWhole + 4 * k,
       p = at.cutPart + 4 * k
