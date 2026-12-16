@@ -1016,7 +1016,7 @@ function layVarieties(
     if (!laysGrass(entry)) continue
     const frame = terrainFrame(view, entry.land)
     if (!bentOver(entry, frame.inverse, field.bent)) continue
-    if (!writeGrassLay(variety, entry.variety, layFrame, frame.inverse, layBox)) continue
+    if (!writeGrassLay(variety, entry.variety, layFrame, frame, layBox)) continue
     laid[count++] = variety
   }
   encodeGrassLay(device, encoder, pipeline, field, laid, count, targets, size)

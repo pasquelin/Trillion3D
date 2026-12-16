@@ -12,7 +12,7 @@ import { boxRect } from '../../../effects/rootsRect.ts'
 import { writeCoverColour } from '../groundCover.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeLeafArea, bladeTrample } from './blade.ts'
+import { bladeLeafArea, bladeTrample, type BladeSpace } from './blade.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
 import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
 import {
@@ -122,17 +122,25 @@ export interface GrassLayFrame {
   readonly size: readonly [number, number]
 }
 
+/** The terrain a variety is laid on: its matrix's inverse and its stretch (`bladeSpace`). */
+export interface GrassLayTerrain {
+  readonly inverse: ArrayLike<number>
+  readonly space: BladeSpace
+}
+
 /**
- * `draw`'s uniform written for `variety` on the terrain whose matrix's inverse is `inverse`, and its
- * scissor's rectangle: `box`, the world's box relative to the eye the field bends over the ground
- * (six bounds), projected (`boxRect`). Whether it lays any pixel: a rectangle of no area lays
- * none. Allocates nothing.
+ * `draw`'s uniform written for `variety` on `terrain`, and its scissor's rectangle: `box`, the
+ * world's box relative to the eye the field bends over the ground (six bounds), projected
+ * (`boxRect`). The laid blades' width and length in the terrain's metres, as the shader draws them
+ * on its ground: the world's over the ground's mean stretch (`BladeSpace.across`, the stretch the
+ * seeding measures distances on the ground by). Whether it lays any pixel: a rectangle of no area
+ * lays none. Allocates nothing.
  */
 export function writeGrassLay(
   draw: GrassLayDraw,
   variety: CheckedBlades,
   frame: GrassLayFrame,
-  inverse: ArrayLike<number>,
+  terrain: GrassLayTerrain,
   box: Float64Array,
 ) {
   const eye = frame.eyeWorld,
@@ -141,7 +149,8 @@ export function writeGrassLay(
     rect = boxRect(draw.layRect, box, frame.worldToClip, width, height)
   if (!(rect[2]! > rect[0]!) || !(rect[3]! > rect[1]!)) return false
   const { f } = draw.layUniform.words,
-    { at } = GRASS_LAY
+    { at } = GRASS_LAY,
+    { inverse } = terrain
   f.set(frame.clipToEye, at.clipToEye)
   for (let c = 0; c < 3; c++) {
     const to = at.toLocalX + 4 * c
@@ -169,8 +178,9 @@ export function writeGrassLay(
   f[at.cover + 2] = variety.allowedDensityRange[0]
   f[at.cover + 3] = variety.allowedDensityRange[1]
   const { width: across, height: along, colorVariation } = variety.blades
-  f[at.blade] = (across[0] + across[1]) / 2
-  f[at.blade + 1] = (along[0] + along[1]) / 2
+  const stretch = terrain.space.across
+  f[at.blade] = (across[0] + across[1]) / 2 / stretch
+  f[at.blade + 1] = (along[0] + along[1]) / 2 / stretch
   f[at.blade + 2] = colorVariation
   f[at.blade + 3] = 0
   draw.layUniform.send()
