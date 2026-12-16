@@ -179,6 +179,14 @@ export function roundOutward(f: Float32Array, u: Uint32Array, k: number, x: numb
  *  the side. */
 export const pushWindowOrigin = (eye: number) => Math.floor(eye / PUSH_FIELD_TEXEL) - HALF
 
+/** Into `words` at `at`, the window's origin now and before (`origins` of both blocks). */
+function writeOrigins(field: PushField, words: Int32Array, at: number) {
+  words[at] = field.origin[0]!
+  words[at + 1] = field.origin[1]!
+  words[at + 2] = field.before[0]!
+  words[at + 3] = field.before[1]!
+}
+
 /** The pass's block: the window, the length a push sinks by, the pushers' first `count` of `pushers`
  *  (`NEAR_BODY_FLOATS` each, `x, y, z, radius, vx, vz`) from the window's origin. */
 function writeUpdate(
@@ -188,13 +196,10 @@ function writeUpdate(
   pushers: Float32Array,
   count: number,
 ) {
-  const { origin, before } = field,
+  const { origin } = field,
     { f, i: n, u } = field.update.words,
     { at } = PUSH_UPDATE
-  n[at.origins] = origin[0]
-  n[at.origins + 1] = origin[1]
-  n[at.origins + 2] = before[0]
-  n[at.origins + 3] = before[1]
+  writeOrigins(field, n, at.origins)
   f[at.fall] = fall
   f[at.seconds] = seconds
   n[at.count] = count
@@ -219,12 +224,8 @@ function writeUpdate(
 /** The blades' block, sent where it changed. */
 function writeView(field: PushField) {
   const v = field.view.words.i,
-    { at } = PUSH_FIELD_VIEW,
-    { origin, before } = field
-  v[at.origins] = origin[0]
-  v[at.origins + 1] = origin[1]
-  v[at.origins + 2] = before[0]
-  v[at.origins + 3] = before[1]
+    { at } = PUSH_FIELD_VIEW
+  writeOrigins(field, v, at.origins)
   v[at.live] = field.bound > 0 ? 1 : 0
   v[at.live + 1] = field.boundBefore > 0 ? 1 : 0
   field.view.send()
@@ -312,13 +313,14 @@ export function stepPushField(
     field.letGo = false
     field.wide = 0
   } else {
-    if ((field.bentFor += dt) >= wake + bentLag(wake)) {
+    const held = wake + bentLag(wake)
+    if ((field.bentFor += dt) >= held) {
       if (old[0]! <= old[2]!) field.letGo = true
       old.set(now)
       now.set(UPRIGHT)
       field.bentFor = 0
     }
-    field.wide = wake > field.wake && field.letGo ? wake + bentLag(wake) : field.wide - dt
+    field.wide = wake > field.wake && field.letGo ? held : field.wide - dt
   }
   field.wake = wake
   const wide = field.wide > 0
