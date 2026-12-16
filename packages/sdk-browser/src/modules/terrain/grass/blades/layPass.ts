@@ -14,7 +14,7 @@ import {
   displacementRange,
   displacementReach,
 } from '../../../../visibility/tessellation/numbers.ts'
-import { boxRect } from '../../../effects/rootsRect.ts'
+import { boxRect } from '../../../effects/engine.ts'
 import { writeCoverColour } from '../groundCover.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
