@@ -13,7 +13,7 @@ import { frameParts } from './sessionFrame.fixture.ts'
 const SPEED = 1.5
 
 test('a kinematic body moved before its worker is ready reads no velocity until steps go', () => {
-  const state = { velocity: new Float64Array(6), stamp: new Uint32Array(1) }
+  const state = { velocity: new Float32Array(6), stamp: new Uint32Array(1) }
   const moves = createKinematicMoves({ moveKinematic() {} }, new Uint8Array([1]), state)
   const drawn = { step: 0, owed: 0 }
   const clock = {
@@ -50,5 +50,5 @@ test('a kinematic body moved before its worker is ready reads no velocity until 
   assert.equal(state.stamp[0], 0, 'nothing written')
   s.ready = s.live = true
   run(5)
-  assert.ok(Math.abs(state.velocity[0] / SPEED - 1) < 1e-9, `${state.velocity[0]} m/s once ready`)
+  assert.ok(Math.abs(state.velocity[0] / SPEED - 1) < 1e-6, `${state.velocity[0]} m/s once ready`)
 })
