@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   faceNormal,
   raySegmentDistance,
-  rayTriangleDistance,
+  rayTriangleWatertight,
 } from '../../../../math/src/wgsl/geometry.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
@@ -23,7 +23,7 @@ import { SPRITE_WGSL } from '../../visibility/shader/spriteWgsl.ts'
  * WHAT A RAY MEETS OF ONE PAGE: the triangles the rasters draw of it, the line segments its quads
  * stand for, or nothing.
  *
- * The page's record (`rayRecords.ts`, `recordOf`: the page plus its placement's record shift) says
+ * The page's record (`rayRecords.ts`: the page plus its placement's cluster record shift, one a surface it wears) says
  * whether a ray tests it — the finest representation the pool holds, each surface once, drawn by a
  * view or not, opaque or blended — and where its geometry lies. Its triangles are decoded as every
  * raster decodes them (`PAGE_POINTS_WGSL`), from a page-table row the record and the deformation
@@ -37,7 +37,8 @@ import { SPRITE_WGSL } from '../../visibility/shader/spriteWgsl.ts'
  * that segment — and `lineSlope` more per unit of its way, a pointer's pixels —
  * (`raySegmentDistance`), its normal facing the ray.
  *
- * The test is the engine's (`rayTriangleDistance`), two-sided, in the placement's own space: the
+ * The test is the engine's watertight one (`rayTriangleWatertight`), two-sided — a ray through an
+ * edge two triangles share, a sprite's diagonal among them, meets them —, in the placement's own space: the
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
  * is the world distance; `lineReach` is in that space too. The hit keeps the placement, the page,
  * the triangle's rank in it and its face normal in that space, as its winding turns it, and its
@@ -52,7 +53,7 @@ export const RAY_PAGE_WGSL = wgslBlock(
     PAGE_INFO_STRUCT_WGSL,
     PAGE_POINTS_WGSL,
     DEFORMED_OF_PAGE_WGSL,
-    rayTriangleDistance,
+    rayTriangleWatertight,
     raySegmentDistance,
     faceNormal,
     SPRITE_WGSL,
@@ -75,7 +76,7 @@ fn rqSprite(p:mat3x3f,sprite:vec2f,lift:f32,w:u32,page:u32,tri:u32,best:RqHit)->
  let b=spriteAt(rqFacing,rqPlace,p[1].xy,sprite).xyz;
  let e=spriteAt(rqFacing,rqPlace,p[2].xy,sprite).xyz;
  let reach=best.distance/lift;
- let distance=rayTriangleDistance(vec3f(0.0),rqDirection,a,b,e,reach);
+ let distance=rayTriangleWatertight(vec3f(0.0),rqDirection,a,b,e,reach);
  if(distance>=reach){return best;}
  // The world's transpose: its inverse transpose (\`rqAnswer\`) gives the world normal back.
  let n=faceNormal(a,b,e);
@@ -120,7 +121,7 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,reco
    continue;
   }
   let reach=out.distance/lift;
-  let distance=rayTriangleDistance(origin,direction,a,b,e,reach);
+  let distance=rayTriangleWatertight(origin,direction,a,b,e,reach);
   if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,faceNormal(a,b,e),true);}
  }
  return out;

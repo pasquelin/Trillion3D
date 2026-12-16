@@ -278,6 +278,55 @@ export const rayTriangleDistance = wgslFn(
 }`,
 )
 
+/** The side of the edge from `p` to `q` the origin lies on, in the plane across the ray: twice the
+ *  signed area of the origin, `p` and `q`, taken with the edge's corners in one order whichever way
+ *  it is walked — the two triangles that share it read the one magnitude, each with its own sign,
+ *  so no rounding, nor a fused multiply, leaves a point of the edge out of both. */
+export const rayEdgeSide = wgslFn(
+  'rayEdgeSide',
+  [],
+  `fn rayEdgeSide(p:vec2f,q:vec2f)->f32{
+ let swap=p.x>q.x||(p.x==q.x&&p.y>q.y);
+ let low=select(p,q,swap);
+ let high=select(q,p,swap);
+ let side=low.x*high.y-low.y*high.x;
+ return select(side,-side,swap);
+}`,
+)
+
+/** The ray–triangle intersection, two-sided and watertight: the triangle `a, b, c` sheared into the
+ *  frame where the ray runs along its largest axis, the origin's side of each edge read by
+ *  `rayEdgeSide` — a ray through an edge two triangles share meets both, never neither —, the
+ *  distance along `direction` from `origin`, or `limit` when it misses: a triangle seen edge-on, a
+ *  hit at or under 1e-4 or at or past `limit`, as `rayTriangleDistance` answers. */
+export const rayTriangleWatertight = wgslFn(
+  'rayTriangleWatertight',
+  [rayEdgeSide],
+  `fn rayTriangleWatertight(origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f,limit:f32)->f32{
+ let m=abs(direction);
+ var z=2u;
+ if(m.x>=m.y&&m.x>=m.z){z=0u;}else if(m.y>=m.z){z=1u;}
+ let x=(z+1u)%3u;
+ let y=(x+1u)%3u;
+ let shear=vec3f(direction[x],direction[y],1.0)/direction[z];
+ let pa=a-origin;
+ let pb=b-origin;
+ let pc=c-origin;
+ let sa=vec2f(pa[x]-shear.x*pa[z],pa[y]-shear.y*pa[z]);
+ let sb=vec2f(pb[x]-shear.x*pb[z],pb[y]-shear.y*pb[z]);
+ let sc=vec2f(pc[x]-shear.x*pc[z],pc[y]-shear.y*pc[z]);
+ let u=rayEdgeSide(sb,sc);
+ let v=rayEdgeSide(sc,sa);
+ let w=rayEdgeSide(sa,sb);
+ if((u<0.0||v<0.0||w<0.0)&&(u>0.0||v>0.0||w>0.0)){return limit;}
+ let sum=u+v+w;
+ if(sum==0.0){return limit;}
+ let distance=(u*pa[z]+v*pb[z]+w*pc[z])*shear.z/sum;
+ if(distance<=1e-4||distance>=limit){return limit;}
+ return distance;
+}`,
+)
+
 /** The weights of the corners `b` and `c` (`x`, `y`; `a`'s is one less their sum) at which the ray meets the plane of the triangle `a, b, c`:
  *  the same arithmetic as `rayTriangleDistance`, for a ray known to hit; the three weights stay between zero and one. */
 export const rayTriangleBarycentric = wgslFn(
