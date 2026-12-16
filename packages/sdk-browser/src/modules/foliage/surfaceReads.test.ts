@@ -55,7 +55,9 @@ test('a refusal that asking again would meet again says so (`details.lasting`), 
     format: JSON.stringify({ ...cook([]), formatVersion: 99 }),
     illegible: '{"formatVersion": 2, "col',
     bytes: JSON.stringify(
-      cook([{ ...tile, bounds: [-1, 0, -1, 1, 0, 1], surface: { url: 'objects/s.bin' } }]),
+      cook([
+        { ...tile, bounds: [-1, 0, -1, 1, 0, 1], surface: { url: 'objects/s.bin', bytes: 8 } },
+      ]),
     ),
   }
   t.mock.method(globalThis, 'fetch', async (url: string) => {
@@ -91,4 +93,39 @@ test('a page served in the place of physics.json is refused as one that may pass
   assert.equal(error.details.lasting, undefined, 'a portal, a page rewritten: it may pass')
   assert.match(error.message, /200/)
   assert.match(error.message, /text\/html/)
+})
+
+test('a surface’s bytes that do not read are refused for good only as the size its cook names', async (t) => {
+  const tile = { url: 'objects/floor.bin', sha256: 'a'.repeat(64), bytes: 64, triangles: 2 }
+  const surface = { url: 'objects/s.bin', sha256: 'b'.repeat(64), bytes: 88 }
+  const cook = JSON.stringify({
+    ...{ formatVersion: 2, jolt: JOLT_COMMIT },
+    colliders: [
+      {
+        kind: 'mesh',
+        primitive: 0,
+        material: 7,
+        tiles: [{ ...tile, bounds: [-1, 0, -1, 1, 0, 1], surface }],
+      },
+    ],
+    instances: [floorAt(3, 0, 1)],
+  })
+  // A portal's page in the file's place, a body cut short: neither is the cook's file.
+  const bodies: Record<string, BodyInit> = {
+    portal: '<!doctype html><title>Sign in</title>',
+    cut: new Uint8Array(40),
+  }
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url.endsWith('physics.json'))
+      return new Response(cook, { headers: { 'content-type': 'application/json' } })
+    return new Response(bodies[url.split('/')[3]])
+  })
+  for (const name of Object.keys(bodies)) {
+    const error = (await modelSurface(rockAt(name)).then(
+      () => null,
+      (refusal: unknown) => refusal,
+    )) as { code: string; details: { lasting?: unknown } } | null
+    assert.equal(error?.code, 'SURFACE_FORMAT', name)
+    assert.equal(error?.details.lasting, undefined, `${name}: it may pass`)
+  }
 })
