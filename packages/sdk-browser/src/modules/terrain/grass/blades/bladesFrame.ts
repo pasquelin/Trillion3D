@@ -58,6 +58,7 @@ import {
   type PusherSources,
 } from './pusherList.ts'
 import { encodePushField } from './pushPass.ts'
+import { groundRangeOfBlocks } from './groundBlocks.ts'
 import { ensurePushField, releasePushFieldView, stepPushField } from './pushers.ts'
 import type { MeadowPushers } from './pushersApi.ts'
 import { bladeSeedOf, bladeSeedValues, type BladeSeedView } from './seed.ts'
@@ -633,26 +634,21 @@ export function groundRange(data: TerrainSamples) {
 
 /** Into `box` (six bounds in the terrain's metres), its least and most heights the lowest and
  *  highest of `data`'s samples over its x and z — the quads it meets whole, so the ground drawn
- *  over them lies within. At most the push field's window, `PUSH_FIELD_SIDE`² texels of a quarter
- *  metre: some sixteen thousand reads. Allocates nothing. */
+ *  over them lies within —, as a scan of each sample answers them: its whole blocks of samples
+ *  read once each, its edges sample by sample (`groundRangeOfBlocks`). Allocates nothing. */
 function groundRangeOver(data: TerrainSamples, box: Float64Array) {
-  const { grid, heights } = data,
+  const { grid } = data,
     q = grid.quad
   const i0 = clamp(Math.floor(box[0]! / q), 0, grid.samplesX - 1),
     i1 = clamp(ceilDiv(box[3]!, q), 0, grid.samplesX - 1),
     j0 = clamp(Math.floor(box[2]! / q), 0, grid.samplesZ - 1),
     j1 = clamp(ceilDiv(box[5]!, q), 0, grid.samplesZ - 1)
-  let low = Infinity,
-    high = -Infinity
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const h = heights[j * grid.samplesX + i]!
-      if (h < low) low = h
-      if (h > high) high = h
-    }
-  box[1] = low
-  box[4] = high
+  groundRangeOfBlocks(data, i0, i1, j0, j1, heightRange)
+  box[1] = heightRange[0]!
+  box[4] = heightRange[1]!
 }
+/** The least and the most heights `groundRangeOver` reads, in place. */
+const heightRange = new Float64Array(2)
 
 /** The height of `data` at local `at` (x at 0, z at 2) into `out[0]`, bilinear between its four
  *  samples about it, the nearest edge's past its edge: written, not handed back — a number a call
