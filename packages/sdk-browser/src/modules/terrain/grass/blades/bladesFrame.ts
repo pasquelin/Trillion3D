@@ -48,8 +48,10 @@ import {
   followEyeAt,
   followWrites,
   releaseGroundClipmap,
+  releaseGroundClipmapsUnasked,
   releaseGroundClipmapView,
   type GroundClipmap,
+  type GroundClipmapAsk,
 } from './groundClipmap.ts'
 import {
   createPusherList,
@@ -501,7 +503,8 @@ function createView(device: GPUDevice): BladesView {
 
 /** `view` follows the world's blades `store` where they changed: its pushers' pages, the tallest
  *  blade and the longest wake (`BladesView.wake`), the varieties let go forgotten — their uniforms
- *  retired —, the clipmaps and the frames of the terrains no variety grows on let go. */
+ *  retired —, the clipmaps and the frames of the terrains no variety grows on let go, and a
+ *  terrain's clipmaps of a layer or a height layer none of its varieties asks any more. */
 function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
   // Every world is born at revision 0: a view that changed worlds follows the new one whatever its number.
   if (view.store === store && view.revision === store.revision) return
@@ -524,12 +527,18 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
       retireVariety(view.device, variety)
       view.varieties.delete(entry)
     }
-  for (const data of view.terrains)
-    if (!store.entries.some((entry) => entry.samples === data)) {
+  for (const data of view.terrains) {
+    const asks: GroundClipmapAsk[] = []
+    for (const entry of store.entries)
+      if (entry.samples === data)
+        asks.push({ layer: entry.layer, heightLayer: entry.variety.blades.heightLayer })
+    if (asks.length) releaseGroundClipmapsUnasked(data, gpu, asks)
+    else {
       releaseGroundClipmap(data, gpu)
       releaseUndersideMap(data, gpu)
       view.terrains.delete(data)
     }
+  }
   for (const land of view.frames.keys())
     if (!store.entries.some((entry) => entry.land === land)) view.frames.delete(land)
 }
