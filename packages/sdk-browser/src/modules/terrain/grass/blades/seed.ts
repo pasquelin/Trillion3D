@@ -45,6 +45,7 @@ import {
   BLADE_SALT,
   BLADE_SEED,
   BLADE_TILE,
+  BLADE_TILE_LEVELS,
   BLADE_NEAR_TAKEN,
   BLADE_TINT_DEPTH,
   BLADE_TOP_COUNTER,
@@ -480,7 +481,8 @@ function ringDistance(uni: BladeSeedValues, x: number, z: number) {
 export const ringRadius = (uni: BladeSeedValues, k: number) =>
   k < 0 ? uni.nearRadius[-1 - k]! : uni.d0 * 2 ** k
 
-/** `bladeLeaf`'s twin. */
+/** Whether cell `(x, z)` of level `k` is a leaf of the rings' quadtree, whole: what the passes
+ *  answer by `bladeTileOpen` of its tile and `bladeCellLeaf` of it. */
 export function bladeLeaf(uni: BladeSeedValues, x: number, z: number, k: number) {
   if (
     k > -uni.fine &&
@@ -490,6 +492,37 @@ export function bladeLeaf(uni: BladeSeedValues, x: number, z: number, k: number)
   let ax = x,
     az = z
   for (let m = k + 1; m <= uni.rings; m++) {
+    ax >>= 1
+    az >>= 1
+    if (ringDistance(uni, ringCentre(uni, ax, m), ringCentre(uni, az, m)) >= ringRadius(uni, m - 1))
+      return false
+  }
+  return true
+}
+
+/** `bladeLeaf`'s twin (`seedWgsl.ts`): the cell's test and its ancestors' below its tile's own. */
+export function bladeCellLeaf(uni: BladeSeedValues, x: number, z: number, k: number) {
+  if (
+    k > -uni.fine &&
+    ringDistance(uni, ringCentre(uni, x, k), ringCentre(uni, z, k)) < ringRadius(uni, k - 1)
+  )
+    return false
+  let ax = x,
+    az = z
+  for (let m = k + 1; m <= Math.min(k + BLADE_TILE_LEVELS - 1, uni.rings); m++) {
+    ax >>= 1
+    az >>= 1
+    if (ringDistance(uni, ringCentre(uni, ax, m), ringCentre(uni, az, m)) >= ringRadius(uni, m - 1))
+      return false
+  }
+  return true
+}
+
+/** `bladeTileOpen`'s twin: the ancestors the cells of the tile of level `k` from `(fx, fz)` share. */
+export function bladeTileOpen(uni: BladeSeedValues, k: number, fx: number, fz: number) {
+  let ax = fx >> (BLADE_TILE_LEVELS - 1),
+    az = fz >> (BLADE_TILE_LEVELS - 1)
+  for (let m = k + BLADE_TILE_LEVELS; m <= uni.rings; m++) {
     ax >>= 1
     az >>= 1
     if (ringDistance(uni, ringCentre(uni, ax, m), ringCentre(uni, az, m)) >= ringRadius(uni, m - 1))
@@ -942,6 +975,7 @@ export function bladeTileShown(
   const farthest = ringDistance(uni, far[0]!, far[1]!)
   if (k > -uni.fine && farthest < ringRadius(uni, k - 1)) return false
   if (nearest - s >= ringRadius(uni, k)) return false
+  if (!bladeTileOpen(uni, k, fx, fz)) return false
   const [tx, tz] = clampTo(lo, hi)
   if (ringDistance(uni, tx!, tz!) >= uni.end) return false
   const reach = uni.bladeHeight[1] + uni.bladeWidth[1],
@@ -1095,5 +1129,10 @@ export function forEachRingCell(
   const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
   const side = uni.tileSide * BLADE_TILE
   for (let j = 0; j < side; j++)
-    for (let i = 0; i < side; i++) if (bladeLeaf(uni, ox + i, oz + j, k)) visit(ox + i, oz + j)
+    for (let i = 0; i < side; i++) {
+      const x = ox + i,
+        z = oz + j
+      if (bladeTileOpen(uni, k, x - (i % BLADE_TILE), z - (j % BLADE_TILE)))
+        if (bladeCellLeaf(uni, x, z, k)) visit(x, z)
+    }
 }
