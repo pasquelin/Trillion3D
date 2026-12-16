@@ -234,9 +234,10 @@ export class Terrain extends Group {
    * character or a body set down there waits for so as not to fall through ground not loaded yet.
    * At once where it is already; otherwise when the streaming loads it, an absent component waiting
    * until it is present and loaded. A hole there stays passed through. Refused
-   * (`INVALID_TERRAIN`) at once off the terrain and on a terrain made with `collision: false`, and
-   * on `dispose` or `destroy` before it is solid — asked after them, at once. Costs nothing a frame
-   * while nothing waits.
+   * (`INVALID_TERRAIN`) at once off the terrain and on a terrain made with `collision: false`; on
+   * `dispose`, `destroy` or its world's `dispose` before it is solid, and at once when asked after
+   * them. The terrain module switched off keeps the wait: switched on again, it loads the collision
+   * and the promise resolves. Costs nothing a frame while nothing waits.
    * @example
    * await land.solidAt(start.x, start.z)
    * hero.position.set(start.x, land.heightAt(start.x, start.z)!, start.z)

@@ -173,8 +173,10 @@ of the component there is in the scene, its body made at the physics' next frame
 step. A character or a body set down there waits for it rather than fall through ground not loaded
 yet: at once where it is, else when the streaming loads it (an absent component once present and
 loaded). A hole there stays passed through. It is refused (`INVALID_TERRAIN`) at once off the
-terrain and on a terrain made with `collision: false`, and on `dispose` or `destroy` before it is
-solid. Nothing waiting, it costs nothing a frame.
+terrain and on a terrain made with `collision: false`; on `dispose`, `destroy` or `world.dispose()`
+before it is solid, and at once when asked after them. The terrain module switched off keeps the
+wait: switched on again, it loads the collision and the promise resolves. Nothing waiting, it costs
+nothing a frame.
 
 ```ts
 await land.solidAt(start.x, start.z)
