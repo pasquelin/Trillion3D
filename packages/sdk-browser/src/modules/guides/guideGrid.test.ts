@@ -1,0 +1,153 @@
+// The ground grid of the guides (`Guides.grid`): a guide of no vertex, declared as the others are,
+// drawn by one surface the screen bounds, whatever the ground it covers.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { families } from '../../session/host/families.ts'
+import { frameFamilies } from '../../session/frameFamilies.ts'
+import { askGuidePass } from '../../frame/render/encodeGuides.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { createGuideSet, GUIDE_VERTEX_CEILING } from './guideSet.ts'
+import { GUIDE_UNIFORM_FLOATS } from './guideShaders.ts'
+import { GRID_UNIFORM_FLOATS } from './guideGridView.ts'
+import { createWebgpuGuidePass } from './guidePass.ts'
+import { GUIDE_GRID_LOOK } from './guideGrid.ts'
+import { encodeImage } from './guidePass.fixture.ts'
+import { worldOf } from './guidesModule.fixture.ts'
+
+await families.guides.load()
+
+/** The kit's device and an encoder of its own. */
+function recorder() {
+  const gpu = fakeDevice()
+  return { ...gpu, encoder: gpu.device.createCommandEncoder() }
+}
+
+test('grid declares a guide handle that setVisible, setTransform and remove work on', () => {
+  let frames = 0
+  const guides = createGuideSet(() => frames++)
+  const grid = guides.grid({ step: 0.5, fadeWays: 1.5 })
+  assert.equal(frames, 1, 'declared, it asks its frame')
+  assert.deepEqual([grid.step, grid.fadeWays, grid.levels], [0.5, 1.5, GUIDE_GRID_LOOK.levels])
+  assert.equal(grid.color, GUIDE_GRID_LOOK.color, 'each member its default where unset')
+  assert.equal(grid.setVisible(false), grid)
+  assert.equal(guides.visibleInstances(), 0, 'hidden, nothing drawn')
+  grid.step = 2
+  assert.equal(frames, 2, 'a hidden grid restyled asks no frame')
+  grid.setVisible(true)
+  assert.equal(guides.visibleInstances(), 1, 'one surface')
+  const before = guides.revisionFor()
+  grid.majorColor = '#ff0000'
+  assert.equal(grid.majorColor, 0xff0000)
+  assert.ok(guides.revisionFor() > before, 'a write draws the next image')
+  grid.majorColor = 0xff0000
+  assert.equal(frames, 4, 'the same value asks nothing')
+  const lifted = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 1]
+  assert.equal(grid.setTransform(lifted), grid)
+  assert.equal(frames, 5, 'placed, its frame asked')
+  for (const [field, value] of [
+    ['step', 0],
+    ['levels', 2.5],
+    ['levels', 9],
+    ['fadeWays', 0.5],
+    ['width', -1],
+    ['hazeGone', Number.NaN],
+  ] as const)
+    assert.throws(
+      () => Object.assign(grid, { [field]: value }),
+      TypeError,
+      `${field} ${value} refused`,
+    )
+  assert.throws(() => guides.grid({ fadeWhole: -2 }), TypeError, 'refused at the making too')
+  assert.equal(grid.step, 2, 'a refused write changes nothing')
+  grid.remove()
+  grid.remove()
+  assert.deepEqual([guides.visibleInstances(), guides.held], [0, 0], 'removed, nothing held')
+  guides.grid()
+  guides.clear()
+  assert.equal(guides.held, 0, "a page's clear takes its grids too")
+})
+
+test('a world with no guide shown encodes no guide pass, a grid shown encodes one', async () => {
+  const { device, encoder, renderPipelines, draws, passDescriptors, bindGroups } = recorder()
+  const guides = createGuideSet()
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
+  askGuidePass(rt, device)
+  assert.equal(rt.gpu.guides, undefined, 'no guide held: no pass')
+  const grid = guides.grid().setVisible(false)
+  assert.deepEqual(frameFamilies({ guides }), [], 'a hidden grid waits for no code')
+  askGuidePass(rt, device)
+  const pass = rt.gpu.guides!
+  assert.ok(pass, 'a grid held: the pass made')
+  await pipelinesSettled(device)
+  assert.ok(
+    renderPipelines.some((p) => p.fragment!.entryPoint === 'gridMain'),
+    'its program compiled before it shows',
+  )
+  assert.equal(encodeImage(pass, encoder, guides), false, 'hidden: nothing encoded')
+  assert.equal(passDescriptors.length, 0)
+  grid.setVisible(true)
+  assert.deepEqual(frameFamilies({ guides }), ['guides'])
+  assert.equal(encodeImage(pass, encoder, guides), true)
+  assert.equal(passDescriptors.length, 1, 'one pass over the image')
+  assert.deepEqual(
+    draws.map((d) => [d.vertexCount, d.instanceCount]),
+    [[3, 1]],
+    'one triangle over the screen, no line geometry',
+  )
+  const [scene] = renderPipelines.filter((p) => p.fragment!.entryPoint === 'gridMain')
+  assert.equal(scene!.depthStencil, undefined, 'tested against the scene depth, none written')
+  assert.equal(scene!.fragment!.targets[0]!.blend?.color.srcFactor, 'one', 'premultiplied over')
+  assert.equal([...bindGroups.at(-1)!.entries].length, 2, 'its view and the scene depth')
+  grid.remove()
+  assert.equal(encodeImage(pass, encoder, guides), false, 'removed: no pass')
+})
+
+test('with the guides module off the grid is held as declared and none is drawn', (t) => {
+  const { guides, page } = worldOf(t)
+  const grid = guides.grid({ step: 0.25 })
+  page.set('guides', false)
+  assert.equal(guides.visibleInstances(), 0, 'none drawn')
+  assert.deepEqual(frameFamilies({ guides }), [], 'no code asked')
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
+  askGuidePass(rt, fakeDevice().device)
+  assert.equal(rt.gpu.guides, undefined, 'no pass made')
+  grid.step = 3
+  assert.deepEqual([grid.step, grid.visible, guides.held], [3, true, 1], 'held as declared')
+  page.set('guides', true)
+  assert.equal(guides.visibleInstances(), 1, 'drawn again as it stands')
+})
+
+test('the grid holds no vertex against the ceiling and its cost does not grow with its extent', async () => {
+  const { device, encoder, draws, buffers, writes } = recorder()
+  const guides = createGuideSet(),
+    pass = createWebgpuGuidePass(device, NO_GATE)
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  await pipelinesSettled(device)
+  const grid = guides.grid()
+  encodeImage(pass, encoder, guides)
+  await pipelinesSettled(device)
+  // Generated sizes of the world: a step from a millimetre to a kilometre, every count of sizes.
+  for (const [step, levels] of [
+    [0.001, 1],
+    [0.5, 5],
+    [1000, 8],
+  ] as const) {
+    Object.assign(grid, { step, levels })
+    const [made, written] = [buffers.length, writes.length]
+    draws.length = 0
+    encodeImage(pass, encoder, guides, { size: [1920, 1080] })
+    assert.equal(guides.vertexCount, 2, 'the segment alone counts')
+    assert.ok(guides.ceiling === GUIDE_VERTEX_CEILING)
+    assert.deepEqual(draws[0], { ...draws[0], vertexCount: 3, instanceCount: 1 })
+    assert.equal(buffers.length, made, 'nothing made again')
+    const sizes = writes.slice(written).map((w) => w.data.length)
+    assert.deepEqual(
+      sizes,
+      [GRID_UNIFORM_FLOATS, GUIDE_UNIFORM_FLOATS],
+      "the grid's and the segment's view, each of a fixed size",
+    )
+  }
+})

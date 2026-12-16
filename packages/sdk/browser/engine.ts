@@ -81,9 +81,16 @@ export type {
   GrassVariety,
   TerrainGrassOptions,
 } from '../../sdk-browser/src/modules/terrain/grass/grassOptions.ts'
+export { GUIDE_GRID_LOOK } from '../../sdk-browser/src/modules/guides/guideGrid.ts'
+export type {
+  GuideGridHandle,
+  GuideGridLook,
+  GuideGridLookInput,
+} from '../../sdk-browser/src/modules/guides/guideGrid.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type {
   GuideAddOptions,
+  GuideGridOptions,
   GuideHandle,
   GuideLines,
   GuidePoints,

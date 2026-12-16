@@ -1,6 +1,7 @@
 import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrigin.ts'
 import { GUIDE_CORNER_WGSL } from './guideCorner.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { sceneDepthLimit } from '../../../../math/src/wgsl/sampling.ts'
 
 /**
@@ -46,6 +47,21 @@ export function writeGuideView(
   return into
 }
 
+/** The scene depth a guide is tested against, and the least depth a guide at the point \`at\` of
+ *  the picture must reach to show: read by every guide program, whose uniform \`view\` holds the
+ *  viewport, its jitter and the size the scene depth was drawn at as \`View\` lays them. */
+export const GUIDE_DEPTH_LIMIT_WGSL = wgslBlock(
+  'GUIDE_DEPTH_LIMIT_WGSL',
+  [sceneDepthLimit],
+  `@group(0) @binding(1) var sceneDepth: texture_depth_2d;
+// The least depth a guide at the point \`at\` of the picture, unjittered, at \`depth\`, must reach to
+// show (\`sceneDepthLimit\`): the scene depth drawn in the top-left \`view.scene\` texels of its
+// target with the image's jitter (\`view.viewport.zw\`).
+fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
+  return sceneDepthLimit(sceneDepth, vec2i(view.scene), at, view.viewport.zw, depth);
+}`,
+)
+
 export const GUIDE_WGSL = wgslProgram(
   `
 struct View { matrix: mat4x4f, viewport: vec4f, pixelRatio: f32, scene: vec2f };
@@ -61,13 +77,6 @@ struct Out { @builtin(position) position: vec4f, @location(0) color: vec4f };
   out.position = guideCorner(view.matrix * vec4f(a, 1.0), view.matrix * vec4f(b, 1.0), corners[k],
     width, view.viewport.xy, view.pixelRatio);
   return out;
-}
-@group(0) @binding(1) var sceneDepth: texture_depth_2d;
-// The least depth a guide at the point \`at\` of the picture, unjittered, at \`depth\`, must reach to
-// show (\`sceneDepthLimit\`): the scene depth drawn in the top-left \`view.scene\` texels of its
-// target with the image's jitter (\`view.viewport.zw\`).
-fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
-  return sceneDepthLimit(sceneDepth, vec2i(view.scene), at, view.viewport.zw, depth);
 }
 // Reversed depth: the greater is nearer; the scene in front, beyond the slack, hides the guide.
 @fragment fn fragmentMain(in: Out) -> @location(0) vec4f {
@@ -85,5 +94,5 @@ fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
   return in.color;
 }
 `,
-  [GUIDE_CORNER_WGSL, sceneDepthLimit],
+  [GUIDE_CORNER_WGSL, GUIDE_DEPTH_LIMIT_WGSL],
 )
