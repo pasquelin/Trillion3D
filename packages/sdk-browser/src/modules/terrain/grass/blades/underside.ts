@@ -722,9 +722,11 @@ function localBoxesOf(map: UndersideMap, shape: UndersideShape) {
 }
 
 /** The boxes of the shapes that came (`cameCount`) and went (`goneCount`) since the map's last
- *  set, in the terrain's local metres (made once, grown as asked). */
+ *  set, in the terrain's local metres (made once, grown as asked); `NO_BOX` in each once taken
+ *  (`takeChanged`), so that a shape gone holds none of its boxes after. */
 const came: Float64Array[] = [],
-  gone: Float64Array[] = []
+  gone: Float64Array[] = [],
+  NO_BOX = new Float64Array(0)
 let cameCount = 0,
   goneCount = 0
 
@@ -812,6 +814,8 @@ function takeChanged(map: UndersideMap) {
     redrawAbout(map, l, rectsAbout(gone, goneCount, s), true)
     redrawAbout(map, l, rectsAbout(came, cameCount, s), false)
   }
+  came.fill(NO_BOX, 0, cameCount)
+  gone.fill(NO_BOX, 0, goneCount)
 }
 
 /** The first `n` rectangles of `rects` at level `l` left to draw, and forgotten at once where

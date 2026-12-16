@@ -9,6 +9,7 @@ import {
   UNDERSIDE_SIDE as SIDE,
   UNDERSIDE_TEXEL as TEXEL,
 } from './undersideWgsl.ts'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
 import { mapOf, rocks, sentOf, holds } from './undersideMap.fixture.ts'
 
@@ -204,3 +205,20 @@ for (const count of [1, 8]) {
     assert.equal(kit.under(1.5, 1.5, 1), false, 'the grass back where the box went')
   })
 }
+
+// The boxes of the shapes that went are held for the call that took them alone: a model of many
+// copies removed holds none of its boxes after.
+test('a shape gone lets its box go once the map took it', async () => {
+  const shape = boxShape([1, 0.3, 1], [2, 0.5, 2])
+  const kit = mapOf([shape], 0, 0)
+  const box = new WeakRef(kit.map.held.get(shape)!)
+  followUnderside(
+    kit.map,
+    eyeAt(0, 0),
+    { revision: 2, shapes: [] },
+    terrainOf(IDENTITY),
+    1,
+    Infinity,
+  )
+  assert.ok(await collectUntil(() => !box.deref()), 'the box gone held no longer')
+})
