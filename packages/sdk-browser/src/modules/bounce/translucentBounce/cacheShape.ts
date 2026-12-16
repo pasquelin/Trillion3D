@@ -4,15 +4,12 @@ import {
   probePoolOf,
   type BounceShape,
 } from '../../../../../sdk-core/src/bounce/contracts.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 
 /** The frames a probe of the volume's cache that nothing reads is kept before it is given back. */
 const FRAMES_TO_KEEP_PROBES = 8
-
-/** The scale of the nearest a probe's ray starts at, over its cell's diagonal, where the cells march no distance field themselves and the
- *  cache's light must connect closer to them. */
-const MIN_TRACE_SCALE_WITHOUT_MARCH = 0.1
 
 /**
  * The levels a cache reaching `distance` holds: the first whose reach (`extent` times `base` to the level) is past it ends the count, one more
@@ -56,6 +53,8 @@ export const translucencyCacheSettings = (
     framesToKeepProbes: FRAMES_TO_KEEP_PROBES,
     mipmaps: v.translucentBounceProbeCacheNumMipmaps,
     skyVisibility: false,
-    minTraceScale: v.translucentBounceTraceFromVolume ? 1 : MIN_TRACE_SCALE_WITHOUT_MARCH,
+    minTraceScale: v.translucentBounceTraceFromVolume
+      ? VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale
+      : VIEW_PROBE_CONSTANTS.radianceProbeNearMinTraceScale,
   },
 })

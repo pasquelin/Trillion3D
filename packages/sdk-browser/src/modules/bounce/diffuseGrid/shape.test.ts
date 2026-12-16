@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { probePoolOf, probeRowOf } from '../../../../../sdk-core/src/bounce/contracts.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { diffuseGridAtlases, diffuseGridCacheSettings, diffuseGridShape } from './shape.ts'
 
 test('the field’s cache is shaped by the field’s settings: its levels, the cells and growth of them, and the pool of its atlas', () => {
@@ -52,4 +53,18 @@ test('the irradiance and occlusion maps of the probes are squares with a border 
   const { irradiance, occlusion } = diffuseGridAtlases(field, row, pool)
   assert.deepEqual(irradiance, [row * 8, (pool / row) * 8])
   assert.deepEqual(occlusion, [row * 18, (pool / row) * 18])
+})
+
+// The field's pixels read its probes' irradiance with no march of their own: its cache's rays start within their cell, where the view
+// probes' cache starts them a cell's diagonal out for the view probes' own march to meet what is nearer. A cell's diagonal out, an
+// emissive panel 1.2 m over the floor its probes stand on lit the floor at 2.7 where the view probes light it at 132
+// (`tests/gpu/bounce/emissive-bounce.gpu.ts`, the balanced preset).
+test('the field’s cache traces its rays from within their cell, as a cache no march meets nearer', () => {
+  const screen = viewProbeSettings()
+  assert.equal(screen.cache.minTraceScale, VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale)
+  assert.equal(
+    diffuseGridCacheSettings(screen).cache.minTraceScale,
+    VIEW_PROBE_CONSTANTS.radianceProbeNearMinTraceScale,
+  )
+  assert.ok(VIEW_PROBE_CONSTANTS.radianceProbeNearMinTraceScale < 1)
 })
