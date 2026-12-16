@@ -12,12 +12,15 @@ import { windSpeed } from './bladesFrameKit.fixture.ts'
 import {
   GRASS_BLADES_LAY_PASS,
   grassLayProgram,
+  layReach,
   writeGrassLay,
   type GrassLayDraw,
 } from './layPass.ts'
 import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
 import { GRASS_LAY, LAID_ROUGHNESS, LAY_SLACK, LAY_TILE } from './layWgsl.ts'
 import { bladeSpace, createBladeSpace } from './blade.ts'
+import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
+import { UPRIGHT } from './pushers.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 
@@ -208,4 +211,18 @@ test('on a terrain scaled up, the laid blades are written in its own metres, the
     // A surface off the ground by `LAY_SLACK` of the world's metres is its own: the terrain's.
     near(words[at.blade + 3]!, LAY_SLACK / scale)
   }
+})
+
+test('the pass reaches a texel of the field past its bent box along x and z: the push is read between texels, and bends the grass that far', () => {
+  const out = new Float64Array(4)
+  const bent = Float64Array.from([10, -4, 12.5, -1])
+  assert.equal(layReach(out, bent), out)
+  assert.deepEqual(
+    [...out],
+    [10 - PUSH_FIELD_TEXEL, -4 - PUSH_FIELD_TEXEL, 12.5 + PUSH_FIELD_TEXEL, -1 + PUSH_FIELD_TEXEL],
+  )
+  assert.deepEqual([...bent], [10, -4, 12.5, -1], 'the field’s own box kept')
+  // A field all upright reaches none.
+  layReach(out, UPRIGHT)
+  assert.ok(!(out[0]! <= out[2]!) && !(out[1]! <= out[3]!))
 })

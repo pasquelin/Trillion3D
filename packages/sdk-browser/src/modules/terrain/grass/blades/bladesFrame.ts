@@ -100,6 +100,7 @@ import {
   encodeGrassLay,
   grassLayProgram,
   laysGrass,
+  layReach,
   writeGrassLay,
   type GrassLayDraw,
   type GrassLayTargets,
@@ -935,16 +936,18 @@ const layFrame = {
   size: undefined as unknown as readonly [number, number],
 }
 const laid: VarietyView[] = []
-/** The box the field bends over a terrain's ground, in the world and in the terrain's metres. */
+/** The box the field bends over a terrain's ground, in the world and in the terrain's metres, and
+ *  the world's box along x and z the laying reaches (`layReach`). */
 const layBox = new Float64Array(6),
-  layLocal = new Float64Array(6)
+  layLocal = new Float64Array(6),
+  layBent = new Float64Array(4)
 
 /**
  * Into `layBox`, the world's box relative to the eye (`eyeWorld`) the field bends over the ground of
- * `entry`'s terrain, `inverse` its matrix's inverse, `bent` the field's box (`PushField.bent`): the
- * terrain's box cut to the bent one along x and z, carried into its metres and cut to its extent,
- * its heights there the ground's under it (`groundRangeOver`), carried back and cut again. Whether
- * any is left. Allocates nothing.
+ * `entry`'s terrain, `inverse` its matrix's inverse, `bent` the box the laying reaches
+ * (`layReach`): the terrain's box cut to it along x and z, carried into its metres and cut to its
+ * extent, its heights there the ground's under it (`groundRangeOver`), carried back and cut again.
+ * Whether any is left. Allocates nothing.
  */
 function bentOver(entry: GrassBladesEntry, inverse: Float64Array, bent: Float64Array) {
   const data = entry.samples,
@@ -1010,6 +1013,7 @@ function layVarieties(
   const pipeline = grassLayProgram(device).get()
   if (!pipeline) return
   invertMatrix4(clipToEye, worldToClip)
+  layReach(layBent, field.bent)
   layFrame.size = size
   let count = 0
   for (let k = 0; k < sown; k++) {
@@ -1017,7 +1021,7 @@ function layVarieties(
       variety = view.drawn[k]!
     if (!laysGrass(entry)) continue
     const frame = terrainFrame(view, entry.land)
-    if (!bentOver(entry, frame.inverse, field.bent)) continue
+    if (!bentOver(entry, frame.inverse, layBent)) continue
     if (!writeGrassLay(variety, entry.variety, layFrame, frame, layBox)) continue
     laid[count++] = variety
   }
