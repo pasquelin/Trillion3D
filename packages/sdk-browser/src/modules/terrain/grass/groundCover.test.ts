@@ -9,7 +9,10 @@ import assert from 'node:assert/strict'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import { outputMasks } from '../../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph.ts'
-import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import {
+  Material,
+  materialParameters,
+} from '../../../../../sdk-core/src/world/material/material.ts'
 import { material as materials } from '../../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -705,6 +708,31 @@ test('a plain material’s map is read at its own coordinate set; a field no gra
   holdGroundCover(world, held.state, undefined, [held.entry])
   image(held.state)
   assert.equal(held.state.worn, lambert, 'another surface model, left bare')
+})
+
+test('a plain material’s field that holds nothing holds nothing in its copy, followed in place', () => {
+  const map = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  const material = materials.meshStandard({ map, emissiveMap: null })
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  // Its map taken away: the copy made again, without it.
+  material.map = null
+  image(state)
+  image(state)
+  const copy = state.worn
+  assert.notEqual(copy, material, 'covered')
+  for (const [key, value] of materialParameters(copy))
+    if (key !== 'graph') assert.notEqual(value, copy.graph, `${key} holds no graph`)
+  assert.equal(copy.map, material.map)
+  assert.equal(copy.emissiveMap, material.emissiveMap)
+  // A change after it is written in place: no copy made again, no program compiled again.
+  material.roughness = 0.5
+  image(state)
+  image(state)
+  assert.equal(state.worn, copy, 'no copy made again')
+  assert.equal(copy.roughness, 0.5)
 })
 
 test('blades that come and go, and a terrain that leaves, leave no listener on the page', () => {
