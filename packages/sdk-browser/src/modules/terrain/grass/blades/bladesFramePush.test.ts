@@ -12,6 +12,7 @@ import {
   groundHeightAt,
 } from './bladesFrame.ts'
 import { blades, camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
+import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { ensurePushField } from './pushers.ts'
 import { PUSHER_REACH } from './pusherList.ts'
@@ -270,4 +271,50 @@ test("a pusher is met on the terrain's triangles, not between its four samples",
   assert.ok(Math.abs(triangles - bilinear) > 1e-3, `a quad that tells them apart: ${best.gap}`)
   const y = bladesGroundAt(rt.gpu, (i + 0.5) * q, (j + 0.5) * q)!
   assert.ok(Math.abs(y - triangles) < 1e-9, `${y}: the triangles' ${triangles}, not ${bilinear}`)
+})
+
+/** The grass of `grassOn` on samples that count their grid's reads: how often the ground is read. */
+function countedGrass() {
+  const reads = { grid: 0 }
+  const samples = new Proxy(hillsTerrain(1.5, 4), {
+    get(data, key) {
+      if (key === 'grid') reads.grid++
+      return Reflect.get(data, key)
+    },
+  })
+  return { ...grassOn(samples), reads }
+}
+
+// A pusher whose sphere passes over the tallest blades on the terrain's highest ground meets none:
+// a held view looking at it again reads no ground under it.
+test('a pusher high over the highest ground reads no ground under it', async () => {
+  const { store, entry, reads } = countedGrass()
+  const land = entry.land as unknown as Group
+  land.rotation.set(0.3, 0, -0.2)
+  land.updateWorldMatrix(true, false)
+  const kit = await held(store)
+  const node = new Group()
+  node.position.set(24, 200, 30)
+  node.updateWorldMatrix(true, false)
+  entry.pushers.add(node, { radius: 0.5 })
+  kit.image()
+  reads.grid = 0
+  assert.equal(bladesMoving(kit.rt), false, 'nothing it meets: held')
+  assert.equal(reads.grid, 0, 'no ground read under it')
+})
+
+// Two varieties on one terrain: the ground under a point off it sought once, not once a variety.
+test("the ground under a pusher is sought once a terrain, whatever its varieties' count", async () => {
+  const counted = async (varieties: number) => {
+    const { store, entry, reads } = countedGrass()
+    for (let k = 1; k < varieties; k++) store.entries.push({ ...entry })
+    const kit = await held(store)
+    kit.image()
+    reads.grid = 0
+    assert.equal(bladesGroundAt(kit.rt.gpu, -1, 30), Infinity, 'off the terrain')
+    return reads.grid
+  }
+  const one = await counted(1)
+  assert.ok(one > 0)
+  assert.equal(await counted(2), one)
 })
