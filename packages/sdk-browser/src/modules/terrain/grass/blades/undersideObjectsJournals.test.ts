@@ -1,8 +1,8 @@
 // The objects of a world that clear its grass followed by the engine's journals (`undersideObjects.ts`):
 // an image where nothing moved looks at no object, and every change — a move, a parent hidden, a
 // material or a geometry replaced or written, copies written, an object added, removed or destroyed,
-// a switch, a mark, a body, a pose of its own storage, a surface landing — makes the very sets a walk
-// of every object at each image makes, image after image.
+// a switch, a mark, waves or a skeleton set, a body, a pose of its own storage, a surface landing —
+// makes the very sets a walk of every object at each image makes, image after image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.ts'
@@ -16,6 +16,8 @@ import { markInternal } from '../../../../../../sdk-core/src/world/object/intern
 import { noteContentWrite } from '../../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import type { SceneLink } from '../../../../../../sdk-core/src/world/object/sceneLink.ts'
 import { RevisedSet } from '../../../../../../sdk-core/src/runtime/revisedSet.ts'
+import { Skeleton } from '../../../../../../sdk-core/src/world/animation/engine.ts'
+import { WaterSurface } from '../../../../../../sdk-core/src/fluids/waterSurface.ts'
 import { markHelper } from '../../../../session/world/helperMark.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
@@ -196,6 +198,10 @@ test('each change makes the sets a walk of every object makes', async () => {
         position.needsUpdate = true
       },
     ],
+    ['waves set once hung', () => (shaped.waves = new WaterSurface({ level: 0, waves: [] }))],
+    ['waves unset', () => (shaped.waves = undefined)],
+    ['a skeleton set once hung', () => (shaped.skeleton = new Skeleton([new Object3D()]))],
+    ['no skeleton', () => (shaped.skeleton = undefined)],
     ['an exception: keep', () => assignOffsetSwitches(switched, { grassUnder: 'keep' })],
     ['forced: clear', () => assignOffsetSwitches(switched, { grassUnder: 'clear' })],
     ['movable', () => assignOffsetSwitches(plain, { mobility: 'movable' })],
