@@ -4,13 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
-import {
-  bladesGroundAt,
-  bladesMoveBySelf,
-  bladesMoving,
-  encodeBlades,
-  groundHeightAt,
-} from './bladesFrame.ts'
+import { bladesGroundAt, bladesMoveBySelf, bladesMoving, encodeBlades } from './bladesFrame.ts'
+import { localHeight } from '../../ground.ts'
 import { blades, camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
@@ -37,7 +32,7 @@ async function held(store: ReturnType<typeof grassOn>['store']) {
 /** A node of half a metre's reach set on the grass of `entry` at (24, 26), pushing it. */
 function tread(entry: ReturnType<typeof grassOn>['entry']) {
   const node = new Group()
-  node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+  node.position.set(24, localHeight(entry.samples, 24, 26) + 0.2, 26)
   node.updateWorldMatrix(true, false)
   entry.pushers.add(node, { radius: 0.5 })
   return node
@@ -238,7 +233,7 @@ test('a pusher over a turned terrain is met on the ground under it in the world'
     [10.3, 40.7],
     [33.1, 5.2],
   ] as const) {
-    const h = groundHeightAt(entry.samples, lx, lz)
+    const h = localHeight(entry.samples, lx, lz)
     const at = [0, 1, 2].map((r) => m[r]! * lx + m[4 + r]! * h + m[8 + r]! * lz + m[12 + r]!)
     const y = bladesGroundAt(rt.gpu, at[0]!, at[2]!)!
     assert.ok(Math.abs(y - at[1]!) < 1e-6, `(${lx}, ${lz}): ${y} for ${at[1]}`)

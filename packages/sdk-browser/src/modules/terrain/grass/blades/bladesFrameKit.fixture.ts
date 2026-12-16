@@ -2,7 +2,8 @@
 // a setting is, and a model standing over the hills.
 import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { encodeBlades, groundHeightAt } from './bladesFrame.ts'
+import { encodeBlades } from './bladesFrame.ts'
+import { localHeight } from '../../ground.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
@@ -37,7 +38,7 @@ function slab(x: number, z: number, y: number) {
 /** The blades of a world over the hills (`grassOn`), a slab standing among its models at (24, 26). */
 export function slabbedGrass() {
   const grass = grassOn()
-  const models = [slab(24, 26, groundHeightAt(grass.entry.samples, 24, 26) + 0.1)]
+  const models = [slab(24, 26, localHeight(grass.entry.samples, 24, 26) + 0.1)]
   grass.store.models = () => models
   return grass
 }

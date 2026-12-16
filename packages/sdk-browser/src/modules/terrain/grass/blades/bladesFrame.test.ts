@@ -25,10 +25,10 @@ import {
   bladesSealPyramid,
   bladesWantTufts,
   encodeBlades,
-  groundHeightAt,
   groundRange,
   releaseBladesOfView,
 } from './bladesFrame.ts'
+import { localHeight } from '../../ground.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { ensurePushField } from './pushers.ts'
@@ -271,8 +271,8 @@ test("a terrain's height range follows its writes, its height read between its s
   data.revision++
   assert.equal(groundRange(data)[1], 500)
   const q = data.grid.quad
-  assert.equal(groundHeightAt(data, 0, 0), 500)
-  const mid = groundHeightAt(data, q / 2, 0)
+  assert.equal(localHeight(data, 0, 0), 500)
+  const mid = localHeight(data, q / 2, 0)
   assert.ok(Math.abs(mid - (500 + data.heights[1]!) / 2) < 1e-4)
 })
 
@@ -281,7 +281,7 @@ test('two views of one image read a pusher at one speed: the image of the world,
   const { device, rt, clock } = session(store)
   await ready(device)
   const node = new Group()
-  node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+  node.position.set(24, localHeight(entry.samples, 24, 26) + 0.2, 26)
   node.updateWorldMatrix(true, false)
   entry.pushers.add(node, { radius: 0.5 })
   const cam = camera()
