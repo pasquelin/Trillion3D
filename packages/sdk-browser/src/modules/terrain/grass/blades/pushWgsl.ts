@@ -68,7 +68,8 @@ const TINY = 1e-12
  *  `live.y` before; `pushAt` reads no texel of a field all upright); the boxes past which each
  *  bends no blade (`bent` now, `bentThen` before: `[x0, z0, x1, z1]`, world metres, empty
  *  `x0 > x1`; `pushAt` reads no texel past them) — the bent box (`PushField.bent`) grown by a texel,
- *  as a read between texels takes the four about it, rounded outward. */
+ *  as a read between texels takes the four about it, rounded outward; the whole window, the
+ *  frame's and the one before, while a wake grown may bend again what was let go (`PushField.wide`). */
 export const PUSH_FIELD_VIEW = fieldLayout('PushFieldView', [
   ['origins', 'vec4i'],
   ['live', 'vec4u'],
