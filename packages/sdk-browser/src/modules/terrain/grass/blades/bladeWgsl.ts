@@ -27,8 +27,8 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * resolve wrote (`bladePass.ts` draws it, `blade.ts` is the TypeScript twin, step for step): each
  * blade a strip of `2 · rows + 1` vertices, a pair across its width at each of `rows` heights and
  * one at its tip — one triangle where `rows` is 1 —, instanced over the blades the seeding placed
- * (`BladeRecord`, six draws in `BLADE_DRAW_ORDER`: the four ranges, the nearest's room's top, the
- * fifth range). Its root
+ * (`BladeRecord`, in `BLADE_DRAW_ORDER`: the four ranges, the nearest's room's top, the tufts'
+ * cards in place of the one-triangle range where a variety draws them, the fifth range). Its root
  * stands on the ground the clipmap holds, as the seeding read it there (`groundAt`, the record's
  * `ground`, its normal and weight), in the terrain's local metres, carried
  * into the world by the terrain's matrix; every size of the blade is the world's metres — the
@@ -58,7 +58,7 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * (`BLADE_DITHER_RANGE`), is drawn whole in its own colour by a pipeline of its own whose pixels
  * are cut where the image's blue noise falls under the share it is not yet drawn by
  * (`bladeDitherCut`, `bladeFragmentDithered`): its coverage, which the temporal pass averages,
- * never its size; that pipeline alone discards, drawn after the five others
+ * never its size; that pipeline and the tufts' alone discard, drawn after the others
  * (`BLADE_DRAW_ORDER`).
  *
  * A tuft (`tuftVertex`, `tuftFragment`; a variety's `tuftCards`, `BLADE_CARD_RANGE`): a card facing

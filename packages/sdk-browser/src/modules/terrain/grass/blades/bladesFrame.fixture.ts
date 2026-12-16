@@ -98,7 +98,7 @@ export function session(store: GrassBladesStore) {
       reflection: undefined,
     },
     vis: {
-      // The graph frame the fourth range's pixels are cut by.
+      // The graph frame the fifth range's and the tufts' pixels are cut by.
       graphFrame: createGraphFrame(),
       gpuHiz: {
         level0,

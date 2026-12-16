@@ -20,7 +20,7 @@ import { BLADE_ARGS_WORDS, BLADE_COUNTERS, BLADE_RECORD_BYTES, BLADE_SEED } from
  * the first pass, the counters (`BLADE_COUNTERS`: tiles listed, blades placed in each range, the
  * surplus in the nearest's room from its top), the drawn blades (`BladeRecord`, four ranges from
  * the bounds its values lay, `bladeRecordsFor`, the fifth to `ditherEnd`), and the arguments — the
- * second pass's dispatch, then the six draws' by range (`BLADE_ARGS_WORDS`, drawn in
+ * second pass's dispatch, then the seven draws' by range (`BLADE_ARGS_WORDS`, drawn in
  * `BLADE_DRAW_ORDER`). Nothing a blade's is kept from an image to the next: the lists are written
  * anew at each.
  */
@@ -165,7 +165,7 @@ function fitRecords(device: GPUDevice, lists: BladeLists, records: number) {
 /**
  * `values`' ranges fitted to the `room` records the buffer holds: where they ask more — a device
  * whose bindings hold fewer than the ranges at their widest (`bladeRecordsLimit`) —, every base and
- * end scaled by `room / ditherEnd`, rounded down, the fourth range's end at `room`. Each range keeps
+ * end scaled by `room / ditherEnd`, rounded down, the fifth range's end at `room`. Each range keeps
  * its share and its order, and no blade is written past the buffer: a range's surplus passes to the
  * others' rooms (`bladeSpill`), the farthest blades left out once all are full. Unchanged where they
  * fit. Allocates nothing.
