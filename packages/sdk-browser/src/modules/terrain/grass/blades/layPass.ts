@@ -1,3 +1,4 @@
+import type { Material } from '../../../../../../sdk-core/src/world/material/material.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
@@ -8,6 +9,11 @@ import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { transformPointRow } from '../../../../../../math/src/vector/vector.ts'
 import { preparedFullscreenCode } from '../../../../lighting/deferred/fullscreen.ts'
 import { SURFACE_COLOURS_FORMAT } from '../../../../materials/surface/surfaceOutputs.ts'
+import { reliefOf } from '../../../../session/world/materials/relief.ts'
+import {
+  displacementRange,
+  displacementReach,
+} from '../../../../visibility/tessellation/numbers.ts'
 import { boxRect } from '../../../effects/rootsRect.ts'
 import { writeCoverColour } from '../groundCover.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
@@ -190,6 +196,41 @@ export function writeLayCuts(
   }
 }
 
+/** What a material moves its surface by, read at its `version`: its displacement's reach, in its
+ *  object's space, and its `worldPositionOffset`'s along any direction, in the world's metres. */
+type Moved = { version: number; displaced: number; offset: number }
+const moved = new WeakMap<Material, Moved>()
+
+/**
+ * The most, in the local metres of a terrain of stretch `scale` (`BladeSpace.scale`), that a
+ * terrain wearing `material` draws its surface off the one its samples give — the clipmap's
+ * (`grassLayReach`): its displacement's reach where it is displaced (`reliefOf`,
+ * `displacementReach`), in its components' space, the terrain's own; and where its graph wires a
+ * `worldPositionOffset`, the bound it declares along each axis (`maxWorldPositionOffset`), `√3` of
+ * it along a direction, over the least stretch. 0 for a material that moves nothing: the slack
+ * stays `LAY_SLACK`, a plank's thickness never reached. A `pixelDepthOffset` declares no bound
+ * and is not counted. Read again where the material was written (`Material.version`); allocates
+ * nothing otherwise.
+ */
+export function layDrawnReach(material: Material, scale: ArrayLike<number>) {
+  let held = moved.get(material)
+  if (!held || held.version !== material.version) {
+    const { displacement } = reliefOf(material),
+      offset =
+        material.domain === 'surface' && material.graph?.outputs.worldPositionOffset
+          ? Math.sqrt(3) * Math.abs(material.maxWorldPositionOffset)
+          : 0
+    held = {
+      version: material.version,
+      displaced: displacement ? displacementReach(displacementRange(displacement)) : 0,
+      offset,
+    }
+    moved.set(material, held)
+  }
+  const least = Math.min(scale[0]!, scale[1]!, scale[2]!)
+  return held.displaced + (held.offset > 0 ? held.offset / least : 0)
+}
+
 /** The terrain a variety is laid on: its matrix's inverse and its stretch (`bladeSpace`). */
 export interface GrassLayTerrain {
   readonly inverse: ArrayLike<number>
@@ -197,7 +238,8 @@ export interface GrassLayTerrain {
 }
 
 /**
- * `draw`'s uniform written for `variety` on `terrain`, and its scissor's rectangle: `box`, the
+ * `draw`'s uniform written for `variety` on `terrain`, which wears `material`, and its scissor's
+ * rectangle: `box`, the
  * world's box relative to the eye the field bends over the ground (six bounds), projected
  * (`boxRect`). The laid blades' width and length in the terrain's metres, as the shader draws them
  * on its ground: the world's over the ground's mean stretch (`BladeSpace.across`, the stretch the
@@ -211,6 +253,7 @@ export function writeGrassLay(
   frame: GrassLayFrame,
   terrain: GrassLayTerrain,
   box: Float64Array,
+  material: Material,
 ) {
   const eye = frame.eyeWorld,
     width = frame.size[0],
@@ -268,7 +311,11 @@ export function writeGrassLay(
   f[at.blade] = wide
   f[at.blade + 1] = long
   f[at.blade + 2] = colorVariation
-  f[at.blade + 3] = LAY_SLACK / terrain.space.scale[1]!
+  f[at.blade + 3] = 0
+  const { scale } = terrain.space
+  f[at.ground] = LAY_SLACK / scale[1]!
+  f[at.ground + 1] = layDrawnReach(material, scale)
+  f[at.ground + 2] = f[at.ground + 3] = 0
   draw.layUniform.send()
   draw.layRoughness = LAID_ROUGHNESS * variety.blades.roughness
   return true

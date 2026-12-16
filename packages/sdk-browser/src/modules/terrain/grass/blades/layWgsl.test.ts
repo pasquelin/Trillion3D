@@ -14,12 +14,14 @@ import {
   grassLaidBladeWgsl,
   grassLaidStreakWgsl,
   grassLaySharesWgsl,
+  grassLayReachWgsl,
   grassLaySpanWgsl,
   grassLaysOnWgsl,
   LAID_HEIGHT,
   LAID_ROUGHNESS,
   LAY_ANGLES,
   LAY_DIRECTIONS,
+  LAY_SLACK,
   LAY_TILE,
   GRASS_LAY,
 } from './layWgsl.ts'
@@ -74,6 +76,10 @@ const pcg = shaderRun<{ rand4dPcg32(p: V4): V4 }>(wgslModule(rand4dPcg32), ['ran
 const span = shaderRun<{
   grassLaySpan(rel: V3, step: V3, n: V3): number
 }>(wgslModule(grassLaySpanWgsl), ['grassLaySpan'], {})
+
+const reachOf = shaderRun<{
+  grassLayReach(ground: V2, span: number, n: V3): number
+}>(wgslModule(grassLayReachWgsl), ['grassLayReach'], {})
 
 const on = shaderRun<{
   grassLaysOn(flags: number, off: number, reach: number): boolean
@@ -571,4 +577,39 @@ test('the fine grass is laid on the ground’s own surfaces alone: never on a bo
     0,
   ])
     assert.equal(on.grassLaysOn(flags, 0, 0.03), false, `not on ${flags.toString(2)}`)
+})
+
+test('a terrain drawn off its clipmap by what its material declares is still the ground laid, on every slope; one that moves nothing, no farther than the slack and the pixel', () => {
+  // Nothing moved: the slack and the pixel's span alone, whatever the slope — a plank 5 cm up is
+  // never the ground.
+  for (const n of [
+    [0, 1, 0],
+    [0.6, 0.8, 0],
+  ] as V3[]) {
+    const reach = reachOf.grassLayReach([LAY_SLACK, 0], 0.002, n)
+    assert.ok(Math.abs(reach - (LAY_SLACK + 0.002)) < 1e-7, `${reach} on ${n}`)
+    assert.equal(on.grassLaysOn(MODEL_FLAG.physical, 0.05, reach), false, 'a plank')
+  }
+  // Moved by up to `d` any way off a plane of slope `t` along x: the drawn point stands off the
+  // clipmap's height under it by `δ.y − t · δ.x`, never past the reach, which the normal's
+  // direction reaches.
+  const d = 0.15
+  for (const t of [0, 0.3, 1, 2.5]) {
+    const up = 1 / Math.hypot(1, t),
+      n: V3 = [-t * up, up, 0]
+    const reach = reachOf.grassLayReach([0, d], 0, n)
+    let most = 0
+    for (let k = 0; k < 400; k++) {
+      const a = k * 2.399963,
+        z = 1 - (2 * (k + 0.5)) / 400,
+        r = Math.sqrt(1 - z * z),
+        delta = [r * Math.cos(a) * d, z * d, r * Math.sin(a) * d]
+      const off = delta[1]! - t * delta[0]!
+      assert.ok(Math.abs(off) <= reach * (1 + 1e-6), `${off} past ${reach} at slope ${t}`)
+      most = Math.max(most, Math.abs(off))
+    }
+    const along = n.map((c) => c * d)
+    most = Math.max(most, Math.abs(along[1]! - t * along[0]!))
+    assert.ok(Math.abs(most - reach) < 1e-6 * Math.max(1, reach), `${most} reaches ${reach}`)
+  }
 })
