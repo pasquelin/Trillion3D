@@ -6,6 +6,7 @@ import { wantsPhysicalLobes } from './lobesTarget.ts'
 import {
   DEPTH_FORMAT,
   DISPLAY_FORMAT,
+  DISPLAY_LIGHT_FORMAT,
   FEEDBACK_FORMAT,
   hdrTargetDescriptor,
 } from '../../scene/targetFormats.ts'
@@ -179,7 +180,14 @@ const targetMaker =
     targetUsage = usage,
     extent: GPUExtent3DDict = { width, height },
   ) =>
-    device.createTexture({ label, size: extent, format, usage: targetUsage })
+    device.createTexture({
+      label,
+      size: extent,
+      format,
+      usage: targetUsage,
+      // The display seen as light too, for what blends over it in light (`DISPLAY_LIGHT_FORMAT`).
+      ...(format === DISPLAY_FORMAT ? { viewFormats: [DISPLAY_LIGHT_FORMAT] } : {}),
+    })
 
 type TargetMaker = ReturnType<typeof targetMaker>
 
@@ -231,6 +239,7 @@ function makeDisplayTargets(
       })
     : gpu.colorTexture!
   gpu.displayView = gpu.displayTexture.createView()
+  gpu.displayLightView = gpu.displayTexture.createView({ format: DISPLAY_LIGHT_FORMAT })
   // The display colour's view, the display's own: apart, none is made (`makesDisplayColor`).
   gpu.colorView = gpu.colorTexture
     ? size.apart

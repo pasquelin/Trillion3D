@@ -55,7 +55,9 @@ grid.setTransform(lifted) // its plane raised or turned; setVisible and remove a
 ```
 
 Its lines keep their width on the screen at every distance, drawn through a tent two pixels
-wide so that a line falling between pixels keeps its ink. The finest lines are `step` metres
+wide so that a line falling between pixels keeps its ink, its distance to each pixel exact
+(a line of the plane is straight on the screen), and laid over the image in light, not in its
+encoded numbers, so that a line keeps its brightness wherever it falls. The finest lines are `step` metres
 apart, each size above holds every tenth line of the one below, up to `levels` sizes; a size
 shows whole while its lines stand `fadeWhole` CSS pixels apart, fades smoothly to nothing at
 `fadeGone`, and the size above takes over, a major line while the size under it shows, a line

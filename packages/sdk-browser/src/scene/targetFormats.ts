@@ -36,6 +36,9 @@ export const sceneDepthState = (
 export const DEPTH_WRITTEN_WHOLE = sceneDepthState(true, 'always')
 /** Display colour target, what the composition writes. */
 export const DISPLAY_FORMAT: GPUTextureFormat = 'rgba8unorm'
+/** The display seen as light (`DISPLAY_FORMAT`'s sRGB view): what is blended over the image in
+ *  light — a guide's grid — is drawn through it, its numbers read decoded and written encoded. */
+export const DISPLAY_LIGHT_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
 /** Virtual-texture feedback target: the tile rank a pixel asks for, written by hardware
  *  resolve then by transparents, reduced to counters for one pixel in 256. */
 export const FEEDBACK_FORMAT: GPUTextureFormat = 'r32uint'

@@ -6,14 +6,16 @@ import { GUIDE_DEPTH_LIMIT_WGSL } from './guideShaders.ts'
  * The ground grid's program (`Guides.grid`): one triangle over the screen, each pixel worked out
  * from the map of the screen onto the plane (`writeGridView`, `./guideGridView.ts`), no line
  * geometry. A pixel's point `(x, z)` on the plane and how far it moves from one pixel to the next,
- * across each way of lines, are exact derivatives of that map — no neighbour read —; a line is a
+ * across each way of lines, are exact derivatives of that map — no neighbour read —, and so is its
+ * distance in pixels to a line, straight on the screen (`pixelsTo`); a line is a
  * band of its width in image pixels seen through a tent two pixels wide (`cover`), so that the
  * shares of the pixels across a line add up to its width wherever it falls between them. Each way
  * of lines (`wayInk`) shows the finest size whose lines stand `gone` pixels apart or more, faded in
  * from `gone` to `whole` by a smooth step, and the size above, its lines major as much as the size
  * under them shows; its spacing read no closer than `1 / fadeWays` times the other way's. The axes
  * are laid over, then the whole faded by the haze, read on `W` (one over the distance ahead). The
- * colour is premultiplied, laid over the image. In the scene, a pixel whose plane point lies behind
+ * colour is premultiplied light, laid over the display seen as light: a line's share of a pixel is
+ * a share of its light, whatever its phase under the pixels. In the scene, a pixel whose plane point lies behind
  * the scene's surface is left (`guideDepthLimit`); in the foreground, nothing hides it.
  */
 export const GRID_WGSL = wgslProgram(
@@ -41,9 +43,17 @@ fn phaseOf(level: u32, way: u32) -> f32 {
   let both = select(pair.xy, pair.zw, (level & 1u) == 1u);
   return both[way];
 }
-// The ink of the lines of one way at \`at\` metres from the foot along it, a pixel spanning \`foot\`
-// metres across them, their spacing read as \`read\`: premultiplied.
-fn wayInk(at: f32, foot: f32, read: f32, way: u32) -> vec4f {
+// How many pixels the pixel of nearness \`near\` (\`W\`) lies from the line \`line\` metres from the
+// foot along a way, \`at\` the pixel's own place, \`slope\` the change of that way's \`X\` across and
+// down: exact, a line of the plane being straight on the screen (\`X - line W = 0\`).
+fn pixelsTo(at: f32, line: f32, slope: vec2f, near: f32) -> f32 {
+  let w = vec2f(view.toPlane[0].z, view.toPlane[1].z);
+  return abs(at - line) * near / length(slope - line * w);
+}
+// The ink of the lines of one way at \`at\` metres from the foot along it, the pixel of nearness
+// \`near\` and the change \`slope\` (\`pixelsTo\`), their spacing read as \`read\` metres a pixel:
+// premultiplied.
+fn wayInk(at: f32, slope: vec2f, near: f32, read: f32, way: u32) -> vec4f {
   let gone = view.fade.x;
   let whole = view.fade.y;
   let levels = u32(view.fade.w);
@@ -53,7 +63,8 @@ fn wayInk(at: f32, foot: f32, read: f32, way: u32) -> vec4f {
   var best = vec4f(0.0);
   for (var level = first; level < min(first + 2u, levels); level++) {
     let shows = smooth01((size / read - gone) / (whole - gone));
-    let off = abs(fract(at / size + phaseOf(level, way) + 0.5) - 0.5) * size / foot;
+    let line = at - (fract(at / size + phaseOf(level, way) + 0.5) - 0.5) * size;
+    let off = pixelsTo(at, line, slope, near);
     let alpha = cover(off, mix(view.widths.x, view.widths.y, under))
       * mix(view.pales.x, view.pales.y, under) * shows;
     if (alpha > best.a) {
@@ -66,9 +77,9 @@ fn wayInk(at: f32, foot: f32, read: f32, way: u32) -> vec4f {
 }
 // \`top\` over \`under\`, both premultiplied.
 fn over(top: vec4f, under: vec4f) -> vec4f { return top + under * (1.0 - top.a); }
-// The axis of \`ink\` \`off\` metres away, a pixel spanning \`foot\` metres across it.
-fn axisInk(off: f32, foot: f32, ink: vec4f) -> vec4f {
-  let alpha = cover(abs(off) / foot, view.widths.z) * view.pales.z;
+// The axis of \`ink\` at \`line\` metres from the foot along a way (\`pixelsTo\`).
+fn axisInk(at: f32, line: f32, slope: vec2f, near: f32, ink: vec4f) -> vec4f {
+  let alpha = cover(pixelsTo(at, line, slope, near), view.widths.z) * view.pales.z;
   return vec4f(ink.rgb * alpha, alpha);
 }
 struct Point { ink: vec4f, depth: f32 };
@@ -82,13 +93,17 @@ fn gridAt(pixel: vec2f) -> Point {
   let z = q.y * inv;
   let across = view.toPlane[0];
   let down = view.toPlane[1];
-  let footX = length(vec2f(across.x - x * across.z, down.x - x * down.z)) * inv;
-  let footZ = length(vec2f(across.y - z * across.z, down.y - z * down.z)) * inv;
+  let slopeX = vec2f(across.x, down.x);
+  let slopeZ = vec2f(across.y, down.y);
+  let w = vec2f(across.z, down.z);
+  // The metres a pixel spans across each way: what the sizes shown are read by.
+  let footX = length(slopeX - x * w) * inv;
+  let footZ = length(slopeZ - z * w) * inv;
   let least = max(footX, footZ) * view.fade.z;
-  var ink = wayInk(x, footX, max(footX, least), 0u);
-  ink = over(wayInk(z, footZ, max(footZ, least), 1u), ink);
-  ink = over(axisInk(z + view.foot.y, footZ, view.axisX), ink);
-  ink = over(axisInk(x + view.foot.x, footX, view.axisZ), ink);
+  var ink = wayInk(x, slopeX, q.z, max(footX, least), 0u);
+  ink = over(wayInk(z, slopeZ, q.z, max(footZ, least), 1u), ink);
+  ink = over(axisInk(z, -view.foot.y, slopeZ, q.z, view.axisX), ink);
+  ink = over(axisInk(x, -view.foot.x, slopeX, q.z, view.axisZ), ink);
   let haze = smooth01((q.z - view.haze.x) / (view.haze.y - view.haze.x));
   return Point(ink * haze, dot(view.depthRow.xyz, q));
 }

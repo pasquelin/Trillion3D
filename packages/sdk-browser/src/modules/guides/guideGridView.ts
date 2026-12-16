@@ -1,6 +1,7 @@
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { srgbToLinear } from '../../../../math/src/color/color.ts'
 import { GUIDE_GRID_LEVELS, type GuideGridLook } from './guideGrid.ts'
 
 /**
@@ -19,7 +20,8 @@ import { GUIDE_GRID_LEVELS, type GuideGridLook } from './guideGrid.ts'
  * the map `G` by its columns, each padded to four (8), the depth's row (20), the phases of the
  * sizes, two a vector (24), the widths and the share of their ink each class lays, in image pixels
  * (40, 44), the fade (48: gone, whole, one over `fadeWays`, the sizes), the haze and the step (52:
- * `W` at which the grid is gone, `W` from which it is whole, the step), the colours (56, 60, 64, 68).
+ * `W` at which the grid is gone, `W` from which it is whole, the step), the colours as light (56,
+ * 60, 64, 68).
  */
 export const GRID_UNIFORM_FLOATS = 72
 
@@ -33,11 +35,12 @@ const foot = [0, 0],
   map = new Float64Array(9),
   inverse = new Float64Array(9)
 
-/** The colour `hex` as three numbers from 0 to 1, and an alpha of one, at `at`. */
+/** The sRGB colour `hex` as its light, three linear numbers, and an alpha of one, at `at`: the grid
+ *  is laid over the display seen as light. */
 function writeColor(into: Float32Array, at: number, hex: number) {
-  into[at] = ((hex >> 16) & 255) / 255
-  into[at + 1] = ((hex >> 8) & 255) / 255
-  into[at + 2] = (hex & 255) / 255
+  into[at] = srgbToLinear(((hex >> 16) & 255) / 255)
+  into[at + 1] = srgbToLinear(((hex >> 8) & 255) / 255)
+  into[at + 2] = srgbToLinear((hex & 255) / 255)
   into[at + 3] = 1
 }
 

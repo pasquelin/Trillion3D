@@ -7,6 +7,8 @@ import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** The display's colour a pass draws over. */
 export const COLOR = { color: true } as unknown as GPUTextureView
+/** The display's colour seen as light, which the grids draw over. */
+export const LIGHT = { light: true } as unknown as GPUTextureView
 /** The opaque depth a pass tests against. */
 export const DEPTH = { depth: true } as unknown as GPUTextureView
 
@@ -27,6 +29,7 @@ export const encodeImage = (
     encoder,
     guides,
     COLOR,
+    LIGHT,
     depth,
     { viewProjection: IDENTITY_MATRIX4 },
     size,
