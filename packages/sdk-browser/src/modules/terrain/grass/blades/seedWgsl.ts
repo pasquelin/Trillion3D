@@ -900,10 +900,6 @@ export const bladeRangeWgsl = wgslFn(
  if((!inside&&bladeBoxOutside(lo,hi))||bladeBoxHidden(lo,hi)){return ${BLADE_NONE}u;}
  let pixels=uni.focal/max(dot(s.root-uni.eye,uni.forward),uni.near);
  let tall=s.height*pixels;
- let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
- if(cards&&s.card<saturate((${BLADE_CARD_PIXELS[0]}.0-tall)*${1 / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])})){
-  return select(${BLADE_NONE}u,3u,s.tuft<${1 / BLADE_TUFT});
- }
  let wide=s.width*pixels;
  let flat=uni.eye.xz-s.root.xz;
  let h=length(flat);
@@ -912,6 +908,11 @@ export const bladeRangeWgsl = wgslFn(
  let across=bladeAcross(yaw,toEye,mix(0.2,0.8,bladeFar(wide)));
  let seen=wide*bladeFace(across,toEye,h/max(length(s.root-uni.eye),1e-6));
  if(seen<${BLADE_MIN_PIXELS}.0&&s.widen>=seen/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
+ // A tuft takes the blades kept, its silhouettes as wide as theirs would be drawn (tuftVertex).
+ let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
+ if(cards&&s.card<saturate((${BLADE_CARD_PIXELS[0]}.0-tall)*${1 / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])})){
+  return select(${BLADE_NONE}u,3u,s.tuft<${1 / BLADE_TUFT});
+ }
  if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 0u;}
  if(tall>=${BLADE_LOD_PIXELS[1]}.0){return 1u;}
  if(cards||tall>=${BLADE_LOD_PIXELS[2]}.0*(${1 - BLADE_LOD_SPREAD}+${2 * BLADE_LOD_SPREAD}*s.lod)){return 2u;}
