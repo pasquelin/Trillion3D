@@ -138,9 +138,16 @@ test('the records follow the need, up and down: grown to it and a quarter, shrun
   releaseBladeListsView(gpu)
 })
 
-test('the records never pass what one binding holds: the ranges share it out, in order, and the buffer is made once', () => {
-  // WebGPU's least storage binding, under the most the ranges ask at their widest.
+test("WebGPU's least storage binding, 128 MiB, holds the most records a variety's ranges ask: no blade left out", () => {
   const binding = 2 ** 27,
+    fake = fakeDevice({ limits: { maxStorageBufferBindingSize: binding, maxBufferSize: binding } })
+  assert.ok(BLADE_RECORD_BYTES * BLADE_RECORDS_MOST <= binding)
+  assert.equal(bladeRecordsLimit(fake.device as unknown as GPUDevice), BLADE_RECORDS_MOST)
+})
+
+test('the records never pass what one binding holds: the ranges share it out, in order, and the buffer is made once', () => {
+  // A binding under the most the ranges ask at their widest.
+  const binding = 2 ** 26,
     fake = fakeDevice({ limits: { maxStorageBufferBindingSize: binding } }),
     device = fake.device as unknown as GPUDevice,
     gpu = {},
