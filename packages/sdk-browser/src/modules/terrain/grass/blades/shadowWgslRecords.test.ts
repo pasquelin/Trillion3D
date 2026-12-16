@@ -11,6 +11,8 @@ import { bladeShadowAdmitted } from './shadow.ts'
 import {
   BLADE_SHADOW_COUNTERS,
   BLADE_SHADOW_PHASE_COUNT,
+  BLADE_SHADOW_PHASE_MOVING,
+  BLADE_SHADOW_PHASE_SPILLED,
   BLADE_SHADOW_PHASE_UNCACHED,
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_DEMOTED,
@@ -21,8 +23,9 @@ import {
 } from './shadowWgsl.ts'
 import { type V2 } from './shadowWgsl.fixture.ts'
 
-/** The phases the moving pages' cost is counted in, in their order. */
+/** The phases the moving pages' cost is counted in, and those they are listed in, in their order. */
 const COUNTING = [BLADE_SHADOW_PHASE_COUNT, BLADE_SHADOW_PHASE_UNCACHED]
+const LISTING = [BLADE_SHADOW_PHASE_MOVING, BLADE_SHADOW_PHASE_SPILLED]
 
 type Ref = { get(): number; set(v: number): void }
 
@@ -66,7 +69,7 @@ function recordsRun(pages: number, room: number, cells: number) {
     bladeShadowMarkCleared(at: number): void
     bladeShadowCounted(at: number, uncached: boolean, phase: number): boolean
     bladeShadowCount(at: number, cost: V2): void
-    bladeShadowMovingRoom(record: number): number[]
+    bladeShadowListing(at: number, phase: number): boolean
     bladeShadowDecide(at: number, wanted: boolean): void
     bladeShadowAsks(at: number): boolean
     bladeShadowSettle(at: number, cost: V2): void
@@ -83,7 +86,7 @@ function recordsRun(pages: number, room: number, cells: number) {
       'bladeShadowMarkCleared',
       'bladeShadowCounted',
       'bladeShadowCount',
-      'bladeShadowMovingRoom',
+      'bladeShadowListing',
       'bladeShadowDecide',
       'bladeShadowAsks',
       'bladeShadowSettle',
@@ -148,15 +151,16 @@ function image(
       run.bladeShadowDemoted(at) &&
       run.bladeShadowPromoted(at, pages[at]!.cost),
   )
-  // The moving pages listed last, against the whole room where their half held them.
+  // The moving pages listed last, against the whole room: those their half held, then the others.
   const still = listed
-  for (const at of dynamics) {
-    const record = run.bladeShadowLetGo(at)
-    if (record & BLADE_SHADOW_RECORD_MOVING) {
-      list(pages[at]!.cost, run.bladeShadowMovingRoom(record)[0]!)
-      pages[at]!.inDynamic = true
+  for (const phase of LISTING)
+    for (const at of dynamics) {
+      if (!run.bladeShadowListing(at, phase)) continue
+      if (run.bladeShadowLetGo(at) & BLADE_SHADOW_RECORD_MOVING) {
+        list(pages[at]!.cost, scope.shade.cells)
+        pages[at]!.inDynamic = true
+      }
     }
-  }
   return { moving: listed - still, refused, again }
 }
 
@@ -332,11 +336,14 @@ test("the maps drawn uncached ask the moving pages' half at most: the still page
     'the still pages keep their half: the moving ones ask 1000 cells and 4 items',
   )
   assert.ok(run.bladeShadowStill(5))
-  // Each page held in the half lists in the whole room; the uncached ones past it last, in what is
-  // left.
-  const room = (at: number) => run.bladeShadowMovingRoom(run.bladeShadowLetGo(at))
-  for (const at of [0, 3, 4]) assert.deepEqual(room(at), [2000, 64], `page ${at} in the whole room`)
-  for (const at of [1, 2]) assert.deepEqual(room(at), [1000, 60], `page ${at} in what is left`)
+  // Each page held in the half lists with the moving pages; the uncached ones past it after them.
+  const phaseOf = (at: number) => LISTING.filter((phase) => run.bladeShadowListing(at, phase))
+  for (const at of [0, 3, 4])
+    assert.deepEqual(phaseOf(at), [BLADE_SHADOW_PHASE_MOVING], `page ${at} with the moving pages`)
+  for (const at of [1, 2])
+    assert.deepEqual(phaseOf(at), [BLADE_SHADOW_PHASE_SPILLED], `page ${at} after them`)
+  run.bladeShadowLetGo(1)
+  assert.deepEqual(phaseOf(1), [BLADE_SHADOW_PHASE_MOVING], 'let go, its spill forgotten')
 })
 
 test("a cost the half refuses is never seen by another thread: the moving pages' half holds the same pages whatever order the threads count in", () => {
@@ -385,4 +392,31 @@ test('the cached pages already moving take the half before the maps drawn uncach
   const cachedFirst = counted([0, 1, 2])
   assert.deepEqual(cachedFirst, [false, true, true])
   assert.deepEqual(counted([1, 2, 0]), cachedFirst, 'the cached page held whatever the order')
+})
+
+test('a page the half could not hold lists after those it held, in what they leave of the room: the same pages listed whatever order the threads list in', () => {
+  // A room of 2000 cells, its half 1000. Pages 0 and 1 of a sun drawn uncached, 600 cells each:
+  // page 0 held in the half, page 1 past it. The still pages listed 500 cells before them.
+  const listed = (order: number[]) => {
+    const { run, scope } = recordsRun(2, 64, 2000)
+    for (const at of [0, 1]) {
+      run.bladeShadowMarkCleared(at)
+      run.bladeShadowCount(at, [600, 2])
+    }
+    let cells = 500
+    const drawn = [false, false]
+    for (const phase of LISTING)
+      for (const at of order) {
+        if (!run.bladeShadowListing(at, phase)) continue
+        run.bladeShadowLetGo(at)
+        if (cells + 600 <= scope.shade.cells) {
+          cells += 600
+          drawn[at] = true
+        }
+      }
+    return { drawn, cells, records: scope.records }
+  }
+  const held = listed([0, 1])
+  assert.deepEqual(held, { drawn: [true, true], cells: 1700, records: [0, 0] })
+  assert.deepEqual(listed([1, 0]), held, 'page 1 listed whatever the order')
 })

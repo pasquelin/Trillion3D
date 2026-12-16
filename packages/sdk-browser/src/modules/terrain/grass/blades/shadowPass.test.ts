@@ -64,9 +64,9 @@ test('one compute pass casts a variety: the pages decided, admitted and listed, 
   const pipelines = commandArgs(pass.commands, 'setPipeline').map(
     ([p]) => (p as { entryPoint: string }).entryPoint,
   )
-  // The pages' seven phases (`BLADE_SHADOW_PHASE_*`), then the dispatch and the cells.
+  // The pages' eight phases (`BLADE_SHADOW_PHASE_*`), then the dispatch and the cells.
   assert.deepEqual(pipelines, [
-    ...Array<string>(7).fill('bladeShadowPages'),
+    ...Array<string>(8).fill('bladeShadowPages'),
     'bladeShadowArgs',
     'bladeShadowCells',
   ])
