@@ -8,6 +8,7 @@ import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { BLADE_NEAR_FADE, bladeNearFadeWgsl } from './seedWgsl.ts'
 import { bladeShadowSeedValues } from './shadow.ts'
+import { bladeSpace, createBladeSpace, localBlades } from './blade.ts'
 import {
   BLADE_NEAR_COVER,
   BLADE_SILHOUETTE,
@@ -87,6 +88,43 @@ test('the near rings follow the cover asked: their span from the leaf area, thei
   assert.equal(valuesFrom(EYE, { nearCover: 0 }).fine, 0)
   assert.equal(valuesFrom([500.3, 30, 500.6]).fine, 0)
   assert.ok(valuesFrom(EYE, { nearCover: 0.9 }).nearSpan > uni.nearSpan)
+})
+
+test('a stretched terrain’s near zone is, in the world’s metres, the one of a terrain not stretched', () => {
+  const world = valuesFrom()
+  assert.ok(world.fine > 0)
+  const space = createBladeSpace()
+  for (const [sx, sy, sz] of [
+    [2, 1, 2],
+    [2, 0.5, 3],
+    [0.5, 1, 0.5],
+  ] as const) {
+    assert.ok(bladeSpace(space, [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1]))
+    const across = space.across
+    // The eye in the terrain's local metres, its lift over `across` (`bladesFrame.ts`), the
+    // variety in local metres (`localBlades`).
+    const eye: [number, number, number] = [EYE[0] / sx, EYE[1] / sy, EYE[2] / sz]
+    const local = bladeSeedValues(
+      localBlades(blades, space),
+      1,
+      SEED,
+      { ...view(eye, [1, -0.2, 0.3], 600, { lift: EYE[1] / across }), axes: space.axes },
+      [0, 0],
+    )!
+    const near = (v: BladeSeedValues, k: number) => [
+      v.nearSpan * k,
+      v.nearEnd * k,
+      ...v.nearRadius.map((r) => r * k),
+    ]
+    assert.equal(local.fine, world.fine, `${sx}, ${sy}, ${sz}`)
+    const got = near(local, across),
+      want = near(world, 1)
+    for (let i = 0; i < want.length; i++)
+      assert.ok(
+        Math.abs(got[i]! - want[i]!) < 1e-9 * Math.max(want[i]!, 1),
+        `${sx}, ${sy}, ${sz}: ${got} for ${want}`,
+      )
+  }
 })
 
 test('the blades sown near the eye follow the density asked, tranche by tranche, the variety’s own past the near zone', () => {
