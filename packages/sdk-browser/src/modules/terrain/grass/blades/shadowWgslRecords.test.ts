@@ -10,6 +10,8 @@ import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { bladeShadowAdmitted } from './shadow.ts'
 import {
   BLADE_SHADOW_COUNTERS,
+  BLADE_SHADOW_PHASE_COUNT,
+  BLADE_SHADOW_PHASE_UNCACHED,
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_DEMOTED,
   BLADE_SHADOW_RECORD_MOVING,
@@ -18,6 +20,9 @@ import {
   bladeShadowRecordsWgsl,
 } from './shadowWgsl.ts'
 import { type V2 } from './shadowWgsl.fixture.ts'
+
+/** The phases the moving pages' cost is counted in, in their order. */
+const COUNTING = [BLADE_SHADOW_PHASE_COUNT, BLADE_SHADOW_PHASE_UNCACHED]
 
 type Ref = { get(): number; set(v: number): void }
 
@@ -59,7 +64,7 @@ function recordsRun(pages: number, room: number, cells: number) {
   }
   const run = shaderRun<{
     bladeShadowMarkCleared(at: number): void
-    bladeShadowCounted(at: number, uncached: boolean): boolean
+    bladeShadowCounted(at: number, uncached: boolean, phase: number): boolean
     bladeShadowCount(at: number, cost: V2): void
     bladeShadowMovingRoom(record: number): number[]
     bladeShadowDecide(at: number, wanted: boolean): void
@@ -127,7 +132,8 @@ function image(
   for (const at of dynamics) run.bladeShadowMarkCleared(at)
   for (const at of statics) run.bladeShadowDecide(at, pages[at]!.wanted)
   for (const at of dynamics)
-    if (run.bladeShadowCounted(at, false)) run.bladeShadowCount(at, pages[at]!.cost)
+    if (run.bladeShadowCounted(at, false, BLADE_SHADOW_PHASE_COUNT))
+      run.bladeShadowCount(at, pages[at]!.cost)
   // The admission, then the still pages listed in the room the moving ones do not ask.
   for (const at of statics) if (run.bladeShadowAsks(at)) run.bladeShadowSettle(at, pages[at]!.cost)
   const left = scope.shade.cells - scope.counters[BLADE_SHADOW_WORD.demandCells]!
@@ -287,18 +293,19 @@ test('a map drawn uncached is counted with the moving pages: the still pages lea
   // image, never decided nor admitted; page 1 a cached one recorded still.
   run.bladeShadowMarkCleared(0)
   run.bladeShadowMarkCleared(1)
-  for (const [at, uncached] of [
-    [0, true],
-    [1, false],
-  ] as const)
-    if (run.bladeShadowCounted(at, uncached)) run.bladeShadowCount(at, [600, 2])
+  for (const phase of COUNTING)
+    for (const [at, uncached] of [
+      [0, true],
+      [1, false],
+    ] as const)
+      if (run.bladeShadowCounted(at, uncached, phase)) run.bladeShadowCount(at, [600, 2])
   assert.deepEqual(run.bladeShadowStillRoom(), [1400, 62], 'its 600 cells and 2 items kept for it')
 })
 
 test("the maps drawn uncached ask the moving pages' half at most: the still pages keep theirs, the cached moving ones a part", () => {
   // A room of 2000 cells and 64 items, its half 1000 and 32. Pages 0 to 2 of a sun that moves, drawn
   // uncached, 600 cells each: past the half together. Page 3 a cached page recorded moving, counted
-  // last; page 4 a cached page asking to move; page 5 a cached page kept still.
+  // first; page 4 a cached page asking to move; page 5 a cached page kept still.
   const { run, scope } = recordsRun(6, 64, 2000)
   scope.records[3] = BLADE_SHADOW_RECORD_MOVING
   for (const at of [0, 1, 2, 3, 4, 5]) run.bladeShadowMarkCleared(at)
@@ -312,9 +319,10 @@ test("the maps drawn uncached ask the moving pages' half at most: the still page
     { cost: [100, 1], uncached: false },
     { cost: [500, 1], uncached: false },
   ]
-  pages.forEach(({ cost, uncached }, at) => {
-    if (run.bladeShadowCounted(at, uncached)) run.bladeShadowCount(at, cost)
-  })
+  for (const phase of COUNTING)
+    pages.forEach(({ cost, uncached }, at) => {
+      if (run.bladeShadowCounted(at, uncached, phase)) run.bladeShadowCount(at, cost)
+    })
   // The cached page asking to move still finds a part of the half.
   run.bladeShadowSettle(4, pages[4]!.cost)
   assert.equal(run.bladeShadowDemoted(4), false, 'the cached page asking to move admitted')
@@ -354,4 +362,27 @@ test("a cost the half refuses is never seen by another thread: the moving pages'
   const after = counted('after')
   assert.deepEqual(after, { spilled: [false, true, false], demand: [900, 3] })
   assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
+})
+
+test('the cached pages already moving take the half before the maps drawn uncached: none of them spills, whatever order the threads count in', () => {
+  // A room of 2000 cells, its half 1000. Page 0 a cached page recorded moving, 500 cells; pages 1
+  // and 2 of a sun drawn uncached, 600 cells each: one of them past the half beside page 0.
+  const pages: { cost: V2; uncached: boolean }[] = [
+    { cost: [500, 1], uncached: false },
+    { cost: [600, 2], uncached: true },
+    { cost: [600, 2], uncached: true },
+  ]
+  const counted = (order: number[]) => {
+    const { run, scope } = recordsRun(3, 64, 2000)
+    scope.records[0] = BLADE_SHADOW_RECORD_MOVING
+    for (const at of order) run.bladeShadowMarkCleared(at)
+    for (const phase of COUNTING)
+      for (const at of order)
+        if (run.bladeShadowCounted(at, pages[at]!.uncached, phase))
+          run.bladeShadowCount(at, pages[at]!.cost)
+    return scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0)
+  }
+  const cachedFirst = counted([0, 1, 2])
+  assert.deepEqual(cachedFirst, [false, true, true])
+  assert.deepEqual(counted([1, 2, 0]), cachedFirst, 'the cached page held whatever the order')
 })
