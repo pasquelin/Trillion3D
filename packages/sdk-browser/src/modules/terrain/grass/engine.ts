@@ -24,4 +24,8 @@ export const GRASS_BLADES_SLOT: PassSlot = {
   term: 'grassBlades',
   wanted: grassBladesWanted,
 }
-export { GRASS_BLADE_DEFAULTS, GRASS_MODEL_DEFAULTS } from './varietyDefaults.ts'
+export {
+  GRASS_BLADE_DEFAULTS,
+  GRASS_MODEL_DEFAULTS,
+  GRASS_MODEL_DENSITY_MOST,
+} from './varietyDefaults.ts'

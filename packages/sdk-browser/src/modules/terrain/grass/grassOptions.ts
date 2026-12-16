@@ -8,6 +8,7 @@ import type { TerrainLayer } from '../layers.ts'
 import {
   GRASS_BLADE_DEFAULTS as BD,
   GRASS_MODEL_DEFAULTS as MD,
+  GRASS_MODEL_DENSITY_MOST,
   GRASS_TRAMPLE_MOST_SECONDS,
   type GrassBladeDefaults,
 } from './varietyDefaults.ts'
@@ -365,7 +366,7 @@ function checkedVariety(variety: ModelVariety, rank: number): CheckedVariety {
     throw refusal("`scaling` is 'uniform', 'free' or 'lockXZ'", { scaling })
   return {
     model: variety.model,
-    density: checkedWithin('density', variety.density ?? MD.density, 1000),
+    density: checkedWithin('density', variety.density ?? MD.density, GRASS_MODEL_DENSITY_MOST),
     useGrid: checkedFlag('useGrid', variety.useGrid, MD.useGrid),
     placementJitter: checkedWithin(
       'placementJitter',
