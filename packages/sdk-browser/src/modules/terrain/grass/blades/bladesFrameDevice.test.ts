@@ -1,9 +1,10 @@
-// The blades of a view whose device is replaced (`bladesFrame.ts`): the old device runs nothing
-// more, so what the view held on it is destroyed at once — not left on a retire list no submit of
-// it will walk.
+// The blades of a view whose device is replaced (`bladesFrame.ts`), and what an image's scratch
+// leaves named after it: the old device runs nothing more, so what the view held on it is destroyed
+// at once — not left on a retire list no submit of it will walk —, and no image holds a view's
+// terrain frame past its end.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bladesWindBuffersOf, encodeBlades } from './bladesFrame.ts'
+import { bladesSeedAxes, bladesWindBuffersOf, encodeBlades } from './bladesFrame.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 
 test("a view's draws, lay and wind buffers on a replaced device are destroyed at once", async () => {
@@ -31,4 +32,12 @@ test("a view's draws, lay and wind buffers on a replaced device are destroyed at
     assert.ok(old.fake.destroyed.includes(buffer as never), `${buffer.label}: destroyed now`)
   assert.equal(bladesWindBuffersOf(old.device), 0, "the old device's winds forgotten")
   assert.equal(bladesWindBuffersOf(next.device), 1)
+})
+
+test("no image's scratch names the terrain's axes after it", async () => {
+  const { store } = grassOn()
+  const { device, rt } = session(store)
+  await ready(device)
+  assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), camera()), 6)
+  assert.equal(bladesSeedAxes(), undefined)
 })

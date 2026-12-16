@@ -1110,6 +1110,7 @@ function forgetImage() {
     sown.underside = undefined
   }
   drawFrame.space = undefined as unknown as BladeSpace
+  seedView.axes = undefined
   layFrame.size = undefined as unknown as readonly [number, number]
   layTargets.base =
     layTargets.normal =
@@ -1257,6 +1258,10 @@ function windRoseSince(store: GrassBladesStore, view: BladesView) {
  *  are met by (`PusherSources.groundAt`): what a test reads. */
 export const bladesGroundAt = (gpu: { viewKey?: object }, x: number, z: number) =>
   views.get(gpu)?.pushers.sources.groundAt?.(x, z)
+
+/** @internal The terrain's axes the seeding's view names (`BladeSeedView.axes`): none between two
+ *  images, as `forgetImage` leaves it — what a test reads. */
+export const bladesSeedAxes = () => seedView.axes
 
 /** @internal The wind words the view of `gpu` bends its blades by (`BladesView.wind`): what a test
  *  reads. */
