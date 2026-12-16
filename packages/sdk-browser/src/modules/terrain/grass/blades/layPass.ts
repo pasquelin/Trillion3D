@@ -38,14 +38,17 @@ import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
  * `writtenSurfaces` point, once the varieties are sown and before their blades are drawn, one
  * full-screen triangle a variety that lies down and grows a fine grass, over the surfaces' base
  * colour and roughness, held by a scissor to the box the push field bends (`PushField.bent`, grown
- * by a texel of the field: `layReach`) over the variety's terrain. Encoded only where the field holds a push (`PushField.bound`): a meadow no
- * one walks costs nothing, and its surfaces are left bit for bit.
+ * by a texel of the field: `layReach`) over the variety's terrain. Encoded only where the field
+ * holds a push (`PushField.bound`): a meadow no one walks costs nothing, and its surfaces are left
+ * bit for bit.
  */
 
 /** The pass's label. */
 export const GRASS_BLADES_LAY_PASS = `${GRASS_BLADES_PASS_PREFIX}lay`
 
 const FRAGMENT = 2
+/** `LAY_LEAST` as the shader holds it, a float32. */
+const LEAST = Math.fround(LAY_LEAST)
 
 /** The pass's group 0 on `device` (`GRASS_LAY_BINDINGS`). */
 const layLayout = oncePerDevice((device: GPUDevice) =>
@@ -142,6 +145,9 @@ export interface GrassLayFrame {
   readonly size: readonly [number, number]
 }
 
+/** A uniform's words, read signed and float — or a twin's, its floats doubles. */
+type LayWords = { readonly i: Int32Array; readonly f: Float32Array | Float64Array }
+
 /** Into the words of `cut` (`GRASS_LAY.cutWhole`) and of `part` (`cutPart`), `value` split: its
  *  whole count, wrapped to 32 bits as a signed word, and its fraction. */
 function splitCut(words: LayWords, cut: number, part: number, value: number) {
@@ -149,9 +155,6 @@ function splitCut(words: LayWords, cut: number, part: number, value: number) {
   words.i[cut] = whole
   words.f[part] = value - whole
 }
-
-/** A uniform's words, read signed and float — or a twin's, its floats doubles. */
-type LayWords = { readonly i: Int32Array; readonly f: Float32Array | Float64Array }
 
 /**
  * Into `words` (`GRASS_LAY`), what the corner of the eye's tile `(tileX, tileZ)` (`LAY_TILE`) adds
@@ -233,23 +236,23 @@ export function writeGrassLay(
     wide = Math.fround((across[0] + across[1]) / 2 / stretch),
     long = Math.fround((along[0] + along[1]) / 2 / stretch)
   let moved = f[at.blade] !== wide || f[at.blade + 1] !== long
-  for (let r = 0; r < 3; r++) {
+  f[at.eyeLocal + 1] = transformPointRow(inverse, 1, eye[0]!, eye[1]!, eye[2]!)
+  for (let r = 0; r < 3; r += 2) {
     const e = transformPointRow(inverse, r, eye[0]!, eye[1]!, eye[2]!),
-      tile = r === 1 ? 0 : Math.floor(e / LAY_TILE)
+      tile = Math.floor(e / LAY_TILE),
+      t = at.eyeTile + r / 2
     f[at.eyeLocal + r] = e - tile * LAY_TILE
-    if (r === 1) continue
-    if (f[at.eyeTile + r / 2] !== tile) moved = true
-    f[at.eyeTile + r / 2] = tile
+    if (f[t] !== tile) moved = true
+    f[t] = tile
   }
   f[at.eyeLocal + 3] = f[at.eyeTile + 2] = f[at.eyeTile + 3] = 0
-  const least = Math.fround(LAY_LEAST)
   if (moved)
     writeLayCuts(
       words,
       f[at.eyeTile]!,
       f[at.eyeTile + 1]!,
-      Math.max(wide, least),
-      Math.max(long, least),
+      Math.max(wide, LEAST),
+      Math.max(long, LEAST),
     )
   for (let r = 0; r < 3; r++) f[at.eyeWorld + r] = eye[r]!
   f[at.eyeWorld + 3] = 0

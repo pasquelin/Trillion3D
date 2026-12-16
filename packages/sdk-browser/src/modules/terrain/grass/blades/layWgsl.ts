@@ -33,11 +33,11 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  * along the push, in tufts of `LAY_TUFT` blades, each of a tone of its own as a blade is
  * (`colorVariation`, `bladeColour`), lit brighter along its middle than at its edges (its sheen);
  * at the push's rim a tuft lies only where the bend passes its own threshold, so the wake's edge
- * is ragged, never a line — the tufts lying, on average, by the bend itself. All of it hashed from the point's place on the terrain, the push's
- * direction and nothing else — no texture read, the same wherever the eye stands and at every
- * jitter — and, where a pixel spans more than half a blade (or a tuft), faded to its mean, so no
- * pattern finer than two pixels is left for the temporal filter to flicker on. Its mean is the
- * even laid grass's.
+ * is ragged, never a line — the tufts lying, on average, by the bend itself. All of it hashed from
+ * the point's place on the terrain, the push's direction and nothing else — no texture read, the
+ * same wherever the eye stands and at every jitter — and, where a pixel spans more than half a
+ * blade (or a tuft), faded to its mean, so no pattern finer than two pixels is left for the
+ * temporal filter to flicker on. Its mean is the even laid grass's.
  *
  * Each pixel reads the scene's depth and flags and finds the opaque surface's point, as the tyre
  * marks do (`pixelToNdc`, `unprojectPoint`), the push at it (`pushAt`) and the ground under it in
@@ -48,8 +48,7 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  */
 
 /** The bindings of the pass's group 0: its uniform, the scene's depth and surface flags, the
- *  clipmap (three). Group
- *  1 is the push field's (`pushFieldBindings`). */
+ *  clipmap (three). Group 1 is the push field's (`pushFieldBindings`). */
 export const GRASS_LAY_BINDINGS = { lay: 0, depth: 1, flags: 2, ground: 3 } as const
 /** The push field's group. */
 const LAY_PUSH_GROUP = 1
@@ -208,8 +207,8 @@ export const grassLaidBladeWgsl = wgslFn(
   let clump=grassLaidStreak(rest,k+f32(n),tuft,whole.yz,part.yz,1);
   let tone=size.z*(eb*(2.0*blade.x-1.0)+0.5*et*(2.0*clump.x-1.0));
   let sheen=mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*blade.z,eb)*mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*clump.z,et);
-  let x=saturate((b-clump.y)/max(2.0*min(GRASS_LAY_RAGGED,min(b,1.0-b)),GRASS_LAY_LEAST)+0.5);
-  seen[n]=vec4f(tone,sheen,mix(b,x*x*(3.0-2.0*x),et),0.0);
+  let x=(b-clump.y)/max(2.0*min(GRASS_LAY_RAGGED,min(b,1.0-b)),GRASS_LAY_LEAST)+0.5;
+  seen[n]=vec4f(tone,sheen,mix(b,smoothstep(0.0,1.0,x),et),0.0);
  }
  return seen[0]+(a-k)*(seen[1]-seen[0]);
 }`,
@@ -277,9 +276,9 @@ const SCENE = `@group(0) @binding(${GRASS_LAY_BINDINGS.depth}) var layDepth:text
 struct GrassLayOut{@location(0) base:vec4f,@location(1) rough:vec4f,}`
 
 /** The fragment stage: the pixel's surface found, the push and the ground read there, the shares
- *  laid (`grassLayShares`), on the ground's own surface (`grassLaysOn`), drawn as the laid blades there (`grassLaidBlade`: the bend each lies by,
- *  its sheen, its tone `1 + v · (1.1, 1, 0.7)` as `bladeColour` tones a blade, `b` by its green)
- *  and handed to the blend — the colour `k · a` and `1 + k · b`, the roughness's share —; a pixel
+ *  laid (`grassLayShares`), on the ground's own surface (`grassLaysOn`), drawn as the laid blades
+ *  there (`grassLaidBlade`: the bend each lies by, its sheen, its tone `1 + v · (1.1, 1, 0.7)` as
+ *  `bladeColour` tones a blade, `b` by its green) and handed to the blend — the colour `k · a` and `1 + k · b`, the roughness's share —; a pixel
  *  it lays nothing discarded. The pixel's span on the ground, in the terrain's metres as the
  *  blades are: the next pixel's point at its depth, over the sine the eye sees the ground at
  *  (`grassLaySpan`). */

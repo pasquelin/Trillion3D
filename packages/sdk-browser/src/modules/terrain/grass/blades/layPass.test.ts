@@ -23,6 +23,7 @@ import { bladeSpace, createBladeSpace } from './blade.ts'
 import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 import { UPRIGHT } from './pushers.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 
 type Recorded = {
@@ -165,22 +166,28 @@ test("the lay's pass is held to the bent box and lays the laid grass's roughness
   releaseBladesOfView(rt.gpu)
 })
 
-test('on a terrain scaled up, the laid blades are written in its own metres, the eye taken into its tile there', () => {
-  const words = new Float32Array(GRASS_LAY.words)
+/** A draw whose uniform's words are read in place, the frame of an eye at `eyeWorld` (its clip
+ *  space the world's), and a box about it that lays pixels. */
+function layAlone(eyeWorld: number[]) {
+  const f = new Float32Array(GRASS_LAY.words),
+    i = new Int32Array(f.buffer)
   const draw = {
-    layUniform: { words: { f: words, i: new Int32Array(words.buffer) }, send() {} },
+    layUniform: { words: { f, i }, send() {} },
     layRect: new Float64Array(4),
     layRoughness: 0,
     ground: undefined,
   } as unknown as GrassLayDraw
-  const identity = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   const frame = {
-    clipToEye: identity,
-    worldToClip: identity,
-    eyeWorld: [9000.5, 12, -3000.25],
+    clipToEye: IDENTITY_MATRIX4,
+    worldToClip: IDENTITY_MATRIX4,
+    eyeWorld,
     size: [64, 48] as const,
   }
-  const box = Float64Array.from([-0.5, -0.5, 0.5, 0.5, 0.5, 0.9])
+  return { f, i, draw, frame, box: Float64Array.from([-0.5, -0.5, 0.5, 0.5, 0.5, 0.9]) }
+}
+
+test('on a terrain scaled up, the laid blades are written in its own metres, the eye taken into its tile there', () => {
+  const { f: words, draw, frame, box } = layAlone([9000.5, 12, -3000.25])
   const { at } = GRASS_LAY,
     { width, height } = blades.blades
   for (const scale of [1, 2, 0.5]) {
@@ -215,28 +222,14 @@ test('on a terrain scaled up, the laid blades are written in its own metres, the
 })
 
 test('the cuts the eye’s tile adds to the laid blades are counted where the tile or the blades’ size moved, and only there', () => {
-  const words = new Float32Array(GRASS_LAY.words),
-    signed = new Int32Array(words.buffer)
-  const draw = {
-    layUniform: { words: { f: words, i: signed }, send() {} },
-    layRect: new Float64Array(4),
-    layRoughness: 0,
-    ground: undefined,
-  } as unknown as GrassLayDraw
-  const identity = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   const eye = [7040.5, 3, -6811.25]
-  const frame = {
-    clipToEye: identity,
-    worldToClip: identity,
-    eyeWorld: eye,
-    size: [64, 48] as const,
-  }
-  const box = Float64Array.from([-0.5, -0.5, 0.5, 0.5, 0.5, 0.9])
-  const inverse = Float64Array.from(identity),
+  const { f: words, i: signed, draw, frame, box } = layAlone(eye)
+  const inverse = Float64Array.from(IDENTITY_MATRIX4),
     space = createBladeSpace()
-  assert.ok(bladeSpace(space, identity))
+  assert.ok(bladeSpace(space, IDENTITY_MATRIX4))
   const { at } = GRASS_LAY,
-    cuts = (from: number) => [...words.subarray(from, from + 4 * LAY_ANGLES)]
+    cuts = (of: Int32Array | Float32Array, from: number): number[] =>
+      Array.from(of.subarray(from, from + 4 * LAY_ANGLES))
   /** The cuts `writeLayCuts` counts for the words' own tile and blades. */
   const counted = () => {
     const want = { f: new Float32Array(GRASS_LAY.words), i: new Int32Array(GRASS_LAY.words) }
@@ -249,14 +242,15 @@ test('the cuts the eye’s tile adds to the laid blades are counted where the ti
     )
     return want
   }
+  /** The words' cuts against those counted for them. */
+  const countedAgain = () => {
+    const want = counted()
+    assert.deepEqual(cuts(signed, at.cutWhole), cuts(want.i, at.cutWhole))
+    assert.deepEqual(cuts(words, at.cutPart), cuts(want.f, at.cutPart))
+  }
   assert.ok(writeGrassLay(draw, blades, frame, { inverse, space }, box))
-  let want = counted()
-  assert.deepEqual(
-    [...signed.subarray(at.cutWhole, at.cutWhole + 4 * LAY_ANGLES)],
-    [...want.i.subarray(at.cutWhole, at.cutWhole + 4 * LAY_ANGLES)],
-  )
-  assert.deepEqual(cuts(at.cutPart), [...want.f.subarray(at.cutPart, at.cutPart + 4 * LAY_ANGLES)])
-  assert.ok(signed.subarray(at.cutWhole, at.cutWhole + 4 * LAY_ANGLES).some((n) => n !== 0))
+  countedAgain()
+  assert.ok(cuts(signed, at.cutWhole).some((n) => n !== 0))
   // A step within the tile: the cuts left as they were, not counted again.
   words[at.cutPart] = -1
   eye[0] = 7041.75
@@ -265,14 +259,12 @@ test('the cuts the eye’s tile adds to the laid blades are counted where the ti
   // Into the next tile: counted again for it.
   eye[0] = 7040.5 + LAY_TILE
   assert.ok(writeGrassLay(draw, blades, frame, { inverse, space }, box))
-  want = counted()
-  assert.deepEqual(cuts(at.cutPart), [...want.f.subarray(at.cutPart, at.cutPart + 4 * LAY_ANGLES)])
+  countedAgain()
   // Blades of another size, in the same tile: counted again.
   words[at.cutPart] = -1
   const wider = { ...blades, blades: { ...blades.blades, width: [0.01, 0.02] } }
   assert.ok(writeGrassLay(draw, wider as CheckedBlades, frame, { inverse, space }, box))
-  want = counted()
-  assert.deepEqual(cuts(at.cutPart), [...want.f.subarray(at.cutPart, at.cutPart + 4 * LAY_ANGLES)])
+  countedAgain()
 })
 
 test('the pass reaches a texel of the field past its bent box along x and z: the push is read between texels, and bends the grass that far', () => {
