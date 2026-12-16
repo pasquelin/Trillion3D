@@ -154,12 +154,19 @@ export function collisionJoined(state: TerrainState, held: HeldComponent) {
   for (const waiter of list) waiter.resolve()
 }
 
+/** The refusal of a wait for the collision of a terrain gone for good (`solidAbandoned`): what is
+ *  waiting as it goes, and every wait asked after (`Terrain.solidAt`). */
+export const solidAbandonedRefusal = () =>
+  terrainRefusal('disposed before its collision was loaded')
+
 /** The terrain `state` holds left its world for good (`dispose`, `destroy`): what waits for its
- *  collision is refused, `INVALID_TERRAIN`. */
+ *  collision is refused, `INVALID_TERRAIN`, and it is marked `left`, so every wait asked from then
+ *  on is refused as well (`Terrain.solidAt`). */
 export function solidAbandoned(state: TerrainState) {
+  state.left = true
   const waiting = state.solid
   if (!waiting) return
   state.solid = null
-  const error = terrainRefusal('disposed before its collision was loaded')
+  const error = solidAbandonedRefusal()
   for (const list of waiting.values()) for (const waiter of list) waiter.reject(error)
 }

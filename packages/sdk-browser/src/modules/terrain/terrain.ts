@@ -22,7 +22,14 @@ import { colliderMaterialsMoved } from './collision.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { unload } from './frame.ts'
 import { exportMeshes, savedTerrain } from './saved.ts'
-import { componentUnder, drawsAt, groundUnder, solidAbandoned, solidWait } from './ground.ts'
+import {
+  componentUnder,
+  drawsAt,
+  groundUnder,
+  solidAbandoned,
+  solidAbandonedRefusal,
+  solidWait,
+} from './ground.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 
 /** Scratch of `Terrain.heightAt` and `solidAt`: the terrain's world matrix inverted, and the ground
@@ -228,13 +235,15 @@ export class Terrain extends Group {
    * At once where it is already; otherwise when the streaming loads it, an absent component waiting
    * until it is present and loaded. A hole there stays passed through. Refused
    * (`INVALID_TERRAIN`) at once off the terrain and on a terrain made with `collision: false`, and
-   * on `dispose` or `destroy` before it is solid. Costs nothing a frame while nothing waits.
+   * on `dispose` or `destroy` before it is solid — asked after them, at once. Costs nothing a frame
+   * while nothing waits.
    * @example
    * await land.solidAt(start.x, start.z)
    * hero.position.set(start.x, land.heightAt(start.x, start.z)!, start.z)
    */
   solidAt(x: number, z: number): Promise<void> {
     const state = stateOf(this)
+    if (state.left) return Promise.reject(solidAbandonedRefusal())
     if (!state.collision)
       return Promise.reject(terrainRefusal('made with `collision: false`, it is never solid'))
     if (!this.#under(state.data, x, z))

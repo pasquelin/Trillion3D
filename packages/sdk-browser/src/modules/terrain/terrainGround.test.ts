@@ -107,3 +107,16 @@ test('solidAt is refused off the terrain, without collision, and on dispose befo
   const { terrain: bare } = hilly({ collision: false })
   await assert.rejects(bare.solidAt(4, 4), { code: 'INVALID_TERRAIN' })
 })
+
+test('solidAt after dispose or destroy is refused at once, as a wait it cut short is', async () => {
+  for (const leave of ['dispose', 'destroy'] as const) {
+    const { terrain } = hilly({ loadingRange: 2 })
+    const waiting = terrain.solidAt(12, 12)
+    terrain[leave]()
+    const refused = { code: 'INVALID_TERRAIN', message: /disposed before its collision was loaded/ }
+    await assert.rejects(waiting, refused)
+    await assert.rejects(terrain.solidAt(12, 12), refused, `asked after ${leave}`)
+    await assert.rejects(terrain.solidAt(1, 1), refused, `asked after ${leave}, nothing held`)
+    assert.equal(stateOf(terrain).solid, null, 'nothing left waiting')
+  }
+})

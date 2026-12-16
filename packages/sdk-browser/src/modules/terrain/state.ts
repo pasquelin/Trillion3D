@@ -111,6 +111,9 @@ export type TerrainState = {
   /** What waits for a component's collision, by its rank (`Terrain.solidAt`, `ground.ts`): none
    *  while nothing waits, so a load costs one test. */
   solid: Map<number, SolidWaiter[]> | null
+  /** Whether it left its world for good (`solidAbandoned`): never solid again, so what would wait
+   *  for its collision is refused at once. */
+  left: boolean
 }
 
 /** The state of a terrain of `data`, under `root`, drawn in `material`, solid if `collision`. */
@@ -146,5 +149,6 @@ export function terrainState(
     clock: null,
     grasses: new Set(),
     solid: null,
+    left: false,
   }
 }
