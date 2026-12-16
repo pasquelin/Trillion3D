@@ -63,6 +63,7 @@ export interface BladeDrawValues {
   leafArea: number
   trample: Vec4
   ranges: Vec4
+  moving: number
 }
 
 /**
@@ -180,6 +181,9 @@ export interface BladeDrawFrame {
   readonly ranges: ArrayLike<number>
   /** The narrowest a blade is drawn, in pixels. */
   readonly minPixels: number
+  /** Whether the view's wind or its push field moved since the image before (`bladeTiltThen`):
+   *  its wind's two states apart (`windMoves`), or its field drawn again (`PushField.drawn`). */
+  readonly moving: boolean
 }
 
 /** Column `c` of the 3×3 `from` (column-major) into `f` at `to`, as a `vec4f` its fourth 0. */
@@ -279,6 +283,7 @@ export function writeBladeDraw(
   bladeTrample(f, at.trample, blades)
   const { ranges } = frame
   putVec4(u, at.ranges, ranges[0]!, ranges[1]!, ranges[2]!, ranges[3]!)
+  u[at.moving] = frame.moving ? 1 : 0
 }
 
 /** The uniform's words read back by member (`writeBladeDraw` undone): what the twin and the shader
@@ -322,6 +327,7 @@ export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValue
     leafArea: f[at.leafArea]!,
     trample: v4(at.trample),
     ranges: [u[at.ranges]!, u[at.ranges + 1]!, u[at.ranges + 2]!, u[at.ranges + 3]!],
+    moving: u[at.moving]!,
   }
 }
 

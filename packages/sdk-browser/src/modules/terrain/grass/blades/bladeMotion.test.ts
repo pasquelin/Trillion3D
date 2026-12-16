@@ -8,6 +8,7 @@ import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import {
   BLADE_DRAW_PARTS_WGSL,
   bladeTiltBeforeWgsl,
+  bladeTiltThenWgsl,
   bladeTiltWgsl,
   bladeVectorWgsl,
 } from './bladeWgsl.ts'
@@ -125,5 +126,53 @@ test("a blade's vector is its own motion on the screen, in the velocity stage's 
     if (before[3]! <= 0) assert.equal(word, run.encodeOwnVector(twin, true), 'off the screen')
     // The code keeps a vector to its 16-bit square root's step.
     else close(run.decodeVector(word), twin, 2e-4, 'vector')
+  }
+})
+
+// Where the view's wind and its push field stand as they stood (`draw.moving` 0: the wind's two
+// states the same words or both still, the field not drawn again), the tilts before are the tilts
+// now to the bit — the test above —: the vertex reads neither, and its blade moves by itself no more
+// than it did.
+test('a view whose wind and push field stand reads no tilt before: its tilts now, the same words', () => {
+  const blowing = { speed: 5 },
+    gust = { speed: 7 }
+  let reads = 0
+  const windAt = (p: number[], state: unknown) => {
+    reads++
+    const speed = (state as { speed: number }).speed
+    return [speed * Math.cos(p[0]!), speed * Math.sin(p[1]!)]
+  }
+  const pushPrevAt = () => (reads++, [0.1, -0.2])
+  const run = (moving: number) =>
+    shaderRun<{
+      bladeTiltThen(facing: number[], world: number[], u: number, tilt: number[]): number[]
+      bladeTiltBefore(facing: number[], world: number[], u: number): number[]
+    }>(
+      wgslModule(...BLADE_DRAW_PARTS_WGSL, bladeTiltWgsl, bladeTiltBeforeWgsl, bladeTiltThenWgsl),
+      ['bladeTiltThen', 'bladeTiltBefore'],
+      {
+        draw: { ...DRAW, moving, worldToClip: new Mat(DRAW.worldToClip) },
+        wind: { now: gust, prev: blowing },
+        windAt,
+        pushPrevAt,
+        pushBend: (push: number[]) => push,
+      },
+    )
+  const standing = run(0),
+    moving = run(1)
+  for (let n = 0; n < 12; n++) {
+    const root = [n * 1.37 - 20, 31.25 - n * 0.71]
+    const u = bladeJitter(root)
+    const facing = [-Math.sin(n * 0.41), Math.cos(n * 0.41)]
+    const tilt = bladeTilt(DRAW, facing, windAt(root, blowing), [0, 0], u)
+    reads = 0
+    assert.equal(standing.bladeTiltThen(facing, root, u, tilt), tilt, 'its tilts now, as given')
+    assert.equal(reads, 0, 'no wind nor push before read')
+    assert.deepEqual(
+      moving.bladeTiltThen(facing, root, u, tilt),
+      moving.bladeTiltBefore(facing, root, u),
+      'moving: the tilts before',
+    )
+    assert.ok(reads > 0)
   }
 })
