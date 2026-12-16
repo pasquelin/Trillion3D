@@ -303,6 +303,49 @@ test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the sha
   assert.deepEqual(placed, [0, 1, 2, 3, 4, BLADE_NO_RECORD])
 })
 
+test("the one-triangle range's surplus takes the farthest's room, the middle's, then the nearest's from its top, and the shader places as its twin", () => {
+  const uni = valuesAt(variety(), [40, 5, 40])
+  // Rooms of 2 blades of one triangle, then 2, 1 and 2 blades, every blade asking one triangle.
+  uni.ranges.splice(0, 4, 2, 4, 5, 7)
+  const run = (counters: number[]) =>
+    shaderRun<{ bladePlace(range: number, at: number): number }>(
+      wgslModule(bladePlaceWgsl),
+      ['bladePlace'],
+      { uni, counters },
+    )
+  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
+    twin = new Array<number>(BLADE_COUNTERS).fill(0)
+  const placed: number[] = []
+  for (let n = 0; n < 8; n++) {
+    // Range 3's room from record 0 (`bladeRangeBase`).
+    const at = twin[4]!
+    twin[4]!++
+    shader[4]!++
+    const place = bladePlace(uni, twin, 3, at)
+    assert.equal(run(shader).bladePlace(3, at), place)
+    placed.push(place)
+  }
+  assert.deepEqual(shader, twin)
+  // Two in their own room, two in the farthest's, the middle's one, then the nearest's room from
+  // its top down; none past it.
+  assert.deepEqual(placed, [0, 1, 5, 6, 4, 3, 2, BLADE_NO_RECORD])
+})
+
+test("the middle range's surplus, every other room full, is drawn as one triangle rather than lost", () => {
+  const uni = valuesAt(variety(), [40, 5, 40])
+  uni.ranges.splice(0, 4, 1, 3, 4, 6)
+  // The nearest's room given, the farthest's full: a blade of range 1 past its room.
+  const counters = [0, 0, 1, 2, 0, 0, 0, 2]
+  assert.equal(bladePlace(uni, [...counters], 1, 4), 0)
+  const shader = [...counters]
+  const ran = shaderRun<{ bladePlace(range: number, at: number): number }>(
+    wgslModule(bladePlaceWgsl),
+    ['bladePlace'],
+    { uni, counters: shader },
+  ).bladePlace(1, 4)
+  assert.equal(ran, 0)
+})
+
 test("the farthest range's surplus takes the middle range's room, then the nearest's from its top, and the shader places as its twin", () => {
   const uni = valuesAt(variety(), [40, 5, 40])
   // Rooms of 2, 1 and 2 blades, every blade asking the farthest.

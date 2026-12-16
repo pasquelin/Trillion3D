@@ -1,5 +1,5 @@
 // The near blades coming and going (`seedWgsl.ts`, its twin `seed.ts`): a near blade near its
-// level's share (`BladeSeed.fade` above 0) is placed in a fourth range, drawn with a coverage cut by
+// level's share (`BladeSeed.fade` above 0) is placed in a range of its own, drawn with a coverage cut by
 // the blue noise (`bladeWgsl.ts`), its tint's top byte that coverage and its colour's fade; every
 // other blade keeps its range and its record to the bit. The programs stay valid WGSL.
 import test from 'node:test'
@@ -16,6 +16,7 @@ import {
   BLADE_LOD_VERTICES,
   BLADE_NO_RECORD,
   BLADE_SEED_WGSL,
+  BLADE_TOP_RANGE,
   bladeDitherPlaceWgsl,
   bladeNearestWgsl,
   bladeSpillWgsl,
@@ -97,9 +98,9 @@ test('a near blade coming in is dithered by its share alone, its coverage and it
   }
 })
 
-test('the fourth range takes the dithered blades from its base; past its room, alone in the blade’s own range', () => {
+test('the dithered range takes the dithered blades from its base; past its room, alone in the blade’s own range', () => {
   const uni = valuesAt(variety(), [40, 5, 40])
-  // Rooms of 2, 1 and 2 blades, then 2 for the dithered ones.
+  // No room of one triangle, rooms of 2, 1 and 2 blades, then 2 for the dithered ones.
   uni.ranges.splice(0, 4, 0, 2, 3, 5)
   uni.ditherEnd = 7
   const run = (counters: number[]) =>
@@ -112,22 +113,24 @@ test('the fourth range takes the dithered blades from its base; past its room, a
     twin = new Array<number>(BLADE_COUNTERS).fill(0)
   const placed: number[] = []
   for (const range of [0, 2, 0, 1]) {
-    // Each a workgroup's block of one in the fourth's counter.
-    const at = uni.ranges[BLADE_DITHER_RANGE]! + twin[BLADE_DITHER_COUNTER]!++
+    // Each a workgroup's block of one in the dithered range's counter, from `ranges[3]`.
+    const at = uni.ranges[3] + twin[BLADE_DITHER_COUNTER]!++
     shader[BLADE_DITHER_COUNTER]!++
     const place = bladeDitherPlace(uni, twin, range, at)
     assert.equal(run(shader).bladeDitherPlace(range, at), place)
     placed.push(place)
   }
   assert.deepEqual(shader, twin)
-  // Two in the fourth room, then range 0's own room — counted as its own blades are —, then range 1's.
+  // Two in the dithered room, then range 0's own room — counted as its own blades are —, then
+  // range 1's.
   assert.deepEqual(placed, [5, 6, 0, 2])
-  assert.deepEqual(twin, [0, 1, 1, 0, 4, 0, 1])
+  assert.deepEqual(twin, [0, 1, 1, 0, 0, 4, 0, 1])
   // Every room full: none.
-  assert.equal(bladeDitherPlace(uni, [0, 2, 1, 2, 2, 0, 2], 0, 7), BLADE_NO_RECORD)
-  // The workgroups take the fourth's places in blocks, as the other ranges': no atomic a blade.
+  assert.equal(bladeDitherPlace(uni, [0, 2, 1, 2, 0, 2, 0, 2], 0, 7), BLADE_NO_RECORD)
+  // The workgroups take the dithered range's places in blocks, as the other ranges': no atomic a
+  // blade.
   const cells = functionsOf(String(BLADE_SEED_WGSL), ['bladeCells'])
-  assert.match(cells, /rangeCount\[select\(range,3u,dither\)\]/)
+  assert.match(cells, new RegExp(`rangeCount\\[select\\(range,${BLADE_DITHER_RANGE}u,dither\\)\\]`))
   assert.doesNotMatch(
     String(BLADE_SEED_WGSL),
     new RegExp(`counters\\[${BLADE_DITHER_COUNTER}\\],1u`),
@@ -171,7 +174,7 @@ test('the nearest range’s room, counted either way: a surplus from its top and
   assert.deepEqual([...taken].sort(), [0, 1, 2, 3, 4])
 })
 
-test('the fourth room: the near rings’ own, which holds every blade coming or going, every way about the eye, whatever the height and the focal length', () => {
+test('the dithered room: the near rings’ own, which holds every blade coming or going, every way about the eye, whatever the height and the focal length', () => {
   for (const blades of [{}, { height: [0.3, 0.9] }])
     for (const focal of [300, 600, 1500, 4000])
       for (const lift of [0.3, 1, 1.7, 3]) {
@@ -183,7 +186,8 @@ test('the fourth room: the near rings’ own, which holds every blade coming or 
           view(eye, [1, -0.2, 0.3], focal, { lift }),
           [0, 0],
         )!
-        const nearRoom = uni.ranges[3] - (4 / 3) * uni.ranges[2]
+        // The rings' own records, eight times the one-triangle range's room, then the near rings'.
+        const nearRoom = uni.ranges[3] - 8 * uni.ranges[0]
         assert.equal(uni.ditherEnd - uni.ranges[3], nearRoom)
         if (uni.fine === 0) continue
         const dithered = near(uni, uni.nearEnd, eye).filter(({ s }) => bladeDithers(s)).length
@@ -203,24 +207,27 @@ test('the fourth room: the near rings’ own, which holds every blade coming or 
   assert.equal(high.ditherEnd, high.ranges[3])
 })
 
-test('the fourth draw: 13 vertices, its blades no more than its room', () => {
+test('the draws: the one-triangle range of 3 vertices from record 0, the dithered of 13, each no more than its room', () => {
   const uni = valuesAt(variety(), [40, 5, 40])
-  uni.ranges.splice(0, 4, 0, 2, 3, 5)
-  uni.ditherEnd = 7
+  // A room of one triangle, rooms of 2, 1 and 2 blades, then 2 dithered.
+  uni.ranges.splice(0, 4, 1, 3, 4, 6)
+  uni.ditherEnd = 8
   const args = new Array<number>(BLADE_ARGS_WORDS).fill(0)
   const run = shaderRun<{ bladeDrawArgs(): void }>(BLADE_ARGS_WGSL, ['bladeDrawArgs'], {
     uni,
-    counters: [0, 2, 1, 9, 9, 0, 2],
+    counters: [0, 2, 1, 9, 5, 9, 0, 2],
     args,
   })
   run.bladeDrawArgs()
   const at = (r: number) => bladeDrawArgsOffset(r) / 4
   assert.deepEqual(args.slice(at(0), at(0) + 4), [BLADE_LOD_VERTICES[0], 2, 0, 0])
+  assert.deepEqual(args.slice(at(1), at(1) + 4), [BLADE_LOD_VERTICES[1], 1, 0, 0])
   assert.deepEqual(args.slice(at(2), at(2) + 4), [BLADE_LOD_VERTICES[2], 2, 0, 0])
-  assert.deepEqual(args.slice(at(3), at(3) + 4), [BLADE_LOD_VERTICES[0], 2, 0, 0])
-  // The fifth: none of the surplus in the nearest's room, its own blades filling it.
-  assert.deepEqual(args.slice(at(4), at(4) + 4), [BLADE_LOD_VERTICES[0], 0, 0, 0])
-  assert.equal(BLADE_ARGS_WORDS, 3 + 4 * 5)
+  assert.deepEqual(args.slice(at(3), at(3) + 4), [3, 1, 0, 0])
+  assert.deepEqual(args.slice(at(BLADE_DITHER_RANGE), at(BLADE_DITHER_RANGE) + 4), [13, 2, 0, 0])
+  // The sixth: none of the surplus in the nearest's room, its own blades filling it.
+  assert.deepEqual(args.slice(at(BLADE_TOP_RANGE), at(BLADE_TOP_RANGE) + 4), [13, 0, 0, 0])
+  assert.equal(BLADE_ARGS_WORDS, 3 + 4 * 6)
 })
 
 test('the seeding, its arguments and the raster are valid WGSL (naga, where installed)', (t) =>
