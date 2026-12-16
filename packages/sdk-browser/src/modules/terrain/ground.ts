@@ -127,7 +127,7 @@ export type SolidWaiter = { resolve(): void; reject(error: unknown): void }
 /** Whether the collision of `held` is in its terrain's scene: its body made at the physics' next
  *  frame, before its next step. */
 const solid = (state: TerrainState, held: HeldComponent | undefined) =>
-  !!held?.collider && held.collider.parent === state.root
+  held?.collider?.parent === state.root
 
 /** A promise of component `rank`'s collision in the scene of the terrain `state` holds: kept now,
  *  else waited for by `collisionJoined`. */
