@@ -7,9 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { bladeShadowAdmitted } from './shadow.ts'
+import { bladeShadowAdmitted, bladeShadowDemandOf, bladeShadowDemandWord } from './shadow.ts'
 import {
+  BLADE_SHADOW_CELLS,
   BLADE_SHADOW_COUNTERS,
+  BLADE_SHADOW_DEMAND_SHIFT,
   BLADE_SHADOW_PHASE_COUNT,
   BLADE_SHADOW_PHASE_MOVING,
   BLADE_SHADOW_PHASE_SPILLED,
@@ -20,6 +22,7 @@ import {
   BLADE_SHADOW_RECORD_MOVING,
   BLADE_SHADOW_RECORD_PENDING,
   BLADE_SHADOW_RECORD_SPILLED,
+  BLADE_SHADOW_ROOM,
   BLADE_SHADOW_WORD,
   bladeShadowRecordsWgsl,
 } from './shadowWgsl.ts'
@@ -38,9 +41,12 @@ type Ref = { get(): number; set(v: number): void }
 /** The records' functions over a scope of their own: `pages` records, the counters, a room of
  *  `room` items and `cells` cells. */
 function recordsRun(pages: number, room: number, cells: number) {
-  // What runs between a thread's first atomic step and its next (`midway`): another thread's work.
-  let midway: (() => void) | undefined
+  // What runs after a thread's `steps`-th atomic step, before its next (`midway`): another
+  // thread's work.
+  let midway: (() => void) | undefined,
+    steps = 0
   const step = <T>(value: T) => {
+    if (--steps > 0) return value
     const between = midway
     midway = undefined
     between?.()
@@ -67,9 +73,15 @@ function recordsRun(pages: number, room: number, cells: number) {
       return step({ old_value: old, exchanged: old === compare })
     },
   }
-  /** `work` run by another thread between the next thread's first atomic step and its second. */
-  const interleave = (work: () => void) => {
+  /** `work` run by another thread between the next thread's `after`-th atomic step and its next. */
+  const interleave = (work: () => void, after = 1) => {
     midway = work
+    steps = after
+  }
+  /** The work `interleave` left waiting, run where the thread took fewer steps. */
+  const settle = () => {
+    steps = 0
+    step(undefined)
   }
   const run = shaderRun<{
     bladeShadowMarkCleared(at: number): void
@@ -106,7 +118,7 @@ function recordsRun(pages: number, room: number, cells: number) {
     ],
     scope,
   )
-  return { run, scope, interleave }
+  return { run, scope, interleave, settle }
 }
 
 /** A page of the pool: what its listing costs (cells, items), whether its level moves there, and
@@ -145,7 +157,7 @@ function image(
       run.bladeShadowCount(at, pages[at]!.cost)
   // The admission, then the still pages listed in the room the moving ones do not ask.
   for (const at of statics) if (run.bladeShadowAsks(at)) run.bladeShadowSettle(at, pages[at]!.cost)
-  const left = scope.shade.cells - scope.counters[BLADE_SHADOW_WORD.demandCells]!
+  const left = scope.shade.cells - bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!)[0]
   for (const at of statics)
     if (run.bladeShadowStill(at)) {
       list(pages[at]!.cost, left)
@@ -249,19 +261,11 @@ test("the admission's shader answers as its twin", () => {
         [400, 31],
       ] as V2[]) {
         const { run, scope } = recordsRun(1, 64, 2000)
-        scope.counters[BLADE_SHADOW_WORD.demandCells] = asked[0]
-        scope.counters[BLADE_SHADOW_WORD.demandItems] = asked[1]
-        const demand: V2 = [asked[0], asked[1]]
-        const ours = bladeShadowAdmitted(record, cost, demand, 64, 2000)
+        scope.counters[BLADE_SHADOW_WORD.demand] = bladeShadowDemandWord(asked[0], asked[1])
+        const twin = [...scope.counters]
+        const ours = bladeShadowAdmitted(record, cost, twin, 64, 2000)
         assert.equal(run.bladeShadowAdmitted(record, cost), ours, `${record} ${cost} ${asked}`)
-        assert.deepEqual(
-          [
-            scope.counters[BLADE_SHADOW_WORD.demandCells],
-            scope.counters[BLADE_SHADOW_WORD.demandItems],
-          ],
-          demand,
-          `the demand after ${record} ${cost} ${asked}`,
-        )
+        assert.deepEqual(scope.counters, twin, `the demand after ${record} ${cost} ${asked}`)
       }
 })
 
@@ -270,8 +274,7 @@ test("the still pages' room is the same whatever order the threads promote and l
   // kept still by the room, their dynamic layers cleared at this image.
   const kit = () => {
     const made = recordsRun(4, 64, 2000)
-    made.scope.counters[BLADE_SHADOW_WORD.demandCells] = 400
-    made.scope.counters[BLADE_SHADOW_WORD.demandItems] = 4
+    made.scope.counters[BLADE_SHADOW_WORD.demand] = bladeShadowDemandWord(400, 4)
     made.scope.records[1] = made.scope.records[2] =
       BLADE_SHADOW_RECORD_CLEARED | BLADE_SHADOW_RECORD_DEMOTED
     return made
@@ -288,10 +291,7 @@ test("the still pages' room is the same whatever order the threads promote and l
   assert.equal(last.run.bladeShadowPromoted(2, [400, 1]), false)
   assert.ok(last.run.bladeShadowDemoted(2), 'kept still, asked again at the next image')
   assert.deepEqual(
-    [
-      last.scope.counters[BLADE_SHADOW_WORD.demandCells],
-      last.scope.counters[BLADE_SHADOW_WORD.demandItems],
-    ],
+    bladeShadowDemandOf(last.scope.counters[BLADE_SHADOW_WORD.demand]!),
     [400, 4],
     "the moving pages' demand stands",
   )
@@ -366,15 +366,44 @@ test("a cost the half refuses is never seen by another thread: the moving pages'
     if (order === 'after') third()
     return {
       spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
-      demand: [
-        scope.counters[BLADE_SHADOW_WORD.demandCells],
-        scope.counters[BLADE_SHADOW_WORD.demandItems],
-      ],
+      demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
     }
   }
   const after = counted('after')
   assert.deepEqual(after, { spilled: [false, true, false], demand: [900, 3] })
   assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
+})
+
+test("a cost the items refuse once its cells would hold never moves the cells: the moving pages' half holds the same pages whatever order the threads count in", () => {
+  // A room of 2000 cells and 64 items, its half 1000 and 32. Page 0 counted first, 100 cells and
+  // 30 items; page 1 asks 500 cells, which the half holds, and 5 items, which it does not; page 2
+  // asks 450 cells and 1 item, which the half holds beside page 0's.
+  const counted = (order: 'between' | 'after') => {
+    const { run, scope, interleave, settle } = recordsRun(3, 64, 2000)
+    for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
+    run.bladeShadowCount(0, [100, 30])
+    const third = () => run.bladeShadowCount(2, [450, 1])
+    // Page 2 counted once page 1 took two atomic steps — where its cells would be claimed alone —,
+    // or after it.
+    if (order === 'between') interleave(third, 2)
+    run.bladeShadowCount(1, [500, 5])
+    settle()
+    if (order === 'after') third()
+    return {
+      spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
+      demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
+    }
+  }
+  const after = counted('after')
+  assert.deepEqual(after, { spilled: [false, true, false], demand: [550, 31] })
+  assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
+})
+
+test('a demand word holds the half of the room in its two fields, no carry between them', () => {
+  const half: V2 = [BLADE_SHADOW_CELLS / 2, BLADE_SHADOW_ROOM / 2]
+  assert.ok(half[0] < 2 ** BLADE_SHADOW_DEMAND_SHIFT, 'the cells below the items')
+  assert.ok(half[1] < 2 ** (32 - BLADE_SHADOW_DEMAND_SHIFT), 'the items within the word')
+  assert.deepEqual(bladeShadowDemandOf(bladeShadowDemandWord(half[0], half[1])), half)
 })
 
 test('the cached pages already moving take the half before the maps drawn uncached: none of them spills, whatever order the threads count in', () => {

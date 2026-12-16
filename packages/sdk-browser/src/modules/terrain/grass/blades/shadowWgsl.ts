@@ -97,8 +97,8 @@ export const BLADE_SHADOW_ROOM = 2048,
  *  1), the cells listed (`cells`); then what a proof reads back of the image — the pages listed in
  *  the moving pose (`moving`), the pages the room refused in the moving pose and in the still one
  *  (`movingFull`, `stillFull`), the pages cut at their share (`capped`), the cells and items the
- *  moving pages ask (`demandCells`, `demandItems`), and the pages a moving level keeps still for
- *  want of room (`demoted`). */
+ *  moving pages ask, one word of two fields (`demand`, `bladeShadowDemandOf`), and the pages a
+ *  moving level keeps still for want of room (`demoted`). */
 export const BLADE_SHADOW_WORD = {
   items: 0,
   cells: 4,
@@ -106,17 +106,30 @@ export const BLADE_SHADOW_WORD = {
   movingFull: 6,
   stillFull: 7,
   capped: 8,
-  demandCells: 9,
-  demandItems: 10,
-  demoted: 11,
+  demand: 9,
+  demoted: 10,
 } as const
 /** The cells and the items the pages kept still ask at this image to move at the next
- *  (`bladeShadowPromoted`), two words past the proof's (`BLADE_SHADOW_WORD`): held apart from the
- *  moving pages' demand, which the still pages' room is read from in the same phase. */
-export const BLADE_SHADOW_PROMOTED = 12
+ *  (`bladeShadowPromoted`), a word of two fields as `demand`, past the proof's (`BLADE_SHADOW_WORD`):
+ *  held apart from the moving pages' demand, which the still pages' room is read from in the same
+ *  phase. */
+export const BLADE_SHADOW_PROMOTED = 11
 /** Words of the counters (`BLADE_SHADOW_WORD`, `BLADE_SHADOW_PROMOTED`). */
-export const BLADE_SHADOW_COUNTERS = 14
+export const BLADE_SHADOW_COUNTERS = 12
+/** A demand's word (`BLADE_SHADOW_WORD.demand`, `BLADE_SHADOW_PROMOTED`): its cells in the low
+ *  `BLADE_SHADOW_DEMAND_SHIFT` bits, its items above — the moving pages' half of the room at most,
+ *  `BLADE_SHADOW_CELLS / 2` (2¹⁷, 18 bits) and `BLADE_SHADOW_ROOM / 2` (1024, 11 bits) —, so that
+ *  both are taken by one atomic step (`bladeShadowTake`). */
+export const BLADE_SHADOW_DEMAND_SHIFT = 18
 const W = BLADE_SHADOW_WORD
+/** A demand's word read as its cells and items, and written from them (`BLADE_SHADOW_DEMAND_SHIFT`).
+ *  TypeScript twins: `bladeShadowDemandOf`, `bladeShadowDemandWord`. */
+const bladeShadowDemandWgsl = wgslFn(
+  'bladeShadowDemandOf',
+  [],
+  `fn bladeShadowDemandOf(word:u32)->vec2u{return vec2u(word&${(1 << BLADE_SHADOW_DEMAND_SHIFT) - 1}u,word>>${BLADE_SHADOW_DEMAND_SHIFT}u);}
+fn bladeShadowDemandWord(demand:vec2u)->u32{return demand.x|(demand.y<<${BLADE_SHADOW_DEMAND_SHIFT}u);}`,
+)
 /** How far a blade's width turns toward the sun, as the drawn blade's turns toward the eye when
  *  it is seen near (`bladeVertexAt`'s `turn`). */
 export const BLADE_SHADOW_TURN = 0.2
@@ -155,7 +168,7 @@ export const BLADE_SHADOW_RECORD_MOVING = 1,
  *  - `BLADE_SHADOW_PHASE_MARK`: each dynamic layer cleared marks its page's record; each static
  *    layer cleared is decided — still, or asking to move where its level moves;
  *  - `BLADE_SHADOW_PHASE_COUNT`: each dynamic layer of a cached page recorded moving counts what it
- *    asks (`demandCells`, `demandItems`), its share at most, where the moving pages' half still
+ *    asks (`demand`), its share at most, where the moving pages' half still
  *    holds it, the decisions of this image read: the still pages leave it its room;
  *  - `BLADE_SHADOW_PHASE_UNCACHED_FIRST`, then `BLADE_SHADOW_PHASE_UNCACHED_LAST`: each dynamic
  *    layer of a map drawn uncached counts what it asks the same way, in what the pages already
@@ -739,10 +752,10 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  * whose dynamic layer the image does not clear keeps what it was recorded, its dynamic layer
  * holding what it drew last; one already moving was counted with the pages it moves with
  * (`BLADE_SHADOW_PHASE_MARK`); any other is admitted while every moving page together asks half the
- * room at most (`demandCells`, `demandItems`), its cost counted then (`bladeShadowTake`: the cost
- * `cost` claimed at the pair of words from `word`, held with `base` in half the room — a cost
- * the cells refuse never moves them, so it refuses no other whatever the threads' order; one the
- * items alone refuse gives its cells back).
+ * room at most (`demand`), its cost counted then (`bladeShadowTake`: the cost `cost` claimed at
+ * the demand's word `word`, held with `base` in half the room, its cells and items in one atomic
+ * step — a cost refused, by its cells or its items, never moves the word, so it refuses no other
+ * whatever the threads' order).
  * Every moving page is held in that half by `bladeShadowTake` — the pages recorded moving and those
  * of a map drawn uncached counted at their share at most (`bladeShadowCount`), those admitted here —
  * so the moving pages never ask past their half and the still pages keep theirs, whatever the push,
@@ -752,21 +765,24 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  */
 export const bladeShadowAdmittedWgsl = wgslFn(
   'bladeShadowAdmitted',
-  [bladeShadowClaimWgsl],
+  [bladeShadowDemandWgsl],
   `fn bladeShadowTake(word:u32,base:vec2u,cost:vec2u)->bool{
  let share=vec2u(shade.cells,shade.room)/2u;
  if(any(base>share)){return false;}
  let most=share-base;
- // The cells claimed, then the items; the cells given back where the items refuse.
- if(bladeShadowClaim(word,most.x,cost.x)==BLADE_SHADOW_REFUSED){return false;}
- if(bladeShadowClaim(word+1u,most.y,cost.y)!=BLADE_SHADOW_REFUSED){return true;}
- atomicSub(&counters[word],cost.x);
+ // Both fields claimed by one exchange, each held below its share: no carry crosses them.
+ var seen=atomicLoad(&counters[word]);
+ while(all(cost<=most)&&all(bladeShadowDemandOf(seen)<=most-cost)){
+  let r=atomicCompareExchangeWeak(&counters[word],seen,seen+bladeShadowDemandWord(cost));
+  if(r.exchanged){return true;}
+  seen=r.old_value;
+ }
  return false;
 }
 fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
  if((record&${BLADE_SHADOW_RECORD_CLEARED}u)==0u){return (record&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
  if((record&${BLADE_SHADOW_RECORD_MOVING}u)!=0u){return true;}
- return bladeShadowTake(${W.demandCells}u,vec2u(0u),cost);
+ return bladeShadowTake(${W.demand}u,vec2u(0u),cost);
 }`,
 )
 
@@ -806,7 +822,7 @@ fn bladeShadowCounted(at:u32,uncached:bool,phase:u32)->bool{
 }
 fn bladeShadowCount(at:u32,cost:vec2u){
  // Its share at most, as its listing cuts it; held with the others in the half, whatever the order.
- if(!bladeShadowTake(${W.demandCells}u,vec2u(0u),min(cost,vec2u(shade.cells,shade.room)/2u))){atomicOr(&records[at],${BLADE_SHADOW_RECORD_SPILLED}u);}
+ if(!bladeShadowTake(${W.demand}u,vec2u(0u),min(cost,vec2u(shade.cells,shade.room)/2u))){atomicOr(&records[at],${BLADE_SHADOW_RECORD_SPILLED}u);}
 }
 fn bladeShadowDecide(at:u32,wanted:bool){
  // Atomic each, the mark of the dynamic layer of the same page, the same phase, kept; a page asking
@@ -825,7 +841,7 @@ fn bladeShadowSettle(at:u32,cost:vec2u){
  atomicStore(&records[at],kept|${BLADE_SHADOW_RECORD_STILL}u|${BLADE_SHADOW_RECORD_DEMOTED}u);
  atomicAdd(&counters[${W.demoted}u],1u);
 }
-fn bladeShadowAsked()->vec2u{return vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));}
+fn bladeShadowAsked()->vec2u{return bladeShadowDemandOf(atomicLoad(&counters[${W.demand}u]));}
 fn bladeShadowDemoted(at:u32)->bool{return (atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_DEMOTED}u)!=0u;}
 fn bladeShadowPromoted(at:u32,cost:vec2u)->bool{
  // Counted apart from the moving pages' demand, which stands from the admission on: the still pages
