@@ -129,3 +129,20 @@ test('a surface’s bytes that do not read are refused for good only as the size
     assert.equal(error?.details.lasting, undefined, `${name}: it may pass`)
   }
 })
+
+test('a physics.json a store refuses (403), an expired signature among them, is no lasting absence; a 404 is', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const status = url.includes('/hidden/') ? 403 : 404
+    return new Response('', { status })
+  })
+  const lasting = async (name: string) => {
+    const error = (await modelSurface(rockAt(name)).then(
+      () => null,
+      (refusal: unknown) => refusal,
+    )) as { code: string; details: { lasting?: unknown } } | null
+    assert.equal(error?.code, 'MODEL_SURFACE', name)
+    return error?.details.lasting
+  }
+  assert.equal(await lasting('hidden'), undefined, 'a new signature may read it')
+  assert.equal(await lasting('uncooked'), true, 'compiled with no cook')
+})
