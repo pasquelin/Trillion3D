@@ -1108,15 +1108,22 @@ export const bladeRangeEndWgsl = wgslFn(
  * The room's places are counted either way in one counter (`BLADE_NEAR_TAKEN`), the blades its
  * workgroups place from its base and the surplus the others place from its top (`bladeSpill`): each
  * takes its places there first, and places only where they all lie within the room, so the two
- * never write one record, whatever the order. TypeScript twin: `bladeNearest`.
+ * never write one record, whatever the order. A block the room cannot hold counts none of its
+ * places — taken by a compare-exchange only where they all fit —, so a smaller one after it still
+ * takes what is left. TypeScript twin: `bladeNearest`.
  */
 export const bladeNearestWgsl = wgslFn(
   'bladeNearest',
   [],
   `fn bladeNearest(count:u32)->u32{
- let taken=atomicAdd(&counters[${BLADE_NEAR_TAKEN}],count);
- if(taken+count>uni.ranges[1]-uni.ranges[0]){return ${BLADE_NO_RECORD}u;}
- return atomicAdd(&counters[1],count);
+ let room=uni.ranges[1]-uni.ranges[0];
+ var taken=atomicLoad(&counters[${BLADE_NEAR_TAKEN}]);
+ while(taken<=room&&count<=room-taken){
+  let held=atomicCompareExchangeWeak(&counters[${BLADE_NEAR_TAKEN}],taken,taken+count);
+  if(held.exchanged){return atomicAdd(&counters[1],count);}
+  taken=held.old_value;
+ }
+ return ${BLADE_NO_RECORD}u;
 }`,
 )
 

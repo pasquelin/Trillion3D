@@ -14,6 +14,7 @@ import {
   BLADE_DITHER_COUNTER,
   BLADE_DITHER_RANGE,
   BLADE_LOD_VERTICES,
+  BLADE_NEAR_TAKEN,
   BLADE_NO_RECORD,
   BLADE_SEED_WGSL,
   BLADE_TOP_RANGE,
@@ -172,6 +173,34 @@ test('the nearest range’s room, counted either way: a surplus from its top and
   }
   assert.deepEqual(shader, twin)
   assert.deepEqual([...taken].sort(), [0, 1, 2, 3, 4])
+})
+
+test('a block the nearest range’s room refuses takes none of its places: a smaller one after it takes what is left', () => {
+  const uni = valuesAt(variety(), [40, 5, 40])
+  // The nearest range's room of 4 blades.
+  uni.ranges.splice(0, 4, 0, 4, 5, 6)
+  const run = (counters: number[]) =>
+    shaderRun<{ bladeNearest(count: number): number }>(
+      wgslModule(bladeNearestWgsl),
+      ['bladeNearest'],
+      { uni, counters },
+    )
+  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
+    twin = new Array<number>(BLADE_COUNTERS).fill(0)
+  const place = (count: number) => {
+    const first = bladeNearest(uni, twin, count)
+    assert.equal(run(shader).bladeNearest(count), first)
+    return first
+  }
+  assert.equal(place(2), 0)
+  // A block of 3 where 2 are left: refused, none of its places counted.
+  assert.equal(place(3), BLADE_NO_RECORD)
+  assert.equal(twin[BLADE_NEAR_TAKEN], 2)
+  // A block of 2 after it: the two places left.
+  assert.equal(place(2), 2)
+  assert.equal(place(1), BLADE_NO_RECORD)
+  assert.deepEqual(shader, twin)
+  assert.equal(twin[BLADE_NEAR_TAKEN], 4)
 })
 
 test('the dithered room: the near rings’ own, which holds every blade coming or going, every way about the eye, whatever the height and the focal length', () => {
