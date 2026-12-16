@@ -52,13 +52,14 @@ import {
   BLADE_SHADOW_PHASE_MOVING,
   BLADE_SHADOW_PHASE_NEAR,
   BLADE_SHADOW_PHASE_STILL,
+  BLADE_SHADOW_PHASE_UNCACHED,
   BLADE_SHADOW_PUSH_GROUP,
   BLADE_SHADOW_ROOM,
 } from './shadowWgsl.ts'
 
 /**
  * THE BLADES' SHADOWS ON THE DEVICE (`shadowWgsl.ts` says what they draw): for each variety that
- * casts, its uniforms written, its counters emptied, then one compute pass — the pages' six
+ * casts, its uniforms written, its counters emptied, then one compute pass — the pages'
  * phases (`BLADE_SHADOW_PHASE_*`: the pages decided and the moving ones admitted, the still ones
  * listed, then the moving ones),
  * the cells' dispatch written, the cells sown and rastered into the pool. Run by the shadow maps
@@ -345,6 +346,7 @@ const cellsMapsEntries = () => pagedShadowBindGroupEntries(naming.res, BLADE_SHA
 const PHASE_ORDER = [
   BLADE_SHADOW_PHASE_MARK,
   BLADE_SHADOW_PHASE_COUNT,
+  BLADE_SHADOW_PHASE_UNCACHED,
   BLADE_SHADOW_PHASE_NEAR,
   BLADE_SHADOW_PHASE_FAR,
   BLADE_SHADOW_PHASE_STILL,
