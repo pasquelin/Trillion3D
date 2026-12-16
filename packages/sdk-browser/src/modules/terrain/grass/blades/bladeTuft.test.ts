@@ -37,7 +37,13 @@ import {
   bladePlaceWgsl,
   bladeRangeWgsl,
 } from './seedWgsl.ts'
-import { bladePlace, bladeRange, type BladeSeed } from './seed.ts'
+import {
+  BLADE_RECORDS_MOST,
+  BLADE_ROOM_STEP,
+  bladePlace,
+  bladeRange,
+  type BladeSeed,
+} from './seed.ts'
 import { DRAW, close } from './bladeWgsl.fixture.ts'
 import { valuesAt, variety } from './seed.fixture.ts'
 
@@ -234,6 +240,21 @@ test('with tufts, the one-triangle room is drawn as cards alone, and no other ra
     { uni, counters: shader },
   ).bladePlace(2, 7)
   assert.equal(ran, BLADE_NO_RECORD)
+  // A card past its room is lost, never drawn as one blade in a blade's room, nor taking one's place.
+  const full = [0, 0, 1, 2, 3, 0, 0, 0]
+  const twin = [...full]
+  assert.equal(bladePlace(uni, twin, 3, 2), BLADE_NO_RECORD)
+  assert.deepEqual(twin, full, 'no counter of the blades’ rooms moved')
+  const ranCounters = [...full]
+  assert.equal(
+    shaderRun<{ bladePlace(range: number, at: number): number }>(
+      wgslModule(bladePlaceWgsl),
+      ['bladePlace'],
+      { uni, counters: ranCounters },
+    ).bladePlace(3, 2),
+    BLADE_NO_RECORD,
+  )
+  assert.deepEqual(ranCounters, full)
   // Without tufts, the cards' draw draws none.
   const plain = valuesAt(variety(), [40, 5, 40])
   plain.ranges.splice(0, 4, 2, 4, 5, 7)
@@ -245,6 +266,26 @@ test('with tufts, the one-triangle room is drawn as cards alone, and no other ra
   }).bladeDrawArgs()
   assert.deepEqual(args.slice(at(3), at(3) + 4), [3, 2, 0, 0])
   assert.deepEqual(args.slice(at(BLADE_CARD_RANGE), at(BLADE_CARD_RANGE) + 4), [6, 0, 0, 0])
+})
+
+test('with tufts, the one-triangle room holds a card for every four blades the rooms are made for; the blades’ rooms as without', () => {
+  for (const eye of [
+    [40, 5, 40],
+    [0, 1.7, 0],
+    [10, 0.3, -20],
+  ] as [number, number, number][]) {
+    const tufted = valuesAt(variety({ tuftCards: true }), eye)
+    const plain = valuesAt(variety(), eye)
+    const r = tufted.ranges,
+      p = plain.ranges
+    // The rings' and the near rings' blades, every room of the plain variety's.
+    assert.ok(BLADE_TUFT * r[0] >= p[3], `${r[0]} cards for ${p[3]} blades`)
+    assert.ok(r[0] > p[0], 'more than the one-triangle range’s eighth')
+    assert.equal(r[0] % BLADE_ROOM_STEP, 0)
+    for (let k = 0; k < 3; k++) assert.equal(r[k + 1]! - r[k]!, p[k + 1]! - p[k]!, `room ${k}`)
+    assert.equal(tufted.ditherEnd - r[3], plain.ditherEnd - p[3])
+    assert.ok(tufted.ditherEnd <= BLADE_RECORDS_MOST)
+  }
 })
 
 test('the tufts’ program: its card from record 0, its pixels cut by its blades’ coverage', () => {
