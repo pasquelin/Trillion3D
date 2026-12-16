@@ -344,6 +344,11 @@ function evaluate(
       value = [...(held ?? (p.value as number[]))]
       break
     }
+    case 'scalarParameter': {
+      const held = g.values.get(p.name as string) as number | undefined
+      value = [held ?? (p.value as number)]
+      break
+    }
     case 'textureSample':
       value = at.weights
       break
@@ -606,17 +611,101 @@ test('the copy follows the page in place: a colour, a number, a texture told, a 
 })
 
 test('a graph the page wears after its blades grow is covered', () => {
-  const material = new Material('meshStandard')
+  // Tinted by its vertices, which no graph of its fields reads: not covered.
+  const material = new Material('meshStandard', { vertexColors: true })
   const { state, entry } = covered(material)
   const { world, image } = standIn()
   holdGroundCover(world, state, undefined, [entry])
   image(state)
-  assert.equal(state.worn, material, 'no graph: nothing to cover')
+  assert.equal(state.worn, material, 'no graph, none of its fields: nothing to cover')
+  assert.equal(entry.covered, false, 'and no fine grass to lay')
   material.graph = pageGraph()
   image(state)
   image(state)
   assert.notEqual(state.worn, material, 'its graph covered')
   assert.ok(state.worn.graph!.nodes.length > material.graph.nodes.length)
+})
+
+test('a plain material is covered as the graph of its fields, the same where no grass grows', () => {
+  const material = materials.meshStandard({
+    color: '#6b5a45',
+    roughness: 0.95,
+    metalness: 0.1,
+    emissive: '#102030',
+    emissiveIntensity: 2,
+  })
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  const release = holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  const copy = state.worn
+  assert.notEqual(copy, material, 'covered')
+  assert.equal(material.graph, undefined, 'the page left plain')
+  assert.equal(entry.covered, true, 'its fine grass there to lay')
+  const g = copy.graph!
+  const at = (w: number) => ({
+    weights: [0, w, 0, 0],
+    eye: [0, 1.7, 0],
+    world: [3, 0, 4],
+    normal: [0, 1, 0],
+    focal: FOCAL,
+  })
+  const read = (name: string, w = 0) => evaluate(g, g.outputs[name]!, at(w))
+  // Where no grass grows, its fields, exactly.
+  const { color: c, emissive: e } = material
+  assert.deepEqual(read('baseColor'), [c.r, c.g, c.b])
+  assert.deepEqual(read('roughness'), [0.95])
+  assert.deepEqual(read('metallic'), [0.1])
+  assert.deepEqual(read('emissive'), [2 * e.r, 2 * e.g, 2 * e.b])
+  // Where it grows, covered as a page with a graph is.
+  assert.notDeepEqual(read('baseColor', 1), [c.r, c.g, c.b])
+  // Its fields followed in place.
+  material.color.setRGB(0.3, 0.2, 0.1)
+  material.roughness = 0.6
+  image(state)
+  image(state)
+  assert.equal(state.worn, copy, 'no copy made again')
+  assert.deepEqual(read('baseColor'), [0.3, 0.2, 0.1])
+  assert.deepEqual(read('roughness'), [0.6])
+  release()
+  image(state)
+  assert.equal(state.worn, material)
+  assert.equal(entry.covered, false)
+})
+
+test('a plain material’s map is read at its own coordinate set; a field no graph of its fields reads leaves it bare', () => {
+  const map = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  map.channel = 1
+  const material = materials.meshStandard({ map })
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  const g = state.worn.graph!
+  const sample = g.nodes.find((n) => n.kind === 'textureSample' && g.textures.get(n.id) === map)
+  assert.ok(sample, 'its map sampled')
+  assert.equal((sample.props as { constCoordinate: number }).constCoordinate, 1)
+  for (const fields of [
+    { normalMap: map },
+    { aoMap: map },
+    { vertexColors: true },
+    { transparent: true, opacity: 0.5 },
+    { alphaTest: 0.5 },
+    { ior: 1.8 },
+    { specularIntensity: 0.5 },
+  ]) {
+    const bare = materials.meshPhysical(fields)
+    const held = covered(bare)
+    holdGroundCover(world, held.state, undefined, [held.entry])
+    image(held.state)
+    assert.equal(held.state.worn, bare, `${Object.keys(fields)} left bare`)
+    assert.equal(held.entry.covered, false)
+  }
+  const lambert = materials.meshLambert({})
+  const held = covered(lambert)
+  holdGroundCover(world, held.state, undefined, [held.entry])
+  image(held.state)
+  assert.equal(held.state.worn, lambert, 'another surface model, left bare')
 })
 
 test('blades that come and go, and a terrain that leaves, leave no listener on the page', () => {
