@@ -67,7 +67,7 @@ test('a zero, infinite or NaN scale yields no factor: the adjugate is to be repl
   ]
   for (const [quoi, m] of cas) {
     assert.ok(Number.isNaN(normalizedLinearDeterminant(m)), `${quoi}: normalised determinant NaN`)
-    assert.equal(adjugateFactor(m, 1), null, `${quoi}: no factor`)
+    assert.ok(Number.isNaN(adjugateFactor(m, 1)), `${quoi}: no factor`)
   }
 })
 

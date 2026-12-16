@@ -84,7 +84,8 @@ export function linearPartIdentityDistanceSq(m: ArrayLike<number>, at = 0) {
  */
 export function normalizedLinearDeterminant(m: ArrayLike<number>) {
   const t = linearPartScale(m)
-  if (!(t > 0) || !Number.isFinite(t)) return NaN
+  // `0 / 0`, not the global `NaN`: read from the global, the result is boxed on every call.
+  if (!(t > 0) || !Number.isFinite(t)) return 0 / 0
   // The three columns divided first, then `linearPartDeterminantOf`: its first-column expansion is
   // the triple product `a · (b × c)` term for term, the same bits.
   return linearPartDeterminantOf(
@@ -115,13 +116,15 @@ export function normalizedLinearDeterminant(m: ArrayLike<number>) {
  *    the engine already treated this way, adjugate aside, and it remains treated this way — the GPU,
  *    which divides by the NORMALISED determinant, does not have this case and then yields the
  *    inverse-transpose.
- *  — `null`, the scale is neither finite nor strictly positive: the adjugate itself is no longer
+ *  — `NaN`, the scale is neither finite nor strictly positive: the adjugate itself is no longer
  *    worth anything and must be REPLACED by zero, like the kernel's `select(z, cross(…), finite)`.
- *    A NaN term is not fixed by multiplying it by zero, hence `null` rather than a zero factor.
+ *    A NaN term is not fixed by multiplying it by zero, hence `NaN` rather than a zero factor. A
+ *    number every time, never `null`: a `number | null` result is boxed on every call, and the
+ *    blades read this rule at every image.
  */
 export function adjugateFactor(m: ArrayLike<number>, determinant: number) {
   const normalized = normalizedLinearDeterminant(m)
-  if (Number.isNaN(normalized)) return null
+  if (Number.isNaN(normalized)) return normalized
   if (determinant === 0 || !(Math.abs(normalized) > DIVISOR_FLOOR)) return 1
   return 1 / determinant
 }

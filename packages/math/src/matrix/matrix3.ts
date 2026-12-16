@@ -46,7 +46,7 @@ export function normalMatrix3<T extends NumberSink>(out: T, m: ArrayLike<number>
   const detInv = adjugateFactor(m, det)
   // Zero, infinite or NaN scale: nine zeros, like the WGSL kernel which then replaces its adjugate.
   // The primitive has neither area nor normal left, and nothing non-finite goes into lighting.
-  if (detInv === null) {
+  if (Number.isNaN(detInv)) {
     for (let i = 0; i < 9; i++) out[outOffset + i] = 0
     return out
   }
