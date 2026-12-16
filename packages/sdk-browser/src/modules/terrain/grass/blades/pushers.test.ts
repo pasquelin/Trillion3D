@@ -8,6 +8,7 @@ import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice
 import { bentLag, ensurePushField, roundOutward, stepPushField, type PushField } from './pushers.ts'
 import { pushBend, pushRead, pushTexels, pushUpdate } from './pushField.fixture.ts'
 import { bladeTrample } from './blade.ts'
+import { fromHalf, halfRound, toHalf } from '../../../../../../math/src/float/half.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
 import {
   MAX_PUSHERS,
@@ -306,13 +307,12 @@ test('a body past the window along z alone bends no blade the box holds: empty, 
   assert.ok(field.bent[0]! > field.bent[2]!, `${Array.from(field.bent)}: empty`)
 })
 
-/** A half float rounded toward zero: the device that truncates as it stores. */
+/** A half float rounded toward zero: the device that truncates as it stores. The nearest half
+ *  (`toHalf`), or the one a step nearer zero where the nearest lies past `x`. */
 function towardZero16(x: number) {
-  const r = Math.f16round(x)
-  if (Math.abs(r) <= Math.abs(x)) return r
-  const h = new Float16Array([r])
-  new Uint16Array(h.buffer)[0]!--
-  return h[0]!
+  const bits = toHalf(x),
+    r = fromHalf(bits)
+  return Math.abs(r) <= Math.abs(x) ? r : fromHalf(bits - 1)
 }
 
 test("a path stays in the box of the bent blades as long as the half floats' sinking lags its wake", () => {
@@ -337,7 +337,7 @@ test("a path stays in the box of the bent blades as long as the half floats' sin
       vx = Math.cos(angle),
       vz = Math.sin(angle)
     for (const [name, store] of [
-      ['to the nearest', (x: number) => Math.f16round(x)],
+      ['to the nearest', halfRound],
       ['toward zero', towardZero16],
     ] as const) {
       const what = `${wake} s, ${hz} Hz, ${Math.round((angle * 180) / Math.PI)}°, ${name}`
@@ -378,12 +378,11 @@ test('past the box the blades read, a texel wider than the bent box, the field b
   const inside = (box: Float32Array, at: number, x: number, z: number) =>
     x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
   let held = 0
-  const nearest = (x: number) => Math.f16round(x)
   for (const [wake, hz, store] of [
-    [1, 60, nearest],
+    [1, 60, halfRound],
     [1, 60, towardZero16],
     [2.5, 90, towardZero16],
-    [PUSH_LIFE_SECONDS, 24, nearest],
+    [PUSH_LIFE_SECONDS, 24, halfRound],
   ] as const) {
     const b = bench(wake, store)
     const bend = [wake / 2, wake, 0.9, 0]
@@ -434,7 +433,6 @@ test('a wake grown while a body walks reads, in the box, what the field holds pa
   const { bent, bentThen } = PUSH_FIELD_VIEW.at
   const inside = (box: Float32Array, at: number, x: number, z: number) =>
     x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
-  const nearest = (x: number) => Math.f16round(x)
   // Reads past the box the short wake let go that the long one bends: the case at stake met.
   let regrown = 0
   for (const [short, long, hz] of [
@@ -442,9 +440,9 @@ test('a wake grown while a body walks reads, in the box, what the field holds pa
     [0.5, 3, 90],
     [2, PUSH_LIFE_SECONDS, 30],
   ] as const) {
-    const b = bench(short, nearest),
+    const b = bench(short, halfRound),
       dt = 1 / hz
-    let wake = short,
+    let wake: number = short,
       t = 0
     for (let k = 0; t < 4 * short + 2.5 * long + 2; k++) {
       t += dt

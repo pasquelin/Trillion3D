@@ -121,7 +121,7 @@ export const texelOf = (cx: number, cz: number) => 2 * ((cz & MASK) * SIDE + (cx
 
 /** `pushBend`: a blade's bend, in quarter turns, under the push `push`, its variety's wake
  *  `trample` (`bladeTrample`: the seconds it stays laid, those by which it stands, how far it lies). */
-export function pushBend(push: readonly number[], trample: readonly number[]): [number, number] {
+export function pushBend(push: ArrayLike<number>, trample: ArrayLike<number>): [number, number] {
   const l = Math.hypot(push[0]!, push[1]!)
   if (!(l > 0)) return [0, 0]
   const age = (1 - Math.min(l, 1)) * PUSH_LIFE_SECONDS
