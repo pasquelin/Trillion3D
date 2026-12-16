@@ -11,6 +11,7 @@ import { bladeShadowAdmitted } from './shadow.ts'
 import {
   BLADE_SHADOW_COUNTERS,
   BLADE_SHADOW_RECORD_CLEARED,
+  BLADE_SHADOW_RECORD_DEMOTED,
   BLADE_SHADOW_RECORD_MOVING,
   BLADE_SHADOW_WORD,
   bladeShadowRecordsWgsl,
@@ -41,6 +42,7 @@ function recordsRun(pages: number, room: number, cells: number) {
     bladeShadowStill(at: number): boolean
     bladeShadowDemoted(at: number): boolean
     bladeShadowPromoted(at: number, cost: V2): boolean
+    bladeShadowStillRoom(): number[]
     bladeShadowMoves(at: number): boolean
     bladeShadowForget(at: number): void
     bladeShadowAdmitted(record: number, cost: V2): boolean
@@ -55,6 +57,7 @@ function recordsRun(pages: number, room: number, cells: number) {
       'bladeShadowStill',
       'bladeShadowDemoted',
       'bladeShadowPromoted',
+      'bladeShadowStillRoom',
       'bladeShadowMoves',
       'bladeShadowForget',
       'bladeShadowAdmitted',
@@ -217,4 +220,36 @@ test("the admission's shader answers as its twin", () => {
           `the demand after ${record} ${cost} ${asked}`,
         )
       }
+})
+
+test("the still pages' room is the same whatever order the threads promote and list in: a promotion asks the next image's room, never this one's", () => {
+  // A room of 2000 cells and 64 items, the moving pages asking 400 cells and 4 items; pages 1 and 2
+  // kept still by the room, their dynamic layers cleared at this image.
+  const kit = () => {
+    const made = recordsRun(4, 64, 2000)
+    made.scope.counters[BLADE_SHADOW_WORD.demandCells] = 400
+    made.scope.counters[BLADE_SHADOW_WORD.demandItems] = 4
+    made.scope.records[1] = made.scope.records[2] =
+      BLADE_SHADOW_RECORD_CLEARED | BLADE_SHADOW_RECORD_DEMOTED
+    return made
+  }
+  // The still pages list first, then the promotions; and the other way.
+  const first = kit()
+  const before = first.run.bladeShadowStillRoom()
+  first.run.bladeShadowPromoted(1, [300, 1])
+  const last = kit()
+  assert.equal(last.run.bladeShadowPromoted(1, [300, 1]), true, 'held in the half: 700 of 1000')
+  assert.deepEqual(last.run.bladeShadowStillRoom(), before, 'the still pages keep their room')
+  assert.deepEqual(before, [1600, 60])
+  // The promotions still hold together in the moving pages' half: 400 + 300 + 400 is past it.
+  assert.equal(last.run.bladeShadowPromoted(2, [400, 1]), false)
+  assert.ok(last.run.bladeShadowDemoted(2), 'kept still, asked again at the next image')
+  assert.deepEqual(
+    [
+      last.scope.counters[BLADE_SHADOW_WORD.demandCells],
+      last.scope.counters[BLADE_SHADOW_WORD.demandItems],
+    ],
+    [400, 4],
+    "the moving pages' demand stands",
+  )
 })
