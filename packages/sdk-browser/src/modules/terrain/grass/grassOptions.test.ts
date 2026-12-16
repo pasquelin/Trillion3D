@@ -322,3 +322,24 @@ test('a `null` height variation, as a JSON page writes it, takes the default and
   assert.deepEqual(grass.blades[0]!.blades.heightVariation, { scale: 25, amount: 0.3 })
   assert.equal(writtenBlades(varieties)[0]!.blades.heightVariation, undefined)
 })
+
+test('a `null` flag or height layer, as a JSON page writes it, takes the default: a variety read back as it was checked is taken again', () => {
+  const flags = { castShadow: null, clearUnderObjects: null, tuftCards: null }
+  const blades = { ...flags, enableDensityScaling: null, blades: { heightLayer: null } }
+  const grass = checkedGrass(
+    { layer: 0, enableDensityScaling: null, varieties: [blades] } as never,
+    LAYERS,
+  )
+  const defaults = checkedGrass({ layer: 0, varieties: [{ blades: {} }] }, LAYERS)
+  assert.deepEqual(grass, defaults)
+  // The variety checked, its `heightLayer` `null` for none, through a page's JSON and back.
+  const read = JSON.parse(JSON.stringify(defaults.blades[0]))
+  assert.deepEqual(checkedGrass({ layer: 0, varieties: [read] }, LAYERS).blades, defaults.blades)
+  const { loaded } = loadedModel(meshLinks(1))
+  const copies = { model: loaded, useGrid: null, randomRotation: null, alignToSurface: null }
+  const variety = { ...copies, castShadow: null } as never
+  assert.deepEqual(
+    checkedGrass({ layer: 0, varieties: [variety] }, LAYERS).varieties,
+    checkedGrass({ layer: 0, varieties: [{ model: loaded }] }, LAYERS).varieties,
+  )
+})
