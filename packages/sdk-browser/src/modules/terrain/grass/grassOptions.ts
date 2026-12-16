@@ -97,8 +97,8 @@ export type GrassVariety =
          *  @defaultValue {"scale": 25, "amount": 0.3} */
         heightVariation?: { readonly scale: number; readonly amount: number }
         /** A painted layer of the terrain, by its name or its rank, whose weight multiplies the
-         *  blades' height: a mown strip, a path, a roadside. None by default. */
-        heightLayer?: string | number
+         *  blades' height: a mown strip, a path, a roadside. None by default, or `null`. */
+        heightLayer?: string | number | null
         /** The colour at a blade's root, linear red, green and blue from 0 to 1.
          *  @defaultValue [0.03, 0.08, 0.012] */
         rootColor?: readonly [number, number, number]
@@ -252,9 +252,10 @@ function checkedRange(name: string, range: unknown): readonly [number, number] {
   return [range[0], range[1]]
 }
 
-/** `value`, refused by name unless `true` or `false`; `fallback` where it is left out. */
+/** `value`, refused by name unless `true` or `false`; `fallback` where it is left out or `null`,
+ *  as a page's JSON writes it. */
 function checkedFlag(name: string, value: unknown, fallback: boolean) {
-  if (value === undefined) return fallback
+  if (value == null) return fallback
   if (typeof value !== 'boolean') throw refusal(`\`${name}\` is true or false`, { [name]: value })
   return value
 }
@@ -426,10 +427,9 @@ function checkedBladeFields(blades: BladesVariety['blades'], layers: readonly Te
     trampleDepth: unit('trampleDepth'),
     clumping: unit('clumping'),
     heightVariation: checkedVariation(blades.heightVariation ?? D.heightVariation),
+    // `null` is none, as the variety checked says it: a page's JSON gives it back so.
     heightLayer:
-      blades.heightLayer === undefined
-        ? null
-        : layerRank('heightLayer', blades.heightLayer, layers),
+      blades.heightLayer == null ? null : layerRank('heightLayer', blades.heightLayer, layers),
     rootColor: checkedColor('rootColor', blades.rootColor ?? D.rootColor),
     tipColor: checkedColor('tipColor', blades.tipColor ?? D.tipColor),
     dryColor: checkedColor('dryColor', blades.dryColor ?? D.dryColor),
