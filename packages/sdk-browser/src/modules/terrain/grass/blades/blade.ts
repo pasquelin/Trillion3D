@@ -553,6 +553,22 @@ export function tuftCornerAt(
   }
 }
 
+/** `bladeDrawnWidth`'s twin. */
+export const bladeDrawnWidth = (
+  draw: Pick<BladeDrawValues, 'minPixels' | 'focal'>,
+  width: number,
+  face: number,
+  depth: number,
+) => Math.max(width, (draw.minPixels * depth) / (draw.focal * Math.max(face, 0.01)))
+
+/** `tuftBladeWide`'s twin. */
+export const tuftBladeWide = (
+  draw: Pick<BladeDrawValues, 'minPixels' | 'focal'>,
+  width: number,
+  face: number,
+  depth: number,
+) => Math.max(width * face, (draw.minPixels * depth) / draw.focal)
+
 /** `tuftAlpha`'s twin. */
 export function tuftAlpha(
   draw: Pick<BladeDrawValues, 'tipTaper'>,

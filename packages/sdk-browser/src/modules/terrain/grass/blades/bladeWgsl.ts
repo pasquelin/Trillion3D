@@ -66,8 +66,8 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * A tuft (`tuftVertex`, `tuftFragment`; a variety's `tuftCards`, `BLADE_CARD_RANGE`): a card facing
  * the eye, upright on the record's root, its spine the blade's — the same wind, push and bend
  * (`bladeTilt`, `bladeCurve`) —, `BLADE_TUFT_WIDE` of its height wide, coloured as the blade from
- * its root to its top (`bladeColour`), on which `BLADE_TUFT` blade silhouettes of the record's
- * width stand (`tuftAlpha`): the share of each pixel's row they cover, box filtered over its
+ * its root to its top (`bladeColour`), on which `BLADE_TUFT` blade silhouettes stand, each as wide
+ * as the raster covers across the ray of the record's blade (`tuftBladeWide`, `tuftAlpha`): the share of each pixel's row they cover, box filtered over its
  * footprint, so a card a few pixels wide covers what its blades would; its pixels cut where the
  * blue noise falls over that share (`bladeDitherCut`), as the fifth range's — the temporal pass
  * averages them. It discards, drawn with the others that do.
@@ -488,6 +488,27 @@ export const tuftCornerAtWgsl = wgslFn(
 }`,
 )
 
+/** The width a blade `width` metres wide is drawn at a depth `depth`, `face` the share of its
+ *  width seen across the ray (`bladeSeenFace`): its own, or `minPixels` across the ray at least —
+ *  the seeding kept a blade seen thinner by the chance of its width seen (`bladeRange`), so its
+ *  coverage stays. TypeScript twin: `bladeDrawnWidth`. */
+export const bladeDrawnWidthWgsl = wgslFn(
+  'bladeDrawnWidth',
+  [DRAW_UNIFORM_WGSL],
+  `fn bladeDrawnWidth(width:f32,face:f32,depth:f32)->f32{return max(width,draw.minPixels*depth/(draw.focal*max(face,0.01)));}`,
+)
+
+/** The width across the ray, in metres, of a tuft's silhouettes, each a blade `width` wide seen by
+ *  `face` (`bladeSeenFace`) at a depth `depth`: what the raster covers across the ray of a blade it
+ *  draws, `bladeDrawnWidth · face` — its width seen, or `minPixels` —, so a tuft of `BLADE_TUFT`
+ *  covers what its blades would, a variety wide or narrow, face on or by its edge. TypeScript twin:
+ *  `tuftBladeWide`. */
+export const tuftBladeWideWgsl = wgslFn(
+  'tuftBladeWide',
+  [DRAW_UNIFORM_WGSL],
+  `fn tuftBladeWide(width:f32,face:f32,depth:f32)->f32{return max(width*face,draw.minPixels*depth/draw.focal);}`,
+)
+
 /**
  * The share of a tuft's pixel its blades cover, at `uv` on the card, the pixel `du` of the card's
  * width across: blade `k` stands at `centres[k]` across, leaning by `leans[k]` at the top, `share`
@@ -566,8 +587,9 @@ export const BLADE_DRAW_WGSL = wgslProgram(
 override BLADE_ROWS:u32=6u;
 // A record's blade as bladeVertex and tuftVertex both read it: its root by the eye, the ground's
 // normal, its look, jitter and push, its spine now and its tilts at the image before, the way to the
-// eye on the ground and its level (bladeToEye: the seeding's frame too), and its depth.
-struct BladeRoot{rel:vec3f,groundN:vec3f,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32}
+// eye on the ground and its level (bladeToEye: the seeding's frame too), its depth, how far it is
+// (bladeFar) and the share of its width seen across the ray (bladeSeenFace), as the seeding read it.
+struct BladeRoot{rel:vec3f,groundN:vec3f,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32,far:f32,face:f32}
 fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
@@ -581,7 +603,8 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let tiltBefore=bladeTiltThen(facing,world,u,tilt);
  let eye=bladeToEye(rel);
  let depth=max(dot(rel,draw.forward),draw.near);
- return BladeRoot(rel,groundN,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth);
+ let far=bladeFar(look.width*draw.focal/depth);
+ return BladeRoot(rel,groundN,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth,far,bladeSeenFace(look.yaw,eye,far));
 }
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
  var at=draw.ranges[min(BLADE_RANGE,${BLADE_ONE_TRIANGLE_RANGE}u)]+n;
@@ -594,12 +617,10 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let u=b.u;
  let toEye=b.toEye;
  let depth=b.depth;
- let far=bladeFar(look.width*draw.focal/depth);
+ let far=b.far;
  let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
  let turn=mix(0.2,0.8,far);
- // At least minPixels across the ray (bladeRange): its width over the share of it seen there.
- let face=bladeSeenFace(look.yaw,b.eye,far);
- let width=max(look.width,draw.minPixels*depth/(draw.focal*max(face,0.01)));
+ let width=bladeDrawnWidth(look.width,b.face,depth);
  let v=bladeVertexAt(i,BLADE_ROWS,b.curve,look.yaw,toEye,turn,twist,width);
  var before=v.offset;
  if(b.moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,b.tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
@@ -646,9 +667,8 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  let look=b.look;
  let toEye=b.toEye;
  let side=vec2f(toEye.y,-toEye.x);
- // Its blades as wide as the raster draws a kept blade: a pixel at least across the ray, the
- // seeding having kept it by the chance of its width seen (bladeRange), so the coverage stays.
- let blade=max(look.width,draw.minPixels*b.depth/draw.focal);
+ // Its blades as wide across the ray as the raster draws a kept blade (tuftBladeWide).
+ let blade=tuftBladeWide(look.width,b.face,b.depth);
  let wide=max(${BLADE_TUFT_WIDE}*look.height,${2 * BLADE_TUFT}.0*blade);
  let c=tuftCornerAt(i,b.curve,side,wide);
  var before=c.offset;
@@ -711,6 +731,8 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     tuftShapeWgsl,
     tuftCornerAtWgsl,
     tuftAlphaWgsl,
+    bladeDrawnWidthWgsl,
+    tuftBladeWideWgsl,
   ],
 )
 
