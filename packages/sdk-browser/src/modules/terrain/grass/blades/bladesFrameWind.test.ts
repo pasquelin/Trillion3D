@@ -41,6 +41,35 @@ test('a view at rest is drawn again once the wind rises, another view having dra
   assert.equal(bladesMoving(besides), true, 'the wind rose since its image: drawn again')
 })
 
+// A view drawn less than one image of the world in two — a second view of an editor —: the wind blew
+// in the images it skipped, then the world stood (its clock paused, its last advance moving
+// nothing): the view's blades still stand in the pose of its last image, behind the world's — it
+// is drawn again to take the world's.
+test('a view that skipped the images the wind blew in is drawn again, the world since stood', async () => {
+  const { store } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  const aside = { ...rt.gpu, viewKey: {} }
+  const besides = { ...rt, gpu: aside } as unknown as WebgpuPagesRuntime
+  const cam = camera()
+  const image = (seconds: number, both: boolean) => {
+    clock[0] += seconds
+    nextImage(rt)
+    encodeBlades(rt, device, device.createCommandEncoder(), cam)
+    if (both) encodeBlades(besides, device, device.createCommandEncoder(), cam)
+  }
+  // The wind blows, both views drawn; then the world stands, both drawn till their blades rest.
+  for (let k = 0; k < 3; k++) image(1 / 60, true)
+  for (let k = 0; k < 2; k++) image(0, true)
+  assert.equal(bladesMoving(besides), false, 'a still world: at rest')
+  // The main view alone draws an image the wind blows in, then one the world stands in.
+  image(1 / 60, false)
+  image(0, false)
+  assert.equal(bladesMoving(besides), true, 'its blades behind the world: drawn again')
+  encodeBlades(besides, device, device.createCommandEncoder(), cam)
+  assert.equal(bladesMoveBySelf(besides), true, 'the image drawn bends its blades')
+})
+
 // One view at rest in still air: the page writes the world's wind (`world.wind`, its family's
 // writer): the frame's entry draws the view again (`followSettings`), and the image it draws bends
 // its blades — they move by themselves from then on.

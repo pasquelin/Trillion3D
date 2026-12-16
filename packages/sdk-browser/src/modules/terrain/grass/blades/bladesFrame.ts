@@ -279,16 +279,17 @@ export function bladesWindMoving(store: GrassBladesStore) {
   return !!held && held.seconds > 0 && held.blows
 }
 
-/** The state `at` of `words` (a `Wind`'s) moves the blades from the state before: the two differ and
- *  the air blows in either — still air bends none, whatever its gusts. */
-function windMoves(words: Float32Array) {
-  const now = WIND.at.now,
-    prev = WIND.at.prev,
-    speed = WIND_STATE.at.speed
-  if (!(words[now + speed]! > 0) && !(words[prev + speed]! > 0)) return false
-  for (let k = 0; k < WIND_STATE.words; k++) if (words[now + k] !== words[prev + k]) return true
+/** The wind's state at `b` of `to` moves the blades from its state at `a` of `from` (`WIND_STATE`):
+ *  the two differ and the air blows in either — still air bends none, whatever its gusts. */
+function windDiffers(from: Float32Array, a: number, to: Float32Array, b: number) {
+  const speed = WIND_STATE.at.speed
+  if (!(from[a + speed]! > 0) && !(to[b + speed]! > 0)) return false
+  for (let k = 0; k < WIND_STATE.words; k++) if (from[a + k] !== to[b + k]) return true
   return false
 }
+
+/** The state now of `words` (a `Wind`'s) moves the blades from the state before (`windDiffers`). */
+const windMoves = (words: Float32Array) => windDiffers(words, WIND.at.prev, words, WIND.at.now)
 
 /**
  * The view's wind (`BladesView.wind`) at this image of the world `world`, the view's counted image
@@ -1208,11 +1209,16 @@ function pushersMoved(store: GrassBladesStore, view: BladesView) {
 }
 
 /** Whether the world's wind of `store` moved blades since `view`'s last image: another view drew
- *  an image of the world in which it blew — the view's own wind (`BladesView.wind`) then left
- *  behind —, so the blades the view sowed are bent anew. */
+ *  images of the world since — the view's own wind (`BladesView.wind`) then left behind —, and the
+ *  world's wind now is not the view's, the air blowing in either (`windDiffers`): the blades the
+ *  view sowed are bent anew, however many images it skipped and whatever the world's last advance
+ *  did. */
 function windRoseSince(store: GrassBladesStore, view: BladesView) {
-  const held = winds.get(store)
-  return !!held && held.stamp !== view.wind.stamp && bladesWindMoving(store)
+  const held = winds.get(store),
+    now = WIND.at.now
+  return (
+    !!held && held.stamp !== view.wind.stamp && windDiffers(held.words, now, view.wind.words, now)
+  )
 }
 
 /** @internal The wind words the view of `gpu` bends its blades by (`BladesView.wind`): what a test
