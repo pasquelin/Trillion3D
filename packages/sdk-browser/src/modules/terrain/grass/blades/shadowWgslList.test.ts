@@ -126,6 +126,25 @@ test('a page the room refuses leaves the counters as it found them: the next pha
   assert.equal(cells.scope.items.length, 0)
 })
 
+test("the cells listed never pass the phase's limit: an item that would is refused, one that fills it exactly listed", () => {
+  // The still pages' limit, 32 cells, 10 taken: an item of 5 × 5 cells would end at 35.
+  const over = listRun('half', 16, 64)
+  over.scope.counters[4] = 10
+  assert.equal(
+    over.run.bladeShadowList(7, 1, 0, 0, [0, 0, 4, 4], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_FULL,
+  )
+  assert.deepEqual([over.scope.counters[0], over.scope.counters[4]], [0, 10])
+  // 7 taken: the item ends at 32, the limit itself, and is listed.
+  const fills = listRun('half', 16, 64)
+  fills.scope.counters[4] = 7
+  assert.equal(
+    fills.run.bladeShadowList(7, 1, 0, 0, [0, 0, 4, 4], [0, 1], [0, 0], 7)[0],
+    BLADE_SHADOW_LISTED,
+  )
+  assert.equal(fills.scope.counters[4], 32)
+})
+
 test('a page is marked drawn in the layer the maps read it from: the dynamic for every pose of a map drawn uncached', () => {
   const run = shaderRun<{ bladeShadowDrawnLayer(pose: number, uncached: boolean): number }>(
     wgslModule(bladeShadowDrawnLayerWgsl),
