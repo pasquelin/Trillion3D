@@ -150,8 +150,9 @@ export const BLADE_SHADOW_RECORD_MOVING = 1,
  * clears, in this order:
  *  - `BLADE_SHADOW_PHASE_MARK`: each dynamic layer cleared marks its page's record; each static
  *    layer cleared is decided — still, or asking to move where its level moves;
- *  - `BLADE_SHADOW_PHASE_COUNT`: each dynamic layer of a page recorded moving counts what it asks
- *    (`demandCells`, `demandItems`), the decisions of this image read;
+ *  - `BLADE_SHADOW_PHASE_COUNT`: each dynamic layer of a page recorded moving, or of a map drawn
+ *    uncached, counts what it asks (`demandCells`, `demandItems`), the decisions of this image read:
+ *    the still pages leave it its room;
  *  - `BLADE_SHADOW_PHASE_NEAR`, then `BLADE_SHADOW_PHASE_FAR`: each static layer that asks to move
  *    is admitted while the moving pages' half of the room holds it (`bladeShadowAdmitted`), else kept
  *    still — never lost; the pages the blades bend or the wind sways first (`near`), those of the
@@ -722,7 +723,8 @@ fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
 /**
  * What each phase reads and writes of a pool page's record (`records[at]`, `BLADE_SHADOW_RECORD_*`):
  *  - `bladeShadowMarkCleared` (`BLADE_SHADOW_PHASE_MARK`, a dynamic layer cleared): the page
- *    marked; `bladeShadowCounted` (`BLADE_SHADOW_PHASE_COUNT`): whether it is recorded moving, its
+ *    marked; `bladeShadowCounted` (`BLADE_SHADOW_PHASE_COUNT`): whether it is recorded moving, or
+ *    of a map drawn uncached (`uncached`), which lists it in the moving phase at every image, its
  *    cost then counted with the moving pages';
  *  - `bladeShadowDecide` (`BLADE_SHADOW_PHASE_MARK`, a static layer cleared): asking to move where
  *    its level moves (`wanted`), left to the admission; else recorded still;
@@ -744,7 +746,7 @@ export const bladeShadowRecordsWgsl = wgslBlock(
   'BLADE_SHADOW_RECORD_FNS',
   [bladeShadowAdmittedWgsl],
   `fn bladeShadowMarkCleared(at:u32){atomicOr(&records[at],${BLADE_SHADOW_RECORD_CLEARED}u);}
-fn bladeShadowCounted(at:u32)->bool{return (atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
+fn bladeShadowCounted(at:u32,uncached:bool)->bool{return uncached||(atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
 fn bladeShadowDecide(at:u32,wanted:bool){
  // Atomic each, the mark of the dynamic layer of the same page, the same phase, kept; a page asking
  // to move keeps whether it moves, counted then with the pages it moves with.
@@ -862,8 +864,10 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
  let space=bladeShadowSpaceOf(rec);
  let det=bladeShadowDet(space);
  let ours=rec.lightKind==LIGHT_KIND_DIRECTIONAL&&(rec.flags&(PAGED_SHADOW_MAP_DISTANT|PAGED_SHADOW_MAP_FIRST_PERSON))==0u&&rec.mapLevel<=levels.x&&abs(det)>=1e-12;
- // A map drawn uncached takes the blades in its dynamic layer alone, at each image.
- if(!ours||(uncached&&BLADE_SHADOW_PHASE!=${BLADE_SHADOW_PHASE_MOVING}u)){
+ // A map drawn uncached takes the blades in its dynamic layer alone, at each image, counted with
+ // the moving pages.
+ let uncachedPhase=BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MOVING}u||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_COUNT}u;
+ if(!ours||(uncached&&!uncachedPhase)){
   if(deciding){bladeShadowForget(poolIndex);}
   return;
  }
@@ -903,7 +907,7 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
   return;
  }
  if(BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_COUNT}u){
-  if(bladeShadowCounted(poolIndex)){
+  if(bladeShadowCounted(poolIndex,uncached)){
    let cost=bladeShadowWalk(space,det,lo,hi,page,0u,false,room).yz;
    atomicAdd(&counters[${W.demandCells}u],cost.x);
    atomicAdd(&counters[${W.demandItems}u],cost.y);
