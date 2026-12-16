@@ -36,7 +36,6 @@ import {
   coverGraph,
   coverParameter,
   coverShade,
-  coverDepth,
   coveredSurface,
   fineDepth,
   fineLit,
@@ -190,7 +189,7 @@ test('with no fine grass the blades drawn and the cover make the whole canopy, b
           const drawn = values.reach[0] * cot * drawnShare(values, w, d, focal),
             missing = missingDepth(values, w, d, cot, focal)
           assert.ok(near(drawn + missing, whole, 1e-12), `${d} m, w ${w}: ${drawn} + ${missing}`)
-          assert.equal(coverDepth(values, w, d, cot, focal), missing, 'no fine grass: none added')
+          assert.equal(missing + fineDepth(values, w), missing, 'no fine grass: none added')
           // The ground still seen through the blades drawn, then through the cover, is the canopy's.
           const seen = coveredSurface(
             { colour: [0.3, 0.2, 0.1], roughness: 0.9 },
@@ -301,8 +300,8 @@ test('the cover follows the world density, the weights grown at and its own shar
   assert.equal(missingDepth(whole, 0.2, 150, 1, FOCAL), 0, 'the least weight excluded, as sown')
   assert.ok(missingDepth(whole, 0.8, 150, 1, FOCAL) > 0, 'the most included')
   assert.equal(missingDepth(whole, 0.9, 150, 1, FOCAL), 0, 'over them')
-  assert.equal(coverDepth(whole, 0.1, 5, 1, FOCAL), 0, 'no fine grass where it grows not')
-  assert.ok(coverDepth(whole, 0.5, 5, 1, FOCAL) > 0, 'its fine grass where it grows')
+  assert.equal(fineDepth(whole, 0.1), 0, 'no fine grass where it grows not')
+  assert.ok(fineDepth(whole, 0.5) > 0, 'its fine grass where it grows')
   const fixed = coverValues(variety({ enableDensityScaling: false }), 0.5)
   assert.equal(fixed.grow[0], 1, 'a variety that does not scale draws all its blades')
   assert.equal(coverValues(variety({ groundCover: 0 }), 1).reach[0], whole.reach[0], 'the canopy')

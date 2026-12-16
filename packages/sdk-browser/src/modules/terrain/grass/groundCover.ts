@@ -200,6 +200,9 @@ export function missingDepth(
 
 /** The least share of the ground the fine grass leaves seen: its depth `μ` stays finite. */
 const FINE_LEAST = 1e-6
+/** `−ln floor`: `K` times the depth at which the blades' occlusion (`bladeOcclusion`) reaches its
+ *  floor (`fineLit`). */
+const FLOOR_DEPTH = -Math.log(BLADE_OCCLUSION_FLOOR)
 
 /** The optical depth of the fine grass under a variety's blades at weight `w`: `−ln(1 −
  *  groundCover · w)`, the ground it hides at every distance, none where the variety grows none. */
@@ -222,17 +225,12 @@ export function fineLit(values: CoverValues, w: number, mu: number) {
   const k = BLADE_OCCLUSION_K,
     a = k * values.reach[3] * w,
     left = Math.exp(-mu)
-  const m = clamp((-Math.log(BLADE_OCCLUSION_FLOOR) - a) / k, 0, mu)
+  const m = clamp((FLOOR_DEPTH - a) / k, 0, mu)
   const seen =
     (Math.exp(-a) * (1 - Math.exp(-(1 + k) * m))) / (1 + k) +
     BLADE_OCCLUSION_FLOOR * (Math.exp(-m) - left)
   return (mu * seen) / Math.max(1 - left, DEPTH_LEAST)
 }
-
-/** What the cover lays of a variety at weight `w`, `d` from the eye: the canopy the image does not
- *  draw (`missingDepth`) and the fine grass under it (`fineDepth`). */
-export const coverDepth = (values: CoverValues, w: number, d: number, cot: number, focal: number) =>
-  missingDepth(values, w, d, cot, focal) + fineDepth(values, w)
 
 /**
  * The colour and roughness a covered graph gives over `ground` (its colour and roughness), the
@@ -410,10 +408,7 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[], own =
     // The fine grass seen from above, shaded by its depth (`fineLit`), `e^−μ` the share left.
     const k = BLADE_OCCLUSION_K
     const a = g.multiply(g.multiply(leaf!, w), k)
-    const floorDepth = g.min(
-      g.max(g.divide(g.subtract(-Math.log(BLADE_OCCLUSION_FLOOR), a), k), 0),
-      mu,
-    )
+    const floorDepth = g.min(g.max(g.divide(g.subtract(FLOOR_DEPTH, a), k), 0), mu)
     const seen = g.add(
       g.divide(
         g.multiply(g.exp(g.multiply(a, -1)), g.oneMinus(g.exp(g.multiply(floorDepth, -(1 + k))))),
