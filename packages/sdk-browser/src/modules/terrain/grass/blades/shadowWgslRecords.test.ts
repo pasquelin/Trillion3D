@@ -13,6 +13,7 @@ import {
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_DEMOTED,
   BLADE_SHADOW_RECORD_MOVING,
+  BLADE_SHADOW_RECORD_SPILLED,
   BLADE_SHADOW_WORD,
   bladeShadowRecordsWgsl,
 } from './shadowWgsl.ts'
@@ -23,6 +24,14 @@ type Ref = { get(): number; set(v: number): void }
 /** The records' functions over a scope of their own: `pages` records, the counters, a room of
  *  `room` items and `cells` cells. */
 function recordsRun(pages: number, room: number, cells: number) {
+  // What runs between a thread's first atomic step and its next (`midway`): another thread's work.
+  let midway: (() => void) | undefined
+  const step = <T>(value: T) => {
+    const between = midway
+    midway = undefined
+    between?.()
+    return value
+  }
   const scope = {
     shade: { room, cells },
     counters: new Array<number>(BLADE_SHADOW_COUNTERS).fill(0),
@@ -30,8 +39,23 @@ function recordsRun(pages: number, room: number, cells: number) {
     atomicSub: (p: Ref, value: number) => {
       const old = p.get()
       p.set(old - value)
-      return old
+      return step(old)
     },
+    atomicAdd: (p: Ref, value: number) => {
+      const old = p.get()
+      p.set(old + value)
+      return step(old)
+    },
+    atomicLoad: (p: Ref) => step(p.get()),
+    atomicCompareExchangeWeak: (p: Ref, compare: number, value: number) => {
+      const old = p.get()
+      if (old === compare) p.set(value)
+      return step({ old_value: old, exchanged: old === compare })
+    },
+  }
+  /** `work` run by another thread between the next thread's first atomic step and its second. */
+  const interleave = (work: () => void) => {
+    midway = work
   }
   const run = shaderRun<{
     bladeShadowMarkCleared(at: number): void
@@ -68,7 +92,7 @@ function recordsRun(pages: number, room: number, cells: number) {
     ],
     scope,
   )
-  return { run, scope }
+  return { run, scope, interleave }
 }
 
 /** A page of the pool: what its listing costs (cells, items), whether its level moves there, and
@@ -305,4 +329,29 @@ test("the maps drawn uncached ask the moving pages' half at most: the still page
   const room = (at: number) => run.bladeShadowMovingRoom(run.bladeShadowLetGo(at))
   for (const at of [0, 3, 4]) assert.deepEqual(room(at), [2000, 64], `page ${at} in the whole room`)
   for (const at of [1, 2]) assert.deepEqual(room(at), [1000, 60], `page ${at} in what is left`)
+})
+
+test("a cost the half refuses is never seen by another thread: the moving pages' half holds the same pages whatever order the threads count in", () => {
+  // A room of 2000 cells, its half 1000. Page 0 counted first, 600 cells; page 1 asks 600 more,
+  // past the half; page 2 asks 300, which the half holds beside page 0's.
+  const counted = (order: 'between' | 'after') => {
+    const { run, scope, interleave } = recordsRun(3, 64, 2000)
+    for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
+    run.bladeShadowCount(0, [600, 2])
+    const third = () => run.bladeShadowCount(2, [300, 1])
+    // Page 2 counted while page 1 is half way through its own count, or after it.
+    if (order === 'between') interleave(third)
+    run.bladeShadowCount(1, [600, 2])
+    if (order === 'after') third()
+    return {
+      spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
+      demand: [
+        scope.counters[BLADE_SHADOW_WORD.demandCells],
+        scope.counters[BLADE_SHADOW_WORD.demandItems],
+      ],
+    }
+  }
+  const after = counted('after')
+  assert.deepEqual(after, { spilled: [false, true, false], demand: [900, 3] })
+  assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
 })
