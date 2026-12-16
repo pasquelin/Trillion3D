@@ -631,6 +631,8 @@ export interface BladeSeed {
   widen: number
   packed: number
   fade: number
+  normal: Vec3
+  weight: number
 }
 
 /** `bladeUnkept`'s twin. */
@@ -643,6 +645,8 @@ const unkept = (distance: number, fade: number): BladeSeed => ({
   widen: 0,
   packed: 0,
   fade,
+  normal: [0, 0, 0],
+  weight: 0,
 })
 
 /** `bladeGrow`'s twin. */
@@ -694,6 +698,8 @@ export function bladeGrow(
   const dq = Math.trunc(dry * 15 + 0.5)
   s.kept = true
   s.root = [px, g.height, pz]
+  s.normal = [g.normal[0], g.normal[1], g.normal[2]]
+  s.weight = g.weight
   s.height = (hq / 255) * uni.bladeHeight[1]
   s.width = lerp(uni.bladeWidth[0], uni.bladeWidth[1], wq / 15)
   s.widen = bladeUnit(e[1]!)

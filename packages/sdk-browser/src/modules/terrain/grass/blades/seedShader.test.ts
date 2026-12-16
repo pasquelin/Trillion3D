@@ -7,6 +7,7 @@ import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import {
   GROUND_CLIPMAP_SIDE as SIDE,
+  groundAt,
   GROUND_HEIGHT_WEIGHT,
   groundBlockRange,
   groundClipmapBindings,
@@ -20,6 +21,7 @@ import {
   BLADE_PYRAMID,
   BLADE_SEED_WGSL,
   BLADE_ARGS_WGSL,
+  BLADE_RECORD_BYTES,
   BLADE_TILE,
   bladeLeafWgsl,
   bladeTileOpenWgsl,
@@ -33,6 +35,7 @@ import {
   BLADE_TILE_INSIDE,
 } from './seedWgsl.ts'
 import { UNDERSIDE_TEXEL } from './undersideWgsl.ts'
+import { BLADE_DRAW_WGSL } from './bladeWgsl.ts'
 import {
   bladeBoxOutside,
   bladeCellLeaf,
@@ -151,9 +154,13 @@ test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', 
     if (!s.kept) continue
     kept++
     assert.deepEqual(
-      [w.root, w.height, w.width, w.widen, w.packed, w.fade],
-      [s.root, s.height, s.width, s.widen, s.packed, s.fade],
+      [w.root, w.height, w.width, w.widen, w.packed, w.fade, w.weight],
+      [s.root, s.height, s.width, s.widen, s.packed, s.fade, s.weight],
     )
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(w.normal[i]! - s.normal[i]!) < 1e-12)
+    // The ground the record carries is the ground at its root, as the raster read it there.
+    const g = groundAt(ground.texels, ground.origins, ground.grid, s.root[0], s.root[2])
+    assert.deepEqual([s.root[1], s.normal, s.weight], [g.height, g.normal, g.weight])
     const range = bladeRange(uni, s, hides)
     assert.equal(run.bladeRange(w, false), range)
     if (range === BLADE_NONE) continue
@@ -416,4 +423,15 @@ test("a tile whose box lies inside the frustum holds every blade of it inside: t
     }
   }
   assert.ok(inside > 20 && checked > 1000, `${inside} tiles inside, ${checked} blades`)
+})
+
+test("a drawn blade's record: its root, its words, and the ground under it, nine words with no gap", () => {
+  assert.equal(BLADE_RECORD_BYTES, 36)
+  const text = BLADE_SEED_WGSL
+  assert.match(
+    text,
+    /struct BladeRecord\{rootX:f32,rootZ:f32,packed:u32,tint:u32,ground:f32,normalX:f32,normalY:f32,normalZ:f32,weight:f32,?\}/,
+  )
+  // The raster reads the ground from it, never the clipmap.
+  assert.doesNotMatch(BLADE_DRAW_WGSL, /groundAt\(/)
 })
