@@ -100,6 +100,21 @@ test('a variety that lies down none, or grows no fine grass, lays none', async (
   }
 })
 
+test('a variety of blades of no width or no length lays no fine grass: no streak to draw', async () => {
+  for (const variety of [
+    { ...blades, blades: { ...blades.blades, width: [0, 0] } },
+    { ...blades, blades: { ...blades.blades, height: [0, 0] } },
+  ] as CheckedBlades[]) {
+    const { rt, image, tread } = await meadow(variety)
+    const node = tread()
+    image()
+    node.position.x += 0.05
+    node.updateWorldMatrix(true, false)
+    assert.ok(!image().includes(LAY))
+    releaseBladesOfView(rt.gpu)
+  }
+})
+
 test('a terrain the ground cover leaves bare lays no fine grass under a step: it holds none', async () => {
   const { rt, entry, image, tread } = await meadow()
   entry.covered = false
