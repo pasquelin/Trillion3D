@@ -19,6 +19,7 @@ import {
   LAID_HEIGHT,
   LAID_ROUGHNESS,
   LAY_ANGLES,
+  LAY_DIRECTIONS,
   LAY_TILE,
   GRASS_LAY,
 } from './layWgsl.ts'
@@ -65,7 +66,7 @@ const blade = shaderRun<{
 const laidAt = (q: V2, dir: V2, size: V4, b: number) => blade.grassLaidBlade(q, dir, size, b)
 
 const streak = shaderRun<{
-  grassLaidStreak(q: V2, k: number, size: V2, whole: V2, part: V2, salt: number): V3
+  grassLaidStreak(q: V2, m: number, size: V2, whole: V2, part: V2, salt: number): V3
 }>(wgslModule(grassLaidStreakWgsl), ['grassLaidStreak'], {})
 
 const pcg = shaderRun<{ rand4dPcg32(p: V4): V4 }>(wgslModule(rand4dPcg32), ['rand4dPcg32'], {})
@@ -330,21 +331,31 @@ test('at the rim, the tufts seen one by one lie on average by the bend itself, a
   }
 })
 
+/** The direction the shader reads for the `m`-th of `LAY_ANGLES`: the table's words. */
+const tableDirection = (m: number): V2 => [LAY_DIRECTIONS[2 * m]!, LAY_DIRECTIONS[2 * m + 1]!]
+
 /** The streak a laid blade of `size` (wide, long) draws along the `k`-th direction at the point
  *  `rel` metres from the eye `eye` (the terrain's local x and z), each operation rounded by `r` —
  *  `Math.fround`, the device's float32, or none, the exact streak —: the eye taken into its tile
  *  and the cuts its corner adds counted on the CPU (`writeGrassLay`, `writeLayCuts`), the point's
- *  metres from the corner added in the shader (`grassLaidStreak`). `cell` the four words the blade
+ *  metres from the corner added in the shader (`grassLaidStreak`) along `direction`'s words — the
+ *  table's (`LAY_DIRECTIONS`), or another a device would compute. `cell` the four words the blade
  *  is hashed by, `z` its profile across; the point from the corner, and the cuts, beside. */
-function streakTwin(eye: V2, rel: V2, k: number, size: V2, r: (x: number) => number) {
+function streakTwin(
+  eye: V2,
+  rel: V2,
+  k: number,
+  size: V2,
+  r: (x: number) => number,
+  direction = tableDirection,
+) {
   const tile = eye.map((e) => Math.floor(e / LAY_TILE)) as V2,
     q = [0, 1].map((c) => r(r(eye[c]! - tile[c]! * LAY_TILE) + rel[c]!)) as V2
   const { cutWhole, cutPart } = cutsOf(tile, size),
     m = k & (LAY_ANGLES - 1),
     whole: V2 = [cutWhole[m]![0], cutWhole[m]![2]],
     part: V2 = [r(cutPart[m]![0]), r(cutPart[m]![2])]
-  const a = r(k * r((2 * Math.PI) / LAY_ANGLES)),
-    d = [r(Math.cos(a)), r(Math.sin(a))] as const
+  const d = direction(m)
   const v = r(part[0] + r(r(r(q[1] * d[0]) - r(q[0] * d[1])) / size[0])),
     j = Math.floor(v),
     i = (whole[0] + j) | 0
@@ -447,6 +458,74 @@ test('the laid blades run on across the lines their tiles meet, near the terrain
         }
       }
   assert.ok(crossed > 500, `${crossed} crossings`)
+})
+
+test('the shader reads its directions from the very float32 words the CPU counts the cuts by, so a tile’s line is crossed with no jump however imprecise a device’s cos', () => {
+  // The table the program holds: the CPU's words, written exactly, and no cos or sin of its own.
+  const text = wgslModule(grassLaidStreakWgsl),
+    table = /GRASS_LAY_DIRECTION=array<vec2f,(\d+)>\((.*?)\);/.exec(text)
+  assert.ok(table, 'a constant table of directions')
+  assert.equal(Number(table[1]), LAY_ANGLES)
+  const read = [...table[2]!.matchAll(/vec2f\(([^,]+),([^)]+)\)/g)].flatMap((w) => [
+    Number(w[1]),
+    Number(w[2]),
+  ])
+  assert.deepEqual(read, Array.from(LAY_DIRECTIONS), 'the same words')
+  assert.ok(
+    read.every((w) => Math.fround(w) === w),
+    'each a float32',
+  )
+  const body = /fn grassLaidStreak[^]*?\n}/.exec(text)![0]
+  assert.ok(!/\b(cos|sin)\(/.test(body), 'no direction of the device’s own')
+  // The shipped shader, its cuts counted on the CPU, at a point a 256th of a blade either side of
+  // the tile's line x = 64 n, 7 km out: seen from the tile on either side, the same blade.
+  const size: V2 = [0.006, 0.3]
+  const seenFrom = (tile: V2, p: V2, m: number) => {
+    const { cutWhole, cutPart } = cutsOf(tile, size),
+      q: V2 = [p[0] - tile[0] * LAY_TILE, p[1] - tile[1] * LAY_TILE]
+    const got = streak.grassLaidStreak(
+      q,
+      m,
+      size,
+      [cutWhole[m]![0], cutWhole[m]![2]],
+      [cutPart[m]![0], cutPart[m]![2]],
+      0,
+    )
+    return [got[0], got[1]]
+  }
+  // A device's cos and sin off by 2⁻¹¹ of their own size, as WGSL allows: the cuts the CPU counts
+  // from the table no longer meet the streaks it draws from the corner.
+  const offCos = (m: number): V2 => {
+    const [c, s] = tableDirection(m)
+    return [c * (1 + 2 ** -11), s * (1 - 2 ** -11)]
+  }
+  let crossed = 0,
+    jumped = 0
+  for (const m of [3, 9, 50, 77, 120])
+    for (let n = 0; n < 24; n++) {
+      const line = 110 * LAY_TILE,
+        z = -6811.4 + n * 0.2591,
+        tiles: [V2, V2] = [
+          [line / LAY_TILE - 1, Math.floor(z / LAY_TILE)],
+          [line / LAY_TILE, Math.floor(z / LAY_TILE)],
+        ]
+      // A point on a blade's edge is left: either side is another blade by right.
+      const [dx, dy] = tableDirection(m),
+        v = (z * dx - line * dy) / size[0]
+      if (Math.abs(v - Math.round(v)) < 0.02) continue
+      crossed++
+      for (const off of [-size[0] / 256, size[0] / 256]) {
+        const p: V2 = [line + off, z]
+        assert.deepEqual(seenFrom(tiles[0], p, m), seenFrom(tiles[1], p, m), `at ${p}, ${m}`)
+      }
+      // The same crossing, its streaks turned by a device's cos: another blade, often.
+      const eye: V2 = [line - 0.5, z],
+        before = streakTwin(eye, [-size[0] / 256, 0], m, size, Math.fround, offCos),
+        after = streakTwin([line + 0.5, z], [size[0] / 256 - 0.5, 0], m, size, Math.fround, offCos)
+      if (before.cell.join() !== after.cell.join()) jumped++
+    }
+  assert.ok(crossed > 80, `${crossed} crossings`)
+  assert.ok(jumped > crossed / 2, `a device's cos would jump at ${jumped}/${crossed}`)
 })
 
 test('a pixel spans on the ground its step over the sine the eye sees the ground at, against the ground’s own normal', () => {
