@@ -285,13 +285,23 @@ export const BLADE_DITHER_COUNTER = 1 + BLADE_DITHER_RANGE,
 /** The sixth draw: the other ranges' surplus in the nearest range's room, from its top down
  *  (`bladeSpill`), drawn with its vertices right after it. */
 export const BLADE_TOP_RANGE = BLADE_DITHER_RANGE + 1
-/** The order the raster draws the ranges in: the nearest first, its room's top with it, the
- *  middle, the farthest, the one-triangle range, then the fifth, whose pixels are cut. */
-export const BLADE_DRAW_ORDER = [0, BLADE_TOP_RANGE, 1, 2, 3, BLADE_DITHER_RANGE] as const
 /** The seventh draw: the tufts' cards (`BLADE_CARDS`), in the one-triangle range's room from
  *  record 0, their counter its own (`counters[4]`), `BLADE_CARD_VERTICES` each; a draw of none
  *  where the variety draws no tufts, the one-triangle range's then drawn alone. */
 export const BLADE_CARD_RANGE = BLADE_TOP_RANGE + 1
+/** The order the raster draws the ranges in: the nearest first, its room's top with it, the
+ *  middle, the farthest, the one-triangle range, then those whose pixels are cut, the tufts'
+ *  cards and the fifth. The cards and the one-triangle range are drawn for a variety as it is
+ *  sown, one or the other (`encodeBladeDraws`). */
+export const BLADE_DRAW_ORDER = [
+  0,
+  BLADE_TOP_RANGE,
+  1,
+  2,
+  3,
+  BLADE_CARD_RANGE,
+  BLADE_DITHER_RANGE,
+] as const
 /** The vertices of a tuft's card: a strip of three pairs, at its root, its middle and its top. */
 export const BLADE_CARD_VERTICES = 6
 

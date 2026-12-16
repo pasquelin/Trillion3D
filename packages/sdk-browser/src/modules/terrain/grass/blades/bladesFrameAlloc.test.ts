@@ -9,10 +9,12 @@ import { camera, grassOn, ready, session } from './bladesFrame.fixture.ts'
 
 // A whole image of the blades, image after image as the world's clock runs: the wind advanced and
 // written, the pushers gathered over each terrain's frame, every variety sown and its uniform
-// written, the six ranges drawn and the pyramid sealed — where each image made the seeding's
-// view, its targets, and every variety's terrain frame again.
-test('an image of the blades, sown and drawn, allocates nothing', async () => {
-  const { store } = grassOn()
+// written, its six draws encoded — its one-triangle range or, with tuftCards, its tufts' cards —
+// and the pyramid sealed — where each image made the seeding's view, its targets, and every
+// variety's terrain frame again.
+async function imagesAllocateNothing(tuftCards: boolean) {
+  const { store, entry } = grassOn()
+  entry.variety = { ...entry.variety, tuftCards }
   const { fake, device, rt, clock } = session(store)
   await ready(device)
   // The queue's writes and the passes' commands are the device's to record: the measure is the
@@ -78,4 +80,9 @@ test('an image of the blades, sown and drawn, allocates nothing', async () => {
   assert.ok(run.images - firstImage > SAMPLES, 'every image counted')
   assert.ok(bladeListsBytes(rt.gpu) > 0)
   releaseBladesOfView(rt.gpu)
-})
+}
+
+test('an image of the blades, sown and drawn, allocates nothing', () =>
+  imagesAllocateNothing(false))
+
+test('an image of the blades drawn with tufts allocates nothing', () => imagesAllocateNothing(true))
