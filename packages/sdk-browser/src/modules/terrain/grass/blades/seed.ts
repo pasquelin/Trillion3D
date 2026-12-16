@@ -106,12 +106,29 @@ export const bladeRecordsFor = (across: number) =>
  */
 const bladeDitherRecords = (near: number) => near
 
+/**
+ * The one-triangle range's room, the first (`bladeRangeBase`), for `records` blades of the rings
+ * (`bladeRecordsFor`) and `near` of the near rings (`bladeNearRecords`): an eighth of the rings'; or,
+ * the variety sown with tufts (`cards`), its cards' room alone (`BLADE_CARD_RANGE`), made for every
+ * card those blades may ask. A card stands for `BLADE_TUFT` blades gone to a tuft, which take no
+ * other place (`bladeRange`): so the cards never pass `1 / BLADE_TUFT` of the blades the rooms are
+ * made for, the near rings' among them — those of a short, wide variety may be few pixels tall —,
+ * the fifth range's never (`bladeDithers`); in whole steps of the rooms. A surplus would take no
+ * blade's place (`bladeSpill`).
+ */
+export const bladeOneTriangleRecords = (records: number, near: number, cards: boolean) =>
+  cards ? alignUp((records + near) / BLADE_TUFT, BLADE_ROOM_STEP) : records / 8
+
 /** The rings' blades at their widest (`bladeRecordsFor`). */
 const BLADE_RING_RECORDS_MOST = bladeRecordsFor(BLADE_TILE * BLADE_RING_TILES)
 /** The most blades a variety's ranges hold: the rings at their widest, as many again for the near
- *  rings' (`bladeNearRecords`), and the fifth range's room for that many (`bladeDitherRecords`). */
+ *  rings' (`bladeNearRecords`), the fifth range's room for that many (`bladeDitherRecords`), and the
+ *  one-triangle range's room made the tufts' cards' (`bladeOneTriangleRecords`). */
 export const BLADE_RECORDS_MOST =
-  2 * BLADE_RING_RECORDS_MOST + bladeDitherRecords(BLADE_RING_RECORDS_MOST)
+  bladeOneTriangleRecords(BLADE_RING_RECORDS_MOST, BLADE_RING_RECORDS_MOST, true) +
+  (7 * BLADE_RING_RECORDS_MOST) / 8 +
+  BLADE_RING_RECORDS_MOST +
+  bladeDitherRecords(BLADE_RING_RECORDS_MOST)
 
 /** Steps of the sum of the near rings' blades over their zone (`bladeNearRecords`). */
 const BLADE_NEAR_STEPS = 64
@@ -386,18 +403,20 @@ export function bladeSeedValues(
     (view.underside ? BLADE_UNDERSIDE : 0) |
     (variety.tuftCards ? BLADE_CARDS : 0)
   bladeNearValues(variety, d0, view.focal, into)
-  // The one-triangle range first, from record 0 (`bladeRangeBase`), then the nearest, the middle
-  // and the farthest. The near rings' blades added to the farthest range's room: short ones drawn
-  // there however near, tall ones once the nearest range, half the rings' room, is full; its
-  // surplus passes to the middle's, then to the nearest's room from its top (`bladeSpill`).
-  // The fifth range past them, for the near blades coming or going (`bladeDitherRecords`).
+  // The one-triangle range first, from record 0 (`bladeRangeBase`) — the tufts' cards' where it
+  // sows them (`bladeOneTriangleRecords`) —, then the nearest, the middle and the farthest. The
+  // near rings' blades added to the farthest range's room: short ones drawn there however near,
+  // tall ones once the nearest range, half the rings' room, is full; its surplus passes to the
+  // middle's, then to the nearest's room from its top (`bladeSpill`). The fifth range past them,
+  // for the near blades coming or going (`bladeDitherRecords`).
   const records = bladeRecordsFor(across),
     ranges = into.ranges,
-    near = bladeNearRecords(into, density, densityScale)
-  ranges[0] = records / 8
-  ranges[1] = (5 * records) / 8
-  ranges[2] = (7 * records) / 8
-  ranges[3] = records + near
+    near = bladeNearRecords(into, density, densityScale),
+    first = bladeOneTriangleRecords(records, near, (into.flags & BLADE_CARDS) !== 0)
+  ranges[0] = first
+  ranges[1] = first + records / 2
+  ranges[2] = first + (3 * records) / 4
+  ranges[3] = first + (7 * records) / 8 + near
   into.ditherEnd = ranges[3] + bladeDitherRecords(near)
   return into
 }
@@ -1105,18 +1124,16 @@ function bladeSpillInto(uni: BladeSeedValues, counters: number[], r: number) {
 
 /** `bladeSpill`'s twin, the counters counted on as the shader's atomics. */
 export function bladeSpill(uni: BladeSeedValues, counters: number[], range: number) {
-  const r = uni.ranges
+  const r = uni.ranges,
+    cards = (uni.flags & BLADE_CARDS) !== 0
+  if (cards && range === BLADE_ONE_TRIANGLE_RANGE) return BLADE_NO_RECORD
   let p = BLADE_NO_RECORD
   if (range === BLADE_ONE_TRIANGLE_RANGE) p = bladeSpillInto(uni, counters, 2)
   if (p === BLADE_NO_RECORD && range !== 1) p = bladeSpillInto(uni, counters, 1)
   if (p === BLADE_NO_RECORD && range < 2) p = bladeSpillInto(uni, counters, 2)
   if (p === BLADE_NO_RECORD && range !== 0 && counters[BLADE_NEAR_TAKEN]!++ < r[1] - r[0])
     p = r[1] - 1 - counters[BLADE_TOP_COUNTER]!++
-  if (
-    p === BLADE_NO_RECORD &&
-    range !== BLADE_ONE_TRIANGLE_RANGE &&
-    (uni.flags & BLADE_CARDS) === 0
-  )
+  if (p === BLADE_NO_RECORD && range !== BLADE_ONE_TRIANGLE_RANGE && !cards)
     p = bladeSpillInto(uni, counters, BLADE_ONE_TRIANGLE_RANGE)
   return p
 }

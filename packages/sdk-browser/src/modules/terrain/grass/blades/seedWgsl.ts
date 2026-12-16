@@ -1069,12 +1069,17 @@ const bladeSpillIntoWgsl = wgslFn(
  * room: the two sides never meet, and the nearest's own blades, placed in blocks from its base in
  * no fixed order, keep their range while the four rooms hold every blade; the middle's and the
  * farthest's last the one-triangle range's room, drawn rather than lost. `BLADE_NO_RECORD` once no
- * room is left. TypeScript twin: `bladeSpill`.
+ * room is left. A variety sown with tufts (`BLADE_CARDS`) holds its cards in that room alone: their
+ * surplus takes no blade's place, where it would be drawn as one blade for `BLADE_TUFT`, and no
+ * blade's surplus takes theirs — the room is made for every card the rings may ask
+ * (`bladeOneTriangleRecords`). TypeScript twin: `bladeSpill`.
  */
 export const bladeSpillWgsl = wgslFn(
   'bladeSpill',
   [bladeSpillIntoWgsl],
   `fn bladeSpill(range:u32)->u32{
+ let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
+ if(cards&&range==${BLADE_ONE_TRIANGLE_RANGE}u){return ${BLADE_NO_RECORD}u;}
  var p=${BLADE_NO_RECORD}u;
  if(range==${BLADE_ONE_TRIANGLE_RANGE}u){p=bladeSpillInto(2u);}
  if(p==${BLADE_NO_RECORD}u&&range!=1u){p=bladeSpillInto(1u);}
@@ -1082,7 +1087,7 @@ export const bladeSpillWgsl = wgslFn(
  if(p==${BLADE_NO_RECORD}u&&range!=0u&&atomicAdd(&counters[${BLADE_NEAR_TAKEN}],1u)<uni.ranges[1]-uni.ranges[0]){
   p=uni.ranges[1]-1u-atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
  }
- if(p==${BLADE_NO_RECORD}u&&range!=${BLADE_ONE_TRIANGLE_RANGE}u&&(uni.flags&${BLADE_CARDS}u)==0u){p=bladeSpillInto(${BLADE_ONE_TRIANGLE_RANGE}u);}
+ if(p==${BLADE_NO_RECORD}u&&range!=${BLADE_ONE_TRIANGLE_RANGE}u&&!cards){p=bladeSpillInto(${BLADE_ONE_TRIANGLE_RANGE}u);}
  return p;
 }`,
 )
