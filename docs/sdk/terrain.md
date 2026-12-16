@@ -291,8 +291,10 @@ Under the blades a fine grass grows too, as in a real meadow: a variety's `groun
 less where it weighs less. Near the eye, where every blade is drawn, the ground shows that share
 of grass between the blades; farther, the canopy the image no longer draws is laid over it, so the
 cover only grows with the distance: in all, it hides `1 − (1 − groundCover · weight) · exp(−λ)` of
-the ground, the blades drawn over it as ever. At 0 only the canopy not drawn is laid, and the
-terrain's own material shows between the blades near the eye, as for a sparse grass on sand.
+the ground, the blades drawn over it as ever. At 0 no fine grass is laid, and the terrain's own
+material shows between the blades near the eye, where every blade is drawn; farther, the canopy
+not drawn is still laid, the whole of it past the fade, so far off the ground reads as the meadow
+at 0 too.
 
 The cover is laid after the page's own graph, on its `baseColor` and `roughness` outputs —
 `blendLayers` or a graph of its own alike —, in a copy of the terrain's `material` its components

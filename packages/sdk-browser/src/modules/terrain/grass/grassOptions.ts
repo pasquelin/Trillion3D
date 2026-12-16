@@ -150,8 +150,9 @@ export type GrassVariety =
        *  where its layer weighs, the ground reads as the bottom of a meadow, never bare soil,
        *  near the eye as far off. Farther, where the image draws fewer blades, the colour and
        *  roughness of the blades not drawn are laid on it too, so the meadow keeps its look at
-       *  every distance. 0 lays only those, the terrain's own material showing between the
-       *  blades near the eye, as for a sparse grass on sand. @defaultValue 0.85 */
+       *  every distance. 0 lays only those: the terrain's own material shows between the blades
+       *  near the eye, where every blade is drawn, while far off, the whole canopy laid past the
+       *  fade, the ground still reads as the meadow. @defaultValue 0.85 */
       groundCover?: number
       /** How much of the ground its blades hide near the eye, 0 to 1: the density rises toward
        *  the eye until they hide this share, back to `density` by where a blade narrows to a
