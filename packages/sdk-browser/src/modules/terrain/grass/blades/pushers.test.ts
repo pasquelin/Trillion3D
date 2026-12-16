@@ -365,3 +365,62 @@ test("a path stays in the box of the bent blades as long as the half floats' sin
     }
   }
 })
+
+test('past the box the blades read, a texel wider than the bent box, the field bends no blade, now nor before', () => {
+  // `pushAt` and `pushPrevAt` read no texel past the boxes the block holds (`bent` for the field
+  // now, `bentThen` for the one the frame's motion reads): the bent box (`PushField.bent`) grown by
+  // a texel — a read between texels takes the four about it —, rounded outward to `f32`. Past them
+  // a texel the field still holds is older than the wake, so `pushBend` is none there: the read
+  // skipped is the bend it would have made, exactly.
+  const { bent, bentThen } = PUSH_FIELD_VIEW.at
+  const inside = (box: Float32Array, at: number, x: number, z: number) =>
+    x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
+  let held = 0
+  const nearest = (x: number) => Math.f16round(x)
+  for (const [wake, hz, store] of [
+    [1, 60, nearest],
+    [1, 60, towardZero16],
+    [2.5, 90, towardZero16],
+    [PUSH_LIFE_SECONDS, 24, nearest],
+  ] as const) {
+    const b = bench(wake, store)
+    const bend = [wake / 2, wake, 0.9, 0]
+    const dt = 1 / hz
+    // Two walkers zig-zagging, the eye drifting so the window moves under them; then they stop
+    // and the wake sinks away.
+    let t = 0
+    for (let k = 0; t < 2.5 * wake + 1.5; k++) {
+      t += dt
+      const moving = t < wake + 1
+      const ex = 0.7 * t
+      const walkers = moving
+        ? [
+            [ex + 3 * Math.sin(t * 1.3), 0, 2 * Math.cos(t * 0.9), 0.4, 1.8, -1.1],
+            [ex - 4 + 2 * t, 0, -3 + Math.sin(t * 2.1), 0.3, 2, 0.8],
+          ]
+        : []
+      b.frame(ex, 0, dt, walkers)
+      // Four looks a second over the window.
+      if (k % Math.round(hz / 4)) continue
+      const f = b.field.view.words.f
+      for (let x = ex - 15.9; x < ex + 16; x += 0.431)
+        for (let z = -15.9; z < 16; z += 0.517) {
+          const fx = Math.fround(x),
+            fz = Math.fround(z)
+          if (!inside(f, bent, fx, fz)) {
+            const push = b.at(fx, fz)
+            if (push[0] !== 0 || push[1] !== 0) held++
+            assert.deepEqual(pushBend(push, bend).map(Math.abs), [0, 0], `now ${fx}, ${fz}`)
+          }
+          if (!inside(f, bentThen, fx, fz))
+            assert.deepEqual(
+              pushBend(b.before(fx, fz), bend).map(Math.abs),
+              [0, 0],
+              `before ${fx}, ${fz}`,
+            )
+        }
+    }
+  }
+  // The field held a push past the box, which bent no blade: the boxes cut reads, not bends.
+  assert.ok(held > 50, `${held} reads past the box held a push`)
+})

@@ -315,6 +315,26 @@ export function stepPushField(
   }
   // A box cut empty along either axis is none: its readers look at x alone.
   if (bent[0]! > bent[2]! || bent[1]! > bent[3]!) bent.set(UPRIGHT)
+  // The boxes the blades read the field in (`PushFieldView.bent`): the bent box grown by a texel
+  // each side, as a read between texels takes the four about it, rounded outward to `f32` — the
+  // float next to the nearest where that rounded inward —; empty, `[1, 1, 0, 0]`. The field
+  // before's is the one written for it at its own frame where this frame draws, the box now where
+  // it does not — the same texture. Written here, in the step's own code: no number boxed.
+  const box = field.view.words.f,
+    bits = field.view.words.u,
+    to = PUSH_FIELD_VIEW.at.bent,
+    then = PUSH_FIELD_VIEW.at.bentThen
+  if (drawn) box.copyWithin(then, to, to + 4)
+  for (let k = 0; k < 4; k++) {
+    // Least corner down (`k` 0, 1), greatest up (2, 3).
+    const up = k >= 2,
+      x = up ? bent[k]! + PUSH_FIELD_TEXEL : bent[k]! - PUSH_FIELD_TEXEL
+    box[to + k] = bent[0]! <= bent[2]! ? x : up ? 0 : 1
+    if (!(bent[0]! <= bent[2]!) || box[to + k] === x || box[to + k]! < x === up) continue
+    if (box[to + k] === 0) bits[to + k] = up ? 1 : 0x80000001
+    else bits[to + k] += box[to + k]! > 0 === up ? 1 : -1
+  }
+  if (!drawn) box.copyWithin(then, to, to + 4)
   field.then = field.now
   field.drawn = drawn
   field.live = drawn || (carried > 0 && dt > 0)
