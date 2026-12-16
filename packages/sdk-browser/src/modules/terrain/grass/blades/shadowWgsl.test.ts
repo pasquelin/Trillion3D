@@ -20,7 +20,16 @@ import {
   bladeShadowToLight,
   bladeShadowUv,
 } from './shadow.ts'
-import { BLADE_SHADOW_MOVING, BLADE_SHADOW_NONE, BLADE_SHADOW_STILL } from './shadowWgsl.ts'
+import {
+  BLADE_SHADOW_MOVING,
+  BLADE_SHADOW_NONE,
+  BLADE_SHADOW_STILL,
+  bladeShadowLevelsWgsl,
+  bladeShadowPagesGroupsWgsl,
+} from './shadowWgsl.ts'
+import { bladeShadowNoneMoves } from './shadowPass.ts'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { type V2, type V3, run, close, SUNS, AXES, spaceOf } from './shadowWgsl.fixture.ts'
 
 test('a page takes the blades in the layer its level asks, none past the last level', () => {
@@ -210,4 +219,48 @@ test("the rows' spans hold every centre the triangle covers, and a thin blade ac
   assert.ok(thin.length > 200)
   assert.ok(thin.tested! < 4 * thin.length, `${thin.tested} tested for ${thin.length}`)
   assert.equal(bladeShadowTexels([1, 1, 0], [50, 50, 0], [100, 100, 0], 128).tested, 0, 'no area')
+})
+
+test("the pages' phases run a thread a page the image clears, none where it clears none: every rank a dispatch over the whole list would run below the count", () => {
+  const groups = shaderRun<{ bladeShadowPagesGroups(listed: number, pool: number): number[] }>(
+    wgslModule(bladeShadowPagesGroupsWgsl),
+    ['bladeShadowPagesGroups'],
+    {},
+  )
+  for (const pool of [1, 7, 512, 4096, 1 << 16])
+    for (const listed of [0, 1, 63, 64, 65, pool, 2 * pool - 1, 2 * pool, 2 * pool + 9]) {
+      const [x, y] = groups.bladeShadowPagesGroups(listed, pool) as [number, number]
+      // The ranks the phases ran over the whole list and kept (`i < listed`, `2 * pool` threads).
+      const kept = Math.min(listed, 2 * pool)
+      const threads = x * y * 64
+      assert.ok(threads >= kept, `${listed} of ${pool}: ${threads} threads`)
+      assert.ok(threads < kept + 64 * x || kept === 0, `${listed} of ${pool}: no row too many`)
+      assert.ok(x <= 65535, 'a row holds in a dimension')
+      if (kept === 0) assert.equal(x, 0, 'none dispatched at an image that clears none')
+    }
+})
+
+test('a wind and a push that move no level leave every map without a moving level: no static layer asks to move', () => {
+  const levels = shaderRun<{
+    bladeShadowLevels(distance: number, bias: number, wind: number, last: number): number[]
+  }>(wgslModule(bladeShadowLevelsWgsl), ['bladeShadowLevels'], {})
+  let moved = 0
+  for (const wind of [-1, 0, 1, 9])
+    for (let last = -1; last <= 22; last += 1)
+      for (const distance of [0, 0.004, 0.5, 3, 30, 400, 1e5])
+        for (const bias of [-3.5, -1, 0, 0.25, 2, 5]) {
+          const [, moving] = levels.bladeShadowLevels(distance, bias, wind, last) as [
+            number,
+            number,
+          ]
+          const none = bladeShadowNoneMoves({ windLevel: wind, pushLevel: wind } as never)
+          // No moving level (-1): a clipmap's level, 0 at least, is never below it.
+          if (none)
+            assert.equal(moving, -1, `wind ${wind}, last ${last}, ${distance} m, bias ${bias}`)
+          else if (moving > 0) moved++
+        }
+  assert.ok(moved > 0, 'a wind that moves a level is seen')
+  assert.equal(bladeShadowNoneMoves({ windLevel: -1 } as never), true, 'no push: none')
+  assert.equal(bladeShadowNoneMoves({ windLevel: -1, pushLevel: 3 } as never), false)
+  assert.equal(bladeShadowNoneMoves({ windLevel: 4, pushLevel: -1 } as never), false)
 })
