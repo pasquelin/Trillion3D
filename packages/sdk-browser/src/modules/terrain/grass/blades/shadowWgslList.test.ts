@@ -25,6 +25,15 @@ import { type V2 } from './shadowWgsl.fixture.ts'
  *  (`room`, `cells`), the counters and the items, the marks it stores; its listing stopped at half
  *  the room (the still pages', listed first) or at the whole (`limit`). */
 function listRun(limit: 'half' | 'whole', room: number, cells: number) {
+  type Ref = { get(): number; set(v: number): void }
+  // What runs between a thread's first atomic step and its next (`midway`): another thread's work.
+  let midway: (() => void) | undefined
+  const step = <T>(value: T) => {
+    const between = midway
+    midway = undefined
+    between?.()
+    return value
+  }
   const scope = {
     uni: { cell: 1 },
     shade: { room, cells },
@@ -32,11 +41,26 @@ function listRun(limit: 'half' | 'whole', room: number, cells: number) {
     items: [] as unknown[],
     marks: [] as number[],
     pagedShadowRasterMarksStore: (at: number, value: number) => void scope.marks.push(at, value),
-    atomicSub: (p: { get(): number; set(v: number): void }, value: number) => {
+    atomicSub: (p: Ref, value: number) => {
       const old = p.get()
       p.set(old - value)
-      return old
+      return step(old)
     },
+    atomicAdd: (p: Ref, value: number) => {
+      const old = p.get()
+      p.set(old + value)
+      return step(old)
+    },
+    atomicLoad: (p: Ref) => step(p.get()),
+    atomicCompareExchangeWeak: (p: Ref, compare: number, value: number) => {
+      const old = p.get()
+      if (old === compare) p.set(value)
+      return step({ old_value: old, exchanged: old === compare })
+    },
+  }
+  /** `work` run by another thread between the next thread's first atomic step and its second. */
+  const interleave = (work: () => void) => {
+    midway = work
   }
   const run = shaderRun<{
     bladeShadowList(
@@ -54,7 +78,7 @@ function listRun(limit: 'half' | 'whole', room: number, cells: number) {
   const most: V2 = limit === 'half' ? [cells / 2, room / 2] : [cells, room]
   const list = (...args: [number, number, number, number, number[], V2, V2, number]) =>
     run.bladeShadowList(...args, most)
-  return { run: { bladeShadowList: list }, scope }
+  return { run: { bladeShadowList: list }, scope, interleave }
 }
 
 test('a page listed marks its layer drawn, takes a share of the room at most, and the still pages half of it', () => {
@@ -143,6 +167,27 @@ test("the cells listed never pass the phase's limit: an item that would is refus
     BLADE_SHADOW_LISTED,
   )
   assert.equal(fills.scope.counters[4], 32)
+})
+
+test('an item the limit refuses is never seen by another thread: the same items listed whatever order the threads list in', () => {
+  // A limit of 64 cells, 40 taken: page 1's item of 6 × 5 cells would end at 70, page 2's of 5 × 4
+  // at 60, which the limit holds.
+  const listed = (order: 'between' | 'after') => {
+    const { run, scope, interleave } = listRun('whole', 16, 64)
+    scope.counters[4] = 40
+    let second = -1
+    const third = () => {
+      second = run.bladeShadowList(2, 1, 0, 0, [0, 0, 4.5, 3.5], [0, 1], [0, 0], 2)[0]!
+    }
+    // Page 2 listed while page 1 is half way through its own item, or after it.
+    if (order === 'between') interleave(third)
+    const first = run.bladeShadowList(1, 1, 0, 0, [0, 0, 5.5, 4.5], [0, 1], [0, 0], 1)[0]
+    if (order === 'after') third()
+    return { outcomes: [first, second], counters: [scope.counters[0], scope.counters[4]] }
+  }
+  const after = listed('after')
+  assert.deepEqual(after, { outcomes: [BLADE_SHADOW_FULL, BLADE_SHADOW_LISTED], counters: [1, 60] })
+  assert.deepEqual(listed('between'), after, 'page 2 listed whatever the order')
 })
 
 test('a page is marked drawn in the layer the maps read it from: the dynamic for every pose of a map drawn uncached', () => {
