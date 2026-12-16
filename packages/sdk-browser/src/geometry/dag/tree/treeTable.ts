@@ -71,6 +71,24 @@ function writeWhole(table: ReturnType<typeof createRecordTexture>, tree: Placeme
   )
 }
 
+/** Member slots `[from, to)` of `tree`'s order into `table`. */
+function writeMembers(
+  table: ReturnType<typeof createRecordTexture>,
+  tree: PlacementTree | undefined,
+  from: number,
+  to: number,
+) {
+  if (!tree || to <= from) return
+  const { order } = tree
+  table.writeTexels(
+    'Members',
+    from,
+    to - from,
+    order.buffer as ArrayBuffer,
+    order.byteOffset + from * 4,
+  )
+}
+
 /**
  * The table of `tree` on `device` — a node's worth without one, which no program reads —, made by
  * `make` (a cut's admission, `../resources.ts`) and written whole: the nodes as the packing laid them,
@@ -111,17 +129,7 @@ export function createTreeTable(
       writeRanges(nodeTarget, ids, ids.length, source)
     },
     /** Member slots `[from, to)` of the tree's order. */
-    writeMembers(from: number, to: number) {
-      if (!tree || to <= from) return
-      const { order } = tree
-      table.writeTexels(
-        'Members',
-        from,
-        to - from,
-        order.buffer as ArrayBuffer,
-        order.byteOffset + from * 4,
-      )
-    },
+    writeMembers: (from: number, to: number) => writeMembers(table, tree, from, to),
     /** The places of the list of members drawn whatever the view that moved since the last write
      *  (`takeMirrored`). */
     writeAlways() {
