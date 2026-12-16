@@ -435,9 +435,6 @@ const NO_MESHES: readonly Mesh[] = Object.freeze([])
 const revisionOf = (list: Iterable<unknown>) =>
   list instanceof RevisedSet ? list.revision : list === NO_MESHES ? 0 : -1
 
-/** Whether `node`'s `matrix` was handed out (`_posePulled`). */
-const pulled = (node: object) => (node as { _posePulled?: boolean })._posePulled === true
-
 /** `each` called on every item of `list`: by rank for an array, by its own `forEach` for a set, a
  *  map's values or any list that has one — neither makes an iterator —, else by iterating it. */
 function visit<T>(list: Iterable<T>, each: (item: T) => void) {
@@ -619,7 +616,7 @@ export function createUndersideObjects(): UndersideObjects {
     const waits = asks && worldRuns && read === undefined && !refusedForGood(model)
     const unheard =
       !model._link ||
-      pulled(model) ||
+      model._posePulled ||
       (model as { enableDensityScaling?: boolean }).enableDensityScaling === true ||
       waits
     settle(held, model, MODEL, unheard)
@@ -641,7 +638,7 @@ export function createUndersideObjects(): UndersideObjects {
       shape.usage !== 'dynamic',
       meshOpaqueOf,
     )
-    settle(held, mesh, MESH, !mesh._link || pulled(mesh) || Array.isArray(mesh.material))
+    settle(held, mesh, MESH, !mesh._link || mesh._posePulled || Array.isArray(mesh.material))
   }
   const sweep = (entry: Entry, node: object) => {
     if (entry.seen === frame) return
@@ -689,31 +686,23 @@ export function createUndersideObjects(): UndersideObjects {
     return worldRuns === runs && worldTurns === turns
   }
 
-  /** The entries the journals name since they were last read looked at again, and those no journal
-   *  names (`unsettled`): false — the lists are walked — where a journal no longer holds them all. */
-  function follow() {
-    const writes = nodeWrites(),
-      moves = worldMoves(),
-      contents = contentWrites()
+  /** The entries the journals name from what was read up to the counts `writes`, `moves` and
+   *  `contents` looked at again, and those no journal names (`unsettled`): false — the lists are
+   *  walked — where a journal no longer holds them all. */
+  function follow(writes: number, moves: number, contents: number) {
     if (
       !nodesWrittenSince(writesRead, revisitUnder, writes) ||
       !nodesMovedSince(movesRead, revisitAt, moves) ||
       !contentsWrittenSince(contentsRead, revisitAt, contents)
     )
       return false
-    writesRead = writes
-    movesRead = moves
-    contentsRead = contents
     unsettled.forEach(revisit)
     return true
   }
 
   /** Every object of `models` and `meshes` looked at, those gone let go, and what was read kept. */
   function walk(models: Iterable<LoadedModel>, meshes: Iterable<Mesh>) {
-    const writes = nodeWrites(),
-      moves = worldMoves(),
-      contents = contentWrites(),
-      bodies = bodyTurns()
+    const bodies = bodyTurns()
     worldRead = false
     firstModel = null
     visit(models, lookModel)
@@ -724,9 +713,6 @@ export function createUndersideObjects(): UndersideObjects {
     modelsRevision = revisionOf(models)
     meshesRevision = revisionOf(meshes)
     bodiesRead = bodies
-    writesRead = writes
-    movesRead = moves
-    contentsRead = contents
   }
   const gather = (entry: Entry) => {
     if (!entry.shape) return
@@ -742,7 +728,14 @@ export function createUndersideObjects(): UndersideObjects {
       tick++
       worldRead = false
       changed = false
-      if (!still(models, meshes) || !follow()) walk(models, meshes)
+      // The journals' counts as the image starts: what it reads, walked or followed, from next.
+      const writes = nodeWrites(),
+        moves = worldMoves(),
+        contents = contentWrites()
+      if (!still(models, meshes) || !follow(writes, moves, contents)) walk(models, meshes)
+      writesRead = writes
+      movesRead = moves
+      contentsRead = contents
       if (!changed) return false
       auto.shapes.length = 0
       clear.shapes.length = 0
