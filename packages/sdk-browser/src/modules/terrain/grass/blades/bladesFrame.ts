@@ -35,7 +35,7 @@ import { hizSceneDepthPipelines } from '../../../../visibility/hiz/gpu/pipelines
 import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import type { TerrainSamples } from '../../samples.ts'
 import type { Terrain } from '../../terrain.ts'
-import { groundUnder, localHeight, localHeightInto } from '../../ground.ts'
+import { groundUnder, localHeightInto } from '../../ground.ts'
 import type { GrassBladesEntry, GrassBladesStore } from '../bladesStore.ts'
 import { drawnGrassBlades } from '../wanted.ts'
 import {
@@ -737,11 +737,6 @@ function groundRangeOver(data: TerrainSamples, box: Float64Array) {
 }
 /** The least and the most heights `groundRangeOver` reads, in place. */
 const heightRange = new Float64Array(2)
-
-/** The height of `data` at local `(x, z)`, on the two triangles its meshes, its collision and the
- *  blades' clipmap cut each quad in (`localHeight`): kept under this name for the tests that read
- *  it. */
-export const groundHeightAt = localHeight
 
 /** The ground under a pusher (`groundAtOf`) or the eye (`sowVariety`): the height, then the local
  *  point met. */

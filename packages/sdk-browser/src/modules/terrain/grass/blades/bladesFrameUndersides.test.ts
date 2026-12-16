@@ -3,12 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
-import {
-  bladesUndersideReadsOf,
-  encodeBlades,
-  groundHeightAt,
-  releaseBladesOfView,
-} from './bladesFrame.ts'
+import { bladesUndersideReadsOf, encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
+import { localHeight } from '../../ground.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { destroyAllRetired } from '../../../../gpu/core/frameRetire.ts'
@@ -137,7 +133,7 @@ test('a session of blades over undersides, closed, leaves nothing its teardown f
 test("a page's mesh made in code clears the blades under it", async () => {
   const { store, entry } = grassOn()
   const mesh = new Mesh(geometry.box(2, 0.2, 2), material.meshStandard({}))
-  mesh.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.3, 26)
+  mesh.position.set(24, localHeight(entry.samples, 24, 26) + 0.3, 26)
   mesh.updateMatrixWorld()
   const meshes = new Set([mesh])
   store.meshes = () => meshes

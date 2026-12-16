@@ -6,7 +6,8 @@ import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
-import { encodeBlades, groundHeightAt, releaseBladesOfView } from './bladesFrame.ts'
+import { encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
+import { localHeight } from '../../ground.ts'
 import { blades, grassOn, ready, session } from './bladesFrame.fixture.ts'
 import { GRASS_BLADES_LAY_PASS, grassLayProgram } from './layPass.ts'
 
@@ -51,7 +52,7 @@ async function walk(variety: CheckedBlades) {
   // A camera 2 m over the ground, looking down at a walker 4 m ahead of it, both walking along x.
   const a = -0.3
   const world = [1, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0]
-  const y = groundHeightAt(entry.samples, 24, 30) + 2
+  const y = localHeight(entry.samples, 24, 30) + 2
   const cam = engineCameraAt([...world, 24, y, 30, 1], {
     fov: 60,
     aspect: 4 / 3,
@@ -60,7 +61,7 @@ async function walk(variety: CheckedBlades) {
     zoom: 1,
   })
   const node = new Group()
-  node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+  node.position.set(24, localHeight(entry.samples, 24, 26) + 0.2, 26)
   node.updateWorldMatrix(true, false)
   entry.pushers.add(node, { radius: 0.5 })
   const timing = rt.timing as { mainImage: number },
