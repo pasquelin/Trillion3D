@@ -169,7 +169,9 @@ export const BLADE_SHADOW_RECORD_MOVING = 1,
  *    the moving pages' half now holds it (`bladeShadowPromoted`), to be admitted there;
  *  - `BLADE_SHADOW_PHASE_MOVING`: each dynamic layer of a page recorded moving takes its blades in
  *    the moving pose, which the count or the admission made room for; a map drawn uncached takes
- *    them all there; a page its half could not hold lists last, in what the still pages leave.
+ *    them all there; a page the moving pages' half could not hold waits for the next phase;
+ *  - `BLADE_SHADOW_PHASE_SPILLED`: each dynamic layer the half could not hold lists after every
+ *    other, in what they leave of the room: never in a room the pages it held are filling.
  */
 export const BLADE_SHADOW_PHASE_MARK = 0,
   BLADE_SHADOW_PHASE_COUNT = 1,
@@ -177,7 +179,8 @@ export const BLADE_SHADOW_PHASE_MARK = 0,
   BLADE_SHADOW_PHASE_NEAR = 3,
   BLADE_SHADOW_PHASE_FAR = 4,
   BLADE_SHADOW_PHASE_STILL = 5,
-  BLADE_SHADOW_PHASE_MOVING = 6
+  BLADE_SHADOW_PHASE_MOVING = 6,
+  BLADE_SHADOW_PHASE_SPILLED = 7
 
 /**
  * The shadows' uniform, one a variety and a view, written whole at each image: the eye in the world
@@ -726,7 +729,7 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  * of a map drawn uncached counted at their share at most (`bladeShadowCount`), those admitted here —
  * so the moving pages never ask past their half and the still pages keep theirs, whatever the push,
  * the wind, the density or a second sun drawn uncached; a counted page the half cannot hold lists
- * last, in what the still pages leave (`bladeShadowMovingRoom`). TypeScript twin:
+ * after every other, in what they leave of the room (`BLADE_SHADOW_PHASE_SPILLED`). TypeScript twin:
  * `bladeShadowAdmitted`.
  */
 export const bladeShadowAdmittedWgsl = wgslFn(
@@ -766,9 +769,10 @@ fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
  *    `bladeShadowPromoted`: whether a page the room kept still asks to move again, its cost held in
  *    the moving pages' half beside theirs (`BLADE_SHADOW_PROMOTED`); `bladeShadowStillRoom`: the
  *    room the still pages are listed in, what the moving pages do not ask;
- *  - `bladeShadowLetGo` (`BLADE_SHADOW_PHASE_MOVING`): the record, the image's marks let go, which
- *    says whether the page's dynamic layer takes the moving pose; `bladeShadowMovingRoom`: the room
- *    it lists in, the whole unless the half could not hold it, else what the still pages leave;
+ *  - `bladeShadowListing` (`BLADE_SHADOW_PHASE_MOVING`, then `_SPILLED`): whether the page's
+ *    dynamic layer lists in the phase — a page the moving pages' half could not hold in the last
+ *    alone —, then `bladeShadowLetGo`: the record, the image's marks let go, which says whether it
+ *    takes the moving pose;
  *  - `bladeShadowForget`: a static layer cleared that is none of the variety's (another light's,
  *    past its last level, a map drawn uncached) recorded still.
  * Run on the processor phase after phase by `shadowWgslRecords.test.ts`.
@@ -817,9 +821,8 @@ fn bladeShadowStillRoom()->vec2u{
  let room=vec2u(shade.cells,shade.room);
  return room-min(bladeShadowAsked(),room);
 }
-fn bladeShadowMovingRoom(record:u32)->vec2u{
- if((record&${BLADE_SHADOW_RECORD_SPILLED}u)!=0u){return bladeShadowStillRoom();}
- return vec2u(shade.cells,shade.room);
+fn bladeShadowListing(at:u32,phase:u32)->bool{
+ return ((atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_SPILLED}u)!=0u)==(phase==${BLADE_SHADOW_PHASE_SPILLED}u);
 }
 fn bladeShadowStill(at:u32)->bool{return (atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_STILL}u)&${BLADE_SHADOW_RECORD_STILL}u)!=0u;}
 fn bladeShadowLetGo(at:u32)->u32{return atomicAnd(&records[at],~(${BLADE_SHADOW_RECORD_CLEARED}u|${BLADE_SHADOW_RECORD_SPILLED}u));}
@@ -893,10 +896,16 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
  let dynamic=slice==0u;
  let both=BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MARK}u||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_STILL}u;
  let counting=BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_COUNT}u||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_UNCACHED}u;
- if(!both&&dynamic!=(counting||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MOVING}u)){return;}
+ let listing=BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MOVING}u||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_SPILLED}u;
+ if(!both&&dynamic!=(counting||listing)){return;}
  if(BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_STILL}u&&!dynamic&&!bladeShadowStill(poolIndex)){return;}
  var letGo=0u;
- if(BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MOVING}u){letGo=bladeShadowLetGo(poolIndex);}
+ if(listing){
+  // A page the moving pages' half could not hold lists in the last phase alone, once the pages it
+  // held are listed: its limit never read against a count they are filling.
+  if(!bladeShadowListing(poolIndex,BLADE_SHADOW_PHASE)){return;}
+  letGo=bladeShadowLetGo(poolIndex);
+ }
  let recordedMoving=(letGo&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;
  // A static layer decided anew holds the variety's blades unless it is recorded moving below.
  let deciding=BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MARK}u&&!dynamic;
@@ -909,7 +918,7 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
  let ours=rec.lightKind==LIGHT_KIND_DIRECTIONAL&&(rec.flags&(PAGED_SHADOW_MAP_DISTANT|PAGED_SHADOW_MAP_FIRST_PERSON))==0u&&rec.mapLevel<=levels.x&&abs(det)>=1e-12;
  // A map drawn uncached takes the blades in its dynamic layer alone, at each image, counted with
  // the moving pages after those already moving.
- let uncachedPhase=BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MOVING}u||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_UNCACHED}u;
+ let uncachedPhase=listing||BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_UNCACHED}u;
  if(!ours||(uncached&&!uncachedPhase)){
   if(deciding){bladeShadowForget(poolIndex);}
   return;
@@ -924,7 +933,7 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
  if(rec.mapLevel<push&&push>moving&&bladeShadowBent(rec.shiftedToMapUv,space.base.xy,lo,hi,shade.bent,shade.bentY)){moving=push;}
  let page=vec4u(poolIndex|(slice<<30u),info.mapId,info.pageAddress.x|(info.pageAddress.y<<16u),info.mipLevel);
  let room=vec2u(shade.cells,shade.room);
- if(BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_MOVING}u){
+ if(listing){
   var pose=${BLADE_SHADOW_MOVING}u;
   if(uncached){pose=bladeShadowPose(0u,rec.mapLevel,moving,levels.x,true);}
   else if(!recordedMoving){return;}
@@ -932,7 +941,7 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
   if(isMoving){atomicAdd(&counters[${W.moving}u],1u);}
   let word=vec4u(page.x|select(0u,1u<<31u,isMoving),page.yzw);
   let mark=poolIndex+bladeShadowDrawnLayer(pose,uncached)*pages;
-  bladeShadowListed(bladeShadowWalk(space,det,lo,hi,word,mark,true,bladeShadowMovingRoom(letGo)).x,poolIndex,slice,pages,isMoving);
+  bladeShadowListed(bladeShadowWalk(space,det,lo,hi,word,mark,true,room).x,poolIndex,slice,pages,isMoving);
   return;
  }
  // The still pose, in the static layer: the room the moving pages do not ask, theirs listed last.
