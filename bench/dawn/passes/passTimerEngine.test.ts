@@ -128,7 +128,7 @@ test("a pass the engine timed past a query set's room is read whole; skipped the
     [full.notWhole, full.passes.at(-1)!.state, full.passes.at(-1)!.spanMs],
     [null, 'ok', 30],
   )
-  // The first window again, its floor 130: the driver skipped the engine's pass, its slots still
+  // The first window again, last read at 100 and 130: the driver skipped the engine's pass, its slots still
   // hold the full frame's 200 and 230.
   const skipped = await frame(0, null)
   assert.deepEqual(
@@ -175,7 +175,7 @@ test('a slot the frame before last stamped and this frame did not is a lost time
   )
 })
 
-test('a frame the GPU stamped nothing of, or that timed nothing, keeps its window’s floor', async () => {
+test('a frame the GPU stamped nothing of, or that timed nothing, keeps what its window’s slots held', async () => {
   const frame = timedDevice()
   await frame([
     ['shadow', [2000, 2003]],
@@ -199,4 +199,20 @@ test('a frame the GPU stamped nothing of, or that timed nothing, keeps its windo
       ],
     ],
   )
+})
+
+// A device's clock need not rise from one submission to the next: Dawn's timestamps on a Metal GPU
+// came back below what the same window read two frames before, and every such pass was read lost,
+// its 0 ms the dissect proof's fastest round (`tests/gpu/bench/dissect.gpu.ts`). A stamp is a
+// frame's when its slot no longer holds what the window read there, as the engine's rule says
+// (`slotMemory.ts`): its value is compared, never placed on the clock.
+test('a window whose clock reads below what it read before still reads the stamps its frame wrote', async () => {
+  const frame = timedDevice()
+  assert.deepEqual(await frame([['shadow', [2000, 2003]]]), [3, [['shadow', 'ok', null]]])
+  assert.deepEqual(await frame([['shadow', [2020, 2024]]]), [4, [['shadow', 'ok', null]]])
+  // The first window again, the clock 500 ms back.
+  assert.deepEqual(await frame([['shadow', [1500, 1505]]]), [5, [['shadow', 'ok', null]]])
+  // Its slot left as that frame wrote it, under a clock back again: still the stale stamp.
+  await frame([['shadow', [1520, 1521]]])
+  assert.deepEqual(await frame([['shadow', null]]), [0, [['shadow', 'lost', 'no-stamp']]])
 })
