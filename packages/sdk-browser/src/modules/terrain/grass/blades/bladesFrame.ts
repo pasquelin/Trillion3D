@@ -255,6 +255,18 @@ function retireWind(device: GPUDevice, held: BladesWind, buffer: GPUBuffer) {
   if (held.buffer === buffer) held.buffer = undefined
 }
 
+/** The worlds' wind buffers written on `device`, a device replaced, destroyed at once and
+ *  forgotten: it runs nothing more. */
+function forgetWindsOf(device: GPUDevice) {
+  const buffers = windBuffers.known(device)
+  if (!buffers) return
+  windBuffers.forget(device)
+  for (const [held, { buffer }] of buffers) {
+    retire(device, buffer, true)
+    if (held.buffer === buffer) held.buffer = undefined
+  }
+}
+
 /** @internal The worlds' wind buffers the session on `device` holds (`windBuffers`): what a test
  *  counts. */
 export const bladesWindBuffersOf = (device: GPUDevice) => windBuffers.known(device)?.size ?? 0
@@ -413,22 +425,28 @@ interface BladesView {
 }
 
 const views = viewState<BladesView>(
-  (view) => {
-    for (const variety of view.varieties.values()) retireVariety(view.device, variety)
-    view.varieties.clear()
-    view.vectors.release()
-    retire(view.device, view.wind.buffer)
-  },
+  (view) => disposeView(view),
   (view) =>
     view.varieties.size * 4 * (BLADE_DRAW.words + GRASS_LAY.words) +
     4 * WIND.words +
     view.vectors.bytes,
 )
 
-/** A variety's uniforms retired with the image that may still read them. */
-function retireVariety(device: GPUDevice, variety: VarietyView) {
-  retire(device, variety.uniform.buffer)
-  retire(device, variety.layUniform.buffer)
+/** What `view` holds of its own given back: its varieties' uniforms and its wind's buffer retired
+ *  with the image that may still read them — destroyed at once where its device was `replaced`,
+ *  which runs nothing more (`retire`) —, its vectors' texture retired. */
+function disposeView(view: BladesView, replaced = false) {
+  for (const variety of view.varieties.values()) retireVariety(view.device, variety, replaced)
+  view.varieties.clear()
+  view.vectors.release()
+  retire(view.device, view.wind.buffer, replaced)
+}
+
+/** A variety's uniforms retired with the image that may still read them; destroyed at once where
+ *  its device was `replaced`. */
+function retireVariety(device: GPUDevice, variety: VarietyView, replaced = false) {
+  retire(device, variety.uniform.buffer, replaced)
+  retire(device, variety.layUniform.buffer, replaced)
 }
 
 /** The vectors' texture of a size: drawn into, read by the velocity stage. */
@@ -756,7 +774,10 @@ export function encodeBlades(
   if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return 0
   let view = held
   if (view && view.device !== device) {
-    views.release(gpu)
+    // The device was replaced: the old one runs nothing more, what the view held on it goes at
+    // once, and the worlds' winds written on it with it.
+    disposeView(view, true)
+    forgetWindsOf(view.device)
     view = undefined
   }
   if (!view) views.set(gpu, (view = createView(device)))
