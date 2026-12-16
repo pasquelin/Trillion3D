@@ -34,6 +34,7 @@ function sendReach(selection: MarkSink | undefined, rank: number, root: ClusterR
 }
 
 /**
+ * @internal Read by `spriteReach.test.ts` beside its use here.
  * HOW FAR A SPRITE'S QUAD TURNS, BY AXIS OF ITS OWN SPACE: every raster turns it to face the camera
  * (`SPRITE_WGSL`), its corners at most `radius` from its origin in its plane, scaled by the lengths
  * of the world's first two axes — a ball about its origin in the world of `radius` times the
@@ -70,6 +71,7 @@ export function spriteTurnExtents(world: ArrayLike<number>, radius: number, out:
 const extents = new Float64Array(3)
 
 /**
+ * @internal Read by `spriteReach.test.ts` beside its use here.
  * THE REACH OF A SPRITE'S TURN, the one number a root's mark carries (`rootMark`), which every cut,
  * the tree's leaves and the ray query grow its bounds by on every side: the least that takes the
  * cube of `radius` its pages are bounded by (`drawnSprite`) over every axis's extent
@@ -101,7 +103,8 @@ export function spriteTurnBox(world: ArrayLike<number>, box: Float64Array, at = 
   return box
 }
 
-/** The turn reach of `root` at its world (`spriteTurnReach`): a sprite that shrinks with distance's,
+/** @internal Read by `spriteReach.test.ts` beside its use here.
+ *  The turn reach of `root` at its world (`spriteTurnReach`): a sprite that shrinks with distance's,
  *  its radius its local cube's half-width; none for one kept on screen — no box bounds it, and no cut
  *  culls it (`SPRITE_UNCULLED`) — nor for any other root. */
 export function turnReachOf(root: ClusterRoot<PageRec>) {

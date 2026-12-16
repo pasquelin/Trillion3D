@@ -282,7 +282,7 @@ export const rayTriangleDistance = wgslFn(
  *  signed area of the origin, `p` and `q`, taken with the edge's corners in one order whichever way
  *  it is walked — the two triangles that share it read the one magnitude, each with its own sign,
  *  so no rounding, nor a fused multiply, leaves a point of the edge out of both. */
-export const rayEdgeSide = wgslFn(
+const rayEdgeSide = wgslFn(
   'rayEdgeSide',
   [],
   `fn rayEdgeSide(p:vec2f,q:vec2f)->f32{
