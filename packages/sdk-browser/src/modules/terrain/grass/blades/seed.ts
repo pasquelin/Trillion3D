@@ -45,6 +45,7 @@ import {
   BLADE_SALT,
   BLADE_SEED,
   BLADE_TILE,
+  BLADE_TILE_INSIDE,
   BLADE_TILE_LEVELS,
   BLADE_NEAR_TAKEN,
   BLADE_TINT_DEPTH,
@@ -816,7 +817,11 @@ function bladeClip(uni: BladeSeedValues, p: readonly number[]): Vec4 {
 }
 
 /** `bladeBoxOutside`'s twin, `boxBehindPlane`'s rule at each plane. */
-function bladeBoxOutside(uni: BladeSeedValues, lo: readonly number[], hi: readonly number[]) {
+export function bladeBoxOutside(
+  uni: BladeSeedValues,
+  lo: readonly number[],
+  hi: readonly number[],
+) {
   const a = [0, 1, 2].map((i) => lo[i]! - uni.eye[i]!),
     b = [0, 1, 2].map((i) => hi[i]! - uni.eye[i]!)
   for (const n of uni.planes) {
@@ -824,6 +829,21 @@ function bladeBoxOutside(uni: BladeSeedValues, lo: readonly number[], hi: readon
     if (n[0] * p[0]! + n[1] * p[1]! + n[2] * p[2]! + n[3] < 0) return true
   }
   return false
+}
+
+/** `bladeBoxInside`'s twin. */
+export function bladeBoxInside(uni: BladeSeedValues, lo: readonly number[], hi: readonly number[]) {
+  const a = [0, 1, 2].map((i) => lo[i]! - uni.eye[i]!),
+    b = [0, 1, 2].map((i) => hi[i]! - uni.eye[i]!)
+  let most = 0
+  for (let i = 0; i < 3; i++)
+    most = Math.max(most, Math.abs(lo[i]!), Math.abs(hi[i]!), Math.abs(uni.eye[i]!))
+  const margin = (1 + most) * 2 ** -16
+  for (const n of uni.planes) {
+    const p = [0, 1, 2].map((i) => (n[i]! > 0 ? a[i]! : b[i]!))
+    if (n[0] * p[0]! + n[1] * p[1]! + n[2] * p[2]! + n[3] < margin) return false
+  }
+  return true
 }
 
 /** What the pyramid answers of a pixel rectangle (inclusive, `x0, y0, x1, y1`) and its nearest
@@ -951,7 +971,18 @@ export const bladeCleared = (
   )
 
 /** `bladeTileShown`'s twin, the objects' undersides `under` read where the values say. */
-export function bladeTileShown(
+export const bladeTileShown = (
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  k: number,
+  fx: number,
+  fz: number,
+  hides: PyramidHides,
+  under?: UndersideRead,
+) => bladeTileCull(uni, ground, k, fx, fz, hides, under) !== 0
+
+/** `bladeTileCull`'s twin: 0 dropped, 1 shown, `BLADE_TILE_INSIDE` shown wholly inside the frustum. */
+export function bladeTileCull(
   uni: BladeSeedValues,
   ground: GroundRead,
   k: number,
@@ -973,11 +1004,11 @@ export function bladeTileShown(
     Math.abs(chi[i]! - e[i]!) > Math.abs(clo[i]! - e[i]!) ? chi[i]! : clo[i]!,
   )
   const farthest = ringDistance(uni, far[0]!, far[1]!)
-  if (k > -uni.fine && farthest < ringRadius(uni, k - 1)) return false
-  if (nearest - s >= ringRadius(uni, k)) return false
-  if (!bladeTileOpen(uni, k, fx, fz)) return false
+  if (k > -uni.fine && farthest < ringRadius(uni, k - 1)) return 0
+  if (nearest - s >= ringRadius(uni, k)) return 0
+  if (!bladeTileOpen(uni, k, fx, fz)) return 0
   const [tx, tz] = clampTo(lo, hi)
-  if (ringDistance(uni, tx!, tz!) >= uni.end) return false
+  if (ringDistance(uni, tx!, tz!) >= uni.end) return 0
   const reach = uni.bladeHeight[1] + uni.bladeWidth[1],
     tall = uni.bladeHeight[1] * (under?.rise ?? 1)
   const box = (low: number, high: number) => [
@@ -985,26 +1016,34 @@ export function bladeTileShown(
     [hi[0]! + reach, high + tall, hi[1]! + reach],
   ]
   const [glo, ghi] = box(uni.ground[0], uni.ground[1])
-  if (bladeBoxOutside(uni, glo!, ghi!)) return false
+  if (bladeBoxOutside(uni, glo!, ghi!)) return 0
   const [most, low, high] = bladeTileGround(uni, ground, lo, hi)
-  if (most <= uni.allowed[0]) return false
+  if (most <= uni.allowed[0]) return 0
   if (
     (uni.flags & BLADE_UNDERSIDE) !== 0 &&
     under &&
     undersideTileClears(under.texels, under.origins, UNDERSIDE_TEXEL, lo, hi, low)
   )
-    return false
+    return 0
   const [blo, bhi] = box(low, high)
-  if (bladeBoxOutside(uni, blo!, bhi!)) return false
-  return !bladeBoxHidden(uni, blo!, bhi!, hides)
+  if (bladeBoxOutside(uni, blo!, bhi!)) return 0
+  if (bladeBoxHidden(uni, blo!, bhi!, hides)) return 0
+  const top = [bhi![0]!, high + Math.max(tall, uni.bladeHeight[1]), bhi![2]!]
+  return bladeBoxInside(uni, blo!, top) ? BLADE_TILE_INSIDE : 1
 }
 
-/** `bladeRange`'s twin. */
-export function bladeRange(uni: BladeSeedValues, s: BladeSeed, hides: PyramidHides) {
+/** `bladeRange`'s twin, `inside` its tile's box wholly inside the frustum (`BLADE_TILE_INSIDE`). */
+export function bladeRange(
+  uni: BladeSeedValues,
+  s: BladeSeed,
+  hides: PyramidHides,
+  inside = false,
+) {
   const reach = s.height + s.width
   const lo = [s.root[0] - reach, s.root[1], s.root[2] - reach],
     hi = [s.root[0] + reach, s.root[1] + s.height, s.root[2] + reach]
-  if (bladeBoxOutside(uni, lo, hi) || bladeBoxHidden(uni, lo, hi, hides)) return BLADE_NONE
+  if ((!inside && bladeBoxOutside(uni, lo, hi)) || bladeBoxHidden(uni, lo, hi, hides))
+    return BLADE_NONE
   const depth =
     (s.root[0] - uni.eye[0]) * uni.forward[0] +
     (s.root[1] - uni.eye[1]) * uni.forward[1] +
