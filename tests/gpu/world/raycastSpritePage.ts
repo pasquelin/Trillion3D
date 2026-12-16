@@ -7,6 +7,8 @@
 // arithmetic on the CPU (`spriteAt`), met by the engine's two-sided test in doubles
 // (`nearestTriangle`). The first sprite's rotation is then written at run time, an image drawn, and
 // its rays cast again: they meet its quad as it turns now. A generated scene: no file of the site.
+import { HALF_PI, QUARTER_PI } from '../../../packages/math/src/constants.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
@@ -30,7 +32,7 @@ const CORNERS = [
  *  quarter about y — the plane of the camera's view, which looks down −z from (0, 6, 9) —, so that
  *  no ray at another sprite passes it. */
 function build(world: World) {
-  const turned = object.sprite(material.sprite({ color: 0xb04a3a, rotation: Math.PI / 4 }))
+  const turned = object.sprite(material.sprite({ color: 0xb04a3a, rotation: QUARTER_PI }))
   turned.name = 'turned'
   turned.position.set(-2, 0, 0)
   const kept = object.sprite(material.sprite({ color: 0x3a70b0, sizeAttenuation: false }))
@@ -40,7 +42,7 @@ function build(world: World) {
   const stretched = object.sprite(material.sprite({ color: 0x70b03a }))
   stretched.name = 'stretched'
   stretched.position.set(0, 20, -40)
-  stretched.rotation.y = Math.PI / 2
+  stretched.rotation.y = HALF_PI
   stretched.scale.set(10, 10, 1)
   world.scene.add(turned, kept, stretched)
   return [turned, kept, stretched] as const
@@ -109,14 +111,14 @@ export async function run() {
     await world.ready
     const sprites = build(world)
     await frame(world)
-    const readings = []
-    for (const sprite of sprites) readings.push(...(await readSprite(world, sprite, sprite.name)))
+    const readings: Awaited<ReturnType<typeof readSprite>> = []
+    for (const sprite of sprites) appendAll(readings, await readSprite(world, sprite, sprite.name))
     // Unturned at run time, a repaint in place: near its square's corners lies past the eighth's
     // diamond, which a record left as it was would still hold.
     const [turned] = sprites
     ;(turned.material as unknown as { rotation: number }).rotation = 0
     await frame(world)
-    readings.push(...(await readSprite(world, turned, 'turned, unturned at run time')))
+    appendAll(readings, await readSprite(world, turned, 'turned, unturned at run time'))
     return { readings, errors: [] }
   } catch (error) {
     return { error: error instanceof Error ? error.stack : String(error) }
