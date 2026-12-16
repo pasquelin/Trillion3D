@@ -31,16 +31,22 @@ type NearWalk = {
   /** The radius about its origin the body `writeBox` reads next lies within: set on the walk, not
    *  given as an argument, so a call that is not inlined boxes no number. */
   reach: number
+  /** The world scale, signed, the body `writeBox` reads next was made at, its box stretched by
+   *  it (`BodyExtent`): what says which of its node's axes a mirror turned. Set as `reach` is. */
+  scale: readonly number[]
 }
 
 /** What a walk and the sources hold between two calls: nothing of the caller's. */
 const NONE = new Float32Array(0)
 
+/** A body made at no mirror: a page's mesh with no scale held, and a walk between two bodies. */
+const UNMIRRORED: readonly number[] = [1, 1, 1]
+
 /** A walk made once by its owner (`bodiesNear`). */
 export const nearWalk = (): NearWalk => ({
   out: NONE,
   velocity: NONE,
-  ...{ x: 0, z: 0, r: 0, n: 0, reach: 0 },
+  ...{ x: 0, z: 0, r: 0, n: 0, reach: 0, scale: UNMIRRORED },
 })
 
 /** Whether a body at `(x, z)` reaching `reach` reaches within `walk.r` of `(walk.x, walk.z)`. */
@@ -71,20 +77,22 @@ function writeBox(walk: NearWalk, w: ArrayLike<number>, e: BodyExtent | undefine
     y = w[13],
     z = w[14]
   if (e) {
-    // The rotation's columns, each over its scale: the box is at its world scale already.
-    const sx = length3(w[0], w[1], w[2]),
-      sy = length3(w[4], w[5], w[6]),
-      sz = length3(w[8], w[9], w[10])
+    // The rotation's columns, each over its scale, signed as the body was made: the box is at
+    // its world scale already, a mirrored axis' bounds turned by it, as the column is.
+    const s = walk.scale,
+      sx = Math.sign(s[0]) * length3(w[0], w[1], w[2]),
+      sy = Math.sign(s[1]) * length3(w[4], w[5], w[6]),
+      sz = Math.sign(s[2]) * length3(w[8], w[9], w[10])
     // Halves over each axis' scale: its middle and half sides along its own axes.
-    const ix = sx > 0 ? 0.5 / sx : 0,
-      iy = sy > 0 ? 0.5 / sy : 0,
-      iz = sz > 0 ? 0.5 / sz : 0
+    const ix = sx !== 0 ? 0.5 / sx : 0,
+      iy = sy !== 0 ? 0.5 / sy : 0,
+      iz = sz !== 0 ? 0.5 / sz : 0
     const cx = (e[0] + e[3]) * ix,
       cy = (e[1] + e[4]) * iy,
       cz = (e[2] + e[5]) * iz,
-      ax = (e[3] - e[0]) * ix,
-      ay = (e[4] - e[1]) * iy,
-      az = (e[5] - e[2]) * iz
+      ax = (e[3] - e[0]) * Math.abs(ix),
+      ay = (e[4] - e[1]) * Math.abs(iy),
+      az = (e[5] - e[2]) * Math.abs(iz)
     const ex = Math.abs(w[0]) * ax + Math.abs(w[4]) * ay + Math.abs(w[8]) * az,
       ey = Math.abs(w[1]) * ax + Math.abs(w[5]) * ay + Math.abs(w[9]) * az,
       ez = Math.abs(w[2]) * ax + Math.abs(w[6]) * ay + Math.abs(w[10]) * az
@@ -104,7 +112,9 @@ function writeBox(walk: NearWalk, w: ArrayLike<number>, e: BodyExtent | undefine
 function writeNested(this: NearWalk, moves: NodeMove, slot: number) {
   const w = resolveCameraWorld(moves.node).matrixWorld.elements
   this.reach = moves.within
+  this.scale = moves.scale
   writeBox(this, w, moves.extent, slot)
+  this.scale = UNMIRRORED
 }
 
 /** A page's moving mesh held by `owner`, in slot `slot`, written into `walk` where it reaches
@@ -118,7 +128,9 @@ function writeMesh(
 ) {
   const w = resolveCameraWorld(mesh).matrixWorld.elements
   walk.reach = owner.reach ?? 0
+  walk.scale = owner.scale ?? UNMIRRORED
   writeBox(walk, w, owner.extent, slot)
+  walk.scale = UNMIRRORED
 }
 
 /**
