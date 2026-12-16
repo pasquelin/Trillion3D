@@ -13,11 +13,17 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { groundClipmapBytes } from './groundClipmap.ts'
 import { bladeListsBytes } from './bladeLists.ts'
-import { GRASS_BLADES_DRAW_PASS, GRASS_BLADES_SEAL_PASS } from './bladePass.ts'
+import {
+  askBladeDrawPrograms,
+  bladeDrawPrograms,
+  GRASS_BLADES_DRAW_PASS,
+  GRASS_BLADES_SEAL_PASS,
+} from './bladePass.ts'
 import {
   bladesMoveBySelf,
   bladesMoving,
   bladesSealPyramid,
+  bladesWantTufts,
   encodeBlades,
   groundHeightAt,
   groundRange,
@@ -99,6 +105,38 @@ test('a variety with tuftCards draws its cards in place of its one-triangle rang
   assert.equal(on.pipelines.length, 6)
   assert.match(String(on.pipelines[4]), /tufts$/)
   assert.match(String(on.pipelines[5]), /dithered$/)
+})
+
+test('no variety sown with tufts: the blades wait for no tufts pipeline; one sown with them alone waits for its own', async () => {
+  const { store, entry } = grassOn()
+  const { fake, device, rt, clock } = session(store)
+  const programs = bladeDrawPrograms(device),
+    cards = programs.ranges[BLADE_CARD_RANGE]!,
+    stillCards = programs.stillRanges[BLADE_CARD_RANGE]!
+  // Every program the blades bind made but the tufts' own.
+  await ready(device, false)
+  askBladeDrawPrograms(device, bladesWantTufts(rt))
+  assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), camera()), 6)
+  assert.ok(!cards.pending && !cards.ready, 'the tufts’ pipeline never asked')
+  assert.ok(!stillCards.pending && !stillCards.ready)
+  // A second variety sown with tufts: the first drawn at once, the second once its pipeline lands.
+  store.entries.push({ ...entry, variety: { ...entry.variety, tuftCards: true } })
+  store.revision++
+  assert.equal(bladesWantTufts(rt), true)
+  clock[0] += 1 / 60
+  nextImage(rt)
+  assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), camera()), 6)
+  assert.ok(cards.pending, 'asked by the image that sows tufts')
+  const draw = fake.passes.findLast(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
+  assert.ok(
+    !commandArgs(draw.commands, 'setPipeline').some(([p]) =>
+      /tufts/.test(String((p as { label?: string }).label)),
+    ),
+  )
+  await cards.prepare()
+  clock[0] += 1 / 60
+  nextImage(rt)
+  assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), camera()), 12)
 })
 
 test('a second image makes no bind group, no buffer and no texture', async () => {

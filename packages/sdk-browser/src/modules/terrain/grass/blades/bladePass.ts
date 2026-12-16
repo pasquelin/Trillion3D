@@ -179,38 +179,56 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
 })
 
 /** Asks every program the blades bind (`PassSlotCode.ask`), the pyramid's build over the depth
- *  they are sealed by among them: the frames wait for them. */
-export function askBladeDrawPrograms(device: GPUDevice) {
+ *  they are sealed by among them: the frames wait for them. The tufts' cards' pipelines only where
+ *  `tufts`, a variety of the world sown with them (`tuftCards`): a world with none never waits for
+ *  their compile. */
+export function askBladeDrawPrograms(device: GPUDevice, tufts: boolean) {
   const programs = bladeDrawPrograms(device)
-  for (const range of programs.ranges) range.ask()
-  for (const range of programs.stillRanges) range.ask()
+  for (let r = 0; r < programs.ranges.length; r++) {
+    if (r === BLADE_CARD_RANGE && !tufts) continue
+    programs.ranges[r]!.ask()
+    programs.stillRanges[r]!.ask()
+  }
   programs.push.ask()
   grassLayProgram(device).ask()
   askHizSceneDepthBuild(device)
 }
 
-/** The seven pipelines, none while one compiles — or while the pyramid's build over the depth
- *  does, which seals them —: the blades are then drawn by none of them. */
-export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
+/** The raster's pipelines into `out`, by range, none while one of the blades' six compiles — or
+ *  while the pyramid's build over the depth does, which seals them —: the blades are then drawn by
+ *  none of them. The tufts' (`BLADE_CARD_RANGE`) asked and set only where `tufts`, a variety of the
+ *  image sown with them, else left out; while it compiles it is left out too, and the varieties
+ *  sown with tufts alone wait for it (`encodeBladeDraws`), the others drawn. */
+export function bladeDrawPipelines(device: GPUDevice, out: BladePipelines, tufts: boolean) {
   const seal = hizSceneDepthPipelines(device)
   if (!seal.build.get() || !seal.full.get()) return false
-  return madeRanges(bladeDrawPrograms(device).ranges, out)
+  return madeRanges(bladeDrawPrograms(device).ranges, out, tufts, false)
 }
 
-/** The seven pipelines that write no vectors (`stillRanges`) into `out`, where all are made: those
- *  of a view whose wind and push field stand. False, `out` as it was, while one compiles. */
-export function bladeStillPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
-  return madeRanges(bladeDrawPrograms(device).stillRanges, out)
+/** The pipelines that write no vectors (`stillRanges`) into `out`, where all those the image draws
+ *  are made — the tufts' among them where `tufts` —: those of a view whose wind and push field
+ *  stand. False, `out` as it was, while one compiles. */
+export function bladeStillPipelines(device: GPUDevice, out: BladePipelines, tufts: boolean) {
+  return madeRanges(bladeDrawPrograms(device).stillRanges, out, tufts, tufts)
 }
 
-/** The pipelines `ranges` made into `out`, where all are; false, `out` as it was, while one
- *  compiles. */
+/** The raster's pipelines by range (`BLADE_DRAW_ORDER`), the tufts' left out where none is drawn. */
+export type BladePipelines = (GPURenderPipeline | undefined)[]
+
+/** The pipelines `ranges` made into `out`, where the blades' six are — and the tufts', where
+ *  `needTufts` —; the tufts' set where `tufts` and made, left out else, never asked where not
+ *  `tufts`. False, `out` as it was, while one it needs compiles. */
 function madeRanges(
   ranges: ReturnType<typeof bladeDrawPrograms>['ranges'],
-  out: GPURenderPipeline[],
+  out: BladePipelines,
+  tufts: boolean,
+  needTufts: boolean,
 ) {
-  for (let r = 0; r < ranges.length; r++) if (!ranges[r]!.get()) return false
-  for (let r = 0; r < ranges.length; r++) out[r] = ranges[r]!.get()!
+  for (let r = 0; r < ranges.length; r++)
+    if (r !== BLADE_CARD_RANGE && !ranges[r]!.get()) return false
+  const cards = tufts ? ranges[BLADE_CARD_RANGE]!.get() : undefined
+  if (needTufts && !cards) return false
+  for (let r = 0; r < ranges.length; r++) out[r] = r === BLADE_CARD_RANGE ? cards : ranges[r]!.get()
   return true
 }
 
@@ -330,7 +348,9 @@ const drawsRange = (tufts: boolean, r: number) =>
  *  triangle — nearest first, so the early depth test keeps the most out —, then the tufts' cards
  *  of those sown with tufts, then every one's fifth range, the cards' and the fifth's pixels cut by
  *  the blue noise over the graph frame `frame` (the device's noise, asked here). A range no variety
- *  draws sets no pipeline: with no tufts, six draws a variety, as with them. The draws encoded.
+ *  draws sets no pipeline: with no tufts, six draws a variety, as with them. A variety sown with
+ *  tufts is drawn only once their pipeline is made (`pipelines[BLADE_CARD_RANGE]`), never its blades
+ *  without its cards. The draws encoded.
  *  Allocates nothing once its groups are made. */
 export function encodeBladeDraws(
   device: GPUDevice,
@@ -338,14 +358,16 @@ export function encodeBladeDraws(
   pass: ReturnType<typeof bladeDrawPass>,
   targets: BladeDrawTargets,
   size: readonly [number, number],
-  pipelines: readonly GPURenderPipeline[],
+  pipelines: Readonly<BladePipelines>,
   draws: readonly BladeDraw[],
   wind: GPUBuffer,
   field: PushField,
   frame: GPUBuffer,
 ) {
   const colours = BLADE_TARGET_FORMATS.length,
-    count = draws.length
+    count = draws.length,
+    // The tufts' pipeline still compiling: the varieties sown with tufts wait for it, undrawn.
+    cards = pipelines[BLADE_CARD_RANGE] !== undefined
   // No vectors' view: the pipelines write none, the target neither bound nor cleared.
   const vectors = targets[VECTORS_TARGET]
   pass.colorAttachments[VECTORS_TARGET] = vectors ? pass.vectors : null
@@ -369,7 +391,7 @@ export function encodeBladeDraws(
     let set = false
     for (let k = 0; k < count; k++) {
       const draw = draws[k]!
-      if (!drawsRange(draw.tufts, r)) continue
+      if ((draw.tufts && !cards) || !drawsRange(draw.tufts, r)) continue
       if (!set) render.setPipeline(pipelines[r]!)
       set = true
       render.setBindGroup(0, groups[k]!)

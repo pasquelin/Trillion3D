@@ -15,6 +15,7 @@ import { createMeadowPushers } from './pushersApi.ts'
 import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { bladeSeedStages } from './seedPass.ts'
 import { bladeDrawPrograms } from './bladePass.ts'
+import { BLADE_CARD_RANGE } from './seedWgsl.ts'
 
 export const blades = checkedGrass({ layer: 'grass', varieties: [{ blades: {} } as never] }, [
   { name: 'rock' },
@@ -146,11 +147,13 @@ export function grassOn(samples = hillsTerrain(1.5, 4)) {
   return { store, entry }
 }
 
-export async function ready(device: GPUDevice) {
+/** Every program an image of the blades binds made, the tufts' cards' among them where `tufts`. */
+export async function ready(device: GPUDevice, tufts = true) {
   const draw = bladeDrawPrograms(device)
   const seal = hizSceneDepthPipelines(device)
+  const ranges = draw.ranges.filter((_, r) => tufts || r !== BLADE_CARD_RANGE)
   await Promise.all(
-    [...bladeSeedStages(device), ...draw.ranges, draw.push, seal.build, seal.full].map((p) =>
+    [...bladeSeedStages(device), ...ranges, draw.push, seal.build, seal.full].map((p) =>
       p.prepare(),
     ),
   )
