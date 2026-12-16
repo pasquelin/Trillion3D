@@ -69,6 +69,9 @@ const RAGGED = 0.6
 /** The least sine a pixel's span on the ground is divided by: at grazing sight it spans this
  *  many times its width at most, so the streaks fade there long before they would alias. */
 const GRAZING = 0.05
+/** The least width and length a laid blade's streaks are drawn at, metres: a blade of none draws
+ *  no streak (its mean alone), and no division by it is ever by 0. */
+const LEAST = 1e-6
 /** The most share of the ground the fine grass hides: its depth stays finite. */
 const FINE_MOST = 1 - 1e-6
 
@@ -104,7 +107,8 @@ const GRASS_LAY_ANGLES=${ANGLES}.0;
 const GRASS_LAY_SHEEN=${SHEEN};
 const GRASS_LAY_DIM=${DIM};
 const GRASS_LAY_RAGGED=${RAGGED};
-const GRASS_LAY_GRAZING=${GRAZING};`,
+const GRASS_LAY_GRAZING=${GRAZING};
+const GRASS_LAY_LEAST=${LEAST};`,
 )
 
 /**
@@ -135,7 +139,8 @@ const grassLaidStreakWgsl = wgslFn(
  * the ground in metres —: `x` the tone of its blade and tuft (the variation, even on average),
  * `y` its sheen (1 on average), `z` the bend it lies by — `b` where every tuft lies, from 0 where
  * none does, ragged between (`RAGGED`). Each scale faded to its mean as the pixel spans from half
- * of it to all of it; the two directions about `dir` crossfaded (`ANGLES`).
+ * of it to all of it, and wholly where the blades have no width or no length; the two directions
+ * about `dir` crossfaded (`ANGLES`).
  */
 export const grassLaidBladeWgsl = wgslFn(
   'grassLaidBlade',
@@ -143,12 +148,14 @@ export const grassLaidBladeWgsl = wgslFn(
   `fn grassLaidBlade(q:vec2f,dir:vec2f,size:vec4f,b:f32)->vec4f{
  let a=atan2(dir.y,dir.x)*(GRASS_LAY_ANGLES/6.283185307179586);
  let k=floor(a);
- let tuft=vec2f(size.x*GRASS_LAY_TUFT,size.y);
- let eb=saturate(2.0-2.0*size.w/size.x);
- let et=saturate(2.0-2.0*size.w/tuft.x);
+ let one=max(size.xy,vec2f(GRASS_LAY_LEAST));
+ let tuft=vec2f(one.x*GRASS_LAY_TUFT,one.y);
+ let some=size.x>0.0&&size.y>0.0;
+ let eb=select(0.0,saturate(2.0-2.0*size.w/one.x),some);
+ let et=select(0.0,saturate(2.0-2.0*size.w/tuft.x),some);
  var seen:array<vec4f,2>;
  for(var n=0;n<2;n++){
-  let blade=grassLaidStreak(q,k+f32(n),size.xy,0);
+  let blade=grassLaidStreak(q,k+f32(n),one,0);
   let clump=grassLaidStreak(q,k+f32(n),tuft,1);
   let tone=size.z*(eb*(2.0*blade.x-1.0)+0.5*et*(2.0*clump.x-1.0));
   let sheen=mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*blade.z,eb)*mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*clump.z,et);
