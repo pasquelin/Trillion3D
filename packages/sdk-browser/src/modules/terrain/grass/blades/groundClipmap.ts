@@ -17,8 +17,12 @@ import {
 } from './groundClipmapWgsl.ts'
 
 /** The components a terrain holds, as its frames chose them (`TerrainState.held`, by rank): one is
- *  drawn where it is held at a level, as the CPU's grass reads it (`../grassReach.ts`). */
-export type GroundHeld = ArrayLike<{ readonly level: number } | undefined>
+ *  drawn where it is held at a level, as the CPU's grass reads it (`../grassReach.ts`). Its
+ *  `revision`, where it carries one (`HeldComponents`), moves whenever which are drawn may have
+ *  changed: while it stands they are not read again; a list of none is read at each ask. */
+export type GroundHeld = ArrayLike<{ readonly level: number } | undefined> & {
+  readonly revision?: number
+}
 
 /**
  * A TERRAIN'S GROUND AS THE GPU'S GRASS READS IT, for one view: the clipmap `groundClipmapWgsl.ts`
@@ -43,6 +47,9 @@ export type GroundClipmap = {
   /** Whether each component was drawn (1) as the texels hold it, and how many were not. */
   readonly drawn: Uint8Array
   undrawn: number
+  /** The list `drawn` was last read from, and its revision then (`GroundHeld.revision`). */
+  heldRead: GroundHeld | undefined
+  heldRevision: number | undefined
   /** The heights (r32float) and the ground words (rgba8unorm), `GROUND_CLIPMAP_LEVELS` layers; the
    *  blocks' ranges (rg32float, `GROUND_RANGE_SIDE`² a layer). */
   readonly heights: GPUTexture
@@ -221,6 +228,8 @@ function createClipmap(
     held,
     drawn,
     undrawn: drawn.length - drawn.reduce((sum, d) => sum + d, 0),
+    heldRead: held,
+    heldRevision: held?.revision,
     heights,
     words,
     ranges,
@@ -756,15 +765,20 @@ function sendMarked(clip: GroundClipmap, l: number, ox: number, oz: number) {
  * widened to the blocks their weights and heights weigh in, and to the window's edge past the
  * terrain's edge (the heights there repeat it), within the level's window; components apart sent
  * apart, a texel two of them share once (`sendMarked`). O(components) once the terrain was
- * written or while its components drawn are followed, O(1) else; no allocation. Whether any was
+ * written or which components are drawn may have changed — another list, its revision moved, a
+ * list of no revision, or none left to draw every one —, O(1) else; no allocation. Whether any was
  * sent.
  */
 export function followWrites(clip: GroundClipmap) {
   const { data, seen, changed, origins, filled, drawn, held } = clip
   const written = data.revision !== clip.revision
-  // Every component drawn and followed by none: a write alone changes the texels.
-  if (!written && !held && !clip.undrawn) return false
+  const redrawn = held
+    ? held !== clip.heldRead || held.revision === undefined || held.revision !== clip.heldRevision
+    : clip.undrawn > 0
+  if (!written && !redrawn) return false
   clip.revision = data.revision
+  clip.heldRead = held
+  clip.heldRevision = held?.revision
   const { componentsX, componentsZ, grain } = data.grid,
     revisions = data.revisions
   let count = 0
