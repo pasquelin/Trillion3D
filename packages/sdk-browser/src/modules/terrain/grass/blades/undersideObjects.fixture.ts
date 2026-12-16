@@ -61,8 +61,9 @@ export function pageMesh(x: number, shape: Geometry, surface = material.meshStan
  *  world of settings `settings` reads (refused while it is off), refused also for its first
  *  `failures` asks; `asks` counts them. */
 export function modelIn(scene: object, settings: object, x = 0, failures = 0) {
-  const node = model(x) as LoadedModel & { parent: object; asks: number }
-  node.parent = scene
+  const node = model(x) as LoadedModel & { asks: number }
+  // The world's scene the tests register is a stand-in, no node of its own.
+  ;(node as { parent: object | null }).parent = scene
   node.asks = 0
   node.surface = async () => {
     node.asks++
