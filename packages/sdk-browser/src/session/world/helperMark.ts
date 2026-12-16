@@ -1,4 +1,5 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { noteNodeWrite } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
 
 /** The roots the `helper` family built: marks a scene is worked on with, never its content. Each is
  *  also held weakly in `held`, so a pick can name them to pass them by (`helperRoots`) and a helper
@@ -27,6 +28,8 @@ export function markHelper<T extends Object3D>(node: T) {
     const ref = new WeakRef(node)
     held.add(ref)
     dropped.register(node, ref)
+    // Marked already hung: a write a reader of what is drawn under its parent may hold.
+    if (node.parent) noteNodeWrite(node)
   }
   marks.add(node)
   return node
