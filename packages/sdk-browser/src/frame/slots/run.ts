@@ -210,8 +210,15 @@ export function slotsSettling(rt: WebgpuPagesRuntime, bits: Record<UnsettledReas
 /** Whether a row whose code arrived stands in for the lit image of the image being encoded
  *  (`PassSlotCode.replacesLighting`), read once its `litImage` point passed: the lighting is then
  *  set up and not drawn. */
-export function slotsReplaceLighting(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) if (slotCode(slot)?.replacesLighting?.(rt)) return true
+export const slotsReplaceLighting = (rt: WebgpuPagesRuntime) => anySlot(rt, 'replacesLighting')
+
+/** The questions of a row's arrived code answered yes or no for the image (`anySlot`). */
+type SlotQuestion = 'replacesLighting' | 'movesBySelf' | 'sealsPyramid'
+
+/** Whether a row whose code arrived answers yes to `question` for the image: none while its code
+ *  is absent. Read every image: allocation-free. */
+function anySlot(rt: WebgpuPagesRuntime, question: SlotQuestion) {
+  for (const slot of PASS_SLOTS) if (slotCode(slot)?.[question]?.(rt)) return true
   return false
 }
 
@@ -229,19 +236,13 @@ export function slotDrawsAgain(rt: WebgpuPagesRuntime, term: EveryImageTerm) {
 /** Whether a row whose code arrived drew something into the image being encoded that moved by
  *  itself (`PassSlotCode.movesBySelf`): none while its code is absent, which drew nothing. Read
  *  every image: allocation-free. */
-export function slotsMoveBySelf(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) if (slotCode(slot)?.movesBySelf?.(rt)) return true
-  return false
-}
+export const slotsMoveBySelf = (rt: WebgpuPagesRuntime) => anySlot(rt, 'movesBySelf')
 
 /** Whether a row whose code arrived builds the depth's pyramid again over the depth at its
  *  `writtenSurfaces` point of the image about to be encoded, trace layers included
  *  (`PassSlotCode.sealsPyramid`): none while its code is absent. Read every image:
  *  allocation-free. */
-export function slotsSealPyramid(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) if (slotCode(slot)?.sealsPyramid?.(rt)) return true
-  return false
-}
+export const slotsSealPyramid = (rt: WebgpuPagesRuntime) => anySlot(rt, 'sealsPyramid')
 
 /** What each arrived code keeps on `device` for the classes a census let go, pruned
  *  (`PassSlotCode.prune`), beside the classes' own prune (`../loop/framePipelines.ts`). */

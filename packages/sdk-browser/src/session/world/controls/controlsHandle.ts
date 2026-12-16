@@ -139,8 +139,7 @@ const controllerInHand = (state: ControlState) =>
 /** The character's readings of the controller in place, or of the character let go; zero for any
  *  other. */
 const characterReads = (state: ControlState) => {
-  const character = () => controllerInHand(state)
-  const read = (name: string) => character()?.[name] as ArrayLike<number> | undefined
+  const read = (name: string) => controllerInHand(state)?.[name] as ArrayLike<number> | undefined
   return {
     /** Character only: the body's velocity in metres per second, a copy; zero otherwise. */
     get velocity(): Vector3 {
@@ -149,11 +148,11 @@ const characterReads = (state: ControlState) => {
     },
     /** Character only: whether the feet are on a floor; `false` for any other controller. */
     get onGround(): boolean {
-      return character()?.onGround === true
+      return controllerInHand(state)?.onGround === true
     },
     /** Character only: the stride's phase in radians, a foot striking at 0 and π; 0 otherwise. */
     get stride(): number {
-      return (character()?.stride as number | undefined) ?? 0
+      return (controllerInHand(state)?.stride as number | undefined) ?? 0
     },
     /** Character only: where the last update drew the body's feet, a copy — the camera on an arm
      *  is not the eye —; zero otherwise. */
