@@ -105,3 +105,19 @@ test('a material made see-through on a still object is heard at the next image, 
   assert.equal(objects.update([rock], [mesh]), true, "the model's dress written")
   assert.equal(objects.auto.shapes.length, 1)
 })
+
+test("a mesh destroyed before its world's list hears it clears nothing, a body turning or not", () => {
+  const kept = pageMesh(0, geometry.box(1, 0.2, 1)),
+    gone = pageMesh(2, geometry.box(1, 0.2, 1))
+  const objects = createUndersideObjects()
+  objects.update([], [kept, gone])
+  assert.equal(objects.auto.shapes.length, 2)
+  gone.destroy()
+  assert.equal(objects.update([], [kept, gone]), true)
+  assert.equal(objects.auto.shapes.length, 1)
+  // A body turned: whether one carries each is walked up again, the one destroyed passed by.
+  kept.physics = 'dynamic'
+  kept.physics = null
+  objects.update([], [kept, gone])
+  assert.equal(objects.auto.shapes.length, 1)
+})
