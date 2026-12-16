@@ -648,7 +648,9 @@ class GroundCover implements TerrainCover {
     if (!graph) return material
     this.slots = [...this.entries]
     this.written = this.slots.map(() => ({ variety: null, scale: NaN }))
-    this.worn = copyMaterial(material, (value) => (value === page ? graph : ownCopy(value)))
+    // The page's graph swapped for its cover; a plain page's fields copied, none of them its cover —
+    // the graph of its fields is held after.
+    this.worn = copyMaterial(material, (value) => (page && value === page ? graph : ownCopy(value)))
     if (this.fielded) this.worn[HOLD]('graph', graph, false)
     this.write()
     return this.worn
