@@ -228,7 +228,14 @@ test('the tufts’ program: its card from record 0, its pixels cut by its blades
   const text = String(BLADE_DRAW_WGSL)
   const vertex = functionsOf(text, ['tuftVertex'])
   assert.match(vertex, /let r=bladeRecords\[n\];/)
-  assert.match(vertex, /bladeTilt\(facing,windAt\(world,wind\.now\),push,u\)/, 'the blades’ wind')
+  // The blades' root, wind and push: the one reading both vertices share.
+  assert.match(vertex, /let b=bladeRootOf\(r\);/, 'the blades’ root')
+  assert.match(functionsOf(text, ['bladeVertex']), /let b=bladeRootOf\(r\);/)
+  assert.match(
+    functionsOf(text, ['bladeRootOf']),
+    /bladeTilt\(facing,windAt\(world,wind\.now\),push,u\)/,
+    'the blades’ wind',
+  )
   const fragment = functionsOf(text, ['tuftFragment'])
   assert.match(fragment, /if\(bladeDitherCut\(vary\.position\.xy,1\.0-alpha\)\)\{discard;\}/)
 })
