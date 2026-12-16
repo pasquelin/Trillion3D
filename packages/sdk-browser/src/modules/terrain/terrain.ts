@@ -219,8 +219,7 @@ export class Terrain extends Group {
    */
   heightAt(x: number, z: number): number | undefined {
     const { data } = stateOf(this)
-    if (!this.#under(x, z)) return undefined
-    return drawsAt(data, ground[1]!, ground[2]!) ? ground[0] : undefined
+    return this.#under(data, x, z) && drawsAt(data, ground[1]!, ground[2]!) ? ground[0] : undefined
   }
   /**
    * Resolves once the terrain is solid under world point `(x, z)`: the collision of the component
@@ -238,16 +237,16 @@ export class Terrain extends Group {
     const state = stateOf(this)
     if (!state.collision)
       return Promise.reject(terrainRefusal('made with `collision: false`, it is never solid'))
-    if (!this.#under(x, z))
+    if (!this.#under(state.data, x, z))
       return Promise.reject(terrainRefusal(`no ground under ${x}, ${z}`, { x, z }))
     return solidWait(state, componentUnder(state.data, ground[1]!, ground[2]!))
   }
-  /** The ground under world `(x, z)` into `ground` (`groundUnder`), its world matrix read as it
-   *  stands now; whether it lies on the terrain. */
-  #under(x: number, z: number) {
+  /** The ground of `data` under world `(x, z)` into `ground` (`groundUnder`), its world matrix
+   *  read as it stands now; whether it lies on the terrain. */
+  #under(data: TerrainSamples, x: number, z: number) {
     this.updateWorldMatrix(true, false)
     invertMatrix4(inverse, this.matrixWorld.elements)
-    return groundUnder(ground, stateOf(this).data, inverse, x, z)
+    return groundUnder(ground, data, inverse, x, z)
   }
   /** Writes `heights` (metres, row by row along x) over the samples of `region`: the vertices
    *  they move are uploaded in place at the next frame, nothing cut. */
