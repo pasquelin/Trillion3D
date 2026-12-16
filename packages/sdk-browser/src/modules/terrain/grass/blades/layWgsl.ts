@@ -29,7 +29,7 @@ import { BLADE_TINT_DEPTH } from './seedWgsl.ts'
  * along the push, in tufts of `TUFT` blades, each of a tone of its own as a blade is
  * (`colorVariation`, `bladeColour`), lit brighter along its middle than at its edges (its sheen);
  * at the push's rim a tuft lies only where the bend passes its own threshold, so the wake's edge
- * is ragged, never a line. All of it hashed from the point's place on the terrain, the push's
+ * is ragged, never a line — the tufts lying, on average, by the bend itself. All of it hashed from the point's place on the terrain, the push's
  * direction and nothing else — no texture read, the same wherever the eye stands and at every
  * jitter — and, where a pixel spans more than half a blade (or a tuft), faded to its mean, so no
  * pattern finer than two pixels is left for the temporal filter to flicker on. Its mean is the
@@ -63,9 +63,11 @@ const ANGLES = 64
  *  `1 − s²` across it averages ⅔, so `DIM + SHEEN · ⅔ = 1`. */
 const SHEEN = 0.45
 const DIM = 1 - (SHEEN * 2) / 3
-/** The share of the bend over which tufts lie at the rim: a tuft lies from its own threshold, up
- *  to `RAGGED` of the full bend, over `1 − RAGGED` more. */
-const RAGGED = 0.6
+/** Half the share of the bend over which a tuft lies at the rim: a tuft lies about its own
+ *  threshold, spread evenly over the whole bend, from `RAGGED` below it to `RAGGED` above — less
+ *  where the bend is nearer 0 or 1 than that —, the same way either side, so the tufts lie on
+ *  average by the bend itself, as a pixel wider than a tuft sees it. */
+const RAGGED = 0.2
 /** The least sine a pixel's span on the ground is divided by: at grazing sight it spans this
  *  many times its width at most, so the streaks fade there long before they would alias. */
 const GRAZING = 0.05
@@ -137,8 +139,8 @@ const grassLaidStreakWgsl = wgslFn(
  * The fine grass laid at the point `q` of the terrain under a push of direction `dir` bending it
  * by `b`, of blades `size` — their mean width and length, `colorVariation`, the pixel's span on
  * the ground in metres —: `x` the tone of its blade and tuft (the variation, even on average),
- * `y` its sheen (1 on average), `z` the bend it lies by — `b` where every tuft lies, from 0 where
- * none does, ragged between (`RAGGED`). Each scale faded to its mean as the pixel spans from half
+ * `y` its sheen (1 on average), `z` the share its tuft lies by, from 0 to 1 about the tuft's
+ * threshold, `b` on average (`RAGGED`). Each scale faded to its mean as the pixel spans from half
  * of it to all of it, and wholly where the blades have no width or no length; the two directions
  * about `dir` crossfaded (`ANGLES`).
  */
@@ -159,8 +161,8 @@ export const grassLaidBladeWgsl = wgslFn(
   let clump=grassLaidStreak(q,k+f32(n),tuft,1);
   let tone=size.z*(eb*(2.0*blade.x-1.0)+0.5*et*(2.0*clump.x-1.0));
   let sheen=mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*blade.z,eb)*mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*clump.z,et);
-  let low=GRASS_LAY_RAGGED*clump.y;
-  seen[n]=vec4f(tone,sheen,mix(b,smoothstep(low,low+1.0-GRASS_LAY_RAGGED,b),et),0.0);
+  let x=saturate((b-clump.y)/max(2.0*min(GRASS_LAY_RAGGED,min(b,1.0-b)),GRASS_LAY_LEAST)+0.5);
+  seen[n]=vec4f(tone,sheen,mix(b,x*x*(3.0-2.0*x),et),0.0);
  }
  return seen[0]+(a-k)*(seen[1]-seen[0]);
 }`,
