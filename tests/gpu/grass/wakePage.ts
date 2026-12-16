@@ -8,15 +8,14 @@
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { bladeShadowKeys } from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowFrame.ts'
-import {
-  bladeShadowCastOf,
-  bladeShadowCasts,
-} from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowPass.ts'
 import {
   BLADE_SHADOW_COUNTERS,
   BLADE_SHADOW_WORD,
-} from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowWgsl.ts'
+  bladeShadowCastOf,
+  bladeShadowCasts,
+  bladeShadowDemandOf,
+  bladeShadowKeys,
+} from '../../../packages/sdk-browser/src/modules/terrain/kit.fixture.ts'
 import { readWords } from '../../kit/device/computeReadback.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
@@ -72,8 +71,11 @@ const LOOK: Look = { eye: [14.6, 1.8, MIDDLE - 4.5], at: [14.6, 0, MIDDLE] }
 export type Box = { x0: number; x1: number; y0: number; y1: number }
 
 /** What the blades' shadows of one variety counted at an image (`BLADE_SHADOW_WORD`): the pages
- *  listed in the moving pose, those the room refused, the cells and items the moving ones asked. */
-export type ShadowCounts = Record<keyof typeof BLADE_SHADOW_WORD, number>
+ *  listed in the moving pose, those the room refused, and the cells and items the moving ones
+ *  asked, their one word read as its two fields (`demand`, `bladeShadowDemandOf`). */
+export type ShadowCounts = Record<Exclude<keyof typeof BLADE_SHADOW_WORD, 'demand'>, number> & {
+  demand: { cells: number; items: number }
+}
 
 /** One image read: the world's seconds after the walker crossed the band's centre (negative: the
  *  rest image, before the walk), its pixels, RGBA, bottom row first, and what each variety's
@@ -157,7 +159,8 @@ async function shadowCounts(): Promise<ShadowCounts[]> {
         ? await readWords(device, cast.counters, 4 * BLADE_SHADOW_COUNTERS)
         : new Uint32Array(BLADE_SHADOW_COUNTERS)
     const named = Object.entries(BLADE_SHADOW_WORD).map(([name, at]) => [name, words[at]!])
-    counts.push(Object.fromEntries(named) as ShadowCounts)
+    const [cells, items] = bladeShadowDemandOf(words[BLADE_SHADOW_WORD.demand]!)
+    counts.push({ ...Object.fromEntries(named), demand: { cells, items } } as ShadowCounts)
   }
   return counts
 }
