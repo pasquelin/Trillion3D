@@ -1,5 +1,6 @@
 import { clamp, mix, saturate } from '../../../../../../math/src/scalar/reals.ts'
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
+import { normalMatrix3 } from '../../../../../../math/src/matrix/matrix3.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
 import { BLADE_NORMAL_BITS } from './seedWgsl.ts'
@@ -91,40 +92,21 @@ export const createBladeSpace = (): BladeSpace => ({
   across: 1,
 })
 
-/** Column `out` of the inverse transpose `n` of `a`: the cross of `a`'s columns `i` and `j` over
- *  the determinant `det`. */
-function cofactor(
-  n: Float64Array,
-  a: Float64Array,
-  i: number,
-  j: number,
-  out: number,
-  det: number,
-) {
-  n[out] = (a[i + 1]! * a[j + 2]! - a[i + 2]! * a[j + 1]!) / det
-  n[out + 1] = (a[i + 2]! * a[j]! - a[i]! * a[j + 2]!) / det
-  n[out + 2] = (a[i]! * a[j + 1]! - a[i + 1]! * a[j]!) / det
-}
-
 /** `space` written from `m`, a terrain's world matrix (column-major, 16 numbers). Whether it is a
  *  frame the blades can stand in: none of its axes flat. */
 export function bladeSpace(space: BladeSpace, m: ArrayLike<number>) {
   const a = space.axes,
-    n = space.normals,
     s = space.scale
   for (let c = 0; c < 3; c++) {
     for (let r = 0; r < 3; r++) a[3 * c + r] = m[4 * c + r]!
     s[c] = length3(a[3 * c]!, a[3 * c + 1]!, a[3 * c + 2]!)
   }
-  // The inverse transpose: the cofactors over the determinant, column c the cross of the others.
   const det =
     a[0]! * (a[4]! * a[8]! - a[5]! * a[7]!) -
     a[3]! * (a[1]! * a[8]! - a[2]! * a[7]!) +
     a[6]! * (a[1]! * a[5]! - a[2]! * a[4]!)
   if (!(Math.abs(det) > 1e-12) || !(Math.min(s[0]!, s[1]!, s[2]!) > 0)) return false
-  cofactor(n, a, 3, 6, 0, det)
-  cofactor(n, a, 6, 0, 3, det)
-  cofactor(n, a, 0, 3, 6, det)
+  normalMatrix3(space.normals, m)
   space.least = Math.min(s[0]!, s[1]!, s[2]!)
   space.across = Math.sqrt(s[0]! * s[2]!)
   return true
@@ -378,13 +360,16 @@ export function bladeGroundOf(word: number): Vec4 {
 const bits = new Float32Array(2),
   ints = new Int32Array(bits.buffer)
 
-/** `bladeJitter`'s twin: `root` read as the shader's `f32` words. */
-export function bladeJitter(root: readonly number[]) {
+/** The shader's `rand4dPcg32` of `root` read as its `f32` words, with `salt` and `k`. */
+function rootHash(root: readonly number[], salt: number, k: number) {
   bits[0] = root[0]!
   bits[1] = root[1]!
-  const h = rand4dPcg32([ints[0]!, ints[1]!, BLADE_DRAW_SALT, 0])[0]!
-  return bladeUnit(h)
+  return rand4dPcg32([ints[0]!, ints[1]!, salt, k])
 }
+
+/** `bladeJitter`'s twin. */
+export const bladeJitter = (root: readonly number[]) =>
+  bladeUnit(rootHash(root, BLADE_DRAW_SALT, 0)[0]!)
 
 const cut = (t: Vec2): Vec2 => {
   const l = length2(t[0], t[1])
@@ -542,10 +527,8 @@ export interface TuftShape {
 
 /** `tuftShape`'s twin. */
 export function tuftShape(root: readonly number[]): TuftShape {
-  bits[0] = root[0]!
-  bits[1] = root[1]!
-  const a = rand4dPcg32([ints[0]!, ints[1]!, BLADE_TUFT_SALT, 0])
-  const b = rand4dPcg32([ints[0]!, ints[1]!, BLADE_TUFT_SALT, 1])
+  const a = rootHash(root, BLADE_TUFT_SALT, 0),
+    b = rootHash(root, BLADE_TUFT_SALT, 1)
   return {
     centres: a.map((h, k) => (k + 0.5 + (bladeUnit(h) - 0.5) * 0.4) * 0.25) as Vec4,
     leans: b.map((h) => (bladeUnit(h) - 0.5) * 0.1) as Vec4,
