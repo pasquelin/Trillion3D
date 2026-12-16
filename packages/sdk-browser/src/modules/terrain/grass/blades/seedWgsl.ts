@@ -878,6 +878,14 @@ export const bladeClearedWgsl = wgslFn(
 }`,
 )
 
+/** Whether blade `s` is drawn in the fifth range (`BLADE_DITHER_RANGE`): a near blade coming or
+ *  going, its share `BladeSeed.fade` above 0. TypeScript twin: `bladeDithers`. */
+export const bladeDithersWgsl = wgslFn(
+  'bladeDithers',
+  [BLADE_SEED_STRUCT_WGSL],
+  `fn bladeDithers(s:BladeSeed)->bool{return s.fade>0.0;}`,
+)
+
 /**
  * The range blade `s` is drawn in — 0, 1, 2, 3 for 13, 9, 5, 3 vertices —, or `BLADE_NONE`: none
  * outside the frustum or hidden by the pyramid, the box of its reach about its root tested — the
@@ -899,7 +907,11 @@ export const bladeClearedWgsl = wgslFn(
  * drops no blade by `f`. The share falls as the blade turns or narrows and `widen` is the blade's
  * own, so the blades kept at a narrower seen width are among those kept at a wider: as the eye
  * moves, blades come and go one by one. A blade face on (`f` 1) is kept as a thin one always was, with the chance of its width.
- * TypeScript twin: `bladeRange`.
+ *
+ * The tufts (`BLADE_CARDS`): a blade under `BLADE_CARD_PIXELS[0]` goes to one by its share `card`,
+ * one in `BLADE_TUFT` drawn as its card, the others not — but a near blade coming or going
+ * (`bladeDithers`), which the fifth range draws alone: one in four of them would else be drawn, as
+ * a blade, never as a tuft. TypeScript twin: `bladeRange`.
  */
 export const bladeRangeWgsl = wgslFn(
   'bladeRange',
@@ -910,6 +922,7 @@ export const bladeRangeWgsl = wgslFn(
     bladeFarWgsl,
     bladeAcrossWgsl,
     bladeFaceWgsl,
+    bladeDithersWgsl,
   ],
   `fn bladeRange(s:BladeSeed,inside:bool)->u32{
  let reach=s.height+s.width;
@@ -926,9 +939,10 @@ export const bladeRangeWgsl = wgslFn(
  let across=bladeAcross(yaw,toEye,mix(0.2,0.8,bladeFar(wide)));
  let seen=wide*bladeFace(across,toEye,h/max(length(s.root-uni.eye),1e-6));
  if(seen<${BLADE_MIN_PIXELS}.0&&s.widen>=seen/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
- // A tuft takes the blades kept, its silhouettes as wide as theirs would be drawn (tuftVertex).
+ // A tuft takes the blades kept, its silhouettes as wide as theirs would be drawn (tuftVertex);
+ // never a blade coming or going, drawn alone in the fifth range.
  let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
- if(cards&&s.card<saturate((${BLADE_CARD_PIXELS[0]}.0-tall)*${1 / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])})){
+ if(cards&&!bladeDithers(s)&&s.card<saturate((${BLADE_CARD_PIXELS[0]}.0-tall)*${1 / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])})){
   return select(${BLADE_NONE}u,${BLADE_ONE_TRIANGLE_RANGE}u,s.tuft<${1 / BLADE_TUFT});
  }
  if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 0u;}
@@ -947,14 +961,6 @@ const bladePackTintWgsl = wgslFn(
  let q=vec4u(vec4f(sqrt(saturate(c)),saturate(fade))*255.0+0.5);
  return q.x|(q.y<<8u)|(q.z<<16u)|(q.w<<24u);
 }`,
-)
-
-/** Whether blade `s` is drawn in the fifth range (`BLADE_DITHER_RANGE`): a near blade coming or
- *  going, its share `BladeSeed.fade` above 0. TypeScript twin: `bladeDithers`. */
-export const bladeDithersWgsl = wgslFn(
-  'bladeDithers',
-  [BLADE_SEED_STRUCT_WGSL],
-  `fn bladeDithers(s:BladeSeed)->bool{return s.fade>0.0;}`,
 )
 
 /**
