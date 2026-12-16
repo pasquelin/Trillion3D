@@ -21,6 +21,7 @@ const sources = (more: Partial<PusherSources> = {}): PusherSources => ({
   bodiesNear: null,
   character: null,
   groundAt: null,
+  groundTop: Infinity,
   reachUp: 0.6,
   ...more,
 })
@@ -234,4 +235,47 @@ test('64 birds over the meadow take no place: the character on the ground pushes
     }
     assert.equal(pushersMovedSince(list, 1, [0, 0, 0], sources({ ...ground, ...more })), false)
   }
+})
+
+// A row whose sphere's bottom stands over the blades' tips on the highest ground is left out without
+// asking the ground under it (`PusherSources.groundTop`): a crowd in the air costs no ground read.
+// The rows kept are the very rows the ground under each keeps.
+test('a body over the tallest blades on the highest ground is left out, the ground under it not read', () => {
+  // Rows `x, y, z, radius, vx, vz`: high over the ground, its bottom just over the tips, then low.
+  const rows = [
+    [1, 9, 1, 0.5, 0, 0],
+    [2, 2, 2, 0.5, 0, 0],
+    [3, 0.4, 3, 0.5, 1, 0],
+  ]
+  const bodiesNear = (_eye: ArrayLike<number>, _r: number, out: Float32Array, at: number) => {
+    for (const row of rows) out.set(row, 6 * at++)
+    return at
+  }
+  let read = 0
+  const groundAt = (x: number) => {
+    read++
+    return x === 3 ? 0.2 : 1
+  }
+  const all = createPusherList(),
+    bounded = createPusherList()
+  const n = gatherPushers(
+    all,
+    [0, 0, 0],
+    1,
+    { seconds: 0 },
+    sources({ bodiesNear, groundAt, reachUp: 0.5 }),
+  )
+  assert.equal(read, 3, 'every row read with no bound')
+  read = 0
+  const m = gatherPushers(
+    bounded,
+    [0, 0, 0],
+    1,
+    { seconds: 0 },
+    sources({ bodiesNear, groundAt, reachUp: 0.5, groundTop: 1 }),
+  )
+  assert.equal(read, 1, 'the low body alone asks the ground under it')
+  assert.equal(m, n)
+  assert.equal(n, 1)
+  assert.deepEqual(Array.from(bounded.floats), Array.from(all.floats))
 })

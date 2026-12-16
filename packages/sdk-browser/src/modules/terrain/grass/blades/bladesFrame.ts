@@ -360,13 +360,23 @@ interface VarietyView extends BladeDraw, GrassLayDraw {
 
 /** A terrain's frame at an image of a view, worked once for every variety and pusher on it: its
  *  world matrix brought up to date, the blades' frame (`bladeSpace`) and whether they can stand in
- *  it, and the matrix's inverse. */
+ *  it, the matrix's inverse, its world's version and its row of the world's heights; and the
+ *  highest height of its ground in the world (`groundTopOf`), with what it was worked from. */
 interface TerrainFrame {
   /** The view's image it was worked at (`BladesView.stamp`). */
   stamp: number
   readonly space: BladeSpace
   holds: boolean
   readonly inverse: Float64Array
+  /** The terrain's `_worldVersion` at that image. */
+  version: number
+  /** The world's height of a local point `p`: `up · (p, 1)`. */
+  readonly up: Float64Array
+  top: number
+  /** The samples, their revision and the world's version `top` was worked from. */
+  topOf: TerrainSamples | undefined
+  topRevision: number
+  topVersion: number
 }
 
 /** Which maps of a terrain's objects' undersides the varieties on it read at an image of a view
@@ -491,6 +501,7 @@ function createView(device: GPUDevice): BladesView {
         bodiesNear: null,
         character: null,
         groundAt: (x, z) => groundAtOf(view, x, z),
+        groundTop: Infinity,
         reachUp: 0,
       },
     },
@@ -571,6 +582,12 @@ function terrainFrame(view: BladesView, land: Terrain) {
         space: createBladeSpace(),
         holds: false,
         inverse: new Float64Array(16),
+        version: -1,
+        up: new Float64Array(4),
+        top: Infinity,
+        topOf: undefined,
+        topRevision: -1,
+        topVersion: -1,
       }),
     )
   if (frame.stamp !== view.stamp) {
@@ -579,8 +596,67 @@ function terrainFrame(view: BladesView, land: Terrain) {
     const m = land.matrixWorld.elements
     frame.holds = bladeSpace(frame.space, m)
     invertMatrix4(frame.inverse, m)
+    frame.version = land._worldVersion
+    for (let c = 0; c < 4; c++) frame.up[c] = m[4 * c + 1]!
   }
   return frame
+}
+
+/** Into `frame.top`, the highest height in the world of the ground of `data` on its terrain's
+ *  `frame`, which every height met under a pusher (`groundAtOf`) is not above: its local box — its
+ *  extent, its heights between their least and most (`groundRange`) — at its highest corner,
+ *  raised by a share of its size that covers the search's tolerance on a turned terrain
+ *  (`groundUnder`) and the sums' rounding; `Infinity` where its blades cannot stand. Worked again
+ *  only where its heights or its world changed. */
+function groundTopOf(frame: TerrainFrame, data: TerrainSamples) {
+  if (
+    frame.topOf === data &&
+    frame.topRevision === data.revision &&
+    frame.topVersion === frame.version
+  )
+    return
+  frame.topOf = data
+  frame.topRevision = data.revision
+  frame.topVersion = frame.version
+  if (!frame.holds) {
+    frame.top = Infinity
+    return
+  }
+  const { grid } = data,
+    range = groundRange(data),
+    low = range[0],
+    high = range[1],
+    u = frame.up
+  const x = (grid.samplesX - 1) * grid.quad,
+    z = (grid.samplesZ - 1) * grid.quad
+  const top =
+    u[3]! + Math.max(0, u[0]! * x) + Math.max(u[1]! * low, u[1]! * high) + Math.max(0, u[2]! * z)
+  const size =
+    Math.abs(u[3]!) +
+    Math.abs(u[0]! * x) +
+    Math.abs(u[1]!) * Math.max(Math.abs(low), Math.abs(high)) +
+    Math.abs(u[2]! * z)
+  frame.top = top + GROUND_TOP_SHARE * (1 + grid.quad) * (1 + size)
+}
+
+/** The share of a terrain's size its ground's highest height is raised by (`groundTopOf`): a
+ *  thousand times the tolerance its ground is sought to on a turned terrain. */
+const GROUND_TOP_SHARE = 1e-6
+
+/** The highest height in the world of the ground under the terrains of the world's blades `view`
+ *  draws (`PusherSources.groundTop`), on their frames of this image: a pusher whose sphere passes
+ *  over the tallest blades on it meets none, the ground under it not read. Allocates nothing. */
+function followGroundTop(view: BladesView) {
+  const entries = view.store!.entries
+  let top = -Infinity
+  for (let k = 0; k < entries.length; k++) {
+    const entry = entries[k]!,
+      frame = terrainFrame(view, entry.land)
+    // Written in the frame, not handed back: a height handed back would be boxed.
+    groundTopOf(frame, entry.samples)
+    top = Math.max(top, frame.top)
+  }
+  view.pushers.sources.groundTop = top
 }
 
 /** `entry`'s state in `view`, made at its first image. */
@@ -734,7 +810,13 @@ const sealPass = new LazyComputePass(GRASS_BLADES_SEAL_PASS)
  *  included; `Infinity` below — off every terrain no blade stands, so no pusher meets one. Each
  *  terrain's frame read at this image's (`terrainFrame`). Allocates nothing. */
 function groundAtOf(view: BladesView, x: number, z: number) {
-  for (const entry of view.store!.entries) {
+  const entries = view.store!.entries
+  for (let k = 0; k < entries.length; k++) {
+    const entry = entries[k]!
+    // A terrain of several varieties sought once.
+    let j = 0
+    while (j < k && entries[j]!.land !== entry.land) j++
+    if (j < k) continue
     const inverse = terrainFrame(view, entry.land).inverse
     if (groundUnder(groundMet, entry.samples, inverse, x, z)) return groundMet[0]!
   }
@@ -798,6 +880,7 @@ export function encodeBlades(
   const field = ensurePushField(device, gpu)
   const sources = view.pushers.sources
   store.pushers?.(sources)
+  followGroundTop(view)
   const eye = cam.eye
   // The eye and the clocks read in place (`PushClock`, `FieldClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
@@ -1244,6 +1327,7 @@ export function bladesMoving(rt: WebgpuPagesRuntime) {
 function pushersMoved(store: GrassBladesStore, view: BladesView) {
   const { pushers } = view
   store.pushers?.(pushers.sources)
+  followGroundTop(view)
   return pushersMovedSince(pushers.list, pushers.count, pushers.eye, pushers.sources)
 }
 
