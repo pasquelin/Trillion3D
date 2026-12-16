@@ -3,9 +3,4 @@
  *  the session writes (`PhysicsSession.bodiesNear`), which the grass's pushers read
  *  (`check:module-borders`). */
 export { hasBody } from './bodied.ts'
-export {
-  NEAR_BODY_FLOATS,
-  writeNearCharacter,
-  writeNearRow,
-  type NearCharacter,
-} from './nearBody.ts'
+export { NEAR_BODY_FLOATS, writeNearCharacter, type NearCharacter } from './nearBody.ts'

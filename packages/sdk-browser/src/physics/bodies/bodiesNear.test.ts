@@ -6,14 +6,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HUMAN_BODY } from '../../../../sdk-core/src/collision/characterSettings.ts'
-import {} from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
 import { nodeMove, type CookedMadeBody } from '../cooked/cookedBodies.ts'
 import type { Model } from '../tiles/tilePlace.ts'
 import { bodiesNear, nearWalk } from './bodiesNear.ts'
 import { extentOf, type BodyExtent } from './bodyFrame.ts'
-import { SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
+import { BODY_INDEX, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import type { ResolvedShape } from '../../../../sdk-core/src/physics/shape.ts'
 import { NEAR_BODY_FLOATS } from './nearBody.ts'
 import { SIZE, world, rows } from './bodiesNear.fixture.ts'
@@ -47,7 +46,7 @@ function nested(
 ) {
   const moves = nodeMove({ node, indices: [0], radius, box }, 1, shape, [1, 1, 1])
   const body = { moves } as CookedMadeBody
-  return w.slots.take({ model: {} as Model, body }) & 0xff
+  return w.slots.take({ model: {} as Model, body }) & BODY_INDEX
 }
 
 test("a compiled model's body is read where its node stands, its velocity by its slot", () => {
