@@ -325,14 +325,20 @@ export function stepPushField(
     to = PUSH_FIELD_VIEW.at.bent,
     then = PUSH_FIELD_VIEW.at.bentThen
   if (drawn) box.copyWithin(then, to, to + 4)
+  const some = bent[0]! <= bent[2]!
   for (let k = 0; k < 4; k++) {
     // Least corner down (`k` 0, 1), greatest up (2, 3).
-    const up = k >= 2,
-      x = up ? bent[k]! + PUSH_FIELD_TEXEL : bent[k]! - PUSH_FIELD_TEXEL
-    box[to + k] = bent[0]! <= bent[2]! ? x : up ? 0 : 1
-    if (!(bent[0]! <= bent[2]!) || box[to + k] === x || box[to + k]! < x === up) continue
-    if (box[to + k] === 0) bits[to + k] = up ? 1 : 0x80000001
-    else bits[to + k] += box[to + k]! > 0 === up ? 1 : -1
+    const up = k >= 2
+    if (!some) {
+      box[to + k] = up ? 0 : 1
+      continue
+    }
+    const x = up ? bent[k]! + PUSH_FIELD_TEXEL : bent[k]! - PUSH_FIELD_TEXEL
+    box[to + k] = x
+    const f = box[to + k]!
+    if (f === x || f < x === up) continue
+    if (f === 0) bits[to + k] = up ? 1 : 0x80000001
+    else bits[to + k] += f > 0 === up ? 1 : -1
   }
   if (!drawn) box.copyWithin(then, to, to + 4)
   field.then = field.now

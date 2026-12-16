@@ -394,13 +394,10 @@ const pagesArgsOf = oncePerDevice((device: GPUDevice) => {
 export const bladeShadowNoneMoves = (shadow: BladeShadowValues) =>
   shadow.windLevel <= 0 && (shadow.pushLevel ?? -1) <= 0
 
-/** Whether phase `phase` of a variety whose shadows are `shadow` can write anything: all but the
- *  admission's where nothing moves (`bladeShadowNoneMoves`). */
-const phaseRuns = (phase: number, shadow: BladeShadowValues) =>
-  !(
-    (phase === BLADE_SHADOW_PHASE_NEAR || phase === BLADE_SHADOW_PHASE_FAR) &&
-    bladeShadowNoneMoves(shadow)
-  )
+/** Whether phase `phase` is the admission's: none of it written where nothing moves
+ *  (`bladeShadowNoneMoves`). */
+const admits = (phase: number) =>
+  phase === BLADE_SHADOW_PHASE_NEAR || phase === BLADE_SHADOW_PHASE_FAR
 
 /** The lists of the varieties an image casts, in their order, held in place: an image allocates
  *  nothing once the most it cast is reached; emptied after the image. */
@@ -514,8 +511,9 @@ export function encodeBladeShadows(
     }
     pass.setBindGroup(0, own)
     pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, empty)
+    const still = bladeShadowNoneMoves(variety.shadow)
     for (let k = 0; k < PHASES; k++) {
-      if (!phaseRuns(PHASE_ORDER[k]!, variety.shadow)) continue
+      if (still && admits(PHASE_ORDER[k]!)) continue
       pass.setPipeline(phases[k]!)
       pass.dispatchWorkgroupsIndirect(phasesArgs.buffer, 0)
     }
