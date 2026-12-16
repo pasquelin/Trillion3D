@@ -237,7 +237,8 @@ Its `blades` take, with their defaults, in real units:
   `heightVariation`, slow swells of the height over wide stretches, their `scale` in metres, above
   0, and the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a
   painted layer of the terrain, by its name or its rank, whose weight multiplies the height — a
-  mown strip, a path, a roadside —, none by default: a layer the terrain does not paint is refused;
+  mown strip, a path, a roadside —, none by default or `null`: a layer the terrain does not paint
+  is refused;
 - its colours in linear red, green and blue from 0 to 1: `rootColor` (`[0.03, 0.08, 0.012]`),
   `tipColor` (`[0.22, 0.35, 0.045]`) and `dryColor`, straw (`[0.45, 0.36, 0.13]`), with
   `dryness` (0.1), `drynessVariation` in patches (0.3), `colorVariation` (0.15) and `groundTint`
@@ -250,7 +251,9 @@ The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, a
 read as the end, a sharp cut there: two settings a form moves apart are never refused for their
 order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`), `clearUnderObjects`
 (`true`, below), `groundCover` (0.85, below), `tuftCards` (`false`, below) and its own
-`enableDensityScaling`, its grass's where it gives none.
+`enableDensityScaling`, its grass's where it gives none. A field of a variety given `null`, as a
+page's JSON writes it, takes its default as one left out: a variety read back from the grass, its
+`heightLayer` `null` for none, is taken again as it is.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
 cull distances are distances of thinning, not of shrinking: from `startCullDistance` to
