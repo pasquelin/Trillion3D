@@ -3,7 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
+import { bladeDrawPrograms, GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
+import { windSpeed } from './bladesFrameKit.fixture.ts'
+import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import {
   bladesMoveBySelf,
   bladesViewWindOf,
@@ -142,4 +144,46 @@ test('a view that sows no blade stands while the wind blows', async () => {
   cameraImage(rt, cam, clock)
   assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), cam), 0)
   assert.equal(bladesMoveBySelf(rt), false, 'nothing sown: nothing moves')
+})
+
+// Where neither the wind nor the push field moved since the image before, every blade's tilts before
+// are its tilts now to the bit (`bladeTiltThen`, `bladeMotion.test.ts`), so its vector is 0 — the word
+// the velocity stage's patch leaves alone (`grassVelocity`) —: the raster draws no vector, clears
+// none and hands none; where they move, the vectors are drawn again; while the pipelines without
+// vectors compile, those with them draw, the same image.
+test('a view whose wind and push field stand draws no vector, clears none and hands none', async () => {
+  const { store } = grassOn()
+  const { fake, device, rt, clock } = session(store)
+  await ready(device)
+  const { velocity, handed } = velocityStage(rt)
+  windSpeed(rt, 0)
+  const cam = camera()
+  const drawPass = () => fake.passes.findLast(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
+  const image = () => {
+    cameraImage(rt, cam, clock)
+    encodeBlades(rt, device, device.createCommandEncoder(), cam)
+    velocity.keep()
+  }
+  image()
+  image()
+  assert.equal(drawPass().formats[4], 'r32uint', 'still compiling: the vectors drawn as before')
+  assert.equal(handed.length, 1)
+  await Promise.all(bladeDrawPrograms(device).stillRanges.map((p) => p.prepare()))
+  image()
+  const still = drawPass()
+  assert.deepEqual(still.formats, ['rgba16float', 'rgba16float', 'r32uint', 'rgba16float', ''])
+  assert.ok(!still.colors[4], 'no vectors bound, none cleared')
+  assert.equal(handed.length, 1, 'none handed')
+  const labels = commandArgs(still.commands, 'setPipeline').map(
+    ([p]) => (p as { label?: string }).label,
+  )
+  assert.ok(labels.every((label) => String(label).endsWith(' still')))
+  // The wind rises: the vectors drawn and handed again.
+  windSpeed(rt, 3)
+  image()
+  image()
+  assert.equal(drawPass().formats[4], 'r32uint')
+  assert.equal(drawPass().colors[4]?.loadOp, 'clear')
+  assert.equal(handed.length, 3)
+  releaseBladesOfView(rt.gpu)
 })
