@@ -86,6 +86,7 @@ export type {
   GrassBladeDefaults,
   GrassModelDefaults,
 } from '../../sdk-browser/src/modules/terrain/grass/varietyDefaults.ts'
+export type { PusherOptions } from '../../sdk-browser/src/modules/terrain/grass/blades/pushersApi.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type {
   GuideAddOptions,

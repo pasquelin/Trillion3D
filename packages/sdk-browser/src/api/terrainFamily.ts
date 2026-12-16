@@ -41,23 +41,42 @@ export const terrain = {
     return code.createTerrain(world, options)
   },
   /**
-   * Grass grown on `land` where its layer `options.layer` is painted: each variety's compiled model
-   * copied on a jittered grid of its density, a copy kept where the layer's weight is not below a
-   * number drawn, set on the surface, scaled, turned and aligned; grown near the views' eyes and
-   * let go far from them, again where the terrain is written, anew at a new
-   * `world.foliage.grassDensityScale` (`TerrainGrass`). Its code is a chunk of its own, fetched by
-   * the first call. Refused by name (`INVALID_GRASS`); the terrain module or its part `grass` off,
-   * or the world disposed, refused before its code is fetched, and again once it has arrived, the
-   * module switched off or the world disposed meanwhile (`MODULE_OFF`).
+   * Grass grown on `land` where its layer `options.layer` is painted, of two kinds of variety
+   * (`TerrainGrass`). A variety of blades (`blades`) is drawn by the GPU, never grown as copies:
+   * each blade a curved strip rooted on the terrain, sown where the layer weighs, thinned out
+   * between its `startCullDistance` and `endCullDistance` — the same blades always taken first,
+   * never shrunk; a blade's true height and width never move with the distance nor the quality,
+   * which changes only its `density`. Its `groundCover` lays the bottom of the meadow on the ground
+   * under it, and the colour of the blades not drawn far off, so the ground never reads as bare
+   * soil; its `nearCover` raises the density toward the eye until the blades hide that share of
+   * the ground; its `tuftCards`, off by default and set by hand alone, draws its farthest blades
+   * four to a card. The blades bend in the world's wind (`world.wind`) on the world's clock, lie
+   * down where a moving body, the possessed character or a pusher passes (`addPusher`) and stand
+   * back up, and grow under no object standing lower than their tips (`clearUnderObjects`). Their
+   * fields change live (`setVariety`), nothing grown again. A variety of copies (`model`) copies
+   * its compiled model on a jittered grid of its density, a copy kept where the layer's weight is
+   * not below a number drawn, set on the surface, scaled, turned and aligned; grown near the
+   * views' eyes and let go far from them, again where the terrain is written, anew at a new
+   * `world.foliage.grassDensityScale`. Its code is a chunk of its own, fetched by the first call.
+   * Refused by name (`INVALID_GRASS`); the terrain module or its part `grass` off, or the world
+   * disposed, refused before its code is fetched, and again once it has arrived, the module
+   * switched off or the world disposed meanwhile (`MODULE_OFF`).
    * @param world - The world `land` stands in.
    * @param land - The terrain it grows on (`terrain.create`).
    * @param options - Its layer and varieties.
    * @example const meadow = await terrain.grass(world, land, {
    *   layer: 'grass',
-   *   varieties: [{ model: blades, density: 400, endCullDistance: 60, scaleX: [0.8, 1.2] }],
+   *   varieties: [
+   *     { blades: { height: [0.2, 0.8] }, density: 2500, endCullDistance: 100 },
+   *     { model: flowers, density: 40, endCullDistance: 60, scaleX: [0.8, 1.2] },
+   *   ],
    * })
    */
-  async grass(world: World, land: TerrainNode, options: TerrainGrassOptions): Promise<GrassNode> {
+  async grass(
+    world: World,
+    land: TerrainNode,
+    options: TerrainGrassOptions,
+  ): Promise<TerrainGrass> {
     const refuse = refuser(world, 'Terrain grass', true)
     const code = await loadModuleFamily(families.terrainGrass, refuse)
     return code.createGrass(world, land, options)
@@ -80,6 +99,8 @@ export const terrain = {
 /** A terrain `terrain.create` made: a node of the scene, its components hanging under it
  *  (`../modules/terrain/terrain.ts`). */
 export type Terrain = TerrainNode
-/** Grass `terrain.grass` grew: its node under the terrain, its copies' count, its `dispose`
- *  (`../modules/terrain/grass/grassCode.ts`). */
-export type TerrainGrass = GrassNode
+/** Grass `terrain.grass` grew: its node under the terrain, its copies' count and whether it is
+ *  still growing, a variety of blades changed live (`setVariety`), the nodes that lay its blades
+ *  down (`addPusher`, `removePusher`), its `dispose` (`../modules/terrain/grass/grassCode.ts`).
+ *  Its members are the grass's own, read where they are written, its internal end left out. */
+export type TerrainGrass = Omit<GrassNode, '_end'>
