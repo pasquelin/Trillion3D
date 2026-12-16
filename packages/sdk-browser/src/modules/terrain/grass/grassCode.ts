@@ -308,7 +308,8 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   // Copied before anything grows: a throw past this point would leave grass no handle can stop.
   const written = writtenBlades(options.varieties)
   const parts = worldPartsOf(world)
-  const settings = grass.enableDensityScaling ? parts?.switches.settings : undefined
+  const foliage = parts?.switches.settings
+  const settings = grass.enableDensityScaling ? foliage : undefined
   // Made by its terrain for itself, never saved; passed by a pick and a query.
   const node = markHelper(markInternal(new GrassNode()))
   node.name = `terrain grass ${grass.name}`
@@ -316,7 +317,6 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const field = grassField(state, grass, density, node, parts)
   const pushers = createMeadowPushers()
   const blades = bladesOf(land, state, grass, parts, pushers)
-  const foliage = parts?.switches.settings
   const life = grassLife(world, state, field, settings, density, blades, foliage)
   const forget = heldGrass(world, parts, life, field)
   const change = bladesChanger(

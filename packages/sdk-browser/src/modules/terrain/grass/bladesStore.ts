@@ -69,22 +69,32 @@ export type GrassPusherReads = {
   -readonly [K in 'bodiesNear' | 'character']: PusherSources[K]
 }
 
-/** `entries` held in `store`; returns what lets them go, once — what a grass's release and end
- *  run. */
-export function holdBlades(store: GrassBladesStore, entries: readonly GrassBladesEntry[]) {
-  if (!entries.length) return () => {}
-  appendAll(store.entries, entries)
-  store.revision++
+/** `entries` added to `list`, `moved` told; returns what takes them out of it again, once, `moved`
+ *  told again — the world's blades' and a terrain's ground cover's hold (`holdBlades`,
+ *  `holdGroundCover`). */
+export function holdEntries(
+  list: GrassBladesEntry[],
+  entries: readonly GrassBladesEntry[],
+  moved: () => void,
+) {
+  appendAll(list, entries)
+  moved()
   let held = true
   return () => {
     if (!held) return
     held = false
-    const all = store.entries
     let kept = 0
-    for (let k = 0; k < all.length; k++) if (!entries.includes(all[k]!)) all[kept++] = all[k]!
-    all.length = kept
-    store.revision++
+    for (let k = 0; k < list.length; k++) if (!entries.includes(list[k]!)) list[kept++] = list[k]!
+    list.length = kept
+    moved()
   }
+}
+
+/** `entries` held in `store`; returns what lets them go, once — what a grass's release and end
+ *  run. */
+export function holdBlades(store: GrassBladesStore, entries: readonly GrassBladesEntry[]) {
+  if (!entries.length) return () => {}
+  return holdEntries(store.entries, entries, () => store.revision++)
 }
 
 /** `entry`'s variety replaced by `variety` (`TerrainGrass.setVariety`): one more change of `store`
