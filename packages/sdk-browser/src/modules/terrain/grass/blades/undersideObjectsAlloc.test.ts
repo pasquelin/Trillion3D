@@ -7,6 +7,9 @@ import { material } from '../../../../../../sdk-core/src/world/material/index.ts
 import { Mesh } from '../../../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from '../../../../session/world/models/loadedModel.ts'
 import { createUndersideObjects } from './undersideObjects.ts'
+import { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
+import { RevisedSet } from '../../../../../../sdk-core/src/runtime/revisedSet.ts'
+import type { SceneLink } from '../../../../../../sdk-core/src/world/object/sceneLink.ts'
 
 /** A model of one unit triangle standing at x `x`, its surface landed at once. */
 function model(x: number) {
@@ -45,6 +48,38 @@ test('an image where no object changed allocates nothing', async () => {
   assert.equal(objects.auto.shapes.length, 6)
   let changed = 0
   const frame = (_i: number) => {
+    if (objects.update(models, meshes)) changed++
+  }
+  for (let i = 0; i < 100; i++) frame(i)
+  assert.equal(changed, 0)
+  const bytes = grown(frame, [frame, objects.update])
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+})
+
+// A world's meshes in its list that counts its changes, an eye moving among them: what an image of a
+// still world costs where the journals are followed.
+test('an image of a still world followed by the journals allocates nothing, its eye moving', () => {
+  const link: SceneLink = { pose() {}, posed() {}, structure() {}, content() {} }
+  const root = new Object3D()
+  root._link = link
+  const meshes = new RevisedSet<Mesh>(),
+    models = new RevisedSet<LoadedModel>()
+  for (const x of [0, 3, 6]) {
+    const mesh = new Mesh(geometry.box(1, 0.2, 1), material.meshStandard({}))
+    mesh.position.set(x, 0, 5)
+    root.add(mesh)
+    meshes.add(mesh)
+  }
+  const eye = new Object3D()
+  root.add(eye)
+  root.updateMatrixWorld()
+  const objects = createUndersideObjects()
+  objects.update(models, meshes)
+  assert.equal(objects.auto.shapes.length, 3)
+  let changed = 0
+  const frame = (i: number) => {
+    eye.position.x = i
+    root.updateMatrixWorld()
     if (objects.update(models, meshes)) changed++
   }
   for (let i = 0; i < 100; i++) frame(i)
