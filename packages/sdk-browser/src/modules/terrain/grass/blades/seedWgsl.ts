@@ -1065,7 +1065,7 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 
 /** The first record of range `r` of the four (`BladeSeedUni.ranges`): the one-triangle range's at
  *  0, the others' at `ranges[r]`. TypeScript twin: `bladeRangeBase`. */
-export const bladeRangeBaseWgsl = wgslFn(
+const bladeRangeBaseWgsl = wgslFn(
   'bladeRangeBase',
   [],
   `fn bladeRangeBase(r:u32)->u32{return select(uni.ranges[min(r,${BLADE_ONE_TRIANGLE_RANGE - 1}u)],0u,r==${BLADE_ONE_TRIANGLE_RANGE}u);}`,
