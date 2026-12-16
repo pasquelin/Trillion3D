@@ -11,6 +11,7 @@ import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './p
 import { VECTOR_CODEC_WGSL } from '../../../../post/taa/velocityWgsl.ts'
 import {
   BLADE_DITHER_RANGE,
+  BLADE_ONE_TRIANGLE_RANGE,
   BLADE_RECORD_WGSL,
   BLADE_TOP_RANGE,
   BLADE_TUFT,
@@ -562,51 +563,59 @@ const RECORDS_WGSL = wgslBlock(
 export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
 override BLADE_ROWS:u32=6u;
-@vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
- var at=draw.ranges[min(BLADE_RANGE,3u)]+n;
- if(BLADE_RANGE==3u){at=n;}
- if(BLADE_RANGE==${BLADE_TOP_RANGE}u){at=draw.ranges[1]-1u-n;}
- let r=bladeRecords[at];
- let rootXZ=vec2f(r.rootX,r.rootZ);
+// A record's blade as bladeVertex and tuftVertex both read it: its root by the eye, the ground's
+// normal, its look, jitter and push, its spine now and its tilts at the image before, the way to the
+// eye on the ground and its depth.
+struct BladeRoot{rel:vec3f,groundN:vec3f,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,flat:f32,toEye:vec2f,depth:f32}
+fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
  let groundN=normalize(draw.normalX.xyz*r.normalX+draw.normalY.xyz*r.normalY+draw.normalZ.xyz*r.normalZ);
  let world=draw.eyeWorld.xz+rel.xz;
  let look=bladeLook(r.packed);
- let u=bladeJitter(rootXZ);
+ let u=bladeJitter(vec2f(r.rootX,r.rootZ));
  let facing=vec2f(-sin(look.yaw),cos(look.yaw));
  let push=pushBend(pushAt(world),draw.trample);
  let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
- let curve=bladeCurve(look.height,tilt);
  let tiltBefore=bladeTiltThen(facing,world,u,tilt);
- let moves=any(tiltBefore!=tilt);
+ let flat=dot(rel.xz,rel.xz);
+ let toEye=select(vec2f(1.0,0.0),-rel.xz*inverseSqrt(flat),flat>1e-12);
  let depth=max(dot(rel,draw.forward),draw.near);
- let pixels=look.width*draw.focal/depth;
- let far=bladeFar(pixels);
- let across=rel.xz;
- let flat=dot(across,across);
- let toEye=select(vec2f(1.0,0.0),-across*inverseSqrt(flat),flat>1e-12);
+ return BladeRoot(rel,groundN,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),flat,toEye,depth);
+}
+@vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
+ var at=draw.ranges[min(BLADE_RANGE,${BLADE_ONE_TRIANGLE_RANGE}u)]+n;
+ if(BLADE_RANGE==${BLADE_ONE_TRIANGLE_RANGE}u){at=n;}
+ if(BLADE_RANGE==${BLADE_TOP_RANGE}u){at=draw.ranges[1]-1u-n;}
+ let r=bladeRecords[at];
+ let b=bladeRootOf(r);
+ let rel=b.rel;
+ let look=b.look;
+ let u=b.u;
+ let toEye=b.toEye;
+ let depth=b.depth;
+ let far=bladeFar(look.width*draw.focal/depth);
  let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
  let turn=mix(0.2,0.8,far);
  // At least minPixels across the ray (bladeRange): its width over the share of it seen there.
- let face=bladeFace(bladeAcross(look.yaw,toEye,turn),toEye,sqrt(flat/max(dot(rel,rel),1e-12)));
+ let face=bladeFace(bladeAcross(look.yaw,toEye,turn),toEye,sqrt(b.flat/max(dot(rel,rel),1e-12)));
  let width=max(look.width,draw.minPixels*depth/(draw.focal*max(face,0.01)));
- let v=bladeVertexAt(i,BLADE_ROWS,curve,look.yaw,toEye,turn,twist,width);
+ let v=bladeVertexAt(i,BLADE_ROWS,b.curve,look.yaw,toEye,turn,twist,width);
  var before=v.offset;
- if(moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
+ if(b.moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,b.tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
  var tint=bladeTintOf(r.tint);
  var gone=0.0;
  if(BLADE_RANGE==${BLADE_DITHER_RANGE}u){let top=r.tint>>24u;gone=f32(top>>4u)/15.0;tint.a=f32(top&15u)/15.0;}
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
- out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push,r.weight));
+ out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,b.push,r.weight));
  out.normal=v.normal;
- out.ground=groundN;
+ out.ground=b.groundN;
  out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
  out.fade=tint.a;
  out.now=draw.viewToClip*vec4f(rel+v.offset,1.0);
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
- out.moves=select(0u,1u,moves);
+ out.moves=select(0u,1u,b.moves);
  out.gone=gone;
  return out;
 }
@@ -631,42 +640,31 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
 }
 @vertex fn tuftVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->TuftVary{
  let r=bladeRecords[n];
- let rootXZ=vec2f(r.rootX,r.rootZ);
- let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
- let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
- let groundN=normalize(draw.normalX.xyz*r.normalX+draw.normalY.xyz*r.normalY+draw.normalZ.xyz*r.normalZ);
- let world=draw.eyeWorld.xz+rel.xz;
- let look=bladeLook(r.packed);
- let u=bladeJitter(rootXZ);
- let facing=vec2f(-sin(look.yaw),cos(look.yaw));
- let push=pushBend(pushAt(world),draw.trample);
- let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
- let curve=bladeCurve(look.height,tilt);
- let tiltBefore=bladeTiltThen(facing,world,u,tilt);
- let moves=any(tiltBefore!=tilt);
- let flat=dot(rel.xz,rel.xz);
- let toEye=select(vec2f(1.0,0.0),-rel.xz*inverseSqrt(flat),flat>1e-12);
+ // The blade's root, spine, wind and push (bladeRootOf), as bladeVertex reads them.
+ let b=bladeRootOf(r);
+ let rel=b.rel;
+ let look=b.look;
+ let toEye=b.toEye;
  let side=vec2f(toEye.y,-toEye.x);
  // Its blades as wide as the raster draws a kept blade: a pixel at least across the ray, the
  // seeding having kept it by the chance of its width seen (bladeRange), so the coverage stays.
- let depth=max(dot(rel,draw.forward),draw.near);
- let blade=max(look.width,draw.minPixels*depth/draw.focal);
+ let blade=max(look.width,draw.minPixels*b.depth/draw.focal);
  let wide=max(${BLADE_TUFT_WIDE}*look.height,${2 * BLADE_TUFT}.0*blade);
- let c=tuftCornerAt(i,curve,side,wide);
+ let c=tuftCornerAt(i,b.curve,side,wide);
  var before=c.offset;
- if(moves){before=tuftCornerAt(i,bladeCurve(look.height,tiltBefore),side,wide).offset;}
+ if(b.moves){before=tuftCornerAt(i,bladeCurve(look.height,b.tiltBefore),side,wide).offset;}
  let tint=bladeTintOf(r.tint);
- let shape=tuftShape(rootXZ);
+ let shape=tuftShape(vec2f(r.rootX,r.rootZ));
  var out:TuftVary;
  out.position=draw.worldToClip*vec4f(rel+c.offset,1.0);
- out.colour=bladeColour(look,tint,c.uv.y,bladeShade(c.uv.y,push,r.weight));
+ out.colour=bladeColour(look,tint,c.uv.y,bladeShade(c.uv.y,b.push,r.weight));
  out.normal=vec3f(toEye.x,0.0,toEye.y);
- out.ground=groundN;
+ out.ground=b.groundN;
  out.blend=max(BLADE_NORMAL_FAR,tint.a);
  out.fade=tint.a;
  out.now=draw.viewToClip*vec4f(rel+c.offset,1.0);
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
- out.moves=select(0u,1u,moves);
+ out.moves=select(0u,1u,b.moves);
  out.uv=c.uv;
  out.share=blade/wide;
  out.centres=shape.centres;

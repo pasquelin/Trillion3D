@@ -158,6 +158,9 @@ export const BLADE_TILE_INSIDE = 2,
 export const BLADE_NONE = BLADE_LOD_VERTICES.length
 /** The ranges of the levels of detail, one a count of `BLADE_LOD_VERTICES`. */
 export const BLADE_LOD_RANGES = BLADE_LOD_VERTICES.length
+/** The one-triangle range, the last of the levels of detail: its records from 0 to `ranges[0]`
+ *  (`bladeRangeBase`), drawn as the tufts' cards where a variety sows them (`BLADE_CARD_RANGE`). */
+export const BLADE_ONE_TRIANGLE_RANGE = BLADE_LOD_RANGES - 1
 /** The fifth range: the near blades coming or going (`bladeDithers`), drawn with the nearest
  *  range's vertices and their pixels cut by the blue noise; from `ranges[3]` to `ditherEnd`. */
 export const BLADE_DITHER_RANGE = BLADE_LOD_RANGES
@@ -350,21 +353,31 @@ fn ringLevel(r:u32)->i32{return select(i32(uni.rings)-1-i32(r),i32(r),r<uni.ring
  *  or more is its tile's first cell's. */
 export const BLADE_TILE_LEVELS = Math.log2(BLADE_TILE)
 
+/** Whether the ancestors of cell `c` from level `start` to `stop` are all opened: `c` halved at each
+ *  level, its centre nearer than the ring below's radius. TypeScript twin: `bladeAncestorsOpen`. */
+const bladeAncestorsOpenWgsl = wgslFn(
+  'bladeAncestorsOpen',
+  [RING_WGSL],
+  `fn bladeAncestorsOpen(c:vec2i,start:i32,stop:i32)->bool{
+ var a=c;
+ for(var m=start;m<=stop;m++){
+  a=a>>vec2u(1u);
+  if(ringDistance(ringCentre(a,m))>=ringRadius(m-1)){return false;}
+ }
+ return true;
+}`,
+)
+
 /** Whether cell `c` of level `k`, in a tile `bladeTileOpen` keeps, is a leaf of the rings' quadtree:
  *  not opened — its centre no nearer than ring `k − 1`'s radius, or of the lowest level, `−fine` —,
  *  its parent and its ancestors below its tile's own (`BLADE_TILE_LEVELS`) up to the level past the
  *  last ring opened. TypeScript twin: `bladeCellLeaf`. */
 export const bladeLeafWgsl = wgslFn(
   'bladeLeaf',
-  [RING_WGSL],
+  [RING_WGSL, bladeAncestorsOpenWgsl],
   `fn bladeLeaf(c:vec2i,k:i32)->bool{
  if(k>-i32(uni.fine)&&ringDistance(ringCentre(c,k))<ringRadius(k-1)){return false;}
- var a=c;
- for(var m=k+1;m<=min(k+${BLADE_TILE_LEVELS - 1},i32(uni.rings));m++){
-  a=a>>vec2u(1u);
-  if(ringDistance(ringCentre(a,m))>=ringRadius(m-1)){return false;}
- }
- return true;
+ return bladeAncestorsOpen(c,k+1,min(k+${BLADE_TILE_LEVELS - 1},i32(uni.rings)));
 }`,
 )
 
@@ -374,14 +387,9 @@ export const bladeLeafWgsl = wgslFn(
  *  TypeScript twin: `bladeTileOpen`. */
 export const bladeTileOpenWgsl = wgslFn(
   'bladeTileOpen',
-  [RING_WGSL],
+  [bladeAncestorsOpenWgsl],
   `fn bladeTileOpen(k:i32,first:vec2i)->bool{
- var a=first>>vec2u(${BLADE_TILE_LEVELS - 1}u);
- for(var m=k+${BLADE_TILE_LEVELS};m<=i32(uni.rings);m++){
-  a=a>>vec2u(1u);
-  if(ringDistance(ringCentre(a,m))>=ringRadius(m-1)){return false;}
- }
- return true;
+ return bladeAncestorsOpen(first>>vec2u(${BLADE_TILE_LEVELS - 1}u),k+${BLADE_TILE_LEVELS},i32(uni.rings));
 }`,
 )
 
@@ -921,12 +929,12 @@ export const bladeRangeWgsl = wgslFn(
  // A tuft takes the blades kept, its silhouettes as wide as theirs would be drawn (tuftVertex).
  let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
  if(cards&&s.card<saturate((${BLADE_CARD_PIXELS[0]}.0-tall)*${1 / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])})){
-  return select(${BLADE_NONE}u,3u,s.tuft<${1 / BLADE_TUFT});
+  return select(${BLADE_NONE}u,${BLADE_ONE_TRIANGLE_RANGE}u,s.tuft<${1 / BLADE_TUFT});
  }
  if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 0u;}
  if(tall>=${BLADE_LOD_PIXELS[1]}.0){return 1u;}
  if(cards||tall>=${BLADE_LOD_PIXELS[2]}.0*(${1 - BLADE_LOD_SPREAD}+${2 * BLADE_LOD_SPREAD}*s.lod)){return 2u;}
- return 3u;
+ return ${BLADE_ONE_TRIANGLE_RANGE}u;
 }`,
 )
 
@@ -1004,7 +1012,7 @@ const SEED_RESOURCES_WGSL = wgslBlock(
 export const bladeRangeBaseWgsl = wgslFn(
   'bladeRangeBase',
   [],
-  `fn bladeRangeBase(r:u32)->u32{return select(uni.ranges[min(r,2u)],0u,r==3u);}`,
+  `fn bladeRangeBase(r:u32)->u32{return select(uni.ranges[min(r,${BLADE_ONE_TRIANGLE_RANGE - 1}u)],0u,r==${BLADE_ONE_TRIANGLE_RANGE}u);}`,
 )
 
 /** The record past range `r` of the four: the next range's first, the one-triangle range's
@@ -1012,7 +1020,7 @@ export const bladeRangeBaseWgsl = wgslFn(
 export const bladeRangeEndWgsl = wgslFn(
   'bladeRangeEnd',
   [],
-  `fn bladeRangeEnd(r:u32)->u32{return uni.ranges[select(r+1u,0u,r==3u)];}`,
+  `fn bladeRangeEnd(r:u32)->u32{return uni.ranges[select(r+1u,0u,r==${BLADE_ONE_TRIANGLE_RANGE}u)];}`,
 )
 
 /**
@@ -1062,13 +1070,13 @@ export const bladeSpillWgsl = wgslFn(
   [bladeSpillIntoWgsl],
   `fn bladeSpill(range:u32)->u32{
  var p=${BLADE_NO_RECORD}u;
- if(range==3u){p=bladeSpillInto(2u);}
+ if(range==${BLADE_ONE_TRIANGLE_RANGE}u){p=bladeSpillInto(2u);}
  if(p==${BLADE_NO_RECORD}u&&range!=1u){p=bladeSpillInto(1u);}
  if(p==${BLADE_NO_RECORD}u&&range<2u){p=bladeSpillInto(2u);}
  if(p==${BLADE_NO_RECORD}u&&range!=0u&&atomicAdd(&counters[${BLADE_NEAR_TAKEN}],1u)<uni.ranges[1]-uni.ranges[0]){
   p=uni.ranges[1]-1u-atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
  }
- if(p==${BLADE_NO_RECORD}u&&range!=3u&&(uni.flags&${BLADE_CARDS}u)==0u){p=bladeSpillInto(3u);}
+ if(p==${BLADE_NO_RECORD}u&&range!=${BLADE_ONE_TRIANGLE_RANGE}u&&(uni.flags&${BLADE_CARDS}u)==0u){p=bladeSpillInto(${BLADE_ONE_TRIANGLE_RANGE}u);}
  return p;
 }`,
 )
@@ -1228,7 +1236,7 @@ export const BLADE_ARGS_WGSL = wgslProgram(
  let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
  for(var r=0u;r<${BLADE_LOD_RANGES}u;r++){
   let placed=min(counters[1u+r],bladeRangeEnd(r)-bladeRangeBase(r));
-  drawArgs(r,vertices[r],select(placed,0u,cards&&r==3u));
+  drawArgs(r,vertices[r],select(placed,0u,cards&&r==${BLADE_ONE_TRIANGLE_RANGE}u));
  }
  drawArgs(${BLADE_CARD_RANGE}u,${BLADE_CARD_VERTICES}u,select(0u,min(counters[4],uni.ranges[0]),cards));
  drawArgs(${BLADE_DITHER_RANGE}u,vertices[0],min(counters[${BLADE_DITHER_COUNTER}],uni.ditherEnd-uni.ranges[3]));

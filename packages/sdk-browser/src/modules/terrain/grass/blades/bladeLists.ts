@@ -191,7 +191,7 @@ function createLists(device: GPUDevice, values: BladeSeedValues): BladeLists {
       4 * BLADE_COUNTERS,
       GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     ),
-    records: recordsMade(device, undefined, Math.min(values.ditherEnd, bladeRecordsLimit(device))),
+    records: recordsMade(device, undefined, values.ditherEnd),
     recordsSpare: 0,
     args: buffer(
       'arguments',

@@ -35,8 +35,8 @@ import {
   BLADE_CARD_RANGE,
   BLADE_DITHER_RANGE,
   BLADE_DRAW_ORDER,
-  BLADE_LOD_RANGES,
   BLADE_LOD_VERTICES,
+  BLADE_ONE_TRIANGLE_RANGE,
   BLADE_TOP_RANGE,
   bladeDrawArgsOffset,
 } from './seedWgsl.ts'
@@ -200,21 +200,17 @@ export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) 
 /** The seven pipelines that write no vectors (`stillRanges`) into `out`, where all are made: those
  *  of a view whose wind and push field stand. False, `out` as it was, while one compiles. */
 export function bladeStillPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
-  const { stillRanges } = bladeDrawPrograms(device)
-  for (const range of stillRanges) if (!range.get()) return false
-  return madeRanges(stillRanges, out)
+  return madeRanges(bladeDrawPrograms(device).stillRanges, out)
 }
 
-/** The pipelines `ranges` made into `out`; false at the first that compiles. */
+/** The pipelines `ranges` made into `out`, where all are; false, `out` as it was, while one
+ *  compiles. */
 function madeRanges(
   ranges: ReturnType<typeof bladeDrawPrograms>['ranges'],
   out: GPURenderPipeline[],
 ) {
-  for (let r = 0; r < ranges.length; r++) {
-    const made = ranges[r]!.get()
-    if (!made) return false
-    out[r] = made
-  }
+  for (let r = 0; r < ranges.length; r++) if (!ranges[r]!.get()) return false
+  for (let r = 0; r < ranges.length; r++) out[r] = ranges[r]!.get()!
   return true
 }
 
@@ -323,13 +319,10 @@ export type BladeDrawTargets = readonly (GPUTextureView | undefined)[]
 /** Each variety's group, found once an image before its ranges are drawn. */
 const groups: GPUBindGroup[] = []
 
-/** The one-triangle range, whose room a variety sown with tufts draws as cards. */
-const ONE_TRIANGLE_RANGE = BLADE_LOD_RANGES - 1
-
 /** Whether a variety sown with tufts or not (`BladeDraw.tufts`) draws range `r`: the cards in place
  *  of the one-triangle range, whose draw then holds none (`bladeDrawArgs`). */
 const drawsRange = (tufts: boolean, r: number) =>
-  r === BLADE_CARD_RANGE ? tufts : !tufts || r !== ONE_TRIANGLE_RANGE
+  r === BLADE_CARD_RANGE ? tufts : !tufts || r !== BLADE_ONE_TRIANGLE_RANGE
 
 /** The draws of a view's varieties `draws` (each sown this image) into `pass`
  *  (`bladeDrawPass`) over `targets`, `size` the image drawn, in `BLADE_DRAW_ORDER`: every
