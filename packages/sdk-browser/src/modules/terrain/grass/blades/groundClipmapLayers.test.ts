@@ -10,6 +10,7 @@ import {
   groundClipmapBytes,
   groundPrefixViews,
   releaseGroundClipmap,
+  releaseGroundClipmapsUnasked,
   releaseGroundClipmapView,
 } from './groundClipmap.ts'
 import {
@@ -62,6 +63,33 @@ test('two grasses of two layers on one terrain keep a clipmap each, sent once', 
   assert.equal(next.rock, first.rock)
   assert.equal(next.grass, first.grass)
   assert.equal([next.rock.layer, next.grass.layer].join(), `0,${LAYER}`)
+})
+
+// A clipmap no variety of its terrain asks any more — its layer or its height layer left — goes,
+// those still asked kept: an asker of none keeps the first of its layer.
+test('a clipmap no variety asks any more is let go, those asked kept', () => {
+  const data = hillsTerrain()
+  const kit = clipmapDevice(),
+    gpu = {}
+  const plain = ensureGroundClipmap(kit.device, data, LAYER, gpu)
+  const mown = ensureGroundClipmap(kit.device, data, LAYER, gpu, 0)
+  const rock = ensureGroundClipmap(kit.device, data, 0, gpu)
+  const asks = [
+    { layer: LAYER, heightLayer: null },
+    { layer: LAYER, heightLayer: 0 },
+    { layer: 0, heightLayer: null },
+  ]
+  assert.equal(releaseGroundClipmapsUnasked(data, gpu, asks), false, 'each asked')
+  assert.equal(releaseGroundClipmapsUnasked(data, gpu, asks.slice(1)), true)
+  assert.equal(groundClipmapBytes(gpu), 2 * CLIPMAP_BYTES)
+  assert.ok(kit.fake.destroyed.length === 0, 'retired with the image, not destroyed now')
+  assert.equal(ensureGroundClipmap(kit.device, data, LAYER, gpu, 0), mown)
+  assert.equal(ensureGroundClipmap(kit.device, data, 0, gpu), rock)
+  // An asker of none of the layer reads the mown one: kept for it alone.
+  assert.equal(releaseGroundClipmapsUnasked(data, gpu, [asks[0]!]), true)
+  assert.equal(groundClipmapBytes(gpu), CLIPMAP_BYTES)
+  assert.equal(ensureGroundClipmap(kit.device, data, LAYER, gpu), mown)
+  assert.notEqual(mown, plain)
 })
 
 // The sends' views of their staging lists are kept by length rounded up to a whole step: a moving
