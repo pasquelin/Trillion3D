@@ -69,6 +69,7 @@ import { beginCamera } from '../backend/state/previousCamera.ts'
 import { encodeSeeThroughBackground, encodeXray } from '../../visibility/passes/xray.ts'
 import { encodeMeshEdges } from '../../visibility/passes/meshEdges.ts'
 import { meshEdgesOf } from '../../visibility/passes/binning.ts'
+import { encodeOwedTraceLayers } from '../../visibility/passes/passes.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { BOUNCE_LIGHT_VIEW, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { createFrameDifference } from '../../diagnostic/see/frameDifference.ts'
@@ -538,6 +539,8 @@ export function encodeSurfaceLighting(
   // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
   // over them.
   encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
+  // The trace layers the visibility passes left to a seal at that point, where it built none.
+  encodeOwedTraceLayers(rt, encoder)
   const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
   // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`bakedLightVolumeVisualize`).
   encodeBakedLightVolumeVisualize(rt, device, encoder, cam)

@@ -117,6 +117,11 @@ export interface PassSlotCode {
   /** Whether the image it prepared at its `litImage` point stands in for the lit image
    *  (`slotsReplaceLighting`): the lighting is set up all the same, and not drawn. */
   replacesLighting?(rt: WebgpuPagesRuntime): boolean
+  /** Whether its `writtenSurfaces` passes build the depth's pyramid again over the depth at this
+   *  image, its trace layers with it (`slotsSealPyramid`): asked before the visibility passes, which
+   *  then leave the trace layers to it (`hizTraceOwed`) — built after its point all the same where
+   *  it did not build them. */
+  sealsPyramid?(rt: WebgpuPagesRuntime): boolean
   /** Whether a quiet view is drawn again for it (`PassSlot.term`, `slotDrawsAgain`). */
   drawsAgain?(rt: WebgpuPagesRuntime): boolean
   /** Whether what it drew into this image moved by itself since the last image, past the camera's

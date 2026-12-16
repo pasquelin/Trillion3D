@@ -31,6 +31,7 @@ import { WIND, WIND_STATE } from '../../../../scene/wind/windWgsl.ts'
 import { families } from '../../../../session/host/families.ts'
 import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
 import { buildsTraceLayers } from '../../../../visibility/passes/passes.ts'
+import { hizSceneDepthPipelines } from '../../../../visibility/hiz/gpu/pipelines.ts'
 import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import type { TerrainSamples } from '../../samples.ts'
 import type { Terrain } from '../../terrain.ts'
@@ -711,6 +712,7 @@ const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = 
   near: 0.1,
   ranges: [0, 0, 0, 0] as ArrayLike<number>,
   minPixels: BLADE_MIN_PIXELS,
+  moving: true,
 }
 
 /** What a variety's seeding is given at an image (`bladeSeedValues`, `encodeBladeSeed`), written
@@ -822,6 +824,8 @@ export function encodeBlades(
   fieldClock.time = world.time
   fieldClock.image = rt.run.viewImages
   stepPushField(field, eye, fieldClock, list, count, !!pushPipeline, view.wake)
+  // Where neither the wind nor the field moved, the blades' tilts before are their tilts now.
+  drawFrame.moving = windMoving || field.drawn
   // A wake whose image is too short to sink it lives all the same: the view is drawn again.
   view.pushing = field.live
   encodePushField(field, encoder, pushPipeline)
@@ -919,12 +923,33 @@ export function encodeBlades(
   // The pyramid built again over the depth, which holds the blades now, level 0 written with it:
   // every reader of the depth after — the shadows' projection, the occlusion, the contact shadows,
   // the traces — meets them, and so does the next image's culling; its trace layers with it where
-  // the image's last build makes them (`buildsTraceLayers`).
+  // the image makes them (`buildsTraceLayers`), which the visibility passes then left to it
+  // (`hizTraceOwed`, `bladesSealPyramid`).
+  const traced = buildsTraceLayers(rt)
   const open = sealPass.begin(encoder)
-  hiz.encodeFromDepth(open, gpu.depthView, buildsTraceLayers(rt))
+  if (hiz.encodeFromDepth(open, gpu.depthView, traced) && traced) rt.run.hizTraceOwed = false
   sealPass.end()
   forgetImage()
   return draws
+}
+
+/**
+ * Whether the blades seal the depth's pyramid at this image's `writtenSurfaces` point
+ * (`PassSlotCode.sealsPyramid`): the world grows blades, the view is lit, its surfaces hold the
+ * thin layer, its depth and its pyramid stand at their size, and the seal's kernels are made — as
+ * `encodeBlades` asks before it draws. The visibility passes then leave it the trace layers; an
+ * image that sows none builds them after the point all the same (`encodeOwedTraceLayers`).
+ */
+export function bladesSealPyramid(rt: WebgpuPagesRuntime) {
+  const { gpu } = rt,
+    surfaces = gpu.surfaces,
+    hiz = rt.vis.gpuHiz
+  if (!drawnGrassBlades(rt) || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface)
+    return false
+  if (!gpu.depthView || !hiz || !gpu.device) return false
+  if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return false
+  const seal = hizSceneDepthPipelines(gpu.device)
+  return !!seal.build.get() && !!seal.full.get()
 }
 
 /** What an image's laying reads, in place: the clip space's inverse and the varieties laid. */
