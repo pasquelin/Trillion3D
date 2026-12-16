@@ -11,7 +11,10 @@
 //  - 3.5 s and 5 s are read and printed, the lift under way, never judged;
 //  - at rest and at each read, the band's mean luminance against the witness's (`laidGround`): the
 //    fine grass under the blades laid where the walker trod (`layPass.ts`), lighter while it lies,
-//    back to its rest's gap once it stands up. Printed, not judged till a run sets its bound.
+//    back to its rest's gap once it stands up. Printed, not judged till a run sets its bound;
+//    beside it the spread of the band's luminance (`spread`, its standard deviation), which the
+//    laid blades' streaks, tones and ragged rim keep above `LAID_SPREAD` within the hold — a band
+//    laid as one even paint would read flat.
 //
 // Each read prints, beside its numbers, what the blades' shadows counted at its image, their
 // counters copied back once it landed (`BLADE_SHADOW_WORD`): the pages drawn in the moving pose,
@@ -51,6 +54,10 @@ const RISEN_STEPS = 0.25
  *  blue: the bare ground is browner) at least: the meadow is drawn there before anything is judged
  *  of its wake. Measured 0.21 over the band, 0.07 over the bare ground's foot of the image. */
 const GRASS_SHARE = 0.12
+/** The least standard deviation of the band's luminance, 0 to 255, within the hold: the laid
+ *  fine grass shows its blades, no even paint. Set before a run on Dawn, low; to be raised to the
+ *  measured spreads once printed. */
+const LAID_SPREAD = 3
 
 /** Rec. 709 luminance of pixel `i` of `pixels`, 0 to 255. */
 const luminance = (pixels: Uint8Array, i: number) =>
@@ -66,6 +73,19 @@ function meanLuminance(pixels: Uint8Array, box: Box, width: number) {
       n++
     }
   return sum / n
+}
+
+/** The standard deviation of the Rec. 709 luminance of a box of `pixels`, 0 to 255. */
+function luminanceSpread(pixels: Uint8Array, box: Box, width: number) {
+  const mean = meanLuminance(pixels, box, width)
+  let sum = 0,
+    n = 0
+  for (let y = box.y0; y < box.y1; y++)
+    for (let x = box.x0; x < box.x1; x++) {
+      sum += (luminance(pixels, y * width + x) - mean) ** 2
+      n++
+    }
+  return Math.sqrt(sum / n)
 }
 
 /** The band's mean luminance less the witness's in `pixels`: how much lighter the trodden path
@@ -166,12 +186,26 @@ test(
     for (const read of reads) console.log(JSON.stringify(read))
     // The laid fine grass: the band's luminance over the witness's at rest, then at each read and
     // how far that gap moved from its rest's.
+    // The spread of the band's luminance beside it, and the witness's.
     const gapAtRest = bandOverWitness(rest.pixels, band, witness, size.width)
-    console.log(JSON.stringify({ laidGround: { atRest: Number(gapAtRest.toFixed(3)) } }))
+    const spreads = (pixels: Uint8Array) => ({
+      spread: Number(luminanceSpread(pixels, band, size.width).toFixed(3)),
+      witnessSpread: Number(luminanceSpread(pixels, witness, size.width).toFixed(3)),
+    })
+    console.log(
+      JSON.stringify({
+        laidGround: { atRest: Number(gapAtRest.toFixed(3)), ...spreads(rest.pixels) },
+      }),
+    )
+    const laidSpreads: { after: number; spread: number }[] = []
     for (const s of shots) {
       const gap = bandOverWitness(s.pixels, band, witness, size.width)
-      const after = Number(s.after.toFixed(3))
-      console.log(JSON.stringify({ laidGround: { after, gap, lighter: gap - gapAtRest } }))
+      const after = Number(s.after.toFixed(3)),
+        spread = spreads(s.pixels)
+      laidSpreads.push({ after: s.after, spread: spread.spread })
+      console.log(
+        JSON.stringify({ laidGround: { after, gap, lighter: gap - gapAtRest, ...spread } }),
+      )
     }
 
     assert.ok(
@@ -195,6 +229,13 @@ test(
       const { band: b } = at(seconds)
       assert.ok(b.change >= LAID_STEPS, `${seconds} s: the band changed by ${b.change} steps`)
     }
+    // Laid, the fine grass shows its blades: the band's luminance spread within the hold.
+    for (const { after, spread } of laidSpreads)
+      if (after < trample.hold)
+        assert.ok(
+          spread >= LAID_SPREAD,
+          `${after.toFixed(2)} s: the laid band spreads by ${spread} steps, an even paint`,
+        )
     // Risen: past the lift, the band back to the image it had at rest.
     assert.ok(7 > trample.duration, `7 s lies past the lift (${trample.duration} s)`)
     const risen = at(7).band
