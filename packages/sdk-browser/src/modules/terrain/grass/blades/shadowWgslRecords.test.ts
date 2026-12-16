@@ -35,7 +35,7 @@ function recordsRun(pages: number, room: number, cells: number) {
   }
   const run = shaderRun<{
     bladeShadowMarkCleared(at: number): void
-    bladeShadowCounted(at: number): boolean
+    bladeShadowCounted(at: number, uncached: boolean): boolean
     bladeShadowDecide(at: number, wanted: boolean): void
     bladeShadowAsks(at: number): boolean
     bladeShadowSettle(at: number, cost: V2): void
@@ -99,7 +99,7 @@ function image(
   for (const at of dynamics) run.bladeShadowMarkCleared(at)
   for (const at of statics) run.bladeShadowDecide(at, pages[at]!.wanted)
   for (const at of dynamics)
-    if (run.bladeShadowCounted(at)) {
+    if (run.bladeShadowCounted(at, false)) {
       scope.counters[BLADE_SHADOW_WORD.demandCells] += pages[at]!.cost[0]
       scope.counters[BLADE_SHADOW_WORD.demandItems] += pages[at]!.cost[1]
     }
@@ -252,4 +252,21 @@ test("the still pages' room is the same whatever order the threads promote and l
     [400, 4],
     "the moving pages' demand stands",
   )
+})
+
+test('a map drawn uncached is counted with the moving pages: the still pages leave its pages their room', () => {
+  const { run, scope } = recordsRun(2, 64, 2000)
+  // Page 0 of a map drawn uncached — a second sun that moves —, its dynamic layer cleared at each
+  // image, never decided nor admitted; page 1 a cached one recorded still.
+  run.bladeShadowMarkCleared(0)
+  run.bladeShadowMarkCleared(1)
+  for (const [at, uncached] of [
+    [0, true],
+    [1, false],
+  ] as const)
+    if (run.bladeShadowCounted(at, uncached)) {
+      scope.counters[BLADE_SHADOW_WORD.demandCells] += 600
+      scope.counters[BLADE_SHADOW_WORD.demandItems] += 2
+    }
+  assert.deepEqual(run.bladeShadowStillRoom(), [1400, 62], 'its 600 cells and 2 items kept for it')
 })
