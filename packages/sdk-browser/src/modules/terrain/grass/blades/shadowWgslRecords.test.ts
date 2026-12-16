@@ -236,7 +236,7 @@ test("the still pages' room is the same whatever order the threads promote and l
   // The still pages list first, then the promotions; and the other way.
   const first = kit()
   const before = first.run.bladeShadowStillRoom()
-  first.run.bladeShadowPromoted(1, [300, 1])
+  assert.equal(first.run.bladeShadowPromoted(1, [300, 1]), true)
   const last = kit()
   assert.equal(last.run.bladeShadowPromoted(1, [300, 1]), true, 'held in the half: 700 of 1000')
   assert.deepEqual(last.run.bladeShadowStillRoom(), before, 'the still pages keep their room')

@@ -224,8 +224,7 @@ function createLists(device: GPUDevice): ShadowLists {
     counters: device.createBuffer({
       label: `${GRASS_BLADES_PASS_PREFIX}shadow counters`,
       size: 4 * BLADE_SHADOW_COUNTERS,
-      // Read back by a proof once its image landed (`BLADE_SHADOW_WORD`), where `castAt` says
-      // they are that image's (`bladeShadowCastOf`).
+      // Read back by a proof once its image landed (`BLADE_SHADOW_WORD`, `castAt`).
       usage:
         GPUBufferUsage.STORAGE |
         GPUBufferUsage.INDIRECT |
@@ -272,10 +271,8 @@ function fitRecords(lists: ShadowLists, pages: number) {
 export const ensureBladeShadowLists = (device: GPUDevice, gpu: { viewKey?: object }, key: object) =>
   ensureBladeSideLists(device, gpu, key, createLists)
 
-/** The varieties' casts so far, every view's: each lists' counters stamped with the one that
- *  emptied and wrote them (`castAt`). */
 let casts = 0
-/** The casts so far: a lists' `castAt` past the count read before an image was written at it. */
+/** The varieties' casts so far, every view's (`castAt`). */
 export const bladeShadowCasts = () => casts
 
 /** The counters of variety `key`'s shadows for the view of `gpu` and the cast that wrote them
@@ -283,8 +280,7 @@ export const bladeShadowCasts = () => casts
 export const bladeShadowCastOf = (
   gpu: { viewKey?: object },
   key: object,
-): Pick<ShadowLists, 'counters' | 'castAt'> | undefined =>
-  bladeSideListsOf(gpu, key) as ShadowLists | undefined
+): Pick<ShadowLists, 'counters' | 'castAt'> | undefined => bladeSideListsOf<ShadowLists>(gpu, key)
 
 /** What the group being made names, set in place before each ask, so that an image allocates
  *  nothing; let go once the image cast (`forgetNaming`). */
