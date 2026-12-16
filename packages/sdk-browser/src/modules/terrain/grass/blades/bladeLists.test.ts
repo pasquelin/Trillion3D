@@ -8,13 +8,14 @@ import {
   BLADE_LISTS_BYTES,
   BLADE_RECORDS_SHRINK_IMAGES,
   bladeListsBytes,
+  bladeRecordsLimit,
   bladeRecordsRoom,
   bladeSeedValuesOf,
   ensureBladeLists,
   releaseBladeListsView,
   sweepBladeLists,
 } from './bladeLists.ts'
-import { BLADE_RECORDS_MOST, bladeRecordsFor } from './seed.ts'
+import { BLADE_RECORDS_MOST, BLADE_ROOM_STEP, bladeRecordsFor } from './seed.ts'
 import { BLADE_RECORD_BYTES } from './seedWgsl.ts'
 
 /** The values of `key` written as a seeding of `across` cells a ring's radius would write them. */
@@ -134,5 +135,52 @@ test('the records follow the need, up and down: grown to it and a quarter, shrun
   }
   written(gpu, key, 600)
   assert.equal(ensureBladeLists(device, gpu, key).records.size, size(600), 'grown again')
+  releaseBladeListsView(gpu)
+})
+
+test('the records never pass what one binding holds: the ranges share it out, in order, and the buffer is made once', () => {
+  // WebGPU's least storage binding, under the most the ranges ask at their widest.
+  const binding = 2 ** 27,
+    fake = fakeDevice({ limits: { maxStorageBufferBindingSize: binding } }),
+    device = fake.device as unknown as GPUDevice,
+    gpu = {},
+    key = {}
+  const room = bladeRecordsLimit(device)
+  assert.ok(BLADE_RECORD_BYTES * BLADE_RECORDS_MOST > binding, 'the widest ranges pass it')
+  assert.ok(room * BLADE_RECORD_BYTES <= binding && room < BLADE_RECORDS_MOST)
+  assert.equal(room % BLADE_ROOM_STEP, 0)
+  const values = bladeSeedValuesOf(gpu, key),
+    asked = [0, BLADE_RECORDS_MOST / 3, BLADE_RECORDS_MOST / 2, (2 * BLADE_RECORDS_MOST) / 3]
+  let records: GPUBuffer | undefined
+  for (let image = 0; image < 4; image++) {
+    for (let r = 0; r < 4; r++) values.ranges[r] = asked[r]!
+    values.ditherEnd = BLADE_RECORDS_MOST
+    values.rings = 2
+    values.tileSide = 5
+    const lists = ensureBladeLists(device, gpu, key)
+    if (records) assert.equal(lists.records, records, `image ${image}: the same buffer`)
+    records = lists.records
+    assert.ok(records.size <= binding, `${records.size} bytes`)
+    assert.equal(
+      values.ditherEnd,
+      records.size / BLADE_RECORD_BYTES,
+      'the fourth range ends at the room',
+    )
+    for (let r = 0; r < 4; r++) {
+      const end = r < 3 ? values.ranges[r + 1]! : values.ditherEnd
+      assert.ok(values.ranges[r]! <= end, `range ${r} in order`)
+      // Each range keeps its share of the whole, to a record.
+      const share = (end - values.ranges[r]!) / values.ditherEnd,
+        wanted = ((r < 3 ? asked[r + 1]! : BLADE_RECORDS_MOST) - asked[r]!) / BLADE_RECORDS_MOST
+      assert.ok(Math.abs(share - wanted) < 1e-5, `range ${r}: ${share} for ${wanted}`)
+    }
+  }
+  // A need the buffer holds leaves the ranges as written.
+  values.ranges[1] = 1000
+  values.ranges[2] = 1500
+  values.ranges[3] = 2000
+  values.ditherEnd = 2500
+  ensureBladeLists(device, gpu, key)
+  assert.deepEqual([...values.ranges, values.ditherEnd], [0, 1000, 1500, 2000, 2500])
   releaseBladeListsView(gpu)
 })
