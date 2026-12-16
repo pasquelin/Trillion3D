@@ -37,10 +37,11 @@ export type GroundHeld = ArrayLike<{ readonly level: number } | undefined> & {
 export type GroundClipmap = {
   readonly device: GPUDevice
   readonly data: TerrainSamples
-  /** The terrain's layer whose weight the clipmap holds. */
-  layer: number
+  /** The terrain's layer whose weight the clipmap holds: its key in its view with the terrain and
+   *  `heightLayer`. */
+  readonly layer: number
   /** The layer whose weight multiplies the blades' height (`GROUND_HEIGHT_WEIGHT`), `null` for
-   *  none: the clipmap's key in its view with the terrain. */
+   *  none: the clipmap's key in its view with the terrain and `layer`. */
   readonly heightLayer: number | null
   /** The components the terrain holds (`GroundHeld`), as last asked; none, every one drawn. */
   held: GroundHeld | undefined
@@ -158,8 +159,8 @@ const GROUND_CLIPMAP_BYTES =
   GROUND_CLIPMAP_LEVELS * (LAYER_TEXELS * (4 + 4) + GROUND_RANGE_SIDE ** 2 * 8) +
   GROUND_CLIPMAP_BLOCK_BYTES
 
-/** A view's clipmaps, by terrain, one a height layer asked (`ensureGroundClipmap`): let go with the
- *  view (`releaseGroundClipmapView`). */
+/** A view's clipmaps, by terrain, one a layer and height layer asked (`ensureGroundClipmap`): let go
+ *  with the view (`releaseGroundClipmapView`). */
 const clipmaps = viewState<Map<TerrainSamples, GroundClipmap[]>>(
   (held) => {
     for (const list of held.values()) for (const clip of list) retireClipmap(clip)
@@ -247,14 +248,27 @@ function createClipmap(
   }
 }
 
+/** The clipmap of `list` a variety of layer `layer` and height layer `heightLayer` reads: the one of
+ *  both, else, asked for no height layer, the first of its layer — its readers read no height layer
+ *  (`GROUND_HEIGHT_WEIGHT`) —, so that varieties with and without one share it. */
+function clipmapOf(list: readonly GroundClipmap[], layer: number, heightLayer: number | null) {
+  let any: GroundClipmap | undefined
+  for (let k = 0; k < list.length; k++) {
+    const clip = list[k]
+    if (clip.layer !== layer) continue
+    if (clip.heightLayer === heightLayer) return clip
+    any ??= clip
+  }
+  return heightLayer === null ? any : undefined
+}
+
 /**
  * The clipmap of `data`'s layer `layer` and height layer `heightLayer` for the view of `gpu` on
  * `device`, its components drawn as `held` says (`GroundHeld`; every one where none): made at its
- * first ask (2.8 MB, nothing sent), found again after — at no allocation —, every level sent anew
- * by the next eye when its layer changed. A view holds one a height layer its terrain's varieties
- * ask: one asked for none is any of the terrain's — its readers read no height layer
- * (`GROUND_HEIGHT_WEIGHT`) —, so that varieties with and without one share it. Those made on
- * another device are destroyed and made again.
+ * first ask (2.8 MB, nothing sent), found again after — at no allocation. A view holds one a layer
+ * and height layer its terrain's varieties ask (`clipmapOf`): two grasses of two layers on one
+ * terrain each keep their own, sent once. Those made on another device are destroyed and made
+ * again.
  */
 export function ensureGroundClipmap(
   device: GPUDevice,
@@ -273,14 +287,8 @@ export function ensureGroundClipmap(
     for (const old of list) retireClipmap(old, true)
     list.length = 0
   }
-  let clip: GroundClipmap | undefined
-  for (let k = 0; k < list.length; k++) if (list[k].heightLayer === heightLayer) clip = list[k]
-  if (!clip && heightLayer === null) clip = list[0]
+  let clip = clipmapOf(list, layer, heightLayer)
   if (!clip) list.push((clip = createClipmap(device, data, layer, heightLayer, held)))
-  else if (clip.layer !== layer) {
-    clip.layer = layer
-    clip.filled.fill(0)
-  }
   clip.held = held
   return clip
 }
