@@ -280,16 +280,39 @@ fn ringRadius(k:i32)->f32{if(k<0){return uni.nearRadius[u32(-1-k)];}return uni.d
 fn ringLevel(r:u32)->i32{return select(i32(uni.rings)-1-i32(r),i32(r),r<uni.rings);}`,
 )
 
-/** Whether cell `c` of level `k` is a leaf of the rings' quadtree: not opened — its centre no nearer
- *  than ring `k − 1`'s radius, or of the lowest level, `−fine` —, its parent and every ancestor up to
- *  the level past the last ring opened. TypeScript twin: `bladeLeaf`. */
+/** Levels of a tile's cells' ancestors that are not the whole tile's: a tile is `BLADE_TILE` cells
+ *  a side from a multiple of it (`ringOrigin`), so a cell's ancestor `BLADE_TILE_LEVELS` levels up
+ *  or more is its tile's first cell's. */
+export const BLADE_TILE_LEVELS = Math.log2(BLADE_TILE)
+
+/** Whether cell `c` of level `k`, in a tile `bladeTileOpen` keeps, is a leaf of the rings' quadtree:
+ *  not opened — its centre no nearer than ring `k − 1`'s radius, or of the lowest level, `−fine` —,
+ *  its parent and its ancestors below its tile's own (`BLADE_TILE_LEVELS`) up to the level past the
+ *  last ring opened. TypeScript twin: `bladeCellLeaf`. */
 export const bladeLeafWgsl = wgslFn(
   'bladeLeaf',
   [RING_WGSL],
   `fn bladeLeaf(c:vec2i,k:i32)->bool{
  if(k>-i32(uni.fine)&&ringDistance(ringCentre(c,k))<ringRadius(k-1)){return false;}
  var a=c;
- for(var m=k+1;m<=i32(uni.rings);m++){
+ for(var m=k+1;m<=min(k+${BLADE_TILE_LEVELS - 1},i32(uni.rings));m++){
+  a=a>>vec2u(1u);
+  if(ringDistance(ringCentre(a,m))>=ringRadius(m-1)){return false;}
+ }
+ return true;
+}`,
+)
+
+/** Whether the tile of level `k` from cell `first` has its cells' ancestors from
+ *  `BLADE_TILE_LEVELS` levels up opened, up to the level past the last ring — the same for its every
+ *  cell, `first >> (m − k)`, the test `bladeLeaf` leaves to it: else no cell of it is a leaf.
+ *  TypeScript twin: `bladeTileOpen`. */
+export const bladeTileOpenWgsl = wgslFn(
+  'bladeTileOpen',
+  [RING_WGSL],
+  `fn bladeTileOpen(k:i32,first:vec2i)->bool{
+ var a=first>>vec2u(${BLADE_TILE_LEVELS - 1}u);
+ for(var m=k+${BLADE_TILE_LEVELS};m<=i32(uni.rings);m++){
   a=a>>vec2u(1u);
   if(ringDistance(ringCentre(a,m))>=ringRadius(m-1)){return false;}
  }
@@ -635,7 +658,7 @@ export const bladeTileGroundWgsl = wgslFn(
 /**
  * Whether the tile of `BLADE_TILE`² cells of level `k` — a near level under 0 — from cell `first` may
  * hold a drawn blade: one of its cells may be a leaf — not all opened, the parents not all past ring
- * `k` —, it lies before
+ * `k`, the ancestors its cells share opened (`bladeTileOpen`) —, it lies before
  * `end`, the layer may weigh more there than the least it grows at (`bladeTileGround`), and its box —
  * the cells, the reach of a blade about them, the ground under the tile to its highest blade — is
  * neither outside the frustum nor hidden by the pyramid, its tallest blade rising by the terrain's
@@ -648,6 +671,7 @@ export const bladeTileShownWgsl = wgslFn(
   'bladeTileShown',
   [
     RING_WGSL,
+    bladeTileOpenWgsl,
     bladeTileGroundWgsl,
     bladeBoxOutsideWgsl,
     bladeBoxHiddenWgsl,
@@ -664,6 +688,7 @@ export const bladeTileShownWgsl = wgslFn(
  let farthest=ringDistance(select(clo,chi,abs(chi-e)>abs(clo-e)));
  if(k>-i32(uni.fine)&&farthest<ringRadius(k-1)){return false;}
  if(nearest-s>=ringRadius(k)){return false;}
+ if(!bladeTileOpen(k,first)){return false;}
  if(ringDistance(clamp(e,lo,hi))>=uni.end){return false;}
  let reach=uni.bladeHeight.y+uni.bladeWidth.y;
  let tall=uni.bladeHeight.y*undersideBlock.texel.y;

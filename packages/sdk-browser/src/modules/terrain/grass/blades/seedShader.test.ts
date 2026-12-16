@@ -22,6 +22,7 @@ import {
   BLADE_ARGS_WGSL,
   BLADE_TILE,
   bladeLeafWgsl,
+  bladeTileOpenWgsl,
   bladeNearestWgsl,
   bladePlaceWgsl,
   bladeRangeWgsl,
@@ -31,8 +32,10 @@ import {
 } from './seedWgsl.ts'
 import { UNDERSIDE_TEXEL } from './undersideWgsl.ts'
 import {
+  bladeCellLeaf,
   bladeLeaf,
   bladeOwnPlace,
+  bladeTileOpen,
   bladePlace,
   bladeRange,
   bladeLevelSeed,
@@ -71,6 +74,7 @@ function runner(
   const { quad, samplesX, samplesZ } = ground.grid
   return shaderRun<{
     bladeLeaf(c: number[], k: number): boolean
+    bladeTileOpen(k: number, first: number[]): boolean
     bladeLevelSeed(c: number[], k: number): BladeSeed
     bladeTileShown(k: number, first: number[]): boolean
     bladeRange(s: BladeSeed): number
@@ -80,12 +84,13 @@ function runner(
       groundClipmapBindings(0, 1),
       groundRangesBinding(0, 4),
       bladeLeafWgsl,
+      bladeTileOpenWgsl,
       bladeLevelSeedWgsl,
       bladeTileShownWgsl,
       bladeRangeWgsl,
       bladeTintWgsl,
     ),
-    ['bladeLeaf', 'bladeLevelSeed', 'bladeTileShown', 'bladeRange', 'bladeTint'],
+    ['bladeLeaf', 'bladeTileOpen', 'bladeLevelSeed', 'bladeTileShown', 'bladeRange', 'bladeTint'],
     {
       uni: { ...uni, localToClip: new Mat(uni.localToClip) },
       groundBlock: { origin, quad: [quad, (samplesX - 1) * quad, (samplesZ - 1) * quad, 0] },
@@ -124,7 +129,7 @@ test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', 
   for (let n = 0; n < all.length; n += 13) {
     const [x, z, k] = all[n]!
     assert.equal(run.bladeLeaf([x, z], k), true)
-    assert.equal(run.bladeLeaf([x + 1, z], k), bladeLeaf(uni, x + 1, z, k))
+    assert.equal(run.bladeLeaf([x + 1, z], k), bladeCellLeaf(uni, x + 1, z, k))
     const s = bladeLevelSeed(uni, ground, x, z, k),
       w = run.bladeLevelSeed([x, z], k)
     assert.equal(w.kept, s.kept, `cell ${x}, ${z} of level ${k}`)
@@ -302,4 +307,49 @@ test("the farthest range's surplus takes the middle range's room, then the neare
   // Two in their own room, then range 1's one, then the nearest's room from its top down, never
   // among its own blades, which its workgroups count in blocks from its base; none past it.
   assert.deepEqual(placed, [3, 4, 2, 1, 0, BLADE_NO_RECORD])
+})
+
+test("a cell is a leaf where its tile's shared ancestors are opened and its own three are: the whole quadtree's answer, split", () => {
+  // A tile is `BLADE_TILE` cells a side from a multiple of it (`ringOrigin`): a cell's ancestor four
+  // levels up or more is its first cell's, `first >> (m − k)`. The first pass tests those once a
+  // tile (`bladeTileOpen`), the second the cell and its three below (`bladeLeaf`); together they
+  // answer the whole walk up the levels, cell by cell, whatever the eye, its lift or the near rings.
+  const blades = variety({ endCullDistance: 400, startCullDistance: 200 }, { nearCover: 1 })
+  const ground = groundNear(96, 96, 0.02)
+  let leavesSeen = 0,
+    tilesShut = 0
+  for (const [eye, lift] of [
+    [[0.3, 2, 0.7], 1.7],
+    [[-517.25, 40, 1234.5], 30],
+    [[88.8, 5, -3001.1], 0.2],
+  ] as [[number, number, number], number][]) {
+    const uni = valuesAt(blades, eye, { lift })
+    const run = runner(uni, ground)
+    for (let k = -uni.fine; k < uni.rings; k++) {
+      const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
+      assert.equal(ox & (BLADE_TILE - 1), 0)
+      assert.equal(oz & (BLADE_TILE - 1), 0)
+      // The ring's window, then one far beside it (`far`), its tiles past the rings.
+      const side = uni.tileSide * BLADE_TILE
+      for (let t = 0; t < 2 * uni.tileSide ** 2; t++) {
+        const far = t >= uni.tileSide ** 2 ? 1 : 0,
+          u = t - far * uni.tileSide ** 2
+        const fx = ox + far * 24 * side + (u % uni.tileSide) * BLADE_TILE,
+          fz = oz - far * 12 * side + Math.floor(u / uni.tileSide) * BLADE_TILE
+        const open = bladeTileOpen(uni, k, fx, fz)
+        if (t % 7 === 0) assert.equal(run.bladeTileOpen(k, [fx, fz]), open, `tile ${fx}, ${fz}`)
+        if (!open) tilesShut++
+        for (let n = 0; n < BLADE_TILE * BLADE_TILE; n++) {
+          const x = fx + (n % BLADE_TILE),
+            z = fz + Math.floor(n / BLADE_TILE)
+          const whole = bladeLeaf(uni, x, z, k)
+          assert.equal(open && bladeCellLeaf(uni, x, z, k), whole, `cell ${x}, ${z} of ${k}`)
+          if (whole) leavesSeen++
+          if ((t + n) % 97 === 0)
+            assert.equal(run.bladeLeaf([x, z], k), bladeCellLeaf(uni, x, z, k))
+        }
+      }
+    }
+  }
+  assert.ok(leavesSeen > 1000 && tilesShut > 100, `${leavesSeen} leaves, ${tilesShut} tiles shut`)
 })
