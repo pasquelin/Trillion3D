@@ -1,5 +1,6 @@
 import { wgslBlock, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { TAU } from '../../../../../../math/src/constants.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { ndcToPixel } from '../../../../../../math/src/wgsl/projection.ts'
 import { boxBehindPlane } from '../../../../../../math/src/wgsl/geometry.ts'
@@ -48,8 +49,10 @@ import {
  * the density falls smoothly, by about four from ring to ring, the same blades always taken first;
  * past `start` they thin out to none at `end`, again by their own hash (`bladeCullKeeps`). A blade's
  * height and width never move with the distance nor the quality; only its colour joins the
- * ground's, past `start` (`bladeTint`). A blade thinner than a pixel is drawn a pixel wide and kept
- * with the chance of its width in pixels, so its expected coverage is its own (`bladeRange`).
+ * ground's, past `start` (`bladeTint`). A blade whose width seen across the ray — its width in
+ * pixels times the share of its width's axis square to the ray (`bladeFace`) — is under a pixel,
+ * thin or seen by its edge, is drawn a pixel wide across the ray and kept with the chance of that
+ * seen width, so its expected coverage is its own (`bladeRange`).
  *
  * The near rings: near the eye the ground shows between blades seen from above, so the lattice goes
  * finer there, `fine` levels under level 0 (`BLADE_NEAR_LEVELS` at most): a cell of level `−j` is
@@ -102,8 +105,8 @@ export const BLADE_LOD_VERTICES = [13, 9, 5, 3] as const
 export const BLADE_LOD_PIXELS = [32, 10, 4] as const
 /** The share of `BLADE_LOD_PIXELS[2]` the step to one triangle is spread over, each side. */
 export const BLADE_LOD_SPREAD = 0.25
-/** The narrowest a blade is drawn, in pixels: a thinner one is widened to it and kept with the
- *  chance of its width over it. */
+/** The narrowest a blade is drawn across the ray, in pixels: a thinner one, or one seen by its
+ *  edge, is widened to it and kept with the chance of its seen width over it (`bladeRange`). */
 export const BLADE_MIN_PIXELS = 1
 /** Metres across the patches of dryness (`drynessVariation`). */
 export const BLADE_DRY_PATCH = 9
@@ -460,6 +463,49 @@ const BLADE_SEED_STRUCT_WGSL = wgslStruct(
   'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32,normal:vec3f,weight:f32,lod:f32}',
 )
 
+/** How far a blade `pixels` wide is: 0 from 4 pixels wide, 1 under ¾ of one, smooth between — the
+ *  raster turns it toward the eye by it, and takes the ground's normal by it. TypeScript twin:
+ *  `bladeFar`. */
+export const bladeFarWgsl = wgslFn(
+  'bladeFar',
+  [],
+  `fn bladeFar(pixels:f32)->f32{return 1.0-smoothstep(0.75,4.0,pixels);}`,
+)
+
+/**
+ * The axis a blade's width lies along at its root, on the ground: its own facing (`yaw`, radians)
+ * turned by `turn` toward the line square to `toEye` — the way from its root to the eye on the
+ * ground, unit —, on the side its facing already leans to. TypeScript twin: `bladeAcross`.
+ */
+export const bladeAcrossWgsl = wgslFn(
+  'bladeAcross',
+  [],
+  `fn bladeAcross(yaw:f32,toEye:vec2f,turn:f32)->vec2f{
+ let own=vec2f(cos(yaw),sin(yaw));
+ let perp=vec2f(toEye.y,-toEye.x);
+ let seen=perp*select(-1.0,1.0,dot(own,perp)>=0.0);
+ let across=mix(own,seen,turn);
+ return select(own,normalize(across),dot(across,across)>1e-12);
+}`,
+)
+
+/**
+ * The share of a blade's width seen across the ray from the eye: its width's axis `across`
+ * (`bladeAcross`) less its part along the ray, `√(1 − (across · v)²)`, `v` the unit ray — whose
+ * part on the ground is `−toEye` times `level`, the ground's share of the eye's distance. 1 for a
+ * blade seen face on or from straight above, under it as it turns its edge to the eye; never under
+ * `|across · perp(toEye)|`, which the turn toward the eye (`bladeAcross`, a turn of 0.2 at least)
+ * holds over 0.24. TypeScript twin: `bladeFace`.
+ */
+export const bladeFaceWgsl = wgslFn(
+  'bladeFace',
+  [],
+  `fn bladeFace(across:vec2f,toEye:vec2f,level:f32)->f32{
+ let a=dot(across,toEye)*level;
+ return sqrt(max(1.0-a*a,0.0));
+}`,
+)
+
 /** A blade not kept at distance `d`, its fade `fade`. TypeScript twin: `unkept`. */
 const bladeUnkeptWgsl = wgslFn(
   'bladeUnkept',
@@ -795,13 +841,33 @@ export const bladeClearedWgsl = wgslFn(
  * outside the frustum or hidden by the pyramid, the box of its reach about its root tested — the
  * frustum not where its tile's box lies inside it (`inside`, `BLADE_TILE_INSIDE`), which holds it —;
  * its size in pixels at its depth picks the range (`BLADE_LOD_PIXELS`, the last step by its own
- * share, `BLADE_LOD_SPREAD`); one thinner than `BLADE_MIN_PIXELS` is
- * kept with the chance of its width over it (`widen`), the raster widening it to it. TypeScript twin:
- * `bladeRange`.
+ * share, `BLADE_LOD_SPREAD`).
+ *
+ * The width seen: a blade is a flat leaf whose width `w` pixels (`wide`) shows across the ray by
+ * the share `f` of its width's axis square to it (`bladeFace`) — `f` falls toward its least as its
+ * leaf turns its edge to the eye —, so it covers `w · f` pixels of each row it crosses. Where that is
+ * under `BLADE_MIN_PIXELS` (`m`), it is kept with the chance `w · f / m` — kept while its own hash
+ * `widen`, fixed for the blade, is under it — and the raster draws it `m` pixels wide across the ray
+ * (`bladeVertex`): its expected coverage, `(w f / m) · m = w f`, is its own, its neighbours' summed
+ * the same over any patch, and none of the blades seen by their edge, a sliver under a pixel which
+ * the raster would hit or miss pixel by pixel, is drawn so. `f` is read from the eye's place and the
+ * blade's facing alone — the axis turned toward the eye by how far the blade is (`bladeFar`), as the
+ * raster turns it —, never from the view's way: a turning camera keeps or drops no blade by it. The
+ * share falls as the blade turns or narrows and `widen` is the blade's own, so the blades kept at a
+ * narrower seen width are among those kept at a wider: as the eye moves, blades come and go one by
+ * one. A blade face on (`f` 1) is kept as a thin one always was, with the chance of its width.
+ * TypeScript twin: `bladeRange`.
  */
 export const bladeRangeWgsl = wgslFn(
   'bladeRange',
-  [BLADE_SEED_STRUCT_WGSL, bladeBoxOutsideWgsl, bladeBoxHiddenWgsl],
+  [
+    BLADE_SEED_STRUCT_WGSL,
+    bladeBoxOutsideWgsl,
+    bladeBoxHiddenWgsl,
+    bladeFarWgsl,
+    bladeAcrossWgsl,
+    bladeFaceWgsl,
+  ],
   `fn bladeRange(s:BladeSeed,inside:bool)->u32{
  let reach=s.height+s.width;
  let lo=s.root-vec3f(reach,0.0,reach);
@@ -809,7 +875,13 @@ export const bladeRangeWgsl = wgslFn(
  if((!inside&&bladeBoxOutside(lo,hi))||bladeBoxHidden(lo,hi)){return ${BLADE_NONE}u;}
  let pixels=uni.focal/max(dot(s.root-uni.eye,uni.forward),uni.near);
  let wide=s.width*pixels;
- if(wide<${BLADE_MIN_PIXELS}.0&&s.widen>=wide/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
+ let flat=uni.eye.xz-s.root.xz;
+ let h=length(flat);
+ let toEye=select(vec2f(1.0,0.0),flat/h,h>1e-6);
+ let yaw=f32((s.packed>>8u)&255u)*${TAU / 256};
+ let across=bladeAcross(yaw,toEye,mix(0.2,0.8,bladeFar(wide)));
+ let seen=wide*bladeFace(across,toEye,h/max(length(s.root-uni.eye),1e-6));
+ if(seen<${BLADE_MIN_PIXELS}.0&&s.widen>=seen/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
  let tall=s.height*pixels;
  if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 0u;}
  if(tall>=${BLADE_LOD_PIXELS[1]}.0){return 1u;}

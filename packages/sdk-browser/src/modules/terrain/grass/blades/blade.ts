@@ -1,7 +1,7 @@
 import { clamp, mix, saturate } from '../../../../../../math/src/scalar/reals.ts'
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeUnit, rand4dPcg32 } from './seed.ts'
+import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
   BLADE_DRAW,
@@ -433,6 +433,25 @@ const unit3 = (v: readonly number[]): Vec3 => {
 const dot3 = (a: readonly number[], b: readonly number[]) =>
   a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
 
+/** `bladeFar`'s twin. */
+export const bladeFar = (pixels: number) => 1 - smoothstepBetween(0.75, 4, pixels)
+
+/** `bladeAcross`'s twin. */
+export function bladeAcross(yaw: number, toEye: readonly number[], turn: number): Vec2 {
+  const own: Vec2 = [Math.cos(yaw), Math.sin(yaw)]
+  const square2: Vec2 = [toEye[1]!, -toEye[0]!]
+  const sign = own[0] * square2[0] + own[1] * square2[1] >= 0 ? 1 : -1
+  const across: Vec2 = [mix(own[0], square2[0] * sign, turn), mix(own[1], square2[1] * sign, turn)]
+  const al = length2(across[0], across[1])
+  return al * al > 1e-12 ? [across[0] / al, across[1] / al] : own
+}
+
+/** `bladeFace`'s twin. */
+export function bladeFace(across: readonly number[], toEye: readonly number[], level: number) {
+  const a = (across[0]! * toEye[0]! + across[1]! * toEye[1]!) * level
+  return Math.sqrt(Math.max(1 - a * a, 0))
+}
+
 /** `bladeVertexAt`'s twin. */
 export function bladeVertexAt(
   draw: BladeDrawValues,
@@ -454,12 +473,7 @@ export function bladeVertexAt(
     (k) => p1[k]! * (2 * (1 - t)) + (p2[k]! - p1[k]!) * (2 * t),
   ) as Vec3
   tangent = dot3(tangent, tangent) > 1e-20 ? unit3(tangent) : [0, 1, 0]
-  const own: Vec2 = [Math.cos(yaw), Math.sin(yaw)]
-  const square2: Vec2 = [toEye[1]!, -toEye[0]!]
-  const sign = own[0] * square2[0] + own[1] * square2[1] >= 0 ? 1 : -1
-  let across: Vec2 = [mix(own[0], square2[0] * sign, turn), mix(own[1], square2[1] * sign, turn)]
-  const al = length2(across[0], across[1])
-  across = al * al > 1e-12 ? [across[0] / al, across[1] / al] : own
+  const across = bladeAcross(yaw, toEye, turn)
   const a = twist * t,
     c = Math.cos(a),
     s = Math.sin(a)
