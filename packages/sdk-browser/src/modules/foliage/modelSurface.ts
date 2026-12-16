@@ -232,7 +232,12 @@ export function modelSurface(model: Model): Promise<ModelSurface> {
 async function readHeld(model: Model, signal: AbortSignal) {
   try {
     const cooked = await cookedPhysics(model, signal)
-    if (!cooked) throw refused(model, 'it was compiled with no physics cook', true)
+    // A 404 is a compile with no cook, so again whenever asked; a 403 — a store hiding the file,
+    // an address whose signature expired — may pass.
+    if ('absent' in cooked && cooked.absent === 404)
+      throw refused(model, 'it was compiled with no physics cook', true)
+    if ('absent' in cooked)
+      throw refused(model, `its physics cook was refused (HTTP ${cooked.absent})`)
     const surface = await assemble(model, cooked, signal)
     signal.throwIfAborted()
     held.set(model.record, surface)
