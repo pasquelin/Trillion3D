@@ -995,15 +995,17 @@ export function followUnderside(
 }
 
 /** What `map` sent of level `l`'s texels `[u0, u1) × [v0, v1)`: one more send, its box one more of
- *  the image's (`UndersideMap.sentBoxes`); the list full, joined to the box it grows least. */
+ *  the image's (`UndersideMap.sentBoxes`); the list full, joined to the box it grows least. A blade
+ *  reads the two texels' centres about it, so the box reaches half a texel past the texels: those
+ *  of `[u0, u1)` change the blades over `[(u0 − ½)·s, (u1 + ½)·s)`. */
 function noteSent(map: UndersideMap, l: number, u0: number, v0: number, u1: number, v1: number) {
   const s = UNDERSIDE_TEXEL * 2 ** l,
     boxes = map.sentBoxes
   map.sends++
-  const x0 = u0 * s,
-    z0 = v0 * s,
-    x1 = u1 * s,
-    z1 = v1 * s
+  const x0 = (u0 - 0.5) * s,
+    z0 = (v0 - 0.5) * s,
+    x1 = (u1 + 0.5) * s,
+    z1 = (v1 + 0.5) * s
   let at = map.sentCount
   if (at < UNDERSIDE_SENT_BOXES) {
     map.sentCount++

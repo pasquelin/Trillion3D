@@ -4,7 +4,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ensureUndersideMap, followUnderside, undersidePending } from './underside.ts'
-import { UNDERSIDE_LEVELS as LEVELS } from './undersideWgsl.ts'
+import {
+  UNDERSIDE_LEVELS as LEVELS,
+  UNDERSIDE_SIDE as SIDE,
+  UNDERSIDE_TEXEL as TEXEL,
+} from './undersideWgsl.ts'
 import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
 import { mapOf, rocks, sentOf, holds } from './undersideMap.fixture.ts'
 
@@ -163,4 +167,17 @@ test('a terrain whose world version moves at the same matrix forgets nothing: no
   moved[12] = 3
   followUnderside(kit.map, eyeAt(0, 0), kit.set, terrainOf(moved), 9, 0, 9)
   assert.ok(kit.map.sends > kit.map.sentFrom, 'a moved terrain forgets its levels')
+})
+
+// A blade reads two texels' centres between them: the texels [u0, u1) change the blades over
+// [(u0 − ½)·s, (u1 + ½)·s). A level's window left whole tells that half texel more on each side.
+test('the boxes sent reach half a texel past the texels sent, where a blade still reads them', () => {
+  const kit = mapOf([boxShape([1, 0.3, 1], [2, 0.5, 2])], 0, 0)
+  followUnderside(kit.map, eyeAt(5000, 5000), kit.set, terrainOf(IDENTITY), 1, Infinity, 7)
+  const boxes = sentOf(kit.map),
+    s = TEXEL * 2 ** (LEVELS - 1),
+    edge = (SIDE / 2) * s
+  // The coarsest window left, [−edge, edge) along x: its blades reach to a half texel past it.
+  assert.ok(holds(boxes, -edge - 0.4 * s, 0), `${boxes}`)
+  assert.ok(holds(boxes, edge + 0.4 * s, 0), `${boxes}`)
 })
