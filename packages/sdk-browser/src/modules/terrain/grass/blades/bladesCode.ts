@@ -13,6 +13,7 @@ import {
   bladesMoveBySelf,
   bladesMoving,
   bladesSealPyramid,
+  bladesWantTufts,
   encodeBlades,
   releaseBladesOfSession,
   releaseBladesOfView,
@@ -32,7 +33,7 @@ export const passSlot: PassSlotCode = {
   },
   ask(rt, device) {
     askBladeSeedPrograms(device)
-    askBladeDrawPrograms(device)
+    askBladeDrawPrograms(device, bladesWantTufts(rt))
     askBladeShadowPrograms(device)
     // The velocity stage's patch of their own vectors, where a pass reads the vectors.
     askGrassVelocity(rt, device)

@@ -94,6 +94,7 @@ import {
   bladeDrawPipelines,
   bladeStillPipelines,
   bladeDrawPrograms,
+  type BladePipelines,
   encodeBladeDraws,
   GRASS_BLADES_SEAL_PASS,
   type BladeDraw,
@@ -382,7 +383,7 @@ interface BladesView {
   }
   readonly pass: ReturnType<typeof bladeDrawPass>
   readonly drawn: VarietyView[]
-  readonly pipelines: GPURenderPipeline[]
+  readonly pipelines: BladePipelines
   /** The seconds after a step by which the blades of the world's varieties that lie down all stand
    *  again (`trampleEnd`), 0 where none lies down: the life of a wake in the view's field. */
   wake: number
@@ -888,7 +889,10 @@ export function encodeBlades(
   shadowImage.field = field
   const still = !bladesWindMoving(store)
   noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, shadowImage, view)
-  if (!sown || !bladeDrawPipelines(device, view.pipelines)) {
+  // The tufts' pipelines asked only where a variety of the image is sown with them.
+  let tufts = false
+  for (let k = 0; k < sown; k++) tufts ||= drawn[k]!.tufts
+  if (!sown || !bladeDrawPipelines(device, view.pipelines, tufts)) {
     forgetImage()
     return 0
   }
@@ -905,7 +909,7 @@ export function encodeBlades(
   // Where neither the wind nor the field moved, every blade's own vector is 0 (`bladeTiltThen`: its
   // tilts before its tilts now), the word the velocity stage's patch leaves alone: no vector drawn,
   // none cleared, none handed — the pipelines that write them while the others compile.
-  const vectors = drawFrame.moving || !bladeStillPipelines(device, view.pipelines)
+  const vectors = drawFrame.moving || !bladeStillPipelines(device, view.pipelines, tufts)
   view.vectors.fit(surfaces.width, surfaces.height)
   targets[4] = vectors ? view.vectors.view! : undefined
   targets[5] = gpu.depthView
@@ -1050,7 +1054,8 @@ function layVarieties(
     if (!laysGrass(entry)) continue
     const frame = terrainFrame(view, entry.land)
     if (!bentOver(entry, frame.inverse, layBent)) continue
-    if (!writeGrassLay(variety, entry.variety, layFrame, frame, layBox)) continue
+    if (!writeGrassLay(variety, entry.variety, layFrame, frame, layBox, entry.land.material))
+      continue
     laid[count++] = variety
   }
   encodeGrassLay(device, encoder, pipeline, field, laid, count, targets, size)
@@ -1233,6 +1238,15 @@ export const bladesViewWindOf = (gpu: { viewKey?: object }) => views.get(gpu)?.w
  *  of theirs: a still image converges while it fills. */
 export function bladesMoveBySelf(rt: WebgpuPagesRuntime) {
   return !!drawnGrassBlades(rt) && !!views.get(rt.gpu)?.movesBySelf
+}
+
+/** Whether a variety of the world's blades is sown with tufts (`tuftCards`): their pipelines are
+ *  asked then alone (`askBladeDrawPrograms`). Counted, not iterated: allocates nothing. */
+export function bladesWantTufts(rt: Pick<WebgpuPagesRuntime, 'context'>) {
+  const entries = drawnGrassBlades(rt)?.entries
+  if (!entries) return false
+  for (let k = 0; k < entries.length; k++) if (entries[k]!.variety.tuftCards) return true
+  return false
 }
 
 /** Everything the view of `gpu` holds of the blades given back (`PassSlotCode.releaseView`): its
