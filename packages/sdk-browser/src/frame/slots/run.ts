@@ -234,6 +234,15 @@ export function slotsMoveBySelf(rt: WebgpuPagesRuntime) {
   return false
 }
 
+/** Whether a row whose code arrived builds the depth's pyramid again over the depth at its
+ *  `writtenSurfaces` point of the image about to be encoded, trace layers included
+ *  (`PassSlotCode.sealsPyramid`): none while its code is absent. Read every image:
+ *  allocation-free. */
+export function slotsSealPyramid(rt: WebgpuPagesRuntime) {
+  for (const slot of PASS_SLOTS) if (slotCode(slot)?.sealsPyramid?.(rt)) return true
+  return false
+}
+
 /** What each arrived code keeps on `device` for the classes a census let go, pruned
  *  (`PassSlotCode.prune`), beside the classes' own prune (`../loop/framePipelines.ts`). */
 export function pruneSlots(device: GPUDevice) {

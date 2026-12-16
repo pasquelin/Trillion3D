@@ -12,6 +12,7 @@ import { askBladeDrawPrograms } from './bladePass.ts'
 import {
   bladesMoveBySelf,
   bladesMoving,
+  bladesSealPyramid,
   encodeBlades,
   releaseBladesOfSession,
   releaseBladesOfView,
@@ -37,6 +38,7 @@ export const passSlot: PassSlotCode = {
     askGrassVelocity(rt, device)
   },
   drawsAgain: bladesMoving,
+  sealsPyramid: bladesSealPyramid,
   movesBySelf: bladesMoveBySelf,
   release: releaseBladesOfSession,
   releaseView: releaseBladesOfView,

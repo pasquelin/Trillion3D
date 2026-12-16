@@ -16,6 +16,7 @@ import { GRASS_BLADES_DRAW_PASS, GRASS_BLADES_SEAL_PASS } from './bladePass.ts'
 import {
   bladesMoveBySelf,
   bladesMoving,
+  bladesSealPyramid,
   encodeBlades,
   groundHeightAt,
   groundRange,
@@ -272,4 +273,21 @@ test('blades growing ask the blue noise their fourth range is cut by, through th
   const pass = readFileSync(new URL('./bladePass.ts', import.meta.url), 'utf8')
   assert.match(entry, /\|\| grassBladesWanted\(rt\)\)\s*askDeviceNoise\(rt, device\)/)
   assert.doesNotMatch(pass, /blueNoiseNow\(/, 'no ask the runtime is not told of')
+})
+
+test('the blades seal the trace layers the visibility passes left them, where they say they seal', async () => {
+  const { store } = grassOn()
+  const { device, rt, builds } = session(store)
+  assert.equal(bladesSealPyramid(rt), false, 'the seal still compiling: the visibility builds them')
+  await ready(device)
+  assert.equal(bladesSealPyramid(rt), true)
+  // Reflections on: the trace layers owed, built by the seal over the depth that holds the blades.
+  ;(rt.gpu as { reflection: unknown }).reflection = {}
+  rt.run.hizTraceOwed = true
+  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  assert.deepEqual(builds, ['full over depth'])
+  assert.equal(rt.run.hizTraceOwed, false, 'built: none left to build after the point')
+  // A view that draws no lit image draws no blade: no seal said.
+  rt.run.diagnostic = 'albedo' as never
+  assert.equal(bladesSealPyramid(rt), false)
 })
