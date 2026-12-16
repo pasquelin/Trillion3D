@@ -15,7 +15,7 @@ import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.t
 import { bladeSeedValuesOf } from './bladeLists.ts'
 import { ensureUndersideMap, undersideBytes } from './underside.ts'
 import { BLADE_UNDERSIDE } from './seedWgsl.ts'
-import { slab, slabSession } from './bladesFrameKit.fixture.ts'
+import { slabbedGrass, slabSession } from './bladesFrameKit.fixture.ts'
 
 // The world's objects that clear the blades: read once an image of the world, a variety that
 // clears under objects (the default) is sown over the map of their undersides about the eye — its
@@ -63,9 +63,7 @@ test("the undersides' map goes with its terrain's grass, and with the view", asy
 // written on its device, and the map of nothing the seeding bound before the slab's surface landed —
 // a stand-in of the device's tenure, gone at its end. Nothing left for the close's sweep.
 test('a session of blades over undersides, closed, leaves nothing its teardown forgot', async () => {
-  const { store, entry } = grassOn()
-  const models = [slab(24, 26, groundHeightAt(entry.samples, 24, 26) + 0.1)]
-  store.models = () => models
+  const { store } = slabbedGrass()
   const { rt, device, clock } = session(store)
   const ledger = installGpuDeviceLedger(device, {
     counts: (label) => !!label?.startsWith('Trillion3D grass'),

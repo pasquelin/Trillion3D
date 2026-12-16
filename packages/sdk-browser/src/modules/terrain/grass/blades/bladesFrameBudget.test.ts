@@ -3,11 +3,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
-import { bladesMoving, encodeBlades, groundHeightAt, releaseBladesOfView } from './bladesFrame.ts'
-import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
+import { bladesMoving, encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
+import { camera, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { undersideBytes } from './underside.ts'
-import { windSpeed, slab, slabSession } from './bladesFrameKit.fixture.ts'
+import { windSpeed, slabbedGrass, slabSession } from './bladesFrameKit.fixture.ts'
 
 /** `performance.now` made to move on by `step` milliseconds at each read: a map of the undersides
  *  then draws one chunk an image, its budget spent at the first. Given back after `t`. */
@@ -30,11 +30,8 @@ function stillImage(kit: ReturnType<typeof session>) {
 // its budget spent once, however many varieties grow on the terrain.
 test("two varieties on one terrain spend its undersides' budget once an image", async (t) => {
   const reads = async (varieties: number) => {
-    const { store, entry } = grassOn()
+    const { store, entry } = slabbedGrass()
     for (let v = 1; v < varieties; v++) store.entries.push({ ...entry, grass: `meadow ${v}` })
-    const ground = groundHeightAt(entry.samples, 24, 26)
-    const models = [slab(24, 26, ground + 0.1)]
-    store.models = () => models
     const kit = session(store)
     windSpeed(kit.rt, 0)
     await ready(kit.device)
@@ -54,10 +51,7 @@ test("two varieties on one terrain spend its undersides' budget once an image", 
 // A map of the undersides drawn a budget an image goes on being drawn in a still view, the wind
 // still and nothing pushing, until it is whole: the view is drawn again for it.
 test('a still view is drawn again while its undersides are not drawn whole', async (t) => {
-  const { store, entry } = grassOn()
-  const ground = groundHeightAt(entry.samples, 24, 26)
-  const models = [slab(24, 26, ground + 0.1)]
-  store.models = () => models
+  const { store } = slabbedGrass()
   const kit = session(store)
   windSpeed(kit.rt, 0)
   await ready(kit.device)
@@ -77,14 +71,11 @@ test('a still view is drawn again while its undersides are not drawn whole', asy
 // A variety that sows nothing holds no map of the undersides: none made for it, though objects
 // stand over its terrain.
 test('a variety that sows nothing makes no map of the undersides', async () => {
-  const { store, entry } = grassOn()
+  const { store, entry } = slabbedGrass()
   entry.variety = checkedGrass(
     { layer: 'grass', varieties: [{ blades: {}, density: 0 } as never] },
     [{ name: 'rock' }, { name: 'grass' }],
   ).blades[0] as CheckedBlades
-  const ground = groundHeightAt(entry.samples, 24, 26)
-  const models = [slab(24, 26, ground + 0.1)]
-  store.models = () => models
   const kit = session(store)
   await ready(kit.device)
   stillImage(kit)
@@ -107,10 +98,7 @@ test("a terrain's map of the undersides goes with the last object over it", asyn
 // A view that draws no blade at an image — a view the lit image does not hold — is drawn again
 // for neither a map it no longer follows nor a push field it no longer steps.
 test('a view that draws no blade at an image is not drawn again for its blades', async (t) => {
-  const { store, entry } = grassOn()
-  const ground = groundHeightAt(entry.samples, 24, 26)
-  const models = [slab(24, 26, ground + 0.1)]
-  store.models = () => models
+  const { store } = slabbedGrass()
   const kit = session(store)
   windSpeed(kit.rt, 0)
   await ready(kit.device)

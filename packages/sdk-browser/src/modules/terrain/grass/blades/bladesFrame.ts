@@ -578,60 +578,24 @@ function localOf(variety: VarietyView, entry: GrassBladesEntry, space: BladeSpac
   return variety.local!
 }
 
-/** A terrain's lowest and highest local heights, kept by its samples and made again by the
- *  components its writes reached alone (`TerrainSamples.revisions`). */
+/** A terrain's lowest and highest local heights at its samples' revision `revision`. */
 interface HeightRange {
   revision: number
-  readonly seen: Uint32Array
-  readonly low: Float32Array
-  readonly high: Float32Array
   readonly range: [number, number]
 }
 const ranges = new WeakMap<TerrainSamples, HeightRange>()
 
-/** `data`'s lowest and highest heights: O(1) while unwritten, the written components' samples
- *  read again else. */
+/** `data`'s lowest and highest heights: O(1) while unwritten, its blocks read again else — the
+ *  written components' alone made again (`groundRangeOfBlocks`). */
 export function groundRange(data: TerrainSamples) {
-  const { grid, heights } = data,
-    count = grid.componentsX * grid.componentsZ
   let held = ranges.get(data)
-  if (!held)
-    ranges.set(
-      data,
-      (held = {
-        revision: -1,
-        seen: new Uint32Array(count).fill(0xffffffff),
-        low: new Float32Array(count),
-        high: new Float32Array(count),
-        range: [0, 0],
-      }),
-    )
+  if (!held) ranges.set(data, (held = { revision: -1, range: [0, 0] }))
   if (held.revision === data.revision) return held.range
   held.revision = data.revision
-  for (let k = 0; k < count; k++) {
-    if (held.seen[k] === data.revisions[k]) continue
-    held.seen[k] = data.revisions[k]!
-    const cx = k % grid.componentsX,
-      cz = (k - cx) / grid.componentsX
-    let low = Infinity,
-      high = -Infinity
-    for (let j = cz * grid.grain; j <= (cz + 1) * grid.grain; j++)
-      for (let i = cx * grid.grain; i <= (cx + 1) * grid.grain; i++) {
-        const h = heights[j * grid.samplesX + i]!
-        low = Math.min(low, h)
-        high = Math.max(high, h)
-      }
-    held.low[k] = low
-    held.high[k] = high
-  }
-  let low = Infinity,
-    high = -Infinity
-  for (let k = 0; k < count; k++) {
-    low = Math.min(low, held.low[k]!)
-    high = Math.max(high, held.high[k]!)
-  }
-  held.range[0] = low
-  held.range[1] = high
+  const { grid } = data
+  groundRangeOfBlocks(data, 0, grid.samplesX - 1, 0, grid.samplesZ - 1, heightRange)
+  held.range[0] = heightRange[0]!
+  held.range[1] = heightRange[1]!
   return held.range
 }
 
@@ -790,7 +754,7 @@ export function encodeBlades(
   if (!gpu.depthView || !hiz || !depth) return 0
   // The pyramid's level 0 is built again over the depth the blades draw into: one size.
   if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return 0
-  let view = views.get(gpu)
+  let view = held
   if (view && view.device !== device) {
     views.release(gpu)
     view = undefined
