@@ -109,8 +109,12 @@ export const BLADE_SHADOW_WORD = {
   demandItems: 10,
   demoted: 11,
 } as const
-/** Words of the counters (`BLADE_SHADOW_WORD`). */
-export const BLADE_SHADOW_COUNTERS = 12
+/** The cells and the items the pages kept still ask at this image to move at the next
+ *  (`bladeShadowPromoted`), two words past the proof's (`BLADE_SHADOW_WORD`): held apart from the
+ *  moving pages' demand, which the still pages' room is read from in the same phase. */
+export const BLADE_SHADOW_PROMOTED = 12
+/** Words of the counters (`BLADE_SHADOW_WORD`, `BLADE_SHADOW_PROMOTED`). */
+export const BLADE_SHADOW_COUNTERS = 14
 const W = BLADE_SHADOW_WORD
 /** How far a blade's width turns toward the sun, as the drawn blade's turns toward the eye when
  *  it is seen near (`bladeVertexAt`'s `turn`). */
@@ -689,24 +693,29 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  * whose dynamic layer the image does not clear keeps what it was recorded, its dynamic layer
  * holding what it drew last; one already moving was counted with the pages it moves with
  * (`BLADE_SHADOW_PHASE_MARK`); any other is admitted while every moving page together asks half the
- * room at most (`demandCells`, `demandItems`), its cost counted then — a refusal gives it back.
+ * room at most (`demandCells`, `demandItems`), its cost counted then — a refusal gives it back
+ * (`bladeShadowTake`: the cost `cost` counted at the pair of words from `word`, held with `base`
+ * in half the room).
  * The moving pages so never ask past their half: the room never refuses them a page, whatever the
  * push, the wind or the density. TypeScript twin: `bladeShadowAdmitted`.
  */
 export const bladeShadowAdmittedWgsl = wgslFn(
   'bladeShadowAdmitted',
   [],
-  `fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
- if((record&${BLADE_SHADOW_RECORD_CLEARED}u)==0u){return (record&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
- if((record&${BLADE_SHADOW_RECORD_MOVING}u)!=0u){return true;}
+  `fn bladeShadowTake(word:u32,base:vec2u,cost:vec2u)->bool{
  let share=vec2u(shade.cells,shade.room)/2u;
  if(any(cost>share)){return false;}
- let cells=atomicAdd(&counters[${W.demandCells}],cost.x);
- let items=atomicAdd(&counters[${W.demandItems}],cost.y);
- if(cells+cost.x<=share.x&&items+cost.y<=share.y){return true;}
- atomicSub(&counters[${W.demandCells}],cost.x);
- atomicSub(&counters[${W.demandItems}],cost.y);
+ let cells=atomicAdd(&counters[word],cost.x);
+ let items=atomicAdd(&counters[word+1u],cost.y);
+ if(base.x+cells+cost.x<=share.x&&base.y+items+cost.y<=share.y){return true;}
+ atomicSub(&counters[word],cost.x);
+ atomicSub(&counters[word+1u],cost.y);
  return false;
+}
+fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
+ if((record&${BLADE_SHADOW_RECORD_CLEARED}u)==0u){return (record&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
+ if((record&${BLADE_SHADOW_RECORD_MOVING}u)!=0u){return true;}
+ return bladeShadowTake(${W.demandCells}u,vec2u(0u),cost);
 }`,
 )
 
@@ -723,7 +732,8 @@ export const bladeShadowAdmittedWgsl = wgslFn(
  *  - `bladeShadowStill` (`BLADE_SHADOW_PHASE_STILL`): whether the page's static layer takes its
  *    blades in the still pose, recorded still at this image; `bladeShadowDemoted`, then
  *    `bladeShadowPromoted`: whether a page the room kept still asks to move again, its cost held in
- *    the moving pages' half;
+ *    the moving pages' half beside theirs (`BLADE_SHADOW_PROMOTED`); `bladeShadowStillRoom`: the
+ *    room the still pages are listed in, what the moving pages do not ask;
  *  - `bladeShadowMoves` (`BLADE_SHADOW_PHASE_MOVING`): the image's mark let go, and whether the
  *    page's dynamic layer takes the moving pose;
  *  - `bladeShadowForget`: a static layer cleared that is none of the variety's (another light's,
@@ -754,9 +764,19 @@ fn bladeShadowSettle(at:u32,cost:vec2u){
 }
 fn bladeShadowDemoted(at:u32)->bool{return (atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_DEMOTED}u)!=0u;}
 fn bladeShadowPromoted(at:u32,cost:vec2u)->bool{
- if(!bladeShadowAdmitted(atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_CLEARED}u,cost)){return false;}
+ // Counted apart from the moving pages' demand, which stands from the admission on: the still pages
+ // listed in the same phase read their room from it, whatever the threads' order.
+ if((atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_CLEARED}u)==0u){return false;}
+ let asked=vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));
+ if(!bladeShadowTake(${BLADE_SHADOW_PROMOTED}u,asked,cost)){return false;}
  atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_DEMOTED}u);
  return true;
+}
+fn bladeShadowStillRoom()->vec2u{
+ // The moving pages' demand, which no thread of the phase moves: the promotions count apart.
+ let room=vec2u(shade.cells,shade.room);
+ let asked=vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));
+ return room-min(asked,room);
 }
 fn bladeShadowStill(at:u32)->bool{return (atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_STILL}u)&${BLADE_SHADOW_RECORD_STILL}u)!=0u;}
 fn bladeShadowMoves(at:u32)->bool{return (atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_CLEARED}u)&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
@@ -878,9 +898,8 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
    }
    return;
   }
-  let asked=vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));
   let mark=poolIndex+bladeShadowDrawnLayer(${BLADE_SHADOW_STILL}u,false)*pages;
-  bladeShadowListed(bladeShadowWalk(space,det,lo,hi,page,mark,true,room-min(asked,room)).x,poolIndex,slice,pages,false);
+  bladeShadowListed(bladeShadowWalk(space,det,lo,hi,page,mark,true,bladeShadowStillRoom()).x,poolIndex,slice,pages,false);
   return;
  }
  if(BLADE_SHADOW_PHASE==${BLADE_SHADOW_PHASE_COUNT}u){
