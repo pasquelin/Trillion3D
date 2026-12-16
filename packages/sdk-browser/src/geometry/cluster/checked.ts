@@ -329,10 +329,17 @@ export const retryAfterOf = (error: unknown) => {
   const wait = error instanceof EngineError ? error.details.retryAfter : undefined
   return typeof wait === 'number' ? wait : 0
 }
+/** A file found absent (`fileOrAbsence`), by its status: a 404, the file is not there; a 403,
+ *  a store that hides what it lacks — or an address whose signature expired, which may pass. */
+export type Absence = { readonly absent: number }
 /** `checked` for a file that may be absent: its 404, or the 403 of a store that hides what it
- *  lacks (`ABSENT`), answers `null`; any other refusal still rejects. */
-export const optionalFile = (url: string, signal?: AbortSignal) =>
-  checked(url, signal).catch((error: unknown) => {
-    if (ABSENT.has(refusedStatus(error) ?? 0)) return null
+ *  lacks (`ABSENT`), answers its `Absence`; any other refusal still rejects. */
+export const fileOrAbsence = (url: string, signal?: AbortSignal) =>
+  checked(url, signal).catch((error: unknown): Absence => {
+    const status = refusedStatus(error) ?? 0
+    if (ABSENT.has(status)) return { absent: status }
     throw error
   })
+/** `checked` for a file that may be absent (`fileOrAbsence`), its absence answered `null`. */
+export const optionalFile = (url: string, signal?: AbortSignal) =>
+  fileOrAbsence(url, signal).then((file) => ('absent' in file ? null : file))
