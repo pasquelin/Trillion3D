@@ -19,6 +19,7 @@ import type { SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import { shapePose } from '../../geometry/partition/sourcePose.ts'
 import type { StreamingSourceShapeValues } from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
 import { Terrain, releaseTerrain, stateOf, type TerrainOptions } from './terrain.ts'
+import { solidAbandoned } from './ground.ts'
 import type { TerrainState, TerrainView } from './state.ts'
 import { writeSaved } from './saved.ts'
 import { checkSavedWrites } from './shape.ts'
@@ -177,7 +178,8 @@ function bind(world: World, state: TerrainState) {
  * every component, mesh, texture, body, frame step and the budget are let go, its samples and what
  * was written into them kept: built again at its start, it loads its components again, levels and
  * collision as they were. A world with no modules (a stand-in) binds it for good.
- * `terrain.dispose()` lets it go, and its world's terrains forget it.
+ * `terrain.dispose()` lets it go, and its world's terrains forget it. Its world disposed, what waits
+ * for its collision is refused (`solidAbandoned`); a stop alone keeps it, its start loading it again.
  */
 export function createTerrain(world: World, options: TerrainOptions) {
   const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
@@ -190,6 +192,7 @@ export function createTerrain(world: World, options: TerrainOptions) {
         world.invalidate()
       },
       release: () => releaseTerrain(state),
+      end: () => solidAbandoned(state),
     })
   if (!terrains || terrains.on) bind(world, state)
   world.scene.add(terrain)
