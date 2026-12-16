@@ -16,7 +16,7 @@ import {
   type GrassLayDraw,
 } from './layPass.ts'
 import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
-import { GRASS_LAY, LAID_ROUGHNESS, LAY_TILE } from './layWgsl.ts'
+import { GRASS_LAY, LAID_ROUGHNESS, LAY_SLACK, LAY_TILE } from './layWgsl.ts'
 import { bladeSpace, createBladeSpace } from './blade.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
@@ -205,5 +205,7 @@ test('on a terrain scaled up, the laid blades are written in its own metres, the
       near(tile * LAY_TILE + rest, eye[c]!)
     }
     near(words[at.eyeLocal + 1]!, eye[1]!)
+    // A surface off the ground by `LAY_SLACK` of the world's metres is its own: the terrain's.
+    near(words[at.blade + 3]!, LAY_SLACK / scale)
   }
 })

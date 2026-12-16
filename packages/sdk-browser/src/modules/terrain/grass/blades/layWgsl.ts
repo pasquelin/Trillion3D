@@ -8,7 +8,11 @@ import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'
 import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
 import { pushAtWgsl, pushBendWgsl, pushFieldBindings } from './pushWgsl.ts'
-import { BLADE_TINT_DEPTH } from './seedWgsl.ts'
+import {
+  FIRST_PERSON_SURFACE_FLAG,
+  NO_MARKS_SURFACE_FLAG,
+} from '../../../../materials/surface/surfaceModel.ts'
+import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWord.ts'
 
 /**
  * THE FINE GRASS LAID BY A STEP (`layPass.ts` draws it): the fine grass under a meadow's blades
@@ -35,16 +39,18 @@ import { BLADE_TINT_DEPTH } from './seedWgsl.ts'
  * pattern finer than two pixels is left for the temporal filter to flicker on. Its mean is the
  * even laid grass's.
  *
- * Each pixel reads the scene's depth and finds the opaque surface's point, as the tyre marks do
- * (`pixelToNdc`, `unprojectPoint`), the push at it (`pushAt`) and the ground under it in the
- * terrain's clipmap (`groundAt`), the point taken where it lies on that ground within
- * `BLADE_TINT_DEPTH` of its distance — as a blade's root takes the ground's colour (`bladeTint`) —:
- * a stone or a body standing on the meadow is never laid.
+ * Each pixel reads the scene's depth and flags and finds the opaque surface's point, as the tyre
+ * marks do (`pixelToNdc`, `unprojectPoint`), the push at it (`pushAt`) and the ground under it in
+ * the terrain's clipmap (`groundAt`), the point taken only on a lit surface no body carries — as
+ * the marks lay on none (`NO_MARKS_SURFACE_FLAG`), nor on what the camera's owner holds — and
+ * where it lies on that ground within `LAY_SLACK` and the pixel's span (`grassLaysOn`): the
+ * walker's feet, a plank or a stone on the meadow are never laid.
  */
 
-/** The bindings of the pass's group 0: its uniform, the scene's depth, the clipmap (three). Group
+/** The bindings of the pass's group 0: its uniform, the scene's depth and surface flags, the
+ *  clipmap (three). Group
  *  1 is the push field's (`pushFieldBindings`). */
-export const GRASS_LAY_BINDINGS = { lay: 0, depth: 1, ground: 2 } as const
+export const GRASS_LAY_BINDINGS = { lay: 0, depth: 1, flags: 2, ground: 3 } as const
 /** The push field's group. */
 const LAY_PUSH_GROUP = 1
 /** The pass's entry points. */
@@ -82,6 +88,10 @@ const GRAZING = 0.05
 /** The least width and length a laid blade's streaks are drawn at, metres: a blade of none draws
  *  no streak (its mean alone), and no division by it is ever by 0. */
 const LEAST = 1e-6
+/** How far off the ground's height, in metres of the world, a surface is still the ground laid (and
+ *  the pixel's span on the ground beside): the clipmap's triangles against the terrain's drawn ones,
+ *  never a plank's thickness. */
+export const LAY_SLACK = 0.03
 /** The most share of the ground the fine grass hides: its depth stays finite. */
 const FINE_MOST = 1 - 1e-6
 
@@ -92,7 +102,7 @@ const FINE_MOST = 1 - 1e-6
  *  the world; the drawn size; the laid colour (`a`, then `b`); the wake
  *  (`bladeTrample`); the cover — `groundCover`, the leaf area, the weights it grows at —; the laid
  *  blades — their mean width and length in the terrain's metres, `colorVariation`
- *  (`grassLaidBlade`). */
+ *  (`grassLaidBlade`) —, and `LAY_SLACK` in the terrain's metres up (`grassLaysOn`). */
 export const GRASS_LAY = fieldLayout('GrassLay', [
   ['clipToEye', 'mat4x4f'],
   ['toLocalX', 'vec4f'],
@@ -114,7 +124,6 @@ const CONSTS = wgslBlock(
   `const GRASS_LAY_K=${BLADE_OCCLUSION_K};
 const GRASS_LAY_FLOOR=${BLADE_OCCLUSION_FLOOR};
 const GRASS_LAY_FINE_MOST=${FINE_MOST};
-const GRASS_LAY_TINT_DEPTH=${BLADE_TINT_DEPTH};
 const GRASS_LAY_TUFT=${TUFT}.0;
 const GRASS_LAY_ANGLES=${LAY_ANGLES}.0;
 const GRASS_LAY_SHEEN=${SHEEN};
@@ -231,13 +240,25 @@ export const grassLaySpanWgsl = wgslFn(
 }`,
 )
 
+/** Whether the fine grass is laid on a pixel of surface flags `flags` standing `off` above the
+ *  ground under it: a lit surface (a model) that takes marks — no body that moves carries it, no
+ *  blade — and is not what the camera's owner holds, within `reach` of the ground. */
+export const grassLaysOnWgsl = wgslFn(
+  'grassLaysOn',
+  [],
+  `fn grassLaysOn(flags:u32,off:f32,reach:f32)->bool{
+ return (flags&${SURFACE_MODEL_MASK}u)!=0u&&(flags&${NO_MARKS_SURFACE_FLAG | FIRST_PERSON_SURFACE_FLAG}u)==0u&&abs(off)<=reach;
+}`,
+)
+
 const SCENE = `${GRASS_LAY.wgsl}
 @group(0) @binding(${GRASS_LAY_BINDINGS.lay}) var<uniform> lay:GrassLay;
 @group(0) @binding(${GRASS_LAY_BINDINGS.depth}) var layDepth:texture_depth_2d;
+@group(0) @binding(${GRASS_LAY_BINDINGS.flags}) var layFlags:texture_2d<u32>;
 struct GrassLayOut{@location(0) base:vec4f,@location(1) rough:vec4f,}`
 
 /** The fragment stage: the pixel's surface found, the push and the ground read there, the shares
- *  laid (`grassLayShares`) drawn as the laid blades there (`grassLaidBlade`: the bend each lies by,
+ *  laid (`grassLayShares`), on the ground's own surface (`grassLaysOn`), drawn as the laid blades there (`grassLaidBlade`: the bend each lies by,
  *  its sheen, its tone `1 + v · (1.1, 1, 0.7)` as `bladeColour` tones a blade, `b` by its green)
  *  and handed to the blend — the colour `k · a` and `1 + k · b`, the roughness's share —; a pixel
  *  it lays nothing discarded. The pixel's span on the ground, in the terrain's metres as the
@@ -255,11 +276,12 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  let tile=vec2i(lay.eyeTile.xy);
  let p=vec3f(lay.eyeTile.x*GRASS_LAY_TILE+rest.x,rest.y,lay.eyeTile.y*GRASS_LAY_TILE+rest.z);
  let ground=groundAt(p.xz);
- if(ground.hole||abs(p.y-ground.height)>GRASS_LAY_TINT_DEPTH*length(local)){discard;}
- let k=grassLayShares(push,lay.trample,lay.cover,ground.weight);
- if(!(k.y>0.0)){discard;}
+ if(ground.hole){discard;}
  let side=unprojectPoint(lay.clipToEye,vec3f(pixelToNdc(at.xy+vec2f(1.0,0.0),lay.viewport.xy),z));
  let span=grassLaySpan(local,toLocal*(side-rel),ground.normal);
+ if(!grassLaysOn(textureLoad(layFlags,vec2i(at.xy),0).x,p.y-ground.height,lay.blade.w+span)){discard;}
+ let k=grassLayShares(push,lay.trample,lay.cover,ground.weight);
+ if(!(k.y>0.0)){discard;}
  let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
  let b=min(length(pushBend(push,lay.trample)),1.0);
  let laid=grassLaidBlade(rest.xz,tile,dir,vec4f(lay.blade.xyz,span),b);
@@ -283,6 +305,7 @@ export const grassLayWgsl = madeOnce(() =>
     grassLaySharesWgsl,
     grassLaidBladeWgsl,
     grassLaySpanWgsl,
+    grassLaysOnWgsl,
     pushBendWgsl,
   ]),
 )

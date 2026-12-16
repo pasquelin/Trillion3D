@@ -22,6 +22,7 @@ import {
   grassLayWgsl,
   LAID_HEIGHT,
   LAID_ROUGHNESS,
+  LAY_SLACK,
   LAY_TILE,
 } from './layWgsl.ts'
 import { pushReadGroup, pushReadLayout } from './pushPass.ts'
@@ -52,6 +53,7 @@ const layLayout = oncePerDevice((device: GPUDevice) =>
         FRAGMENT,
       ),
       computeTextureEntry(GRASS_LAY_BINDINGS.depth, 'depth', '2d', FRAGMENT),
+      computeTextureEntry(GRASS_LAY_BINDINGS.flags, 'uint', '2d', FRAGMENT),
       ...groundClipmapLayoutEntries(GRASS_LAY_BINDINGS.ground, FRAGMENT),
     ],
   }),
@@ -182,7 +184,7 @@ export function writeGrassLay(
   f[at.blade] = (across[0] + across[1]) / 2 / stretch
   f[at.blade + 1] = (along[0] + along[1]) / 2 / stretch
   f[at.blade + 2] = colorVariation
-  f[at.blade + 3] = 0
+  f[at.blade + 3] = LAY_SLACK / terrain.space.scale[1]!
   draw.layUniform.send()
   draw.layRoughness = LAID_ROUGHNESS * variety.blades.roughness
   return true
@@ -192,39 +194,44 @@ export function writeGrassLay(
 const named: unknown[] = []
 const naming = {
   draw: undefined as unknown as GrassLayDraw,
-  depth: undefined as unknown as GPUTextureView,
+  targets: undefined as unknown as GrassLayTargets,
 }
 const layEntries = (): GPUBindGroupEntry[] => {
-  const { draw, depth } = naming,
+  const { draw, targets } = naming,
     ground = draw.ground!
   return [
     { binding: GRASS_LAY_BINDINGS.lay, resource: { buffer: draw.layUniform.buffer } },
-    { binding: GRASS_LAY_BINDINGS.depth, resource: depth },
+    { binding: GRASS_LAY_BINDINGS.depth, resource: targets.depth },
+    { binding: GRASS_LAY_BINDINGS.flags, resource: targets.flags },
     { binding: GRASS_LAY_BINDINGS.ground, resource: { buffer: ground.block } },
     { binding: GRASS_LAY_BINDINGS.ground + 1, resource: ground.heightsView },
     { binding: GRASS_LAY_BINDINGS.ground + 2, resource: ground.wordsView },
   ]
 }
 
-/** `draw`'s group over the scene's depth `depth`, made again where one of what it names moved. */
-function layGroup(device: GPUDevice, draw: GrassLayDraw, depth: GPUTextureView) {
+/** `draw`'s group over the scene's depth and surface flags in `targets`, made again where one of
+ *  what it names moved. */
+function layGroup(device: GPUDevice, draw: GrassLayDraw, targets: GrassLayTargets) {
   named[0] = draw.layUniform.buffer
-  named[1] = depth
-  named[2] = draw.ground!
+  named[1] = targets.depth
+  named[2] = targets.flags
+  named[3] = draw.ground!
   naming.draw = draw
-  naming.depth = depth
+  naming.targets = targets
   const group = draw.layGroup(device, layLayout(device), named, layEntries, GRASS_BLADES_LAY_PASS)
   for (let k = 0; k < named.length; k++) named[k] = undefined
   naming.draw = undefined as unknown as GrassLayDraw
-  naming.depth = undefined as unknown as GPUTextureView
+  naming.targets = undefined as unknown as GrassLayTargets
   return group
 }
 
-/** The surfaces' base colour and normal the pass lays over, and the scene's depth it reads. */
+/** The surfaces' base colour and normal the pass lays over, and the scene's depth and surface
+ *  flags it reads. */
 export interface GrassLayTargets {
   readonly base: GPUTextureView
   readonly normal: GPUTextureView
   readonly depth: GPUTextureView
+  readonly flags: GPUTextureView
 }
 
 /** The pass's record, its views set in place at each image. */
@@ -252,7 +259,6 @@ export function encodeGrassLay(
   size: readonly [number, number],
 ) {
   if (!count) return
-  const { depth } = targets
   layPass.colorAttachments[0]!.view = targets.base
   layPass.colorAttachments[1]!.view = targets.normal
   const pass = encoder.beginRenderPass(layPass)
@@ -264,7 +270,7 @@ export function encodeGrassLay(
       rect = draw.layRect
     constant.a = draw.layRoughness
     pass.setBlendConstant(constant)
-    pass.setBindGroup(0, layGroup(device, draw, depth))
+    pass.setBindGroup(0, layGroup(device, draw, targets))
     // Whole pixels as integers: a float handed to a call is boxed.
     const x = rect[0]! | 0,
       y = rect[1]! | 0
