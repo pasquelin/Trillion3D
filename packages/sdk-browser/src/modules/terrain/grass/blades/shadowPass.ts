@@ -186,6 +186,9 @@ interface ShadowLists extends BladeSideLists {
   /** The cast its counters were last emptied and written at (`bladeShadowCasts`), 0 before any:
    *  an image the pass does not run for the variety leaves them as they were. */
   castAt: number
+  /** Which lists these are, every view's and variety's counted from 1 (`listsMade`): lists
+   *  made again hold records made again at zero. */
+  readonly made: number
   /** The variety's casts in the view so far (`BLADE_SHADOW`'s `turn`). */
   turns: number
   /** The pool's pages' records (`BLADE_SHADOW_RECORD_*`), a word a page of a pool of `pages`. */
@@ -208,9 +211,13 @@ export const BLADE_SHADOW_LISTS_BYTES =
 /** Bytes the records of a pool of `pages` pages hold: a word a page, one at least. */
 export const bladeShadowRecordsBytes = (pages: number) => 4 * Math.max(pages, 1)
 
+/** The lists made so far (`ShadowLists.made`). */
+let listsMade = 0
+
 function createLists(device: GPUDevice): ShadowLists {
   return {
     device,
+    made: ++listsMade,
     bytes: BLADE_SHADOW_LISTS_BYTES,
     retire: retireLists,
     // Made at the first image, for its pool (`fitRecords`).
@@ -279,12 +286,14 @@ let casts = 0
 /** The varieties' casts so far, every view's (`castAt`). */
 export const bladeShadowCasts = () => casts
 
-/** The counters of variety `key`'s shadows for the view of `gpu` and the cast that wrote them
- *  (`castAt`), if it holds lists: found without asking them, so a proof's read keeps none alive. */
+/** The counters of variety `key`'s shadows for the view of `gpu`, the cast that wrote them
+ *  (`castAt`) and which lists they are (`made`), if it holds lists: found without asking them, so a
+ *  proof's read keeps none alive. */
 export const bladeShadowCastOf = (
   gpu: { viewKey?: object },
   key: object,
-): Pick<ShadowLists, 'counters' | 'castAt'> | undefined => bladeSideListsOf<ShadowLists>(gpu, key)
+): Pick<ShadowLists, 'counters' | 'castAt' | 'made'> | undefined =>
+  bladeSideListsOf<ShadowLists>(gpu, key)
 
 /** What the group being made names, set in place before each ask, so that an image allocates
  *  nothing; let go once the image cast (`forgetNaming`). */
