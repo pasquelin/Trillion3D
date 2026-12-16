@@ -17,7 +17,7 @@ import { worldAtEyeWgsl } from '../../geometry/dag/shader/worldPoseWgsl.ts'
 import {
   MARK_WORD,
   PAGE_BASE_WORD,
-  RECORD_SHIFT_WORD,
+  INFO_SHIFT_WORD,
   ROOT_WORD,
 } from '../../geometry/dag/frameTable.ts'
 import { RAY_PAGE_WGSL } from './rayPageWgsl.ts'
@@ -179,7 +179,7 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
     PLACEMENT_ENTER_WGSL,
   ],
   `${wgslConsts({
-    RQ_SHIFT_WORD: RECORD_SHIFT_WORD,
+    RQ_SHIFT_WORD: INFO_SHIFT_WORD,
     RQ_WORLD_ROOT: WORLD_ROOT_MARK,
     RQ_PAGE_BASE_WORD: PAGE_BASE_WORD,
     RQ_FILTER_INCLUDE: FILTER_INCLUDE,

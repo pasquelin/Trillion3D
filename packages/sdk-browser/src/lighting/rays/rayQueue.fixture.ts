@@ -49,6 +49,8 @@ export function rig(
     shares: [],
     recordShift: new Uint32Array(placements),
     recordCount: 1,
+    infoShift: new Uint32Array(placements),
+    infoCount: 1,
     // The main view's block as the cut wrote it: no member drawn whatever the view.
     // The members the tree's list holds as written (`TreeTable.alwaysWritten`).
     always,

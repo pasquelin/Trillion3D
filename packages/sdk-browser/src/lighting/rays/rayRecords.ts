@@ -46,7 +46,12 @@ type Primitive = {
 
 /** What the table of records holds between calls. */
 interface RecordTable {
+  /** The primitives by their first record: one a share, each wearing its own surface. */
   readonly prims: Map<number, Primitive>
+  /** The shares of each page residency, by its first residency record (`recordShift`): the
+   *  placements of one geometry wearing other surfaces, whose records a move of the pool rewrites
+   *  together. */
+  readonly byResidency: Map<number, Primitive[]>
   readonly block: ReturnType<typeof emptyGeometryBlock>
   readonly dirty: ReturnType<typeof createChangedRuns>
   words: Uint32Array<ArrayBuffer>
@@ -54,7 +59,7 @@ interface RecordTable {
   deepestUnits: number
   tables: CutTables | undefined
   /** What the table was built over beside the links: its records and the packing's pages. */
-  recordCount: number
+  infoCount: number
   packedCount: number
   /** The surfaces written since the last sync (`surfaceJournals`), opened at the first. */
   written?: Set<PageSurface>
@@ -142,14 +147,18 @@ function indexWorn(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: numb
 function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.tables = next
   t.prims.clear()
+  t.byResidency.clear()
   t.worn.clear()
   t.dirty.clear()
-  t.words = new Uint32Array(Math.max(1, next.recordCount) * RECORD_WORDS)
+  t.words = new Uint32Array(Math.max(1, next.infoCount) * RECORD_WORDS)
   t.deepestUnits = 0
-  // A placement's records are its share's first placement's (`PackedDag.shares`).
+  // A placement's records are its share's first placement's (`PackedDag.shares`): one a cluster
+  // record, as the rasters read its surface (`infoShift`), never one a page residency, which the
+  // placements of one geometry wearing other surfaces share.
   for (const w of next.shares) {
     const links = next.cutLinks[w],
-      base = (links.pageBase + next.recordShift[w]) >>> 0
+      base = (links.pageBase + next.infoShift[w]) >>> 0,
+      residency = (links.pageBase + next.recordShift[w]) >>> 0
     if (t.prims.has(base) || !links.pageCount) continue
     const readiness = createCutReadiness(links.structure)
     const prim = {
@@ -160,6 +169,9 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
       sources: links.structure?.sources,
     }
     t.prims.set(base, prim)
+    const shares = t.byResidency.get(residency)
+    if (shares) shares.push(prim)
+    else t.byResidency.set(residency, [prim])
     for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
     readiness.settle()
     for (let p = 0; p < prim.count; p++) {
@@ -170,8 +182,9 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
 }
 
 /**
- * WHAT A RAY DECODES OF EACH CLUSTER, WHEREVER IT IS DRAWN OR NOT: one record a unique cluster of
- * the packing (`../../geometry/dag/layout.ts`, `recordOf`, shared by every placement of its primitive) —
+ * WHAT A RAY DECODES OF EACH CLUSTER, WHEREVER IT IS DRAWN OR NOT: one record a cluster record of
+ * the packing (`PackedDag.infoShift`, shared by every placement of its primitive wearing its surface,
+ * as the rasters read it: a sprite's rule, a line's width are its surface's) —
  * where its geometry lies in the pool, how to decode it (`rowGeometry`, `rowIndexCount`, the
  * rasters' own words for a row), and whether a ray tests it. A ray tests the finest representation
  * the POOL holds: the cut rule at no threshold (`../../geometry/cut/rule.ts`) over the readiness of the
@@ -184,13 +197,14 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
 export function createRayRecords(rt: WebgpuPagesCore) {
   const t: RecordTable = {
     prims: new Map(),
+    byResidency: new Map(),
     worn: new Map(),
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
     words: new Uint32Array(0),
     deepestUnits: 0,
     tables: undefined,
-    recordCount: -1,
+    infoCount: -1,
     packedCount: -1,
   }
   return {
@@ -201,13 +215,13 @@ export function createRayRecords(rt: WebgpuPagesCore) {
       const written = (t.written ??= surfaceJournals.open())
       if (
         next.cutLinks === t.tables?.cutLinks &&
-        next.recordCount === t.recordCount &&
+        next.infoCount === t.infoCount &&
         packedPages.length === t.packedCount
       ) {
         if (written.size) rewriteWorn(t, written, rt)
         return false
       }
-      t.recordCount = next.recordCount
+      t.infoCount = next.infoCount
       t.packedCount = packedPages.length
       buildTable(rt, t, next)
       // Every record read its surface as it stands.
@@ -222,14 +236,16 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     /** Packed page `page` — its primitive page's least rank — took a slot, moved or left the pool,
      *  as the residency log names it once per primitive (`../../geometry/residency/residencyFollow.ts`),
      *  or was given up for good or taken back (`../../geometry/cluster/clusterResidency.ts`,
-     *  `onRefused`): its record, shared by every placement, reads the slot again on the cache. */
+     *  `onRefused`): its records, one a surface its placements wear, read the slot again on the
+     *  cache. */
     moved(page: number) {
       const { tables } = t
       if (!tables) return
       const w = rootOfPacked(rt.layout.placement, page),
         links = tables.cutLinks[w]
-      const prim = links && t.prims.get((links.pageBase + tables.recordShift[w]) >>> 0)
-      if (prim) followPage(rt, t, prim, page - links.pageBase)
+      if (!links) return
+      const shares = t.byResidency.get((links.pageBase + tables.recordShift[w]) >>> 0)
+      for (const prim of shares ?? []) followPage(rt, t, prim, page - links.pageBase)
     },
     /** The words. */
     get words() {
