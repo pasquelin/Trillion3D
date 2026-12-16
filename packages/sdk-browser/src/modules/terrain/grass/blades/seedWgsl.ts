@@ -117,6 +117,12 @@ export const BLADE_SALT = {
   dry: -7,
 } as const
 
+/** `bladeTileCull`'s answer for a tile whose every blade's box lies inside the frustum, and the bit
+ *  of the tile's listed word (`bladeTiles`) that says so; the slot from bit 16, the rank under bit
+ *  15 — a ring's tiles are fewer than `2¹⁵` (`tileSide` at most 83). */
+export const BLADE_TILE_INSIDE = 2,
+  BLADE_TILE_INSIDE_BIT = 0x8000
+
 /** No range: the blade is not drawn. */
 export const BLADE_NONE = 3
 /** The fourth range: the near blades coming or going (`bladeDithers`), drawn with the nearest
@@ -583,6 +589,29 @@ const bladeBoxOutsideWgsl = wgslFn(
 )
 
 /**
+ * Whether the box `[lo, hi]` of the terrain's local metres lies wholly inside every frustum plane:
+ * its corner nearest each plane in front of it by a margin of `2⁻¹⁶` of its largest coordinate and a
+ * metre, past the rounding of any box within it — a blade's (`bladeRange`), whose roots and reach
+ * the binary32 computes apart — so `bladeBoxOutside` holds such a box outside none. TypeScript
+ * twin: `bladeBoxInside`.
+ */
+const bladeBoxInsideWgsl = wgslFn(
+  'bladeBoxInside',
+  [],
+  `fn bladeBoxInside(lo:vec3f,hi:vec3f)->bool{
+ let a=lo-uni.eye;
+ let b=hi-uni.eye;
+ let m=max(max(abs(lo),abs(hi)),abs(uni.eye));
+ let margin=(1.0+max(m.x,max(m.y,m.z)))*${2 ** -16};
+ for(var i=0;i<6;i++){
+  let n=uni.planes[i];
+  if(dot(n.xyz,select(b,a,n.xyz>vec3f(0.0)))+n.w<margin){return false;}
+ }
+ return true;
+}`,
+)
+
+/**
  * Whether the image's depth pyramid hides the box `[lo, hi]` of the terrain's local metres: its
  * corners projected, the rectangle they span a pixel wider each side, their nearest depth (reverse-Z,
  * the largest), tested as every box the engine tests (`hiddenByPyramid`). Nothing is hidden while
@@ -657,7 +686,8 @@ export const bladeTileGroundWgsl = wgslFn(
 
 /**
  * Whether the tile of `BLADE_TILE`² cells of level `k` — a near level under 0 — from cell `first` may
- * hold a drawn blade: one of its cells may be a leaf — not all opened, the parents not all past ring
+ * hold a drawn blade, 0 where it may not, and whether its every blade's box lies inside the frustum
+ * (`BLADE_TILE_INSIDE`, else 1): one of its cells may be a leaf — not all opened, the parents not all past ring
  * `k`, the ancestors its cells share opened (`bladeTileOpen`) —, it lies before
  * `end`, the layer may weigh more there than the least it grows at (`bladeTileGround`), and its box —
  * the cells, the reach of a blade about them, the ground under the tile to its highest blade — is
@@ -665,19 +695,22 @@ export const bladeTileGroundWgsl = wgslFn(
  * rise (`UndersideBlock`, as `bladeUnderObject` reads it); the box over the terrain's whole ground
  * tested first, outside the frustum, before the clipmap is read; and, the objects' undersides bound
  * (`BLADE_UNDERSIDE`), not every root of it under an object lower than it (`undersideTileClears`).
- * Its host lists `undersideBindings`. TypeScript twin: `bladeTileShown`.
+ * Inside: the box the tile is shown by, its top the highest ground's under it and a whole blade's
+ * height, the terrain's rise or not, holds each of its blades' (`bladeRange`'s), inside every plane
+ * (`bladeBoxInside`). Its host lists `undersideBindings`. TypeScript twin: `bladeTileCull`.
  */
-export const bladeTileShownWgsl = wgslFn(
-  'bladeTileShown',
+export const bladeTileCullWgsl = wgslFn(
+  'bladeTileCull',
   [
     RING_WGSL,
     bladeTileOpenWgsl,
     bladeTileGroundWgsl,
     bladeBoxOutsideWgsl,
+    bladeBoxInsideWgsl,
     bladeBoxHiddenWgsl,
     undersideTileClearsWgsl,
   ],
-  `fn bladeTileShown(k:i32,first:vec2i)->bool{
+  `fn bladeTileCull(k:i32,first:vec2i)->u32{
  let s=uni.cell*exp2(f32(k));
  let lo=vec2f(first)*s;
  let hi=lo+${BLADE_TILE}.0*s;
@@ -686,21 +719,30 @@ export const bladeTileShownWgsl = wgslFn(
  let e=uni.eye.xz;
  let nearest=ringDistance(clamp(e,clo,chi));
  let farthest=ringDistance(select(clo,chi,abs(chi-e)>abs(clo-e)));
- if(k>-i32(uni.fine)&&farthest<ringRadius(k-1)){return false;}
- if(nearest-s>=ringRadius(k)){return false;}
- if(!bladeTileOpen(k,first)){return false;}
- if(ringDistance(clamp(e,lo,hi))>=uni.end){return false;}
+ if(k>-i32(uni.fine)&&farthest<ringRadius(k-1)){return 0u;}
+ if(nearest-s>=ringRadius(k)){return 0u;}
+ if(!bladeTileOpen(k,first)){return 0u;}
+ if(ringDistance(clamp(e,lo,hi))>=uni.end){return 0u;}
  let reach=uni.bladeHeight.y+uni.bladeWidth.y;
  let tall=uni.bladeHeight.y*undersideBlock.texel.y;
- if(bladeBoxOutside(vec3f(lo.x-reach,uni.ground.x,lo.y-reach),vec3f(hi.x+reach,uni.ground.y+tall,hi.y+reach))){return false;}
+ if(bladeBoxOutside(vec3f(lo.x-reach,uni.ground.x,lo.y-reach),vec3f(hi.x+reach,uni.ground.y+tall,hi.y+reach))){return 0u;}
  let g=bladeTileGround(lo,hi);
- if(g.x<=uni.allowed.x){return false;}
- if((uni.flags&${BLADE_UNDERSIDE}u)!=0u&&undersideTileClears(lo,hi,g.y)){return false;}
+ if(g.x<=uni.allowed.x){return 0u;}
+ if((uni.flags&${BLADE_UNDERSIDE}u)!=0u&&undersideTileClears(lo,hi,g.y)){return 0u;}
  let blo=vec3f(lo.x-reach,g.y,lo.y-reach);
  let bhi=vec3f(hi.x+reach,g.z+tall,hi.y+reach);
- if(bladeBoxOutside(blo,bhi)){return false;}
- return !bladeBoxHidden(blo,bhi);
+ if(bladeBoxOutside(blo,bhi)){return 0u;}
+ if(bladeBoxHidden(blo,bhi)){return 0u;}
+ return select(1u,${BLADE_TILE_INSIDE}u,bladeBoxInside(blo,vec3f(bhi.x,g.z+max(tall,uni.bladeHeight.y),bhi.z)));
 }`,
+)
+
+/** Whether the tile of level `k` from cell `first` may hold a drawn blade (`bladeTileCull`).
+ *  TypeScript twin: `bladeTileShown`. */
+export const bladeTileShownWgsl = wgslFn(
+  'bladeTileShown',
+  [bladeTileCullWgsl],
+  `fn bladeTileShown(k:i32,first:vec2i)->bool{return bladeTileCull(k,first)!=0u;}`,
 )
 
 /**
@@ -720,7 +762,8 @@ export const bladeClearedWgsl = wgslFn(
 
 /**
  * The range blade `s` is drawn in — 0, 1, 2 for 13, 9, 5 vertices —, or `BLADE_NONE`: none outside
- * the frustum or hidden by the pyramid, the box of its reach about its root tested; its size in
+ * the frustum or hidden by the pyramid, the box of its reach about its root tested — the frustum not
+ * where its tile's box lies inside it (`inside`, `BLADE_TILE_INSIDE`), which holds it —; its size in
  * pixels at its depth picks the range (`BLADE_LOD_PIXELS`); one thinner than `BLADE_MIN_PIXELS` is
  * kept with the chance of its width over it (`widen`), the raster widening it to it. TypeScript twin:
  * `bladeRange`.
@@ -728,11 +771,11 @@ export const bladeClearedWgsl = wgslFn(
 export const bladeRangeWgsl = wgslFn(
   'bladeRange',
   [BLADE_SEED_STRUCT_WGSL, bladeBoxOutsideWgsl, bladeBoxHiddenWgsl],
-  `fn bladeRange(s:BladeSeed)->u32{
+  `fn bladeRange(s:BladeSeed,inside:bool)->u32{
  let reach=s.height+s.width;
  let lo=s.root-vec3f(reach,0.0,reach);
  let hi=s.root+vec3f(reach,s.height,reach);
- if(bladeBoxOutside(lo,hi)||bladeBoxHidden(lo,hi)){return ${BLADE_NONE}u;}
+ if((!inside&&bladeBoxOutside(lo,hi))||bladeBoxHidden(lo,hi)){return ${BLADE_NONE}u;}
  let pixels=uni.focal/max(dot(s.root-uni.eye,uni.forward),uni.near);
  let wide=s.width*pixels;
  if(wide<${BLADE_MIN_PIXELS}.0&&s.widen>=wide/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
@@ -898,8 +941,8 @@ export const bladeDitherPlaceWgsl = wgslFn(
 /**
  * THE SEEDING'S TWO PASSES, one program:
  *  - `bladeTiles`, a thread a tile of every ring (`(rings + fine) · tileSide²`, a count fixed by the
- *    rings alone): the tiles that may hold a drawn blade (`bladeTileShown`) listed, `slot << 16 | rank`
- *    (`ringLevel`);
+ *    rings alone): the tiles that may hold a drawn blade (`bladeTileCull`) listed, `slot << 16 | rank`
+ *    (`ringLevel`), `BLADE_TILE_INSIDE_BIT` set where its every blade lies inside the frustum;
  *  - `bladeCells`, a workgroup a listed tile (`dispatchWorkgroupsIndirect`), a thread a cell: the
  *    leaves' blades (`bladeLeaf`, `bladeLevelSeed`) that are drawn (`bladeRange`), each workgroup placing
  *    its blades of each range with one atomic of the counters — the nearest's through
@@ -919,8 +962,9 @@ var<workgroup> rangeFirst:array<u32,4>;
  if(r>=uni.rings+uni.fine){return;}
  let j=i-r*side;
  let first=uni.ringOrigin[r].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE};
- if(!bladeTileShown(ringLevel(r),first)){return;}
- tiles[atomicAdd(&counters[0],1u)]=(r<<16u)|j;
+ let cull=bladeTileCull(ringLevel(r),first);
+ if(cull==0u){return;}
+ tiles[atomicAdd(&counters[0],1u)]=(r<<16u)|j|select(0u,${BLADE_TILE_INSIDE_BIT}u,cull==${BLADE_TILE_INSIDE}u);
 }
 @compute @workgroup_size(${BLADE_TILE},${BLADE_TILE}) fn bladeCells(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  if(lane<4u){atomicStore(&rangeCount[lane],0u);}
@@ -934,12 +978,12 @@ var<workgroup> rangeFirst:array<u32,4>;
   let tile=tiles[rank];
   let r=tile>>16u;
   let k=ringLevel(r);
-  let j=tile&0xffffu;
+  let j=tile&${BLADE_TILE_INSIDE_BIT - 1}u;
   let c=uni.ringOrigin[r].xy+vec2i(i32(j%uni.tileSide),i32(j/uni.tileSide))*${BLADE_TILE}+vec2i(local.xy);
   if(bladeLeaf(c,k)){
    let s=bladeLevelSeed(c,k);
    if(s.kept&&!bladeCleared(s)){
-    range=bladeRange(s);
+    range=bladeRange(s,(tile&${BLADE_TILE_INSIDE_BIT}u)!=0u);
     if(range<${BLADE_NONE}u){
      record=BladeRecord(s.root.xz,s.packed,bladeTint(s));
      dither=bladeDithers(s);
@@ -974,7 +1018,7 @@ var<workgroup> rangeFirst:array<u32,4>;
     SEED_RESOURCES_WGSL,
     FLAT_INDEX_WGSL,
     WORKGROUP_THREADS_WGSL,
-    bladeTileShownWgsl,
+    bladeTileCullWgsl,
     bladeLeafWgsl,
     bladeLevelSeedWgsl,
     bladeClearedWgsl,

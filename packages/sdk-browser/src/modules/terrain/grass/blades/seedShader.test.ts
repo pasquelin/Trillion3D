@@ -28,10 +28,13 @@ import {
   bladeRangeWgsl,
   bladeLevelSeedWgsl,
   bladeTileShownWgsl,
+  bladeTileCullWgsl,
   bladeTintWgsl,
+  BLADE_TILE_INSIDE,
 } from './seedWgsl.ts'
 import { UNDERSIDE_TEXEL } from './undersideWgsl.ts'
 import {
+  bladeBoxOutside,
   bladeCellLeaf,
   bladeLeaf,
   bladeOwnPlace,
@@ -39,6 +42,7 @@ import {
   bladePlace,
   bladeRange,
   bladeLevelSeed,
+  bladeTileCull,
   bladeTileShown,
   bladeTint,
   ringSlot,
@@ -77,7 +81,8 @@ function runner(
     bladeTileOpen(k: number, first: number[]): boolean
     bladeLevelSeed(c: number[], k: number): BladeSeed
     bladeTileShown(k: number, first: number[]): boolean
-    bladeRange(s: BladeSeed): number
+    bladeRange(s: BladeSeed, inside: boolean): number
+    bladeTileCull(k: number, first: number[]): number
     bladeTint(s: BladeSeed): number
   }>(
     wgslModule(
@@ -87,10 +92,19 @@ function runner(
       bladeTileOpenWgsl,
       bladeLevelSeedWgsl,
       bladeTileShownWgsl,
+      bladeTileCullWgsl,
       bladeRangeWgsl,
       bladeTintWgsl,
     ),
-    ['bladeLeaf', 'bladeTileOpen', 'bladeLevelSeed', 'bladeTileShown', 'bladeRange', 'bladeTint'],
+    [
+      'bladeLeaf',
+      'bladeTileOpen',
+      'bladeLevelSeed',
+      'bladeTileShown',
+      'bladeTileCull',
+      'bladeRange',
+      'bladeTint',
+    ],
     {
       uni: { ...uni, localToClip: new Mat(uni.localToClip) },
       groundBlock: { origin, quad: [quad, (samplesX - 1) * quad, (samplesZ - 1) * quad, 0] },
@@ -141,7 +155,7 @@ test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', 
       [s.root, s.height, s.width, s.widen, s.packed, s.fade],
     )
     const range = bladeRange(uni, s, hides)
-    assert.equal(run.bladeRange(w), range)
+    assert.equal(run.bladeRange(w, false), range)
     if (range === BLADE_NONE) continue
     ranged++
     assert.equal(run.bladeTint(w), bladeTint(uni, s, drawn))
@@ -352,4 +366,54 @@ test("a cell is a leaf where its tile's shared ancestors are opened and its own 
     }
   }
   assert.ok(leavesSeen > 1000 && tilesShut > 100, `${leavesSeen} leaves, ${tilesShut} tiles shut`)
+})
+
+test("a tile whose box lies inside the frustum holds every blade of it inside: the blades skip the frustum's test and keep their range", () => {
+  // `bladeTileCull` marks a tile `BLADE_TILE_INSIDE` where the box it is shown by — its top raised
+  // to a whole blade over its highest ground — lies inside every plane by a margin; each blade's
+  // box (`bladeRange`'s) lies within it, its root in the tile, its reach no more than the tile's:
+  // `bladeBoxOutside` holds it outside none, so the range is the same without the test.
+  const blades = variety(
+    { endCullDistance: 120, startCullDistance: 60 },
+    { width: [0.02, 0.05], height: [0.1, 0.9] },
+  )
+  const ground = groundNear(96, 96, 0.02)
+  let inside = 0,
+    checked = 0
+  for (const [x, z] of [
+    [80, 90],
+    [60, 70],
+    [110, 40],
+  ]) {
+    const uni = valuesOver(ground, blades, x!, z!)
+    const run = runner(uni, ground)
+    for (let k = -uni.fine; k < uni.rings; k++) {
+      const [ox, oz] = uni.ringOrigin[ringSlot(uni, k)]!
+      for (let t = 0; t < uni.tileSide ** 2; t++) {
+        const fx = ox + (t % uni.tileSide) * BLADE_TILE,
+          fz = oz + Math.floor(t / uni.tileSide) * BLADE_TILE
+        const cull = bladeTileCull(uni, ground, k, fx, fz, () => false)
+        if (t % 5 === 0) assert.equal(run.bladeTileCull(k, [fx, fz]), cull, `tile ${fx}, ${fz}`)
+        if (cull !== BLADE_TILE_INSIDE) continue
+        inside++
+        for (let n = 0; n < BLADE_TILE * BLADE_TILE; n++) {
+          const cx = fx + (n % BLADE_TILE),
+            cz = fz + Math.floor(n / BLADE_TILE)
+          if (!bladeLeaf(uni, cx, cz, k)) continue
+          const s = bladeLevelSeed(uni, ground, cx, cz, k)
+          if (!s.kept) continue
+          checked++
+          const reach = s.height + s.width
+          const lo = [s.root[0] - reach, s.root[1], s.root[2] - reach],
+            hi = [s.root[0] + reach, s.root[1] + s.height, s.root[2] + reach]
+          assert.equal(bladeBoxOutside(uni, lo, hi), false, `blade of ${cx}, ${cz}`)
+          assert.equal(
+            bladeRange(uni, s, () => false, true),
+            bladeRange(uni, s, () => false, false),
+          )
+        }
+      }
+    }
+  }
+  assert.ok(inside > 20 && checked > 1000, `${inside} tiles inside, ${checked} blades`)
 })
