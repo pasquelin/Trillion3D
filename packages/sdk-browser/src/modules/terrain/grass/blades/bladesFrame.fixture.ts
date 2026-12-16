@@ -2,6 +2,7 @@
 // device, a variety of blades on the hills, a camera over them, the programs made ready.
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
+import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import { trackSettings } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -133,7 +134,10 @@ export function nextImage(rt: WebgpuPagesRuntime) {
 }
 
 export function grassOn(samples = hillsTerrain(1.5, 4)) {
-  const land = new Group() as unknown as Terrain
+  // A material as a terrain always has: the lay reads its relief (`reliefOf`, `normalScale`).
+  const land = Object.assign(new Group(), {
+    material: material.meshStandard(),
+  }) as unknown as Terrain
   const entry: GrassBladesEntry = {
     land,
     samples,
