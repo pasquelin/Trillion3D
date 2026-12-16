@@ -4,6 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { smoothstep } from '../../../../../../math/src/scalar/reals.ts'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { BLADE_NEAR_FADE, bladeNearFadeWgsl } from './seedWgsl.ts'
 import { bladeShadowSeedValues } from './shadow.ts'
 import {
   BLADE_NEAR_COVER,
@@ -12,6 +15,7 @@ import {
   bladeLeaf,
   bladeLevelSeed,
   bladeNearDensity,
+  bladeNearFade,
   bladeSeed,
   bladeSeedValues,
   createBladeSeedValues,
@@ -99,15 +103,58 @@ test('the blades sown near the eye follow the density asked, tranche by tranche,
       const d = lo + ((i + 0.5) / steps) * (hi - lo)
       expected += OWN * asked(uni, d) * 2 * Math.PI * d * ((hi - lo) / steps)
     }
+    // A dithered blade covers the share of it drawn.
     let count = 0
-    for (const s of kept.values()) if (s.distance >= lo && s.distance < hi) count++
+    for (const s of kept.values()) if (s.distance >= lo && s.distance < hi) count += 1 - s.fade
     assert.ok(
       Math.abs(count / expected - 1) < 0.06,
-      `${count} blades from ${lo} to ${hi} m for ${expected.toFixed(0)}`,
+      `${count.toFixed(0)} blades from ${lo} to ${hi} m for ${expected.toFixed(0)}`,
     )
   }
   // Within the near zone the blades are many times the variety's own; past it, its own.
   assert.ok(asked(uni, 2) > 20 && asked(uni, uni.nearEnd) === 1)
+})
+
+test('a near level covers its share exactly, its blades whole where it keeps them all, its band as wide whatever its share; the shader as its twin', () => {
+  const run = shaderRun<{ bladeNearFade(keep: number, u: number): number }>(
+    wgslModule(bladeNearFadeWgsl),
+    ['bladeNearFade'],
+    {},
+  )
+  const count = 4096
+  for (const keep of [0, 0.01, 0.1, 0.25, 0.5, 0.8, 0.9, 0.99, 1]) {
+    let covered = 0,
+      kept = 0,
+      cut = 0
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count,
+        fade = bladeNearFade(keep, u)
+      assert.ok(Math.abs(run.bladeNearFade(keep, u) - fade) < 1e-6, `${keep}, ${u}`)
+      if (fade >= 1) continue
+      kept++
+      covered += 1 - fade
+      if (fade > 0) cut++
+    }
+    assert.ok(Math.abs(covered / count - keep) < 1e-3, `${covered / count} covered for ${keep}`)
+    // The whole never more than the share, the kept never more than half a band past it.
+    assert.ok(kept - cut <= keep * count + 1, `${kept - cut} whole for ${keep}`)
+    assert.ok(kept <= (keep + BLADE_NEAR_FADE / 2) * count + 1, `${kept} kept for ${keep}`)
+    assert.ok(cut <= BLADE_NEAR_FADE * count + 1, `${cut} cut for ${keep}`)
+  }
+  // A level keeping all its blades draws them whole, one keeping none draws none.
+  for (let i = 0; i < count; i++) {
+    assert.equal(bladeNearFade(1, i / count), 0)
+    assert.equal(bladeNearFade(0, i / count), 1)
+  }
+  // A blade's share moves by at most ten times its level's — the band as wide whatever the
+  // share —, but by its ends, where the band is cut at an end of the hashes.
+  for (let i = 0; i < count; i++) {
+    const u = (i + 0.5) / count
+    for (let keep = 0.05; keep < 0.95; keep += 0.01) {
+      const step = Math.abs(bladeNearFade(keep + 0.001, u) - bladeNearFade(keep, u))
+      assert.ok(step <= 0.01, `${step} at ${keep} for ${u}`)
+    }
+  }
 })
 
 test('the density asked joins the variety’s own at the near end with no step, its levels summing to it', () => {
@@ -121,12 +168,12 @@ test('the density asked joins the variety’s own at the near end with no step, 
     last = now
   }
   assert.equal(bladeNearDensity(uni, uni.nearEnd), 1)
-  // Counted: the blades a square metre just within the end are the law's, just past it the
-  // variety's own.
+  // Counted, a dithered blade by the share of it drawn: the blades a square metre just within the
+  // end are the law's, just past it the variety's own.
   const kept = sownWithin(uni, meadowAround(EYE[0], EYE[2]), uni.nearEnd + 1)
   const per = (lo: number, hi: number) => {
     let count = 0
-    for (const s of kept.values()) if (s.distance >= lo && s.distance < hi) count++
+    for (const s of kept.values()) if (s.distance >= lo && s.distance < hi) count += 1 - s.fade
     return count / (Math.PI * (hi * hi - lo * lo))
   }
   const lo = uni.nearEnd - 0.4,
@@ -146,6 +193,7 @@ test('an eye moving a fraction of a cell keeps every blade at its place and size
     const after = valuesFrom([EYE[0] + step, EYE[1], EYE[2] + 0.5 * step])
     const b = sownWithin(after, ground, before.nearEnd - 1)
     let toggled = 0,
+      seen = 0,
       faint = 1
     for (const [id, s] of b) {
       const t = a.get(id)
@@ -158,11 +206,13 @@ test('an eye moving a fraction of a cell keeps every blade at its place and size
         continue
       }
       toggled++
+      seen += 1 - s.fade
       faint = Math.min(faint, s.fade)
     }
     for (const [id, t] of a)
       if (t.distance < before.nearEnd - 1.1 && !b.has(id)) {
         toggled++
+        seen += 1 - t.fade
         faint = Math.min(faint, t.fade)
       }
     const bound = step < before.cell / 8 ? 0.8 : 0.3
@@ -170,7 +220,13 @@ test('an eye moving a fraction of a cell keeps every blade at its place and size
       faint >= bound,
       `a blade popped at ${faint} of the ground's colour, a step of ${step} m`,
     )
-    assert.ok(toggled < 0.02 * b.size, `${toggled} of ${b.size} taken or let go`)
+    // The band keeps a blade nearly all cut past its level's share: a few more of those come or
+    // go, but what the image sees taken or let go, each by the share of it drawn, is a fifth of a
+    // per cent of what the blades cover.
+    let cover = 0
+    for (const s of b.values()) cover += 1 - s.fade
+    assert.ok(toggled < 0.025 * b.size, `${toggled} of ${b.size} taken or let go`)
+    assert.ok(seen < 0.002 * cover, `${seen} of ${cover} covered taken or let go`)
     let added = 0
     for (const id of b.keys()) if (!id.startsWith('0:')) added++
     assert.ok(added > 2000 && toggled > 0, `${added} added blades, ${toggled} taken or let go`)

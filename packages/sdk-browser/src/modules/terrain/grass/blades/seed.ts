@@ -98,9 +98,9 @@ export const bladeRecordsFor = (across: number) =>
 
 /**
  * The fifth range's room (`BLADE_DITHER_RANGE`), past the four: the near rings' own `near`
- * (`bladeNearRecords`). The near blades coming or going are the near levels' own blades within
- * `BLADE_NEAR_FADE` under their level's share (`bladeNearSeed`): a part of those the near rings
- * keep, which `near` counts every way about the eye — no estimate of the part. Past it, they take
+ * (`bladeNearRecords`). The near blades coming or going are the near levels' own blades in the
+ * band of `BLADE_NEAR_FADE` about their level's share (`bladeNearFade`): a part of those the near rings keep,
+ * which `near` counts every way about the eye — no estimate of the part. Past it, they take
  * their own range's place (`bladeDitherPlace`).
  */
 const bladeDitherRecords = (near: number) => near
@@ -780,6 +780,19 @@ export function bladeNearShare(uni: BladeSeedValues, d: number, o: number) {
   return saturate((asked - above) / (3 * above))
 }
 
+/** `bladeNearFade`'s twin: the share of its pixels cut of a near level's own blade of hash `u` at
+ *  the level's share `keep`, `1` for one not kept. */
+export function bladeNearFade(keep: number, u: number) {
+  const h = BLADE_NEAR_FADE / 2,
+    lo = Math.max(keep - h, 0),
+    hi = Math.min(keep + h, 1)
+  if (u >= hi) return 1
+  if (u < lo) return 0
+  const start = keep < h ? 1 - (2 * keep) / hi : 0,
+    stop = keep > 1 - h ? (2 * (1 - keep)) / (1 - lo) : 1
+  return start + (stop - start) * ((u - lo) / (hi - lo))
+}
+
 /** The density the near rings ask at distance `d`, as a multiple of the variety's: what their levels'
  *  shares (`bladeNearShare`) sum to, `1` where there is no near ring. */
 export function bladeNearDensity(uni: BladeSeedValues, d: number) {
@@ -823,21 +836,9 @@ export function bladeNearSeed(
     px = (bx + bladeUnit(a[0]!)) * size,
     pz = (bz + bladeUnit(a[1]!)) * size
   const d = ringDistance(uni, px, pz)
-  const keep = bladeNearShare(uni, d, o),
-    u = bladeUnit(a[3]!)
-  if (u >= keep) return unkept(d, 1)
-  return bladeGrow(
-    uni,
-    ground,
-    bx,
-    bz,
-    o,
-    px,
-    pz,
-    d,
-    a[2]!,
-    saturate(1 - (keep - u) / BLADE_NEAR_FADE),
-  )
+  const fade = bladeNearFade(bladeNearShare(uni, d, o), bladeUnit(a[3]!))
+  if (fade >= 1) return unkept(d, 1)
+  return bladeGrow(uni, ground, bx, bz, o, px, pz, d, a[2]!, fade)
 }
 
 /** `bladeLevelSeed`'s twin: the blade of leaf `(x, z)` of level `k`, a near level under 0. */
