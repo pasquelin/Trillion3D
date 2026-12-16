@@ -27,13 +27,14 @@ import {
 } from './layWgsl.ts'
 import { pushReadGroup, pushReadLayout } from './pushPass.ts'
 import type { PushField } from './pushers.ts'
+import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
 /**
  * THE FINE GRASS LAID BY A STEP ON THE DEVICE (`layWgsl.ts` is its program): at the blades'
  * `writtenSurfaces` point, once the varieties are sown and before their blades are drawn, one
  * full-screen triangle a variety that lies down and grows a fine grass, over the surfaces' base
- * colour and roughness, held by a scissor to the box the push field bends (`PushField.bent`) over
- * the variety's terrain. Encoded only where the field holds a push (`PushField.bound`): a meadow no
+ * colour and roughness, held by a scissor to the box the push field bends (`PushField.bent`, grown
+ * by a texel of the field: `layReach`) over the variety's terrain. Encoded only where the field holds a push (`PushField.bound`): a meadow no
  * one walks costs nothing, and its surfaces are left bit for bit.
  */
 
@@ -112,6 +113,19 @@ export function laysGrass(entry: GrassBladesEntry) {
     blades.width[1] > 0 &&
     blades.height[1] > 0
   )
+}
+
+/** Into `out`, the world's box along x and z (`[x0, z0, x1, z1]`) the pass lays within: the
+ *  field's `bent` (`PushField.bent`) grown by a texel of the field (`PUSH_FIELD_TEXEL`) each side,
+ *  as the push is read between texels (`pushAt`) and bends the grass that far past the paths —
+ *  as the blades' shadows grow it outward (`shadowFrame.ts`) —; empty where it is. Allocates
+ *  nothing. */
+export function layReach(out: Float64Array, bent: Float64Array) {
+  out[0] = bent[0]! - PUSH_FIELD_TEXEL
+  out[1] = bent[1]! - PUSH_FIELD_TEXEL
+  out[2] = bent[2]! + PUSH_FIELD_TEXEL
+  out[3] = bent[3]! + PUSH_FIELD_TEXEL
+  return out
 }
 
 /** The image of a view a variety is laid in. */
