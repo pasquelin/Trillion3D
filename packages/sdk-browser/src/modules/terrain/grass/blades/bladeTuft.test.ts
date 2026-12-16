@@ -11,13 +11,17 @@ import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import {
   BLADE_DRAW_PARTS_WGSL,
   BLADE_DRAW_WGSL,
+  bladeDrawnWidthWgsl,
   tuftAlphaWgsl,
+  tuftBladeWideWgsl,
   tuftCornerAtWgsl,
   tuftShapeWgsl,
 } from './bladeWgsl.ts'
 import {
   bladeCurve,
+  bladeDrawnWidth,
   tuftAlpha,
+  tuftBladeWide,
   tuftCornerAt,
   tuftShape,
   type BladeCurve,
@@ -286,6 +290,46 @@ test('with tufts, the one-triangle room holds a card for every four blades the r
     assert.equal(tufted.ditherEnd - r[3], plain.ditherEnd - p[3])
     assert.ok(tufted.ditherEnd <= BLADE_RECORDS_MOST)
   }
+})
+
+test('a tuft’s silhouettes are as wide across the ray as the raster draws its blades: their width seen, a pixel at least', () => {
+  const shader = shaderRun<{
+    bladeDrawnWidth(width: number, face: number, depth: number): number
+    tuftBladeWide(width: number, face: number, depth: number): number
+  }>(
+    wgslModule(...BLADE_DRAW_PARTS_WGSL, bladeDrawnWidthWgsl, tuftBladeWideWgsl),
+    ['bladeDrawnWidth', 'tuftBladeWide'],
+    { draw: { ...DRAW, worldToClip: new Mat(DRAW.worldToClip) } },
+  )
+  let wider = 0
+  for (const width of [0.003, 0.01, 0.04, 0.12])
+    for (const face of [0.24, 0.4, 0.7, 1])
+      for (const depth of [2, 10, 40, 160]) {
+        const drawn = bladeDrawnWidth(DRAW, width, face, depth),
+          wide = tuftBladeWide(DRAW, width, face, depth)
+        close([shader.bladeDrawnWidth(width, face, depth)], [drawn], 1e-6, 'drawn')
+        close([shader.tuftBladeWide(width, face, depth)], [wide], 1e-6, 'tuft')
+        // What a blade drawn covers across the ray, its tuft's silhouette covers.
+        close([wide], [drawn * face], 1e-9 * drawn, `${width} m by ${face} at ${depth} m`)
+        // The blade's whole width would cover 1 / face as much, seen by its edge.
+        if (wide < Math.max(width, (DRAW.minPixels * depth) / DRAW.focal) * 0.99) wider++
+      }
+  assert.ok(wider > 10, `${wider} cases a silhouette of the whole width would cover more`)
+  // The tufts' vertex reads the blade's face from its root, as the blades' vertex does.
+  const text = String(BLADE_DRAW_WGSL)
+  assert.match(
+    functionsOf(text, ['bladeRootOf']),
+    /let far=bladeFar\(look\.width\*draw\.focal\/depth\);/,
+  )
+  assert.match(functionsOf(text, ['bladeRootOf']), /bladeSeenFace\(look\.yaw,eye,far\)/)
+  assert.match(
+    functionsOf(text, ['tuftVertex']),
+    /let blade=tuftBladeWide\(look\.width,b\.face,b\.depth\);/,
+  )
+  assert.match(
+    functionsOf(text, ['bladeVertex']),
+    /let width=bladeDrawnWidth\(look\.width,b\.face,depth\);/,
+  )
 })
 
 test('the tufts’ program: its card from record 0, its pixels cut by its blades’ coverage', () => {
