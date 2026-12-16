@@ -53,7 +53,8 @@ import {
   BLADE_SHADOW_PHASE_NEAR,
   BLADE_SHADOW_PHASE_SPILLED,
   BLADE_SHADOW_PHASE_STILL,
-  BLADE_SHADOW_PHASE_UNCACHED,
+  BLADE_SHADOW_PHASE_UNCACHED_FIRST,
+  BLADE_SHADOW_PHASE_UNCACHED_LAST,
   BLADE_SHADOW_PUSH_GROUP,
   BLADE_SHADOW_ROOM,
 } from './shadowWgsl.ts'
@@ -187,6 +188,8 @@ interface ShadowLists extends BladeSideLists {
   /** The cast its counters were last emptied and written at (`bladeShadowCasts`), 0 before any:
    *  an image the pass does not run for the variety leaves them as they were. */
   castAt: number
+  /** The variety's casts in the view so far (`BLADE_SHADOW`'s `turn`). */
+  turns: number
   /** The pool's pages' records (`BLADE_SHADOW_RECORD_*`), a word a page of a pool of `pages`. */
   records: GPUBuffer | undefined
   pages: number
@@ -216,6 +219,7 @@ function createLists(device: GPUDevice): ShadowLists {
     records: undefined,
     pages: -1,
     castAt: 0,
+    turns: 0,
     seed: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow seed`, 4 * BLADE_SEED.words),
     shade: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow`, 4 * BLADE_SHADOW.words),
     items: device.createBuffer({
@@ -347,7 +351,8 @@ const cellsMapsEntries = () => pagedShadowBindGroupEntries(naming.res, BLADE_SHA
 const PHASE_ORDER = [
   BLADE_SHADOW_PHASE_MARK,
   BLADE_SHADOW_PHASE_COUNT,
-  BLADE_SHADOW_PHASE_UNCACHED,
+  BLADE_SHADOW_PHASE_UNCACHED_FIRST,
+  BLADE_SHADOW_PHASE_UNCACHED_LAST,
   BLADE_SHADOW_PHASE_NEAR,
   BLADE_SHADOW_PHASE_FAR,
   BLADE_SHADOW_PHASE_STILL,
@@ -402,7 +407,7 @@ export function encodeBladeShadows(
     fitRecords(lists, res.layout.poolPages)
     writeBladeShadowSeed(lists.seed.words.u.buffer, variety.values)
     lists.seed.send()
-    writeBladeShadow(lists.shade.words.u.buffer, variety.shadow)
+    writeBladeShadow(lists.shade.words.u.buffer, variety.shadow, lists.turns++)
     lists.shade.send()
     if (pass) pass.end()
     encoder.clearBuffer(lists.counters)

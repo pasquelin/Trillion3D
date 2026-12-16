@@ -13,7 +13,8 @@ import {
   BLADE_SHADOW_PHASE_COUNT,
   BLADE_SHADOW_PHASE_MOVING,
   BLADE_SHADOW_PHASE_SPILLED,
-  BLADE_SHADOW_PHASE_UNCACHED,
+  BLADE_SHADOW_PHASE_UNCACHED_FIRST,
+  BLADE_SHADOW_PHASE_UNCACHED_LAST,
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_DEMOTED,
   BLADE_SHADOW_RECORD_MOVING,
@@ -24,7 +25,11 @@ import {
 import { type V2 } from './shadowWgsl.fixture.ts'
 
 /** The phases the moving pages' cost is counted in, and those they are listed in, in their order. */
-const COUNTING = [BLADE_SHADOW_PHASE_COUNT, BLADE_SHADOW_PHASE_UNCACHED]
+const COUNTING = [
+  BLADE_SHADOW_PHASE_COUNT,
+  BLADE_SHADOW_PHASE_UNCACHED_FIRST,
+  BLADE_SHADOW_PHASE_UNCACHED_LAST,
+]
 const LISTING = [BLADE_SHADOW_PHASE_MOVING, BLADE_SHADOW_PHASE_SPILLED]
 
 type Ref = { get(): number; set(v: number): void }
@@ -41,7 +46,7 @@ function recordsRun(pages: number, room: number, cells: number) {
     return value
   }
   const scope = {
-    shade: { room, cells },
+    shade: { room, cells, turn: 0 },
     counters: new Array<number>(BLADE_SHADOW_COUNTERS).fill(0),
     records: new Array<number>(pages).fill(0),
     atomicSub: (p: Ref, value: number) => {
@@ -109,7 +114,7 @@ type Page = { cost: V2; wanted: boolean; inStatic: boolean; inDynamic: boolean }
 
 /**
  * One image over `pages`: the static layers of `statics` and the dynamic layers of `dynamics`
- * cleared, the six phases run in order — the near pages admitted first: none here —, each layer
+ * cleared, the phases run in order — the near pages admitted first: none here —, each layer
  * listed against the room as the pass lists it (the still pages in what the moving ones do not
  * ask, the moving ones in the whole). Answers the moving pages' cells listed, whether the room
  * refused any listing, and the pages kept still that ask their static layer drawn again at the
@@ -419,4 +424,28 @@ test('a page the half could not hold lists after those it held, in what they lea
   const held = listed([0, 1])
   assert.deepEqual(held, { drawn: [true, true], cells: 1700, records: [0, 0] })
   assert.deepEqual(listed([1, 0]), held, 'page 1 listed whatever the order')
+})
+
+test('the maps drawn uncached the half cannot hold together take turns from image to image: none is left out at every image, whatever order the threads count in', () => {
+  // A room of 2000 cells, its half 1000; pages 0 and 1 of a sun drawn uncached, 600 cells each, at
+  // every image: the half holds one of them.
+  for (const order of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const { run, scope } = recordsRun(2, 64, 2000)
+    const held = [0, 0]
+    for (let turn = 0; turn < 4; turn++) {
+      scope.counters.fill(0)
+      scope.shade.turn = turn
+      for (const at of order) run.bladeShadowMarkCleared(at)
+      for (const phase of COUNTING)
+        for (const at of order)
+          if (run.bladeShadowCounted(at, true, phase)) run.bladeShadowCount(at, [600, 2])
+      for (const at of order) {
+        if ((run.bladeShadowLetGo(at) & BLADE_SHADOW_RECORD_SPILLED) === 0) held[at]!++
+      }
+    }
+    assert.deepEqual(held, [2, 2], `each page held at every other image, the threads in ${order}`)
+  }
 })
