@@ -168,8 +168,8 @@ export const BLADE_SHADOW_RECORD_MOVING = 1,
  *  - `BLADE_SHADOW_PHASE_MARK`: each dynamic layer cleared marks its page's record; each static
  *    layer cleared is decided — still, or asking to move where its level moves;
  *  - `BLADE_SHADOW_PHASE_COUNT`: each dynamic layer of a cached page recorded moving counts what it
- *    asks (`demand`), its share at most, where the moving pages' half still
- *    holds it, the decisions of this image read: the still pages leave it its room;
+ *    asks (`demand`), its share at most, where the moving pages' half still holds it, the
+ *    decisions of this image read: the still pages leave it its room;
  *  - `BLADE_SHADOW_PHASE_UNCACHED_FIRST`, then `BLADE_SHADOW_PHASE_UNCACHED_LAST`: each dynamic
  *    layer of a map drawn uncached counts what it asks the same way, in what the pages already
  *    moving leave of the half: those never spill for it; half the pages first, the others after, by
