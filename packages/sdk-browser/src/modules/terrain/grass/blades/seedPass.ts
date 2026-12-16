@@ -120,12 +120,14 @@ const groups = new WeakMap<
   BladeLists,
   { seed: ReturnType<typeof createCachedGroup>; args: ReturnType<typeof createCachedGroup> }
 >()
-/** What the seeding's group and the arguments' name, written in place at each image. */
+/** What the seeding's group and the arguments' name, written in place at each image and let go once
+ *  its group is found (`forgetNaming`): a view ended or a grass stopped is held by none. */
 const seedResources: unknown[] = []
 const argsResources: unknown[] = []
 
-/** What the group being made names, set in place before each ask: the entries' one function reads
- *  them, made once, so that an image allocates nothing. */
+/** What the group being made names, set in place before each ask and let go after it
+ *  (`forgetNaming`): the entries' one function reads them, made once, so that an image allocates
+ *  nothing. */
 const naming = {
   lists: undefined as unknown as BladeLists,
   targets: undefined as unknown as BladeSeedTargets,
@@ -155,6 +157,16 @@ const seedEntries = (): GPUBindGroupEntry[] => {
 const argsEntries = () =>
   bufferEntries([naming.lists.uniform.buffer, naming.lists.counters, naming.lists.args])
 
+/** Lets go of what the last group asked named, in place: the lists and the frame's targets of an
+ *  image are held by their bind groups alone, never past their view by this module. */
+function forgetNaming() {
+  seedResources.fill(undefined)
+  argsResources.fill(undefined)
+  naming.lists = undefined as unknown as BladeLists
+  naming.targets = undefined as unknown as BladeSeedTargets
+  naming.underside = undefined as unknown as UndersideBound
+}
+
 function groupsOf(lists: BladeLists) {
   let held = groups.get(lists)
   if (!held) groups.set(lists, (held = { seed: createCachedGroup(), args: createCachedGroup() }))
@@ -180,13 +192,23 @@ function seedGroup(
   naming.lists = lists
   naming.targets = targets
   naming.underside = underside
-  return groupsOf(lists).seed(device, layout, seedResources, seedEntries, GRASS_BLADES_SEED_PASS)
+  const group = groupsOf(lists).seed(
+    device,
+    layout,
+    seedResources,
+    seedEntries,
+    GRASS_BLADES_SEED_PASS,
+  )
+  forgetNaming()
+  return group
 }
 
 function argsGroup(device: GPUDevice, layout: GPUBindGroupLayout, lists: BladeLists) {
   argsResources[0] = lists.args
   naming.lists = lists
-  return groupsOf(lists).args(device, layout, argsResources, argsEntries, ARGUMENTS_LABEL)
+  const group = groupsOf(lists).args(device, layout, argsResources, argsEntries, ARGUMENTS_LABEL)
+  forgetNaming()
+  return group
 }
 
 /**
