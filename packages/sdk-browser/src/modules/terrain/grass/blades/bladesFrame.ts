@@ -69,7 +69,7 @@ import {
   ensureUndersideMap,
   followUnderside,
   releaseUndersideMap,
-  releaseUndersideMapOf,
+  releaseUndersideMapsUnread,
   undersidePending,
   releaseUndersideView,
   UNDERSIDE_BUDGET_MS,
@@ -370,6 +370,16 @@ interface TerrainFrame {
   readonly inverse: Float64Array
 }
 
+/** Which maps of a terrain's objects' undersides the varieties on it read at an image of a view
+ *  (`BladesView.stamp`): the one of the objects that clear in auto too, the one of the `clear` ones
+ *  alone; and the image the terrain's maps were last swept at (`sweepUndersides`). */
+interface UndersideReads {
+  stamp: number
+  auto: boolean
+  clear: boolean
+  swept: number
+}
+
 /** What the pushers are read from at an image, written in place. */
 type Sources = { -readonly [K in keyof PusherSources]: PusherSources[K] }
 
@@ -384,6 +394,8 @@ interface BladesView {
   readonly frames: Map<Terrain, TerrainFrame>
   /** The view's images drawn, the frames' stamp. */
   stamp: number
+  /** The maps of the objects' undersides the varieties read, by terrain (`UndersideReads`). */
+  readonly undersides: Map<TerrainSamples, UndersideReads>
   /** The world's blades it draws at this image, which its ground reader reads. */
   store: GrassBladesStore | undefined
   /** The world's blades' revision the view last read. */
@@ -468,6 +480,7 @@ function createView(device: GPUDevice): BladesView {
     terrains: new Set(),
     frames: new Map(),
     stamp: 0,
+    undersides: new Map(),
     store: undefined,
     revision: -1,
     pushers: {
@@ -537,6 +550,7 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
       releaseGroundClipmap(data, gpu)
       releaseUndersideMap(data, gpu)
       view.terrains.delete(data)
+      view.undersides.delete(data)
     }
   }
   for (const land of view.frames.keys())
@@ -903,6 +917,7 @@ export function encodeBlades(
     drawn[sown++] = variety
   }
   drawn.length = sown
+  sweepUndersides(gpu, view, store)
   // What the view sowed moves by itself where its wind or its push field moved it: nothing sown,
   // nothing of its image moves.
   // An image that only gathers the field's seconds turns none of it (`field.drawn`): nothing moved.
@@ -1130,6 +1145,34 @@ function forgetImage() {
   for (let k = 0; k < targets.length; k++) targets[k] = undefined as unknown as GPUTextureView
 }
 
+/** What the varieties on `data` read of its maps of the objects' undersides at this image of
+ *  `view`, cleared at its first ask of the image. */
+function undersideReadsOf(view: BladesView, data: TerrainSamples) {
+  let reads = view.undersides.get(data)
+  if (!reads)
+    view.undersides.set(data, (reads = { stamp: -1, auto: false, clear: false, swept: -1 }))
+  if (reads.stamp !== view.stamp) {
+    reads.stamp = view.stamp
+    reads.auto = reads.clear = false
+  }
+  return reads
+}
+
+/** The maps of the objects' undersides of each terrain of `store` that no variety on it read at
+ *  this image of `view` let go (`releaseUndersideMapsUnread`): a variety whose set lost its last
+ *  object, or that clears by the other set now (`clearUnderObjects`), keeps no map it left.
+ *  Allocates nothing where none goes. */
+function sweepUndersides(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
+  for (let k = 0; k < store.entries.length; k++) {
+    const data = store.entries[k]!.samples,
+      reads = view.undersides.get(data)
+    if (!reads || reads.swept === view.stamp) continue
+    reads.swept = view.stamp
+    const now = reads.stamp === view.stamp
+    releaseUndersideMapsUnread(data, gpu, now && reads.auto, now && reads.clear)
+  }
+}
+
 /** `entry` sown into its lists for the view at this image (`seedView`, `seedTargets` hold what
  *  every variety reads of it), its uniform written: whether it is drawn — its seeding ran
  *  (`encodeBladeSeed`), its values some (`bladeSeedValues`), its terrain a frame blades can stand
@@ -1171,6 +1214,11 @@ function sowVariety(
   const set = blades.clearUnderObjects ? objects.auto : objects.clear,
     clears = set.shapes.length > 0
   seedView.underside = clears
+  if (clears) {
+    const reads = undersideReadsOf(view, data)
+    if (blades.clearUnderObjects) reads.auto = true
+    else reads.clear = true
+  }
   // The ground under the eye written in place: a height handed back would be boxed.
   groundHeightInto(heightAt, data, eyeLocal)
   seedView.lift = ((eyeLocal[1] - heightAt[0]!) * space.scale[1]!) / space.across
@@ -1186,7 +1234,7 @@ function sowVariety(
   )
   if (!values) return false
   // The map made for a variety sown alone — held with its terrain (`view.terrains`) —, let go once
-  // no object of its set stands.
+  // no variety reads it (`sweepUndersides`).
   let map: UndersideMap | undefined
   if (clears) {
     map = ensureUndersideMap(device, data, gpu, blades.clearUnderObjects)
@@ -1195,7 +1243,7 @@ function sowVariety(
     const version = entry.land._worldVersion
     followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
     if (undersidePending(map)) view.undersidesPending = true
-  } else releaseUndersideMapOf(data, gpu, blades.clearUnderObjects)
+  }
   seedTargets.underside = map
   const held = families.terrain.get()?.heldStateOf(entry.land)?.held
   const ground: GroundClipmap = ensureGroundClipmap(

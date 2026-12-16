@@ -62,6 +62,24 @@ test("the undersides' map goes with its terrain's grass, and with the view", asy
 // A session's close (`releaseSlotsHeld`) gives back all the blades held of it: the world's wind
 // written on its device, and the map of nothing the seeding bound before the slab's surface landed —
 // a stand-in of the device's tenure, gone at its end. Nothing left for the close's sweep.
+// A variety that clears by the other set now — `clearUnderObjects` turned off, the slab one of the
+// objects that clear in auto alone —: the map of the set it left goes at the next image, none read.
+test('the map no variety reads any more goes, its variety clearing by the other set', async () => {
+  const { rt, device, store, entry, cam } = await slabSession()
+  assert.ok(undersideBytes(rt.gpu) > 0, 'the map of the objects that clear in auto')
+  entry.variety = { ...entry.variety, clearUnderObjects: false }
+  store.revision++
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(undersideBytes(rt.gpu), 0, 'none read: let go')
+  // Back: made again and read.
+  entry.variety = { ...entry.variety, clearUnderObjects: true }
+  store.revision++
+  nextImage(rt)
+  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  assert.ok(undersideBytes(rt.gpu) > 0)
+})
+
 test('a session of blades over undersides, closed, leaves nothing its teardown forgot', async () => {
   const { store } = slabbedGrass()
   const { rt, device, clock } = session(store)
