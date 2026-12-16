@@ -361,3 +361,28 @@ test('the blades seal the trace layers the visibility passes left them, where th
   rt.run.diagnostic = 'albedo' as never
   assert.equal(bladesSealPyramid(rt), false)
 })
+
+// A variety whose height layer changes reads another clipmap of its terrain: the one it left, which
+// no variety asks any more, goes at the image that follows the change, the terrain's grass still on.
+test("a terrain's clipmap no variety asks any more goes, its grass still growing", async () => {
+  const { store, entry } = grassOn()
+  const { device, rt, clock } = session(store)
+  await ready(device)
+  const cam = camera()
+  const image = () => {
+    clock[0] += 1 / 60
+    nextImage(rt)
+    encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  }
+  image()
+  const one = groundClipmapBytes(rt.gpu)
+  assert.ok(one > 0)
+  entry.variety = { ...entry.variety, blades: { ...entry.variety.blades, heightLayer: 0 } }
+  store.revision++
+  image()
+  assert.equal(groundClipmapBytes(rt.gpu), one, 'the height layer left: its clipmap let go')
+  ;(entry as { layer: number }).layer = 0
+  store.revision++
+  image()
+  assert.equal(groundClipmapBytes(rt.gpu), one, 'the layer left: its clipmap let go')
+})

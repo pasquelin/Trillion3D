@@ -317,6 +317,33 @@ export function releaseGroundClipmap(data: TerrainSamples, gpu: { viewKey?: obje
   return list.length > 0
 }
 
+/** What a variety reads a clipmap by: its terrain's layer and its height layer. */
+export type GroundClipmapAsk = { readonly layer: number; readonly heightLayer: number | null }
+
+/** The clipmaps of `data` for the view of `gpu` that none of `asks` reads (`clipmapOf`) let go,
+ *  retired with the image that may still name them — a layer or a height layer no variety of the
+ *  terrain asks any more —: whether any went. */
+export function releaseGroundClipmapsUnasked(
+  data: TerrainSamples,
+  gpu: { viewKey?: object },
+  asks: readonly GroundClipmapAsk[],
+) {
+  const list = clipmaps.get(gpu)?.get(data)
+  if (!list) return false
+  const kept = new Set<GroundClipmap>()
+  for (const ask of asks) {
+    const clip = clipmapOf(list, ask.layer, ask.heightLayer)
+    if (clip) kept.add(clip)
+  }
+  if (kept.size === list.length) return false
+  let n = 0
+  for (const clip of list)
+    if (kept.has(clip)) list[n++] = clip
+    else retireClipmap(clip)
+  list.length = n
+  return true
+}
+
 /** Every clipmap of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held any. */
 export const releaseGroundClipmapView = (gpu: { viewKey?: object }) => clipmaps.release(gpu)
 
