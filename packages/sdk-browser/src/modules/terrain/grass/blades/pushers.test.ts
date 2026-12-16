@@ -30,6 +30,8 @@ function bench(wake = PUSH_LIFE_SECONDS, store?: (x: number) => number) {
   const clock = { time: 0, image: 0 }
   stepPushField(field, [0, 0, 0], clock, new Float32Array(6), 0, true)
   let passes = 0
+  /** The view's wake from the next frame on: a variety's trample changed in the editor. */
+  const setWake = (seconds: number) => (wake = seconds)
   /** One frame: the eye at `(x, z)`, `seconds` after the last, `pushers` as `[x, y, z, r, vx, vz]`. */
   const frame = (x: number, z: number, seconds: number, pushers: number[][] = [], ready = true) => {
     const list = new Float32Array(Math.max(pushers.length, 1) * 6)
@@ -59,7 +61,7 @@ function bench(wake = PUSH_LIFE_SECONDS, store?: (x: number) => number) {
     field.view.words.i[live + 1] === 0
       ? [0, 0]
       : pushRead(texels[field.then], [field.before[0], field.before[1]], x, z)
-  return { field, frame, at, before, passes: () => passes, fake, clock }
+  return { field, frame, at, before, passes: () => passes, fake, clock, setWake }
 }
 
 /** The pass, as the device runs it on the words `stepPushField` wrote. */
@@ -423,6 +425,62 @@ test('past the box the blades read, a texel wider than the bent box, the field b
   }
   // The field held a push past the box, which bent no blade: the boxes cut reads, not bends.
   assert.ok(held > 50, `${held} reads past the box held a push`)
+})
+
+test('a wake grown while a body walks reads, in the box, what the field holds past it: bit for bit, now and before', () => {
+  // Under a short wake, the box lets old paths go; the wake grown (a variety's trample, its
+  // stiffness, made longer in the editor), the blades on those paths, younger than the new wake,
+  // lie down again. The boxes must read them as a read with no box would.
+  const { bent, bentThen } = PUSH_FIELD_VIEW.at
+  const inside = (box: Float32Array, at: number, x: number, z: number) =>
+    x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
+  const nearest = (x: number) => Math.f16round(x)
+  // Reads past the box the short wake let go that the long one bends: the case at stake met.
+  let regrown = 0
+  for (const [short, long, hz] of [
+    [1, 6, 60],
+    [0.5, 3, 90],
+    [2, PUSH_LIFE_SECONDS, 30],
+  ] as const) {
+    const b = bench(short, nearest),
+      dt = 1 / hz
+    let wake = short,
+      t = 0
+    for (let k = 0; t < 4 * short + 2.5 * long + 2; k++) {
+      t += dt
+      // Grown while the body walks, after the short wake let paths go.
+      if (wake === short && t >= 4 * short) b.setWake((wake = long))
+      const moving = t < 4 * short + long
+      const walkers = moving ? [[6 * Math.sin(t * 0.7), 0, 5 * Math.cos(t * 0.5), 0.4, 2, 1]] : []
+      b.frame(0, 0, dt, walkers)
+      if (wake === short || k % Math.round(hz / 5)) continue
+      const bend = [wake / 2, wake, 0.9, 0]
+      const f = b.field.view.words.f
+      for (let x = -15.9; x < 16; x += 0.431)
+        for (let z = -15.9; z < 16; z += 0.517) {
+          const fx = Math.fround(x),
+            fz = Math.fround(z)
+          const now = pushBend(b.at(fx, fz), bend),
+            then = pushBend(b.before(fx, fz), bend)
+          const shortNow = pushBend(b.at(fx, fz), [short / 2, short, 0.9, 0])
+          if ((now[0] !== 0 || now[1] !== 0) && shortNow[0] === 0 && shortNow[1] === 0) regrown++
+          if (!inside(f, bent, fx, fz)) {
+            assert.deepEqual(
+              now.map(Math.abs),
+              [0, 0],
+              `${short} → ${long} s, ${t.toFixed(2)} s: now ${fx}, ${fz}`,
+            )
+          }
+          if (!inside(f, bentThen, fx, fz))
+            assert.deepEqual(
+              then.map(Math.abs),
+              [0, 0],
+              `${short} → ${long} s, ${t.toFixed(2)} s: before ${fx}, ${fz}`,
+            )
+        }
+    }
+  }
+  assert.ok(regrown > 50, `${regrown} reads bent by the long wake alone`)
 })
 
 test('the box is rounded outward to f32 at each corner, to the bit', () => {

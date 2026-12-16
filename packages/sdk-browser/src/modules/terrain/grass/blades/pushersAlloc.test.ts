@@ -58,7 +58,8 @@ test('a frame of the pushers — gathered, stepped, moving, paused, looked at by
   }
   const list = createPusherList()
   let drawn = 0,
-    held = 0
+    held = 0,
+    wide = 0
   // The eye and the clock read in place, as a view's frame hands them: no number crosses a call.
   // The page moves its node by the node's own setter (`setPosition`).
   const eye = new Float64Array(3),
@@ -70,7 +71,11 @@ test('a frame of the pushers — gathered, stepped, moving, paused, looked at by
     clock.time += seconds
     clock.image++
     const n = gatherPushers(list, eye, i, clock, sources)
-    if (stepPushField(field, eye, clock, list.floats, n, true)) drawn++
+    // The wake shortened and grown every 512 frames (a variety's trample edited): paths let go,
+    // then the box spread over the whole window.
+    const wake = i & 512 ? 2 : 1
+    if (stepPushField(field, eye, clock, list.floats, n, true, wake)) drawn++
+    if (field.wide > 0) wide++
     // A held view's next frame looks at them again, the node stepped on since or not.
     if (!pushersMovedSince(list, n, eye, sources)) held++
   }
@@ -94,4 +99,5 @@ test('a frame of the pushers — gathered, stepped, moving, paused, looked at by
   assert.ok(held > 0)
   const bytes = grown(frame, [frame, step, gatherPushers, stepPushField, pushersMovedSince])
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+  assert.ok(wide > 0, 'the box spread over the window')
 })

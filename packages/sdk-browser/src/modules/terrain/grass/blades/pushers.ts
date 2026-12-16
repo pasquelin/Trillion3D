@@ -54,6 +54,13 @@ export type PushField = {
   readonly bentNow: Float64Array
   readonly bentOld: Float64Array
   bentFor: number
+  /** The wake of the field's last step (`stepPushField`); whether a path has been let go since
+   *  the field was last upright; and the seconds the box still spans the whole window: a wake
+   *  grown makes a path let go under a shorter one bend blades again, for the new wake's seconds
+   *  and their lag at most (`bentLag`). */
+  wake: number
+  letGo: boolean
+  wide: number
   /** The world's time at the view's last image that stepped the field, and that image's number
    *  (`FieldClock`): -1 before its first. */
   clockAt: number
@@ -117,6 +124,7 @@ function createField(device: GPUDevice): PushField {
     ...{ bound: 0, boundBefore: 0, clockAt: 0, image: -1 },
     bent: Float64Array.from(UPRIGHT),
     ...{ bentNow: Float64Array.from(UPRIGHT), bentOld: Float64Array.from(UPRIGHT), bentFor: 0 },
+    ...{ wake: 0, letGo: false, wide: 0 },
     ...{ pending: 0, drawn: false, live: false },
     ...{ updateGroups: [null, null], passes: [pass(0), pass(1)] },
     ...{ readGroups: [null, null, null, null] },
@@ -292,7 +300,8 @@ export function stepPushField(
   // The blades bent lie on the paths taken since the field was last upright — each pusher's
   // capsule, `pushDeposit`'s: from where it stood `dt` before to where it stands, its radius about
   // it —, those of the last `wake` seconds alone (a path older stands again), within the window
-  // (past it the field reads none); upright, none.
+  // (past it the field reads none); upright, none. A wake grown since a path was let go, the whole
+  // window, as long as a path let go before may bend a blade under it: its new seconds and lag.
   const bent = field.bent,
     now = field.bentNow,
     old = field.bentOld
@@ -300,11 +309,19 @@ export function stepPushField(
     now.set(UPRIGHT)
     old.set(UPRIGHT)
     field.bentFor = 0
-  } else if ((field.bentFor += dt) >= wake + bentLag(wake)) {
-    old.set(now)
-    now.set(UPRIGHT)
-    field.bentFor = 0
+    field.letGo = false
+    field.wide = 0
+  } else {
+    if ((field.bentFor += dt) >= wake + bentLag(wake)) {
+      if (old[0]! <= old[2]!) field.letGo = true
+      old.set(now)
+      now.set(UPRIGHT)
+      field.bentFor = 0
+    }
+    field.wide = wake > field.wake && field.letGo ? wake + bentLag(wake) : field.wide - dt
   }
+  field.wake = wake
+  const wide = field.wide > 0
   for (let k = 0; k < taken; k++) {
     const p = k * NEAR_BODY_FLOATS
     for (let a = 0; a < 2; a++) {
@@ -320,35 +337,44 @@ export function stepPushField(
   for (let a = 0; a < 2; a++) {
     const w0 = field.origin[a]! * PUSH_FIELD_TEXEL,
       w1 = w0 + SIDE * PUSH_FIELD_TEXEL
-    const lo = now[a]! < old[a]! ? now[a]! : old[a]!,
-      hi = now[2 + a]! > old[2 + a]! ? now[2 + a]! : old[2 + a]!
+    const lo = wide ? w0 : now[a]! < old[a]! ? now[a]! : old[a]!,
+      hi = wide ? w1 : now[2 + a]! > old[2 + a]! ? now[2 + a]! : old[2 + a]!
     bent[a] = lo > w0 ? lo : w0
     bent[2 + a] = hi < w1 ? hi : w1
   }
   // A box cut empty along either axis is none: its readers look at x alone.
   if (bent[0]! > bent[2]! || bent[1]! > bent[3]!) bent.set(UPRIGHT)
   // The boxes the blades read the field in (`PushFieldView.bent`): the bent box grown by a texel
-  // each side, as a read between texels takes the four about it, rounded outward to `f32` — the
-  // float next to the nearest where that rounded inward —; empty, `[1, 1, 0, 0]`. The field
-  // before's is the one written for it at its own frame where this frame draws, the box now where
-  // it does not — the same texture. Written here, in the step's own code: no number boxed.
+  // each side, as a read between texels takes the four about it, rounded outward to `f32`
+  // (`roundOutward`); empty, `[1, 1, 0, 0]`. The field before's is the one written for it at its
+  // own frame where this frame draws, the box now where it does not — the same texture —; the
+  // whole window it lay in, grown alike, while the box spans its own (`wide`): the frame the wake
+  // grows, the box written before held less than its blades now bend. Written here, in the step's
+  // own code: no number boxed.
   const box = field.view.words.f,
     bits = field.view.words.u,
     to = PUSH_FIELD_VIEW.at.bent,
     then = PUSH_FIELD_VIEW.at.bentThen
-  if (drawn) box.copyWithin(then, to, to + 4)
+  if (drawn && !wide) box.copyWithin(then, to, to + 4)
   const some = bent[0]! <= bent[2]!
-  for (let k = 0; k < 4; k++) {
-    // Least corner down (`k` 0, 1), greatest up (2, 3).
-    const up = k >= 2
-    if (!some) {
-      box[to + k] = up ? 0 : 1
-      continue
+  // One call of `roundOutward`, inlined: a second would cross a call with each corner boxed.
+  for (let at = to, end = wide ? then : to; at <= end; at += then - to)
+    for (let k = 0; k < 4; k++) {
+      // Least corner down (`k` 0, 1), greatest up (2, 3); past the bent box, the window before.
+      const up = k >= 2,
+        x =
+          at === then
+            ? (field.before[k & 1]! + (up ? SIDE + 1 : -1)) * PUSH_FIELD_TEXEL
+            : !some
+              ? up
+                ? 0
+                : 1
+              : up
+                ? bent[k]! + PUSH_FIELD_TEXEL
+                : bent[k]! - PUSH_FIELD_TEXEL
+      roundOutward(box, bits, at + k, x, up)
     }
-    const x = up ? bent[k]! + PUSH_FIELD_TEXEL : bent[k]! - PUSH_FIELD_TEXEL
-    roundOutward(box, bits, to + k, x, up)
-  }
-  if (!drawn) box.copyWithin(then, to, to + 4)
+  if (!wide && !drawn) box.copyWithin(then, to, to + 4)
   field.then = field.now
   field.drawn = drawn
   field.live = drawn || (carried > 0 && dt > 0)
