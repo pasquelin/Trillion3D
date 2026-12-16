@@ -9,6 +9,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { WIND_RULES } from '../../../../sdk-core/src/contracts/windOptions.ts'
 import { rand3dPcg16 } from '../../materials/graph/noiseHash.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { WorldWind } from './gusts.ts'
 import { windAt, windStateOf, type WindStateValues } from './windAt.fixture.ts'
 import { WIND, WIND_AT_WGSL, WIND_PERIOD, WIND_STATE, WIND_WGSL } from './windWgsl.ts'
@@ -93,4 +94,47 @@ test('the wind at a point is continuous in time: small steps move it a little, a
   // The swirls move by at most their noise's steepest slope times the drift of a step, the gusts by
   // their steepest rise: a jump would be a sizable share of the 3 m/s.
   assert.ok(largest < 0.1, `largest change in a step ${largest} m/s`)
+})
+
+test('a still wind reads no swirl and answers to the bit what the whole product did', () => {
+  // `windAt` in binary32 (`F32_SCOPE`), its hash counted: at speed ±0 the product
+  // `speed · (1 + gustStrength · gust) · (1 + swirl)` is a zero of the speed's sign — the gust's
+  // factor is at least 1 (`windGustStrength` and the gust from 0 to 1), the swirl's from a half to
+  // one and a half —, so `direction · speed` is the same word in each component, its sign too.
+  let hashes = 0
+  const counted = shaderRun<{ windAt(p: number[], s: WindStateValues): number[] }>(
+    wgslModule(WIND_AT_WGSL),
+    ['windAt'],
+    {
+      ...F32_SCOPE,
+      rand3dPcg16: (p: number[]) => {
+        hashes++
+        return rand3dPcg16(p)
+      },
+    },
+  )
+  const f = Math.fround
+  for (const speed of [0, -0])
+    for (const direction of [
+      [0.6, 0.8],
+      [-0.6, 0.8],
+      [0.6, -0.8],
+      [-1, 0],
+      [0, -1],
+    ] as [number, number][])
+      for (const gust of [0, 0.4, 1])
+        for (const p of [
+          [0, 0],
+          [-250.75, 3009.5],
+        ]) {
+          const s = { ...STATE, direction, speed, gust, gustStrength: gust }
+          // Any swirl's factor from a half to one and a half: three quarters.
+          const product = f(f(speed * f(1 + f(s.gustStrength * gust))) * 0.75)
+          const was = [f(direction[0] * product), f(direction[1] * product)]
+          hashes = 0
+          const ran = counted.windAt(p, s)
+          assert.equal(hashes, 0, 'no swirl read')
+          for (let k = 0; k < 2; k++)
+            assert.ok(Object.is(ran[k], was[k]), `${speed} ${direction} ${p}: ${ran} ${was}`)
+        }
 })

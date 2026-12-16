@@ -73,12 +73,14 @@ const WIND_NOISE_WGSL = wgslFn(
  * at `p`, metres on the ground, by the wind `s`: along its direction, at its speed raised by the
  * gust under way, pulled up or down by the swirls — a value noise of cells `1 / invScale` metres
  * across that drifts along the direction (`offset`). Continuous in `p` and, as the state
- * advances, in time. Its TypeScript twin is `windAt.fixture.ts`.
+ * advances, in time. A still wind reads no swirl: `direction · speed`, the same words as the whole
+ * product, whose other factors are positive. Its TypeScript twin is `windAt.fixture.ts`.
  */
 export const WIND_AT_WGSL = wgslFn(
   'windAt',
   [WIND_STATE_WGSL, WIND_NOISE_WGSL],
   `fn windAt(p:vec2f,s:WindState)->vec2f{
+ if(s.speed==0.0){return s.direction*s.speed;}
  let n=windNoise(p*s.invScale-s.offset);
  return s.direction*(s.speed*(1.0+s.gustStrength*s.gust)*(1.0+${WIND_SWIRL}*(2.0*n-1.0)));
 }`,

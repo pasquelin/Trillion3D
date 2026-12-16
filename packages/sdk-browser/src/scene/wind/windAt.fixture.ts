@@ -48,6 +48,7 @@ function windNoise(cx: number, cy: number) {
 
 /** `windAt`: the air's velocity on the ground at `p` by the wind `s`. */
 export function windAt(p: readonly [number, number], s: WindStateValues): [number, number] {
+  if (s.speed === 0) return [s.direction[0] * s.speed, s.direction[1] * s.speed]
   const n = windNoise(p[0] * s.invScale - s.offset[0], p[1] * s.invScale - s.offset[1])
   const speed = s.speed * (1 + s.gustStrength * s.gust) * (1 + WIND_SWIRL * (2 * n - 1))
   return [s.direction[0] * speed, s.direction[1] * speed]
