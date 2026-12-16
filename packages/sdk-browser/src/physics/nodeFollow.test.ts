@@ -147,7 +147,12 @@ test('a moved ancestor draws its nested nodes from where they stand, in their or
     CommandWriter,
     'teleport'
   >
-  const moves = new Map(nodes.map((node, i) => [i * 2, { node, reach: 0, scale: [1, 1, 1] }]))
+  const moves = new Map(
+    nodes.map((node, i) => [
+      i * 2,
+      { node, reach: 0, scale: [1, 1, 1], extent: undefined, within: 0 },
+    ]),
+  )
   createMoveFollower(moves, writer, () => {})(branch)
   assert.deepEqual(sent, [2, 6, 10])
   let teleports = 0
