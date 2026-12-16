@@ -38,6 +38,7 @@ import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { readFileSync } from 'node:fs'
+import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { BLADE_CARD_RANGE, bladeDrawArgsOffset } from './seedWgsl.ts'
 
 test('an image sows, draws the four ranges nearest first, then the dithered one, into the surfaces, then seals the pyramid', async () => {
@@ -385,4 +386,36 @@ test("a terrain's clipmap no variety asks any more goes, its grass still growing
   store.revision++
   image()
   assert.equal(groundClipmapBytes(rt.gpu), one, 'the layer left: its clipmap let go')
+})
+
+// A view that sows no blade — the world's grass density at nothing here — says its seal at its
+// first image alone, so the visibility passes then build the trace layers once, never left owed for
+// a second build after the seal's point; sowing again, it seals from the image after.
+test('a view that sows no blade says no seal: the trace layers built once an image', async () => {
+  const { store, entry } = grassOn()
+  entry.variety = { ...entry.variety, enableDensityScaling: true }
+  const { device, rt, clock, builds } = session(store)
+  await ready(device)
+  ;(rt.gpu as { reflection: unknown }).reflection = {}
+  const density = (scale: number) => {
+    ;(rt.context as { grassDensityScale: number }).grassDensityScale = scale
+    settingsWritten(rt.context)
+  }
+  const cam = camera()
+  const image = () => {
+    clock[0] += 1 / 60
+    nextImage(rt)
+    // As the visibility passes leave them (`encodeWebgpuVisibilityPasses`).
+    rt.run.hizTraceOwed = bladesSealPyramid(rt)
+    const drawn = encodeBlades(rt, device, device.createCommandEncoder(), cam)
+    return { drawn, owed: rt.run.hizTraceOwed }
+  }
+  density(0)
+  assert.deepEqual(image(), { drawn: 0, owed: true }, 'the first image: said, none sown')
+  for (let k = 0; k < 3; k++)
+    assert.deepEqual(image(), { drawn: 0, owed: false }, `image ${k}: none said, none owed`)
+  assert.deepEqual(builds, [], 'no seal')
+  density(1)
+  assert.deepEqual(image(), { drawn: 6, owed: false }, 'sown again: sealed over the built layers')
+  assert.equal(bladesSealPyramid(rt), true, 'and said from the next image')
 })
