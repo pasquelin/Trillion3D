@@ -1,4 +1,5 @@
 import { noteBodySet, Object3D } from './object3d.ts'
+import { noteContentWrite } from '../../scene/core/nodeEdits.ts'
 import type { Listeners } from '../../runtime/listeners.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { Material } from '../material/material.ts'
@@ -80,8 +81,9 @@ export class Mesh<M extends object = Material> extends Object3D {
     this.updateMorphTargets()
   }
   /** Tells the world this mesh is in that its content changed: only the values of its material's
-   *  graph where `values` (`SceneLink.values`). */
+   *  graph where `values` (`SceneLink.values`); noted as a content write (`noteContentWrite`). */
   private heard(values = false) {
+    noteContentWrite(this)
     const link = this._link
     if (values && link?.values) link.values(this)
     else link?.content(this)
