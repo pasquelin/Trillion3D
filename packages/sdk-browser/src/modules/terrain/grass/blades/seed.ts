@@ -44,6 +44,7 @@ import {
   BLADE_NEAR_SALT,
   BLADE_NO_RECORD,
   BLADE_NONE,
+  BLADE_ONE_TRIANGLE_RANGE,
   BLADE_PYRAMID,
   BLADE_RING_SLOTS,
   BLADE_SALT,
@@ -491,55 +492,47 @@ function ringDistance(uni: BladeSeedValues, x: number, z: number) {
 export const ringRadius = (uni: BladeSeedValues, k: number) =>
   k < 0 ? uni.nearRadius[-1 - k]! : uni.d0 * 2 ** k
 
+/** Whether cell `(x, z)` of level `k` is opened by ring `k − 1`, a level over the lowest. */
+const bladeCellOpened = (uni: BladeSeedValues, x: number, z: number, k: number) =>
+  k > -uni.fine &&
+  ringDistance(uni, ringCentre(uni, x, k), ringCentre(uni, z, k)) < ringRadius(uni, k - 1)
+
+/** `bladeAncestorsOpen`'s twin. */
+function bladeAncestorsOpen(
+  uni: BladeSeedValues,
+  x: number,
+  z: number,
+  start: number,
+  stop: number,
+) {
+  for (let m = start; m <= stop; m++) {
+    x >>= 1
+    z >>= 1
+    if (ringDistance(uni, ringCentre(uni, x, m), ringCentre(uni, z, m)) >= ringRadius(uni, m - 1))
+      return false
+  }
+  return true
+}
+
 /** Whether cell `(x, z)` of level `k` is a leaf of the rings' quadtree, whole: what the passes
  *  answer by `bladeTileOpen` of its tile and `bladeCellLeaf` of it. */
-export function bladeLeaf(uni: BladeSeedValues, x: number, z: number, k: number) {
-  if (
-    k > -uni.fine &&
-    ringDistance(uni, ringCentre(uni, x, k), ringCentre(uni, z, k)) < ringRadius(uni, k - 1)
-  )
-    return false
-  let ax = x,
-    az = z
-  for (let m = k + 1; m <= uni.rings; m++) {
-    ax >>= 1
-    az >>= 1
-    if (ringDistance(uni, ringCentre(uni, ax, m), ringCentre(uni, az, m)) >= ringRadius(uni, m - 1))
-      return false
-  }
-  return true
-}
+export const bladeLeaf = (uni: BladeSeedValues, x: number, z: number, k: number) =>
+  !bladeCellOpened(uni, x, z, k) && bladeAncestorsOpen(uni, x, z, k + 1, uni.rings)
 
 /** `bladeLeaf`'s twin (`seedWgsl.ts`): the cell's test and its ancestors' below its tile's own. */
-export function bladeCellLeaf(uni: BladeSeedValues, x: number, z: number, k: number) {
-  if (
-    k > -uni.fine &&
-    ringDistance(uni, ringCentre(uni, x, k), ringCentre(uni, z, k)) < ringRadius(uni, k - 1)
-  )
-    return false
-  let ax = x,
-    az = z
-  for (let m = k + 1; m <= Math.min(k + BLADE_TILE_LEVELS - 1, uni.rings); m++) {
-    ax >>= 1
-    az >>= 1
-    if (ringDistance(uni, ringCentre(uni, ax, m), ringCentre(uni, az, m)) >= ringRadius(uni, m - 1))
-      return false
-  }
-  return true
-}
+export const bladeCellLeaf = (uni: BladeSeedValues, x: number, z: number, k: number) =>
+  !bladeCellOpened(uni, x, z, k) &&
+  bladeAncestorsOpen(uni, x, z, k + 1, Math.min(k + BLADE_TILE_LEVELS - 1, uni.rings))
 
 /** `bladeTileOpen`'s twin: the ancestors the cells of the tile of level `k` from `(fx, fz)` share. */
-export function bladeTileOpen(uni: BladeSeedValues, k: number, fx: number, fz: number) {
-  let ax = fx >> (BLADE_TILE_LEVELS - 1),
-    az = fz >> (BLADE_TILE_LEVELS - 1)
-  for (let m = k + BLADE_TILE_LEVELS; m <= uni.rings; m++) {
-    ax >>= 1
-    az >>= 1
-    if (ringDistance(uni, ringCentre(uni, ax, m), ringCentre(uni, az, m)) >= ringRadius(uni, m - 1))
-      return false
-  }
-  return true
-}
+export const bladeTileOpen = (uni: BladeSeedValues, k: number, fx: number, fz: number) =>
+  bladeAncestorsOpen(
+    uni,
+    fx >> (BLADE_TILE_LEVELS - 1),
+    fz >> (BLADE_TILE_LEVELS - 1),
+    k + BLADE_TILE_LEVELS,
+    uni.rings,
+  )
 
 /** `bladeChild`'s twin. */
 export function bladeChild(uni: BladeSeedValues, x: number, z: number, k: number): Vec2 {
@@ -1065,14 +1058,14 @@ export function bladeRange(
 ) {
   const [rx, ry, rz] = s.root
   const reach = s.height + s.width
-  const lo = [s.root[0] - reach, s.root[1], s.root[2] - reach],
-    hi = [s.root[0] + reach, s.root[1] + s.height, s.root[2] + reach]
+  const lo = [rx - reach, ry, rz - reach],
+    hi = [rx + reach, ry + s.height, rz + reach]
   if ((!inside && bladeBoxOutside(uni, lo, hi)) || bladeBoxHidden(uni, lo, hi, hides))
     return BLADE_NONE
   const depth =
-    (s.root[0] - uni.eye[0]) * uni.forward[0] +
-    (s.root[1] - uni.eye[1]) * uni.forward[1] +
-    (s.root[2] - uni.eye[2]) * uni.forward[2]
+    (rx - uni.eye[0]) * uni.forward[0] +
+    (ry - uni.eye[1]) * uni.forward[1] +
+    (rz - uni.eye[2]) * uni.forward[2]
   const pixels = uni.focal / Math.max(depth, uni.near)
   const tall = s.height * pixels
   const wide = s.width * pixels
@@ -1087,19 +1080,22 @@ export function bladeRange(
   if (seen < BLADE_MIN_PIXELS && s.widen >= seen / BLADE_MIN_PIXELS) return BLADE_NONE
   const cards = (uni.flags & BLADE_CARDS) !== 0
   const gone = (BLADE_CARD_PIXELS[0] - tall) / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])
-  if (cards && s.card < saturate(gone)) return s.tuft < 1 / BLADE_TUFT ? 3 : BLADE_NONE
+  if (cards && s.card < saturate(gone))
+    return s.tuft < 1 / BLADE_TUFT ? BLADE_ONE_TRIANGLE_RANGE : BLADE_NONE
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1
   if (cards || tall >= BLADE_LOD_PIXELS[2] * (1 - BLADE_LOD_SPREAD + 2 * BLADE_LOD_SPREAD * s.lod))
     return 2
-  return 3
+  return BLADE_ONE_TRIANGLE_RANGE
 }
 
 /** `bladeRangeBase`'s twin: the first record of range `r` of the four. */
-export const bladeRangeBase = (uni: BladeSeedValues, r: number) => (r === 3 ? 0 : uni.ranges[r]!)
+export const bladeRangeBase = (uni: BladeSeedValues, r: number) =>
+  r === BLADE_ONE_TRIANGLE_RANGE ? 0 : uni.ranges[r]!
 
 /** `bladeRangeEnd`'s twin: the record past range `r` of the four. */
-export const bladeRangeEnd = (uni: BladeSeedValues, r: number) => uni.ranges[r === 3 ? 0 : r + 1]!
+export const bladeRangeEnd = (uni: BladeSeedValues, r: number) =>
+  uni.ranges[r === BLADE_ONE_TRIANGLE_RANGE ? 0 : r + 1]!
 
 /** `bladeSpillInto`'s twin. */
 function bladeSpillInto(uni: BladeSeedValues, counters: number[], r: number) {
@@ -1111,13 +1107,17 @@ function bladeSpillInto(uni: BladeSeedValues, counters: number[], r: number) {
 export function bladeSpill(uni: BladeSeedValues, counters: number[], range: number) {
   const r = uni.ranges
   let p = BLADE_NO_RECORD
-  if (range === 3) p = bladeSpillInto(uni, counters, 2)
+  if (range === BLADE_ONE_TRIANGLE_RANGE) p = bladeSpillInto(uni, counters, 2)
   if (p === BLADE_NO_RECORD && range !== 1) p = bladeSpillInto(uni, counters, 1)
   if (p === BLADE_NO_RECORD && range < 2) p = bladeSpillInto(uni, counters, 2)
   if (p === BLADE_NO_RECORD && range !== 0 && counters[BLADE_NEAR_TAKEN]!++ < r[1] - r[0])
     p = r[1] - 1 - counters[BLADE_TOP_COUNTER]!++
-  if (p === BLADE_NO_RECORD && range !== 3 && (uni.flags & BLADE_CARDS) === 0)
-    p = bladeSpillInto(uni, counters, 3)
+  if (
+    p === BLADE_NO_RECORD &&
+    range !== BLADE_ONE_TRIANGLE_RANGE &&
+    (uni.flags & BLADE_CARDS) === 0
+  )
+    p = bladeSpillInto(uni, counters, BLADE_ONE_TRIANGLE_RANGE)
   return p
 }
 
