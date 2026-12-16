@@ -647,9 +647,9 @@ export const bladeShadowListWgsl = wgslFn(
    let size=vec2u(min(c1-lo+1,vec2i(i32(BLADE_SHADOW_CHUNK))));
    let cells=size.x*size.y;
    if(t.x+cells>share.x||t.y+1u>share.y){return vec3u(${BLADE_SHADOW_CAPPED}u,t);}
-   // Refused, a count given back: the next phase lists from the last item written, and the cells'
-   // dispatch reads none left unwritten.
-   if(atomicAdd(&counters[4],cells)>=limit.x){
+   // Refused where the item would end past the limit, a count given back: the next phase lists from
+   // the last item written, and the cells' dispatch reads none left unwritten.
+   if(atomicAdd(&counters[4],cells)+cells>limit.x){
     atomicSub(&counters[4],cells);
     return vec3u(${BLADE_SHADOW_FULL}u,t);
    }
