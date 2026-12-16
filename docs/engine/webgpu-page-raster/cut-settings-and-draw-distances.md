@@ -52,7 +52,7 @@ is read by the cut, the rays' scene and the shadow casters.
 every draw distance.
 
 **A GPU time budget for the cut.** `cutEdgeScaleBudgetMs` gives the main view's cut and raster
-a time in ms. It is a budget of the dynamic resolution's heuristic ([Dynamic resolution](../temporal-antialiasing.md#dynamic-resolution),
+a time in ms. It is a budget of the dynamic resolution's heuristic ([Dynamic resolution](../temporal-antialiasing/dynamic-resolution.md#dynamic-resolution),
 `frame/scale/dynamicResolution.ts`), so it works only where the render scale is `'auto'`. The main
 view's cut threshold is `pixelError / fraction`, the fraction between `cutEdgeScaleMinPercent` / 100
 and 1 and the lesser of it and the streaming quality scale. Each image suggests
@@ -65,26 +65,26 @@ world.cut = { cutEdgeScaleMinPercent: 50 } // never coarser than 2 × pixelError
 world.cut = { cutEdgeScaleBudgetMs: null } // no budget again: the threshold is the host's
 ```
 
-| Field | Meaning | Default |
-| - | - | - |
-| `cutTwoPassOcclusion` | Two passes per view: the main view tests against the previous image's depth, then what that hid against the depth just drawn; `false`, one that occludes nothing | `true` |
-| `cutOcclusionCulling` | Boxes tested against depth pyramids | `true` |
-| `cutFrustumCulling` | Boxes outside the frustum rejected | `true` |
-| `cutMinLodCulling` | Prunes a leaf whose least error still shows at its nearest | `true` |
-| `cutDrawDistanceCulling` | An object naming a `drawDistance` is culled outside it, in the cut, sun shadows and the rays' scene; `false`: every instance of an instanced mesh draws at every distance, an object of its own is still culled | `true` |
-| `cutDistanceCullToSphereEdge` | Distance to the bounds sphere's edge; `false`, to its centre | `true` |
-| `cutViewDistanceScale` | Scale of every draw distance, finite, at least 0; quality levels write it (0.4 `smooth`, 0.6 `balanced`, 0.8 `fine`, 1 `max`, 10 `cinematic`) | `1` |
-| `cutViewDistanceApplySecondaryScale` | Secondary scale multiplies the distances | `false` |
-| `cutViewDistanceSecondaryScale` | Second scale, 0 or more | `1` |
-| `cutViewDistanceFovMinAngle` | Horizontal field of view, degrees 0 to 360, at and under which the min scale applies | `45` |
-| `cutViewDistanceFovMinAngleScale` | Scale of an object of its own at that angle and under, 0 or more | `1` |
-| `cutViewDistanceFovMaxAngle` | Degrees 0 to 360, at and over which the max scale applies | `90` |
-| `cutViewDistanceFovMaxAngleScale` | Scale at that angle and over, 0 or more | `1` |
-| `cutLodBiasFollowsUpscale` | Upscaled threshold follows display over render width | `true` |
-| `cutLodBiasOffset` | Bias offset, powers of two | `0` |
-| `cutLodBiasMin` | Bias floor, powers of two | `-2` |
-| `cutEdgeScaleBudgetMs` | GPU ms for the main view's cut and raster; over it the screen error is coarsened; 0 or less, none | `0` |
-| `cutEdgeScaleMinPercent` | Lowest screen error scale the budget takes, percent, 1 to 100 | `30` |
-| `cutMaxNodes` | Most nodes one pass opens, whole 1 to 2³¹ − 1; past a cap the cut draws what fits and warns | `2097152` |
-| `cutMaxCandidateClusters` | Most candidate clusters one cut lists, whole 1 to 2³¹ − 1 | `16777216` |
-| `cutMaxVisibleClusters` | Most clusters one cut draws, whole 1 to 2³¹ − 1 | `4194304` |
+| Field                                | Meaning                                                                                                                                                                                                         | Default    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `cutTwoPassOcclusion`                | Two passes per view: the main view tests against the previous image's depth, then what that hid against the depth just drawn; `false`, one that occludes nothing                                                | `true`     |
+| `cutOcclusionCulling`                | Boxes tested against depth pyramids                                                                                                                                                                             | `true`     |
+| `cutFrustumCulling`                  | Boxes outside the frustum rejected                                                                                                                                                                              | `true`     |
+| `cutMinLodCulling`                   | Prunes a leaf whose least error still shows at its nearest                                                                                                                                                      | `true`     |
+| `cutDrawDistanceCulling`             | An object naming a `drawDistance` is culled outside it, in the cut, sun shadows and the rays' scene; `false`: every instance of an instanced mesh draws at every distance, an object of its own is still culled | `true`     |
+| `cutDistanceCullToSphereEdge`        | Distance to the bounds sphere's edge; `false`, to its centre                                                                                                                                                    | `true`     |
+| `cutViewDistanceScale`               | Scale of every draw distance, finite, at least 0; quality levels write it (0.4 `smooth`, 0.6 `balanced`, 0.8 `fine`, 1 `max`, 10 `cinematic`)                                                                   | `1`        |
+| `cutViewDistanceApplySecondaryScale` | Secondary scale multiplies the distances                                                                                                                                                                        | `false`    |
+| `cutViewDistanceSecondaryScale`      | Second scale, 0 or more                                                                                                                                                                                         | `1`        |
+| `cutViewDistanceFovMinAngle`         | Horizontal field of view, degrees 0 to 360, at and under which the min scale applies                                                                                                                            | `45`       |
+| `cutViewDistanceFovMinAngleScale`    | Scale of an object of its own at that angle and under, 0 or more                                                                                                                                                | `1`        |
+| `cutViewDistanceFovMaxAngle`         | Degrees 0 to 360, at and over which the max scale applies                                                                                                                                                       | `90`       |
+| `cutViewDistanceFovMaxAngleScale`    | Scale at that angle and over, 0 or more                                                                                                                                                                         | `1`        |
+| `cutLodBiasFollowsUpscale`           | Upscaled threshold follows display over render width                                                                                                                                                            | `true`     |
+| `cutLodBiasOffset`                   | Bias offset, powers of two                                                                                                                                                                                      | `0`        |
+| `cutLodBiasMin`                      | Bias floor, powers of two                                                                                                                                                                                       | `-2`       |
+| `cutEdgeScaleBudgetMs`               | GPU ms for the main view's cut and raster; over it the screen error is coarsened; 0 or less, none                                                                                                               | `0`        |
+| `cutEdgeScaleMinPercent`             | Lowest screen error scale the budget takes, percent, 1 to 100                                                                                                                                                   | `30`       |
+| `cutMaxNodes`                        | Most nodes one pass opens, whole 1 to 2³¹ − 1; past a cap the cut draws what fits and warns                                                                                                                     | `2097152`  |
+| `cutMaxCandidateClusters`            | Most candidate clusters one cut lists, whole 1 to 2³¹ − 1                                                                                                                                                       | `16777216` |
+| `cutMaxVisibleClusters`              | Most clusters one cut draws, whole 1 to 2³¹ − 1                                                                                                                                                                 | `4194304`  |

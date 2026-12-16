@@ -4,7 +4,15 @@
 import type { AmbientOcclusionOptions } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { createScene, HEIGHT, imageOf, sceneScope, settingsOf, WIDTH } from '../scene.fixture.ts'
+import {
+  createScene,
+  filled,
+  HEIGHT,
+  imageOf,
+  sceneScope,
+  settingsOf,
+  WIDTH,
+} from '../scene.fixture.ts'
 import { HORIZON_SPATIAL_WGSL, HORIZON_TEMPORAL_WGSL, HORIZON_UPSAMPLE_WGSL } from './filterWgsl.ts'
 import { HORIZON_BORDER, HORIZON_GROUP, HORIZON_TILE_TEXELS } from './tables.ts'
 import { HORIZON_PARAMS } from './layout.ts'
@@ -20,19 +28,15 @@ import {
 import { combineOf, type Scene, type Settings } from './reference.fixture.ts'
 import { horizonCombineShader, horizonShapeOf } from './searchWgsl.ts'
 import { readOr0, spatialOf, temporalOf, upsampleOf, type Texels } from './filters.fixture.ts'
+import { fieldsByName } from '../../../gpu/core/fieldLayout.fixture.ts'
 
 /** The uniform of a pass as the shader reads it: each `vec4f` an array by name, the matrix a `Mat`. */
 function uniformOf(pass: HorizonPass, s: Settings, rank: number, frame: HorizonFrame) {
   const words = new Float32Array(HORIZON_PARAMS.words)
   writeHorizonParams(words, pass, s, { ...imageOf(rank), frame: rank }, frame, createDepthTerms())
-  return Object.fromEntries(
-    Object.entries(HORIZON_PARAMS.at).map(([name, word]) => [
-      name,
-      name === 'clip'
-        ? new Mat(Array.from(words.slice(word, word + 16)))
-        : Array.from(words.slice(word, word + 4)),
-    ]),
-  )
+  return fieldsByName(HORIZON_PARAMS.at, words, {
+    clip: (word) => new Mat(Array.from(words.slice(word, word + 16))),
+  })
 }
 
 /** What a run of the chain is given: the image's rank, the history (a texture of this pass's size, or none) and the camera's motion. */
@@ -44,10 +48,6 @@ interface HorizonRun {
   /** The word of motion the velocity stage measured at a pixel (`encodeMotion`), where it measured the image. */
   vectors?: (x: number, y: number) => number
 }
-
-/** A texture `texel` fills, `[w, h]` big. */
-const filled = ([w, h]: readonly number[], texel: (x: number, y: number) => number): Texels =>
-  Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => texel(x, y)))
 
 /** What one pass is run over: the settings, the scene, the textures the pass before left, the uniform and the history. */
 interface PassContext {

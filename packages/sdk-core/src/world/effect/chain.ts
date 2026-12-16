@@ -40,6 +40,14 @@ export abstract class EffectPass {
   protected changed() {
     this._chain?._touch()
   }
+  /** `held` with `fields` over it, each checked already, frozen as a new value — the engine tells a
+   *  written one by its identity (`values`); `check`, where a rule reads two fields, refuses it
+   *  first. The caller holds it, then calls `changed`, so the chain is told of the value it reads. */
+  protected merged<T extends object>(held: T, fields: Partial<T>, check?: (next: T) => void): T {
+    const next = { ...held, ...fields }
+    check?.(next)
+    return Object.freeze(next)
+  }
   /** The `options` it is made with, each field checked as a write by name checks it, with its very
    *  error, before anything is made (`effect.bloom({ intensity: -1 })`: `bloom.intensity: must be a
    *  finite number of at least 0, got -1`); a field of none left out, at its default
@@ -64,6 +72,13 @@ export abstract class EffectPass {
     return fields
   }
 }
+
+/** The entries a pass holds, each taking the fields the entry of its rank in `written` names: a
+ *  write of a list setting (bloom's levels, the matte box's flags), resolved after. */
+export const mergedByRank = <T extends object, W extends object>(
+  held: readonly T[],
+  written: readonly W[],
+) => held.map((entry, at) => ({ ...entry, ...written[at] }))
 
 /** Holds each of `fields` of a pass's prototype `proto` as its unchecked store (`defineStore`):
  *  `put` given it alone, as its setter gives it once checked — what an animation whose keys were

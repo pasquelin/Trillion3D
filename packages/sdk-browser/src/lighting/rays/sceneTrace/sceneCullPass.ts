@@ -4,7 +4,7 @@ import {
   dagReadEntries,
   type DagReadTables,
 } from '../../../geometry/dag/shader/bindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { composeGroup, heldGroup } from '../../../gpu/bind/bindIdentity.ts'
@@ -22,33 +22,24 @@ import {
 /** The culling pass's label: its kernel and its pass. */
 const SCENE_CULL_LABEL = 'Trillion3D scene trace culling'
 
-/** The culling kernel of `module` on a device, compiled off the frame from the first call on (`startedComputeStages`): its layout
+/** The culling kernel of `code` on a device, compiled off the frame from the first call on (`startedComputeStagesOver`): its layout
  *  is the cut's tables and the poses the previous image drew in group 0, the scene trace's parameters and table in group 1. */
-const kernelOf = (device: GPUDevice, module: GPUShaderModule) =>
-  startedComputeStages(
+const kernelOf = (device: GPUDevice, code: string) =>
+  startedComputeStagesOver(
     device,
     SCENE_CULL_LABEL,
-    device.createPipelineLayout({
-      bindGroupLayouts: [
-        device.createBindGroupLayout({ entries: sceneCullTablesLayoutEntries() }),
-        device.createBindGroupLayout({ entries: sceneCullLayoutEntries() }),
-      ],
-    }),
-    module,
+    [
+      device.createBindGroupLayout({ entries: sceneCullTablesLayoutEntries() }),
+      device.createBindGroupLayout({ entries: sceneCullLayoutEntries() }),
+    ],
+    code,
     [SCENE_CULL_ENTRY],
   )
 
 /** The culling kernel of a device whatever the world, and the one of a session that draws copies of models' instances, whose
  *  table holds their words (`sceneCullWgsl`'s `copies`): made by the first call that asks it. */
-const cullKernel = oncePerDevice((device: GPUDevice) =>
-  kernelOf(device, device.createShaderModule({ label: SCENE_CULL_LABEL, code: SCENE_CULL_WGSL })),
-)
-const copiesKernel = oncePerDevice((device: GPUDevice) =>
-  kernelOf(
-    device,
-    device.createShaderModule({ label: SCENE_CULL_LABEL, code: sceneCullWgsl(true) }),
-  ),
-)
+const cullKernel = oncePerDevice((device: GPUDevice) => kernelOf(device, SCENE_CULL_WGSL))
+const copiesKernel = oncePerDevice((device: GPUDevice) => kernelOf(device, sceneCullWgsl(true)))
 
 /** What a scene trace's culling binds: its parameters, the table it writes the words in, the cut's tables, and the poses the last drawn
  *  frame drew (`GpuSelection.previous`): none where no cut keeps them, the worlds then standing for them — no placement moved. */

@@ -1,5 +1,9 @@
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import {
+  buffersBytes,
+  viewResources,
+  type ViewTexture,
+} from '../../lighting/distanceField/viewResources.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
@@ -14,6 +18,7 @@ import {
 } from './layout.ts'
 import type { SubsurfaceViewSpec } from './plan.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** The textures a view holds: the setup (every mip, and one view of each), the two scattering targets, the quality history's pair, the
  *  profile ids and the recombined image. */
@@ -52,7 +57,7 @@ export interface SubsurfaceView {
   dispose(): void
 }
 
-/** The textures of `spec`, asked of `make` (name, size, format, usage, mips). */
+/** The textures of `spec`, asked of `make` (name, size, format, usage, mips): each with its view. */
 function texturesOf(
   spec: SubsurfaceViewSpec,
   make: (
@@ -61,28 +66,23 @@ function texturesOf(
     format: GPUTextureFormat,
     usage: number,
     mips?: number,
-  ) => GPUTexture,
+  ) => ViewTexture,
 ): SubsurfaceTextures {
   const { sub } = spec
   const stored = (name: string, mips = 1) =>
     make(name, sub, SSS_COLOUR_FORMAT, loadOnlyUsage(), mips)
-  const recombined = make(
-    'recombined',
-    spec.scene,
-    SSS_COLOUR_FORMAT,
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  )
+  const recombined = make('recombined', spec.scene, SSS_COLOUR_FORMAT, attachmentUsage())
   const setup = stored('setup', spec.mips)
   const history = spec.history ? ([stored('history 0'), stored('history 1')] as const) : undefined
   const ids = spec.ids ? make('ids', sub, SSS_IDS_FORMAT(spec.tier1), loadOnlyUsage()) : undefined
   return {
-    setup: setup.createView(),
-    setupMips: Array.from({ length: spec.mips }, (_, level) => levelView(setup, level)),
-    pass1: stored('pass 1').createView(),
-    pass2: stored('pass 2').createView(),
-    history: history && [history[0].createView(), history[1].createView()],
-    ids: ids?.createView(),
-    recombined: recombined.createView(),
+    setup: setup.view,
+    setupMips: Array.from({ length: spec.mips }, (_, level) => levelView(setup.texture, level)),
+    pass1: stored('pass 1').view,
+    pass2: stored('pass 2').view,
+    history: history && [history[0].view, history[1].view],
+    ids: ids?.view,
+    recombined: recombined.view,
   }
 }
 
@@ -91,53 +91,30 @@ export function subsurfaceViewBytes(spec: SubsurfaceViewSpec) {
   let bytes = 0
   texturesOf(spec, (_name, size, format, _usage, mips = 1) => {
     bytes += textureBytesOf({ size: [...size], format, mipLevelCount: mips }) ?? 0
-    return { createView: () => undefined } as unknown as GPUTexture
+    return { texture: { createView: () => undefined } } as unknown as ViewTexture
   })
-  return bytes + buffersBytes(spec)
+  return bytes + buffersBytes(bufferSizes(spec))
 }
 
-const buffersWords = (spec: SubsurfaceViewSpec) => ({
-  counts: 4 * 2,
-  lists: SSS_TILE_TYPES * spec.capacity,
-  masks: 3 * ceilDiv(spec.capacity, 32),
-  dispatch: SSS_ARGS.entries * 3,
-  draw: SSS_TILE_TYPES * 4,
-  params: SSS_PARAMS_BYTES / 4,
+/** The buffers' bytes, never under a vector's: as `viewResources` makes them. */
+const bufferSizes = (spec: SubsurfaceViewSpec) => ({
+  counts: 4 * 2 * 4,
+  lists: Math.max(16, SSS_TILE_TYPES * spec.capacity * 4),
+  masks: Math.max(16, 3 * ceilDiv(spec.capacity, 32) * 4),
+  dispatch: SSS_ARGS.entries * 3 * 4,
+  draw: SSS_TILE_TYPES * 4 * 4,
+  params: SSS_PARAMS_BYTES,
 })
-const buffersBytes = (spec: SubsurfaceViewSpec) =>
-  Object.values(buffersWords(spec)).reduce((sum, words) => sum + Math.max(16, words * 4), 0)
 
-/** The view of `spec`, made on `device`. */
+/** The view of `spec`, made on `device`: its textures and buffers named after the pass, each given
+ *  back with its own bytes (`viewResources`). */
 function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): SubsurfaceView {
-  const made: { destroy(): void }[] = []
-  const texture = (
-    name: string,
-    size: readonly number[],
-    format: GPUTextureFormat,
-    usage: number,
-    mipLevelCount = 1,
-  ) => {
-    const created = device.createTexture({
-      label: `${SUBSURFACE_PASS} ${name}`,
-      size: [...size],
-      format,
-      usage,
-      mipLevelCount,
-    })
-    made.push(created)
-    return created
-  }
-  const words = buffersWords(spec)
+  const {
+    sized: buffer,
+    texture,
+    dispose,
+  } = viewResources(device, SUBSURFACE_PASS, bufferSizes(spec))
   const { STORAGE, COPY_DST, INDIRECT, UNIFORM } = GPUBufferUsage
-  const buffer = (name: keyof typeof words, usage: number) => {
-    const created = device.createBuffer({
-      label: `${SUBSURFACE_PASS} ${name}`,
-      size: Math.max(16, words[name] * 4),
-      usage,
-    })
-    made.push(created)
-    return created
-  }
   const textures = texturesOf(spec, texture)
   const buffers: SubsurfaceBuffers = {
     counts: buffer('counts', STORAGE | COPY_DST),
@@ -154,10 +131,7 @@ function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): S
     identity: createWebgpuBindIdentity(4),
     groups: [],
     bytes,
-    // Each retired with its bytes: the image being encoded may still name it.
-    dispose: () => {
-      for (const resource of made) retire(device, resource)
-    },
+    dispose: () => dispose(),
   }
 }
 

@@ -5,20 +5,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { withElbowCones } from './elbowCones.fixture.ts'
+import { elbowCones, elbowTurns } from './elbowCones.fixture.ts'
 import { made } from './ragdollBehaviour.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
 /** The rate the forearm is pushed at each frame, rad/s, and for how many frames. */
 const PUSH = 3
 const FRAMES = 60
-
-/** The humanoid with its right elbow's cones `normal` and `plane`. */
-const elbow = (normal: number, plane: number) => (asset: RagdollAsset) =>
-  withElbowCones(asset, normal, plane)
 
 /**
  * The right forearm of a limp humanoid in no gravity, its elbow's cones `normal` and `plane`,
@@ -29,17 +23,11 @@ const elbow = (normal: number, plane: number) => (asset: RagdollAsset) =>
 async function pushed(normal: number, plane: number, axis: readonly number[]) {
   const world = await ragdollWorld()
   world.writer.gravity([0, 0, 0])
-  const { ragdoll } = made(world, [0, 1, 0], { asset: elbow(normal, plane) })
+  const { ragdoll } = made(world, [0, 1, 0], { asset: elbowCones(normal, plane) })
   ragdoll.reflexes = NO_REFLEXES
   ragdoll.fall()
   world.run(2)
-  const upper = ragdoll.part('upperArm', 1).index,
-    lower = ragdoll.part('lowerArm', 1)
-  const turns = () => {
-    const relative = ragdoll.parts[upper].quaternion.clone().invert().multiply(lower.quaternion)
-    const a = new Vector3(1, 0, 0).applyQuaternion(relative)
-    return { aboutPlane: Math.atan2(-a.z, a.x), aboutNormal: Math.atan2(a.y, a.x) }
-  }
+  const lower = ragdoll.part('lowerArm', 1)
   const most = { aboutPlane: 0, aboutNormal: 0 }
   for (let f = 0; f < FRAMES; f++) {
     world.writer.angularVelocity(
@@ -47,43 +35,47 @@ async function pushed(normal: number, plane: number, axis: readonly number[]) {
       axis.map((v) => v * PUSH),
     )
     world.run(1)
-    const now = turns()
+    const now = elbowTurns(ragdoll)
     most.aboutPlane = Math.max(most.aboutPlane, Math.abs(now.aboutPlane))
     most.aboutNormal = Math.max(most.aboutNormal, Math.abs(now.aboutNormal))
   }
-  return { most, end: turns() }
+  return { most, end: elbowTurns(ragdoll) }
 }
 
 const fixed = (v: number) => v.toFixed(3)
 
-test('a cone of 1.2 rad about the plane axis and none about the normal: the elbow bends 1.2 rad one way, none the other', async () => {
-  const bend = await pushed(0, 1.2, [0, 1, 0])
-  const [most, end] = [bend.most.aboutPlane, Math.abs(bend.end.aboutPlane)]
-  assert.ok(
-    Math.abs(end - 1.2) < 0.08,
-    `pushed about its plane axis, it reached 1.2 rad (${fixed(end)})`,
-  )
-  assert.ok(most < 1.28, `and stopped there (${fixed(most)} rad at most)`)
-  const side = await pushed(0, 1.2, [0, 0, 1])
-  const aside = side.most.aboutNormal
-  assert.ok(
-    aside < 0.05,
-    `pushed about its normal axis, it stayed within 0.05 rad (${fixed(aside)})`,
-  )
-})
+/** The elbow's two axes: each turn's read, the world's axis it is pushed about at rest. */
+const ABOUT = {
+  plane: { read: 'aboutPlane', axis: [0, 1, 0] },
+  normal: { read: 'aboutNormal', axis: [0, 0, 1] },
+} as const
 
-test('the reverse cone: 1.2 rad about the normal axis, none about the plane axis', async () => {
-  const bend = await pushed(1.2, 0, [0, 0, 1])
-  const [most, end] = [bend.most.aboutNormal, Math.abs(bend.end.aboutNormal)]
-  assert.ok(
-    Math.abs(end - 1.2) < 0.08,
-    `pushed about its normal axis, it reached 1.2 rad (${fixed(end)})`,
-  )
-  assert.ok(most < 1.28, `and stopped there (${fixed(most)} rad at most)`)
-  const side = await pushed(1.2, 0, [0, 1, 0])
-  const aside = side.most.aboutPlane
-  assert.ok(
-    aside < 0.05,
-    `pushed about its plane axis, it stayed within 0.05 rad (${fixed(aside)})`,
-  )
-})
+for (const [title, open, shut, cones] of [
+  [
+    'a cone of 1.2 rad about the plane axis and none about the normal: the elbow bends 1.2 rad one way, none the other',
+    'plane',
+    'normal',
+    [0, 1.2],
+  ],
+  [
+    'the reverse cone: 1.2 rad about the normal axis, none about the plane axis',
+    'normal',
+    'plane',
+    [1.2, 0],
+  ],
+] as const)
+  test(title, async () => {
+    const [normal, plane] = cones
+    const bend = await pushed(normal, plane, ABOUT[open].axis)
+    const [most, end] = [bend.most[ABOUT[open].read], Math.abs(bend.end[ABOUT[open].read])]
+    assert.ok(
+      Math.abs(end - 1.2) < 0.08,
+      `pushed about its ${open} axis, it reached 1.2 rad (${fixed(end)})`,
+    )
+    assert.ok(most < 1.28, `and stopped there (${fixed(most)} rad at most)`)
+    const aside = (await pushed(normal, plane, ABOUT[shut].axis)).most[ABOUT[shut].read]
+    assert.ok(
+      aside < 0.05,
+      `pushed about its ${shut} axis, it stayed within 0.05 rad (${fixed(aside)})`,
+    )
+  })

@@ -1,10 +1,11 @@
 import { createGraphFrame } from '../../frame/render/graphFrame.ts'
-import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { BASE_SLOTS, BIN_KIND, CULL_BINS, MAX_DRAW_SLOTS, slotCount } from '../bins/contract.ts'
-import { createWebgpuVisState, type WebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { BASE_SLOTS, BIN_KIND, CULL_BINS, slotCount } from '../bins/contract.ts'
+import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { replayBundles } from '../../../../../tests/kit/fakeDevice/fakeBundles.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { drawVis } from './drawVis.ts'
@@ -15,6 +16,7 @@ import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { NO_VIEW_SET } from '../../../../sdk-core/src/world/camera/viewSet.ts'
 import { imageTimeMs, newGraphClocks, takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { SHADING } from '../../materials/surface/pixelModel.ts'
+import { boundResources } from './drawLayers.fixture.ts'
 
 // Follow-up of `../../frame/backend/layersState.test.ts`: the per-image draw modules, where the coplanar-
 // layer lot was reapplied too. The layer a cluster carries is its record's, covered by
@@ -39,20 +41,7 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
       visPipelineBack: {},
       visPipelineNone: {},
       visPipelineFront: {},
-      visBindGroupLayout: {},
-      concatPos: {},
-      concatUv: {},
-      // The float pool's normal atlas, which every slot's group binds (`VIS_BINDINGS.normals`).
-      concatNrm: {},
-      pageTable: {},
-      visUniform: {},
-      textures: { color: { views: [{}, {}, {}], pages: { buffer: {} } } },
-      mapsSampler: {},
-      zeroRows: {},
-      gpuHiz: undefined,
-      visSlotGroups: new Array(MAX_DRAW_SLOTS).fill(undefined),
-      gpuBins: { indirectBuffer: {}, instanceBuffer: {}, slotOffsetBuffer: {} },
-      presentClasses: createPresentClasses(),
+      ...boundResources(),
       gpuRaster: { hardwareGroup: {}, wide: true },
       visBundles,
       // The surfaces' records a slot's group binds (`../../materials/table/materialTable.ts`).
@@ -61,6 +50,9 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
     },
     gpu: { cache: { buffer: {} }, device },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: VIEW_ROLE.main } },
   } as unknown as WebgpuPagesRuntime
 
   drawVis(rt, device, pass, false)
@@ -126,7 +118,8 @@ test('the image’s own clock is the wall clock, or a world’s real seconds on 
 test('the visibility uniform carries the view’s plane where the project switch is on, and whether the cut routes what reaches behind it', () => {
   const { device } = fakeDevice(),
     cam = createEngineCamera(),
-    slots = (rt: WebgpuPagesRuntime) => rt.vis.visUniPacked
+    slots = (rt: WebgpuPagesRuntime) => rt.vis.visUniPacked,
+    main = { role: VIEW_ROLE.main }
   const rt = {
     vis: {
       drawLayerSlots: 1,
@@ -144,7 +137,13 @@ test('the visibility uniform carries the view’s plane where the project switch
       diagnosticPixelError: 0,
     },
     gpu: { targetSize: [64, 32], displaySize: [64, 32], temporal: undefined },
-    setup: { pixelRatio: () => 1, clipping: undefined as 'pixel' | undefined },
+    // The main view drawn: it clips as the session does, a mirror's view the device's way (`planeClipping`).
+    views: { main, active: main },
+    setup: {
+      pixelRatio: () => 1,
+      clipping: undefined as 'pixel' | undefined,
+      planeClipping: 'pixel',
+    },
     capture: { capturing: false },
     context: {},
   } as unknown as WebgpuPagesRuntime

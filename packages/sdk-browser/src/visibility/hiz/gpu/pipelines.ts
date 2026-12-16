@@ -10,16 +10,20 @@ import { HIZ_SLOT_WORDS } from './uniforms.ts'
 import { hasWideAtomics } from '../../../gpu/core/wideAtomics.ts'
 import { hizWorkEntries, hizWorkSource, hizWorkSourceEntries } from './workDepthSource.ts'
 
-/** The culling layer's build and the full build with the trace layers: the one kernel of `module`
- *  compiled twice, the second specialized by `HIZ_WITH_TRACE`, on the groups `layouts`. */
-function buildHizKernels(
+/** The culling layer's build and the full build with the trace layers: the one kernel of the
+ *  module of `code` compiled twice, the second specialized by `HIZ_WITH_TRACE`, on the groups
+ *  `layouts`; none where the module does not compile. */
+async function buildHizKernels(
   device: GPUDevice,
   layouts: readonly GPUBindGroupLayout[],
-  module: GPUShaderModule,
+  code: string,
 ) {
+  const module = device.createShaderModule({ code })
+  if (await shaderFailed(module)) return undefined
   const stage = (constants?: Record<string, number>) =>
     buildComputeStage(device, layouts, module, 'buildHiz', constants)
-  return Promise.all([stage(), stage({ [HIZ_WITH_TRACE]: 1 })])
+  const [buildPipeline, fullPipeline] = await Promise.all([stage(), stage({ [HIZ_WITH_TRACE]: 1 })])
+  return { buildPipeline, fullPipeline }
 }
 
 /**
@@ -32,10 +36,8 @@ export const createHizPipelines = oncePerDevice((device) =>
     const layout = device.createBindGroupLayout({
       entries: hizBindEntries(HIZ_SLOT_WORDS * 4),
     })
-    const module = device.createShaderModule({ code: HIZ_SHADER })
-    if (await shaderFailed(module)) return undefined
-    const [buildPipeline, fullPipeline] = await buildHizKernels(device, [layout], module)
-    return { layout, buildPipeline, fullPipeline }
+    const kernels = await buildHizKernels(device, [layout], HIZ_SHADER)
+    return kernels && { layout, ...kernels }
   }),
 )
 
@@ -75,15 +77,11 @@ export const createHizWorkPipelines = oncePerDevice((device) =>
     const wide = hasWideAtomics(device)
     const layout = device.createBindGroupLayout({ entries: hizWorkEntries(HIZ_SLOT_WORDS * 4) })
     const sourceLayout = device.createBindGroupLayout({ entries: hizWorkSourceEntries(wide) })
-    const module = device.createShaderModule({
-      code: hizBuildShader(HIZ_IMAGE_LEVEL0, hizWorkSource(wide)),
-    })
-    if (await shaderFailed(module)) return undefined
-    const [buildPipeline, fullPipeline] = await buildHizKernels(
+    const kernels = await buildHizKernels(
       device,
       [layout, sourceLayout],
-      module,
+      hizBuildShader(HIZ_IMAGE_LEVEL0, hizWorkSource(wide)),
     )
-    return { layout, sourceLayout, buildPipeline, fullPipeline }
+    return kernels && { layout, sourceLayout, ...kernels }
   }),
 )

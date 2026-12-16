@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fogSphereRadius, resolveFogSphere } from './contracts.ts'
 import { createSceneFogSphereStore } from './store.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a fog sphere: every field at its default, each held to its range, a field that is no number refused', () => {
   const bare = resolveFogSphere({ id: 'a' })
@@ -25,7 +26,7 @@ test('a fog sphere: every field at its default, each held to its range, a field 
       sortPriority: 0,
     },
   )
-  assert.deepEqual(bare.matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  assert.deepEqual(bare.matrix, Array.from(IDENTITY_MATRIX4))
   // The ranges: the densities and the start distance from 0, the falloff from 1, the distribution in
   // [0, 0.999], the albedo in [0, 1], the emissive from 0, the priority a whole number in [-127, 127].
   const held = resolveFogSphere({

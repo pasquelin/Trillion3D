@@ -3,11 +3,12 @@
 import { WRAP_COORD_WGSL } from '../../../packages/sdk-browser/src/visibility/wrapModes.ts'
 import { COLOR_SAMPLE_WGSL } from '../../../packages/sdk-browser/src/materials/virtual/wgsl.ts'
 import { functionBody } from '../../../packages/sdk-browser/src/materials/texture/shaderRule.fixture.ts'
-import { readTexture } from '../../kit/device/computeReadback.ts'
+import { filledTexture, readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { bilinear4 } from '../../../packages/math/src/wgsl/sampling.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 /** One texture, its RGBA8 bytes, read as a `texture_2d_array` by every batch. */
 interface TapTexture {
@@ -83,15 +84,11 @@ async function sample({ code, textures, batches }: Input) {
     vertex: { module },
     fragment: { module, targets: [target, target] },
   })
-  const views = textures.map(({ width, height, bytes }) => {
-    const texture = device.createTexture({
-      size: [width, height, 1],
-      format: 'rgba8unorm',
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    })
-    device.queue.writeTexture({ texture }, bytes, { bytesPerRow: width * 4 }, [width, height])
-    return texture.createView({ dimension: '2d-array' })
-  })
+  const views = textures.map(({ width, height, bytes }) =>
+    filledTexture(device, 'rgba8unorm', [width, height], bytes, 4).createView({
+      dimension: '2d-array',
+    }),
+  )
   const reads: { engine: number[]; sampler: number[] }[] = []
   for (const batch of batches) {
     const n = batch.uv.length / 2
@@ -102,11 +99,7 @@ async function sample({ code, textures, batches }: Input) {
       floats.set([batch.uv[i * 2], batch.uv[i * 2 + 1]], i * 4)
       words[i * 4 + 2] = batch.flags[i]
     }
-    const taps = device.createBuffer({
-      size: n * 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
-    device.queue.writeBuffer(taps, 0, data)
+    const taps = writtenStorage(device, 'taps', data)
     const sampler = (addressModeU: GPUAddressMode, addressModeV: GPUAddressMode) =>
       device.createSampler({
         addressModeU,

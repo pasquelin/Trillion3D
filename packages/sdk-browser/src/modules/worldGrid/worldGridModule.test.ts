@@ -5,42 +5,25 @@
 // refuses what would stream; on again, nothing comes back by itself: the page asks again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { WORLD_GRID_MODULE } from '../../../../sdk-core/src/modules/worldGrid/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { worldGrid } from '../../api/partitionFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
-import { node } from './partitionCode.fixture.ts'
+import { mainGrid, node } from './partitionCode.fixture.ts'
 import { partitionWorld } from './worldGridModule.fixture.ts'
 
 /** A model whose partition holds one main grid of a compiled range of 192 m. */
 function gridModel() {
-  const grids: PartitionGrid[] = [
-    {
-      ...{ cell: 64, range: 192, priority: 0, level: 0, blocks: false, files: true },
-      ...{ main: true, flat: true, name: 'MainPartition' },
-    },
-  ]
+  const grids: PartitionGrid[] = [{ ...mainGrid(), name: 'MainPartition' }]
   return { grids, model: loadedModel([], { partitions: [{ grids }] }).loaded }
 }
-
-test('the world grid module is on by default, with its part hlod and no settings family', () => {
-  const { name, enabledByDefault, requires, parts } = WORLD_GRID_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['worldGrid', true, [], ['hlod']])
-  const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'worldGrid')
-  assert.deepEqual(owned, [])
-})
 
 test('off, world.partition() is refused before its family is fetched', async (t) => {
   const { parts, modules } = partitionWorld(t)
   modules.set('worldGrid', false)
-  await assert.rejects(worldGrid(parts), (error: unknown) => {
-    const { code, message } = error as { code: string; message: string }
-    assert.equal(code, 'MODULE_OFF')
-    assert.match(message, /world\.partition\(\)/)
-    assert.match(message, /world\.modules\.set\('worldGrid', true\)/)
-    return true
+  await assert.rejects(worldGrid(parts), {
+    code: 'MODULE_OFF',
+    message: /world\.partition\(\).*world\.modules\.set\('worldGrid', true\)/,
   })
   assert.equal(families.partition.arrived, false, 'the family never fetched')
 })

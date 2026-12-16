@@ -85,6 +85,17 @@ fn a_cut_too_long_for_one_group_is_held_at_every_level() {
     assert_eq!(missing, 0, "positions of the cut no root draws");
 }
 
+/// The region of the whole surface `positions` and `indices`, every vertex free, and the border a cut
+/// of it made, held over it.
+fn held_region(positions: &[f32], indices: &[u32]) -> (Region, HeldCut) {
+    let cut = cut_border(positions, indices, (&[], None));
+    let area = surface_area(positions, indices);
+    let rules = Default::default();
+    let mut region = Region::of(positions, &[], &|_| true, indices, area, rules).expect("region");
+    let held = HeldCut::of(&cut, &mut region);
+    (region, held)
+}
+
 // Behaviour: a solve that leaves a position of the border a cut made drawn by none of its triangles
 // does not hold that border, though it moved none of its vertices: two of the rim's locked
 // positions merged at the second, the corners at the first pointed at the second's vertex and the
@@ -95,11 +106,7 @@ fn a_cut_too_long_for_one_group_is_held_at_every_level() {
 #[test]
 fn a_solve_merging_two_positions_of_the_cut_at_one_of_them_does_not_hold_it() {
     let (positions, indices) = grid(4);
-    let cut = cut_border(&positions, &indices, (&[], None));
-    let area = surface_area(&positions, &indices);
-    let rules = Default::default();
-    let mut region = Region::of(&positions, &[], &|_| true, &indices, area, rules).expect("region");
-    let held = HeldCut::of(&cut, &mut region);
+    let (region, held) = held_region(&positions, &indices);
     assert_eq!(held.positions(), 4 * 4, "the sheet's rim");
     let mut solved = region.unsimplified();
     assert!(held.holds(&solved), "the region as it was");
@@ -132,11 +139,7 @@ fn a_solve_taking_a_imprint_on_the_cut_away_whole_holds_it() {
     let first = (positions.len() / 3) as u32;
     positions.extend([1.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
     indices.extend([first, first + 1, first + 2, first, first + 2, first + 3]);
-    let cut = cut_border(&positions, &indices, (&[], None));
-    let area = surface_area(&positions, &indices);
-    let rules = Default::default();
-    let mut region = Region::of(&positions, &[], &|_| true, &indices, area, rules).expect("region");
-    let held = HeldCut::of(&cut, &mut region);
+    let (region, held) = held_region(&positions, &indices);
     assert_eq!(
         held.positions(),
         4 * 4 + 2,

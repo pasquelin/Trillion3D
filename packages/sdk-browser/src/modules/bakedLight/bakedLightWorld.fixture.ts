@@ -3,11 +3,10 @@
 import type { TestContext } from 'node:test'
 import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { lightmapAtOpen, type BakedLightVolumeReader } from './fileLoad.ts'
-import { createBakedLightGate } from './world/engine.ts'
+import { followedWorld } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** A layer of `texels` texels of `bytes` bytes each, every byte `fill`. */
 const layer = <F extends string>(format: F, texels: number, bytes: number, fill: number) => ({
@@ -33,10 +32,7 @@ export type Session = ReturnType<typeof litSession>
 /** The lightmap's resources `session`'s device made and has not destroyed: its nine textures, its
  *  view block and the target the lighting's gather leaves its light in. */
 export const lightmapHeld = ({ gpu }: Session) =>
-  [...gpu.textures, ...gpu.buffers].filter(
-    (made) =>
-      made.label?.startsWith('Trillion3D baked light volume') && !gpu.destroyed.includes(made),
-  ).length
+  madeAlive(gpu, (label) => !!label?.startsWith('Trillion3D baked light volume')).length
 
 /** The lightmap `session`'s lit image reads, read again at each call: an assertion on it narrows no
  *  later read. */
@@ -52,37 +48,25 @@ export function lightmapFile() {
   return { read, counts }
 }
 
-/** The lit quad's session over a world's modules whose baked light's life (`createSlotLife`) tells
- *  `session`, once opened, to follow the word; `open` makes it as the world's opening would, the
- *  lightmap read beside the manifest while the module runs (`lightmapAtOpen`). */
+/** The lit quad's session under a world's gate on the baked light (`followedWorld`), `context` over
+ *  its own; `open` makes it as the world's opening would, the lightmap read beside the manifest
+ *  while the module runs (`lightmapAtOpen`), and prepares it. */
 export function bakedWorld(t: TestContext, context: Partial<EngineContext> = {}) {
-  const gate = createBakedLightGate()
-  const followed: boolean[] = []
   const file = lightmapFile()
-  let session: Session | undefined
-  const life = createSlotLife(gate, () => {
-    if (session) followed.push(session.backend.followModule('bakedLight'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { bakedLight: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-  })
-  const open = async () => {
-    const read = await lightmapAtOpen({ bakedLightGate: gate }, file.read)
-    session = litSession({
+  let data: BakedLightVolumeData | undefined
+  const world = followedWorld(t, 'bakedLight', (gate) =>
+    litSession({
       bakedLightGate: gate,
       bakedLightVolumeFile: file.read,
-      bakedLightVolumeData: read?.data,
+      bakedLightVolumeData: data,
       ...context,
-    })
-    modules.opened()
+    }),
+  )
+  const open = async () => {
+    data = (await lightmapAtOpen({ bakedLightGate: world.gate }, file.read))?.data
+    const session = world.open()
     await session.backend.prepare()
     return session
   }
-  return { gate, followed, modules, open, counts: file.counts }
+  return { ...world, open, counts: file.counts }
 }

@@ -1,7 +1,6 @@
 import v8 from 'node:v8'
-import { gcOf } from './collector.fixture.ts'
+import { allocatedBy, gcOf, RUN_SETTLING, settled } from './collector.fixture.ts'
 import { summaryOf } from './scalar/quantile.ts'
-import { maxOf, minOf } from './sequence/lists.ts'
 
 /**
  * Bytes a run of a frame's code allocates, as the optimiser compiles it — the engine's measure of
@@ -46,8 +45,7 @@ const installCompiles = new Function(
   '%WaitForBackgroundOptimization(); %FinalizeOptimization();',
 ) as () => void
 
-/** Runs a measure counts: enough that the heap's own accounting — read at the granularity of its
- *  allocation buffers, a few kilobytes either way on a loaded machine — weighs under a byte a run,
+/** Runs a measure counts: enough that the heap's own noise (`NOISE`) weighs under a byte a run,
  *  while one object a run weighs sixteen at least. */
 export const SAMPLES = 10_000
 /** Runs before a measure: enough for the optimiser to take the functions the run calls, as an
@@ -55,31 +53,19 @@ export const SAMPLES = 10_000
 const WARM = 30_000
 
 /** Rounds a measure takes, and the middle one: a round may also hold what a lower tier boxes,
- *  which only adds, or a collection, which only takes away; the median is neither. A compile
- *  asked for while a round runs may leave its code in a lower tier: the rounds go on until the
- *  last `SETTLED` read alike — within `SETTLE_BYTES` of one another, the heap's own accounting
- *  noise —, `MOST_ROUNDS` at most, and the last `ROUNDS` are read, once. The stop reads the
- *  rounds' stability alone, never the bound the test asserts: a measure is never taken again
- *  until it passes. A run that creates an object a frame weighs sixteen bytes a run at least,
- *  settled or not: over `SAMPLES` runs, far past the heap's noise, which the test's bound of a
- *  byte a run sits between. */
-const ROUNDS = 5,
-  SETTLED = 3,
-  MOST_ROUNDS = 25,
-  SETTLE_BYTES = 4096
+ *  which only adds; the median is not that round. A compile asked for while a round runs may
+ *  leave its code in a lower tier: the rounds go on until they settled (`settled`, `RUN_SETTLING`),
+ *  `MOST_ROUNDS` at most, and the last `ROUNDS` are read, once. A run that creates an object a
+ *  frame weighs sixteen bytes a run at least, settled or not: over `SAMPLES` runs, far past the
+ *  heap's noise (`NOISE`), which the test's bound of a byte a run sits between. */
+const ROUNDS = RUN_SETTLING.first,
+  MOST_ROUNDS = 25
 const median = (bytes: number[]) => summaryOf(bytes)!.p50
 
-/** Whether the last `SETTLED` rounds of `bytes` read alike: the code settled. */
-export function settled(bytes: readonly number[]) {
-  if (bytes.length < ROUNDS) return false
-  const last = bytes.slice(-SETTLED)
-  return maxOf(last) - minOf(last) <= SETTLE_BYTES
-}
-
-/** Bytes the heap grew by over `SAMPLES` runs of `run`, less an empty run's, each compiled by the
- *  optimiser after a collection — a collection after it would drop code that holds objects the
- *  warm-up left —, with `hot`, the functions it calls, as an engine that ran for a while has
- *  them, and the background's compiles waited for and installed after each warm-up run
+/** Bytes `run` allocates over `SAMPLES` runs (`allocatedBy`), less an empty run's, each compiled
+ *  by the optimiser after a collection — a collection after it would drop code that holds
+ *  objects the warm-up left —, with `hot`, the functions it calls, as an engine that ran for a
+ *  while has them, and the background's compiles waited for and installed after each warm-up run
  *  (`installCompiles`). `pick`: what the rounds give, their median by default. */
 export function grown(
   run: (i: number) => void,
@@ -88,7 +74,7 @@ export function grown(
 ) {
   const measure = (body: (i: number) => void) => {
     const bytes: number[] = []
-    while (bytes.length < MOST_ROUNDS && !settled(bytes)) {
+    while (bytes.length < MOST_ROUNDS && !settled(bytes, RUN_SETTLING)) {
       for (let i = 0; i < WARM; i++) {
         body(i)
         installCompiles()
@@ -96,9 +82,7 @@ export function grown(
       gc()
       for (const f of hot) prepare(f)
       optimize(body)
-      const before = v8.getHeapStatistics().used_heap_size
-      for (let i = 0; i < SAMPLES; i++) body(i)
-      bytes.push(v8.getHeapStatistics().used_heap_size - before)
+      bytes.push(allocatedBy(body, SAMPLES))
     }
     return pick(bytes.slice(-ROUNDS))
   }

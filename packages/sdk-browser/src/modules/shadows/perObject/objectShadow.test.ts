@@ -44,8 +44,10 @@ test('the light scale raises before the clamp and lowers after it', () => {
   assert.equal(clampShadowResolution(3000, 0.5, 2040), 1020)
 })
 
+/** A view at the origin of 1000 pixels a unit at depth one, its projection square. */
+const view = { origin: [0, 0, 0], screenScale: 1000, projectionScale: [1, 1] as [number, number] }
+
 test('a subject too small on screen makes no shadow, a large one a half-power rectangle shrunk for the translucent atlas', () => {
-  const view = { origin: [0, 0, 0], screenScale: 1000, projectionScale: [1, 1] as [number, number] }
   const subject = { center: [1000, 0, 0], radius: 5 }
   assert.equal(objectShadowSize(S, subject, view, 1), null)
   const big = objectShadowSize(S, { center: [1000, 0, 0], radius: 500 }, view, 1)!
@@ -58,7 +60,6 @@ test('a subject too small on screen makes no shadow, a large one a half-power re
 })
 
 test('a subject kept by its ask never fades: small on screen, it takes the smallest rectangle', () => {
-  const view = { origin: [0, 0, 0], screenScale: 1000, projectionScale: [1, 1] as [number, number] }
   const far = { center: [1000, 0, 0], radius: 5 }
   // 5 px on screen: a volumetric subject is gone, a pane's keeps its shadow whole.
   assert.equal(objectShadowSize(S, far, view, 1), null)

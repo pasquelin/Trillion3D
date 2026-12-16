@@ -16,7 +16,6 @@ import {
 import {
   drawFrameAt,
   imageIntervalMs,
-  renderedSize,
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
@@ -28,6 +27,7 @@ import {
   viewSettled,
 } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { aheadImageSize } from '../../frame/prepare/aheadSize.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
 import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
@@ -213,7 +213,7 @@ const lentPixels = (lent: LentJitter, size: ArrayLike<number>, axis: number) =>
 export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Float64Array) {
   const temporal = rt.gpu.temporal
   const runs = !!temporal && taaRuns(rt)
-  renderedSize(rt, scaleOfImage(rt, !runs).scale, size)
+  aheadImageSize(rt, size)
   const lent = followedJitter(rt, rt.views.main)
   if (lent) {
     for (let axis = 0; axis < 2; axis++) jitter[axis] = lentPixels(lent, size, axis)
@@ -226,19 +226,30 @@ export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Fl
 
 /** The jitter this image's scene is drawn with, in the pixels of its target (`gpu.targetSize`), into `out`: what the render matrix
  *  (`taaRenderMatrix`) is shifted by — the lent offset brought to the target's grid where the view's owner lends one
- *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates, none else. Every pass that places a pixel of the
- *  jittered raster reads it here: the lighting, the reflections, the subsurface, the guides, the selection. */
-export function taaRenderJitter<Out extends { [axis: number]: number }>(
+ *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates —; `null`, `out` set to (0, 0), where it is drawn
+ *  steady: what the lighting's view words are handed, then +0. */
+export function taaDrawnJitter<Out extends { [axis: number]: number }>(
   rt: WebgpuPagesRuntime,
   out: Out,
-) {
+): Out | null {
   const lent = followedJitter(rt)
   const frame = rt.gpu.temporal?.frame
+  if (!lent && !frame?.active) {
+    out[0] = out[1] = 0
+    return null
+  }
   const { targetSize } = rt.gpu
   for (let axis = 0; axis < 2; axis++)
-    out[axis] = lent ? lentPixels(lent, targetSize, axis) : frame?.active ? frame.jitter[axis]! : 0
+    out[axis] = lent ? lentPixels(lent, targetSize, axis) : frame!.jitter[axis]!
   return out
 }
+
+/** `taaDrawnJitter` into `out`, (0, 0) where steady: what every pass that places a pixel of the jittered raster reads (the
+ *  reflections, the subsurface, the guides, the selection). */
+export const taaRenderJitter = <Out extends { [axis: number]: number }>(
+  rt: WebgpuPagesRuntime,
+  out: Out,
+) => (taaDrawnJitter(rt, out), out)
 
 /** Render matrix of this image: the camera's when the image does not accumulate. */
 export function taaRenderMatrix(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayLike<number> {

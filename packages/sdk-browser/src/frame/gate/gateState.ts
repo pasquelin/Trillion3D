@@ -112,14 +112,17 @@ export function cutView(core: GateState) {
   breakView(core, CAUSE.cameraCut)
 }
 
-/** Rereads this frame's view: the engine camera, the viewport when known, the quality threshold;
- *  returns true if any of its numbers moved, breaking its hold with what moved (`viewMoved`,
- *  `viewQuality`). */
+/** Rereads this frame's view — the engine camera, the viewport when known, the quality threshold —
+ *  and breaks its hold with what moved (`viewMoved`, `viewQuality`); returns true if any of its
+ *  numbers moved. Its hold counts one camera move an entry (`cameraMoved`): a pose, projection or
+ *  viewport moved, or the cut the entry read of its camera (`cut`, `enterFrame`), or both — a cut
+ *  to another camera elsewhere is read by its cut and by its fingerprint. */
 export function viewChanged(
   core: GateState,
   view: EngineCamera,
   viewport: readonly [number, number] | undefined,
   error: number,
+  cut = false,
 ) {
   const cause = core.own.fingerprint.read(
     view,
@@ -127,9 +130,9 @@ export function viewChanged(
     viewport ? viewport[1] : -1,
     error,
   )
-  if (cause < 0) return false
-  breakView(core, cause)
-  return true
+  if (cause >= 0) breakView(core, cause)
+  if (cut || cause === CAUSE.viewMoved) core.own.hold.cameraMoved()
+  return cause >= 0
 }
 
 export const held = ({ own, revisions }: GateState) => own.hold.stable && own.hold.same(revisions)
@@ -160,10 +163,10 @@ export function enterFrame(
   aspect?: number,
 ) {
   readCameraWorld(cam, camera, aspect, context, viewport)
-  if (trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1))
-    breakView(core, CAUSE.cameraCut)
+  const cut = trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1)
+  if (cut) breakView(core, CAUSE.cameraCut)
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
-  viewChanged(core, cam, viewport, core.pixelError)
+  viewChanged(core, cam, viewport, core.pixelError, cut)
   readScene(core, source, drawn)
   followSettings(core, context)
   return held(core)

@@ -5,7 +5,13 @@ import assert from 'node:assert/strict'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
-import { outcome, platform, server, violation } from '../../geometry/cluster/checked.fixture.ts'
+import {
+  outcome,
+  platform,
+  refusedProbes,
+  server,
+  violation,
+} from '../../geometry/cluster/checked.fixture.ts'
 import { forgetPolicy } from '../../geometry/cluster/policyRefusals.ts'
 import { fetchFailed } from './onDemand.fixture.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
@@ -52,15 +58,7 @@ test('a chunk the page’s policy refuses ends at once by name, the directive th
 /** A CDN whose every probe the page's policy refuses (`connect-src 'self'`), its violation fired a
  *  task later, and whose network is down while `up.now` says so. */
 function unprobed(t: TestContext) {
-  forgetPolicy()
-  const { fire, state, back } = platform(t)
-  const { run, fetched } = server(t, ['network'])
-  const up = { now: false }
-  fetched.mock.mockImplementation(async (asked: string, init: RequestInit = {}) => {
-    if (init.cache === 'no-store') setTimeout(() => fire(violation(String(asked))), 0)
-    throw new TypeError('Failed to fetch')
-  })
-  return { run, up, state, back }
+  return { ...refusedProbes(t), up: { now: false } }
 }
 
 test('a chunk whose probes the page’s policy refuses is its own probe: sent again at each step of its gate, never faster, it lands once the network is back within its steps', async (t) => {

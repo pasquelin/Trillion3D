@@ -2,9 +2,14 @@ import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { SceneFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
-import { instanceWorld } from './poses/poseSeat.ts'
-import { isInstancedNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
-import { createMeshRecords, type MeshRefusal } from './meshRecords.ts'
+import { isVolumeNode } from '../../scene/host/graph/kinds.ts'
+import {
+  cornerOf,
+  createMeshRecords,
+  geometryBox,
+  placementMatrix,
+  type MeshRefusal,
+} from './meshRecords.ts'
 
 /** The fog volume calls of a session (`api/fogVolumeApi.ts`) the world writes its objects through. */
 type VolumeApi = {
@@ -13,36 +18,24 @@ type VolumeApi = {
   removeFogVolume(id: string): void
 }
 
-/** The world matrix of each placement of an instanced mesh, `scratch` held between them. */
-const composed = new Float64Array(16)
-
 /** The records a mesh with a volume material is, one for the mesh and one for each placement of an
  *  instanced one it draws (`drawn`, `drawnPlacements` of `meshRecords.ts`), or none while its geometry holds no vertex
  *  or its material gives an output out of its range — said once through `refused`. */
 function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[], refused: MeshRefusal) {
-  const geometry = mesh.geometry
-  const box = geometry.boundingBox ?? geometry.computeBoundingBox()
-  if (box.min.x > box.max.x) return []
-  mesh.updateWorldMatrix(true, false)
+  const box = geometryBox(mesh)
+  if (!box) return []
   try {
     const worn = firstMaterial(mesh.material) as Material
     const material = worn.volumeOutputs()
-    const instanced = isInstancedNode(mesh)
-    return ids.map((id, at) => {
-      let matrix = mesh.matrixWorld.elements
-      if (instanced) {
-        matrix = instanceWorld(composed, mesh, drawn[at])
-      }
-      return {
-        id,
-        shape: 'box' as const,
-        matrix: [...matrix],
-        boundsMin: [box.min.x, box.min.y, box.min.z] as const,
-        boundsMax: [box.max.x, box.max.y, box.max.z] as const,
-        material,
-        graph: worn.graph,
-      }
-    })
+    return ids.map((id, at) => ({
+      id,
+      shape: 'box' as const,
+      matrix: placementMatrix(mesh, drawn[at]),
+      boundsMin: cornerOf(box.min),
+      boundsMax: cornerOf(box.max),
+      material,
+      graph: worn.graph,
+    }))
   } catch (error) {
     refused(mesh, error)
     return []

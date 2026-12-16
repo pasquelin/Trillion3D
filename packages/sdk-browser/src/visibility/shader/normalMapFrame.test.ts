@@ -4,6 +4,7 @@
 // coat's own map, on stored tangents as on a frame rebuilt from the triangle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { SHADE_SHADER } from './shadeWgsl.ts'
 import { PHYSICAL_RESOLVE_WGSL } from './physicalWgsl.ts'
 import { shadeHitProgram } from '../../modules/pathTracing/kit.fixture.ts'
@@ -126,8 +127,6 @@ test('the clear coat map takes the second factor of the frame it is bent in, as 
     record.coatNormalScale = scales
     return physicalValues(up, up, [0, 1, 0], [1, 0, 0], -1, 1, floor, stored).coatN
   }
-  const near = (a: number[], b: number[], what: string) =>
-    a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${what}: ${a} against ${b}`))
   try {
     for (const stored of [true, false]) {
       const [x, y, z] = coatOf(stored, [1, 1, 1])

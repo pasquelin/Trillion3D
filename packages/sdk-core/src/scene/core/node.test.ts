@@ -4,8 +4,7 @@ import { type SceneNode } from './node.ts'
 import { SCENE_MODEL_VERSION } from './nodeContracts.ts'
 import { createSceneRoot } from './root.ts'
 import { mismatch } from './nodeAttach.fixture.ts'
-
-const hasCode = (code: string) => (error: unknown) => (error as { code?: string }).code === code
+import { coded } from '../../contracts/cache.fixture.ts'
 
 test('scene nodes keep stable ids, visibility, hierarchy and transforms', () => {
   const root = createSceneRoot({ id: 'scene' })
@@ -32,7 +31,7 @@ test('remove and clear detach live children, reparent rejects cycles and other r
   assert.equal(a.parent, root)
   assert.equal(b.parent, a)
   assert.deepEqual(a.children, [b])
-  assert.throws(() => a.add(createSceneRoot().createNode()), hasCode('SCENE_ROOT_MISMATCH'))
+  assert.throws(() => a.add(createSceneRoot().createNode()), coded('SCENE_ROOT_MISMATCH'))
   a.remove(b)
   assert.equal(b.parent, null)
   root.add(b).clear()
@@ -74,7 +73,7 @@ test('recursive copy refuses ancestor into descendant before changing either nod
   const target = root.createNode({ id: 'target' }).setPosition(5, 6, 7)
   source.add(target)
   const before = [...target.localMatrix]
-  assert.throws(() => target.copy(source, true), hasCode('SCENE_COPY_OVERLAP'))
+  assert.throws(() => target.copy(source, true), coded('SCENE_COPY_OVERLAP'))
   assert.equal(target.visible, true)
   assert.deepEqual([...target.localMatrix], before)
   assert.equal(target.parent, source)
@@ -88,18 +87,18 @@ test('duplicate ids and destroyed handles fail with named errors', () => {
   const leaf = root.createNode({ id: 'leaf' })
   branch.add(leaf)
   root.add(branch)
-  assert.throws(() => root.createNode({ id: 'leaf' }), hasCode('DUPLICATE_SCENE_NODE_ID'))
+  assert.throws(() => root.createNode({ id: 'leaf' }), coded('DUPLICATE_SCENE_NODE_ID'))
   branch.destroy()
   assert.equal(root.node('branch'), undefined)
   assert.equal(root.node('leaf'), undefined)
-  assert.throws(() => leaf.setScale(1, 1, 1), hasCode('STALE_SCENE_NODE'))
-  assert.throws(() => leaf.clone(), hasCode('STALE_SCENE_NODE'))
+  assert.throws(() => leaf.setScale(1, 1, 1), coded('STALE_SCENE_NODE'))
+  assert.throws(() => leaf.clone(), coded('STALE_SCENE_NODE'))
   assert.throws(() => {
     leaf.visible = true
-  }, hasCode('STALE_SCENE_NODE'))
-  assert.throws(() => root.destroy(), hasCode('SCENE_ROOT_DESTROY'))
+  }, coded('STALE_SCENE_NODE'))
+  assert.throws(() => root.destroy(), coded('SCENE_ROOT_DESTROY'))
   const live = root.createNode({ id: 'live' })
-  assert.throws(() => live.add(root), hasCode('SCENE_ROOT_PARENT'))
+  assert.throws(() => live.add(root), coded('SCENE_ROOT_PARENT'))
   assert.equal(root.parent, null)
 })
 
@@ -109,10 +108,10 @@ test('generated ids skip explicit identifiers and invalid ids are rejected', () 
   const generated = root.createNode()
   assert.equal(explicit.id, 'node-2')
   assert.equal(generated.id, 'node-3')
-  assert.throws(() => root.createNode({ id: '' }), hasCode('INVALID_SCENE_NODE_ID'))
+  assert.throws(() => root.createNode({ id: '' }), coded('INVALID_SCENE_NODE_ID'))
   assert.throws(
     () => root.createNode({ visible: 'yes' as unknown as boolean }),
-    hasCode('INVALID_SCENE_NODE_VISIBILITY'),
+    coded('INVALID_SCENE_NODE_VISIBILITY'),
   )
 })
 
@@ -120,7 +119,7 @@ test('invalid creation visibility does not consume an id or transform slot', () 
   const root = createSceneRoot({ id: 'root' })
   assert.throws(
     () => root.createNode({ visible: 'yes' as unknown as boolean }),
-    hasCode('INVALID_SCENE_NODE_VISIBILITY'),
+    coded('INVALID_SCENE_NODE_VISIBILITY'),
   )
   const afterFailure = root.createNode()
   assert.equal(afterFailure.id, 'node-1')
@@ -132,7 +131,7 @@ test('visible rejects non-boolean values without changing node state', () => {
   for (const value of ['yes', undefined, null, 0]) {
     assert.throws(() => {
       node.visible = value as unknown as boolean
-    }, hasCode('INVALID_SCENE_NODE_VISIBILITY'))
+    }, coded('INVALID_SCENE_NODE_VISIBILITY'))
     assert.equal(node.visible, false)
   }
 })

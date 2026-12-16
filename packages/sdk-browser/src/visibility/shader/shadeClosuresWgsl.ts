@@ -5,16 +5,12 @@ import {
   carriesWeight,
   type WeightTerm,
 } from '../../../../sdk-core/src/world/material/graph/closureFlatten.ts'
-import {
-  CLOSURE_OUTPUTS,
-  type ClosureOutput,
-} from '../../../../sdk-core/src/world/material/graph/closures.ts'
+import type { ClosureOutput } from '../../../../sdk-core/src/world/material/graph/closures.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
-import { blendFieldOf } from '../../materials/graph/blendFields.ts'
 import {
+  closureOutputCall,
   graphLobes,
   heldOutputs,
-  outputCall,
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
 import {
@@ -27,7 +23,6 @@ import { SPECULAR_FLAG_MASK, specularFlag } from '../../materials/surface/surfac
 import { FLAG_LIT } from '../types.ts'
 import { PHYSICAL_MAP_FIELDS } from '../materialType.ts'
 import { PHYSICAL_RESOLVE_WGSL, PHYSICAL_TEXEL_WGSL } from './physicalWgsl.ts'
-import { fallbackOf } from '../../materials/graph/programText.ts'
 import {
   COVERAGE_MAX,
   COVERAGE_PRESENT,
@@ -95,15 +90,7 @@ const wiredBy = (g: CompiledGraph, k: number) => (name: GraphOutput) =>
  *  blended from several slabs the fields of the blend `blend` has computed, the closure's other outputs those of its first slab, the
  *  graph's own outputs (the model, the opacity) the graph's. */
 function closureCall(g: CompiledGraph, k: number, blend?: string): OutputCall {
-  const first = slabOf(g, k)
-  const graphCall = outputCall(g, 'mgPixel,mgGiven')
-  return (name) => {
-    const field = blend ? blendFieldOf(name) : undefined
-    if (field) return `${blend}.${field}`
-    if (!(CLOSURE_OUTPUTS as readonly string[]).includes(name)) return graphCall(name)
-    const fn = first[name as ClosureOutput]
-    return fn ? `${fn}(mgPixel,mgGiven)` : fallbackOf(name).code
-  }
+  return closureOutputCall(g, slabOf(g, k), 'mgPixel,mgGiven', blend)
 }
 
 /**

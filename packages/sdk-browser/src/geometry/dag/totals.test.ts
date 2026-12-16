@@ -32,10 +32,7 @@ function scene(threshold: number, z = 16) {
 }
 
 function uniforms(threshold: number, z = 16) {
-  const camera = G.perspectiveCamera(55, VIEWPORT[0] / VIEWPORT[1], 0.1, 200)
-  camera.position.set(0, 0, z)
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld(true)
+  const camera = G.aimed(G.perspectiveCamera(55, VIEWPORT[0] / VIEWPORT[1], 0.1, 200), [0, 0, z])
   return cameraSelectionUniforms(engineCamera(camera), threshold, VIEWPORT)
 }
 

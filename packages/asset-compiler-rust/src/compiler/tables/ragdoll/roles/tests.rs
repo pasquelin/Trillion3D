@@ -99,7 +99,7 @@ fn facing_of(
 
 /// Whether `v` is `want` but for rounding.
 fn near(v: [f64; 3], want: [f64; 3]) -> bool {
-    (0..3).all(|e| (v[e] - want[e]).abs() < 1e-12)
+    crate::tests::base::close(&v, &want, 1e-12)
 }
 
 #[test]

@@ -170,7 +170,7 @@ serves the same files:
    and resumes a cut body with a `Range` request, so the server should answer `Range` and send a
    strong `ETag` or `Last-Modified`; a cache on another origin must allow CORS and expose
    `Content-Range, ETag, Last-Modified, Content-Encoding`
-   ([Files over HTTP](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/create-a-world.md#files-over-http)).
+   ([Files over HTTP](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/create-a-world/files-over-http.md#files-over-http)).
 
 3. **Load it** in the page, at the scope it was compiled at:
 

@@ -1,18 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GCProfiler } from 'node:v8'
 // A world's frame advances its mixers (`advanceMixers`) whether a clip plays or not, and makes
-// nothing — each proof reads the least bytes a call of rounds once warm that ran no collection
-// (`allocated`). With none playing and no bank registered, the registry is walked by no iterator
-// and the walk's record of the views (`holdWalk`) is written over, never cleared into a new table:
-// an iterator and a table a frame are some 450 bytes of garbage, in every world. With clips and a
-// bank playing, the mixers it walks are copied into a list written over. A mixer playing layers
-// over its base, on the update of layers and masks (`mixerRich.ts`), or driven by a graph, sorts
-// its playing actions by layer into lists written over, reads its actions' numbers as plain fields
-// and hands its clocks' moves, clip times and weights in place (`handOver.ts`): a number handed
-// by value to a call the optimiser did not inline — an accessor among them — is boxed, a number
-// an action, each update.
-import { gcOf } from '../../runtime/collect.fixture.ts'
+// nothing — each proof reads the least bytes a call of rounds once warm, every byte counted, a
+// collection in the round or not (`allocated`). With none playing and no bank registered, the
+// registry is walked by no iterator and the walk's record of the views (`holdWalk`) is written
+// over, never cleared into a new table: an iterator and a table a frame are some 450 bytes of
+// garbage, in every world. With clips and a bank playing, the mixers it walks are copied into a
+// list written over. A mixer playing layers over its base, on the update of layers and masks
+// (`mixerRich.ts`), or driven by a graph, sorts its playing actions by layer into lists written
+// over, reads its actions' numbers as plain fields and hands its clocks' moves, clip times and
+// weights in place (`handOver.ts`): a number handed by value to a call the optimiser did not
+// inline — an accessor among them — is boxed, a number an action, each update.
+import { leastBytesPerCall } from '../../runtime/collect.fixture.ts'
 import { Object3D } from '../object/object3d.ts'
 import { animation, type ClipMoments } from './family.ts'
 import { Mixer, advanceMixers } from './mixer.ts'
@@ -29,31 +28,18 @@ const WARM = 20_000,
   MOST_ROUNDS = 12
 
 /**
- * What `frame` makes a call once warm, against `bound`: the least bytes a call the heap grew by
- * over rounds of `MEASURED` calls, each after a collection, `WARM` calls first — rounds run until
- * one reads under `bound`, `MOST_ROUNDS` at most —, and the rounds it ran. A round in which V8 is
- * still making code — a path run twice in 180 calls settles late, the later on a loaded machine,
- * its optimiser on threads of its own — grows by that work, never by a call's garbage, and a later
- * round shows the call alone; a box a call is 16 bytes in every round, so it runs them all and
- * fails. A round a collection ran in counts for nothing (`GCProfiler`): it freed what the round
- * made — an early round, still running unoptimised code, may make more than a young space holds —,
- * so the round a proof stands on ran none.
+ * What `frame` makes a call once warm, against `bound`: the least bytes a call allocates over
+ * rounds of `MEASURED` calls (`allocatedBy`), each after a collection, `WARM` calls first — rounds
+ * run until one reads under `bound`, `MOST_ROUNDS` at most —, and the rounds it ran. A round in
+ * which V8 is still making code — a path run twice in 180 calls settles late, the later on a
+ * loaded machine, its optimiser on threads of its own — grows by that work, never by a call's
+ * garbage, and a later round shows the call alone; a box a call is 16 bytes in every round, so it
+ * runs them all and fails. A round a collection ran in counts as any other: what the collection
+ * freed of the round's making is counted back.
  */
 function allocated(frame: () => void, bound: number) {
-  const gc = gcOf()
-  let least = Infinity,
-    rounds = 0
-  for (let k = 0; k < WARM; k++) frame()
-  while (rounds < MOST_ROUNDS && !(least < bound)) {
-    rounds++
-    gc()
-    const profiler = new GCProfiler()
-    profiler.start()
-    const before = process.memoryUsage().heapUsed
-    for (let k = 0; k < MEASURED; k++) frame()
-    const grown = (process.memoryUsage().heapUsed - before) / MEASURED
-    if (profiler.stop().statistics.length === 0) least = Math.min(least, grown)
-  }
+  const read = { warm: WARM, calls: MEASURED, windows: MOST_ROUNDS, below: bound }
+  const { bytes: least, windows: rounds } = leastBytesPerCall(frame, read)
   return { least, rounds }
 }
 

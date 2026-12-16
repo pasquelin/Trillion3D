@@ -99,17 +99,25 @@ test('a flush that drains nothing leaves the held-image witness standing', async
   assert.equal(gate.hold.same(revisions), true, 'the revisions have not moved')
 })
 
-test('a flush whose adoption changes the cut drops the witness', async () => {
-  const { rt, gate } = flushState(() => true)
-  await flushWebgpuPages(rt)
-  assert.equal(gate.held(), false, 'the cut changed under the held image')
-})
-
-test('a flush whose adoption changes nothing leaves the witness standing', async () => {
-  const { rt, gate } = flushState(() => false)
-  await flushWebgpuPages(rt)
-  assert.equal(gate.held(), true, 'no list rewritten, no reason to redo the image')
-})
+for (const [name, changed, held, why] of [
+  [
+    'a flush whose adoption changes the cut drops the witness',
+    true,
+    false,
+    'the cut changed under the held image',
+  ],
+  [
+    'a flush whose adoption changes nothing leaves the witness standing',
+    false,
+    true,
+    'no list rewritten, no reason to redo the image',
+  ],
+] as const)
+  test(name, async () => {
+    const { rt, gate } = flushState(() => changed)
+    await flushWebgpuPages(rt)
+    assert.equal(gate.held(), held, why)
+  })
 
 test('three images and three flushes with no write: the third is held', async () => {
   // What a host that flushes per image does — the harness: render, flush, repeat. The GPU

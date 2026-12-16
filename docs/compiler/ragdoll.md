@@ -7,7 +7,7 @@ each bone that counts, the swing-twist joint to its parent part, its mass and it
 `null` for a model with no skin, no body worth one (fewer than two parts), or a job naming
 `ragdoll: false` (`rust/compiler/tables/ragdoll.rs`). Each part names its bone by its node's rank
 (`bone`) and its name (`boneName`, none for an unnamed node); the
-page binds and refits it ([Ragdolls](../PHYSICS.md#ragdolls)). Every cost is paid at compile
+page binds and refits it ([Ragdolls](../physics/ragdolls-make-and-members.md#ragdolls)). Every cost is paid at compile
 time: one pass over the skinned vertices, then a few over the bones; the runtime reads it once,
 O(parts). Every number the fit reads a body by is a setting of the job's `ragdoll` (the table
 below), its default the law's own value.
@@ -127,17 +127,17 @@ below), its default the law's own value.
    it is `palmFlatness` times as wide as it is thick), the body's left across its twist where
    those two lie within `bendAcross` (a sine) of one line:
 
-   | Role | Neutral | Bend toward | Bend | Sideways | Twist |
-   | - | - | - | - | - | - |
-   | spine, chest (shared) | rest | front | -25 to 80 | ±35 | ±45 |
-   | neck, head (shared) | rest | front | -60 to 50 | ±45 | ±80 |
-   | upper arm | down | front | -50 to 180 | -45 to 180 | -90 to 70 |
-   | lower arm | along | front | -3 to 145 | ±5 | ±80 |
-   | hand | along | palm | ±75 | ±25 | ±5 |
-   | thigh | down | front | -30 to 120 | -30 to 45 | ±40 |
-   | calf | along | back | -3 to 140 | ±5 | ±10 |
-   | foot | carried | up | -50 to 20 | -20 to 10 | -15 to 35 |
-   | pelvis (not the root), other | rest | front | ±30 | ±30 | ±15 |
+   | Role                         | Neutral | Bend toward | Bend       | Sideways   | Twist     |
+   | ---------------------------- | ------- | ----------- | ---------- | ---------- | --------- |
+   | spine, chest (shared)        | rest    | front       | -25 to 80  | ±35        | ±45       |
+   | neck, head (shared)          | rest    | front       | -60 to 50  | ±45        | ±80       |
+   | upper arm                    | down    | front       | -50 to 180 | -45 to 180 | -90 to 70 |
+   | lower arm                    | along   | front       | -3 to 145  | ±5         | ±80       |
+   | hand                         | along   | palm        | ±75        | ±25        | ±5        |
+   | thigh                        | down    | front       | -30 to 120 | -30 to 45  | ±40       |
+   | calf                         | along   | back        | -3 to 140  | ±5         | ±10       |
+   | foot                         | carried | up          | -50 to 20  | -20 to 10  | -15 to 35 |
+   | pelvis (not the root), other | rest    | front       | ±30        | ±30        | ±15       |
 
    A creature's wing or leg has three hinges, read from its geometry at rest, never from a part's
    rank nor a share of its height (`hinges.rs`). They lie on its main chain (each step to the
@@ -157,18 +157,18 @@ below), its default the law's own value.
    `hindLegLowerLimits`), these its defaults (a Labrador's legs, Jaegger, Marcellin-Little and
    Levine 2002; a stifle and a hock never straight, a carpus past it):
 
-   | Role, hinge | Neutral | Bend toward | Bend | Sideways | Twist |
-   | - | - | - | - | - | - |
-   | tail, each | rest | up | ±30 | ±30 | ±10 |
-   | wing root (shoulder) | rest | up | -60 to 80 | ±45 | ±40 |
-   | wing middle (elbow) | along | front | -1 to 150 | ±5 | ±10 |
-   | wing lower (wrist) | along | back | -1 to 150 | ±5 | ±5 |
-   | fore leg root (shoulder) | down | front | -60 to 50 | -10 to 30 | ±20 |
-   | fore leg middle (elbow) | along | front | 10 to 145 | ±5 | ±20 |
-   | fore leg lower (carpus) | along | back | -15 to 145 | ±10 | ±5 |
-   | hind leg root (hip) | down | front | -50 to 70 | -15 to 40 | ±20 |
-   | hind leg middle (stifle) | along | back | 10 to 140 | ±5 | ±10 |
-   | hind leg lower (hock) | along | front | 10 to 140 | ±5 | ±10 |
+   | Role, hinge              | Neutral | Bend toward | Bend       | Sideways  | Twist |
+   | ------------------------ | ------- | ----------- | ---------- | --------- | ----- |
+   | tail, each               | rest    | up          | ±30        | ±30       | ±10   |
+   | wing root (shoulder)     | rest    | up          | -60 to 80  | ±45       | ±40   |
+   | wing middle (elbow)      | along   | front       | -1 to 150  | ±5        | ±10   |
+   | wing lower (wrist)       | along   | back        | -1 to 150  | ±5        | ±5    |
+   | fore leg root (shoulder) | down    | front       | -60 to 50  | -10 to 30 | ±20   |
+   | fore leg middle (elbow)  | along   | front       | 10 to 145  | ±5        | ±20   |
+   | fore leg lower (carpus)  | along   | back        | -15 to 145 | ±10       | ±5    |
+   | hind leg root (hip)      | down    | front       | -50 to 70  | -15 to 40 | ±20   |
+   | hind leg middle (stifle) | along   | back        | 10 to 140  | ±5        | ±10   |
+   | hind leg lower (hock)    | along   | front       | 10 to 140  | ±5        | ±10   |
 
    A bend turns the part toward its direction (flexion), a sideways turn outward on both sides
    (abduction), a twist the front — a foot's sole — toward the middle (internal rotation,
@@ -197,6 +197,7 @@ below), its default the law's own value.
    and the twist parts it goes on through (the next segment hangs from them), any other (the
    mannequin's, beside the next segment, its correctives and pads under it) held fast. Every
    angle is fdlibm's: the same bytes natively and in the compiler's WebAssembly module.
+
 6. **Masses** (`mass.rs`). A human body `h` metres tall — its human parts' extent along `+Y`, a
    hat or a staff left out — weighs `mass × (h / referenceHeight)³` kilograms, shared by its
    segments by `massShares`, as a human's is (Winter's table 4.1, after Dempster), a segment's
@@ -208,41 +209,41 @@ below), its default the law's own value.
    parts and what an `other` part or a creature weighs, never a human body's total nor a
    segment's share.
 
-| Setting | Meaning | Default |
-| - | - | - |
-| `minBoneSize` | 0 to 10: the size, metres, under which a bone joins its parent (20 cm) | `0.07` |
-| `minWeldSize` | 0 to 10: the size, metres, under which a bone is passed over | `0.000001` |
-| `minVertices` | Whole 1 to 1000000: the fewest vertices a part holds | `8` |
-| `vertexWeight` | `dominant` or `any`: the bones a vertex counts for | `dominant` |
-| `bodyForAll` | Every bone with a vertex makes a part | `false` |
-| `radiusPercentile` | 0.5 to 1: the share of a part's vertices its radius reaches | `0.99` |
-| `mass` | 0.001 to 100000: the kilograms of a body `referenceHeight` tall | `75` |
-| `boneSnap` | 0 to 90: degrees the vertices' principal axis may lie off the bone for a capsule to follow it | `30` |
-| `axialPercentile` | 0.5 to 1: the share of the vertices a capsule's extent along and across its axis covers from each end | `0.99` |
-| `lengthPercentile` | 0.5 to 1: the share of the vertices within the radius a capsule's length holds | `0.9` |
-| `solePercentile` | 0.5 to 1: the share of a foot's vertices above the point its capsule rests on | `0.99` |
-| `minRadius` | 0.0001 to 1: the narrowest capsule, metres | `0.005` |
-| `emptyRadius` | 0.01 to 1: a part holding no vertex's radius, a share of its narrowest child's | `0.5` |
-| `referenceHeight` | 0.01 to 100: the height, metres, `mass` is the mass of | `1.8` |
-| `humanVolume` | 0.000001 to 1000: the volume, cubic metres, of a body of `mass` at a human's density | `0.075` |
-| `massShares` | Eight shares 0 to 1, each above 0: trunk, head and neck, upper arm, forearm, hand, thigh, shank, foot | `[0.497, 0.081, 0.028, 0.016, 0.006, 0.1, 0.0465, 0.0145]` (Winter's) |
-| `spineLimits` … `hindLegLowerLimits` | Six degrees each, -180 to 180: a role's or a creature hinge's bend, side turn and twist, least then most, each least at most its most | the tables above |
-| `neckShare` | Three shares 0 to 1: the neck's of the cervical bend, side turn and twist | `[0.5, 0.6, 0.5]` |
-| `shoulderCone` | Five degrees 0 to 180: raised, forward, up, across, round | `[70, 40, 120, 95, 117]` |
-| `restMargin` | 0 to 10: degrees a rest pose is held inside its limits | `1` |
-| `middleShare` | 0 to 0.5: how far, a share of the skeleton's size, an unnamed part may lie off the middle unsided | `0.004` (1 cm across 2.5 m) |
-| `shortestBoneShare` | 0 to 0.5: the shortest bone leading a capsule and a twist, a share of the skeleton's size | `0.004` (1 cm across 2.5 m) |
-| `thighShare`, `upperArmShare` | 0.05 to 0.95: the share of the leg and of the arm the thigh and the upper arm take | `0.5`, `0.56` |
-| `footTurn`, `handTurn` | Degrees, 0 to 90 and 0 to 180: the turn at a foot and at a hand | `25`, `45` |
-| `endReach`, `splitReach` | 0 to 1: the least share along a limb a foot or a hand lies at, and a hand splitting into fingers | `0.7`, `0.5` |
-| `clavicleMidline`, `clavicleLength` | 0 to 1: the clavicle's most reach across, and its most length, as shares | `0.5`, `0.5` |
-| `groundedShare`, `legDrop` | 0 to 1 and 0 to 10: how near the ground a creature's leg reaches, and how far it drops | `0.25`, `0.5` |
-| `groundChains` | Whole 2 to 1000: the most chains on the ground at a meeting for two to be legs | `3` |
-| `bentAngle` | 0 to 45: degrees a creature's limb joint turns at rest to be bent | `1` |
-| `retryBoneSize` | 0 to 10: the size, metres, the merge is tried again at | `0.01` |
-| `bendAcross` | 0 to 1: the least sine between a part's twist and the way it bends for the two to name its bend axis | `0.3` |
-| `palmFlatness` | 1 to 10: how many times as wide as it is thick a hand is at least for its vertices to tell its palm | `1.1` |
-| `uprightAngle` | 0 to 90: degrees a chest may lean off the vertical through the pelvis for a body to stand as a person | `45` |
+| Setting                              | Meaning                                                                                                                               | Default                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `minBoneSize`                        | 0 to 10: the size, metres, under which a bone joins its parent (20 cm)                                                                | `0.07`                                                                |
+| `minWeldSize`                        | 0 to 10: the size, metres, under which a bone is passed over                                                                          | `0.000001`                                                            |
+| `minVertices`                        | Whole 1 to 1000000: the fewest vertices a part holds                                                                                  | `8`                                                                   |
+| `vertexWeight`                       | `dominant` or `any`: the bones a vertex counts for                                                                                    | `dominant`                                                            |
+| `bodyForAll`                         | Every bone with a vertex makes a part                                                                                                 | `false`                                                               |
+| `radiusPercentile`                   | 0.5 to 1: the share of a part's vertices its radius reaches                                                                           | `0.99`                                                                |
+| `mass`                               | 0.001 to 100000: the kilograms of a body `referenceHeight` tall                                                                       | `75`                                                                  |
+| `boneSnap`                           | 0 to 90: degrees the vertices' principal axis may lie off the bone for a capsule to follow it                                         | `30`                                                                  |
+| `axialPercentile`                    | 0.5 to 1: the share of the vertices a capsule's extent along and across its axis covers from each end                                 | `0.99`                                                                |
+| `lengthPercentile`                   | 0.5 to 1: the share of the vertices within the radius a capsule's length holds                                                        | `0.9`                                                                 |
+| `solePercentile`                     | 0.5 to 1: the share of a foot's vertices above the point its capsule rests on                                                         | `0.99`                                                                |
+| `minRadius`                          | 0.0001 to 1: the narrowest capsule, metres                                                                                            | `0.005`                                                               |
+| `emptyRadius`                        | 0.01 to 1: a part holding no vertex's radius, a share of its narrowest child's                                                        | `0.5`                                                                 |
+| `referenceHeight`                    | 0.01 to 100: the height, metres, `mass` is the mass of                                                                                | `1.8`                                                                 |
+| `humanVolume`                        | 0.000001 to 1000: the volume, cubic metres, of a body of `mass` at a human's density                                                  | `0.075`                                                               |
+| `massShares`                         | Eight shares 0 to 1, each above 0: trunk, head and neck, upper arm, forearm, hand, thigh, shank, foot                                 | `[0.497, 0.081, 0.028, 0.016, 0.006, 0.1, 0.0465, 0.0145]` (Winter's) |
+| `spineLimits` … `hindLegLowerLimits` | Six degrees each, -180 to 180: a role's or a creature hinge's bend, side turn and twist, least then most, each least at most its most | the tables above                                                      |
+| `neckShare`                          | Three shares 0 to 1: the neck's of the cervical bend, side turn and twist                                                             | `[0.5, 0.6, 0.5]`                                                     |
+| `shoulderCone`                       | Five degrees 0 to 180: raised, forward, up, across, round                                                                             | `[70, 40, 120, 95, 117]`                                              |
+| `restMargin`                         | 0 to 10: degrees a rest pose is held inside its limits                                                                                | `1`                                                                   |
+| `middleShare`                        | 0 to 0.5: how far, a share of the skeleton's size, an unnamed part may lie off the middle unsided                                     | `0.004` (1 cm across 2.5 m)                                           |
+| `shortestBoneShare`                  | 0 to 0.5: the shortest bone leading a capsule and a twist, a share of the skeleton's size                                             | `0.004` (1 cm across 2.5 m)                                           |
+| `thighShare`, `upperArmShare`        | 0.05 to 0.95: the share of the leg and of the arm the thigh and the upper arm take                                                    | `0.5`, `0.56`                                                         |
+| `footTurn`, `handTurn`               | Degrees, 0 to 90 and 0 to 180: the turn at a foot and at a hand                                                                       | `25`, `45`                                                            |
+| `endReach`, `splitReach`             | 0 to 1: the least share along a limb a foot or a hand lies at, and a hand splitting into fingers                                      | `0.7`, `0.5`                                                          |
+| `clavicleMidline`, `clavicleLength`  | 0 to 1: the clavicle's most reach across, and its most length, as shares                                                              | `0.5`, `0.5`                                                          |
+| `groundedShare`, `legDrop`           | 0 to 1 and 0 to 10: how near the ground a creature's leg reaches, and how far it drops                                                | `0.25`, `0.5`                                                         |
+| `groundChains`                       | Whole 2 to 1000: the most chains on the ground at a meeting for two to be legs                                                        | `3`                                                                   |
+| `bentAngle`                          | 0 to 45: degrees a creature's limb joint turns at rest to be bent                                                                     | `1`                                                                   |
+| `retryBoneSize`                      | 0 to 10: the size, metres, the merge is tried again at                                                                                | `0.01`                                                                |
+| `bendAcross`                         | 0 to 1: the least sine between a part's twist and the way it bends for the two to name its bend axis                                  | `0.3`                                                                 |
+| `palmFlatness`                       | 1 to 10: how many times as wide as it is thick a hand is at least for its vertices to tell its palm                                   | `1.1`                                                                 |
+| `uprightAngle`                       | 0 to 90: degrees a chest may lean off the vertical through the pelvis for a body to stand as a person                                 | `45`                                                                  |
 
 A job naming `ragdoll` as `true`, none or the defaults keeps its cache key; `false` or other settings
 change it. Settings that make no body — a segment's share of the mass 0, a joint's least past its
@@ -257,4 +258,4 @@ very fit, never a second: `--fit-ragdoll` ([Invocation](invocation.md#invocation
 too (`forced`: never folded by their name, never joined to their parent, kept whatever their size
 while they hold a vertex — their own or the bones' that join them —), the merge's retry asking about the other bones alone, in the compiler's
 module in a page too ([In a browser](in-a-browser.md#in-a-browser)); the page binds and refits
-it: [Ragdolls](../PHYSICS.md#ragdolls).
+it: [Ragdolls](../physics/ragdolls-make-and-members.md#ragdolls).

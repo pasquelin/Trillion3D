@@ -4,6 +4,7 @@
 //! Containers of these cases are written field by field by `bytes::described`: a single
 //! payload, and the declaration alone that changes from one case to the other.
 use super::super::super::image as registry;
+use super::super::declared_bytes;
 use super::{bytes, MAX_ALLOC, RGBA8_SRGB, SIDE};
 
 /// `KHR_DF_TRANSFER_LINEAR` and `KHR_DF_TRANSFER_SRGB`, the two values the driver recognises;
@@ -18,14 +19,6 @@ fn level() -> Vec<u8> {
     (0..64u16).map(|value| value as u8).collect()
 }
 
-/// What this container declares, and the bytes of its image.
-fn declared(case: &str, file: &[u8]) -> (registry::Transfer, Vec<&'static str>, Vec<u8>) {
-    let decoded =
-        registry::decode(file, MAX_ALLOC).unwrap_or_else(|reason| panic!("{case} : {reason}"));
-    let (transfer, notes) = (decoded.transfer, decoded.notes.clone());
-    (transfer, notes, super::super::rgba8(decoded).into_raw())
-}
-
 // KTX 2.0 half: the same payload, its format descriptor declaring a
 // linear then sRGB transfer function. Texels are the same and the declaration changes; a
 // driver assigning sRGB to both would reread a linear texture as if it carried the
@@ -35,8 +28,8 @@ fn the_same_level_declared_linear_then_srgb_yields_two_transfers() {
     let level = level();
     let file =
         |transfer| bytes::described(RGBA8_SRGB, SIDE, SIDE, &level, 1, Some((transfer, 0)), &[]);
-    let (linear, _, pixels) = declared("linear dfd", &file(LINEAR));
-    let (srgb, _, same) = declared("sRGB dfd", &file(SRGB));
+    let (linear, _, pixels) = declared_bytes("linear dfd", &file(LINEAR), MAX_ALLOC);
+    let (srgb, _, same) = declared_bytes("sRGB dfd", &file(SRGB), MAX_ALLOC);
     assert_eq!(pixels, same, "the codec is the same, so are the bytes");
     assert_eq!(linear, registry::Transfer::Linear);
     assert_eq!(srgb, registry::Transfer::Srgb);
@@ -69,7 +62,7 @@ fn vkformat_names_the_transfer_when_the_descriptor_is_silent() {
         ),
     ] {
         let file = bytes::described(format, SIDE, SIDE, &level, 1, dfd, &[]);
-        assert_eq!(declared(case, &file).0, expected, "{case}");
+        assert_eq!(declared_bytes(case, &file, MAX_ALLOC).0, expected, "{case}");
     }
 }
 
@@ -112,12 +105,12 @@ fn the_descriptor_premultiplied_flag_brings_alpha_back_to_straight() {
         2 => [10, 20, 30, 0],
         _ => [7, 8, 9, 255],
     });
-    let (_, notes, pixels) = declared("premultiplied", &file);
+    let (_, notes, pixels) = declared_bytes("premultiplied", &file, MAX_ALLOC);
     assert_eq!(pixels, expected);
     assert!(notes.is_empty(), "the flag is applied, not counted");
     // Without the flag, the same bytes come out as-is: it is indeed it that decides.
     let droit = bytes::described(RGBA8_SRGB, SIDE, SIDE, &level, 1, Some((SRGB, 0)), &[]);
-    assert_eq!(declared("straight", &droit).2, level);
+    assert_eq!(declared_bytes("straight", &droit, MAX_ALLOC).2, level);
 }
 
 // Second half: the `KTXorientation` and `KTXswizzle` keys were
@@ -130,24 +123,26 @@ fn orientation_and_swizzle_keys_are_applied_or_counted() {
     let file =
         |keys: &[(&str, &str)]| bytes::described(RGBA8_SRGB, SIDE, SIDE, &level, 1, None, keys);
     // `rd` is the contract orientation: nothing moves, nothing is counted.
-    let (_, notes, pixels) = declared("rd", &file(&[("KTXorientation", "rd")]));
+    let (_, notes, pixels) = declared_bytes("rd", &file(&[("KTXorientation", "rd")]), MAX_ALLOC);
     assert_eq!(pixels, level);
     assert!(notes.is_empty());
     // `ru` writes its lines from the bottom up: the driver puts them back in contract order.
-    let (_, notes, pixels) = declared("ru", &file(&[("KTXorientation", "ru")]));
+    let (_, notes, pixels) = declared_bytes("ru", &file(&[("KTXorientation", "ru")]), MAX_ALLOC);
     assert_eq!(pixels, rows(|row| [(3 - row) as u8 * 10, 0, 0, 255]));
     assert!(notes.is_empty(), "a flip applies, it is not counted");
     // An orientation that goes left would ask for a horizontal flip the driver does not
     // declare: it is counted, and texels stay where the file put them.
-    let (_, notes, pixels) = declared("lu", &file(&[("KTXorientation", "lu")]));
+    let (_, notes, pixels) = declared_bytes("lu", &file(&[("KTXorientation", "lu")]), MAX_ALLOC);
     assert_eq!(pixels, level);
     assert_eq!(notes, vec!["ktx2-orientation-unsupported"]);
     // A channel permutation other than identity is counted the same way.
-    let (_, notes, pixels) = declared("bgra", &file(&[("KTXswizzle", "bgra")]));
+    let (_, notes, pixels) = declared_bytes("bgra", &file(&[("KTXswizzle", "bgra")]), MAX_ALLOC);
     assert_eq!(pixels, level);
     assert_eq!(notes, vec!["ktx2-swizzle-unsupported"]);
     // `rgba` is identity: it counts nothing.
-    assert!(declared("rgba", &file(&[("KTXswizzle", "rgba")]))
-        .1
-        .is_empty());
+    assert!(
+        declared_bytes("rgba", &file(&[("KTXswizzle", "rgba")]), MAX_ALLOC)
+            .1
+            .is_empty()
+    );
 }

@@ -9,13 +9,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   draw,
+  drawnAskingNone,
   litSession,
-  preparationWaiting,
-  readWaitsForCode,
-  refusedRound,
+  refusedFamily,
   servedFamily,
+  servedRun,
 } from '../../frame/slots/passSlot.fixture.ts'
-import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
+import {
+  preparedOnArrival,
+  refusedDrawingOn,
+  wantedLater,
+} from '../../frame/slots/slotArrival.fixture.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
 
@@ -25,61 +29,44 @@ const CODE = 'hair code'
 test('a session whose cache carries strands ends its preparation once their code arrived, and draws them with it', async () => {
   const served = servedFamily('hair', loadHairCode)
   const groom = groomSession()
-  try {
-    const { preparing } = await preparationWaiting(groom.session, CODE)
-    assert.equal(groom.reads(), 0, 'nothing of the strands read while their code is on its way')
-    served.open()
-    await preparing
+  await servedRun(served, groom.session, async () => {
+    await preparedOnArrival(groom.session, served, CODE, () =>
+      assert.equal(groom.reads(), 0, 'nothing of the strands read while their code is on its way'),
+    )
     await draw(groom.session.backend, 2)
     assert.equal(groom.reads(), 1, 'their file read by their code, once')
-  } finally {
-    groom.session.close()
-    served.restore()
-  }
+  })
 })
 
 test('strands switched on once the frames run are drawn without their code, never held, and a read waits for the code and reads them drawn', async () => {
   const served = servedFamily('hair', loadHairCode)
   const groom = groomSession(false)
-  try {
-    await groom.session.backend.prepare()
-    await draw(groom.session.backend, 2)
-    assert.equal(served.asked(), 0, 'switched off: their code never asked')
-    groom.switchStrands(true)
-    await readWaitsForCode(groom.session, served, CODE, () =>
-      assert.equal(groom.reads(), 0, 'drawn without the strands while their code is on its way'),
+  await servedRun(served, groom.session, async () => {
+    await wantedLater(
+      groom.session,
+      served,
+      CODE,
+      () => groom.switchStrands(true),
+      () =>
+        assert.equal(groom.reads(), 0, 'drawn without the strands while their code is on its way'),
     )
     await draw(groom.session.backend, 2)
     assert.equal(groom.reads(), 1, 'their file read by their code once it arrived')
-  } finally {
-    groom.session.close()
-    served.restore()
-  }
+  })
 })
 
 test('a code refused keeps the session drawing without the strands, the refusal told once per round', async () => {
-  // Every load of the first round refused (its one import); the clock held within the family's
-  // pause: the frames below ask no new round, and nothing waits for one.
-  const served = servedFamily('hair', () => new Promise(() => {}), 1)
-  let before: (() => void) | undefined
-  let groom: ReturnType<typeof groomSession> | undefined
-  try {
-    served.open()
-    const made = (groom = groomSession(false))
-    before = stillClock(1000)
-    const drawn = await refusedRound(made.session, served, () => made.switchStrands(true))
-    await draw(made.session.backend, 3)
-    assert.equal(served.demand.arrived, false)
-    assert.equal(served.tries(), 1, 'no round asked while its pause runs')
-    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(made.session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(made.reads(), 0)
-    assert.ok(made.session.drawnImages() > drawn, 'the session draws on after the refusal')
-  } finally {
-    before?.()
-    groom?.session.close()
-    served.restore()
-  }
+  const served = refusedFamily('hair')
+  const groom = groomSession(false)
+  await servedRun(served, groom.session, () =>
+    refusedDrawingOn(
+      groom.session,
+      served,
+      CODE,
+      () => groom.switchStrands(true),
+      () => assert.equal(groom.reads(), 0),
+    ),
+  )
 })
 
 test('a cache that carries no strands, or strands switched off, never loads their code', async () => {
@@ -100,14 +87,11 @@ test('a cache that carries no strands, or strands switched off, never loads thei
     for (const make of sessions) {
       const session = make()
       try {
-        await session.backend.prepare()
-        await draw(session.backend, 3)
+        await drawnAskingNone(served, session)
       } finally {
         session.close()
       }
     }
-    assert.equal(served.tries(), 0, 'their family never loaded')
-    assert.equal(served.demand.arrived, false)
     assert.equal(reads(), 0)
   } finally {
     served.restore()

@@ -5,6 +5,7 @@
 // on an https page is refused at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 import { checked, transientError } from './checked.ts'
 import { link } from './connectivity.ts'
 import { bytesOf, cut, outcome, part, platform, server } from './checked.fixture.ts'
@@ -50,11 +51,7 @@ test('a caller gone while its address is judged rejects with its reason: no cut-
 })
 
 test('an http address on an https page is refused at once, by name: the browser would block it', async (t) => {
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { protocol: 'https:', origin: 'https://page', href: 'https://page/' },
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation({ protocol: 'https:', origin: 'https://page', href: 'https://page/' }))
   const { sent, run } = server(t, [200], 0)
   const read = outcome(checked('http://cdn.example/a.bin'))
   await run(10, () => read.done)

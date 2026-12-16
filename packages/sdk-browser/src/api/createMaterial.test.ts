@@ -3,7 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RUNTIME_MATERIAL_CEILING } from './createdMaterials.ts'
-import { refusal, scene } from './materialApi.fixture.ts'
+import { scene } from './materialApi.fixture.ts'
+import { coded } from '../../../sdk-core/src/contracts/cache.fixture.ts'
 
 test('a created material reads back what the page named, glTF defaults elsewhere', async () => {
   const { api } = await scene()
@@ -37,12 +38,12 @@ test('a created material reads back what the page named, glTF defaults elsewhere
 
 test('a created material is refused by name before anything is built, then set as any other', async () => {
   const { api, refreshes } = await scene()
-  assert.throws(() => api.createMaterial({ map: {} as ImageBitmap }), refusal('INVALID_MATERIAL'))
-  assert.throws(() => api.createMaterial({ roughness: 2 }), refusal('INVALID_MATERIAL'))
+  assert.throws(() => api.createMaterial({ map: {} as ImageBitmap }), coded('INVALID_MATERIAL'))
+  assert.throws(() => api.createMaterial({ roughness: 2 }), coded('INVALID_MATERIAL'))
   assert.equal(api.materials().length, 5, 'nothing created')
   // A created material is set as a scene material is, its values checked the same way.
   const made = api.createMaterial().id
-  assert.throws(() => api.setMaterial(made, { roughness: 2 }), refusal('INVALID_MATERIAL'))
+  assert.throws(() => api.setMaterial(made, { roughness: 2 }), coded('INVALID_MATERIAL'))
   api.setMaterial(made, { roughness: 0.25, alphaMode: 'blend' })
   assert.deepEqual([api.material(made).roughness, api.material(made).alphaMode], [0.25, 'blend'])
   assert.equal(refreshes.length, 0, 'worn by nothing: no engine repaints, none refuses it')
@@ -65,7 +66,7 @@ test('past the declared ceiling a created material is refused by name', async ()
 test('what a created material or a change does not take is refused by name, never dropped', async () => {
   const { api } = await scene()
   for (const props of [{ tiling: [2, 2] }, { side: 'double' }, { shininess: 1 }, { name: 7 }])
-    assert.throws(() => api.createMaterial(props as never), refusal('INVALID_MATERIAL'))
-  assert.throws(() => api.setMaterial('0', { side: 'back' } as never), refusal('INVALID_MATERIAL'))
+    assert.throws(() => api.createMaterial(props as never), coded('INVALID_MATERIAL'))
+  assert.throws(() => api.setMaterial('0', { side: 'back' } as never), coded('INVALID_MATERIAL'))
   assert.equal(api.materials().length, 5, 'nothing created')
 })

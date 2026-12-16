@@ -10,6 +10,7 @@ import {
   sourcesOf,
   type SkyOcclusionSources,
 } from './encodeSkyOcclusion.ts'
+import { gateHolds } from './skyOcclusion.fixture.ts'
 
 // The sky occlusion's gate is a record held and written in place, read by its caller at once, and
 // the sources are written into the caller's own record: an image asks them allocating nothing,
@@ -21,24 +22,8 @@ const normals = { label: 'normals' }
 const surfaceViews = [{}, {}, {}, {}]
 surfaceViews[viewOf('normalRough')] = normals
 
-/** A runtime whose gate holds and whose frame has its depth pyramid and normals. */
-function runtime() {
-  const main = { overrides: { lighting: true, skyLighting: true } }
-  return {
-    bounce: { wanted: false },
-    views: { active: main, main },
-    run: { diagnostic: 'beauty', depthDrawn: true },
-    context: {},
-    lights: { store: { unlit: false } },
-    distanceFields: {
-      scene: { meshes: { count: 1, generation: 0 } },
-      skyLight: { light: { mobility: 'movable', castShadows: true } },
-      occlusion: { read: undefined },
-    },
-    vis: { gpuHiz: { depth: () => depth } },
-    gpu: { device: { label: 'device' }, surfaces: { views: () => surfaceViews } },
-  } as unknown as WebgpuPagesRuntime
-}
+/** A runtime whose gate holds and whose frame has its depth pyramid and normals (`gateHolds`). */
+const runtime = () => gateHolds(depth, surfaceViews, true) as unknown as WebgpuPagesRuntime
 
 /** What the occlusion's caller hands to be written. */
 const into = {} as SkyOcclusionSources

@@ -62,29 +62,38 @@ async function lackingPages(missing: string[], pinned: string[] = [], resident =
   return { lifecycle: createExplorerLifecycle(session, inputs), accepted, streamer, backend }
 }
 
-test('awaitPages reports each page the view lacked as it lands, then completed === total', async () => {
-  const { lifecycle, accepted, streamer } = await lackingPages(['a.bin', 'b.bin'])
-  const heard: JobProgress[] = []
-  await lifecycle.awaitPages({ image: false, onProgress: (event) => heard.push(event) })
-  assert.deepEqual(accepted.sort(), ['a.bin', 'b.bin'])
-  assert.ok(heard.every((event) => event.phase === 'pages'))
-  assert.deepEqual(
-    heard.map(({ completed, total }) => [completed, total]),
-    [
-      [0, 2],
-      [1, 2],
-      [2, 2],
-    ],
-  )
+/** Each event `awaitPages` of `pages` (`lackingPages`) tells, `options` given besides, kept in
+ *  `heard` as it is told; its streamer disposed after. */
+async function progressOf(
+  { lifecycle, streamer }: Awaited<ReturnType<typeof lackingPages>>,
+  options: { image?: boolean } = {},
+  heard: JobProgress[] = [],
+) {
+  await lifecycle.awaitPages({ ...options, onProgress: (event) => heard.push(event) })
   streamer.dispose()
+  return heard
+}
+
+/** The count of each event heard: what it completed of its total. */
+const counts = (heard: readonly JobProgress[]) =>
+  heard.map(({ completed, total }) => [completed, total])
+
+test('awaitPages reports each page the view lacked as it lands, then completed === total', async () => {
+  const lacking = await lackingPages(['a.bin', 'b.bin'])
+  const heard = await progressOf(lacking, { image: false })
+  assert.deepEqual(lacking.accepted.sort(), ['a.bin', 'b.bin'])
+  assert.ok(heard.every((event) => event.phase === 'pages'))
+  assert.deepEqual(counts(heard), [
+    [0, 2],
+    [1, 2],
+    [2, 2],
+  ])
 })
 
 test('awaitPages counts the pages the streamer reads: once each, only those it holds', async () => {
-  const { lifecycle, streamer } = await lackingPages(['a.bin', 'a.bin', 'unknown.bin', 'b.bin'])
-  const heard: JobProgress[] = []
-  await lifecycle.awaitPages({ onProgress: (event) => heard.push(event) })
+  const heard = await progressOf(await lackingPages(['a.bin', 'a.bin', 'unknown.bin', 'b.bin']))
   assert.deepEqual(
-    heard.map(({ completed, total }) => [completed, total]),
+    counts(heard),
     [
       [0, 2],
       [1, 2],
@@ -92,18 +101,14 @@ test('awaitPages counts the pages the streamer reads: once each, only those it h
     ],
     'the total is what the streamer requests, reached without a jump',
   )
-  streamer.dispose()
 })
 
 test('awaitPages with every page resident still closes its count', async () => {
-  const { lifecycle, streamer } = await lackingPages([])
-  const heard: JobProgress[] = []
-  await lifecycle.awaitPages({ onProgress: (event) => heard.push(event) })
+  const heard = await progressOf(await lackingPages([]))
   assert.deepEqual(
     heard.map(({ phase, completed, total }) => [phase, completed, total]),
     [['pages', 0, 0]],
   )
-  streamer.dispose()
 })
 
 const held = [
@@ -126,59 +131,46 @@ const held = [
     ],
   },
 ]
-for (const { name, resident, heard: counts } of held)
+for (const { name, resident, heard } of held)
   test(`awaitPages ${name}`, async () => {
-    const { lifecycle, streamer } = await lackingPages(['b.bin'], ['a.bin', 'c.bin'], resident)
-    const heard: JobProgress[] = []
-    await lifecycle.awaitPages({ onProgress: (event) => heard.push(event) })
-    assert.deepEqual(
-      heard.map(({ completed, total }) => [completed, total]),
-      counts,
-    )
-    streamer.dispose()
+    const lacking = await lackingPages(['b.bin'], ['a.bin', 'c.bin'], resident)
+    assert.deepEqual(counts(await progressOf(lacking)), heard)
   })
 
 // The WebGPU residency reads the pages of its first cut itself, inside its flush, through the
 // streamer: the host lacks none of them after it, yet they are the first pages the view waits on.
 test('awaitPages hears the pages a backend reads itself while it flushes, as they land', async () => {
-  const { lifecycle, streamer, backend } = await lackingPages([])
-  const heard: number[][] = []
+  const lacking = await lackingPages([])
+  const { streamer } = lacking
+  const heard: JobProgress[] = []
   let flushed = false
-  Object.assign(backend, {
+  Object.assign(lacking.backend, {
     flush: async () => {
       if (flushed) return
       flushed = true
       await Promise.all(
         ['a.bin', 'b.bin', 'a.bin'].map((url) => streamer.readBytes(url, streamer.signal)),
       )
-      assert.deepEqual(heard.at(-1), [2, 2], 'heard while the flush runs')
+      assert.deepEqual(counts(heard).at(-1), [2, 2], 'heard while the flush runs')
     },
   })
-  await lifecycle.awaitPages({
-    onProgress: ({ completed, total }) => heard.push([completed!, total!]),
-  })
-  assert.deepEqual(heard, [
+  assert.deepEqual(counts(await progressOf(lacking, {}, heard)), [
     [0, 2],
     [1, 2],
     [2, 2],
   ])
-  streamer.dispose()
 })
 
 test('awaitPages counts a held page once when a backend reads it again after the cut', async () => {
-  const { lifecycle, streamer, backend } = await lackingPages([], ['c.bin'])
-  const heard: number[][] = []
+  const lacking = await lackingPages([], ['c.bin'])
+  const { streamer } = lacking
   let flushes = 0
-  Object.assign(backend, {
+  Object.assign(lacking.backend, {
     flush: async () => {
       if (++flushes === 2) await streamer.readBytes('c.bin', streamer.signal)
     },
   })
-  await lifecycle.awaitPages({
-    onProgress: ({ completed, total }) => heard.push([completed!, total!]),
-  })
-  assert.deepEqual(heard.at(-1), [1, 1])
-  streamer.dispose()
+  assert.deepEqual(counts(await progressOf(lacking)).at(-1), [1, 1])
 })
 
 test('awaitPages ends refused, the page named, when its server does not hold it (404)', async (t) => {

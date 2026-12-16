@@ -1,13 +1,9 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
-import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
-import {
-  fullscreenDescriptor,
-  preparedPipeline,
-  stageSwapped,
-} from '../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen, stageSwapped } from '../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget, loadedAttachment } from '../gpu/core/passTargets.ts'
 import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
@@ -21,17 +17,13 @@ import {
   UPSAMPLE_WGSL,
 } from './translucencyComposeWgsl.ts'
 import { nearestDepthUpsample } from './translucencyScale.ts'
-import { pointGroup } from './translucencyPoint.ts'
+import { pointGroup, releasePassUniforms } from './translucencyPoint.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { readSeparateTranslucencySetting } from '../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import { layersLayout } from './translucencyLayers.ts'
-import {
-  layersApart,
-  settle,
-  type TranslucencyTargets,
-  type UpsampleState,
-} from './translucency.ts'
+import { layersApart, settle, type TranslucencyTargets } from './translucency.ts'
+import type { UpsampleState } from './translucencyReduced.ts'
 import {
   BLEND_EQUATIONS,
   COLOUR_ONLY,
@@ -43,7 +35,6 @@ import { putDepthTerms } from '../post/taa/view.ts'
 import { TAA_VIEW } from '../post/taa/bindingsWgsl.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
-import { loaded } from './drawColour.ts'
 import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /**
@@ -85,36 +76,30 @@ const composePrograms = (
         ['add', ADD_BLEND],
       ] as const
     ).map(([entryPoint, blend]) =>
-      preparedPipeline(
+      preparedFullscreen(
         device,
-        fullscreenDescriptor(
-          device,
-          module,
-          bind,
-          entryPoint,
-          Array.from({ length: count }, () => ({
-            format: HDR_FORMAT,
-            blend,
-            ...(entryPoint === 'add' && { writeMask: COLOUR_ONLY }),
-          })),
-          'Trillion3D translucency compose',
-        ),
+        'Trillion3D translucency compose',
+        module,
+        bind,
+        entryPoint,
+        Array.from({ length: count }, () => ({
+          format: HDR_FORMAT,
+          blend,
+          ...(entryPoint === 'add' && { writeMask: COLOUR_ONLY }),
+        })),
       ),
     ),
   )
   if (!dualSource(device)) return pairs
   return [
     ...pairs,
-    preparedPipeline(
+    preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        dualModule(),
-        bind,
-        'composeDual',
-        [{ format: HDR_FORMAT, blend: COMPOSE_DUAL_BLEND }],
-        'Trillion3D translucency compose',
-      ),
+      'Trillion3D translucency compose',
+      dualModule(),
+      bind,
+      'composeDual',
+      [{ format: HDR_FORMAT, blend: COMPOSE_DUAL_BLEND }],
     ),
   ]
 }
@@ -249,18 +234,16 @@ export function upsampleGroup(
 
 /** The composition's colour attachments, one array for one target and one for two, their views set
  *  each image: no image allocates one. */
-const composeColour = frameRecord([[loaded()], [loaded(), loaded()]])
+const composeColour = frameRecord([[loadedAttachment()], [loadedAttachment(), loadedAttachment()]])
 /** The compose pass's descriptor, held: its attachments are those of the views composed onto. */
 const COMPOSE: GPURenderPassDescriptor = frameRecord({
   label: TRANSLUCENCY_COMPOSE_PASS,
   colorAttachments: [],
 })
 /** The late composition's, over a cleared image of its own. */
-const lateTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] })
-const LATE: GPURenderPassDescriptor = frameRecord({
-  label: TRANSLUCENCY_COMPOSE_PASS,
-  colorAttachments: [lateTarget],
-})
+const { target: lateTarget, descriptor: LATE } = frameRecord(
+  clearedColourTarget(TRANSLUCENCY_COMPOSE_PASS),
+)
 
 /** Composes the layers `set` drew onto the first `count` views of `onto`, in place:
  *  `colour·modulation·transmittance + light`, and the image's alpha times both — in one dual-source
@@ -293,6 +276,7 @@ function composeSet(
   }
   settle(set)
   if (!count) return 0
+  set.composed = true
   const colour = composeColour[count - 1]
   for (let k = 0; k < count; k++) colour[k].view = onto[k]
   COMPOSE.colorAttachments = colour
@@ -343,10 +327,7 @@ const lateLayout = oncePerDevice((device: GPUDevice) =>
  *  the groups binding it to each image it has read (the image of the temporal pass and the motion blur take turns). */
 const latePipeline = oncePerDevice((device: GPUDevice) => {
   const pipelineOf = (module: GPUShaderModule, bind: GPUBindGroupLayout[], label: string) =>
-    preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, bind, 'composeLate', [{ format: HDR_FORMAT }], label),
-    )
+    preparedFullscreen(device, label, module, bind, 'composeLate', [{ format: HDR_FORMAT }])
   return {
     pipeline: pipelineOf(
       device.createShaderModule({ label: 'Trillion3D translucency late', code: LATE_WGSL }),
@@ -366,6 +347,10 @@ const latePipeline = oncePerDevice((device: GPUDevice) => {
     floats: new Float32Array(8),
   }
 })
+
+/** The late composition made for `device` given back with its session (`releaseTranslucencyPasses`). */
+export const releaseLateComposition = (device: GPUDevice) =>
+  releasePassUniforms(latePipeline, device, (late) => [late.uniform])
 
 /** The late composition's pipelines; the reduced layers' too where the targets are smaller (`scaled`). */
 export const latePipelinesOf = (device: GPUDevice, scaled: boolean) => {

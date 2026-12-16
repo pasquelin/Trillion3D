@@ -85,30 +85,31 @@ export function find(files: MemoryFiles, from: FolderNode, path: string): Found 
 
 /** A new empty file named `name` in `folder`. */
 export function addFile(files: MemoryFiles, folder: FolderNode, name: string): FileNode {
-  const file: FileNode = {
+  return linked(folder, name, {
     kind: 'file',
     ino: files.nextIno(),
     bytes: new Uint8Array(0),
     size: 0,
     mtime: files.now(),
-  }
-  folder.entries.set(name, file)
-  folder.mtime = file.mtime
-  return file
+  })
 }
 
 /** A new empty folder named `name` in `folder`. */
 export function addFolder(files: MemoryFiles, folder: FolderNode, name: string): FolderNode {
-  const made: FolderNode = {
+  return linked(folder, name, {
     kind: 'folder',
     ino: files.nextIno(),
     entries: new Map(),
     parent: folder,
     mtime: files.now(),
-  }
-  folder.entries.set(name, made)
-  folder.mtime = made.mtime
-  return made
+  })
+}
+
+/** `node` named `name` in `folder`, the folder changed when it was made. */
+function linked<N extends FileNode | FolderNode>(folder: FolderNode, name: string, node: N): N {
+  folder.entries.set(name, node)
+  folder.mtime = node.mtime
+  return node
 }
 
 /** `file`'s room grown to hold at least `size` bytes, with room to spare, its bytes kept. */

@@ -2,6 +2,7 @@ import { deviceMade } from '../../gpu/core/errorScope.ts'
 import { budgetRefused, ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { createPageBuffer } from '../pages/pool/resize.ts'
 import { tilePoolTexture } from '../../materials/virtual/pool/pool.ts'
+import { poolShape } from '../../materials/virtual/lanes.ts'
 import { tileUseBuffer } from '../../materials/virtual/slotUse.ts'
 import { TILES_PER_LAYER } from '../../materials/texture/tiles.ts'
 import { POOL_LANES, type PoolEncoding } from '../../materials/texture/blockFormats.ts'
@@ -153,13 +154,7 @@ export const textureProbe =
         return [
           ...lanes.map((lane) =>
             device.createTexture({
-              ...tilePoolTexture({
-                kind,
-                lane,
-                format: encoding.formatOf(kind, lane),
-                texelBytes: encoding.texelBytes(lane),
-                layers: pool.layers[kind][lane],
-              }),
+              ...tilePoolTexture(poolShape(kind, encoding, lane, pool.layers[kind][lane])),
               label: PROBE_LABEL,
             }),
           ),

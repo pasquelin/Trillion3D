@@ -1,3 +1,5 @@
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
+
 /** What an image with all of it can read: its screen, history, field and vectors. */
 export const IMAGE_READS = {
   frame: 1,
@@ -5,7 +7,7 @@ export const IMAGE_READS = {
   screen: true,
   cache: true,
   velocity: true,
-  previousInverse: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  previousInverse: Array.from(IDENTITY_MATRIX4),
   relativeThickness: 0.02,
   depthThicknessScale: 1,
   historyThickness: 0.005,

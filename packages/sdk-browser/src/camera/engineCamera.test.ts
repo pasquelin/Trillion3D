@@ -3,12 +3,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../scene/host/graph/graph.fixture.ts'
-import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
+import { translation } from '../../../math/src/matrix/matrix4.fixture.ts'
 import { assertBits } from '../../../math/src/float/bits.fixture.ts'
 import {
   createEngineCamera,
   defaultEngineCamera,
-  writeEngineCamera,
+  engineCameraAt,
   type EngineCamera,
 } from './engineCamera.ts'
 import { readCameraWorld } from './world.ts'
@@ -26,14 +26,17 @@ test('defaultEngineCamera: the bits of a fresh host camera read through the cont
   assert.equal(defaultEngineCamera(), defaultEngineCamera(), 'allocated once')
 })
 
-test('writeEngineCamera: a posed world and declared optics give the bits of the posed host camera', () => {
+test('engineCameraAt: a posed world and declared optics give the bits of the posed host camera', () => {
   const hostCamera = G.perspectiveCamera(55, 1, 0.1, 100)
   hostCamera.position.z = 5
   hostCamera.zoom = 1.5
   const host = readCameraWorld(createEngineCamera(), hostCamera)
-  const engine = createEngineCamera()
-  engine.world.set(IDENTITY_MATRIX4)
-  engine.world[14] = 5
-  writeEngineCamera(engine, { fov: 55, aspect: 1, near: 0.1, far: 100, zoom: 1.5 })
+  const engine = engineCameraAt(translation(0, 0, 5), {
+    fov: 55,
+    aspect: 1,
+    near: 0.1,
+    far: 100,
+    zoom: 1.5,
+  })
   assertSameCamera(engine, host)
 })

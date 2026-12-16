@@ -14,11 +14,12 @@ import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
 /** The red quad on a prepared runtime, its main view drawn twice from the front; `options` add
  *  to its context; `fixture` is the scene when a test has set something on it first; `device` the
- *  kit device's options (its features). */
+ *  kit device's options (its features); `opening` what the runtime is given before it prepares. */
 export async function drawnQuad(
   options: Partial<EngineContext> = {},
   fixture = quadScene(),
   device: FakeDeviceOptions = BACKEND,
+  opening: (rt: ReturnType<typeof createWebgpuPagesRuntime>) => void = () => {},
 ) {
   installGpuGlobals()
   const gpu = fakeDevice(device)
@@ -32,6 +33,7 @@ export async function drawnQuad(
     onDiagnostic: (event) => events.push(event),
     ...options,
   })
+  opening(rt)
   await prepareWebgpuBackend(rt, gpu.device)
   for (let i = 0; i < 2; i++) {
     renderWebgpuPages(rt, camera())

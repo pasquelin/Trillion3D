@@ -58,7 +58,7 @@ if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
   point (sizeless canvas throws `RAYCAST_NO_VIEW`), read in a view's `viewport` rectangle at its
   shape when given (four views on one canvas); `camera.rayThrough(x, y, aspect)`: ray through a
   picture point.
-- Exact raycast, on physics collision shapes: [PHYSICS.md](../../PHYSICS.md#exact-raycast).
+- Exact raycast, on physics collision shapes: [PHYSICS.md](../../physics/soft-bodies-budgets-models-and-character.md#exact-raycast).
 - An orthographic camera made with `fitAspect: true` takes its width from the canvas.
 - `camera.projection` (`'perspective'` or `'orthographic'`) switches on
   the camera as it stands, its box its `left`, `right`, `top` and `bottom`: its `type`,

@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import {
   computeSamplerEntry,
   computeStorageTextureEntry,
@@ -104,11 +105,8 @@ const dfaoLayouts = (filterableMip: boolean) =>
 
 const layoutsHeld = new Map<boolean, ReturnType<typeof dfaoLayouts>>()
 /** The layouts of the programs, made once for each value of `filterableMip`. */
-export const dfaoLayoutsOf = (filterableMip: boolean) => {
-  let held = layoutsHeld.get(filterableMip)
-  if (!held) layoutsHeld.set(filterableMip, (held = dfaoLayouts(filterableMip)))
-  return held
-}
+export const dfaoLayoutsOf = (filterableMip: boolean) =>
+  entryOf(layoutsHeld, filterableMip, dfaoLayouts)
 
 /** A program of the occlusion. */
 export type DfaoProgram = keyof ReturnType<typeof dfaoLayouts>

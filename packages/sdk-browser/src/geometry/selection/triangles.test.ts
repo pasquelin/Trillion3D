@@ -3,13 +3,11 @@
 // when a fallback shortens `shown` then fills it again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from './collect.ts'
 import type { PageRec } from './types.ts'
 import { selectVisiblePages } from '../cut/cut.fixture.ts'
-import { dagFixture, wideCamera } from './dag.fixture.ts'
+import { dagFixture, wideCamera, collectFixture } from './dag.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
-import { graphDraws } from './drawSource.ts'
 
 /** The sum a sweep after the cut computes: left to right, without reassociation. */
 function sum(pages: readonly PageRec[]) {
@@ -20,12 +18,7 @@ function sum(pages: readonly PageRec[]) {
 
 test('returned triangle sums are those of the returned arrays, stand-ins included', () => {
   const fixture = dagFixture()
-  const { roots, allPages } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots, allPages } = collectFixture(fixture)
   const cam = wideCamera()
   // Every resident subset: the requested cut and the one the cut rule draws in its place both go
   // through this product.

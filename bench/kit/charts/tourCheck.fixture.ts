@@ -4,30 +4,27 @@
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
-import { controls, pressControl } from '../controls.ts'
+import { pressControl } from '../controls.ts'
 import type { Chart, ChartWorld, Vec3 } from './chart.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { panelled } from './charts.fixture.ts'
 import type { Station } from './hard.ts'
 import { firstCrossing, solidsOf, within, type Matrix, type Node } from './tourSolids.fixture.ts'
 import { sweptBoxes } from './tourSweep.fixture.ts'
+import { dotVector3 } from '../../../packages/math/src/vector/vector.ts'
+import { cross, subtract, unit } from '../../../packages/math/src/vector/vectorTuple.ts'
 
 /** The passages of a tour of `stations` that cut (`glide: 0`), each named by the station it
  *  leaves, from 0 (`tourAt`: a station's glide is the passage leaving it toward the next). */
 export const cutsOf = (stations: readonly Station[]) =>
   stations.flatMap(({ glide }, k) => (glide === 0 ? [k] : []))
 
-export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-/** `a` made a metre long. */
-export const norm = (a: Vec3): Vec3 => {
-  const length = Math.hypot(...a)
-  return [a[0] / length, a[1] / length, a[2] / length]
-}
+export { subtract as sub }
+/** `a` made a metre long, in a fresh tuple. */
+export const norm = (a: Vec3): Vec3 => unit([a[0], a[1], a[2]])
+
+/** The station of `stations` that looks straight down: its eye over its aim. */
+export const straightDownAt = (stations: readonly Station[]) =>
+  stations.findIndex(({ eye, target }) => Math.hypot(eye[0] - target[0], eye[2] - target[2]) < 0.1)
 
 /** The screen point of `point` seen from `station` through an image `aspect` wide for its height,
  *  in the frame's units: −1 to 1 across and up, the world's up the camera's. */
@@ -36,21 +33,19 @@ export function onScreen(
   aspect: number,
   point: Vec3,
 ): [number, number] {
-  const forward = norm(sub(target, eye))
+  const forward = norm(subtract(target, eye))
   const right = norm(cross(forward, [0, 1, 0]))
   const up = cross(right, forward)
-  const d = sub(point, eye)
-  const depth = dot(d, forward)
+  const d = subtract(point, eye)
+  const depth = dotVector3(d, forward)
   assert.ok(depth > 0, 'before the eye')
   const slope = Math.tan((fov * Math.PI) / 360)
-  return [dot(d, right) / (depth * slope * aspect), dot(d, up) / (depth * slope)]
+  return [dotVector3(d, right) / (depth * slope * aspect), dotVector3(d, up) / (depth * slope)]
 }
 
 /** `chart` dressed in a headless world, its panel told, at the load a page opens at. */
 async function opened(t: TestContext, chart: Chart) {
-  freshPanels(t)
-  const { world, dressed: chartDressed } = await dressed(t, chart)
-  controls(chart.controls!, chartDressed.onChange)
+  const { world } = await panelled(t, chart)
   const [least, most] = chart.controls!.load as readonly number[]
   return { world, least: least!, most: most! }
 }

@@ -33,16 +33,23 @@ async function softAndHardStop(kind: 'hinge' | 'slider', read: (rig: Rig, mesh: 
   return { pushed, rest: read(rig, soft.body) }
 }
 
-test('hinge: a soft limit lets the door turn past its stop and springs it back; a hard one does not', async () => {
-  const { pushed, rest } = await softAndHardStop('hinge', (rig, mesh) => rig.yaw(mesh))
-  assert.ok(pushed[0] > 0.5, `the soft stop gives: ${pushed[0]}`)
-  assert.ok(Math.abs(pushed[1] - 0.4) < 0.05, `the hard stop holds: ${pushed[1]}`)
-  assert.ok(rest > 0 && rest < 0.45, `sprung back within its stops: ${rest}`)
-})
-
-test('slider: a soft limit lets the drawer slide past its stop and springs it back; a hard one does not', async () => {
-  const { pushed, rest } = await softAndHardStop('slider', (rig, mesh) => rig.at(mesh)[0] - 0.5)
-  assert.ok(pushed[0] > 0.5, `the soft stop gives: ${pushed[0]}`)
-  assert.ok(Math.abs(pushed[1] - 0.4) < 0.03, `the hard stop holds: ${pushed[1]}`)
-  assert.ok(rest > 0 && rest < 0.45, `sprung back within its stops: ${rest}`)
-})
+for (const { kind, what, read, held } of [
+  {
+    kind: 'hinge',
+    what: 'the door turn',
+    read: (rig: Rig, mesh: Mesh) => rig.yaw(mesh),
+    held: 0.05,
+  },
+  {
+    kind: 'slider',
+    what: 'the drawer slide',
+    read: (rig: Rig, mesh: Mesh) => rig.at(mesh)[0] - 0.5,
+    held: 0.03,
+  },
+] as const)
+  test(`${kind}: a soft limit lets ${what} past its stop and springs it back; a hard one does not`, async () => {
+    const { pushed, rest } = await softAndHardStop(kind, read)
+    assert.ok(pushed[0] > 0.5, `the soft stop gives: ${pushed[0]}`)
+    assert.ok(Math.abs(pushed[1] - 0.4) < held, `the hard stop holds: ${pushed[1]}`)
+    assert.ok(rest > 0 && rest < 0.45, `sprung back within its stops: ${rest}`)
+  })

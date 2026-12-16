@@ -30,7 +30,7 @@ type PredicateContext = {
   /** Each (placement, node) verdict of the descent (`descent.fixture.ts`). */
   nodeFlags: Pick<DescentFlags, 'at'>
   planes: Float64Array[]
-  views: number[][]
+  views: readonly ArrayLike<number>[]
   scales: number[]
   focal: number
   near: number

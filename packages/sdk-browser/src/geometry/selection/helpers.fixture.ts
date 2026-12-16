@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
-import { dagFixture } from './dag.fixture.ts'
-import { collectClusterPages } from './collect.ts'
+import { dagFixture, collectFixture } from './dag.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
-import { graphDraws } from './drawSource.ts'
 import { CULL_STRIDE } from '../dag/types.ts'
 
 export function assertOneRepresentationPerGroup(shown: readonly string[]) {
@@ -62,12 +60,7 @@ export const HELD_EXACT_ASK = {
 export function culledDagRoots() {
   const fixture = dagFixture()
   fixture.metadata.primitives[0].culling = dagCulling()
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   return { fixture, roots }
 }
 

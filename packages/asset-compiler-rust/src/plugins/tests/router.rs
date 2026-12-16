@@ -24,7 +24,6 @@ fn an_unknown_source_is_refused_and_the_accepted_formats_are_named() {
     let file = dir.join("scene.sbsar");
     let (code, _) = routed(&file).expect_err("an unknown file is refused too");
     assert_eq!(code, "SOURCE_FORMAT_UNKNOWN");
-    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 // Router contract: two drivers served by the same directory is an ambiguity. The compiler
@@ -40,7 +39,6 @@ fn a_source_claimed_by_two_plugins_is_refused_and_both_are_named() {
         message.contains("fbx") && message.contains("obj"),
         "{message}"
     );
-    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 // Router contract: one format, one driver. glTF and GLB go to the glTF driver, as a file as in a
@@ -76,8 +74,6 @@ fn gltf_and_glb_sources_select_the_gltf_plugin() {
         matches!(refusal, Err(ref error) if error.code == "SOURCE_FORMAT_AMBIGUOUS"),
         "two models in one directory"
     );
-    fs::remove_dir_all(dir).expect("cleanup");
-    fs::remove_dir_all(glb).expect("cleanup");
 }
 
 // Router contract: FBX and OBJ are two distinct drivers, never a shared “ufbx” driver, and a
@@ -100,6 +96,4 @@ fn fbx_obj_and_manifest_sources_each_go_to_their_own_route() {
     }
     fs::write(obj.join("manifest.json"), b"{}").expect("manifest");
     assert_eq!(routed(&obj).expect("manifest wins"), "manifest");
-    fs::remove_dir_all(dir).expect("cleanup");
-    fs::remove_dir_all(obj).expect("cleanup");
 }

@@ -9,17 +9,13 @@ import type { WebgpuTileAtlas } from '../atlas/atlasTypes.ts'
 import { poolEncoding } from '../../texture/blockFormats.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { TexturePreview } from '../../../../../sdk-core/src/texture/previewContracts.ts'
-import { previewLevels } from '../../../../../../tests/fixtures/manifest/manifestBinaryLevels.ts'
+import { bakedPreview } from '../../../../../../tests/fixtures/manifest/manifestBinaryPreview.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** A chain of 4 × 4 the sidecar holds whole. */
-export const chain: TexturePreview = {
-  ...{ texture: 0, image: 0, width: 4, height: 4, sourceKind: 0, sourceBufferView: -1 },
-  ...{ sha256: 'c'.repeat(64), atlas: 0, firstLevel: 0, bakedLevels: 0 },
-  ...previewLevels(4, 4, 7),
-}
+export const chain = bakedPreview(4, 4, 0, 7)
 
 /** A picture of 4 × 4. */
 export const picture = () => ({ data: new Uint8Array(64), width: 4, height: 4 })

@@ -17,6 +17,7 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
 import { coplanarModel } from './generatedModels.ts'
+import { proofWorld } from './proofWorld.ts'
 
 /** The camera of each frame: where it stands and what it looks at. */
 const FRAMES = [
@@ -97,15 +98,7 @@ async function held(world: ReturnType<typeof createWorld>) {
 }
 
 export async function run() {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:240px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-  })
+  const { world, close } = proofWorld()
   await world.ready
   try {
     populate(world)
@@ -129,7 +122,6 @@ export async function run() {
     }
     return { hashes, drawn, unheld, reopens: world.diagnostic.sessions }
   } finally {
-    world.dispose()
-    canvas.remove()
+    close()
   }
 }

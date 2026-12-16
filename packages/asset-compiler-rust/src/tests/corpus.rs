@@ -132,27 +132,32 @@ impl Case {
             _ => true,
         }
     }
-    /// The attributes the pages carry, in the order the page format writes them.
-    pub fn attributes(&self) -> Vec<encode::Attribute> {
+    /// The attributes the pages carry, in the order the page format writes them: name, flag,
+    /// width and values of each.
+    fn carried_values(&self) -> impl Iterator<Item = (&'static str, u32, usize, &[f32])> + '_ {
         encode::PAGE_ATTRIBUTES
             .iter()
             .filter(|&&(_, _, flag)| self.carried(flag))
             .filter_map(|&(name, _, flag)| {
                 let (width, values) = self.values(name)?;
-                Some(encode::Attribute {
-                    flag,
-                    width,
-                    values: values.to_vec(),
-                })
+                Some((name, flag, width, values))
+            })
+    }
+    /// The attributes the pages carry, in the order the page format writes them.
+    pub fn attributes(&self) -> Vec<encode::Attribute> {
+        self.carried_values()
+            .map(|(_, flag, width, values)| encode::Attribute {
+                flag,
+                width,
+                values: values.to_vec(),
             })
             .collect()
     }
     /// The texture sets the pages carry, by name: those the seam weld keeps apart.
     pub fn uv_sets(&self) -> Vec<(&'static str, &[f32])> {
-        encode::PAGE_ATTRIBUTES
-            .iter()
-            .filter(|&&(_, _, flag)| (flag == FLAG_UV || flag == FLAG_UV1) && self.carried(flag))
-            .filter_map(|&(name, _, _)| Some((name, self.values(name)?.1)))
+        self.carried_values()
+            .filter(|&(_, flag, _, _)| flag == FLAG_UV || flag == FLAG_UV1)
+            .map(|(name, _, _, values)| (name, values))
             .collect()
     }
 }

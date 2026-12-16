@@ -198,6 +198,15 @@ fn climbing() -> Options {
     }
 }
 
+/// The first carrier the assembly's mesh built, and the accessor type of its primitive's colour.
+fn carrier_colour(g: &Value) -> (&Value, &Value) {
+    let carrier = &g["meshes"][1]["extras"][plan::BUILT_EXTRA]["carriers"][0];
+    let primitive = carrier["primitive"].as_u64().expect("a carrier") as usize;
+    let colour = &g["meshes"][1]["primitives"][primitive]["attributes"]["COLOR_0"];
+    let colour = colour.as_u64().expect("a colour") as usize;
+    (carrier, &g["accessors"][colour]["type"])
+}
+
 // Behaviour: a colour is as wide as its accessor says — a three-wide RGB colour is the common
 // form — so parts with one share a primitive the load adds whose colour is three wide too, and
 // nothing is left out.
@@ -205,13 +214,9 @@ fn climbing() -> Options {
 fn a_colour_three_wide_has_a_carrier_three_wide() {
     let mut source = loaded(attributed(3, "COLOR_0", "VEC3"));
     expand_assemblies(&climbing(), &mut source).expect("lays out");
-    let g = &source.g;
-    let carrier = &g["meshes"][1]["extras"][plan::BUILT_EXTRA]["carriers"][0];
+    let (carrier, kind) = carrier_colour(&source.g);
     assert_eq!(carrier["uses"].as_array().map(Vec::len), Some(3));
-    let primitive = carrier["primitive"].as_u64().expect("a carrier") as usize;
-    let colour = &g["meshes"][1]["primitives"][primitive]["attributes"]["COLOR_0"];
-    let colour = colour.as_u64().expect("a colour") as usize;
-    assert_eq!(g["accessors"][colour]["type"], "VEC3");
+    assert_eq!(*kind, "VEC3");
     assert!(source.manifest["unsupported"].get(NOT_MERGED).is_none());
 }
 
@@ -223,12 +228,7 @@ fn a_colour_of_no_vector_type_has_a_four_wide_carrier() {
     for kind in ["VEC7", "SCALAR", "MAT4"] {
         let mut source = loaded(attributed(3, "COLOR_0", kind));
         expand_assemblies(&climbing(), &mut source).expect("lays out");
-        let g = &source.g;
-        let carrier = &g["meshes"][1]["extras"][plan::BUILT_EXTRA]["carriers"][0];
-        let primitive = carrier["primitive"].as_u64().expect("a carrier") as usize;
-        let colour = &g["meshes"][1]["primitives"][primitive]["attributes"]["COLOR_0"];
-        let colour = colour.as_u64().expect("a colour") as usize;
-        assert_eq!(g["accessors"][colour]["type"], "VEC4", "{kind}");
+        assert_eq!(*carrier_colour(&source.g).1, "VEC4", "{kind}");
     }
 }
 

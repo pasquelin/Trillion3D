@@ -13,7 +13,7 @@
 import type { ResolvedAtmosphere } from './atmosphere.ts'
 import { DEG2RAD, TAU } from '../../../../math/src/constants.ts'
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
-import { dotVector3, length2 } from '../../../../math/src/vector/vector.ts'
+import { addVector3, dotVector3, length2 } from '../../../../math/src/vector/vector.ts'
 
 /** Three channels, red, green, blue. */
 export type Rgb = readonly [number, number, number]
@@ -45,8 +45,6 @@ const MIN_HEIGHT = 0.1
  *  `MIN_HEIGHT`. */
 const topRadiusOf = (a: ResolvedAtmosphere) => a.planetRadius + Math.max(MIN_HEIGHT, a.height)
 
-const sum = (a: Rgb, b: Rgb): Rgb => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-
 /** The ozone tent as two lines meeting at its peak (none when it has no width or no height). */
 function ozoneLines({ altitude, width, peak }: ResolvedAtmosphere['ozoneLayer']) {
   if (!(width > 0 && peak > 0)) return { below: [0, 0] as const, above: [0, 0] as const }
@@ -66,7 +64,11 @@ export function coefficientsOf(a: ResolvedAtmosphere): AtmosphereCoefficients {
     rayleigh: a.rayleighScattering,
     rayleighExp: -1 / a.rayleighScaleHeight,
     mieScattering: a.mieScattering,
-    mieExtinction: sum(a.mieScattering, a.mieAbsorption),
+    mieExtinction: addVector3<[number, number, number]>(
+      [0, 0, 0],
+      a.mieScattering,
+      a.mieAbsorption,
+    ),
     mieExp: -1 / a.mieScaleHeight,
     mieAnisotropy: a.mieAnisotropy,
     ozone: a.ozoneAbsorption,

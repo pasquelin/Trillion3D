@@ -1,6 +1,6 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
+import { sessionTextOverlays, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { rootWorldBox } from '../../../../geometry/selection/rootWorld.ts'
 import { encodeShadowCasterColor } from './casterColor.ts'
@@ -56,13 +56,11 @@ export const CASTER_LEGEND: readonly (readonly [string, number])[] = [
   ['Contact Shadow', CONTACT_SHADOW],
 ]
 
-const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
+const overlays = sessionTextOverlays()
 
 /** Gives the lines of a runtime's shadow caster view back; whether it held them. */
-export function disposeShadowCasterBounds(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
-  overlays.get(rt)?.dispose(rt.gpu.device)
-  return overlays.delete(rt)
-}
+export const disposeShadowCasterBounds = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
+  overlays.dispose(rt)
 
 /**
  * THE SHADOW CASTERS VIEW (`paged-shadow-map-shadow-casters`), over the display image: the box of every placement the shadows keep as invalidating or that may (`casterClass`), in the colour of its class,
@@ -78,8 +76,7 @@ export function encodeShadowCasterBounds(
   if (!shadowCastersAsked(rt) || !gpu.displayView) return void disposeShadowCasterBounds(rt)
   // The false colour of the placements' classes first, the boxes over it.
   encodeShadowCasterColor(rt, device, encoder)
-  let overlay = overlays.get(rt)
-  if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device, rt.run.gate)))
+  const overlay = overlays.of(rt, device)
   overlay.begin(cam)
   const { words } = rt.lights.mobility
   for (let rank = 0, count = shadowRootCount(rt); rank < count; rank++) {

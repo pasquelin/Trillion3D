@@ -19,6 +19,7 @@ import { readCameraWorld, type ViewCamera } from './world.ts'
 import { identityRoots } from '../geometry/selection/placements.fixture.ts'
 import { rasterVisibility } from '../../../../bench/oracles/browser/cpu-image/raster.ts'
 import { graphDraws } from '../geometry/selection/drawSource.ts'
+import { transformAffinePoint } from '../../../math/src/vector/vector.ts'
 
 const VIEWPORT: [number, number] = [1280, 720],
   RASTER: [number, number] = [64, 36]
@@ -107,11 +108,8 @@ const pureSites: Site[] = [
 export const SITES: Site[] = [...pureSites, ...engineSites]
 
 /** A world point run through a column-major 4×4 matrix. */
-const apply = (m: ArrayLike<number>, [x, y, z]: number[]): number[] => [
-  m[0] * x + m[4] * y + m[8] * z + m[12],
-  m[1] * x + m[5] * y + m[9] * z + m[13],
-  m[2] * x + m[6] * y + m[10] * z + m[14],
-]
+const apply = (m: ArrayLike<number>, [x, y, z]: number[]) =>
+  transformAffinePoint([0, 0, 0], m, x, y, z)
 
 /**
  * Residual of render-frame composition. Selection uniforms publish a view WITHOUT translation

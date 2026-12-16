@@ -2,7 +2,8 @@
 // (`sharedPages.test.ts`, `sharedPagesHeld.test.ts`, `sharedPagesClosed.test.ts`).
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { camera, quadScene } from '../backend/testScenes.fixture.ts'
+import { quadScene } from '../backend/testScenes.fixture.ts'
+import { drawStill } from '../slots/passSlot.fixture.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
@@ -36,12 +37,7 @@ export function openWorld(
   const rt = createWebgpuPagesRuntime(context)
   const backend = webgpuPagesEngine(context, rt)
   opening?.(rt, backend)
-  const draw = async (images = 2) => {
-    for (let image = 0; image < images; image++) {
-      backend.render(camera())
-      await backend.flush()
-    }
-  }
+  const draw = (images = 2) => drawStill(backend, images)
   const said = (phase: string) => diagnostics.filter((diagnostic) => diagnostic.phase === phase)
   const close = async () => {
     await backend.dispose()

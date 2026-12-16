@@ -2,6 +2,7 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import type { VoxelJob } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import { createImagePace, createVoxelKernel, imageShareMs } from './voxelKernel.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -151,7 +152,7 @@ export const job = (count: number): VoxelJob => ({
 })
 
 /** Lets every promise the kernel waits on that can go, go. */
-export const settle = () => new Promise((resolve) => setImmediate(resolve))
+export const settle = () => turns(1)
 
 /** `workgroups`, in voxels. */
 export const groups = (...workgroups: number[]) => workgroups.map((count) => count * WORKGROUP)

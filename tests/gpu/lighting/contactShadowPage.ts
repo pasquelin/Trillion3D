@@ -19,7 +19,6 @@ import {
   uploadSceneLights,
 } from '../../../packages/sdk-browser/src/frame/backend/state/lightBuffer.ts'
 import { createWebgpuLightState } from '../../../packages/sdk-browser/src/frame/backend/state/lights.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import {
   ZERO_DIRECT,
   createDeferredView,
@@ -37,7 +36,7 @@ import {
 } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
-import { bufferHolding } from '../../kit/device/computeReadback.ts'
+import { bufferHolding, readWords } from '../../kit/device/computeReadback.ts'
 import { SUBSURFACE_FORMAT } from '../../../packages/sdk-browser/src/materials/surface/subsurface.ts'
 import {
   DEPTH_PROGRAM,
@@ -50,6 +49,7 @@ import {
   type ContactCase,
 } from './contactShadowProgram.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { attachmentUsage } from '../../../packages/sdk-browser/src/gpu/core/attachmentTexture.ts'
 
 const B = DEFERRED_BINDINGS
 
@@ -102,7 +102,7 @@ export async function run(cases: ContactCase[]) {
   const depthTexture = device.createTexture({
     size: [SIDE, SIDE],
     format: 'depth32float',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
   const wordsTexture = device.createTexture({
     size: [SIDE, SIDE, 1],
@@ -227,7 +227,7 @@ export async function run(cases: ContactCase[]) {
     pass.dispatchWorkgroups(1)
     pass.end()
     device.queue.submit([run.finish()])
-    const bits = (await readGpuBuffer(device, output, 16))!
+    const bits = await readWords(device, output, 16)
     results[k] = new Float32Array(bits.buffer, 0, 1)[0]
     lights.buffer.destroy()
   }

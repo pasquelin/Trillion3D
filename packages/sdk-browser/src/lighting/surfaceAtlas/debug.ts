@@ -5,11 +5,8 @@ import {
 } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
-import {
-  clearedAttachment,
-  fullscreenDescriptor,
-  preparedPipeline,
-} from '../deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import type { SurfaceAtlases } from './atlases.ts'
@@ -61,20 +58,13 @@ function createViewerPipeline(device: GPUDevice) {
       computeBufferEntry(4, 'read-only-storage', fragment),
     ],
   })
-  const module = device.createShaderModule({
-    label: 'Trillion3D surface atlas view',
-    code: ATLAS_VIEW_WGSL,
-  })
-  const pipeline = preparedPipeline(
+  const pipeline = preparedFullscreenCode(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      layout,
-      'atlas',
-      [{ format: CANVAS_FORMAT }],
-      'Trillion3D surface atlas view',
-    ),
+    'Trillion3D surface atlas view',
+    ATLAS_VIEW_WGSL,
+    layout,
+    'atlas',
+    [{ format: CANVAS_FORMAT }],
   ).ask()
   return { layout, pipeline }
 }

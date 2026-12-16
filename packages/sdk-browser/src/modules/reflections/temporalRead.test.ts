@@ -9,6 +9,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { SLOPE, lastViewAt as lastWords } from '../../lighting/reflections/lastView.fixture.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 type Vec2 = [number, number]
 type Read = { radiance: number[]; moment: number; count: number; valid: boolean; still: boolean }
@@ -19,8 +20,8 @@ const SIZE: Vec2 = [64, 32]
 const DEPTH = 10
 /** A history texel as the stand-ins below tell it: its grey radiance, whether it holds, its moment, its count, its depth. */
 type Texel = [number, number, number, number, number]
-/** The history the tests write: texel (x, y) of radiance 1 + x + y / 100, moment 0.5, seven images, at the depth `DEPTH`. */
-const field = ([x, y]: number[]): Texel => [1 + x + y / 100, 1, 0.5, 7, DEPTH]
+/** The history the tests write: texel (x, y) of radiance 1 + x + y / 100, moment 0.5, seven images, at the depth `depth` (`DEPTH` where unsaid). */
+const field = ([x, y]: number[], depth = DEPTH): Texel => [1 + x + y / 100, 1, 0.5, 7, depth]
 /** No plane: what a surface's read expects. */
 const NO_PLANE: Plane = { across: [0, 0, 0], eye: 0 }
 
@@ -72,7 +73,7 @@ test('a still view’s point, within 1/256 of a pixel of a texel’s centre, rea
   const one = { radiance: [21.1, 21.1, 21.1], moment: 0.5, count: 7, valid: true, still: true }
   assert.deepEqual(read, { ...one, mover: false, settled: 0 })
   // A texel whose depth is not the one expected is refused, alone as among four.
-  const far = readAt([20.5, 10.5], DEPTH, (at) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel)
+  const far = readAt([20.5, 10.5], DEPTH, (at) => field(at, 2 * DEPTH))
   assert.equal(far.read.valid, false)
   // A hundredth of a pixel off is no still view's point: its four texels.
   assert.equal(readAt([20.51, 10.5]).loads.length, 4)
@@ -82,7 +83,7 @@ test('a still view’s point whose texel holds another surface — an edge the c
   // The last image drew the point on the corner of texels (19, 9) to (20, 10), half a texel up and left of the texel it is read at;
   // (20, 10) held the facade behind it under the last image's jitter.
   const behind = (at: number[]): Texel =>
-    at[0] === 20 && at[1] === 10 ? ([...field(at).slice(0, 4), 2 * DEPTH] as Texel) : field(at)
+    field(at, at[0] === 20 && at[1] === 10 ? 2 * DEPTH : DEPTH)
   const { read, loads } = readAt([20.5, 10.5], DEPTH, behind, [20, 10])
   assert.equal(loads.join(' '), '20,10 19,9 20,9 19,10 20,10', 'its own texel, then the four')
   // The three that hold its surface, a quarter each: (19, 9), (20, 9) and (19, 10), seven images each.
@@ -92,7 +93,7 @@ test('a still view’s point whose texel holds another surface — an edge the c
   // Its own texel of its surface: that texel alone, as ever, wherever the last image drew it.
   assert.deepEqual(readAt([20.5, 10.5], DEPTH, field, [20, 10]).loads, [[20, 10]])
   // None of the four of its surface either: none.
-  const facade = (at: number[]) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel
+  const facade = (at: number[]) => field(at, 2 * DEPTH)
   assert.equal(readAt([20.5, 10.5], DEPTH, facade, [20, 10]).read.valid, false)
 })
 
@@ -111,7 +112,7 @@ test('a texel is kept where it holds the surface the read expects: none of an oc
   const occluder =
     (occluded: (at: number[]) => boolean) =>
     (at: number[]): Texel =>
-      occluded(at) ? ([...field(at).slice(0, 4), DEPTH / 2] as Texel) : field(at)
+      field(at, occluded(at) ? DEPTH / 2 : DEPTH)
   for (const S of [
     [20.5, 10.5],
     [33, 10.5],
@@ -142,16 +143,15 @@ test('a texel is kept where it holds the surface the read expects: none of an oc
 })
 
 const lastViewAt = (eye: number[]) => ({ ...VIEW, ...lastWords(eye) })
-const dot = (a: number[], b: number[]) => a.reduce((sum, v, k) => sum + v * b[k]!, 0)
 /** The depth, down −z from `eye`, at which its line of sight through the device position `at` crosses the plane through `P` of normal
  *  `N`: built from the projection's slopes, apart from the shipped algebra. */
 function crossingDepth(eye: number[], at: number[], P: number[], N: number[]) {
   const direction = [at[0]! * SLOPE * 2, at[1]! * SLOPE, -1]
   const t =
-    dot(
+    dotVector3(
       N,
       P.map((p, k) => p - eye[k]!),
-    ) / dot(N, direction)
+    ) / dotVector3(N, direction)
   return t > 0 ? t : 0
 }
 

@@ -4,7 +4,13 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera, quadBackend } from '../backend/testScenes.fixture.ts'
+import {
+  backendOf,
+  quadScene,
+  camera,
+  quadBackend,
+  disposeQuadRun,
+} from '../backend/testScenes.fixture.ts'
 
 test('opaque materials are rendered before lighting into reusable GPU surface textures', async () => {
   installGpuGlobals()
@@ -27,9 +33,7 @@ test('opaque materials are rendered before lighting into reusable GPU surface te
     assert.ok(lighting > surface, 'lighting must consume the material pass')
     assert.equal(backend.metrics().vramBytes, null, 'allocation arithmetic is not physical VRAM')
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -73,9 +77,7 @@ test('surface capture uses its own camera and leaves the main view untouched, wi
     await backend.flush()
     assert.deepEqual(await backend.capture(), before)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -102,9 +104,7 @@ test('an explicit capture reads an unflushed image back, and an aborted surface 
     await backend.flush()
     assert.equal((await backend.capture()).length, 4096)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -137,8 +137,6 @@ test('surface capture rejects missing pages and a device-limit failure keeps the
     backend.render(camera())
     assert.equal(backend.metrics().submittedTriangles, null)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })

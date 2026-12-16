@@ -10,6 +10,7 @@ use super::super::image as registry;
 
 mod bytes;
 mod refusal;
+mod source_blocks;
 mod transfer;
 mod uncompressed;
 

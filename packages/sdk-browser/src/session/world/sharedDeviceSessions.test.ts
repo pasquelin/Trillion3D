@@ -8,17 +8,10 @@ import { test } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { camera, quadBackend } from '../../frame/backend/testScenes.fixture.ts'
+import { quadBackend } from '../../frame/backend/testScenes.fixture.ts'
+import { drawStill } from '../../frame/slots/passSlot.fixture.ts'
 import { holdWorldDevice } from './device.ts'
 import { DEVICE_REST_MS, shareWorldDevice } from './sharedDevice.ts'
-
-/** Draws `frames` images of `backend`, each flushed. */
-async function draw(backend: ReturnType<typeof quadBackend>['backend'], frames: number) {
-  for (let frame = 0; frame < frames; frame++) {
-    backend.render(camera())
-    await backend.flush()
-  }
-}
 
 /** The bytes `backend`'s session holds on the device: its own and the device's shared ones. */
 const heldBytes = (backend: ReturnType<typeof quadBackend>['backend']) =>
@@ -30,11 +23,11 @@ test('two sessions on one device: each disposes only its own resources', async (
   const made = () => new Set<object>([...gpu.buffers, ...gpu.textures])
   const first = quadBackend(gpu.device)
   await first.backend.prepare()
-  await draw(first.backend, 3)
+  await drawStill(first.backend, 3)
   const firstMade = made()
   const second = quadBackend(gpu.device)
   await second.backend.prepare()
-  await draw(second.backend, 3)
+  await drawStill(second.backend, 3)
   const secondMade = [...made()].filter((resource) => !firstMade.has(resource))
   assert.ok(secondMade.length > 0, 'the second session made resources of its own')
   const held = heldBytes(second.backend)
@@ -50,7 +43,7 @@ test('two sessions on one device: each disposes only its own resources', async (
     "none of the second session's resources destroyed",
   )
   assert.ok(!gone.has(gpu.device), 'the device kept for the session still drawing')
-  await draw(second.backend, 2)
+  await drawStill(second.backend, 2)
   assert.equal(heldBytes(second.backend), held, 'the second session holds every byte it held')
   assert.equal(second.backend.metrics().gpuDeviceLost ?? null, null, 'and draws on')
   await second.backend.dispose()
@@ -66,7 +59,7 @@ test("a world made while the last one's device rests finds the pipelines it keep
   await first.ready
   const before = quadBackend(first.gpuDevice!)
   await before.backend.prepare()
-  await draw(before.backend, 3)
+  await drawStill(before.backend, 3)
   const made = [...gpu.buffers, ...gpu.textures],
     renders = gpu.renderPipelines.length,
     computes = gpu.computePipelines.length
@@ -86,7 +79,7 @@ test("a world made while the last one's device rests finds the pipelines it keep
   assert.equal(second.gpuDevice, gpu.device, 'the next world draws on it')
   const after = quadBackend(second.gpuDevice!)
   await after.backend.prepare()
-  await draw(after.backend, 3)
+  await drawStill(after.backend, 3)
   assert.equal(gpu.computePipelines.length, computes, 'every compute pipeline found made')
   // The visibility raster's too, its session's own, kept a while as it closes (`lingerPipelines`).
   assert.equal(gpu.renderPipelines.length, renders, 'every render pipeline found made')

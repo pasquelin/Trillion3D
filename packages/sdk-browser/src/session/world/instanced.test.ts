@@ -12,7 +12,7 @@ import { seatRootParent } from '../../placement/rows/rows.ts'
 import { cutOf, entry, wear } from './batches.fixture.ts'
 import { createWorldRanks } from './ranks.ts'
 import { createWorldPoses } from './poses/poses.ts'
-import { noModels } from './models/models.fixture.ts'
+import { noModels, rowAt } from './models/models.fixture.ts'
 import { eachRun } from './poses/rowRuns.fixture.ts'
 import type { PoseComposer } from './poses/poseState.ts'
 
@@ -78,10 +78,7 @@ function placedTrees() {
 }
 
 /** Where row `row` of `seat` stands, and whether it is drawn. */
-const rowOf = (seat: Seat, row: number) => {
-  const { matrices, live } = seat.batch.rows!
-  return [matrices[row * 16 + 12], matrices[row * 16 + 13], live[row]]
-}
+const rowOf = (seat: Seat, row: number) => rowAt(seat.batch.rows!, row)
 
 test('each row is the mesh’s world times its placement, drawn while among the count', () => {
   const { trees, seat } = placedTrees()

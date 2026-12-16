@@ -5,7 +5,7 @@
  * module applies it with the maths library's product and point transform (column-major, like WGSL)
  * on hostile matrices — mirrored, near-singular, large scale — without depending on GPU execution.
  */
-import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import { IDENTITY_MATRIX4, multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
 import { transformHomogeneousPoint } from '../../../packages/math/src/vector/vector.ts'
 
 export type Mat4 = readonly number[] // 16 numbers, column-major: m[col*4+row]
@@ -27,7 +27,7 @@ export function perVertex(viewProj: Mat4, world: Mat4, points: readonly Point[])
   return points.map((p) => project(product(viewProj, world), p))
 }
 
-export const IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+export const IDENTITY: Mat4 = Array.from(IDENTITY_MATRIX4)
 /** Mirror on X: negative determinant, like an imported cluster with negative scale. */
 export const MIRROR_X: Mat4 = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, -5, 1]
 /** Near-singular: column nearly collinear to another. */

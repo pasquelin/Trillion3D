@@ -14,7 +14,7 @@ import { fogBlockOf } from './fog/readWgsl.ts'
 import { FOG_FURTHEST_WGSL } from './fog/integrateWgsl.ts'
 import { FOG_FRAME_STRUCT_WGSL } from './fog/readWgsl.ts'
 import { CAM, GRID, frameScope, image, pointOf, table, type V3 } from './fogVolumeRun.fixture.ts'
-import { hizCellSpan } from '../../../sdk-core/src/hiz/oracles.fixture.ts'
+import { hizCellLeast } from '../../../sdk-core/src/hiz/oracles.fixture.ts'
 import { scatter } from './fogScatterRun.fixture.ts'
 import { HEIGHT, RGB, wgslFogged } from './fogShaderRun.fixture.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
@@ -144,21 +144,14 @@ function furthestAround(
 
 /** The pyramid of `depth` over the view, as the program reads it: a cell of level `l` holds the
  *  least depth over the block of `2^l` pixels a side it covers, the edge cells clamped (the last one
- *  also holding the image's last two pixels, `hizCellSpan`). */
+ *  also holding the image's last two pixels, `hizCellLeast`). */
 const pyramidOf = (depth: (x: number, y: number) => number) => ({
-  load: ([x, y]: number[], level: number) => {
-    const side = 2 ** level
-    const [cx, cy] = [
-      Math.min(x, Math.ceil(CAM.width / side) - 1),
-      Math.min(y, Math.ceil(CAM.height / side) - 1),
-    ]
-    const [x0, x1] = hizCellSpan(cx, level, CAM.width)
-    const [y0, y1] = hizCellSpan(cy, level, CAM.height)
-    let least = 1
-    for (let py = y0; py < y1; py++)
-      for (let px = x0; px < x1; px++) least = Math.min(least, depth(px, py))
-    return [least, 0, 0, 0]
-  },
+  load: ([x, y]: number[], level: number) => [
+    hizCellLeast(depth, CAM.width, CAM.height, x, y, level, 1),
+    0,
+    0,
+    0,
+  ],
 })
 
 test('a footprint wider than a short pyramid reads its last level: the image’s furthest depth', () => {

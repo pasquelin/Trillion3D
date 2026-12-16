@@ -61,7 +61,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     canvas,
     inputs.diagnostic.notices,
     () => reopens.request(),
-    () => inputs.options().pageCache?.pageCount ?? 0,
+    () => inputs.cachedPages?.() ?? 0,
   )
   // A move by name through the session (#972), and the one the world offers its page.
   const moveNamed = namedMove(scene, contents, invalidate)

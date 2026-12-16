@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { writtenBytes, lastWrittenTo } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { PARTICLE_FLOATS } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
@@ -79,7 +79,7 @@ const births = (gpu: Gpu, slots: number) => {
 /** The window the pool's head holds, `[first, instances]`, and the dispatch last written. */
 const windowOf = (gpu: Gpu) => {
   const { head } = stateOf(gpu)
-  const args = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith('arena dispatches')).at(-1)
+  const args = lastWrittenTo(gpu, 'arena dispatches')
   return [head[4], head[1], ...new Uint32Array(writtenBytes(args!).slice().buffer)]
 }
 

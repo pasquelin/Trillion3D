@@ -13,7 +13,7 @@
  * as the approximation tends to the exact shadowing, so the two are not interchangeable. The environment lights read this one;
  * the water, which the environment BRDF weighs, the other.
  */
-import { unorm16 } from './environmentBrdf.ts'
+import { unorm16Words } from '../../../math/src/color/color.ts'
 import { SHADING_ENERGY_TABLE } from './shadingEnergyTable.ts'
 
 /** Texels across (N·V) and down (roughness) of the table. */
@@ -35,12 +35,4 @@ export const SHADING_ENERGY_ALONG_NORMAL = Float32Array.from(
 let words: Uint32Array<ArrayBuffer> | null = null
 
 /** The table's words for the light buffer, a word a texel (`E` in the low half, `Ef` in the high one, 16-bit unsigned integers), built once. */
-export function shadingEnergyWords() {
-  if (words) return words
-  const packed = new Uint32Array(SHADING_ENERGY_SIZE * SHADING_ENERGY_SIZE)
-  for (let i = 0; i < packed.length; i++)
-    packed[i] =
-      (unorm16(SHADING_ENERGY_TABLE[i * 2]) | (unorm16(SHADING_ENERGY_TABLE[i * 2 + 1]) << 16)) >>>
-      0
-  return (words = packed)
-}
+export const shadingEnergyWords = () => (words ??= unorm16Words(SHADING_ENERGY_TABLE))

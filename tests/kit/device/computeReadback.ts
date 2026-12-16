@@ -21,6 +21,38 @@ export function bufferHolding(
   return made
 }
 
+/** A texture of `format` and `size` (`[width, height, layers]`, one layer unless given) whose
+ *  texels are `bytes`, `texel` bytes each, row by row and layer by layer, written whole.
+ *  `descriptor` adds to its description; its `usage` (a sampled texture unless given) gains
+ *  `COPY_DST`. */
+export function filledTexture(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  size: readonly [number, number, number?],
+  bytes: BufferSource,
+  texel: number,
+  descriptor: Partial<GPUTextureDescriptor> = {},
+) {
+  const [width, height, layers = 1] = size
+  const texture = device.createTexture({
+    size: [width, height, layers],
+    format,
+    ...descriptor,
+    usage: (descriptor.usage ?? GPUTextureUsage.TEXTURE_BINDING) | GPUTextureUsage.COPY_DST,
+  })
+  const layout = { bytesPerRow: width * texel, rowsPerImage: height }
+  device.queue.writeTexture({ texture }, bytes, layout, [width, height, layers])
+  return texture
+}
+
+/** `bytes` bytes of `source` from byte `offset`, read back as words (`readGpuBuffer`): a read that
+ *  brings nothing back (under four bytes) fails naming it, never as a `TypeError` on the words. */
+export async function readWords(device: GPUDevice, source: GPUBuffer, bytes: number, offset = 0) {
+  const read = await readGpuBuffer(device, source, bytes, offset)
+  if (!read) throw new Error('the output was not read back')
+  return read
+}
+
 export interface ComputeReadbackOptions {
   /** Bound in order in group 0, around the output's binding. */
   inputs?: ComputeInput[]
@@ -67,7 +99,7 @@ export async function computeReadback(
     pass.dispatchWorkgroups(x, y)
     pass.end()
     device.queue.submit([encoder.finish()])
-    const read = (await readGpuBuffer(device, output, bytes))!
+    const read = await readWords(device, output, bytes)
     return Array.from(words === 'u32' ? read : new Float32Array(read.buffer))
   } finally {
     for (const created of made) created.destroy()
@@ -102,11 +134,13 @@ export function kernelOn(device: GPUDevice, code: string, out: GPUBuffer) {
 }
 
 /** Which part of a texture `readTexture` reads: one array `layer` (default 0), over `width` ×
- *  `height` texels (default the texture's own). */
+ *  `height` texels (default the texture's own), of its `aspect` (default all: a depth target's
+ *  `'depth-only'`). */
 export interface ReadTextureOptions {
   layer?: number
   width?: number
   height?: number
+  aspect?: GPUTextureAspect
 }
 
 /** Level 0 of `texture` read back, `bytesPerTexel` a texel — any format —, its rows packed the top
@@ -115,7 +149,7 @@ export async function readTexture(
   device: GPUDevice,
   texture: GPUTexture,
   bytesPerTexel: number,
-  { layer = 0, width = texture.width, height = texture.height }: ReadTextureOptions = {},
+  { layer = 0, width = texture.width, height = texture.height, aspect }: ReadTextureOptions = {},
 ) {
   const row = width * bytesPerTexel,
     pitch = alignUp(row, 256)
@@ -126,7 +160,7 @@ export async function readTexture(
   try {
     const encoder = device.createCommandEncoder()
     encoder.copyTextureToBuffer(
-      { texture, origin: [0, 0, layer] },
+      { texture, origin: [0, 0, layer], aspect },
       { buffer: target, bytesPerRow: pitch, rowsPerImage: height },
       [width, height],
     )

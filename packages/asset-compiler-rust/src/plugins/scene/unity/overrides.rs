@@ -19,7 +19,7 @@ pub(super) type Overrides = HashMap<String, f64>;
 pub(super) fn local_trs(body: &Yaml, overrides: &Overrides) -> Trs {
     let at = |path: &str, value: f64| overrides.get(path).copied().unwrap_or(value);
     let position = vec3(&body["m_LocalPosition"], [0.0, 0.0, 0.0]);
-    let rotation = vec4(
+    let rotation = named_numbers(
         &body["m_LocalRotation"],
         ["x", "y", "z", "w"],
         [0., 0., 0., 1.],

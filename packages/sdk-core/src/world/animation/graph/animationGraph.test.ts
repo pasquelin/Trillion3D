@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // The machine of an animation graph: its ways, their rules and priorities, its cross-fades.
 import { animation } from '../family.ts'
-import { Mixer, advanceMixers, richUpdate } from '../mixer.ts'
+import { Mixer, advanceMixers } from '../mixer.ts'
 import { Object3D } from '../../object/object3d.ts'
 import { createGraph } from './animationGraph.ts'
+import { walkedBy } from '../kit.fixture.ts'
 import type { GraphDefinition } from './graphTypes.ts'
 
 const close = (actual: number, expected: number, what = '') =>
@@ -188,13 +189,7 @@ test('a graph made again and again on one mixer, each disposed, leaves it the ac
     walked = new Set<number>()
   for (let i = 0; i < 100; i++) {
     const graph = createGraph(mixer, { states: { idle: { clip: idle }, walk: { clip: walk } } })
-    const write = richUpdate.write!
-    richUpdate.write = (on, actions, ...rest) => (
-      walked.add(actions.length),
-      write(on, actions, ...rest)
-    )
-    mixer.update(0.1)
-    richUpdate.write = write
+    walkedBy(() => mixer.update(0.1), walked)
     graph.dispose()
   }
   assert.deepEqual([...walked], [2], 'its update walks the two clips of one graph, never more')

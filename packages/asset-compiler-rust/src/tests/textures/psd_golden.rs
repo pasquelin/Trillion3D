@@ -32,18 +32,12 @@ const RULE: &str = "A flattened composite of eight bits per channel enters progr
 #[test]
 fn psd_texture_previews_match_their_golden_expected_json() {
     let dir = golden_dir("psd");
-    let run = compile_golden(&dir, "scene");
-    assert_eq!(
-        previews_digest(&run),
-        golden_expected(&dir),
-        "fixture psd: texture previews diverge from expected.json"
-    );
+    assert_golden(&dir, previews_digest(&dir, "scene"));
 }
 
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_psd_fixture() {
     let dir = golden_dir("psd");
-    let run = compile_golden(&dir, "scene");
-    write_expected(&dir, previews_digest(&run), CASE, RULE);
+    write_expected(&dir, previews_digest(&dir, "scene"), CASE, RULE);
 }

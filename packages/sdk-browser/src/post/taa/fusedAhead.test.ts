@@ -9,12 +9,8 @@ import assert from 'node:assert/strict'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { gatedDevice, NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { BASE_VARIANT } from '../../modules/effects/motionBlur/kit.fixture.ts'
 import {
@@ -82,13 +78,16 @@ test("a moving image whose fused velocity compiles after the session's first ima
   image()
   assert.equal(gpu.compiled.async, before + 1, 'its compile is started')
   // Was: the encode asked it, and every frame waited for it.
-  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
   assert.equal(flatten.written, false, 'the blur flattens its own motion meanwhile')
-  const read = swapsSettled(gpu.device)
-  assert.ok(read, "a page's read waits for it")
-  await gpu.land()
-  await read
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(
+    gpu.device,
+    told,
+    async (read) => {
+      await gpu.land()
+      await read
+    },
+    1,
+  )
   image()
   assert.equal(flatten.written, true, 'landed, the nearest velocity flattens the motion')
   assert.equal(told.length, 1, 'a compiled program is only read')

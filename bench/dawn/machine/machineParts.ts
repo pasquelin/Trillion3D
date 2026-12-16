@@ -1,6 +1,7 @@
 // The parts every machine kernel is made of (`machineKernels.ts`, `machineWork.ts`): square
 // textures, compute pipelines and their bind groups, render pipelines, and a timed draw into a set
 // of attachments. One set for every kernel.
+import { sequentialEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 
 /** Runs `encode` on a fresh encoder: the ms between the pass's two timestamps. */
 export type TimedRun = (encode: (encoder: GPUCommandEncoder) => void) => Promise<number>
@@ -24,7 +25,7 @@ export function machineParts(
     bind: (pipeline: GPUComputePipeline, ...resources: GPUBindingResource[]) =>
       device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
-        entries: resources.map((resource, binding) => ({ binding, resource })),
+        entries: sequentialEntries(resources),
       }),
     /** A render pipeline of `code`'s `vs` and `fs`, drawing into attachments of `formats`. */
     raster: (code: string, formats: GPUTextureFormat[]) => {

@@ -6,25 +6,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { presentationOf } from '../../frame/render/surfaceLighting.ts'
-import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
+import { presentedRt } from '../../frame/render/presentedRt.fixture.ts'
 import { REFLECTION_DEBUG_WGSL } from './debugViewWgsl.ts'
 
 test('an image that draws a view of the reflections composes offscreen; one whose grids no trace made, or that draws none, onto the canvas (kills: the views left out of the image’s target)', () => {
   const canvas = { canvas: true } as unknown as GPUTextureView
-  const presenter = standInPresenter({ targetView: () => canvas })
   const target = (diagnostic: string, gridsMade = true) =>
     presentationOf(
-      {
-        gpu: {
-          presenter,
-          displaySize: [8, 4],
-          reflection: { traced: { peekGrids: () => (gridsMade ? {} : undefined) } },
-        },
-        run: { diagnostic, meshEdges: null, imageWithheld: false },
-        capture: { capturing: false },
-        views: { active: {} },
-        context: {},
-      } as unknown as Parameters<typeof presentationOf>[0],
+      presentedRt(canvas, diagnostic, null, {
+        reflection: { traced: { peekGrids: () => (gridsMade ? {} : undefined) } },
+      }),
       false,
     )
   assert.equal(target('beauty'), canvas, 'nothing over it')

@@ -12,6 +12,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { settledRt } from './hold.fixture.ts'
 import { surface, view } from './deferredHarness.fixture.ts'
 import { BLEND_SHADER, UNLIT_LIGHTING_SHADER } from '../../gpu/core/shaderTexts.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('the lit program starts compiling with prepare, before the first frame asks for it', async () => {
   const { device, renderPipelines } = fakeDevice()
@@ -107,7 +108,7 @@ test('an unshadowed program that fails holds the frame on its shadowed twin, nev
   const asked = lighting.awaited(direct)
   assert.ok(asked, 'the frame waits for its program')
   await asked.catch(() => undefined)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   const twin = lighting.awaited(direct)
   assert.ok(twin, 'the failed program hands the frame to its twin')
   release()

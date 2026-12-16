@@ -5,6 +5,7 @@ import {
   type ArmCameraSettings,
 } from '../../../../sdk-core/src/collision/armCameraSettings.ts'
 import { armUnder, mountAt } from './armCamera.fixture.ts'
+import { zUpSubstepped } from './zUpRotator.fixture.ts'
 
 /** An arm under `settings` over a character arm, no probe. */
 const armOf = (settings: Partial<ArmCameraSettings>) =>
@@ -30,16 +31,12 @@ function zUpLag(
   substep: boolean,
   maxStep: number,
 ) {
-  if (!(substep && delta > maxStep && speed > 0)) return vInterp(previous, origin, delta, speed)
-  const step = origin.map((value, k) => (value - previous[k]) * (1 / delta))
-  const target = [...previous]
-  for (let left = delta; left > 1e-4;) {
-    const amount = Math.min(maxStep, left)
-    for (let k = 0; k < 3; k++) target[k] += step[k] * amount
-    left -= amount
-    previous = vInterp(previous, target, amount, speed)
-  }
-  return previous
+  return zUpSubstepped(
+    [previous, origin],
+    [delta, speed, substep, maxStep],
+    (difference) => difference,
+    (from, to, seconds) => vInterp(from, to, seconds, speed),
+  )
 }
 
 test('the location lag steps the camera in sub-steps, frame by frame', () => {

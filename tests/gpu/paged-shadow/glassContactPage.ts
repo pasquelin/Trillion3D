@@ -3,7 +3,6 @@
 // level 0 and does not darken the floor behind it — a pane's shadow is the maps' transmission
 // (`glass-contact.gpu.ts`). The depth is generated: a floor, then once an opaque wall and once a
 // transparent pane in the same place; the view is orthographic, its world its NDC.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { standaloneHiz } from '../../kit/device/standaloneHiz.ts'
 import type { Pyramid } from '../../../packages/sdk-browser/src/visibility/hiz/gpu/pyramid.ts'
 import {
@@ -24,8 +23,9 @@ import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { REFLECTION_RULES } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
 import { wgslF32 } from '../../../packages/math/src/wgsl/number.ts'
 import { clipToFramebuffer } from '../../../packages/math/src/wgsl/projection.ts'
-import { bufferHolding } from '../../kit/device/computeReadback.ts'
+import { bufferHolding, readWords } from '../../kit/device/computeReadback.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 const WIDTH = 64,
   HEIGHT = 64,
@@ -50,7 +50,7 @@ export type GlassContact = {
 
 /** The geometry of a surface's thickness the reflection's march takes, in this view. */
 const SLAB = [0, 0, 0, 0]
-screenSlabInto(SLAB, 0, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], HEIGHT, [0, 0, 0])
+screenSlabInto(SLAB, 0, IDENTITY_MATRIX4, HEIGHT, [0, 0, 0])
 
 /** The march's cap is the reflections' iterations (`reflectionScreenSteps`): its floor level counts back from it. */
 const SHADER = (group: number) =>
@@ -94,9 +94,8 @@ export async function testGlassContact(): Promise<GlassContact> {
   const depth = hiz.depth()
   if (!depth) throw new Error('the Hi-Z has no depth')
 
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   const view = new Float32Array(PAGED_SHADOW_PROJECTION_VIEW_BYTES / 4)
-  view.set(identity, PAGED_SHADOW_PROJECTION_VIEW_WORD.shiftedToClip)
+  view.set(IDENTITY_MATRIX4, PAGED_SHADOW_PROJECTION_VIEW_WORD.shiftedToClip)
   view.set([WIDTH, HEIGHT, 1 / WIDTH, 1 / HEIGHT], PAGED_SHADOW_PROJECTION_VIEW_WORD.viewPixels)
   const uniform = bufferHolding(device, view, GPUBufferUsage.UNIFORM)
   const result = device.createBuffer({
@@ -158,7 +157,7 @@ export async function testGlassContact(): Promise<GlassContact> {
     run.dispatchWorkgroups(1)
     run.end()
     device.queue.submit([encoder.finish()])
-    return Array.from(new Float32Array((await readGpuBuffer(device, result, 32))!.buffer))
+    return Array.from(new Float32Array((await readWords(device, result, 32)).buffer))
   }
   const floor = await cast('floor'),
     wall = await cast('wall'),

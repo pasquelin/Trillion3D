@@ -6,12 +6,12 @@
 // tick while the clock runs, then hidden while the clock still runs — nothing in view reads the time
 // any more — the view rests within K. A capture drawn aside under them draws its own view alone.
 import test from 'node:test'
-import { MAIN_KEY, addSide, openGrid, sideKey, type Grid } from './restGrid.fixture.ts'
+import { MAIN_KEY, addSide, onGrid, sideKey, type Grid } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, leftOut, observe, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
-import { judgeChange, judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
-import { changeRow, clockRow, openedRow } from './restGridCases.fixture.ts'
+import { judgeChange } from './restGridJudges.fixture.ts'
+import { changeRow, clockRow, clockedRows, openedRow } from './restGridCases.fixture.ts'
 import {
   BACK_LAMP,
   FRONT_LAMP,
@@ -26,8 +26,6 @@ import {
 
 /** Every lamp distant, each with its map (`LAMP_SHADOWS`). */
 const DISTANT = { ...LAMP_SHADOWS, shadowDistantLightMode: 2 }
-/** The ticks a moving image is watched drawn at every tick. */
-const MOVING_TICKS = 20
 
 /** What a probe holds from before a move: the shadow set's cache then — a pool regrown or a new list
  *  of lights makes another set, its plan stamps from 0 again (`pagedShadowRegrow.ts`, `pagedShadowGrant.ts`) —, the
@@ -95,8 +93,7 @@ async function underLamp(
 /** Two views drawn in turn, each seeing a distant lamp of its own (`FRONT_LAMP`, `BACK_LAMP`). */
 async function twoLampRows(rows: GridRow[]) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()])
-  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP, BACK_LAMP], settings: DISTANT })
-  try {
+  await onGrid(scene, { lights: [SUN, FRONT_LAMP, BACK_LAMP], settings: DISTANT }, async (grid) => {
     await addSide(grid, { eye: backCamera() })
     const name = 'two views, a distant lamp each'
     await openedRow(rows, grid, `${name}: opened, clock standing`, 2)
@@ -123,41 +120,23 @@ async function twoLampRows(rows: GridRow[]) {
     await changeRow(rows, grid, `${name}: a capture drawn aside`, aside, ['aside:-1'], {
       distant: 2,
     })
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 /** A member whose `output` reads the time, under a distant lamp: drawn at every tick while the
  *  clock runs; hidden while it runs, the view rests. */
-async function hiddenReaderRows(rows: GridRow[], output: ClockedOutput) {
-  const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
-  const grid = await openGrid(gridScene(members), { lights: [SUN, FRONT_LAMP], settings: DISTANT })
-  const name = `a member whose ${output} reads the time, a distant lamp`
-  try {
-    await openedRow(rows, grid, `${name}: opened, clock standing`, 1)
-    const running = `${name}: clock running`
-    await gridRow(
-      rows,
-      running,
-      async () =>
-        judgeMoving(
-          running,
-          await observe(grid, () => (grid.clock.runs = true), MOVING_TICKS, MOVING_TICKS),
-          [MAIN_KEY],
-        ),
-      grid,
-    )
-    const hidden = `${name}: hidden while the clock runs`
-    const reader = memberOf(grid.scene, `clocked-${output}`)
-    await gridRow(rows, hidden, async () => {
-      const seen = await observe(grid, () => (reader.visible = false))
-      return judgeStood(hidden, seen, imagesToRest(grid, 1))
-    })
-  } finally {
-    await grid.engine.dispose()
-  }
-}
+const hiddenReaderRows = (rows: GridRow[], output: ClockedOutput) =>
+  clockedRows(
+    rows,
+    output,
+    `a member whose ${output} reads the time, a distant lamp`,
+    { lights: [SUN, FRONT_LAMP], settings: DISTANT },
+    1,
+    [
+      'hidden while the clock runs',
+      (grid) => (memberOf(grid.scene, `clocked-${output}`).visible = false),
+    ],
+  )
 
 /** What the fake device cannot play here, and why. */
 const LEFT_OUT = [

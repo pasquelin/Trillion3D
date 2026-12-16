@@ -9,6 +9,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import { touch, untouched } from './reach.ts'
 import {
+  assertFacesInTurn,
   changedAt,
   hall,
   isFace,
@@ -31,9 +32,7 @@ test('a change that reaches every capture at every image starves none: the one w
     captures.touched(everywhere(), run.captures)
     await image()
   }
-  asked.forEach(([camera], at) =>
-    assert.ok(isFace(camera, at % 6, at < 6 ? [0, 0, 0] : [10, 0, 0]), `run ${at}`),
-  )
+  assertFacesInTurn(asked)
   captures.dispose((held) => held.destroy())
 })
 

@@ -15,7 +15,7 @@ import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { zeroImage } from '../../gpu/core/standIns.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import { DEPTH_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
@@ -104,21 +104,11 @@ const deviceKit = oncePerDevice((device: GPUDevice) => {
     copyLayout,
     sampler: postSamplers(device).clamped,
     ...imageStandIns(device),
-    copy: preparedPipeline(
-      device,
-      fullscreenDescriptor(device, copyModule, copyLayout, 'copy', targets, 'copy'),
-    ),
-    copyPresent: preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        copyModule,
-        copyLayout,
-        'copyPresent',
-        [...targets, { format: CANVAS_FORMAT }],
-        'copy present',
-      ),
-    ),
+    copy: preparedFullscreen(device, 'copy', copyModule, copyLayout, 'copy', targets),
+    copyPresent: preparedFullscreen(device, 'copy present', copyModule, copyLayout, 'copyPresent', [
+      ...targets,
+      { format: CANVAS_FORMAT },
+    ]),
   }
 })
 

@@ -1,8 +1,8 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { ComputeRun, dispatchTiled } from '../../gpu/core/lazyComputePass.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { preparedComputeStage, type ComputeStage } from '../../gpu/core/computeStages.ts'
+import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { velocityWpo } from './velocityWpo.ts'
@@ -152,12 +152,9 @@ const viewUniform = (device: GPUDevice) =>
 
 /** The vectors target: a word a render texel, written by the stage and read by the passes. */
 const vectorTarget = (device: GPUDevice) =>
-  createLayer(device, (width, height) => ({
-    label: 'Trillion3D velocity',
-    size: { width, height },
-    format: VECTOR_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  }))
+  createLayer(device, (width, height) =>
+    storageTextureDescriptor('Trillion3D velocity', { width, height }, VECTOR_FORMAT),
+  )
 
 /** Writes into `next` what the stage's group names: the inputs' resources and the vectors `view`. */
 function nameVelocityInputs(next: unknown[], inputs: VelocityInputs, view: unknown) {
@@ -218,10 +215,8 @@ const forgetHair = (over: HairNamed) => rememberHair(over)
  *  asked again — whoever started it said whether the frames wait for it (`askVelocity`: asked, or
  *  swapped in with no frame held, `programSwapped`) —, and one nothing started is asked
  *  (`PreparedPipeline.get`). */
-const landedStage = (stage: {
-  readonly pending: boolean
-  get(): GPUComputePipeline | undefined
-}) => (stage.pending ? undefined : stage.get())
+const landedStage = (stage: ComputeStage & { readonly pending: boolean }) =>
+  stage.pending ? undefined : stage.get()
 
 /** A patch pass (the water's, the hair strands') over the `last` render grid: the stage's `group`, then the patch's own. */
 function dispatchPatch(
@@ -231,12 +226,8 @@ function dispatchPatch(
   depthGroup: GPUBindGroup,
   last: readonly number[],
 ) {
-  if (!pipeline) return
-  const compute = steps.pass(PASS)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.setBindGroup(1, depthGroup)
-  compute.dispatchWorkgroups(ceilDiv(last[0], TEXEL_TILE), ceilDiv(last[1], TEXEL_TILE))
+  if (pipeline)
+    steps.tiled(PASS, pipeline, group, last[0], last[1], TEXEL_TILE, TEXEL_TILE, depthGroup)
 }
 
 /** The hair strands' patch of the vectors (`encodeHair`): their rule, made by the first image
@@ -257,7 +248,7 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
       const programs = programsOf()
       rule ??= uniformBlock(device, 'Trillion3D hair velocity rule', 16)
       rule.words.f[0] = hair.coverageThreshold
-      rule.words.f[1] = hair.threshold / (2 * Math.max(last[0]!, last[1]!))
+      rule.words.f[1] = hair.threshold / (2 * Math.max(last[0], last[1]))
       rule.send()
       if (!samples || hairMoved(over, hair)) {
         samples = device.createBindGroup({
@@ -280,20 +271,6 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
     },
     destroy: () => rule?.buffer.destroy(),
   }
-}
-
-/** The surfaces' own vectors over the `render` texels, by `pipeline`. */
-function dispatchSurfaces(
-  encoder: GPUCommandEncoder,
-  pipeline: GPUComputePipeline,
-  group: GPUBindGroup,
-  render: readonly number[],
-) {
-  const compute = encoder.beginComputePass(PASS)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(ceilDiv(render[0], TEXEL_TILE), ceilDiv(render[1], TEXEL_TILE))
-  compute.end()
 }
 
 /** The thin water's patch of the vectors (`encodeWater`): the group of its depth, kept for
@@ -319,6 +296,23 @@ function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof
     },
     forget: () => void (depthGroup = depthOver = undefined),
   }
+}
+
+/** The stage's group over `inputs` and the vectors target `target`, made where what it names moved. */
+function velocityGroup(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  inputs: VelocityInputs,
+  uniform: GPUBuffer,
+  target: ReturnType<typeof vectorTarget>,
+) {
+  return device.createBindGroup({
+    layout,
+    entries: namedEntries(SURFACE_VELOCITY_BINDINGS, {
+      ...velocityInputResources(inputs, uniform),
+      vectors: target.view!,
+    }),
+  })
 }
 
 /** The stage's pass over the vectors target `target`: its group, made again where what it names
@@ -349,19 +343,15 @@ function velocityPass(
     ) {
       const { next } = identity
       nameVelocityInputs(next, inputs, target.view)
-      if (identity.moved() || !group)
-        group = device.createBindGroup({
-          layout,
-          entries: namedEntries(SURFACE_VELOCITY_BINDINGS, {
-            ...velocityInputResources(inputs, uniform),
-            vectors: target.view!,
-          }),
-        })
+      if (identity.moved() || !group) group = velocityGroup(device, layout, inputs, uniform, target)
       const pipeline = tessellated ? landedStage(displaced) : (landedStage(flat) ?? drew)
       last = pipeline ? render : undefined
       if (!pipeline) return false
       drew = pipeline
-      dispatchSurfaces(encoder, pipeline, group, render)
+      // The surfaces' own vectors over the `render` texels: a pass of their own.
+      const compute = encoder.beginComputePass(PASS)
+      dispatchTiled(compute, pipeline, group, render[0], render[1], TEXEL_TILE)
+      compute.end()
       return true
     },
     /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the

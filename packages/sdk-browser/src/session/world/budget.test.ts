@@ -1,34 +1,19 @@
 import { MIB } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sessionPools, worldBudget, worldPools, type Pools } from './budget.ts'
+import { sessionPools, worldPools } from './budget.ts'
 import {
   DEFAULT_TEXTURE_POOL_BUDGET,
   DEFAULT_GEOMETRY_POOL_BUDGET,
 } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import { DEFAULT_CACHED_BYTES } from '../../geometry/streaming/pageCache.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
-import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { tableBytes, tableExtent } from '../../lighting/bounce/atlas.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import { poolSliceBytes } from '../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixture.ts'
-
-const budget = (
-  frame: Partial<FrameMetrics> | null,
-  asked: Omit<Pools, 'pageCache'> = {},
-  pools: Pools = Object.assign(worldPools(), asked),
-) =>
-  worldBudget(
-    pools,
-    { explorer: null },
-    { last: frame as FrameMetrics | null },
-    {
-      ...DEFAULT_PHYSICS_BUDGET,
-    },
-  )
+import { budget, FIXED } from './budget.fixture.ts'
 
 test('texturePool falls back to the asked budget while no pool was published', () => {
   assert.equal(budget({ texturePoolBytes: null }, { texturePool: 4096 }).texturePool, 4096)
@@ -79,8 +64,6 @@ test("the CPU total is the page cache's, whole: no shadow table is mirrored on t
     assert.equal(budget(null, { cpu: total }).split.pageCache, total, `${total}`)
 })
 
-const FIXED = SHADOW_POOL_BYTES + BOUNCE_PROBE_BYTES + EFFECT_TARGET_BYTES
-
 test('a GPU total redraws every pool by the split, and the pools never sum past it', () => {
   for (const total of [FIXED + 2 * MIB, FIXED + 300 * MIB, 8192 * MIB]) {
     const pools = worldPools()
@@ -88,10 +71,9 @@ test('a GPU total redraws every pool by the split, and the pools never sum past 
     handle.gpu = total
     const { shadowPool, bounceProbes, geometryPool, texturePool } = handle.split
     assert.ok(shadowPool + bounceProbes + geometryPool + texturePool <= total, `${total}`)
-    assert.deepEqual(
-      { ...pools, pageCache: undefined },
-      { gpu: total, geometryPool, texturePool, pageCache: undefined },
-    )
+    // The total alone is kept: the pools are read from its split, never written back as asked.
+    assert.deepEqual({ ...pools, pageCache: undefined }, { gpu: total, pageCache: undefined })
+    assert.deepEqual([handle.geometryPool, handle.texturePool], [geometryPool, texturePool])
     // A pool set alone stays within what the total leaves it.
     handle.geometryPool = DEFAULT_GEOMETRY_POOL_BUDGET
     handle.texturePool = DEFAULT_TEXTURE_POOL_BUDGET

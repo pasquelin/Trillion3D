@@ -1,4 +1,5 @@
 import { bufferEntries } from '../../gpu/core/computeBindings.ts'
+import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 
 /** What a pass reads of an instance drawn in an image. */
 export interface DrawnInstance {
@@ -6,6 +7,19 @@ export interface DrawnInstance {
   readonly pointCount: number
   /** The bind group 0 of `pipeline`: the group's points and tangents and the instance's block. */
   group(pipeline: GPUComputePipeline | GPURenderPipeline): GPUBindGroup
+}
+
+/** Draws in `pass` the ribbons of each instance of `drawn` by `pipeline`, set before: the instance's
+ *  group 0, then the segments of its points. */
+export function drawRibbons(
+  pass: GPURenderPassEncoder,
+  pipeline: GPURenderPipeline,
+  drawn: readonly DrawnInstance[],
+) {
+  for (const instance of drawn) {
+    pass.setBindGroup(0, instance.group(pipeline))
+    pass.draw(instance.pointCount * SEGMENT_VERTICES)
+  }
 }
 
 /**

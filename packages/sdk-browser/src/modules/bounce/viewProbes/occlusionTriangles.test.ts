@@ -9,7 +9,7 @@ import { occlusionTrianglesEntries, occlusionTrianglesProgram } from './occlusio
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
 import { createMaskHold } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { tracedRuntime } from '../gatherRuntime.fixture.ts'
 
 const settingsOf = (options: Record<string, unknown>) =>
   resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, options))
@@ -69,10 +69,7 @@ test('the program declares every name it reads, the occlusion it writes and the 
 test('the stage does not run in an image whose hold was dropped: no kernel, nothing thrown', () => {
   const hold = createMaskHold()
   hold.dispose()
-  const rt = {
-    run: { frame: 3 },
-    surfaceAtlas: { lighting: { rays: { frame: 3, sceneTrace: { maskHold: hold } } } },
-  } as unknown as WebgpuPagesRuntime
+  const rt = tracedRuntime(3, hold)
   const settings = settingsOf({ viewProbeNearOcclusionHardwareRayTracing: true })
   assert.equal(
     occlusionTrianglesStageOf(rt, {} as GPUDevice, settings, (() => []) as never),

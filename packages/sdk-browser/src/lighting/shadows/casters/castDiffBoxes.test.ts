@@ -75,27 +75,24 @@ test('a pinned placement that arrives where it was seen names its two boxes too,
   ])
 })
 
-test('a static placement’s first move stales the box it leaves in the static layer and the one it enters in the dynamic', () => {
-  const kernel = diffKernel(1)
-  kernel.place(0, A)
-  kernel.step(true)
-  kernel.place(0, B, MOBILITY_MOVING)
-  assert.deepEqual(kernel.step().records, [
-    { box: A, moving: false },
-    { box: B, moving: true },
-  ])
-})
-
-test('a moving placement’s moves stale the dynamic layer alone, at both ends', () => {
-  const kernel = diffKernel(1)
-  kernel.place(0, A, MOBILITY_MOVING)
-  kernel.step(true)
-  kernel.place(0, B, MOBILITY_MOVING)
-  assert.deepEqual(kernel.step().records, [
-    { box: A, moving: true },
-    { box: B, moving: true },
-  ])
-})
+// A placement that moves from A to B, still or moving before: the box it leaves in the layer it was cached in.
+for (const [name, before] of [
+  [
+    'a static placement’s first move stales the box it leaves in the static layer and the one it enters in the dynamic',
+    0,
+  ],
+  ['a moving placement’s moves stale the dynamic layer alone, at both ends', MOBILITY_MOVING],
+] as const)
+  test(name, () => {
+    const kernel = diffKernel(1)
+    kernel.place(0, A, before)
+    kernel.step(true)
+    kernel.place(0, B, MOBILITY_MOVING)
+    assert.deepEqual(kernel.step().records, [
+      { box: A, moving: before === MOBILITY_MOVING },
+      { box: B, moving: true },
+    ])
+  })
 
 test('a placement that deforms is cached as dynamic: its arrival and its moves stale the dynamic layer alone', () => {
   const kernel = diffKernel(2)

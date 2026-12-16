@@ -15,15 +15,16 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import {
   COMPILE_FRAMES,
   compilingDevice,
+  drawnLooks,
   ledFrames,
   running,
   type World,
 } from './restyle.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Frames led from the add: past the compiles of its join and those of the frames after. */
 const FRAMES = 4 * COMPILE_FRAMES
@@ -36,11 +37,7 @@ async function firstMeshDrawn(t: TestContext, paint: Material) {
   const compiles = compilingDevice(t, world)
   const mesh = object.mesh(geometry.box(1, 1, 1), paint)
   // The compiles each frame is held on, read once it ran.
-  const held: string[][] = []
-  const looks = () => {
-    held.push(heldCompiles(world.gpu.device))
-    return { before: false, after: world.draws(mesh) }
-  }
+  const { looks, held } = drawnLooks(world, mesh)
   const led = await ledFrames(world, () => world.scene.add(mesh), looks, FRAMES, compiles)
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
   const first = led.findIndex(({ shown, look }) => shown && look === 'after')
@@ -103,8 +100,11 @@ test("the capture of the first mesh's imprints draws nothing while the twins it 
   assert.ok(twins.held > 0, 'the capture started its twins')
   assert.equal(rasters(world), before, 'no imprint drawn while they compile')
   twins.land()
-  for (let frame = 0; frame < 40 && rasters(world) === before; frame++)
-    await running(world, () => true)
+  await stepUntil(
+    () => rasters(world) !== before,
+    40,
+    () => running(world, () => true),
+  )
   assert.ok(rasters(world) > before, 'the imprints are drawn once they landed')
   assert.deepEqual([world.said.refused, world.said.failed], [[], []])
 })

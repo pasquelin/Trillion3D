@@ -7,14 +7,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { Image } from '../world/appendProof.ts'
 import { BYTES_GREEN, EXPOSURE, GREEN, MAGENTA, QUARTERS, REWRITTEN } from './backdropPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { assertNear as near, rgbAt, shownAt } from '../rgba.fixture.ts'
 
 type Images = Record<
   'plain' | 'turned' | 'rows' | 'dimmed' | 'green' | 'magenta' | 'dark' | 'refused',
@@ -22,10 +19,8 @@ type Images = Record<
 >
 
 /** The pixel a share `x` across and `y` up the image, its rows read from the bottom. */
-const at = ({ body, w, h }: Image, x: number, y: number) => {
-  const i = (Math.round(y * (h - 1)) * w + Math.round(x * (w - 1))) * 4
-  return [...body.subarray(i, i + 3)]
-}
+const at = ({ body, w, h }: Image, x: number, y: number) =>
+  rgbAt(body, w, Math.round(x * (w - 1)), Math.round(y * (h - 1)))
 /** Where the image is read: the four quarters of the sky, the boxes on the horizon, the lit box. */
 const POINTS = {
   lowLeft: (i: Image) => at(i, 0.25, 0.125),
@@ -38,22 +33,11 @@ const POINTS = {
 }
 type Read = Record<keyof typeof POINTS, number[]>
 
-/** Linear light `x` as the display writes it without a curve: held to one, sRGB-encoded. */
-function shown(x: number) {
-  const v = Math.min(Math.max(x, 0), 1)
-  return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))
-}
-const seen = (rgb: readonly number[], exposure = EXPOSURE) => rgb.map((x) => shown(x * exposure))
-const near = (got: number[], want: number[], what: string) =>
-  assert.ok(
-    got.every((value, c) => Math.abs(value - want[c]!) <= 2),
-    `${what}: ${got}, not ${want}`,
-  )
+const seen = (rgb: readonly number[], exposure = EXPOSURE) => shownAt(rgb, exposure)
 
 test('the backdrop is drawn at infinity, turned, followed, and lights the scene', async () => {
   const page = resolve(import.meta.dirname, 'backdropPage.ts')
-  const result = (await runPageProof(page, 'backdrop')) as PageProofResult & { images: Images }
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'backdrop')) as PageProofResult & { images: Images }
   const read = Object.fromEntries(
     Object.entries(result.images).map(([name, image]) => [
       name,

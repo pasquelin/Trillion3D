@@ -33,10 +33,7 @@ pub(super) fn serve(gltf: &mut Value, prefix: Option<String>) -> usize {
 
 /// Removes the field `pointer` names in `value`, if any.
 fn remove(value: &mut Value, pointer: &str) {
-    let Some((parent, key)) = pointer.rsplit_once('/') else {
-        return;
-    };
-    if let Some(fields) = value.pointer_mut(parent).and_then(Value::as_object_mut) {
+    if let Some((fields, key)) = super::retarget::parent_fields(value, pointer) {
         fields.remove(key);
     }
 }

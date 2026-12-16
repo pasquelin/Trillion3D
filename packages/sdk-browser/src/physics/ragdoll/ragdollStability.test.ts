@@ -23,7 +23,8 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { block, centreOf, G, made, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { gapOf, holdHands, jointsOf, type Made } from './ragdollJoints.fixture.ts'
+import { nameOf } from './ragdollGetUpGround.fixture.ts'
+import { gapOf, holdHands, jointsOf, partSpeeds, type Made } from './ragdollJoints.fixture.ts'
 import { chainMasses, MASS_RATIO, partMasses } from './ragdollMeasures.ts'
 import { NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -178,27 +179,19 @@ async function shaken(
     steps++
     return count
   }
-  const was = ragdoll.parts.map((_, k) => centreOf(ragdoll, k))
+  const speedsNow = partSpeeds(ragdoll)
   const joined = ragdoll.parts.slice(1).map((_, k) => k + 1)
   const rest = {
     past: maxOf(joined.map((k) => pastLimits(ragdoll, joints, k))),
     apart: maxOf(joined.map((k) => gapOf(ragdoll, joints, k))),
   }
   let [fastest, past, apart] = [0, 0, 0]
-  // Its worst joints at rest, named by their part's role and side.
-  const nameOf = (k: number) => {
-    const { role, side } = ragdoll.asset.parts[k]
-    return side ? `${role} ${side}` : role
-  }
+  // Its worst joints at rest, named by their part's side and role.
+  const nameAt = (k: number) => nameOf(ragdoll.parts[k])
   const still = { past: 0, apart: 0, frames: 0, pastAt: '', apartAt: '' }
   for (let f = 0; f < frames(seconds); f++) {
     world.run(1)
-    const speeds = ragdoll.parts.map((_, k) => {
-      const now = centreOf(ragdoll, k)
-      const speed = now.distanceTo(was[k]) / STEP
-      was[k] = now
-      return speed
-    })
+    const speeds = speedsNow()
     const quickest = maxOf(speeds)
     const pasts = joined.map((k) => pastLimits(ragdoll, joints, k))
     const gaps = joined.map((k) => gapOf(ragdoll, joints, k))
@@ -210,11 +203,11 @@ async function shaken(
     still.frames++
     if (farPast > still.past) {
       still.past = farPast
-      still.pastAt = nameOf(joined[pasts.indexOf(farPast)])
+      still.pastAt = nameAt(joined[pasts.indexOf(farPast)])
     }
     if (farApart > still.apart) {
       still.apart = farApart
-      still.apartAt = nameOf(joined[gaps.indexOf(farApart)])
+      still.apartAt = nameAt(joined[gaps.indexOf(farApart)])
     }
   }
   return { fastest, past, apart, rest, still, ms: spent / steps }

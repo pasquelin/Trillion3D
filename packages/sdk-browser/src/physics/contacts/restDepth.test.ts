@@ -8,14 +8,14 @@
 // On the committed module.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { BODY_INDEX, FLAG, POSE_WORDS, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
+import { FLAG, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
   DEFAULT_PENETRATION_SLOP,
   GRAVITY_PRESETS,
   PHYSICS_STEP,
 } from '../../../../sdk-core/src/physics/options.ts'
-import { startModule, type Module } from '../module.fixture.ts'
+import { answering, poseOf, startModule, type Module } from '../module.fixture.ts'
 import { body, id } from '../records.fixture.ts'
 
 /** The deepest a body at rest may stand in what bears it, m: the rule's 5 mm (why, at
@@ -51,10 +51,7 @@ function restDepth(jolt: Module) {
   let height = NaN
   for (let s = 0; s < REST; s++) {
     const count = jolt.step(s === 0 ? writer.take() : null, PHYSICS_STEP)
-    const words = jolt.poses(count),
-      floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-    for (let at = 0; at < count * POSE_WORDS; at += POSE_WORDS)
-      if ((words[at] & BODY_INDEX) === 1) height = floats[at + 2]
+    height = poseOf(jolt, count, 1)?.[2] ?? height
   }
   assert.ok(Number.isFinite(height), 'the ball is posed')
   return RADIUS - height
@@ -63,15 +60,7 @@ function restDepth(jolt: Module) {
 /** A committed module whose page never writes its slop — its `jolt_penetration_slop` answered as
  *  done, unrun —: the module as made (`jolt_init`). */
 async function asMade(t: TestContext) {
-  const instantiate = WebAssembly.instantiate
-  t.mock.method(
-    WebAssembly,
-    'instantiate',
-    async (module: WebAssembly.Module, imports: WebAssembly.Imports) => {
-      const { exports } = (await instantiate(module, imports)) as WebAssembly.Instance
-      return { exports: { ...exports, jolt_penetration_slop: () => 0 } }
-    },
-  )
+  answering(t, { jolt_penetration_slop: () => 0 })
   try {
     return await startModule()
   } finally {

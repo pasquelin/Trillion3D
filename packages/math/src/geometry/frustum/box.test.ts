@@ -24,40 +24,43 @@ type Bounds = [number, number, number, number, number, number]
 
 // Camera is at z = 10, looking at origin: near plane (near = 0.5) cuts world at
 // z = 9.5, inside of frustum is on z < 9.5 side.
-test('box entirely inside, in front of near plane, yields 2 and is not excluded', () => {
-  const b: Bounds = [-0.15, -0.15, 9.0, 0.15, 0.15, 9.3]
-  assert.equal(frustumClipBox(planes, ...b), 2)
-  assert.equal(frustumExcludesBox(planes, ...b), false)
-})
+const CASES: { name: string; box: Bounds; clip: 0 | 1 | 2; excluded: boolean }[] = [
+  {
+    name: 'box entirely inside, in front of near plane, yields 2 and is not excluded',
+    box: [-0.15, -0.15, 9.0, 0.15, 0.15, 9.3],
+    clip: 2,
+    excluded: false,
+  },
+  {
+    name: 'box entirely outside, far to the side, yields 0 and is excluded',
+    box: [500, 500, 500, 501, 501, 501],
+    clip: 0,
+    excluded: true,
+  },
+  {
+    name: 'box straddling left plane, far from near plane, yields 1 and is not excluded',
+    box: [5, -0.5, -1, 7, 0.5, 1],
+    clip: 1,
+    excluded: false,
+  },
+  {
+    name: 'box intersecting near plane (z = 9.5) yields 1, never 0 nor 2',
+    box: [-0.3, -0.3, 9.3, 0.3, 0.3, 9.7],
+    clip: 1,
+    excluded: false,
+  },
+]
 
-test('box entirely outside, far to the side, yields 0 and is excluded', () => {
-  const b: Bounds = [500, 500, 500, 501, 501, 501]
-  assert.equal(frustumClipBox(planes, ...b), 0)
-  assert.equal(frustumExcludesBox(planes, ...b), true)
-})
-
-test('box straddling left plane, far from near plane, yields 1 and is not excluded', () => {
-  const b: Bounds = [5, -0.5, -1, 7, 0.5, 1]
-  assert.equal(frustumClipBox(planes, ...b), 1)
-  assert.equal(frustumExcludesBox(planes, ...b), false)
-})
-
-test('box intersecting near plane (z = 9.5) yields 1, never 0 nor 2', () => {
-  const b: Bounds = [-0.3, -0.3, 9.3, 0.3, 0.3, 9.7]
-  assert.equal(frustumClipBox(planes, ...b), 1)
-  assert.equal(frustumExcludesBox(planes, ...b), false)
-})
+for (const { name, box, clip, excluded } of CASES)
+  test(name, () => {
+    assert.equal(frustumClipBox(planes, ...box), clip)
+    assert.equal(frustumExcludesBox(planes, ...box), excluded)
+  })
 
 test('verdict is identical with raw (unnormalized) planes and normalized planes', () => {
-  const boxes: Bounds[] = [
-    [-0.15, -0.15, 9.0, 0.15, 0.15, 9.3],
-    [500, 500, 500, 501, 501, 501],
-    [5, -0.5, -1, 7, 0.5, 1],
-    [-0.3, -0.3, 9.3, 0.3, 0.3, 9.7],
-  ]
-  for (const b of boxes) {
-    assert.equal(frustumClipBox(raw, ...b), frustumClipBox(planes, ...b))
-    assert.equal(frustumExcludesBox(raw, ...b), frustumExcludesBox(planes, ...b))
+  for (const { box } of CASES) {
+    assert.equal(frustumClipBox(raw, ...box), frustumClipBox(planes, ...box))
+    assert.equal(frustumExcludesBox(raw, ...box), frustumExcludesBox(planes, ...box))
   }
 })
 

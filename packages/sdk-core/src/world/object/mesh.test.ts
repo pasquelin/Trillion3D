@@ -10,14 +10,12 @@ import { Group } from './object3d.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { Material } from '../material/material.ts'
-import { countingLink } from './sceneLink.fixture.ts'
+import { countingLink, ownKeys } from './sceneLink.fixture.ts'
 import { ObjectPhysics } from '../../physics/body/engine.ts'
 
 test('a mesh holds its shape, its matter and its primitive, nothing more of its own', () => {
   const mesh = new Mesh(new Geometry(), new Material('meshBasic'))
-  const own = Object.keys(new Group())
-  const added = Object.keys(mesh).filter((key) => !own.includes(key))
-  assert.deepEqual(added.sort(), ['_geometry', '_material', 'primitive'])
+  assert.deepEqual(ownKeys(mesh), ['_geometry', '_material', 'primitive'])
   assert.equal(mesh.isMesh, true, 'the flag reads from the class')
   assert.equal(mesh.morphTargetInfluences, undefined, 'no morph, no weights')
 })

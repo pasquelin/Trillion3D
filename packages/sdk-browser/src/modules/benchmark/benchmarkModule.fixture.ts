@@ -5,12 +5,19 @@ import assert from 'node:assert/strict'
 import { adapterKey } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { quality } from '../../session/world/quality.fixture.ts'
-import { fakeWorker } from './benchmark.fixture.ts'
+import { KEPT, fakeWorker } from './benchmark.fixture.ts'
 import { benchmarkLife, createPageStore, worldBenchmark } from './benchmarkSource.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 
 export const INFO = { vendor: 'v', architecture: 'a', device: 'module', description: 'x' }
 export const ADAPTER = adapterKey(INFO)
+
+/** The family's code whose run answers the kept result on the module's adapter, once `held` lets
+ *  it where it is given. */
+export const keptLoad = (held?: Promise<void>) => async () => async () => {
+  if (held) await held
+  return { result: KEPT, adapter: ADAPTER }
+}
 
 /** The refusal of a run while the module is off, the page's word holding it so. */
 export const OFF = {

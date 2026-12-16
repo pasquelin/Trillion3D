@@ -10,9 +10,10 @@ import { flushCoplanarLayers } from './sessionCoplanar.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { compactList, renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a line reaches over the layer the compiler stacked a decal to on a face, its record written again', () => {
-  const world = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+  const world = { elements: Array.from(IDENTITY_MATRIX4) }
   // A compiled wall, placed twice, whose decal the compiler stacked two layers up; then a line.
   const wall = [{ depthLayer: 0 }, { depthLayer: 2 }]
   const roots = [
@@ -50,7 +51,7 @@ function square(from: number, to: number) {
     node: { primitive: 'triangles', renderOrder: 0 },
   }
   return {
-    world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    world: { elements: Array.from(IDENTITY_MATRIX4) },
     runtime: true,
     pages: [{ depthLayer: 0, drawSource }],
   }

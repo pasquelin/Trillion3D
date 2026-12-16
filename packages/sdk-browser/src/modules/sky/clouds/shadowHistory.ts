@@ -1,6 +1,7 @@
 import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { KM_PER_CM, type CloudShadowLightFrame } from './shadowFrame.ts'
+import { subtract } from '../../../../../math/src/vector/vectorTuple.ts'
 
 /**
  * THE CLOUD SHADOW MAP'S TEMPORAL FILTER, planned: what a view keeps of a light's map from one
@@ -61,12 +62,6 @@ export interface CloudShadowTemporal {
 
 const IDENTITY_PIXEL = [1, 1, 0, 0] as const
 
-const difference = (a: ArrayLike<number>, b: ArrayLike<number>) => [
-  a[0] - b[0],
-  a[1] - b[1],
-  a[2] - b[2],
-]
-
 /**
  * The filter of the image `frameIndex` of the light whose map is `frame`, `side` texels, with
  * `weight` the current image's, `history` the view's (none: a view with no state). `cutDegrees`
@@ -89,8 +84,8 @@ export function planCloudShadowTemporal(
     kept.valid &&
     kept.side === side &&
     !(turn < Math.cos(cutDegrees * DEG2RAD))
-  const moved = kept ? difference(kept.anchor, frame.anchor) : [0, 0, 0]
-  const behind = kept ? difference(kept.lightPosition, frame.lightPosition) : [0, 0, 0]
+  const moved = kept ? subtract(kept.anchor, frame.anchor) : [0, 0, 0]
+  const behind = kept ? subtract(kept.lightPosition, frame.lightPosition) : [0, 0, 0]
   return {
     tracedSide: half ? side >> 1 : side,
     pixel: half

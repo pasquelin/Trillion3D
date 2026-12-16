@@ -2,29 +2,26 @@
 //! entry the normals the same map bakes on coordinates written transformed: the map's texels lie in
 //! the transformed coordinate's frame, which the bake turns with the read
 //! (`gpu/frame.wgsl`'s `uvCotangentFrame`, the engine's rule printed whole).
+use super::square::{laid, piece, square_at, CORNERS};
 use super::{baked, Read};
-use crate::hlod::flatten::bake::sources::{Library, Piece, Sources};
+use crate::hlod::flatten::bake::sources::{Library, Sources};
 use crate::hlod::flatten::bake::Maps;
+use crate::tests::textures::previews_source::encode;
 use crate::trace::surface::material::NORMAL_SLOT;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
-use trillion3d_page_codec::encode::Attribute;
-use trillion3d_page_codec::{FLAG_NORMAL, FLAG_UV};
 
 /// The side of the entry's tile, in texels.
 const SIZE: usize = 8;
-/// A floor, `u` along `x` and `v` along `y`: its corners, positions and coordinates, its normal up.
-const CORNERS: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-const INDICES: [u32; 6] = [0, 1, 2, 0, 2, 3];
 
 /// A normal map whose every texel leans toward its own `+u`, (0.6, 0, 0.8), as its bytes hold it.
 fn leaning() -> Vec<u8> {
-    let mut png = Vec::new();
-    image::RgbaImage::from_pixel(4, 4, image::Rgba([204, 128, 229, 255]))
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .expect("the map encodes");
-    png
+    encode(image::RgbaImage::from_pixel(
+        4,
+        4,
+        image::Rgba([204, 128, 229, 255]),
+    ))
 }
 
 /// The library of two materials wearing the map `png`: the first through the transform
@@ -42,7 +39,7 @@ fn library(png: &[u8], transform: Value) -> Library {
         ]
     });
     let cache = crate::tests::directories::scratch("bake-uv-frame", "library");
-    let o = crate::tests::fixtures::options(cache.clone(), cache);
+    let o = crate::tests::fixtures::options_at(&cache);
     let materials = BTreeSet::from([Some(0), Some(1)]);
     Library::new((&g, png, Path::new(".")), &materials, (&o, 0)).expect("the library")
 }
@@ -50,34 +47,10 @@ fn library(png: &[u8], transform: Value) -> Library {
 /// The normal image of the floor, its corners at the coordinates `uv`, wearing `material`, baked
 /// into a tile laid out as the floor itself.
 fn normals(library: &Library, material: u64, uv: [[f32; 2]; 4]) -> Vec<[u8; 4]> {
-    let positions: Vec<f32> = CORNERS.iter().flat_map(|&[x, y]| [x, y, 0.0]).collect();
-    let carried = [
-        Attribute {
-            flag: FLAG_UV,
-            width: 2,
-            values: uv.concat(),
-        },
-        Attribute {
-            flag: FLAG_NORMAL,
-            width: 3,
-            values: [0.0, 0.0, 1.0].repeat(4),
-        },
-    ];
-    let piece = Piece {
-        material: Some(material),
-        positions: &positions,
-        carried: &carried,
-        indices: &INDICES,
-    };
-    let laid = INDICES
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|t| t.map(|v| CORNERS[v as usize].map(f64::from)))
-        .collect::<Vec<_>>();
-    let sources = Sources::of(&[piece], library);
+    let floor = square_at([0.0; 3], uv.concat());
+    let sources = Sources::of(&[piece(material, &floor)], library);
     let maps = (SIZE, Maps::default());
-    let entry = baked(Read::Own(&sources), &laid, maps, library).expect("the bake");
+    let entry = baked(Read::Own(&sources), &laid(), maps, library).expect("the bake");
     entry.normal.expect("a normal image").texels
 }
 

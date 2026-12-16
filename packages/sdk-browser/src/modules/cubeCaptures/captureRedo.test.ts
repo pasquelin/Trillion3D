@@ -7,7 +7,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { touch, untouched } from './reach.ts'
-import { changedAt, hall, isFace, madeCaptures, porch, run } from './captureRedo.fixture.ts'
+import {
+  assertFacesInTurn,
+  changedAt,
+  hall,
+  isFace,
+  madeCaptures,
+  porch,
+  run,
+} from './captureRedo.fixture.ts'
 
 test('a capture a change reaches is drawn again a face per image, its cube read as it was until the six are drawn', async () => {
   const { captures, told, asked, written, image, gpu } = await madeCaptures()
@@ -51,9 +59,7 @@ test('the six faces of one capture are drawn before another’s, one face per im
   for (let at = 0; at < 12; at++) await image()
   assert.equal(asked.length, 12)
   assert.ok(asked.every((cameras) => cameras.length === 1))
-  asked.forEach(([camera], at) =>
-    assert.ok(isFace(camera, at % 6, at < 6 ? [0, 0, 0] : [10, 0, 0]), `run ${at}`),
-  )
+  assertFacesInTurn(asked)
   assert.equal(captures.due(run), false, 'at rest')
   captures.dispose((held) => held.destroy())
 })

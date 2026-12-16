@@ -2,7 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../sequence/random.ts'
 import { FLOAT32_MAX, FLOAT32_MIN_NORMAL } from '../constants.ts'
-import { f32Bits, f32Up, f64High, f64WordsInto, fromF32Bits, fromF64Words } from './bits.ts'
+import {
+  f32Bits,
+  f32Up,
+  f64High,
+  f64WordsInto,
+  fromF32Bits,
+  fromF64Hex,
+  fromF64Words,
+} from './bits.ts'
+import { f64Hex } from './bits.fixture.ts'
 
 test('a float32 reads as the bits IEEE 754 gives it, sign and zero kept', () => {
   assert.equal(f32Bits(1), 0x3f800000)
@@ -66,4 +75,13 @@ test('a double reads as its two words, high then low, and the words read back as
     assert.equal(fromF64Words(f64High(value), f64Low(value)), value)
   }
   assert.ok(Object.is(fromF64Words(0x80000000, 0), -0))
+})
+
+test('a double reads back from its sixteen hexadecimal digits, sign and zero kept', () => {
+  assert.equal(f64Hex(1), '3ff0000000000000')
+  assert.equal(f64Hex(-0), '8000000000000000')
+  assert.equal(f64Hex(Number.MIN_VALUE), '0000000000000001')
+  for (const value of [1, -0, 0.1, Number.MIN_VALUE, -Infinity, 1e300])
+    assert.ok(Object.is(fromF64Hex(f64Hex(value)), value), String(value))
+  assert.equal(fromF64Hex('4030000000000000'), 16)
 })

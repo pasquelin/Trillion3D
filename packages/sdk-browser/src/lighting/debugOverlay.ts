@@ -1,3 +1,4 @@
+import { storageTexture } from '../gpu/core/storageTexture.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { composeGroup, heldGroup } from '../gpu/bind/bindIdentity.ts'
@@ -122,12 +123,7 @@ function overlayContext(
       const h = rect?.height ?? 1
       if (state.texture?.width !== w || state.texture.height !== h) {
         if (state.texture) retire(device, state.texture)
-        state.texture = device.createTexture({
-          label: options.label,
-          size: [w, h],
-          format: 'rgba8unorm',
-          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-        })
+        state.texture = storageTexture(device, options.label, [w, h], 'rgba8unorm')
         state.view = state.texture.createView()
         state.group = overlayGroup(device, state.view)
       }

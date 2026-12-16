@@ -13,6 +13,7 @@ import { invertMatrix4 } from './matrix4Inverse.ts'
 import { normalMatrix3 } from './matrix3.ts'
 import { nearRelative } from '../float/near.fixture.ts'
 import { maxOf } from '../sequence/lists.ts'
+import { transformAffinePoint } from '../vector/vector.ts'
 
 type Vec3 = [number, number, number]
 type Quat = [number, number, number, number]
@@ -98,8 +99,8 @@ function throughChain(chain: Level[], point: Vec3): Vec3 {
   }
   return p
 }
-const apply = (m: Float64Array, p: Vec3): Vec3 =>
-  [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]) as Vec3
+const apply = (m: Float64Array, p: Vec3) =>
+  transformAffinePoint<Vec3>([0, 0, 0], m, p[0], p[1], p[2])
 const collapsed = (chain: Level[]) => chain.some((l) => l.scale.some((c) => c === 0))
 
 test('the chains cover depth, mirrored axes, zero scale and a non-uniform scale under a rotated parent', () => {

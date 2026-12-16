@@ -7,6 +7,7 @@ import { uploadWorlds } from './worldUpload.ts'
 import { noteWorldMoved } from './movedWorlds.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { along } from '../backend/testScenes.fixture.ts'
 
 /** An image entry after a scene change; `walked` says whether the host's write made it. */
 function image(walked: boolean, gpuSelection?: { updateWorlds: (...args: never[]) => Int32Array }) {
@@ -100,9 +101,7 @@ test('a pose a call named sends its world alone, every other left as the cut hol
   const rt = image(false, {
     updateWorlds: (...args: never[]) => (calls.push(args as never), Int32Array.of(1)),
   })
-  const at = (x: number) => ({
-    world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] },
-  })
+  const at = (x: number) => ({ world: { elements: along(x) } })
   Object.assign(rt.layout, {
     selectionRoots: [at(1), at(2), at(3)],
     worldUpdates: new Float32Array(48),

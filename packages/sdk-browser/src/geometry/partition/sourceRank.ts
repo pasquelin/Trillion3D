@@ -38,7 +38,8 @@ function headingAngle(
   toward: ReturnType<typeof createSourceShape>['toward'],
   bounds: ArrayLike<number>,
   at: number,
-  [cx, cz]: readonly [number, number],
+  cx: number,
+  cz: number,
   reach: number,
 ) {
   const { eye, heading } = pose
@@ -75,22 +76,32 @@ type LooseView = {
   radiusOf: (range: number) => number
 }
 
-/** What a loose cell is ranked by: the bounds `bounds` at `at` it streams by, its grid's range, the
- *  record ranked, and whether its grid is wished on the ground (`ground`). */
-type LooseArgs = [
+/** What ranks a cell: the bounds `bounds` at `at` it streams by, its grid's range `range`, the
+ *  record `out` it writes, and `on`, what it is ranked on — its grid for a set of sources, whether
+ *  it is wished on the ground for a loose rank. Its arguments named, never a rest: each cell
+ *  ranked each frame makes no array. */
+export type CellRanked<On> = (
+  bounds: ArrayLike<number>,
+  at: number,
+  range: number,
+  out: LoadingCell,
+  on: On,
+) => LoadingCell
+
+/** A loose cell's rank by distance as `v` sees it — the bounds `bounds` at `at` it streams by, its
+ *  grid's range `range`, written in `out`, its grid wished on the `ground` or not —: the squared
+ *  distance from the eye to its box — on the `ground` for a grid that lies flat, the distance its
+ *  cells are wished by, else in 3D — over the squared radius, at most 1, times half the cosine of
+ *  the view's axis with the way from the box to the eye in 3D plus a half — the cosine -1 from
+ *  within or on it —; and that squared distance. */
+function looseRank(
+  v: LooseView,
   bounds: ArrayLike<number>,
   at: number,
   range: number,
   out: LoadingCell,
   ground: boolean,
-]
-
-/** A loose cell's rank by distance as `v` sees it: the squared distance from the eye to its box —
- *  on the `ground` for a grid that lies flat, the distance its cells are wished by, else in 3D —
- *  over the squared radius, at most 1, times half the cosine of the view's axis with the way from
- *  the box to the eye in 3D plus a half — the cosine -1 from within or on it —; and that squared
- *  distance. */
-function looseRank(v: LooseView, ...[bounds, at, range, out, ground]: LooseArgs) {
+) {
   const squared = v.gapTo(bounds, at),
     { gap, rankAxis, eye } = v
   const along = rankAxis[0] * gap[0] + rankAxis[1] * gap[1] + rankAxis[2] * gap[2]
@@ -127,7 +138,8 @@ export function createSourceRank(
   }
   const view: LooseView = { eye, rankAxis, gap, gapTo, radiusOf }
   /** A loose cell's rank by distance (`looseRank`). */
-  const loose = (...args: LooseArgs) => looseRank(view, ...args)
+  const loose: CellRanked<boolean> = (bounds, at, range, out, ground) =>
+    looseRank(view, bounds, at, range, out, ground)
   /** A square cell's rank by distance: the squared distance from the eye to its centre times its
    *  angle factor squared — its smallest angle to the heading over π, its corners and centre
    *  tried, unless the heading's ray across the radius meets it, at least a degree's, raised to
@@ -138,7 +150,7 @@ export function createSourceRank(
     const raw = (cx - eye[0]) ** 2 + (cz - eye[1]) ** 2
     let factor = 1
     if (pose.headed && streaming.angleWeight > 0) {
-      const angle = headingAngle(pose, toward, bounds, at, [cx, cz], radiusOf(range))
+      const angle = headingAngle(pose, toward, bounds, at, cx, cz, radiusOf(range))
       factor = clamp(angle, DEG2RAD, 1) ** streaming.angleWeight
     }
     out.distance = raw * factor * factor

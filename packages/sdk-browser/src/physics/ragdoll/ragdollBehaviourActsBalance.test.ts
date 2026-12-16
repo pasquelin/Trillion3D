@@ -21,7 +21,6 @@ import { BALANCE_PROOFS } from './ragdollBehaviourProofsBalance.fixture.ts'
 import {
   flatGap,
   LIFT,
-  massOf,
   motionOf,
   solesHeight,
   solesOf,
@@ -30,6 +29,7 @@ import {
 } from './ragdollBehaviourStand.fixture.ts'
 import { heard, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 prove(BALANCE_PROOFS)
 

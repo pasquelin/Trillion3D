@@ -11,8 +11,8 @@ import {
   ragdollBehaviour,
   type RagdollStimulus,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { centreOf, HUMANOID, withPerson } from './ragdollBehaviour.fixture.ts'
-import { staged, wallFace } from './ragdollBehaviourStand.fixture.ts'
+import { HUMANOID, withPerson } from './ragdollBehaviour.fixture.ts'
+import { offWall, staged } from './ragdollBehaviourStand.fixture.ts'
 
 /** The site's hero's leg and its head's and its pelvis's radii, m: its head a ball about a centre
  *  over its pelvis's, reaching that far behind it. */
@@ -45,8 +45,7 @@ function headBehind(asset: RagdollAsset): RagdollAsset {
 export async function thrownBack() {
   const row = ragdollBehaviour('wallSlide')
   const { world, ragdoll } = await staged(row, headBehind)
-  const { face, side } = wallFace(world)
-  const off = (k: number) => (centreOf(ragdoll, k).z - face) * side - ragdoll.asset.parts[k].radius
+  const off = offWall(world, ragdoll)
   const touch = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
   ragdoll.show('wallSlide', { weight: 1 }, THROWN)
   return { row, world, ragdoll, off, touch }

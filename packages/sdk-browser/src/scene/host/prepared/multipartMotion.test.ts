@@ -2,30 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { preparedGraph } from './graph.ts'
 import { uniqueNames } from './nodes.ts'
-import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import { standardSurface } from '../graph/graph.fixture.ts'
+import { standardSurface, tableNode, trianglePositions } from '../graph/graph.fixture.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import type {
-  PreparedSceneTables,
-  TableNode,
-} from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
+import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 
-const node = (name: string): TableNode => ({
-  name,
-  children: [],
-  mesh: 0,
-  camera: null,
-  skin: null,
-  weights: null,
-  matrix: null,
-  translation: null,
-  rotation: null,
-  scale: null,
-  visible: true,
-})
+const node = (name: string) => tableNode({ name, mesh: 0 })
 
 test('a reused multipart morph mesh animates only the targeted instance through the real mixer', async () => {
   const tables = {
@@ -46,12 +29,7 @@ test('a reused multipart morph mesh animates only the targeted instance through 
     meshes: [
       { name: 'parts', weights: [0], primitives: [{ material: 0 }, { material: 0 }] },
     ] as unknown as TableDocument['meshes'],
-    geometryOf: () => {
-      const geometry = new Geometry()
-      geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
-      geometry.morphAttributes.position = [new BufferAttribute(new Float32Array(9), 3)]
-      return geometry
-    },
+    geometryOf: () => trianglePositions(true),
     materialOf: () => Promise.resolve(standardSurface()),
   })
   const mixer = animation.createMixer(graph.scene)

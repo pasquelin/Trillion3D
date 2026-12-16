@@ -9,6 +9,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
 import { createSkyTable } from '../../../lighting/skyTable/skyTable.ts'
+import { givenBackWhole } from '../../../gpu/core/givenBack.fixture.ts'
 import { releaseSkyLightTraced, skyLightTracedViewOf, skyTableAt } from './skyLightTracedState.ts'
 
 test("a view's ray-traced sky light is given back whole to the ledger at its release", () => {
@@ -18,14 +19,8 @@ test("a view's ray-traced sky light is given back whole to the ledger at its rel
   const rt = { gpu: {} } as unknown as WebgpuPagesRuntime
   const view = skyLightTracedViewOf(rt, device, 64, 32, 2, 1, false)
   view.table = createSkyTable(device, 16, 'Trillion3D sky light')
-  const held = ledger.bytes
-  assert.ok(held > 0, 'its textures, directions and table made')
-  const room = ledger.room
-  const encoder = openEncoder(device, () => device.createCommandEncoder())
-  releaseSkyLightTraced(rt.gpu)
-  assert.equal(ledger.room - room, held, 'every byte given back to the room at once')
-  destroyRetired(device, encoder)
-  assert.equal(ledger.bytes, 0, 'all destroyed once no image may name them')
+  assert.ok(ledger.bytes > 0, 'its textures, directions and table made')
+  givenBackWhole(device, ledger, () => releaseSkyLightTraced(rt.gpu))
 })
 
 test("a view's sky table made again at a new side gives the old one's bytes back at once", () => {

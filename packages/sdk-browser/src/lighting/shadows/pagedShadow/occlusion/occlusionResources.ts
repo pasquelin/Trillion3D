@@ -19,6 +19,7 @@
  * - The build's page list, its two dispatches' arguments and their cleared copy, its parameters
  *   (`occlusionPass.ts`).
  */
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import type { BornMark } from '../../../../geometry/dag/bornMarks.ts'
 import {
   PAGED_SHADOW_KEPT_RECTS_WIDTH,
@@ -61,15 +62,6 @@ export interface PagedShadowOcclusionResources {
 /** The cleared arguments of the build: no page in either dispatch. */
 const PYRAMID_ARGS_INIT = new Uint32Array([16, 0, 1, 0, 0, 1, 1, 0])
 
-/** The pyramid's texture. */
-const pyramidDescriptor = (layout: PagedShadowLayout): GPUTextureDescriptor => ({
-  label: 'pagedShadow.occlusionPyramid',
-  size: [layout.pyramidSize[0], layout.pyramidSize[1], layout.hzbLayers],
-  format: 'r32float',
-  mipLevelCount: PAGED_SHADOW_PYRAMID_MIPS,
-  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-})
-
 /** The kept tables' textures of frame set `k`. */
 const keptDescriptors = (layout: PagedShadowLayout, k: number) => {
   const usage =
@@ -111,7 +103,13 @@ export function createOcclusion(
 ): PagedShadowOcclusionResources {
   const sizes = occlusionBufferSizes(layout)
   const copy = GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
-  const pyramid = device.createTexture(pyramidDescriptor(layout))
+  const pyramid = storageTexture(
+    device,
+    'pagedShadow.occlusionPyramid',
+    [layout.pyramidSize[0], layout.pyramidSize[1], layout.hzbLayers],
+    'r32float',
+    { mips: PAGED_SHADOW_PYRAMID_MIPS },
+  )
   textures.push(pyramid)
   const argsInit = buffer('pyramidArgsInit', sizes.pyramidArgsInit, copy)
   device.queue.writeBuffer(argsInit, 0, PYRAMID_ARGS_INIT)

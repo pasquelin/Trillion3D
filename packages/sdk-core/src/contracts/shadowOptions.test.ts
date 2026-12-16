@@ -18,6 +18,7 @@ import {
   RAY_TRACED_SHADOW_DEFAULTS,
   RAY_TRACED_SKY_LIGHT_DEFAULTS,
   SHADOW_MAP_DEFAULTS,
+  refuses,
   SUN_SHADOW_DEFAULTS,
 } from './shadowOptions.fixture.ts'
 import { readShadowSetting, SHADOW_RULES } from './shadowOptions.ts'
@@ -58,8 +59,6 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
   assert.throws(() => resolveSetting(SHADOW_RULES.shadowNearLevels, 11), /from 0 to 10/)
   assert.throws(() => resolveSetting(SHADOW_RULES.shadowNearLevels, 1.5), /whole/)
   assert.throws(() => resolveSetting(SHADOW_RULES.shadowOverlapScale, 2.1), /from 0 to 2/)
-  const refuses = (field: keyof typeof SUN_SHADOW_DEFAULTS, value: unknown, words: RegExp) =>
-    assert.throws(() => resolveSetting(SHADOW_RULES[field], value as never), words, field)
   refuses('distanceFieldDistanceScale', 0, /from 0.0001 to 10000/)
   refuses('fieldShadowQuality', 4, /from 0 to 3/)
   refuses('fieldShadowTileSize', 0, /above 0/)

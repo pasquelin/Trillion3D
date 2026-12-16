@@ -12,12 +12,13 @@ import assert from 'node:assert/strict'
 import { CONTACTS, HUMANOID } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
 import { shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
-import { massOf } from './ragdollBehaviourStand.fixture.ts'
 import { capsuleEnds } from './ragdollEdgeBody.fixture.ts'
 import { segmentsDistance2 } from './ragdollMeasures.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 import { PUSH, SIDES } from './ragdollStumbleSteps.fixture.ts'
+import { ranks } from './ragdollEdgeBody.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** Seconds it is watched after the shove: its steps, and the stance it closes after them. */
 const WATCH = 3
@@ -26,9 +27,7 @@ const LEG = ['thigh', 'calf', 'foot']
 
 /** The ranks of `ragdoll`'s leg parts on `side` (-1 its left, 1 its right). */
 const legOf = (ragdoll: Ragdoll, side: number) =>
-  ragdoll.asset.parts.flatMap((part, k) =>
-    LEG.includes(part.role) && part.side === side ? [k] : [],
-  )
+  ranks(ragdoll, (role, of) => LEG.includes(role) && of === side)
 
 /** The two ends of part `k`'s capsule now (`capsuleEnds`), each `[x, y, z]`. */
 const endsOf = (ragdoll: Ragdoll, k: number) => capsuleEnds(ragdoll, k).map((end) => end.toArray())

@@ -10,12 +10,12 @@ import {
   computeUniformEntry,
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
+import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   RESOLVE_BINDINGS,
   RESOLVE_LAYER_BINDINGS,
@@ -23,7 +23,7 @@ import {
   resolveHistoryShader,
   resolveLayersShader,
 } from './historyResolveWgsl.ts'
-import { keptTexture } from './keptTexture.ts'
+import { keptView } from './keptTexture.ts'
 import type { HistoryFrame } from './historyTargets.ts'
 import type { DisplayLayers } from './layers.ts'
 import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
@@ -43,15 +43,7 @@ const resolveStage = (
   code: string,
   entry: string,
   constants?: Record<string, number>,
-) =>
-  preparedComputeStage(
-    device,
-    device.createPipelineLayout({ bindGroupLayouts: [bind] }),
-    device.createShaderModule({ label: `TAA_${entry}`, code }),
-    entry,
-    constants,
-    `TAA_${entry}`,
-  )
+) => stageOver(device, [bind], code, entry, `TAA_${entry}`, constants)
 
 /** A target of the resolve, kept in `kept` until it is retired, stored to and read by the passes
  *  after (the view's target too, `historyTargets.ts`); returns its view. */
@@ -62,14 +54,7 @@ export const resolveTarget = (
   format: GPUTextureFormat,
   width: number,
   height: number,
-) => {
-  return keptTexture(device, kept, {
-    label,
-    size: { width, height },
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  }).createView()
-}
+) => keptView(device, kept, label, format, width, height, loadOnlyUsage())
 
 /** The colour's bind group layout for a colour format. */
 const colourLayoutOf = (device: GPUDevice, colorFormat: GPUTextureFormat) =>
@@ -92,11 +77,7 @@ const dispatchResolve = (
   group: GPUBindGroup,
   size: DisplaySize,
 ) => {
-  if (!pipeline) return
-  const compute = steps.pass(pass)
-  compute.setPipeline(pipeline)
-  compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(ceilDiv(size.width, RESOLVE_TILE), ceilDiv(size.height, RESOLVE_TILE))
+  if (pipeline) steps.tiled(pass, pipeline, group, size.width, size.height, RESOLVE_TILE)
 }
 
 /**

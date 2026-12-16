@@ -16,18 +16,13 @@ import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
 import { diceWpo, shadowSplitWpo, tessellationWpo } from '../shader/wpoSets.ts'
 import { offsetting } from './offsetting.fixture.ts'
 import { moduleCode } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
+import { entryBindingNumbers, wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { shadowLodScale } from '../../modules/shadows/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { shadowTessellationRig } from './shadowTessellation.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  pipelinesSettled,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { noteFirstImage, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** What the tessellation's programs are made of: each one's text, plain and over the offsets of a
@@ -42,14 +37,16 @@ const TESSELLATION_PROGRAMS = {
 test('each tessellation program binds what it declares, whatever offsets it holds, and only the arguments’ kernels bind the dispatch buffer', () => {
   for (const [name, [plain, offset]] of Object.entries(TESSELLATION_PROGRAMS)) {
     const program = name as TessProgram
-    const bindings = (code: string) =>
-      [...code.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1])).sort((a, b) => a - b)
     const entries = tessLayoutEntries(program)
-    const layout = entries.map((entry) => entry.binding).sort((a, b) => a - b)
+    const layout = entryBindingNumbers(entries)
     // With every offset resource a kernel can read, it declares the layout's whole; without, a part.
-    assert.deepEqual(bindings(offset()), layout, `${name}: the declared bindings are the layout's`)
+    assert.deepEqual(
+      wgslBindingNumbers(offset()),
+      layout,
+      `${name}: the declared bindings are the layout's`,
+    )
     assert.ok(
-      bindings(plain()).every((binding) => layout.includes(binding)),
+      wgslBindingNumbers(plain()).every((binding) => layout.includes(binding)),
       `${name}: the plain module declares nothing past the layout`,
     )
     // The compute stage of the poorest device WebGPU guarantees binds eight storage buffers.
@@ -80,6 +77,8 @@ test('the splitting of the patches follows the project switch: the plane’s tes
     const split = f.computePipelines.find((p) => p.compute.entryPoint === 'tessSplit')!
     const code = moduleCode(split.compute.module)
     assert.equal(code.includes('uni.clipRoute!=0u&&boxBehindPlane'), clipping, `held ${clipping}`)
+    // Said by the raster, which a view that cuts otherwise makes again (`ensureGpuRaster`).
+    assert.equal(raster.clipping, clipping)
   }
 })
 
@@ -188,9 +187,7 @@ test('after the session’s first image the chain’s programs are swapped in: n
   noteFirstImage(device)
   assert.equal(ask({}), undefined, 'flat while they compile')
   assert.equal(pagedShadow.renderedStamp, 0, 'the pages not kept as cached')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  await swapsSettled(device)
-  assert.deepEqual(landings, [CAUSE.programLanded], 'their landing told once')
+  await swappedAfterFirstImage(device, landings, (read) => read, 1)
   assert.equal(ask({})?.kinds, 3, 'then tessellated')
 })
 

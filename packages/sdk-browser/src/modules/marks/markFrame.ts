@@ -16,6 +16,7 @@ import { FLAGS_VIEW, viewOf } from '../../materials/surface/surfaceOutputs.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { createMarkGpu, type MarkGpu } from './markGpu.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { MARK_VIEW } from './markWgsl.ts'
 import { drawnMarks } from './wanted.ts'
 
@@ -34,7 +35,7 @@ import { drawnMarks } from './wanted.ts'
  */
 
 /** The marks' GPU state of each device, by the world's marks it draws. */
-const states = new WeakMap<GPUDevice, WeakMap<MarkStore, MarkGpu>>()
+const gpuOf = oncePerDeviceKey<MarkStore, MarkGpu>(createMarkGpu)
 
 /** What an image of the marks reads in place (`frameRecord`), so it makes no garbage. */
 const image = frameRecord({
@@ -48,14 +49,6 @@ const inverseViewProj = new Float64Array(16)
 /** The places of the surfaces' base and normal layers in their views (`SurfaceBuffer.views`). */
 const BASE_VIEW = viewOf('baseMetal'),
   NORMAL_VIEW = viewOf('normalRough')
-
-function gpuOf(device: GPUDevice, store: MarkStore) {
-  let byStore = states.get(device)
-  if (!byStore) states.set(device, (byStore = new WeakMap()))
-  let gpu = byStore.get(store)
-  if (!gpu) byStore.set(store, (gpu = createMarkGpu(device)))
-  return gpu
-}
 
 /** The views an image lays the marks over: the surfaces' base and normal layers and the flags, as
  *  the surfaces' record holds them. */
@@ -159,11 +152,12 @@ export function marksFading(rt: WebgpuPagesRuntime) {
  */
 export function releaseMarkPass(rt: WebgpuPagesRuntime) {
   image.base = image.normal = image.depth = image.flags = undefined as unknown as GPUTextureView
-  const store = rt.context.marksGate
-  const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
-  const gpu = store && byStore?.get(store)
-  if (!store || !byStore || !gpu) return false
-  byStore.delete(store)
+  const store = rt.context.marksGate,
+    device = rt.gpu.device
+  if (!store || !device) return false
+  const gpu = gpuOf.known(device, store)
+  if (!gpu) return false
+  gpuOf.forget(device, store)
   gpu.release()
   return true
 }

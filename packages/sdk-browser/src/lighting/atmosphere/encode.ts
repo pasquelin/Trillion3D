@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { dispatchOn } from '../../gpu/core/computeStages.ts'
 import { commitOnSubmit, isSettledEncoder } from '../../gpu/core/frameRetire.ts'
 import {
   airGroupsOver,
@@ -9,7 +10,7 @@ import {
 } from './bindings.ts'
 import type { CloudShadowSet } from './cloudShadowRead.ts'
 import { PUBLISHED_TRANSMITTANCE } from './layout.ts'
-import type { AirPass, AirResources } from './resources.ts'
+import type { AirResources } from './resources.ts'
 
 /** What an image tells the air's passes: the light buffer they read and write, the version of the
  *  air, the image's frame (`writeAirFrame`), the shadow maps the air's lights shade it with, and
@@ -35,22 +36,6 @@ const PUBLISHED_GROUPS = [
   groups(PUBLISHED_TRANSMITTANCE.height),
 ] as const
 
-/** Dispatches `step` over `bound`, `x` by `y` by `z` groups. */
-function run(
-  pass: GPUComputePassEncoder,
-  step: AirPass,
-  bound: GPUBindGroup,
-  x: number,
-  y = 1,
-  z = 1,
-) {
-  const pipeline = step.pipeline.get()
-  if (!pipeline) return
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, bound)
-  pass.dispatchWorkgroups(x, y, z)
-}
-
 /** The air's tables (`rebuild`: the air changed), then the sky around the eye and the haze volume
  *  (and the volumes the clouds ask for), which every image builds. */
 function encodeImageTables(
@@ -64,23 +49,29 @@ function encodeImageTables(
   const { transmittance, multiScatter, skyView, aerial } = shape
   if (rebuild) {
     if (over.transmittance)
-      run(
+      dispatchOn(
         pass,
-        resources.pass('transmittance'),
+        resources.pass('transmittance').pipeline,
         over.transmittance,
         groups(transmittance.width),
         groups(transmittance.height),
       )
-    run(
+    dispatchOn(
       pass,
-      resources.pass('multiScatter'),
+      resources.pass('multiScatter').pipeline,
       over.multiScatter,
       groups(multiScatter.width),
       groups(multiScatter.height),
     )
-    run(pass, resources.pass('publish'), over.publish, ...PUBLISHED_GROUPS)
+    dispatchOn(pass, resources.pass('publish').pipeline, over.publish, ...PUBLISHED_GROUPS)
   }
-  run(pass, resources.pass('skyView'), over.skyView, groups(skyView.width), groups(skyView.height))
+  dispatchOn(
+    pass,
+    resources.pass('skyView').pipeline,
+    over.skyView,
+    groups(skyView.width),
+    groups(skyView.height),
+  )
   // The haze apart is built in place of the plain one where the clouds ask and its pipeline is
   // compiled, the capture's volume likewise (`AtmosphereGpu.variantSwapped`, swapped in by
   // `askAtmosphere`).
@@ -90,8 +81,9 @@ function encodeImageTables(
     groups(aerial.width, 4),
     groups(aerial.slices, 4),
   ] as const
-  run(pass, haze, inputs.separate ? over.separate : over.haze, ...cells)
-  if (inputs.capture360) run(pass, resources.pass('capture360'), over.capture360, ...cells)
+  dispatchOn(pass, haze.pipeline, inputs.separate ? over.separate : over.haze, ...cells)
+  if (inputs.capture360)
+    dispatchOn(pass, resources.pass('capture360').pipeline, over.capture360, ...cells)
 }
 
 /**
@@ -140,7 +132,7 @@ export function createAirEncoder(device: GPUDevice, resources: AirResources) {
       }
       encodeImageTables(pass, resources, over, inputs, rebuild)
       // The sky's mean radiance for the fog follows the sun and the air as they move, every image.
-      run(pass, resources.pass('distantSky'), over.distantSky, 1)
+      dispatchOn(pass, resources.pass('distantSky').pipeline, over.distantSky, 1)
       pass.end()
     },
   }

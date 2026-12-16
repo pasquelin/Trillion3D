@@ -18,6 +18,14 @@ import { waterWgsl } from '../modules/water/stage/engine.ts'
 import { copyShaders } from '../gpu/core/engineShaders.copies.fixture.ts'
 import { assertNoCopyWords } from '../gpu/core/copyWords.fixture.ts'
 import { BLEND_COPY_DECLARATIONS } from './copyLane.fixture.ts'
+import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
+
+/** The program of the translucent graph `g`, the `what` graph. */
+function compiled(g: MaterialGraph, what: string) {
+  const program = programOf({ graph: g, transparent: true })
+  if (!isProgram(program)) throw new Error(`the ${what} graph does not compile`)
+  return program
+}
 
 /** The program of a translucent graph that reads no copy: a colour, an opacity by the time and a
  *  normal. */
@@ -26,9 +34,7 @@ function translucent() {
   g.output('baseColor', g.constant(0.2, 0.4, 0.6))
   g.output('opacity', g.multiply(g.constant(0.5), g.sine(g.time(), 2)))
   g.output('normal', g.constant(0, 0, 1))
-  const program = programOf({ graph: g, transparent: true })
-  if (!isProgram(program)) throw new Error('the translucent graph does not compile')
-  return program
+  return compiled(g, 'translucent')
 }
 
 /** The program of a thin water's graph: a colour and the scattering of its volume. */
@@ -36,9 +42,7 @@ function water() {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0.1, 0.3, 0.5))
   g.output('scatteringCoefficients', g.constant(0.01, 0.02, 0.03))
-  const program = programOf({ graph: g, transparent: true })
-  if (!isProgram(program)) throw new Error('the water graph does not compile')
-  return program
+  return compiled(g, 'water')
 }
 
 test('the translucent stages of a session that draws no copy name no word of a copy, its graphs’ neither', () => {

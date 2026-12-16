@@ -5,7 +5,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { families } from '../../host/families.ts'
 import { frameFamilies } from '../../frameFamilies.ts'
@@ -13,7 +12,7 @@ import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { ControlsLoop } from './controlsLoop.ts'
 import { armOf } from './possession.ts'
-import type { Avatar } from '../../../modules/avatar/engine.ts'
+import { told } from './avatarTold.fixture.ts'
 
 /** The options a session draws its frames with, the controls' loop among them (`avatars`). */
 const sessionOf = (avatars: ControlsLoop): MeasuredWorldOptions => ({ manifestUrl: '', avatars })
@@ -30,13 +29,6 @@ function orbit() {
   )
   return { controls, surface, asked }
 }
-
-/** An avatar named `name` whose possession and release are written to `heard`. */
-const told = (heard: string[], name: string): Avatar => ({
-  body: new Object3D(),
-  onPossessed: () => void heard.push(`${name}+`),
-  onUnpossessed: () => void heard.push(`${name}-`),
-})
 
 /** The sequence a page runs: an avatar taken, the vehicle controls refused at the call, another avatar
  *  taken, an arm written; what it heard, what was thrown, what each arm holds. */

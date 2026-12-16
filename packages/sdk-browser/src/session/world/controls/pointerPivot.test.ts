@@ -7,6 +7,7 @@ import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import { trackPointerPivot } from './pointerPivot.ts'
 import type { CanvasPoint } from '../raycast.ts'
+import { microtaskTurns } from '../../../../../../tests/kit/turns.ts'
 
 /** A probe whose answers the test hands out by hand. */
 function heldProbe() {
@@ -21,7 +22,7 @@ function heldProbe() {
     answer: async (point: Vector3 | null) => {
       pending.shift()!(point && { point })
       // The answer's own callbacks, then the ask it may send again.
-      for (let i = 0; i < 4; i++) await Promise.resolve()
+      await microtaskTurns(4)
     },
   }
 }

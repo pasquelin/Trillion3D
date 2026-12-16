@@ -4,11 +4,7 @@ import { Matrix4 } from '../../../../packages/sdk-core/src/world/math/matrix4.ts
 import { xorshiftRandom } from '../../../../packages/math/src/sequence/random.ts'
 
 export function camera(z = 6, near = 0.1, aspect = 16 / 9) {
-  const cam = G.perspectiveCamera(55, aspect, near, 200)
-  cam.position.set(0, 0, z)
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return cam
+  return G.aimed(G.perspectiveCamera(55, aspect, near, 200), [0, 0, z])
 }
 
 type Placed = { matrix: Matrix4; placementIndex: number }

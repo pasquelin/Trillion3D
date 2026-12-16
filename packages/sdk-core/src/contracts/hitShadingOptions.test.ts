@@ -7,11 +7,9 @@ import {
   hitShadingProbesRun,
   type HitShadingValues,
 } from './hitShadingOptions.ts'
+import { resolveSettings } from './settingRules.ts'
 
-const defaults = () =>
-  Object.fromEntries(
-    Object.values(HIT_SHADING_RULES).map((rule) => [rule.field, rule.default]),
-  ) as unknown as HitShadingValues
+const defaults = (): HitShadingValues => resolveSettings(HIT_SHADING_RULES, {})
 
 test('the defaults are: off, soft shadows, sky light for standalone reflections only', () => {
   const hit = hitShadingOf(defaults())

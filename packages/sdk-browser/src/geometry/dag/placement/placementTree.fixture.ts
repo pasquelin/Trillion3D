@@ -1,9 +1,7 @@
 // A generated field of placements for the placement tree's proofs: one primitive (the DAG fixture's
 // four-leaf strip) laid `side`² times on a square grid `gap` metres apart, rows in rank order, so
 // consecutive ranks lie side by side as a partition's cell lays them. Cameras look over it.
-import * as G from '../../../scene/host/graph/graph.fixture.ts'
-import { collectClusterPages } from '../../selection/collect.ts'
-import { dagFixture } from '../../selection/dag.fixture.ts'
+import { dagFixture, collectFixture, lookingAt } from '../../selection/dag.fixture.ts'
 import type { DagRoot } from '../types.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { kernelUniforms } from '../selection/selectionHelpers.fixture.ts'
@@ -11,22 +9,17 @@ import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { dagOracleDescent } from '../oracle/descent.fixture.ts'
 import { dagViewFrames } from '../oracle/math.fixture.ts'
 import { refitTree } from '../tree/treeRefitRun.fixture.ts'
-import { graphDraws } from '../../selection/drawSource.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** `side`² placements of the strip, `gap` apart on x and z, the first at the origin. A view has no
  *  far plane, so a far world bounds nothing of what it holds: with `drawn`, each placement is drawn
  *  within that many metres of the eye (`DagRoot.drawDistance`), as an object names its own. */
 export function placementField(side: number, gap: number, drawn?: number) {
   const fixture = dagFixture()
-  const [root] = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  ).roots
+  const [root] = collectFixture(fixture).roots
   const roots: DagRoot[] = []
   for (let k = 0; k < side * side; k++) {
-    const elements = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    const elements = Float64Array.from(IDENTITY_MATRIX4)
     elements[12] = (k % side) * gap
     elements[14] = -Math.floor(k / side) * gap
     roots.push({
@@ -39,13 +32,7 @@ export function placementField(side: number, gap: number, drawn?: number) {
 }
 
 /** A camera at `eye` looking at `at`; its `far` bounds nothing of the cut (`placementField`'s `drawn` does). */
-export function fieldCamera(eye: number[], at: number[], far = 400) {
-  const cam = G.perspectiveCamera(55, 16 / 9, 0.1, far)
-  cam.position.set(eye[0], eye[1], eye[2])
-  cam.lookAt(at[0], at[1], at[2])
-  cam.updateMatrixWorld()
-  return cam
-}
+export const fieldCamera = (eye: number[], at: number[], far = 400) => lookingAt(eye, at, far)
 
 const fitted = new WeakSet<object>()
 function fitOnce(dag: ReturnType<typeof packDagSelection>) {

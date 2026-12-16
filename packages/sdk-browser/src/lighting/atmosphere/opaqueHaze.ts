@@ -1,5 +1,7 @@
+import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   cloudShadeResources,
@@ -11,12 +13,6 @@ import {
 import { airLayoutEntries } from './programs.ts'
 import { opaqueHazeProgram } from './opaqueHazeWgsl.ts'
 import type { AirResources } from './resources.ts'
-
-/** The haze is laid over the lit image premultiplied: its light added, what is under it kept by its
- *  transmittance (the alpha), the image's own alpha, the share of the background left visible, kept
- *  the same way. */
-const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }
-const ALPHA_THROUGH: GPUBlendComponent = { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' }
 
 /** The held group's inputs. */
 interface HeldHaze {
@@ -52,19 +48,18 @@ function opaqueHazePipeline(
   failed: (error: unknown) => void,
 ) {
   const module = device.createShaderModule({ label: 'Trillion3D opaque haze', code })
-  const pipeline = preparedPipeline(
+  return startedFullscreenPipeline(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      layout,
-      'opaqueHazeMain',
-      [{ format: HDR_FORMAT, blend: { color: OVER, alpha: ALPHA_THROUGH } }],
-      'Trillion3D opaque haze',
-    ),
+    module,
+    layout,
+    'opaqueHazeMain',
+    // The haze is laid over the lit image premultiplied: its light added, what is under it kept by
+    // its transmittance (the alpha), the image's own alpha, the share of the background left
+    // visible, kept the same way.
+    [{ format: HDR_FORMAT, blend: { color: OVER, alpha: TRANSMIT } }],
+    'Trillion3D opaque haze',
+    failed,
   )
-  pipeline.prepare().catch(failed)
-  return pipeline
 }
 
 /** What the haze's group names. */
@@ -110,15 +105,7 @@ export function createOpaqueHazeDraw(
   const pipeline = opaqueHazePipeline(device, program.code, layout, failed)
   let held: HeldHaze | undefined
   let bound: GPUBindGroup | undefined
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'load',
-    storeOp: 'store',
-  }
-  const descriptor: GPURenderPassDescriptor = {
-    label: 'Trillion3D opaque haze',
-    colorAttachments: [attachment],
-  }
+  const { target: attachment, descriptor } = loadedColourTarget('Trillion3D opaque haze')
   return {
     /** Its pipeline, which the atmosphere's work swaps in with its others (`AtmosphereGpu.swapped`). */
     pipeline,

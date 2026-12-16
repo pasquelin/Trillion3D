@@ -53,25 +53,30 @@ impl Measure {
     pub fn passes(&self) -> bool {
         self.flips == 0 && self.max_delta <= GATE_MAX_DELTA && self.psnr_db() >= GATE_DB
     }
-    /// Adds one level: `decoded` against `source`, on `channels`; `cutoffs` are
-    /// the cuts of the masked materials that read the texture, each keeping a
-    /// texel at its alpha times its colour factor's, as the engine does (`keeps`). Runs of texels
-    /// are measured in parallel and added up in integers (`Tally`), so the measure is the serial
-    /// one, bit for bit.
+    /// Adds one level: its read-back `decoded` in `layout` against `source`, on `channels` —
+    /// `None`, the file's own blocks kept as they read back (`reads_back_exactly`) —; `cutoffs`
+    /// are the cuts of the masked materials that read the texture, each keeping a texel at its
+    /// alpha times its colour factor's, as the engine does (`keeps`). Runs of texels are measured
+    /// in parallel and added up in integers (`Tally`), so the measure is the serial one, bit for
+    /// bit.
     pub fn add_level(
         &mut self,
         source: &[u8],
-        decoded: &[u8],
-        channels: Channels,
-        cutoffs: &[Cut],
+        decoded: Option<&[u8]>,
+        (channels, cutoffs): (Channels, &[Cut]),
+        layout: Layout,
     ) {
         /// Texels of one parallel run.
         const RUN: usize = 4096;
-        debug_assert_eq!(source.len(), decoded.len());
+        debug_assert!(decoded.is_none_or(|decoded| decoded.len() == source.len()));
         let level = source
             .par_chunks(RUN * 4)
-            .zip(decoded.par_chunks(RUN * 4))
-            .map(|(source, decoded)| Tally::of(source, decoded, channels, cutoffs))
+            .enumerate()
+            .map(|(run, source)| {
+                let at = run * RUN * 4;
+                let decoded = decoded.map(|decoded| &decoded[at..at + source.len()]);
+                Tally::of(source, decoded, (channels, cutoffs), layout)
+            })
             .reduce(Tally::default, Tally::merge)
             .measure();
         self.squared += level.squared;
@@ -94,15 +99,19 @@ struct Tally {
 }
 
 impl Tally {
-    /// The tally of `decoded` against `source`, RGBA8 texels, on `channels` and across `cutoffs`.
-    fn of(source: &[u8], decoded: &[u8], channels: Channels, cutoffs: &[Cut]) -> Self {
+    /// The tally of `decoded` against `source`, RGBA8 texels, on `channels` and across `cutoffs`,
+    /// each texel as `layout` shows it (`shown`); `None` reads back the file's own blocks, kept.
+    fn of(
+        source: &[u8],
+        decoded: Option<&[u8]>,
+        (channels, cutoffs): (Channels, &[Cut]),
+        layout: Layout,
+    ) -> Self {
         let mut tally = Self::default();
-        for (s, d) in source
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(decoded.as_chunks::<4>().0)
-        {
+        let back = decoded.map(|decoded| decoded.as_chunks::<4>().0);
+        for (index, source) in source.as_chunks::<4>().0.iter().enumerate() {
+            let s = shown(*source, layout);
+            let d = back.map_or_else(|| kept(s, layout), |back| back[index]);
             for channel in (0..4).filter(|&c| channels[c]) {
                 let gap = s[channel].abs_diff(d[channel]);
                 tally.squared += u64::from(gap) * u64::from(gap);
@@ -133,6 +142,30 @@ impl Tally {
     }
 }
 
+/// A source texel as a chain in `layout` can show it at best: a two-channel layout shows X and Y,
+/// and the Z the shader rebuilds from them (`decode::rebuilt_z`) — never the Z a file holds, which
+/// a BC5 file decodes to 0 —; the other layouts show it as it is.
+fn shown(texel: [u8; 4], layout: Layout) -> [u8; 4] {
+    match layout {
+        Layout::TwoChannel => [
+            texel[0],
+            texel[1],
+            super::decode::rebuilt_z(texel[0], texel[1]),
+            texel[3],
+        ],
+        _ => texel,
+    }
+}
+
+/// The read-back of a texel the file's own blocks hold exactly (`reads_back_exactly`): the texel
+/// shown, opaque in a two-channel layout, whose blocks hold no alpha (`decode::two_channel`).
+fn kept(shown: [u8; 4], layout: Layout) -> [u8; 4] {
+    match layout {
+        Layout::TwoChannel => [shown[0], shown[1], shown[2], 255],
+        _ => shown,
+    }
+}
+
 /// Whether a texel whose source alpha is `source` and whose read-back is `back` changed side of
 /// one of `cutoffs`.
 fn flipped(source: u8, back: u8, cutoffs: &[Cut]) -> bool {
@@ -142,23 +175,80 @@ fn flipped(source: u8, back: u8, cutoffs: &[Cut]) -> bool {
 /// Encodes every level of a chain in `codec` — one family and layout —, a block whose read-back
 /// flips a texel across one of `cutoffs` searched again (`sided`), and measures each level's
 /// read-back, dropped once measured: the blocks, level by level, and the measure. `sizes` gives
-/// each level's dimensions in chain order.
+/// each level's dimensions in chain order. `kept` are the blocks a file stores in `codec` for the
+/// first levels, `Some` where they read back as the level (`reads_back_exactly`): those are kept,
+/// never encoded a second time (#51).
 pub fn encode_chain(
     levels: &[impl AsRef<[u8]>],
     sizes: &[(u32, u32)],
     codec: (BlockFormat, Layout),
-    channels: Channels,
-    cutoffs: &[Cut],
+    (channels, cutoffs): (Channels, &[Cut]),
+    kept: &[Option<&[u8]>],
 ) -> (Vec<Vec<u8>>, Measure) {
     let mut measure = Measure::default();
     let mut blocks = Vec::with_capacity(levels.len());
-    for (pixels, &size) in levels.iter().zip(sizes) {
+    for (index, (pixels, &size)) in levels.iter().zip(sizes).enumerate() {
         let pixels = pixels.as_ref();
+        if let Some(stored) = kept.get(index).copied().flatten() {
+            measure.add_level(pixels, None, (channels, cutoffs), codec.1);
+            blocks.push(stored.to_vec());
+            continue;
+        }
         let (encoded, decoded) = encode_alike(pixels, size, |texels, inside| {
             sided(texels, codec, cutoffs, inside)
         });
-        measure.add_level(pixels, &decoded, channels, cutoffs);
+        measure.add_level(pixels, Some(&decoded), (channels, cutoffs), codec.1);
         blocks.push(encoded);
     }
     (blocks, measure)
+}
+
+/// Whether `stored`, the blocks a file stores for a `width` × `height` level in the stored
+/// family's codec of `layout`, read back as `pixels` exactly — not one level of 255 apart — on
+/// every channel the layout shows: all four in RGBA, X and Y in two channels (the shader rebuilds
+/// Z from them), red in one. The image is then the level's own, which no encode can come closer
+/// to. Read block by block, side by side, no level buffer. Only a level of whole blocks is taken:
+/// a file pads a partial block as it likes, the encoder by repeating the edge.
+pub fn reads_back_exactly(
+    stored: &[u8],
+    pixels: &[u8],
+    (width, height): (u32, u32),
+    layout: Layout,
+) -> bool {
+    #[cfg(test)]
+    READ_BACKS.with(|count| count.set(count.get() + 1));
+    let whole = width % 4 == 0 && height % 4 == 0;
+    let bytes = layout.block_bytes();
+    if !whole || stored.len() != super::layout_block_bytes(width, height, layout) {
+        return false;
+    }
+    let compared = match layout {
+        Layout::Rgba => 4,
+        Layout::TwoChannel => 2,
+        _ => 1,
+    };
+    let (across, width) = ((width / 4) as usize, width as usize);
+    stored
+        .par_chunks_exact(bytes)
+        .enumerate()
+        .all(|(index, block)| {
+            let back = super::decode::decode_block(block, BlockFormat::STORED, layout);
+            let (bx, by) = (index % across * 4, index / across * 4);
+            (0..16).all(|texel| {
+                let at = ((by + texel / 4) * width + bx + texel % 4) * 4;
+                back[texel * 4..texel * 4 + compared] == pixels[at..at + compared]
+            })
+        })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Levels `reads_back_exactly` has read on this thread (`read_backs`).
+    static READ_BACKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Levels read back against a file's blocks on this thread so far.
+#[cfg(test)]
+pub fn read_backs() -> u32 {
+    READ_BACKS.with(std::cell::Cell::get)
 }

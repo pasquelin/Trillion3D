@@ -6,7 +6,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VEHICLE_SPECS } from '../../../physics/index.ts'
 import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts'
-import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import type { Sound } from '../../audio/engine.ts'
 import { engineBuffers, sharedBuffers } from './buffers.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
@@ -28,11 +27,6 @@ function likeness(samples: Float32Array, lag: number) {
   }
   return both / self
 }
-
-test('the vehicle sounds module is on by default, with no part nor requirement', () => {
-  const { name, enabledByDefault, requires, parts } = VEHICLE_SOUNDS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['vehicleSounds', true, [], []])
-})
 
 test("the vehicles' overall level is their mix class's alone: no setting of the family doubles it", () => {
   assert.equal(Object.hasOwn(VEHICLE_SOUNDS_RULES, 'vehicleSoundsVolume'), false)
@@ -182,26 +176,26 @@ test('past the most old pairs fading at once, the oldest is cut short by a fade 
   assert.equal(next.parent, body, 'the others still fading')
 })
 
-test('the limiter is heard while the physics says it cuts: the loaded loop cuts in and out', () => {
+/** Whether the engine's loaded loop is heard (1) or not (0) over thirty ticks at the redline
+ *  floored, the limiter cutting where `limiting`, once the engine settled there. */
+function loadedLoopLevels(limiting: number) {
   const { tick, ticks, sound } = soundRig()
-  ticks({ rpm: maxRPM, throttle: 1, limiting: 1 })
+  const frame = { rpm: maxRPM, throttle: 1, limiting }
+  ticks(frame)
   const levels = new Set<number>()
   for (let k = 0; k < 30; k++) {
-    tick({ rpm: maxRPM, throttle: 1, limiting: 1 })
+    tick(frame)
     levels.add(sound('engine')!.volume > 0 ? 1 : 0)
   }
-  assert.deepEqual([...levels].sort(), [0, 1])
+  return [...levels].sort()
+}
+
+test('the limiter is heard while the physics says it cuts: the loaded loop cuts in and out', () => {
+  assert.deepEqual(loadedLoopLevels(1), [0, 1])
 })
 
 test('at the redline floored, no limiter is heard where the physics cuts none', () => {
-  const { tick, ticks, sound } = soundRig()
-  ticks({ rpm: maxRPM, throttle: 1 })
-  const levels = new Set<number>()
-  for (let k = 0; k < 30; k++) {
-    tick({ rpm: maxRPM, throttle: 1 })
-    levels.add(sound('engine')!.volume > 0 ? 1 : 0)
-  }
-  assert.deepEqual([...levels], [1], 'the loaded loop never cut')
+  assert.deepEqual(loadedLoopLevels(0), [1], 'the loaded loop never cut')
 })
 
 test('the limiter is heard at any tick rate: at 15 ticks a second the loaded loop still cuts in and out', () => {

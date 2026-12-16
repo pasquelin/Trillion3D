@@ -1,5 +1,6 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import { writtenStorage } from '../../gpu/core/storageBuffer.ts'
 
 /** The strand counts and the normalized widths the table holds an entry for. */
 export const HAIR_COVERAGE_LUT_SIZE = 64
@@ -22,13 +23,6 @@ export function hairCoverageTable() {
 }
 
 /** The table in a storage buffer of the device, written once and kept (`hairCoverageMapWgsl` reads it). */
-export const hairCoverageLutBuffer = oncePerDevice((device) => {
-  const table = hairCoverageTable()
-  const buffer = device.createBuffer({
-    label: `${HAIR_STRANDS_PASS_PREFIX}coverage table`,
-    size: table.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(buffer, 0, table)
-  return buffer
-})
+export const hairCoverageLutBuffer = oncePerDevice((device) =>
+  writtenStorage(device, `${HAIR_STRANDS_PASS_PREFIX}coverage table`, hairCoverageTable()),
+)

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import {
   messageOf,
   type CatalogueMessage,
 } from '../../packages/sdk-node/src/messages/catalogue.mts'
-import { REPOSITORY_ROOT, readJson } from '../git/repository-files.ts'
+import { REPOSITORY_ROOT, filesUnder, readJson } from '../git/repository-files.ts'
 import { FAMILY_LOAD_FAILED_ID } from '../../packages/sdk-browser/src/session/host/familyLoadFailedId.ts'
 
 const RUST = join(REPOSITORY_ROOT, 'packages/asset-compiler-rust/src')
@@ -61,13 +61,9 @@ const CODE_LITERAL = new RegExp(
   'g',
 )
 
-function files(directory: string, keep: (path: string) => boolean): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) return entry.name === 'tests' ? [] : files(path, keep)
-    return keep(path) ? [path] : []
-  })
-}
+/** The files under `directory` that `keep` holds, its `tests` folders left out. */
+const files = (directory: string, keep: (path: string) => boolean) =>
+  filesUnder(directory, (_, name) => name === 'tests').filter(keep)
 /** A Rust file's own code: its inline test module, always last, is left out. */
 const withoutTests = (text: string) => text.split(/#\[cfg\(test\)\]\s*mod tests\s*\{/)[0]
 const isRustSource = (path: string) => path.endsWith('.rs') && !/(^|[/_])tests?[_.]/.test(path)

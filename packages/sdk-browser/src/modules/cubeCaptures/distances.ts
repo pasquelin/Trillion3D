@@ -33,14 +33,6 @@ export function distanceTargets(device: GPUDevice, side: number, capacity: numbe
 /** What `distanceTargets` made. */
 export type DistanceTargets = ReturnType<typeof distanceTargets>
 
-/** A face copy's target `view`, cleared to zero. */
-export const cleared = (view: GPUTextureView): GPURenderPassColorAttachment => ({
-  view,
-  loadOp: 'clear',
-  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-  storeOp: 'store',
-})
-
 /** Encodes the copy of the scratch distances of side `side` into capture layer `layer` of the distances. */
 export function copyDistances(
   encoder: GPUCommandEncoder,

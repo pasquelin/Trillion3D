@@ -81,7 +81,7 @@ function gate(kit: YardKit) {
 export function shadowYardMoving(kit: YardKit): Bay {
   const { world } = kit
   const orange = kit.paint('#d9822b', 0.6)
-  const ring = shownNodes(world, () => {
+  const ring = shownNodes(world.scene, () => {
     const block = moving(kit.engine.object.mesh(kit.unit, orange))
     block.scale.set(0.5, 0.8, 0.5)
     return block

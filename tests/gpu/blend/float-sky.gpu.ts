@@ -7,44 +7,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { Image } from '../world/appendProof.ts'
 import { EXPOSURE, LIGHT } from './floatSkyPage.ts'
+import { assertNear as near, rgbAt, shownAt } from '../rgba.fixture.ts'
 
 type Images = Record<
   'given' | 'rows' | 'region' | 'whole' | 'curved' | 'uncurved' | 'wornBytes' | 'wornFloats',
   Image
 >
 
-const at = ({ body, w }: Image, x: number, y: number) => [
-  ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
-]
+const at = ({ body, w }: Image, x: number, y: number) => rgbAt(body, w, x, y)
 /** The sky an eighth of the image from its first row of pixels, where the picture's first rows
  *  are seen, and as far from its last, where its last rows are. */
 const first = (image: Image) => at(image, image.w >> 1, image.h >> 3)
 const last = (image: Image) => at(image, image.w >> 1, image.h - 1 - (image.h >> 3))
 
-/** Linear light `x` as the display writes it without a curve: held to one, then sRGB-encoded. */
-function shown(x: number) {
-  const v = Math.min(Math.max(x, 0), 1)
-  return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))
-}
 /** What light `rgb` of the floats shows at the floats' exposure. */
-const seen = (rgb: readonly number[]) => rgb.map((x) => shown(x * EXPOSURE))
-const near = (got: number[], want: number[], what: string) =>
-  assert.ok(
-    got.every((value, c) => Math.abs(value - want[c]!) <= 2),
-    `${what}: ${got}, not ${want}`,
-  )
+const seen = (rgb: readonly number[]) => shownAt(rgb, EXPOSURE)
 
 test('the editor’s float sky passes white to the exposure and the curve, rewritten in place by rows and whole', async () => {
   const page = resolve(import.meta.dirname, 'floatSkyPage.ts')
-  const result = (await runPageProof(page, 'floatSky')) as PageProofResult & { images: Images }
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'floatSky')) as PageProofResult & { images: Images }
   const { images } = result
   const report = Object.entries(images).map(([name, image]) => [name, first(image), last(image)])
   console.log(JSON.stringify(report))

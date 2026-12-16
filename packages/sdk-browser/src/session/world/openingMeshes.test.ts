@@ -8,11 +8,10 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import '../../wasm/sdkWasm.fixture.ts'
-import { families } from '../host/families.ts'
-import type { MeasuredWorldOptions } from '../options.ts'
 import { createWorldContents } from './contents.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { regrantedDevice, turns, until, worldOn } from './worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { heldOpening, turns } from './worldOpening.fixture.ts'
 
 test('a resolve counts the meshes it reads as each lands, forward only over the world’s life, to their total', async () => {
   // Mutant: `resolve` counts each pass from naught — a mesh read again would step the count back.
@@ -72,19 +71,12 @@ test('the meshes a world reads before its first session opens are noted with the
   // view opening, with no count —; it notes past the settings read — a mesh added while the session
   // prepares would cover the steps the session notes.
   const notes: unknown[][] = []
-  const world = worldOn(regrantedDevice().device, () => undefined, {
-    noted: (phase, _message, context) =>
-      void notes.push([phase, context?.completed, context?.total]),
-  })
-  t.after(() => world.runtime.dispose())
-  let arrive = () => {}
-  t.mock.method(families.session, 'load', async () => ({
-    openMeasuredWorld: async (canvas: unknown, options: MeasuredWorldOptions) => {
-      const session = await world.openMeasuredWorld(canvas, options)
-      await new Promise<void>((done) => (arrive = done))
-      return session
-    },
-  }))
+  const world = heldOpening(
+    t,
+    {},
+    () => {},
+    (phase, _message, context) => void notes.push([phase, context?.completed, context?.total]),
+  )
   const paint = material.meshStandard()
   for (const size of [1, 2, 3]) world.scene.add(object.mesh(geometry.box(size, 1, 1), paint))
   await until(() => world.given.length === 1)
@@ -99,6 +91,6 @@ test('the meshes a world reads before its first session opens are noted with the
   world.scene.add(object.mesh(geometry.box(5, 1, 1), paint))
   await turns()
   assert.equal(notes.length, 5, 'nothing noted once a session reads the settings')
-  arrive()
+  world.arrive()
   await until(() => world.runtime.explorer !== null)
 })

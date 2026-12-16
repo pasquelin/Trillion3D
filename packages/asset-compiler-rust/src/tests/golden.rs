@@ -5,8 +5,8 @@
 //! fixture are two truths.
 use super::*;
 
-/// A compiled golden fixture. The throwaway cache is erased with the structure,
-/// including when the assertion that follows fails and takes the test with it.
+/// A compiled golden fixture. The throwaway cache is erased with the structure (its root a
+/// [`Scratch`]), including when the assertion that follows fails and takes the test with it.
 pub(super) struct GoldenRun {
     pub result: Value,
     pub slim: Value,
@@ -19,12 +19,7 @@ pub(super) struct GoldenRun {
     pub reports: Vec<Value>,
     /// Throwaway cache: a driver's intermediate scene and products published by the compiler.
     pub(super) cache: PathBuf,
-    root: PathBuf,
-}
-impl Drop for GoldenRun {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
+    _root: Scratch,
 }
 
 /// Folder of a golden fixture, named by its path under `tests/fixtures/formats/`.
@@ -58,21 +53,19 @@ pub(super) fn compile_golden_source(source: &Path, name: &str) -> GoldenRun {
         pixels,
         reports,
         cache: options.cache.clone(),
-        root,
+        _root: root,
     }
 }
 
 /// What compiling `source` with the golden options answers, for a scene that has no mesh page to
 /// reread — a groom alone. Its throwaway root is erased at once.
 pub(super) fn compile_golden_answer(source: &Path, name: &str) -> Value {
-    let (result, _, _, root) = compiled(source, name);
-    let _ = fs::remove_dir_all(&root);
-    result
+    compiled(source, name).0
 }
 
 /// The one compile of the goldens: the answer, the reports it published, its options and the
 /// throwaway root that carries them.
-fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, PathBuf) {
+fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, Scratch) {
     let (options, root) = golden_options(source, name);
     let reports = std::sync::Mutex::new(Vec::new());
     let result = compile(&options, |report| {
@@ -91,17 +84,35 @@ fn compiled(source: &Path, name: &str) -> (Value, Vec<Value>, Options, PathBuf) 
 /// as a golden: what a driver refuses is fixed like what it produces, and by the
 /// same path.
 pub(super) fn refused_golden_source(source: &Path, name: &str) -> String {
-    let (options, root) = golden_options(source, name);
+    let (options, _root) = golden_options(source, name);
     let refusal = compile(&options, |_| {})
         .err()
         .unwrap_or_else(|| panic!("{name}: this source had to be refused"));
-    let _ = fs::remove_dir_all(&root);
     refusal.code.to_string()
 }
 
-/// Common options, and the throwaway root that carries them; the compute bench compiles
-/// its fixtures with them too.
-pub(crate) fn golden_options(source: &Path, name: &str) -> (Options, PathBuf) {
+/// The eight bytes a PNG opens with: what a driver that only asks whether an image is there reads.
+pub(super) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// What `read` makes, with the golden options, of the source `files[0]` written in a throwaway
+/// folder with the files beside it, each a path under that folder and its bytes; the folder is
+/// erased once read.
+pub(super) fn throwaway_source<T>(
+    tag: &str,
+    files: &[(&str, &[u8])],
+    read: fn(&Path, &str) -> T,
+) -> T {
+    let dir = scratch("source", tag);
+    for (path, bytes) in files {
+        let file = dir.join(path);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("folder");
+        fs::write(&file, bytes).expect("file");
+    }
+    read(&dir.join(files[0].0), tag)
+}
+
+/// Common options, and the throwaway root that carries them.
+fn golden_options(source: &Path, name: &str) -> (Options, Scratch) {
     let root = scratch("golden", name);
     let options = Options {
         resource_base: "/assets".into(),
@@ -171,18 +182,24 @@ pub(super) fn scene_digest(run: &GoldenRun, plugin: &str) -> (Value, Value, Valu
     (digest, manifest, gltf)
 }
 
-/// Versioned expected of a fixture, without the two fields that are only prose.
-pub(super) fn golden_expected(dir: &Path) -> Value {
+/// Compares `digest`, what a golden fixes of its compiled fixture, to the versioned expected of
+/// `dir`, without the two fields that are only prose.
+pub(super) fn assert_golden(dir: &Path, digest: Value) {
     let mut expected: Value = read_json(&dir.join("expected.json"));
     if let Some(object) = expected.as_object_mut() {
         object.remove("case");
         object.remove("rule");
     }
-    expected
+    assert_eq!(
+        digest,
+        expected,
+        "fixture {}: compiled output diverges from expected.json",
+        dir.display()
+    );
 }
 
 /// Writes the expected of a fixture that regenerates: the digest the golden will
-/// compare, plus the two prose fields `golden_expected` then strips. Those are
+/// compare, plus the two prose fields `assert_golden` then strips. Those are
 /// kept as they were when the file existed; given values serve only first write.
 pub(super) fn write_expected(dir: &Path, mut expected: Value, case: &str, rule: &str) {
     let previous: Option<Value> = fs::read(dir.join("expected.json"))
@@ -202,12 +219,22 @@ pub(super) fn write_expected(dir: &Path, mut expected: Value, case: &str, rule: 
     println!("fixture written to {}", dir.display());
 }
 
+/// Writes the glTF scene `name` of a fixture that regenerates into `dir`: its binary, then its JSON.
+pub(super) fn write_scene(dir: &Path, name: &str, bin: &[u8], gltf: &Value) {
+    fs::write(dir.join(format!("{name}.bin")), bin).expect("binary");
+    let text = serde_json::to_vec_pretty(gltf).expect("glTF");
+    fs::write(dir.join(format!("{name}.gltf")), &text).expect("scene");
+}
+
+/// The rank and the entry of `gltf`'s `list` (`nodes`, `materials`) named `name`, if any.
+pub(crate) fn named_in<'a>(gltf: &'a Value, list: &str, name: &str) -> Option<(usize, &'a Value)> {
+    (gltf[list].as_array().expect(list).iter().enumerate()).find(|(_, entry)| entry["name"] == name)
+}
+
 /// The glTF material of this name, in a compiled scene.
 pub(crate) fn material<'a>(gltf: &'a Value, name: &str) -> &'a Value {
-    gltf["materials"]
-        .as_array()
-        .expect("materials")
-        .iter()
-        .find(|material| material["name"] == json!(name))
+    let named = named_in(gltf, "materials", name);
+    named
         .unwrap_or_else(|| panic!("no material named {name}"))
+        .1
 }

@@ -7,21 +7,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIB } from '../../../../math/src/constants.ts'
 import { CAST_WORDS, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { eventsAt, resultWords } from '../protocol.ts'
-import { idleTick } from '../worker.fixture.ts'
-import { liveOptions } from './liveOptions.fixture.ts'
-
-/** A dynamic crate added to `world`'s scene, made by its next frame. */
-function crate(world: Awaited<ReturnType<typeof liveOptions>>) {
-  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-  mesh.physics = { type: 'dynamic', gravityScale: 0 }
-  world.scene.add(mesh)
-  return mesh
-}
+import { crate, liveOptions } from './liveOptions.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** Two crates made by a frame of `world`, `a` listening to its pairs with `b`, what it hears
  *  written down (`heard`); `meet()` a tick in which `a`'s body, as it stands, begins to touch
@@ -35,10 +23,7 @@ function listeningPair(world: Awaited<ReturnType<typeof liveOptions>>) {
   world.frame(1 / 60)
   const session = physics.session()!
   const meet = () => {
-    const words = new Uint32Array(resultWords(physics.budget))
-    const pair = [EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]
-    words.set(pair, eventsAt(physics.budget))
-    world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.tick([], [[EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]], false, 0)
   }
   return { a, heard, session, meet }
 }
@@ -114,10 +99,8 @@ test('a listening body taken out while the character’s capsule touches it is t
     a.physics!.on('leave', ({ other }) => heard.push(`leave ${named(other)}`))
     world.frame(1 / 60)
     const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
     // The character's inner capsule is the slot past the page's bodies (`SessionParts.touched`).
-    words.set([EVENT.begin, session.engineIdOf(a), physics.budget.bodies], eventsAt(physics.budget))
-    world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.tick([], [[EVENT.begin, session.engineIdOf(a), physics.budget.bodies]], false, 0)
     world.scene.remove(a)
     world.frame(1 / 60)
     assert.deepEqual(heard, ['enter camera', 'leave camera'])
@@ -156,7 +139,7 @@ test('the session is opened again at once: a query asked right after the write w
     assert.equal(physics.handle.enabled, true)
     const asked = physics.session()!.cast(new Uint32Array(CAST_WORDS))
     world.ready()
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     const { to, message } = world.sent.find((one) => one.message.type === 'cast')!
     assert.equal(to, 1, 'asked of the session opened again')
     const hits = new Uint32Array(CAST_WORDS)

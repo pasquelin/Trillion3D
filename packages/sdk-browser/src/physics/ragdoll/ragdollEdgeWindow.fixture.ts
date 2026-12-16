@@ -25,7 +25,7 @@ import type { Ragdoll } from './ragdollTypes.ts'
 export { edgeBody, type EdgeBody }
 
 /** Seconds a shove is followed; the hardest shove looked at for a window, N·s, and the spacing. */
-export const RUN = 3
+const RUN = 3
 const HARDEST = 150
 const SPACING = 0.5
 
@@ -223,7 +223,17 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
  */
 function edgeRun(body: EdgeBody, edge: number, push: number) {
   const s = stanceOf(body, push)
-  for (let f = 1; f * STEP <= RUN && s.lost === undefined; f++) frame(body, s, edge, f * STEP)
+  return runOf(s, (t) => frame(body, s, edge, t))
+}
+
+/** The run of the stance `s`, along the line or in the plane: `frame` told each step's seconds for
+ *  `RUN` seconds, until it lost its balance; the seconds it began teetering and lost it, and its
+ *  steps. */
+export function runOf(
+  s: { teetered: number | undefined; lost: number | undefined; steps: number },
+  frame: (t: number) => void,
+) {
+  for (let f = 1; f * STEP <= RUN && s.lost === undefined; f++) frame(f * STEP)
   return { teetered: s.teetered, lost: s.lost, steps: s.steps }
 }
 

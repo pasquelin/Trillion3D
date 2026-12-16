@@ -1,9 +1,9 @@
 //! A hit shades with the texture coordinate, the shading normal and the colour of the corners it
 //! lies between: the cut's triangles keep them, the file closes with them.
-use super::cluster;
+use super::triangle_tree;
 use crate::ray_tracing::abi::*;
 use crate::ray_tracing::encode::encode;
-use crate::ray_tracing::tree::{primitive_tree, PrimitiveTree, Traced};
+use crate::ray_tracing::tree::{PrimitiveTree, Traced};
 use crate::support::le::u32_at;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_UV, FLAG_UV1, FLAG_UV6};
@@ -16,10 +16,13 @@ fn attribute(flag: u32, width: usize, values: Vec<f32>) -> Attribute {
     }
 }
 
+/// The flags of the first record of the file `bytes`.
+fn first_flags(bytes: &[u8]) -> u32 {
+    u32_at(bytes, RAY_TRACING_HEAD_BYTES + 8).expect("the flags")
+}
+
 #[test]
 fn the_file_closes_with_the_corners_attributes_of_the_triangles() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let uvs = attribute(FLAG_UV, 2, vec![0.0, 0.0, 2.0, 0.0, 0.0, 3.0]);
     let normals = attribute(
         FLAG_NORMAL,
@@ -32,9 +35,7 @@ fn the_file_closes_with_the_corners_attributes_of_the_triangles() {
         vec![1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
     );
     let carried = [&uvs, &normals, &colours];
-    let tree = primitive_tree(&positions, &carried, &dag, Traced::default())
-        .expect("a tree")
-        .expect("a triangle");
+    let tree = triangle_tree(&carried, Traced::default());
     assert_eq!(tree.attributes.len(), 3 * RAY_TRACING_CORNER_BYTES);
     let bytes = encode(&[&tree]).expect("a file");
     let word = |at: usize| u32_at(&bytes, at).expect("a word");
@@ -64,8 +65,6 @@ fn the_file_closes_with_the_corners_attributes_of_the_triangles() {
 
 #[test]
 fn a_masked_primitive_keeps_the_coordinates_of_the_set_its_mask_reads_in_a_table_of_its_own() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let first = attribute(FLAG_UV, 2, vec![0.0, 0.0, 2.0, 0.0, 0.0, 3.0]);
     let second = attribute(FLAG_UV1, 2, vec![5.0, 6.0, 7.0, 8.0, 9.0, 10.0]);
     let sixth = attribute(FLAG_UV6, 2, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
@@ -74,9 +73,7 @@ fn a_masked_primitive_keeps_the_coordinates_of_the_set_its_mask_reads_in_a_table
         flags: RAY_TRACING_FLAG_MASKED | (6 << RAY_TRACING_FLAG_MASK_SET_SHIFT),
         ..Traced::default()
     };
-    let tree = primitive_tree(&positions, &carried, &dag, traced)
-        .expect("a tree")
-        .expect("a triangle");
+    let tree = triangle_tree(&carried, traced);
     assert_eq!(tree.attributes.len(), 3 * RAY_TRACING_CORNER_BYTES);
     assert_eq!(tree.mask.len(), 3 * RAY_TRACING_MASK_CORNER_BYTES);
     let bytes = encode(&[&tree]).expect("a file");
@@ -85,7 +82,7 @@ fn a_masked_primitive_keeps_the_coordinates_of_the_set_its_mask_reads_in_a_table
         Some(3),
         "the head counts the cutout's corners"
     );
-    let flags = u32_at(&bytes, RAY_TRACING_HEAD_BYTES + 8).expect("the flags");
+    let flags = first_flags(&bytes);
     assert_eq!(
         flags & RAY_TRACING_FLAG_MASK_SET,
         6 << RAY_TRACING_FLAG_MASK_SET_SHIFT
@@ -116,29 +113,23 @@ fn a_masked_primitive_keeps_the_coordinates_of_the_set_its_mask_reads_in_a_table
 
 #[test]
 fn a_mask_reading_a_set_the_mesh_lacks_or_the_first_writes_no_table() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let first = attribute(FLAG_UV, 2, vec![0.0, 0.0, 2.0, 0.0, 0.0, 3.0]);
     for set in [0, 3] {
         let traced = Traced {
             flags: RAY_TRACING_FLAG_MASKED | (set << RAY_TRACING_FLAG_MASK_SET_SHIFT),
             ..Traced::default()
         };
-        let tree = primitive_tree(&positions, &[&first], &dag, traced)
-            .expect("a tree")
-            .expect("a triangle");
+        let tree = triangle_tree(&[&first], traced);
         assert!(tree.mask.is_empty());
         let bytes = encode(&[&tree]).expect("a file");
         assert_eq!(u32_at(&bytes, 28), Some(0));
-        let flags = u32_at(&bytes, RAY_TRACING_HEAD_BYTES + 8).expect("the flags");
+        let flags = first_flags(&bytes);
         assert_eq!(flags & RAY_TRACING_FLAG_MASK_SET, 0, "set {set}");
     }
 }
 
 #[test]
 fn the_cutout_table_ranks_the_triangles_of_the_masked_records_alone() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let first = attribute(FLAG_UV, 2, vec![0.0; 6]);
     let second = attribute(FLAG_UV1, 2, vec![1.0; 6]);
     let tree = |set: u32| {
@@ -146,9 +137,7 @@ fn the_cutout_table_ranks_the_triangles_of_the_masked_records_alone() {
             flags: set << RAY_TRACING_FLAG_MASK_SET_SHIFT,
             ..Traced::default()
         };
-        primitive_tree(&positions, &[&first, &second], &dag, traced)
-            .expect("a tree")
-            .expect("a triangle")
+        triangle_tree(&[&first, &second], traced)
     };
     let trees = [tree(1), tree(0), tree(1)];
     let held: Vec<&PrimitiveTree> = trees.iter().collect();
@@ -165,15 +154,11 @@ fn the_cutout_table_ranks_the_triangles_of_the_masked_records_alone() {
 
 #[test]
 fn a_mesh_without_attributes_writes_none() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
-    let tree = primitive_tree(&positions, &[], &dag, Traced::default())
-        .expect("a tree")
-        .expect("a triangle");
+    let tree = triangle_tree(&[], Traced::default());
     assert!(tree.attributes.is_empty());
     let bytes = encode(&[&tree]).expect("a file");
     assert_eq!(u32_at(&bytes, 24), Some(0));
-    let flags = u32_at(&bytes, RAY_TRACING_HEAD_BYTES + 8).expect("the flags");
+    let flags = first_flags(&bytes);
     assert_eq!(
         flags & (RAY_TRACING_FLAG_ATTRIBUTES | RAY_TRACING_FLAG_NORMALS),
         0
@@ -182,28 +167,20 @@ fn a_mesh_without_attributes_writes_none() {
 
 #[test]
 fn a_mesh_with_a_uv_and_no_normal_does_not_flag_normals() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let uvs = attribute(FLAG_UV, 2, vec![0.0, 0.0, 2.0, 0.0, 0.0, 3.0]);
-    let tree = primitive_tree(&positions, &[&uvs], &dag, Traced::default())
-        .expect("a tree")
-        .expect("a triangle");
+    let tree = triangle_tree(&[&uvs], Traced::default());
     let bytes = encode(&[&tree]).expect("a file");
-    let flags = u32_at(&bytes, RAY_TRACING_HEAD_BYTES + 8).expect("the flags");
+    let flags = first_flags(&bytes);
     assert_eq!(flags, RAY_TRACING_FLAG_ATTRIBUTES);
 }
 
 #[test]
 fn the_pole_normal_is_a_normal() {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let normals = attribute(FLAG_NORMAL, 3, [0.0, 0.0, 1.0].repeat(3));
-    let tree = primitive_tree(&positions, &[&normals], &dag, Traced::default())
-        .expect("a tree")
-        .expect("a triangle");
+    let tree = triangle_tree(&[&normals], Traced::default());
     let bytes = encode(&[&tree]).expect("a file");
     let table = bytes.len() - 3 * RAY_TRACING_CORNER_BYTES;
     assert_eq!(&bytes[table + 8..table + 12], &[0, 0, 0, 0]);
-    let flags = u32_at(&bytes, RAY_TRACING_HEAD_BYTES + 8).expect("the flags");
+    let flags = first_flags(&bytes);
     assert_ne!(flags & RAY_TRACING_FLAG_NORMALS, 0);
 }

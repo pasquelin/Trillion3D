@@ -1,4 +1,4 @@
-// The metadata and the refusal check the tests of `cache.ts` share.
+// The metadata the tests of `cache.ts` share, and the checks of an engine error any test makes.
 import assert from 'node:assert/strict'
 import { DAG_ERROR_MODEL, FORMAT_VERSION } from './base.ts'
 import { assertCacheIdentity, EngineError } from './cache.ts'
@@ -16,6 +16,9 @@ export const identity = {
   errorModel: DAG_ERROR_MODEL,
   primitives: [],
 }
+/** Whether `error` is an engine error of `code`. */
+export const coded = (code: string) => (error: unknown) =>
+  error instanceof EngineError && error.code === code
 /** `work` throws an engine error of `code`, with `details` and words naming each of `facts`;
  *  returns its message. */
 export const refuses = (

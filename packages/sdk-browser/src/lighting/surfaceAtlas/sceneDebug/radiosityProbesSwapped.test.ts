@@ -4,9 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../../deferred/gatedDevice.fixture.ts'
-import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { gatedDevice, tellingGate } from '../../deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, swapsSettled } from '../../deferred/compileLedger.ts'
+import { askedAgain, landUntil, swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createRadiosityProbes } from './radiosityProbes.ts'
 import type { SceneDebug } from './views.ts'
@@ -15,7 +15,7 @@ test("the radiosity's spheres compiling hold no frame: drawn without them, a pag
   installGpuGlobals()
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const told: number[] = []
+  const gate = tellingGate()
   const rt = {
     surfaceAtlas: {
       settings: { surfaceAtlasRadiosity: true },
@@ -31,7 +31,7 @@ test("the radiosity's spheres compiling hold no frame: drawn without them, a pag
         toneLut: { reading: {}, view: () => ({}), sampler: {}, baked: false },
       },
     },
-    run: { gate: { resourcesChanged: (cause: number) => void told.push(cause) } },
+    run: { gate },
   } as unknown as WebgpuPagesRuntime
   const probes = createRadiosityProbes(device)
   const encode = () =>
@@ -44,19 +44,8 @@ test("the radiosity's spheres compiling hold no frame: drawn without them, a pag
       {} as SceneDebug,
     )
   assert.equal(encode(), false, 'compiling: the view drawn without the spheres')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  assert.equal(encode(), false)
-  assert.equal(
-    pipelinesCompiling(device),
-    false,
-    'asked again by the next image: still no frame held',
-  )
-  for (let tries = 0; tries < 5 && swapsSettled(device); tries++) await land()
-  assert.equal(swapsSettled(device), undefined, 'landed: nothing left for a read to wait for')
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(
-    told.every((cause) => cause === CAUSE.programLanded),
-    'told as programs landed',
-  )
+  await swappedAfterFirstImage(device, gate.told, async () => {
+    askedAgain(device, encode(), false)
+    await landUntil(land, () => !swapsSettled(device))
+  })
 })

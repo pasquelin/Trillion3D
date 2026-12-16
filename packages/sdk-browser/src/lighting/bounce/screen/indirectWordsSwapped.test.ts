@@ -5,8 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice, tellingGate } from '../../deferred/gatedDevice.fixture.ts'
-import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { firstImageWaits, swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
+import { noteFirstImage } from '../../deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeIndirectWords, type IndirectSource } from './indirectWords.ts'
 
@@ -27,19 +27,12 @@ test("the words' writer made after the session's first image holds no frame: the
   noteFirstImage(device)
   // Was: asked at its making and read by `get`, the frames held on it.
   assert.equal(image(), false, 'compiling: no words written')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  assert.ok(swapsSettled(device), "a page's read waits for it")
-  await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  await swappedAfterFirstImage(device, told, land, 1)
 })
 
 test("the session's first image waits for the words' writer", async () => {
   const { device, land } = gatedDevice()
   const { image, told } = writer(device)
   assert.equal(image(), false)
-  assert.equal(pipelinesCompiling(device), true, 'the first image is built with the words')
-  await land()
-  assert.equal(pipelinesCompiling(device), false)
-  assert.equal(told.length, 0, 'no image drew without it: nothing to draw again')
+  await firstImageWaits(device, told, land)
 })

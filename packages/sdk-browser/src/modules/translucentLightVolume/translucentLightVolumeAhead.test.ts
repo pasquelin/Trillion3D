@@ -10,20 +10,9 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { layers, session } from './joinSession.fixture.ts'
 import { loadTranslucentLightVolumeCode } from './kit.fixture.ts'
 import { translucentLightVolumeAhead } from './ahead.ts'
-
-/** What a join reads of a session, on a device of its own whose compiles land a turn later, with
- *  the session's `context` and its `signal`. */
-function session(context: Record<string, unknown> = {}, signal?: AbortSignal) {
-  installGpuGlobals()
-  const { device } = fakeDevice({ asyncPipelines: true })
-  return { device, rt: { gpu: { device }, context, signal } as unknown as WebgpuPagesRuntime }
-}
 
 /** Whether the join of `joining` has ended within a turn. */
 async function endsAtOnce(joining: Promise<unknown>) {
@@ -32,9 +21,6 @@ async function endsAtOnce(joining: Promise<unknown>) {
   await turn()
   return ended
 }
-
-/** The blended layers about to join, one wearing `surface`. */
-const layers = (surface: PageSurface) => [{ surface }] as never
 
 test('a lit glass about to join fetches the volume’s code where it has not come, and its stages are compiled, no frame waiting', async (t) => {
   const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode)

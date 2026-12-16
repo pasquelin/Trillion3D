@@ -1,7 +1,23 @@
 // The names a word a form draws takes, read from the type its declaration writes, in the order it
 // writes them (`object-fields.ts`): a union of string literals, through the aliases and constants
-// it names.
+// it names. And where a published type is declared: the name of its class, interface or alias.
 import ts from 'typescript'
+
+/** The name of the class, interface or type alias `name` declared in `source`, the first met;
+ *  `undefined` where none is. */
+export function declaredName(source: ts.Node, name: string): ts.Identifier | undefined {
+  let found: ts.Identifier | undefined
+  const visit = (node: ts.Node) => {
+    const declares =
+      ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node)
+    if (declares && node.name?.text === name) found = node.name
+    else if (!found) ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return found
+}
 
 /** The names a word declared of type `node` takes, in the order its declaration writes them: a
  *  union of string literals, through the aliases it names and a constant's members

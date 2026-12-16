@@ -1,5 +1,6 @@
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { storageBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { CURVE_DRAWING_COUNTER_WORDS } from './paramsWgsl.ts'
 import { curveDrawingHzbWords } from './hzbWgsl.ts'
 import {
@@ -27,11 +28,7 @@ export function createCurveDrawingBuffers(
   maxVisible: number,
 ) {
   const make = (label: string, bytes: number, extra = 0) =>
-    device.createBuffer({
-      label: `hair curve raster ${label}`,
-      size: Math.max(16, bytes),
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extra,
-    })
+    storageBuffer(device, `hair curve raster ${label}`, bytes, extra)
   const tiles = common.binTileRes[0] * common.binTileRes[1]
   const buffers = {
     counters: make('counters', CURVE_DRAWING_COUNTER_WORDS * 4),

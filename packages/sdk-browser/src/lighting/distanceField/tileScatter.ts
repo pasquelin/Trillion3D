@@ -1,4 +1,3 @@
-import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import { preparedPipeline, type PreparedPipeline } from '../deferred/fullscreen.ts'
 import type { BoundingSphere } from './ao/sphere.ts'
 
@@ -47,7 +46,11 @@ export const tileScatterPipeline = (device: GPUDevice, spec: TileScatterSpec) =>
 /** The scatter's target held by its call site, and the descriptors of its two passes, the count and the write: the target's `view`
  *  is set before each (`encodeTileScatter`'s `descriptor`). */
 export function tileScatterTargets(label: string) {
-  const target = heldColour({ loadOp: 'clear', storeOp: 'discard' })
+  const target: GPURenderPassColorAttachment = {
+    view: undefined as never,
+    loadOp: 'clear',
+    storeOp: 'discard',
+  }
   const pass = (which: string): GPURenderPassDescriptor => ({
     label: `${label} ${which} tiles`,
     colorAttachments: [target],
@@ -89,4 +92,35 @@ export function encodeTileScatter(
   } else pass.drawIndirect(args, 0)
   pass.end()
   return true
+}
+
+/** The count pass or the write pass (`which`) of a scatter held in `targets`: the stand-in of `view` set as the target, the
+ *  culled meshes of its arguments drawn by `programs`' pipeline of that pass (`encodeTileScatter`). */
+export function encodeTileScatterPass(
+  encoder: GPUCommandEncoder,
+  targets: ReturnType<typeof tileScatterTargets>,
+  which: 'count' | 'write',
+  programs: {
+    countTiles: PreparedPipeline<GPURenderPipeline>
+    writeTiles: PreparedPipeline<GPURenderPipeline>
+  },
+  view: { standIn: { view: GPUTextureView }; objectArgs: GPUBuffer },
+  group: GPUBindGroup,
+  width: number,
+  height: number,
+  sphere?: BoundingSphere,
+  offset?: number,
+) {
+  targets.target.view = view.standIn.view
+  return encodeTileScatter(
+    encoder,
+    targets[which],
+    which === 'count' ? programs.countTiles : programs.writeTiles,
+    group,
+    width,
+    height,
+    view.objectArgs,
+    sphere,
+    offset,
+  )
 }

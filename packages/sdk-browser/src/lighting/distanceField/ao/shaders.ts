@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import { dfaoConeGlobalShader } from './coneGlobalWgsl.ts'
 import { dfaoConeObjectsShader, type ConeObjectsShape } from './coneObjectsWgsl.ts'
 import { DFAO_COMBINE_WGSL } from './combineWgsl.ts'
@@ -49,11 +50,8 @@ const dfaoShaders = (filterableMip: boolean) =>
 
 const shadersHeld = new Map<boolean, ReturnType<typeof dfaoShaders>>()
 /** The programs, made once for each value of `filterableMip`: whether the cones against the global field read its coarse mip through the hardware's filter. */
-export const dfaoShadersOf = (filterableMip: boolean) => {
-  let held = shadersHeld.get(filterableMip)
-  if (!held) shadersHeld.set(filterableMip, (held = dfaoShaders(filterableMip)))
-  return held
-}
+export const dfaoShadersOf = (filterableMip: boolean) =>
+  entryOf(shadersHeld, filterableMip, dfaoShaders)
 
 /** The programs with the coarse mip read by hand. */
 export const DFAO_SHADERS = dfaoShadersOf(false)

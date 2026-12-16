@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { dirname, join, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /** Where a site's pages lie under its tree. */
 const EXAMPLES = join('site', 'examples')
@@ -73,16 +73,22 @@ export function engineImport(
   return pathToFileURL(join(engineRoot, specifier.slice(ENGINE_IMPORT.length))).href
 }
 
+/** The refusal, named `code`, where the site imports `file` of the engine at `engineRoot`, which
+ *  lacks it: an engine older than the site. */
+export const olderThanSite = (code: string, engineRoot: string, file: string) =>
+  `${code}: the engine at ${engineRoot} is older than the site: it has no ${file}; play a later one`
+
 /** The sites whose engine imports this process already reads in an engine. */
 const hooked = new Map<string, string>()
 
 /** From now on, the site `site`'s sources import the engine `engineRoot` (`engineImport`), never
- *  the site's own pinned one: a play runs one engine, the measured one. Once per site a process. */
-export function readSiteOnEngine(site: string, engineRoot: string) {
+ *  the site's own pinned one: a play runs one engine, the measured one. Once per site a process.
+ *  An import of a file the engine lacks is refused under `code` (`olderThanSite`). */
+export function readSiteOnEngine(site: string, engineRoot: string, code = 'BENCH_SITE') {
   const held = hooked.get(site)
   if (held === engineRoot) return
   if (held)
-    throw new Error(`BENCH_SITE: ${site} is already read on the engine ${held}, not ${engineRoot}`)
+    throw new Error(`${code}: ${site} is already read on the engine ${held}, not ${engineRoot}`)
   hooked.set(site, engineRoot)
   // A module's address is its real path: a site reached through a link imports from there.
   const real = realpathSync(site)
@@ -91,7 +97,10 @@ export function readSiteOnEngine(site: string, engineRoot: string) {
       const url =
         engineImport(specifier, context.parentURL, real, engineRoot) ??
         engineImport(specifier, context.parentURL, site, engineRoot)
-      return url ? { url, shortCircuit: true } : next(specifier, context)
+      if (!url) return next(specifier, context)
+      const file = fileURLToPath(url)
+      if (!existsSync(file)) throw new Error(olderThanSite(code, engineRoot, file))
+      return { url, shortCircuit: true }
     },
   })
 }

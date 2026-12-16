@@ -12,6 +12,7 @@ import {
   normalizeVector2,
   normalizeVector3,
   circlePoint,
+  orient2,
   plainLength2,
   plainLength3,
   subVector3,
@@ -129,6 +130,13 @@ test('cross2 is the z of the 3D cross product, ax·by − ay·bx', () => {
   assert.equal(cross2(1, 0, 0, 1), 1)
   assert.equal(cross2(0, 1, 1, 0), -1)
   assert.equal(cross2(2, 3, 4, 6), 0)
+})
+
+test('orient2 is cross2 of b − a and (x, y) − a: positive left of a → b, zero on the line', () => {
+  assert.equal(orient2([1, 1], [3, 1], 2, 2), 2)
+  assert.equal(orient2([1, 1], [3, 1], 2, 0), -2)
+  assert.equal(orient2([1, 1], [3, 1], 5, 1), 0)
+  assert.equal(orient2(Float64Array.of(0, 0), [0, 2], 1, 1), -2)
 })
 
 /** One vector in each kind of array the kernels are called with, and the numbers it holds. */

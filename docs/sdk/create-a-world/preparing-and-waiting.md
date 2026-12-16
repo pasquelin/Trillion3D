@@ -1,0 +1,161 @@
+# Preparing the engine and what a person waits for
+
+Part of [Create a world](../create-a-world.md).
+
+## Preparing the engine
+
+A world's first image waits for the GPU programs it draws with — some four hundred, compiled once
+the world is created and its scene read: seconds, more right after a browser update empties its
+shader cache. `prepareEngine(options)` compiles them before any world: call it at page start, while
+the person reads the page or picks a project, with the options the world will be created with.
+
+```js
+import { createWorld, prepareEngine } from 'trillion3d'
+
+const options = { quality: { preset: 'fine' } }
+prepareEngine(options) // at page start: nothing waits on it
+
+// later, once the project is chosen:
+const world = createWorld('viewer', options) // its first image compiles no program again
+```
+
+It asks for the engine's one WebGPU device at once — the one every world that names none draws on
+— and opens on it, out of the page, a world of `options` drawing a mesh of the default material
+under a sun that casts shadows: its session prepared and its first image drawn the way any world's
+are, through the device's caches, so the programs are the engine's own, never a second list. Then
+it gives back that world and every buffer and texture it made. What stays is the device and its
+compiled programs: a world created after, with the same options, finds every one of them made, and
+one created while the preparation runs takes what has landed and waits for what is in flight
+rather than compiling it twice. A world's own content still compiles what it adds — its own
+materials' programs, other kinds of lights —, and other options compile their own variants. Under
+the preset `'auto'` (the default) it compiles at the levels a world of `options` opens with: those
+of the hardware benchmark's result kept for the adapter, else `balanced`, the level `'auto'` draws
+while it measures (`max` with the benchmark module off). It runs no benchmark itself and keeps no
+result: the first world measures, once its own first image is shown.
+
+The device is kept, with no world drawing on it, until the first world takes it — from then on the
+rules of [several worlds, one device](../create-a-world.md#create-a-world) —, or until the page is hidden, which gives
+it back; a world created and disposed while the preparation runs never gives it back under it. A
+call on a hidden page waits until the page is shown. A second call prepares nothing more: it hands
+back the preparation under way or done. A call while a world draws on the engine's device prepares
+nothing, that world having compiled them. `{ device }` prepares the page's own device instead, which the page keeps.
+
+It returns `{ ready, loading }`: `ready` settles once every program has landed and all but the
+device has been given back — at once where there is nothing to prepare —, and never rejects: a
+device refused or lost here is said by the world, by name, when it is created. `loading` is the
+step under way and its count, as `world.loading` says them (`null` before and after). Nothing waits
+on it, and it draws nothing on the page: no canvas of the page, no indicator.
+
+Cost: a device and the programs compiled on it, the same a world holds; no scene memory, no target
+of the page's size (the world it opens draws 64 × 64 pixels, then goes). The GPU compiles in the
+background; the page's thread does the work a world's opening does, between the compiles it waits
+for, and starts it once the calling task has ended.
+
+## What a person waits for
+
+A world on a canvas of a page says what it waits for, with no line of the page's. From its
+creation to its first image presented, a veil over the canvas' box says the step under way in
+plain words; where the step counts its work, its count in figures (`12 / 420`, a model's bytes in
+megabytes) and a bar filled to it, sliding where it counts none. It counts no time waited: a
+person knows how long they have watched; what helps is how far the wait is. The steps, by id and
+in English words (`LOADING_WORDS`); the GPU preparation's are said in the order its session takes
+them:
+
+| Id                      | Words                                      |
+| ----------------------- | ------------------------------------------ |
+| `device`                | Asking for the graphics device             |
+| `models`                | Loading the models                         |
+| `meshes`                | Preparing the meshes                       |
+| `opening`               | Opening the view                           |
+| `cache`                 | Reading the cache                          |
+| `scene`                 | Reading the scene                          |
+| `pages`                 | Loading the pages of the view              |
+| `fields`                | Building the distance fields of the meshes |
+| `textures`              | Preparing the textures                     |
+| `blendResources`        | Preparing the see-through surfaces         |
+| `visibilityPrograms`    | Compiling the visibility programs          |
+| `transparentCompaction` | Preparing the see-through layers           |
+| `lightingPrograms`      | Compiling the lighting programs            |
+| `directLights`          | Preparing the lights                       |
+| `shadowPipelines`       | Compiling the shadow programs              |
+| `globalPasses`          | Compiling the light passes                 |
+| `gpuCut`                | Cutting the geometry for the view          |
+| `coverageBootstrap`     | Preparing the first cut                    |
+| `firstImagePrograms`    | Compiling the programs of the first image  |
+| `image`                 | Drawing the first image                    |
+| `network`               | Waiting for the network                    |
+| `hidden`                | Waiting for the page to be shown           |
+
+A step counts the models' bytes, the meshes made by code read and cut, the first view's pages, or
+the distance fields built of those the first image waits for. The models' count adds up every load
+in flight together, only moves forward, and starts again once the last one ends; the meshes' and
+the fields' counts only move forward too; the pages' total is those loaded and those still on
+their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
+while a read waits for the network — any world's or loader's, on the page or in one of the
+engine's workers (a mesh cut there reads the engine's module): a gate closed by failed requests
+(« Files over HTTP ») — the step said is `network`, its words the host waited on
+(`Waiting for cdn.example.com (network, or blocked by the page's policy)`: a request cannot tell
+the two apart), with no count, and the step under way comes back once the link answers. An
+address cut off (CORS, a refusal) is no wait on the network: its read fails by name. While the
+page is hidden (a background tab, a minimised window), an image awaited is said `hidden` whatever
+the step: a hidden page opens no session and draws nothing, and the step under way comes back as
+the page is shown. Its CPU work goes on meanwhile — its models read, its meshes made by code cut,
+its quality levels decided (under `'auto'`, the hardware benchmark measures only once the page is
+shown) —, so the session opens on them as soon as the page is.
+
+The veil goes at the world's first image presented, whatever still streams. A load begun after
+that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
+the load ends. A session that opens again after the first image — a device lost and granted again,
+an option that reopens it — is told the same way, as a line with its steps, the last image left in
+view, until its own image is drawn. A fault is said there by its words and its code, instead of a
+blank canvas, and goes once a session opens again or an image is drawn; a graphics device refused
+stays said. The indicator stands in the canvas' parent, laid over the canvas' box out of the
+page's flow, so the page's layout never moves, and follows the canvas' size while it stands; it
+takes no pointer, a screen reader hears its step's words (`role="status"`, `aria-live="polite"`)
+but not its count, and it does not move under `prefers-reduced-motion`. Its code
+is fetched the first time something is to be shown; it writes its elements at each change, holds
+no timer, and writes nothing once nothing is waited for: once the image is shown, a frame costs it
+nothing. Where no document holds the canvas — a headless world, a worker —
+nothing is made; a capture reads the canvas, never the page's elements.
+
+A page gives the indicator its words in its own language once, for every world it makes,
+before or after they are made — an indicator standing takes them at its next change —, by step id
+and `fault` (`{message} ({code})`), English for a word it leaves out; `setLoadingWords()`, given
+nothing, takes them back:
+
+```js
+import { setLoadingWords } from 'trillion3d'
+
+setLoadingWords({
+  device: 'Demande de la carte graphique',
+  fields: 'Construction des champs de distance des maillages',
+  fault: '{message} ({code})',
+})
+```
+
+`loadingIndicator: false` turns a world's indicator off, for a page that draws its own screen;
+`{ words }` gives that world's words, which win over the page's key by key; `true`, or `null` or
+nothing, is the engine's indicator in the page's words, English for the rest:
+
+```js
+const world = createWorld('viewer', {
+  loadingIndicator: { words: { models: 'Chargement des modèles' } },
+})
+```
+
+`world.loading` is what the indicator reads, a frozen snapshot a change replaces:
+`{ step, words, completed, total, waiting, opening, fault }` — the step's stable id (`null` when
+nothing is waited for) and its English words, its count where it has one, whether a person waits
+(the opening, a load begun after it, or a session opening again; not the image of a world told not
+to draw, `world.drawing`, once its session is open), whether the first image is still to come, and
+the fault (`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook` with it at each
+change and returns its remover. A game draws its own screen from it:
+
+```js
+const world = createWorld('viewer', { loadingIndicator: false })
+const stop = world.onLoading(({ waiting, words, completed, total, fault }) => {
+  screen.hidden = !waiting && !fault
+  screen.textContent = fault ? `${fault.message} (${fault.code})` : words
+  bar.value = total ? completed / total : NaN
+})
+```

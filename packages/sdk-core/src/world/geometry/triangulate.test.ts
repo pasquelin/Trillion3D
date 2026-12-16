@@ -1,15 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { triangulate, wind } from './triangulate.ts'
+import { ringArea2 } from '../../../../math/src/geometry/ring.ts'
 
 type P = readonly [number, number]
-
-/** Twice a ring's signed area, the shoelace sum: positive for a counter-clockwise ring. */
-const ringArea = (ring: readonly P[]) =>
-  ring.reduce((sum, [x, y], i) => {
-    const [nx, ny] = ring[(i + 1) % ring.length]
-    return sum + x * ny - nx * y
-  }, 0)
 
 /** Checks the triangles tile the outline minus its holes: every one counter-clockwise, their
  *  areas adding up to the polygon's, no ring vertex strictly inside one. */
@@ -26,7 +20,7 @@ function tiles(outline: P[], holes: P[][] = [], label = '') {
     sum += area(i)
   }
   const expected = [outline, ...holes.filter((h) => h.length >= 3)].reduce(
-    (total, ring, r) => total + (r ? -1 : 1) * Math.abs(ringArea(ring)),
+    (total, ring, r) => total + (r ? -1 : 1) * Math.abs(ringArea2(ring)),
     0,
   )
   assert.ok(Math.abs(sum - expected) < 1e-9, `${label}: area ${sum}, not ${expected}`)
@@ -49,8 +43,8 @@ test('the outline is turned counter-clockwise and each hole clockwise, a wound r
     [1, 2],
   ]
   wind(outline, [hole])
-  assert.equal(ringArea(outline), 32)
-  assert.equal(ringArea(hole), -2)
+  assert.equal(ringArea2(outline), 32)
+  assert.equal(ringArea2(hole), -2)
   const kept = [...square]
   wind(kept, [])
   assert.deepEqual(kept, square)
@@ -68,7 +62,7 @@ test('simple outlines, either way round, are cut into n − 2 triangles', () => 
   ]
   assert.equal(tiles(l, [], 'L').triangles.length, 12)
   const { points } = tiles([...l].reverse(), [], 'clockwise L')
-  assert.ok(ringArea(points) > 0, 'a clockwise outline is turned round')
+  assert.ok(ringArea2(points) > 0, 'a clockwise outline is turned round')
   const star: P[] = Array.from({ length: 10 }, (_, i) => {
     const r = i % 2 ? 1 : 3
     return [r * Math.cos((i * Math.PI) / 5), r * Math.sin((i * Math.PI) / 5)] as const

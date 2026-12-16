@@ -11,8 +11,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { NO_PLACEMENT_BOXES } from '../../geometry/dag/placement/placementBoxes.ts'
 import { families } from '../../session/host/families.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { ensureBounce } from './bounce.ts'
+import { bounceSession } from './bounce.fixture.ts'
 
 /** A cut of one placement over the floor `[0, 0, 0]–[8, 0.1, 4]`, which `moved` placements moved. */
 const cutOver = (moved: number) => ({
@@ -32,19 +32,10 @@ function rigged() {
   })
   const device = gpu.device as unknown as GPUDevice
   const first = cutOver(0)
-  const rt = {
-    bounce: { asked: true, wanted: true, reason: null, passMs: 0, sceneEpoch: -1 },
+  const rt = bounceSession(device, {
     lights: { buffer: device.createBuffer({ size: 64, usage: GPUBufferUsage.STORAGE }) },
-    gpu: { device, deferred: {} },
-    run: {
-      gpuSelection: first,
-      gate: { resourcesChanged() {}, revisions: { scene: 0 } },
-      diagnostic: 'beauty',
-    },
-    capabilities: { unsupported: [] },
-    context: {},
-    diag: { engineDiagnostic() {}, diagnosticFailure() {} },
-  } as unknown as WebgpuPagesRuntime
+    run: { gpuSelection: first },
+  })
   ensureBounce(rt, device)
   return { rt, first: new WeakRef(first) }
 }

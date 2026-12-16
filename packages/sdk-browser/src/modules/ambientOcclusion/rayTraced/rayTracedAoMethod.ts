@@ -16,11 +16,8 @@ import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { releaseOcclusionDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
-import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
-import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
+import { sceneTracedKit } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import {
   sceneRaysOf,
   type SceneRays,
@@ -54,28 +51,16 @@ export const rayTracedAoKit = oncePerDevice((device: GPUDevice) => {
       ...dagReadLayoutEntries(),
     ],
   })
-  const scene = device.createBindGroupLayout({
-    label: 'Trillion3D ray traced ambient occlusion scene trace',
-    entries: sceneMaskedLayoutEntries(RAY_TRACED_AO_SCENE.first),
-  })
-  const words = new ArrayBuffer(PARAM_WORDS * 4)
-  /** The stage of each set of graph masks the rays cut by, started once, swapped in as the hold asks (`isSwapped`): no frame waits for it after the session's first image. */
-  const stageOf = sceneMaskStageOf(
+  // The stage of each set of graph masks the rays cut by, started once, swapped in as the hold asks (`isSwapped`): no frame waits for it after the session's first image.
+  return sceneTracedKit(
     device,
-    () => [layout, reflectionLayout(device), scene],
+    'Trillion3D ray traced ambient occlusion',
+    layout,
+    RAY_TRACED_AO_SCENE.first,
     rayTracedAoProgram,
     RAY_TRACED_AO_ENTRY,
-    'Trillion3D ray traced ambient occlusion',
+    PARAM_WORDS,
   )
-  return {
-    layout,
-    scene,
-    sceneGroup: sceneTraceGroupBinder(device),
-    words,
-    ints: new Uint32Array(words),
-    floats: new Float32Array(words),
-    stageOf,
-  }
 })
 
 /** The uniforms and the bind groups of the runs, a pair a view. */

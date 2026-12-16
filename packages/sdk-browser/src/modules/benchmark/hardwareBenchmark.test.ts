@@ -102,6 +102,22 @@ const kept: HardwareBenchmarkResult = {
   gpuMultiplier: 1,
 }
 
+/** The benchmark of a world drawing on `drawing`, its first image shown — the run `'auto'` makes
+ *  measures at once —, kept by `store`, its code `load`, stopped by `signal`. */
+const shownBenchmark = (
+  drawing: unknown,
+  store: Parameters<typeof worldBenchmark>[3],
+  load: Parameters<typeof worldBenchmark>[4],
+  signal = new AbortController().signal,
+) =>
+  worldBenchmark(
+    { pending: Promise.resolve(), gpuDevice: drawing as GPUDevice | undefined },
+    RUNNING,
+    async () => {},
+    store,
+    load,
+  )(signal)
+
 /** A store in memory, or one that refuses every access. */
 function memoryStore(refuses = false) {
   const items = new Map<string, string>()
@@ -120,16 +136,9 @@ test('a run keeps its result for its adapter; another adapter, a refused store o
   let flushed = 0
   const device = { ...fakeDevice(), queue: { onSubmittedWorkDone: async () => void flushed++ } }
   const load = async () => async () => ({ result: kept, adapter: 'v|a|d|x' })
-  /** The benchmark of a world drawing on `drawing`, kept in `kept`, stopped by `signal`. */
-  const made = (drawing: unknown, into = store, signal = new AbortController().signal) =>
-    worldBenchmark(
-      { pending: Promise.resolve(), gpuDevice: drawing as GPUDevice | undefined },
-      RUNNING,
-      // Its first image shown: the run `'auto'` makes measures at once.
-      async () => {},
-      () => into,
-      load,
-    )(signal)
+  /** The benchmark of a world drawing on `drawing`, kept in `into`, stopped by `signal`. */
+  const made = (drawing: unknown, into = store, signal?: AbortSignal) =>
+    shownBenchmark(drawing, () => into, load, signal)
   const source = made(device)
   assert.equal(await source.saved(), null, 'nothing kept yet')
   assert.deepEqual(await source.run(), kept)
@@ -178,15 +187,7 @@ test('two worlds of a page measure once: the result is kept in the process where
   const pageStore = createPageStore()
   const load = async () => async () => (measured++, { result: kept, adapter: 'v|a|process|x' })
   const adapterInfo = { ...INFO, device: 'process' }
-  const world = () =>
-    worldBenchmark(
-      { pending: Promise.resolve(), gpuDevice: { ...device, adapterInfo } as unknown as GPUDevice },
-      RUNNING,
-      // Its first image shown: the run `'auto'` makes measures at once.
-      async () => {},
-      pageStore,
-      load,
-    )(new AbortController().signal)
+  const world = () => shownBenchmark({ ...device, adapterInfo }, pageStore, load)
   const first = world()
   assert.equal(await first.saved(), null, 'nothing kept yet')
   await first.run()

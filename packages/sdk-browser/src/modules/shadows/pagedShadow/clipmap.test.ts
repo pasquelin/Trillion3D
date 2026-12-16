@@ -10,8 +10,8 @@ import {
   PAGED_SHADOW_SUN_DEPTH_KEEP,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import {
-  createPagedShadowClipmap,
   type PagedShadowClipmap,
+  type PagedShadowDirectionalLightInput,
   type PagedShadowViewport,
 } from './clipmap.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
@@ -69,8 +69,11 @@ test("the sun's bias at rest and moving is -1.5, a local light's -1 and 1", () =
 
 test('the settings shape the sun clipmap: its levels, depth range and coarse pages', () => {
   const shaped = mapsOf({
-    ...{ shadowClipmapFirstLevel: 8, shadowClipmapLastLevel: 20, shadowClipmapZRangeScale: 500 },
-    ...{ shadowClipmapFirstCoarseLevel: 10, shadowClipmapLastCoarseLevel: 12 },
+    shadowClipmapFirstLevel: 8,
+    shadowClipmapLastLevel: 20,
+    shadowClipmapZRangeScale: 500,
+    shadowClipmapFirstCoarseLevel: 10,
+    shadowClipmapLastCoarseLevel: 12,
     shadowMarkCoarsePagesDirectional: 1,
   })
   const clipmap = frame(new PagedShadowCacheManager(), [0, 0, 0], 1024, shaped)
@@ -103,61 +106,66 @@ test('the settings shape the sun clipmap: its levels, depth range and coarse pag
   assert.ok(keeps(0).every(([coarsePage, keeping]) => !coarsePage && !keeping))
 })
 
-test('a moving sun reads the moving bias, back to its own over the active frames', () => {
-  const cache = new PagedShadowCacheManager(),
-    eye = [0, 0, 0]
-  const moves = { ...SUN, movable: true }
-  const bias = (frameNumber: number, light = moves) => {
-    const maps = mapsOf(
-      { shadowResolutionLodBiasDirectional: 0, shadowResolutionLodBiasDirectionalMoving: 2 },
+/** A movable sun's light. */
+const MOVES = { ...SUN, movable: true }
+
+/** The level bias of `light` in `cache` at scene frame `frameNumber`, a still sun's resolution bias
+ *  0 and a moving one's 2, `changes` written over them. */
+const movingBias = (
+  cache: PagedShadowCacheManager,
+  frameNumber: number,
+  light: PagedShadowDirectionalLightInput = MOVES,
+  changes: Parameters<typeof mapsOf>[0] = {},
+) =>
+  frame(
+    cache,
+    [0, 0, 0],
+    1024,
+    mapsOf(
+      {
+        shadowResolutionLodBiasDirectional: 0,
+        shadowResolutionLodBiasDirectionalMoving: 2,
+        ...changes,
+      },
       frameNumber,
-    )
-    const camera = { view: VIEW, projection: PROJECTION, perspective: true, eye }
-    return createPagedShadowClipmap(cache, light, camera, { width: 1024, height: 1024 }, maps)
-      .levelBias
-  }
+    ),
+    light,
+  ).levelBias
+
+test('a moving sun reads the moving bias, back to its own over the active frames', () => {
+  const cache = new PagedShadowCacheManager()
+  const bias = (frameNumber: number, light = MOVES) => movingBias(cache, frameNumber, light)
   // The screen term is 3. Made at frame 0, the sun moves: 2 more, falling to 0 in ten frames.
   assert.deepEqual(
     [0, 5, 9, 10, 20].map((f) => bias(f)),
     [5, 4, Math.fround(3.2), 3, 3],
   )
-  const turned = { ...moves, direction: [0.1, -0.9, 0.2] }
+  const turned = { ...MOVES, direction: [0.1, -0.9, 0.2] }
   assert.equal(bias(21, turned), 5, 'turned: moving again')
   assert.equal(bias(26, turned), 4, 'half way back')
 })
 
 test("a sun's move is its own: a clipmap sized anew is none, a turn while its entry was dropped is one", () => {
   const cache = new PagedShadowCacheManager()
-  const moves = { ...SUN, movable: true }
-  const bias = (frameNumber: number, light = moves, changes = {}) => {
-    const maps = mapsOf(
-      {
-        ...{ shadowResolutionLodBiasDirectional: 0, shadowResolutionLodBiasDirectionalMoving: 2 },
-        ...changes,
-      },
-      frameNumber,
-    )
-    const camera = { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] }
-    return createPagedShadowClipmap(cache, light, camera, { width: 1024, height: 1024 }, maps)
-      .levelBias
-  }
+  const bias = (frameNumber: number, light = MOVES, changes = {}) =>
+    movingBias(cache, frameNumber, light, changes)
   assert.equal(bias(0), 5, 'made: moving')
   assert.equal(bias(20), 3, 'at rest')
   // A first level asked anew re-creates the clipmap's levels, not the light's pose.
-  assert.equal(bias(21, moves, { shadowClipmapFirstLevel: 9 }), 3, 'a first level asked anew')
+  assert.equal(bias(21, MOVES, { shadowClipmapFirstLevel: 9 }), 3, 'a first level asked anew')
   // Its entry dropped (the view left), the sun turns, the view returns: the turn counts.
   cache.dropView('')
-  assert.equal(bias(22, { ...moves, direction: [0.1, -0.9, 0.2] }), 5, 'turned while dropped')
+  assert.equal(bias(22, { ...MOVES, direction: [0.1, -0.9, 0.2] }), 5, 'turned while dropped')
 })
 
 test("the clipmap's bias is max(0, -1.5 + the screen term)", () => {
   // Screen term: log2(0.5 / p[0] · 16384 / width), p[0] = 1 at 90°.
   for (const width of [256, 1024, 1728, 2048, 2900, 3456, 4096, 16384]) {
-    const clipmap = createPagedShadowClipmap(
+    const clipmap = frame(
       new PagedShadowCacheManager(),
-      SUN,
-      { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
-      { width, height: width },
+      [0, 0, 0],
+      width,
+      PAGED_SHADOW_DEFAULT_MAPS,
     )
     const expected = Math.max(0, -1.5 + Math.log2((0.5 * 16384) / width))
     assert.ok(
@@ -171,13 +179,12 @@ test("the clipmap's bias is max(0, -1.5 + the screen term)", () => {
 })
 
 test('the screen term reads the drawn width, floored by the setting (0 floors nothing)', () => {
-  const eye = [0, 0, 0]
   const biasAt = (width: number, minScreenWidth: number) =>
-    createPagedShadowClipmap(
+    frame(
       new PagedShadowCacheManager(),
-      SUN,
-      { view: VIEW, projection: PROJECTION, perspective: true, eye },
+      [0, 0, 0],
       { width, height: width, minScreenWidth },
+      PAGED_SHADOW_DEFAULT_MAPS,
     ).levelBias
   // log2(0.5 / P00 * 16384 / width) less the sun's resolution bias of 1.5 (P00 = 1 here).
   const expected = (width: number) => Math.max(0, -1.5 + Math.log2((0.5 * 16384) / width))
@@ -189,12 +196,7 @@ test('the screen term reads the drawn width, floored by the setting (0 floors no
 test("a frame drawn below the floor keeps the floor's clipmap: levels, bias and projection data", () => {
   const eye = [3.7, 1.2, -8.4]
   const build = (viewport: PagedShadowViewport) =>
-    createPagedShadowClipmap(
-      new PagedShadowCacheManager(),
-      SUN,
-      { view: VIEW, projection: PROJECTION, perspective: true, eye },
-      viewport,
-    )
+    frame(new PagedShadowCacheManager(), eye, viewport, PAGED_SHADOW_DEFAULT_MAPS)
   const projectionData = (clipmap: PagedShadowClipmap) =>
     clipmap.cacheEntry.mapCaches.map((entry) => entry.projectionData)
   // 1024 px: bias 1.5; 3456 px: the screen term is under 1.5, the clamp holds the bias at 0.

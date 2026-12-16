@@ -9,7 +9,7 @@
  * 16-bit unsigned integers, one word a texel, `A` in the low half.
  */
 import { TAU } from '../../../math/src/constants.ts'
-import { clamp } from '../../../math/src/scalar/reals.ts'
+import { unorm16Pair } from '../../../math/src/color/color.ts'
 import { halton } from '../../../math/src/sequence/halton.ts'
 
 /** Texels across (N·V) and down (roughness). */
@@ -53,8 +53,6 @@ function integrate(noV: number, roughness: number): [number, number] {
   return [a / SAMPLES, b / SAMPLES]
 }
 
-export const unorm16 = (v: number) => Math.trunc(clamp(v, 0, 1) * 65535 + 0.5)
-
 let table: Uint32Array<ArrayBuffer> | null = null
 
 /** The table's words (`ENV_BRDF_TEXELS`), row after row, built once. */
@@ -65,7 +63,7 @@ export function environmentBrdfTable() {
     const roughness = (y + 0.5) / ENV_BRDF_HEIGHT
     for (let x = 0; x < ENV_BRDF_WIDTH; x++) {
       const [a, b] = integrate((x + 0.5) / ENV_BRDF_WIDTH, roughness)
-      words[y * ENV_BRDF_WIDTH + x] = (unorm16(a) | (unorm16(b) << 16)) >>> 0
+      words[y * ENV_BRDF_WIDTH + x] = unorm16Pair(a, b)
     }
   }
   return (table = words)

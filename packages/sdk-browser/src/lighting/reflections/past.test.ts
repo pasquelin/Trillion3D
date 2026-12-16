@@ -4,6 +4,7 @@
 // image kept against the depth the hit is expected at, within a thickness dithered by the pixel's vote.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -80,8 +81,6 @@ function past(
       run.reflectionPastAgrees(at, noise, thickness, slope),
   }
 }
-const near = (a: readonly number[], b: readonly number[], what: string) =>
-  a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 5e-3, `${what}: ${a} against ${b}`))
 
 // A hit at (1, 0.5, 2): the last view-projection puts it at the device position (0.5, 0.25), depth 1.
 const hit = [1, 0.5, 2]
@@ -89,8 +88,8 @@ const S: Vec2 = [48.2, 11.9]
 
 test('a still surface stood where the last view-projection puts its point, at its clip depth', () => {
   const result = past([0, 0, 0, 0]).reflectionPast(hit, S, 0.4)
-  near(result.pixel, [48, 12], 'the pixel of (0.5, 0.25) in 64 × 32')
-  near([result.z], [1], 'clip depth')
+  near(result.pixel, [48, 12], 'the pixel of (0.5, 0.25) in 64 × 32', 5e-3)
+  near([result.z], [1], 'clip depth', 5e-3)
   assert.equal(result.valid, true)
   // Behind the last camera, a still surface stood nowhere.
   assert.equal(past([0, 0, 0, 0]).reflectionPast([1, 0.5, -2], S, 0.4).valid, false)
@@ -101,8 +100,8 @@ test('a still hit is read at the pixel it was found at, whatever the jitter of e
   const jitter = [0.02, -0.01, 0.03, 0.04]
   const found: Vec2 = [(0.52 * 0.5 + 0.5) * SIZE[0], (0.5 - 0.24 * 0.5) * SIZE[1]]
   const result = past([0, 0, 0, 0], jitter).reflectionPast(hit, found, 0.4)
-  near(result.pixel, found, 'the pixel it was found at')
-  near([result.z], [1], 'clip depth')
+  near(result.pixel, found, 'the pixel it was found at', 5e-3)
+  near([result.z], [1], 'clip depth', 5e-3)
 })
 
 test('a surface that moves by itself stood where its vector says, at the depth its step says, whatever the jitter of either image', () => {
@@ -115,12 +114,12 @@ test('a surface that moves by itself stood where its vector says, at the depth i
     (0.5 - (here[1] - moving[1] + shift[1]) * 0.5) * SIZE[1],
   ]
   const result = past([word, flags, 0, 0]).reflectionPast(hit, S, 0.4)
-  near(result.pixel, expectedPixel([0, 0]), 'stood')
-  near([result.z], [0.4 - 0.125], 'the depth less its step')
+  near(result.pixel, expectedPixel([0, 0]), 'stood', 5e-3)
+  near([result.z], [0.4 - 0.125], 'the depth less its step', 5e-3)
   assert.equal(result.valid, true)
   // Neither image's jitter moves it: it is read where the pixel it was found at stood.
   const jittered = past([word, flags, 0, 0], [0.02, -0.01, 0.03, 0.04]).reflectionPast(hit, S, 0.4)
-  near(jittered.pixel, expectedPixel([0, 0]), 'jittered')
+  near(jittered.pixel, expectedPixel([0, 0]), 'jittered', 5e-3)
   // Even behind the last camera, a surface that moves by itself stood where its vector says.
   assert.equal(past([word, flags, 0, 0]).reflectionPast([1, 0.5, -2], S, 0.4).valid, true)
 })

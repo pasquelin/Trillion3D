@@ -4,9 +4,10 @@ import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import { imageCounted } from '../../frame/loop/imageCount.fixture.ts'
 import { VIEW_LAYOUT } from '../../lighting/deferred/worldAtWgsl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
+import { lastWordsAt, probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeAmbientOcclusion } from './frame.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The frames of a view with no global illumination on (the bounce off) unless `bounce` says so, drawn until the occlusion's
  *  programs have compiled. */
@@ -39,15 +40,12 @@ export async function occlusionRuntime(options: Record<string, unknown> = {}, bo
       // Submitted as the frame entry submits it: the histories it wrote are the next image's.
       commitSubmitted(made.h.encoder)
       if (made.h.draws.length > before) return made.h
-      await new Promise((done) => setImmediate(done))
+      await turns(1)
     }
     throw new Error('the occlusion never drew')
   }
   /** The mode and the share the lighting was last told: the two words of the view uniform's `views`. */
-  const applied = () => {
-    const last = made.h.writes.filter((w) => w.offset === (VIEW_LAYOUT.at.views + 1) * 4).at(-1)
-    return last ? [...new Float32Array(last.data as ArrayLike<number>)] : []
-  }
+  const applied = () => lastWordsAt(made.h, VIEW_LAYOUT.at.views + 1)
   const labels = () => made.h.draws.map((d) => String(d.pipeline.label).split(' ').at(-1))
   return { ...made, camera, encode, applied, labels }
 }

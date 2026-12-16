@@ -7,7 +7,7 @@ import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/scen
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
-import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import {
   litHostLayoutOf,
@@ -44,14 +44,11 @@ export const cacheLitSceneLayout = layoutOf('scene', () =>
 
 /** The compaction's stages, compiled once a device: its text depends neither on the maps' light format nor on the graph masks. */
 const compactStages = oncePerDevice((device: GPUDevice) =>
-  startedComputeStages(
+  startedComputeStagesOver(
     device,
     'Trillion3D probe cache hit shading compaction',
-    device.createPipelineLayout({ bindGroupLayouts: [cacheLitCompactLayout(device)] }),
-    device.createShaderModule({
-      label: 'Trillion3D probe cache hit shading compaction',
-      code: cacheLitCompactProgram(),
-    }),
+    [cacheLitCompactLayout(device)],
+    cacheLitCompactProgram(),
     ['cacheLitCompact', 'cacheLitReset'],
     groupWidthConstants(groupWidth(device.limits)),
   ),
@@ -59,16 +56,11 @@ const compactStages = oncePerDevice((device: GPUDevice) =>
 
 /** The first pass's stages, compiled once a device and a set of graph masks: its text does not depend on the maps' light format. */
 const directStages = oncePerDeviceOverPrograms((device: GPUDevice, _: string, programs) =>
-  startedComputeStages(
+  startedComputeStagesOver(
     device,
     `Trillion3D probe cache hit shading direct ${sceneMaskKey(programs)}`,
-    device.createPipelineLayout({
-      bindGroupLayouts: [cacheLitDirectLayout(device), cacheLitSceneLayout(device)],
-    }),
-    device.createShaderModule({
-      label: `Trillion3D probe cache hit shading direct ${sceneMaskKey(programs)}`,
-      code: cacheLitDirectProgram(programs),
-    }),
+    [cacheLitDirectLayout(device), cacheLitSceneLayout(device)],
+    cacheLitDirectProgram(programs),
     ['cacheLitDirect'],
   ),
 )

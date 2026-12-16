@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { weightsNear } from './probeWeights.fixture.ts'
 import { integrateShader } from '../../modules/bounce/kit.fixture.ts'
 import { INTEGRATE_TILE_MODE } from './screen/viewProbeLayout.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
@@ -66,8 +67,6 @@ const integrate = (weights: Weights, moving = 0.01) => {
   }
 }
 
-const close = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9)
-
 test('a pixel its probes stand for reads them as before: by its plane, else by the gentler plane, measured', () => {
   const plane = integrate({
     w: [0.3, 0.1, 0, 0],
@@ -75,7 +74,7 @@ test('a pixel its probes stand for reads them as before: by its plane, else by t
     near: [0.25, 0.25, 0.25, 0.25],
   }).picked
   assert.ok(
-    close(plane.weights, [0.75, 0.25, 0, 0]) && plane.valid && !plane.estimated,
+    weightsNear(plane.weights, [0.75, 0.25, 0, 0]) && plane.valid && !plane.estimated,
     `${plane.weights}`,
   )
   const gentler = integrate({
@@ -84,7 +83,7 @@ test('a pixel its probes stand for reads them as before: by its plane, else by t
     near: [0.25, 0.25, 0.25, 0.25],
   }).picked
   assert.ok(
-    close(gentler.weights, [0.5, 0.5, 0, 0]) && gentler.valid && !gentler.estimated,
+    weightsNear(gentler.weights, [0.5, 0.5, 0, 0]) && gentler.valid && !gentler.estimated,
     `${gentler.weights}`,
   )
 })
@@ -96,7 +95,7 @@ test('a pixel no probe stands for has its light estimated from the probes neares
     fallback: [1e-6, 3e-6, 0, 0],
     near: [0.25, 0.25, 0.25, 0.25],
   }).picked
-  assert.ok(close(nearest.weights, [0.25, 0.75, 0, 0]), `${nearest.weights}`)
+  assert.ok(weightsNear(nearest.weights, [0.25, 0.75, 0, 0]), `${nearest.weights}`)
   assert.deepEqual([nearest.valid, nearest.estimated], [true, true], 'read, as an estimate')
   // Every probe too far off its plane for them (their sum under twice the least an estimate leans on): those on a lit surface by
   // their place in the tile, the gentler plane's sliver handing over to them.

@@ -1,8 +1,10 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
+import { clearView } from '../../../gpu/core/passTargets.ts'
 import { ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './adaptiveVolumeShadowParamsWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'
+import { computePassOnce } from '../../../gpu/core/computeStages.ts'
 
 type Size = readonly [number, number]
 
@@ -54,25 +56,6 @@ const groupsOf = (resolution: Size, faces: number): [number, number, number] => 
   faces,
 ]
 
-/** One compute pass of a stage over `groups`, on a bind group of `entries`. Nothing while the stage is not compiled. */
-function dispatch(
-  c: Encoding,
-  stage: { layout: GPUBindGroupLayout; pipeline: { get(): GPUComputePipeline | undefined } },
-  label: string,
-  entries: GPUBindGroupEntry[],
-  groups: [number, number, number],
-) {
-  const pipeline = stage.pipeline.get()
-  if (!pipeline) return
-  const pass = c.encoder.beginComputePass({
-    label: `Trillion3D density volume shadow map ${label}`,
-  })
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, c.device.createBindGroup({ layout: stage.layout, entries }))
-  pass.dispatchWorkgroups(...groups)
-  pass.end()
-}
-
 /** The binding of the parameters of a pass that keeps every sample (no compression, no error bound), written at slot 0 of `uniform`. */
 const plainParameters = (
   c: Encoding,
@@ -108,13 +91,8 @@ function parameters(
 }
 
 /** Clears a texture to transparent black by a render pass, as the clear of a storage texture the next pass writes (the texture is a render target too). */
-function clearTexture(encoder: GPUCommandEncoder, view: GPUTextureView) {
-  const pass = encoder.beginRenderPass({
-    label: 'Trillion3D density volume shadow map clear',
-    colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
-  })
-  pass.end()
-}
+const clearTexture = (encoder: GPUCommandEncoder, view: GPUTextureView) =>
+  clearView(encoder, 'Trillion3D density volume shadow map clear', view)
 
 /** A volumetric shadow map as a Beer shadow map: the strip cleared to transparent, then written, the faces side by side. */
 export function encodeConvertVolumetricToBeer(
@@ -131,10 +109,11 @@ export function encodeConvertVolumetricToBeer(
 ) {
   if (c.clear !== false) clearTexture(c.encoder, c.beerView)
   const params = plainParameters(c, c.uniform, c.resolution, c.maxSampleCount)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.convertToBeer,
-    'convert to Beer',
+    'Trillion3D density volume shadow map convert to Beer',
     [params, { binding: 1, resource: { buffer: c.lists } }, { binding: 2, resource: c.beerView }],
     groupsOf(c.resolution, c.faces),
   )
@@ -155,10 +134,11 @@ export function encodeCompressVolumetricShadowMap(
 ) {
   c.encoder.clearBuffer(c.allocator, 0, 4)
   const params = plainParameters(c, c.uniform, c.resolution, c.maxSampleCount)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.compress,
-    'compress',
+    'Trillion3D density volume shadow map compress',
     [
       params,
       { binding: 1, resource: { buffer: c.lists } },
@@ -186,10 +166,11 @@ export function encodeCombineVolumetricShadowMaps(
   },
 ) {
   const params = parameters(c, c.uniform, 0, packAdaptiveVolumeShadowParams(c))
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.combine,
-    'combine',
+    'Trillion3D density volume shadow map combine',
     [
       params,
       { binding: 1, resource: { buffer: c.listA } },
@@ -232,8 +213,8 @@ export function packRenderParams(c: {
 }
 
 /**
- * The volumetric shadow map of a light or of the camera from the voxel grids: for a light the debug strip cleared first and the
- * allocator of its linked lists set to one sample a texel, for the camera the allocator alone; then one dispatch over the faces' groups.
+ * The volumetric shadow map of a light or of the camera from the voxel grids: for a light the debug strip cleared first; then one
+ * dispatch over the faces' groups.
  * `grids` is the grid parameters' uniform and `storage` the grids' buffers in the order the kernel binds them (the ortho grid's top
  * level, indirection and extinction cells, the frustum grid's top level and extinction cells).
  */
@@ -248,18 +229,19 @@ export function encodeRenderVolumetricShadowMap(
     gridUniform: GPUBuffer
     storage: readonly [GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer]
     lists: GPUBuffer
-    allocator: GPUBuffer
     debugView: GPUTextureView
     noiseView: GPUTextureView
   },
 ) {
   if (c.kind === 'light') clearTexture(c.encoder, c.debugView)
-  c.device.queue.writeBuffer(c.allocator, 0, new Uint32Array([c.resolution[0] * c.resolution[1]]))
   c.device.queue.writeBuffer(c.gridUniform, 0, c.gridParams)
-  dispatch(
-    c,
+  computePassOnce(
+    c.device,
+    c.encoder,
     c.passes.render,
-    c.kind === 'light' ? 'render for a light' : 'render for the camera',
+    c.kind === 'light'
+      ? 'Trillion3D density volume shadow map render for a light'
+      : 'Trillion3D density volume shadow map render for the camera',
     [
       parameters(c, c.uniform, 0, c.params),
       { binding: 1, resource: { buffer: c.gridUniform, size: c.gridParams.byteLength } },

@@ -56,7 +56,7 @@ import { NO_VIEW_SET } from '../../../sdk-core/src/world/camera/viewSet.ts'
  * WHAT THE CONTRACT GUARANTEES ABOUT FRAME REVISIONS. Nothing here reads or increments a
  * revision: neither `scene`, nor `resources`, nor `view`. The pose enters the decision to
  * hold or replay a frame by a single path, the view fingerprint (`../frame/view/viewRevision.ts`,
- * which the frame gate calls `viewChanged`), which compares the sixteen numbers of the view.
+ * which frame entry reads through `viewChanged`, `enterFrame`), which compares the sixteen numbers of the view.
  * ORDER is therefore the guarantee: frame entry copies the pose BEFORE the view fingerprint, and
  * the fingerprint is reread BEFORE the hold decision. A rig the host moves without touching the camera thus moves the
  * fingerprint and replays the frame; without the prior resolve, the fingerprint would see

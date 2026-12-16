@@ -1,14 +1,9 @@
 // A generated skinned model the proofs compile: a tube of three rings bent by two joints.
-import { resolve } from 'node:path'
-import { measureOutput } from '../../../bench/core/paths.ts'
-
-import { compileModel, shapeSource } from './generatedShapes.ts'
+import { generatedModel, shapeSource } from './generatedShapes.ts'
 
 /** A tube of three rings of four corners bent by two joints — the second a child of the first, one
  *  above it —, skinned, compiled: a model whose bones stand in its graph. */
 export function skinnedModel(name: string, color: number[]) {
-  const out = measureOutput('gpu-proofs', `append-models-${name}`)
-  const source = resolve(out, 'source')
   const positions: number[] = [],
     normals: number[] = [],
     joints: number[] = [],
@@ -39,25 +34,26 @@ export function skinnedModel(name: string, color: number[]) {
       0, 1,
     ]).buffer,
   )
-  shapeSource(source, { positions, normals, indices }, color, {
-    attributes: { JOINTS_0: 3, WEIGHTS_0: 4 },
-    accessors: [
-      { bufferView: 3, componentType: 5121, type: 'VEC4', count: 12 },
-      { bufferView: 4, componentType: 5126, type: 'VEC4', count: 12 },
-      { bufferView: 5, componentType: 5126, type: 'MAT4', count: 2 },
-    ],
-    bytes: [
-      Buffer.from(new Uint8Array(joints)),
-      Buffer.from(new Float32Array(weights).buffer),
-      bind,
-    ],
-    nodes: [
-      { mesh: 0, skin: 0 },
-      { name: 'hip', children: [2] },
-      { name: 'knee', translation: [0, 0.6, 0] },
-    ],
-    skins: [{ joints: [1, 2], inverseBindMatrices: 5, skeleton: 1 }],
-    scene: [0, 1],
-  })
-  return compileModel(out, source)
+  const write = (source: string) =>
+    shapeSource(source, { positions, normals, indices }, color, {
+      attributes: { JOINTS_0: 3, WEIGHTS_0: 4 },
+      accessors: [
+        { bufferView: 3, componentType: 5121, type: 'VEC4', count: 12 },
+        { bufferView: 4, componentType: 5126, type: 'VEC4', count: 12 },
+        { bufferView: 5, componentType: 5126, type: 'MAT4', count: 2 },
+      ],
+      bytes: [
+        Buffer.from(new Uint8Array(joints)),
+        Buffer.from(new Float32Array(weights).buffer),
+        bind,
+      ],
+      nodes: [
+        { mesh: 0, skin: 0 },
+        { name: 'hip', children: [2] },
+        { name: 'knee', translation: [0, 0.6, 0] },
+      ],
+      skins: [{ joints: [1, 2], inverseBindMatrices: 5, skeleton: 1 }],
+      scene: [0, 1],
+    })
+  return generatedModel(`append-models-${name}`, write)
 }

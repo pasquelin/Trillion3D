@@ -3,10 +3,11 @@
 // (`materialReadWords.ts`) — never set aside by the output it stands for.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { MaterialParameters } from '../../../packages/sdk-core/src/world/material/materialParameters.ts'
 import { readsInState } from './materialReads.ts'
 import { probing, readState } from './materialReadProbe.ts'
+import { assertSaid } from './materialReads.fixture.ts'
+import { constantGraph } from '../../../packages/sdk-browser/src/materials/graph/tinted.fixture.ts'
 
 /** The facts `[kind, state, reads, leaves]`, each said as the probe reads the state. */
 function probed(facts: readonly [string, MaterialParameters, string[], string[]][]) {
@@ -14,16 +15,7 @@ function probed(facts: readonly [string, MaterialParameters, string[], string[]]
     for (const [kind, state, read, unread] of facts) {
       const found = readsInState(kind, state, p)
       const label = `${kind} ${JSON.stringify(state, (_key, value: unknown) => ((value as { isTexture?: boolean })?.isTexture ? '#texture' : value))}`
-      const said = (names: string[]) =>
-        names.map((name) => `${label} ${found.has(name) ? 'reads' : 'leaves'} ${name}`)
-      assert.deepEqual(
-        said(read),
-        read.map((name) => `${label} reads ${name}`),
-      )
-      assert.deepEqual(
-        said(unread),
-        unread.map((name) => `${label} leaves ${name}`),
-      )
+      assertSaid(label, [read, unread], (name) => found.has(name))
     }
   })
 }
@@ -102,8 +94,7 @@ test('a thin transmission’s colour is read by the opaque sheet and skin, and b
 
 test('a worn graph replaces the fields of its outputs, wired or not; a masked one reads its clip', () => {
   const worn = (mask: boolean) => {
-    const graph = material.graph('surface')
-    graph.output('emissive', graph.constant(1, 0, 0))
+    const graph = constantGraph('surface', 'emissive', [1, 0, 0])
     if (mask) graph.output('opacityMask', graph.constant(0.5))
     return { graph } as MaterialParameters
   }

@@ -83,11 +83,6 @@ fn models(dir: &Path) {
     );
 }
 
-fn clean(dirs: [PathBuf; 2]) {
-    dirs.iter()
-        .for_each(|dir| fs::remove_dir_all(dir).expect("cleanup"));
-}
-
 fn named<'g>(gltf: &'g Value, name: &str) -> &'g Value {
     node_named(gltf, name).unwrap_or_else(|| panic!("no node {name}"))
 }
@@ -184,7 +179,6 @@ fn actors_of_several_formats_pour_their_hierarchy_under_their_id() {
         .map(|r| nodes[r.as_u64().expect("rank") as usize]["name"].clone())
         .collect();
     assert_eq!(names, ["chair-1", "chair-2", "table", "tiny"]);
-    clean([dir, cache]);
 }
 
 // Behaviour: a directory whose top holds a world is the world's, the models under it its inputs,
@@ -198,5 +192,4 @@ fn a_directory_holding_a_world_is_the_worlds() {
     let cache = scratch("world", "directory-cache");
     let gltf = prepare(&dir, &cache).expect("the directory converts as a world");
     assert_eq!(of_actor(&gltf, "a").len(), 2);
-    clean([dir, cache]);
 }

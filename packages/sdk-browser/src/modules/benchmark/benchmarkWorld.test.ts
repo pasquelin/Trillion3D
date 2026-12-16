@@ -9,12 +9,9 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { families } from '../../session/host/families.ts'
 import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
 import {
   STEP_MS,
@@ -24,8 +21,10 @@ import {
 } from '../../session/world/drawingWorld.fixture.ts'
 import { openWorld, type World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
+import { benchmarkStandIn, levelsOf } from './benchmarkStandIn.fixture.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** What the stand-in's run answers by default: a result on an adapter the device does not state,
  *  kept for none. */
@@ -36,21 +35,9 @@ const FOUND = { result: KEPT, adapter: undefined }
  *  other, a stopped one until it ends (`measureOf`), so a run held past its test would hold every
  *  measure of the tests after it. */
 function standIn(t: TestContext, found = FOUND) {
-  const ended = createDeferred<void>()
-  t.after(() => ended.resolve())
-  const run: typeof runHardwareBenchmark = async (_options, signal) => {
-    await ended.promise
-    signal?.throwIfAborted()
-    return found
-  }
-  const loads = t.mock.method(families.benchmark, 'load', async () => ({
-    runHardwareBenchmark: run,
-  }))
+  const { ended, loads } = benchmarkStandIn(t, found, true)
   /** Turns of the event loop until a run asked its code. */
-  const loaded = async () => {
-    for (let turn = 0; loads.mock.callCount() === 0 && turn < 500; turn++)
-      await new Promise(setImmediate)
-  }
+  const loaded = () => until(() => loads.mock.callCount() > 0)
   return { ended, loads, loaded }
 }
 
@@ -82,9 +69,6 @@ test('a world disposed refuses its run with its own end, never its module’s wo
   await assert.rejects(world.quality.benchmark(), (error) => error === ABANDONED)
 })
 
-/** The level of every group of `world`, the distinct ones. */
-const levelsOf = (world: World) => new Set(QUALITY_GROUPS.map((group) => world.quality.get(group)))
-
 /** `world` with a box, its drawn frames heard. */
 function heard(world: World) {
   const drawn: number[] = []
@@ -101,7 +85,7 @@ test('auto with nothing kept draws its first image while the measure runs, at ba
   await framed(world, drawn)
   await loaded()
   assert.equal(loads.mock.callCount(), 1, 'the measure asked, and still under way')
-  assert.deepEqual(levelsOf(world), new Set(['balanced']), 'a level safe on any machine')
+  assert.deepEqual(levelsOf(world.quality), new Set(['balanced']), 'a level safe on any machine')
   assert.equal(world.quality.preset, 'auto')
   assert.equal(world.quality.hardware, null, 'nothing found yet')
   await framed(world, drawn) // the frames go on beside it
@@ -116,11 +100,11 @@ test('auto: the measure’s answer, once it lands, draws its levels from the nex
   await world.awaitPages()
   await framed(world, drawn)
   await loaded()
-  assert.deepEqual(levelsOf(world), new Set(['balanced']))
+  assert.deepEqual(levelsOf(world.quality), new Set(['balanced']))
   ended.resolve()
-  for (let turn = 0; !world.quality.hardware && turn < 500; turn++) await new Promise(setImmediate)
+  await stepUntil(() => world.quality.hardware, 500, turns, 1)
   assert.equal(world.quality.hardware?.gpuIndex, 200, 'the answer landed')
-  assert.deepEqual(levelsOf(world), new Set(['max', 'fine']), 'its levels drawn')
+  assert.deepEqual(levelsOf(world.quality), new Set(['max', 'fine']), 'its levels drawn')
   assert.equal(world.quality.get('textures'), 'max')
   assert.equal(world.quality.get('shadows'), 'fine')
   await framed(world, drawn) // the next image drawn, none held
@@ -136,8 +120,12 @@ test('a preparation’s world draws at auto’s measuring level and runs no benc
   await world.awaitPages()
   await framed(world, drawn)
   await framed(world, drawn)
-  for (let turn = 0; turn < 50; turn++) await new Promise(setImmediate)
+  await turns(50)
   assert.equal(loads.mock.callCount(), 0, 'no run asked its code')
-  assert.deepEqual(levelsOf(world), new Set(['balanced']), 'the level auto opens a world with')
+  assert.deepEqual(
+    levelsOf(world.quality),
+    new Set(['balanced']),
+    'the level auto opens a world with',
+  )
   assert.equal(world.quality.hardware, null, 'nothing found')
 })

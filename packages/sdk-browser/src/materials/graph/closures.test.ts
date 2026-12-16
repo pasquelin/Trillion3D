@@ -10,6 +10,7 @@ import { CLOSURES_MAX, CLOSURE_RULES } from '../../../../sdk-core/src/contracts/
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { compileGraph } from './compile.ts'
 import { programOf } from './surfaceProgram.ts'
+import { slabOf } from './tinted.fixture.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import {
   MAX_CLOSURES,
@@ -18,9 +19,6 @@ import {
 import { closureCountOf, effectiveMaxClosures } from '../closures/viewClosures.ts'
 
 const options = { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' } as const
-type Graph = MaterialGraph
-const slabOf = (g: Graph, r: number) =>
-  g.slab({ baseColor: g.constant(r, 0, 0), roughness: g.constant(r / 10) })
 
 test('each operator flattens to its closures with the terms that weigh them', () => {
   const g = material.graph('surface')

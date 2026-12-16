@@ -10,6 +10,7 @@ import { createWorldModules } from '../../session/world/worldModules.ts'
 import { registerWorld } from '../../session/world/session.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type PanelCode = Awaited<ReturnType<typeof families.statsPanel.load>>
 
@@ -105,9 +106,6 @@ function switchedWorld(t: TestContext) {
   return { world, page: modules.page, shown, canvasParent }
 }
 
-/** The panel's code arrived, and what it mounts mounted. */
-const arrived = () => new Promise((done) => setImmediate(done))
-
 // The switch tells what shows (#1527): a panel a page opens with `startStats` (the site's kit, the
 // editor's view) is the stats module running, by the page's word, and its close gives that word
 // back.
@@ -134,7 +132,7 @@ test("a panel opened on a world turns its stats module on by the page's word; cl
 test('a module the page switched on stays on once a panel opened over it closes, its own panel shown again', async (t) => {
   const { world, page, shown, canvasParent } = switchedWorld(t)
   page.set('stats', true)
-  await arrived()
+  await turns(1)
   const parent = {} as HTMLElement
   const stats = startStats(world, { parts: statsParts(undefined), parent })
   await stats.ready
@@ -145,7 +143,7 @@ test('a module the page switched on stays on once a panel opened over it closes,
   )
   stats.stop()
   assert.deepEqual([page.state('stats').enabled, page.state('stats').by], [true, 'page'])
-  await arrived()
+  await turns(1)
   assert.deepEqual(
     shown().map((mount) => mount.parent),
     [canvasParent],
@@ -161,7 +159,7 @@ test('the module switched off while a panel shows closes it, for good', async (t
   assert.equal(shown().length, 0, 'switched off: the panel closed')
   assert.equal(stats.instruments, null)
   page.editor.clear('stats')
-  await arrived()
+  await turns(1)
   assert.equal(page.state('stats').enabled, false, "the page's word before the panel holds")
   assert.equal(shown().length, 0, 'nothing shown again')
   stats.stop()
@@ -176,7 +174,7 @@ test("the page's own word written while a panel shows holds once it closes", asy
   stats.stop()
   const { enabled, by, parts } = page.state('stats')
   assert.deepEqual([enabled, by, parts.gpu], [true, 'page', false], "the page's word, kept")
-  await arrived()
+  await turns(1)
   assert.deepEqual(
     shown().map((mount) => mount.parent),
     [canvasParent],

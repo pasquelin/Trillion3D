@@ -11,6 +11,7 @@ import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worl
 import { NO_GATE } from '../deferred/compileLedger.ts'
 import { sceneLayoutEntries } from './sceneBindings.ts'
 import { createStreaming, streamingStagesOf } from './streaming.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const LABEL = 'Trillion3D mesh field answers'
 const settings = {
@@ -19,7 +20,6 @@ const settings = {
   worldFieldClipmapExponent: 2,
   meshFieldForceMips: 0,
 } as WorldFieldSettings
-const settled = () => new Promise((resolve) => setImmediate(resolve))
 
 /** The bytes of the answers' ring after `frames` frames of one placement, each frame's reads
  *  landed before the next where `landed`, else every frame drawn ahead of them. */
@@ -35,9 +35,9 @@ async function answerBytes(frames: number, landed: boolean, objects = 1) {
     streaming.encode(encoder, group, inputs)
     device.queue.submit([encoder.finish()])
     streaming.submitted()
-    if (landed) await settled()
+    if (landed) await turns(1)
   }
-  await settled()
+  await turns(1)
   const made = buffers.filter((b) => b.label === LABEL && !destroyed.includes(b))
   streaming.dispose()
   return made.reduce((sum, b) => sum + b.size, 0)
