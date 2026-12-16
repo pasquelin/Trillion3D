@@ -9,8 +9,12 @@ import { PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 /** The widest pusher a page names, in metres: a quarter of the field's side (8 m). */
 export const MAX_PUSHER_RADIUS = (PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL) / 4
 
-/** What `meadow.addPusher` takes: the radius of the sphere about the node's origin that bends the
- *  blades, in metres. */
+/** What `meadow.addPusher` takes: `radius`, the world's metres, required — no default —, above 0
+ *  and at most `MAX_PUSHER_RADIUS` (8 m), else refused by name (`INVALID_GRASS`). The blades rooted
+ *  within it of the path the node's origin swept since the frame before, along the ground — x and
+ *  z: the node's height is not read, nor its scale —, are trodden, laid along its motion and away
+ *  from that path, as freshly as `1 − (d / r)⁴` at the distance `d` from it (`pushDeposit`): fully
+ *  on the path, not at all from `radius` on. */
 export type PusherOptions = { readonly radius: number }
 
 /** The fastest a page's node is taken to move, m/s: a jump past it between two frames read in a
@@ -53,9 +57,10 @@ function checkedRadius(options: unknown) {
 /**
  * THE PAGE'S PUSHERS OF A MEADOW, `meadow.addPusher(node, { radius })` and
  * `meadow.removePusher(node)`: nodes with no body — a page's animation, a thing the page moves —
- * that bend its blades as a body does, a sphere of `radius` about the node's origin, its velocity
- * the way it went since the frame before over the world's seconds (none paused, none at its first
- * frame or after a frame that did not read it, none past `MAX_PUSHER_SPEED`). A node added again
+ * that bend its blades as a body does, within `radius` of the node's origin along the ground
+ * (`PusherOptions`), its velocity the way it went since the frame before over the world's seconds
+ * (none paused, none at its first frame or after a frame that did not read it, none past
+ * `MAX_PUSHER_SPEED`). A node added again
  * takes its new radius; a node destroyed leaves at the next frame, or at the next `add`. Refused by name
  * (`INVALID_GRASS`): a node that is no node of the scene or is destroyed, a radius that is not
  * metres above 0, at most `MAX_PUSHER_RADIUS`.
@@ -140,7 +145,7 @@ export function createMeadowPushers() {
     get count() {
       return entries.length
     },
-    /** `node` pushes the blades as a sphere of `options.radius` metres about its origin. */
+    /** `node` pushes the blades within `options.radius` metres of its origin along the ground. */
     add(node: Object3D, options: PusherOptions) {
       if (!(node instanceof Object3D) || !node._alive)
         throw refusal('a pusher is a node of the scene, not destroyed', { node })
