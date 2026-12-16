@@ -4,9 +4,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { groundAt } from './groundClipmapWgsl.ts'
-import { BLADE_HEIGHT_LAYER, BLADE_NONE, BLADE_SEED } from './seedWgsl.ts'
+import { BLADE_HEIGHT_LAYER, BLADE_NONE, BLADE_SEED, bladeRangeWgsl } from './seedWgsl.ts'
 import { mix } from '../../../../../../math/src/scalar/reals.ts'
-import { bladeAcross, bladeFace, bladeFar } from './blade.ts'
+import { bladeAcross, bladeFace, bladeFar, bladeSeenFace, bladeToEye } from './blade.ts'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import {
   bladeCell,
   bladeHash,
@@ -187,6 +190,59 @@ test('a blade seen by its edge, its width across the ray under a pixel, is kept 
       bladeRange(uni, s, () => false) === BLADE_NONE,
     )
   }
+})
+
+test('on a terrain turned and stretched, a thin blade is kept by the width the raster draws across the ray, read in the world', () => {
+  const uni = valuesAt(variety(), [0, 0.4, 0], {}, [1, -0.05, 0], 200)
+  // The terrain turned by 0.7 rad about the up axis, stretched by 1.5 along its x and 0.8 up.
+  const c = Math.cos(0.7),
+    n = Math.sin(0.7)
+  uni.axes = [
+    [1.5 * c, 0, -1.5 * n, 0],
+    [0, 0.8, 0, 0],
+    [n, 0, c, 0],
+  ]
+  const shader = shaderRun<{ bladeRange(s: BladeSeed, inside: boolean): number }>(
+    wgslModule(bladeRangeWgsl),
+    ['bladeRange'],
+    { uni: { ...uni, localToClip: new Mat(uni.localToClip) }, hiddenByPyramid: () => false },
+  )
+  let differ = 0
+  for (let i = 0; i < 4000; i++) {
+    const s: BladeSeed = {
+      kept: true,
+      root: [10, 0, ((i % 200) - 100) * 0.03],
+      height: 0.4,
+      width: [0.02, 0.05, 0.1, 0.15][i & 3]!,
+      distance: 10,
+      widen: bladeUnit(bladeHash(uni, i, 7, -9)[0]!),
+      packed: (bladeHash(uni, i, 3, -9)[0]! >>> 24) << 8,
+      fade: 0,
+      normal: [0, 1, 0],
+      weight: 1,
+      lod: 0,
+      card: 0,
+      tuft: 0,
+    }
+    const depth =
+      (s.root[0] - uni.eye[0]) * uni.forward[0] + (s.root[1] - uni.eye[1]) * uni.forward[1]
+    const wide = (s.width * uni.focal) / depth
+    const yaw = ((s.packed >>> 8) & 255) * ((2 * Math.PI) / 256)
+    // The root from the eye in the world, as the raster carries it (`bladeRootOf`).
+    const d = [0, 1, 2].map((k) => s.root[k]! - uni.eye[k]!)
+    const rel = [0, 1, 2].map(
+      (k) => uni.axes[0]![k]! * d[0]! + uni.axes[1]![k]! * d[1]! + uni.axes[2]![k]! * d[2]!,
+    )
+    const world = wide * bladeSeenFace(yaw, bladeToEye(rel), bladeFar(wide)),
+      local = wide * bladeSeenFace(yaw, bladeToEye(d), bladeFar(wide))
+    // Its chance read in the terrain's local frame would be another (`differ`): the frame matters.
+    if (Math.abs(Math.min(world, 1) - Math.min(local, 1)) > 0.02) differ++
+    // Kept with the chance of the width the raster covers: `max(w · f, 1)` pixels drawn.
+    const range = bladeRange(uni, s, () => false)
+    if (Math.abs(s.widen - world) > 1e-4) assert.equal(range !== BLADE_NONE, s.widen < world)
+    assert.equal(shader.bladeRange(s, false), range)
+  }
+  assert.ok(differ > 50, `${differ} blades whose chance moves with the frame`)
 })
 
 test('a blade under 3 pixels tall is one triangle, over 5 five vertices or more; between, by its own share, the shorter the more', () => {
