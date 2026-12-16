@@ -100,6 +100,8 @@ export interface WebgpuGpuState {
    *  it (`../../prepare/targets.ts`). */
   displayTexture: GPUTexture | undefined
   displayView: GPUTextureView | undefined
+  /** The display texture seen as light (`DISPLAY_LIGHT_FORMAT`): what blends in light draws on it. */
+  displayLightView: GPUTextureView | undefined
   /** Set where the last image submitted was composed straight onto the canvas, the display texture
    *  not written: what it was composed from, the view's own, to compose it again into the display
    *  texture for a reader (`CanvasOnly`, `../../io/displayRead.ts`). Undefined where the display
@@ -287,6 +289,7 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     hdrView: undefined,
     displayTexture: undefined,
     displayView: undefined,
+    displayLightView: undefined,
     canvasOnly: undefined,
     composedDisplay: undefined,
     composingDisplay: undefined,

@@ -83,9 +83,10 @@ export function encodeWebgpuGuides(
   cam: EngineCamera,
 ) {
   const { gpu, context } = rt
-  if (!context.guides || !gpu.displayView || !gpu.depthView || !gpu.guides) return
+  if (!context.guides || !gpu.displayView || !gpu.displayLightView || !gpu.depthView || !gpu.guides)
+    return
   // Over the display colour, at its size; the scene depth is the render one (`GUIDE_WGSL`).
-  const { displayView, depthView, displaySize } = gpu
+  const { displayView, displayLightView, depthView, displaySize } = gpu
   // The jitter the scene depth was drawn with, in its target's pixels: the render matrix's own.
   const jitter = taaRenderJitter(rt, drawnJitter)
   viewer.camera = viewerCamera(rt)
@@ -94,6 +95,7 @@ export function encodeWebgpuGuides(
     encoder,
     context.guides,
     displayView,
+    displayLightView,
     depthView,
     cam,
     displaySize,
