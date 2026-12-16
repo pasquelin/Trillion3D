@@ -414,7 +414,7 @@ the rim's tufts lying on average by the push itself however near the eye. Only t
 cover laid is laid: a terrain the cover leaves bare lays none, and blades of no width or no length
 lay none. It lies on the ground alone: never on a body that moves, nor on what rests on the
 meadow a few centimetres off it, a plank or a stone. A page
-adds its own: `meadow.addPusher(node, { radius })` makes `node` bend the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
+adds its own: `meadow.addPusher(node, { radius })` makes `node` bend the meadow's blades within `radius` metres of its origin along the ground, whatever its height — above 0, at most 8 m, else
 refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
 it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each
 view takes the 64 nearest pushers within 32 m of its eye, a push fading out over its last 2 m.
