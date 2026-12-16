@@ -28,7 +28,6 @@ import {
 } from './undersideWgsl.ts'
 import {
   BLADE_ALBEDO,
-  BLADE_DITHER_COUNTER,
   BLADE_DRY_PATCH,
   BLADE_HEIGHT_LAYER,
   BLADE_LOD_PIXELS,
@@ -1188,11 +1187,6 @@ export function bladeDitherPlace(
 ) {
   return at < uni.ditherEnd ? at : bladeOwnPlace(uni, counters, range)
 }
-
-/** A blade of the fifth range placed alone, as a workgroup of one places it: its place in the
- *  fifth's room from its counter, then `bladeDitherPlace`. */
-export const bladeDitherOwnPlace = (uni: BladeSeedValues, counters: number[], range: number) =>
-  bladeDitherPlace(uni, counters, range, uni.ranges[3] + counters[BLADE_DITHER_COUNTER]!++)
 
 /** `bladePackTint`'s twin. */
 function bladePackTint(colour: readonly number[], fade: number) {
