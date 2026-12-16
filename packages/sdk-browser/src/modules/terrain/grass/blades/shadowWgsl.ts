@@ -92,13 +92,13 @@ export const BLADE_SHADOW_SLABS = 16
  *  (`cells`): what bounds a frame's cost, whatever the density and however many pages it clears. */
 export const BLADE_SHADOW_ROOM = 2048,
   BLADE_SHADOW_CELLS = 1 << 18
-/** The words of the counters, emptied at each image the pass runs for the variety — an image it
- *  does not run for leaves them as they were, its lists' `castAt` saying which image wrote them
- *  (`shadowPass.ts`) —: the items listed (`items`), the cells' dispatch (three, from word 1), the
- *  cells listed (`cells`); then what a proof reads back of the image — the pages listed in the moving pose (`moving`), the pages the room refused in the moving
- *  pose and in the still one (`movingFull`, `stillFull`), the pages cut at their share (`capped`),
- *  the cells and items the moving pages ask (`demandCells`, `demandItems`), and the pages a moving
- *  level keeps still for want of room (`demoted`). */
+/** The words of the counters, emptied at each image the pass runs for the variety (its lists'
+ *  `castAt`, `shadowPass.ts`): the items listed (`items`), the cells' dispatch (three, from word
+ *  1), the cells listed (`cells`); then what a proof reads back of the image — the pages listed in
+ *  the moving pose (`moving`), the pages the room refused in the moving pose and in the still one
+ *  (`movingFull`, `stillFull`), the pages cut at their share (`capped`), the cells and items the
+ *  moving pages ask (`demandCells`, `demandItems`), and the pages a moving level keeps still for
+ *  want of room (`demoted`). */
 export const BLADE_SHADOW_WORD = {
   items: 0,
   cells: 4,
@@ -765,21 +765,20 @@ fn bladeShadowSettle(at:u32,cost:vec2u){
  atomicStore(&records[at],kept|${BLADE_SHADOW_RECORD_STILL}u|${BLADE_SHADOW_RECORD_DEMOTED}u);
  atomicAdd(&counters[${W.demoted}u],1u);
 }
+fn bladeShadowAsked()->vec2u{return vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));}
 fn bladeShadowDemoted(at:u32)->bool{return (atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_DEMOTED}u)!=0u;}
 fn bladeShadowPromoted(at:u32,cost:vec2u)->bool{
  // Counted apart from the moving pages' demand, which stands from the admission on: the still pages
  // listed in the same phase read their room from it, whatever the threads' order.
  if((atomicLoad(&records[at])&${BLADE_SHADOW_RECORD_CLEARED}u)==0u){return false;}
- let asked=vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));
- if(!bladeShadowTake(${BLADE_SHADOW_PROMOTED}u,asked,cost)){return false;}
+ if(!bladeShadowTake(${BLADE_SHADOW_PROMOTED}u,bladeShadowAsked(),cost)){return false;}
  atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_DEMOTED}u);
  return true;
 }
 fn bladeShadowStillRoom()->vec2u{
  // The moving pages' demand, which no thread of the phase moves: the promotions count apart.
  let room=vec2u(shade.cells,shade.room);
- let asked=vec2u(atomicLoad(&counters[${W.demandCells}u]),atomicLoad(&counters[${W.demandItems}u]));
- return room-min(asked,room);
+ return room-min(bladeShadowAsked(),room);
 }
 fn bladeShadowStill(at:u32)->bool{return (atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_STILL}u)&${BLADE_SHADOW_RECORD_STILL}u)!=0u;}
 fn bladeShadowMoves(at:u32)->bool{return (atomicAnd(&records[at],~${BLADE_SHADOW_RECORD_CLEARED}u)&${BLADE_SHADOW_RECORD_MOVING}u)!=0u;}
