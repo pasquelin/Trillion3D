@@ -263,3 +263,12 @@ test('a blade of no width or no length lays the even laid grass, never a NaN', (
         assert.ok(Math.abs(laid[2] - b) < 1e-6, 'the bend itself')
       }
 })
+
+test('at the rim, the tufts seen one by one lie on average by the bend itself, as a pixel wider than a tuft sees it: no ring where the pixel widens', () => {
+  const dir: V2 = [0.6, 0.8],
+    at = points(2000)
+  for (const b of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const near = mean(at.map((q) => blade.grassLaidBlade(q, dir, bladeOf(0), b)[2]))
+    assert.ok(Math.abs(near - b) < 0.03, `seen near, laid by ${near} on average at ${b}`)
+  }
+})
