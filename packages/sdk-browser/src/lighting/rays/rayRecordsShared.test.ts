@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
-import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
+import { recordsRuntime } from './rayRecords.fixture.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import {
   createRayRecords,
@@ -37,18 +37,7 @@ test("placements of one geometry wearing other sprite surfaces each have a recor
     record({ rotation: 0.75, sizeAttenuation: true }),
     record({ rotation: 0, sizeAttenuation: false }),
   ]
-  const rt = {
-    layout: {
-      recordOf: (page: number) => recs[page],
-      clusters: {
-        offsetOf: (page: number) => slots.get(recs[page]!.url) ?? -1,
-        refusedFlag: () => 0,
-      },
-      placement: { baseOfRoot: [0, 1], packedCount: 2 },
-      packedPages: recs,
-    },
-    vis: { geometryBlocks: new Map() },
-  } as unknown as WebgpuPagesCore
+  const rt = recordsRuntime(recs, slots, [0, 1])
   const tables = {
     views: undefined,
     treeRoot: NO_INDEX,

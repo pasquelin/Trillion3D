@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
-import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
+import { recordsRuntime } from './rayRecords.fixture.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import {
   createRayRecords,
@@ -37,18 +37,7 @@ function rig(aSprite?: Sprite) {
     material: { version: 0, lineWidth, sprite },
   })
   const recs = [record('a', 0, 0, aSprite), record('b', 2, LINE_DEPTH_LAYER)]
-  const rt = {
-    layout: {
-      recordOf: (page: number) => recs[page],
-      clusters: {
-        offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1,
-        refusedFlag: () => 0,
-      },
-      placement: { baseOfRoot: [0, 1], packedCount: 2 },
-      packedPages: recs,
-    },
-    vis: { geometryBlocks: new Map() },
-  } as unknown as WebgpuPagesCore
+  const rt = recordsRuntime(recs, slots, [0, 1])
   const tables = {
     views: undefined,
     treeRoot: NO_INDEX,
@@ -194,18 +183,7 @@ function siblingRig() {
     sphere: new Float64Array(4),
     roots: [1, 2],
   }
-  const rt = {
-    layout: {
-      recordOf: (page: number) => recs[page],
-      clusters: {
-        offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1,
-        refusedFlag: (page: number) => +refused.has(recs[page]?.url),
-      },
-      placement: { baseOfRoot: [0], packedCount: 3 },
-      packedPages: recs,
-    },
-    vis: { geometryBlocks: new Map() },
-  } as unknown as WebgpuPagesCore
+  const rt = recordsRuntime(recs, slots, [0], refused)
   const tables = {
     views: undefined,
     treeRoot: NO_INDEX,
