@@ -98,7 +98,7 @@ const ALONE = [
 ]
 
 /** The flags named in `values` among `names`, as written. */
-const asked = (values: Values, names: readonly string[]) =>
+export const asked = (values: Readonly<Record<string, unknown>>, names: readonly string[]) =>
   names.filter((name) => values[name]).map((name) => `--${name}`)
 
 /**

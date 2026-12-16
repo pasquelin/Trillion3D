@@ -20,10 +20,9 @@ import {
 } from '../../../packages/sdk-browser/src/lighting/tiles/tileCamera.fixture.ts'
 import { gridSlice } from '../../../bench/oracles/browser/gpuLightGridOracle.ts'
 import { gridLists, reaches } from '../../../bench/runner/lighting/lightGridWalk.ts'
-import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { lightDrawn } from '../../../packages/sdk-browser/src/lighting/lightDrawRange.ts'
-import { runOnDawn, loadPage } from '../../kit/device/onDawn.ts'
-import type { GridLamp } from './lightGridPage.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
+import { storeOf, type GridLamp } from './lightGridPage.ts'
 
 /** The view: cut cells on both axes. */
 const [width, height] = [333, 207]
@@ -49,22 +48,6 @@ const lamps = (count: number): GridLamp[] => {
 const sets = [lamps(48), lamps(800), lamps(800)]
 /** The last set seen as the defaults leave far and small lamps out. */
 const dropping = [false, false, true]
-/** The lamps as the page declares them. */
-const storeOf = (set: GridLamp[]) => {
-  const store = createSceneLightStore()
-  set.forEach(({ position, range }, k) =>
-    store.add({
-      id: `l${k}`,
-      kind: 'point',
-      position,
-      color: [1, 1, 1],
-      intensity: 1,
-      range,
-      castsShadow: false,
-    }),
-  )
-  return store
-}
 /** Per set and lamp, whether the view draws it: the CPU rule (`lightDrawn`) at a factor of 1 where the set is seen as the defaults say, else every lamp. */
 const drawn = sets.map((set, s) => {
   const lights = storeOf(set)
@@ -73,15 +56,12 @@ const drawn = sets.map((set, s) => {
 })
 
 test('the grid pass lists every lamp reaching its cells, as its oracle does, on the GPU', async () => {
-  const page = (await loadPage(
+  const { runs } = await runPageOnDawn(
     resolve(import.meta.dirname, 'lightGridPage.ts'),
     'lightGridPage',
-  )) as typeof import('./lightGridPage.ts')
-  const pageErrors: string[] = []
-  const result = await runOnDawn(page.run, { view, sets, drawn }, pageErrors)
-  assert.ok(!('unavailable' in result), 'WebGPU must be available')
-  const { errors, runs } = result
-  assert.deepEqual([...errors, ...pageErrors], [])
+    (page: typeof import('./lightGridPage.ts'), input) => page.run(input),
+    { view, sets, drawn },
+  )
   sets.forEach((set, s) => {
     const { columnsX, cells, walked } = runs[s]
     // The lamps' records, as the page fills them.

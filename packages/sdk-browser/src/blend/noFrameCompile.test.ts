@@ -14,6 +14,7 @@ import { pipelineBase, variantOfBlend } from './plan/planCull.ts'
 import { pipelinesCompiling } from '../lighting/deferred/compileLedger.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import type { Blending } from '../../../sdk-core/src/world/constants/index.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** Counts the pipelines made by the synchronous calls a frame could reach, from now on. */
 function watch(device: GPUDevice) {
@@ -22,7 +23,6 @@ function watch(device: GPUDevice) {
   device.createRenderPipeline = (descriptor) => (calls.render++, render(descriptor))
   return calls
 }
-const settled = () => new Promise((resolve) => setImmediate(resolve))
 const item = (blending: string, transmissive = false) =>
   ({ transmissive, surface: { blending, baseColor: [1, 1, 1] } }) as BlendGpuItem
 /** The first pipeline rank of a mode as `item` plans it: these items are unlit, so they draw in the unlit lighting program. */
@@ -56,7 +56,7 @@ test('a mode, a responsiveness or a filter reached later compiles off the frame,
     responsive: true,
     filtered: true,
   })
-  await settled()
+  await turns(1)
   assert.ok(mount.renderPipelines.length > before, 'the change started its compiles')
   const made = mount.renderPipelines.length
   for (const cull of [0, 1, 2]) {
@@ -81,7 +81,7 @@ test('a frame that gets there before the compile skips the pipeline, never makes
   )
   assert.equal(calls.render, 0, 'no frame made one')
   assert.equal(pipelinesCompiling(mount.device), true, 'the frames wait for the compile it asked')
-  await settled()
+  await turns(1)
   assert.equal(pipelinesCompiling(mount.device), false)
   assert.equal(mount.renderPipelines.length, before + 1, 'the one cull drawn, alone')
   assert.ok(blendPipelines.at(first('multiply') + 2, false), 'found made')
@@ -106,7 +106,7 @@ test('the pipelines of the modes a layer brings are compiled before it joins, wi
   const made = mount.renderPipelines.length
   // The scene reaches them at a frame's entry: nothing is left to compile, so no frame is held.
   blendPipelines.reach(next)
-  await settled()
+  await turns(1)
   assert.equal(
     pipelinesCompiling(mount.device),
     false,
@@ -138,7 +138,7 @@ async function twoPrograms() {
     { lit: { precompile: true, key } },
   )
   blendPipelines.lit(FULL_CONTRACT, true)
-  await settled()
+  await turns(1)
   const other = blendPipelines.lit(FULL_CONTRACT, true)!
   const waiting: (() => void)[] = []
   const compile = mount.device.createRenderPipelineAsync.bind(mount.device)
@@ -156,7 +156,7 @@ test('a layer that has not joined holds no frame for the other programs: they co
   for (let round = 0; round < 20 && !joined; round++) {
     assert.equal(pipelinesCompiling(mount.device), false, 'no frame waits: the layer is in none')
     for (const land of waiting.splice(0)) land()
-    await settled()
+    await turns(1)
   }
   await widening
   assert.equal(pipelinesCompiling(mount.device), false, 'nor once the layer may join')
@@ -181,7 +181,7 @@ test('two layers joining at once both wait for the other programs: the second, t
   )
   for (let round = 0; round < 20 && found.length < 2; round++) {
     for (const land of waiting.splice(0)) land()
-    await settled()
+    await turns(1)
   }
   await Promise.all(joins)
   assert.deepEqual(found, [true, true], 'neither joined before the other program compiled its mode')
@@ -194,7 +194,7 @@ test('the project switch picks the transparentsâ€™ text once: none of the planeâ
     await createWebgpuBlendPipelines(mount.device, items, undefined, true, undefined, false, {
       clipping,
     })
-    await settled()
+    await turns(1)
     // The display mask's two pipelines are full-screen passes, no geometry.
     return mount.renderPipelines
       .filter(({ fragment }) => !['tint', 'add'].includes(fragment!.entryPoint!))

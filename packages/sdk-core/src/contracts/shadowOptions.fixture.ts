@@ -1,7 +1,9 @@
 // The sun's shadow settings a quality preset resolves to and the shadow settings at their defaults,
-// which the tests of `shadowOptions.ts`, `shadowMapRows.test.ts` and `sunShadowOptions.ts` read.
+// which the tests of `shadowOptions.ts`, `shadowMapRows.test.ts` and `sunShadowOptions.ts` read; a
+// shadow setting's refusal and the shadow settings' meanings, which the shadows' tests check.
+import assert from 'node:assert/strict'
 import { QUALITY_LEVELS } from '../runtime/qualityLevels.ts'
-import { resolveSettings } from './settingRules.ts'
+import { resolveSetting, resolveSettings } from './settingRules.ts'
 import { SHADOW_RULES } from './shadowOptions.ts'
 
 /** The sun's shadow settings a quality preset resolves to: the shadows group's level over the
@@ -199,4 +201,20 @@ export const RAY_TRACED_SKY_LIGHT_DEFAULTS = {
   ...{ rayTracedSkyLightMaterials: true, rayTracedSkyLightDecoupleSampleGeneration: true },
   ...{ rayTracedSkyLightHairVoxel: true, rayTracedSkyLightHairOcclusionThreshold: 1 },
   ...{ rayTracedSkyLightScreenPercentage: 100 },
+}
+
+/** Asserts that the shadow setting `field` refuses `value`, saying so in `words`. */
+export const refuses = (field: keyof typeof SHADOW_RULES, value: unknown, words: RegExp) =>
+  assert.throws(() => resolveSetting(SHADOW_RULES[field], value as never), words, field)
+
+/** Asserts that each of `fields` says what it means in `meanings`, in more than twenty letters,
+ *  citing no source. */
+export function assertMeanings(
+  meanings: Readonly<Record<string, string>>,
+  fields: Iterable<string>,
+) {
+  for (const field of fields) {
+    assert.ok(meanings[field].length > 20, field)
+    assert.doesNotMatch(meanings[field], /reference/i, field)
+  }
 }

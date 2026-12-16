@@ -1,4 +1,4 @@
-import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../gpu/core/passTargets.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import { bindForwardReflection } from '../lighting/reflections/group.ts'
 import { blendEntries, blendGroupsOf, keptBlendGroup } from './identity.ts'
@@ -344,12 +344,7 @@ const RESPONSIVE: GPURenderPassDescriptor = frameRecord({
 /** The marks of the smaller layers' responsiveness, cleared by the pass that draws them. */
 const marksCleared = frameRecord(clearedAttachment())
 /** The layers' motion, cleared to none drawn by the pass that draws it. */
-const motionCleared: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [NO_LAYER_MOTION, NO_LAYER_MOTION, 0, 0],
-})
+const motionCleared = frameRecord(clearedAttachment([NO_LAYER_MOTION, NO_LAYER_MOTION, 0, 0]))
 const motionTargets: (GPURenderPassColorAttachment | null)[] = [null]
 const MOVED: GPURenderPassDescriptor = frameRecord({
   label: BLEND_LAYER_MOTION_PASS,

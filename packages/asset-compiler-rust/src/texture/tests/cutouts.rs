@@ -19,12 +19,7 @@ fn blending_in(dir: &Path, alphas: &[u8], more: Value, scene: Value) -> Value {
     for (key, value) in more.as_object().expect("fields") {
         material[key] = value.clone();
     }
-    let mut g = json!({
-        "images": [{"uri": "base.png"}],
-        "textures": [{"source": 0}],
-        "materials": [material],
-        "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-    });
+    let mut g = super::gate::scene_of(material, "base.png");
     for (key, value) in scene.as_object().expect("fields") {
         g[key] = value.clone();
     }
@@ -123,26 +118,17 @@ fn what_the_author_made_see_through_stays_blended() {
     assert_eq!(g["materials"][0]["alphaMode"], "BLEND");
 }
 
-/// A grimy pane's alpha, noise low above nothing and spots of mud, lets light through everywhere.
+/// A grimy pane's alpha, noise low above nothing and spots of mud, lets light through everywhere;
+/// a dirty pane's veil may touch zero: its clear texels are not holes for the most part.
 #[test]
-fn a_faint_noise_is_no_hole() {
-    let alphas: Vec<u8> = (0..200)
-        .map(|at: u32| match at % 50 {
-            0 => 255,
-            _ => 5 + (at * 7 % 21) as u8,
-        })
-        .collect();
-    assert!(!holds_a_cut(&row(&alphas)));
-}
-
-// Behaviour: a dirty pane's veil may touch zero: its clear texels are not holes for the most part.
-#[test]
-fn a_noise_that_touches_zero_is_no_hole() {
-    let alphas: Vec<u8> = (0..1024)
-        .map(|at: u32| match at % 50 {
-            0 => 255,
-            _ => (at * 7 % 27) as u8,
-        })
-        .collect();
-    assert!(!holds_a_cut(&row(&alphas)));
+fn a_faint_noise_or_one_that_touches_zero_is_no_hole() {
+    for (case, texels, floor, spread) in [("faint", 200, 5, 21), ("touching zero", 1024, 0, 27)] {
+        let alphas: Vec<u8> = (0..texels)
+            .map(|at: u32| match at % 50 {
+                0 => 255,
+                _ => floor + (at * 7 % spread) as u8,
+            })
+            .collect();
+        assert!(!holds_a_cut(&row(&alphas)), "{case}");
+    }
 }

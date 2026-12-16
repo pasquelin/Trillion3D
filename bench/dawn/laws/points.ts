@@ -21,6 +21,10 @@ const switches = (values: Record<string, string | number>) =>
 const cooked = (scene: number | 'object', values: Record<string, string | number> = {}) =>
   switches({ cache: cacheOf(scene), pe: PIXEL_ERROR, ...values })
 
+/** The points over the cooked worlds of a thousand to a million objects, each run with `values`. */
+const worldPoints = (values: Record<string, string | number> = {}) =>
+  [1e3, 1e4, 1e5, 3e5, 1e6].map((n) => ({ x: n, args: cooked(n, values), scene: n }))
+
 /** The display sizes of the pixel law: a quarter to the whole of the desktop's, at density 2. */
 const DISPLAYS = [
   [1028, 572],
@@ -34,17 +38,13 @@ export const LAWS: Record<string, () => Law> = {
     name: 'world',
     x: 'objects N',
     should: 'O(1) in N once the view is saturated',
-    points: [1e3, 1e4, 1e5, 3e5, 1e6].map((n) => ({ x: n, args: cooked(n), scene: n })),
+    points: worldPoints(),
   }),
   reach: () => ({
     name: 'reach',
     x: 'objects N, far plane 300 m',
     should: 'O(1) in N once the world passes the far plane',
-    points: [1e3, 1e4, 1e5, 3e5, 1e6].map((n) => ({
-      x: n,
-      args: cooked(n, { far: 300 }),
-      scene: n,
-    })),
+    points: worldPoints({ far: 300 }),
   }),
   runtime: () => ({
     name: 'runtime',

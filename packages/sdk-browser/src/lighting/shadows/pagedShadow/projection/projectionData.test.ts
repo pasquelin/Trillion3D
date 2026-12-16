@@ -20,6 +20,7 @@ import {
   PAGED_SHADOW_PROJECTION_RECORD_WGSL,
 } from './projectionDataWgsl.ts'
 import { wgslStructLayout } from '../wgslStructLayout.fixture.ts'
+import { transformAffinePoint } from '../../../../../../math/src/vector/vector.ts'
 
 /** Three flags apart from each other (bits 0, 2 and 4), so a word written shifted or merged shows. */
 const FLAGS =
@@ -210,11 +211,7 @@ test('the shadow UV matrix maps clip space to UV, y down', () => {
   }
   pagedShadowMapMatrices(matrices, identity, identity)
   const uv = matrices.shiftedToMapUv
-  const apply = (x: number, y: number, z: number) => [
-    uv[0] * x + uv[4] * y + uv[8] * z + uv[12],
-    uv[1] * x + uv[5] * y + uv[9] * z + uv[13],
-    uv[2] * x + uv[6] * y + uv[10] * z + uv[14],
-  ]
+  const apply = (x: number, y: number, z: number) => transformAffinePoint([0, 0, 0], uv, x, y, z)
   assert.deepEqual(apply(-1, 1, 0.25), [0, 0, 0.25], 'top left')
   assert.deepEqual(apply(1, -1, 0.75), [1, 1, 0.75], 'bottom right')
 })

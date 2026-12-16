@@ -8,7 +8,7 @@
 // read; a cube capture added, asked again, rewritten as it is, removed; a second world opened
 // on the device. Rows the fake device cannot play are listed with their reason.
 import test from 'node:test'
-import { MAIN_KEY, drawBeside, openGrid, type Grid } from './restGrid.fixture.ts'
+import { MAIN_KEY, drawBeside, onGrid, openGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, leftOut, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
 import { changeRow, noOpRow, primitiveOf } from './restGridCases.fixture.ts'
@@ -174,13 +174,10 @@ const LEFT_OUT = [
 test('the rest grid, R2 and R3 on one view: each change at rest draws at the next tick and rests within K; a write of what is held draws nothing', async (t) => {
   gridTest(t)
   const rows: GridRow[] = [...LEFT_OUT]
-  const grid = await openGrid(gridScene([MEMBERS.floor(), MEMBERS.caster()]), { lights: [SUN] })
-  try {
+  await onGrid(gridScene([MEMBERS.floor(), MEMBERS.caster()]), { lights: [SUN] }, async (grid) => {
     for (const family of [poseRows, materialRows, lightRows, clockAndCanvasRows, captureRows])
       await family(rows, grid)
     await secondWorldRows(rows, grid)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
   assertGrid('restGridChanges: R2 and R3, one view', rows)
 })

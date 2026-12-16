@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../../frame/loop/hold.ts'
+import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { heldImage } from '../../frame/loop/holdFrame.fixture.ts'
 import { unsettledMask } from '../../frame/loop/unsettled.ts'
 import { drawFinalImage, settledRt } from '../../frame/loop/hold.fixture.ts'
 import { GUIDE_UNIFORM_FLOATS, writeGuideView } from './guideShaders.ts'
@@ -21,13 +22,14 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { COLOR as color, DEPTH as depth, encodeImage } from './guidePass.fixture.ts'
+import { IDENTITY_MATRIX4 as unjittered } from '../../../../math/src/matrix/matrix4.ts'
 
 // The guides' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.guides.load()
@@ -38,11 +40,8 @@ function recorder() {
   return { ...gpu, encoder: gpu.device.createCommandEncoder() }
 }
 
-const unjittered = Float64Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0)),
-  jittered = Float64Array.from(unjittered, (v, i) => (i === 8 ? 0.25 : v))
-const color = { color: true } as unknown as GPUTextureView,
-  depth = { depth: true } as unknown as GPUTextureView,
-  hdr = { hdr: true } as unknown as GPUTextureView
+const jittered = Float64Array.from(unjittered, (v, i) => (i === 8 ? 0.25 : v))
+const hdr = { hdr: true } as unknown as GPUTextureView
 
 test('a world that holds no guide makes no pass; a hidden one has it compiled before it shows, no frame held, and it encodes nothing', async () => {
   const { device, encoder, renderPipelines, buffers, writes, passDescriptors } = recorder()
@@ -61,10 +60,7 @@ test('a world that holds no guide makes no pass; a hidden one has it compiled be
   assert.equal(pipelinesCompiling(device), false, 'its pipeline started, no frame waiting for it')
   await pipelinesSettled(device)
   assert.equal(renderPipelines.length, 1, 'its pipeline compiled before a guide is shown')
-  assert.equal(
-    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0]),
-    false,
-  )
+  assert.equal(encodeImage(pass, encoder, guides), false)
   for (const made of [buffers, writes, passDescriptors]) assert.equal(made.length, 0)
 })
 
@@ -80,10 +76,7 @@ test('guides draw over the display target, depth read and never written', async 
   )
   await pipelinesSettled(device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0] })
-  assert.equal(
-    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0]),
-    true,
-  )
+  assert.equal(encodeImage(pass, encoder, guides), true)
   const [pipeline] = renderPipelines
   assert.equal(pipeline.depthStencil, undefined, 'no depth attachment: nothing can write it')
   assert.equal([...pipeline.fragment!.targets][0]?.format, 'rgba8unorm', 'the display target')
@@ -95,12 +88,12 @@ test('guides draw over the display target, depth read and never written', async 
   const [group] = bindGroups
   assert.equal([...group.entries][1]?.resource, depth, 'the scene depth, read in the shader')
   assert.deepEqual([draws[0].vertexCount, draws[0].instanceCount], [6, 2], 'one quad per segment')
-  pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  encodeImage(pass, encoder, guides)
   assert.equal(renderPipelines.length, 1, 'built once')
   assert.equal(buffers.length, 2, 'uniform and instances, uploaded once')
   assert.equal(bindGroups.length, 1, 'the same depth view keeps its group')
   const resized = { depth: 'resized' } as unknown as GPUTextureView
-  pass.encode(encoder, guides, color, resized, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  encodeImage(pass, encoder, guides, { depth: resized })
   const again = bindGroups[1]
   assert.equal([...again.entries][1]?.resource, resized, 'a resized depth is bound anew')
 })
@@ -114,14 +107,9 @@ test("a guide shown after the session's first image holds no frame while its pro
     pass = createWebgpuGuidePass(device, gate)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   pass.askShown()
-  const encode = () =>
-    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  const encode = () => encodeImage(pass, encoder, guides)
   assert.equal(encode(), false, 'compiling: the image drawn without the guides')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for it")
-  await read
-  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  await swappedAfterFirstImage(device, told, (read) => read, 1)
   assert.equal(encode(), true, 'drawn with it')
   assert.equal(told.length, 1, 'a compiled program is only read')
 })
@@ -134,8 +122,7 @@ test('the foreground draws over everything after the scene’s guides, in a dept
   const front = object.mesh(geometry.box(1, 1, 1))
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   guides.add(front, { faces: true, foreground: true })
-  const encode = () =>
-    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  const encode = () => encodeImage(pass, encoder, guides)
   // Its programs are asked at the first image that shows one, the frames waiting for them.
   assert.equal(encode(), false, 'compiling: nothing yet')
   await pipelinesSettled(device)
@@ -171,8 +158,7 @@ test('outgrown instances live until the frame is submitted: the image encoded na
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
-  const draw = () =>
-    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  const draw = () => encodeImage(pass, encoder, guides)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   draw()
   const first = buffers.at(-1)!
@@ -254,12 +240,8 @@ test('a guide changed on a held image releases it, and leaves the accumulation s
   const rt = settledRt()
   const guides = createGuideSet()
   rt.context.guides = guides
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
   const device = {} as GPUDevice
-  drawFinalImage(rt, device)
+  heldImage(rt, device)
   assert.equal(holdWebgpuFrame(rt, device), true, 'no guide yet: the image is held')
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   assert.equal(unsettledMask(rt), 0, 'a guide moves nothing temporal accumulation reads')

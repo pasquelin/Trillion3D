@@ -69,23 +69,28 @@ const windowAt = (held: Uint32Array, at: number) => ({
 
 type Particle = { position: number[]; velocity: number[]; shape: number[]; color: number[] }
 
+/** The particle an arena holds from float `at` of `floats`: its position, velocity, shape and
+ *  colour, four floats each (`writeParticle`). */
+export function readParticle(floats: Float32Array, at: number): Particle {
+  const vec = (from: number) => Array.from(floats.subarray(from, from + 4))
+  return { position: vec(at), velocity: vec(at + 4), shape: vec(at + 8), color: vec(at + 12) }
+}
+
+/** Particle `p` as an arena holds it, from float `at` of `floats` (`readParticle`). */
+export const writeParticle = (floats: Float32Array, at: number, p: Particle) =>
+  floats.set([...p.position, ...p.velocity, ...p.shape, ...p.color], at)
+
 /** An arena's state as a program reads it: its windows, then its particles. */
 function stateOf(held: Uint32Array) {
   const floats = new Float32Array(held.buffer, held.byteOffset, held.length),
     slots = ARENA_HEAD_BYTES / 4
-  const vec = (at: number) => Array.from(floats.subarray(at, at + 4))
   return {
     heads: elements(held, WINDOW_WORDS, (at) => windowAt(held, at)),
     particles: elements<Particle>(
       held,
       PARTICLE_FLOATS,
-      (at) => ({
-        position: vec(slots + at),
-        velocity: vec(slots + at + 4),
-        shape: vec(slots + at + 8),
-        color: vec(slots + at + 12),
-      }),
-      (at, p) => floats.set([...p.position, ...p.velocity, ...p.shape, ...p.color], slots + at),
+      (at) => readParticle(floats, slots + at),
+      (at, p) => writeParticle(floats, slots + at, p),
     ),
   }
 }

@@ -7,6 +7,7 @@ import { halton } from '../../../../math/src/sequence/halton.ts'
 import { createSceneLightStore } from './store.ts'
 import { brightnessOf } from './fields.ts'
 import { LIGHT_UNITS, type LightUnits } from './lightUnits.ts'
+import { sunLight } from './store.fixture.ts'
 
 const panel = (direction: number[], right: number[]): SceneLight =>
   ({
@@ -90,10 +91,7 @@ test('a local light’s shadow resolution scale is a number of at least 0; a sun
       () => validateSceneLight({ ...casting, shadowResolutionScale: bad as number }),
       /shadowResolutionScale must be a finite number of at least 0/,
     )
-  const sun = {
-    ...{ id: 's', kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1], intensity: 1 },
-    ...{ castsShadow: true, shadowResolutionScale: 2 },
-  } as SceneLight
+  const sun = sunLight({ id: 's', castsShadow: true, shadowResolutionScale: 2 })
   assert.throws(
     () => validateSceneLight(sun),
     /shadowResolutionScale exists only for a point, a spot or a rect/,
@@ -116,14 +114,7 @@ test('a direction keeps its unit length however long it is given', () => {
 })
 
 test('the air index of a directional light is 0 or 1, and no other light has one', () => {
-  const sun = {
-    id: 's',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: false,
-  } as SceneLight
+  const sun = sunLight({ id: 's' })
   assert.equal(validateSceneLight({ ...sun, atmosphereSunIndex: 1 }).atmosphereSunIndex, 1)
   assert.equal(validateSceneLight(sun).atmosphereSunIndex, undefined, 'absent stays absent: 0')
   for (const index of [2, -1, 0.5, '1', null])
@@ -156,14 +147,7 @@ test('a spot’s cone stops short of a right angle, as its rule says in its refu
 })
 
 test('the shadow distance of a directional light is a finite number of metres, and no other light has one', () => {
-  const sun = {
-    id: 's',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: true,
-  } as SceneLight
+  const sun = sunLight({ id: 's', castsShadow: true })
   assert.equal(validateSceneLight({ ...sun, shadowDistance: 250 }).shadowDistance, 250)
   assert.equal(validateSceneLight({ ...sun, shadowDistance: 0 }).shadowDistance, 0, 'none')
   assert.equal(validateSceneLight(sun).shadowDistance, undefined, 'absent stays absent: 400')

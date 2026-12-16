@@ -1,3 +1,4 @@
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { queueListBase } from './queueWgsl.ts'
 import { PT_VIEW, PT_VIEW_FLAG, PT_VIEW_STRIDE } from './viewWgsl.ts'
 
@@ -73,10 +74,10 @@ export function writeBlock(
   floats.set(image.inverseViewProjection, base + at.inverseViewProjection)
   floats.set(image.viewProjection, base + at.viewProjection)
   const { eye, size } = image
-  four(floats, base + at.eye, eye[0], eye[1], eye[2], image.baseExposure)
+  putVec4(floats, base + at.eye, eye[0], eye[1], eye[2], image.baseExposure)
   words.set(tile, base + at.tile)
-  four(words, base + at.image, size[0], size[1], image.maxSamples, image.iteration)
-  four(
+  putVec4(words, base + at.image, size[0], size[1], image.maxSamples, image.iteration)
+  putVec4(
     words,
     base + at.seeds,
     image.temporalSeed >>> 0,
@@ -84,7 +85,7 @@ export function writeBlock(
     image.misMode,
     image.samplerType,
   )
-  four(
+  putVec4(
     floats,
     base + at.limits,
     image.maxPathIntensity,
@@ -92,7 +93,7 @@ export function writeBlock(
     image.backgroundAlpha,
     1 / (image.iteration + 1),
   )
-  four(
+  putVec4(
     words,
     base + at.flags,
     (image.emissive ? PT_VIEW_FLAG.emissive : 0) | image.viewFlags,
@@ -100,7 +101,7 @@ export function writeBlock(
     image.adaptive ? 1 : 0,
     bounce,
   )
-  four(
+  putVec4(
     words,
     base + at.counts,
     image.lights,
@@ -108,21 +109,13 @@ export function writeBlock(
     image.compactionDepth,
     queueListBase(image.bounceLevels),
   )
-  four(floats, base + at.sampling, image.errorThreshold, image.filterWidth, round, image.passRounds)
+  putVec4(
+    floats,
+    base + at.sampling,
+    image.errorThreshold,
+    image.filterWidth,
+    round,
+    image.passRounds,
+  )
   return index * PT_VIEW_STRIDE
-}
-
-/** Writes four lanes of `out` from `at`: a block's vector, written for every dispatch of every image with no list made. */
-function four(
-  out: Float32Array | Uint32Array,
-  at: number,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-) {
-  out[at] = x
-  out[at + 1] = y
-  out[at + 2] = z
-  out[at + 3] = w
 }

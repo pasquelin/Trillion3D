@@ -9,6 +9,8 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
+import { encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** What a frame of the decals is drawn under besides its decals. */
 type Under = { diagnostic?: string; targets?: boolean; gate?: SlotGate }
@@ -19,7 +21,7 @@ export function decalRuntime(
   { diagnostic = 'beauty', targets = true, gate }: Under = {},
 ) {
   const made = fakeDevice()
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const usage = attachmentUsage()
   const colours = made.device.createTexture({ size: [4, 4, 4], format: 'rgba16float', usage })
   const depth = made.device.createTexture({ size: [4, 4], format: 'depth32float', usage })
   const lit = made.device.createTexture({ size: [4, 4], format: 'rgba16float', usage })
@@ -44,8 +46,18 @@ export function decalRuntime(
   return { ...made, rt, cam: cam as unknown as EngineCamera }
 }
 
-/** A decal's place `x` metres along X. */
-export const placed = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
+/** What a frame's image draws with: its device, its runtime and its camera. */
+type Frame = Pick<ReturnType<typeof decalRuntime>, 'device' | 'rt' | 'cam'>
+
+/** The draws the decals of `frame` lay in an encoder of their own. */
+export const decalsLaid = ({ device, rt, cam }: Frame) =>
+  encodeDecals(rt, device, device.createCommandEncoder(), cam)
+
+/** The draws an image of `frame` encodes: its decals laid, then their emission added. */
+export function decalImage({ device, rt, cam }: Frame) {
+  const encoder = device.createCommandEncoder()
+  return encodeDecals(rt, device, encoder, cam) + encodeDecalEmission(rt, device, encoder)
+}
 
 /** The compiles of the pipelines asked land. */
 export const landed = () => new Promise((resolve) => setTimeout(resolve, 20))

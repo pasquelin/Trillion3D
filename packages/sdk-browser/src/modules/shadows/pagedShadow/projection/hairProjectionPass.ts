@@ -149,12 +149,10 @@ function makeHairMasks(
   ).resources
 }
 
-/** What the strands' projection passes share: the device, the state and its groups, the frame and the strands. */
+/** What the strands' projection passes share: the device, the state, the frame, the strands and the pass. */
 interface HairProjectionCommon {
   readonly device: GPUDevice
   readonly state: ReturnType<typeof pagedShadowProjectionReserve>
-  readonly held: ReturnType<typeof heldOf>
-  readonly p: ReturnType<typeof pipelinesFor>
   readonly frame: PagedShadowProjectionFrame
   readonly source: PagedShadowProjectionSource
   readonly hair: HairShadowSource
@@ -175,51 +173,20 @@ function hairExtras(
   return asked
 }
 
-/** The suns' projection onto the strands, into `mask`. */
-function encodeHairSuns(
-  { device, state, held, p, frame, source, hair, pass }: HairProjectionCommon,
+/** The projection of the strands' suns or local lights, through `group`'s bindings (`groupLayout`,
+ *  `extras`: the suns' prefiltered distant shadow, the locals' shadowed lights' grid), into `mask`. */
+function encodeHairLights(
+  { device, state, frame, source, hair, pass }: HairProjectionCommon,
   pipeline: GPUComputePipeline,
-  mask: GPUTextureView,
-  res: PagedShadowResources,
-) {
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(
-    1,
-    passGroupFor(
-      device,
-      state,
-      held.suns,
-      passesOf(p, 'strands').sunsLayout,
-      frame.hizDepth,
-      source,
-      mask,
-      hairExtras(hair, undefined, res.filterable?.merged),
-    ),
-  )
-  pass.dispatchWorkgroupsIndirect(hair.dispatchArgs, HAIR_ALL_TILES_DISPATCH)
-}
-
-/** The local lights' projection onto the strands, into `mask`, over the shadowed lights' grid. */
-function encodeHairLocals(
-  { device, state, held, frame, source, hair, pass }: HairProjectionCommon,
-  pipeline: GPUComputePipeline,
+  group: HeldGroup,
   groupLayout: GPUBindGroupLayout,
   mask: GPUTextureView,
-  lightGrid: GPUBuffer | undefined,
+  extras: ReturnType<typeof hairExtras>,
 ) {
   pass.setPipeline(pipeline)
   pass.setBindGroup(
     1,
-    passGroupFor(
-      device,
-      state,
-      held.locals,
-      groupLayout,
-      frame.hizDepth,
-      source,
-      mask,
-      hairExtras(hair, lightGrid, undefined),
-    ),
+    passGroupFor(device, state, group, groupLayout, frame.hizDepth, source, mask, extras),
   )
   pass.dispatchWorkgroupsIndirect(hair.dispatchArgs, HAIR_ALL_TILES_DISPATCH)
 }
@@ -266,11 +233,26 @@ export function encodePagedShadowHairProjection(
     0,
     pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout),
   )
-  const common = { device, state, held, p, frame, source, hair, pass }
+  const common = { device, state, frame, source, hair, pass }
   const sunsCompiled = suns?.get()
-  if (sunsCompiled && masks.suns) encodeHairSuns(common, sunsCompiled, masks.suns, res)
+  if (sunsCompiled && masks.suns)
+    encodeHairLights(
+      common,
+      sunsCompiled,
+      held.suns,
+      passesOf(p, 'strands').sunsLayout,
+      masks.suns,
+      hairExtras(hair, undefined, res.filterable?.merged),
+    )
   const localsCompiled = local?.pipeline.get()
   if (local && localsCompiled && masks.locals)
-    encodeHairLocals(common, localsCompiled, local.groupLayout, masks.locals, target.lightGrid)
+    encodeHairLights(
+      common,
+      localsCompiled,
+      held.locals,
+      local.groupLayout,
+      masks.locals,
+      hairExtras(hair, target.lightGrid, undefined),
+    )
   return masks
 }

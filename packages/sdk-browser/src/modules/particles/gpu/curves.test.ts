@@ -8,12 +8,12 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { PLAIN_LOOK } from '../../../gpu/core/engineShaders.particles.fixture.ts'
 import { drawModules } from './moduleSet.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { drawScope, viewAxes } from './drawScope.fixture.ts'
 import {
   ParticleEmitter,
   type ParticleSpawn,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
+import { quadsOf } from '../../../../../math/src/sequence/lists.fixture.ts'
 
 const near = (a: number, b: number, tolerance = 1e-5) => Math.abs(a - b) <= tolerance
 const baked = (spawn: ParticleSpawn) =>
@@ -71,16 +71,12 @@ function drawn(spawn: ParticleSpawn, life: number, corner = 3) {
   }
   const scope = drawScope(
     {
-      clip: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      right: [1, 0, 0],
-      up: [0, 1, 0],
+      ...viewAxes(),
       ending: [0, 0, 0, 0],
     },
     [particle],
     {
-      tables: Array.from({ length: CURVE_FLOATS / 4 }, (_, i) => [
-        ...table.subarray(i * 4, i * 4 + 4),
-      ]),
+      tables: quadsOf(table),
     },
   )
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[]; color: number[] } }>(

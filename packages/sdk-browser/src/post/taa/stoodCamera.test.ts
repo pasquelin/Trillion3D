@@ -19,13 +19,13 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { yawPose } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 
 /** A view-projection, column-major, each entry rounded to a float as the uniform holds it: a
  *  perspective of 47° at 1.37, the eye turned 0.37 rad about y and set off the origin. */
 const VIEW_PROJECTION = (() => {
-  const [c, s] = [Math.cos(0.37), Math.sin(0.37)]
-  const view = Float64Array.from([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0.3, -1.2, 4.7, 1])
+  const view = Float64Array.from(yawPose(0.37, [0.3, -1.2, 4.7]))
   const projection = perspectiveProjection(new Float64Array(16), 47, 1.37, 0.1, 1)
   return Float64Array.from(multiplyMatrix4(new Float64Array(16), projection, view), Math.fround)
 })()

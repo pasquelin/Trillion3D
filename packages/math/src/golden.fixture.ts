@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ulpBetween } from './float/ulp.fixture.ts'
+import { f32Bits, fromF32Bits, fromF64Hex } from './float/bits.ts'
+import { f64Hex } from './float/bits.fixture.ts'
 
 /**
  * The TypeScript reader of the reference values in `packages/math/golden/<file>.json`, which the
@@ -18,19 +20,11 @@ type GoldenCase = { inputs: Value[]; outputs: Value[]; line: string }
 
 type Section = { cases: { in: string[]; out: string[] }[] }
 
-const view = new DataView(new ArrayBuffer(8))
-
 /** The value a token of the file names, decoded from its exact bits. */
 function parseValue(token: string): Value {
   const [kind, text] = token.split(':') as [Kind, string]
-  if (kind === 'f64') {
-    view.setBigUint64(0, BigInt(`0x${text}`))
-    return { kind, value: view.getFloat64(0) }
-  }
-  if (kind === 'f32') {
-    view.setUint32(0, Number.parseInt(text, 16))
-    return { kind, value: view.getFloat32(0) }
-  }
+  if (kind === 'f64') return { kind, value: fromF64Hex(text) }
+  if (kind === 'f32') return { kind, value: fromF32Bits(Number.parseInt(text, 16)) }
   if (kind === 'u32' || kind === 'i32') return { kind, value: Number(text) }
   throw new Error(`unknown value kind in ${token}`)
 }
@@ -48,12 +42,12 @@ function holds(kind: Kind, value: number) {
 function token(kind: Kind, value: number): string {
   if (!holds(kind, value)) return `${kind}?${value}`
   if (kind === 'f64') {
-    view.setFloat64(0, Number.isNaN(value) ? NaN : value)
-    return `f64:${view.getBigUint64(0).toString(16).padStart(16, '0')}`
+    return `f64:${f64Hex(Number.isNaN(value) ? NaN : value)}`
   }
   if (kind === 'f32') {
-    view.setFloat32(0, Number.isNaN(value) ? NaN : value)
-    return `f32:${view.getUint32(0).toString(16).padStart(8, '0')}`
+    return `f32:${f32Bits(Number.isNaN(value) ? NaN : value)
+      .toString(16)
+      .padStart(8, '0')}`
   }
   return `${kind}:${value}`
 }

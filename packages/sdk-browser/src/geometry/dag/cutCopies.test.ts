@@ -14,6 +14,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A cut over a small field on a fake device, and what the device made. */
 async function cutOnFake() {
@@ -29,7 +30,7 @@ async function cutOnFake() {
 
 /** The tasks a making in flight waits on, let run: bounded. */
 async function settle() {
-  for (let k = 0; k < 50; k++) await new Promise((resolve) => setImmediate(resolve))
+  await turns(50)
 }
 
 /** Whether the device was given the copies' text of the cut. */

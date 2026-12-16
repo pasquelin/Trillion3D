@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { encodeProbeImage, probesRuntime } from '../deferred/viewProbesRuntime.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The probes' runtime over a cut of two roots whose pose moved (`moving`) or not: its tables and the poses the last drawn frame drew, as
  *  every path holds them; no scene trace (the rays marched). Images are drawn until the march is dispatched, a hundred at most. */
@@ -24,7 +25,7 @@ async function imagesOf(moving: boolean) {
     if (dispatchedEntries(h.dispatches).includes('traceScene')) break
     Object.assign(rt.run, { frame: rt.run.frame + 1 })
     encodeProbeImage(rt, h.encoder)
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   return dispatchedEntries(h.dispatches)
 }

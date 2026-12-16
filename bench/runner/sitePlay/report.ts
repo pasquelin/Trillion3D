@@ -14,9 +14,11 @@ import type { MachineReading } from './machine.ts'
 import { acrossPasses, REPLAY_SPREAD, type Figure, type PathNumbers } from './numbers.ts'
 import type { SitePlayOptions } from './options.ts'
 import type { PlayResult } from './driver.ts'
+import { loadingLine } from './loading.ts'
 import type { PathRead } from './path.ts'
 import { levelsAcross, pathLevelLines, playLevelLines, playLevels } from './quality.ts'
 import type { EngineIdentity } from './tree.ts'
+import { compilerWords } from './compiler.ts'
 
 /** What the report says beside the reads: where and how the play ran. */
 interface PlaySetup {
@@ -141,13 +143,14 @@ function setupLines(setup: PlaySetup, result: PlayResult) {
   const { options, engine, site } = setup
   const { width, height, dpr } = options.display
   const changed = engine.dirty.length ? `, ${engine.dirty.length} files changed` : ''
+  const compilers = engine.compilers.map((compiler) => `; ${compilerWords(compiler)}`).join('')
   const loads = options.reload ? 'each in a fresh load' : 'in one load'
   return [
     `- page: ${result.url}, played ${setup.startedAt} in ${setup.seconds.toFixed(0)} s`,
     `- engine: ${engine.kind} ${engine.commit ?? '(no commit read)'} (${engine.subject ?? '—'})` +
-      `${changed}, from ${engine.root}`,
+      `${changed}, from ${engine.root}${compilers}`,
     `- site: ${site.dir} at ${site.commit ?? '(no commit read)'}`,
-    `- Chrome ${result.chrome ?? '—'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
+    `- ${result.chrome ?? 'Chrome —'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
       `words ${options.lang}, cross-origin isolation ${options.isolation ? 'on' : 'off'}`,
     machineLine(setup.machine),
     `- warm-up ${options.warmSeconds} s, ${options.passes} passes ${loads}, the Details window ${options.details ? 'open: the GPU timed on every image' : 'closed: the GPU timed one image in twelve'}`,
@@ -195,6 +198,10 @@ function pathLines(path: ReturnType<typeof pathsOf>[number]) {
       `**REPLAY**: ${figure} spreads ${percent(across?.figures[figure]?.spread)} between ` +
         `passes, past ${percent(REPLAY_SPREAD)}: play the path again before reading it.`,
     )
+  if (path.passes.length) {
+    lines.push('', "The load each pass still played (the panel's why windows, `loading.ts`):", '')
+    for (const { pass, numbers } of path.passes) lines.push(loadingLine(pass, numbers.loading))
+  }
   lines.push('')
   appendAll(lines, beyondLines(path.passes))
   return lines

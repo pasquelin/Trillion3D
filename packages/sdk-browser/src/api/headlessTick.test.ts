@@ -10,15 +10,13 @@ import { animation } from '../../../sdk-core/src/world/animation/engine.ts'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
-import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { canvasOf } from '../session/world/engineWorld.fixture.ts'
 import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { createWorld, type World } from '../session/world/world.ts'
 import { controlsLoop } from '../session/world/controls/controlsHandle.ts'
 import { headless } from './headlessFamily.ts'
-import { drawingWorld, framed, STEP_MS } from '../session/world/drawingWorld.fixture.ts'
+import { drawingWorld, framed, quietPage, STEP_MS } from '../session/world/drawingWorld.fixture.ts'
+import { stepUntil, turns } from '../../../../tests/kit/turns.ts'
 
 /** `world`'s scene given a box sliding 10 m a second on a clip, and its hooks heard: what each
  *  frame lives, in order — the time ahead of it, then its delta, time, number and the box's place. */
@@ -80,11 +78,7 @@ function controlledWorld(
   interactive: boolean,
   frames: ReturnType<typeof frameQueue>,
 ) {
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
+  const gpu = quietPage(t)
   const ownerDocument = { defaultView: windowOf(frames), pointerLockElement: null }
   const canvas = Object.assign(canvasOf(gpu.device), {
     ownerDocument: { ...ownerDocument, addEventListener() {}, removeEventListener() {} },
@@ -117,10 +111,14 @@ function steppedOf(world: World) {
 async function looped(world: World, log: unknown[], frames: ReturnType<typeof frameQueue>) {
   const heard = log.length
   world.invalidate()
-  for (let turn = 0; log.length === heard && turn < 500; turn++) {
-    frames.run()
-    await new Promise(setImmediate)
-  }
+  await stepUntil(
+    () => log.length !== heard,
+    500,
+    () => {
+      frames.run()
+      return turns(1)
+    },
+  )
   assert.ok(log.length > heard, 'its loop drew the frame')
 }
 

@@ -11,7 +11,7 @@ import { dagRootCounts } from './pack/packCapacity.ts'
 import { hostStretches } from './hostStretches.fixture.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { FRAME_TABLE } from './frameTable.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { BACKEND, texelsWritten } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
@@ -32,15 +32,7 @@ test('a host walk that turned one placement sends its world alone, no stretch', 
   assert.deepEqual([...selection.updateWorlds(next)], [70], 'the one pose moved')
   // The worlds are a record table (`worlds/worldTable.ts`): its matrix alone, four texels of 16 bytes —
   // its translation did not move, no origin goes up.
-  const texels = gpu.textureWrites
-    .slice(texturesBefore)
-    .filter(
-      ({ destination }) => (destination.texture as { label?: string }).label === WORLD_TABLE.label,
-    )
-    .reduce((sum, { size }) => {
-      const [w = 1, h = 1, d = 1] = size as number[]
-      return sum + w * h * d
-    }, 0)
+  const texels = texelsWritten(gpu.textureWrites.slice(texturesBefore), WORLD_TABLE.label)
   assert.equal(texels * 16, 64, 'its world')
   const rows = gpu.textureWrites
     .slice(texturesBefore)

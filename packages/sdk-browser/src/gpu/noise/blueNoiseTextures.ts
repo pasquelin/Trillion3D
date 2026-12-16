@@ -1,3 +1,4 @@
+import { storageTexture } from '../core/storageTexture.ts'
 import { NOISE_SEED } from '../../../../math/src/sequence/noiseEnergy.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { oncePerSharedDevice } from '../core/deviceTenure.ts'
@@ -101,13 +102,13 @@ function writeTexels(device: GPUDevice, texture: GPUTexture, texels: Uint8Array)
 /** The blue noise texture made on `device`, holding `texels`, else the stand-in (`writeStandIn`). */
 function createBlueNoiseTextures(device: GPUDevice, texels?: Uint8Array): BlueNoiseTextures {
   const { width, height, depth } = BLUE_NOISE_VOLUME
-  const texture = device.createTexture({
-    label: 'Trillion3D blue noise',
-    size: [width, height * depth],
-    format: BLUE_NOISE_FORMAT,
-    usage:
-      GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST,
-  })
+  const texture = storageTexture(
+    device,
+    'Trillion3D blue noise',
+    [width, height * depth],
+    BLUE_NOISE_FORMAT,
+    { also: GPUTextureUsage.COPY_DST },
+  )
   if (texels) writeTexels(device, texture, texels)
   else writeStandIn(device, texture)
   return { texture, view: texture.createView() }

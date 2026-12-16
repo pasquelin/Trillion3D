@@ -8,6 +8,7 @@ import {
   CAPTURE_RECORD_WORDS,
 } from '../../lighting/cubeCapture/layout.ts'
 import { packCubeCaptures, cubeCaptureSorted } from './records.ts'
+import { transformDirectionRow } from '../../../../math/src/vector/vector.ts'
 
 const R = resolveCubeCapture
 
@@ -30,9 +31,9 @@ test('the world-to-box matrix of a block undoes a rotation and a scale', () => {
   const out = new Float32Array(CAPTURE_BLOCK_WORDS)
   packCubeCaptures(out, [R({ id: 'x', shape: 'box', matrix })], new Map(), 4, false)
   const at = CAPTURE_HEADER_WORDS + 12
-  const column = (k: number) => [...out.slice(at + 4 * k, at + 4 * k + 3)]
+  const block = out.subarray(at)
   const apply = (v: number[]) =>
-    [0, 1, 2].map((r) => column(0)[r] * v[0] + column(1)[r] * v[1] + column(2)[r] * v[2])
+    [0, 1, 2].map((r) => transformDirectionRow(block, r, v[0], v[1], v[2]))
   // The far end of the box's first axis, the matrix's first column, is at 1 in the box's frame.
   assert.deepEqual(
     apply([0, 0, -2]).map((v) => Math.round(v * 1e6) / 1e6),

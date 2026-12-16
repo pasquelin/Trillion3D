@@ -18,13 +18,15 @@ import type { VisMaterial } from '../../visibility/materialType.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
-import { isProgram, programOf, type SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
+import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
+import { compiledProgram } from '../../materials/graph/compiledProgram.fixture.ts'
 import {
   classIdentity,
   graphClassKey,
   releaseGraphClasses,
 } from '../../materials/graph/surfaceClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
+import { constantGraph } from '../../materials/graph/tinted.fixture.ts'
 import { hearGraphs, type GraphSaid } from '../../materials/graph/graphSaid.ts'
 
 const RECORDS = 100
@@ -153,10 +155,7 @@ test('a surface whose graph does not compile is drawn from its parameters', () =
 
 /** The program of a graph that makes its emission `n`: one program for each `n`. */
 function programN(n: number) {
-  const graph = material.graph('surface')
-  graph.output('emissive', graph.constant(n, 0, 0))
-  const program = programOf({ graph })
-  assert.ok(isProgram(program))
+  const program = compiledProgram({ graph: constantGraph('surface', 'emissive', [n, 0, 0]) })
   return program
 }
 

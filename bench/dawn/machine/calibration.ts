@@ -18,6 +18,28 @@ const CALIBRATION_WGSL = /* wgsl */ `
   if (i < arrayLength(&inputs)) { outputs[i] = inputs[i] * 1.0001 + vec4f(1.0); }
 }`
 
+/** Runs `encode` on a fresh encoder `label` on `device`'s idle queue, its commands uncounted, the two timestamps of `set` resolved
+ *  into `resolved` after it: the ms between them. */
+export async function stampedMs(
+  gpu: Pick<BenchGpu, 'quiet'>,
+  device: GPUDevice,
+  set: GPUQuerySet,
+  resolved: GPUBuffer,
+  label: string,
+  encode: (encoder: GPUCommandEncoder) => void,
+) {
+  await device.queue.onSubmittedWorkDone()
+  const out = await gpu.quiet(() => {
+    const encoder = device.createCommandEncoder({ label })
+    encode(encoder)
+    encoder.resolveQuerySet(set, 0, 2, resolved, 0)
+    device.queue.submit([encoder.finish()])
+    return readGpuBuffer(device, resolved, 16)
+  })
+  const [begin, end] = new BigInt64Array(out!.buffer)
+  return Number(end - begin) / 1e6
+}
+
 /** The calibration on the engine's device, its commands uncounted; throws if the device refuses it. */
 export async function createCalibration(gpu: BenchGpu, device: GPUDevice) {
   const { value: made, error: refused } = await validationScope(device, () =>
@@ -64,22 +86,14 @@ export async function createCalibration(gpu: BenchGpu, device: GPUDevice) {
   return {
     encode,
     /** One copy of the calibration's bytes, timed alone on an idle queue: ms. */
-    async time() {
-      await device.queue.onSubmittedWorkDone()
-      const stamps = await gpu.quiet(() => {
-        const encoder = device.createCommandEncoder({ label: 'bench calibration' })
+    time: () =>
+      stampedMs(gpu, device, set, resolved, 'bench calibration', (encoder) => {
         const pass = encoder.beginComputePass({
           timestampWrites: { querySet: set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
         })
         encode(pass)
         pass.end()
-        encoder.resolveQuerySet(set, 0, 2, resolved, 0)
-        device.queue.submit([encoder.finish()])
-        return readGpuBuffer(device, resolved, 16)
-      })
-      const [begin, end] = new BigInt64Array(stamps!.buffer)
-      return Number(end - begin) / 1e6
-    },
+      }),
     destroy() {
       for (const held of [set, resolved, ...halves.flatMap((h) => [h.inputs, h.outputs])])
         held.destroy()

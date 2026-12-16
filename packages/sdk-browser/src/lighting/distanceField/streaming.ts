@@ -5,7 +5,7 @@ import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clipmapExtent } from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
@@ -58,14 +58,11 @@ function createStreamingStages(device: GPUDevice, sceneLayout: GPUBindGroupLayou
       ],
     }),
   ]
-  const stages = startedComputeStages(
+  const stages = startedComputeStagesOver(
     device,
     'Trillion3D mesh field streaming',
-    device.createPipelineLayout({ bindGroupLayouts: layouts }),
-    device.createShaderModule({
-      label: 'Trillion3D mesh field streaming',
-      code: STREAMING_SHADER,
-    }),
+    layouts,
+    STREAMING_SHADER,
     Object.values(STREAM_ENTRIES),
   )
   return { layouts, stages }

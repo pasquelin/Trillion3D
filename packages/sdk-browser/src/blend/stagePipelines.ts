@@ -235,8 +235,9 @@ export interface BlendModePipelines extends RankedPipelines {
   /** The display mask's, whose target is attachment `slot` (`routedPipelines.ts`). */
   readonly mask: RankedPipelines & { slot: number }
   /** The front stage's of what a front pass writes (`FrontOutputs`), one set each, every program's
-   *  the same (`frontPass.ts`); with `cut`, the variant that cuts the water's surface inside an exclusion volume (the programs of a world that holds one). */
-  front(outputs: FrontOutputs, cut?: boolean): FrontStagePipelines
+   *  the same (`frontPass.ts`); with `cut`, the variant that cuts the water's surface inside an exclusion volume (the programs of a world that holds one);
+   *  with `shaded`, the variant whose lit fragments that do not reflect write their normal too (`createFrontStages`). */
+  front(outputs: FrontOutputs, cut?: boolean, shaded?: boolean): FrontStagePipelines
   /** The radiance mark stage's, every program's the same (`radianceMark.ts`). */
   readonly radianceMark: FrontStagePipelines
   /** The translucent object shadows' depth stage's, every program's the same (`../modules/shadows/perObject/objectShadowDepths.ts`). */

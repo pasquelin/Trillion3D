@@ -6,8 +6,8 @@
 // - a module `let` a function sets to an object or a function;
 // - a part of a module object or list (`x.a = v`, `x[i] = v`, `x.push(v)`) a function sets to an
 //   object, the module's own value not made by `frameRecord`, which puts it back at every close;
-// - a module `Map` or `Set` a function fills with an object (`set`, `add`), never a `WeakMap` or a
-//   `WeakSet`, whose objects go with their keys.
+// - a module `Map` or `Set` a function fills with an object (`set`, `add`, or the maths' fillers
+//   `entryOf` and `appendTo`), never a `WeakMap` or a `WeakSet`, whose objects go with their keys.
 // A value that holds numbers alone — a typed array, the bytes behind one — written as a binding's
 // or a record part's own value, a scratch the next write replaces, names nothing of a session; put
 // into a table or a list (`set`, `add`, `push`, `list[i] =`), whose count grows with the sessions
@@ -31,9 +31,9 @@ import {
   namesObjects,
   type Owners,
   rootOf,
-  skipCasts,
   valueType,
 } from './held-states.ts'
+import { skipCasts } from '../lib/tsNodes.ts'
 
 /** The engine's projects and the sources the gate reads in them: what a page runs. */
 const PROJECTS = ['tsconfig.browser.json', 'tsconfig.core.json'] as const
@@ -101,6 +101,23 @@ function keeps(checker: ts.TypeChecker, target: ts.Expression, method: string) {
   if (name === 'Map') return method === 'set'
   if (name === 'Set') return method === 'add'
   return name !== 'WeakMap' && name !== 'WeakSet' && LIST_ADDS.has(method)
+}
+
+/** The maths' helpers that fill the table their first argument names (`sequence/counts.ts`): the
+ *  value made at a key's first ask (`entryOf`), the list a value is appended to (`appendTo`). */
+const TABLE_FILLERS = new Set(['entryOf', 'appendTo'])
+
+/** The table `call` fills when it is one of the maths' fillers and what it puts there can keep a
+ *  session's objects — the value it returns, a `Map`'s entry, never a `WeakMap`'s. */
+function tableFilled(checker: ts.TypeChecker, call: ts.CallExpression) {
+  const callee = skipCasts(call.expression)
+  if (!ts.isIdentifier(callee) || !TABLE_FILLERS.has(callee.text)) return undefined
+  const declaration = declarationOf(checker, callee)
+  if (!declaration?.getSourceFile().fileName.endsWith('/math/src/sequence/counts.ts'))
+    return undefined
+  const [table] = call.arguments
+  if (!table || !keeps(checker, table, 'set') || !keepsObjects(checker, call, 1)) return undefined
+  return table
 }
 
 /** Whether `target`, written, is an element of a list or a table: a part named by a key no literal
@@ -183,14 +200,20 @@ function fileWrites(
             writes.push({ key: keyOf(declaration), kind: 'record', at: site(node) })
       return
     }
-    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return
+    if (!ts.isCallExpression(node)) return
+    const filled = tableFilled(checker, node)
+    if (filled) return tableWrite(filled, node)
+    if (!ts.isPropertyAccessExpression(node.expression)) return
     const method = node.expression.name.text,
       target = node.expression.expression
     // What a table or a list is handed, each its content.
     if (!keeps(checker, target, method)) return
     if (!node.arguments.some((argument) => keepsObjects(checker, argument, 1))) return
-    // A module table itself, named or through a local, or a part of a module state: a table or a
-    // list it holds. One `frameRecord` puts back at every session's close keeps nothing past it.
+    tableWrite(target, node)
+  }
+  // A module table itself, named or through a local, or a part of a module state: a table or a
+  // list it holds. One `frameRecord` puts back at every session's close keeps nothing past it.
+  const tableWrite = (target: ts.Expression, node: ts.CallExpression) => {
     const whole = ts.isIdentifier(skipCasts(target))
     for (const declaration of moduleRoots(checker, target, 0, ownersAt(checker, kept, made, node)))
       if (!kept.has(declaration)) {

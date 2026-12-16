@@ -3,6 +3,7 @@ import { computeTextureEntry, sequentialEntries } from '../../gpu/core/computeBi
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { drawFullscreenTriangle, FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { POST_COPY_WGSL } from './postMaterials.ts'
@@ -72,7 +73,7 @@ export function copyBack(
     })
   const pass: GPURenderPassDescriptor = {
     label: `${POST_MATERIAL_PASS} copy back`,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(target)],
   }
   drawFullscreenTriangle(encoder, pass, pipeline, made.group, width, height)
   return true

@@ -17,28 +17,38 @@ function canvas() {
   }
 }
 
-test('a still press clicks, a drag past the slop does not', () => {
-  const view = canvas(),
-    clicks: number[] = []
-  onClick(view, (event) => void clicks.push(event.offsetX))
-  view.press('pointerdown', [10, 10])
-  view.press('pointerup', [12, 12])
-  view.press('pointerdown', [10, 10])
-  view.press('pointerup', [14, 10])
-  assert.deepEqual(clicks, [12])
-})
+type Presses = Parameters<ReturnType<typeof canvas>['press']>[]
 
-test('another button, or another finger’s release, clicks nothing', () => {
-  const view = canvas(),
-    clicks: number[] = []
-  onClick(view, (event) => void clicks.push(event.offsetX))
-  view.press('pointerdown', [5, 5], { button: 2 })
-  view.press('pointerup', [5, 5])
-  view.press('pointerdown', [5, 5])
-  view.press('pointerup', [5, 5], { isPrimary: false })
-  view.press('pointerup', [5, 5])
-  assert.deepEqual(clicks, [])
-})
+for (const [name, presses, clicked] of [
+  [
+    'a still press clicks, a drag past the slop does not',
+    [
+      ['pointerdown', [10, 10]],
+      ['pointerup', [12, 12]],
+      ['pointerdown', [10, 10]],
+      ['pointerup', [14, 10]],
+    ],
+    [12],
+  ],
+  [
+    'another button, or another finger’s release, clicks nothing',
+    [
+      ['pointerdown', [5, 5], { button: 2 }],
+      ['pointerup', [5, 5]],
+      ['pointerdown', [5, 5]],
+      ['pointerup', [5, 5], { isPrimary: false }],
+      ['pointerup', [5, 5]],
+    ],
+    [],
+  ],
+] as [string, Presses, number[]][])
+  test(name, () => {
+    const view = canvas(),
+      clicks: number[] = []
+    onClick(view, (event) => void clicks.push(event.offsetX))
+    for (const press of presses) view.press(...press)
+    assert.deepEqual(clicks, clicked)
+  })
 
 test("the pointer meets the ground where the site's kit finds it: the camera's ray through its point on the canvas's box, stopped by the plane", () => {
   // A camera 10 m up looking straight down, a 200 × 100 box over a 400 × 200 drawing buffer.

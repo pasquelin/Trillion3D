@@ -1,3 +1,4 @@
+import { KEEP_ALPHA, OVER } from '../../materials/surface/materialBlending.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
@@ -21,15 +22,14 @@ import {
 const compositeTarget = (alpha: 'scene' | 'screen'): GPUColorTargetState => ({
   format: HDR_FORMAT,
   blend: {
-    color: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+    color: OVER,
     alpha:
-      alpha === 'scene'
-        ? { operation: 'max', srcFactor: 'one', dstFactor: 'one' }
-        : { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
+      alpha === 'scene' ? { operation: 'max', srcFactor: 'one', dstFactor: 'one' } : KEEP_ALPHA,
   },
 })
 
-/** The groups of the prefilter — the mirrored view's lit image, its sampler and depth, the block — and of the composite — the screen's inputs, the block. */
+/** The groups of the prefilter — the mirrored view's lit image, its sampler and depth, the block, the layers composed over the image and the
+ *  late ones — and of the composite — the screen's inputs, the block. */
 function planarLayouts(device: GPUDevice) {
   const FRAGMENT = GPUShaderStage.FRAGMENT
   return {
@@ -40,6 +40,8 @@ function planarLayouts(device: GPUDevice) {
         computeSamplerEntry(1, 'filtering', FRAGMENT),
         computeTextureEntry(2, 'depth', '2d', FRAGMENT),
         computeUniformEntry(3, { minBindingSize: PLANAR_PREFILTER_LAYOUT.words * 4 }, FRAGMENT),
+        computeTextureEntry(4, 'float', '2d', FRAGMENT),
+        computeTextureEntry(5, 'float', '2d', FRAGMENT),
       ],
     }),
     composite: device.createBindGroupLayout({

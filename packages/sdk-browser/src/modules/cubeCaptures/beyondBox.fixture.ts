@@ -1,7 +1,6 @@
 // The fixture of the read of a box capture that saw through an opening (`beyondBox.test.ts`, `beyondBoxEdges.test.ts`): box captures
 // packed as the host packs them (`packCubeCaptures`), and `cubeCapturesAt` (`compositeWgsl.ts`) run in JavaScript by `shaderRun` over
 // them, each layer's cube a colour of its own, its distances as a test gives them.
-import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { cubeCapturesWgsl } from '../../lighting/cubeCapture/compositeWgsl.ts'
 import { DEFERRED_CAPTURE_BINDINGS } from '../../lighting/deferred/bindings.ts'
@@ -12,6 +11,7 @@ import {
 } from '../../lighting/cubeCapture/layout.ts'
 import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import { packCubeCaptures, cubeCaptureSorted } from './records.ts'
+import { near as nearList } from '../../../../math/src/float/near.fixture.ts'
 
 export type Vec = number[]
 interface Light {
@@ -74,8 +74,7 @@ function block(captures: ReturnType<typeof room>[]) {
 }
 
 export const unit = (v: Vec) => v.map((c) => c / Math.hypot(...v))
-export const close = (a: Vec, b: Vec, what: string) =>
-  a.forEach((c, i) => assert.ok(Math.abs(c - b[i]) < 1e-5, `${what}: ${a} against ${b}`))
+export const close = (a: Vec, b: Vec, what: string) => nearList(a, b.slice(0, a.length), what, 1e-5)
 
 /** The floor's point and the ray it reflects: up and toward the far room, out of the near box at (2, 2/3, 0), out of the far box
  *  at (6, 2, 0). */

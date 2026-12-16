@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
+import { createDeferred } from '../deferred.ts'
 import { createJob } from './jobs.ts'
 
 /** A job whose work aborts `controller` before returning `value`: cancellation wins the race. */
@@ -14,13 +15,6 @@ const lateCancel = <T>(value: T, options: { disposeResult?: (result: T) => void 
     },
     { signal: controller.signal, ...options },
   )
-}
-
-/** Work that waits until the test lets it go. */
-const deferred = <T>() => {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => (resolve = done))
-  return { promise, resolve }
 }
 
 test('Job snapshots expose actual progress and completion; observer failures cannot corrupt work', async () => {
@@ -50,7 +44,7 @@ test('Job snapshots expose actual progress and completion; observer failures can
 
 test('subscribers see frozen progress snapshots, unsubscribe, and receive the completed value', async () => {
   const observed: unknown[] = []
-  const work = deferred<string>()
+  const work = createDeferred<string>()
   const job = createJob('asset-7', async ({ progress }) => {
     progress({ phase: 'parse', completed: 2, total: 3 })
     return work.promise
@@ -112,7 +106,7 @@ test('Pre-cancelled jobs do not begin work', async () => {
 })
 
 test('cancel relays the caller reason and prevents later progress from publishing', async () => {
-  const work = deferred<void>()
+  const work = createDeferred<void>()
   let aborted: unknown
   const job = createJob('cancel-midway', async ({ signal, progress }) => {
     signal.addEventListener('abort', () => {
@@ -171,7 +165,7 @@ test('the external signal is held from the start and released however the job en
   for (const end of ['complete', 'fail', 'cancel', 'edited'] as const) {
     const controller = new AbortController()
     const options: { signal?: AbortSignal } = { signal: controller.signal }
-    const work = deferred<void>()
+    const work = createDeferred<void>()
     const job = createJob(
       end,
       async () => {

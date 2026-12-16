@@ -11,14 +11,17 @@ import {
 import { flagsOfChannels } from '../../materials/surface/surfaceChannels.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_FLAG } from './materialMath.ts'
-import { hairListedPixel, hairTileQuadVs } from './tilesWgsl.ts'
+import {
+  HAIR_TILE_SAMPLES_WGSL,
+  hairListedPixel,
+  hairTilePixelEntry,
+  hairTileQuadVs,
+  hairTileWalkWgsl,
+} from './tilesWgsl.ts'
 import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
-  HAIR_ONLY_DEPTH_FORMAT,
-  HAIR_TILE_LISTS,
-  HAIR_TILE_EDGE,
 } from './visibilityMath.ts'
 import { HAIR_DEPTH_BIAS } from './depthBias.ts'
 
@@ -47,10 +50,6 @@ fn extractSample(pixel:vec2u)->Extracted{
 }`,
 )
 
-const TILE_ENTRY = `@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1)`
-const TILE_BUILTINS =
-  '@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u'
-
 /**
  * THE DEPTH OF THE NEAREST STRAND, for each pixel of the tiles with strands: the greatest depth
  * (reverse-Z, the nearest) of the pixel's samples, 0 for a pixel that holds none (the pixels of the
@@ -73,27 +72,20 @@ export function hairGbufferWgsl(surfaces: boolean) {
  textureStore(words,vec2i(pixel),0,vec4u(${UNLIT_FLAG}u|select(${NO_CONTACT_SHADOW_SURFACE_FLAG}u,0u,found.castContact)|flagsOfChannels(found.channels),0u,0u,0u));`
     : ''
   return wgslProgram(
-    `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
-@group(0) @binding(2) var<storage,read> tiles:array<u32>;
-@group(0) @binding(3) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(4) var<storage,read> nodeData:array<u32>;
-@group(0) @binding(5) var hairOnlyDepth:texture_storage_2d<${HAIR_ONLY_DEPTH_FORMAT},write>;${
+    `${
       surfaces
-        ? `
-@group(0) @binding(6) var coverage:texture_2d<f32>;
+        ? `@group(0) @binding(6) var coverage:texture_2d<f32>;
 @group(0) @binding(7) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
-@group(0) @binding(8) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;`
+@group(0) @binding(8) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;
+`
         : ''
-    }
-${TILE_ENTRY} fn hairGbuffer(${TILE_BUILTINS}){
- let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
- if(!at.ok){return;}
- let pixel=at.pixel;
+    }${hairTilePixelEntry('hairGbuffer')}
  let found=extractSample(pixel);
  textureStore(hairOnlyDepth,vec2i(pixel),vec4f(found.depth,0.0,0.0,0.0));${empty}
 }`,
     [
       HAIR_IMAGE_WGSL,
+      hairTileWalkWgsl('write'),
       EXTRACT_WGSL,
       hairListedPixel,
       FLAT_INDEX_WGSL,
@@ -108,16 +100,12 @@ ${TILE_ENTRY} fn hairGbuffer(${TILE_BUILTINS}){
  * into the opaque depth; every other pixel is left as it is.
  */
 export const HAIR_DEPTH_WGSL = wgslProgram(
-  `@group(0) @binding(1) var<storage,read> tiles:array<u32>;
-@group(0) @binding(2) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(3) var<storage,read> nodeData:array<u32>;
-@group(0) @binding(4) var coverage:texture_2d<f32>;
-@fragment fn hairDepthFs(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
+  `@fragment fn hairDepthFs(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
  let pixel=vec2u(position.xy);
  if(textureLoad(coverage,vec2i(pixel),0).r<1.0){discard;}
  let found=extractSample(pixel);
  if(found.scatter){discard;}
  return found.depth-${HAIR_DEPTH_BIAS};
 }`,
-  [HAIR_IMAGE_WGSL, EXTRACT_WGSL, hairTileQuadVs],
+  [HAIR_TILE_SAMPLES_WGSL, EXTRACT_WGSL, hairTileQuadVs],
 )

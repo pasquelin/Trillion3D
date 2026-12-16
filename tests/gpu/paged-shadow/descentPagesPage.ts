@@ -27,6 +27,7 @@ import {
 import { OUT_FRUSTUM_REJECTED } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { createHash } from 'node:crypto'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
@@ -90,27 +91,12 @@ function scene() {
   return builder.fini()
 }
 
-/** The words of `buffer`, copied back. */
-async function readWords(device: GPUDevice, buffer: GPUBuffer) {
-  const staging = device.createBuffer({
-    size: buffer.size,
-    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-  })
-  const encoder = device.createCommandEncoder()
-  encoder.copyBufferToBuffer(buffer, 0, staging, 0, buffer.size)
-  device.queue.submit([encoder.finish()])
-  await staging.mapAsync(GPUMapMode.READ)
-  const words = new Uint32Array(staging.getMappedRange().slice(0))
-  staging.destroy()
-  return words
-}
-
 /** The digest of what `runtime`'s pool holds under each page its table maps, by the page's place in
  *  the table, both layers; none before the shadows run. */
 async function pagesDigest(device: GPUDevice, runtime: WebgpuPagesRuntime | undefined) {
   const res = runtime?.lights.pagedShadow?.res
   if (!res) return 'none'
-  const read = (buffer: GPUBuffer) => readWords(device, buffer)
+  const read = (buffer: GPUBuffer) => readWords(device, buffer, buffer.size)
   const table = await read(res.current.pageTable)
   const slices = []
   for (let s = 0; s < PAGED_SHADOW_POOL_SLICES; s++) slices.push(await read(res.pagePool[s]!))
@@ -145,7 +131,7 @@ type DescentEngine = {
  *  counts the cells alone (`COUNTED`) unless a proof counts its own; its descent's readout kept as
  *  it is made, known by its label without the session's tag (`sessionHandle.ts` joins it to every
  *  label the engine writes). */
-export function patchDevice(
+function patchDevice(
   device: GPUDevice,
   variant?: DescentEngine['variant'],
   rewrite = countCells,
@@ -168,7 +154,7 @@ export function patchDevice(
 
 /** One play on `device` (`engine`): the view held, a slide that asks pages beside the cached ones,
  *  the mover's frames and those after it stops, the view held again. */
-export async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
+async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
   engine.out = undefined
   const prepared = scene()
   const sceneLights = createSceneLightStore()
@@ -209,7 +195,9 @@ export async function play(device: GPUDevice, events: unknown[], engine: Descent
     steps[name] = {
       pages: await pagesDigest(device, runtime()),
       image: createHash('sha256').update(Uint8Array.from(pixels)).digest('hex').slice(0, 16),
-      cells: engine.out ? (await readWords(device, engine.out))[OUT_FRUSTUM_REJECTED]! : -1,
+      cells: engine.out
+        ? (await readWords(device, engine.out, engine.out.size))[OUT_FRUSTUM_REJECTED]!
+        : -1,
     }
   }
   const held = async (name: string) => {
@@ -260,17 +248,30 @@ export type DescentPagesProof = {
   untested: DescentPlay
 }
 
-/** Both engines, each on a device of its own: a compiled kernel is the device's. */
+/** The patch of a device (`patchDevice`'s arguments past the device): its variant, its rewrite. */
+type Patch = [variant?: DescentEngine['variant'], rewrite?: (code: string) => string]
+
+/** The play on two engines, each on a device of its own (a compiled kernel is the device's), the
+ *  first on `device` patched by `first`, the second patched by `second`. */
+export async function playBoth(device: GPUDevice, events: unknown[], first: Patch, second: Patch) {
+  const shipped = patchDevice(device, ...first)
+  const other = await openGpuDevice()
+  if (!other) throw new Error('no second device')
+  try {
+    const before = patchDevice(other.device, ...second)
+    return [await play(device, events, shipped), await play(other.device, events, before)] as const
+  } finally {
+    await other.fermer()
+  }
+}
+
+/** Both engines, the second's class kernels never dispatched. */
 export const run = () =>
   runOnDevice<DescentPagesProof>(async (device, events, result) => {
-    const shipped = patchDevice(device)
-    const other = await openGpuDevice()
-    if (!other) throw new Error('no second device')
-    try {
-      const untested = patchDevice(other.device, 'descent-cells-untested')
-      result.cells = await play(device, events, shipped)
-      result.untested = await play(other.device, events, untested)
-    } finally {
-      await other.fermer()
-    }
+    ;[result.cells, result.untested] = await playBoth(
+      device,
+      events,
+      [],
+      ['descent-cells-untested'],
+    )
   })

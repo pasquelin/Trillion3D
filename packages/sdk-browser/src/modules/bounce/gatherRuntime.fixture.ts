@@ -1,7 +1,8 @@
 // A runtime the bounce lights the pixels of, by the final gather its settings name: enough of a
 // session for the heads of the bounce's frame steps to read — a lamp, a view of the lit image, the
 // host's word — and nothing drawn. For the gathers' own tests (`resampledGatherBounce.test.ts`,
-// `screen/askAhead.test.ts`).
+// `screen/askAhead.test.ts`); and the runtime a stage cast through the scene's triangles reads its
+// hold from (`tracedRuntime`).
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** The runtime of `device`, its word on the bounce `wanted`, its settings `context` over the
@@ -18,4 +19,12 @@ export const gatherRuntime = (device: GPUDevice, context: Record<string, unknown
       active: { overrides: { lighting: true, skyLighting: true, cubeCapture: false } },
     },
     vis: {},
+  }) as unknown as WebgpuPagesRuntime
+
+/** The runtime at the image `frame` whose scene trace holds the mask hold `maskHold`: what a stage
+ *  cast through the scene's triangles reads before it binds anything. */
+export const tracedRuntime = (frame: number, maskHold: unknown) =>
+  ({
+    run: { frame },
+    surfaceAtlas: { lighting: { rays: { frame, sceneTrace: { maskHold } } } },
   }) as unknown as WebgpuPagesRuntime

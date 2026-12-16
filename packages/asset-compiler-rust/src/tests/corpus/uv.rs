@@ -1,32 +1,35 @@
 //! Texture layouts: where an artist's seams fall, and what the DAG owes each layout.
-use super::shapes::{amplitude, face_normal, Banded, Exploded, Sheet, NX, NY};
+use super::shapes::{face_normal, Banded, Exploded, Sheet, NX, NY};
 use super::*;
+
+/// The corpus sheet drawn from `rng` after what the case drew, under the texture coordinates
+/// `uv` gives each vertex from its column and row.
+pub(super) fn mapped_sheet(
+    name: &'static str,
+    rng: &mut Xorshift,
+    uv: impl Fn(usize, usize) -> [f32; 2],
+) -> Case {
+    let sheet = Sheet::drawn(rng, NX, NY);
+    let uv0 = (0..sheet.positions.len() / 3)
+        .flat_map(|v| uv(sheet.x_of(v), sheet.y_of(v)))
+        .collect();
+    let mut case = Case::new(name, sheet.positions, sheet.indices);
+    case.uv0 = Some(uv0);
+    case
+}
 
 /// The whole sheet under one chart.
 fn one_island(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let sheet = Sheet::new(&mut rng, NX, NY, amplitude);
-    let uv = (0..sheet.positions.len() / 3)
-        .flat_map(|v| {
-            [
-                sheet.x_of(v) as f32 / NX as f32,
-                sheet.y_of(v) as f32 / NY as f32,
-            ]
-        })
-        .collect();
-    let mut case = Case::new("uv-one-island", sheet.positions, sheet.indices);
-    case.uv0 = Some(uv);
-    case
+    mapped_sheet("uv-one-island", &mut seeded(seed), |x, y| {
+        [x as f32 / NX as f32, y as f32 / NY as f32]
+    })
 }
 
 /// Every triangle its own chart in an atlas: three vertices per triangle, none shared, so every
 /// position is a seam corner written as many times as it has triangles. Each copy is a wedge of
 /// its own and keeps its own coordinates through every merge (`simplify/region/collapse.rs`).
 pub(super) fn island_per_face(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let sheet = Sheet::new(&mut rng, NX, NY, amplitude);
+    let sheet = Sheet::drawn(&mut seeded(seed), NX, NY);
     let triangles = sheet.indices.len() / 3;
     let cells = (triangles as f32).sqrt().ceil() as usize;
     let (mut positions, mut uv, mut indices) = (Vec::new(), Vec::new(), Vec::new());
@@ -51,15 +54,8 @@ pub(super) fn island_per_face(seed: u64) -> Case {
 /// One chart per brick: every vertex is a seam corner, nothing shares a texture coordinate. The
 /// copies merge as wedges, each with its own coordinates (`simplify/region/collapse.rs`).
 pub(super) fn island_per_brick(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let bricks = Exploded::new(&mut rng, NX, NY, amplitude);
-    let uv = (0..bricks.positions.len() / 3)
-        .flat_map(|v| {
-            let (cx, cy) = Exploded::corner_of(v);
-            [cx as f32, cy as f32]
-        })
-        .collect();
+    let bricks = Exploded::new(&mut seeded(seed));
+    let uv = Exploded::corner_uvs(bricks.positions.len() / 3);
     let mut case = Case::new("uv-island-per-brick", bricks.positions, bricks.indices);
     case.uv0 = Some(uv);
     case
@@ -69,8 +65,7 @@ pub(super) fn island_per_brick(seed: u64) -> Case {
 fn atlas_of_islands(seed: u64) -> Case {
     let mut rng = seeded(seed);
     let patch = rng.between(2, 5);
-    let amplitude = amplitude(&mut rng);
-    let bands = Banded::new(&mut rng, NX, NY, amplitude, patch);
+    let bands = Banded::new(&mut rng, patch);
     let cells = NX.div_ceil(patch);
     let uv = (0..bands.x.len())
         .flat_map(|v| {
@@ -91,9 +86,7 @@ fn atlas_of_islands(seed: u64) -> Case {
 
 /// Two halves mapped as mirror images: the UV determinant flips sign across the middle column.
 fn mirrored_halves(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let bands = Banded::new(&mut rng, NX, NY, amplitude, NX / 2);
+    let bands = Banded::new(&mut seeded(seed), NX / 2);
     let uv = (0..bands.x.len())
         .flat_map(|v| {
             let u = bands.x[v] as f32 / (NX / 2) as f32;
@@ -112,19 +105,12 @@ fn mirrored_halves(seed: u64) -> Case {
 fn tiled_beyond_unit(seed: u64) -> Case {
     let mut rng = seeded(seed);
     let repeats = rng.between(2, 8) as f32;
-    let amplitude = amplitude(&mut rng);
-    let sheet = Sheet::new(&mut rng, NX, NY, amplitude);
-    let uv = (0..sheet.positions.len() / 3)
-        .flat_map(|v| {
-            [
-                sheet.x_of(v) as f32 / NX as f32 * repeats,
-                sheet.y_of(v) as f32 / NY as f32 * repeats,
-            ]
-        })
-        .collect();
-    let mut case = Case::new("uv-tiled-beyond-unit", sheet.positions, sheet.indices);
-    case.uv0 = Some(uv);
-    case
+    mapped_sheet("uv-tiled-beyond-unit", &mut rng, |x, y| {
+        [
+            x as f32 / NX as f32 * repeats,
+            y as f32 / NY as f32 * repeats,
+        ]
+    })
 }
 
 /// Flat-shaded bricks under a continuous first set and a per-brick second set: `TEXCOORD_1`
@@ -132,12 +118,10 @@ fn tiled_beyond_unit(seed: u64) -> Case {
 /// weld that respects it merges nothing, and each coarse copy of a brick corner carries
 /// second-set coordinates solved for its own wedge rather than its neighbour's.
 fn second_set_with_own_seams(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = amplitude(&mut rng);
-    let bricks = Exploded::new(&mut rng, NX, NY, amplitude);
+    let bricks = Exploded::new(&mut seeded(seed));
     let (mut uv0, mut uv1, mut normals) = (Vec::new(), Vec::new(), Vec::new());
     for v in 0..bricks.positions.len() / 3 {
-        let (qx, qy) = bricks.quad_of(v);
+        let (qx, qy) = Exploded::quad_of(v);
         let (cx, cy) = Exploded::corner_of(v);
         uv0.extend([(qx + cx) as f32 / NX as f32, (qy + cy) as f32 / NY as f32]);
         uv1.extend([cx as f32, cy as f32]);

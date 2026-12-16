@@ -4,20 +4,10 @@ import { Scene } from '../../session/world/scene.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { shininessRoughness } from '../../materials/surface/surfaceFamilyModel.ts'
-import { decodePng } from '../../../../sdk-node/src/image/png.mts'
-import { readGlb } from './glb.fixture.ts'
-
-/** The glTF document of a scene of one box per material of `worn`, and what the export skipped. */
-async function exported(...worn: Material[]) {
-  const scene = new Scene()
-  for (const m of worn) scene.add(object.mesh(geometry.box(1, 1, 1), m))
-  const { glb, skipped } = await scene.exportGlb()
-  return { ...readGlb(glb), skipped }
-}
+import { exported, pictureOf, readGlb } from './glb.fixture.ts'
 
 /** A 2 × 2 picture in memory, as `texture.data` makes one: red and green on its first row, blue
  *  and white on its second. */
@@ -133,10 +123,9 @@ test('a picture is embedded as PNG, turned when flipped, sampler and transform',
     wrapS: 10497,
     wrapT: 33071,
   })
-  const [turned, plain] = json.images!.map((image) => {
+  const [turned, plain] = json.images!.map((image, rank) => {
     assert.equal(image.mimeType, 'image/png')
-    const view = json.bufferViews![image.bufferView!]
-    return decodePng(bin.subarray(view.byteOffset, view.byteOffset + view.byteLength)).rgba
+    return pictureOf(json, bin, rank).rgba
   })
   assert.deepEqual(Array.from(plain), Array.from(PIXELS))
   assert.deepEqual(Array.from(turned), [...PIXELS.subarray(8), ...PIXELS.subarray(0, 8)])
@@ -182,9 +171,7 @@ test('a two-channel picture is embedded as RGB, its third channel zero, turned w
   const picture = new Texture({ data, width: 2, height: 3 }, 'data', 'rg')
   picture.flipY = true
   const { json, bin } = await exported(material.meshStandard({ map: picture }))
-  const [image] = json.images!
-  const view = json.bufferViews![image.bufferView!]
-  const { rgba } = decodePng(bin.subarray(view.byteOffset, view.byteOffset + view.byteLength))
+  const { rgba } = pictureOf(json, bin, 0)
   const texel = (row: number, column: number) => [
     10 * row + column,
     100 + 10 * row + column,

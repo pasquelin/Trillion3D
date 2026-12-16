@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { patternBytes, PATTERN_SIZE } from './cloudTextureFiles.ts'
 import { runGenerator } from './generation.ts'
 import { cloudMipKernels, mipLevelsOf, mipPasses } from './mips.ts'
@@ -10,13 +11,9 @@ import { cloudMipKernels, mipLevelsOf, mipPasses } from './mips.ts'
 export async function createLayoutPattern(device: GPUDevice) {
   const label = 'Trillion3D cloud layout pattern'
   const [bytes, kernels] = await Promise.all([patternBytes(), cloudMipKernels(device)])
-  const texture = device.createTexture({
-    label,
-    size: [PATTERN_SIZE, PATTERN_SIZE],
-    format: 'rgba16float',
-    mipLevelCount: mipLevelsOf(PATTERN_SIZE),
-    usage:
-      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  const texture = storageTexture(device, label, [PATTERN_SIZE, PATTERN_SIZE], 'rgba16float', {
+    also: GPUTextureUsage.COPY_DST,
+    mips: mipLevelsOf(PATTERN_SIZE),
   })
   device.queue.writeTexture({ texture }, bytes, { bytesPerRow: PATTERN_SIZE * 8 }, [
     PATTERN_SIZE,

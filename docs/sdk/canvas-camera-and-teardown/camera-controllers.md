@@ -17,17 +17,17 @@ the canvas's, not the controller's: `possess`, `unpossess` and `kind` keep it, w
 `pointerlockchange`; only `enabled = false`, `dispose()`, the page's `document.exitPointerLock()` or
 the viewer's Escape end it.
 
-| `world.controls.kind` | Motion                                         | Gestures                                                            |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
-| `'orbit'`             | around `pivot` (else `target`), up kept        | drag turns, secondary drag or two fingers pan, wheel/pinch zoom     |
-| `'fly'`               | 6 degrees of freedom                           | `W`/`S`, `A`/`D`, `R`/`F`, arrows, `Q`/`E` roll, drag looks         |
-| `'firstPerson'`       | pointer-locked walk                            | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift`                     |
-| `'character'`         | body that walks, jumps, falls                  | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps                       |
-| `'vehicle'`           | drives `world.controls.vehicle`                | `W` throttle, `S` brake, `A`/`D` steer, `Space` handbrake           |
-| `'avatar'`              | the avatar `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
-| `'trackball'`         | free spin, roll                                | drag spins, secondary drag pans, wheel zooms                        |
-| `'panZoom'`           | planar                                         | drag slides, wheel/pinch zoom, arrows pan                           |
-| `'none'` (default)    | host poses camera                              | none                                                                |
+| `world.controls.kind` | Motion                                           | Gestures                                                            |
+| --------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
+| `'orbit'`             | around `pivot` (else `target`), up kept          | drag turns, secondary drag or two fingers pan, wheel/pinch zoom     |
+| `'fly'`               | 6 degrees of freedom                             | `W`/`S`, `A`/`D`, `R`/`F`, arrows, `Q`/`E` roll, drag looks         |
+| `'firstPerson'`       | pointer-locked walk                              | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift`                     |
+| `'character'`         | body that walks, jumps, falls                    | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps                       |
+| `'vehicle'`           | drives `world.controls.vehicle`                  | `W` throttle, `S` brake, `A`/`D` steer, `Space` handbrake           |
+| `'avatar'`            | the avatar `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
+| `'trackball'`         | free spin, roll                                  | drag spins, secondary drag pans, wheel zooms                        |
+| `'panZoom'`           | planar                                           | drag slides, wheel/pinch zoom, arrows pan                           |
+| `'none'` (default)    | host poses camera                                | none                                                                |
 
 All publish `object.position`, `addEventListener('change')` (fires when the pose moved),
 `removeEventListener` and `dispose()`; the three with a pivot add `target`, `minDistance`,
@@ -95,7 +95,7 @@ Walks, falls, swims where `world.physics.water` carries it, flies while `flying`
 (`controls.mode`). `canCrouch` (false): C crouches to `crouchedHeight` (0.8 m) at `crouchedSpeed`;
 `canSwim` (true), `swimSpeed` (3 m/s), `flySpeed` (6 m/s), `buoyancy` (1), `fluidFriction` (0.3),
 `maxAcceleration` (20.48 m/s²); in a fluid it goes where the head looks, Space up, C down
-([PHYSICS.md](../../PHYSICS.md#movement-modes)).
+([PHYSICS.md](../../physics/soft-bodies-budgets-models-and-character.md#movement-modes)).
 
 ```ts
 world.controls = 'character'
@@ -209,7 +209,7 @@ world.controls.gravityScale = 0.5 // and feels half of it
 
 `'vehicle'` maps keys to a `VehicleInput` (`throttle`, `brake`, `steer`, `handbrake`) for
 `world.controls.vehicle.drive(input)`; any object with `drive` works (`vehicle.car`,
-[PHYSICS.md](../../PHYSICS.md#vehicles)). `kind = 'vehicle'` while `vehicle` is `null` throws
+[PHYSICS.md](../../physics/vehicles.md#vehicles)). `kind = 'vehicle'` while `vehicle` is `null` throws
 `NO_VEHICLE`. The camera does not follow: possess the vehicle as an avatar for a camera on its arm
 (below), or move it in `world.beforeFrame` ([Loop](../loop.md#loop)), never `onFrame`.
 
@@ -241,7 +241,7 @@ callback the controls call throws — `onPossessed`, `onUnpossessed`, an avatar'
 the step, the release or the dispose that called it. An avatar whose body leaves the world while in hand is let go as
 `unpossess()` lets it go, to `'none'` when the kind
 before cannot be made again (`NO_VEHICLE`).
- The character taken again looks level at its body's turn. A `possess` inside a frame — from an avatar's `drive`, from `onLand`, from a mixer's event
+The character taken again looks level at its body's turn. A `possess` inside a frame — from an avatar's `drive`, from `onLand`, from a mixer's event
 — takes effect at the next: the camera stands where it stood, place and turn, until the new avatar's
 first step has set it up, the character taken back included. The physics streams its tiles around the avatar in hand (the character's eye, an avatar's body), else around the camera; one taken inside
 a frame from its first step, the eyes before held until then — never a character not yet set up. `kind` reads `'avatar'`, `avatar` the one in

@@ -16,6 +16,7 @@ export { capsuleComposeShader, capsuleUpsampleShader } from './bodyShadows/upsam
 export { type CapsuleShape, ensureCapsuleView } from './bodyShadows/view.ts'
 export { atlasBudgetOf, cascadeResolutionIn } from './classic/atlas/atlasBudget.ts'
 export { pagedShadowAtlasBinWgsl } from './classic/atlas/atlasBinWgsl.ts'
+export { frontShadowPackWgsl } from './pagedShadow/projection/frontShadowPack.ts'
 export {
   pagedShadowAtlasCopyInWgsl,
   pagedShadowAtlasCopyOutWgsl,
@@ -32,6 +33,7 @@ export {
   encodeBendContactShadow,
   type BendIntensityMode,
 } from './contactShadow/bendPass.ts'
+export { span } from './contactShadow/bendKernel.fixture.ts'
 export { releaseShadowsView } from './life.ts'
 export { heard } from './shadowedWorld.fixture.ts'
 export {

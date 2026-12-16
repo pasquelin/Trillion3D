@@ -2,6 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { entryBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 import {
   type CacheStorage,
@@ -15,9 +16,6 @@ import type { SceneRays } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 
 /** A stand-in that answers every property with another stand-in: the entries only carry the resources through. */
 const anything = (): never => new Proxy<object>(function () {}, { get: () => anything() }) as never
-
-const bindings = (entries: readonly { binding: number }[]) =>
-  entries.map((entry) => entry.binding).sort((a, b) => a - b)
 
 const entriesFor = (hitShaded: boolean, marked: boolean) =>
   cacheTracedEntries(
@@ -35,8 +33,8 @@ test('the kernels that mark the hits are bound with the marks texture, the other
       if (hitShaded && !marked) continue
       const layout = cacheTracedLayouts(WORD_LIGHT_FORMAT, hitShaded)[0]
       assert.deepEqual(
-        bindings(entriesFor(hitShaded, marked)),
-        bindings(layout.map((entry) => ({ binding: entry.binding }))),
+        entryBindingNumbers(entriesFor(hitShaded, marked)),
+        entryBindingNumbers(layout),
         `kernels marking: ${hitShaded}, atlas marked: ${marked}`,
       )
     }

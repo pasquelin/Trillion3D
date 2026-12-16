@@ -27,12 +27,7 @@ fn fixture() -> PathBuf {
 // — is compared to expected.json.
 #[test]
 fn the_alembic_scene_matches_its_golden_expected_json() {
-    let run = compile_golden_source(&fixture().join("scene.abc"), "alembic");
-    assert_eq!(
-        alembic_digest(&run),
-        golden_expected(&fixture()),
-        "fixture alembic: the intermediate scene diverges from expected.json"
-    );
+    assert_golden(&fixture(), compiled());
 }
 
 // Behaviour 28: an HDF5-container `.abc` and a truncated archive are refused
@@ -64,7 +59,6 @@ fn an_ogawa_file_routes_to_the_alembic_plugin() {
     fs::copy(fixture().join("scene.abc"), dir.join("nameless")).expect("copy");
     assert_eq!(routed(&dir.join("nameless")), "alembic", "header alone");
     assert_eq!(routed(&dir), "alembic", "dir");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour 30: what the driver does not convert, it counts — subdivision
@@ -105,8 +99,15 @@ fn what_the_plugin_leaves_aside_is_counted_and_a_detached_xform_becomes_a_root()
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_alembic_fixture() {
-    let run = compile_golden_source(&fixture().join("scene.abc"), "alembic");
-    write_expected(&fixture(), alembic_digest(&run), CASE, RULE);
+    write_expected(&fixture(), compiled(), CASE, RULE);
+}
+
+/// What the golden fixes of the fixture's scene, compiled.
+fn compiled() -> Value {
+    alembic_digest(&compile_golden_source(
+        &fixture().join("scene.abc"),
+        "alembic",
+    ))
 }
 
 /// What the golden fixes: the driver report, then the intermediate scene itself —

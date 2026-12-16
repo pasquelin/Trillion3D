@@ -10,6 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Browser, Page } from 'playwright'
 import { onFreshPage } from '../harness/chrome.ts'
 import { pageAddress, type SitePlayOptions } from './options.ts'
+import { keptWhy } from './loading.ts'
 import * as inPage from './pageSide.ts'
 import { playPath, type PathContext, type PathRead } from './path.ts'
 import { BLANK_PATH } from './server.ts'
@@ -54,7 +55,7 @@ function makeStopper() {
 }
 type Stopper = ReturnType<typeof makeStopper>
 
-/** What a play gives back: the page's address, Chrome's version, each path read in its order, why
+/** What a play gives back: the page's address, Chrome's name and version, each path read in its order, why
  *  it stopped early (`null`: it played to its end), the page's console errors and warnings. */
 export interface PlayResult {
   url: string
@@ -66,8 +67,8 @@ export interface PlayResult {
 
 /** Hears the page and its browser before it loads: a device lost, a crash or Chrome gone stops
  *  the play; errors and warnings are kept (`CONSOLE_KEPT`). */
-function watch(page: Page, browser: Browser, { stop }: Stopper, result: PlayResult) {
-  result.chrome = browser.version()
+function watch(page: Page, browser: Browser, name: string, { stop }: Stopper, result: PlayResult) {
+  result.chrome = name
   const keep = (line: string) => {
     if (result.console.length < CONSOLE_KEPT) result.console.push(line)
   }
@@ -179,7 +180,9 @@ export async function playPage(
       await ready(page, stopper)
       // The window `?workbench` opened is closed as a viewer closes it, and the panel read again.
       if (!options.details && (await page.evaluate(inPage.closeDetails))) await ready(page, stopper)
-      await page.evaluate(inPage.keepWindows, WINDOW_POLL_MS)
+      // The page runs a function's text and no name it reads, so the keeping of a why window
+      // (`keptWhy`) goes in as text beside it.
+      await page.evaluate(`(${inPage.keepWindows})(${WINDOW_POLL_MS}, ${keptWhy})`)
       // The page's settings as it loaded: every path starts from them (`settleSettings`).
       context.start = await page.evaluate(settingsNow)
     }
@@ -196,8 +199,8 @@ export async function playPage(
   }
   try {
     const view = { url: blank, ...options.display }
-    await onFreshPage({ headless: false }, view, run, (page, browser) =>
-      watch(page, browser, stopper, result),
+    await onFreshPage({ headless: false }, view, run, (page, browser, name) =>
+      watch(page, browser, name, stopper, result),
     )
   } finally {
     clearTimeout(bound)

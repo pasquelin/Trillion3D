@@ -6,13 +6,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { BIAS, bitsOf, floatOf, meshRayRun, THICKNESS, type MeshBox } from './meshesRun.fixture.ts'
+import {
+  BIAS,
+  bitsOf,
+  floatOf,
+  meshRayRun,
+  NONE,
+  THICKNESS,
+  type MeshBox,
+} from './meshesRun.fixture.ts'
 import { reflectionTraceShader } from './trace.ts'
 
 /** The ray up and away from the surface at the origin; no band, so it is traced to 1.8 m; its field meets nothing. */
 const R = [0, 0.6, 0.8]
 const missing = (boxes: readonly MeshBox[], told?: number, met?: boolean) =>
-  meshRayRun({ R, field: { fieldVoxel: 0, fieldSlope: 0 }, meets: Infinity, boxes, told, met })
+  meshRayRun({ R, field: NONE, meets: Infinity, boxes, told, met })
 /** A box of half side 10 cm centred `along` centimetres up the ray, moved by `off`. */
 const onRay = (along: number, off: readonly number[] = [0, 0, 0]): MeshBox => ({
   centre: R.map((r, k) => r * along + off[k]!),
@@ -25,7 +33,7 @@ test("a ray handed on having met a surface is traced through the meshes' fields 
   const cellIndex = () => 0
   const met = meshRayRun({
     R,
-    field: { fieldVoxel: 0, fieldSlope: 0 },
+    field: NONE,
     meets: 1e9,
     told,
     met: true,
@@ -38,7 +46,7 @@ test("a ray handed on having met a surface is traced through the meshes' fields 
   // A ray the screen met nothing with begins where it was told, as before.
   const missed = meshRayRun({
     R,
-    field: { fieldVoxel: 0, fieldSlope: 0 },
+    field: NONE,
     meets: 1e9,
     told,
     cellIndex,

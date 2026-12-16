@@ -16,7 +16,7 @@ import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compare
 import { stageStorageGranted } from '../../../packages/sdk-browser/src/gpu/core/stageStorage.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { colorAt, HELD_WITHIN } from '../../kit/device/sceneImageProof.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { proofWorld, settleBy, type WorldSettings } from '../world/proofWorld.ts'
 
 type World = ReturnType<typeof createWorld>
 type Size = readonly [number, number]
@@ -49,17 +49,11 @@ const at = <T extends { position: { set(x: number, y: number, z: number): unknow
 ) => (node.position.set(x!, y!, z!), node)
 
 /** A flat world over black, its layers sorted per pixel, the camera face-on, on a canvas of `size`; `settings` beside. */
-async function openWorld(settings: object = {}, [width, height]: Size = MAIN) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = `width:${width}px;height:${height}px;display:block`
-  document.body.append(canvas)
-  const options = { interactive: false, pixelRatio: 1, renderScale: 1, temporalAntialiasing: false }
-  const world = createWorld(canvas, {
-    ...options,
-    sortedTranslucentPixels: true,
-    ...settings,
-  } as Parameters<typeof createWorld>[1])
-  const close = () => (world.dispose(), canvas.remove())
+async function openWorld(settings: object = {}, size: Size = MAIN) {
+  const { world, close } = proofWorld(
+    { sortedTranslucentPixels: true, ...settings } as WorldSettings,
+    size,
+  )
   await world.ready
   Object.assign(world, FLAT)
   world.scene.background = math.color('#000000')

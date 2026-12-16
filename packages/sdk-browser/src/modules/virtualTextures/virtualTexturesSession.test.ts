@@ -6,16 +6,15 @@
 // target given back; the start brings the target and its reduction again the same way.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND, dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import {
   disposeQuadRun,
   flushedImage,
-  quadBackend,
+  preparedQuad,
+  whiteMapSurface,
 } from '../../frame/backend/testScenes.fixture.ts'
 import { createVirtualTexturesGate } from './world/engine.ts'
 
@@ -24,15 +23,8 @@ type Gpu = ReturnType<typeof fakeDevice>
 
 /** The quad wearing a colour texture, its session on the kit's device under the world's word
  *  `gate`, its first image drawn. */
-async function texturedSession(gate: { drawn: boolean }) {
-  installGpuGlobals()
-  const gpu = fakeDevice(BACKEND)
-  const surface = G.standardSurface({ map: G.dataTexture(new Uint8Array(16).fill(255), 2, 2) })
-  const { fixture, backend } = quadBackend(gpu.device, { virtualTexturesGate: gate }, surface)
-  await backend.prepare()
-  await flushedImage(backend)
-  return { gpu, fixture, backend: backend as Engine }
-}
+const texturedSession = (gate: { drawn: boolean }) =>
+  preparedQuad({ virtualTexturesGate: gate }, whiteMapSurface())
 
 /** The feedback targets the session holds once what was retired is destroyed, the reductions its
  *  images dispatched, and whether every shading program it made writes the feedback. */

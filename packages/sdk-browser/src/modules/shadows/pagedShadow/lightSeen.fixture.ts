@@ -2,6 +2,7 @@
 // lamps placed in front of it, and a frame state whose frames are planned from it (`framed`), which
 // the map ids' tests plan on too.
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { createPagedShadowFrameState } from './frameState.ts'
 import {
@@ -13,23 +14,17 @@ import {
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
 import { pagedShadowSeenPlanes } from '../../../lighting/shadows/pagedShadow/seenLights.ts'
+import { pointLight } from '../../../../../sdk-core/src/scene/light/store.fixture.ts'
 
 const WIDTH = 1000,
   HEIGHT = 1000
 // The eye at the origin looking down −Z, 90° vertical field, square: the side planes are the
 // diagonals x = ±z, y = ±z.
-const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const view = IDENTITY_MATRIX4.slice()
 export const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
 export const planes = pagedShadowSeenPlanes(new Float64Array(24), view, projection, WIDTH, HEIGHT)
-export const lamp = (position: [number, number, number], range: number): SceneLight => ({
-  id: 'lamp',
-  kind: 'point',
-  position,
-  range,
-  color: [1, 1, 1],
-  intensity: 1,
-  castsShadow: true,
-})
+export const lamp = (position: [number, number, number], range: number) =>
+  pointLight({ position, range, castsShadow: true })
 export const lampAt = (
   kind: 'point' | 'rect' | 'spot',
   distance: number,

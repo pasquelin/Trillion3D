@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakeBuffer } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createWebgpuLightState } from '../../../frame/backend/state/lights.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MOBILITY_OFTEN_MOVING } from '../mobilityBits.ts'
@@ -24,10 +25,7 @@ function poseOf(rank: number) {
 }
 
 /** The words a fake buffer holds. */
-const wordsOf = (buffer: GPUBuffer | undefined) => {
-  const { data } = buffer as unknown as FakeBuffer
-  return new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-}
+const wordsOf = (buffer: GPUBuffer | undefined) => words((buffer as unknown as FakeBuffer).data)
 
 /** Four placements, the last often moving, the third posed by its own move and following a parent
  *  slot; their words on the GPU, each section's word of placement `w` `100 × section + w + 1`, and

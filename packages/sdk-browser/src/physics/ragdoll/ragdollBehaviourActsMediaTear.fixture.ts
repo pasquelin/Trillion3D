@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { centreOf, until } from './ragdollBehaviour.fixture.ts'
+import { centreOf, until, type World } from './ragdollBehaviour.fixture.ts'
 import { frames } from './ragdollBehaviourBody.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
 
 // The numbers ragdollBehaviourActsMediaTear.test.ts and ragdollBehaviourActsMediaTearLimbs.test.ts
 // share: the time a torn body is left to rest, how near the ground a torn hand lies, and the
@@ -43,4 +44,17 @@ export async function slappedOff() {
   world.run(frames(AFTER))
   assert.ok(ragdoll.is('standing'), 'it stands with a hand less')
   return { world, ragdoll, hand }
+}
+
+/** `ragdoll`'s right calf torn off in `world` by a `KICK` across its shin, its flesh `FLESH` the
+ *  while — within a second —, then made to stand anything again (`tear.strength` 0) — its hands,
+ *  holding on, hold what they did —: the calf. */
+export function kickedOff(world: World, ragdoll: Ragdoll) {
+  const calf = ragdoll.part('calf', 1)
+  ragdoll.tuning = { tear: { strength: FLESH } }
+  ragdoll.hit(centreOf(ragdoll, calf.index), { x: -KICK, y: 0, z: 0 }, calf)
+  for (let f = 0; f < frames(1) && !calf.torn; f++) world.run(1)
+  ragdoll.tuning = { tear: { strength: 0 } }
+  assert.ok(calf.torn, 'its calf torn off')
+  return calf
 }

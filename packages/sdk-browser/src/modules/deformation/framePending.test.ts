@@ -7,13 +7,12 @@ import assert from 'node:assert/strict'
 import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
-
-const IDENTITY = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 
 /** A placement morphed by one target, and the weights that move it. */
 function morphed() {
   const mesh = { morphTargetInfluences: [0.5] }
-  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [2] } }, IDENTITY)!
+  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [2] } }, IDENTITY_WORLD)!
   return { mesh, frame: createDeformationFrame([placed]) }
 }
 
@@ -60,7 +59,7 @@ test('an answer noted for another frame, or outside any, is read again', () => {
 // `uploadWorlds`), and the frame's update writes and uploads the new world of a placement the waves
 // alone deform — no joint, weight or soft source would have told it.
 test('a world the host moves after pending is written by the update once the answer is forgotten', () => {
-  const world = { elements: new Float64Array(IDENTITY.elements) }
+  const world = { elements: new Float64Array(IDENTITY_WORLD.elements) }
   const waves = new WaterSurface({
     level: 0,
     waves: [{ direction: [1, 0], wavelength: 8, amplitude: 0.5, steepness: 0.2 }],
@@ -82,7 +81,7 @@ test('a placement with no record answers nothing, and one joining later is read 
   assert.equal(frame.update(0), true)
   assert.equal(frame.deforming, 0)
   const mesh = { morphTargetInfluences: [0.5] }
-  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [2] } }, IDENTITY)!
+  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [2] } }, IDENTITY_WORLD)!
   assert.equal(frame.append([null, placed, null]), 2)
   assert.equal(frame.deforming, 1)
   assert.equal(frame.update(1), true)

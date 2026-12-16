@@ -1,6 +1,7 @@
 //! The hierarchy a triangle is searched as (`search.rs`): sub-triangles, each a quarter of its
 //! parent, a heap of them by the greatest bound, the barycentric weights and the area of one, and
 //! the sample points of the Hammersley sequence.
+use crate::hlod::flatten::sort::sift;
 use trillion3d_math::vector::vec3::cross;
 use trillion3d_math::vector::vecn::{add, dot, scale, squared_length, sub};
 
@@ -40,19 +41,7 @@ pub(super) fn heap_push(heap: &mut Vec<Node>, node: Node) {
 pub(super) fn heap_pop(heap: &mut Vec<Node>) -> Node {
     let root = heap.swap_remove(0);
     let count = heap.len();
-    let mut at = 0;
-    while at * 2 + 1 < count {
-        let (left, right) = (at * 2 + 1, at * 2 + 2);
-        let mut child = left;
-        if right < count && !precedes(&heap[left], &heap[right]) {
-            child = right;
-        }
-        if !precedes(&heap[child], &heap[at]) {
-            break;
-        }
-        heap.swap(at, child);
-        at = child;
-    }
+    sift(heap, 0, count, &precedes);
     root
 }
 

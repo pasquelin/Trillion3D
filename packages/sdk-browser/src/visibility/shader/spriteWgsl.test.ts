@@ -2,6 +2,7 @@
 // turn its quad toward the image, and every raster that draws a sprite reads that one text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { transformHomogeneousPoint } from '../../../../math/src/vector/vector.ts'
 import { SPRITE_WGSL } from './spriteWgsl.ts'
 import { spriteAt } from './spriteAt.fixture.ts'
 import { runShaderText } from './shaderText.fixture.ts'
@@ -22,19 +23,14 @@ import type { MaterialParameters } from '../../../../sdk-core/src/world/material
 import { rasterVisibilityIds } from '../../../../../bench/oracles/browser/cpu-image/raster.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { quadsOf } from '../../../../math/src/sequence/lists.fixture.ts'
 
 /** The engine camera at `eye`, looking at the origin: 55° of field on a square image. */
 function camera(eye: number[]) {
-  const cam = G.perspectiveCamera(55, 1, 0.1, 1000)
-  cam.position.set(eye[0], eye[1], eye[2])
-  cam.lookAt(0, 0, 0)
-  cam.updateMatrixWorld()
-  return engineCamera(cam)
+  return engineCamera(G.aimed(G.perspectiveCamera(55, 1, 0.1, 1000), eye))
 }
-const columns = (m: ArrayLike<number>) =>
-  [0, 1, 2, 3].map((c) => Array.from(m).slice(c * 4, c * 4 + 4))
 const clipOf = (m: ArrayLike<number>, p: ArrayLike<number>) =>
-  [0, 1, 2, 3].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r])
+  transformHomogeneousPoint([0, 0, 0, 0], m, p[0], p[1], p[2])
 
 /** A world matrix: a position, a turn about `y` and a scale per axis. */
 function place(at: number[], turn: number, scale: number[]) {
@@ -74,7 +70,7 @@ test('the shader text turns a corner where the CPU twin does', () => {
     ]) {
       const cpu = spriteAt(new Float64Array(4), toClip, world, x, y, sprite)
       const words = [c.rotation, c.attenuate ? 1 : -1]
-      const text = run(columns(toClip), columns(world), [x, y], words)
+      const text = run(quadsOf(toClip), quadsOf(world), [x, y], words)
       for (let i = 0; i < 4; i++) assert.ok(Math.abs(cpu[i] - text[i]) < 1e-9, `${x},${y} ${i}`)
     }
   }

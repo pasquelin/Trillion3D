@@ -14,17 +14,12 @@ import type {
   GraphBlend,
   GraphOutput,
 } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
-import {
-  CLOSURE_OUTPUTS,
-  type ClosureOutput,
-} from '../../../../../sdk-core/src/world/material/graph/closures.ts'
+import type { ClosureOutput } from '../../../../../sdk-core/src/world/material/graph/closures.ts'
 import { graphError } from '../../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph, type CompiledGraph } from '../compile.ts'
 import { isGraphError } from '../graphCheck.ts'
-import { blendFieldOf } from '../blendFields.ts'
-import { heldOutputs, outputCall, type OutputCall } from '../outputsOf.ts'
-import { fallbackOf } from '../programText.ts'
+import { closureOutputCall, heldOutputs, outputCall, type OutputCall } from '../outputsOf.ts'
 import { BAKED_OUTPUTS, BAKE_PRELUDE, BAKE_SAMPLE_WGSL } from './bakeWgsl.ts'
 import { frozenNodes } from './frozen.ts'
 
@@ -78,25 +73,17 @@ function ownText(compiled: CompiledGraph) {
 
 /** The call of each output `compiled` gives the bake, and the line that computes what they read
  *  first: the graph's own functions; for a graph of closures that closure's, as the
- *  runtime reads its first closure (`shadeClosuresWgsl.ts`'s `closureCall`): where it is blended
+ *  runtime reads its first closure (`closureOutputCall`): where it is blended
  *  from several slabs, the fields its blend computes once (`blendFieldOf`), its other outputs its
  *  first slab's, the outputs no closure carries (the opacity, the mask) the graph's. */
 function bakedCall(compiled: CompiledGraph): { blend: string; call: OutputCall } {
-  const graphCall = outputCall(compiled, 'c,g')
   const closures = compiled.closures
-  if (!closures) return { blend: '', call: graphCall }
+  if (!closures) return { blend: '', call: outputCall(compiled, 'c,g') }
   const [closure] = closures.flat.closures
   const slab = closures.slabs.get(closure.members[0].slab) ?? {}
   const blended = closure.members.length > 1
   const blend = blended ? `\n let mgBlend=${closures.blends.get(closure.root)}(c,g);` : ''
-  const call: OutputCall = (name) => {
-    const field = blended ? blendFieldOf(name) : undefined
-    if (field) return `mgBlend.${field}`
-    if (!(CLOSURE_OUTPUTS as readonly string[]).includes(name)) return graphCall(name)
-    const fn = slab[name as ClosureOutput]
-    return fn ? `${fn}(c,g)` : fallbackOf(name).code
-  }
-  return { blend, call }
+  return { blend, call: closureOutputCall(compiled, slab, 'c,g', blended ? 'mgBlend' : undefined) }
 }
 
 /** The functions the bake calls at a point: `entry`, the values read from the bake's records from

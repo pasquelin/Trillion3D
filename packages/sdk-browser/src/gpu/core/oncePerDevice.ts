@@ -74,6 +74,8 @@ export function oncePerDeviceKey<K, T>(make: (device: GPUDevice, key: K) => T) {
       return value
     },
     {
+      /** What was made for a device and a key, asking nothing. */
+      known: (device: GPUDevice, key: K) => made.get(device)?.get(key),
       /** Drops the value of a device and a key: a key that was a text is not kept for good. The
        *  next call makes it again. */
       forget: (device: GPUDevice, key: K) => void made.get(device)?.delete(key),

@@ -6,7 +6,7 @@ import {
   type LightmapBakeSky,
   type LightmapBakeWire,
 } from '../contracts/lightmapBakeAbi.ts'
-import { ruleSchema } from './schemaParts.ts'
+import { flagOrObject, ruleSchema } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 /** The settings of the sky light the bake shines (`LIGHTMAP_BAKE_SKY_RULES`), the sky light part's own. */
@@ -111,14 +111,12 @@ const VOLUME_AND_SKY_SETTINGS = /* @__PURE__ */ (() =>
         maxItems: 2,
       },
     },
-    [LIGHTMAP_BAKE_SKY]: {
-      description:
-        "The stationary sky light the bake shines — a flat sky, as no captured sky reaches a compile job: true its defaults (a white sky of intensity 1 over a black lower hemisphere, casting shadows), false or none no sky, or an object of the settings it changes. It lights the bounces and fills the layer of the sky's bent normal, whose length is the sky's visibility; without it the file holds no such layer.",
-      anyOf: [
-        { type: 'boolean', description: 'true shines the default sky, false none.' },
-        { type: 'object', description: 'The sky light.', properties: skySettings },
-      ],
-    },
+    [LIGHTMAP_BAKE_SKY]: flagOrObject(
+      "The stationary sky light the bake shines — a flat sky, as no captured sky reaches a compile job: true its defaults (a white sky of intensity 1 over a black lower hemisphere, casting shadows), false or none no sky, or an object of the settings it changes. It lights the bounces and fills the layer of the sky's bent normal, whose length is the sky's visibility; without it the file holds no such layer.",
+      'true shines the default sky, false none.',
+      skySettings,
+      'The sky light.',
+    ),
   }) satisfies Partial<Record<keyof LightmapBakeWire, JsonSchemaProperty>>)()
 
 /** The settings of the bake (`lightmapBakeOptions.ts`). Each one's kind and bounds are its rule's
@@ -129,11 +127,9 @@ const settings: Record<keyof LightmapBakeWire, JsonSchemaProperty> = /* @__PURE_
 }))()
 
 /** The `lightmapBake` option (`lightmapBakeOptions.ts`, `resolveLightmapBake`). */
-export const lightmapBake: JsonSchemaProperty = /* @__PURE__ */ (() => ({
-  description:
+export const lightmapBake: JsonSchemaProperty = /* @__PURE__ */ (() =>
+  flagOrObject(
     'Whether the compiled scene gets a baked light volume — its indirect light baked in bricks, a sparse grid of spherical harmonics samples — and how it is baked, false or none no bake, or an object naming the settings it changes. The sky light is shone only where `skyLight` names one (no captured sky reaches a compile job).',
-  anyOf: [
-    { type: 'boolean', description: 'true bakes with every default, false does not bake.' },
-    { type: 'object', description: 'The settings.', properties: settings },
-  ],
-}))()
+    'true bakes with every default, false does not bake.',
+    settings,
+  ))()

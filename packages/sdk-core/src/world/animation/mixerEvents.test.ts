@@ -60,21 +60,21 @@ test('an event is told once as the clock passes it, from its own instant on', ()
   assert.deepEqual(told, ['e0', 'e1', 'loop', 'e0'], 'the lap seam told once, as the lap opens')
 })
 
-test("an event at a repeat's very end is told once a lap, as its lap ends", () => {
-  const { mixer, action, told } = heard([{ time: 1, name: 'end of lap' }])
-  action.play()
-  mixer.update(0.75)
-  mixer.update(1.5)
-  assert.deepEqual(told, ['end of lap', 'loop', 'end of lap', 'loop'])
-})
-
-test("an event past a clip's end is told as each lap ends, as the compiler moves it onto that end", () => {
-  const { mixer, action, told } = heard([{ time: 1.5, name: 'late' }])
-  action.play()
-  mixer.update(0.75)
-  mixer.update(1.5)
-  assert.deepEqual(told, ['late', 'loop', 'late', 'loop'])
-})
+for (const [title, time, name] of [
+  ["an event at a repeat's very end is told once a lap, as its lap ends", 1, 'end of lap'],
+  [
+    "an event past a clip's end is told as each lap ends, as the compiler moves it onto that end",
+    1.5,
+    'late',
+  ],
+] as const)
+  test(title, () => {
+    const { mixer, action, told } = heard([{ time, name }])
+    action.play()
+    mixer.update(0.75)
+    mixer.update(1.5)
+    assert.deepEqual(told, [name, 'loop', name, 'loop'])
+  })
 
 test('a move over several laps tells each lap and each event of every lap', () => {
   const { mixer, action, told } = heard()

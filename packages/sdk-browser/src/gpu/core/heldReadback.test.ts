@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { readGpuImage } from './readback.ts'
 import { dropCaptureRing } from './heldReadback.ts'
+import { ReadbackRefused } from './readbackRing.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const capturing = () => {
@@ -51,6 +52,16 @@ test("a closing session's device lets its capture ring go at once, no timer hold
   assert.equal(gpu.destroyed.length, 1, 'its idle timer stopped: nothing destroyed twice')
   await readGpuImage(device, {} as GPUTexture, 8, 4)
   assert.equal(made().length, 2, 'a capture after makes one again')
+})
+
+test('a capture whose ring its session let go while it mapped is refused by name, never read as nothing', async () => {
+  const { device } = capturing()
+  const landing = readGpuImage(device, {} as GPUTexture, 8, 4)
+  dropCaptureRing(device)
+  await assert.rejects(
+    landing,
+    (error) => error instanceof ReadbackRefused && /^READBACK_CUT_SHORT: /.test(error.message),
+  )
 })
 
 test('a capture landing after its session let the ring go restarts no timer over the device', async (context) => {

@@ -6,9 +6,8 @@ use super::*;
 /// The light `scene` writes of a glTF light `declared`, on the only node that carries it.
 fn written(declared: Value) -> Value {
     let node = json!({"mesh":0,"extensions":{"KHR_lights_punctual":{"light":0}}});
-    let (root, options) = scene(json!({"name":"m"}), declared, json!([{"mesh":0}, node]));
+    let (_root, options) = scene(json!({"name":"m"}), declared, json!([{"mesh":0}, node]));
     let lights = lights_of(&options);
-    fs::remove_dir_all(root).expect("cleanup");
     lights["lights"][0].clone()
 }
 

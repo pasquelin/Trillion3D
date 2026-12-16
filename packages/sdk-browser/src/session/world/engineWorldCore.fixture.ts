@@ -3,6 +3,7 @@
 // refused or failed with, and whether a mesh draws. The SDK module is the caller's to load
 // (`./engineWorld.fixture.ts` loads it on the main thread first).
 import type { TestContext } from 'node:test'
+import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -18,22 +19,23 @@ import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
-/** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
+/** A canvas of `width` × `height` pixels shown at `css`, whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or an avatar listens
  *  on it for the keys and the pointer lock —, nothing sending it any. Its textures are made as a
  *  page's are, by the device's own `createTexture` as the device was made (`ownTextureMakers`),
  *  however late the canvas is: never through the one the session's ledger follows, which counted
  *  each frame's as made and never destroyed. */
-export function canvasOf(device: GPUDevice) {
+export function canvasOf(device: GPUDevice, [width, height] = [64, 64], css = [width, height]) {
   const make = ownTextureMakers.get(device) ?? device.createTexture.bind(device)
   const context = {
     configure() {},
     unconfigure() {},
-    getCurrentTexture: () => make({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
+    getCurrentTexture: () => make({ size: [width, height], format: 'bgra8unorm', usage: 16 }),
   }
   return {
-    ...{ nodeName: 'CANVAS', width: 64, height: 64, clientWidth: 64, clientHeight: 64 },
+    ...{ nodeName: 'CANVAS', width, height, clientWidth: css[0], clientHeight: css[1] },
     style: {},
     addEventListener() {},
     removeEventListener() {},
@@ -166,3 +168,13 @@ export function answeringLate({ gpu }: Pick<ReturnType<typeof engineWorld>, 'gpu
     return pause(ms).then(() => answer)
   }
 }
+
+/** The most frames a wait gives what it waits for (`framesUntil`). */
+export const MOST_FRAMES = 300
+
+/** A wait that leads `frame` till `done` holds — asserted, `what` named, within `MOST_FRAMES`. */
+export const framesUntil =
+  (frame: () => Promise<void>) => async (done: () => boolean, what: string) => {
+    await stepUntil(done, MOST_FRAMES, frame)
+    assert.ok(done(), `${what}, within ${MOST_FRAMES} frames`)
+  }

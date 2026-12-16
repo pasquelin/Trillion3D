@@ -9,6 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
@@ -17,6 +18,7 @@ import { passSlot } from './waterCode.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { pipelinesSetIn } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 /** What a program's landing tells: the count of the times the view was drawn again. */
 const landings = { told: 0, resourcesChanged: () => void landings.told++ }
@@ -61,15 +63,8 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
     [stages.marks, stages.lists, stages.dispatch].map((stage) => stage.prepare()),
   ).then(() => (landed = true))
   while (!landed) await gpu.land()
-  const set: GPUComputePipeline[] = []
   const encoder = gpu.device.createCommandEncoder()
-  const begin = encoder.beginComputePass.bind(encoder)
-  encoder.beginComputePass = (descriptor) => {
-    const pass = begin(descriptor)
-    const setPipeline = pass.setPipeline.bind(pass)
-    pass.setPipeline = (pipeline) => (set.push(pipeline), setPipeline(pipeline))
-    return pass
-  }
+  const set = pipelinesSetIn<GPUComputePipeline>(encoder)
   const buffer = gpu.device.createBuffer({ size: 64, usage: 0x88 })
   const frame = {
     encoder,
@@ -133,7 +128,7 @@ test('a program the device refused for good leaves the set never landed: no wate
   gpu.device.createComputePipelineAsync = refused
   const stages = waterScenePipelines(gpu.device)
   void stages.prepare().catch(() => undefined)
-  for (let turn = 0; turn < 10 && !stages.depthCopy.pipeline.unavailable; turn++) await gpu.land()
+  await landUntil(gpu.land, () => stages.depthCopy.pipeline.unavailable, 10)
   assert.equal(stages.depthCopy.pipeline.unavailable, true, 'refused for good')
   const rt = waterRt(true)
   assert.equal(landedFor(rt, gpu.device), false, 'the set never lands')

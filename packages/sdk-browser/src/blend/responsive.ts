@@ -1,4 +1,6 @@
 import type { Blending, TranslucencyPass } from '../../../sdk-core/src/world/constants/index.ts'
+import { attachmentTexture } from '../gpu/core/attachmentTexture.ts'
+import { clearedView } from '../gpu/core/passTargets.ts'
 
 /** The responsiveness the layers over a pixel carry into its temporal analysis: one channel, so the
  *  blend pass's targets stay within WebGPU's 32 colour bytes a sample. */
@@ -53,15 +55,15 @@ export const RESPONSIVE_TARGET: GPUColorTargetState = {
  * reading a 1×1 zero.
  */
 export function createResponsive(device: GPUDevice, width: number, height: number) {
-  const texture = device.createTexture({
-    label: 'Trillion3D current responsiveness',
-    size: { width, height },
-    format: RESPONSIVE_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const view = texture.createView()
+  const { texture, view } = attachmentTexture(
+    device,
+    'Trillion3D current responsiveness',
+    RESPONSIVE_FORMAT,
+    width,
+    height,
+  )
   const descriptor: GPURenderPassDescriptor = {
-    colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+    colorAttachments: [clearedView(view)],
   }
   return {
     view,

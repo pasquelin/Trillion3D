@@ -13,23 +13,40 @@ export type ExplorerEmitters = {
   diagnose: (phase: string, message: string, context?: Record<string, unknown>) => void
 }
 
+/** A diagnostic record an explorer module writes after the event it says. */
+type SaidRecord = { phase: string; message: string; context: Record<string, unknown> }
+
+/** The fields of a fatal: blocking, not recovered. */
+const FATAL = { eventVersion: 1, type: 'fatal', audience: 'blocking', recovered: false } as const
+/** The fields of a degraded: diagnostic, recovered. */
+const DEGRADED = {
+  eventVersion: 1,
+  type: 'degraded',
+  audience: 'diagnostic',
+  recovered: true,
+} as const
+
+/** Says the event of `kind` by name (`code`, `detail`), then its diagnostic record. */
+function say(
+  emitters: ExplorerEmitters,
+  kind: typeof FATAL | typeof DEGRADED,
+  code: string,
+  detail: string,
+  record: SaidRecord,
+) {
+  emitters.emit({ ...kind, code, detail })
+  emitters.diagnose(record.phase, record.message, record.context)
+}
+
 /** Says a fatal by name: the blocking event (`code`, `detail`), then its diagnostic record —
  *  `phase`, `message`, `context`. The one shape of a fatal every explorer module reports. */
 export function sayFatal(
   emitters: ExplorerEmitters,
   code: string,
   detail: string,
-  record: { phase: string; message: string; context: Record<string, unknown> },
+  record: SaidRecord,
 ) {
-  emitters.emit({
-    eventVersion: 1,
-    type: 'fatal',
-    audience: 'blocking',
-    recovered: false,
-    code,
-    detail,
-  })
-  emitters.diagnose(record.phase, record.message, record.context)
+  say(emitters, FATAL, code, detail, record)
 }
 
 /** Says a failure the view survived by name: the diagnostic event (`code`, `detail`, recovered),
@@ -39,17 +56,9 @@ export function sayDegraded(
   emitters: ExplorerEmitters,
   code: string,
   detail: string,
-  record: { phase: string; message: string; context: Record<string, unknown> },
+  record: SaidRecord,
 ) {
-  emitters.emit({
-    eventVersion: 1,
-    type: 'degraded',
-    audience: 'diagnostic',
-    recovered: true,
-    code,
-    detail,
-  })
-  emitters.diagnose(record.phase, record.message, record.context)
+  say(emitters, DEGRADED, code, detail, record)
 }
 
 /** What one explorer shares from its manifest onwards; built once and handed to each module as is. */

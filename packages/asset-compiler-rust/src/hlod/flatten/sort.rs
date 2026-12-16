@@ -102,7 +102,12 @@ fn heap_sort<T>(items: &mut [T], less: &impl Fn(&T, &T) -> bool) {
 
 /// The item at `at` of the heap of `count` items moved down, each time to its child `first`
 /// prefers — the right one unless the left comes first — while that child comes first.
-fn sift<T>(heap: &mut [T], mut at: usize, count: usize, first: &impl Fn(&T, &T) -> bool) {
+pub(crate) fn sift<T>(
+    heap: &mut [T],
+    mut at: usize,
+    count: usize,
+    first: &impl Fn(&T, &T) -> bool,
+) {
     while 2 * at + 1 < count {
         let left = 2 * at + 1;
         let mut child = left;

@@ -1,6 +1,8 @@
+import { wordViews } from '../../gpu/core/wordViews.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import type { PathTracingSettings } from './framePlan.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
 /** What the display of an image reads: the sample it is at, the pre-exposure of the run and of the image, the image of the ping-pong that holds the accumulation. */
 export interface PathTracingDisplay {
@@ -13,24 +15,12 @@ export interface PathTracingDisplay {
 }
 
 /** The display's block, written in place by each image: its floats, its words and its one signed word. */
-const DISPLAY = (() => {
-  const words = new ArrayBuffer(48)
-  return {
-    words,
-    floats: new Float32Array(words),
-    ints: new Uint32Array(words),
-    signed: new Int32Array(words),
-  }
-})()
+const DISPLAY_WORDS = new ArrayBuffer(48),
+  DISPLAY = wordViews(DISPLAY_WORDS)
 
 /** The display's pass, its target and depth set by each image. */
 const DISPLAY_PASS = (() => {
-  const attachment: GPURenderPassColorAttachment = {
-    view: undefined as never,
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: [0, 0, 0, 0],
-  }
+  const attachment = clearedAttachment()
   const depthAttachment: GPURenderPassDepthStencilAttachment = {
     view: undefined as never,
     depthLoadOp: 'load',
@@ -103,7 +93,7 @@ export function drawPathTracingDisplay(
   if (!pipeline) return
   const width = gpu.size[0],
     height = gpu.size[1]
-  const { floats, ints, signed } = DISPLAY
+  const { f: floats, u: ints, i: signed } = DISPLAY
   floats[0] = floats[4] = width
   floats[1] = floats[5] = height
   floats[2] = floats[3] = 0
@@ -116,7 +106,7 @@ export function drawPathTracingDisplay(
     settings.pathTracingUnstableFeatures && settings.pathTracingNoiseDrivenSampling
       ? settings.pathTracingNoiseDrivenSamplingView
       : 0
-  device.queue.writeBuffer(gpu.display, 0, DISPLAY.words)
+  device.queue.writeBuffer(gpu.display, 0, DISPLAY_WORDS)
   const group = displayGroup(device, pipelines, gpu, display)
   const wiper = settings.pathTracingSweepMode
   const { attachment, depthAttachment } = DISPLAY_PASS

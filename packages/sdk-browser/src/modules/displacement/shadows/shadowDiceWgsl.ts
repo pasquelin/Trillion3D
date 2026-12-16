@@ -11,7 +11,6 @@ import {
 } from '../../../materials/virtual/wgsl.ts'
 import { NO_MASKS, type MaskSet } from '../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../../materials/table/materialWgsl.ts'
 import { TRIANGLE_RASTERS_TEXT } from '../../../visibility/raster/clusterWgsl.ts'
 import { RASTER_TRI_WGSL } from '../../../visibility/raster/triWgsl.ts'
 import {
@@ -20,7 +19,7 @@ import {
 } from '../../../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_UV_OR_FIRST_WGSL, maskUvWgsl } from '../../../visibility/shader/pageUvSetWgsl.ts'
 import { PAGE_BINDING, PAGE_INFO_WGSL, maskKeepWgsl } from '../../../visibility/shader/pageWgsl.ts'
-import { wpoGraphWgsl } from '../../../visibility/shader/wpoGraphWgsl.ts'
+import { wpoDecls } from '../../../visibility/shader/wpoGraphWgsl.ts'
 import { TESS_BINDINGS as B } from '../../../visibility/tessellation/bindings.ts'
 import {
   DISPATCH_DICE,
@@ -213,6 +212,6 @@ ${diceKernelText(shadowTarget(wpo.programs.length > 0))}
       visTriangle,
       FLAT_INDEX_WGSL,
       WORKGROUP_THREADS_WGSL,
-      ...(wpo.programs.length ? [materialTableWgsl(wpo.table), wpoGraphWgsl(wpo)] : []),
+      ...wpoDecls(wpo),
     ],
   )

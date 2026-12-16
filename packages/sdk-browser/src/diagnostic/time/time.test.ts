@@ -8,6 +8,7 @@ import {
   finishTimed,
   frameOf,
   mainSample as sample,
+  timedImage,
   timedSession,
 } from './gpu/imageTimer.fixture.ts'
 import { HZ120 as REFRESH } from '../../frame/scale/scaleFit.fixture.ts'
@@ -20,44 +21,37 @@ import { CPU_STEP } from './stage/cpuStepTable.ts'
 import { setDebugMode } from '../../session/host/debugMode.ts'
 import { backendTiming } from '../../frame/backend/backendApi.ts'
 import { endCpuFrame, fileFrameTimeOf } from '../../frame/render/cpuSteps.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 /** The page's address, its `search` reads counted: an address flag the frame path reads. */
 function countSearches(t: TestContext) {
   let reads = 0
-  const had = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: {
-      get search() {
-        reads++
-        return ''
-      },
+  const address = {
+    get search() {
+      reads++
+      return ''
     },
-  })
-  t.after(() => {
-    if (had) Object.defineProperty(globalThis, 'location', had)
-    else delete (globalThis as { location?: unknown }).location
-  })
+  }
+  t.after(pageLocation(address))
   return () => reads
 }
 
-/** One image of `rt` encoded, its passes timed at `timestamps` (ns) when sampled, and submitted. */
-function image(rt: WebgpuPagesRuntime, f: ReturnType<typeof timedSession>['f'], ts: bigint[]) {
-  const timer = rt.timing.gpuTiming!
-  const encoder = timer.createEncoder(rt.run.frame)
-  finishTimed(f, encoder, ts)
-  timer.submitted(encoder, {})
-}
-
-test('closed, a frame records nothing, times nothing and makes nothing', (t) => {
-  const { f, rt, time, device } = timedSession()
-  const searches = countSearches(t)
+/** A frame of `session`: its image timed at `timestamps` (ns) when sampled, then the texture tiles'
+ *  work outside it, timed at 3 and 4 ns, submitted. */
+function withTiles(session: ReturnType<typeof timedSession>, timestamps: bigint[]) {
+  const { f, rt, device } = session
   frameOf(rt, () => {
-    image(rt, f, [1n, 2n])
+    timedImage(session, timestamps)
     const outside = device.createCommandEncoder({ label: 'Trillion3D texture tiles' })
     device.queue.submit([finishTimed(f, outside, [3n, 4n]).buffer])
   })
+}
+
+test('closed, a frame records nothing, times nothing and makes nothing', (t) => {
+  const session = timedSession()
+  const { f, rt, time } = session
+  const searches = countSearches(t)
+  withTiles(session, [1n, 2n])
   assert.equal(searches(), 0, 'no address read a frame')
   assert.equal(rt.timing.outside, undefined, 'no timer of the work outside the images made')
   assert.equal(time.frames.rows, null, 'no row made')
@@ -74,12 +68,9 @@ test('closed, a frame records nothing, times nothing and makes nothing', (t) => 
 })
 
 test('the automatic render scale times its own images alone: nothing filed, no outside work timed', async () => {
-  const { f, rt, time, device } = timedSession({ auto: true })
-  frameOf(rt, () => {
-    image(rt, f, [10_000_000n, 26_900_000n])
-    const outside = device.createCommandEncoder({ label: 'Trillion3D texture tiles' })
-    device.queue.submit([finishTimed(f, outside, [3n, 4n]).buffer])
-  })
+  const session = timedSession({ auto: true })
+  const { f, rt, time } = session
+  withTiles(session, [10_000_000n, 26_900_000n])
   await rt.timing.gpuTiming!.flush()
   assert.equal(rt.timing.gpuTiming!.stats().completedSamples, 1, "the controller's sample")
   assert.equal(time.samples.filed + time.passes.filed, 0, 'no sample filed for no reader')

@@ -24,7 +24,7 @@ import { resolved } from './scope.fixture.ts'
 
 /** The type the expression `expr` is declared with, as written: its variable's, parameter's or
  *  property's (`this.x` its class's), a member's along a property path, a cast's, the class it is
- *  made of (`new C()`), what its call returns. */
+ *  made of (`new C()`) or `this` is in, what its call returns. */
 export function declaredType(tree: Tree, expr: ts.Expression, depth = 0): string | undefined {
   const next = depth + 1
   if (depth > MAX_DEPTH) return undefined
@@ -36,6 +36,9 @@ export function declaredType(tree: Tree, expr: ts.Expression, depth = 0): string
     return args ? `${expr.expression.getText()}<${args}>` : expr.expression.getText()
   }
   if (ts.isCallExpression(expr)) return returnedType(tree, expr)
+  // `this` in a class's method: the class (`this.pass(descriptor)` a call of its own method).
+  if (expr.kind === ts.SyntaxKind.ThisKeyword)
+    return ts.findAncestor(expr, ts.isClassLike)?.name?.text
   // A default or a kept value (`held ??= make()`): what either side is.
   if (ts.isBinaryExpression(expr))
     return declaredType(tree, expr.right, next) ?? declaredType(tree, expr.left, next)

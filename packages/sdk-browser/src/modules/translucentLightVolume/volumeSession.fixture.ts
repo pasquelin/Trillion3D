@@ -6,13 +6,13 @@
 // device, its images drawn and flushed under a still camera, and the page's writer of the volume's
 // setting. For the volume's pass slot's tests.
 // The device first: the kit's device loads the SDK module before any engine module.
-import { gridModuleSession } from '../../frame/restGridModuleSession.fixture.ts'
+import { memberSession } from '../../frame/restGridModuleSession.fixture.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import { createExplorerRuleApi } from '../../api/ruleApi.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The volume's own compute pass as the kit's device records it (`TRANSLUCENT_LIGHT_VOLUME_PASS`). */
-const VOLUME_COMMAND = 'compute Trillion3D translucent light volume'
+export const VOLUME_COMMAND = 'compute Trillion3D translucent light volume'
 
 /** Whether a resource the device made is one the volume's code holds, by its label: its textures,
  *  its frame, its lights' ranks, its marks' stand-ins, its spheres' viewers. */
@@ -29,20 +29,14 @@ export function volumeSession(
   context: Partial<EngineContext> = {},
   later = false,
 ) {
-  const members = [MEMBERS.floor(), MEMBERS.caster()]
-  if (pane) members.push(MEMBERS.pane())
-  const session = gridModuleSession(members, settings, context, later)
-  const { gpu, backend, context: opened } = session
-  const rules = createExplorerRuleApi({ check: () => {}, context: opened, engine: backend })
+  const session = memberSession(MEMBERS.pane, pane, settings, context, later)
+  const { gpu, rules } = session
   return {
     ...session,
     /** The volume's passes the device recorded so far. */
     volumeCommands: () => gpu.commands.filter((command) => command === VOLUME_COMMAND).length,
     /** The volume's buffers and textures the device made and has not destroyed. */
-    alive: () =>
-      [...gpu.buffers, ...gpu.textures].filter(
-        (resource) => heldLabel(resource.label) && !gpu.destroyed.includes(resource),
-      ).length,
+    alive: () => madeAlive(gpu, heldLabel).length,
     /** The dispatches of the entry point `entry` the device recorded so far. */
     dispatched: (entry: string) =>
       gpu.dispatches.filter(({ entryPoint }) => entryPoint === entry).length,

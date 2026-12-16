@@ -18,6 +18,7 @@ import type { WorldControls } from '../session/world/camera.ts'
 import { fields } from './fieldsFamily.ts'
 import { headless } from './headlessFamily.ts'
 import { terrain } from './terrainFamily.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** An open in the time a page leaves: a world's opening is synchronous and asks nothing, so the
  *  median of fifty is the cost of one. */
@@ -109,7 +110,7 @@ function listeningCanvas() {
 /** What a frame and the families' loads still owe, run. */
 async function settled() {
   await Promise.all([families.physics.settled(), families.session.settled()])
-  for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate)
+  await turns(3)
 }
 
 test('fifty headless worlds open each at once, a median under 100 ms, and are collected once disposed: no timer, listener, worker or device left', async (t) => {

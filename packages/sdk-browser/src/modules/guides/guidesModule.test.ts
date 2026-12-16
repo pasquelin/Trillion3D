@@ -7,7 +7,6 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import { helper } from '../../api/helperFamily.ts'
-import { GUIDES_MODULE } from '../../../../sdk-core/src/modules/guides/descriptor.ts'
 import { frameFamilies } from '../../session/frameFamilies.ts'
 import { families } from '../../session/host/families.ts'
 import { recordedRaycast } from '../../session/world/raycast.fixture.ts'
@@ -34,11 +33,6 @@ function asksOf(t: TestContext) {
 /** A runtime whose session draws `guides` on `gpu`. */
 const runtimeOf = (guides: GuideSet, gpu: object = {}) =>
   ({ gpu, run: {}, context: { guides } }) as unknown as WebgpuPagesRuntime
-
-test('the guides module is on by default, the transform controls its one part', () => {
-  const { name, enabledByDefault, requires, parts } = GUIDES_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['guides', true, [], ['transform']])
-})
 
 test('no word: the guides draw, ask their frames and their code as they always did', (t) => {
   const { guides, asked, page, released } = worldOf(t)

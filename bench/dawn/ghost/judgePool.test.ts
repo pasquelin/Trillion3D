@@ -11,9 +11,10 @@ import type { CameraRecord } from '../capture/cameraRecord.ts'
 import { writeDepth } from '../truth/depthView.ts'
 import { judgeCapture, type CaptureJob, type CaptureResult } from './judgeJob.ts'
 import { judgeInOrder, judgeThreads } from './judgePool.ts'
+import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 const camera: CameraRecord = {
-  matrixWorld: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  matrixWorld: Array.from(IDENTITY_MATRIX4),
   fov: 60,
   near: 0.1,
   zoom: 1,

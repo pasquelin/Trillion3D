@@ -12,7 +12,7 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
 import { buildTransformHandles } from './transformHandles.ts'
 import type { TransformStyle } from './transformStyle.ts'
-import { hover, near, rig, unit } from './transform.fixture.ts'
+import { hover, near, rig, riggedBox, unit } from './transform.fixture.ts'
 import { families } from '../../../session/host/families.ts'
 import { GUIDE_INSTANCE_FLOATS } from '../guidePack.ts'
 // The packing a pass uploads is the guides' code, a family on demand (`packGroup`): loaded as a
@@ -43,9 +43,7 @@ test('the plane squares and the centre at the opacity asked: blended, opaque aga
 })
 
 test('shafts drawn as lines as wide as asked, taken as wide as they are drawn', () => {
-  const { surface, camera, gizmo, guides, xArrow } = rig({ x: 0, y: 0, z: 0 }, { stemWidth: 1.5 })
-  const box = object.mesh(geometry.box(1, 1, 1))
-  gizmo.attach(box)
+  const { surface, camera, guides, xArrow, box } = riggedBox({ stemWidth: 1.5 })
   assert.equal(xArrow().primitive, 'lineSegments', 'a line, not a cylinder')
   const packed = guides.pack(true, camera)
   assert.equal(packed.count, 3, 'one segment a shaft')
@@ -87,9 +85,7 @@ const facingOf = (mesh: Mesh) => {
 }
 
 test('the rings of the screen face the camera, the outer one turning the object about the view', () => {
-  const { surface, camera, gizmo, guides, frame } = rig({ x: 0, y: 0, z: 0 }, { screenRings: true })
-  const box = object.mesh(geometry.box(1, 1, 1))
-  gizmo.setMode('rotate').attach(box)
+  const { surface, camera, gizmo, guides, frame, box } = riggedBox({ screenRings: true }, 'rotate')
   const rings = gizmo.handles.children.slice(3) as Mesh[]
   assert.equal(rings.length, 2, 'the free ring and the outer one, beside the mode groups')
   /** The farthest a corner of the outer ring's guide — past the axis rings — stands off z = 0. */
@@ -154,8 +150,10 @@ test('each axis ring drawn as its half facing the eye, whole while the view look
   assert.equal(buildTransformHandles({}).turning.length, 0, 'whole rings by default')
 })
 
-test('the handles’ new flags are refused when they are no boolean, the tolerance when no distance', () => {
+test('a flag of the handles is refused by name when it is no boolean, the tolerance when no distance', () => {
   for (const style of [
+    { bothSides: 'true' },
+    { scalePlanes: 1 },
     { screenRings: 1 },
     { halfRings: 'yes' },
     { centerMove: 0 },

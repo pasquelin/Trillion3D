@@ -1,15 +1,13 @@
 // The scene the scene-trace proof traces, generated and compiled by the native compiler (which writes
 // its `rayTracing.bin`): a ground, four boxes — turned, stretched, one mirrored — and two two-sided
 // panels, one facing the eye and one turned away from it. Y is up, a unit is a metre.
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { measureOutput } from '../../../bench/core/paths.ts'
 import {
+  box,
   colour,
-  compileModel,
-  packShapes,
+  generatedModel,
+  ground,
   quad,
-  type Shape,
+  sceneSource,
   type Vec,
 } from '../world/generatedShapes.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
@@ -21,53 +19,6 @@ import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodO
 
 /** Half the side of the ground, which lies in the plane `y = 0`. */
 export const GROUND_HALF = 20
-
-/** The unit cube centred on the origin, six quads with their normals out. */
-function cube() {
-  const shape: Shape = { positions: [], normals: [], indices: [] }
-  // Each face: its normal and two tangents whose cross product is that normal.
-  const faces: [Vec, Vec, Vec][] = [
-    [
-      [1, 0, 0],
-      [0, 1, 0],
-      [0, 0, 1],
-    ],
-    [
-      [-1, 0, 0],
-      [0, 0, 1],
-      [0, 1, 0],
-    ],
-    [
-      [0, 1, 0],
-      [0, 0, 1],
-      [1, 0, 0],
-    ],
-    [
-      [0, -1, 0],
-      [1, 0, 0],
-      [0, 0, 1],
-    ],
-    [
-      [0, 0, 1],
-      [1, 0, 0],
-      [0, 1, 0],
-    ],
-    [
-      [0, 0, -1],
-      [0, 1, 0],
-      [1, 0, 0],
-    ],
-  ]
-  for (const [n, u, v] of faces) {
-    const corner = (a: number, b: number): Vec => [
-      (n[0] + a * u[0] + b * v[0]) / 2,
-      (n[1] + a * u[1] + b * v[1]) / 2,
-      (n[2] + a * u[2] + b * v[2]) / 2,
-    ]
-    quad([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], n, shape)
-  }
-  return shape
-}
 
 /** The quaternion (x, y, z, w) of a turn of `degrees` about the unit `axis`. */
 function turn(axis: Vec, degrees: number): [number, number, number, number] {
@@ -118,17 +69,6 @@ const movedBy = (offset: Vec) =>
 
 /** The glTF of the scene and its binary, written in `directory`, the scene `offset` metres from the origin. */
 function writeSource(directory: string, offset: Vec) {
-  const nodes = movedBy(offset)
-  const g = GROUND_HALF
-  const ground = quad(
-    [
-      [-g, 0, -g],
-      [-g, 0, g],
-      [g, 0, g],
-      [g, 0, -g],
-    ],
-    [0, 1, 0],
-  )
   const panel = quad(
     [
       [-1.5, -1.5, 0],
@@ -138,37 +78,24 @@ function writeSource(directory: string, offset: Vec) {
     ],
     [0, 0, 1],
   )
-  const shapes = [ground, cube(), panel]
-  const { views, accessors, chunks, byteLength, meshes } = packShapes(shapes)
-  const bytes = Buffer.concat(chunks)
-  const gltf = {
-    asset: { version: '2.0' },
-    scene: 0,
-    scenes: [{ nodes: nodes.map((_, i) => i) }],
-    nodes,
-    meshes,
-    materials: [
+  sceneSource(
+    directory,
+    [ground(GROUND_HALF), box([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]), panel],
+    movedBy(offset),
+    [
       colour([0.5, 0.5, 0.5]),
       colour([0.8, 0.2, 0.2]),
       colour([0.2, 0.7, 0.3], { doubleSided: true }),
     ],
-    buffers: [{ uri: 'scene.bin', byteLength: byteLength() }],
-    bufferViews: views,
-    accessors,
-  }
-  mkdirSync(directory, { recursive: true })
-  writeFileSync(resolve(directory, 'scene.bin'), bytes)
-  writeFileSync(resolve(directory, 'scene.gltf'), JSON.stringify(gltf))
+  )
 }
 
 /** The scene compiled with the native compiler (no simplification: its structures hold the scene's
  *  own triangles) into the proof's own area, and the address of its full manifest. */
-export function traceSceneManifest() {
-  const out = measureOutput('gpu-proofs', 'scene-trace')
-  const source = resolve(out, 'source')
-  writeSource(source, [0, 0, 0])
-  return compileModel(out, source, 'none')
-}
+export const traceSceneManifest = () =>
+  generatedModel('scene-trace', (source) => writeSource(source, [0, 0, 0]), {
+    simplification: 'none',
+  })
 
 /** Where the HLOD scene lies: far enough from the proof's eye (`HLOD_POSE`) that the cells of its HLOD 0 are out of
  *  their loading range, 512 metres, and those of its HLOD 1 within theirs, 1024: the cut draws the HLOD 0 cells' actors. */
@@ -205,9 +132,8 @@ const HLOD_LAYERS: HlodOptions = {
 /** The same scene at `HLOD_OFFSET`, compiled with `HLOD_LAYERS`, so that its ray tracing file holds the HLOD actors'
  *  records and the world's directory and the cells of its merged layer have a field, and the address of its full
  *  manifest. */
-export function hlodSceneManifest() {
-  const out = measureOutput('gpu-proofs', 'scene-trace-hlod')
-  const source = resolve(out, 'source')
-  writeSource(source, HLOD_OFFSET)
-  return compileModel(out, source, 'none', HLOD_LAYERS)
-}
+export const hlodSceneManifest = () =>
+  generatedModel('scene-trace-hlod', (source) => writeSource(source, HLOD_OFFSET), {
+    simplification: 'none',
+    hlod: HLOD_LAYERS,
+  })

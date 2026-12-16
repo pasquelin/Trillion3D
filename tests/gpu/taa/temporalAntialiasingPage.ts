@@ -32,9 +32,7 @@ export function scene() {
 
 /** `camera` slid to `x` without changing its optical axis, as `cameraFace` places it. */
 export function slide(camera: ReturnType<typeof cameraFace>, x: number) {
-  camera.position.set(x, 0, 3)
-  camera.lookAt(x, 0, 0)
-  camera.updateMatrixWorld(true)
+  G.aimed(camera, [x, 0, 3], [x, 0, 0])
 }
 
 /** One run: still, panned, then the tile moved. `temporal` picks the option. */

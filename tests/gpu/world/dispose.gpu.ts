@@ -14,11 +14,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { CYCLES, SETTLED_CYCLE, type Disposals } from './disposePage.ts'
 import { heapBound, holdJitStill } from '../../kit/device/objectHeap.ts'
 
@@ -34,11 +30,10 @@ holdJitStill()
 const HEAP_FLOOR = 128 << 10
 
 test('worlds disposed in a row leave the device as the first left it', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'disposePage.ts'),
     'dispose',
   )) as PageProofResult & Disposals
-  assertSoundProof(result)
   const { rounds, kinds } = result
   assert.equal(rounds.length, CYCLES * kinds.length, 'every kind of world, at every cycle')
   /** The rounds that end a cycle of every kind. */

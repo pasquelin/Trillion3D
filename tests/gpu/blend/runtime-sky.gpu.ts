@@ -6,20 +6,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { GREEN, MAGENTA, type runAfterLamp } from './runtimeSkyPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { rgbAt } from '../rgba.fixture.ts'
 
 type Image = { body: Uint8Array; w: number; h: number }
 type Images = Record<'plain' | 'rewritten' | 'moduleMagenta' | 'moduleGreen', Image>
 
-const at = ({ body, w }: Image, x: number, y: number) => [
-  ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
-]
+const at = ({ body, w }: Image, x: number, y: number) => rgbAt(body, w, x, y)
 const middle = (image: Image) => at(image, image.w >> 1, image.h >> 1)
 /** A floor under the roof reads `what`, less than in the open: it reaches it through the probes. */
 const throughProbes = (roofed: number[], open: number[], what: string) => {
@@ -31,10 +26,9 @@ const near = (seen: number[], want: readonly number[], slack: number) =>
 
 test('a sky material the page made is drawn as a sky, live', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
-  const result = (await runPageProof(page, 'runtimeSky')) as PageProofResult & {
+  const result = (await soundPageProof(page, 'runtimeSky')) as PageProofResult & {
     images: Images
   }
-  assertSoundProof(result)
   const { images } = result
   const corner = (image: Image) => at(image, 4, 4)
   const report = Object.fromEntries(
@@ -66,10 +60,9 @@ test('a sky material the page made is drawn as a sky, live', async () => {
 // brightened it by half. Probes that did not restart for a dome repainted kept a sixteenth of the last picture.
 test('a dome and a real-time sky light, on the default passes, hold, the floor lit by what the dome shows, whatever lit it before', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
-  const result = (await runPageProof(page, 'runtimeSky', 'runAfterLamp')) as PageProofResult & {
+  const result = (await soundPageProof(page, 'runtimeSky', 'runAfterLamp')) as PageProofResult & {
     images: Record<keyof Awaited<ReturnType<typeof runAfterLamp>>['images'], Image>
   }
-  assertSoundProof(result)
   const floors = Object.fromEntries(
     Object.entries(result.images).map(([name, image]) => [name, middle(image)]),
   ) as Record<keyof typeof result.images, number[]>
@@ -132,10 +125,9 @@ test('a dome and a real-time sky light, on the default passes, hold, the floor l
 // a mirror facing the horizon showing the +y one.
 test('a given cube is read by the scene’s direction: a floor looks at its +y face, a mirror at the side it faces', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
-  const result = (await runPageProof(page, 'runtimeSky', 'runGivenCube')) as PageProofResult & {
+  const result = (await soundPageProof(page, 'runtimeSky', 'runGivenCube')) as PageProofResult & {
     images: Record<'held' | 'past', Image>
   }
-  assertSoundProof(result)
   for (const [name, given] of Object.entries(result.images)) {
     const y = given.h >> 1
     const matte = at(given, given.w >> 2, y),

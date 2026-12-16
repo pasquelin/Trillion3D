@@ -9,6 +9,9 @@
 //! starting value or the iterations run out; every tenth iteration recomputes the residual from
 //! the system instead of updating it.
 
+use crate::hlod::flatten::lists::sum_into_entry;
+use trillion3d_math::vector::vecn::dot_slice;
+
 /// A sparse matrix of `columns` columns, row by row.
 pub(super) struct Sparse {
     rows: Vec<Vec<(usize, f64)>>,
@@ -34,11 +37,7 @@ impl Sparse {
 
     /// `delta` added to entry (`row`, `column`).
     fn add(&mut self, row: usize, column: usize, delta: f64) {
-        let entries = &mut self.rows[row];
-        match entries.iter_mut().find(|(c, _)| *c == column) {
-            Some(entry) => entry.1 += delta,
-            None => entries.push((column, delta)),
-        }
+        sum_into_entry(&mut self.rows[row], column, delta);
     }
 
     /// `AᵀA`.
@@ -83,12 +82,12 @@ impl Sparse {
         let mut x = vec![0.0; self.columns];
         let mut r = residual(b, &self.product(&x));
         let mut d = r.clone();
-        let mut delta_new = dot(&r, &r);
+        let mut delta_new = dot_slice(&r, &r);
         let bound = delta_new * epsilon * epsilon;
         let mut iterations = 0;
         while iterations < limit && delta_new > bound {
             let q = self.product(&d);
-            let a = delta_new / dot(&d, &q);
+            let a = delta_new / dot_slice(&d, &q);
             for (xi, &di) in x.iter_mut().zip(&d) {
                 *xi += di * a;
             }
@@ -100,7 +99,7 @@ impl Sparse {
                 }
             }
             let delta_old = delta_new;
-            delta_new = dot(&r, &r);
+            delta_new = dot_slice(&r, &r);
             let beta = delta_new / delta_old;
             for (di, &ri) in d.iter_mut().zip(&r) {
                 *di = ri + *di * beta;
@@ -114,9 +113,4 @@ impl Sparse {
 /// `b − a`.
 fn residual(b: &[f64], a: &[f64]) -> Vec<f64> {
     b.iter().zip(a).map(|(x, y)| x - y).collect()
-}
-
-/// The dot product, summed in order from zero.
-fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b).fold(0.0, |sum, (x, y)| sum + x * y)
 }

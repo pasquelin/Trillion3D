@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 import { CLOUD_MATERIAL_WGSL, cloudMaterialBindings } from './materialWgsl.ts'
 
 const SOURCE = wgslSource(wgslProgram(cloudMaterialBindings(0, 0), [CLOUD_MATERIAL_WGSL]))
@@ -17,15 +18,21 @@ const CONDITIONS = [
   'if(storm!=0.0)',
   'if(any(m.maskTypeWeights.xyz!=vec3f(0.0)))',
 ]
+/** The program with each of `conditions` true, each held by the shipped text. */
+const holding = (conditions: readonly string[]) =>
+  conditions.reduce((text, condition) => {
+    assert.ok(text.includes(condition), `the shipped text holds ${condition}`)
+    return text.replace(condition, 'if(true)')
+  }, SOURCE)
 /** The program with every one of its conditions true: what it read and computed before they were. */
-const ALWAYS = CONDITIONS.reduce((text, condition) => {
-  assert.ok(text.includes(condition), `the shipped text holds ${condition}`)
-  return text.replace(condition, 'if(true)')
-}, SOURCE)
+const ALWAYS = holding(CONDITIONS)
 
 /** Four channels per texture, each a function of the coordinates so that no two reads agree. */
 const channel = (uv: number[], k: number) =>
   0.2 + 0.5 * Math.abs(Math.sin(uv[0] * 3.1 + uv[1] * 1.7 + k))
+/** The four channels texture `k` reads at `uv`, each moved by `shift`. */
+const texel = (uv: number[], k: number, shift = (c: number) => c) =>
+  [0, 1, 2, 3].map((c) => shift(channel(uv, k * 4 + c)))
 
 /** The material block: `storm` the storm amount, `mask` the mask's type weights. */
 const block = (storm: number, mask: number[]) => ({
@@ -80,11 +87,11 @@ function run(text: string, material: object, shift = (c: number) => c) {
     (t, _s, uv) => {
       if (t.k === 1) reads.pattern++
       if (t.k === 3) reads.mask++
-      return [0, 1, 2, 3].map((c) => shift(channel(uv, t.k * 4 + c)))
+      return texel(uv, t.k, shift)
     },
     (t, _s, uv) => {
       if (t.k === 2) reads.profile++
-      return [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c))
+      return texel(uv, t.k)
     },
   )
   const { cloudMaterialStart, cloudSiteAt, cloudMaterialAt, cloudConservativeDensity } = shaderRun<{
@@ -129,13 +136,7 @@ for (const storm of [0, 0.6])
     })
 
 test('types read at one scale take one read of the pattern, and the same values as a read each', () => {
-  const each = ['if(scale.y!=scale.x)', 'if(scale.z!=scale.x)', 'if(scale.w!=scale.x)'].reduce(
-    (text, condition) => {
-      assert.ok(text.includes(condition), `the shipped text holds ${condition}`)
-      return text.replace(condition, 'if(true)')
-    },
-    SOURCE,
-  )
+  const each = holding(['if(scale.y!=scale.x)', 'if(scale.z!=scale.x)', 'if(scale.w!=scale.x)'])
   for (const storm of [0, 0.6]) {
     const material = { ...block(storm, [0, 0, 0]), typePatternScale: [1.3, 1.3, 1.3, 1.3] }
     const shipped = run(SOURCE, material)
@@ -153,10 +154,10 @@ test('the site reads the distortion with the pattern, and the material reads the
   const m = { ...block(0.6, [0, 0, 0]), wind: [0.1, 0.2, 0, 0], storm: [0.6, 4, 0, 0] }
   const scope = scopeOf(
     m,
-    (t, _s, uv) => [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c)),
+    (t, _s, uv) => texel(uv, t.k),
     (t, _s, uv) => {
       if (t.k === 0) noise.push(uv)
-      return [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c))
+      return texel(uv, t.k)
     },
   )
   const { cloudMaterialStart, cloudSiteAt, cloudMaterialAt } = shaderRun<{
@@ -166,12 +167,10 @@ test('the site reads the distortion with the pattern, and the material reads the
   }>(SOURCE, ['cloudMaterialStart', 'cloudSiteAt', 'cloudMaterialAt'], scope)
   cloudMaterialStart(3)
   const site = cloudSiteAt([1234, 5678, 90])
-  const near = (a: number[], b: number[]) =>
-    a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-12)
   // The site: one read of the noise volume, at the distortion's coordinates, kept biased and scaled.
   const distortionAt = site.place.map((p, i) => m.distortionNoise[i] * p)
   assert.equal(noise.length, 1, 'the site reads the distortion')
-  assert.ok(near(noise[0], distortionAt), `at ${noise[0]}, not ${distortionAt}`)
+  near(noise[0], distortionAt, 'the site reads it at the distortion', 1e-12)
   const strength =
     m.noiseStrength[1] + (m.noiseStrength[1] * m.noiseStrength[3] - m.noiseStrength[1]) * 0.6
   assert.ok(
@@ -188,7 +187,7 @@ test('the site reads the distortion with the pattern, and the material reads the
     noise.length = 0
     cloudMaterialAt(0.4, [20000, 10000, 5000], 3, { ...site, distortion })
     assert.equal(noise.length, 1, 'the material reads the erosion alone')
-    assert.ok(near(noise[0], erosionAt(distortion)), 'where the site’s distortion bends it')
+    near(noise[0], erosionAt(distortion), 'where the site’s distortion bends it', 1e-12)
   }
 })
 

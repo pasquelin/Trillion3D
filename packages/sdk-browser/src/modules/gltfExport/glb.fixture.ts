@@ -4,9 +4,14 @@ import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute
 import type { GltfAnimation, GltfDocument, GltfPrimitive } from './document.ts'
 import type { GltfSkipped } from './context.ts'
 import type { Clip } from '../../../../sdk-core/src/world/animation/engine.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { decodePng } from '../../../../sdk-node/src/image/png.mts'
+import { Scene } from '../../session/world/scene.ts'
 
-/** A quad of two triangles, its vertices given as each list holds them. */
-export function quad() {
+/** A quad of two triangles, its rest positions and normals alone. */
+export function restQuad() {
   const g = new Geometry()
   g.setAttribute(
     'position',
@@ -16,13 +21,33 @@ export function quad() {
     'normal',
     new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3),
   )
+  g.setIndex([0, 1, 2, 0, 2, 3])
+  return g
+}
+
+/** The glTF document of a scene of one box per material of `worn`, and what the export skipped. */
+export async function exported(...worn: Material[]) {
+  const scene = new Scene()
+  for (const m of worn) scene.add(object.mesh(geometry.box(1, 1, 1), m))
+  const { glb, skipped } = await scene.exportGlb()
+  return { ...readGlb(glb), skipped }
+}
+
+/** The decoded picture of image `rank` of `json`, from its view of `bin`. */
+export function pictureOf(json: GltfDocument, bin: Uint8Array, rank: number) {
+  const view = json.bufferViews![json.images![rank].bufferView!]
+  return decodePng(bin.subarray(view.byteOffset, view.byteOffset + view.byteLength))
+}
+
+/** A quad of two triangles, its vertices given as each list holds them. */
+export function quad() {
+  const g = restQuad()
   g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2))
   g.setAttribute(
     'color',
     new BufferAttribute(new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]), 3, true),
   )
   g.setAttribute('wear', new BufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5, 6, 7]), 2))
-  g.setIndex([0, 1, 2, 0, 2, 3])
   return g
 }
 

@@ -3,6 +3,7 @@
 // the nodes a join rewrote, the member slots it took, a word apiece, the places of the list a mark
 // moved. The node and cold tables hold none of it. On a generated field, over the device double.
 import test from 'node:test'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import assert from 'node:assert/strict'
 import { placementField } from '../placement/placementTree.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
@@ -50,7 +51,7 @@ test('the tree’s nodes, order and list lie in its own table, none in the node 
   const { device } = fakeDevice()
   const table = createTreeTable(device, tree),
     words = held(table, nodes)
-  const nodeWords = new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset, tree.nodes.length)
+  const nodeWords = wordsOf(tree.nodes)
   for (let n = 0; n < nodes; n++)
     assert.deepEqual(
       Array.from(words.get('Node', n)),

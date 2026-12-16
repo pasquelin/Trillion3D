@@ -17,7 +17,7 @@
 //   node bench/runner/charts/cadenceCheck.ts <report>.json
 //
 // The loads are played in one site play of the chart (`--chart cadence`, a `set:` path a pair of
-// loads, `cadencePaths`), the command in `bench/runner/README.md` ("A chart"), which the check's
+// loads, `cadencePaths`), the command in `bench/runner/readme/site-pages-in-chrome.md` ("A chart"), which the check's
 // test holds to these loads.
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { renderScaleBounds } from '../../../packages/sdk-browser/src/frame/scale/renderScaleOption.ts'

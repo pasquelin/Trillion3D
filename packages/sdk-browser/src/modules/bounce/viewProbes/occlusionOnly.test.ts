@@ -6,11 +6,13 @@ import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeO
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
   ensureFieldOcclusion,
+  fieldOcclusionGeometry,
   fieldOcclusionSettings,
   fieldSearchesOcclusion,
   reservoirOcclusionSettings,
   reservoirSearchesOcclusion,
 } from './occlusionOnly.ts'
+import { geometryOfTile } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 
 test('the field searches the occlusion over a tile of its radius in pixels, held to 4 and 64, with the amount alone', () => {
   const field = (radius: number, extra: object = {}) =>
@@ -88,4 +90,22 @@ test('the occlusion alone keeps its resources and its answer while the size and 
     [run.view, settings.occlusionDownsample, settings.bentNormal],
   )
   assert.notEqual(ensureFieldOcclusion(run, device, [64, 33], settings), run, 'another size')
+})
+
+// Caught: the geometry of an image held while only its size stood (`geometryAt`), the run kept where the adaptive probes' share
+// of the rows or the tracing side moved at the same size — the occlusion pass then read the rows and sides of the old settings.
+test('the occlusion alone takes the geometry of its settings where they moved at the same size and tile', () => {
+  const { device } = fakeDevice()
+  const size = [640, 320] as const
+  const before = fieldOcclusionSettings(viewProbeSettings({ viewProbeAdaptiveFraction: 0.25 }))
+  const run = ensureFieldOcclusion(undefined, device, size, before)
+  let held = fieldOcclusionGeometry(run, size, before)
+  for (const moved of [{ viewProbeAdaptiveFraction: 0.5 }, { viewProbeTracingResolution: 4 }]) {
+    const settings = fieldOcclusionSettings(viewProbeSettings(moved))
+    const wanted = geometryOfTile(size[0], size[1], settings.downsampleFactor, settings)
+    assert.notDeepEqual(wanted, held, `${Object.keys(moved)} moves the geometry`)
+    assert.equal(ensureFieldOcclusion(run, device, size, settings), run, 'the run kept')
+    held = fieldOcclusionGeometry(run, size, settings)
+    assert.deepEqual(held, wanted, String(Object.keys(moved)))
+  }
 })

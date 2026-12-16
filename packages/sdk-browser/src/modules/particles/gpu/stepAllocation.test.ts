@@ -26,6 +26,7 @@ import {
   type World,
 } from '../batched/batchedWorld.fixture.ts'
 import { COUNTED, KINDS, landed, near, playCompany, SEEN, stubbed } from './allocation.fixture.ts'
+import { entryPointsSet } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** Arenas of 128 slots: two pools of 64 to one. */
 const TWO_A_ARENA = { maxStorageBufferBindingSize: ARENA_HEAD_BYTES + 128 * PARTICLE_BYTES }
@@ -142,12 +143,11 @@ function look(made: World, each?: (made: World) => void) {
     copies = gpu.copies.length,
     clears = gpu.clears.length
   particles.run(pools, gpu.device.createCommandEncoder(), SEEN)
-  const commands = gpu.computePasses.slice(passes).flatMap(({ commands }) => commands)
+  const taken = gpu.computePasses.slice(passes)
+  const commands = taken.flatMap(({ commands }) => commands)
   return {
     gpu,
-    entries: commands.flatMap(([name, [x]]) =>
-      name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-    ),
+    entries: entryPointsSet(taken),
     depth: commands.some(([name, [at]]) => name === 'setBindGroup' && at === DEPTH_GROUP),
     counted: gpu.copies.slice(copies).some(({ from }) => from.label.endsWith(' counts')),
     cleared: gpu.clears

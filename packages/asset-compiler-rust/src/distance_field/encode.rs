@@ -33,11 +33,11 @@ pub(crate) enum Owner {
 }
 
 impl Owner {
-    /// The record's first word and its flag bit.
-    fn word_and_flag(self) -> (u32, u32) {
+    /// The record's first word and its flag bit, `cell_flag` for an HLOD cell's record.
+    pub(crate) fn word_and_flag(self, cell_flag: u32) -> (u32, u32) {
         match self {
             Self::Mesh(mesh) => (mesh, 0),
-            Self::HlodCell(cell) => (cell, DISTANCE_FIELD_FLAG_HLOD_CELL),
+            Self::HlodCell(cell) => (cell, cell_flag),
         }
     }
 }
@@ -100,7 +100,7 @@ pub(super) fn encode(fields: &[Placed]) -> (Vec<u8>, Vec<Vec<u8>>) {
     );
     for placed in fields {
         let field = &placed.field;
-        let (word, owner_flag) = placed.owner.word_and_flag();
+        let (word, owner_flag) = placed.owner.word_and_flag(DISTANCE_FIELD_FLAG_HLOD_CELL);
         let sided = u32::from(field.two_sided) * DISTANCE_FIELD_FLAG_TWO_SIDED;
         words(&mut head, [word, sided | owner_flag]);
         let metres = |v: [f64; 3]| v.map(|c| c / DISTANCE_FIELD_UNITS_PER_METRE);
@@ -134,7 +134,7 @@ pub(super) fn report(fields: &[Placed], bytes: usize, objects: Vec<Value>) -> Va
         let mips: Vec<Value> = (placed.field.mips.iter())
             .map(|m| json!({"bricks": m.bricks, "stored": m.stored()}))
             .collect();
-        let (word, _) = placed.owner.word_and_flag();
+        let (word, _) = placed.owner.word_and_flag(DISTANCE_FIELD_FLAG_HLOD_CELL);
         let mut entry = json!({"mesh": word, "twoSided": placed.field.two_sided, "mips": mips});
         // An HLOD cell's field names its cell (`mesh`) and says so.
         if matches!(placed.owner, Owner::HlodCell(_)) {

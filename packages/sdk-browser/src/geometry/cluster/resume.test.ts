@@ -5,6 +5,7 @@
 // refusal on the way keeps its status; a body cancelled while it waits asks nothing more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 import { checked, refusedStatus, transientError } from './checked.ts'
 import { link } from './connectivity.ts'
 import { ETAG, bytesOf, cut, outcome, part, server } from './checked.fixture.ts'
@@ -88,11 +89,7 @@ test('a server that answers the rest whole, the same version, does not resume: t
 })
 
 test('another origin’s body is taken up by its Range alone: an If-Range would ask a preflight', async (t) => {
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { origin: 'http://page', href: 'http://page/' },
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation({ origin: 'http://page', href: 'http://page/' }))
   const { asked, run } = server(t, [cut([1, 2]), part([3, 4], 2, 4)], 0)
   const bytes = await settled(run, checked('http://resume/a.bin'))
   const again = new Headers(asked[1].init.headers)

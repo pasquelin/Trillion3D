@@ -17,6 +17,7 @@ import {
   type createQueue,
   type Shot,
 } from './paceGridQueue.fixture.ts'
+import { attachmentUsage } from '../gpu/core/attachmentTexture.ts'
 
 /** The side of the images the loop draws, texels. */
 export const SIDE = 4
@@ -90,8 +91,7 @@ export async function createStage(): Promise<Stage> {
   const canvas = { width: SIDE, height: SIDE, getContext: () => context } as unknown
   const presenter = createGpuPresenter(device, canvas as HTMLCanvasElement)
   await pipelinesSettled(device)
-  const usage =
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
+  const usage = attachmentUsage() | GPUTextureUsage.COPY_SRC
   const image = device.createTexture({ size: [SIDE, SIDE], format: 'rgba8unorm', usage })
   const submit = device.queue.submit.bind(device.queue)
   device.queue.submit = (buffers: Iterable<GPUCommandBuffer>) => {

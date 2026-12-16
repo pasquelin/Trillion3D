@@ -14,6 +14,7 @@ import {
   referenceRequests,
   requestFrames,
   requestWorld,
+  requestedOf,
   type RequestFrame,
   type RequestWorld,
 } from './pageRequests.fixture.ts'
@@ -32,10 +33,6 @@ function bothTables(world: RequestWorld) {
   }
   return { kept, rebuilt, take }
 }
-
-/** The streaming pages a table requests, in increasing order. */
-const requestedOf = (table: { keys: ArrayLike<number>; count: number }) =>
-  Array.from({ length: table.count }, (_, at) => table.keys[at]).sort((a, b) => a - b)
 
 test('the generated world holds what the tables must meet: a loop of streaming pages, a cover, a page without bytes', () => {
   const world = requestWorld()

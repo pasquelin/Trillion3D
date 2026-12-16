@@ -8,9 +8,9 @@ import { computeBufferEntry, computeTextureEntry } from '../../../gpu/core/compu
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DISPLAY_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
 import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
 import { programSwapped } from '../../deferred/compileLedger.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { createKernel } from '../kernel.ts'
@@ -27,6 +27,7 @@ import {
 import type { SceneDebug } from './views.ts'
 import { visualizeTonemapBindings, type VisualizeTonemapBindings } from './visualizeTonemap.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { loadedAttachment } from '../../../gpu/core/passTargets.ts'
 
 /**
  * THE SPHERES AT THE RADIOSITY'S PROBES over the display image (`radiosityProbesWgsl.ts`): the listing of the probes of every page, then the draw of a sphere at each, coloured by the
@@ -34,7 +35,6 @@ import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
  */
 
 const LABEL = 'Trillion3D debug radiosity probes'
-const DEPTH_FORMAT = 'depth32float'
 const ro = 'read-only-storage' as const
 
 /** The listing's kernel for a device. */
@@ -77,12 +77,8 @@ const drawOf = oncePerDevice((device: GPUDevice) => {
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       vertex: { module, entryPoint: 'radiosityProbeVs' },
       fragment: { module, entryPoint: 'radiosityProbeFs', targets: [{ format: DISPLAY_FORMAT }] },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
-      depthStencil: {
-        format: DEPTH_FORMAT,
-        depthWriteEnabled: true,
-        depthCompare: DEPTH_COMPARE_OR_EQUAL,
-      },
+      primitive: UNCULLED_TRIANGLES,
+      depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
     }),
   }
 })
@@ -189,11 +185,7 @@ function listProbes(
 }
 
 /** The draw's pass, its attachments rewritten at each image: no descriptor made at a draw. */
-const colourAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
+const colourAttachment = loadedAttachment()
 const depthAttachment: GPURenderPassDepthStencilAttachment = {
   view: undefined as unknown as GPUTextureView,
   depthClearValue: DEPTH_CLEAR,

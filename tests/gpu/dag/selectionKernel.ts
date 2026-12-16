@@ -4,8 +4,8 @@
 // `dagFinish` and `dagDrawn` in the engine's order (`geometry/dag/encode.ts`) for a cut in one pass
 // that starts from fresh buffers, under no pyramid (`geometry/dag/occlusion.ts`), then the readout,
 // the frame counters and the list of visible clusters read back.
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { WORKGROUP_THREADS } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import assert from 'node:assert/strict'
 import { DAG_SELECTION_SHADER } from '../../../packages/sdk-browser/src/geometry/dag/shader/selectionShader.fixture.ts'
 import { dagBindEntries } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
@@ -32,6 +32,7 @@ import {
   OUT_TRANSPARENT_TRIANGLES,
 } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
+import { inTurn } from '../../kit/turns.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { bindCase, type SelectionCase } from './selectionCase.ts'
 import { workgroupCount } from '../../../packages/math/src/scalar/integers.ts'
@@ -137,11 +138,11 @@ async function openSelectionKernel(shader = DAG_SELECTION_SHADER) {
       ],
     )
     const header = SELECTION_HEADER_WORDS
-    const out = (await readGpuBuffer(device, buffers.out.buffer, (header + packed.pageCount) * 4))!
-    const work = (await readGpuBuffer(device, buffers.work.buffer, at.work.words * 4))!
+    const out = await readWords(device, buffers.out.buffer, (header + packed.pageCount) * 4)
+    const work = await readWords(device, buffers.work.buffer, at.work.words * 4)
     // The list of visible clusters: its counts, then a record each — the software raster's from
     // the start, the hardware raster's from the end (`geometry/dag/visible/layout.ts`).
-    const list = (await readGpuBuffer(device, buffers.visible.buffer, at.visible))!,
+    const list = await readWords(device, buffers.visible.buffer, at.visible),
       room = Math.floor((list.length - VISIBLE_HEADER_WORDS) / VISIBLE_RECORD_WORDS),
       software = Math.min(list[VIS_SW], room),
       hardware = Math.min(list[VIS_HW], room - software)
@@ -155,9 +156,7 @@ async function openSelectionKernel(shader = DAG_SELECTION_SHADER) {
     // Each request's priority and page count at its rank of their lists (`priorityWord`,
     // `countWord`). None asked reads nothing: a readback of no byte is none.
     const listAt = async (word: number) =>
-      count
-        ? (await readGpuBuffer(device, buffers.out.buffer, count * 4, word * 4))!
-        : new Uint32Array(0)
+      count ? await readWords(device, buffers.out.buffer, count * 4, word * 4) : new Uint32Array(0)
     const requestPriorities = await listAt(priorityWord(at.listCap)),
       counts = await listAt(countWord(at.listCap))
     // The pages the requests name, one by one, each at its request's priority.
@@ -211,8 +210,7 @@ async function openSelectionKernel(shader = DAG_SELECTION_SHADER) {
 export function runSelectionKernel(cases: SelectionCase[], shader = DAG_SELECTION_SHADER) {
   return runOnDawn(async () => {
     const kernel = await openSelectionKernel(shader)
-    const readings: SelectionReading[] = []
-    for (const selection of cases) readings.push(await kernel.cut(selection))
+    const readings = await inTurn(cases, kernel.cut)
     return { adapter: await kernel.close(), readings }
   }, undefined)
 }

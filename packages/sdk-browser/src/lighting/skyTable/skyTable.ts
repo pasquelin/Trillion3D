@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { skyTableMips } from './skyTableWgsl.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
@@ -20,16 +21,9 @@ export const skyTableBytes = (size: number) => size * size * (16 + 4) + (size * 
 export function createSkyTable(device: GPUDevice, size: number, label: string) {
   const mips = skyTableMips(size)
   const texture = (name: string, format: GPUTextureFormat, levels: number) =>
-    device.createTexture({
-      label: `${label} ${name}`,
-      size: [size, size],
-      format,
-      mipLevelCount: levels,
-      usage:
-        GPUTextureUsage.TEXTURE_BINDING |
-        GPUTextureUsage.STORAGE_BINDING |
-        GPUTextureUsage.COPY_SRC |
-        GPUTextureUsage.COPY_DST,
+    storageTexture(device, `${label} ${name}`, [size, size], format, {
+      also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+      mips: levels,
     })
   const radiance = texture('sky', SKY_TABLE_TEXTURE_FORMAT, 1)
   const pdf = texture('sky density', SKY_TABLE_PDF_FORMAT, mips)

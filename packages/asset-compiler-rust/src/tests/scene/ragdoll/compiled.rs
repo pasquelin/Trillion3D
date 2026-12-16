@@ -3,18 +3,23 @@
 use super::*;
 use crate::tests::scene::scene_tables::{published, tables_of};
 
-/// A full-scope compile of the humanoid `rig` names, its job's `ragdoll` `job`: the tables it
-/// publishes.
-pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
+/// The humanoid `rig` names, written as a source in a throwaway root, and the options of a
+/// full-scope job reading it, its `ragdoll` `job`.
+pub(super) fn humanoid_source(rig: Rig, job: Option<Value>) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     options.scope = "full".into();
     options.ragdoll = crate::RagdollOptions::read(job.as_ref());
     let body = humanoid(rig);
     fs::write(options.source.join("mesh.bin"), &body.bin).expect("write bin");
     write_gltf(&options, &body.gltf, Some(&body.bin));
-    let tables = tables_of(&options);
-    fs::remove_dir_all(root).expect("cleanup");
-    tables
+    (root, options)
+}
+
+/// A full-scope compile of the humanoid `rig` names, its job's `ragdoll` `job`: the tables it
+/// publishes.
+pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
+    let (_root, options) = humanoid_source(rig, job);
+    tables_of(&options)
 }
 
 /// Whether `a` and `b` are one ragdoll, each number read back from its decimal within a
@@ -56,8 +61,7 @@ fn a_compiled_skinned_model_carries_its_ragdoll_in_its_tables() {
 
 #[test]
 fn a_model_with_no_skin_or_a_job_asking_none_publishes_a_null_ragdoll() {
-    let (root, tables) = published(|_| {});
-    fs::remove_dir_all(root).expect("cleanup");
+    let (_root, tables) = published(|_| {});
     assert_eq!(tables["version"], json!(12));
     assert_eq!(tables["ragdoll"], Value::Null, "a model with no skin");
     let tables = compiled(Rig::Mannequin, Some(json!(false)));

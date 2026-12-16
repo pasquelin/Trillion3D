@@ -6,7 +6,7 @@
 // approximation, it changed the selected page.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
+import { cameraAt } from '../../../packages/sdk-browser/src/frame/backend/twoPlaces.fixture.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import { Quaternion } from '../../../packages/sdk-core/src/world/math/quaternion.ts'
@@ -36,11 +36,7 @@ function recomposed(source: Matrix4) {
 
 /** The selection uniforms of a view along -z centred on `x`, of vertical field `fov`. */
 function view(x: number, fov: number) {
-  const camera = G.perspectiveCamera(fov, 1, 0.1, 100)
-  camera.position.set(x, 0, 10)
-  camera.lookAt(x, 0, 0)
-  camera.updateMatrixWorld(true)
-  return cameraSelectionUniforms(engineCamera(camera), 0, VIEWPORT)
+  return cameraSelectionUniforms(engineCamera(cameraAt(x, 10, fov)), 0, VIEWPORT)
 }
 
 /** One kernel case: the page packed IN THE RENDER FRAME of its view — the eye is its origin — as

@@ -46,18 +46,43 @@ test('the detail asks each step of a sampled frame a pass of its own, with its l
 })
 
 test('on a sampled frame a step of another stage of the profile is a pass of its own, so that a stage’s time stays its own; an unsampled frame keeps its single pass', () => {
-  const steps = [RASTER_OCCLUDER_DEPTH_PASS, RASTER_DEPTH_EXPORT_PASS, HIZ_PASS]
-  const run = (timed: boolean) => {
-    const { encoder, passes } = encoderOf(timed, false)
-    const r = new ComputeRun().begin(encoder)
-    for (const label of steps) r.pass({ label })
-    r.end()
-    return passes
-  }
+  const steps = [RASTER_OCCLUDER_DEPTH_PASS, RASTER_DEPTH_EXPORT_PASS, HIZ_PASS].map((label) => ({
+    label,
+  }))
+  const run = (timed: boolean) => passesOf(timed, false, steps)
   assert.deepEqual(run(false), [RASTER_OCCLUDER_DEPTH_PASS])
   assert.deepEqual(
     run(true),
     [RASTER_OCCLUDER_DEPTH_PASS, HIZ_PASS],
     'the geometry steps share a pass, the pyramid’s is its own',
   )
+})
+
+test('a tiled step binds its pipeline, group 0 and the group 1 given in the run’s pass and dispatches a workgroup per tile, a partial tile counted whole', () => {
+  const calls: unknown[][] = []
+  const compute = {
+    setPipeline: (pipeline: unknown) => calls.push(['pipeline', pipeline]),
+    setBindGroup: (at: number, group: unknown) => calls.push(['group', at, group]),
+    dispatchWorkgroups: (x: number, y: number) => calls.push(['dispatch', x, y]),
+  }
+  const encoder = { beginComputePass: () => compute } as unknown as GPUCommandEncoder
+  const run = new ComputeRun().begin(encoder)
+  const pipeline = {} as GPUComputePipeline,
+    group = {} as GPUBindGroup,
+    second = {} as GPUBindGroup
+  run.tiled({ label: 'a' }, pipeline, group, 17, 8, 8)
+  run.tiled({ label: 'a' }, pipeline, group, 17, 9, 16, 4)
+  run.tiled({ label: 'a' }, pipeline, group, 8, 8, 8, 8, second)
+  assert.deepEqual(calls, [
+    ['pipeline', pipeline],
+    ['group', 0, group],
+    ['dispatch', 3, 1],
+    ['pipeline', pipeline],
+    ['group', 0, group],
+    ['dispatch', 2, 3],
+    ['pipeline', pipeline],
+    ['group', 0, group],
+    ['group', 1, second],
+    ['dispatch', 1, 1],
+  ])
 })

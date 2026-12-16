@@ -3,13 +3,20 @@ import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import type { createPlacementRows } from '../../../placement/rows/rows.ts'
+import type { createPlacementRows, PlacementRows } from '../../../placement/rows/rows.ts'
 import { LoadedModel, placeModel } from './loadedModel.ts'
 import { createWorldModels } from './models.ts'
 import { createWorldRanks } from '../ranks.ts'
 
 /** The models of a world that loaded none: posing a model there writes nothing. */
 export const noModels = () => createWorldModels(createWorldRanks())
+
+/** Where row `row` of `rows` stands on x and y, and whether it is drawn. */
+export const rowAt = (rows: PlacementRows, row: number) => [
+  rows.matrices[16 * row + 12],
+  rows.matrices[16 * row + 13],
+  rows.live[row],
+]
 
 /** The links of `count` meshes, ranked in order. */
 export const meshLinks = (count: number) => Array.from({ length: count }, (_, i) => ({ meshes: i }))

@@ -1,5 +1,6 @@
 import { clamp } from '../scalar/reals.ts'
-import { length2, length3 } from './vector.ts'
+import { length2, length3, writeVector3 } from './vector.ts'
+import type { NumberSink } from '../matrix/matrix4.ts'
 
 /**
  * Spherical coordinates on flat numbers, shared by the camera controllers and the `math` family.
@@ -32,6 +33,13 @@ export function fromSpherical(out: Float64Array, spherical: ArrayLike<number>) {
   out[1] = spherical[0] * Math.cos(spherical[2])
   out[2] = spherical[0] * sinPhi * Math.cos(spherical[1])
   return out
+}
+
+/** Writes to `out[at..at + 2]` the point of the unit sphere at height `z` (−1 to 1) along +Z, turned `angle` radians about +Z
+ *  from +X: `(r·cos angle, r·sin angle, z)`, `r = √(1 − z²)`. The one rule of a direction drawn by its height and turn. */
+export function writeSpherePoint(out: NumberSink, at: number, z: number, angle: number) {
+  const r = Math.sqrt(1 - z * z)
+  writeVector3(out, at, r * Math.cos(angle), r * Math.sin(angle), z)
 }
 
 /**

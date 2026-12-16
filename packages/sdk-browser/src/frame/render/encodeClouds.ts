@@ -81,24 +81,25 @@ export function encodeSkyAndClouds(
   if (!water) finishSeparateFog(rt, encoder)
 }
 
-/** The composition of the clouds the image held back for the water (none where it held none), encoded now: over the image the water was
- *  shaded over, `water` the texture whose alpha marks the water's pixels, none where it drew none. */
-function composeDeferredClouds(rt: WebgpuPagesRuntime, water?: GPUTextureView) {
+/** The composition of the clouds the image held back for `stage` (none where it held none), encoded now, once: for the water, over the
+ *  image the water was shaded over, `water` the texture whose alpha marks the water's pixels, none where it drew none. */
+function composeDeferredClouds(
+  rt: WebgpuPagesRuntime,
+  stage: 'water' | 'translucency',
+  water?: GPUTextureView,
+) {
   const view = rt.gpu.clouds
   const held = view?.deferred
-  if (!view || held?.stage !== 'water') return
+  if (!view || !held || held.stage !== stage) return
   view.deferred = undefined
-  held.compose(water)
+  if (held.stage === 'water') held.compose(water)
+  else held.compose()
 }
 
 /** The debug view of the cloud tracing (`cloudDebugView`), laid over the lit image once the translucent surfaces are drawn: the
  *  composition the view held back, encoded now, once. Nothing where the view has no debug view. */
 export function encodeCloudDebugView(rt: WebgpuPagesRuntime) {
-  const view = rt.gpu.clouds
-  const held = view?.deferred
-  if (!view || held?.stage !== 'translucency') return
-  view.deferred = undefined
-  held.compose()
+  composeDeferredClouds(rt, 'translucency')
 }
 
 /** What the image held back for the water, in order after it: the sky, the fog, the haze, then the clouds' composition
@@ -110,6 +111,6 @@ export function encodeAfterWater(rt: WebgpuPagesRuntime, water?: GPUTextureView)
     afterWater.delete(rt)
     held.lay()
   }
-  composeDeferredClouds(rt, water)
+  composeDeferredClouds(rt, 'water', water)
   held?.finish()
 }

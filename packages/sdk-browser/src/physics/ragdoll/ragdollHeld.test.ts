@@ -4,18 +4,13 @@ import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { reader } from './ragdollBehaviourBody.fixture.ts'
 import { kneeling } from './ragdollBehaviourKneel.fixture.ts'
+import { inFrameOf } from './ragdollBehaviourObjects.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
-import type { RagdollPartControl } from './ragdollTypes.ts'
-
-/** `point` in `part`'s frame as it stands. */
-const inFrameOf = (part: RagdollPartControl, point: Vector3) =>
-  point.clone().sub(part.position).applyQuaternion(new Quaternion().copy(part.quaternion).invert())
 
 test('a crate cuffed to a forearm, apart from it, is carried by it as the body falls', async () => {
   const world = await ragdollWorld()

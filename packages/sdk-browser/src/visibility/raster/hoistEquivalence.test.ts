@@ -1,10 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAG_VISIBLE_WGSL } from '../../geometry/dag/shader/visibleWgsl.ts'
-import {
-  DAG_CLIP_PLANE_WGSL,
-  DAG_NO_CLIP_PLANE_WGSL,
-} from '../../geometry/dag/shader/clipPlaneWgsl.ts'
+import { DAG_CLIP_PLANE_WGSL } from '../../geometry/dag/shader/clipPlaneWgsl.ts'
 import { rasterSource } from './shader.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -22,6 +19,7 @@ import { linearPartDeterminant } from '../../../../math/src/matrix/matrix4.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { buildTessellationTable, CHILDREN_WGSL } from '../../modules/displacement/kit.fixture.ts'
 import { TABLE_DATA_WORD } from '../tessellation/contract.ts'
+import { CLIP_PLANE_RASTER, CLIP_PLANE_RESTING } from '../../geometry/dag/shader/viewsWgsl.ts'
 import { patternIndex } from '../tessellation/patternIndex.fixture.ts'
 
 // The cluster raster (`clusterWgsl.ts`) computes viewProj*world and the linear determinant once per
@@ -45,35 +43,46 @@ test('the cluster raster computes vp/det once per group and each vertex once int
   assert.match(shader, /subpixelOf\(vp\*vec4f\(pagePosition\(page,h,k\.x\),1\.0\)\)/)
 })
 
-function assertSameVertices(viewProj: Mat4, world: Mat4, vertices: readonly Point[]) {
-  const a = hoisted(viewProj, world, vertices)
-  const b = perVertex(viewProj, world, vertices)
-  for (let i = 0; i < vertices.length; i++) assert.deepEqual(a[i], b[i], `vertex ${i}`)
-}
-
-const TRIANGLE: readonly Point[] = [
-  [0.2, 0.4, 0.6],
-  [-1, 0, 0.9],
-  [3, -2, 0.1],
+/** Triangles projected both ways: each vertex must come out the same, bit for bit. */
+const TRIANGLES: readonly (readonly Point[])[] = [
+  [
+    [0.2, 0.4, 0.6],
+    [-1, 0, 0.9],
+    [3, -2, 0.1],
+  ],
+  [
+    [0.1, -0.2, 0.3],
+    [1, 1, 0.5],
+    [-2, 0.4, 0.9],
+  ],
 ]
 
-test('product hoisted once == product recomputed per vertex, identity matrix', () => {
-  assertSameVertices(IDENTITY, IDENTITY, TRIANGLE)
-})
-
-test('product hoisted once == product recomputed per vertex, mirror matrix', () => {
-  assertSameVertices(IDENTITY, MIRROR_X, TRIANGLE)
-  assertSameVertices(MIRROR_X, MIRROR_X, TRIANGLE)
-})
-
-test('product hoisted once == product recomputed per vertex, near-singular matrix', () => {
-  assertSameVertices(IDENTITY, NEAR_SINGULAR, TRIANGLE)
-})
-
-test('product hoisted once == product recomputed per vertex, large scale', () => {
-  assertSameVertices(LARGE_SCALE, IDENTITY, TRIANGLE)
-  assertSameVertices(LARGE_SCALE, MIRROR_X, TRIANGLE)
-})
+for (const [name, pairs] of [
+  ['identity matrix', [[IDENTITY, IDENTITY]]],
+  [
+    'mirror matrix (imported negative scale)',
+    [
+      [IDENTITY, MIRROR_X],
+      [MIRROR_X, MIRROR_X],
+    ],
+  ],
+  ['near-singular matrix', [[IDENTITY, NEAR_SINGULAR]]],
+  [
+    'large scale (world imported in millimetres)',
+    [
+      [LARGE_SCALE, IDENTITY],
+      [LARGE_SCALE, MIRROR_X],
+    ],
+  ],
+] as [string, [Mat4, Mat4][]][])
+  test(`product hoisted once == product recomputed per vertex, ${name}`, () => {
+    for (const [viewProj, world] of pairs)
+      for (const vertices of TRIANGLES) {
+        const a = hoisted(viewProj, world, vertices)
+        const b = perVertex(viewProj, world, vertices)
+        for (let i = 0; i < vertices.length; i++) assert.deepEqual(a[i], b[i], `vertex ${i}`)
+      }
+  })
 
 test('determinant hoisted once per page equals the linear part determinant, including mirror', () => {
   // Each linear part is triangular: its determinant is its diagonal's product, taken by hand.
@@ -88,19 +97,21 @@ test('determinant hoisted once per page equals the linear part determinant, incl
 
 /** The cut's verdict for a cluster of box `centre` ± 1 (`needsClipping`, `../../geometry/dag/shader/visibleWgsl.ts`)
  *  under a view whose clip depth is a constant (every corner within the near and far planes), its
- *  plane `plane`, from the cut made for the project switch (`clipping`) or the plain one, `off`
- *  the host's switch of the plane's cull: whether the hardware raster takes it, which cuts it. */
+ *  plane `plane`, the view's raster cutting at it where `clipping` (its bit, `CLIP_PLANE_RASTER`, the cut's text the
+ *  same), `off` the host's switch of the plane's cull: whether the hardware raster takes it, which cuts it. */
 function needsClipping(centre: number[], plane: number[], off = false, clipping = true) {
   const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  // A view whose raster cuts at its plane hands what straddles it to the hardware raster (`CLIP_PLANE_RASTER`).
   const views = [
-    { viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1]), clipPlane: plane },
+    {
+      viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1]),
+      clipPlane: plane,
+      cullOff: 0,
+      clipFlags: clipping ? CLIP_PLANE_RASTER : 0,
+    },
   ]
   const run = shaderRun<{ needsClipping(w: number, c: number[], e: number[]): boolean }>(
-    wgslBlock(
-      'NEEDS_CLIPPING',
-      [DAG_VISIBLE_WGSL, clipping ? DAG_CLIP_PLANE_WGSL : DAG_NO_CLIP_PLANE_WGSL],
-      '',
-    ),
+    wgslBlock('NEEDS_CLIPPING', [DAG_VISIBLE_WGSL, DAG_CLIP_PLANE_WGSL], ''),
     ['needsClipping'],
     {
       views,
@@ -112,6 +123,8 @@ function needsClipping(centre: number[], plane: number[], off = false, clipping 
       placedT: identity,
       cullOff: () => off,
       CULL_CLIP_PLANE_OFF: 0,
+      CLIP_PLANE_RASTER,
+      CLIP_PLANE_RESTING,
       // The finite stand-in for infinity the cut's `INF` takes.
       FINITE_SENTINEL: 3.4e38,
     },
@@ -128,8 +141,8 @@ test('a cluster that reaches behind the view’s plane is the hardware raster’
   // The cull off, or a view with no plane: the verdict without it.
   assert.equal(needsClipping([0, 0, 5], plane, true), false, 'the cull off')
   assert.equal(needsClipping([0, 0, 5], [0, 0, 0, 0]), false, 'no plane')
-  // Without the project switch the cut holds none of it, whatever the uniform says.
-  assert.equal(needsClipping([0, 0, 5], plane, false, false), false, 'the switch off')
+  // A view whose raster does not cut at its plane hands nothing to the hardware raster for it: one text, its bit.
+  assert.equal(needsClipping([0, 0, 5], plane, false, false), false, 'its raster cuts nothing')
 })
 
 /** The tessellation's table as the kernels read it: the offsets, then the patterns' words. */

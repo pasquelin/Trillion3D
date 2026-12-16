@@ -1,12 +1,16 @@
 // The quad's session the tests of the targets made aside share (`targetsAside.test.ts`, `targetsAsideKept.test.ts`).
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { SHADOW_LIMITS, camera, quadScene } from '../backend/testScenes.fixture.ts'
+import {
+  SHADOW_LIMITS,
+  camera,
+  quadScene,
+  disposeRuntimeRun,
+} from '../backend/testScenes.fixture.ts'
 import { MANIFEST_IDENTITY } from '../../session/engine/pagesEngine.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareWebgpuBackend } from './prepare.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
-import { disposeWebgpuPages } from '../io/metrics.ts'
 import { renderAllocation } from '../scale/renderScaleOption.ts'
 import { refusing } from './refusing.fixture.ts'
 import { frameTargetsAwaited } from './targetGrant.ts'
@@ -71,12 +75,7 @@ export async function session(refusals = 0, context: Record<string, unknown> = {
   }
   const live = (label: string) =>
     gpu.textures.filter((t) => !!t.label?.startsWith(label) && !gpu.destroyed.includes(t))
-  const dispose = async () => {
-    const closing = disposeWebgpuPages(rt)
-    scene.geometry.dispose()
-    scene.material.dispose()
-    await closing
-  }
+  const dispose = () => disposeRuntimeRun(rt, scene)
   await prepareWebgpuBackend(rt, gpu.device)
   await frames(2)
   const said = (phase: string) => events.filter((event) => event.phase === phase)

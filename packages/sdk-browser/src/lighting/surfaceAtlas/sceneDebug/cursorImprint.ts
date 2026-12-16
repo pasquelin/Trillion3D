@@ -2,7 +2,7 @@ import { directUpdateTiles } from '../../../../../sdk-core/src/lighting/surfaceA
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
@@ -11,6 +11,7 @@ import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import {
   surfaceHitImprintsEntries,
   surfaceHitImprintsLayoutEntries,
@@ -59,9 +60,10 @@ const NO_IMPRINT = new Uint32Array(CURSOR_IMPRINT_FOUND_WORDS).fill(0xffffffff)
 const pickOf = oncePerDeviceKey((device: GPUDevice, light: string) => {
   const format = light as LightAtlasFormat
   const filterableMip = hasFloat32Filterable(device.features)
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [
+  return startedComputeKernel(
+    device,
+    LABEL,
+    [
       computeBufferEntry(B.query, 'uniform'),
       computeBufferEntry(B.found, 'storage'),
       computeBufferEntry(B.view, 'uniform'),
@@ -71,15 +73,9 @@ const pickOf = oncePerDeviceKey((device: GPUDevice, light: string) => {
       computeBufferEntry(B.count, 'storage'),
       ...surfaceHitLayoutEntries(cursorImprintHit(), format, filterableMip),
     ],
-  })
-  const stages = startedComputeStages(
-    device,
-    LABEL,
-    device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    device.createShaderModule({ label: LABEL, code: cursorImprintWgsl(format, filterableMip) }),
+    cursorImprintWgsl(format, filterableMip),
     ['debugCursorImprint', 'debugImprintOutlines'] as const,
   )
-  return { layout, stages }
 })
 
 /** The preview's layout and pipeline for the format the light is stored in, the layer mode and
@@ -158,15 +154,9 @@ interface ImprintKept {
 
 /** The passes of the view: their descriptors, the preview's attachment rewritten at each image. */
 const PICK_PASS: GPUComputePassDescriptor = { label: LABEL }
-const previewAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const PREVIEW_PASS: GPURenderPassDescriptor = {
-  label: `${LABEL} preview`,
-  colorAttachments: [previewAttachment],
-}
+const { target: previewAttachment, descriptor: PREVIEW_PASS } = loadedColourTarget(
+  `${LABEL} preview`,
+)
 
 /** Draws the preview of the imprint's layer `kept.previewed` names, with `draw`, over the bottom left
  *  of `target` (`size` pixels). */

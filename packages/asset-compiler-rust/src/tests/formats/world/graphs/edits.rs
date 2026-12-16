@@ -6,14 +6,10 @@
 //! `check_graphs`, `hlod/chain/builds/schedule.rs`).
 use super::*;
 
-/// The hues of the image `tinted.png` the test graph `tinted` reads, by `x` then `y`.
-type Hues = fn(u32, u32) -> [u8; 4];
-
-/// Writes `tinted.png` in `dir`, eight texels a side of `hues`.
-fn tinted(dir: &Path, hues: Hues) {
-    let picture = image::RgbaImage::from_fn(8, 8, |x, y| image::Rgba(hues(x, y)));
-    (picture.save_with_format(dir.join("tinted.png"), image::ImageFormat::Png))
-        .expect("the image is written");
+/// Writes `tinted.png`, the image the test graph `tinted` reads, in `dir`, of the hues `texel`
+/// gives.
+fn tinted(dir: &Path, texel: fn(u32, u32) -> [u8; 4]) {
+    crate::tests::graphs::write(dir, "tinted.png", texel);
 }
 
 // Behaviour: two actors far apart, the first drawn by a graph, the second red: compiled once, every
@@ -30,17 +26,21 @@ fn a_graph_edit_rebuilds_the_cell_wearing_it_alone() {
     let graph = |name: &str| json!({ MATERIAL: {"graph": crate::tests::graphs::wire(name)} });
     let layers = layers();
     let (first, result) = run(&source, &cache, (&layers, Some(graph("clock"))));
-    let (all, none) = cells(&result);
+    let (all, none) = hlod_cells(&result);
     assert!(
         all >= 2 && none == 0,
         "every cell built: {:?}",
-        cells(&result)
+        hlod_cells(&result)
     );
     assert_eq!(result["metrics"]["hlodGraphsRead"], 1);
     let mut unworn = graph("clock");
     unworn["Materials/Unworn.mtlx"] = json!({"sky": false});
     let (_, result) = run(&source, &cache, (&layers, Some(unworn)));
-    assert_eq!(cells(&result), (0, all), "another key, every cell kept");
+    assert_eq!(
+        hlod_cells(&result),
+        (0, all),
+        "another key, every cell kept"
+    );
     assert_eq!(
         result["metrics"]["hlodGraphsRead"], 0,
         "the device asked nothing"
@@ -57,13 +57,10 @@ fn a_graph_edit_rebuilds_the_cell_wearing_it_alone() {
             tinted(&dir, |x, y| [(y * 30) as u8, 200, (x * 30) as u8, 255]);
         }
         let (made, result) = run(&source, &cache, (&layers, Some(graph(name))));
-        assert_eq!(cells(&result), (1, all - 1), "{step}");
+        assert_eq!(hlod_cells(&result), (1, all - 1), "{step}");
         if step == "rewritten" {
-            let known = [
-                &result["metrics"]["hlodGraphsRead"],
-                &result["metrics"]["hlodGraphsChecked"],
-            ];
-            assert_eq!(known, [1, 0], "its graph read, known to compile");
+            let known = graphs_read_and_checked(&result);
+            assert_eq!(known, (1, 0), "its graph read, known to compile");
         }
         assert!(
             !made.is_subset(&held),
@@ -71,34 +68,23 @@ fn a_graph_edit_rebuilds_the_cell_wearing_it_alone() {
         );
         held = made;
     }
-    clean([dir, cache]);
 }
 
 // Behaviour: the graph's actor in a layer keeping its materials, the other in one baking them: the
 // graph edited, no cell is built again — a cell of a layer keeping its materials reads no graph.
 #[test]
 fn a_graph_edit_rebuilds_no_cell_of_a_layer_keeping_its_materials() {
-    let dir = scratch("world", "graph-kept");
-    let cache = scratch("world", "graph-kept-cache");
-    let source = placed(&dir, &[(MATERIAL, WHITE), (TWIN, RED)], (300, "plain"));
     let graph = |name: &str| json!({ MATERIAL: {"graph": crate::tests::graphs::wire(name)} });
-    let layers = layers();
-    let (_, result) = run(&source, &cache, (&layers, Some(graph("clock"))));
-    let (all, _) = cells(&result);
-    let (_, result) = run(&source, &cache, (&layers, Some(graph("faded"))));
-    assert_eq!(cells(&result), (0, all), "the graph edited");
-    clean([dir, cache]);
+    let worn = [(MATERIAL, WHITE), (TWIN, RED)];
+    let jobs = (graph("clock"), graph("faded"));
+    let (first, result) = compiled_twice("kept-edited", &worn, "plain", jobs);
+    let (all, _) = hlod_cells(&first);
+    assert_eq!(hlod_cells(&result), (0, all), "the graph edited");
 }
 
 /// The test graph `clock`, its code for the opaque passes not compiling on the device.
 fn broken() -> Value {
-    let mut broken = crate::tests::graphs::wire("clock");
-    let code = broken["drawn"]["code"]
-        .as_str()
-        .expect("its code")
-        .to_owned();
-    broken["drawn"]["code"] = json!(format!("{code}\nfn broken()->f32{{return nope;}}"));
-    broken
+    with_code("clock", NOT_COMPILING)
 }
 
 // Behaviour: a graph its device left out leaves the product, and the cell baking it, to be built
@@ -107,27 +93,18 @@ fn broken() -> Value {
 // a device compiling it would bake it.
 #[test]
 fn a_cell_baking_a_graph_left_out_is_built_again() {
-    let dir = scratch("world", "graph-left-out");
-    let cache = scratch("world", "graph-left-out-cache");
-    let source = placed(&dir, &[(MATERIAL, WHITE), (TWIN, RED)], (300, "far"));
     let graph = json!({ MATERIAL: {"graph": broken()} });
-    let layers = layers();
-    let (_, result) = run(&source, &cache, (&layers, Some(graph.clone())));
-    let (all, _) = cells(&result);
-    assert_eq!(result["worldRoots"]["graphsLeftOut"], json!([MATERIAL]));
-    let (_, result) = run(&source, &cache, (&layers, Some(graph)));
-    assert_eq!(cells(&result), (1, all - 1), "its cell built again");
-    let counted = [
-        &result["metrics"]["hlodGraphsRead"],
-        &result["metrics"]["hlodGraphsChecked"],
-    ];
+    let worn = [(MATERIAL, WHITE), (TWIN, RED)];
+    let (first, result) = compiled_twice("left-out", &worn, "far", (graph.clone(), graph));
+    let (all, _) = hlod_cells(&first);
+    assert_eq!(first["worldRoots"]["graphsLeftOut"], json!([MATERIAL]));
+    assert_eq!(hlod_cells(&result), (1, all - 1), "its cell built again");
     assert_eq!(
-        counted,
-        [1, 1],
+        graphs_read_and_checked(&result),
+        (1, 1),
         "refused, it is compiled on the device again"
     );
     assert_eq!(result["worldRoots"]["graphsLeftOut"], json!([MATERIAL]));
-    clean([dir, cache]);
 }
 
 // Behaviour: a graph its device left out, worn by an actor in a layer keeping its materials alone:
@@ -135,20 +112,16 @@ fn a_cell_baking_a_graph_left_out_is_built_again() {
 // key, no cell is built — and the product, telling nothing of it, names no graph left out.
 #[test]
 fn a_cell_keeping_its_materials_is_kept_though_its_graph_is_left_out() {
-    let dir = scratch("world", "graph-left-out-kept");
-    let cache = scratch("world", "graph-left-out-kept-cache");
-    let source = placed(&dir, &[(MATERIAL, WHITE), (TWIN, RED)], (300, "plain"));
-    let mut graph = json!({ MATERIAL: {"graph": broken()} });
-    let layers = layers();
-    let (_, result) = run(&source, &cache, (&layers, Some(graph.clone())));
-    let (all, _) = cells(&result);
+    let graph = json!({ MATERIAL: {"graph": broken()} });
+    let mut unworn = graph.clone();
+    unworn["Materials/Unworn.mtlx"] = json!({"sky": false});
+    let worn = [(MATERIAL, WHITE), (TWIN, RED)];
+    let (first, result) = compiled_twice("left-out-kept", &worn, "plain", (graph, unworn));
+    let (all, _) = hlod_cells(&first);
     assert_eq!(
-        result["metrics"]["hlodGraphsRead"], 1,
+        first["metrics"]["hlodGraphsRead"], 1,
         "checked: a layer bakes"
     );
-    assert!(result["worldRoots"].get("graphsLeftOut").is_none());
-    graph["Materials/Unworn.mtlx"] = json!({"sky": false});
-    let (_, result) = run(&source, &cache, (&layers, Some(graph)));
-    assert_eq!(cells(&result), (0, all), "every cell kept");
-    clean([dir, cache]);
+    assert!(first["worldRoots"].get("graphsLeftOut").is_none());
+    assert_eq!(hlod_cells(&result), (0, all), "every cell kept");
 }

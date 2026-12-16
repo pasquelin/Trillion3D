@@ -4,8 +4,9 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dropSubmitted, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { BUDGET_EXCEEDED } from '../../gpu/core/ledgerBooks.ts'
 import { oitPoolWords } from '../../blend/oit/oitLayout.ts'
-import { disposeOit, oitBuffersOf } from './oitResources.ts'
+import { disposeOit, oitBuffersAwaited, oitBuffersOf } from './oitResources.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 export const PIXELS = 10_000
 export const SAMPLES = 4
@@ -52,7 +53,7 @@ export function session(
   const image = async () => {
     const encoder = encode()
     const buffers = oitBuffersOf(gpu.device, owner, encoder, PIXELS, SAMPLES, host)
-    for (let wait = 0; wait < 6; wait++) await new Promise((resolve) => setImmediate(resolve))
+    await turns(6)
     dropSubmitted(encoder)
     return buffers
   }
@@ -75,8 +76,23 @@ export async function started(s: ReturnType<typeof session>) {
 
 const HEAD = 'Trillion3D sorted translucency head'
 export const settle = async () => {
-  for (let wait = 0; wait < 8; wait++) await new Promise((resolve) => setImmediate(resolve))
+  await turns(8)
 }
+/** One image of `pixels` pixels drawn with `owner` (the session's own, else a view's group): a new
+ *  encoder, the buffers asked for it, the device's answers awaited. */
+export async function imageAt(
+  s: ReturnType<typeof session>,
+  pixels: number,
+  owner: Parameters<typeof oitBuffersOf>[1] = s.owner,
+) {
+  const encoder = s.encode()
+  const buffers = oitBuffersOf(s.gpu.device, owner, encoder, pixels, SAMPLES, s.host)
+  const awaited = oitBuffersAwaited(owner)
+  await settle()
+  dropSubmitted(encoder)
+  return { buffers, awaited }
+}
+
 /** The head buffers made and destroyed on a device, counted by their label. */
 export function headsOf(s: ReturnType<typeof session>) {
   let made = 0

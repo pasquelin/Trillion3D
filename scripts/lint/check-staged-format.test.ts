@@ -1,10 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { formatCheck, rustFormat, rustOf } from './check-staged-format.ts'
+import { plantedTree } from '../build/plantedPackage.fixture.ts'
 
 /** Why the formatter's tests cannot run here: no `rustfmt` to start (a toolchain installed without
  *  its `rustfmt` component). */
@@ -14,13 +12,7 @@ const NO_FORMATTER = spawnSync('rustfmt', ['--version']).error
 
 /** A crate planted in a folder of its own, its files by path; removed when `t` ends. */
 function planted(t: TestContext, files: Record<string, string>) {
-  const crate = mkdtempSync(join(tmpdir(), 'staged-format-'))
-  t.after(() => rmSync(crate, { recursive: true, force: true }))
-  for (const [file, text] of Object.entries(files)) {
-    mkdirSync(join(crate, file, '..'), { recursive: true })
-    writeFileSync(join(crate, file), text)
-  }
-  return crate
+  return plantedTree(t, 'staged-format-', files)
 }
 
 test("the Rust files the hook reads are the repository's own crates', never a vendored crate's", () => {

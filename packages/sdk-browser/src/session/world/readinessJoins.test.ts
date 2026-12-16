@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawableOf, settledOf } from './readiness.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Parts = Parameters<typeof settledOf>[0]
 type Reopens = Parameters<typeof settledOf>[1]
@@ -28,15 +29,11 @@ const reopens = {
   running: null,
   request: () => assert.fail('no opening asked'),
 } as unknown as Reopens
-const turns = async () => {
-  for (let turn = 0; turn < 8; turn++) await new Promise((resolve) => setImmediate(resolve))
-}
-
 test('the world settles once a model joining its session is through', async () => {
   const world = joining({ frameWaits: async () => {} })
   let settled = false
   const wait = settledOf(world.parts, reopens).then(() => void (settled = true))
-  await turns()
+  await turns(8)
   assert.equal(settled, false, 'the join under way')
   world.join()
   await wait
@@ -51,7 +48,7 @@ test('the wait for the image lasts while a model joins, then hands the session i
     answered = true
     return held
   })
-  await turns()
+  await turns(8)
   assert.deepEqual([answered, applied], [false, 0], 'the join under way')
   world.join()
   assert.equal(await wait, session)

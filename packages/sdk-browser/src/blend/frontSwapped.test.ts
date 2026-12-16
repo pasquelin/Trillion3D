@@ -14,17 +14,8 @@ import { triangle } from '../lighting/deferred/fullscreen.fixture.ts'
 import { stageOfCulls } from './radianceMarkStage.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { encodeFrontPass } from './frontPass.ts'
-
-/** An encoder any use of which throws: no front pass is encoded while its stage compiles. */
-const unusedEncoder = () =>
-  new Proxy(
-    {},
-    {
-      get: () => {
-        throw new Error('the encoder is used')
-      },
-    },
-  ) as GPUCommandEncoder
+import { unusedEncoder } from './blendItems.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** A front stage that compiles until `land` is called: its asks and starts counted. */
 function compilingSet() {
@@ -66,6 +57,7 @@ const frontRt = (set: object, gate: object) =>
       waterItems: [],
     },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   }) as unknown as WebgpuPagesRuntime
 
 test("before the session's first image the front stage is asked, the first image waiting for it", () => {
@@ -83,7 +75,7 @@ test('after it the front stage is started with no frame held, no front pass draw
   assert.equal(encodeFrontPass(frontRt(set, gate), device, unusedEncoder()), undefined)
   assert.deepEqual([set.asked, set.started], [0, 1], 'started, not asked')
   land()
-  await new Promise((settled) => setImmediate(settled))
+  await turns(1)
   assert.equal(gate.told, 1, 'landed: the view drawn again')
 })
 
@@ -99,9 +91,29 @@ test("a stage of real culls still compiling after the first image is followed: a
   assert.ok(read, 'a read right after the switch waits for the stage')
   let settled = false
   void read.then(() => (settled = true))
-  await new Promise((turn) => setImmediate(turn))
+  await turns(1)
   assert.equal(settled, false, 'not before it landed')
   await gpu.land()
   await read
   assert.deepEqual([set.ready, gate.told], [true, 1], 'landed, told once')
+})
+
+test('while the stage of a sun that comes to project compiles, the front pass draws with the plain one, never skipped (#1679)', () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const { set: shaded } = compilingSet()
+  const plain = { ...compilingSet().set, ready: true }
+  let drawn = 0
+  const rt = frontRt(shaded, NO_GATE) as unknown as Record<string, Record<string, unknown>>
+  // A sun casts and its shadow is traced: the pass wants the shaded set, which compiles.
+  Object.assign(rt, {
+    setup: { translucentShadow: { quality: 1 } },
+    lights: { store: { unlit: false, shadowedSuns: 1 }, pagedShadow: {}, buffer: {} },
+    views: { active: { overrides: { lighting: true } } },
+  })
+  rt.vis.blendPipelines = { front: (_: number, __: boolean, on: boolean) => (on ? shaded : plain) }
+  rt.vis.gpuHiz = { front: () => void drawn++ }
+  encodeFrontPass(rt as unknown as WebgpuPagesRuntime, device, unusedEncoder())
+  assert.equal(shaded.started, 1, 'the shaded set started')
+  assert.equal(drawn, 1, 'the pass goes on with the plain set')
 })

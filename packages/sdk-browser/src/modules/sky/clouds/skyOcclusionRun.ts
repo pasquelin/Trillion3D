@@ -1,10 +1,10 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { CloudSkyOcclusionLight } from '../../../../../sdk-core/src/modules/sky/cloudSkyOcclusion.ts'
 import type { CloudSkyMapFrame } from '../../../lighting/atmosphere/cloudShadowRead.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { cloudShadowDispatch } from './shadow.ts'
 import { CLOUD_SHADOW_FORMAT, CLOUD_SHADOW_LAYOUT, type CloudShadowImage } from './shadowLayout.ts'
 import {
@@ -80,12 +80,12 @@ function slotFor(device: GPUDevice, state: RunState, side: number, filtered: boo
   if (state.slot?.key === key) return state.slot
   releaseSlot(device, state)
   const texture = (label: string) =>
-    device.createTexture({
-      label: `Trillion3D cloud sky occlusion ${label}`,
-      size: { width: side, height: side },
-      format: CLOUD_SHADOW_FORMAT,
-      usage: loadOnlyUsage(),
-    })
+    storageTexture(
+      device,
+      `Trillion3D cloud sky occlusion ${label}`,
+      { width: side, height: side },
+      CLOUD_SHADOW_FORMAT,
+    )
   return (state.slot = {
     key,
     textures: filtered ? [texture('traced'), texture('filtered')] : [texture('traced')],

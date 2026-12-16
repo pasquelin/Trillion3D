@@ -12,6 +12,7 @@ import type { MeasuredWorld } from '../explorer.ts'
 import { Scene } from './scene.ts'
 import { awaitViewPages } from './session.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A canvas that says what it shows: `blank` once configured or unconfigured, as WebGPU blanks
  *  it, else the label of the last image presented into it. */
@@ -58,10 +59,13 @@ test('a lost device reopens the session, every frame between shows the last imag
   const { device } = fakeDevice()
   let opened = 0,
     redrawn = 0, // frames of the session opened after the loss
-    grant = Promise.resolve()
+    grant = Promise.resolve(),
+    built = 0, // session options built: once a session opens, never to count its pages
+    builtAtOpen = 0
   const lost: Array<() => void> = []
   const open = (async (on: HTMLCanvasElement) => {
     const label = `session ${++opened}`
+    builtAtOpen = built
     const presenter = createGpuPresenter(device, on) // created at once, drawn later
     await grant
     const rt = { run: { lost: false }, gpu: { presenter }, diag: { engineDiagnostic() {} } }
@@ -84,6 +88,8 @@ test('a lost device reopens the session, every frame between shows the last imag
     open,
     undefined,
     canvas,
+    // The pages the world's cache keeps, read where the reopen counts them.
+    { options: () => (built++, { manifestUrl: '' }), cachedPages: () => 7 },
   )
   scene.add(object.mesh(geometry.box()))
   await runtime.settled()
@@ -101,19 +107,23 @@ test('a lost device reopens the session, every frame between shows the last imag
   }
   release()
   await runtime.settled()
-  await new Promise(setImmediate)
+  await turns(1)
   // The frames asked while it opened are one frame, drawn by the session opened.
   assert.deepEqual([seen.shown, seen.blanks], ['session 2', blanks + 1], 'blank only in its task')
   assert.equal(redrawn, 1, 'drawn once, however many frames were asked meanwhile')
   frames.run()
-  await new Promise(setImmediate)
+  await turns(1)
   runtime.dispose()
   frames.restore()
   reopens.stop()
   assert.equal(seen.shown, 'blank', 'a disposed world withdraws its image')
   assert.equal(reopens.heard.length, 1)
-  const [{ cause, kind, drawn, durationMs, framesWithoutImage }] = reopens.heard
+  const [{ cause, kind, drawn, durationMs, framesWithoutImage, keptPages }] = reopens.heard
   assert.deepEqual([cause, kind, drawn, framesWithoutImage], ['device-lost', 'lifecycle', true, 3])
+  // Counted from the world's cache, never by building a session's options again: that building
+  // forgets what the session opened holds.
+  assert.equal(keptPages, 7)
+  assert.equal(built, builtAtOpen, 'no session options built once the session opened')
   assert.ok(Number(durationMs) >= 0)
 })
 
@@ -146,7 +156,7 @@ test('awaitPages settles after scene adds, and across a reopen, never rejected b
   await awaitViewPages(runtime, view)
   assert.equal(opened, 1, 'the scene added, its pages resident')
   const waiting = awaitViewPages(runtime, view)
-  await new Promise(setImmediate)
+  await turns(1)
   runtime.renew('option') // the first session's wait is still on its pages
   await waiting
   runtime.dispose()

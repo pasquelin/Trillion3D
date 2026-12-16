@@ -8,8 +8,10 @@ import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { settleRoot } from '../../placement/hidden.ts'
 import { markCasting, NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/castingMark.ts'
 import { createShadowMobility } from '../shadows/casters/mobility.ts'
-import { atlas, elementsOf, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { atlas, elementsOf, field, rootAt, type Root } from './objectTracker.fixture.ts'
 import { createObjectTracker } from './objectTracker.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 /** What a tracker has left: its table, then the records and regions it would hand on. */
 function leaves(tracker: ReturnType<typeof createObjectTracker>) {
@@ -38,7 +40,7 @@ function writeOne(
   if (kind === 0) elements[12] += 0.25
   else if (kind === 1) elements[13] += 900
   else if (kind === 2) elements.fill(0, 0, 3)
-  else if (kind === 3) elements.set(IDENTITY.slice(0, 3))
+  else if (kind === 3) elements.set(IDENTITY_MATRIX4.subarray(0, 3))
   if (kind <= 3) worldMoved(root, rank)
   else if (kind === 4) mobility.move(rank, elements, true)
   else if (kind === 5) mobility.park(rank)
@@ -51,9 +53,8 @@ function writeOne(
 }
 
 test('whatever the writes, a frame leaves what a poll of every placement leaves, bit for bit', () => {
-  let seed = 7
-  const int = (below: number) =>
-    Math.floor(((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * below)
+  const random = lcgRandom(7)
+  const int = (below: number) => Math.floor(random() * below)
   let walked = 0,
     whole = 0
   for (const count of [8, 21, 64, 200]) {

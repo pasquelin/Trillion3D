@@ -1,5 +1,6 @@
 // The tables and the roots the contracts' tests read, as the compiler writes them.
 import { RUNGS } from './tablePartition.ts'
+import { f64Hex } from '../../../../math/src/float/bits.fixture.ts'
 
 export const hasCode =
   (code: string, text = '') =>
@@ -28,9 +29,7 @@ export const tables = () => ({
 
 /** A slot naming the page whose digest ends in `digest`, boxed by `box`, as the compiler writes it. */
 export function slot(digest: string, box: number[]) {
-  const bits = new DataView(new ArrayBuffer(8))
-  const hex = (value: number) => (bits.setFloat64(0, value), bits.getBigUint64(0).toString(16))
-  return `${digest.padStart(64, '0')}00000001${box.map((v) => hex(v).padStart(16, '0')).join('')}`
+  return `${digest.padStart(64, '0')}00000001${box.map(f64Hex).join('')}`
 }
 export const EMPTY = '0'.repeat(168)
 /** A mesh entry of the root: its rank and total, then its rows at each rung. */

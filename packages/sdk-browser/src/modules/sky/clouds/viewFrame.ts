@@ -1,4 +1,4 @@
-import { heldColour } from '../../../gpu/core/heldAttachment.ts'
+import { clearedAttachment } from '../../../gpu/core/passTargets.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { DEPTH_RANGE_VIEW, type DepthRangePass } from './depthRangeWgsl.ts'
@@ -40,11 +40,7 @@ export function cloudPass(
   const attachments = held.colorAttachments
   attachments.length = targets.length
   for (let at = 0; at < targets.length; at++) {
-    const attachment = (attachments[at] ??= heldColour({
-      loadOp: 'clear',
-      storeOp: 'store',
-      clearValue: { r: 0, g: 0, b: 0, a: 0 },
-    }))
+    const attachment = (attachments[at] ??= clearedAttachment())
     attachment.view = targets[at]
     attachment.loadOp = load ? 'load' : 'clear'
   }

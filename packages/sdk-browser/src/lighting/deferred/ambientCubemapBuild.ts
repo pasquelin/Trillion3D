@@ -13,7 +13,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import type { LandingGate } from './compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -35,13 +35,6 @@ import { CUBE_FILTER, CUBE_FILTER_BINDINGS } from './ambientCubemapFilterText.ts
  * over the texels of every mip, face by face, in chunks of rows within a budget of texels an image (`TEXELS_PER_IMAGE`, at least one chunk).
  * The chain is the cube's only once the last chunk is run; the source chain and the records are then handed to the retire list.
  */
-
-/** `GPUTextureUsage`'s and `GPUBufferUsage`'s flags, written in the clear. */
-const COPY_DST = 2,
-  TEXTURE_BINDING = 4,
-  STORAGE_BINDING = 8,
-  UNIFORM = 64,
-  BUFFER_COPY_DST = 8
 
 /** The texels the angular filter writes in one image, at most, past the first chunk. A texel is a walk over the cone's blocks of the source. */
 const TEXELS_PER_IMAGE = 1 << 18
@@ -79,24 +72,18 @@ const kernels = oncePerDevice((device: GPUDevice) => {
       storageEntry(CUBE_AVERAGE_BINDINGS.averaged, 'rgba32float'),
     ],
   })
-  const filter = startedComputeStages(
+  const filter = startedComputeStagesOver(
     device,
     'Trillion3D ambient cubemap filter',
-    device.createPipelineLayout({ bindGroupLayouts: [filterLayout] }),
-    device.createShaderModule({
-      label: 'Trillion3D ambient cubemap filter',
-      code: cubeFilterShader(),
-    }),
+    [filterLayout],
+    cubeFilterShader(),
     [CUBE_FILTER_ENTRY],
   )
-  const average = startedComputeStages(
+  const average = startedComputeStagesOver(
     device,
     'Trillion3D ambient cubemap average',
-    device.createPipelineLayout({ bindGroupLayouts: [averageLayout] }),
-    device.createShaderModule({
-      label: 'Trillion3D ambient cubemap average',
-      code: cubeAverageShader(),
-    }),
+    [averageLayout],
+    cubeAverageShader(),
     [CUBE_AVERAGE_ENTRY],
   )
   const both = [filter, average]
@@ -169,7 +156,7 @@ export function openCubeBuild(
     size: { width: size, height: size, depthOrArrayLayers: CUBE_FACES },
     mipLevelCount: count,
     format: 'rgba16float',
-    usage: TEXTURE_BINDING | STORAGE_BINDING,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
   })
   const source =
     uploaded ??
@@ -178,18 +165,21 @@ export function openCubeBuild(
       size: { width: size, height: size, depthOrArrayLayers: CUBE_FACES },
       mipLevelCount: count,
       format: 'rgba32float',
-      usage: TEXTURE_BINDING | STORAGE_BINDING | COPY_DST,
+      usage:
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.COPY_DST,
     })
   const faces = device.createBuffer({
     label: `${label} faces`,
     size: CUBE_FACES_WORDS * 4,
-    usage: UNIFORM | BUFFER_COPY_DST,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   device.queue.writeBuffer(faces, 0, facesWords())
   const records = device.createBuffer({
     label: `${label} records`,
     size: uniformStride(device.limits) * SLOTS,
-    usage: UNIFORM | BUFFER_COPY_DST,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const recordInts = new Uint32Array(CUBE_FILTER.words)
   return {

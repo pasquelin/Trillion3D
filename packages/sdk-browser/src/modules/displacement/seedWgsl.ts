@@ -4,8 +4,7 @@ import { PAGE_INFO_STRUCT_WGSL, VIS_UNIFORMS_WGSL } from '../../visibility/shade
 import { PAGE_POINTS_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { visTriangle } from '../../visibility/visWords.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
-import { wpoGraphWgsl } from '../../visibility/shader/wpoGraphWgsl.ts'
+import { wpoDecls } from '../../visibility/shader/wpoGraphWgsl.ts'
 import { TESS_DECLARATIONS as D } from '../../visibility/tessellation/bindings.ts'
 import { BARYCENTRIC_ONE, SEED_SPLIT_LIMIT } from '../../visibility/tessellation/contract.ts'
 import { CHILDREN_WGSL, QUEUE_WGSL, resumeKernelText } from './queueWgsl.ts'
@@ -82,5 +81,5 @@ export const seedSource = (wpo: WpoSet = NO_WPO) =>
     WORLD_SCALE_WGSL,
     coarseFactors,
     seededWhole,
-    ...(wpo.programs.length ? [materialTableWgsl(wpo.table), wpoGraphWgsl(wpo)] : []),
+    ...wpoDecls(wpo),
   ])

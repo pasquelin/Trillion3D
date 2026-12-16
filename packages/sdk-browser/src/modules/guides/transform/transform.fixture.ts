@@ -9,6 +9,9 @@ import { createOrbitCameraControls } from '../../../camera/controls/orbitControl
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { createGuideSet } from '../guideSet.ts'
 import { createTransformControls, type TransformControlsOptions } from './transform.ts'
+import type { TransformMode } from './transformMath.ts'
+import { object } from '../../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { families } from '../../../session/host/families.ts'
 
 // The control's body is a family fetched by the first control (`transformCode.ts`): fetched before
@@ -39,6 +42,16 @@ export function rig(at: { x: number; y: number; z: number }, options?: Transform
   const xArrow = () => gizmo.handles.children[0].children[0] as Mesh
   const frame = () => drawn()
   return { surface, camera, orbit, scene, gizmo, guides, xArrow, frame, asked }
+}
+
+/** The rig at the origin (`rig`, `options`) holding a unit box there, attached in `mode` (the
+ *  control's own unless given). */
+export function riggedBox(options?: TransformControlsOptions, mode?: TransformMode) {
+  const rigged = rig({ x: 0, y: 0, z: 0 }, options)
+  const box = object.mesh(geometry.box(1, 1, 1))
+  if (mode) rigged.gizmo.setMode(mode)
+  rigged.gizmo.attach(box)
+  return { ...rigged, box }
 }
 
 /** The colour the x arrow wears now. */

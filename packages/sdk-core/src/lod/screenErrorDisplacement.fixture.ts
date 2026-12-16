@@ -5,7 +5,8 @@
 // sampling then climbing, per family of displacement.
 import { maxStretch } from '../../../math/src/projection/projectionOracles.ts'
 import { TAU } from '../../../math/src/constants.ts'
-import { lcgImulRandom } from '../../../math/src/sequence/seeded.fixture.ts'
+import { sphereAt } from '../../../math/src/vector/goldenSpiral.fixture.ts'
+import { draws as randomDraws, lcgImulRandom } from '../../../math/src/sequence/seeded.fixture.ts'
 
 type Vec3 = number[]
 type Mat3 = number[][]
@@ -30,19 +31,13 @@ export interface DisplacementCase {
 /** A seeded draw: a 32-bit linear congruential sequence, uniform, and uniform on a log scale. */
 export function draws(seed: number) {
   const chance = lcgImulRandom(seed)
-  return {
-    chance,
-    between: (a: number, b: number) => a + (b - a) * chance(),
-    log: (a: number, b: number) => a * (b / a) ** chance(),
-  }
+  return { chance, ...randomDraws(chance) }
 }
 type Draws = ReturnType<typeof draws>
 
 const unit = ({ between }: Draws): Vec3 => {
-  const z = between(-1, 1),
-    a = between(0, TAU),
-    r = Math.sqrt(1 - z * z)
-  return [r * Math.cos(a), r * Math.sin(a), z]
+  const z = between(-1, 1)
+  return sphereAt(z, between(0, TAU))
 }
 const norm = (v: Vec3) => Math.hypot(v[0], v[1], v[2])
 const apply = (m: Mat3, v: Vec3): Vec3 =>

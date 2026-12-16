@@ -20,6 +20,19 @@ fn dot_sums_in_index_order_as_an_iterator_sum_does() {
     assert!(dot([-0.0f64; 3], [1.0; 3]).is_sign_negative());
 }
 
+#[test]
+fn dot_slice_sums_in_index_order_from_positive_zero() {
+    let (a, b) = (
+        [0.1, 0.7, -3.3, 1e-3, 5e-324],
+        [9.1, -0.2, 0.37, 2.5e4, 3.0],
+    );
+    let written = 0.0 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] + a[4] * b[4];
+    assert_eq!(dot_slice(&a, &b).to_bits(), written.to_bits());
+    assert_eq!(dot_slice(&a, &b).to_bits(), dot(a, b).to_bits());
+    assert_eq!(dot_slice(&[-0.0; 3], &[1.0; 3]).to_bits(), 0.0f64.to_bits());
+    assert_eq!(dot_slice(&[], &[]).to_bits(), 0.0f64.to_bits());
+}
+
 /// The written-out sums the `[f64; 3]`, `[f64; 2]` and quaternion forms were: `vecn` gives their
 /// bits on hostile floats (negative zeros, subnormals, overflow, cancellation), either precision.
 #[test]

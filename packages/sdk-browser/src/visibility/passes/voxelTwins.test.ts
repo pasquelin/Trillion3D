@@ -22,6 +22,7 @@ import {
 } from './pipelines.ts'
 import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { VIS_VOXEL_VERTEX } from '../shader/visVoxelWgsl.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A session's handle on `device`. */
 const handleOn = (device: GPUDevice) => claimGpuDevice(device, deviceOwner()).device
@@ -35,10 +36,6 @@ async function prepare(own: GPUDevice, shown?: VisRaster, clipping?: 'pixel') {
     shown,
   })
 }
-const turns = async () => {
-  for (let turn = 0; turn < 4; turn++) await new Promise((resolve) => setImmediate(resolve))
-}
-
 test("a session's raster goes with it, though the pipelines it draws with are the device's", async () => {
   const kit = fakeDevice()
   const { pipeline, surfaces } = await (async () => {
@@ -81,7 +78,7 @@ test('two sessions drawing one module on one device each keep their own voxel tw
   const { device } = fakeDevice()
   const first = await prepare(handleOn(device))
   voxelTwinOf(first.raster, first.visPipelineFront)
-  await turns()
+  await turns(4)
   const twin = voxelTwinOf(first.raster, first.visPipelineFront)
   assert.ok(twin, "the first session's twin landed")
   const second = await prepare(handleOn(device))
@@ -92,7 +89,7 @@ test('two sessions drawing one module on one device each keep their own voxel tw
     undefined,
     'the second asks its own',
   )
-  await turns()
+  await turns(4)
   assert.ok(voxelTwinOf(second.raster, second.visPipelineFront), 'and draws with it once landed')
 })
 
@@ -100,7 +97,7 @@ test("a session that drew voxels has its next preparation's twins made ahead, be
   const own = handleOn(fakeDevice().device)
   const first = await prepare(own)
   voxelTwinOf(first.raster, first.visPipelineFront)
-  await turns()
+  await turns(4)
   const twin = voxelTwinOf(first.raster, first.visPipelineFront)
   assert.ok(twin)
   // Cut at the view's plane now: another module, another twin to compile.
@@ -133,7 +130,7 @@ test('a voxel twin the device refuses for good is refused by name, and no walk w
   const own = handleOn(device)
   const raster = await prepare(own)
   assert.equal(voxelTwinOf(raster.raster, raster.visPipelineFront), undefined)
-  await turns()
+  await turns(4)
   assert.equal(voxelTwinOf(raster.raster, raster.visPipelineFront), undefined, 'none drawn')
   assert.equal(voxelTwinComing(raster.raster, raster.visPipelineFront), false, 'none awaited')
   assert.match(String(takeRefusals(own)), /voxel twin/, "said with the scene's other refusals")

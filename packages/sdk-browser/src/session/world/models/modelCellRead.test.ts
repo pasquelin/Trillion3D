@@ -17,6 +17,7 @@ import { answerModelInstances, type ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
 import { copiesRefused, readCell } from './modelCellRead.ts'
 import { readModelCell } from './modelCell.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 // As a world's loader says it (`../loader.ts`).
 answerModelInstances()
@@ -125,7 +126,7 @@ test('a model never copied reads no cell; its first copies read two files, once 
   // Copies made since find their cell read: they ask nothing more, of the network or of their world.
   const since = object.instances(terrain, { capacity: 4 })
   since._link = { content: (node: object) => told.push(node) } as unknown as typeof since._link
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(cellReads(asked).length, 2, 'copies made since read nothing more')
   assert.equal(told.length, 2, 'nor tell their world: no restyle, no resolution for nothing')
 })

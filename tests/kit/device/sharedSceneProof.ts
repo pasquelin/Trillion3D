@@ -14,6 +14,7 @@ import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnos
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { DAG } from '../../../packages/sdk-browser/src/session/engine/pagesEngine.fixture.ts'
 import { webgpuPagesEngine } from '../../../packages/sdk-browser/src/frame/backend/pages.ts'
+import { cameraAt } from '../../../packages/sdk-browser/src/frame/backend/twoPlaces.fixture.ts'
 import { compiledFrame } from './frame.ts'
 import type {
   ClusterManifest,
@@ -145,11 +146,7 @@ export const toApiMatrix = (matrix: Matrix4): Float32Array => new Float32Array(m
 /** The proofs camera: face-on, translated on `x` without changing the optical axis — a pure
  *  slide, where parallax alone separates near from far. */
 export function cameraFace(x = 0): Camera {
-  const camera = G.perspectiveCamera(55, 1, 0.1, 100)
-  camera.position.set(x, 0, 3)
-  camera.lookAt(x, 0, 0)
-  camera.updateMatrixWorld(true)
-  return camera
+  return cameraAt(x, 3)
 }
 
 /** The real WebGPU engine mounted on a built scene, with its own canvas. `options` completes the

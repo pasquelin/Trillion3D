@@ -10,7 +10,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
-import { runOnDawn } from '../../kit/device/onDawn.ts'
+import { assertRan, runOnDawn } from '../../kit/device/onDawn.ts'
 import { runHairVisibility } from './visibilityRun.ts'
 import type { SceneName } from './visibilityScenes.ts'
 
@@ -24,9 +24,8 @@ const POLYFILLS: GPUFeatureName[] = [
 ]
 
 /** A run that wrote strands: the device was there, nothing failed, the strands are valid. */
-function written(result: Run) {
-  assert.ok(!('unavailable' in result), 'WebGPU must be available')
-  assert.deepEqual(result.errors, [], 'no GPU error')
+function written(run: Run) {
+  const result = assertRan(run)
   assert.deepEqual(result.failures, [], 'no failure told')
   assert.ok(result.valid, 'the view holds valid strands')
   return result

@@ -1,4 +1,4 @@
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import {
   COMPUTE,
   computeStorageTextureEntry,
@@ -62,46 +62,33 @@ const stageOf = (
   entry: string,
 ) => preparedComputeStage(device, pipelineLayoutOf(device, [layout]), module, entry)
 
-/** The spatial pass of `signal` reading the trace's output (`input`, the reconstruction) or a pass's (`history`, a pre-convolution), once a device and a case. */
-const spatialStages = oncePerDevice((device: GPUDevice) => {
-  const made = new Map<string, ReturnType<typeof stageOf>>()
-  return (signal: DenoiseSignal, layout: 'input' | 'history') => {
-    const key = `${signal}:${layout}`
-    let stage = made.get(key)
-    if (!stage) {
-      const module = device.createShaderModule({
-        label: 'Trillion3D screen space denoise spatial',
-        code: denoiseSpatialWgsl(signal, layout),
-      })
-      stage = stageOf(device, denoiseLayouts(device).spatial, module, 'denoiseCompute')
-      made.set(key, stage)
-    }
-    return stage
-  }
-})
+/** The pass of the program `code` over the denoiser's layout `layout`, named by it. */
+const denoiseStage = (device: GPUDevice, layout: 'spatial' | 'accumulation', code: string) =>
+  stageOf(
+    device,
+    denoiseLayouts(device)[layout],
+    device.createShaderModule({ label: `Trillion3D screen space denoise ${layout}`, code }),
+    'denoiseCompute',
+  )
+
+/** The spatial pass of a signal reading the trace's output (`input`, the reconstruction) or a pass's (`history`, a
+ *  pre-convolution), once a device and a signal. */
+const spatialOf = (layout: 'input' | 'history') =>
+  oncePerDeviceKey((device: GPUDevice, signal: DenoiseSignal) =>
+    denoiseStage(device, 'spatial', denoiseSpatialWgsl(signal, layout)),
+  )
+const spatialStages = { input: spatialOf('input'), history: spatialOf('history') }
 export const denoiseSpatialPipeline = (
   device: GPUDevice,
   signal: DenoiseSignal,
   layout: 'input' | 'history',
-) => spatialStages(device)(signal, layout)
+) => spatialStages[layout](device, signal)
 
-const accumulationStages = oncePerDevice((device: GPUDevice) => {
-  const made = new Map<DenoiseSignal, ReturnType<typeof stageOf>>()
-  return (signal: DenoiseSignal) => {
-    let stage = made.get(signal)
-    if (!stage) {
-      const module = device.createShaderModule({
-        label: 'Trillion3D screen space denoise accumulation',
-        code: denoiseAccumulationWgsl(signal),
-      })
-      stage = stageOf(device, denoiseLayouts(device).accumulation, module, 'denoiseCompute')
-      made.set(signal, stage)
-    }
-    return stage
-  }
-})
-export const denoiseAccumulationPipeline = (device: GPUDevice, signal: DenoiseSignal) =>
-  accumulationStages(device)(signal)
+/** The accumulation of `signal`, once a device and a signal. */
+export const denoiseAccumulationPipeline = oncePerDeviceKey(
+  (device: GPUDevice, signal: DenoiseSignal) =>
+    denoiseStage(device, 'accumulation', denoiseAccumulationWgsl(signal)),
+)
 
 export const denoiseKeepPipeline = oncePerDevice((device: GPUDevice) =>
   stageOf(

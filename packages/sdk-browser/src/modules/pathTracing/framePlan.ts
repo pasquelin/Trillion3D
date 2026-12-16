@@ -1,3 +1,4 @@
+import { mipCount } from '../../../../math/src/scalar/integers.ts'
 import type { SettingValues } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
@@ -74,7 +75,7 @@ type PathTracingStage =
 
 /** The levels of the error chain of a view of `size`: one more than the passes that build it, five at most. */
 export const varianceLevels = (size: readonly [number, number]) =>
-  clampLowWins(1 + Math.floor(Math.log2(Math.min(size[0], size[1]))), 1, 5)
+  clampLowWins(mipCount(Math.min(size[0], size[1])), 1, 5)
 
 /**
  * The image of a path-traced view, as the tracer orders it: clear what accumulates, the mask of the pixels adaptive sampling still traces
