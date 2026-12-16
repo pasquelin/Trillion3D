@@ -22,8 +22,9 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * THE BLADES DRAWN, a raster of the GPU's own triangles straight into the surfaces the opaque
  * resolve wrote (`bladePass.ts` draws it, `blade.ts` is the TypeScript twin, step for step): each
  * blade a strip of `2 · rows + 1` vertices, a pair across its width at each of `rows` heights and
- * one at its tip, instanced over the blades the seeding placed (`BladeRecord`, five draws in
- * `BLADE_DRAW_ORDER`: the three ranges, the nearest's room's top, the fourth range). Its root
+ * one at its tip — one triangle where `rows` is 1 —, instanced over the blades the seeding placed
+ * (`BladeRecord`, six draws in `BLADE_DRAW_ORDER`: the four ranges, the nearest's room's top, the
+ * fifth range). Its root
  * stands on the ground the clipmap holds, as the seeding read it there (`groundAt`, the record's
  * `ground`, its normal and weight), in the terrain's local metres, carried
  * into the world by the terrain's matrix; every size of the blade is the world's metres — the
@@ -49,11 +50,11 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a colour, its own
  * reprojection vector where the wind or a push moved it since the image before (`bladeVector`; 0
  * where it stood, the velocity stage's camera motion at its depth then standing): no `discard`, no
- * `frag_depth` — the early depth test holds. A near blade coming or going, the fourth range's
+ * `frag_depth` — the early depth test holds. A near blade coming or going, the fifth range's
  * (`BLADE_DITHER_RANGE`), is drawn whole in its own colour by a pipeline of its own whose pixels
  * are cut where the image's blue noise falls under the share it is not yet drawn by
  * (`bladeDitherCut`, `bladeFragmentDithered`): its coverage, which the temporal pass averages,
- * never its size; that pipeline alone discards, drawn after the four others
+ * never its size; that pipeline alone discards, drawn after the five others
  * (`BLADE_DRAW_ORDER`).
  */
 
@@ -141,7 +142,7 @@ export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
 ] as const)
 
 /** The bindings of the raster, group 0: its uniform, the world's wind, the clipmap (three), the
- *  records, the graph frame and the blue noise the fourth range is cut by (`bladeDitherCut`);
+ *  records, the graph frame and the blue noise the fifth range is cut by (`bladeDitherCut`);
  *  group 1 is the push field's (`pushFieldBindings`). */
 export const BLADE_DRAW_BINDINGS = {
   draw: 0,
@@ -373,7 +374,7 @@ export const bladeColourWgsl = wgslFn(
 /** What a blade's vertex hands its pixels: the colour, the strip's normal, the ground's normal and
  *  how much of it the pixel takes, how far the colour joined the ground's, and the vertex's clip
  *  place now and at the image before, unjittered, with whether its blade moved by itself (`moves`);
- *  the share of the fourth range's blade not yet drawn (`gone`, 0 in the others). */
+ *  the share of the fifth range's blade not yet drawn (`gone`, 0 in the others). */
 const BLADE_VARY_WGSL = wgslStruct(
   'BladeVary',
   [],
@@ -467,17 +468,19 @@ const RECORDS_WGSL = wgslBlock(
 
 /**
  * The raster's program: `bladeVertex` and `bladeFragment`, or `bladeFragmentDithered` for the
- * fourth range (`BLADE_DITHER_RANGE`), its pixels cut (`bladeDitherCut`). Two overrides choose a
- * draw's range: its records from `draw.ranges[BLADE_RANGE]` on — the fifth's
+ * fifth range (`BLADE_DITHER_RANGE`), its pixels cut (`bladeDitherCut`). Two overrides choose a
+ * draw's range: its records from its first on (`bladeRangeBase`: `draw.ranges[BLADE_RANGE]`, the
+ * one-triangle range's from 0, the fifth's from `draw.ranges[3]`) — the sixth's
  * (`BLADE_TOP_RANGE`) from the nearest's room's top down —, its blades of `BLADE_ROWS` pairs;
- * the fourth range's tint's top byte holds the share of its blade not yet drawn, handed apart
+ * the fifth range's tint's top byte holds the share of its blade not yet drawn, handed apart
  * (`gone`), and its colour's toward the ground's by the thinning, fifteenths each (`bladeTint`).
  */
 export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
 override BLADE_ROWS:u32=6u;
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
- var at=draw.ranges[min(BLADE_RANGE,${BLADE_DITHER_RANGE}u)]+n;
+ var at=draw.ranges[min(BLADE_RANGE,3u)]+n;
+ if(BLADE_RANGE==3u){at=n;}
  if(BLADE_RANGE==${BLADE_TOP_RANGE}u){at=draw.ranges[1]-1u-n;}
  let r=bladeRecords[at];
  let rootXZ=vec2f(r.rootX,r.rootZ);

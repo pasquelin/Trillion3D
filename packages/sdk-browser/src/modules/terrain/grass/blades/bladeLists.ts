@@ -19,8 +19,8 @@ import { BLADE_ARGS_WORDS, BLADE_COUNTERS, BLADE_RECORD_BYTES, BLADE_SEED } from
  * it): its uniform (`BLADE_SEED`, its words filled at each image, sent where they moved), the listed tiles of
  * the first pass, the counters (`BLADE_COUNTERS`: tiles listed, blades placed in each range, the
  * surplus in the nearest's room from its top), the drawn blades (`BladeRecord`, four ranges from
- * the bases its values lay, `bladeRecordsFor`, the fourth to `ditherEnd`), and the arguments — the
- * second pass's dispatch, then the five draws' by range (`BLADE_ARGS_WORDS`, drawn in
+ * the bounds its values lay, `bladeRecordsFor`, the fifth to `ditherEnd`), and the arguments — the
+ * second pass's dispatch, then the six draws' by range (`BLADE_ARGS_WORDS`, drawn in
  * `BLADE_DRAW_ORDER`). Nothing a blade's is kept from an image to the next: the lists are written
  * anew at each.
  */
@@ -175,7 +175,7 @@ export function fitBladeRanges(values: BladeSeedValues, room: number) {
   if (end <= room) return
   const ranges = values.ranges,
     scale = room / end
-  for (let r = 1; r < 4; r++) ranges[r] = Math.floor(ranges[r]! * scale)
+  for (let r = 0; r < 4; r++) ranges[r] = Math.floor(ranges[r]! * scale)
   values.ditherEnd = room
 }
 
