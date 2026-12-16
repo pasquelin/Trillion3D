@@ -1,6 +1,7 @@
 // The objects' undersides on the tests' device (`tests/kit/fakeDevice`): boxes as shapes, and the
 // map's texels as its writes left them (`undersideDevice`).
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import { bladeSpace, createBladeSpace } from './blade.ts'
 import type { UndersideMap, UndersideTerrain } from './underside.ts'
@@ -47,7 +48,7 @@ export function boxShape(
 }
 
 /** The world matrix of a terrain at the origin. */
-export const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+export const IDENTITY = IDENTITY_MATRIX4
 
 /** The frame of a terrain of world `world` (column-major) as the blades read it at an image
  *  (`bladesFrame.ts`): its inverse and its least scale. */
