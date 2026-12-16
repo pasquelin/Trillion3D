@@ -54,6 +54,7 @@ test('a frame of the pushers — gathered, stepped, moving, paused, looked at by
     bodiesNear,
     character: null,
     groundAt: () => 0,
+    groundTop: 0,
     reachUp: 0.6,
   }
   const list = createPusherList()

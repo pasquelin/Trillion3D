@@ -21,14 +21,16 @@ export const createPusherList = (): PusherList => ({
  *  physics' moving bodies and possessed character (`PhysicsSession.bodiesNear`, none without
  *  physics), the character `world.controls` hold in hand where no physics runs — a body that
  *  stands where it was put (`createRestingBody`), its controller's feet, velocity and capsule —,
- *  the ground's height under a point (none: every pusher is taken as on the ground), and the
- *  tallest blade, in metres, which a sphere above the ground must reach down to. */
+ *  the ground's height under a point (none: every pusher is taken as on the ground), the highest
+ *  height it answers anywhere (`Infinity` where none is known) and the tallest blade, in metres,
+ *  which a sphere above the ground must reach down to. */
 export type PusherSources = {
   readonly pages: readonly MeadowPushers[]
   readonly bodiesNear:
     ((eye: ArrayLike<number>, r: number, out: Float32Array, at: number) => number) | null
   readonly character: NearCharacter | null
   readonly groundAt: ((x: number, z: number) => number) | null
+  readonly groundTop: number
   readonly reachUp: number
 }
 
@@ -110,7 +112,7 @@ function collect(
   clock: PushClock | null,
   sources: PusherSources,
 ) {
-  const { groundAt, reachUp } = sources
+  const { groundAt, groundTop, reachUp } = sources
   let n = written(eye, frame, clock, sources)
   while (n * NEAR_BODY_FLOATS >= work.length && work.length < MOST_WRITTEN * NEAR_BODY_FLOATS) {
     work = new Float32Array(work.length * 2)
@@ -121,11 +123,13 @@ function collect(
   for (let p = 0; p < n && kept < room; p++) {
     const o = p * NEAR_BODY_FLOATS
     const x = work[o],
+      y = work[o + 1],
       z = work[o + 2]
+    // Its bottom over the tips on the highest ground meets no blade (`footprintRadius` 0), the
+    // ground under it not read: the same sums, a ground no higher, rounded no higher.
+    if (groundAt && y - groundTop - reachUp >= work[o + 3]) continue
     // Held after the section: a ball 10 m round sitting on the ground meets the blades by less.
-    const met = groundAt
-      ? footprintRadius(work[o + 3], work[o + 1] - groundAt(x, z), reachUp)
-      : work[o + 3]
+    const met = groundAt ? footprintRadius(work[o + 3], y - groundAt(x, z), reachUp) : work[o + 3]
     const radius = Math.min(met, MAX_PUSHER_RADIUS)
     if (!(radius > 0)) continue
     const w = kept * NEAR_BODY_FLOATS
