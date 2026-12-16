@@ -36,6 +36,8 @@ function recordsRun(pages: number, room: number, cells: number) {
   const run = shaderRun<{
     bladeShadowMarkCleared(at: number): void
     bladeShadowCounted(at: number, uncached: boolean): boolean
+    bladeShadowCount(at: number, cost: V2): void
+    bladeShadowMovingRoom(at: number): number[]
     bladeShadowDecide(at: number, wanted: boolean): void
     bladeShadowAsks(at: number): boolean
     bladeShadowSettle(at: number, cost: V2): void
@@ -51,6 +53,8 @@ function recordsRun(pages: number, room: number, cells: number) {
     [
       'bladeShadowMarkCleared',
       'bladeShadowCounted',
+      'bladeShadowCount',
+      'bladeShadowMovingRoom',
       'bladeShadowDecide',
       'bladeShadowAsks',
       'bladeShadowSettle',
@@ -99,10 +103,7 @@ function image(
   for (const at of dynamics) run.bladeShadowMarkCleared(at)
   for (const at of statics) run.bladeShadowDecide(at, pages[at]!.wanted)
   for (const at of dynamics)
-    if (run.bladeShadowCounted(at, false)) {
-      scope.counters[BLADE_SHADOW_WORD.demandCells] += pages[at]!.cost[0]
-      scope.counters[BLADE_SHADOW_WORD.demandItems] += pages[at]!.cost[1]
-    }
+    if (run.bladeShadowCounted(at, false)) run.bladeShadowCount(at, pages[at]!.cost)
   // The admission, then the still pages listed in the room the moving ones do not ask.
   for (const at of statics) if (run.bladeShadowAsks(at)) run.bladeShadowSettle(at, pages[at]!.cost)
   const left = scope.shade.cells - scope.counters[BLADE_SHADOW_WORD.demandCells]!
@@ -117,11 +118,11 @@ function image(
       run.bladeShadowDemoted(at) &&
       run.bladeShadowPromoted(at, pages[at]!.cost),
   )
-  // The moving pages listed last, against the whole room.
+  // The moving pages listed last, against the whole room where their half held them.
   const still = listed
   for (const at of dynamics)
     if (run.bladeShadowMoves(at)) {
-      list(pages[at]!.cost, scope.shade.cells)
+      list(pages[at]!.cost, run.bladeShadowMovingRoom(at)[0]!)
       pages[at]!.inDynamic = true
     }
   return { moving: listed - still, refused, again }
@@ -255,7 +256,7 @@ test("the still pages' room is the same whatever order the threads promote and l
 })
 
 test('a map drawn uncached is counted with the moving pages: the still pages leave its pages their room', () => {
-  const { run, scope } = recordsRun(2, 64, 2000)
+  const { run } = recordsRun(2, 64, 2000)
   // Page 0 of a map drawn uncached — a second sun that moves —, its dynamic layer cleared at each
   // image, never decided nor admitted; page 1 a cached one recorded still.
   run.bladeShadowMarkCleared(0)
@@ -264,9 +265,49 @@ test('a map drawn uncached is counted with the moving pages: the still pages lea
     [0, true],
     [1, false],
   ] as const)
-    if (run.bladeShadowCounted(at, uncached)) {
-      scope.counters[BLADE_SHADOW_WORD.demandCells] += 600
-      scope.counters[BLADE_SHADOW_WORD.demandItems] += 2
-    }
+    if (run.bladeShadowCounted(at, uncached)) run.bladeShadowCount(at, [600, 2])
   assert.deepEqual(run.bladeShadowStillRoom(), [1400, 62], 'its 600 cells and 2 items kept for it')
+})
+
+test("the maps drawn uncached ask the moving pages' half at most: the still pages keep theirs, the cached moving ones a part", () => {
+  // A room of 2000 cells and 64 items, its half 1000 and 32. Pages 0 to 2 of a sun that moves, drawn
+  // uncached, 600 cells each: past the half together. Page 3 a cached page recorded moving, counted
+  // last; page 4 a cached page asking to move; page 5 a cached page kept still.
+  const { run, scope } = recordsRun(6, 64, 2000)
+  scope.records[3] = BLADE_SHADOW_RECORD_MOVING
+  for (const at of [0, 1, 2, 3, 4, 5]) run.bladeShadowMarkCleared(at)
+  run.bladeShadowDecide(4, true)
+  run.bladeShadowDecide(5, false)
+  const cost: V2[] = [
+    [600, 2],
+    [600, 2],
+    [600, 2],
+    [300, 1],
+    [100, 1],
+    [500, 1],
+  ]
+  for (const [at, uncached] of [
+    [0, true],
+    [1, true],
+    [2, true],
+    [3, false],
+    [4, false],
+    [5, false],
+  ] as const)
+    if (run.bladeShadowCounted(at, uncached)) run.bladeShadowCount(at, cost[at]!)
+  // The cached page asking to move still finds a part of the half.
+  run.bladeShadowSettle(4, cost[4]!)
+  assert.equal(run.bladeShadowDemoted(4), false, 'the cached page asking to move admitted')
+  assert.deepEqual(
+    run.bladeShadowStillRoom(),
+    [1000, 60],
+    'the still pages keep their half: the moving ones ask 1000 cells and 4 items',
+  )
+  assert.ok(run.bladeShadowStill(5))
+  // Each page held in the half lists in the whole room; the uncached ones past it last, in what is
+  // left.
+  for (const at of [0, 3, 4])
+    assert.deepEqual(run.bladeShadowMovingRoom(at), [2000, 64], `page ${at} in the whole room`)
+  for (const at of [1, 2])
+    assert.deepEqual(run.bladeShadowMovingRoom(at), [1000, 60], `page ${at} in what is left`)
 })
