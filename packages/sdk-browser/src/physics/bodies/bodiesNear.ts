@@ -51,19 +51,6 @@ function reaches(walk: NearWalk, x: number, z: number, reach: number) {
   return dx * dx + dz * dz <= within * within
 }
 
-/** Writes one body into `walk.out` where it reaches (`reaches`) and room is left. */
-function writeNear(
-  walk: NearWalk,
-  x: number,
-  y: number,
-  z: number,
-  reach: number,
-  vx: number,
-  vz: number,
-) {
-  if (reaches(walk, x, z, reach)) walk.n = writeNearRow(walk.out, walk.n, x, y, z, reach, vx, vz)
-}
-
 /**
  * A moving body drawn by world matrix `w`, in slot `slot`, written into `walk` where it reaches —
  * past the room left, nothing —: out of reach by `walk.reach`, the radius about its origin it lies
@@ -107,7 +94,8 @@ function writeBox(walk: NearWalk, w: ArrayLike<number>, e: BodyExtent | undefine
     radius = Math.min(reach, length2(ex, ez))
     y -= Math.max(0, ey - radius)
   }
-  writeNear(walk, x, y, z, radius, walk.velocity[v], walk.velocity[v + 2])
+  if (reaches(walk, x, z, radius))
+    walk.n = writeNearRow(walk.out, walk.n, x, y, z, radius, walk.velocity[v], walk.velocity[v + 2])
 }
 
 /** A compiled model's body moving its node, at `slot`, written into the walk it is told as its

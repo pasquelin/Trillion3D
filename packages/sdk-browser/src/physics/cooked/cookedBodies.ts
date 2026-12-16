@@ -132,8 +132,7 @@ function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: Co
   // A kinematic one's velocity is its centre of mass's: the one its mass frame names, as the
   // module turns the shape about it, else its primitive's own (`centreOf`).
   const centre = moving ? undefined : (mass.massFrame ?? centreOf(resolved))
-  const owner = { model, body: made }
-  made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, owner, centre)
+  made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, { model, body: made }, centre)
   const matter = physicsMatterOf(body)
   const filter = writer.filter(bodyCollision({ type: moving ? 'dynamic' : 'kinematic' }), false)
   if (follows) made.carried = carriedFrom(follows, position, quaternion)
