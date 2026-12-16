@@ -1,7 +1,7 @@
-// The near blades coming and going, drawn (`bladeWgsl.ts`, its twin `blade.ts`): the fourth range's
+// The near blades coming and going, drawn (`bladeWgsl.ts`, its twin `blade.ts`): the fifth range's
 // pipeline cuts a blade's pixel where the image's blue noise falls under the share it is not yet
-// drawn by — the coverage a temporal pass averages, its size never changed —; the three others
-// discard nothing, so their early depth test holds.
+// drawn by — the coverage a temporal pass averages, its size never changed —; the others but the
+// tufts' cards discard nothing, so their early depth test holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
@@ -44,7 +44,7 @@ test("a pixel of a coming blade is cut where the image's blue noise falls under 
     }
 })
 
-test('the fourth range alone discards: the others keep their early depth test', () => {
+test('the fifth range and the tufts alone discard: the others keep their early depth test', () => {
   assert.doesNotMatch(body('bladeFragment'), /discard/)
   assert.doesNotMatch(body('bladeSurface'), /discard/)
   assert.match(body('bladeFragmentDithered'), /if\(bladeDitherCut\([^)]*\)\)\{discard;\}/)
