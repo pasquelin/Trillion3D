@@ -402,27 +402,23 @@ function createPackings(
     /** `packed` uploaded where it draws anything or has buffers: what they hold now. */
     upload: (packed: GuidePacking) =>
       drawsAny(packed) || buffers.has(packed) ? buffersOf(packed).upload(packed) : EMPTY,
-    /** One layer drawn in a pass of its own over the target: its `grids` first, where any is
-     *  drawn, then, where `lines` are, `packs` as their buffers hold them (`held`), the opaque parts
-     *  first, the translucent after; the scene's layer, or the foreground's on its own depth
-     *  `front`. */
+    /** One layer of `packs` drawn in a pass of its own over the target, as their buffers hold them
+     *  (`held`): the scene's, or the foreground's on its own depth `front`; the opaque parts first,
+     *  the translucent after. */
     drawLayer(
       encoder: GPUCommandEncoder,
-      [packs, held, lines]: readonly [readonly GuidePacking[], readonly Held[], boolean],
+      packs: readonly GuidePacking[],
+      held: readonly Held[],
       [depth, of, drawn]: readonly [GPUTextureView, ViewOf, Programs],
       front: SizedTexture | undefined,
-      grids: ((pass: GPURenderPassEncoder) => void) | undefined,
     ) {
-      if (lines)
-        for (let k = 0; k < packs.length; k++)
-          if (drawsAny(held[k]!)) buffersOf(packs[k]!).prepare(held[k]!, depth, of)
+      for (let k = 0; k < packs.length; k++)
+        if (drawsAny(held[k]!)) buffersOf(packs[k]!).prepare(held[k]!, depth, of)
       if (front) frontDepth.view = front.view
       const pass = encoder.beginRenderPass(front ? FRONT : GUIDE)
-      grids?.(pass)
-      if (lines)
-        for (const blended of BOTH)
-          for (let k = 0; k < packs.length; k++)
-            if (drawsAny(held[k]!)) buffers.get(packs[k]!)!.draw(pass, held[k]!, drawn, blended)
+      for (const blended of BOTH)
+        for (let k = 0; k < packs.length; k++)
+          if (drawsAny(held[k]!)) buffers.get(packs[k]!)!.draw(pass, held[k]!, drawn, blended)
       pass.end()
     },
     /** The bytes every packing's buffers hold. */
@@ -527,7 +523,6 @@ function createGuideLayers(
     held: Held[] = [],
     drawn: Programs = { segments: null, faces: null, blended: null }
   const reads: [GPUTextureView, ViewOf, Programs] = [undefined as never, viewOf(), drawn]
-  const lines: [GuidePacking[], Held[], boolean] = [packs, held, false]
   return {
     /** The program of the scene's segments (`createGuidePrograms`). */
     segments: programs.segments,
@@ -547,12 +542,13 @@ function createGuideLayers(
       held[0] = packings.upload(packs[0])
       held[1] = packings.upload(packs[1])
       const shows = drawsAny(held[0]) || drawsAny(held[1])
-      lines[2] = shows && !!programsOf(programs, held, front, drawn)
-      const grid = grids.prepare(guides, viewer.camera, front, reads[0], reads[1])
+      const ready = shows && programsOf(programs, held, front, drawn)
+      // The grids first, under the layer's other guides, in a pass of their own (`createGridLayer`).
+      const grid = grids.encode(encoder, guides, viewer.camera, front, reads)
       // The foreground's depth while it shows, released once it shows none.
-      const own = front ? fronts.of(viewer.key, reads[1].size, shows || grid.shown > 0) : undefined
-      if ((!lines[2] && !grid.draw) || (front && !own)) return false
-      packings.drawLayer(encoder, lines, reads, own, grid.draw)
+      const own = front ? fronts.of(viewer.key, reads[1].size, shows || grid.shown) : undefined
+      if (!ready || (front && !own)) return grid.drawn
+      packings.drawLayer(encoder, packs, held, reads, own)
       return true
     },
     /** A view left (`GuideViewer.key`): the depth of its foreground goes, and the buffers of its
@@ -605,7 +601,8 @@ export function createWebgpuGuidePass(
   const layers = createGuideLayers(device, gate, refused, grids)
   return {
     /**
-     * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
+     * Draws the visible guides over `color` — the grids through `light`, its view as light —,
+     * tested against `depth`, seen through the camera's
      * own view-projection — never the jittered one — at the host's `pixelRatio`; `jitter` is the
      * pixel offset `depth` was drawn with, `scene` the size it was drawn at, the display's by
      * default; then those of the foreground over everything. Every view's guides, and those of the
@@ -617,6 +614,7 @@ export function createWebgpuGuidePass(
       encoder: GPUCommandEncoder,
       guides: GuideSet,
       color: GPUTextureView,
+      light: GPUTextureView,
       depth: GPUTextureView,
       camera: { viewProjection: ArrayLike<number> },
       size: readonly number[],
@@ -626,7 +624,7 @@ export function createWebgpuGuidePass(
       viewer: GuideViewer = ANY_VIEW,
     ) {
       guideTarget.view = color
-      grids.sweep()
+      grids.begin(light)
       layers.reads[0] = depth
       writeView(layers.reads[1], camera, size, pixelRatio, jitter, scene)
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
