@@ -65,10 +65,15 @@ const TINY = 1e-12
 
 /** The field's block, as the blades read it: the window's origin now (`origins.xy`) and the frame
  *  before (`origins.zw`), the least cell along x and z; whether each holds a push (`live.x` now,
- *  `live.y` before; `pushAt` reads no texel of a field all upright). */
+ *  `live.y` before; `pushAt` reads no texel of a field all upright); the boxes past which each
+ *  bends no blade (`bent` now, `bentThen` before: `[x0, z0, x1, z1]`, world metres, empty
+ *  `x0 > x1`; `pushAt` reads no texel past them) — the bent box (`PushField.bent`) grown by a texel,
+ *  as a read between texels takes the four about it, rounded outward. */
 export const PUSH_FIELD_VIEW = fieldLayout('PushFieldView', [
   ['origins', 'vec4i'],
   ['live', 'vec4u'],
+  ['bent', 'vec4f'],
+  ['bentThen', 'vec4f'],
 ] as const)
 
 /** The pass's block: the origins (`origins.xy` the window written, `origins.zw` the window read),
@@ -240,24 +245,33 @@ const pushTexelsWgsl = wgslFn(
 }`,
 )
 
+/** Whether `p` (world metres along x and z) lies in the box `box` (`PushFieldView.bent`): past it,
+ *  the field bends no blade, and is not read. */
+const pushBentWgsl = wgslFn(
+  'pushBent',
+  [],
+  `fn pushBent(p:vec2f,box:vec4f)->bool{return all(p>=box.xy)&&all(p<=box.zw);}`,
+)
+
 /** The push at `p` (world metres along x and z) now: the way the blades rooted there are pushed
- *  over, of length 0 (upright) to 1 (laid down). Its host lists `pushFieldBindings`. */
+ *  over, of length 0 (upright) to 1 (laid down); none past the box it bends (`bent`), where what
+ *  it holds bends no blade. Its host lists `pushFieldBindings`. */
 export const pushAtWgsl = wgslFn(
   'pushAt',
-  [pushTexelsWgsl],
+  [pushTexelsWgsl, pushBentWgsl],
   `fn pushAt(p:vec2f)->vec2f{
- if(pushView.live.x==0u){return vec2f(0.0);}
+ if(pushView.live.x==0u||!pushBent(p,pushView.bent)){return vec2f(0.0);}
  return pushTexels(pushNow,pushView.origins.xy,p);
 }`,
 )
 
-/** The push at `p` as the frame before drew it (`pushAt`): what a blade's motion is made of. Its
- *  host lists `pushFieldBindings`. */
+/** The push at `p` as the frame before drew it (`pushAt`, its box `bentThen`): what a blade's
+ *  motion is made of. Its host lists `pushFieldBindings`. */
 export const pushPrevAtWgsl = wgslFn(
   'pushPrevAt',
-  [pushTexelsWgsl],
+  [pushTexelsWgsl, pushBentWgsl],
   `fn pushPrevAt(p:vec2f)->vec2f{
- if(pushView.live.y==0u){return vec2f(0.0);}
+ if(pushView.live.y==0u||!pushBent(p,pushView.bentThen)){return vec2f(0.0);}
  return pushTexels(pushThen,pushView.origins.zw,p);
 }`,
 )
