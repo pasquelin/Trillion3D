@@ -85,8 +85,8 @@ export const BLADE_RING_SLOTS = BLADE_MAX_RINGS + BLADE_NEAR_LEVELS
 /** How far apart the salts of a near level's own blades lie from the next level's: past the
  *  `BLADE_SALT`s, so no hash of a blade is another level's. */
 export const BLADE_NEAR_SALT = 16
-/** The share of a near level's density over which a blade it keeps goes from the ground's colour to
- *  its own (`bladeNearSeed`): what it keeps or lets go is always near the ground's colour. */
+/** The width of the band of a near level's hashes over which a blade goes from cut whole to drawn
+ *  whole (`bladeNearFade`): what it keeps or lets go is always nearly all cut. */
 export const BLADE_NEAR_FADE = 0.25
 /** The vertices of a blade of each level of detail, nearest first: the four ranges' counts, the
  *  nearest's for the fifth and the sixth draws too. The last, 3, is one triangle — its root's two
@@ -695,17 +695,41 @@ const bladeNearShareWgsl = wgslFn(
 )
 
 /**
+ * The share of its pixels cut (`BladeSeed.fade`) of a blade of a near level's own whose hash `u`
+ * (`[0, 1)`) meets the level's share `keep` (`bladeNearShare`), `1` for one not kept: `0` up to
+ * `keep − f/2`, rising across a band of `f` (`BLADE_NEAR_FADE`) to `1` at `keep + f/2`, where it is
+ * let go — the band's ends moving as `keep` does, so a step of the eye takes or lets go as few
+ * blades. Where the band passes an end of the hashes it is cut there, its share at that end raised
+ * (under `f/2`) or lowered (over `1 − f/2`) by what keeps the level's drawn shares, summed over the
+ * hashes, at `keep` exactly: none where `keep` is 0, every blade whole where it is 1, its levels
+ * summing to the density asked. TypeScript twin: `bladeNearFade`.
+ */
+export const bladeNearFadeWgsl = wgslFn(
+  'bladeNearFade',
+  [],
+  `fn bladeNearFade(keep:f32,u:f32)->f32{
+ let lo=max(keep-${BLADE_NEAR_FADE / 2},0.0);
+ let hi=min(keep+${BLADE_NEAR_FADE / 2},1.0);
+ if(u>=hi){return 1.0;}
+ if(u<lo){return 0.0;}
+ let start=select(0.0,1.0-2.0*keep/hi,keep<${BLADE_NEAR_FADE / 2});
+ let stop=select(1.0,2.0*(1.0-keep)/(1.0-lo),keep>${1 - BLADE_NEAR_FADE / 2});
+ return start+(stop-start)*((u-lo)/(hi-lo));
+}`,
+)
+
+/**
  * The blade of leaf `c` of near level `−j`, or none: from its level-0 cell down, each finer cell
  * carries the blade above it where that blade's root lies in it — read in the top bits of its place's
  * hash, exactly —, or else holds its own; a blade of level 0 is `bladeSeed`'s, the same in every
  * word. A blade of near level `−o`'s own stands at the hashed point of its cell (`cell / 2^o`), its
- * salts offset by `BLADE_NEAR_SALT · o`, kept while its hash stays under its level's share
- * (`bladeNearShare`), its colour joining the ground's as it nears that share (`BLADE_NEAR_FADE`), and
- * grown as every blade (`bladeGrow`). TypeScript twin: `bladeNearSeed`.
+ * salts offset by `BLADE_NEAR_SALT · o`, kept by its hash against its level's share
+ * (`bladeNearShare`), its pixels cut as it nears that share (`bladeNearFade`), and grown as every
+ * blade (`bladeGrow`). TypeScript twin: `bladeNearSeed`.
  */
 const bladeNearSeedWgsl = wgslFn(
   'bladeNearSeed',
-  [bladeSeedWgsl, bladeUnkeptWgsl, bladeNearShareWgsl, bladeGrowWgsl, RING_WGSL],
+  [bladeSeedWgsl, bladeUnkeptWgsl, bladeNearShareWgsl, bladeNearFadeWgsl, bladeGrowWgsl, RING_WGSL],
   `fn bladeNearSeed(c:vec2i,j:u32)->BladeSeed{
  var o=0u;
  var b=c>>vec2u(j);
@@ -719,10 +743,9 @@ const bladeNearSeedWgsl = wgslFn(
  if(o==0u){return bladeSeed(b,0u);}
  let xz=(vec2f(b)+vec2f(bladeUnit(a.x),bladeUnit(a.y)))*(uni.cell*exp2(-f32(o)));
  let d=ringDistance(xz);
- let keep=bladeNearShare(d,o);
- let u=bladeUnit(a.w);
- if(u>=keep){return bladeUnkept(d,1.0);}
- return bladeGrow(b,i32(o),xz,d,a.z,saturate(1.0-(keep-u)/${BLADE_NEAR_FADE}));
+ let fade=bladeNearFade(bladeNearShare(d,o),bladeUnit(a.w));
+ if(fade>=1.0){return bladeUnkept(d,1.0);}
+ return bladeGrow(b,i32(o),xz,d,a.z,fade);
 }`,
 )
 
