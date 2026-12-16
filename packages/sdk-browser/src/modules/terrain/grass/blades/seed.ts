@@ -34,6 +34,9 @@ import {
   BLADE_HEIGHT_LAYER,
   BLADE_LOD_PIXELS,
   BLADE_LOD_SPREAD,
+  BLADE_CARD_PIXELS,
+  BLADE_CARDS,
+  BLADE_TUFT,
   BLADE_MAX_RINGS,
   BLADE_MIN_PIXELS,
   BLADE_NEAR_FADE,
@@ -379,7 +382,8 @@ export function bladeSeedValues(
     (view.pyramid ? BLADE_PYRAMID : 0) |
     (blades.heightLayer !== null ? BLADE_HEIGHT_LAYER : 0) |
     (view.albedo ? BLADE_ALBEDO : 0) |
-    (view.underside ? BLADE_UNDERSIDE : 0)
+    (view.underside ? BLADE_UNDERSIDE : 0) |
+    (variety.tuftCards ? BLADE_CARDS : 0)
   bladeNearValues(variety, d0, view.focal, into)
   // The one-triangle range first, from record 0 (`bladeRangeBase`), then the nearest, the middle
   // and the farthest. The near rings' blades added to the farthest range's room: short ones drawn
@@ -639,6 +643,8 @@ export interface BladeSeed {
   normal: Vec3
   weight: number
   lod: number
+  card: number
+  tuft: number
 }
 
 /** `bladeUnkept`'s twin. */
@@ -654,6 +660,8 @@ const unkept = (distance: number, fade: number): BladeSeed => ({
   normal: [0, 0, 0],
   weight: 0,
   lod: 0,
+  card: 0,
+  tuft: 0,
 })
 
 /** `bladeGrow`'s twin. */
@@ -711,6 +719,8 @@ export function bladeGrow(
   s.width = lerp(uni.bladeWidth[0], uni.bladeWidth[1], wq / 15)
   s.widen = bladeUnit(e[1]!)
   s.lod = bladeUnit(e[3]!)
+  s.card = bladeUnit(f[3]!)
+  s.tuft = (f[0]! & 0xffffff) / 16777216
   s.packed = (hq | (yaw << 8) | (wq << 16) | (dq << 20) | (tone << 24)) >>> 0
   return s
 }
@@ -1064,6 +1074,10 @@ export function bladeRange(
     (s.root[1] - uni.eye[1]) * uni.forward[1] +
     (s.root[2] - uni.eye[2]) * uni.forward[2]
   const pixels = uni.focal / Math.max(depth, uni.near)
+  const tall = s.height * pixels
+  const cards = (uni.flags & BLADE_CARDS) !== 0
+  const gone = (BLADE_CARD_PIXELS[0] - tall) / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])
+  if (cards && s.card < saturate(gone)) return s.tuft < 1 / BLADE_TUFT ? 3 : BLADE_NONE
   const wide = s.width * pixels
   const fx = uni.eye[0] - rx,
     fz = uni.eye[2] - rz,
@@ -1074,10 +1088,10 @@ export function bladeRange(
   const level = h / Math.max(length3(rx - uni.eye[0], ry - uni.eye[1], rz - uni.eye[2]), 1e-6)
   const seen = wide * bladeFace(across, toEye, level)
   if (seen < BLADE_MIN_PIXELS && s.widen >= seen / BLADE_MIN_PIXELS) return BLADE_NONE
-  const tall = s.height * pixels
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1
-  if (tall >= BLADE_LOD_PIXELS[2] * (1 - BLADE_LOD_SPREAD + 2 * BLADE_LOD_SPREAD * s.lod)) return 2
+  if (cards || tall >= BLADE_LOD_PIXELS[2] * (1 - BLADE_LOD_SPREAD + 2 * BLADE_LOD_SPREAD * s.lod))
+    return 2
   return 3
 }
 
@@ -1102,7 +1116,8 @@ export function bladeSpill(uni: BladeSeedValues, counters: number[], range: numb
   if (p === BLADE_NO_RECORD && range < 2) p = bladeSpillInto(uni, counters, 2)
   if (p === BLADE_NO_RECORD && range !== 0 && counters[BLADE_NEAR_TAKEN]!++ < r[1] - r[0])
     p = r[1] - 1 - counters[BLADE_TOP_COUNTER]!++
-  if (p === BLADE_NO_RECORD && range !== 3) p = bladeSpillInto(uni, counters, 3)
+  if (p === BLADE_NO_RECORD && range !== 3 && (uni.flags & BLADE_CARDS) === 0)
+    p = bladeSpillInto(uni, counters, 3)
   return p
 }
 

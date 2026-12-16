@@ -249,8 +249,8 @@ The variety takes `density` blades per 100 m² where the layer weighs 1 (2500, a
 `startCullDistance` (60 m) and `endCullDistance` (100 m; 0 draws none) — a start past the end
 read as the end, a sharp cut there: two settings a form moves apart are never refused for their
 order —, `allowedDensityRange` (`[0, 1]`), `castShadow` (`true`), `clearUnderObjects`
-(`true`, below), `groundCover` (0.85, below) and its own `enableDensityScaling`, its grass's where it
-gives none.
+(`true`, below), `groundCover` (0.85, below), `tuftCards` (`false`, below) and its own
+`enableDensityScaling`, its grass's where it gives none.
 
 A blade's real size — its height, its width — never follows the distance nor the quality. The two
 cull distances are distances of thinning, not of shrinking: from `startCullDistance` to
@@ -268,6 +268,16 @@ never cast a shadow; each comes and goes as the eye moves by its coverage, never
 whole at its size, in its own colour, with a share of its pixels cut by the image's blue noise,
 which the temporal pass averages. `world.foliage.grassDensityScale` thins them as it thins the
 others.
+
+Far off, a blade a few pixels tall is drawn as one triangle, and one seen by its edge, whose width
+across the ray is under a pixel, is kept by the chance of that width and drawn a pixel wide: the
+coverage stays its own. `tuftCards` (`false`), set by hand alone — no quality and no automatic
+setting turns it on —, draws the farthest blades as tufts: from where a blade stands 8 pixels
+tall down to 4, blade by blade, each goes to a tuft, and one in four is drawn as a card facing the
+eye with four blade silhouettes on it, the others not drawn — the same colour, wind and push as
+the blades, the same coverage on average, its pixels cut by the image's blue noise where the
+silhouettes do not cover them, which the temporal pass averages. Fewer things are drawn far off,
+for a coarser grain there; a blade's real size is the same.
 
 The ground under the blades reads as the bottom of the grass, never as the terrain's bare
 material: the blades an image draws hide only a share of it — a few per cent at 5 m at the
