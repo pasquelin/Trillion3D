@@ -450,11 +450,11 @@ const views = viewState<BladesView>(
 
 /** What `view` holds of its own given back: its varieties' uniforms and its wind's buffer retired
  *  with the image that may still read them — destroyed at once where its device was `replaced`,
- *  which runs nothing more (`retire`) —, its vectors' texture retired. */
+ *  which runs nothing more (`retire`) —, its vectors' texture likewise. */
 function disposeView(view: BladesView, replaced = false) {
   for (const variety of view.varieties.values()) retireVariety(view.device, variety, replaced)
   view.varieties.clear()
-  view.vectors.release()
+  view.vectors.release(replaced)
   retire(view.device, view.wind.buffer, replaced)
 }
 
