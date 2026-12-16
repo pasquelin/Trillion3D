@@ -310,26 +310,23 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
  * which it never passes past the eye's height. So the density asked at a distance moves with the
  * eye's height and the focal length with no step: a level comes or goes only where it holds no
  * blade. None with no lift, no leaf or no room. The leaf area and the mean width are the world's,
- * the variety read back from the terrain's local metres by its stretch (`view.axes`), and every
+ * the variety read back from the terrain's local metres by its stretch (`axes`), and every
  * distance a local one: the near zone, in the world's metres, is the same however the terrain is
  * stretched.
  */
-function bladeNearValues(
-  variety: CheckedBlades,
-  d0: number,
-  view: BladeSeedView,
-  into: BladeSeedValues,
-) {
+function bladeNearValues(variety: CheckedBlades, into: BladeSeedValues) {
   // The terrain's stretch from its axes (`BladeSpace`): the variety's leaf area and mean width read
   // in the world's metres, undoing `localBlades` — its density over `sx · sz`, its sizes times
-  // `least` —, and the distances they give brought to the local metres by `across`.
-  const a = view.axes,
-    sx = a ? length3(a[0]!, a[1]!, a[2]!) : 1,
-    sy = a ? length3(a[3]!, a[4]!, a[5]!) : 1,
-    sz = a ? length3(a[6]!, a[7]!, a[8]!) : 1,
+  // `least` —, and the distances they give brought to the local metres by `across`. Every number
+  // read from `into`, written before: a number passed to a call the optimiser does not inline is
+  // boxed, 16 bytes an image (`bladesFrameAlloc.test.ts`).
+  const a = into.axes,
+    sx = length3(a[0]![0]!, a[0]![1]!, a[0]![2]!),
+    sy = length3(a[1]![0]!, a[1]![1]!, a[1]![2]!),
+    sz = length3(a[2]![0]!, a[2]![1]!, a[2]![2]!),
     least = Math.min(sx, sy, sz),
     across = Math.sqrt(sx * sz)
-  const { cell, lift } = into,
+  const { cell, lift, d0, focal } = into,
     leaf = (bladeLeafArea(variety) * least * least) / (sx * sz),
     cover = Math.min(variety.nearCover, 0.99),
     // From `lift · across` world metres the world's span is `across` times this: in local metres,
@@ -337,7 +334,7 @@ function bladeNearValues(
     span = leaf > 0 ? (-Math.log(1 - cover) * lift) / (leaf * BLADE_SILHOUETTE) : 0,
     wide = 0.5 * (variety.blades.width[0] + variety.blades.width[1]) * least,
     tiles = Math.max(d0 / 8 - cell / 4, (d0 / 2) * Math.sqrt(lift / span) - cell),
-    end = Math.min(span, (wide * view.focal) / (BLADE_MIN_PIXELS * across), tiles)
+    end = Math.min(span, (wide * focal) / (BLADE_MIN_PIXELS * across), tiles)
   let fine = 0
   for (let j = 1; j <= BLADE_NEAR_LEVELS; j++) {
     const reach = Math.min(end, span / 4 ** (j - 1))
@@ -435,7 +432,7 @@ export function bladeSeedValues(
     (view.albedo ? BLADE_ALBEDO : 0) |
     (view.underside ? BLADE_UNDERSIDE : 0) |
     (variety.tuftCards ? BLADE_CARDS : 0)
-  bladeNearValues(variety, d0, view, into)
+  bladeNearValues(variety, into)
   // The one-triangle range first, from record 0 (`bladeRangeBase`) — the tufts' cards' where it
   // sows them (`bladeOneTriangleRecords`) —, then the nearest, the middle and the farthest. The
   // near rings' blades added to the farthest range's room: short ones drawn there however near,
