@@ -73,8 +73,9 @@ export class TerrainGrass {
     this.#pushers = pushers
   }
   /**
-   * Makes `node` bend this grass's blades as a body does — those within `options.radius` metres
-   * of its origin along the ground, its height not read (`PusherOptions`), the blades laid along the way it moves and away from its path, standing back
+   * Makes `node` bend this grass's blades as a body does — a sphere of `options.radius` metres
+   * about its origin, where it meets the blades between the ground and their tips (`PusherOptions`),
+   * the blades laid along the way it moves and away from its path, standing back
    * up by the world's clock —: a node with no body, a page's animation or a thing it moves. The
    * world's moving bodies and the possessed character push the blades with no call. A node added
    * again takes its new radius; a node destroyed pushes no more from the next frame. Refused by
