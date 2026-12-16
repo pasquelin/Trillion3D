@@ -1,5 +1,5 @@
 import { removeTreeNode, reparentTreeNode } from '../../world/transform/structure.ts'
-import { nextInSubtree } from '../../world/transform/links.ts'
+import { visitSubtreeAndLeaves } from '../../world/transform/links.ts'
 import { createSlotJournal, noteSlot, slotsNotedSince } from '../../world/transform/slotJournal.ts'
 import { NODE_AUTO_UPDATE } from '../../world/transform/nodeFlags.ts'
 import {
@@ -104,10 +104,7 @@ export function reparentTransformNode(tree: TransformTree, node: number, parent:
 /** `removeTreeNode`, counted: a freed node leaves its parent, and each node of its subtree — the
  *  leaves its lazy lists hold among them — is noted as it goes, before its slot is freed. */
 export function removeTransformNode(tree: TransformTree, node: number) {
-  for (let j = node; j >= 0; j = nextInSubtree(tree, j, node)) {
-    noteSlotWrite(j)
-    for (let leaf = tree.firstLazy[j]; leaf >= 0; leaf = tree.nextSibling[leaf]) noteSlotWrite(leaf)
-  }
+  visitSubtreeAndLeaves(tree, node, noteSlotWrite)
   removeTreeNode(tree, node)
   noteObjectEdit()
 }

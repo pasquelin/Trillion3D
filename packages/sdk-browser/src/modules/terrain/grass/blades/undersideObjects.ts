@@ -18,7 +18,7 @@ import {
   nodesMovedSince,
   worldMoves,
 } from '../../../../../../sdk-core/src/world/transform/update.ts'
-import { nextInSubtree } from '../../../../../../sdk-core/src/world/transform/links.ts'
+import { visitSubtreeAndLeaves } from '../../../../../../sdk-core/src/world/transform/links.ts'
 import { NODE_ALIVE } from '../../../../../../sdk-core/src/world/transform/nodeFlags.ts'
 import type { TransformTree } from '../../../../../../sdk-core/src/world/transform/transformTree.ts'
 import { RevisedSet } from '../../../../../../sdk-core/src/runtime/revisedSet.ts'
@@ -663,13 +663,10 @@ export function createUndersideObjects(): UndersideObjects {
    *  hold among them —: what a write of a node's visibility, parent or marks reaches. A slot freed
    *  holds no subtree: its nodes were named each as they went (`removeTransformNode`). */
   const revisitUnder = (slot: number) => {
-    revisitAt(slot)
     const nodes = tree
-    if (!nodes || slot < 0 || slot >= nodes.end || !(nodes.flags[slot] & NODE_ALIVE)) return
-    for (let j = slot; j >= 0; j = nextInSubtree(nodes, j, slot)) {
-      if (j !== slot) revisitAt(j)
-      for (let leaf = nodes.firstLazy[j]; leaf >= 0; leaf = nodes.nextSibling[leaf]) revisitAt(leaf)
-    }
+    if (nodes && slot >= 0 && slot < nodes.end && nodes.flags[slot] & NODE_ALIVE)
+      visitSubtreeAndLeaves(nodes, slot, revisitAt)
+    else revisitAt(slot)
   }
 
   /** Whether the lists are those of the last walk and hold the same objects, no body turned, and
