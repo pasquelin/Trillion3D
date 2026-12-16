@@ -31,7 +31,7 @@ import {
   type BladeShadowPlan,
   type BladeShadowSun,
 } from './shadowLevels.ts'
-import { encodeBladeShadows } from './shadowPass.ts'
+import { bladeShadowCastOf, encodeBladeShadows } from './shadowPass.ts'
 import type { UndersideBound, UndersideMap } from './underside.ts'
 
 /**
@@ -114,6 +114,9 @@ interface VarietyShadows {
   version: number
   readonly matrix: Float64Array
   moves: number
+  /** The lists it last cast into, by their `made` (`bladeShadowCastOf`), 0 before any: a number,
+   *  so that no list let go is held. */
+  lists: number
 }
 
 type ShadowValues = {
@@ -208,6 +211,7 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         version: sown.entry.land._worldVersion,
         matrix: Float64Array.from(sown.entry.land.matrixWorld.elements),
         moves: 0,
+        lists: 0,
       }),
     )
   }
@@ -646,6 +650,7 @@ export function encodeBladeShadowsAt(
   // Not cast — a program still compiling —: the pages this image cleared hold none of the blades,
   // so their static layer is told again at the next image, and again until one casts.
   if (!cast) view.varieties.forEach(staleHeld)
+  else for (let k = 0; k < view.count; k++) followLists(view, rt.gpu, view.cast[k]!.key)
   // Noted again at the next image: none cast from an image that sowed none.
   view.count = 0
   emptyCast(view)
@@ -661,6 +666,21 @@ const shadowImage = {
 
 /** A variety's static layer told again at the next image that notes it. */
 const staleHeld = (held: VarietyShadows) => void held.follow.key.fill(NaN)
+
+/**
+ * The lists the variety `key` of `view` was cast into at this image followed: lists other than the
+ * ones it cast into before — those let go at an image that did not cast it (a sun under the
+ * horizon lists no page, its shadows not encoded), made again at zero (`fitRecords`) — lost the
+ * records of its pages in the maps' cache, each held page recorded moving lacking the blades of its
+ * static layer: that layer told whole at the next image (`staleHeld`). Its first lists lose none.
+ */
+function followLists(view: ViewShadows, gpu: { viewKey?: object }, key: object) {
+  const held = view.varieties.get(key as GrassBladesEntry)!,
+    made = bladeShadowCastOf(gpu, key)!.made
+  if (made === held.lists) return
+  if (held.lists !== 0) staleHeld(held)
+  held.lists = made
+}
 
 /** A variety's shadows taken out of the static layer of its pages about the suns the view planned
  *  last (`forgetBladeShadows`). */
