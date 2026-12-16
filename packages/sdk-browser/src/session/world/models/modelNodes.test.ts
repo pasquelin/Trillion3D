@@ -165,6 +165,26 @@ test('a source node’s subtree reads the box it draws in its own frame, off its
   assert.ok(empty.box[3] < empty.box[0], 'nothing drawn: an empty box')
 })
 
+test('a source node turned 45° reads the box it draws in its own frame, not its world box’s box', () => {
+  // A crate 2 m wide turned a quarter of a right angle about the vertical, its child a lid on top.
+  // Was: the world box brought back by the turn undone, 1.4 times too wide on each flat axis: the
+  // grass was pushed over a footprint twice the crate's.
+  const root = new Object3D(),
+    crate = new Mesh(box(2, 2, 2), new Material('meshStandard')),
+    lid = new Mesh(box(2, 0.2, 2), new Material('meshStandard'))
+  crate.position.set(4, 0, -7)
+  crate.rotation.set(0, HALF_PI / 2, 0)
+  lid.position.set(0, 1.1, 0)
+  root.add(crate)
+  crate.add(lid)
+  const found = graphSubtree([crate, lid], 0)
+  const want = [-1, -1, -1, 1, 1.2, 1]
+  assert.ok(
+    want.every((v, i) => Math.abs(found.box[i] - v) < 1e-9),
+    `${Array.from(found.box)}: the crate and its lid along their own axes`,
+  )
+})
+
 test('the cells of a model hold a node while no cell draws it, or one has placed it', () => {
   const { model, turbine, rotor } = compiledModel()
   const scene = model.record.scene as unknown as {
