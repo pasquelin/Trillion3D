@@ -86,12 +86,13 @@ function applyWrites(clip: GroundClipmap, writes: FakeTextureWrite[], texels: Gr
     const heights = destination.texture === clip.heights
     // Another clipmap's writes are not this one's.
     if (!heights && destination.texture !== clip.words) continue
+    const floats = new DataView(data.buffer, data.byteOffset, data.byteLength)
     for (let r = 0; r < height; r++)
       for (let c = 0; c < width; c++) {
         const at = (z * GROUND_CLIPMAP_SIDE + y + r) * GROUND_CLIPMAP_SIDE + x + c,
           from = (layout.offset ?? 0) + r * layout.bytesPerRow! + 4 * c
         if (heights) {
-          texels.heights[at] = new Float32Array(bytes.slice(from, from + 4).buffer)[0]
+          texels.heights[at] = floats.getFloat32(from, true)
           written.add(`${z},${x + c},${y + r}`)
           count++
         } else texels.words.set(bytes.subarray(from, from + 4), 4 * at)
