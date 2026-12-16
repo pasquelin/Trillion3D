@@ -99,8 +99,8 @@ export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues, 
   f[at.still + 1] = values.still[1]!
   i[at.pushLevel] = values.pushLevel ?? -1
   const bent = values.bent ?? NO_BENT,
-    bentY = values.bentY ?? NO_BENT_Y
-  const near = values.near ?? NO_BENT
+    bentY = values.bentY ?? NO_BENT_Y,
+    near = values.near ?? NO_BENT
   for (let k = 0; k < 4; k++) {
     f[at.bent + k] = bent[k]!
     f[at.near + k] = near[k]!
