@@ -10,6 +10,7 @@ import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.t
 import { familyCase, gridPixels } from './runtimeFamilyCases.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import { familyWorld } from './runtimeFamilyWorld.ts'
+import { openedSession } from '../world/proofWorld.ts'
 import { rgbAt } from './rigFrame.ts'
 
 type FamilyReading = {
@@ -54,6 +55,8 @@ async function draw(index: number, limit: number) {
   // Disposed whatever the case met: a world left drawing keeps its loop, and the proof's process, alive.
   try {
     await world.ready
+    // Its session opened first: a cold compile on a busy machine eats the frames a hold counts, the canvas unconfigured past them.
+    await openedSession(world, { what: `case ${index}` })
     const holds = [await hold(world, limit)]
     if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
       moved()
