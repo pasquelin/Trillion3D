@@ -190,6 +190,32 @@ test('an image that sows no blade tells the static layer again at the next that 
   releaseBladeShadowFrameView(rt.gpu)
 })
 
+test('lists let go at an image that did not cast them tell the static layer again once made anew', async () => {
+  const { device, rt, sown, image, res, boxes } = await kit()
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+  sweepBladeLists(rt.gpu)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+  sweepBladeLists(rt.gpu)
+  boxes.length = 0
+  // Noted but not cast — a sun under the horizon lists no page —: the sweep lets its lists go.
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  sweepBladeLists(rt.gpu)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  assert.equal(encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res), true)
+  sweepBladeLists(rt.gpu)
+  assert.deepEqual(boxes, [], 'nothing told while the records were held')
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  assert.deepEqual(boxes, [{ moving: false }], 'records made at zero: the static layer, once')
+  encodeBladeShadowsAt(rt, device, device.createCommandEncoder(), res)
+  sweepBladeLists(rt.gpu)
+  noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
+  assert.equal(boxes.length, 1, 'the same lists after: nothing more')
+  releaseBladeShadowFrameView(rt.gpu)
+  releaseBladeListsView(rt.gpu)
+})
+
 test("the blades sown at writtenSurfaces cast at shadowPagesCleared, the image's scratch let go between", async () => {
   const { store } = grassOn()
   const { device, rt } = session(store)
