@@ -310,13 +310,7 @@ const reaches = (node: FollowedNode, frame: number) => node.moved + (node.late ?
 /** The frame the kinematic moves stand in (`createKinematicMoves`): the frames begun (`frame`),
  *  whether this one's commands went (`settle`), its simulated seconds and what its steps leave owed
  *  of them, and whether its moves wait for the commands. */
-type MovesFrame = {
-  frames: number
-  sent: boolean
-  advanced: number
-  owed: number
-  timed: boolean
-}
+type MovesFrame = { frames: number; sent: boolean; advanced: number; owed: number; timed: boolean }
 
 /** What the commands of the frame `current` do with `node`, its body in its slot while `present`:
  *  where its pose reaches them and the frame is timed, they drive its body after it (`driveAlong`)
@@ -384,13 +378,7 @@ export function createKinematicMoves(
   /** The nodes whose bodies the frames' commands drive, each listed once. */
   const driven: FollowedNode[] = []
   /** The frame they stand in, one a world. */
-  const current: MovesFrame = {
-    frames: 0,
-    sent: false,
-    advanced: 0,
-    owed: 0,
-    timed: false,
-  }
+  const current: MovesFrame = { frames: 0, sent: false, advanced: 0, owed: 0, timed: false }
   const velocities: Velocities = { told: [], state, generation }
   /** Slot `slot`'s node, its centre of mass `centre` (the origin by default); none for a slot no
    *  body moved yet and a centre on the origin, the one a new node starts at. */
