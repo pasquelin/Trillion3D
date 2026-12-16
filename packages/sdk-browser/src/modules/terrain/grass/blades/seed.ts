@@ -43,6 +43,7 @@ import {
   BLADE_NEAR_SALT,
   BLADE_NO_RECORD,
   BLADE_NONE,
+  BLADE_NORMAL_BITS,
   BLADE_ONE_TRIANGLE_RANGE,
   BLADE_PYRAMID,
   BLADE_RING_SLOTS,
@@ -1205,6 +1206,25 @@ function bladePackTint(colour: readonly number[], fade: number) {
 export interface DrawnSurfaces {
   depth(x: number, y: number): number
   albedo(x: number, y: number): readonly number[]
+}
+
+/** `octEncode`'s twin (`math/src/wgsl/octahedral.ts`): `[x, y]` of the unit `n`, `z` its pole. */
+function octEncode(x: number, y: number, z: number): Vec2 {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z),
+    d = sum <= 0 ? 1 : sum,
+    px = x / d,
+    py = y / d
+  if (z >= 0) return [px, py]
+  return [(1 - Math.abs(py)) * (px >= 0 ? 1 : -1), (1 - Math.abs(px)) * (py >= 0 ? 1 : -1)]
+}
+
+/** `bladeGroundWord`'s twin. */
+export function bladeGroundWord(normal: readonly number[], weight: number) {
+  const top = (1 << BLADE_NORMAL_BITS) - 1,
+    cell = (e: number) => Math.trunc(saturate(e * 0.5 + 0.5) * top + 0.5)
+  const [u, v] = octEncode(normal[0]!, normal[2]!, normal[1]!)
+  const w = Math.trunc(saturate(weight) * 255 + 0.5)
+  return (cell(u) | (cell(v) << BLADE_NORMAL_BITS) | (w << (2 * BLADE_NORMAL_BITS))) >>> 0
 }
 
 /** `bladeTint`'s twin. */

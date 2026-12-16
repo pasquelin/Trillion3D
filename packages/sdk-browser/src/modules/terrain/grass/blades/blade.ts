@@ -2,6 +2,7 @@ import { clamp, mix, saturate } from '../../../../../../math/src/scalar/reals.ts
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
+import { BLADE_NORMAL_BITS } from './seedWgsl.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
   BLADE_DRAW,
@@ -351,6 +352,28 @@ export const bladeLook = (draw: BladeDrawValues, packed: number): BladeLook => (
   dry: ((packed >>> 20) & 15) / 15,
   tone: (packed >>> 24) / 255,
 })
+
+/** `octCellsDecode`'s twin (`math/src/wgsl/octahedral.ts`): the unit normal of two octahedral
+ *  cells of `bits` bits, `z` its pole. */
+function octCellsDecode(cx: number, cy: number, bits: number): Vec3 {
+  const step = 2 / ((1 << bits) - 1),
+    ex = cx * step - 1,
+    ey = cy * step - 1,
+    z = 1 - Math.abs(ex) - Math.abs(ey),
+    lack = z < 0 ? Math.min(-z, 1) : 0
+  return unit3([ex >= 0 ? ex - lack : ex + lack, ey >= 0 ? ey - lack : ey + lack, z])
+}
+
+/** `bladeGroundOf`'s twin: `[normal x, y, z, weight]`. */
+export function bladeGroundOf(word: number): Vec4 {
+  const mask = (1 << BLADE_NORMAL_BITS) - 1
+  const [x, z, y] = octCellsDecode(
+    word & mask,
+    (word >>> BLADE_NORMAL_BITS) & mask,
+    BLADE_NORMAL_BITS,
+  )
+  return [x, y, z, (word >>> (2 * BLADE_NORMAL_BITS)) / 255]
+}
 
 const bits = new Float32Array(2),
   ints = new Int32Array(bits.buffer)

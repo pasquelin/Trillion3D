@@ -1,6 +1,7 @@
 import { wgslBlock, wgslConst, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
+import { octCellsDecode } from '../../../../../../math/src/wgsl/octahedral.ts'
 import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
 import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceModel.ts'
@@ -11,6 +12,7 @@ import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './p
 import { VECTOR_CODEC_WGSL } from '../../../../post/taa/velocityWgsl.ts'
 import {
   BLADE_DITHER_RANGE,
+  BLADE_NORMAL_BITS,
   BLADE_ONE_TRIANGLE_RANGE,
   BLADE_RECORD_WGSL,
   BLADE_TOP_RANGE,
@@ -215,6 +217,19 @@ export const bladeLookWgsl = wgslFn(
  let dry=f32((packed>>20u)&15u)*(1.0/15.0);
  let tone=f32(packed>>24u)*(1.0/255.0);
  return BladeLook(h,yaw,w,dry,tone);
+}`,
+)
+
+/** The ground under a blade as its record holds it (`BladeRecord.normalWeight`, `bladeGroundWord`):
+ *  its unit normal in the terrain's local axes, its octahedral cells unfolded about the up axis
+ *  (`octCellsDecode`), and the layer's weight (`w`). TypeScript twin: `bladeGroundOf`. */
+export const bladeGroundOfWgsl = wgslFn(
+  'bladeGroundOf',
+  [octCellsDecode],
+  `fn bladeGroundOf(word:u32)->vec4f{
+ let mask=${(1 << BLADE_NORMAL_BITS) - 1}u;
+ let n=octCellsDecode(vec2u(word&mask,(word>>${BLADE_NORMAL_BITS}u)&mask),${BLADE_NORMAL_BITS}u);
+ return vec4f(n.xzy,f32(word>>${2 * BLADE_NORMAL_BITS}u)*(1.0/255.0));
 }`,
 )
 
@@ -586,14 +601,15 @@ export const BLADE_DRAW_WGSL = wgslProgram(
   `override BLADE_RANGE:u32=0u;
 override BLADE_ROWS:u32=6u;
 // A record's blade as bladeVertex and tuftVertex both read it: its root by the eye, the ground's
-// normal, its look, jitter and push, its spine now and its tilts at the image before, the way to the
+// normal and the layer's weight (bladeGroundOf), its look, jitter and push, its spine now and its tilts at the image before, the way to the
 // eye on the ground and its level (bladeToEye: the seeding's frame too), its depth, how far it is
 // (bladeFar) and the share of its width seen across the ray (bladeSeenFace), as the seeding read it.
-struct BladeRoot{rel:vec3f,groundN:vec3f,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32,far:f32,face:f32}
+struct BladeRoot{rel:vec3f,groundN:vec3f,weight:f32,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32,far:f32,face:f32}
 fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
- let groundN=normalize(draw.normalX.xyz*r.normalX+draw.normalY.xyz*r.normalY+draw.normalZ.xyz*r.normalZ);
+ let ground=bladeGroundOf(r.normalWeight);
+ let groundN=normalize(draw.normalX.xyz*ground.x+draw.normalY.xyz*ground.y+draw.normalZ.xyz*ground.z);
  let world=draw.eyeWorld.xz+rel.xz;
  let look=bladeLook(r.packed);
  let u=bladeJitter(vec2f(r.rootX,r.rootZ));
@@ -604,7 +620,7 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let eye=bladeToEye(rel);
  let depth=max(dot(rel,draw.forward),draw.near);
  let far=bladeFar(look.width*draw.focal/depth);
- return BladeRoot(rel,groundN,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth,far,bladeSeenFace(look.yaw,eye,far));
+ return BladeRoot(rel,groundN,ground.w,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth,far,bladeSeenFace(look.yaw,eye,far));
 }
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
  var at=draw.ranges[min(BLADE_RANGE,${BLADE_ONE_TRIANGLE_RANGE}u)]+n;
@@ -629,7 +645,7 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  if(BLADE_RANGE==${BLADE_DITHER_RANGE}u){let top=r.tint>>24u;gone=f32(top>>4u)/15.0;tint.a=f32(top&15u)/15.0;}
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
- out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,b.push,r.weight));
+ out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,b.push,b.weight));
  out.normal=v.normal;
  out.ground=b.groundN;
  out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
@@ -677,7 +693,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  let shape=tuftShape(vec2f(r.rootX,r.rootZ));
  var out:TuftVary;
  out.position=draw.worldToClip*vec4f(rel+c.offset,1.0);
- out.colour=bladeColour(look,tint,c.uv.y,bladeShade(c.uv.y,b.push,r.weight));
+ out.colour=bladeColour(look,tint,c.uv.y,bladeShade(c.uv.y,b.push,b.weight));
  out.normal=vec3f(toEye.x,0.0,toEye.y);
  out.ground=b.groundN;
  out.blend=max(BLADE_NORMAL_FAR,tint.a);
@@ -711,6 +727,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     pushPrevAtWgsl,
     pushBendWgsl,
     bladeLookWgsl,
+    bladeGroundOfWgsl,
     bladeJitterWgsl,
     bladeTiltWgsl,
     bladeTiltBeforeWgsl,

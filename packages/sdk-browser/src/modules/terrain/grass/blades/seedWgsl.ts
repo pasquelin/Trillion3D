@@ -4,6 +4,7 @@ import { TAU } from '../../../../../../math/src/constants.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { ndcToPixel } from '../../../../../../math/src/wgsl/projection.ts'
 import { boxBehindPlane } from '../../../../../../math/src/wgsl/geometry.ts'
+import { octEncode } from '../../../../../../math/src/wgsl/octahedral.ts'
 import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import {
   FLAT_INDEX_WGSL,
@@ -229,14 +230,15 @@ export const BLADE_SEED = fieldLayout('BladeSeedUni', [
 ] as const)
 
 /**
- * A drawn blade, 36 bytes (`BLADE_RECORD_BYTES`), every member a word, none aligned past it: its root
+ * A drawn blade, 24 bytes (`BLADE_RECORD_BYTES`), every member a word, none aligned past it: its root
  * in the terrain's local metres, x and z; `packed`, its height (bits 0–7, a share of the variety's
  * tallest), its facing (8–15, a turn in 256ths), its width (16–19, from the narrowest to the widest
  * in fifteenths), its dryness (20–23, in fifteenths) and its tone (24–31, the share of its colour
  * variation); `tint`, the ground's colour under it, square-root encoded, red, green and blue a byte
  * each, and in the top byte how far its colour has joined the ground's; the ground at its root as
- * the seeding read it (`groundAt`, `bladeGrow`): its height (`ground`), its normal in the terrain's
- * local axes and the layer's weight — the raster reads them here, not the clipmap again.
+ * the seeding read it (`groundAt`, `bladeGrow`): its height (`ground`, exact), and in one word its
+ * normal in the terrain's local axes and the layer's weight (`normalWeight`, `bladeGroundWord`) —
+ * the raster reads them here, not the clipmap again.
  */
 const BLADE_RECORD = fieldLayout('BladeRecord', [
   ['rootX', 'f32'],
@@ -244,10 +246,7 @@ const BLADE_RECORD = fieldLayout('BladeRecord', [
   ['packed', 'u32'],
   ['tint', 'u32'],
   ['ground', 'f32'],
-  ['normalX', 'f32'],
-  ['normalY', 'f32'],
-  ['normalZ', 'f32'],
-  ['weight', 'f32'],
+  ['normalWeight', 'u32'],
 ] as const)
 /** The record as the raster reads it too (`bladeWgsl.ts`). */
 export const BLADE_RECORD_WGSL = wgslStruct(BLADE_RECORD.name, [], BLADE_RECORD.wgsl)
@@ -573,6 +572,27 @@ export const bladeSeenFaceWgsl = wgslFn(
   'bladeSeenFace',
   [bladeAcrossWgsl, bladeFaceWgsl],
   `fn bladeSeenFace(yaw:f32,eye:vec3f,far:f32)->f32{return bladeFace(bladeAcross(yaw,eye.xy,mix(0.2,0.8,far)),eye.xy,eye.z);}`,
+)
+
+/** The bits a record gives each of the ground normal's two octahedral cells (`bladeGroundWord`). */
+export const BLADE_NORMAL_BITS = 12
+
+/**
+ * The ground under a blade in one word (`BladeRecord.normalWeight`): its unit normal `normal` on the
+ * octahedron about the up axis (`octEncode` of `(x, z, y)`: a ground of any slope, a cliff's or an
+ * overhang's too), each of its two cells in `BLADE_NORMAL_BITS` bits, the nearest, and the layer's
+ * weight `weight` in the top byte, the nearest 255th — the clipmap holds it in bytes
+ * (`groundClipmapWgsl.ts`), blended between them; it only shades the blade's canopy
+ * (`bladeOcclusion`). The raster reads it back (`bladeGroundOf`). TypeScript twin:
+ * `bladeGroundWord`.
+ */
+export const bladeGroundWordWgsl = wgslFn(
+  'bladeGroundWord',
+  [octEncode],
+  `fn bladeGroundWord(normal:vec3f,weight:f32)->u32{
+ let cells=vec2u(saturate(octEncode(normal.xzy)*0.5+0.5)*${(1 << BLADE_NORMAL_BITS) - 1}.0+0.5);
+ return cells.x|(cells.y<<${BLADE_NORMAL_BITS}u)|(u32(saturate(weight)*255.0+0.5)<<${2 * BLADE_NORMAL_BITS}u);
+}`,
 )
 
 /** A blade not kept at distance `d`, its fade `fade`. TypeScript twin: `unkept`. */
@@ -1192,7 +1212,7 @@ var<workgroup> rangeFirst:array<u32,${BLADE_DITHER_RANGE + 1}>;
  workgroupBarrier();
  let rank=flatIndex(block,blocks,1u);
  var range=${BLADE_NONE}u;
- var record=BladeRecord(0.0,0.0,0u,0u,0.0,0.0,0.0,0.0,0.0);
+ var record=BladeRecord(0.0,0.0,0u,0u,0.0,0u);
  var slot=0u;
  var dither=false;
  if(rank<atomicLoad(&counters[0])){
@@ -1206,7 +1226,7 @@ var<workgroup> rangeFirst:array<u32,${BLADE_DITHER_RANGE + 1}>;
    if(s.kept&&!bladeCleared(s)){
     range=bladeRange(s,(tile&${BLADE_TILE_INSIDE_BIT}u)!=0u);
     if(range<${BLADE_NONE}u){
-     record=BladeRecord(s.root.x,s.root.z,s.packed,bladeTint(s),s.root.y,s.normal.x,s.normal.y,s.normal.z,s.weight);
+     record=BladeRecord(s.root.x,s.root.z,s.packed,bladeTint(s),s.root.y,bladeGroundWord(s.normal,s.weight));
      dither=bladeDithers(s);
      slot=atomicAdd(&rangeCount[select(range,${BLADE_DITHER_RANGE}u,dither)],1u);
     }
@@ -1245,6 +1265,7 @@ var<workgroup> rangeFirst:array<u32,${BLADE_DITHER_RANGE + 1}>;
     bladeClearedWgsl,
     bladeRangeWgsl,
     bladeTintWgsl,
+    bladeGroundWordWgsl,
     bladePlaceWgsl,
     bladeNearestWgsl,
     bladeDithersWgsl,
