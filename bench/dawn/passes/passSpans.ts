@@ -1,7 +1,7 @@
 // A frame's timestamps read into passes: each pass's span, its own share (its span less what a pass
 // submitted before it already covered), and the idle gap the GPU left before it — the wait, apart
-// from the work. A slot holds a stamp of its frame only above its window's floor, the greatest stamp
-// the window read back before (`passTimer.ts`): the timer reuses its windows, and the driver writes
+// from the work. A slot holds a stamp of its frame only where it no longer holds what its window read
+// there before (`passTimer.ts`, `unwrittenAsZero`): the timer reuses its windows, and the driver writes
 // no stamp for a pass without a call, so a slot the frame did not write keeps what an earlier frame
 // left there, two frames back as well as seconds. A pass with no stamp of its frame is left out of
 // the union and says why (`dropped`): a lost timer (`lost`) where it encoded work, never confused
@@ -36,24 +36,22 @@ const coveredMs = (stretches: readonly (readonly [from: number, to: number])[]) 
     0,
   )
 
-/** The passes `stamps` (ns, two per pass, in encoding order) time, a stamp at or below `floor` (ns)
- *  an earlier frame's. Pure: the same stamps give the same passes. A pass's own share is its span
+/** The passes `stamps` (ns, two per pass, in encoding order) time, a zero no stamp of this frame
+ *  (`unwrittenAsZero`). Pure: the same stamps give the same passes. A pass's own share is its span
  *  less what the passes before it in that order already covered — the engine's own rule
  *  (`packages/sdk-browser/src/diagnostic/time/gpu/sample.ts`), so the bench's shares and the
  *  engine's agree: an overlapped GPU runs passes together, and the earlier one keeps the time. A
- *  pass whose slot holds no stamp of its frame — none, one at or below `floor`, or an end before
- *  its begin — is left out of the union and says why (`unstamped`). */
+ *  pass whose slot holds no stamp of its frame — a zero, or an end before its begin — is left out of the union and says why (`unstamped`). */
 export function readPasses(
   stamps: ArrayLike<bigint>,
   passes: readonly ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[],
   notWhole: NotWhole | null,
-  floor = 0n,
 ): FrameGpu {
   const spans: [number, number][] = []
   let covered = -Infinity,
     first = Infinity
   const read = passes.map(({ label, kind, at, ...work }): TimedPass => {
-    if (!(stamps[at] > floor && stamps[at + 1] >= stamps[at])) return unstamped(label, kind, work)
+    if (!(stamps[at] > 0n && stamps[at + 1] >= stamps[at])) return unstamped(label, kind, work)
     const begin = Number(stamps[at]) / 1e6,
       end = Number(stamps[at + 1]) / 1e6
     first = Math.min(first, begin)

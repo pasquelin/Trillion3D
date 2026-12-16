@@ -10,11 +10,12 @@ import { type Borrowed, copySlots, type Window } from './passWindow.ts'
 /** `stamps` with each timestamp no pass of this frame wrote set to zero, the mark `readPasses`
  *  reads as none: a pass the driver skipped (an empty one) leaves its slots holding what the
  *  window's last frame wrote there, a time of no pass of this frame — the engine's rule
- *  (`slotMemory.ts`) —, and a stamp at or below `floor` (ns, the window's greatest read before) is
- *  an earlier frame's. Every slot is shown to `stale`, which keeps what it now holds. */
-export function unwrittenAsZero(stamps: BigInt64Array, stale: Stale, floor: bigint) {
-  for (let slot = 0; slot < stamps.length; slot++)
-    if (stale(slot, stamps[slot]!) || stamps[slot]! <= floor) stamps[slot] = 0n
+ *  (`slotMemory.ts`): a slot's value compared with what the window read there, never placed on the
+ *  clock, whose stamps need not rise from one submission to the next (Dawn's on a Metal GPU came
+ *  back below what the window read two frames before). Every slot is shown to `stale`, which keeps
+ *  what it now holds. */
+export function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
+  for (let slot = 0; slot < stamps.length; slot++) if (stale(slot, stamps[slot]!)) stamps[slot] = 0n
   return stamps
 }
 
