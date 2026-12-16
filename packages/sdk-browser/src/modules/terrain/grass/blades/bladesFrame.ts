@@ -724,21 +724,53 @@ const BASE_VIEW = viewOf('baseMetal'),
   NORMAL_VIEW = viewOf('normalRough')
 const sealPass = new LazyComputePass(GRASS_BLADES_SEAL_PASS)
 
-/** The world's terrain under world `(x, z)`, among the varieties' of the world's blades `view`
- *  draws, its ground's height there in the world (`PusherSources.groundAt`); `Infinity` below — off
- *  every terrain no blade stands, so no pusher meets one. Each terrain's frame read at this image's
- *  (`terrainFrame`). */
+/** Steps at most, and the share of a quad within which, the ground under a world's vertical is
+ *  sought on a turned terrain (`groundAtOf`). */
+const GROUND_STEPS = 32,
+  GROUND_TOLERANCE = 1e-9
+
+/**
+ * The world's terrain under world `(x, z)`, among the varieties' of the world's blades `view`
+ * draws, its ground's height there in the world (`PusherSources.groundAt`); `Infinity` below — off
+ * every terrain no blade stands, so no pusher meets one. The world's vertical through `(x, z)` met
+ * on the ground itself: in the terrain's metres it is the line `a + y · d` of the world's heights
+ * `y` (`a` the point at y 0, `d` the world's up), and the ground's height `y` the one whose point
+ * lies on the ground (`groundHeightAt`) — read at once on a terrain kept upright (`d` along its own
+ * up), sought by secant steps on one turned about x or z, whose vertical crosses the ground slanted.
+ * Each terrain's frame read at this image's (`terrainFrame`). Allocates nothing.
+ */
 function groundAtOf(view: BladesView, x: number, z: number) {
   for (const entry of view.store!.entries) {
     const inverse = terrainFrame(view, entry.land).inverse,
-      m = entry.land.matrixWorld.elements
-    const lx = inverse[0]! * x + inverse[8]! * z + inverse[12]!,
-      lz = inverse[2]! * x + inverse[10]! * z + inverse[14]!
-    const { grid } = entry.samples
+      { samples } = entry,
+      { grid } = samples
+    const ax = inverse[0]! * x + inverse[8]! * z + inverse[12]!,
+      ay = inverse[1]! * x + inverse[9]! * z + inverse[13]!,
+      az = inverse[2]! * x + inverse[10]! * z + inverse[14]!,
+      dx = inverse[4]!,
+      dy = inverse[5]!,
+      dz = inverse[6]!
+    // A terrain stood on its side: the world's vertical runs along its ground, no height under it.
+    if (!(Math.abs(dy) > 1e-12)) continue
+    // `t = (h(a + t · d) - a.y) / d.y`, the world's height at which the vertical meets the ground:
+    // one step where the vertical is the terrain's own (dx = dz = 0), secant steps else.
+    let before = 0,
+      t = (groundHeightAt(samples, ax, az) - ay) / dy,
+      miss = t
+    const tolerance = GROUND_TOLERANCE * grid.quad
+    for (let k = 0; k < GROUND_STEPS; k++) {
+      const off = (groundHeightAt(samples, ax + t * dx, az + t * dz) - ay) / dy - t
+      if (!(Math.abs(off) > tolerance * (1 + Math.abs(t)))) break
+      const next = off === miss ? t + off : t - (off * (t - before)) / (off - miss)
+      before = t
+      miss = off
+      t = next
+    }
+    const lx = ax + t * dx,
+      lz = az + t * dz
     if (lx < 0 || lz < 0 || lx > (grid.samplesX - 1) * grid.quad) continue
     if (lz > (grid.samplesZ - 1) * grid.quad) continue
-    const h = groundHeightAt(entry.samples, lx, lz)
-    return m[1]! * lx + m[5]! * h + m[9]! * lz + m[13]!
+    return t
   }
   return Infinity
 }
@@ -1220,6 +1252,11 @@ function windRoseSince(store: GrassBladesStore, view: BladesView) {
     !!held && held.stamp !== view.wind.stamp && windDiffers(held.words, now, view.wind.words, now)
   )
 }
+
+/** @internal The ground's height in the world under world `(x, z)` the pushers of the view of `gpu`
+ *  are met by (`PusherSources.groundAt`): what a test reads. */
+export const bladesGroundAt = (gpu: { viewKey?: object }, x: number, z: number) =>
+  views.get(gpu)?.pushers.sources.groundAt?.(x, z)
 
 /** @internal The wind words the view of `gpu` bends its blades by (`BladesView.wind`): what a test
  *  reads. */

@@ -4,7 +4,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { settingsWritten } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
-import { bladesMoveBySelf, bladesMoving, encodeBlades, groundHeightAt } from './bladesFrame.ts'
+import {
+  bladesGroundAt,
+  bladesMoveBySelf,
+  bladesMoving,
+  encodeBlades,
+  groundHeightAt,
+} from './bladesFrame.ts'
 import { blades, camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { ensurePushField } from './pushers.ts'
@@ -212,4 +218,28 @@ test('a push moves the shadows of the blades about its wake alone, never every p
       b.hi[0] - b.lo[0] < 16 && b.hi[2] - b.lo[2] < 16,
       `${JSON.stringify(b)}: about the wake alone`,
     )
+})
+
+// A terrain turned about x and about z: the world's vertical through a point of its ground crosses
+// it slanted, and a pusher there is met on that very ground — the height under it the world's, read
+// where the vertical meets the ground, not where the terrain's own vertical through its x and z does.
+test('a pusher over a turned terrain is met on the ground under it in the world', async () => {
+  const { store, entry } = grassOn()
+  const land = entry.land as unknown as Group
+  land.rotation.set(0.3, 0, -0.2)
+  land.position.set(-5, 2, 3)
+  land.updateWorldMatrix(true, false)
+  const { device, rt } = await held(store)
+  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  const m = land.matrixWorld.elements
+  for (const [lx, lz] of [
+    [24, 26],
+    [10.3, 40.7],
+    [33.1, 5.2],
+  ] as const) {
+    const h = groundHeightAt(entry.samples, lx, lz)
+    const at = [0, 1, 2].map((r) => m[r]! * lx + m[4 + r]! * h + m[8 + r]! * lz + m[12 + r]!)
+    const y = bladesGroundAt(rt.gpu, at[0]!, at[2]!)!
+    assert.ok(Math.abs(y - at[1]!) < 1e-6, `(${lx}, ${lz}): ${y} for ${at[1]}`)
+  }
 })
