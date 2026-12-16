@@ -181,6 +181,39 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   }
 }
 
+/** The table over `next` (`RayRecords.sync`), built again when the packing or its pages were laid
+ *  anew, else the records of the surfaces written since rewritten. True when it was built. */
+function syncTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
+  const { packedPages } = rt.layout
+  const written = (t.written ??= surfaceJournals.open())
+  if (
+    next.cutLinks === t.tables?.cutLinks &&
+    next.infoCount === t.infoCount &&
+    packedPages.length === t.packedCount
+  ) {
+    if (written.size) rewriteWorn(t, written, rt)
+    return false
+  }
+  t.infoCount = next.infoCount
+  t.packedCount = packedPages.length
+  buildTable(rt, t, next)
+  // Every record read its surface as it stands.
+  written.clear()
+  return true
+}
+
+/** Packed page `page` moved in the pool (`RayRecords.moved`): the records of every share of its
+ *  residency, one a surface its placements wear, read its slot again. */
+function followMoved(rt: WebgpuPagesCore, t: RecordTable, page: number) {
+  const { tables } = t
+  if (!tables) return
+  const w = rootOfPacked(rt.layout.placement, page),
+    links = tables.cutLinks[w]
+  if (!links) return
+  const shares = t.byResidency.get((links.pageBase + tables.recordShift[w]) >>> 0)
+  for (const prim of shares ?? []) followPage(rt, t, prim, page - links.pageBase)
+}
+
 /**
  * WHAT A RAY DECODES OF EACH CLUSTER, WHEREVER IT IS DRAWN OR NOT: one record a cluster record of
  * the packing (`PackedDag.infoShift`, shared by every placement of its primitive wearing its surface,
@@ -210,24 +243,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
   return {
     /** The table over `next`, built again when the packing or its pages were laid anew. True when it
      *  was: every word goes up. */
-    sync(next: CutTables) {
-      const { packedPages } = rt.layout
-      const written = (t.written ??= surfaceJournals.open())
-      if (
-        next.cutLinks === t.tables?.cutLinks &&
-        next.infoCount === t.infoCount &&
-        packedPages.length === t.packedCount
-      ) {
-        if (written.size) rewriteWorn(t, written, rt)
-        return false
-      }
-      t.infoCount = next.infoCount
-      t.packedCount = packedPages.length
-      buildTable(rt, t, next)
-      // Every record read its surface as it stands.
-      written.clear()
-      return true
-    },
+    sync: (next: CutTables) => syncTable(rt, t, next),
     /** The journal of the surfaces' writes is closed. */
     dispose() {
       if (t.written) surfaceJournals.close(t.written)
@@ -238,15 +254,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
      *  or was given up for good or taken back (`../../geometry/cluster/clusterResidency.ts`,
      *  `onRefused`): its records, one a surface its placements wear, read the slot again on the
      *  cache. */
-    moved(page: number) {
-      const { tables } = t
-      if (!tables) return
-      const w = rootOfPacked(rt.layout.placement, page),
-        links = tables.cutLinks[w]
-      if (!links) return
-      const shares = t.byResidency.get((links.pageBase + tables.recordShift[w]) >>> 0)
-      for (const prim of shares ?? []) followPage(rt, t, prim, page - links.pageBase)
-    },
+    moved: (page: number) => followMoved(rt, t, page),
     /** The words. */
     get words() {
       return t.words
