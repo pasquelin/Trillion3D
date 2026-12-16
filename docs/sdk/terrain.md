@@ -76,6 +76,8 @@ turn or scale it as any node.
 | `blendLayers(g, inputs, heights?)`                                    | Mixes one wire a layer in a material graph by the painted weights.                                    |
 | `physicalMaterial`, `setComponentPhysicalMaterial(x, z, material)`    | What quads no layer dominates are made of, terrain-wide and by component.                             |
 | `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
+| `heightAt(x, z)`                                                      | The world height of the ground drawn under a world point; `undefined` where none is drawn.            |
+| `solidAt(x, z)`                                                       | A promise resolved once the collision under a world point is in the scene.                            |
 | `dispose()`                                                           | Lets every component go and leaves the world, its grass ending with it; `destroy()` leaves it alike.  |
 
 A write outside the terrain, with values of another length, or with a height or an offset that is no
@@ -138,6 +140,20 @@ layer's physical material, else its component's (`setComponentPhysicalMaterial`)
 terrain's (`physicalMaterial`); `null` off the terrain, over a hole and over an absent component,
 where a ray or a body meets nothing.
 
+`heightAt(x, z)` (world metres) gives the world height of the ground the terrain draws under the
+point: where the world's vertical meets its surface, the terrain moved, turned and scaled as it
+stands. The surface is its samples' at its finest level, each quad two triangles cut from its sample
+nearest the origin to the farthest, as its meshes and its collision cut them — what bodies and the
+character stand on; a coarser level drawn far away lies within `pixelError` of it, and the samples'
+horizontal offsets are left out, as the collision leaves them. It reads the samples, loaded or not,
+a write at once; `undefined` off the terrain, over a hole, over an absent component and under a
+terrain stood on its side. It allocates nothing.
+
+```ts
+const y = land.heightAt(120, 80)
+if (y !== undefined) tree.position.set(120, y, 80)
+```
+
 ## Collision
 
 Each loaded component is solid: a hidden static mesh under the terrain, at the component's corner,
@@ -151,6 +167,19 @@ bodies over the ground it changed wake; ground it raises under a body or the cha
 by what it rose there. A changed physical material makes the bodies of the components it names
 again. The samples' horizontal offsets stay out of the collision. A ray or a contact gives back the collider mesh; `surfaceAt` at its point names the
 layer and material.
+
+`solidAt(x, z)` (world metres) resolves once the terrain is solid under the point: the collision
+of the component there is in the scene, its body made at the physics' next frame, before its next
+step. A character or a body set down there waits for it rather than fall through ground not loaded
+yet: at once where it is, else when the streaming loads it (an absent component once present and
+loaded). A hole there stays passed through. It is refused (`INVALID_TERRAIN`) at once off the
+terrain and on a terrain made with `collision: false`, and on `dispose` or `destroy` before it is
+solid. Nothing waiting, it costs nothing a frame.
+
+```ts
+await land.solidAt(start.x, start.z)
+hero.position.set(start.x, land.heightAt(start.x, start.z)!, start.z)
+```
 
 Cost: per loaded component, at most `4 · (grain + 1)² + grain²` bytes of static collision (330 KB at
 256 quads) counted against `budget.physics.memoryBytes`, and one ADD of `(grain + 1)² + grain²`

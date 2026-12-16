@@ -4,6 +4,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { HeldComponent } from './component.ts'
 import type { TerrainSamples } from './samples.ts'
+import type { SolidWaiter } from './ground.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import { reportUncaught } from '../../session/thrown.ts'
 
@@ -107,6 +108,9 @@ export type TerrainState = {
   clock: FrameClock | null
   /** What grows on it (`grass/grassCode.ts`): its end is theirs, whatever runs. */
   readonly grasses: Set<{ dispose(): void }>
+  /** What waits for a component's collision, by its rank (`Terrain.solidAt`, `ground.ts`): none
+   *  while nothing waits, so a load costs one test. */
+  solid: Map<number, SolidWaiter[]> | null
 }
 
 /** The state of a terrain of `data`, under `root`, drawn in `material`, solid if `collision`. */
@@ -141,5 +145,6 @@ export function terrainState(
     forget: null,
     clock: null,
     grasses: new Set(),
+    solid: null,
   }
 }
