@@ -1,5 +1,4 @@
 import { clamp, saturate } from '../../../../../math/src/scalar/reals.ts'
-import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import {
   copyMaterial,
@@ -17,7 +16,7 @@ import { writeGraphValues } from '../../../session/world/repaint.ts'
 import { weightsRead, type Pin } from '../layerBlend.ts'
 import { weightsParameter } from '../layerTextures.ts'
 import type { TerrainCover, TerrainState } from '../state.ts'
-import type { GrassBladesEntry } from './bladesStore.ts'
+import { holdEntries, type GrassBladesEntry } from './bladesStore.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { Settings } from './grassCode.ts'
 import { bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
@@ -823,20 +822,10 @@ export function holdGroundCover(
     state.cover instanceof GroundCover && !state.cover.stopped
       ? state.cover
       : (state.cover = new GroundCover(state, settings, world))
-  appendAll(cover.entries, entries)
-  state.coverMoved = true
-  world.invalidate()
-  let held = true
-  return () => {
-    if (!held) return
-    held = false
-    const all = cover.entries
-    let kept = 0
-    for (let k = 0; k < all.length; k++) if (!entries.includes(all[k]!)) all[kept++] = all[k]!
-    all.length = kept
-    // Dressed again at the terrain's next frame: none, where it leaves its world
-    // (`releaseTerrain` ends the cover).
+  // Dressed again at the terrain's next frame, held or let go: none, where it leaves its world
+  // (`releaseTerrain` ends the cover).
+  return holdEntries(cover.entries, entries, () => {
     state.coverMoved = true
     world.invalidate()
-  }
+  })
 }
