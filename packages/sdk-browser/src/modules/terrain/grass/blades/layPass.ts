@@ -1,3 +1,4 @@
+import { TAU } from '../../../../../../math/src/constants.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
@@ -22,8 +23,11 @@ import {
   grassLayWgsl,
   LAID_HEIGHT,
   LAID_ROUGHNESS,
+  LAY_ANGLES,
+  LAY_LEAST,
   LAY_SLACK,
   LAY_TILE,
+  LAY_TUFT,
 } from './layWgsl.ts'
 import { pushReadGroup, pushReadLayout } from './pushPass.ts'
 import type { PushField } from './pushers.ts'
@@ -138,6 +142,51 @@ export interface GrassLayFrame {
   readonly size: readonly [number, number]
 }
 
+/** Into the words of `cut` (`GRASS_LAY.cutWhole`) and of `part` (`cutPart`), `value` split: its
+ *  whole count, wrapped to 32 bits as a signed word, and its fraction. */
+function splitCut(words: LayWords, cut: number, part: number, value: number) {
+  const whole = Math.floor(value)
+  words.i[cut] = whole
+  words.f[part] = value - whole
+}
+
+/** A uniform's words, read signed and float — or a twin's, its floats doubles. */
+type LayWords = { readonly i: Int32Array; readonly f: Float32Array | Float64Array }
+
+/**
+ * Into `words` (`GRASS_LAY`), what the corner of the eye's tile `(tileX, tileZ)` (`LAY_TILE`) adds
+ * to the laid blades' streaks along each of the `LAY_ANGLES` directions (`grassLaidStreak`), for
+ * blades `width` wide and `length` long in the terrain's metres as the shader draws them (its
+ * float32 words, `LAY_LEAST` at least): the columns across a blade and across a tuft
+ * (`LAY_TUFT` blades) and the blades along, counted in doubles — their whole count wrapped and its
+ * fraction —, so the shader adds to them the point's metres from the corner alone. Allocates
+ * nothing.
+ */
+export function writeLayCuts(
+  words: LayWords,
+  tileX: number,
+  tileZ: number,
+  width: number,
+  length: number,
+) {
+  const { at } = GRASS_LAY,
+    x = tileX * LAY_TILE,
+    z = tileZ * LAY_TILE
+  for (let k = 0; k < LAY_ANGLES; k++) {
+    const a = (k * TAU) / LAY_ANGLES,
+      dx = Math.cos(a),
+      dy = Math.sin(a),
+      across = z * dx - x * dy,
+      w = at.cutWhole + 4 * k,
+      p = at.cutPart + 4 * k
+    splitCut(words, w, p, across / width)
+    splitCut(words, w + 1, p + 1, across / (width * LAY_TUFT))
+    splitCut(words, w + 2, p + 2, (x * dx + z * dy) / length)
+    words.i[w + 3] = 0
+    words.f[p + 3] = 0
+  }
+}
+
 /** The terrain a variety is laid on: its matrix's inverse and its stretch (`bladeSpace`). */
 export interface GrassLayTerrain {
   readonly inverse: ArrayLike<number>
@@ -149,8 +198,9 @@ export interface GrassLayTerrain {
  * world's box relative to the eye the field bends over the ground (six bounds), projected
  * (`boxRect`). The laid blades' width and length in the terrain's metres, as the shader draws them
  * on its ground: the world's over the ground's mean stretch (`BladeSpace.across`, the stretch the
- * seeding measures distances on the ground by). Whether it lays any pixel: a rectangle of no area
- * lays none. Allocates nothing.
+ * seeding measures distances on the ground by). What the eye's tile adds to the streaks
+ * (`writeLayCuts`) is counted again only where the tile or the blades' size changed. Whether it
+ * lays any pixel: a rectangle of no area lays none. Allocates nothing.
  */
 export function writeGrassLay(
   draw: GrassLayDraw,
@@ -164,7 +214,8 @@ export function writeGrassLay(
     height = frame.size[1],
     rect = boxRect(draw.layRect, box, frame.worldToClip, width, height)
   if (!(rect[2]! > rect[0]!) || !(rect[3]! > rect[1]!)) return false
-  const { f } = draw.layUniform.words,
+  const words = draw.layUniform.words,
+    { f } = words,
     { at } = GRASS_LAY,
     { inverse } = terrain
   f.set(frame.clipToEye, at.clipToEye)
@@ -174,14 +225,32 @@ export function writeGrassLay(
     f[to + 3] = 0
   }
   // The eye's x and z in its tile and the tile's index (`LAY_TILE`), the shader's points taken
-  // from them with no float32 sum of kilometres.
+  // from them with no float32 sum of kilometres; the cuts the tile's corner lies on counted again
+  // where it or the blades' size moved — the words held, as the shader reads them, say what they
+  // were counted for.
+  const { width: across, height: along, colorVariation } = variety.blades
+  const stretch = terrain.space.across,
+    wide = Math.fround((across[0] + across[1]) / 2 / stretch),
+    long = Math.fround((along[0] + along[1]) / 2 / stretch)
+  let moved = f[at.blade] !== wide || f[at.blade + 1] !== long
   for (let r = 0; r < 3; r++) {
     const e = transformPointRow(inverse, r, eye[0]!, eye[1]!, eye[2]!),
       tile = r === 1 ? 0 : Math.floor(e / LAY_TILE)
     f[at.eyeLocal + r] = e - tile * LAY_TILE
-    if (r !== 1) f[at.eyeTile + r / 2] = tile
+    if (r === 1) continue
+    if (f[at.eyeTile + r / 2] !== tile) moved = true
+    f[at.eyeTile + r / 2] = tile
   }
   f[at.eyeLocal + 3] = f[at.eyeTile + 2] = f[at.eyeTile + 3] = 0
+  const least = Math.fround(LAY_LEAST)
+  if (moved)
+    writeLayCuts(
+      words,
+      f[at.eyeTile]!,
+      f[at.eyeTile + 1]!,
+      Math.max(wide, least),
+      Math.max(long, least),
+    )
   for (let r = 0; r < 3; r++) f[at.eyeWorld + r] = eye[r]!
   f[at.eyeWorld + 3] = 0
   f[at.viewport] = width
@@ -193,10 +262,8 @@ export function writeGrassLay(
   f[at.cover + 1] = bladeLeafArea(variety)
   f[at.cover + 2] = variety.allowedDensityRange[0]
   f[at.cover + 3] = variety.allowedDensityRange[1]
-  const { width: across, height: along, colorVariation } = variety.blades
-  const stretch = terrain.space.across
-  f[at.blade] = (across[0] + across[1]) / 2 / stretch
-  f[at.blade + 1] = (along[0] + along[1]) / 2 / stretch
+  f[at.blade] = wide
+  f[at.blade + 1] = long
   f[at.blade + 2] = colorVariation
   f[at.blade + 3] = LAY_SLACK / terrain.space.scale[1]!
   draw.layUniform.send()

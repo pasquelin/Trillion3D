@@ -14,10 +14,11 @@ import {
   grassLayProgram,
   layReach,
   writeGrassLay,
+  writeLayCuts,
   type GrassLayDraw,
 } from './layPass.ts'
 import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
-import { GRASS_LAY, LAID_ROUGHNESS, LAY_SLACK, LAY_TILE } from './layWgsl.ts'
+import { GRASS_LAY, LAID_ROUGHNESS, LAY_ANGLES, LAY_SLACK, LAY_TILE } from './layWgsl.ts'
 import { bladeSpace, createBladeSpace } from './blade.ts'
 import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 import { UPRIGHT } from './pushers.ts'
@@ -167,7 +168,7 @@ test("the lay's pass is held to the bent box and lays the laid grass's roughness
 test('on a terrain scaled up, the laid blades are written in its own metres, the eye taken into its tile there', () => {
   const words = new Float32Array(GRASS_LAY.words)
   const draw = {
-    layUniform: { words: { f: words }, send() {} },
+    layUniform: { words: { f: words, i: new Int32Array(words.buffer) }, send() {} },
     layRect: new Float64Array(4),
     layRoughness: 0,
     ground: undefined,
@@ -211,6 +212,67 @@ test('on a terrain scaled up, the laid blades are written in its own metres, the
     // A surface off the ground by `LAY_SLACK` of the world's metres is its own: the terrain's.
     near(words[at.blade + 3]!, LAY_SLACK / scale)
   }
+})
+
+test('the cuts the eye’s tile adds to the laid blades are counted where the tile or the blades’ size moved, and only there', () => {
+  const words = new Float32Array(GRASS_LAY.words),
+    signed = new Int32Array(words.buffer)
+  const draw = {
+    layUniform: { words: { f: words, i: signed }, send() {} },
+    layRect: new Float64Array(4),
+    layRoughness: 0,
+    ground: undefined,
+  } as unknown as GrassLayDraw
+  const identity = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const eye = [7040.5, 3, -6811.25]
+  const frame = {
+    clipToEye: identity,
+    worldToClip: identity,
+    eyeWorld: eye,
+    size: [64, 48] as const,
+  }
+  const box = Float64Array.from([-0.5, -0.5, 0.5, 0.5, 0.5, 0.9])
+  const inverse = Float64Array.from(identity),
+    space = createBladeSpace()
+  assert.ok(bladeSpace(space, identity))
+  const { at } = GRASS_LAY,
+    cuts = (from: number) => [...words.subarray(from, from + 4 * LAY_ANGLES)]
+  /** The cuts `writeLayCuts` counts for the words' own tile and blades. */
+  const counted = () => {
+    const want = { f: new Float32Array(GRASS_LAY.words), i: new Int32Array(GRASS_LAY.words) }
+    writeLayCuts(
+      want,
+      words[at.eyeTile]!,
+      words[at.eyeTile + 1]!,
+      words[at.blade]!,
+      words[at.blade + 1]!,
+    )
+    return want
+  }
+  assert.ok(writeGrassLay(draw, blades, frame, { inverse, space }, box))
+  let want = counted()
+  assert.deepEqual(
+    [...signed.subarray(at.cutWhole, at.cutWhole + 4 * LAY_ANGLES)],
+    [...want.i.subarray(at.cutWhole, at.cutWhole + 4 * LAY_ANGLES)],
+  )
+  assert.deepEqual(cuts(at.cutPart), [...want.f.subarray(at.cutPart, at.cutPart + 4 * LAY_ANGLES)])
+  assert.ok(signed.subarray(at.cutWhole, at.cutWhole + 4 * LAY_ANGLES).some((n) => n !== 0))
+  // A step within the tile: the cuts left as they were, not counted again.
+  words[at.cutPart] = -1
+  eye[0] = 7041.75
+  assert.ok(writeGrassLay(draw, blades, frame, { inverse, space }, box))
+  assert.equal(words[at.cutPart], -1, 'not counted again within the tile')
+  // Into the next tile: counted again for it.
+  eye[0] = 7040.5 + LAY_TILE
+  assert.ok(writeGrassLay(draw, blades, frame, { inverse, space }, box))
+  want = counted()
+  assert.deepEqual(cuts(at.cutPart), [...want.f.subarray(at.cutPart, at.cutPart + 4 * LAY_ANGLES)])
+  // Blades of another size, in the same tile: counted again.
+  words[at.cutPart] = -1
+  const wider = { ...blades, blades: { ...blades.blades, width: [0.01, 0.02] } }
+  assert.ok(writeGrassLay(draw, wider as CheckedBlades, frame, { inverse, space }, box))
+  want = counted()
+  assert.deepEqual(cuts(at.cutPart), [...want.f.subarray(at.cutPart, at.cutPart + 4 * LAY_ANGLES)])
 })
 
 test('the pass reaches a texel of the field past its bent box along x and z: the push is read between texels, and bends the grass that far', () => {
