@@ -6,7 +6,7 @@ import { loadOnlyTarget } from '../../gpu/core/loadOnlyTarget.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
 import { SURFACE_COLOURS_FORMAT } from './surfaceOutputs.ts'
 import { holdsPixelModels, isPixelModel, pixelModelOf } from './pixelModel.ts'
-import { grassBladesWanted } from '../../modules/terrain/grass/wanted.ts'
+import { grassBladesWanted } from '../../modules/terrain/grass/engine.ts'
 
 /** Independent diffuse transmission, disabled by black and restricted to thin double-sided matter. */
 export const SUBSURFACE_FLAG = 32

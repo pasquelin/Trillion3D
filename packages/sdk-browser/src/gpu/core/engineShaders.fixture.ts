@@ -16,9 +16,9 @@ import {
   BLADE_SEED_WGSL,
   BLADE_SHADOW_CELLS_WGSL,
   BLADE_SHADOW_PAGES_WGSL,
+  grassLayWgsl,
   pushUpdateWgsl,
 } from '../../modules/terrain/kit.fixture.ts'
-import { grassLayWgsl } from '../../modules/terrain/grass/blades/layWgsl.ts'
 import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.ts'
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
