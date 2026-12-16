@@ -35,6 +35,7 @@ import { hizSceneDepthPipelines } from '../../../../visibility/hiz/gpu/pipelines
 import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import type { TerrainSamples } from '../../samples.ts'
 import type { Terrain } from '../../terrain.ts'
+import { groundUnder, localHeight, localHeightInto } from '../../ground.ts'
 import type { GrassBladesEntry, GrassBladesStore } from '../bladesStore.ts'
 import { drawnGrassBlades } from '../wanted.ts'
 import {
@@ -659,36 +660,14 @@ function groundRangeOver(data: TerrainSamples, box: Float64Array) {
 /** The least and the most heights `groundRangeOver` reads, in place. */
 const heightRange = new Float64Array(2)
 
-/** The height of `data` at local `at` (x at 0, z at 2) into `out[0]`, bilinear between its four
- *  samples about it, the nearest edge's past its edge: written, not handed back — a number a call
- *  hands back is boxed. Allocates nothing. */
-export function groundHeightInto(out: Float64Array, data: TerrainSamples, at: ArrayLike<number>) {
-  const { grid, heights } = data,
-    q = grid.quad,
-    fx = clamp(at[0]! / q, 0, grid.samplesX - 1),
-    fz = clamp(at[2]! / q, 0, grid.samplesZ - 1),
-    i = Math.min(Math.floor(fx), grid.samplesX - 2),
-    j = Math.min(Math.floor(fz), grid.samplesZ - 2),
-    u = fx - i,
-    v = fz - j,
-    k = j * grid.samplesX + i
-  const a = heights[k]!,
-    b = heights[k + 1]!,
-    c = heights[k + grid.samplesX]!,
-    d = heights[k + grid.samplesX + 1]!
-  out[0] = (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
-}
+/** The height of `data` at local `(x, z)`, on the two triangles its meshes, its collision and the
+ *  blades' clipmap cut each quad in (`localHeight`): kept under this name for the tests that read
+ *  it. */
+export const groundHeightAt = localHeight
 
-const heightAt = new Float64Array(1),
-  pointAt = new Float64Array(3)
-
-/** The height of `data` at local `(x, z)` (`groundHeightInto`). */
-export function groundHeightAt(data: TerrainSamples, x: number, z: number) {
-  pointAt[0] = x
-  pointAt[2] = z
-  groundHeightInto(heightAt, data, pointAt)
-  return heightAt[0]!
-}
+/** The ground under a pusher (`groundAtOf`) or the eye (`sowVariety`): the height, then the local
+ *  point met. */
+const groundMet = new Float64Array(3)
 
 /** Scratch of an image: the jittered projection, the eye-relative world to clip, the terrain's
  *  frame's matrix, its local to clip, and the eye in the world and in its local metres. */
@@ -747,53 +726,15 @@ const BASE_VIEW = viewOf('baseMetal'),
   NORMAL_VIEW = viewOf('normalRough')
 const sealPass = new LazyComputePass(GRASS_BLADES_SEAL_PASS)
 
-/** Steps at most, and the share of a quad within which, the ground under a world's vertical is
- *  sought on a turned terrain (`groundAtOf`). */
-const GROUND_STEPS = 32,
-  GROUND_TOLERANCE = 1e-9
-
-/**
- * The world's terrain under world `(x, z)`, among the varieties' of the world's blades `view`
- * draws, its ground's height there in the world (`PusherSources.groundAt`); `Infinity` below — off
- * every terrain no blade stands, so no pusher meets one. The world's vertical through `(x, z)` met
- * on the ground itself: in the terrain's metres it is the line `a + y · d` of the world's heights
- * `y` (`a` the point at y 0, `d` the world's up), and the ground's height `y` the one whose point
- * lies on the ground (`groundHeightAt`) — read at once on a terrain kept upright (`d` along its own
- * up), sought by secant steps on one turned about x or z, whose vertical crosses the ground slanted.
- * Each terrain's frame read at this image's (`terrainFrame`). Allocates nothing.
- */
+/** The world's terrain under world `(x, z)`, among the varieties' of the world's blades `view`
+ *  draws, its ground's height there in the world (`PusherSources.groundAt`): where the world's
+ *  vertical meets the ground its meshes draw (`groundUnder`), a terrain turned about x or z
+ *  included; `Infinity` below — off every terrain no blade stands, so no pusher meets one. Each
+ *  terrain's frame read at this image's (`terrainFrame`). Allocates nothing. */
 function groundAtOf(view: BladesView, x: number, z: number) {
   for (const entry of view.store!.entries) {
-    const inverse = terrainFrame(view, entry.land).inverse,
-      { samples } = entry,
-      { grid } = samples
-    const ax = inverse[0]! * x + inverse[8]! * z + inverse[12]!,
-      ay = inverse[1]! * x + inverse[9]! * z + inverse[13]!,
-      az = inverse[2]! * x + inverse[10]! * z + inverse[14]!,
-      dx = inverse[4]!,
-      dy = inverse[5]!,
-      dz = inverse[6]!
-    // A terrain stood on its side: the world's vertical runs along its ground, no height under it.
-    if (!(Math.abs(dy) > 1e-12)) continue
-    // `t = (h(a + t · d) - a.y) / d.y`, the world's height at which the vertical meets the ground:
-    // one step where the vertical is the terrain's own (dx = dz = 0), secant steps else.
-    let before = 0,
-      t = (groundHeightAt(samples, ax, az) - ay) / dy,
-      miss = t
-    const tolerance = GROUND_TOLERANCE * grid.quad
-    for (let k = 0; k < GROUND_STEPS; k++) {
-      const off = (groundHeightAt(samples, ax + t * dx, az + t * dz) - ay) / dy - t
-      if (!(Math.abs(off) > tolerance * (1 + Math.abs(t)))) break
-      const next = off === miss ? t + off : t - (off * (t - before)) / (off - miss)
-      before = t
-      miss = off
-      t = next
-    }
-    const lx = ax + t * dx,
-      lz = az + t * dz
-    if (lx < 0 || lz < 0 || lx > (grid.samplesX - 1) * grid.quad) continue
-    if (lz > (grid.samplesZ - 1) * grid.quad) continue
-    return t
+    const inverse = terrainFrame(view, entry.land).inverse
+    if (groundUnder(groundMet, entry.samples, inverse, x, z)) return groundMet[0]!
   }
   return Infinity
 }
@@ -1224,9 +1165,10 @@ function sowVariety(
     if (blades.clearUnderObjects) reads.auto = true
     else reads.clear = true
   }
-  // The ground under the eye written in place: a height handed back would be boxed.
-  groundHeightInto(heightAt, data, eyeLocal)
-  seedView.lift = ((eyeLocal[1] - heightAt[0]!) * space.scale[1]!) / space.across
+  // The eye's height over the ground drawn under it, on its quad's triangles, written in place: a
+  // height handed back would be boxed.
+  localHeightInto(groundMet, data, eyeLocal)
+  seedView.lift = ((eyeLocal[1] - groundMet[0]!) * space.scale[1]!) / space.across
   // The blades' seen width read in the world's frame, as the raster draws them (`bladeToEye`).
   seedView.axes = space.axes
   const values = bladeSeedValues(

@@ -11,12 +11,26 @@ import type { HeldComponent } from './component.ts'
 
 /** The height of `data`'s surface at local `(x, z)` (metres), the nearest edge's past its edge: on
  *  the two triangles of its quad, cut along the diagonal from its sample nearest the origin to the
- *  farthest, as its meshes and its collision cut them (`levelMesh.ts`, `levelIndices`). Allocates
- *  nothing. */
+ *  farthest, as its meshes and its collision cut them (`levelMesh.ts`, `levelIndices`)
+ *  (`localHeightInto`). */
 export function localHeight(data: TerrainSamples, x: number, z: number) {
+  pointAt[0] = x
+  pointAt[2] = z
+  localHeightInto(heightAt, data, pointAt)
+  return heightAt[0]!
+}
+
+/** The point and the height `localHeight` hands across, in place. */
+const pointAt = new Float64Array(3),
+  heightAt = new Float64Array(1)
+
+/** `localHeight` at local `at` (x at 0, z at 2), into `out[0]`: no number crosses the call, so a
+ *  caller the optimiser does not inline it into — a frame's own, about the eye — boxes none.
+ *  Allocates nothing. */
+export function localHeightInto(out: Float64Array, data: TerrainSamples, at: ArrayLike<number>) {
   const { grid, heights } = data,
-    fx = clamp(x / grid.quad, 0, grid.samplesX - 1),
-    fz = clamp(z / grid.quad, 0, grid.samplesZ - 1),
+    fx = clamp(at[0]! / grid.quad, 0, grid.samplesX - 1),
+    fz = clamp(at[2]! / grid.quad, 0, grid.samplesZ - 1),
     i = Math.min(Math.floor(fx), grid.samplesX - 2),
     j = Math.min(Math.floor(fz), grid.samplesZ - 2),
     u = fx - i,
@@ -26,7 +40,8 @@ export function localHeight(data: TerrainSamples, x: number, z: number) {
     h10 = heights[k + 1]!,
     h01 = heights[k + grid.samplesX]!,
     h11 = heights[k + grid.samplesX + 1]!
-  return u >= v ? h00 + u * (h10 - h00) + v * (h11 - h10) : h00 + v * (h01 - h00) + u * (h11 - h01)
+  out[0] =
+    u >= v ? h00 + u * (h10 - h00) + v * (h11 - h10) : h00 + v * (h01 - h00) + u * (h11 - h01)
 }
 
 /** Steps at most, and the share of a quad within which, the ground under a world's vertical is

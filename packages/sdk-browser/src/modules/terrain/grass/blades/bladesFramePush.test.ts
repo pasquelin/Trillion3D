@@ -243,3 +243,31 @@ test('a pusher over a turned terrain is met on the ground under it in the world'
     assert.ok(Math.abs(y - at[1]!) < 1e-6, `(${lx}, ${lz}): ${y} for ${at[1]}`)
   }
 })
+
+// The ground a pusher is met on is the one the terrain draws: its quad's two triangles cut along the
+// diagonal from its sample nearest the origin to the farthest (`localHeight`), as its meshes, its
+// collision and the blades' clipmap cut it — at a quad's centre the diagonal's mean, never the four
+// samples' (the bilinear surface no one draws).
+test("a pusher is met on the terrain's triangles, not between its four samples", async () => {
+  const { store, entry } = grassOn()
+  const { device, rt } = await held(store)
+  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  const { grid, heights } = entry.samples,
+    q = grid.quad,
+    n = grid.samplesX
+  // The quad whose diagonals' means differ most.
+  let best = { i: 0, j: 0, gap: 0 }
+  for (let j = 8; j < 40; j++)
+    for (let i = 8; i < 40; i++) {
+      const k = j * n + i,
+        gap = Math.abs(heights[k]! + heights[k + n + 1]! - heights[k + 1]! - heights[k + n]!)
+      if (gap > best.gap) best = { i, j, gap }
+    }
+  const { i, j } = best,
+    k = j * n + i
+  const triangles = (heights[k]! + heights[k + n + 1]!) / 2,
+    bilinear = (heights[k]! + heights[k + 1]! + heights[k + n]! + heights[k + n + 1]!) / 4
+  assert.ok(Math.abs(triangles - bilinear) > 1e-3, `a quad that tells them apart: ${best.gap}`)
+  const y = bladesGroundAt(rt.gpu, (i + 0.5) * q, (j + 0.5) * q)!
+  assert.ok(Math.abs(y - triangles) < 1e-9, `${y}: the triangles' ${triangles}, not ${bilinear}`)
+})
