@@ -155,6 +155,18 @@ export const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infini
  */
 export const bentLag = (wake: number) => wake / 6 + 2 * PUSH_FALL_STEP * PUSH_LIFE_SECONDS
 
+/** Into `f` at `k` (`u` the same words), `x` rounded to `f32` outward — toward +∞ where `up` (a
+ *  box's greatest corner), toward −∞ where not (its least): the nearest float, or where that lies
+ *  inward the next one past `x`, to the bit; past zero, the least float on `x`'s side. */
+export function roundOutward(f: Float32Array, u: Uint32Array, k: number, x: number, up: boolean) {
+  f[k] = x
+  const r = f[k]!
+  if (up ? r >= x : r <= x) return
+  // Inward: one float on, away from zero where the way out is `x`'s sign, toward it where not.
+  if (r === 0) u[k] = up ? 1 : 0x80000001
+  else u[k] += (r > 0 ? up : !up) ? 1 : -1
+}
+
 /** The window's least cell along one axis for an eye at `eye` metres: the eye's cell, less half
  *  the side. */
 export const pushWindowOrigin = (eye: number) => Math.floor(eye / PUSH_FIELD_TEXEL) - HALF
@@ -334,11 +346,7 @@ export function stepPushField(
       continue
     }
     const x = up ? bent[k]! + PUSH_FIELD_TEXEL : bent[k]! - PUSH_FIELD_TEXEL
-    box[to + k] = x
-    const f = box[to + k]!
-    if (f === x || f < x === up) continue
-    if (f === 0) bits[to + k] = up ? 1 : 0x80000001
-    else bits[to + k] += f > 0 === up ? 1 : -1
+    roundOutward(box, bits, to + k, x, up)
   }
   if (!drawn) box.copyWithin(then, to, to + 4)
   field.then = field.now
