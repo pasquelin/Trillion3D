@@ -17,6 +17,7 @@ import { lobeDirections, tracedRoughness } from './runtimeFamilyLobe.ts'
 import { crossings } from './runtimeFamilyRays.ts'
 import { FLOOR_REACH, firstMet, radiance } from './runtimeFamilyLight.ts'
 import { lcgRandom, type Random } from '../../../packages/math/src/sequence/random.ts'
+import { halton } from '../../../packages/math/src/sequence/halton.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
@@ -41,14 +42,35 @@ export function tracedShare(rough: number) {
   return clamp((maxRoughness - tracedRoughness(rough)) / roughnessFade, 0, 1)
 }
 
-/** The mean radiance of the floor's traced lobe at `here` seen along `v`, over `count` of its rays, `random` drawing the light
- *  each surface they meet sends back (`radiance`); a ray under the floor brings nothing back. */
-function lobeMean(c: FamilyCase, here: Vec3, v: Vec3, count: number, random: Random): Rgb {
+/** Of the lobe's samples, one in this many, spread over the lobe, also draws the light the surfaces it meets send back of
+ *  what reaches them; every sample counts their emission. The emission is the light the target mostly holds and costs one
+ *  walk of the shapes; the light sent back costs a path some ten walks long, `SPLIT` rays at its first surface: drawn on
+ *  every sample, a case of forty shapes took some seventeen minutes, past its test's five. Weighed by the stride, the
+ *  estimate keeps its mean where the samples are picked apart from the lobe's draws: not every stride-th one, whose
+ *  Hammersley draws all lie within a sixteenth of a turn, nor by `random`, whose next draws a pick made by it leans. */
+export const REFLECTED_STRIDE = 16
+
+/** The mean radiance of the floor's traced lobe at `here` seen along `v`, over `count` of its rays: each ray's emission, and
+ *  one in `stride` of them the light each surface they meet sends back, `random` drawing it (`radiance`), weighed by `stride`;
+ *  a ray under the floor brings nothing back. */
+export function lobeMean(
+  c: FamilyCase,
+  here: Vec3,
+  v: Vec3,
+  count: number,
+  random: Random,
+  stride = REFLECTED_STRIDE,
+): Rgb {
   const total: Rgb = [0, 0, 0]
+  let k = 0
   for (const l of lobeDirections(c.floor.roughness, v, count)) {
     if (l[1] <= 0) continue
+    const emitted = radiance(c, here, l, random, 0).rgb
+    for (let m = 0; m < 3; m++) total[m] += emitted[m] / count
+    // Picked by the base-3 radical inverse of the sample's rank: spread over the lobe's base-2 draws, and apart from `random`.
+    if (halton(k++, 3) * stride >= 1) continue
     const { rgb } = radiance(c, here, l, random)
-    for (let m = 0; m < 3; m++) total[m] += rgb[m] / count
+    for (let m = 0; m < 3; m++) total[m] += (stride * (rgb[m] - emitted[m])) / count
   }
   return total
 }
