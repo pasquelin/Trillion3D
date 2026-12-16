@@ -32,8 +32,10 @@ test('a variety sown image after image allocates nothing', async () => {
   m[5] = 1
   m[3] = 1
   m[14] = 0.1
+  // The eye moves image after image: its own array, the view's read-only tuple written through it.
+  const eye: [number, number, number] = [20, 3, 20]
   const view: BladeSeedView = {
-    eye: [20, 3, 20],
+    eye,
     lift: 1.7,
     localToClip: m,
     forward: [1, 0, 0],
@@ -79,7 +81,7 @@ test('a variety sown image after image allocates nothing', async () => {
   } as unknown as GPUCommandEncoder
   let missed = 0
   const sow = (i: number) => {
-    view.eye[0] = 20 + (i & 1) * 0.01
+    eye[0] = 20 + (i & 1) * 0.01
     const values = bladeSeedValues(blades, 1, 7, view, ground, bladeSeedValuesOf(gpu, key))
     if (!values) missed++
     else if (!encodeBladeSeed(device, encoder, ensureBladeLists(device, gpu, key), values, targets))
