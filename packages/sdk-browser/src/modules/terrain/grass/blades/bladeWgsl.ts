@@ -647,7 +647,11 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  let flat=dot(rel.xz,rel.xz);
  let toEye=select(vec2f(1.0,0.0),-rel.xz*inverseSqrt(flat),flat>1e-12);
  let side=vec2f(toEye.y,-toEye.x);
- let wide=max(${BLADE_TUFT_WIDE}*look.height,${2 * BLADE_TUFT}.0*look.width);
+ // Its blades as wide as the raster draws a kept blade: a pixel at least across the ray, the
+ // seeding having kept it by the chance of its width seen (bladeRange), so the coverage stays.
+ let depth=max(dot(rel,draw.forward),draw.near);
+ let blade=max(look.width,draw.minPixels*depth/draw.focal);
+ let wide=max(${BLADE_TUFT_WIDE}*look.height,${2 * BLADE_TUFT}.0*blade);
  let c=tuftCornerAt(i,curve,side,wide);
  var before=c.offset;
  if(moves){before=tuftCornerAt(i,bladeCurve(look.height,tiltBefore),side,wide).offset;}
@@ -664,7 +668,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
  out.moves=select(0u,1u,moves);
  out.uv=c.uv;
- out.share=look.width/wide;
+ out.share=blade/wide;
  out.centres=shape.centres;
  out.leans=shape.leans;
  return out;
