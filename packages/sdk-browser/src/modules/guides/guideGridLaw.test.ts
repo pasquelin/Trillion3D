@@ -70,8 +70,8 @@ function topSixteen(values: number[]) {
 
 test('the grid fades into the horizon with no step: row by row, its ink changes no more than the haze', () => {
   let rows = 0
+  const look = gridLook({ step: 0.5 })
   for (const [name, camera] of Object.entries(CAMERAS)) {
-    const look = gridLook({ step: 0.5 })
     // The haze is a band some f / 20 pixels high: read on a view of 960 by 540, its rows alone.
     const [width, tall] = HAZE_VIEW
     const u = gridUniform(look, camera, HAZE_VIEW, RATIO)
@@ -79,7 +79,7 @@ test('the grid fades into the horizon with no step: row by row, its ink changes 
     const height = Math.max(camera.height, look.hazeLeast)
     // From where the haze starts up to the horizon, or the top of the view.
     const first = Math.min(tall - 1, Math.floor(rowAhead(u, middle, look.hazeWhole * height)))
-    const horizon = Math.max(0, Math.ceil(-(u[10]! * middle + u[18]!) / u[14]!))
+    const horizon = Math.max(0, Math.ceil(rowAhead(u, middle, Infinity)))
     if (first <= horizon) continue
     const ink = gridInk(u, width, horizon, first + 1)
     const haze = (row: number) => {
@@ -115,7 +115,7 @@ test('a line keeps its width on the screen at every distance, at one and two ima
   for (const ratio of [1, 2]) {
     // Straight ahead: the lines across z run along the rows, their width read down a column.
     const camera: GridCamera = { height: 0.5, pitch: -40, yaw: 0, fov: 50, x: 0.37, z: 0.8 }
-    const look = gridLook({ step: 0.5, axisWidth: 1e-9 })
+    const look = LOOK
     const [width, height] = VIEW
     const u = gridUniform(look, camera, VIEW, ratio)
     const ink = gridInk(u, width, 0, height)
@@ -157,7 +157,7 @@ test('a line keeps its width on the screen at every distance, at one and two ima
 })
 
 test('the finest lines are the step, 10 km from the origin as near it', () => {
-  const look = gridLook({ step: 0.5, axisWidth: 1e-9 })
+  const look = LOOK
   const [width, height] = VIEW
   for (const far of [0, 10_000, 20_000]) {
     const camera: GridCamera = {
@@ -195,7 +195,7 @@ test('a way of lines fades alone only where its lines stand fadeGone / fadeWays 
   // the other way's. Measured where the pixel lies on a line of that size of one way alone.
   const camera = CAMERAS.grazing!
   for (const ways of [LOOK.fadeWays, 1.5]) {
-    const look = gridLook({ step: 0.5, axisWidth: 1e-9, fadeWays: ways })
+    const look = { ...LOOK, fadeWays: ways }
     const u = gridUniform(look, camera, VIEW, RATIO)
     const [width, height] = VIEW
     const ink = gridInk(u, width, 0, height)

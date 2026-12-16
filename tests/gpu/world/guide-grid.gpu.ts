@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { runPageOnDawn } from '../../kit/device/onDawn.ts'
+import { channelDifference } from '../../kit/device/differingPixels.ts'
 import type { ViewName, ViewReading } from './guideGridPage.ts'
 
 type Page = typeof import('./guideGridPage.ts')
@@ -31,7 +32,7 @@ function differing(
     for (let x = 0; x < WIDTH; x++) {
       if (at && (Math.abs(x - at[0]) > radius || Math.abs(y - at[1]) > radius)) continue
       const i = (y * WIDTH + x) * 4
-      if ([0, 1, 2].some((c) => Math.abs(a[i + c]! - b[i + c]!) > 1)) count++
+      if (channelDifference(a, b, i) > 1) count++
     }
   return count
 }

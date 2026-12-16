@@ -7,6 +7,7 @@ import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/sessio
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import { project } from '../../kit/device/cameraRig.ts'
 import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
+import { GUIDE_GRID_PASS } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { boxOnFloor } from './boxOnFloor.ts'
 import { openedSession, proofWorld, settleBy, type WorldSettings } from './proofWorld.ts'
 
@@ -157,7 +158,7 @@ export async function timing({ rounds, frames }: { rounds: number; frames: numbe
           const sample = metrics?.gpuPassMs
           if (!sample || sample.frame === last || k < 8) continue
           last = sample.frame
-          const ms = sample.passes.find((p) => p.name === 'Trillion3D guide grid')?.gpuMs
+          const ms = sample.passes.find((p) => p.name === GUIDE_GRID_PASS)?.gpuMs
           if (shown && typeof ms === 'number') pass.push(ms)
           const composed = sample.passes.find((p) =>
             p.name.startsWith('Trillion3D HDR composition'),

@@ -199,17 +199,10 @@ function writeHaze(
     into[53] = -1
     return
   }
-  // The eye in the world (the view's inverse of (0, 0, 1, 0)), and the foot in the world.
-  invertMatrix4(onScreen, fromView)
-  const fx = foot[0]!,
-    fz = foot[1]!
-  const w = onScreen[11]!
+  // The eye in the plane's frame is `fromScreen`'s image of (0, 0, 1, 0), straight over the foot:
+  // its height there, along the plane's y in the world.
   const height = Math.max(
-    hypot3(
-      onScreen[8]! / w - (plane[0]! * fx + plane[8]! * fz + plane[12]!),
-      onScreen[9]! / w - (plane[1]! * fx + plane[9]! * fz + plane[13]!),
-      onScreen[10]! / w - (plane[2]! * fx + plane[10]! * fz + plane[14]!),
-    ),
+    Math.abs(fromScreen[9]! / fromScreen[11]!) * hypot3(plane[4]!, plane[5]!, plane[6]!),
     look.hazeLeast,
   )
   const whole = look.hazeWhole * height

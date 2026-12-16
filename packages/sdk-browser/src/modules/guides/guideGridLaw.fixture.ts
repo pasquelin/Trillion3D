@@ -4,7 +4,7 @@
 // finer, its flicker as the camera walks, and the ink along rows towards the horizon.
 import { srgbToLinear } from '../../../../math/src/color/color.ts'
 import { gridLook } from './guideGrid.ts'
-import { gridInk, gridUniform, rowAhead, type GridCamera } from './guideGrid.fixture.ts'
+import { gridInk, gridUniform, nearnessAt, rowAhead, type GridCamera } from './guideGrid.fixture.ts'
 
 /** The view the laws are measured on, its pixel ratio (two image pixels to the CSS pixel, as the
  *  desktop's screen), and the ground under the grid (the bottom of the desktop editor's sky). */
@@ -95,7 +95,7 @@ export function slidePerMetre(camera: GridCamera, row: number) {
   const u = gridUniform(LOOK, camera, VIEW, RATIO),
     moved = gridUniform(LOOK, walked(camera, trial), VIEW, RATIO)
   const x = VIEW[0] / 2
-  const distance = 1 / (u[10]! * x + u[14]! * (row + 0.5) + u[18]!)
+  const distance = 1 / nearnessAt(u, x, row + 0.5)
   const nearer = trial * Math.cos((camera.pitch * Math.PI) / 180)
   return Math.abs(rowAhead(moved, x, distance - nearer) - (row + 0.5)) / trial
 }
