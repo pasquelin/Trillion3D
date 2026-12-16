@@ -109,6 +109,8 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
         normal: [0, 1, 0],
         weight: 1,
         lod: 0,
+        card: 0,
+        tuft: 0,
       }
       if (bladeRange(uni, s, () => false) !== BLADE_NONE) covered += 1
     }
@@ -127,6 +129,8 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
     normal: [0, 1, 0],
     weight: 1,
     lod: 0,
+    card: 0,
+    tuft: 0,
   }
   assert.equal(
     bladeRange(uni, s, () => false),
@@ -151,6 +155,8 @@ test('a blade seen by its edge, its width across the ray under a pixel, is kept 
     normal: [0, 1, 0],
     weight: 1,
     lod: 0,
+    card: 0,
+    tuft: 0,
   })
   const count = 20000
   for (const wide of [0.6, 2, 3, 3.9]) {
@@ -260,6 +266,8 @@ test('a blade under 3 pixels tall is one triangle, over 5 five vertices or more;
     normal: [0, 1, 0],
     weight: 1,
     lod,
+    card: 0,
+    tuft: 0,
   })
   const shares = Array.from({ length: 101 }, (_, k) => k / 100)
   const ranges = (tall: number) => shares.map((lod) => bladeRange(uni, at(tall, lod), () => false))
