@@ -18,6 +18,7 @@ import {
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_DEMOTED,
   BLADE_SHADOW_RECORD_MOVING,
+  BLADE_SHADOW_RECORD_PENDING,
   BLADE_SHADOW_RECORD_SPILLED,
   BLADE_SHADOW_WORD,
   bladeShadowRecordsWgsl,
@@ -448,4 +449,19 @@ test('the maps drawn uncached the half cannot hold together take turns from imag
     }
     assert.deepEqual(held, [2, 2], `each page held at every other image, the threads in ${order}`)
   }
+})
+
+test("a static layer decided still or forgotten never asks to move: the admission's phases find none where no level moves", () => {
+  const { run, scope } = recordsRun(64, 64, 2000)
+  // Every record the pool's pages may hold before the image, its bits all ways.
+  for (let at = 0; at < 64; at++) scope.records[at] = at
+  for (let at = 0; at < 64; at++) {
+    if (at & 1) run.bladeShadowForget(at)
+    else run.bladeShadowDecide(at, false)
+  }
+  for (let at = 0; at < 64; at++) {
+    assert.equal(run.bladeShadowAsks(at), false, `page ${at} asks to move`)
+    assert.equal(scope.records[at]! & BLADE_SHADOW_RECORD_PENDING, 0)
+  }
+  assert.deepEqual(scope.counters, new Array<number>(BLADE_SHADOW_COUNTERS).fill(0), 'none counted')
 })

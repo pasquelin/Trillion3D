@@ -243,7 +243,8 @@ export const BLADE_SHADOW_BINDINGS = {
   ranges: BLADE_SEED_BINDINGS.ranges,
   underside: BLADE_SEED_BINDINGS.underside,
 } as const
-/** The push field's group and the shadow maps'. */
+/** The push field's group (the cells' pass's; in the pages' pass, the phases' dispatch the
+ *  `bladeShadowPagesArgs` writes, empty for the phases) and the shadow maps'. */
 export const BLADE_SHADOW_PUSH_GROUP = 1,
   BLADE_SHADOW_MAPS_GROUP = 2
 
@@ -844,8 +845,22 @@ const RECORDS_WGSL = wgslBlock(
   `@group(0) @binding(${BLADE_SHADOW_BINDINGS.records}) var<storage,read_write> records:array<atomic<u32>>;`,
 )
 
+/** The workgroups of the pages' phases (`bladeShadowPagesArgs`) over the `listed` pages an image
+ *  clears of a pool of `pool`, two words a pool page at most: a thread each, in rows
+ *  (`groupGrid`), none where it clears none — every thread a dispatch over the whole list
+ *  (`2 * pool` threads) would run below `listed`, the same ranks (`flatIndex`). */
+export const bladeShadowPagesGroupsWgsl = wgslFn(
+  'bladeShadowPagesGroups',
+  [GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL],
+  `fn bladeShadowPagesGroups(listed:u32,pool:u32)->vec2u{
+ return groupGrid(ceilDiv(min(listed,2u*pool),WORKGROUP_THREADS));
+}`,
+)
+
 /**
- * THE PAGES' PASS (`bladeShadowPages`, above) and the cells' dispatch (`bladeShadowArgs`). The
+ * THE PAGES' PASS (`bladeShadowPages`, above), its phases' dispatch (`bladeShadowPagesArgs`, a
+ * thread a page the image clears, written in group 1 apart from what the phases bind) and the
+ * cells' dispatch (`bladeShadowArgs`). The
  * override `BLADE_SHADOW_PHASE` picks what a dispatch does (`BLADE_SHADOW_PHASE_MARK`…): the
  * dynamic layers are marked first and listed last, the static ones decided first and admitted
  * between. `bladeShadowWalk` goes over a page's slabs, counting their cost or listing them;
@@ -988,6 +1003,13 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
  // No room for it among the moving pages: kept still, its blades listed in the static layer next.
  bladeShadowSettle(poolIndex,bladeShadowWalk(space,det,lo,hi,page,0u,false,room).yz);
 }
+@group(${BLADE_SHADOW_PUSH_GROUP}) @binding(0) var<storage,read_write> pagesArgs:array<u32,3>;
+@compute @workgroup_size(1) fn bladeShadowPagesArgs(){
+ let g=bladeShadowPagesGroups(pagedShadowClearArgsLoad(1u),pagedShadow.poolPages);
+ pagesArgs[0]=g.x;
+ pagesArgs[1]=g.y;
+ pagesArgs[2]=1u;
+}
 @compute @workgroup_size(1) fn bladeShadowArgs(){
  let g=groupGrid(min(atomicLoad(&counters[0]),shade.room));
  writeIndirectArgs(0u,g.x,g.y,1u);
@@ -1021,6 +1043,7 @@ fn bladeShadowListed(outcome:u32,poolIndex:u32,slice:u32,pages:u32,moving:bool){
     bladeTileGroundWgsl,
     bladeShadowBoxCostWgsl,
     bladeShadowListWgsl,
+    bladeShadowPagesGroupsWgsl,
   ],
 )
 

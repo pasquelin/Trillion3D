@@ -25,7 +25,7 @@ import {
   ensureBladeShadowLists,
   type BladeShadowVariety,
 } from './shadowPass.ts'
-import { BLADE_SHADOW } from './shadowWgsl.ts'
+import { BLADE_SHADOW, BLADE_SHADOW_PHASE_FAR, BLADE_SHADOW_PHASE_NEAR } from './shadowWgsl.ts'
 
 /** A device with the shadows' programs made, the maps' resources and a variety's inputs on it. */
 async function kit(lastLevel = 11) {
@@ -33,7 +33,7 @@ async function kit(lastLevel = 11) {
     device = fake.device as unknown as GPUDevice,
     gpu = {}
   const programs = bladeShadowPrograms(device)
-  await Promise.all([...programs.phases, programs.args, programs.sow].map((s) => s.prepare()))
+  await Promise.all(programs.stages.map((s) => s.prepare()))
   const res = createPagedShadowResources(device, {
     coverMode: 'suns',
     fullMapCapacity: 7,
@@ -65,17 +65,23 @@ test('one compute pass casts a variety: the pages decided, admitted and listed, 
   const pipelines = commandArgs(pass.commands, 'setPipeline').map(
     ([p]) => (p as { entryPoint: string }).entryPoint,
   )
-  // The pages' nine phases (`BLADE_SHADOW_PHASE_*`), then the dispatch and the cells.
+  // The phases' dispatch, the pages' nine phases (`BLADE_SHADOW_PHASE_*`), then the cells' dispatch
+  // and the cells.
   assert.deepEqual(pipelines, [
+    'bladeShadowPagesArgs',
     ...Array<string>(9).fill('bladeShadowPages'),
     'bladeShadowArgs',
     'bladeShadowCells',
   ])
   const lists = ensureBladeShadowLists(device, gpu, key)
-  assert.deepEqual(commandArgs(pass.commands, 'dispatchWorkgroupsIndirect'), [[lists.counters, 4]])
-  // The list of pages to clear holds two words a pool page: a thread each.
-  const [[x, y]] = commandArgs(pass.commands, 'dispatchWorkgroups') as [number, number][]
-  assert.ok(x! * (y ?? 1) * 64 >= 2 * res.layout.poolPages)
+  // Each phase dispatched from the pages the image clears (a thread each, none at none), the cells
+  // from the items listed; the two dispatches written by a thread each.
+  const phasesArgs = phasesArgsOf(fake)
+  assert.deepEqual(commandArgs(pass.commands, 'dispatchWorkgroupsIndirect'), [
+    ...Array.from({ length: 9 }, () => [phasesArgs, 0]),
+    [lists.counters, 4],
+  ])
+  assert.deepEqual(commandArgs(pass.commands, 'dispatchWorkgroups'), [[1], [1]])
   // A second image binds the same groups and makes no buffer.
   const groups = fake.bindGroups.length,
     buffers = fake.buffers.length
@@ -197,4 +203,87 @@ test("the cells read the push field through its own group, the blades' raster's"
   const pass = fake.computePasses.filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS).at(-1)!
   const groups = commandArgs(pass.commands, 'setBindGroup').filter(([at]) => at === 1)
   assert.equal(groups.at(-1)![1], pushReadGroup(image.field))
+})
+
+/** The phases' dispatch the shadows' passes of `fake` write (`bladeShadowPagesArgs`). */
+const phasesArgsOf = (fake: ReturnType<typeof fakeDevice>) =>
+  fake.buffers.find(({ label }) => label?.endsWith("shadow pages' dispatch")) as GPUBuffer
+
+/** The phases (`BLADE_SHADOW_PHASE`) the shadows' passes of `fake` dispatched, in their order. */
+const phasesOf = (fake: ReturnType<typeof fakeDevice>) =>
+  fake.computePasses
+    .filter(({ label }) => label === GRASS_BLADES_SHADOW_PASS)
+    .flatMap(({ commands }) => commandArgs(commands, 'setPipeline'))
+    .map(([p]) => p as { entryPoint: string; constants?: Record<string, number> })
+    .filter(({ entryPoint }) => entryPoint === 'bladeShadowPages')
+    .map(({ constants }) => constants!.BLADE_SHADOW_PHASE!)
+
+test('a variety neither the wind nor the push moves dispatches no admission: no page asks to move', async () => {
+  const admission = [BLADE_SHADOW_PHASE_NEAR, BLADE_SHADOW_PHASE_FAR]
+  for (const [windLevel, pushLevel, admitted] of [
+    [9, undefined, true],
+    [-1, undefined, false],
+    [0, -1, false],
+    [-1, 4, true],
+    [1, 0, true],
+  ] as const) {
+    const { fake, device, gpu, res, variety, image, key } = await kit()
+    const shadow = { ...variety.shadow, windLevel, pushLevel }
+    const encoder = device.createCommandEncoder()
+    encodeBladeShadows(
+      device,
+      encoder,
+      gpu,
+      res,
+      image,
+      [{ key, variety: { ...variety, shadow } }],
+      1,
+    )
+    const phases = phasesOf(fake)
+    assert.equal(phases.length, admitted ? 9 : 7, `wind ${windLevel}, push ${pushLevel}`)
+    for (const phase of admission) assert.equal(phases.includes(phase), admitted)
+    releaseBladeListsView(gpu)
+  }
+})
+
+test("the varieties' counters are emptied first, then one pass casts them all", async () => {
+  const { fake, device, gpu, res, variety, image } = await kit()
+  const a = {},
+    b = {},
+    none = {}
+  const still = { ...variety, shadow: { ...variety.shadow, lastLevel: -1 } }
+  const commands = fake.commands.length
+  const encoder = device.createCommandEncoder()
+  const cast = [
+    { key: a, variety },
+    { key: none, variety: still },
+    { key: b, variety },
+  ]
+  assert.equal(encodeBladeShadows(device, encoder, gpu, res, image, cast, 3), true)
+  assert.deepEqual(fake.commands.slice(commands), [
+    'clear',
+    'clear',
+    `compute ${GRASS_BLADES_SHADOW_PASS}`,
+  ])
+  const cleared = fake.clears.slice(-2).map(({ buffer }) => buffer)
+  const [listsA, listsB] = [a, b].map((key) => ensureBladeShadowLists(device, gpu, key))
+  assert.deepEqual(cleared, [listsA!.counters, listsB!.counters])
+  // The phases' dispatch written once, each variety's phases dispatched from it, its cells from its
+  // own counters, in its order.
+  const pass = fake.computePasses.at(-1)!
+  const phasesArgs = phasesArgsOf(fake)
+  const from = commandArgs(pass.commands, 'dispatchWorkgroupsIndirect').map(([buffer]) => buffer)
+  assert.deepEqual(from, [
+    ...Array<GPUBuffer>(9).fill(phasesArgs),
+    listsA!.counters,
+    ...Array<GPUBuffer>(9).fill(phasesArgs),
+    listsB!.counters,
+  ])
+  const entries = commandArgs(pass.commands, 'setPipeline').map(
+    ([p]) => (p as { entryPoint: string }).entryPoint,
+  )
+  assert.equal(entries.filter((e) => e === 'bladeShadowPagesArgs').length, 1)
+  assert.equal(entries[0], 'bladeShadowPagesArgs')
+  assert.equal(bladeShadowCastOf(gpu, none), undefined, 'a variety that casts none holds nothing')
+  releaseBladeListsView(gpu)
 })

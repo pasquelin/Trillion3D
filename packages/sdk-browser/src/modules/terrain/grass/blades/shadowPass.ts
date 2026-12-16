@@ -2,7 +2,6 @@ import {
   GRASS_BLADES_PASS_PREFIX,
   GRASS_BLADES_SHADOW_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
   COMPUTE,
@@ -14,12 +13,7 @@ import { moduleStageOver } from '../../../../gpu/core/computeStages.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
-import {
-  dispatchRows,
-  groupWidth,
-  groupWidthConstants,
-  WORKGROUP_THREADS,
-} from '../../../../gpu/dispatch/grid.ts'
+import { groupWidth, groupWidthConstants } from '../../../../gpu/dispatch/grid.ts'
 import {
   pagedShadowBindGroupEntries,
   pagedShadowBindGroupLayoutEntries,
@@ -60,13 +54,14 @@ import {
 } from './shadowWgsl.ts'
 
 /**
- * THE BLADES' SHADOWS ON THE DEVICE (`shadowWgsl.ts` says what they draw): for each variety that
- * casts, its uniforms written, its counters emptied, then one compute pass — the pages'
- * phases (`BLADE_SHADOW_PHASE_*`: the pages decided and the moving ones admitted, the still ones
- * listed, then the moving ones),
- * the cells' dispatch written, the cells sown and rastered into the pool. Run by the shadow maps
- * between their raster and their pages' merge, over the pages the image clears
- * (`PagedShadowResources.pagesToClear`): a frame that clears none lists nothing and draws nothing.
+ * THE BLADES' SHADOWS ON THE DEVICE (`shadowWgsl.ts` says what they draw): each variety that
+ * casts has its uniforms written and its counters emptied, then one compute pass for them all —
+ * the pages' phases' dispatch written once from the pages the image clears, then for each the phases
+ * (`BLADE_SHADOW_PHASE_*`: the pages decided and the moving ones admitted, the still ones listed,
+ * then the moving ones), the cells' dispatch written, the cells sown and rastered into the pool.
+ * Run by the shadow maps between their raster and their pages' merge, over the pages the image
+ * clears (`PagedShadowResources.pagesToClear`): a frame that clears none lists nothing and draws
+ * nothing, its phases dispatched empty.
  * Each view holds, for each variety, two uniforms, the items (`BLADE_SHADOW_ROOM` of
  * `BLADE_SHADOW_ITEM_BYTES`, 80 kB), the counters and the pool's pages' records (a word a page,
  * `BLADE_SHADOW_RECORD_*`), beside the lists it is sown into (`bladeLists.ts`): made at its first
@@ -116,8 +111,11 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
     maps: layout(CELLS_LABEL, pagedShadowBindGroupLayoutEntries(BLADE_SHADOW_CELLS_SPECS, COMPUTE)),
     module: device.createShaderModule({ label: CELLS_LABEL, code: BLADE_SHADOW_CELLS_WGSL }),
   }
-  // The pages' pass binds no push field: its group 1 is empty.
-  const empty = layout(PAGES_LABEL, [])
+  // The pages' pass binds no push field: its group 1 is empty for the phases, the phases' dispatch
+  // for the kernel that writes it.
+  const empty = layout(PAGES_LABEL, []),
+    pagesArgsOut = layout(PAGES_LABEL, [computeStorageEntry(0, true)])
+  const widthConstants = groupWidthConstants(groupWidth(device.limits))
   const pagesLayouts = [pages.own, empty, pages.maps],
     cellsLayouts = [cells.own, pushReadLayout(device), cells.maps]
   const stage = (
@@ -134,30 +132,30 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
       `${GRASS_BLADES_PASS_PREFIX}${entry}`,
       constants,
     )
+  const phases = PHASE_ORDER.map((phase) =>
+    stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: phase }),
+  )
+  // Bound alone with the maps: none of a variety's.
+  const pagesArgs = stage(
+    [empty, pagesArgsOut, pages.maps],
+    pages.module,
+    'bladeShadowPagesArgs',
+    widthConstants,
+  )
+  const args = stage(pagesLayouts, pages.module, 'bladeShadowArgs', widthConstants),
+    sow = stage(cellsLayouts, cells.module, 'bladeShadowCells')
   return {
-    pages,
-    cells,
-    empty,
-    phases: PHASE_ORDER.map((phase) =>
-      stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: phase }),
-    ),
-    args: stage(
-      pagesLayouts,
-      pages.module,
-      'bladeShadowArgs',
-      groupWidthConstants(groupWidth(device.limits)),
-    ),
-    sow: stage(cellsLayouts, cells.module, 'bladeShadowCells'),
+    ...{ pages, cells, empty, pagesArgsOut },
+    ...{ phases, pagesArgs, args, sow },
+    /** Every stage, as an image binds them. */
+    stages: [...phases, pagesArgs, args, sow],
   }
 })
 
 /** Every stage of the shadows asked ahead, as a frame's entry asks the programs its next image
  *  binds. */
 export function askBladeShadowPrograms(device: GPUDevice) {
-  const programs = bladeShadowPrograms(device)
-  for (const phase of programs.phases) phase.ask()
-  programs.args.ask()
-  programs.sow.ask()
+  for (const stage of bladeShadowPrograms(device).stages) stage.ask()
 }
 
 /** What a variety casts from at an image: the seeding's values the image sowed it with
@@ -371,12 +369,52 @@ const emptyGroup = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
+/** The pages' phases' dispatch (`bladeShadowPagesArgs`), three words, and its group, once a device:
+ *  written at the head of each pass from the pages its image clears, before any phase reads it —
+ *  apart from the counters the phases write, which a dispatch cannot both write and read from. */
+const pagesArgsOf = oncePerDevice((device: GPUDevice) => {
+  const buffer = device.createBuffer({
+    label: `${GRASS_BLADES_PASS_PREFIX}shadow pages' dispatch`,
+    size: 12,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
+  })
+  const group = device.createBindGroup({
+    label: PAGES_LABEL,
+    layout: bladeShadowPrograms(device).pagesArgsOut,
+    entries: [{ binding: 0, resource: { buffer } }],
+  })
+  return { buffer, group }
+})
+
+/** Whether a variety's shadows ask no page to move at an image: neither the wind nor the push moves
+ *  a level (`windLevel` and `pushLevel` at most 0). `bladeShadowLevels` then answers no moving level
+ *  (-1) for every map, the push's alike, so no static layer a clipmap's level (0 at least) clears
+ *  asks to move (`bladeShadowDecide`), and the admission's phases (`BLADE_SHADOW_PHASE_NEAR`,
+ *  `_FAR`) find none asking: they write nothing, and are not dispatched. */
+export const bladeShadowNoneMoves = (shadow: BladeShadowValues) =>
+  shadow.windLevel <= 0 && (shadow.pushLevel ?? -1) <= 0
+
+/** Whether phase `phase` of a variety whose shadows are `shadow` can write anything: all but the
+ *  admission's where nothing moves (`bladeShadowNoneMoves`). */
+const phaseRuns = (phase: number, shadow: BladeShadowValues) =>
+  !(
+    (phase === BLADE_SHADOW_PHASE_NEAR || phase === BLADE_SHADOW_PHASE_FAR) &&
+    bladeShadowNoneMoves(shadow)
+  )
+
+/** The lists of the varieties an image casts, in their order, held in place: an image allocates
+ *  nothing once the most it cast is reached; emptied after the image. */
+const castLists: (ShadowLists | undefined)[] = []
+
 /**
  * The shadows of `varieties` (their first `count`) cast into the pages the shadow maps `res` clear
- * at this image, for the view of `gpu`, on `encoder`: one compute pass. Whether it ran: nothing while
- * a stage compiles — the pages then hold no blade this image, as before the blades' code arrived.
- * Allocates nothing once its lists and groups are made: the same varieties, the same maps, an
- * image makes no buffer, no group and no entry.
+ * at this image, for the view of `gpu`, on `encoder`: every variety's counters emptied, then one
+ * compute pass for them all — the phases' dispatch written once from the count of the pages the
+ * image clears (`bladeShadowPagesArgs`), each variety's pages' phases dispatched from it, none at an
+ * image that clears none. Whether it ran:
+ * nothing while a stage compiles — the pages then hold no blade this image, as before the blades'
+ * code arrived. Allocates nothing once its lists and groups are made: the same varieties, the same
+ * maps, an image makes no buffer, no group and no entry.
  */
 export function encodeBladeShadows(
   device: GPUDevice,
@@ -388,18 +426,16 @@ export function encodeBladeShadows(
   count: number,
 ) {
   const programs = bladeShadowPrograms(device)
-  const args = programs.args.get(),
+  const pagesArgs = programs.pagesArgs.get(),
+    args = programs.args.get(),
     sow = programs.sow.get()
   for (let k = 0; k < PHASES; k++) phases[k] = programs.phases[k]!.get()
-  if (!phases.every(Boolean) || !args || !sow || count === 0) {
+  if (!phases.every(Boolean) || !pagesArgs || !args || !sow || count === 0) {
     phases.fill(undefined)
     return false
   }
-  const threads = ceilDiv(2 * res.layout.poolPages, WORKGROUP_THREADS),
-    width = groupWidth(device.limits)
-  const empty = emptyGroup(device),
-    push = pushReadGroup(image.field)
-  let pass: GPUComputePassEncoder | undefined
+  // Every casting variety's uniforms written and counters emptied before the one pass.
+  let casting = 0
   for (let v = 0; v < count; v++) {
     const { key, variety } = varieties[v]!
     if (variety.shadow.lastLevel < 0) continue
@@ -409,9 +445,24 @@ export function encodeBladeShadows(
     lists.seed.send()
     writeBladeShadow(lists.shade.words.u.buffer, variety.shadow, lists.turns++)
     lists.shade.send()
-    if (pass) pass.end()
     encoder.clearBuffer(lists.counters)
     lists.castAt = ++casts
+    castLists[v] = lists
+    casting++
+  }
+  if (casting === 0) {
+    phases.fill(undefined)
+    return false
+  }
+  const empty = emptyGroup(device),
+    push = pushReadGroup(image.field),
+    phasesArgs = pagesArgsOf(device)
+  const pass = encoder.beginComputePass(SHADOW_PASS)
+  let first = true
+  for (let v = 0; v < count; v++) {
+    const lists = castLists[v]
+    if (!lists) continue
+    const { variety } = varieties[v]!
     const underside = variety.underside ?? noUnderside(device)
     naming.lists = lists
     naming.variety = variety
@@ -452,13 +503,21 @@ export function encodeBladeShadows(
       cellsMapsEntries,
       CELLS_LABEL,
     )
-    pass = encoder.beginComputePass(SHADOW_PASS)
+    pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, pagesMaps)
+    if (first) {
+      // The phases' dispatch, the same for every variety: the pages the image clears.
+      pass.setBindGroup(0, empty)
+      pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, phasesArgs.group)
+      pass.setPipeline(pagesArgs)
+      pass.dispatchWorkgroups(1)
+      first = false
+    }
     pass.setBindGroup(0, own)
     pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, empty)
-    pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, pagesMaps)
     for (let k = 0; k < PHASES; k++) {
+      if (!phaseRuns(PHASE_ORDER[k]!, variety.shadow)) continue
       pass.setPipeline(phases[k]!)
-      dispatchRows(pass, threads, 1, width)
+      pass.dispatchWorkgroupsIndirect(phasesArgs.buffer, 0)
     }
     pass.setPipeline(args)
     pass.dispatchWorkgroups(1)
@@ -468,11 +527,12 @@ export function encodeBladeShadows(
     pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, cellsMaps)
     pass.dispatchWorkgroupsIndirect(lists.counters, 4)
   }
-  pass?.end()
+  pass.end()
+  castLists.fill(undefined)
   pagesResources.fill(undefined)
   cellsResources.fill(undefined)
   phases.fill(undefined)
   mapsResources[0] = undefined
   forgetNaming()
-  return pass !== undefined
+  return true
 }
