@@ -242,6 +242,11 @@ export function ensureBladeSideLists<L extends BladeSideLists>(
   return side
 }
 
+/** What the variety `key` holds for the view of `gpu` beside its sown lists, if it holds any:
+ *  found without asking it, so a read keeps nothing alive past the next sweep. */
+export const bladeSideListsOf = (gpu: { viewKey?: object }, key: object) =>
+  held.get(gpu)?.get(key)?.side
+
 let sweeping: ViewVarieties | undefined
 function sweepVariety(variety: HeldVariety, key: object) {
   if (!variety.sown && variety.lists) {

@@ -31,7 +31,7 @@ import { groundClipmapLayoutEntries, groundRangesLayoutEntry } from './groundCli
 import type { PushField } from './pushers.ts'
 import { pushReadGroup, pushReadLayout } from './pushPass.ts'
 import type { BladeSeedValues } from './seed.ts'
-import { ensureBladeSideLists, type BladeSideLists } from './bladeLists.ts'
+import { bladeSideListsOf, ensureBladeSideLists, type BladeSideLists } from './bladeLists.ts'
 import { BLADE_SEED } from './seedWgsl.ts'
 import { noUnderside, type UndersideBound } from './underside.ts'
 import { undersideLayoutEntries } from './undersideWgsl.ts'
@@ -182,6 +182,9 @@ interface ShadowLists extends BladeSideLists {
   readonly shade: UniformBlock
   readonly items: GPUBuffer
   readonly counters: GPUBuffer
+  /** The cast its counters were last emptied and written at (`bladeShadowCasts`), 0 before any:
+   *  an image the pass does not run for the variety leaves them as they were. */
+  castAt: number
   /** The pool's pages' records (`BLADE_SHADOW_RECORD_*`), a word a page of a pool of `pages`. */
   records: GPUBuffer | undefined
   pages: number
@@ -210,6 +213,7 @@ function createLists(device: GPUDevice): ShadowLists {
     // Made at the first image, for its pool (`fitRecords`).
     records: undefined,
     pages: -1,
+    castAt: 0,
     seed: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow seed`, 4 * BLADE_SEED.words),
     shade: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow`, 4 * BLADE_SHADOW.words),
     items: device.createBuffer({
@@ -220,7 +224,8 @@ function createLists(device: GPUDevice): ShadowLists {
     counters: device.createBuffer({
       label: `${GRASS_BLADES_PASS_PREFIX}shadow counters`,
       size: 4 * BLADE_SHADOW_COUNTERS,
-      // Read back by a proof once its image landed (`BLADE_SHADOW_WORD`).
+      // Read back by a proof once its image landed (`BLADE_SHADOW_WORD`), where `castAt` says
+      // they are that image's (`bladeShadowCastOf`).
       usage:
         GPUBufferUsage.STORAGE |
         GPUBufferUsage.INDIRECT |
@@ -266,6 +271,20 @@ function fitRecords(lists: ShadowLists, pages: number) {
  *  at each image, let go with the variety and the view, made again on a replaced device). */
 export const ensureBladeShadowLists = (device: GPUDevice, gpu: { viewKey?: object }, key: object) =>
   ensureBladeSideLists(device, gpu, key, createLists)
+
+/** The varieties' casts so far, every view's: each lists' counters stamped with the one that
+ *  emptied and wrote them (`castAt`). */
+let casts = 0
+/** The casts so far: a lists' `castAt` past the count read before an image was written at it. */
+export const bladeShadowCasts = () => casts
+
+/** The counters of variety `key`'s shadows for the view of `gpu` and the cast that wrote them
+ *  (`castAt`), if it holds lists: found without asking them, so a proof's read keeps none alive. */
+export const bladeShadowCastOf = (
+  gpu: { viewKey?: object },
+  key: object,
+): Pick<ShadowLists, 'counters' | 'castAt'> | undefined =>
+  bladeSideListsOf(gpu, key) as ShadowLists | undefined
 
 /** What the group being made names, set in place before each ask, so that an image allocates
  *  nothing; let go once the image cast (`forgetNaming`). */
@@ -387,6 +406,7 @@ export function encodeBladeShadows(
     lists.shade.send()
     if (pass) pass.end()
     encoder.clearBuffer(lists.counters)
+    lists.castAt = ++casts
     const underside = variety.underside ?? noUnderside(device)
     naming.lists = lists
     naming.variety = variety
