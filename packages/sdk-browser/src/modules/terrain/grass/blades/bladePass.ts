@@ -110,7 +110,13 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
     label: GRASS_BLADES_DRAW_PASS,
     bindGroupLayouts: [bladeDrawLayout(device), pushReadLayout(device)],
   })
-  const pipeline = (range: number, vertices: number, fragment: string, label: string) =>
+  const pipeline = (
+    range: number,
+    vertices: number,
+    fragment: string,
+    label: string,
+    targets: readonly (GPUColorTargetState | null)[],
+  ) =>
     preparedPipeline(device, {
       label: `${GRASS_BLADES_DRAW_PASS} ${label}`,
       layout,
@@ -119,37 +125,45 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
         entryPoint: 'bladeVertex',
         constants: { BLADE_RANGE: range, BLADE_ROWS: (vertices - 1) / 2 },
       },
-      fragment: {
-        module,
-        entryPoint: fragment,
-        targets: BLADE_TARGET_FORMATS.map((format) => ({ format })),
-      },
+      fragment: { module, entryPoint: fragment, targets },
       // A strip a blade, both of its sides drawn: its pixel turns its normal to the side seen.
       primitive: { topology: 'triangle-strip', cullMode: 'none', frontFace: 'ccw' },
       // Reverse-Z: the nearer is the greater. Written, the early test keeps what lies behind out.
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     })
-  const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
-    pipeline(range, vertices, 'bladeFragment', `${vertices}`),
-  )
-  // The fourth range, the nearest's vertices, its pixels cut: no early depth test of its own,
-  // drawn last (`BLADE_DRAW_ORDER`). The fifth, the surplus in the nearest's room from its top.
-  ranges.push(
-    pipeline(
-      BLADE_DITHER_RANGE,
-      BLADE_LOD_VERTICES[0],
-      'bladeFragmentDithered',
-      `${BLADE_LOD_VERTICES[0]} dithered`,
-    ),
-    pipeline(
-      BLADE_TOP_RANGE,
-      BLADE_LOD_VERTICES[0],
-      'bladeFragment',
-      `${BLADE_LOD_VERTICES[0]} top`,
-    ),
-  )
+  const rangesOf = (targets: readonly (GPUColorTargetState | null)[], still: string) => {
+    const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
+      pipeline(range, vertices, 'bladeFragment', `${vertices}${still}`, targets),
+    )
+    // The fourth range, the nearest's vertices, its pixels cut: no early depth test of its own,
+    // drawn last (`BLADE_DRAW_ORDER`). The fifth, the surplus in the nearest's room from its top.
+    ranges.push(
+      pipeline(
+        BLADE_DITHER_RANGE,
+        BLADE_LOD_VERTICES[0],
+        'bladeFragmentDithered',
+        `${BLADE_LOD_VERTICES[0]} dithered${still}`,
+        targets,
+      ),
+      pipeline(
+        BLADE_TOP_RANGE,
+        BLADE_LOD_VERTICES[0],
+        'bladeFragment',
+        `${BLADE_LOD_VERTICES[0]} top${still}`,
+        targets,
+      ),
+    )
+    return ranges
+  }
+  const targets = BLADE_TARGET_FORMATS.map((format) => ({ format }))
   return {
-    ranges,
+    ranges: rangesOf(targets, ''),
+    // The same with no vectors' target: a view whose wind and push field stand, every blade's own
+    // vector 0 (`bladeTiltThen`), the word of none, which the velocity stage's patch leaves alone.
+    stillRanges: rangesOf(
+      targets.map((target, k) => (k === VECTORS_TARGET ? null : target)),
+      ' still',
+    ),
     push: preparedFullscreenCode(
       device,
       `${GRASS_BLADES_PASS_PREFIX}push field`,
@@ -166,6 +180,7 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
 export function askBladeDrawPrograms(device: GPUDevice) {
   const programs = bladeDrawPrograms(device)
   for (const range of programs.ranges) range.ask()
+  for (const range of programs.stillRanges) range.ask()
   programs.push.ask()
   grassLayProgram(device).ask()
   askHizSceneDepthBuild(device)
@@ -176,7 +191,22 @@ export function askBladeDrawPrograms(device: GPUDevice) {
 export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
   const seal = hizSceneDepthPipelines(device)
   if (!seal.build.get() || !seal.full.get()) return false
-  const { ranges } = bladeDrawPrograms(device)
+  return madeRanges(bladeDrawPrograms(device).ranges, out)
+}
+
+/** The five pipelines that write no vectors (`stillRanges`) into `out`, where all are made: those
+ *  of a view whose wind and push field stand. False, `out` as it was, while one compiles. */
+export function bladeStillPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
+  const { stillRanges } = bladeDrawPrograms(device)
+  for (const range of stillRanges) if (!range.get()) return false
+  return madeRanges(stillRanges, out)
+}
+
+/** The pipelines `ranges` made into `out`; false at the first that compiles. */
+function madeRanges(
+  ranges: ReturnType<typeof bladeDrawPrograms>['ranges'],
+  out: GPURenderPipeline[],
+) {
   for (let r = 0; r < ranges.length; r++) {
     const made = ranges[r]!.get()
     if (!made) return false
@@ -259,14 +289,18 @@ function bladeDrawGroup(
 /** The raster's pass over a view's targets, its views set in place at each image
  *  (`bladeDrawTargets`). */
 export function bladeDrawPass(): GPURenderPassDescriptor & {
-  colorAttachments: GPURenderPassColorAttachment[]
+  colorAttachments: (GPURenderPassColorAttachment | null)[]
   depthStencilAttachment: GPURenderPassDepthStencilAttachment
+  /** The vectors' attachment, set in `colorAttachments` where the vectors are drawn. */
+  vectors: GPURenderPassColorAttachment
 } {
+  // The vectors cleared: 0 where no blade moved by itself.
+  const vectors = clearedAttachment()
   return {
     label: GRASS_BLADES_DRAW_PASS,
-    // The vectors cleared: 0 where no blade moved by itself.
+    vectors,
     colorAttachments: BLADE_TARGET_FORMATS.map((_, k) =>
-      k === VECTORS_TARGET ? clearedAttachment() : loadedAttachment(),
+      k === VECTORS_TARGET ? vectors : loadedAttachment(),
     ),
     depthStencilAttachment: {
       view: undefined as unknown as GPUTextureView,
@@ -277,8 +311,9 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
 }
 
 /** The surfaces' views a view's raster draws into (`bladeDrawPass`), in the order of
- *  `BLADE_TARGET_FORMATS`, then the depth. */
-export type BladeDrawTargets = readonly GPUTextureView[]
+ *  `BLADE_TARGET_FORMATS` — the vectors' none where the pipelines write none
+ *  (`bladeStillPipelines`) —, then the depth. */
+export type BladeDrawTargets = readonly (GPUTextureView | undefined)[]
 
 /** Each variety's group, found once an image before its five ranges are drawn. */
 const groups: GPUBindGroup[] = []
@@ -302,7 +337,13 @@ export function encodeBladeDraws(
 ) {
   const colours = BLADE_TARGET_FORMATS.length,
     count = draws.length
-  for (let k = 0; k < colours; k++) pass.colorAttachments[k]!.view = targets[k]!
+  // No vectors' view: the pipelines write none, the target neither bound nor cleared.
+  const vectors = targets[VECTORS_TARGET]
+  pass.colorAttachments[VECTORS_TARGET] = vectors ? pass.vectors : null
+  for (let k = 0; k < colours; k++) {
+    const attachment = pass.colorAttachments[k]
+    if (attachment) attachment.view = targets[k]!
+  }
   pass.depthStencilAttachment.view = targets[colours]!
   const render = encoder.beginRenderPass(pass)
   render.setViewport(0, 0, size[0], size[1], 0, 1)

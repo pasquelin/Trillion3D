@@ -91,6 +91,7 @@ import {
 import {
   bladeDrawPass,
   bladeDrawPipelines,
+  bladeStillPipelines,
   bladeDrawPrograms,
   encodeBladeDraws,
   GRASS_BLADES_SEAL_PASS,
@@ -736,7 +737,7 @@ const seedTargets: { -readonly [K in keyof BladeSeedTargets]: BladeSeedTargets[K
 }
 
 /** The surfaces' views the raster draws into, in the order of `BladeDrawTargets`. */
-const targets: GPUTextureView[] = []
+const targets: (GPUTextureView | undefined)[] = []
 const BASE_VIEW = viewOf('baseMetal'),
   NORMAL_VIEW = viewOf('normalRough')
 const sealPass = new LazyComputePass(GRASS_BLADES_SEAL_PASS)
@@ -903,8 +904,12 @@ export function encodeBlades(
   targets[1] = own[NORMAL_VIEW]!
   targets[2] = own[FLAGS_VIEW]!
   targets[3] = surfaces.subsurfaceView
+  // Where neither the wind nor the field moved, every blade's own vector is 0 (`bladeTiltThen`: its
+  // tilts before its tilts now), the word the velocity stage's patch leaves alone: no vector drawn,
+  // none cleared, none handed — the pipelines that write them while the others compile.
+  const vectors = drawFrame.moving || !bladeStillPipelines(device, view.pipelines)
   view.vectors.fit(surfaces.width, surfaces.height)
-  targets[4] = view.vectors.view!
+  targets[4] = vectors ? view.vectors.view! : undefined
   targets[5] = gpu.depthView
   const draws = encodeBladeDraws(
     device,
@@ -919,7 +924,7 @@ export function encodeBlades(
     rt.vis.graphFrame.bufferOn(device),
   )
   // Their own vectors, patched over the velocity stage's by its measure that follows.
-  if (before && gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
+  if (vectors && before && gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
   // The pyramid built again over the depth, which holds the blades now, level 0 written with it:
   // every reader of the depth after — the shadows' projection, the occlusion, the contact shadows,
   // the traces — meets them, and so does the next image's culling; its trace layers with it where
