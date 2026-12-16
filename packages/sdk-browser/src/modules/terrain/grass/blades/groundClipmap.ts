@@ -101,18 +101,31 @@ const heightsStaging = new Float32Array(LAYER_TEXELS),
   rowHighs = new Float32Array(BLOCKS),
   rangesStaging = new Float32Array(2 * BLOCKS * BLOCKS)
 
-/** The first `n` of `array`, a view made at the first ask of that length and kept (`cache`): the
- *  queue copies every byte it is handed, and a view made at each send is one more an image while
- *  the eye moves. As many as lengths sent: a window's columns or rows, a handful. */
+/** The elements a prefix view is rounded up to (`prefix`). */
+const PREFIX_STEP = 1024
+
+/** The first `n` of `array` at least — its first `n` rounded up to a whole `PREFIX_STEP`, the whole
+ *  array at most —, a view made at the first ask of that length and kept (`cache`): the queue copies
+ *  every byte it is handed, and a view made at each send is one more an image while the eye moves.
+ *  As many as rounded lengths sent, `array.length / PREFIX_STEP` at most, however the window's
+ *  columns and rows come; the send reads its own `n` of them by its layout. */
 function prefix<T extends Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>>(
   cache: Map<number, T>,
   array: T,
   n: number,
 ) {
-  let view = cache.get(n)
-  if (!view) cache.set(n, (view = array.subarray(0, n) as T))
+  const length = Math.min(array.length, ceilDiv(n, PREFIX_STEP) * PREFIX_STEP)
+  let view = cache.get(length)
+  if (!view) cache.set(length, (view = array.subarray(0, length) as T))
   return view
 }
+
+/** @internal The lengths of the prefix views the sends keep (`prefix`), and of the staging lists
+ *  they are views of: what a test reads. */
+export const groundPrefixViews = () => ({
+  lengths: [...heightsViews.keys(), ...wordsViews.keys(), ...rangesViews.keys()],
+  wholes: [heightsStaging.length, wordsStaging.length, rangesStaging.length],
+})
 const heightsViews = new Map<number, Float32Array<ArrayBuffer>>(),
   wordsViews = new Map<number, Uint8Array<ArrayBuffer>>(),
   rangesViews = new Map<number, Float32Array<ArrayBuffer>>()

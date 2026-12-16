@@ -8,6 +8,7 @@ import {
   followEye,
   followWrites,
   groundClipmapBytes,
+  groundPrefixViews,
   releaseGroundClipmap,
   releaseGroundClipmapView,
 } from './groundClipmap.ts'
@@ -61,6 +62,21 @@ test('two grasses of two layers on one terrain keep a clipmap each, sent once', 
   assert.equal(next.rock, first.rock)
   assert.equal(next.grass, first.grass)
   assert.equal([next.rock.layer, next.grass.layer].join(), `0,${LAYER}`)
+})
+
+// The sends' views of their staging lists are kept by length rounded up to a whole step: a moving
+// eye that sends rows and columns of every width keeps one a step at most, not one a width.
+test("the sends' staging views are kept by lengths in whole steps, however the eye steps", () => {
+  const { clip, take } = clipmapAt()
+  let x = 24
+  for (let step = 1; step <= 40; step++) {
+    x += step * 0.5
+    followEye(clip, x, 24 + step * 0.25)
+    take(clip)
+  }
+  const { lengths, wholes } = groundPrefixViews()
+  assert.ok(lengths.length > 0)
+  for (const n of lengths) assert.ok(n % 1024 === 0 || wholes.includes(n), `a view of ${n}`)
 })
 
 test('a clipmap made on a replaced device is destroyed at once, the old device running nothing more', () => {
