@@ -304,6 +304,11 @@ const meshDrawnAsRead = (mesh: Mesh) =>
   !mesh.waves &&
   !mesh.geometry.morphAttributes.position?.length
 
+/** Whether a body that moves carries `node` (`carriedByMovingBody`), read where it is `shown`
+ *  alone: one hidden clears nothing whatever carries it, and one destroyed — still in its world's
+ *  list until the list hears it left — has no parent to walk up. */
+const carriedOf = (node: Object3D, shown: boolean) => shown && carriedByMovingBody(node)
+
 /** What `node` clears with, `mode` its setting (`keep` never asked: such a node reads no
  *  triangles): `clear`, or `auto` where it is fixed — its mobility not `movable`, no body moving
  *  it (`carried`), `fixed` — and `opaque`. */
@@ -449,9 +454,9 @@ export function createUndersideObjects(): UndersideObjects {
       if (entry.bodies === bodies) return
       // Some node's body turned moving or still: whether one carries this walked up again alone.
       entry.bodies = bodies
-      if (carriedByMovingBody(node) === entry.carried) return
+      if (carriedOf(node, shown) === entry.carried) return
     }
-    const carried = carriedByMovingBody(node)
+    const carried = carriedOf(node, shown)
     const mode = shown && read ? modeOf(node, switches.grassUnder, fixed, carried, opaque) : NONE
     const shape = mode === NONE || !read ? null : shapeOf(node, read, kept)
     if (shape || entry?.shape) changed = true
