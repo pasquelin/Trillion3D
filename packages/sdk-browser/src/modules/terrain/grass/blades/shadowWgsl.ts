@@ -92,9 +92,10 @@ export const BLADE_SHADOW_SLABS = 16
  *  (`cells`): what bounds a frame's cost, whatever the density and however many pages it clears. */
 export const BLADE_SHADOW_ROOM = 2048,
   BLADE_SHADOW_CELLS = 1 << 18
-/** The words of the counters, emptied at each image: the items listed (`items`), the cells'
- *  dispatch (three, from word 1), the cells listed (`cells`); then what a proof reads back of the
- *  image — the pages listed in the moving pose (`moving`), the pages the room refused in the moving
+/** The words of the counters, emptied at each image the pass runs for the variety — an image it
+ *  does not run for leaves them as they were, its lists' `castAt` saying which image wrote them
+ *  (`shadowPass.ts`) —: the items listed (`items`), the cells' dispatch (three, from word 1), the
+ *  cells listed (`cells`); then what a proof reads back of the image — the pages listed in the moving pose (`moving`), the pages the room refused in the moving
  *  pose and in the still one (`movingFull`, `stillFull`), the pages cut at their share (`capped`),
  *  the cells and items the moving pages ask (`demandCells`, `demandItems`), and the pages a moving
  *  level keeps still for want of room (`demoted`). */

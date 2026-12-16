@@ -17,6 +17,8 @@ import { createBladeSeedValues } from './seed.ts'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import {
   BLADE_SHADOW_LISTS_BYTES,
+  bladeShadowCastOf,
+  bladeShadowCasts,
   bladeShadowRecordsBytes,
   bladeShadowPrograms,
   encodeBladeShadows,
@@ -125,6 +127,32 @@ test("a variety's lists not cast at an image are let go by the sweep, all with t
     !fake.destroyed.includes(lists.items as never),
     'retired, not destroyed under the image',
   )
+  releaseBladeListsView(gpu)
+})
+
+test('the counters say the image that wrote them: stamped where the pass runs, left where it does not, read without keeping them', async () => {
+  const { device, gpu, res, variety, image, key } = await kit()
+  const encode = (count: number) =>
+    encodeBladeShadows(
+      device,
+      device.createCommandEncoder(),
+      gpu,
+      res,
+      image,
+      [{ key, variety }],
+      count,
+    )
+  let before = bladeShadowCasts()
+  encode(1)
+  assert.ok(bladeShadowCastOf(gpu, key)!.castAt > before, 'written at this image')
+  // An image that casts none: the counters hold the image before's, and say so.
+  before = bladeShadowCasts()
+  encode(0)
+  assert.ok(bladeShadowCastOf(gpu, key)!.castAt <= before, "the image before's")
+  // A read asks nothing: the sweep lets the lists go as if none had read them.
+  sweepBladeLists(gpu)
+  sweepBladeLists(gpu)
+  assert.equal(bladeShadowCastOf(gpu, key), undefined)
   releaseBladeListsView(gpu)
 })
 

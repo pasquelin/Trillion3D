@@ -9,7 +9,10 @@ import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { bladeShadowKeys } from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowFrame.ts'
-import { ensureBladeShadowLists } from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowPass.ts'
+import {
+  bladeShadowCastOf,
+  bladeShadowCasts,
+} from '../../../packages/sdk-browser/src/modules/terrain/grass/blades/shadowPass.ts'
 import {
   BLADE_SHADOW_COUNTERS,
   BLADE_SHADOW_WORD,
@@ -121,10 +124,15 @@ function boxOf(world: World, strip: Strip, width: number, height: number): Box {
   }
 }
 
+/** The shadows' casts counted before the frame drawn last (`bladeShadowCasts`): a variety's
+ *  counters stamped past it were written at that frame. */
+let castsBefore = 0
+
 /** One frame lived and drawn, its work landed before the next: no frame drawn while a pipeline
  *  compiles (`compiledFrame`), so each one steps the world by `STEP_MS`. */
 async function drawn(world: World) {
   await compiledFrame(sessionOf(world).gpuDevice)
+  castsBefore = bladeShadowCasts()
   world.render()
   await sessionOf(world).engine.flush({ image: false })
 }
@@ -133,16 +141,21 @@ async function drawn(world: World) {
  *  counters are read back from. */
 const runtime = keepWorldRuntime()
 
-/** What each variety's shadows counted at the image drawn last, its counters copied back
- *  (`readWords`) once the image landed: emptied at each image, they hold its own. */
+/** What each variety's shadows counted at the image drawn last (`drawn`), its counters copied
+ *  back (`readWords`) once the image landed where that image's pass wrote them (`castAt`); none
+ *  counted where the pass did not run for it at that image — its counters then hold an older
+ *  image's. Their lists are found, never asked, so the read keeps none alive. */
 async function shadowCounts(): Promise<ShadowCounts[]> {
   const rt = runtime(),
     device = rt?.gpu.device
   if (!rt || !device) throw new Error('the world opened no runtime to read the shadows from')
   const counts: ShadowCounts[] = []
   for (const key of bladeShadowKeys(rt.gpu)) {
-    const { counters } = ensureBladeShadowLists(device, rt.gpu, key)
-    const words = await readWords(device, counters, 4 * BLADE_SHADOW_COUNTERS)
+    const cast = bladeShadowCastOf(rt.gpu, key)
+    const words =
+      cast && cast.castAt > castsBefore
+        ? await readWords(device, cast.counters, 4 * BLADE_SHADOW_COUNTERS)
+        : new Uint32Array(BLADE_SHADOW_COUNTERS)
     const named = Object.entries(BLADE_SHADOW_WORD).map(([name, at]) => [name, words[at]!])
     counts.push(Object.fromEntries(named) as ShadowCounts)
   }
@@ -209,6 +222,8 @@ export async function run(): Promise<WakeReading> {
     }
     // At rest: held, its pages, its blades' family and pipelines landed, the image stable.
     await changed(world, '', LOOK)
+    // One frame more, at rest: the image read and the shadows' counts of the same frame (`drawn`).
+    await drawn(world)
     const { width, height } = world.canvas
     const rest = await shot(world, -1)
     const band = boxOf(world, BAND, width, height)
