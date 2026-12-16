@@ -1014,7 +1014,7 @@ function layVarieties(
   for (let k = 0; k < sown; k++) {
     const entry = shadowSown[k]!.entry,
       variety = view.drawn[k]!
-    if (!laysGrass(entry.variety)) continue
+    if (!laysGrass(entry)) continue
     const frame = terrainFrame(view, entry.land)
     if (!bentOver(entry, frame.inverse, field.bent)) continue
     if (!writeGrassLay(variety, entry.variety, layFrame, frame.inverse, layBox)) continue

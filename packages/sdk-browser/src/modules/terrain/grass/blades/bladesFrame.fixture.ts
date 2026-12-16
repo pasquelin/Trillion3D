@@ -140,6 +140,7 @@ export function grassOn(samples = hillsTerrain(1.5, 4)) {
     grass: 'meadow',
     variety: blades,
     pushers: createMeadowPushers(),
+    covered: true,
   }
   const store: GrassBladesStore = { entries: [entry], revision: 1, pushers: null }
   return { store, entry }

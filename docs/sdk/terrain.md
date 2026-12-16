@@ -300,8 +300,13 @@ wear while blades grow on it. The copy follows
 the page's material in place — a value of its graph, a number, a colour; a texture it shares tells
 it itself —, and is made again, its program with it, only for a graph of another program or a
 field given another object, a texture or a graph; a graph the page gives later is covered then.
-Without blades the components wear the page's material itself. A graph of no `baseColor`, of
-closures, or no graph, takes none.
+Without blades the components wear the page's material itself. A plain material — no graph — is
+covered as the graph of its own fields: its `color` times its `map` (read at the map's `channel`),
+its `roughness`, `metalness` and emission, the same image where no grass grows; that is a
+`meshStandard` or `meshPhysical` one, opaque, uncut, untinted by its vertices, of no other map nor
+other field of the physical model (a normal or occlusion map, a coat, a sheen, a transmission, a
+specular, an `ior` but 1.5…), which no graph of its fields reproduces exactly. Such a material, a
+graph of no `baseColor` or one of closures takes none.
 
 Each field is refused by name as the other options are (`INVALID_GRASS`), and so is a field of the
 other kind: `model`, `useGrid`, `placementJitter`, `scaling`, a scale range, `randomRotation` or
@@ -356,7 +361,12 @@ softest `stiffness` and half as long for the stiffest. The rim of a step is brus
 crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. The fine
 grass under them (`groundCover`) lies down by the same wake: lit as a laid blade is, the open sky
 over it, the path reads lighter and a little smoother than the meadow beside it, until it stands
-back up with the blades. A page
+back up with the blades. It shows its blades as it lies: streaks a blade wide and long along the
+way it was pushed, in tufts, each blade of its own tone (`colorVariation`) and brighter along its
+middle, the path's rim ragged where some tufts lie and others stand — drawn from the ground's
+place alone, the same wherever the eye stands, and evened out to their mean where a pixel spans
+more than half a blade. Only the fine grass the cover laid is laid: a terrain the cover leaves
+bare lays none. A page
 adds its own: `meadow.addPusher(node, { radius })` makes `node` bend the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
 refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
 it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each
