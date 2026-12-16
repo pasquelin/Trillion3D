@@ -563,6 +563,9 @@ class GroundCover implements TerrainCover {
   private graph: MaterialGraph | null = null
   /** Whether the copy's graph is made of the page's plain fields (`fieldGraph`). */
   private fielded = false
+  /** The coordinate set the graph of the page's fields reads its map at: its map's `channel` then,
+   *  which a plain surface reads again at each build. */
+  private mapChannel = 0
   private signature = ''
   /** The page's fields but its graph, by name, read when it tells a change (`follow`). */
   private fields: string[] = []
@@ -634,6 +637,7 @@ class GroundCover implements TerrainCover {
     const layers = this.entries.map((entry) => entry.layer)
     // A plain material is covered as the graph of its fields, where one reads it as it is.
     this.fielded = !page && fieldsCovered(material)
+    this.mapChannel = (material.map as Texture | null | undefined)?.channel ?? 0
     const graph = page
       ? coverGraph(page, layers)
       : this.fielded
@@ -668,7 +672,11 @@ class GroundCover implements TerrainCover {
   private listen(page: Material) {
     this.unlisten()
     const hook = (texture: Texture, key: string | null) => () => {
-      if (key === null || this.page?.[key] === texture) this.explained++
+      if (key !== null && this.page?.[key] !== texture) return
+      // The map of a page read as its fields' graph, now read at another coordinate set: the copy
+      // made again, which reads it there.
+      if (this.fielded && key === 'map' && texture.channel !== this.mapChannel) return this.remake()
+      this.explained++
     }
     const graph = page.graph instanceof MaterialGraph ? page.graph : null
     for (const texture of graph?.readTextures() ?? [])

@@ -735,6 +735,33 @@ test('a plain material’s field that holds nothing holds nothing in its copy, f
   assert.equal(copy.roughness, 0.5)
 })
 
+test('a plain material’s map read at another coordinate set is read there by its copy', () => {
+  const map = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  const material = materials.meshStandard({ map })
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  const coordinate = () => {
+    const g = state.worn.graph!
+    const sample = g.nodes.find((n) => n.kind === 'textureSample' && g.textures.get(n.id) === map)
+    return (sample?.props as { constCoordinate: number } | undefined)?.constCoordinate
+  }
+  assert.equal(coordinate(), 0)
+  const copy = state.worn
+  map.channel = 1
+  image(state)
+  image(state)
+  assert.notEqual(state.worn, copy, 'the copy made again')
+  assert.equal(coordinate(), 1, 'its map read at its new set')
+  // Told again at the same set: nothing made again.
+  const now = state.worn
+  map.needsUpdate = true
+  image(state)
+  image(state)
+  assert.equal(state.worn, now)
+})
+
 test('blades that come and go, and a terrain that leaves, leave no listener on the page', () => {
   const field = new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
     read = new Texture({ data: new Uint8Array(4), width: 1, height: 1 }),
