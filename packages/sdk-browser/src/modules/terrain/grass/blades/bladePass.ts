@@ -32,8 +32,10 @@ import { pushReadGroup, pushReadLayout, pushUpdateLayout } from './pushPass.ts'
 import { grassLayProgram } from './layPass.ts'
 import type { PushField } from './pushers.ts'
 import {
+  BLADE_CARD_RANGE,
   BLADE_DITHER_RANGE,
   BLADE_DRAW_ORDER,
+  BLADE_LOD_RANGES,
   BLADE_LOD_VERTICES,
   BLADE_TOP_RANGE,
   bladeDrawArgsOffset,
@@ -46,13 +48,16 @@ import {
 } from './bladeWgsl.ts'
 
 /**
- * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its five pipelines — one a
- * range, nearest first, its blades of 13, 9 and 5 vertices; the fourth's, the near blades coming
- * or going, of 13 vertices, their pixels cut by the blue noise (`bladeFragmentDithered`, the one
- * pipeline that discards); the fifth's, the other ranges' surplus in the nearest's room from its
- * top, of 13 vertices (`BLADE_TOP_RANGE`) —, their layout, the push field's pass, a variety's bind
- * group, and the render pass that draws the five ranges of every variety into the surfaces the
- * resolve wrote, nearest first (`BLADE_DRAW_ORDER`): the base colour, the normal, the flags, the
+ * THE BLADES' RASTER ON THE DEVICE (`bladeWgsl.ts` is its program): its seven pipelines, one a
+ * range (`BLADE_LOD_VERTICES`) — the four levels of detail, nearest first, their blades of 13, 9,
+ * 5 and 3 vertices; the fifth's, the near blades coming or going, of 13 vertices, their pixels cut
+ * by the blue noise (`bladeFragmentDithered`); the sixth's, the other ranges' surplus in the
+ * nearest's room from its top, of 13 vertices (`BLADE_TOP_RANGE`); the seventh's, the tufts' cards
+ * of 6 vertices (`tuftVertex`, `tuftFragment`, `BLADE_CARD_RANGE`), drawn only for a variety whose
+ * `tuftCards` is set, in place of its one-triangle range; the fifth's and the seventh's alone
+ * discard —, their layout, the push field's pass, a variety's bind group, and the render pass that
+ * draws the ranges of every variety into the surfaces the resolve wrote, nearest first, those that
+ * discard last (`BLADE_DRAW_ORDER`): the base colour, the normal, the flags, the
  * thin transmission, the blades' own reprojection vectors (cleared to 0 by the pass), and the
  * depth — the depth pyramid built again over it once they are drawn (`encodeFromDepth`, whose
  * program the blades wait for with their own).
@@ -91,7 +96,8 @@ const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
       computeUniformEntry(BLADE_DRAW_BINDINGS.wind, { minBindingSize: 4 * WIND.words }, VERTEX),
       ...groundClipmapLayoutEntries(BLADE_DRAW_BINDINGS.ground, VERTEX),
       computeBufferEntry(BLADE_DRAW_BINDINGS.records, 'read-only-storage', VERTEX),
-      // The graph frame and the blue noise the fourth range's pixels are cut by, read by load.
+      // The graph frame and the blue noise the fifth range's and the tufts' pixels are cut by,
+      // read by load.
       graphFrameEntry(BLADE_DRAW_BINDINGS.frame, FRAGMENT),
       {
         binding: BLADE_DRAW_BINDINGS.noise,
@@ -102,7 +108,7 @@ const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The raster's five pipelines on `device`, one a range, and the push field's pass, prepared
+/** The raster's seven pipelines on `device`, one a range, and the push field's pass, prepared
  *  off the frame. */
 export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: GRASS_BLADES_DRAW_PASS, code: BLADE_DRAW_WGSL })
@@ -111,8 +117,7 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
     bindGroupLayouts: [bladeDrawLayout(device), pushReadLayout(device)],
   })
   const pipeline = (
-    range: number,
-    vertices: number,
+    vertex: GPUProgrammableStage,
     fragment: string,
     label: string,
     targets: readonly (GPUColorTargetState | null)[],
@@ -120,38 +125,36 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
     preparedPipeline(device, {
       label: `${GRASS_BLADES_DRAW_PASS} ${label}`,
       layout,
-      vertex: {
-        module,
-        entryPoint: 'bladeVertex',
-        constants: { BLADE_RANGE: range, BLADE_ROWS: (vertices - 1) / 2 },
-      },
+      vertex,
       fragment: { module, entryPoint: fragment, targets },
       // A strip a blade, both of its sides drawn: its pixel turns its normal to the side seen.
       primitive: { topology: 'triangle-strip', cullMode: 'none', frontFace: 'ccw' },
       // Reverse-Z: the nearer is the greater. Written, the early test keeps what lies behind out.
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     })
+  const blade = (range: number, vertices: number): GPUProgrammableStage => ({
+    module,
+    entryPoint: 'bladeVertex',
+    constants: { BLADE_RANGE: range, BLADE_ROWS: (vertices - 1) / 2 },
+  })
   const rangesOf = (targets: readonly (GPUColorTargetState | null)[], still: string) => {
     const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
-      pipeline(range, vertices, 'bladeFragment', `${vertices}${still}`, targets),
+      pipeline(blade(range, vertices), 'bladeFragment', `${vertices}${still}`, targets),
     )
-    // The fourth range, the nearest's vertices, its pixels cut: no early depth test of its own,
-    // drawn last (`BLADE_DRAW_ORDER`). The fifth, the surplus in the nearest's room from its top.
+    // The fifth range, the nearest's vertices, its pixels cut: no early depth test of its own,
+    // drawn after the ranges that keep it (`BLADE_DRAW_ORDER`). The sixth, the surplus in the
+    // nearest's room from its top. The seventh, the tufts' cards, their pixels cut too: a strip
+    // of `BLADE_CARD_VERTICES` from a record of the one-triangle range's room, no override read.
+    const nearest = BLADE_LOD_VERTICES[0]
     ranges.push(
       pipeline(
-        BLADE_DITHER_RANGE,
-        BLADE_LOD_VERTICES[0],
+        blade(BLADE_DITHER_RANGE, nearest),
         'bladeFragmentDithered',
-        `${BLADE_LOD_VERTICES[0]} dithered${still}`,
+        `${nearest} dithered${still}`,
         targets,
       ),
-      pipeline(
-        BLADE_TOP_RANGE,
-        BLADE_LOD_VERTICES[0],
-        'bladeFragment',
-        `${BLADE_LOD_VERTICES[0]} top${still}`,
-        targets,
-      ),
+      pipeline(blade(BLADE_TOP_RANGE, nearest), 'bladeFragment', `${nearest} top${still}`, targets),
+      pipeline({ module, entryPoint: 'tuftVertex' }, 'tuftFragment', `tufts${still}`, targets),
     )
     return ranges
   }
@@ -186,7 +189,7 @@ export function askBladeDrawPrograms(device: GPUDevice) {
   askHizSceneDepthBuild(device)
 }
 
-/** The five pipelines, none while one compiles — or while the pyramid's build over the depth
+/** The seven pipelines, none while one compiles — or while the pyramid's build over the depth
  *  does, which seals them —: the blades are then drawn by none of them. */
 export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
   const seal = hizSceneDepthPipelines(device)
@@ -194,7 +197,7 @@ export function bladeDrawPipelines(device: GPUDevice, out: GPURenderPipeline[]) 
   return madeRanges(bladeDrawPrograms(device).ranges, out)
 }
 
-/** The five pipelines that write no vectors (`stillRanges`) into `out`, where all are made: those
+/** The seven pipelines that write no vectors (`stillRanges`) into `out`, where all are made: those
  *  of a view whose wind and push field stand. False, `out` as it was, while one compiles. */
 export function bladeStillPipelines(device: GPUDevice, out: GPURenderPipeline[]) {
   const { stillRanges } = bladeDrawPrograms(device)
@@ -216,12 +219,14 @@ function madeRanges(
 }
 
 /** A variety's drawing in a view: its uniform, the lists it was sown into this image and its
- *  clipmap, its group made again where one of what it names changed. */
+ *  clipmap, whether it was sown with tufts (`BLADE_CARDS`), its group made again where one of
+ *  what it names changed. */
 export interface BladeDraw {
   readonly uniform: UniformBlock
   readonly group: ReturnType<typeof createCachedGroup>
   lists: BladeLists | undefined
   ground: GroundClipmap | undefined
+  tufts: boolean
 }
 
 /** What a variety's group names, written in place at each image. */
@@ -315,14 +320,25 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
  *  (`bladeStillPipelines`) —, then the depth. */
 export type BladeDrawTargets = readonly (GPUTextureView | undefined)[]
 
-/** Each variety's group, found once an image before its five ranges are drawn. */
+/** Each variety's group, found once an image before its ranges are drawn. */
 const groups: GPUBindGroup[] = []
 
+/** The one-triangle range, whose room a variety sown with tufts draws as cards. */
+const ONE_TRIANGLE_RANGE = BLADE_LOD_RANGES - 1
+
+/** Whether a variety sown with tufts or not (`BladeDraw.tufts`) draws range `r`: the cards in place
+ *  of the one-triangle range, whose draw then holds none (`bladeDrawArgs`). */
+const drawsRange = (tufts: boolean, r: number) =>
+  r === BLADE_CARD_RANGE ? tufts : !tufts || r !== ONE_TRIANGLE_RANGE
+
 /** The draws of a view's varieties `draws` (each sown this image) into `pass`
- *  (`bladeDrawPass`) over `targets`, `size` the image drawn: every variety's nearest range and its
- *  room's top, then every one's middle, then the farthest — nearest first, so the early depth test
- *  keeps the most out —, then every one's fourth, its pixels cut by the blue noise over the graph
- *  frame `frame` (the device's noise, asked here). Allocates nothing once its groups are made. */
+ *  (`bladeDrawPass`) over `targets`, `size` the image drawn, in `BLADE_DRAW_ORDER`: every
+ *  variety's nearest range and its room's top, then every one's middle, its farthest and its one
+ *  triangle — nearest first, so the early depth test keeps the most out —, then the tufts' cards
+ *  of those sown with tufts, then every one's fifth range, the cards' and the fifth's pixels cut by
+ *  the blue noise over the graph frame `frame` (the device's noise, asked here). A range no variety
+ *  draws sets no pipeline: with no tufts, six draws a variety, as with them. The draws encoded.
+ *  Allocates nothing once its groups are made. */
 export function encodeBladeDraws(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -353,17 +369,23 @@ export function encodeBladeDraws(
   // neutral texel bound till it lands, the graph frame saying so (`bladeDitherCut`).
   const noise = noiseViewOn(device)
   for (let k = 0; k < count; k++) groups[k] = bladeDrawGroup(device, draws[k]!, wind, frame, noise)
+  let encoded = 0
   // Counted, not iterated: an iterator a frame is an allocation.
   for (let o = 0; o < BLADE_DRAW_ORDER.length; o++) {
     const r = BLADE_DRAW_ORDER[o]!
-    render.setPipeline(pipelines[r]!)
+    let set = false
     for (let k = 0; k < count; k++) {
+      const draw = draws[k]!
+      if (!drawsRange(draw.tufts, r)) continue
+      if (!set) render.setPipeline(pipelines[r]!)
+      set = true
       render.setBindGroup(0, groups[k]!)
-      render.drawIndirect(draws[k]!.lists!.args, bladeDrawArgsOffset(r))
+      render.drawIndirect(draw.lists!.args, bladeDrawArgsOffset(r))
+      encoded++
     }
   }
   render.end()
   // Held no longer: the next image finds them again.
   for (let k = 0; k < count; k++) groups[k] = undefined as unknown as GPUBindGroup
-  return pipelines.length * count
+  return encoded
 }

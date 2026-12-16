@@ -1,5 +1,6 @@
 // The blades of an image on the tests' device (`bladesFrame.ts`): the push field, the seeding,
-// one render pass of every variety's three ranges nearest first into the surfaces, the depth
+// one render pass of every variety's ranges nearest first into the surfaces — its tufts' cards in
+// place of its one-triangle range where it is sown with them —, the depth
 // pyramid and the depth, then the pyramid built again over them; a second image makes no bind
 // group and no buffer; nothing drawn while a program compiles; a grass that ends gives its
 // clipmap back, a view released everything; the wind advances by the world's clock alone.
@@ -31,6 +32,7 @@ import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import { readFileSync } from 'node:fs'
+import { BLADE_CARD_RANGE, bladeDrawArgsOffset } from './seedWgsl.ts'
 
 test('an image sows, draws the four ranges nearest first, then the dithered one, into the surfaces, then seals the pyramid', async () => {
   const { store } = grassOn()
@@ -68,6 +70,35 @@ test('an image sows, draws the four ranges nearest first, then the dithered one,
   assert.match(String(entries[5]), /dithered$/)
   assert.ok(fake.computePasses.some(({ label }) => label === GRASS_BLADES_SEAL_PASS))
   assert.deepEqual(builds, ['pyramid over depth'], 'the culling pyramid built again over the depth')
+})
+
+test('a variety with tuftCards draws its cards in place of its one-triangle range; one without, none', async () => {
+  const drawn = async (tuftCards: boolean) => {
+    const { store, entry } = grassOn()
+    entry.variety = { ...entry.variety, tuftCards }
+    const { fake, device, rt } = session(store)
+    await ready(device)
+    assert.equal(encodeBlades(rt, device, device.createCommandEncoder(), camera()), 6)
+    const draw = fake.passes.find(({ label }) => label === GRASS_BLADES_DRAW_PASS)!
+    return {
+      offsets: commandArgs(draw.commands, 'drawIndirect').map(([, offset]) => offset),
+      pipelines: commandArgs(draw.commands, 'setPipeline').map(
+        ([p]) => (p as { label?: string }).label,
+      ),
+    }
+  }
+  const off = await drawn(false)
+  assert.deepEqual(off.offsets, [12, 92, 28, 44, 60, 76], 'the one-triangle range, no card')
+  assert.ok(!off.pipelines.some((label) => /tufts/.test(String(label))), 'no tufts pipeline set')
+  const on = await drawn(true)
+  assert.deepEqual(
+    on.offsets,
+    [12, 92, 28, 44, bladeDrawArgsOffset(BLADE_CARD_RANGE), 76],
+    'the cards after the farthest, before the dithered range',
+  )
+  assert.equal(on.pipelines.length, 6)
+  assert.match(String(on.pipelines[4]), /tufts$/)
+  assert.match(String(on.pipelines[5]), /dithered$/)
 })
 
 test('a second image makes no bind group, no buffer and no texture', async () => {
@@ -266,7 +297,7 @@ test('grass with no wind nor pusher leaves the image still; the wind blowing, it
 // The kit device reads the noise's file at once, so its landing is not seen here
 // (`gpu/noise/blueNoiseLanding.test.ts` holds it back): blades growing ask it at the frame's entry
 // through the runtime, as every pass that cuts by it does, whose landing draws a held view again.
-test('blades growing ask the blue noise their fourth range is cut by, through the runtime', () => {
+test('blades growing ask the blue noise their fifth range and their tufts are cut by, through the runtime', () => {
   const entry = readFileSync(
     new URL('../../../../frame/loop/framePipelines.ts', import.meta.url),
     'utf8',
