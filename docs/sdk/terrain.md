@@ -537,6 +537,8 @@ processor for each terrain whose varieties read it, and 1.2 MB more once it firs
 `terrain.grassBladeDefaults` and `terrain.grassModelDefaults` hold every field of a variety of
 blades and of copies (but its `model`) at its default, frozen to their lists, read without
 fetching the grass's code: what a form or a preset starts from, the values above in one record.
+`terrain.grassModelDensityMost` is the most a variety of copies' `density` takes (1000), what a
+form bounds its field by.
 
 Grown as follows: each variety over each component, cut
 into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's

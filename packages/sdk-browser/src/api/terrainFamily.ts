@@ -5,6 +5,7 @@ import type { Terrain as TerrainNode, TerrainOptions } from '../modules/terrain/
 import {
   GRASS_BLADE_DEFAULTS,
   GRASS_MODEL_DEFAULTS,
+  GRASS_MODEL_DENSITY_MOST,
   type TerrainGrass as GrassNode,
   type TerrainGrassOptions,
 } from '../modules/terrain/grass/engine.ts'
@@ -94,6 +95,10 @@ export const terrain = {
    *  to its lists, read without fetching the grass's code; a `startCullDistance` past the
    *  `endCullDistance` is read as the end, a sharp cut there. */
   grassModelDefaults: GRASS_MODEL_DEFAULTS,
+  /** Copies per 100 m² a variety of copies of `terrain.grass` grows at most (its `density`), read
+   *  without fetching the grass's code: what a form bounds its field by; a denser one is refused
+   *  (`INVALID_GRASS`). */
+  grassModelDensityMost: GRASS_MODEL_DENSITY_MOST,
 }
 
 /** A terrain `terrain.create` made: a node of the scene, its components hanging under it

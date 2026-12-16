@@ -22,6 +22,10 @@ export type GrassModelDefaults = Readonly<Required<Omit<ModelVariety, 'model'>>>
  *  stands again by then whatever its stiffness. */
 export const GRASS_TRAMPLE_MOST_SECONDS = 8
 
+/** Copies per 100 m² a variety of copies grows at most (`density`, published as
+ *  `terrain.grassModelDensityMost`): a denser one is refused. */
+export const GRASS_MODEL_DENSITY_MOST = 1000
+
 const range = (low: number, high: number) => Object.freeze([low, high] as const)
 const colour = (r: number, g: number, b: number) => Object.freeze([r, g, b] as const)
 
