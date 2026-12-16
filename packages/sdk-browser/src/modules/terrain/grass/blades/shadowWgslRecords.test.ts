@@ -13,11 +13,10 @@ import {
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_MOVING,
   BLADE_SHADOW_WORD,
-  bladeShadowAdmittedWgsl,
   bladeShadowRecordsWgsl,
 } from './shadowWgsl.ts'
+import { type V2 } from './shadowWgsl.fixture.ts'
 
-type V2 = [number, number]
 type Ref = { get(): number; set(v: number): void }
 
 /** The records' functions over a scope of their own: `pages` records, the counters, a room of
@@ -218,5 +217,4 @@ test("the admission's shader answers as its twin", () => {
           `the demand after ${record} ${cost} ${asked}`,
         )
       }
-  void bladeShadowAdmittedWgsl
 })
