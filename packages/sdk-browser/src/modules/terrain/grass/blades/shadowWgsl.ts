@@ -632,6 +632,25 @@ export const BLADE_SHADOW_LISTED = 0,
   BLADE_SHADOW_FULL = 2
 
 /**
+ * The counter `counters[word]` moved by `cost` where it then holds `most` at most: its count before,
+ * or `BLADE_SHADOW_REFUSED` where it would pass `most` — the counter then never moved, so a cost
+ * refused is seen by no other thread and never refuses one the counter holds.
+ */
+export const bladeShadowClaimWgsl = wgslFn(
+  'bladeShadowClaim',
+  [wgslConst('BLADE_SHADOW_REFUSED', [], 'const BLADE_SHADOW_REFUSED:u32=0xffffffffu;')],
+  `fn bladeShadowClaim(word:u32,most:u32,cost:u32)->u32{
+ var seen=atomicLoad(&counters[word]);
+ while(seen<=most&&cost<=most-seen){
+  let r=atomicCompareExchangeWeak(&counters[word],seen,seen+cost);
+  if(r.exchanged){return seen;}
+  seen=r.old_value;
+ }
+ return BLADE_SHADOW_REFUSED;
+}`,
+)
+
+/**
  * The cells of the box `box` (the terrain's local metres, `y` the heights its roots lie between)
  * listed in items for the page of word `page`, map `map`, address `address` and mip `mip`, the
  * page `taken` cells and items in already: each item marks the page drawn (`mark`, its layer's
@@ -639,13 +658,14 @@ export const BLADE_SHADOW_LISTED = 0,
  * empty. A page takes half the image's room and cells at most, whatever the slope of the sun and
  * the relief under it — past that its box is cut, never retried, so no page lists past the room
  * at every image —; the image's cells and items listed stop at `limit` — the room the moving pages
- * do not ask while the still ones are listed (`BLADE_SHADOW_PHASE_STILL`), the whole after. A refusal
- * gives its counts back: the items' count is never past the last written. Answers the outcome and
- * the page's cells and items taken after.
+ * do not ask while the still ones are listed (`BLADE_SHADOW_PHASE_STILL`), the whole after, each
+ * claimed only where it holds (`bladeShadowClaim`): the items' count is never past the last written,
+ * and an item refused never refuses another. Answers the outcome and the page's cells and items
+ * taken after.
  */
 export const bladeShadowListWgsl = wgslFn(
   'bladeShadowList',
-  [ITEM_WGSL, CONSTS_WGSL],
+  [ITEM_WGSL, CONSTS_WGSL, bladeShadowClaimWgsl],
   `fn bladeShadowList(page:u32,map:u32,address:u32,mip:u32,box:vec4f,y:vec2f,taken:vec2u,mark:u32,limit:vec2u)->vec3u{
  let c0=vec2i(floor(box.xy/uni.cell));
  let c1=vec2i(floor(box.zw/uni.cell));
@@ -658,15 +678,11 @@ export const bladeShadowListWgsl = wgslFn(
    let size=vec2u(min(c1-lo+1,vec2i(i32(BLADE_SHADOW_CHUNK))));
    let cells=size.x*size.y;
    if(t.x+cells>share.x||t.y+1u>share.y){return vec3u(${BLADE_SHADOW_CAPPED}u,t);}
-   // Refused where the item would end past the limit, a count given back: the next phase lists from
-   // the last item written, and the cells' dispatch reads none left unwritten.
-   if(atomicAdd(&counters[4],cells)+cells>limit.x){
-    atomicSub(&counters[4],cells);
-    return vec3u(${BLADE_SHADOW_FULL}u,t);
-   }
-   let at=atomicAdd(&counters[0],1u);
-   if(at>=limit.y){
-    atomicSub(&counters[0],1u);
+   // Refused where the item would end past the limit, its cells given back where its slot is: the
+   // next phase lists from the last item written, and the cells' dispatch reads none left unwritten.
+   if(bladeShadowClaim(4u,limit.x,cells)==BLADE_SHADOW_REFUSED){return vec3u(${BLADE_SHADOW_FULL}u,t);}
+   let at=bladeShadowClaim(0u,limit.y,1u);
+   if(at==BLADE_SHADOW_REFUSED){
     atomicSub(&counters[4],cells);
     return vec3u(${BLADE_SHADOW_FULL}u,t);
    }
@@ -700,9 +716,10 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  * whose dynamic layer the image does not clear keeps what it was recorded, its dynamic layer
  * holding what it drew last; one already moving was counted with the pages it moves with
  * (`BLADE_SHADOW_PHASE_MARK`); any other is admitted while every moving page together asks half the
- * room at most (`demandCells`, `demandItems`), its cost counted then — a refusal gives it back
- * (`bladeShadowTake`: the cost `cost` counted at the pair of words from `word`, held with `base`
- * in half the room).
+ * room at most (`demandCells`, `demandItems`), its cost counted then (`bladeShadowTake`: the cost
+ * `cost` claimed at the pair of words from `word`, held with `base` in half the room — a cost
+ * the cells refuse never moves them, so it refuses no other whatever the threads' order; one the
+ * items alone refuse gives its cells back).
  * Every moving page is held in that half by `bladeShadowTake` — the pages recorded moving and those
  * of a map drawn uncached counted at their share at most (`bladeShadowCount`), those admitted here —
  * so the moving pages never ask past their half and the still pages keep theirs, whatever the push,
@@ -712,15 +729,15 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  */
 export const bladeShadowAdmittedWgsl = wgslFn(
   'bladeShadowAdmitted',
-  [],
+  [bladeShadowClaimWgsl],
   `fn bladeShadowTake(word:u32,base:vec2u,cost:vec2u)->bool{
  let share=vec2u(shade.cells,shade.room)/2u;
- if(any(cost>share)){return false;}
- let cells=atomicAdd(&counters[word],cost.x);
- let items=atomicAdd(&counters[word+1u],cost.y);
- if(base.x+cells+cost.x<=share.x&&base.y+items+cost.y<=share.y){return true;}
+ if(any(base>share)){return false;}
+ let most=share-base;
+ // The cells claimed, then the items; the cells given back where the items refuse.
+ if(bladeShadowClaim(word,most.x,cost.x)==BLADE_SHADOW_REFUSED){return false;}
+ if(bladeShadowClaim(word+1u,most.y,cost.y)!=BLADE_SHADOW_REFUSED){return true;}
  atomicSub(&counters[word],cost.x);
- atomicSub(&counters[word+1u],cost.y);
  return false;
 }
 fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
