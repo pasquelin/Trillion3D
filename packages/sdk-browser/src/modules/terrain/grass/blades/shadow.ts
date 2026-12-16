@@ -9,12 +9,14 @@ import {
   BLADE_SHADOW_CACHED,
   BLADE_SHADOW_CELLS,
   BLADE_SHADOW_CHUNK,
+  BLADE_SHADOW_DEMAND_SHIFT,
   BLADE_SHADOW_MOVING,
   BLADE_SHADOW_NONE,
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_MOVING,
   BLADE_SHADOW_ROOM,
   BLADE_SHADOW_STILL,
+  BLADE_SHADOW_WORD,
 } from './shadowWgsl.ts'
 
 /**
@@ -347,13 +349,23 @@ export function bladeShadowBoxCost(box: ArrayLike<number>, cell: number): [numbe
   return [(c1x - c0x + 1) * (c1z - c0z + 1), nx * nz]
 }
 
+/** `bladeShadowDemandWgsl`'s twins: a demand's word (`BLADE_SHADOW_DEMAND_SHIFT`) read as its
+ *  cells and items, and written from them. */
+export const bladeShadowDemandOf = (word: number): Vec2 => [
+  word & ((1 << BLADE_SHADOW_DEMAND_SHIFT) - 1),
+  word >>> BLADE_SHADOW_DEMAND_SHIFT,
+]
+export const bladeShadowDemandWord = (cells: number, items: number) =>
+  (cells | (items << BLADE_SHADOW_DEMAND_SHIFT)) >>> 0
+
 /** `bladeShadowAdmittedWgsl`'s twin: whether a page asking to move, recorded `record` and costing
  *  `cost` (cells, items), takes the moving pose, under a room of `room` items and `cells` cells;
- *  `demand` (cells, items) the moving pages' asked so far, its cost added where admitted. */
+ *  `counters` the shader's, their demand's word (`BLADE_SHADOW_WORD.demand`) the moving pages'
+ *  cells and items asked so far, its cost added where admitted — both or neither. */
 export function bladeShadowAdmitted(
   record: number,
   cost: readonly [number, number],
-  demand: [number, number],
+  counters: number[],
   room = BLADE_SHADOW_ROOM,
   cells = BLADE_SHADOW_CELLS,
 ) {
@@ -362,9 +374,11 @@ export function bladeShadowAdmitted(
   if ((record & BLADE_SHADOW_RECORD_MOVING) !== 0) return true
   const shareCells = Math.floor(cells / 2),
     shareItems = Math.floor(room / 2)
-  if (cost[0] > shareCells || cost[1] > shareItems) return false
-  if (demand[0] + cost[0] > shareCells || demand[1] + cost[1] > shareItems) return false
-  demand[0] += cost[0]
-  demand[1] += cost[1]
+  const [askedCells, askedItems] = bladeShadowDemandOf(counters[BLADE_SHADOW_WORD.demand]!)
+  if (askedCells + cost[0] > shareCells || askedItems + cost[1] > shareItems) return false
+  counters[BLADE_SHADOW_WORD.demand] = bladeShadowDemandWord(
+    askedCells + cost[0],
+    askedItems + cost[1],
+  )
   return true
 }
