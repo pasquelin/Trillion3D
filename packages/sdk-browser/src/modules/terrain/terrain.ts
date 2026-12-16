@@ -22,6 +22,13 @@ import { colliderMaterialsMoved } from './collision.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { unload } from './frame.ts'
 import { exportMeshes, savedTerrain } from './saved.ts'
+import { componentUnder, drawsAt, groundUnder, solidAbandoned, solidWait } from './ground.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+
+/** Scratch of `Terrain.heightAt` and `solidAt`: the terrain's world matrix inverted, and the ground
+ *  met — its world height, then its local x and z. */
+const inverse = new Float64Array(16),
+  ground = new Float64Array(3)
 
 /** How a terrain is made (`terrain.create`). */
 export type TerrainOptions = {
@@ -196,6 +203,52 @@ export class Terrain extends Group {
         data.physicalMaterial,
     }
   }
+  /**
+   * The height in the world of the ground the terrain draws under world point `(x, z)` (metres):
+   * where the world's vertical through it meets the surface, the terrain moved, turned and scaled
+   * as it stands (its world matrix). The surface is its samples' at its finest level, each quad two
+   * triangles cut as its meshes and its collision cut them — the one its bodies and the character
+   * stand on; a coarser level drawn far away lies within the world's `pixelError` of it, and the
+   * samples' horizontal offsets are left out, as the collision leaves them. Read from its samples,
+   * whether its component is loaded yet or not: a write of heights is read at once. `undefined` off
+   * the terrain, over a hole and over an absent component — where nothing is drawn —, and under a
+   * terrain stood on its side. Allocates nothing.
+   * @example
+   * const y = land.heightAt(120, 80)
+   * if (y !== undefined) tree.position.set(120, y, 80)
+   */
+  heightAt(x: number, z: number): number | undefined {
+    const { data } = stateOf(this)
+    if (!this.#under(x, z)) return undefined
+    return drawsAt(data, ground[1]!, ground[2]!) ? ground[0] : undefined
+  }
+  /**
+   * Resolves once the terrain is solid under world point `(x, z)`: the collision of the component
+   * there is in the scene, its body made at the physics' next frame, before its next step — what a
+   * character or a body set down there waits for so as not to fall through ground not loaded yet.
+   * At once where it is already; otherwise when the streaming loads it, an absent component waiting
+   * until it is present and loaded. A hole there stays passed through. Refused
+   * (`INVALID_TERRAIN`) at once off the terrain and on a terrain made with `collision: false`, and
+   * on `dispose` or `destroy` before it is solid. Costs nothing a frame while nothing waits.
+   * @example
+   * await land.solidAt(start.x, start.z)
+   * hero.position.set(start.x, land.heightAt(start.x, start.z)!, start.z)
+   */
+  solidAt(x: number, z: number): Promise<void> {
+    const state = stateOf(this)
+    if (!state.collision)
+      return Promise.reject(terrainRefusal('made with `collision: false`, it is never solid'))
+    if (!this.#under(x, z))
+      return Promise.reject(terrainRefusal(`no ground under ${x}, ${z}`, { x, z }))
+    return solidWait(state, componentUnder(state.data, ground[1]!, ground[2]!))
+  }
+  /** The ground under world `(x, z)` into `ground` (`groundUnder`), its world matrix read as it
+   *  stands now; whether it lies on the terrain. */
+  #under(x: number, z: number) {
+    this.updateWorldMatrix(true, false)
+    invertMatrix4(inverse, this.matrixWorld.elements)
+    return groundUnder(ground, stateOf(this).data, inverse, x, z)
+  }
   /** Writes `heights` (metres, row by row along x) over the samples of `region`: the vertices
    *  they move are uploaded in place at the next frame, nothing cut. */
   writeHeights(region: TerrainRegion, heights: ArrayLike<number>) {
@@ -262,6 +315,7 @@ export class Terrain extends Group {
     const state = stateOf(this)
     // What grows on it ends with it, whether its module runs or not.
     for (const grass of [...state.grasses]) grass.dispose()
+    solidAbandoned(state)
     releaseTerrain(state)
     state.forget?.()
     state.forget = null
