@@ -813,12 +813,14 @@ function redrawAbout(map: UndersideMap, l: number, n: number, forget: boolean) {
       b = rects[4 * k + 1],
       c = rects[4 * k + 2],
       d = rects[4 * k + 3]
-    if (forget && meetsChunk(map, l, a, b, c, d)) {
-      if (map.forgets < MOST_BOXES) {
-        map.afterChunk.set(rects.subarray(4 * k, 4 * k + 4), 4 * map.forgets++)
-      } else abandonChunk(map)
+    if (forget) {
+      if (meetsChunk(map, l, a, b, c, d)) {
+        if (map.forgets < MOST_BOXES)
+          map.afterChunk.set(rects.subarray(4 * k, 4 * k + 4), 4 * map.forgets++)
+        else abandonChunk(map)
+      }
+      forgetRegion(map, l, a, b, c, d)
     }
-    if (forget) forgetRegion(map, l, a, b, c, d)
     markPending(map, l, a, b, c, d)
   }
 }
@@ -913,11 +915,10 @@ export function followUnderside(
   let moved = false
   // A version moved at the same matrix — a pose written again, a parent worked again — moves no
   // texel: the levels are forgotten where the terrain's frame did move alone.
-  const placed = map.terrainVersion >= 0
-  if (terrainVersion !== map.terrainVersion && placed && sameElements(map.toLocal, terrain.inverse))
-    map.terrainVersion = terrainVersion
-  if (terrainVersion !== map.terrainVersion) {
-    map.terrainVersion = terrainVersion
+  if (
+    terrainVersion !== map.terrainVersion &&
+    !(map.terrainVersion >= 0 && sameElements(map.toLocal, terrain.inverse))
+  ) {
     map.toLocal.set(terrain.inverse)
     map.blockRise[0] = terrain.space.least * map.toLocal[5]!
     for (let l = 0; l < UNDERSIDE_LEVELS; l++) if (filled[l]) forgetLevel(map, l)
@@ -930,6 +931,7 @@ export function followUnderside(
     map.revision = -1
     moved = true
   }
+  map.terrainVersion = terrainVersion
   let sent = false
   if (set.revision !== map.revision) {
     takeSet(map, set)
