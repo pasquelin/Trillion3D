@@ -39,18 +39,27 @@ function variantOf(device: GPUDevice, hash: string, out: GPUBuffer, cut: string 
   return { cut, ...kernelOn(device, KERNEL, out) }
 }
 
-/** One dispatch of `kernel`, its pass time read off the GPU's own timestamps. */
+/** How many times a dispatch is played again where its pass came back with no timestamp of its own. */
+const RESTAMPS = 8
+
+/** One dispatch of `kernel`, its pass time read off the GPU's own timestamps: played again where the
+ *  timer lost them (`state` not `ok`, its `ms` a 0 that times nothing), which the fastest round would
+ *  otherwise keep for every variant alike. */
 async function play({ gpu, device }: Device, kernel: ReturnType<typeof variantOf>) {
-  await device.queue.onSubmittedWorkDone()
-  gpu.timer.open(device)
-  const encoder = device.createCommandEncoder()
-  const pass = encoder.beginComputePass({ label: 'kernel' })
-  pass.setPipeline(kernel.pipeline)
-  pass.setBindGroup(0, kernel.bind)
-  pass.dispatchWorkgroups(1024)
-  pass.end()
-  device.queue.submit([encoder.finish()])
-  return (await gpu.timer.close())!.passes[0].ms
+  for (let attempt = 0; attempt < RESTAMPS; attempt++) {
+    await device.queue.onSubmittedWorkDone()
+    gpu.timer.open(device)
+    const encoder = device.createCommandEncoder()
+    const pass = encoder.beginComputePass({ label: 'kernel' })
+    pass.setPipeline(kernel.pipeline)
+    pass.setBindGroup(0, kernel.bind)
+    pass.dispatchWorkgroups(1024)
+    pass.end()
+    device.queue.submit([encoder.finish()])
+    const timed = (await gpu.timer.close())!.passes[0]
+    if (timed.state === 'ok') return timed.ms
+  }
+  throw new Error(`the kernel's pass came back with no timestamp ${RESTAMPS} times in a row`)
 }
 
 /** A variant's rounds: its fastest one, and the spread of the middle half. */
