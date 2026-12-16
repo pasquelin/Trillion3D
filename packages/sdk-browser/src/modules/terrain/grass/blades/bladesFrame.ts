@@ -984,10 +984,13 @@ export function encodeBlades(
 
 /**
  * Whether the blades seal the depth's pyramid at this image's `writtenSurfaces` point
- * (`PassSlotCode.sealsPyramid`): the world grows blades, the view is lit, its surfaces hold the
- * thin layer, its depth and its pyramid stand at their size, and the seal's kernels are made — as
- * `encodeBlades` asks before it draws. The visibility passes then leave it the trace layers; an
- * image that sows none builds them after the point all the same (`encodeOwedTraceLayers`).
+ * (`PassSlotCode.sealsPyramid`): the world grows blades, the view sowed some at its last image —
+ * or draws its first —, the view is lit, its surfaces hold the thin layer, its depth and its
+ * pyramid stand at their size, and the seal's kernels are made — as `encodeBlades` asks before it
+ * draws. The visibility passes then leave it the trace layers; an image that sows none after all
+ * builds them after the point (`encodeOwedTraceLayers`), and one that sows again after a view of
+ * none seals over the layers the passes built: a view that sows nothing — the sky, all its blades
+ * past their reach — never builds them twice an image.
  */
 export function bladesSealPyramid(rt: WebgpuPagesRuntime) {
   const { gpu } = rt,
@@ -995,6 +998,8 @@ export function bladesSealPyramid(rt: WebgpuPagesRuntime) {
     hiz = rt.vis.gpuHiz
   if (!drawnGrassBlades(rt) || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface)
     return false
+  const view = views.get(gpu)
+  if (view && !view.sown) return false
   if (!gpu.depthView || !hiz || !gpu.device) return false
   if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return false
   const seal = hizSceneDepthPipelines(gpu.device)
