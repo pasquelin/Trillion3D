@@ -6,7 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { engineCameraAt } from '../../../../camera/engineCamera.ts'
-import { encodeBlades, groundHeightAt, releaseBladesOfView } from './bladesFrame.ts'
+import { encodeBlades, releaseBladesOfView } from './bladesFrame.ts'
+import { localHeight } from '../../ground.ts'
 import { blades, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 import {
@@ -48,7 +49,7 @@ async function meadow(variety: CheckedBlades = blades) {
   // The fixture's camera stands under these hills: this one 2 m over the ground 4 m behind the
   // step, looking down at it.
   const a = -0.3,
-    y = groundHeightAt(entry.samples, 24, 30) + 2
+    y = localHeight(entry.samples, 24, 30) + 2
   const world = [1, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0]
   const cam = engineCameraAt([...world, 24, y, 30, 1], {
     fov: 60,
@@ -69,7 +70,7 @@ async function meadow(variety: CheckedBlades = blades) {
   /** A node of half a metre's reach set on the grass at (24, 26), pushing it. */
   const tread = () => {
     const node = new Group()
-    node.position.set(24, groundHeightAt(entry.samples, 24, 26) + 0.2, 26)
+    node.position.set(24, localHeight(entry.samples, 24, 26) + 0.2, 26)
     node.updateWorldMatrix(true, false)
     entry.pushers.add(node, { radius: 0.5 })
     return node
