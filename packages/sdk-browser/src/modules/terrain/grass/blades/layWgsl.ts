@@ -54,11 +54,19 @@ export const LAID_HEIGHT = 0.5
 /** The laid grass's roughness, a share of its blades': leaves pressed flat face the sky together,
  *  their tilts no longer widening the glint. */
 export const LAID_ROUGHNESS = 0.75
+/** The side of the square tiles of the terrain the laid blades are drawn in, its local metres: a
+ *  point's place is taken in its tile — the tile's index whole, the point's place in it under
+ *  `LAY_TILE` —, so the streaks keep their float32 precision however far from the terrain's origin
+ *  (blades of 6 mm, 7 km out, would be drawn in eighths of a blade). The streaks of a tile are
+ *  hashed with its index; those of the tile at the origin are the streaks of the terrain's own
+ *  place. */
+export const LAY_TILE = 64
 /** Blades a tuft of laid grass holds across: the coarser streaks, seen farther than a blade. */
 const TUFT = 4
 /** Directions of the push the streaks are drawn along, a turn: a push between two is drawn as
- *  the two crossfaded, each within a step (5.6°) of it. */
-const ANGLES = 64
+ *  the two crossfaded, each within a step (2.8°) of it — near enough that a step a tenth of a
+ *  blade long along the push stays, mostly, on the blade of either. */
+export const LAY_ANGLES = 128
 /** How much brighter a laid blade's middle is than its mean, its edges `DIM` of it: the profile
  *  `1 − s²` across it averages ⅔, so `DIM + SHEEN · ⅔ = 1`. */
 const SHEEN = 0.45
@@ -80,7 +88,8 @@ const FINE_MOST = 1 - 1e-6
 /** The pass's uniform: from the image's clip space to the world relative to the eye
  *  (`clipToEye`, the opaque raster's projection inverted, its jitter in it); the terrain's inverse
  *  axes (`toLocalX`…, the columns of its matrix's inverse linear part); the eye in the terrain's
- *  local metres and in the world; the drawn size; the laid colour (`a`, then `b`); the wake
+ *  local metres — its x and z in its tile (`LAY_TILE`), the tile's index in `eyeTile.xy` — and in
+ *  the world; the drawn size; the laid colour (`a`, then `b`); the wake
  *  (`bladeTrample`); the cover — `groundCover`, the leaf area, the weights it grows at —; the laid
  *  blades — their mean width and length, `colorVariation` (`grassLaidBlade`). */
 export const GRASS_LAY = fieldLayout('GrassLay', [
@@ -89,6 +98,7 @@ export const GRASS_LAY = fieldLayout('GrassLay', [
   ['toLocalY', 'vec4f'],
   ['toLocalZ', 'vec4f'],
   ['eyeLocal', 'vec4f'],
+  ['eyeTile', 'vec4f'],
   ['eyeWorld', 'vec4f'],
   ['viewport', 'vec4f'],
   ['colour', 'vec4f'],
@@ -105,49 +115,55 @@ const GRASS_LAY_FLOOR=${BLADE_OCCLUSION_FLOOR};
 const GRASS_LAY_FINE_MOST=${FINE_MOST};
 const GRASS_LAY_TINT_DEPTH=${BLADE_TINT_DEPTH};
 const GRASS_LAY_TUFT=${TUFT}.0;
-const GRASS_LAY_ANGLES=${ANGLES}.0;
+const GRASS_LAY_ANGLES=${LAY_ANGLES}.0;
 const GRASS_LAY_SHEEN=${SHEEN};
 const GRASS_LAY_DIM=${DIM};
 const GRASS_LAY_RAGGED=${RAGGED};
 const GRASS_LAY_GRAZING=${GRAZING};
-const GRASS_LAY_LEAST=${LEAST};`,
+const GRASS_LAY_LEAST=${LEAST};
+const GRASS_LAY_TILE=${LAY_TILE}.0;`,
 )
 
 /**
- * The streak a laid blade (or tuft) of `size` — wide, long — draws at the point `q` of the terrain
- * (its local metres), lying along the `k`-th of `ANGLES` directions: the columns across it one
- * blade wide, each cut along into blades one long, staggered by the golden ratio column to
- * column; `x` and `y` the blade's two hashed shares (its tone, its threshold to lie), `z` its
- * profile across, `1 − s²` from its edge (0) to its middle (1). `salt` tells blades from tufts.
+ * The streak a laid blade (or tuft) of `size` — wide, long — draws at the point `q` of the
+ * terrain's tile `tile` (its local metres from the tile's corner, `LAY_TILE`), lying along the
+ * `k`-th of `LAY_ANGLES` directions: the columns across it one blade wide, each cut along into blades
+ * one long, staggered by the golden ratio column to column; `x` and `y` the blade's two hashed
+ * shares (its tone, its threshold to lie), `z` its profile across, `1 − s²` from its edge (0) to
+ * its middle (1). `salt` tells blades from tufts.
  */
-const grassLaidStreakWgsl = wgslFn(
+export const grassLaidStreakWgsl = wgslFn(
   'grassLaidStreak',
   [CONSTS, rand4dPcg32],
-  `fn grassLaidStreak(q:vec2f,k:f32,size:vec2f,salt:i32)->vec3f{
+  `fn grassLaidStreak(q:vec2f,tile:vec2i,k:f32,size:vec2f,salt:i32)->vec3f{
  let a=k*(6.283185307179586/GRASS_LAY_ANGLES);
  let d=vec2f(cos(a),sin(a));
  let v=(q.y*d.x-q.x*d.y)/size.x;
  let i=floor(v);
  let u=floor(dot(q,d)/size.y+fract(i*0.6180339887));
- let h=rand4dPcg32(vec4i(i32(i),i32(u),i32(k)&${ANGLES - 1},salt));
+ let h=rand4dPcg32(vec4i(i32(i),i32(u),(i32(k)&${LAY_ANGLES - 1})+${LAY_ANGLES}*tile.x,salt+2*tile.y));
  let s=2.0*fract(v)-1.0;
  return vec3f(f32(h.x>>8u)/16777216.0,f32(h.y>>8u)/16777216.0,1.0-s*s);
 }`,
 )
 
 /**
- * The fine grass laid at the point `q` of the terrain under a push of direction `dir` bending it
+ * The fine grass laid at the point `rest` of the terrain from the corner of its tile `tile` (its
+ * local metres, `LAY_TILE`: the point taken into the tile it lies in) under a push of direction `dir` bending it
  * by `b`, of blades `size` — their mean width and length, `colorVariation`, the pixel's span on
  * the ground in metres —: `x` the tone of its blade and tuft (the variation, even on average),
  * `y` its sheen (1 on average), `z` the share its tuft lies by, from 0 to 1 about the tuft's
  * threshold, `b` on average (`RAGGED`). Each scale faded to its mean as the pixel spans from half
  * of it to all of it, and wholly where the blades have no width or no length; the two directions
- * about `dir` crossfaded (`ANGLES`).
+ * about `dir` crossfaded (`LAY_ANGLES`).
  */
 export const grassLaidBladeWgsl = wgslFn(
   'grassLaidBlade',
   [CONSTS, grassLaidStreakWgsl],
-  `fn grassLaidBlade(q:vec2f,dir:vec2f,size:vec4f,b:f32)->vec4f{
+  `fn grassLaidBlade(rest:vec2f,tile:vec2i,dir:vec2f,size:vec4f,b:f32)->vec4f{
+ let t=floor(rest*(1.0/GRASS_LAY_TILE));
+ let q=rest-t*GRASS_LAY_TILE;
+ let at=tile+vec2i(t);
  let a=atan2(dir.y,dir.x)*(GRASS_LAY_ANGLES/6.283185307179586);
  let k=floor(a);
  let one=max(size.xy,vec2f(GRASS_LAY_LEAST));
@@ -157,8 +173,8 @@ export const grassLaidBladeWgsl = wgslFn(
  let et=select(0.0,saturate(2.0-2.0*size.w/tuft.x),some);
  var seen:array<vec4f,2>;
  for(var n=0;n<2;n++){
-  let blade=grassLaidStreak(q,k+f32(n),one,0);
-  let clump=grassLaidStreak(q,k+f32(n),tuft,1);
+  let blade=grassLaidStreak(q,at,k+f32(n),one,0);
+  let clump=grassLaidStreak(q,at,k+f32(n),tuft,1);
   let tone=size.z*(eb*(2.0*blade.x-1.0)+0.5*et*(2.0*clump.x-1.0));
   let sheen=mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*blade.z,eb)*mix(1.0,GRASS_LAY_DIM+GRASS_LAY_SHEEN*clump.z,et);
   let x=saturate((b-clump.y)/max(2.0*min(GRASS_LAY_RAGGED,min(b,1.0-b)),GRASS_LAY_LEAST)+0.5);
@@ -220,16 +236,19 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  let push=pushAt(lay.eyeWorld.xz+rel.xz);
  if(!(dot(push,push)>0.0)){discard;}
  let toLocal=mat3x3f(lay.toLocalX.xyz,lay.toLocalY.xyz,lay.toLocalZ.xyz);
- let p=lay.eyeLocal.xyz+toLocal*rel;
+ let local=toLocal*rel;
+ let rest=lay.eyeLocal.xyz+local;
+ let tile=vec2i(lay.eyeTile.xy);
+ let p=vec3f(lay.eyeTile.x*GRASS_LAY_TILE+rest.x,rest.y,lay.eyeTile.y*GRASS_LAY_TILE+rest.z);
  let ground=groundAt(p.xz);
- if(ground.hole||abs(p.y-ground.height)>GRASS_LAY_TINT_DEPTH*distance(p,lay.eyeLocal.xyz)){discard;}
+ if(ground.hole||abs(p.y-ground.height)>GRASS_LAY_TINT_DEPTH*length(local)){discard;}
  let k=grassLayShares(push,lay.trample,lay.cover,ground.weight);
  if(!(k.y>0.0)){discard;}
  let side=unprojectPoint(lay.clipToEye,vec3f(pixelToNdc(at.xy+vec2f(1.0,0.0),lay.viewport.xy),z));
  let span=distance(side,rel)/max(abs(rel.y)/length(rel),GRASS_LAY_GRAZING);
  let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
  let b=min(length(pushBend(push,lay.trample)),1.0);
- let laid=grassLaidBlade(p.xz,dir,vec4f(lay.blade.xyz,span),b);
+ let laid=grassLaidBlade(rest.xz,tile,dir,vec4f(lay.blade.xyz,span),b);
  let r=laid.z/b;
  let c=k.x*r*laid.y;
  let tone=max(1.0+laid.x*vec3f(1.1,1.0,0.7),vec3f(0.0));

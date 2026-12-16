@@ -22,6 +22,7 @@ import {
   grassLayWgsl,
   LAID_HEIGHT,
   LAID_ROUGHNESS,
+  LAY_TILE,
 } from './layWgsl.ts'
 import { pushReadGroup, pushReadLayout } from './pushPass.ts'
 import type { PushField } from './pushers.ts'
@@ -147,9 +148,15 @@ export function writeGrassLay(
     for (let r = 0; r < 3; r++) f[to + r] = inverse[4 * c + r]!
     f[to + 3] = 0
   }
-  for (let r = 0; r < 3; r++)
-    f[at.eyeLocal + r] = transformPointRow(inverse, r, eye[0]!, eye[1]!, eye[2]!)
-  f[at.eyeLocal + 3] = 0
+  // The eye's x and z in its tile and the tile's index (`LAY_TILE`), the shader's points taken
+  // from them with no float32 sum of kilometres.
+  for (let r = 0; r < 3; r++) {
+    const e = transformPointRow(inverse, r, eye[0]!, eye[1]!, eye[2]!),
+      tile = r === 1 ? 0 : Math.floor(e / LAY_TILE)
+    f[at.eyeLocal + r] = e - tile * LAY_TILE
+    if (r !== 1) f[at.eyeTile + r / 2] = tile
+  }
+  f[at.eyeLocal + 3] = f[at.eyeTile + 2] = f[at.eyeTile + 3] = 0
   for (let r = 0; r < 3; r++) f[at.eyeWorld + r] = eye[r]!
   f[at.eyeWorld + 3] = 0
   f[at.viewport] = width
