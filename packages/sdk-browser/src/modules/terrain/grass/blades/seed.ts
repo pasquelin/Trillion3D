@@ -1080,7 +1080,7 @@ export function bladeRange(
   if (seen < BLADE_MIN_PIXELS && s.widen >= seen / BLADE_MIN_PIXELS) return BLADE_NONE
   const cards = (uni.flags & BLADE_CARDS) !== 0
   const gone = (BLADE_CARD_PIXELS[0] - tall) / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])
-  if (cards && s.card < saturate(gone))
+  if (cards && !bladeDithers(s) && s.card < saturate(gone))
     return s.tuft < 1 / BLADE_TUFT ? BLADE_ONE_TRIANGLE_RANGE : BLADE_NONE
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1
