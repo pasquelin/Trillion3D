@@ -1146,6 +1146,8 @@ function sowVariety(
   // The ground under the eye written in place: a height handed back would be boxed.
   groundHeightInto(heightAt, data, eyeLocal)
   seedView.lift = ((eyeLocal[1] - heightAt[0]!) * space.scale[1]!) / space.across
+  // The blades' seen width read in the world's frame, as the raster draws them (`bladeToEye`).
+  seedView.axes = space.axes
   const values = bladeSeedValues(
     localOf(variety, entry, space),
     blades.enableDensityScaling ? density : 1,

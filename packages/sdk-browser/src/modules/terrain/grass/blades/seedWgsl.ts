@@ -180,8 +180,9 @@ export const BLADE_DITHER_RANGE = BLADE_LOD_RANGES
  * ranges' bounds (`ranges`, `bladeRangeBase`, `bladeRangeEnd`: the records hold the one-triangle
  * range from 0 to `ranges[0]`, then range `r` of the three others from `ranges[r]` to
  * `ranges[r + 1]`, the fifth from `ranges[3]` to `ditherEnd`); the near rings' radii, level `−1`
- * first (`nearRadius`);
- * each ring's first cell, its tiles' origin, by its slot (`ringLevel`).
+ * first (`nearRadius`); the terrain's local axes in the world (`axes`, its matrix's linear part, as
+ * the raster's `axisX`…: `bladeToEye`); each ring's first cell, its tiles' origin, by its slot
+ * (`ringLevel`).
  */
 export const BLADE_SEED = fieldLayout('BladeSeedUni', [
   ['localToClip', 'mat4x4f'],
@@ -220,6 +221,7 @@ export const BLADE_SEED = fieldLayout('BladeSeedUni', [
   ['ditherEnd', 'u32'],
   ['ranges', 'vec4u'],
   ['nearRadius', 'vec4f'],
+  ['axes', 'array<vec4f,3>'],
   [
     'ringOrigin',
     { wgsl: `array<vec4i,${BLADE_RING_SLOTS}>`, words: 4 * BLADE_RING_SLOTS, align: 4 },
@@ -544,6 +546,33 @@ export const bladeFaceWgsl = wgslFn(
  let a=dot(across,toEye)*level;
  return sqrt(max(1.0-a*a,0.0));
 }`,
+)
+
+/**
+ * The way from a blade's root to the eye on the world's ground, unit (`xy`), and the ground's share
+ * of the eye's distance (`z`, `bladeFace`'s `level`), `rel` the root from the eye in the world's
+ * metres: what the seeding (`bladeRange`) and the raster (`bladeRootOf`) both read the blade's seen
+ * width by, in the one frame its facing turns in — the world's, as the raster draws it —, whatever
+ * the terrain's turn. TypeScript twin: `bladeToEye`.
+ */
+export const bladeToEyeWgsl = wgslFn(
+  'bladeToEye',
+  [],
+  `fn bladeToEye(rel:vec3f)->vec3f{
+ let flat=dot(rel.xz,rel.xz);
+ let toEye=select(vec2f(1.0,0.0),-rel.xz*inverseSqrt(flat),flat>1e-12);
+ return vec3f(toEye,sqrt(flat/max(dot(rel,rel),1e-12)));
+}`,
+)
+
+/** The share of a blade's width seen across the ray (`bladeFace`), its facing `yaw` turned toward the
+ *  eye by how far it is (`far`, `bladeFar`), `eye` its way to the eye and its level (`bladeToEye`):
+ *  the one reading of the seeding's chance and the raster's width. TypeScript twin:
+ *  `bladeSeenFace`. */
+export const bladeSeenFaceWgsl = wgslFn(
+  'bladeSeenFace',
+  [bladeAcrossWgsl, bladeFaceWgsl],
+  `fn bladeSeenFace(yaw:f32,eye:vec3f,far:f32)->f32{return bladeFace(bladeAcross(yaw,eye.xy,mix(0.2,0.8,far)),eye.xy,eye.z);}`,
 )
 
 /** A blade not kept at distance `d`, its fade `fade`. TypeScript twin: `unkept`. */
@@ -907,6 +936,8 @@ export const bladeDithersWgsl = wgslFn(
  * drops no blade by `f`. The share falls as the blade turns or narrows and `widen` is the blade's
  * own, so the blades kept at a narrower seen width are among those kept at a wider: as the eye
  * moves, blades come and go one by one. A blade face on (`f` 1) is kept as a thin one always was, with the chance of its width.
+ * `f` is read in the world's frame, the raster's (`bladeToEye`, `bladeSeenFace`): a terrain turned
+ * or stretched keeps the blades the raster's width covers.
  *
  * The tufts (`BLADE_CARDS`): a blade under `BLADE_CARD_PIXELS[0]` goes to one by its share `card`,
  * one in `BLADE_TUFT` drawn as its card, the others not — but a near blade coming or going
@@ -920,8 +951,8 @@ export const bladeRangeWgsl = wgslFn(
     bladeBoxOutsideWgsl,
     bladeBoxHiddenWgsl,
     bladeFarWgsl,
-    bladeAcrossWgsl,
-    bladeFaceWgsl,
+    bladeToEyeWgsl,
+    bladeSeenFaceWgsl,
     bladeDithersWgsl,
   ],
   `fn bladeRange(s:BladeSeed,inside:bool)->u32{
@@ -932,12 +963,11 @@ export const bladeRangeWgsl = wgslFn(
  let pixels=uni.focal/max(dot(s.root-uni.eye,uni.forward),uni.near);
  let tall=s.height*pixels;
  let wide=s.width*pixels;
- let flat=uni.eye.xz-s.root.xz;
- let h=length(flat);
- let toEye=select(vec2f(1.0,0.0),flat/h,h>1e-6);
+ // Its root from the eye in the world's metres, as the raster reads its way to the eye (bladeRootOf).
+ let d=s.root-uni.eye;
+ let rel=uni.axes[0].xyz*d.x+uni.axes[1].xyz*d.y+uni.axes[2].xyz*d.z;
  let yaw=f32((s.packed>>8u)&255u)*${TAU / 256};
- let across=bladeAcross(yaw,toEye,mix(0.2,0.8,bladeFar(wide)));
- let seen=wide*bladeFace(across,toEye,h/max(length(s.root-uni.eye),1e-6));
+ let seen=wide*bladeSeenFace(yaw,bladeToEye(rel),bladeFar(wide));
  if(seen<${BLADE_MIN_PIXELS}.0&&s.widen>=seen/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
  // A tuft takes the blades kept, its silhouettes as wide as theirs would be drawn (tuftVertex);
  // never a blade coming or going, drawn alone in the fifth range.

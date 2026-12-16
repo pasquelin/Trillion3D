@@ -1,7 +1,6 @@
 import { fnv1a } from '../../../../../../math/src/scalar/textHash.ts'
 import { alignUp } from '../../../../../../math/src/scalar/integers.ts'
 import { TAU } from '../../../../../../math/src/constants.ts'
-import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import {
   clamp,
   lerp,
@@ -12,7 +11,7 @@ import { frustumPlanesFromMatrix } from '../../../../../../math/src/geometry/fru
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
-import { bladeAcross, bladeFace, bladeFar, bladeLeafArea } from './blade.ts'
+import { bladeFar, bladeLeafArea, bladeSeenFace, bladeToEye } from './blade.ts'
 import {
   GROUND_CLIPMAP_LEVELS,
   GROUND_CLIPMAP_SIDE,
@@ -199,6 +198,8 @@ export interface BladeSeedValues {
   ditherEnd: number
   ranges: Vec4
   nearRadius: Vec4
+  /** The terrain's local axes in the world, a column each (`BladeSpace.axes`). */
+  axes: Vec4[]
   ringOrigin: Vec4[]
 }
 
@@ -221,6 +222,10 @@ export interface BladeSeedView {
   readonly pyramid: boolean
   readonly albedo: boolean
   readonly underside?: boolean
+  /** The terrain's local axes in the world, column-major, three numbers a column
+   *  (`BladeSpace.axes`): the world's frame the blades' seen width is read in (`bladeToEye`). None:
+   *  the world's own. */
+  readonly axes?: ArrayLike<number>
 }
 
 /** The seed of a variety: its grass's name and its rank among the grass's varieties. */
@@ -277,6 +282,11 @@ export const createBladeSeedValues = (): BladeSeedValues => ({
   ditherEnd: 0,
   ranges: [0, 0, 0, 0],
   nearRadius: [0, 0, 0, 0],
+  axes: [
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+  ],
   ringOrigin: vec4s(BLADE_RING_SLOTS),
 })
 
@@ -370,6 +380,9 @@ export function bladeSeedValues(
     into.forward[k] = view.forward[k]!
     into.rootColor[k] = blades.rootColor[k]!
   }
+  const axes = view.axes
+  for (let c = 0; c < 3; c++)
+    for (let r = 0; r < 3; r++) into.axes[c]![r] = axes ? axes[3 * c + r]! : c === r ? 1 : 0
   into.lift = Math.max(0, view.lift)
   into.focal = view.focal
   into.near = view.near
@@ -473,6 +486,7 @@ export function writeBladeSeed(words: ArrayBuffer, uni: BladeSeedValues) {
   u[at.ditherEnd] = uni.ditherEnd
   u.set(uni.ranges, at.ranges)
   f.set(uni.nearRadius, at.nearRadius)
+  for (let k = 0; k < 3; k++) f.set(uni.axes[k]!, at.axes + 4 * k)
   for (let k = 0; k < BLADE_RING_SLOTS; k++) i.set(uni.ringOrigin[k]!, at.ringOrigin + 4 * k)
 }
 
@@ -1088,14 +1102,11 @@ export function bladeRange(
   const pixels = uni.focal / Math.max(depth, uni.near)
   const tall = s.height * pixels
   const wide = s.width * pixels
-  const fx = uni.eye[0] - rx,
-    fz = uni.eye[2] - rz,
-    h = length2(fx, fz)
-  const toEye: Vec2 = h > 1e-6 ? [fx / h, fz / h] : [1, 0]
+  const d = [rx - uni.eye[0], ry - uni.eye[1], rz - uni.eye[2]]
+  const [ax, ay, az] = uni.axes
+  const rel = [0, 1, 2].map((i) => ax![i]! * d[0]! + ay![i]! * d[1]! + az![i]! * d[2]!)
   const yaw = ((s.packed >>> 8) & 255) * (TAU / 256)
-  const across = bladeAcross(yaw, toEye, lerp(0.2, 0.8, bladeFar(wide)))
-  const level = h / Math.max(length3(rx - uni.eye[0], ry - uni.eye[1], rz - uni.eye[2]), 1e-6)
-  const seen = wide * bladeFace(across, toEye, level)
+  const seen = wide * bladeSeenFace(yaw, bladeToEye(rel), bladeFar(wide))
   if (seen < BLADE_MIN_PIXELS && s.widen >= seen / BLADE_MIN_PIXELS) return BLADE_NONE
   const cards = (uni.flags & BLADE_CARDS) !== 0
   const gone = (BLADE_CARD_PIXELS[0] - tall) / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])

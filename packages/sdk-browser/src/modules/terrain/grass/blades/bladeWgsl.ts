@@ -16,8 +16,9 @@ import {
   BLADE_TOP_RANGE,
   BLADE_TUFT,
   bladeAcrossWgsl,
-  bladeFaceWgsl,
   bladeFarWgsl,
+  bladeSeenFaceWgsl,
+  bladeToEyeWgsl,
   bladeUnitWgsl,
 } from './seedWgsl.ts'
 import { graphFrameWgsl } from '../../../../visibility/shader/graphFrameWgsl.ts'
@@ -565,8 +566,8 @@ export const BLADE_DRAW_WGSL = wgslProgram(
 override BLADE_ROWS:u32=6u;
 // A record's blade as bladeVertex and tuftVertex both read it: its root by the eye, the ground's
 // normal, its look, jitter and push, its spine now and its tilts at the image before, the way to the
-// eye on the ground and its depth.
-struct BladeRoot{rel:vec3f,groundN:vec3f,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,flat:f32,toEye:vec2f,depth:f32}
+// eye on the ground and its level (bladeToEye: the seeding's frame too), and its depth.
+struct BladeRoot{rel:vec3f,groundN:vec3f,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32}
 fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
@@ -578,10 +579,9 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let push=pushBend(pushAt(world),draw.trample);
  let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
  let tiltBefore=bladeTiltThen(facing,world,u,tilt);
- let flat=dot(rel.xz,rel.xz);
- let toEye=select(vec2f(1.0,0.0),-rel.xz*inverseSqrt(flat),flat>1e-12);
+ let eye=bladeToEye(rel);
  let depth=max(dot(rel,draw.forward),draw.near);
- return BladeRoot(rel,groundN,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),flat,toEye,depth);
+ return BladeRoot(rel,groundN,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth);
 }
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
  var at=draw.ranges[min(BLADE_RANGE,${BLADE_ONE_TRIANGLE_RANGE}u)]+n;
@@ -598,7 +598,7 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
  let turn=mix(0.2,0.8,far);
  // At least minPixels across the ray (bladeRange): its width over the share of it seen there.
- let face=bladeFace(bladeAcross(look.yaw,toEye,turn),toEye,sqrt(b.flat/max(dot(rel,rel),1e-12)));
+ let face=bladeSeenFace(look.yaw,b.eye,far);
  let width=max(look.width,draw.minPixels*depth/(draw.focal*max(face,0.01)));
  let v=bladeVertexAt(i,BLADE_ROWS,b.curve,look.yaw,toEye,turn,twist,width);
  var before=v.offset;
@@ -698,7 +698,8 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     bladeCurveWgsl,
     bladeFarWgsl,
     bladeAcrossWgsl,
-    bladeFaceWgsl,
+    bladeToEyeWgsl,
+    bladeSeenFaceWgsl,
     bladeVertexAtWgsl,
     bladeVectorWgsl,
     bladeTintOfWgsl,

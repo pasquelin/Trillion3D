@@ -453,6 +453,21 @@ export function bladeFace(across: readonly number[], toEye: readonly number[], l
   return Math.sqrt(Math.max(1 - a * a, 0))
 }
 
+/** `bladeToEye`'s twin: `[toEye x, toEye z, level]` of the root `rel` from the eye, the world's
+ *  metres. */
+export function bladeToEye(rel: readonly number[]): Vec3 {
+  const flat = rel[0]! * rel[0]! + rel[2]! * rel[2]!,
+    all = flat + rel[1]! * rel[1]!
+  const level = Math.sqrt(flat / Math.max(all, 1e-12))
+  if (!(flat > 1e-12)) return [1, 0, level]
+  const l = Math.sqrt(flat)
+  return [-rel[0]! / l, -rel[2]! / l, level]
+}
+
+/** `bladeSeenFace`'s twin. */
+export const bladeSeenFace = (yaw: number, eye: readonly number[], far: number) =>
+  bladeFace(bladeAcross(yaw, eye, mix(0.2, 0.8, far)), eye, eye[2]!)
+
 /** `bladeVertexAt`'s twin. */
 export function bladeVertexAt(
   draw: BladeDrawValues,
