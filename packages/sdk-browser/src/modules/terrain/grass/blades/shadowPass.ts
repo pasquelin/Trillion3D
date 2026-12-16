@@ -135,14 +135,7 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
     pages,
     cells,
     empty,
-    phases: [
-      BLADE_SHADOW_PHASE_MARK,
-      BLADE_SHADOW_PHASE_COUNT,
-      BLADE_SHADOW_PHASE_NEAR,
-      BLADE_SHADOW_PHASE_FAR,
-      BLADE_SHADOW_PHASE_STILL,
-      BLADE_SHADOW_PHASE_MOVING,
-    ].map((phase) =>
+    phases: PHASE_ORDER.map((phase) =>
       stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: phase }),
     ),
     args: stage(
@@ -190,7 +183,7 @@ interface ShadowLists extends BladeSideLists {
   readonly items: GPUBuffer
   readonly counters: GPUBuffer
   /** The pool's pages' records (`BLADE_SHADOW_RECORD_*`), a word a page of a pool of `pages`. */
-  records: GPUBuffer
+  records: GPUBuffer | undefined
   pages: number
   bytes: number
   readonly groups: {
@@ -209,22 +202,13 @@ export const BLADE_SHADOW_LISTS_BYTES =
 /** Bytes the records of a pool of `pages` pages hold: a word a page, one at least. */
 export const bladeShadowRecordsBytes = (pages: number) => 4 * Math.max(pages, 1)
 
-/** The records of a pool of `pages` pages on `device`, made zero: every page's static layer holds
- *  its blades, none recorded moving. */
-const recordsBuffer = (device: GPUDevice, pages: number) =>
-  device.createBuffer({
-    label: `${GRASS_BLADES_PASS_PREFIX}shadow records`,
-    size: bladeShadowRecordsBytes(pages),
-    usage: GPUBufferUsage.STORAGE,
-  })
-
 function createLists(device: GPUDevice): ShadowLists {
   return {
     device,
     bytes: BLADE_SHADOW_LISTS_BYTES,
     retire: retireLists,
     // Made at the first image, for its pool (`fitRecords`).
-    records: undefined as unknown as GPUBuffer,
+    records: undefined,
     pages: -1,
     seed: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow seed`, 4 * BLADE_SEED.words),
     shade: uniformBlock(device, `${GRASS_BLADES_PASS_PREFIX}shadow`, 4 * BLADE_SHADOW.words),
@@ -262,13 +246,17 @@ function retireLists(this: ShadowLists, replaced: boolean) {
   if (this.records) retire(device, this.records, replaced)
 }
 
-/** `lists`' records fitted to a pool of `pages` pages: made again, zero, where the pool's pages
- *  changed — the maps then draw every page anew, each static layer decided again —, the old ones
+/** `lists`' records fitted to a pool of `pages` pages: made again, zero — every page's static
+ *  layer holding its blades, none recorded moving —, where the pool's pages changed — the maps then draw every page anew, each static layer decided again —, the old ones
  *  retired with the image that may name them. */
 function fitRecords(lists: ShadowLists, pages: number) {
   if (lists.pages === pages) return
   if (lists.records) retire(lists.device, lists.records)
-  lists.records = recordsBuffer(lists.device, pages)
+  lists.records = lists.device.createBuffer({
+    label: `${GRASS_BLADES_PASS_PREFIX}shadow records`,
+    size: bladeShadowRecordsBytes(pages),
+    usage: GPUBufferUsage.STORAGE,
+  })
   lists.pages = pages
   lists.bytes = BLADE_SHADOW_LISTS_BYTES + bladeShadowRecordsBytes(pages)
 }
@@ -322,7 +310,7 @@ function shared(): GPUBindGroupEntry[] {
 const pagesEntries = (): GPUBindGroupEntry[] => [
   ...shared(),
   { binding: BLADE_SHADOW_BINDINGS.ranges, resource: naming.variety.ground.rangesView },
-  { binding: BLADE_SHADOW_BINDINGS.records, resource: { buffer: naming.lists.records } },
+  { binding: BLADE_SHADOW_BINDINGS.records, resource: { buffer: naming.lists.records! } },
 ]
 const cellsEntries = (): GPUBindGroupEntry[] => {
   const under = naming.underside
@@ -337,9 +325,17 @@ const cellsEntries = (): GPUBindGroupEntry[] => {
 const pagesMapsEntries = () => pagedShadowBindGroupEntries(naming.res, BLADE_SHADOW_PAGES_SPECS)
 const cellsMapsEntries = () => pagedShadowBindGroupEntries(naming.res, BLADE_SHADOW_CELLS_SPECS)
 
-/** The pages' pass's phases (`BLADE_SHADOW_PHASE_*`), and their pipelines of the image, held in
- *  place: an image allocates nothing. */
-const PHASES = 6
+/** The pages' pass's phases (`BLADE_SHADOW_PHASE_*`) in their order, and their pipelines of the
+ *  image, held in place: an image allocates nothing. */
+const PHASE_ORDER = [
+  BLADE_SHADOW_PHASE_MARK,
+  BLADE_SHADOW_PHASE_COUNT,
+  BLADE_SHADOW_PHASE_NEAR,
+  BLADE_SHADOW_PHASE_FAR,
+  BLADE_SHADOW_PHASE_STILL,
+  BLADE_SHADOW_PHASE_MOVING,
+] as const
+const PHASES = PHASE_ORDER.length
 const phases: (GPUComputePipeline | undefined)[] = Array.from({ length: PHASES }, () => undefined)
 
 /** The empty group of the pages' pass's group 1, once a device. */
@@ -371,8 +367,10 @@ export function encodeBladeShadows(
   const args = programs.args.get(),
     sow = programs.sow.get()
   for (let k = 0; k < PHASES; k++) phases[k] = programs.phases[k]!.get()
-  const ready = phases.every(Boolean)
-  if (!ready || !args || !sow || count === 0) return false
+  if (!phases.every(Boolean) || !args || !sow || count === 0) {
+    phases.fill(undefined)
+    return false
+  }
   const threads = ceilDiv(2 * res.layout.poolPages, WORKGROUP_THREADS),
     width = groupWidth(device.limits)
   const empty = emptyGroup(device),

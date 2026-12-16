@@ -358,9 +358,10 @@ export function bladeShadowAdmitted(
   if ((record & BLADE_SHADOW_RECORD_CLEARED) === 0)
     return (record & BLADE_SHADOW_RECORD_MOVING) !== 0
   if ((record & BLADE_SHADOW_RECORD_MOVING) !== 0) return true
-  const share = [Math.floor(cells / 2), Math.floor(room / 2)]
-  if (cost[0] > share[0]! || cost[1] > share[1]!) return false
-  if (demand[0] + cost[0] > share[0]! || demand[1] + cost[1] > share[1]!) return false
+  const shareCells = Math.floor(cells / 2),
+    shareItems = Math.floor(room / 2)
+  if (cost[0] > shareCells || cost[1] > shareItems) return false
+  if (demand[0] + cost[0] > shareCells || demand[1] + cost[1] > shareItems) return false
   demand[0] += cost[0]
   demand[1] += cost[1]
   return true
