@@ -515,8 +515,9 @@ function createView(device: GPUDevice): BladesView {
 
 /** `view` follows the world's blades `store` where they changed: its pushers' pages, the tallest
  *  blade and the longest wake (`BladesView.wake`), the varieties let go forgotten — their uniforms
- *  retired —, the clipmaps and the frames of the terrains no variety grows on let go, and a
- *  terrain's clipmaps of a layer or a height layer none of its varieties asks any more. */
+ *  retired —, the clipmaps, the undersides' reads and the frames of the terrains no variety grows
+ *  on let go, and a terrain's clipmaps of a layer or a height layer none of its varieties asks
+ *  any more. */
 function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBladesStore) {
   // Every world is born at revision 0: a view that changed worlds follows the new one whatever its number.
   if (view.store === store && view.revision === store.revision) return
@@ -549,9 +550,12 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
       releaseGroundClipmap(data, gpu)
       releaseUndersideMap(data, gpu)
       view.terrains.delete(data)
-      view.undersides.delete(data)
     }
   }
+  // A terrain's undersides' reads are made before its variety is known to sow (`sowVariety`): one
+  // that sowed nothing is not among the view's terrains, its reads let go here all the same.
+  for (const data of view.undersides.keys())
+    if (!store.entries.some((entry) => entry.samples === data)) view.undersides.delete(data)
   for (const land of view.frames.keys())
     if (!store.entries.some((entry) => entry.land === land)) view.frames.delete(land)
 }
@@ -1260,6 +1264,11 @@ function windRoseSince(store: GrassBladesStore, view: BladesView) {
  *  are met by (`PusherSources.groundAt`): what a test reads. */
 export const bladesGroundAt = (gpu: { viewKey?: object }, x: number, z: number) =>
   views.get(gpu)?.pushers.sources.groundAt?.(x, z)
+
+/** @internal How many terrains the view of `gpu` keeps the undersides' reads of
+ *  (`BladesView.undersides`): what a test reads. */
+export const bladesUndersideReadsOf = (gpu: { viewKey?: object }) =>
+  views.get(gpu)?.undersides.size ?? 0
 
 /** @internal The terrain's axes the seeding's view names (`BladeSeedView.axes`): none between two
  *  images, as `forgetImage` leaves it — what a test reads. */
