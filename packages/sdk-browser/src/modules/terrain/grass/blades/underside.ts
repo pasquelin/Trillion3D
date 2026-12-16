@@ -759,7 +759,9 @@ const noteGone = (held: Float64Array, shape: UndersideShape) => {
 }
 
 /** The texel rectangles of a level about `count` boxes of `boxes` (`rects`): each widened by
- *  `SPREAD` texels of `s` metres, past `MOST_BOXES` their union once, those that meet joined. */
+ *  `SPREAD` texels of `s` metres, past `MOST_BOXES` their union once, those that meet joined. A box
+ *  not finite — a page's mesh of a NaN vertex, a placement of NaN — is passed over: it would join
+ *  and bound every other's rectangle to NaN, and their texels would never be drawn again. */
 function rectsAbout(boxes: Float64Array[], count: number, s: number) {
   if (count > MOST_BOXES) {
     let x0 = Infinity,
@@ -768,18 +770,27 @@ function rectsAbout(boxes: Float64Array[], count: number, s: number) {
       z1 = -Infinity
     for (let k = 0; k < count; k++) {
       const b = boxes[k]
+      if (!finiteBox(b)) continue
       x0 = Math.min(x0, b[0])
       z0 = Math.min(z0, b[1])
       x1 = Math.max(x1, b[2])
       z1 = Math.max(z1, b[3])
     }
+    if (!(x0 <= x1)) return 0
     rectAbout(0, x0, z0, x1, z1, s)
     return 1
   }
-  for (let k = 0; k < count; k++)
-    rectAbout(k, boxes[k][0], boxes[k][1], boxes[k][2], boxes[k][3], s)
-  return mergeRects(count)
+  let n = 0
+  for (let k = 0; k < count; k++) {
+    const b = boxes[k]
+    if (finiteBox(b)) rectAbout(n++, b[0], b[1], b[2], b[3], s)
+  }
+  return mergeRects(n)
 }
+
+/** Whether a box `[x0, z0, x1, z1]` has every bound finite. */
+const finiteBox = (b: Float64Array) =>
+  Number.isFinite(b[0]) && Number.isFinite(b[1]) && Number.isFinite(b[2]) && Number.isFinite(b[3])
 
 /** Rectangle `n` of `rects`: the texels of `s` metres about `[x0, x1] × [z0, z1]`, widened by
  *  `SPREAD`. */

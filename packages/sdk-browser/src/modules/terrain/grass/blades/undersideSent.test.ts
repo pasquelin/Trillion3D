@@ -181,3 +181,26 @@ test('the boxes sent reach half a texel past the texels sent, where a blade stil
   assert.ok(holds(boxes, -edge - 0.4 * s, 0), `${boxes}`)
   assert.ok(holds(boxes, edge + 0.4 * s, 0), `${boxes}`)
 })
+
+// A shape of a page whose vertex or placement is NaN has a NaN box: it neither joins nor bounds
+// the others' rectangles, which are forgotten and drawn again where their objects went.
+for (const count of [1, 8]) {
+  test(`a shape of NaN box gone with ${count} other${count > 1 ? 's' : ''} leaves their texels drawn again`, () => {
+    const others = Array.from({ length: count }, (_, k) =>
+      boxShape([1 + 3 * k, 0, 1], [2 + 3 * k, 0.5, 2]),
+    )
+    const broken = boxShape([0, 0, 0], [1, 1, 1], [[NaN, 0, 0]])
+    const kit = mapOf([broken, ...others], 0, 0)
+    assert.equal(kit.under(1.5, 1.5, 1), true, 'under the first box at first')
+    followUnderside(
+      kit.map,
+      eyeAt(0, 0),
+      { revision: 2, shapes: [] },
+      terrainOf(IDENTITY),
+      1,
+      Infinity,
+    )
+    kit.take(kit.map)
+    assert.equal(kit.under(1.5, 1.5, 1), false, 'the grass back where the box went')
+  })
+}
