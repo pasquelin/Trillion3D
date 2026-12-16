@@ -1,0 +1,108 @@
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
+import { GUIDE_DEPTH_LIMIT_WGSL } from './guideShaders.ts'
+
+/**
+ * The ground grid's program (`Guides.grid`): one triangle over the screen, each pixel worked out
+ * from the map of the screen onto the plane (`writeGridView`, `./guideGridView.ts`), no line
+ * geometry. A pixel's point `(x, z)` on the plane and how far it moves from one pixel to the next,
+ * across each way of lines, are exact derivatives of that map — no neighbour read —; a line is a
+ * band of its width in image pixels seen through a tent two pixels wide (`cover`), so that the
+ * shares of the pixels across a line add up to its width wherever it falls between them. Each way
+ * of lines (`wayInk`) shows the finest size whose lines stand `gone` pixels apart or more, faded in
+ * from `gone` to `whole` by a smooth step, and the size above, its lines major as much as the size
+ * under them shows; its spacing read no closer than `1 / fadeWays` times the other way's. The axes
+ * are laid over, then the whole faded by the haze, read on `W` (one over the distance ahead). The
+ * colour is premultiplied, laid over the image. In the scene, a pixel whose plane point lies behind
+ * the scene's surface is left (`guideDepthLimit`); in the foreground, nothing hides it.
+ */
+export const GRID_WGSL = wgslProgram(
+  `
+struct View { viewport: vec4f, scene: vec2f, foot: vec2f, toPlane: mat3x3f, depthRow: vec4f,
+  phases: array<vec4f, 4>, widths: vec4f, pales: vec4f, fade: vec4f, haze: vec4f,
+  color: vec4f, majorColor: vec4f, axisX: vec4f, axisZ: vec4f };
+@group(0) @binding(0) var<uniform> view: View;
+// The share of the tent two pixels wide, centred on naught, left of \`x\`.
+fn tentBelow(x: f32) -> f32 {
+  let t = clamp(x, -1.0, 1.0);
+  return select(1.0 - 0.5 * (1.0 - t) * (1.0 - t), 0.5 * (1.0 + t) * (1.0 + t), t < 0.0);
+}
+// The share of a pixel \`off\` pixels from the middle of a line \`width\` pixels wide.
+fn cover(off: f32, width: f32) -> f32 {
+  return tentBelow(off + 0.5 * width) - tentBelow(off - 0.5 * width);
+}
+fn smooth01(x: f32) -> f32 {
+  let t = clamp(x, 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+// The phase of the lines of size \`level\` across the way \`way\` at the foot.
+fn phaseOf(level: u32, way: u32) -> f32 {
+  let pair = view.phases[level >> 1u];
+  let both = select(pair.xy, pair.zw, (level & 1u) == 1u);
+  return both[way];
+}
+// The ink of the lines of one way at \`at\` metres from the foot along it, a pixel spanning \`foot\`
+// metres across them, their spacing read as \`read\`: premultiplied.
+fn wayInk(at: f32, foot: f32, read: f32, way: u32) -> vec4f {
+  let gone = view.fade.x;
+  let whole = view.fade.y;
+  let levels = u32(view.fade.w);
+  let first = u32(max(0.0, ceil(log2(gone * read / view.haze.z) / log2(10.0))));
+  var size = view.haze.z * pow(10.0, f32(first));
+  var under = 0.0;
+  var best = vec4f(0.0);
+  for (var level = first; level < min(first + 2u, levels); level++) {
+    let shows = smooth01((size / read - gone) / (whole - gone));
+    let off = abs(fract(at / size + phaseOf(level, way) + 0.5) - 0.5) * size / foot;
+    let alpha = cover(off, mix(view.widths.x, view.widths.y, under))
+      * mix(view.pales.x, view.pales.y, under) * shows;
+    if (alpha > best.a) {
+      best = vec4f(mix(view.color.rgb, view.majorColor.rgb, under) * alpha, alpha);
+    }
+    under = shows;
+    size *= 10.0;
+  }
+  return best;
+}
+// \`top\` over \`under\`, both premultiplied.
+fn over(top: vec4f, under: vec4f) -> vec4f { return top + under * (1.0 - top.a); }
+// The axis of \`ink\` \`off\` metres away, a pixel spanning \`foot\` metres across it.
+fn axisInk(off: f32, foot: f32, ink: vec4f) -> vec4f {
+  let alpha = cover(abs(off) / foot, view.widths.z) * view.pales.z;
+  return vec4f(ink.rgb * alpha, alpha);
+}
+struct Point { ink: vec4f, depth: f32 };
+// The grid at the pixel \`pixel\`, its ink and the depth of its point on the plane; none where the
+// pixel sees no point of the plane before the eye.
+fn gridAt(pixel: vec2f) -> Point {
+  let q = view.toPlane * vec3f(pixel, 1.0);
+  if (q.z <= 0.0) { return Point(vec4f(0.0), 0.0); }
+  let inv = 1.0 / q.z;
+  let x = q.x * inv;
+  let z = q.y * inv;
+  let across = view.toPlane[0];
+  let down = view.toPlane[1];
+  let footX = length(vec2f(across.x - x * across.z, down.x - x * down.z)) * inv;
+  let footZ = length(vec2f(across.y - z * across.z, down.y - z * down.z)) * inv;
+  let least = max(footX, footZ) * view.fade.z;
+  var ink = wayInk(x, footX, max(footX, least), 0u);
+  ink = over(wayInk(z, footZ, max(footZ, least), 1u), ink);
+  ink = over(axisInk(z + view.foot.y, footZ, view.axisX), ink);
+  ink = over(axisInk(x + view.foot.x, footX, view.axisZ), ink);
+  let haze = smooth01((q.z - view.haze.x) / (view.haze.y - view.haze.x));
+  return Point(ink * haze, dot(view.depthRow.xyz, q));
+}
+@fragment fn gridMain(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let point = gridAt(pixel.xy);
+  if (point.ink.a <= 0.0) { discard; }
+  if (point.depth < guideDepthLimit(pixel.xy * (view.scene / view.viewport.xy), point.depth)) { discard; }
+  return point.ink;
+}
+@fragment fn gridForeground(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let point = gridAt(pixel.xy);
+  if (point.ink.a <= 0.0) { discard; }
+  return point.ink;
+}
+`,
+  [FULLSCREEN_VERTEX, GUIDE_DEPTH_LIMIT_WGSL],
+)

@@ -1,5 +1,6 @@
 import { OVER, STRAIGHT_OVER } from '../../materials/surface/materialBlending.ts'
 import type { GuideSet } from './guideSet.ts'
+import { createGridLayer } from './guideGridPass.ts'
 import {
   GUIDE_CORNER_FLOATS,
   GUIDE_INSTANCE_FLOATS,
@@ -401,23 +402,27 @@ function createPackings(
     /** `packed` uploaded where it draws anything or has buffers: what they hold now. */
     upload: (packed: GuidePacking) =>
       drawsAny(packed) || buffers.has(packed) ? buffersOf(packed).upload(packed) : EMPTY,
-    /** One layer of `packs` drawn in a pass of its own over the target, as their buffers hold them
-     *  (`held`): the scene's, or the foreground's on its own depth `front`; the opaque parts first,
-     *  the translucent after. */
+    /** One layer drawn in a pass of its own over the target: its `grids` first, where any is
+     *  drawn, then, where `lines` are, `packs` as their buffers hold them (`held`), the opaque parts
+     *  first, the translucent after; the scene's layer, or the foreground's on its own depth
+     *  `front`. */
     drawLayer(
       encoder: GPUCommandEncoder,
-      packs: readonly GuidePacking[],
-      held: readonly Held[],
+      [packs, held, lines]: readonly [readonly GuidePacking[], readonly Held[], boolean],
       [depth, of, drawn]: readonly [GPUTextureView, ViewOf, Programs],
       front: SizedTexture | undefined,
+      grids: ((pass: GPURenderPassEncoder) => void) | undefined,
     ) {
-      for (let k = 0; k < packs.length; k++)
-        if (drawsAny(held[k]!)) buffersOf(packs[k]!).prepare(held[k]!, depth, of)
+      if (lines)
+        for (let k = 0; k < packs.length; k++)
+          if (drawsAny(held[k]!)) buffersOf(packs[k]!).prepare(held[k]!, depth, of)
       if (front) frontDepth.view = front.view
       const pass = encoder.beginRenderPass(front ? FRONT : GUIDE)
-      for (const blended of BOTH)
-        for (let k = 0; k < packs.length; k++)
-          if (drawsAny(held[k]!)) buffers.get(packs[k]!)!.draw(pass, held[k]!, drawn, blended)
+      grids?.(pass)
+      if (lines)
+        for (const blended of BOTH)
+          for (let k = 0; k < packs.length; k++)
+            if (drawsAny(held[k]!)) buffers.get(packs[k]!)!.draw(pass, held[k]!, drawn, blended)
       pass.end()
     },
     /** The bytes every packing's buffers hold. */
@@ -512,6 +517,7 @@ function createGuideLayers(
   device: GPUDevice,
   gate: LandingGate,
   refused: (reason: string) => void,
+  grids: ReturnType<typeof createGridLayer>,
 ) {
   const programs = createGuidePrograms(device, gate)
   const packings = createPackings(device, programs.layout, refused),
@@ -521,6 +527,7 @@ function createGuideLayers(
     held: Held[] = [],
     drawn: Programs = { segments: null, faces: null, blended: null }
   const reads: [GPUTextureView, ViewOf, Programs] = [undefined as never, viewOf(), drawn]
+  const lines: [GuidePacking[], Held[], boolean] = [packs, held, false]
   return {
     /** The program of the scene's segments (`createGuidePrograms`). */
     segments: programs.segments,
@@ -540,11 +547,12 @@ function createGuideLayers(
       held[0] = packings.upload(packs[0])
       held[1] = packings.upload(packs[1])
       const shows = drawsAny(held[0]) || drawsAny(held[1])
-      const ready = shows && programsOf(programs, held, front, drawn)
+      lines[2] = shows && !!programsOf(programs, held, front, drawn)
+      const grid = grids.prepare(guides, viewer.camera, front, reads[0], reads[1])
       // The foreground's depth while it shows, released once it shows none.
-      const own = front ? fronts.of(viewer.key, reads[1].size, shows) : undefined
-      if (!ready || (front && !own)) return false
-      packings.drawLayer(encoder, packs, held, reads, own)
+      const own = front ? fronts.of(viewer.key, reads[1].size, shows || grid.shown > 0) : undefined
+      if ((!lines[2] && !grid.draw) || (front && !own)) return false
+      packings.drawLayer(encoder, lines, reads, own, grid.draw)
       return true
     },
     /** A view left (`GuideViewer.key`): the depth of its foreground goes, and the buffers of its
@@ -593,7 +601,8 @@ export function createWebgpuGuidePass(
   gate: LandingGate,
   refused: (reason: string) => void = () => {},
 ) {
-  const layers = createGuideLayers(device, gate, refused)
+  const grids = createGridLayer(device, gate)
+  const layers = createGuideLayers(device, gate, refused, grids)
   return {
     /**
      * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
@@ -617,6 +626,7 @@ export function createWebgpuGuidePass(
       viewer: GuideViewer = ANY_VIEW,
     ) {
       guideTarget.view = color
+      grids.sweep()
       layers.reads[0] = depth
       writeView(layers.reads[1], camera, size, pixelRatio, jitter, scene)
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
@@ -629,12 +639,18 @@ export function createWebgpuGuidePass(
     askShown: () => {
       if (!layers.segments.ready) askedWhileLoading(device, layers.segments)
     },
+    /** The grids' program, started once the world holds a grid, asked for the first image where
+     *  one is `shown` (`createGridLayer`). */
+    askGrid: grids.ask,
     releaseView: layers.releaseView,
     /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
     get bytes() {
-      return layers.bytes
+      return layers.bytes + grids.bytes
     },
-    dispose: layers.dispose,
+    dispose() {
+      layers.dispose()
+      grids.dispose()
+    },
   }
 }
 
