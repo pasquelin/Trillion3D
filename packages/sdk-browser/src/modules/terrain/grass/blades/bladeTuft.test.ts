@@ -35,6 +35,7 @@ import {
   BLADE_TUFT,
   bladeDrawArgsOffset,
   bladePlaceWgsl,
+  bladeRangeWgsl,
 } from './seedWgsl.ts'
 import { bladePlace, bladeRange, type BladeSeed } from './seed.ts'
 import { DRAW, close } from './bladeWgsl.fixture.ts'
@@ -182,6 +183,28 @@ test('with tufts, a blade under a few pixels goes to one by its own share, one i
   }
   // With tufts the blades not gone are never of one triangle: the room is the cards'.
   for (const card of shares) assert.notEqual(bladeRange(tufted, seedAt(4.5, card, 0.9), none), 3)
+})
+
+test('with tufts, a near blade coming or going never goes to one: the fifth range draws it alone, its coverage its own', () => {
+  const tufted = valuesAt(variety({ tuftCards: true }), [0, 1.7, 0], {}, [1, 0, 0], 200)
+  const none = () => false
+  const shader = shaderRun<{ bladeRange(s: BladeSeed, inside: boolean): number }>(
+    wgslModule(bladeRangeWgsl),
+    ['bladeRange'],
+    { uni: { ...tufted, localToClip: new Mat(tufted.localToClip) }, hiddenByPyramid: none },
+  )
+  const shares = Array.from({ length: 50 }, (_, k) => (k + 0.5) / 50)
+  for (const tall of [3, 5, 7])
+    for (const card of shares)
+      for (const tuft of [0.1, 0.6]) {
+        const fading = { ...seedAt(tall, card, tuft), fade: 0.4 }
+        const range = bladeRange(tufted, fading, none)
+        assert.equal(range, 2, `${tall} px, ${card}: drawn as a blade`)
+        assert.equal(shader.bladeRange(fading, false), range)
+        // The same blade settled goes to its tuft by its share as before.
+        const settled = seedAt(tall, card, tuft)
+        assert.equal(shader.bladeRange(settled, false), bladeRange(tufted, settled, none))
+      }
 })
 
 test('with tufts, the one-triangle room is drawn as cards alone, and no other range’s surplus takes it', () => {
