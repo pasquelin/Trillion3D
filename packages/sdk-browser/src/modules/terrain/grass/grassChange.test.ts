@@ -13,7 +13,11 @@ import { moduleWorld, OPTIONS, written } from '../terrainModule.fixture.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { createGrass } from './grassCode.ts'
 import { checkedGrass } from './grassOptions.ts'
-import { GRASS_BLADE_DEFAULTS, GRASS_MODEL_DEFAULTS } from './varietyDefaults.ts'
+import {
+  GRASS_BLADE_DEFAULTS,
+  GRASS_MODEL_DEFAULTS,
+  GRASS_MODEL_DENSITY_MOST,
+} from './varietyDefaults.ts'
 
 await families.terrain.load()
 
@@ -217,4 +221,22 @@ test('the published defaults are those a variety left at its defaults is checked
     ],
   ])
     assert.ok(Object.isFrozen(frozen), 'read-only to its lists')
+})
+
+test('the published ceiling of a variety of copies’ density is the one its check holds', () => {
+  assert.equal(terrain.grassModelDensityMost, GRASS_MODEL_DENSITY_MOST)
+  const { loaded } = loadedModel(meshLinks(1))
+  const most = GRASS_MODEL_DENSITY_MOST
+  const grass = checkedGrass({ layer: 0, varieties: [{ model: loaded, density: most }] }, [
+    { name: 'grass' },
+  ])
+  assert.equal(grass.varieties[0]!.density, most, 'at the ceiling, kept')
+  assert.throws(
+    () =>
+      checkedGrass({ layer: 0, varieties: [{ model: loaded, density: most * 1.001 }] }, [
+        { name: 'grass' },
+      ]),
+    { code: 'INVALID_GRASS' },
+    'past it, refused',
+  )
 })
