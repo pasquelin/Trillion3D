@@ -12,6 +12,7 @@ import type { PhysicsShape } from '../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import { hasBody } from './bodies/bodied.ts'
 import { pushRig } from './bodyPushes.fixture.ts'
 import { startModule } from './module.fixture.ts'
 import { cooked, declared, fixture, hull, streamedModel } from './tiles/tiles.fixture.ts'
@@ -110,6 +111,7 @@ test('a slot taken again after its generation wraps reads no velocity from the b
   const rig = await pushRig()
   const slab = new Mesh(box(4, 0.5, 4), new Material('meshStandard'))
   slab.physics = { type: 'kinematic' }
+  assert.ok(hasBody(slab), 'a body is asked of it')
   rig.scene.add(slab)
   rig.frame(PHYSICS_STEP)
   for (let f = 0; f < 5; f++) rig.frame(PHYSICS_STEP, () => (slab.position.x += 1.5 * PHYSICS_STEP))
