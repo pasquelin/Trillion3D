@@ -1,6 +1,7 @@
 import { fnv1a } from '../../../../../../math/src/scalar/textHash.ts'
 import { alignUp } from '../../../../../../math/src/scalar/integers.ts'
 import { TAU } from '../../../../../../math/src/constants.ts'
+import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import {
   clamp,
   lerp,
@@ -11,7 +12,7 @@ import { frustumPlanesFromMatrix } from '../../../../../../math/src/geometry/fru
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
-import { bladeLeafArea } from './blade.ts'
+import { bladeAcross, bladeFace, bladeFar, bladeLeafArea } from './blade.ts'
 import {
   GROUND_CLIPMAP_LEVELS,
   GROUND_CLIPMAP_SIDE,
@@ -1052,6 +1053,7 @@ export function bladeRange(
   hides: PyramidHides,
   inside = false,
 ) {
+  const [rx, ry, rz] = s.root
   const reach = s.height + s.width
   const lo = [s.root[0] - reach, s.root[1], s.root[2] - reach],
     hi = [s.root[0] + reach, s.root[1] + s.height, s.root[2] + reach]
@@ -1063,7 +1065,15 @@ export function bladeRange(
     (s.root[2] - uni.eye[2]) * uni.forward[2]
   const pixels = uni.focal / Math.max(depth, uni.near)
   const wide = s.width * pixels
-  if (wide < BLADE_MIN_PIXELS && s.widen >= wide / BLADE_MIN_PIXELS) return BLADE_NONE
+  const fx = uni.eye[0] - rx,
+    fz = uni.eye[2] - rz,
+    h = length2(fx, fz)
+  const toEye: Vec2 = h > 1e-6 ? [fx / h, fz / h] : [1, 0]
+  const yaw = ((s.packed >>> 8) & 255) * (TAU / 256)
+  const across = bladeAcross(yaw, toEye, lerp(0.2, 0.8, bladeFar(wide)))
+  const level = h / Math.max(length3(rx - uni.eye[0], ry - uni.eye[1], rz - uni.eye[2]), 1e-6)
+  const seen = wide * bladeFace(across, toEye, level)
+  if (seen < BLADE_MIN_PIXELS && s.widen >= seen / BLADE_MIN_PIXELS) return BLADE_NONE
   const tall = s.height * pixels
   if (tall >= BLADE_LOD_PIXELS[0]) return 0
   if (tall >= BLADE_LOD_PIXELS[1]) return 1

@@ -221,6 +221,8 @@ test('the program assembles with its entries, the range read from the uniform', 
   assert.match(text, /@vertex fn bladeVertex/)
   assert.match(text, /@fragment fn bladeFragment/)
   assert.match(text, /draw\.ranges\[min\(BLADE_RANGE,3u\)\]/)
+  // A blade a pixel across the ray at least, its width over the share of it seen there.
+  assert.match(text, /draw\.minPixels\*depth\/\(draw\.focal\*max\(face,0\.01\)\)/)
   // The one-triangle range's records from 0.
   assert.match(text, /if\(BLADE_RANGE==3u\)\{at=n;\}/)
   // No pixel cut but the dithered range's (`bladeDither.test.ts`), no depth written by hand.

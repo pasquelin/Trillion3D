@@ -13,6 +13,9 @@ import {
   BLADE_DITHER_RANGE,
   BLADE_RECORD_WGSL,
   BLADE_TOP_RANGE,
+  bladeAcrossWgsl,
+  bladeFaceWgsl,
+  bladeFarWgsl,
   bladeUnitWgsl,
 } from './seedWgsl.ts'
 import { graphFrameWgsl } from '../../../../visibility/shader/graphFrameWgsl.ts'
@@ -37,8 +40,8 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * blade giving more —, the curve scaled back to the blade's length: the wind bends a blade, never
  * stretches it. Its width runs across the spine, turned by its facing, its twist, and toward the
  * eye as it narrows on screen; it narrows to its tip by `tipTaper`, and is never drawn thinner
- * than `minPixels` (the seeding kept a blade thinner than that by the chance of its width, so its
- * coverage is its own).
+ * across the ray than `minPixels` (the seeding kept a blade thinner than that, or seen by its
+ * edge, by the chance of its seen width, so its coverage is its own: `bladeRange`).
  *
  * Its surface: a normal rounded across its width, turned to the side the eye sees and blended
  * into the ground's as the blade narrows on screen; a colour from its root's to its tip's, the
@@ -293,7 +296,7 @@ const BLADE_VERTEX_WGSL = wgslStruct(
  */
 export const bladeVertexAtWgsl = wgslFn(
   'bladeVertexAt',
-  [BLADE_VERTEX_WGSL, BLADE_CURVE_WGSL, CONSTS_WGSL],
+  [BLADE_VERTEX_WGSL, BLADE_CURVE_WGSL, CONSTS_WGSL, bladeAcrossWgsl],
   `fn bladeVertexAt(i:u32,rows:u32,curve:BladeCurve,yaw:f32,toEye:vec2f,turn:f32,twist:f32,width:f32)->BladeVertex{
  let tip=i>=2u*rows;
  let t=select(f32(i/2u)/f32(rows),1.0,tip);
@@ -301,11 +304,7 @@ export const bladeVertexAtWgsl = wgslFn(
  let point=curve.p1*(2.0*(1.0-t)*t)+curve.p2*(t*t);
  var tangent=curve.p1*(2.0*(1.0-t))+(curve.p2-curve.p1)*(2.0*t);
  tangent=select(vec3f(0.0,1.0,0.0),normalize(tangent),dot(tangent,tangent)>1e-20);
- let own=vec2f(cos(yaw),sin(yaw));
- let perp=vec2f(toEye.y,-toEye.x);
- let seen=perp*select(-1.0,1.0,dot(own,perp)>=0.0);
- var across=mix(own,seen,turn);
- across=select(own,normalize(across),dot(across,across)>1e-12);
+ let across=bladeAcross(yaw,toEye,turn);
  let a=twist*t;
  let c=cos(a);let s=sin(a);
  let side0=vec3f(across.x*c-across.y*s,0.0,across.x*s+across.y*c);
@@ -498,12 +497,15 @@ override BLADE_ROWS:u32=6u;
  let moves=any(tiltBefore!=tilt);
  let depth=max(dot(rel,draw.forward),draw.near);
  let pixels=look.width*draw.focal/depth;
- let far=1.0-smoothstep(0.75,4.0,pixels);
- let width=max(look.width,draw.minPixels*depth/draw.focal);
+ let far=bladeFar(pixels);
  let across=rel.xz;
- let toEye=select(vec2f(1.0,0.0),-across*inverseSqrt(dot(across,across)),dot(across,across)>1e-12);
+ let flat=dot(across,across);
+ let toEye=select(vec2f(1.0,0.0),-across*inverseSqrt(flat),flat>1e-12);
  let twist=draw.twist*3.141592653589793*select(-1.0,1.0,u>=0.5);
  let turn=mix(0.2,0.8,far);
+ // At least minPixels across the ray (bladeRange): its width over the share of it seen there.
+ let face=bladeFace(bladeAcross(look.yaw,toEye,turn),toEye,sqrt(flat/max(dot(rel,rel),1e-12)));
+ let width=max(look.width,draw.minPixels*depth/(draw.focal*max(face,0.01)));
  let v=bladeVertexAt(i,BLADE_ROWS,curve,look.yaw,toEye,turn,twist,width);
  var before=v.offset;
  if(moves){before=bladeVertexAt(i,BLADE_ROWS,bladeCurve(look.height,tiltBefore),look.yaw,toEye,turn,twist,width).offset;}
@@ -558,6 +560,9 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     bladeTiltBeforeWgsl,
     bladeTiltThenWgsl,
     bladeCurveWgsl,
+    bladeFarWgsl,
+    bladeAcrossWgsl,
+    bladeFaceWgsl,
     bladeVertexAtWgsl,
     bladeVectorWgsl,
     bladeTintOfWgsl,
