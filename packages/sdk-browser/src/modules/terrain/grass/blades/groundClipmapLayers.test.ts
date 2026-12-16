@@ -134,3 +134,58 @@ test('a component held but not drawn grows no blade: its quads holes at every le
   assert.equal(ground(...inside[0]).hole, false)
   assert.equal(followWrites(clip), false)
 })
+
+test('a held list of a revision is read again only once it moved, and sends then what a list read at each ask sends', () => {
+  const data = hillsTerrain(1.5, 6),
+    revised = clipmapAt(72, 72, data),
+    plain = clipmapAt(72, 72, data)
+  const levels = () => Array.from({ length: data.revisions.length }, () => ({ level: 0 }))
+  const list: ({ level: number } | undefined)[] & { revision: number } = Object.assign(levels(), {
+    revision: 0,
+  })
+  // Each component read of the revised list counted.
+  let reads = 0
+  const counted = new Proxy(list, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+      return Reflect.get(target, key, receiver) as unknown
+    },
+  })
+  const other = levels()
+  ensureGroundClipmap(revised.device, data, LAYER, revised.gpu, null, counted)
+  ensureGroundClipmap(plain.device, data, LAYER, plain.gpu, null, other)
+  const sends = () => {
+    const a = followWrites(revised.clip),
+      b = followWrites(plain.clip)
+    assert.equal(a, b)
+    const x = revised.take(revised.clip),
+      y = plain.take(plain.clip)
+    assert.equal(x.count, y.count)
+    assert.deepEqual([...x.written].sort(), [...y.written].sort())
+    return a
+  }
+  assert.equal(sends(), false, 'every one drawn: nothing to send')
+  reads = 0
+  for (let k = 0; k < 3; k++) assert.equal(sends(), false)
+  assert.equal(reads, 0, 'no revision moved: no component read')
+  const rank = 3 * data.grid.componentsX + 2
+  for (const [level, what] of [
+    [-1, 'not drawn'],
+    [1, 'drawn'],
+  ] as const) {
+    list[rank]!.level = other[rank]!.level = level
+    list.revision++
+    assert.equal(sends(), true, `${what}: sent again`)
+    reads = 0
+    assert.equal(sends(), false, `${what}: sent once`)
+    assert.equal(reads, 0, `${what}: read once`)
+  }
+  // Let go: a held list's revision moves as one goes.
+  list[rank] = other[rank] = undefined
+  list.revision++
+  assert.equal(sends(), true)
+  // A write of the terrain alone reads the list with it, and sends the same texels.
+  data.revisions[rank]++
+  data.revision++
+  sends()
+})
