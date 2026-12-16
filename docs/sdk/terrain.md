@@ -367,8 +367,11 @@ back up with the blades. It shows its blades as it lies: streaks a blade wide an
 way it was pushed, in tufts, each blade of its own tone (`colorVariation`) and brighter along its
 middle, the path's rim ragged where some tufts lie and others stand — drawn from the ground's
 place alone, the same wherever the eye stands, and evened out to their mean where a pixel spans
-more than half a blade. Only the fine grass the cover laid is laid: a terrain the cover leaves
-bare lays none. A page
+more than half a blade, a blade as wide and long as the drawn ones whatever the terrain's scale,
+the rim's tufts lying on average by the push itself however near the eye. Only the fine grass the
+cover laid is laid: a terrain the cover leaves bare lays none, and blades of no width or no length
+lay none. It lies on the ground alone: never on a body that moves, nor on what rests on the
+meadow a few centimetres off it, a plank or a stone. A page
 adds its own: `meadow.addPusher(node, { radius })` makes `node` bend the meadow's blades as a sphere of `radius` metres about its origin — above 0, at most 8 m, else
 refused by name (`INVALID_GRASS`) —, its speed the way it moves on the world's clock; added again,
 it takes its new radius; destroyed, it pushes no more; `meadow.removePusher(node)` stops it. Each

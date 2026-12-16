@@ -41,7 +41,7 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  *
  * Each pixel reads the scene's depth and flags and finds the opaque surface's point, as the tyre
  * marks do (`pixelToNdc`, `unprojectPoint`), the push at it (`pushAt`) and the ground under it in
- * the terrain's clipmap (`groundAt`), the point taken only on a lit surface no body carries — as
+ * the terrain's clipmap (`groundAt`), the point taken only on a drawn surface no body carries — as
  * the marks lay on none (`NO_MARKS_SURFACE_FLAG`), nor on what the camera's owner holds — and
  * where it lies on that ground within `LAY_SLACK` and the pixel's span (`grassLaysOn`): the
  * walker's feet, a plank or a stone on the meadow are never laid.
@@ -241,7 +241,7 @@ export const grassLaySpanWgsl = wgslFn(
 )
 
 /** Whether the fine grass is laid on a pixel of surface flags `flags` standing `off` above the
- *  ground under it: a lit surface (a model) that takes marks — no body that moves carries it, no
+ *  ground under it: a surface drawn with a model that takes marks — no body that moves carries it, no
  *  blade — and is not what the camera's owner holds, within `reach` of the ground. */
 export const grassLaysOnWgsl = wgslFn(
   'grassLaysOn',
