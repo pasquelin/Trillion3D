@@ -44,8 +44,10 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  * marks do (`pixelToNdc`, `unprojectPoint`), the push at it (`pushAt`) and the ground under it in
  * the terrain's clipmap (`groundAt`), the point taken only on a drawn surface no body carries — as
  * the marks lay on none (`NO_MARKS_SURFACE_FLAG`), nor on what the camera's owner holds — and
- * where it lies on that ground within `LAY_SLACK` and the pixel's span (`grassLaysOn`): the
- * walker's feet, a plank or a stone on the meadow are never laid.
+ * where it lies on that ground within `LAY_SLACK`, the pixel's span and what the terrain's
+ * material declares it moves its drawn surface by (`grassLayReach`, `grassLaysOn`): the walker's
+ * feet, a plank or a stone on the meadow are never laid — on a terrain whose material moves its
+ * surface, never one standing past what it declares.
  */
 
 /** The bindings of the pass's group 0: its uniform, the scene's depth and surface flags, the
@@ -109,8 +111,8 @@ export const LAY_LEAST = 1e-6
  *  index the column's whole count wraps to. */
 const GOLDEN_WORD = 0x9e3779b9
 /** How far off the ground's height, in metres of the world, a surface is still the ground laid (and
- *  the pixel's span on the ground beside): the clipmap's triangles against the terrain's drawn ones,
- *  never a plank's thickness. */
+ *  the pixel's span on the ground, and the material's declared reach, beside: `grassLayReach`):
+ *  the clipmap's triangles against the terrain's drawn ones, never a plank's thickness. */
 export const LAY_SLACK = 0.03
 /** The most share of the ground the fine grass hides: its depth stays finite. */
 const FINE_MOST = 1 - 1e-6
@@ -122,7 +124,9 @@ const FINE_MOST = 1 - 1e-6
  *  the world; the drawn size; the laid colour (`a`, then `b`); the wake
  *  (`bladeTrample`); the cover — `groundCover`, the leaf area, the weights it grows at —; the laid
  *  blades — their mean width and length in the terrain's metres, `colorVariation`
- *  (`grassLaidBlade`) —, and `LAY_SLACK` in the terrain's metres up (`grassLaysOn`); then, for each
+ *  (`grassLaidBlade`) —; how far off the ground a surface is still the ground — `LAY_SLACK` in the
+ *  terrain's metres up, and the most its material moves its drawn surface, in its metres
+ *  (`layDrawnReach`, `grassLayReach`) —; then, for each
  *  of the `LAY_ANGLES` directions, the columns across a blade (`x`), across a tuft (`y`) and the
  *  blades along (`z`) the eye's tile's corner lies on (`writeLayCuts`): their whole count, wrapped
  *  to 32 bits as the shader's signed sums wrap (`cutWhole`), and its fraction (`cutPart`). */
@@ -139,6 +143,7 @@ export const GRASS_LAY = fieldLayout('GrassLay', [
   ['trample', 'vec4f'],
   ['cover', 'vec4f'],
   ['blade', 'vec4f'],
+  ['ground', 'vec4f'],
   ['cutWhole', { wgsl: `array<vec4i,${LAY_ANGLES}>`, words: 4 * LAY_ANGLES, align: 4 }],
   ['cutPart', vec4Array(LAY_ANGLES)],
 ] as const)
@@ -295,6 +300,20 @@ export const grassLaySpanWgsl = wgslFn(
 }`,
 )
 
+/** How far off the ground's height, in the terrain's metres, a surface is still the ground under
+ *  `ground` — `LAY_SLACK`, then the most the terrain's material moves its drawn surface
+ *  (`layDrawnReach`) — at a pixel of span `span` on a ground of unit normal `n`: the slack and the
+ *  span, and the reach over the normal's up. A drawn point moved by `δ` off the clipmap's surface
+ *  stands off its height there by `δ.y − ∇h · δ.xz`, at most `|δ| · √(1 + |∇h|²) = |δ| / n.y`
+ *  (Cauchy–Schwarz), the slope never counted past `GRAZING`. */
+export const grassLayReachWgsl = wgslFn(
+  'grassLayReach',
+  [CONSTS],
+  `fn grassLayReach(ground:vec2f,span:f32,n:vec3f)->f32{
+ return ground.x+span+ground.y/max(abs(n.y),GRASS_LAY_GRAZING);
+}`,
+)
+
 /** Whether the fine grass is laid on a pixel of surface flags `flags` standing `off` above the
  *  ground under it: a surface drawn with a model that takes marks — no body that moves carries it, no
  *  blade — and is not what the camera's owner holds, within `reach` of the ground. */
@@ -331,7 +350,7 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  if(ground.hole){discard;}
  let side=unprojectPoint(lay.clipToEye,vec3f(pixelToNdc(at.xy+vec2f(1.0,0.0),lay.viewport.xy),z));
  let span=grassLaySpan(local,toLocal*(side-rel),ground.normal);
- if(!grassLaysOn(textureLoad(layFlags,vec2i(at.xy),0).x,p.y-ground.height,lay.blade.w+span)){discard;}
+ if(!grassLaysOn(textureLoad(layFlags,vec2i(at.xy),0).x,p.y-ground.height,grassLayReach(lay.ground.xy,span,ground.normal))){discard;}
  let k=grassLayShares(push,lay.trample,lay.cover,ground.weight);
  if(!(k.y>0.0)){discard;}
  let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
@@ -358,6 +377,7 @@ export const grassLayWgsl = madeOnce(() =>
     grassLaySharesWgsl,
     grassLaidBladeWgsl,
     grassLaySpanWgsl,
+    grassLayReachWgsl,
     grassLaysOnWgsl,
     pushBendWgsl,
   ]),
