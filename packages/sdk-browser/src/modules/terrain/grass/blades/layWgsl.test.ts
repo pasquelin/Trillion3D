@@ -14,12 +14,19 @@ import {
   grassLaidStreakWgsl,
   grassLaySharesWgsl,
   grassLaySpanWgsl,
+  grassLaysOnWgsl,
   LAID_HEIGHT,
   LAID_ROUGHNESS,
   LAY_ANGLES,
   LAY_TILE,
 } from './layWgsl.ts'
 import { pushBend } from './pushField.fixture.ts'
+import {
+  FIRST_PERSON_SURFACE_FLAG,
+  NO_MARKS_SURFACE_FLAG,
+} from '../../../../materials/surface/surfaceModel.ts'
+import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
+import { BLADE_SURFACE_FLAGS } from './bladeWgsl.ts'
 import { PUSH_LIFE_SECONDS } from './pushWgsl.ts'
 
 type V2 = [number, number]
@@ -40,6 +47,10 @@ const streak = shaderRun<{
 const span = shaderRun<{
   grassLaySpan(rel: V3, step: V3, n: V3): number
 }>(wgslModule(grassLaySpanWgsl), ['grassLaySpan'], {})
+
+const on = shaderRun<{
+  grassLaysOn(flags: number, off: number, reach: number): boolean
+}>(wgslModule(grassLaysOnWgsl), ['grassLaysOn'], {})
 
 const shader = shaderRun<{
   grassFineShade(leaf: number, w: number, mu: number): number
@@ -381,4 +392,18 @@ test('a pixel spans on the ground its step over the sine the eye sees the ground
       1e-9,
     'grazing, the floor',
   )
+})
+
+test('the fine grass is laid on the ground’s own surfaces alone: never on a body that moves, a blade, nothing lit', () => {
+  const ground = MODEL_FLAG.physical
+  assert.equal(on.grassLaysOn(ground, 0.01, 0.03), true, 'the terrain at the ground')
+  assert.equal(on.grassLaysOn(MODEL_FLAG.diffuse, -0.02, 0.03), true, 'below it')
+  assert.equal(on.grassLaysOn(ground, 0.05, 0.03), false, 'past its reach')
+  for (const flags of [
+    ground | NO_MARKS_SURFACE_FLAG,
+    BLADE_SURFACE_FLAGS,
+    ground | FIRST_PERSON_SURFACE_FLAG,
+    0,
+  ])
+    assert.equal(on.grassLaysOn(flags, 0, 0.03), false, `not on ${flags.toString(2)}`)
 })

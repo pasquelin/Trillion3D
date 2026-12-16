@@ -892,6 +892,7 @@ export function encodeBlades(
   layTargets.base = own[BASE_VIEW]!
   layTargets.normal = own[NORMAL_VIEW]!
   layTargets.depth = gpu.depthView
+  layTargets.flags = own[FLAGS_VIEW]!
   layVarieties(device, encoder, view, field, sown, layTargets, gpu.targetSize)
   targets[0] = own[BASE_VIEW]!
   targets[1] = own[NORMAL_VIEW]!
@@ -988,6 +989,7 @@ const layTargets = {
   base: undefined as unknown as GPUTextureView,
   normal: undefined as unknown as GPUTextureView,
   depth: undefined as unknown as GPUTextureView,
+  flags: undefined as unknown as GPUTextureView,
 }
 
 /**
@@ -1054,7 +1056,11 @@ function forgetImage() {
   }
   drawFrame.space = undefined as unknown as BladeSpace
   layFrame.size = undefined as unknown as readonly [number, number]
-  layTargets.base = layTargets.normal = layTargets.depth = undefined as unknown as GPUTextureView
+  layTargets.base =
+    layTargets.normal =
+    layTargets.depth =
+    layTargets.flags =
+      undefined as unknown as GPUTextureView
   drawFrame.ranges = NO_RANGES
   for (let k = 0; k < targets.length; k++) targets[k] = undefined as unknown as GPUTextureView
 }
