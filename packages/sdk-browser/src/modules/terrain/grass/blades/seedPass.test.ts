@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
 import { ensureGroundClipmap } from './groundClipmap.ts'
@@ -43,13 +44,9 @@ const VIEW: BladeSeedView = {
   albedo: true,
 }
 
-test('one compute pass sows a variety: tiles, their dispatch, the cells indirect, the draws', async () => {
-  const fake = fakeDevice(),
-    device = fake.device as unknown as GPUDevice,
-    gpu = {}
-  await Promise.all(bladeSeedStages(device).map((s) => s.prepare()))
-  const values = bladeSeedValues(blades, 1, 7, VIEW, [-5, 5], bladeSeedValuesOf(gpu, blades))!
-  const lists = ensureBladeLists(device, gpu, blades)
+/** What the seeding reads from the frame, on `device`: the hills' clipmap, a depth, its pyramid and
+ *  a base colour of four texels a side. */
+function seedTargets(device: GPUDevice, gpu: object) {
   const ground = ensureGroundClipmap(device, hillsTerrain(), 1, gpu)
   const texture = device.createTexture({
     size: [4, 4, 1],
@@ -67,7 +64,7 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
     usage: GPUTextureUsage.TEXTURE_BINDING,
   })
   const levels = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM })
-  const targets = {
+  return {
     ground,
     depth: {
       resources: [
@@ -78,6 +75,16 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
     },
     albedo: texture.createView(),
   }
+}
+
+test('one compute pass sows a variety: tiles, their dispatch, the cells indirect, the draws', async () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice,
+    gpu = {}
+  await Promise.all(bladeSeedStages(device).map((s) => s.prepare()))
+  const values = bladeSeedValues(blades, 1, 7, VIEW, [-5, 5], bladeSeedValuesOf(gpu, blades))!
+  const lists = ensureBladeLists(device, gpu, blades)
+  const targets = seedTargets(device, gpu)
   const encoder = device.createCommandEncoder()
   assert.equal(encodeBladeSeed(device, encoder, lists, values, targets), true)
   const pass = fake.computePasses.find(({ label }) => label === GRASS_BLADES_SEED_PASS)!
@@ -101,4 +108,23 @@ test('one compute pass sows a variety: tiles, their dispatch, the cells indirect
   )
   assert.equal(releaseBladeListsView(gpu), true)
   assert.equal(bladeListsBytes(gpu), 0)
+})
+
+test('an image sown holds nothing of its lists nor of what it read once the view lets them go', async () => {
+  const held = await (async () => {
+    const fake = fakeDevice(),
+      device = fake.device as unknown as GPUDevice,
+      gpu = {}
+    await Promise.all(bladeSeedStages(device).map((s) => s.prepare()))
+    const values = bladeSeedValues(blades, 1, 7, VIEW, [-5, 5], bladeSeedValuesOf(gpu, blades))!
+    const lists = ensureBladeLists(device, gpu, blades),
+      targets = seedTargets(device, gpu)
+    assert.equal(
+      encodeBladeSeed(device, device.createCommandEncoder(), lists, values, targets),
+      true,
+    )
+    assert.equal(releaseBladeListsView(gpu), true)
+    return [new WeakRef(lists), new WeakRef(targets), new WeakRef(targets.ground)]
+  })()
+  assert.ok(await collectUntil(() => held.every((r) => !r.deref())), 'the last image’s held')
 })
