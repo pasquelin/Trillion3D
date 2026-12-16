@@ -1,4 +1,4 @@
-import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
+import { alignDown, alignUp } from '../../../../../../math/src/scalar/integers.ts'
 import { sameElements } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { WIND_RULES } from '../../../../../../sdk-core/src/contracts/windOptions.ts'
@@ -389,11 +389,10 @@ function stepBent(view: ViewShadows, bent: Float64Array) {
   was.set(now)
   if (bent[0]! > bent[2]!) now.set(UPRIGHT)
   else {
-    const step = BLADE_SHADOW_PUSH_STEP
-    now[0] = Math.floor(bent[0]! / step) * step
-    now[1] = Math.floor(bent[1]! / step) * step
-    now[2] = ceilDiv(bent[2]!, step) * step
-    now[3] = ceilDiv(bent[3]!, step) * step
+    now[0] = alignDown(bent[0]!, BLADE_SHADOW_PUSH_STEP)
+    now[1] = alignDown(bent[1]!, BLADE_SHADOW_PUSH_STEP)
+    now[2] = alignUp(bent[2]!, BLADE_SHADOW_PUSH_STEP)
+    now[3] = alignUp(bent[3]!, BLADE_SHADOW_PUSH_STEP)
   }
   return now[0] !== was[0] || now[1] !== was[1] || now[2] !== was[2] || now[3] !== was[3]
 }

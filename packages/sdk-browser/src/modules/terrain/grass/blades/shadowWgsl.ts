@@ -461,15 +461,25 @@ const bladeShadowShiftWgsl = wgslFn(
 }`,
 )
 
+/** The UV of the terrain's local point `p` in the view `s` about the eye `eye`. TypeScript twin:
+ *  `bladeShadowUv`. */
+const bladeShadowUvWgsl = wgslFn(
+  'bladeShadowUv',
+  [SPACE_WGSL],
+  `fn bladeShadowUv(s:BladeShadowSpace,p:vec3f,eye:vec3f)->vec2f{
+ let d=p-eye;
+ return s.base.xy+s.ex.xy*d.x+s.ey.xy*d.y+s.ez.xy*d.z;
+}`,
+)
+
 /** Whether a root of the cell centred at `c` (the terrain's local metres, `half` a side), between
  *  the heights `y`, may lie within `[lo, hi]` of UV: its centre's UV at their middle, held to the
  *  cell and the heights' reach on the map. TypeScript twin: `bladeShadowNear`. */
 export const bladeShadowNearWgsl = wgslFn(
   'bladeShadowNear',
-  [SPACE_WGSL],
+  [SPACE_WGSL, bladeShadowUvWgsl],
   `fn bladeShadowNear(s:BladeShadowSpace,c:vec2f,half:f32,y:vec2f,eye:vec3f,lo:vec2f,hi:vec2f)->bool{
- let d=vec3f(c.x,0.5*(y.x+y.y),c.y)-eye;
- let uv=s.base.xy+s.ex.xy*d.x+s.ey.xy*d.y+s.ez.xy*d.z;
+ let uv=bladeShadowUv(s,vec3f(c.x,0.5*(y.x+y.y),c.y),eye);
  let e=(abs(s.ex.xy)+abs(s.ez.xy))*half+abs(s.ey.xy)*(0.5*(y.y-y.x));
  return all(uv+e>=lo)&&all(uv-e<=hi);
 }`,
@@ -1076,8 +1086,7 @@ export const BLADE_SHADOW_CELLS_WGSL = wgslProgram(
   if(!bladeShadowNear(space,(vec2f(c)+0.5)*uni.cell,0.5*uni.cell,item.y,eye,lo,hi)){continue;}
   let s=bladeSeed(c,0u);
   if(!s.kept||bladeCleared(s)){continue;}
-  let d=s.root-eye;
-  let uv=space.base.xy+space.ex.xy*d.x+space.ey.xy*d.y+space.ez.xy*d.z;
+  let uv=bladeShadowUv(space,s.root,eye);
   if(any(uv<lo)||any(uv>hi)){continue;}
   bladeShadowBlade(s.root,s.packed,rec.shiftedToMapUv,space,toLight,texels,origin,moving,pool,slice);
  }
@@ -1099,6 +1108,7 @@ export const BLADE_SHADOW_CELLS_WGSL = wgslProgram(
     FLAT_INDEX_WGSL,
     WORKGROUP_THREADS_WGSL,
     bladeShadowSpaceOfWgsl,
+    bladeShadowUvWgsl,
     bladeShadowNearWgsl,
     bladeShadowToLightWgsl,
     bladeSeedWgsl,
