@@ -287,19 +287,27 @@ export function releaseUndersideMap(terrain: object, gpu: { viewKey?: object }) 
   return list.length > 0
 }
 
-/** The map of `terrain` of the objects that clear in auto too (`auto`), or of the `clear` ones
- *  alone, for the view of `gpu` let go — no object of its set stands any more —: whether there was
- *  one. */
-export function releaseUndersideMapOf(terrain: object, gpu: { viewKey?: object }, auto: boolean) {
+/** The maps of `terrain` for the view of `gpu` that no variety reads any more let go, retired with
+ *  the image that may still name them: the one of the objects that clear in auto too unless `auto`
+ *  is read, the one of the `clear` ones alone unless `clear` is — no object of its set stands, or
+ *  no variety clears by it. Whether any went; allocates nothing where none goes. */
+export function releaseUndersideMapsUnread(
+  terrain: object,
+  gpu: { viewKey?: object },
+  auto: boolean,
+  clear: boolean,
+) {
   const list = maps.get(gpu)?.get(terrain)
   if (!list) return false
-  for (let k = 0; k < list.length; k++)
-    if (list[k]!.auto === auto) {
-      retireMap(list[k]!)
-      list.splice(k, 1)
-      return true
-    }
-  return false
+  let kept = 0
+  for (let k = 0; k < list.length; k++) {
+    const map = list[k]!
+    if (map.auto ? auto : clear) list[kept++] = map
+    else retireMap(map)
+  }
+  const gone = kept < list.length
+  list.length = kept
+  return gone
 }
 
 /** Every map of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held any. */
