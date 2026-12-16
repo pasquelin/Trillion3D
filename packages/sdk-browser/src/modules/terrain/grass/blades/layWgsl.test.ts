@@ -13,6 +13,7 @@ import {
   grassLaidBladeWgsl,
   grassLaidStreakWgsl,
   grassLaySharesWgsl,
+  grassLaySpanWgsl,
   LAID_HEIGHT,
   LAID_ROUGHNESS,
   LAY_ANGLES,
@@ -22,6 +23,7 @@ import { pushBend } from './pushField.fixture.ts'
 import { PUSH_LIFE_SECONDS } from './pushWgsl.ts'
 
 type V2 = [number, number]
+type V3 = [number, number, number]
 type V4 = [number, number, number, number]
 
 const blade = shaderRun<{
@@ -34,6 +36,10 @@ const laidAt = (q: V2, dir: V2, size: V4, b: number) =>
 const streak = shaderRun<{
   grassLaidStreak(q: V2, tile: V2, k: number, size: V2, salt: number): [number, number, number]
 }>(wgslModule(grassLaidStreakWgsl), ['grassLaidStreak'], {})
+
+const span = shaderRun<{
+  grassLaySpan(rel: V3, step: V3, n: V3): number
+}>(wgslModule(grassLaySpanWgsl), ['grassLaySpan'], {})
 
 const shader = shaderRun<{
   grassFineShade(leaf: number, w: number, mu: number): number
@@ -344,4 +350,35 @@ test('the profile across a laid blade keeps its precision kilometres from the te
     }
     assert.ok(worst < 0.02, `off by ${worst} at ${eye}`)
   }
+})
+
+test('a pixel spans on the ground its step over the sine the eye sees the ground at, against the ground’s own normal', () => {
+  const r = Math.SQRT1_2,
+    pixel = 0.002
+  // A slope of 45° seen square on, along its normal: the pixel's own width, however the slope
+  // leans from the world's up.
+  for (const n of [
+    [-r, r, 0],
+    [0, r, r],
+    [0, 1, 0],
+  ] as V3[]) {
+    const rel: V3 = [-4 * n[0], -4 * n[1], -4 * n[2]],
+      across = n[1] === 1 ? ([1, 0, 0] as V3) : ([n[1], -n[0] - n[2], 0] as V3),
+      norm = Math.hypot(...across)
+    const step = across.map((c) => (c / norm) * pixel) as V3
+    const got = span.grassLaySpan(rel, step, n)
+    assert.ok(Math.abs(got - pixel) < 1e-9, `${got} for ${pixel} on ${n}`)
+  }
+  // Seen at 30° from the slope, twice the step; grazing, at most 1 / GRAZING times it.
+  const n: V3 = [-r, r, 0],
+    up30: V3 = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0]
+  // A direction 30° above the slope's plane, down its fall line toward it.
+  const fall: V3 = [r, r, 0]
+  const at30 = [0, 1, 2].map((c) => -(up30[0] * fall[c]! + up30[1] * n[c]!) * 5) as V3
+  assert.ok(Math.abs(span.grassLaySpan(at30, [0, 0, pixel], n) - 2 * pixel) < 1e-9)
+  assert.ok(
+    Math.abs(span.grassLaySpan([3 * fall[0], 3 * fall[1], 0], [0, 0, pixel], n) - 20 * pixel) <
+      1e-9,
+    'grazing, the floor',
+  )
 })

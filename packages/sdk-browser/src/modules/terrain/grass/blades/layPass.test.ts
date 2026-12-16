@@ -9,9 +9,16 @@ import { engineCameraAt } from '../../../../camera/engineCamera.ts'
 import { encodeBlades, groundHeightAt, releaseBladesOfView } from './bladesFrame.ts'
 import { blades, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
-import { GRASS_BLADES_LAY_PASS, grassLayProgram } from './layPass.ts'
+import {
+  GRASS_BLADES_LAY_PASS,
+  grassLayProgram,
+  writeGrassLay,
+  type GrassLayDraw,
+} from './layPass.ts'
 import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
-import { LAID_ROUGHNESS } from './layWgsl.ts'
+import { GRASS_LAY, LAID_ROUGHNESS, LAY_TILE } from './layWgsl.ts'
+import { bladeSpace, createBladeSpace } from './blade.ts'
+import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
 
 type Recorded = {
@@ -152,4 +159,51 @@ test("the lay's pass is held to the bent box and lays the laid grass's roughness
   assert.ok(scissor[2]! > 0 && scissor[3]! > 0)
   assert.equal(constant.a, LAID_ROUGHNESS * blades.blades.roughness)
   releaseBladesOfView(rt.gpu)
+})
+
+test('on a terrain scaled up, the laid blades are written in its own metres, the eye taken into its tile there', () => {
+  const words = new Float32Array(GRASS_LAY.words)
+  const draw = {
+    layUniform: { words: { f: words }, send() {} },
+    layRect: new Float64Array(4),
+    layRoughness: 0,
+    ground: undefined,
+  } as unknown as GrassLayDraw
+  const identity = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const frame = {
+    clipToEye: identity,
+    worldToClip: identity,
+    eyeWorld: [9000.5, 12, -3000.25],
+    size: [64, 48] as const,
+  }
+  const box = Float64Array.from([-0.5, -0.5, 0.5, 0.5, 0.5, 0.9])
+  const { at } = GRASS_LAY,
+    { width, height } = blades.blades
+  for (const scale of [1, 2, 0.5]) {
+    const m = Float64Array.from([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, 100, 0, -50, 1]),
+      inverse = new Float64Array(16),
+      space = createBladeSpace()
+    invertMatrix4(inverse, m)
+    assert.ok(bladeSpace(space, m))
+    assert.ok(writeGrassLay(draw, blades, frame, { inverse, space }, box))
+    const near = (got: number, want: number) =>
+      assert.ok(
+        Math.abs(got - want) <= 1e-6 * Math.max(1, Math.abs(want)),
+        `${got} ≠ ${want} at ×${scale}`,
+      )
+    near(words[at.blade]!, (width[0] + width[1]) / 2 / scale)
+    near(words[at.blade + 1]!, (height[0] + height[1]) / 2 / scale)
+    // The eye in the terrain's metres: its tile's index whole, its place in it under a tile.
+    const eye = [(9000.5 - 100) / scale, 12 / scale, (-3000.25 + 50) / scale]
+    for (const [c, a] of [
+      [0, 0],
+      [2, 1],
+    ] as const) {
+      const tile = words[at.eyeTile + a]!,
+        rest = words[at.eyeLocal + c]!
+      assert.ok(Number.isInteger(tile) && rest >= 0 && rest < LAY_TILE)
+      near(tile * LAY_TILE + rest, eye[c]!)
+    }
+    near(words[at.eyeLocal + 1]!, eye[1]!)
+  }
 })
