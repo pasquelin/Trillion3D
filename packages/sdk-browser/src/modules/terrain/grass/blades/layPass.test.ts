@@ -270,8 +270,8 @@ test('the cuts the eye’s tile adds to the laid blades are counted where the ti
   countedAgain()
   // Blades of another size, in the same tile: counted again.
   words[at.cutPart] = -1
-  const wider = { ...blades, blades: { ...blades.blades, width: [0.01, 0.02] } }
-  assert.ok(writeGrassLay(draw, wider as CheckedBlades, frame, { inverse, space }, box, flat))
+  const wider: CheckedBlades = { ...blades, blades: { ...blades.blades, width: [0.01, 0.02] } }
+  assert.ok(writeGrassLay(draw, wider, frame, { inverse, space }, box, flat))
   countedAgain()
 })
 

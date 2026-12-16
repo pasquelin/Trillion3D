@@ -124,9 +124,9 @@ test('a list or record the page writes into after giving it moves nothing it gav
   const land = createTerrain(at.world, OPTIONS)
   written(land)
   const store = at.modules.terrains.blades
-  const tip = [0, 1, 0],
+  const tip: [number, number, number] = [0, 1, 0],
     variation = { scale: 4, amount: 0.5 },
-    range = [0, 1]
+    range: [number, number] = [0, 1]
   const grass = createGrass(at.world, land, {
     layer: 'grass',
     varieties: [
@@ -146,7 +146,7 @@ test('a list or record the page writes into after giving it moves nothing it gav
     'the variety written at the making kept, its own',
   )
   // A change's lists too: written into after, the next change keeps what was given.
-  const dry = [0.5, 0.4, 0.3]
+  const dry: [number, number, number] = [0.5, 0.4, 0.3]
   grass.setVariety(0, { blades: { dryColor: dry } })
   dry[0] = 0.9
   grass.setVariety(0, { density: 200 })

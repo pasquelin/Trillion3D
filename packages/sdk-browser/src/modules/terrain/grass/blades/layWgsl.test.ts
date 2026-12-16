@@ -120,7 +120,7 @@ function sharesTwin(push: V2, trample: V4, cover: V4, w: number): V2 {
 
 /** The pass's blend (`layPass.ts`), in float32 as the target holds it: the colour `C · (1 + k·b)
  *  + k·a`, the roughness toward the laid one by its share. */
-function blend(colour: readonly number[], rough: number, shares: V2, laid: readonly number[]) {
+function blend(colour: readonly number[], rough: number, shares: V2, laid: ArrayLike<number>) {
   const f = Math.fround
   const [k, r] = shares
   return {

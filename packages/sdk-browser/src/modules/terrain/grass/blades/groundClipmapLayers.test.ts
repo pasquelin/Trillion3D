@@ -212,7 +212,8 @@ test('a held list of a revision is read again only once it moved, and sends then
   const data = hillsTerrain(1.5, 6),
     revised = clipmapAt(72, 72, data),
     plain = clipmapAt(72, 72, data)
-  const levels = () => Array.from({ length: data.revisions.length }, () => ({ level: 0 }))
+  const levels = (): ({ level: number } | undefined)[] =>
+    Array.from({ length: data.revisions.length }, () => ({ level: 0 }))
   const list: ({ level: number } | undefined)[] & { revision: number } = Object.assign(levels(), {
     revision: 0,
   })

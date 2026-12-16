@@ -10,6 +10,7 @@ import { hillsTerrain } from './groundClipmap.fixture.ts'
 import { ensurePushField } from './pushers.ts'
 import { createBladeSeedValues } from './seed.ts'
 import { type BladeShadowSown } from './shadowFrame.ts'
+import type { BladeShadowSun } from './shadowLevels.ts'
 import { bladeShadowPrograms } from './shadowPass.ts'
 
 export const varietyOf = (
@@ -32,8 +33,13 @@ export async function kit(context: Record<string, unknown> = {}, prepared = true
   if (prepared) await Promise.all(programs.stages.map((s) => s.prepare()))
   const boxes: { moving: boolean }[] = [],
     told: { lo: number[]; hi: number[]; moving: boolean }[] = []
-  // One sun overhead, its clipmaps about the eye, as the view planned it at the image before.
-  const sun = { originWorld: [10, 2, 10], lightDirection: [0, -1, 0], levelBias: 0 }
+  // One sun overhead, its clipmaps about the eye, as the view planned it at the image before; a
+  // test moves its origin, an array or a frame's typed row (`BladeShadowSun`).
+  const sun: { -readonly [K in keyof BladeShadowSun]: BladeShadowSun[K] } = {
+    originWorld: [10, 2, 10],
+    lightDirection: [0, -1, 0],
+    levelBias: 0,
+  }
   const rt = {
     gpu,
     context,

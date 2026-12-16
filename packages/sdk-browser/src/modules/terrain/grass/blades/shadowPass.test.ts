@@ -207,7 +207,7 @@ test("the cells read the push field through its own group, the blades' raster's"
 
 /** The phases' dispatch the shadows' passes of `fake` write (`bladeShadowPagesArgs`). */
 const phasesArgsOf = (fake: ReturnType<typeof fakeDevice>) =>
-  fake.buffers.find(({ label }) => label?.endsWith("shadow pages' dispatch")) as GPUBuffer
+  fake.buffers.find(({ label }) => label?.endsWith("shadow pages' dispatch"))!
 
 /** The phases (`BLADE_SHADOW_PHASE`) the shadows' passes of `fake` dispatched, in their order. */
 const phasesOf = (fake: ReturnType<typeof fakeDevice>) =>
@@ -274,9 +274,9 @@ test("the varieties' counters are emptied first, then one pass casts them all", 
   const phasesArgs = phasesArgsOf(fake)
   const from = commandArgs(pass.commands, 'dispatchWorkgroupsIndirect').map(([buffer]) => buffer)
   assert.deepEqual(from, [
-    ...Array<GPUBuffer>(9).fill(phasesArgs),
+    ...Array.from({ length: 9 }, () => phasesArgs),
     listsA!.counters,
-    ...Array<GPUBuffer>(9).fill(phasesArgs),
+    ...Array.from({ length: 9 }, () => phasesArgs),
     listsB!.counters,
   ])
   const entries = commandArgs(pass.commands, 'setPipeline').map(
