@@ -2,6 +2,7 @@
 // holds its quad: its root is never culled by a camera cut (`neverCulled`, `SPRITE_UNCULLED`). One
 // that shrinks with distance is kept wherever its quad, turned to the camera, is in view, however
 // its world stretches it: its bounds grow by its turn's reach (`turnReachOf`).
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -67,7 +68,7 @@ test('the CPU and GPU cuts keep a stretched sprite seen edge-on of its plane whe
   stretched.mesh.scale.set(10, 10, 1)
   stretched.mesh.updateMatrixWorld(true)
   const { roots, dag } = packed(stretched),
-    radius = Math.max(...Array.from(roots[0].localBox!, Math.abs))
+    radius = maxOf(Array.from(roots[0].localBox!, Math.abs))
   // Looking down −x from far off, 3 radii toward −z: the camera's right is −z, along which its quad
   // turns 10 radii, where the box in its plane, z = 0, lies outside so narrow a view.
   const cam = G.perspectiveCamera(1, 1, 0.1, 1e6)

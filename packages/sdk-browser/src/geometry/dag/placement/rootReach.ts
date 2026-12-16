@@ -1,3 +1,4 @@
+import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { halfCeilBits } from '../../../../../math/src/float/half.ts'
 import { wgslConst, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
@@ -58,10 +59,10 @@ export function spriteTurnExtents(world: ArrayLike<number>, radius: number, out:
     r0z = bx * cy - by * cx
   const det = Math.abs(ax * r0x + ay * r0y + az * r0z)
   if (!(det > 0)) return out.fill(Infinity)
-  const far = (radius * Math.max(Math.hypot(ax, ay, az), Math.hypot(bx, by, bz))) / det
-  out[0] = far * Math.hypot(r0x, r0y, r0z)
-  out[1] = far * Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax)
-  out[2] = far * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+  const far = (radius * Math.max(length3(ax, ay, az), length3(bx, by, bz))) / det
+  out[0] = far * length3(r0x, r0y, r0z)
+  out[1] = far * length3(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax)
+  out[2] = far * length3(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
   return out
 }
 

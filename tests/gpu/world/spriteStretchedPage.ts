@@ -4,6 +4,7 @@
 // 0.7 thick across the view, lies outside that view; its quad, turned to the camera, spans 5 each
 // side and fills it. The image's centre pixel is read once the image settled: the sprite's white
 // where every cut keeps it, black where one culls it by the box of its plane.
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { changed, flatWorld, imageOf } from './appendProof.ts'
@@ -17,7 +18,7 @@ export async function run() {
   try {
     await ready
     const sprite = object.sprite(material.sprite({ color: 0xffffff }))
-    sprite.rotation.y = Math.PI / 2
+    sprite.rotation.y = HALF_PI
     sprite.scale.set(10, 10, 1)
     world.scene.add(sprite)
     // 5° high: at 30 along, x from 1.75 to 5.25 across the view — the box's 0.7 left out.
