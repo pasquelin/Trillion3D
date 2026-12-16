@@ -544,6 +544,7 @@ function varietyView(view: BladesView, entry: GrassBladesEntry) {
         layUniform: uniformBlock(view.device, 'Trillion3D grass lay', 4 * GRASS_LAY.words),
         layGroup: createCachedGroup(),
         layRect: new Float64Array(4),
+        layRoughness: 0,
         lists: undefined,
         ground: undefined,
         local: undefined,
@@ -924,8 +925,7 @@ export function encodeBlades(
   return draws
 }
 
-/** What an image's laying reads, in place: the clip space's inverse, the varieties laid and their
- *  blades' roughness. */
+/** What an image's laying reads, in place: the clip space's inverse and the varieties laid. */
 const clipToEye = new Float64Array(16)
 const layFrame = {
   clipToEye,
@@ -933,8 +933,7 @@ const layFrame = {
   eyeWorld,
   size: undefined as unknown as readonly [number, number],
 }
-const laid: VarietyView[] = [],
-  laidRoughness: number[] = []
+const laid: VarietyView[] = []
 /** The box the field bends over a terrain's ground, in the world and in the terrain's metres. */
 const layBox = new Float64Array(6),
   layLocal = new Float64Array(6)
@@ -994,7 +993,7 @@ const layTargets = {
 /**
  * The fine grass of the `sown` varieties of `view` laid where `field` bends it (`encodeGrassLay`),
  * over the surfaces' `base` and `normal`: none where the field holds no push, the pass's program
- * still compiles, or no variety lays any. The draws encoded.
+ * still compiles, or no variety lays any.
  */
 function layVarieties(
   device: GPUDevice,
@@ -1005,9 +1004,9 @@ function layVarieties(
   targets: GrassLayTargets,
   size: readonly [number, number],
 ) {
-  if (!(field.bound > 0)) return 0
+  if (!(field.bound > 0)) return
   const pipeline = grassLayProgram(device).get()
-  if (!pipeline) return 0
+  if (!pipeline) return
   invertMatrix4(clipToEye, worldToClip)
   layFrame.size = size
   let count = 0
@@ -1018,22 +1017,10 @@ function layVarieties(
     const frame = terrainFrame(view, entry.land)
     if (!bentOver(entry, frame.inverse, field.bent)) continue
     if (!writeGrassLay(variety, entry.variety, layFrame, frame.inverse, layBox)) continue
-    laidRoughness[count] = entry.variety.blades.roughness
     laid[count++] = variety
   }
-  const draws = encodeGrassLay(
-    device,
-    encoder,
-    pipeline,
-    field,
-    laid,
-    laidRoughness,
-    count,
-    targets,
-    size,
-  )
+  encodeGrassLay(device, encoder, pipeline, field, laid, count, targets, size)
   for (let k = 0; k < count; k++) laid[k] = undefined as unknown as VarietyView
-  return draws
 }
 
 /** What each variety sown at an image casts its shadows from (`noteBladeShadows`), a record a
