@@ -6,7 +6,7 @@ import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
 import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceModel.ts'
 import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
 import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
-import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
+import { groundClipmapBindings } from './groundClipmapWgsl.ts'
 import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './pushWgsl.ts'
 import { VECTOR_CODEC_WGSL } from '../../../../post/taa/velocityWgsl.ts'
 import {
@@ -24,7 +24,8 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * blade a strip of `2 · rows + 1` vertices, a pair across its width at each of `rows` heights and
  * one at its tip, instanced over the blades the seeding placed (`BladeRecord`, five draws in
  * `BLADE_DRAW_ORDER`: the three ranges, the nearest's room's top, the fourth range). Its root
- * stands on the ground the clipmap holds (`groundAt`), in the terrain's local metres, carried
+ * stands on the ground the clipmap holds, as the seeding read it there (`groundAt`, the record's
+ * `ground`, its normal and weight), in the terrain's local metres, carried
  * into the world by the terrain's matrix; every size of the blade is the world's metres — the
  * terrain stretched or not, a blade never is.
  *
@@ -479,13 +480,13 @@ override BLADE_ROWS:u32=6u;
  var at=draw.ranges[min(BLADE_RANGE,${BLADE_DITHER_RANGE}u)]+n;
  if(BLADE_RANGE==${BLADE_TOP_RANGE}u){at=draw.ranges[1]-1u-n;}
  let r=bladeRecords[at];
- let g=groundAt(r.rootXZ);
- let d=vec3f(r.rootXZ.x,g.height,r.rootXZ.y)-draw.eyeLocal;
+ let rootXZ=vec2f(r.rootX,r.rootZ);
+ let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
- let groundN=normalize(draw.normalX.xyz*g.normal.x+draw.normalY.xyz*g.normal.y+draw.normalZ.xyz*g.normal.z);
+ let groundN=normalize(draw.normalX.xyz*r.normalX+draw.normalY.xyz*r.normalY+draw.normalZ.xyz*r.normalZ);
  let world=draw.eyeWorld.xz+rel.xz;
  let look=bladeLook(r.packed);
- let u=bladeJitter(r.rootXZ);
+ let u=bladeJitter(rootXZ);
  let facing=vec2f(-sin(look.yaw),cos(look.yaw));
  let push=pushBend(pushAt(world),draw.trample);
  let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
@@ -508,7 +509,7 @@ override BLADE_ROWS:u32=6u;
  if(BLADE_RANGE==${BLADE_DITHER_RANGE}u){let top=r.tint>>24u;gone=f32(top>>4u)/15.0;tint.a=f32(top&15u)/15.0;}
  var out:BladeVary;
  out.position=draw.worldToClip*vec4f(rel+v.offset,1.0);
- out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push,g.weight));
+ out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,push,r.weight));
  out.normal=v.normal;
  out.ground=groundN;
  out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
@@ -544,7 +545,6 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     CONSTS_WGSL,
     BLADE_VARY_WGSL,
     BLADE_OUT_WGSL,
-    groundAtWgsl,
     WIND_AT_WGSL,
     pushAtWgsl,
     pushPrevAtWgsl,
