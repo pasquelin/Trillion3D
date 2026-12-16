@@ -143,6 +143,8 @@ function createGridBuffersByGrid(device: GPUDevice, layout: GPUBindGroupLayout) 
 }
 
 const { target: gridTarget, descriptor: GRID } = loadedColourTarget(GUIDE_GRID_PASS)
+/** A layer's grids where it has no group: none, allocated once. */
+const NO_GRIDS: readonly HeldEntry[] = []
 
 /** The grids a pass draws, each layer's in a pass of its own over the display seen as light, before
  *  the layer's other guides: their programs and their buffers (`createGridBuffersByGrid`). */
@@ -172,8 +174,9 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
       [depth, of]: readonly [GPUTextureView, GridViewOf, ...unknown[]],
     ) {
       count = 0
-      for (const grid of guides.grids(front) ?? []) prepare(grid, depth, of)
-      if (camera) for (const grid of guides.grids(front, camera) ?? []) prepare(grid, depth, of)
+      for (const grid of guides.grids(front) ?? NO_GRIDS) prepare(grid, depth, of)
+      if (camera)
+        for (const grid of guides.grids(front, camera) ?? NO_GRIDS) prepare(grid, depth, of)
       const program = count ? programs.program(front) : undefined
       drew.shown = count > 0
       drew.drawn = !!program

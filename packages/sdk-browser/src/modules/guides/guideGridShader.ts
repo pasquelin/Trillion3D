@@ -33,10 +33,6 @@ fn tentBelow(x: f32) -> f32 {
 fn cover(off: f32, width: f32) -> f32 {
   return tentBelow(off + 0.5 * width) - tentBelow(off - 0.5 * width);
 }
-fn smooth01(x: f32) -> f32 {
-  let t = clamp(x, 0.0, 1.0);
-  return t * t * (3.0 - 2.0 * t);
-}
 // The phase of the lines of size \`level\` across the way \`way\` at the foot.
 fn phaseOf(level: u32, way: u32) -> f32 {
   let pair = view.phases[level >> 1u];
@@ -62,7 +58,7 @@ fn wayInk(at: f32, slope: vec2f, near: f32, read: f32, way: u32) -> vec4f {
   var under = 0.0;
   var best = vec4f(0.0);
   for (var level = first; level < min(first + 2u, levels); level++) {
-    let shows = smooth01((size / read - gone) / (whole - gone));
+    let shows = smoothstep(gone, whole, size / read);
     let line = at - (fract(at / size + phaseOf(level, way) + 0.5) - 0.5) * size;
     let off = pixelsTo(at, line, slope, near);
     let alpha = cover(off, mix(view.widths.x, view.widths.y, under))
@@ -82,12 +78,11 @@ fn axisInk(at: f32, line: f32, slope: vec2f, near: f32, ink: vec4f) -> vec4f {
   let alpha = cover(pixelsTo(at, line, slope, near), view.widths.z) * view.pales.z;
   return vec4f(ink.rgb * alpha, alpha);
 }
-struct Point { ink: vec4f, depth: f32 };
-// The grid at the pixel \`pixel\`, its ink and the depth of its point on the plane; none where the
-// pixel sees no point of the plane before the eye.
-fn gridAt(pixel: vec2f) -> Point {
-  let q = view.toPlane * vec3f(pixel, 1.0);
-  if (q.z <= 0.0) { return Point(vec4f(0.0), 0.0); }
+// The grid's ink at the point \`q\` of the plane (\`G · (column, row, 1)\`): none where it lies
+// behind the eye or past the haze, the lines' work skipped there.
+fn gridOf(q: vec3f) -> vec4f {
+  let haze = smoothstep(view.haze.x, view.haze.y, q.z);
+  if (q.z <= 0.0 || haze <= 0.0) { return vec4f(0.0); }
   let inv = 1.0 / q.z;
   let x = q.x * inv;
   let z = q.y * inv;
@@ -104,19 +99,25 @@ fn gridAt(pixel: vec2f) -> Point {
   ink = over(wayInk(z, slopeZ, q.z, max(footZ, least), 1u), ink);
   ink = over(axisInk(z, -view.foot.y, slopeZ, q.z, view.axisX), ink);
   ink = over(axisInk(x, -view.foot.x, slopeX, q.z, view.axisZ), ink);
-  let haze = smooth01((q.z - view.haze.x) / (view.haze.y - view.haze.x));
-  return Point(ink * haze, dot(view.depthRow.xyz, q));
+  return ink * haze;
 }
+// The grid's ink at the pixel \`pixel\` (\`gridOf\`).
+fn gridAt(pixel: vec2f) -> vec4f { return gridOf(view.toPlane * vec3f(pixel, 1.0)); }
+// In the scene, a plane point behind the scene's surface is left before its lines are worked out.
 @fragment fn gridMain(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let point = gridAt(pixel.xy);
-  if (point.ink.a <= 0.0) { discard; }
-  if (point.depth < guideDepthLimit(pixel.xy * (view.scene / view.viewport.xy), point.depth)) { discard; }
-  return point.ink;
+  let q = view.toPlane * vec3f(pixel.xy, 1.0);
+  let depth = dot(view.depthRow.xyz, q);
+  if (q.z <= 0.0 || depth < guideDepthLimit(pixel.xy * (view.scene / view.viewport.xy), depth)) {
+    discard;
+  }
+  let ink = gridOf(q);
+  if (ink.a <= 0.0) { discard; }
+  return ink;
 }
 @fragment fn gridForeground(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let point = gridAt(pixel.xy);
-  if (point.ink.a <= 0.0) { discard; }
-  return point.ink;
+  let ink = gridAt(pixel.xy);
+  if (ink.a <= 0.0) { discard; }
+  return ink;
 }
 `,
   [FULLSCREEN_VERTEX, GUIDE_DEPTH_LIMIT_WGSL],
