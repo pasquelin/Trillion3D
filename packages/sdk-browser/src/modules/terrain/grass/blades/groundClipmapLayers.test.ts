@@ -1,5 +1,6 @@
-// The ground clipmap of a view and a terrain (`groundClipmap.ts`): found again, sent anew for another
-// layer, let go with the view or the device; the height layer's weight; a component held but not drawn.
+// The ground clipmap of a view and a terrain (`groundClipmap.ts`): found again, one a layer, let go
+// with the view, the device or the last variety asking it; the height layer's weight; a component
+// held but not drawn.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -18,13 +19,17 @@ import {
 import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 import { LAYER, assertWindows, clipmapAt } from './groundClipmapChecks.fixture.ts'
 
-test("a clipmap is the view's and the terrain's: found again, sent anew for another layer, let go with the view", () => {
+const CLIPMAP_BYTES = 5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96
+
+test("a clipmap is the view's, the terrain's and the layer's: found again, another layer its own, let go with the view", () => {
   const { clip, device, data, gpu, take, fake } = clipmapAt()
   assert.equal(ensureGroundClipmap(device, data, LAYER, gpu), clip)
-  assert.equal(groundClipmapBytes(gpu), 5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96)
-  ensureGroundClipmap(device, data, 0, gpu)
-  followEye(clip, 24, 24)
-  assert.equal(take(clip).count, LEVELS * SIDE * SIDE, 'another layer: every level anew')
+  assert.equal(groundClipmapBytes(gpu), CLIPMAP_BYTES)
+  const rock = ensureGroundClipmap(device, data, 0, gpu)
+  assert.notEqual(rock, clip, 'another layer: its own clipmap')
+  followEye(rock, 24, 24)
+  assert.equal(take(rock).count, LEVELS * SIDE * SIDE, 'sent whole by its first eye')
+  assert.equal(groundClipmapBytes(gpu), 2 * CLIPMAP_BYTES)
   const other = ensureGroundClipmap(device, hillsTerrain(), LAYER, gpu)
   assert.notEqual(other, clip)
   assert.equal(releaseGroundClipmap(data, gpu), true)
@@ -32,6 +37,30 @@ test("a clipmap is the view's and the terrain's: found again, sent anew for anot
   assert.equal(releaseGroundClipmapView(gpu), true)
   assert.equal(groundClipmapBytes(gpu), 0)
   assert.ok(fake.textures.every((t) => t.label?.startsWith('Trillion3D grass ground')))
+})
+
+// Two grasses of two layers on one terrain, one view: each reads its own layer's clipmap, so neither
+// takes the other's — an image after the first sends nothing, and each holds its own layer's weights.
+test('two grasses of two layers on one terrain keep a clipmap each, sent once', () => {
+  const data = hillsTerrain()
+  const kit = clipmapDevice(),
+    gpu = {}
+  const image = () => {
+    const rock = ensureGroundClipmap(kit.device, data, 0, gpu)
+    followEye(rock, 24, 24)
+    let sent = kit.take(rock).count
+    const grass = ensureGroundClipmap(kit.device, data, LAYER, gpu)
+    followEye(grass, 24, 24)
+    sent += kit.take(grass).count
+    return { rock, grass, sent }
+  }
+  const first = image()
+  assert.equal(first.sent, 2 * LEVELS * SIDE * SIDE, 'each sent whole once')
+  const next = image()
+  assert.equal(next.sent, 0, 'the next image sends nothing')
+  assert.equal(next.rock, first.rock)
+  assert.equal(next.grass, first.grass)
+  assert.equal([next.rock.layer, next.grass.layer].join(), `0,${LAYER}`)
 })
 
 test('a clipmap made on a replaced device is destroyed at once, the old device running nothing more', () => {
@@ -43,7 +72,7 @@ test('a clipmap made on a replaced device is destroyed at once, the old device r
   // The old textures and block destroyed now, not left on a retire list no submit will walk.
   for (const resource of [clip.heights, clip.words, clip.ranges, clip.block])
     assert.ok(fake.destroyed.includes(resource as never), resource.label)
-  assert.equal(groundClipmapBytes(gpu), 5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96, 'one held')
+  assert.equal(groundClipmapBytes(gpu), CLIPMAP_BYTES, 'one held')
 })
 
 test("the height layer's weight is the fourth channel, a clipmap a height layer, one asked for none shared", () => {
@@ -61,7 +90,7 @@ test("the height layer's weight is the fourth channel, a clipmap a height layer,
   assert.notEqual(mown, plain)
   assert.equal(ensureGroundClipmap(kit.device, data, LAYER, gpu, 0), mown, 'found again')
   assert.equal(ensureGroundClipmap(kit.device, data, LAYER, gpu), plain, 'none: the first')
-  assert.equal(groundClipmapBytes(gpu), 2 * (5 * (SIDE * SIDE * 8 + 65 * 65 * 8) + 96))
+  assert.equal(groundClipmapBytes(gpu), 2 * CLIPMAP_BYTES)
   followEye(mown, 24, 24)
   kit.take(mown)
   assertWindows(mown, kit.texels, data)
