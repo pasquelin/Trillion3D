@@ -91,7 +91,7 @@ function model(parent: Object3D, models: Set<LoadedModel>, x: number) {
 
 /** A shape and the set it is in, as numbers: its placements, its triangles' count and box. */
 const keyOf = (shape: UndersideObjects['auto']['shapes'][number]) =>
-  [...shape.placements, shape.count, shape.indices.length, ...shape.box].join(',')
+  [...shape.placements, shape.count, shape.indices.length, ...Array.from(shape.box)].join(',')
 const keys = (set: UndersideObjects['auto']) => set.shapes.map(keyOf).sort()
 
 /**

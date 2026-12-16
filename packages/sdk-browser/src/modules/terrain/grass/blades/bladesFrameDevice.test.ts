@@ -19,7 +19,9 @@ test("a view's draws, lay and wind buffers on a replaced device are destroyed at
     'Trillion3D grass view wind',
     'Trillion3D grass wind',
   ]
-  const held = old.fake.buffers.filter((buffer) => labels.includes(buffer.label))
+  const held = old.fake.buffers.filter(
+    (buffer) => buffer.label !== undefined && labels.includes(buffer.label),
+  )
   assert.deepEqual([...new Set(held.map((buffer) => buffer.label))].sort(), [...labels].sort())
   assert.equal(bladesWindBuffersOf(old.device), 1)
   // The session's device replaced: its next image draws on the new one.

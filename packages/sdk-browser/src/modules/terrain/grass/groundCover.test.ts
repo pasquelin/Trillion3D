@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import { outputMasks } from '../../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph.ts'
+import type { GraphOutput } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
 import {
   Material,
   materialParameters,
@@ -652,7 +653,7 @@ test('a plain material is covered as the graph of its fields, the same where no 
     normal: [0, 1, 0],
     focal: FOCAL,
   })
-  const read = (name: string, w = 0) => evaluate(g, g.outputs[name]!, at(w))
+  const read = (name: GraphOutput, w = 0) => evaluate(g, g.outputs[name]!, at(w))
   // Where no grass grows, its fields, exactly.
   const { color: c, emissive: e } = material
   assert.deepEqual(read('baseColor'), [c.r, c.g, c.b])

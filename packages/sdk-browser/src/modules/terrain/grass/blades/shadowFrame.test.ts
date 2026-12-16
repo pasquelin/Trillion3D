@@ -230,8 +230,8 @@ test("the blades sown at writtenSurfaces cast at shadowPagesCleared, the image's
   const encoder = device.createCommandEncoder()
   const cam = camera()
   // The slots' order: the surfaces written, then the pages the shadow maps cleared.
-  passSlot.encode(rt, 'writtenSurfaces', { device, encoder, cam } as never)
-  passSlot.encode(rt, 'shadowPagesCleared', { device, encoder, cam, shadowPages: res } as never)
+  passSlot.encode!(rt, 'writtenSurfaces', { device, encoder, cam } as never)
+  passSlot.encode!(rt, 'shadowPagesCleared', { device, encoder, cam, shadowPages: res } as never)
   assert.equal(encodeBladeShadowsAt(rt, device, encoder, res), false, 'cast once an image')
   releaseBladesOfView(rt.gpu)
 })
