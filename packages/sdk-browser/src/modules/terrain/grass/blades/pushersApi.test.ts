@@ -10,6 +10,7 @@ import {
   createPusherList,
   footprintRadius,
   gatherPushers,
+  pushersMovedSince,
   type PusherSources,
 } from './pusherList.ts'
 import { createMeadowPushers, MAX_PUSHER_RADIUS, MAX_PUSHER_SPEED } from './pushersApi.ts'
@@ -201,4 +202,36 @@ test('a body wider than the widest pusher bends the blades over that width at mo
   assert.equal(row(list, 0)[3], MAX_PUSHER_RADIUS)
   gatherPushers(list, [0, 0, 0], 2, { seconds: 0.1 }, sources({ bodiesNear, groundAt: () => 0 }))
   assert.equal(row(list, 0)[3], MAX_PUSHER_RADIUS)
+})
+
+test('64 birds over the meadow take no place: the character on the ground pushes', () => {
+  const pushers = createMeadowPushers()
+  for (let k = 0; k < MAX_PUSHERS; k++) {
+    const bird = new Group()
+    bird.position.set((k % 8) - 4, 5, (k >> 3) - 4)
+    pushers.add(bird, { radius: 0.5 })
+  }
+  const character = { feet: [1, 0, 1], velocity: [2, 0, 0], settings: { capsuleRadius: 0.3 } }
+  // Ground bodies the physics lists after them: a ball high over the meadow, then the character.
+  const bodiesNear = (_eye: ArrayLike<number>, _r: number, out: Float32Array, at: number) => {
+    if ((at + 2) * 6 > out.length) return at
+    out.set([0, 8, 0, 0.5, 0, 0, 1, 0.3, 1, 0.3, 2, 0], at * 6)
+    return at + 2
+  }
+  const list = createPusherList()
+  const ground = { pages: [pushers], groundAt: () => 0 }
+  for (const more of [{ character }, { bodiesNear }]) {
+    for (let frame = 1; frame < 4; frame++) {
+      const n = gatherPushers(
+        list,
+        [0, 0, 0],
+        frame,
+        { seconds: 0.1 },
+        sources({ ...ground, ...more }),
+      )
+      assert.equal(n, 1, 'the character alone')
+      assert.deepEqual(row(list, 0), [1, 0.3, 1, 0.3, 2, 0].map(Math.fround))
+    }
+    assert.equal(pushersMovedSince(list, 1, [0, 0, 0], sources({ ...ground, ...more })), false)
+  }
 })
