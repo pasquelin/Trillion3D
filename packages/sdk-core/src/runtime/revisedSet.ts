@@ -9,10 +9,9 @@ export class RevisedSet<T> extends Set<T> {
   /** How many times its members changed. */
   revision = 0
   override add(value: T) {
-    if (!this.has(value)) {
-      super.add(value)
-      this.revision++
-    }
+    const size = this.size
+    super.add(value)
+    if (this.size !== size) this.revision++
     return this
   }
   override delete(value: T) {
