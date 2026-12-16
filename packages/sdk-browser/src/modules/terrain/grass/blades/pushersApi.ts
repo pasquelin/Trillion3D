@@ -10,11 +10,13 @@ import { PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 export const MAX_PUSHER_RADIUS = (PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL) / 4
 
 /** What `meadow.addPusher` takes: `radius`, the world's metres, required — no default —, above 0
- *  and at most `MAX_PUSHER_RADIUS` (8 m), else refused by name (`INVALID_GRASS`). The blades rooted
- *  within it of the path the node's origin swept since the frame before, along the ground — x and
- *  z: the node's height is not read, nor its scale —, are trodden, laid along its motion and away
- *  from that path, as freshly as `1 − (d / r)⁴` at the distance `d` from it (`pushDeposit`): fully
- *  on the path, not at all from `radius` on. */
+ *  and at most `MAX_PUSHER_RADIUS` (8 m), else refused by name (`INVALID_GRASS`). A sphere of that
+ *  radius about the node's origin — its scale not read —, cut by the blades' layer, from the ground
+ *  under it up to the tallest tips (`footprintRadius`): a node higher over the tips than its radius,
+ *  or lower under the ground, treads none. Within the circle it meets them in, the blades rooted by
+ *  the path the origin swept since the frame before are trodden, laid along its motion and away from
+ *  that path, as freshly as `1 − (d / r)⁴` at the distance `d` from it (`pushDeposit`): fully on the
+ *  path, not at all from the circle's rim on. */
 export type PusherOptions = { readonly radius: number }
 
 /** The fastest a page's node is taken to move, m/s: a jump past it between two frames read in a
