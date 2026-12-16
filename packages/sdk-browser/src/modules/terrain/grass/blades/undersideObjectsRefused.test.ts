@@ -118,7 +118,7 @@ test('a switch written on any node walks no object up again: a body set alone do
   const still = reads
   reads = 0
   other.renderOrder = 7
-  assignOffsetSwitches(other, { castShadow: false })
+  assignOffsetSwitches(other, { castContactShadow: false })
   objects.update([], [mesh])
   assert.equal(reads, still, 'another node written: no walk more')
   reads = 0
