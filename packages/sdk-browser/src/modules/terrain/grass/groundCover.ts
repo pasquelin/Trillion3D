@@ -4,12 +4,14 @@ import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/
 import {
   copyMaterial,
   FORGET_FIELDS,
+  HOLD,
   materialParameters,
   ownCopy,
 } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { Observed } from '../../../../../sdk-core/src/world/observed.ts'
+import { FIELD_OUTPUTS } from '../../../../../sdk-core/src/world/material/graph/fieldOutputs.ts'
 import type { World } from '../../../session/world/world.ts'
 import { writeGraphValues } from '../../../session/world/repaint.ts'
 import { weightsRead, type Pin } from '../layerBlend.ts'
@@ -354,10 +356,10 @@ function weightsOf(g: MaterialGraph, group: number, reads: Map<number, Pin>) {
  * written: nothing covered. None for a graph of no base colour, of another domain or of a closure
  * tree, which no cover lays on.
  */
-export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
+export function coverGraph(page: MaterialGraph, layers: readonly number[], own = false) {
   if (page.domain !== 'surface' || page.closureRoot !== undefined || !page.outputs.baseColor)
     return undefined
-  const g = page.clone()
+  const g = own ? page : page.clone()
   const ground = g.outputs.baseColor!,
     roughness = g.outputs.roughness
   const one = g.constant(1),
@@ -436,6 +438,95 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[]) {
   return g
 }
 
+/** The parameters of a graph made of a plain material's fields (`fieldGraph`), by field. */
+const FIELD_PARAMETERS = {
+  color: 'terrainFieldColor',
+  roughness: 'terrainFieldRoughness',
+  metalness: 'terrainFieldMetalness',
+  emissive: 'terrainFieldEmissive',
+  emissiveIntensity: 'terrainFieldEmissiveIntensity',
+} as const
+/** The kinds whose plain fields a graph of them reads as they do (`fieldsCovered`). */
+const FIELD_KINDS: ReadonlySet<string> = new Set(['meshStandard', 'meshPhysical'])
+
+/** Whether the colour `c` is black. */
+const black = (c: unknown) => {
+  const colour = c as { r: number; g: number; b: number } | null
+  return !colour || (colour.r === 0 && colour.g === 0 && colour.b === 0)
+}
+
+/**
+ * Whether `material`, a plain material (no graph), reads as a graph of its fields (`fieldGraph`)
+ * exactly, the cover then laid on it: a standard or physical surface, opaque, cut by no alpha,
+ * tinted by no vertex colour, of a base colour and its map, a roughness, a metalness and an
+ * emission alone, of the index 1.5 — a field that stands for another output (a normal, an
+ * occlusion, a coat, a transmission, a subsurface tint, a specular…, `FIELD_OUTPUTS`) or another
+ * map, no cover: the channels and spaces a plain surface reads its other maps in, and the
+ * reflectance another index gives, are its own, which no graph of its fields would reproduce bit
+ * for bit. Another kind (a lambert, a phong…) is lit by its own family, no graph's.
+ */
+export function fieldsCovered(material: Material) {
+  if (material.graph || !FIELD_KINDS.has(material.kind)) return false
+  if (material.transparent || material.vertexColors || material.alphaTest > 0) return false
+  for (const [key, value] of materialParameters(material)) {
+    if (value == null || !Object.hasOwn(FIELD_OUTPUTS, key)) continue
+    if (Object.hasOwn(FIELD_PARAMETERS, key) || key === 'map') continue
+    // Read by no opaque surface of no transmission, or only with a map it does not hold.
+    if (key === 'opacity' || key === 'thickness' || key === 'aoMapIntensity') continue
+    if (key === 'transmission' && value === 0) continue
+    // The index of 1.5 reflects 4 % head on, the graph's `specular` of 0.5 the same.
+    if (key === 'ior' && value === 1.5) continue
+    if (key === 'subsurfaceColor' && black(value)) continue
+    return false
+  }
+  return true
+}
+
+/**
+ * A surface graph of `material`'s plain fields (`fieldsCovered` says it has no other): its base
+ * colour the `color` times the `map`'s colour where it holds one, read at the map's own coordinate
+ * set; its roughness, metalness and emission (`emissive · emissiveIntensity`) the fields' — each a
+ * parameter (`FIELD_PARAMETERS`) the cover writes again where the page's field changes
+ * (`writeFieldParameters`).
+ */
+export function fieldGraph(material: Material) {
+  const g = new MaterialGraph('surface')
+  const c = material.color,
+    e = material.emissive
+  let base = g.channel(g.vectorParameter(FIELD_PARAMETERS.color, [c.r, c.g, c.b, 1]), 'rgb')
+  const map = material.map as Texture | null | undefined
+  if (map) {
+    const sample = g.textureSample(map, { constCoordinate: map.channel })
+    base = g.multiply(base, g.channel(sample, 'rgb'))
+  }
+  g.output('baseColor', base)
+  g.output('roughness', g.scalarParameter(FIELD_PARAMETERS.roughness, material.roughness))
+  g.output('metallic', g.scalarParameter(FIELD_PARAMETERS.metalness, material.metalness))
+  const glow = g.scalarParameter(FIELD_PARAMETERS.emissiveIntensity, material.emissiveIntensity)
+  const emissive = g.vectorParameter(FIELD_PARAMETERS.emissive, [e.r, e.g, e.b, 1])
+  g.output('emissive', g.multiply(g.channel(emissive, 'rgb'), glow))
+  return g
+}
+
+/** `material`'s fields written to the parameters of the graph made of them (`fieldGraph`) where
+ *  they changed. */
+function writeFieldParameters(graph: MaterialGraph, material: Material) {
+  const { color: c, emissive: e } = material
+  const colour = (name: string, v: { r: number; g: number; b: number }) => {
+    const held = graph.values.get(name) as number[] | undefined
+    if (!held || held[0] !== v.r || held[1] !== v.g || held[2] !== v.b)
+      graph.set(name, [v.r, v.g, v.b, 1])
+  }
+  const number = (name: string, v: number) => {
+    if (graph.values.get(name) !== v) graph.set(name, v)
+  }
+  colour(FIELD_PARAMETERS.color, c)
+  colour(FIELD_PARAMETERS.emissive, e)
+  number(FIELD_PARAMETERS.roughness, material.roughness)
+  number(FIELD_PARAMETERS.metalness, material.metalness)
+  number(FIELD_PARAMETERS.emissiveIntensity, material.emissiveIntensity)
+}
+
 /** Whether the colour or vector `a` holds the numbers `b` holds. */
 const sameNumbers = (a: Observed, b: Observed) => {
   type Numbers = Partial<Record<'r' | 'g' | 'b' | 'x' | 'y' | 'z' | 'w', number>>
@@ -475,6 +566,8 @@ class GroundCover implements TerrainCover {
   private page: Material | null = null
   /** The page's graph and its program the copy was made from. */
   private graph: MaterialGraph | null = null
+  /** Whether the copy's graph is made of the page's plain fields (`fieldGraph`). */
+  private fielded = false
   private signature = ''
   /** The page's fields but its graph, by name, read when it tells a change (`follow`). */
   private fields: string[] = []
@@ -543,21 +636,25 @@ class GroundCover implements TerrainCover {
     this.dropCopy()
     this.hear(material)
     const page = material.graph instanceof MaterialGraph ? material.graph : null
+    const layers = this.entries.map((entry) => entry.layer)
+    // A plain material is covered as the graph of its fields, where one reads it as it is.
+    this.fielded = !page && fieldsCovered(material)
     const graph = page
-      ? coverGraph(
-          page,
-          this.entries.map((entry) => entry.layer),
-        )
-      : undefined
+      ? coverGraph(page, layers)
+      : this.fielded
+        ? coverGraph(fieldGraph(material), layers, true)
+        : undefined
     this.graph = page
     this.signature = page?.signature() ?? ''
     this.fields = []
     for (const [key] of materialParameters(material)) if (key !== 'graph') this.fields.push(key)
     this.listen(material)
+    for (const entry of this.entries) entry.covered = graph !== undefined
     if (!graph) return material
     this.slots = [...this.entries]
     this.written = this.slots.map(() => ({ variety: null, scale: NaN }))
     this.worn = copyMaterial(material, (value) => (value === page ? graph : ownCopy(value)))
+    if (this.fielded) this.worn[HOLD]('graph', graph, false)
     this.write()
     return this.worn
   }
@@ -614,6 +711,7 @@ class GroundCover implements TerrainCover {
     this.worn?.[FORGET_FIELDS]()
     this.worn?.dispose()
     this.worn = null
+    for (const entry of this.slots) entry.covered = false
     this.slots = []
     this.written = []
   }
@@ -651,6 +749,8 @@ class GroundCover implements TerrainCover {
     if (!page) return
     const graph = page.graph instanceof MaterialGraph ? page.graph : null
     if (graph !== this.graph || (graph?.signature() ?? '') !== this.signature) return this.remake()
+    // A plain page that comes to read as its fields' graph, or no longer does: made again.
+    if (!graph && fieldsCovered(page) !== this.fielded) return this.remake()
     if (!worn) return
     const fields = this.fields
     for (let k = 0; k < fields.length; k++) {
@@ -667,6 +767,7 @@ class GroundCover implements TerrainCover {
         if (mine !== value) return this.remake()
       } else if (mine !== value) worn[key] = value
     }
+    if (this.fielded && worn.graph) writeFieldParameters(worn.graph, page)
   }
 
   /** The copy made again at the terrain's next frame, the world drawn again. */
