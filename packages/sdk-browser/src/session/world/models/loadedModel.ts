@@ -1,4 +1,5 @@
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { noteContentWrite } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { Box3, boxFromFlat } from '../../../../../sdk-core/src/world/math/box3.ts'
 import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
@@ -399,8 +400,12 @@ export class LoadedModel extends Object3D {
   get _dressVersion() {
     return this.#dress.version
   }
-  /** What it wears in its slots (`setMaterial`), told to its world as the content of a node. */
-  #dress = new PlacementMaterials(() => this._link?.content(this))
+  /** What it wears in its slots (`setMaterial`), told to its world as the content of a node, and
+   *  noted a content write (`noteContentWrite`). */
+  #dress = new PlacementMaterials(() => {
+    noteContentWrite(this)
+    this._link?.content(this)
+  })
   static {
     placementMaterials = (model) => model.#dress
     modelsStanding = (record) => standing.get(record) ?? 0

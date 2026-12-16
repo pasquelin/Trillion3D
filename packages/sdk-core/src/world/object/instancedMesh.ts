@@ -34,8 +34,11 @@ export class InstancedMesh<M extends object = Material>
   private readonly _placements: InstanceMatrices
   constructor(geometry: Geometry, material: M | M[], capacity: number) {
     super(geometry, material)
-    this._placements = new InstanceMatrices(capacity, "An instanced mesh's", (from, to) =>
-      this._link?.instances?.(this, from, to),
+    this._placements = new InstanceMatrices(
+      capacity,
+      "An instanced mesh's",
+      (from, to) => this._link?.instances?.(this, from, to),
+      this,
     )
   }
   /** One matrix per placement, column after column; its length is the mesh's capacity. */

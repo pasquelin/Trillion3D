@@ -1,4 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { RevisedSet } from '../../../../sdk-core/src/runtime/revisedSet.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
@@ -7,11 +8,12 @@ import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { PlacedObject } from '../../../../sdk-core/src/world/object/placedObjects.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
- *  meshes, models and volumes, and whether a light entered or left. */
+ *  meshes, models and volumes, and whether a light entered or left. The meshes and the models count
+ *  their changes (`RevisedSet`): a reader that walked them knows in O(1) they hold the same since. */
 type Members = {
   known: Map<Object3D, readonly Object3D[]>
-  meshes: Set<Mesh>
-  models: Set<LoadedModel>
+  meshes: RevisedSet<Mesh>
+  models: RevisedSet<LoadedModel>
   /** The meshes wearing a volume material: voxelised into the fog's volume, drawn as no surface.
    *  `retyped` holds those whose material was written since the last `take`. */
   volumes: Set<Mesh>
@@ -168,8 +170,8 @@ function takeMembers(
 export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel) => void) {
   const members: Members = {
     known: new Map(),
-    meshes: new Set(),
-    models: new Set(),
+    meshes: new RevisedSet(),
+    models: new RevisedSet(),
     volumes: new Set(),
     decals: new Set(),
     placedObjects: new Set(),
