@@ -91,7 +91,8 @@ const FINE_MOST = 1 - 1e-6
  *  local metres — its x and z in its tile (`LAY_TILE`), the tile's index in `eyeTile.xy` — and in
  *  the world; the drawn size; the laid colour (`a`, then `b`); the wake
  *  (`bladeTrample`); the cover — `groundCover`, the leaf area, the weights it grows at —; the laid
- *  blades — their mean width and length, `colorVariation` (`grassLaidBlade`). */
+ *  blades — their mean width and length in the terrain's metres, `colorVariation`
+ *  (`grassLaidBlade`). */
 export const GRASS_LAY = fieldLayout('GrassLay', [
   ['clipToEye', 'mat4x4f'],
   ['toLocalX', 'vec4f'],
@@ -218,6 +219,18 @@ export const grassLaySharesWgsl = wgslFn(
 }`,
 )
 
+/** The span on the ground of a pixel whose point lies `rel` from the eye and whose next pixel's
+ *  lies `step` from it, the ground's unit normal there `n`, all in one frame — the terrain's
+ *  metres, where the laid blades are drawn —: the step over the sine the eye sees the ground at,
+ *  against the ground's own normal, never under `GRAZING`. */
+export const grassLaySpanWgsl = wgslFn(
+  'grassLaySpan',
+  [CONSTS],
+  `fn grassLaySpan(rel:vec3f,step:vec3f,n:vec3f)->f32{
+ return length(step)/max(abs(dot(normalize(rel),n)),GRASS_LAY_GRAZING);
+}`,
+)
+
 const SCENE = `${GRASS_LAY.wgsl}
 @group(0) @binding(${GRASS_LAY_BINDINGS.lay}) var<uniform> lay:GrassLay;
 @group(0) @binding(${GRASS_LAY_BINDINGS.depth}) var layDepth:texture_depth_2d;
@@ -227,8 +240,9 @@ struct GrassLayOut{@location(0) base:vec4f,@location(1) rough:vec4f,}`
  *  laid (`grassLayShares`) drawn as the laid blades there (`grassLaidBlade`: the bend each lies by,
  *  its sheen, its tone `1 + v · (1.1, 1, 0.7)` as `bladeColour` tones a blade, `b` by its green)
  *  and handed to the blend — the colour `k · a` and `1 + k · b`, the roughness's share —; a pixel
- *  it lays nothing discarded. The pixel's span on the ground: the next pixel's point at its depth,
- *  over the sine the eye sees the ground at. */
+ *  it lays nothing discarded. The pixel's span on the ground, in the terrain's metres as the
+ *  blades are: the next pixel's point at its depth, over the sine the eye sees the ground at
+ *  (`grassLaySpan`). */
 const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->GrassLayOut{
  let z=textureLoad(layDepth,vec2i(at.xy),0);
  if(z<=0.0){discard;}
@@ -245,7 +259,7 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  let k=grassLayShares(push,lay.trample,lay.cover,ground.weight);
  if(!(k.y>0.0)){discard;}
  let side=unprojectPoint(lay.clipToEye,vec3f(pixelToNdc(at.xy+vec2f(1.0,0.0),lay.viewport.xy),z));
- let span=distance(side,rel)/max(abs(rel.y)/length(rel),GRASS_LAY_GRAZING);
+ let span=grassLaySpan(local,toLocal*(side-rel),ground.normal);
  let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
  let b=min(length(pushBend(push,lay.trample)),1.0);
  let laid=grassLaidBlade(rest.xz,tile,dir,vec4f(lay.blade.xyz,span),b);
@@ -268,6 +282,7 @@ export const grassLayWgsl = madeOnce(() =>
     groundAtWgsl,
     grassLaySharesWgsl,
     grassLaidBladeWgsl,
+    grassLaySpanWgsl,
     pushBendWgsl,
   ]),
 )
