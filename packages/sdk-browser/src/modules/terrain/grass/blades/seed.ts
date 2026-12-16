@@ -100,9 +100,9 @@ export const bladeRecordsFor = (across: number) =>
 /**
  * The fifth range's room (`BLADE_DITHER_RANGE`), past the four: the near rings' own `near`
  * (`bladeNearRecords`). The near blades coming or going are the near levels' own blades in the
- * band of `BLADE_NEAR_FADE` about their level's share (`bladeNearFade`): a part of those the near rings keep,
- * which `near` counts every way about the eye — no estimate of the part. Past it, they take
- * their own range's place (`bladeDitherPlace`).
+ * band of `BLADE_NEAR_FADE` about their level's share (`bladeNearFade`): a part of those the near
+ * rings keep, which `near` counts every way about the eye — no estimate of the part. Past it, they
+ * take their own range's place (`bladeDitherPlace`).
  */
 const bladeDitherRecords = (near: number) => near
 
@@ -797,8 +797,8 @@ export function bladeNearShare(uni: BladeSeedValues, d: number, o: number) {
   return saturate((asked - above) / (3 * above))
 }
 
-/** `bladeNearFade`'s twin: the share of its pixels cut of a near level's own blade of hash `u` at
- *  the level's share `keep`, `1` for one not kept. */
+/** `bladeNearFadeWgsl`'s twin: the share of its pixels cut of a near level's own blade of hash
+ *  `u` at the level's share `keep`, `1` for one not kept. */
 export function bladeNearFade(keep: number, u: number) {
   const h = BLADE_NEAR_FADE / 2,
     lo = Math.max(keep - h, 0),

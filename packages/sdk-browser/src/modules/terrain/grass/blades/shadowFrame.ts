@@ -552,13 +552,13 @@ function followGround(held: VarietyShadows, clip: GroundClipmap) {
     held.follow.key.fill(NaN)
     return false
   }
-  let moved = false
-  for (let k = 0; k < origins.length; k++) if (origins[k] !== now[k]) moved = true
-  if (moved) {
-    held.was.set(origins)
-    origins.set(now)
-  }
-  return moved
+  for (let k = 0; k < origins.length; k++)
+    if (origins[k] !== now[k]) {
+      held.was.set(origins)
+      origins.set(now)
+      return true
+    }
+  return false
 }
 
 /**

@@ -60,10 +60,9 @@ function checkedRadius(options: unknown) {
  * that bend its blades as a body does, within `radius` of the node's origin along the ground
  * (`PusherOptions`), its velocity the way it went since the frame before over the world's seconds
  * (none paused, none at its first frame or after a frame that did not read it, none past
- * `MAX_PUSHER_SPEED`). A node added again
- * takes its new radius; a node destroyed leaves at the next frame, or at the next `add`. Refused by name
- * (`INVALID_GRASS`): a node that is no node of the scene or is destroyed, a radius that is not
- * metres above 0, at most `MAX_PUSHER_RADIUS`.
+ * `MAX_PUSHER_SPEED`). A node added again takes its new radius; a node destroyed leaves at the next
+ * frame, or at the next `add`. Refused by name (`INVALID_GRASS`): a node that is no node of the
+ * scene or is destroyed, a radius that is not metres above 0, at most `MAX_PUSHER_RADIUS`.
  */
 export function createMeadowPushers() {
   const entries: PageEntry[] = []
