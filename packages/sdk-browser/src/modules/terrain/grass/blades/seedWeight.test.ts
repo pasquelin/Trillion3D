@@ -96,6 +96,8 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
         widen: bladeUnit(bladeHash(uni, i, 7, -9)[0]!),
         packed: 0,
         fade: 0,
+        normal: [0, 1, 0],
+        weight: 1,
       }
       if (bladeRange(uni, s, () => false) !== BLADE_NONE) covered += 1
     }
@@ -111,6 +113,8 @@ test('a blade thinner than a pixel is widened to one and kept with the chance of
     widen: 0.99,
     packed: 0,
     fade: 0,
+    normal: [0, 1, 0],
+    weight: 1,
   }
   assert.equal(
     bladeRange(uni, s, () => false),
