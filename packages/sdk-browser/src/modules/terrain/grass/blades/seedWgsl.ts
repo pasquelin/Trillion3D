@@ -850,12 +850,13 @@ export const bladeClearedWgsl = wgslFn(
  * `widen`, fixed for the blade, is under it — and the raster draws it `m` pixels wide across the ray
  * (`bladeVertex`): its expected coverage, `(w f / m) · m = w f`, is its own, its neighbours' summed
  * the same over any patch, and none of the blades seen by their edge, a sliver under a pixel which
- * the raster would hit or miss pixel by pixel, is drawn so. `f` is read from the eye's place and the
- * blade's facing alone — the axis turned toward the eye by how far the blade is (`bladeFar`), as the
- * raster turns it —, never from the view's way: a turning camera keeps or drops no blade by it. The
- * share falls as the blade turns or narrows and `widen` is the blade's own, so the blades kept at a
- * narrower seen width are among those kept at a wider: as the eye moves, blades come and go one by
- * one. A blade face on (`f` 1) is kept as a thin one always was, with the chance of its width.
+ * the raster would hit or miss pixel by pixel, is drawn so. `f` is read from the eye's place, the
+ * blade's facing and its width in pixels — the axis turned toward the eye by how far the blade is
+ * (`bladeFar`), as the raster turns it —: the view's way enters it only through that width, by the
+ * depth, as it always entered the thin blades' chance; at a given width a turning camera keeps or
+ * drops no blade by `f`. The share falls as the blade turns or narrows and `widen` is the blade's
+ * own, so the blades kept at a narrower seen width are among those kept at a wider: as the eye
+ * moves, blades come and go one by one. A blade face on (`f` 1) is kept as a thin one always was, with the chance of its width.
  * TypeScript twin: `bladeRange`.
  */
 export const bladeRangeWgsl = wgslFn(
