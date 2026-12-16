@@ -13,6 +13,12 @@ import { foliageDrawnIn } from '../../../foliage/world/engine.ts'
 
 export let rank = 0
 
+/** A unit triangle as a model's surface reads it. */
+const unitTriangle = () => ({
+  positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 0, 1]),
+  indices: Uint32Array.from([0, 1, 2]),
+})
+
 /** A model standing at x `x`, of one unit triangle, wearing `surface` (opaque by default). */
 export function model(x: number, surface = material.meshStandard({})) {
   const source = new Mesh(undefined, surface)
@@ -25,10 +31,7 @@ export function model(x: number, surface = material.meshStandard({})) {
     materials: [],
     matrixWorld: { elements: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]) },
     record: { scene: { source } },
-    surface: async () => ({
-      positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      indices: Uint32Array.from([0, 1, 2]),
-    }),
+    surface: async () => unitTriangle(),
   }
   return node as unknown as LoadedModel & { _worldVersion: number; visible: boolean }
 }
@@ -65,10 +68,7 @@ export function modelIn(scene: object, settings: object, x = 0, failures = 0) {
     node.asks++
     if (!foliageDrawnIn(settings as never)) throw new Error('MODULE_OFF')
     if (node.asks <= failures) throw new Error('MODEL_SURFACE')
-    return {
-      positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      indices: Uint32Array.from([0, 1, 2]),
-    } as never
+    return unitTriangle() as never
   }
   return node
 }
