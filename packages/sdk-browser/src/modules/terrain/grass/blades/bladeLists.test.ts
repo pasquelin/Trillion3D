@@ -164,7 +164,7 @@ test('the records never pass what one binding holds: the ranges share it out, in
     assert.equal(
       values.ditherEnd,
       records.size / BLADE_RECORD_BYTES,
-      'the fourth range ends at the room',
+      'the fifth range ends at the room',
     )
     for (let r = 0; r < 4; r++) {
       const end = r < 3 ? values.ranges[r + 1]! : values.ditherEnd

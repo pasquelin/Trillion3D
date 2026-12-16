@@ -194,7 +194,7 @@ function argsGroup(device: GPUDevice, layout: GPUBindGroupLayout, lists: BladeLi
  * `values` — its own, `bladeSeedValuesOf`), on `encoder`: the uniform written from `values`, the counters
  * emptied, then one compute pass — the tiles of every ring tested (`bladeTiles`, a fixed count of
  * threads), the second pass's dispatch written (`bladeTileArgs`), the listed tiles' cells sown and
- * placed by range (`bladeCells`, indirect), the five draws' arguments written (`bladeDrawArgs`).
+ * placed by range (`bladeCells`, indirect), the seven draws' arguments written (`bladeDrawArgs`).
  * Whether it ran: nothing while a stage compiles, and the draws then draw nothing of `lists` this
  * image. Allocates nothing once its bind groups are made: the targets and the lists the same, an
  * image makes no group and no entry.
