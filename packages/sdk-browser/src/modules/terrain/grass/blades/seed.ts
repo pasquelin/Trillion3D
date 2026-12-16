@@ -1153,8 +1153,8 @@ export function bladeSpill(uni: BladeSeedValues, counters: number[], range: numb
 /** `bladeNearest`'s twin. */
 export function bladeNearest(uni: BladeSeedValues, counters: number[], count: number) {
   const taken = counters[BLADE_NEAR_TAKEN]!
-  counters[BLADE_NEAR_TAKEN] = taken + count
   if (taken + count > uni.ranges[1] - uni.ranges[0]) return BLADE_NO_RECORD
+  counters[BLADE_NEAR_TAKEN] = taken + count
   const first = counters[1]!
   counters[1] = first + count
   return first
