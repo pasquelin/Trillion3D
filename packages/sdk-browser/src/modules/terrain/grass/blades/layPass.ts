@@ -5,6 +5,7 @@ import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { loadedAttachment } from '../../../../gpu/core/passTargets.ts'
 import type { UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { transformPointRow } from '../../../../../../math/src/vector/vector.ts'
 import { preparedFullscreenCode } from '../../../../lighting/deferred/fullscreen.ts'
 import { SURFACE_COLOURS_FORMAT } from '../../../../materials/surface/surfaceOutputs.ts'
 import { boxRect } from '../../../effects/rootsRect.ts'
@@ -68,13 +69,6 @@ const ROUGH: GPUBlendState = {
   alpha: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' },
 }
 
-/** @internal The pass's targets: the base colour, its colour alone written; the normal and
- *  roughness, the roughness alone. */
-export const layTargets = (): GPUColorTargetState[] => [
-  { format: SURFACE_COLOURS_FORMAT, blend: BASE, writeMask: 7 },
-  { format: SURFACE_COLOURS_FORMAT, blend: ROUGH, writeMask: 8 },
-]
-
 /** The pass's pipeline on `device`, prepared off the frame. */
 export const grassLayProgram = oncePerDevice((device: GPUDevice) =>
   preparedFullscreenCode(
@@ -83,16 +77,22 @@ export const grassLayProgram = oncePerDevice((device: GPUDevice) =>
     grassLayWgsl(),
     [layLayout(device), pushReadLayout(device)],
     GRASS_LAY_ENTRY,
-    layTargets(),
+    // The base colour, its colour alone written; the normal and roughness, the roughness alone.
+    [
+      { format: SURFACE_COLOURS_FORMAT, blend: BASE, writeMask: 7 },
+      { format: SURFACE_COLOURS_FORMAT, blend: ROUGH, writeMask: 8 },
+    ],
   ),
 )
 
-/** A variety's laying in a view: its uniform and group, its clipmap this image, and the
- *  rectangle its scissor holds (`[x0, y0, x1, y1]` pixels). */
+/** A variety's laying in a view: its uniform and group, its clipmap this image, the rectangle
+ *  its scissor holds (`[x0, y0, x1, y1]` pixels) and the roughness it lays (the blend constant's
+ *  alpha), both written by `writeGrassLay`. */
 export interface GrassLayDraw {
   readonly layUniform: UniformBlock
   readonly layGroup: ReturnType<typeof createCachedGroup>
   readonly layRect: Float64Array
+  layRoughness: number
   ground: GroundClipmap | undefined
 }
 
@@ -139,11 +139,7 @@ export function writeGrassLay(
     f[to + 3] = 0
   }
   for (let r = 0; r < 3; r++)
-    f[at.eyeLocal + r] =
-      inverse[r]! * eye[0]! +
-      inverse[4 + r]! * eye[1]! +
-      inverse[8 + r]! * eye[2]! +
-      inverse[12 + r]!
+    f[at.eyeLocal + r] = transformPointRow(inverse, r, eye[0]!, eye[1]!, eye[2]!)
   f[at.eyeLocal + 3] = 0
   for (let r = 0; r < 3; r++) f[at.eyeWorld + r] = eye[r]!
   f[at.eyeWorld + 3] = 0
@@ -162,6 +158,7 @@ export function writeGrassLay(
   f[at.blade + 2] = colorVariation
   f[at.blade + 3] = 0
   draw.layUniform.send()
+  draw.layRoughness = LAID_ROUGHNESS * variety.blades.roughness
   return true
 }
 
@@ -214,10 +211,9 @@ const constant = frameRecord({ r: 0, g: 0, b: 0, a: 0 })
 const NO_VIEW = undefined as unknown as GPUTextureView
 
 /**
- * The varieties `draws[0..count)` (`writeGrassLay` said each lays some pixel), their blades'
- * `roughness` beside them, laid over `targets` (`GrassLayTargets`) of the image of `size` through
- * `pipeline`, the field's group bound: the draws encoded. Allocates nothing once its groups
- * are made.
+ * The varieties `draws[0..count)` (`writeGrassLay` said each lays some pixel) laid over `targets`
+ * (`GrassLayTargets`) of the image of `size` through `pipeline`, the field's group bound.
+ * Allocates nothing once its groups are made.
  */
 export function encodeGrassLay(
   device: GPUDevice,
@@ -225,12 +221,11 @@ export function encodeGrassLay(
   pipeline: GPURenderPipeline,
   field: PushField,
   draws: readonly GrassLayDraw[],
-  roughness: readonly number[],
   count: number,
   targets: GrassLayTargets,
   size: readonly [number, number],
 ) {
-  if (!count) return 0
+  if (!count) return
   const { depth } = targets
   layPass.colorAttachments[0]!.view = targets.base
   layPass.colorAttachments[1]!.view = targets.normal
@@ -241,7 +236,7 @@ export function encodeGrassLay(
   for (let k = 0; k < count; k++) {
     const draw = draws[k]!,
       rect = draw.layRect
-    constant.a = LAID_ROUGHNESS * roughness[k]!
+    constant.a = draw.layRoughness
     pass.setBlendConstant(constant)
     pass.setBindGroup(0, layGroup(device, draw, depth))
     // Whole pixels as integers: a float handed to a call is boxed.
@@ -252,5 +247,4 @@ export function encodeGrassLay(
   }
   pass.end()
   layPass.colorAttachments[0]!.view = layPass.colorAttachments[1]!.view = NO_VIEW
-  return count
 }
