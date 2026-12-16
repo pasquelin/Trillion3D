@@ -13,6 +13,7 @@ import {
   BLADE_DITHER_RANGE,
   BLADE_RECORD_WGSL,
   BLADE_TOP_RANGE,
+  BLADE_TUFT,
   bladeAcrossWgsl,
   bladeFaceWgsl,
   bladeFarWgsl,
@@ -59,6 +60,15 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * (`bladeDitherCut`, `bladeFragmentDithered`): its coverage, which the temporal pass averages,
  * never its size; that pipeline alone discards, drawn after the five others
  * (`BLADE_DRAW_ORDER`).
+ *
+ * A tuft (`tuftVertex`, `tuftFragment`; a variety's `tuftCards`, `BLADE_CARD_RANGE`): a card facing
+ * the eye, upright on the record's root, its spine the blade's — the same wind, push and bend
+ * (`bladeTilt`, `bladeCurve`) —, `BLADE_TUFT_WIDE` of its height wide, coloured as the blade from
+ * its root to its top (`bladeColour`), on which `BLADE_TUFT` blade silhouettes of the record's
+ * width stand (`tuftAlpha`): the share of each pixel's row they cover, box filtered over its
+ * footprint, so a card a few pixels wide covers what its blades would; its pixels cut where the
+ * blue noise falls over that share (`bladeDitherCut`), as the fifth range's — the temporal pass
+ * averages them. It discards, drawn with the others that do.
  */
 
 /** The format of the blades' own reprojection vectors: a word a pixel (`bladeVector`). */
@@ -77,6 +87,10 @@ export const BLADE_TILT_MOST = 0.97
 export const BLADE_ROUND = 0.6
 /** How much of the ground's normal a blade's takes once it is under a pixel wide. */
 const BLADE_NORMAL_FAR = 0.8
+/** A tuft's card's width over its height (`tuftVertex`). */
+export const BLADE_TUFT_WIDE = 0.5
+/** The salt of a tuft's own hash (`tuftShape`), apart from the blades'. */
+export const BLADE_TUFT_SALT = 0x7475
 /**
  * The light of the sky a point of a blade takes under its canopy (`bladeOcclusion`): Beer's law,
  * `exp(−K · L · (1 − t))`, the leaves above a point at height `t` of the blade (0 at its root, 1
@@ -168,7 +182,8 @@ const DRAW_UNIFORM_WGSL = wgslBlock(
 const CONSTS_WGSL = wgslConst(
   'BLADE_DRAW_CONSTS',
   [],
-  `const BLADE_WIND_HALF=${BLADE_WIND_HALF}.0;
+  `const BLADE_TUFT_SALT=${BLADE_TUFT_SALT};
+const BLADE_WIND_HALF=${BLADE_WIND_HALF}.0;
 const BLADE_WIND_ROOT=${BLADE_WIND_ROOT};
 const BLADE_PUSH_ROOT=${BLADE_PUSH_ROOT};
 const BLADE_TILT_MOST=${BLADE_TILT_MOST};
@@ -423,6 +438,76 @@ export const bladeVectorWgsl = wgslFn(
 }`,
 )
 
+/** What a tuft's vertex hands its pixels: a blade's (`BladeVary`), and its place on the card from
+ *  0 to 1 across and up (`uv`), its blades' width over the card's (`share`), and its blades' places
+ *  across it at its root and how far they lean across it by its top (`centres`, `leans`:
+ *  `tuftShape`). */
+const TUFT_VARY_WGSL = wgslStruct(
+  'TuftVary',
+  [],
+  `struct TuftVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
+@location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
+@location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) uv:vec2f,
+@location(9) @interpolate(flat) share:f32,@location(10) @interpolate(flat) centres:vec4f,@location(11) @interpolate(flat) leans:vec4f}`,
+)
+
+/** A tuft's blades (`BLADE_TUFT`, four) on its card, by its root's own hash (`BLADE_TUFT_SALT`):
+ *  each one's place across the card at its root, from 0 to 1 — its quarter's middle, strayed by up
+ *  to a fifth of a quarter each way —, and how far it leans across by the card's top, up to 0.05
+ *  each way: every blade within the card. TypeScript twin: `tuftShape`. */
+const TUFT_SHAPE_WGSL = wgslStruct('TuftShape', [], 'struct TuftShape{centres:vec4f,leans:vec4f}')
+export const tuftShapeWgsl = wgslFn(
+  'tuftShape',
+  [TUFT_SHAPE_WGSL, rand4dPcg32, bladeUnitWgsl, CONSTS_WGSL],
+  `fn tuftShape(root:vec2f)->TuftShape{
+ let a=rand4dPcg32(vec4i(bitcast<i32>(root.x),bitcast<i32>(root.y),BLADE_TUFT_SALT,0));
+ let b=rand4dPcg32(vec4i(bitcast<i32>(root.x),bitcast<i32>(root.y),BLADE_TUFT_SALT,1));
+ let ua=vec4f(bladeUnit(a.x),bladeUnit(a.y),bladeUnit(a.z),bladeUnit(a.w));
+ let ub=vec4f(bladeUnit(b.x),bladeUnit(b.y),bladeUnit(b.z),bladeUnit(b.w));
+ return TuftShape((vec4f(0.5,1.5,2.5,3.5)+(ua-0.5)*0.4)*0.25,(ub-0.5)*0.1);
+}`,
+)
+
+/** A corner of a tuft's card (`tuftCornerAt`): its place from the root in the world's metres and
+ *  its place on the card from 0 to 1 across and up. */
+const TUFT_CORNER_WGSL = wgslStruct('TuftCorner', [], 'struct TuftCorner{offset:vec3f,uv:vec2f}')
+
+/** Corner `i` of a tuft's card (`BLADE_CARD_VERTICES`: three pairs, at its root, its middle and
+ *  its top, the left first) on the spine `curve`, `wide` metres across along `side`, the line on
+ *  the ground square to the ray. TypeScript twin: `tuftCornerAt`. */
+export const tuftCornerAtWgsl = wgslFn(
+  'tuftCornerAt',
+  [TUFT_CORNER_WGSL, BLADE_CURVE_WGSL],
+  `fn tuftCornerAt(i:u32,curve:BladeCurve,side:vec2f,wide:f32)->TuftCorner{
+ let t=f32(i/2u)*0.5;
+ let u=f32(i&1u);
+ let point=curve.p1*(2.0*(1.0-t)*t)+curve.p2*(t*t);
+ return TuftCorner(point+vec3f(side.x,0.0,side.y)*((u-0.5)*wide),vec2f(u,t));
+}`,
+)
+
+/**
+ * The share of a tuft's pixel its blades cover, at `uv` on the card, the pixel `du` of the card's
+ * width across: blade `k` stands at `centres[k]` across, leaning by `leans[k]` at the top, `share`
+ * of the card's width at its root, narrowing to its tip as a blade does, `1 − v^p` (`tipTaper`);
+ * the pixel's row `[u − du/2, u + du/2]` overlaps each over a length, their sum over `du` the share
+ * covered — the blades box filtered across the pixel, so a card whose blades are far under a pixel
+ * covers on average what they would: over the card, `BLADE_TUFT · share · p / (p + 1)` of it, the
+ * blades' leaf area. 1 at most. TypeScript twin: `tuftAlpha`.
+ */
+export const tuftAlphaWgsl = wgslFn(
+  'tuftAlpha',
+  [DRAW_UNIFORM_WGSL],
+  `fn tuftAlpha(uv:vec2f,du:f32,share:f32,centres:vec4f,leans:vec4f)->f32{
+ let v=saturate(uv.y);
+ let half=0.5*share*(1.0-pow(v,mix(4.0,1.0,draw.tipTaper)));
+ let c=centres+leans*v;
+ let lo=max(vec4f(uv.x-0.5*du),c-half);
+ let hi=min(vec4f(uv.x+0.5*du),c+half);
+ return saturate(dot(max(hi-lo,vec4f(0.0)),vec4f(1.0))/du);
+}`,
+)
+
 /** What a blade's pixel writes: the base colour and metalness, the normal and roughness, the
  *  surface flags, the thin transmission and opacity, and its reprojection vector (`bladeVector`, 0
  *  where its blade stood). */
@@ -525,14 +610,17 @@ override BLADE_ROWS:u32=6u;
  out.gone=gone;
  return out;
 }
-fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
- let face=normalize(select(-vary.normal,vary.normal,front));
- let n=normalize(mix(face,vary.ground,vary.blend));
+fn bladeOutOf(colour:vec3f,normal:vec3f,ground:vec3f,blend:f32,fade:f32,now:vec4f,before:vec4f,moves:u32,front:bool)->BladeOut{
+ let face=normalize(select(-normal,normal,front));
+ let n=normalize(mix(face,ground,blend));
  // A branch, not a select, which would measure the vector of a still blade too.
  var vector=0u;
- if(vary.moves!=0u){vector=bladeVector(vary.now,vary.before);}
- return BladeOut(vec4f(vary.colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
-  vec4f(vary.colour*(draw.transmission*(1.0-vary.fade)),draw.opacity),vector);
+ if(moves!=0u){vector=bladeVector(now,before);}
+ return BladeOut(vec4f(colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
+  vec4f(colour*(draw.transmission*(1.0-fade)),draw.opacity),vector);
+}
+fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
+ return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.now,vary.before,vary.moves,front);
 }
 @fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
  return bladeSurface(vary,front);
@@ -540,6 +628,52 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
 @fragment fn bladeFragmentDithered(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
  if(bladeDitherCut(vary.position.xy,vary.gone)){discard;}
  return bladeSurface(vary,front);
+}
+@vertex fn tuftVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->TuftVary{
+ let r=bladeRecords[n];
+ let rootXZ=vec2f(r.rootX,r.rootZ);
+ let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
+ let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
+ let groundN=normalize(draw.normalX.xyz*r.normalX+draw.normalY.xyz*r.normalY+draw.normalZ.xyz*r.normalZ);
+ let world=draw.eyeWorld.xz+rel.xz;
+ let look=bladeLook(r.packed);
+ let u=bladeJitter(rootXZ);
+ let facing=vec2f(-sin(look.yaw),cos(look.yaw));
+ let push=pushBend(pushAt(world),draw.trample);
+ let tilt=bladeTilt(facing,windAt(world,wind.now),push,u);
+ let curve=bladeCurve(look.height,tilt);
+ let tiltBefore=bladeTiltThen(facing,world,u,tilt);
+ let moves=any(tiltBefore!=tilt);
+ let flat=dot(rel.xz,rel.xz);
+ let toEye=select(vec2f(1.0,0.0),-rel.xz*inverseSqrt(flat),flat>1e-12);
+ let side=vec2f(toEye.y,-toEye.x);
+ let wide=max(${BLADE_TUFT_WIDE}*look.height,${2 * BLADE_TUFT}.0*look.width);
+ let c=tuftCornerAt(i,curve,side,wide);
+ var before=c.offset;
+ if(moves){before=tuftCornerAt(i,bladeCurve(look.height,tiltBefore),side,wide).offset;}
+ let tint=bladeTintOf(r.tint);
+ let shape=tuftShape(rootXZ);
+ var out:TuftVary;
+ out.position=draw.worldToClip*vec4f(rel+c.offset,1.0);
+ out.colour=bladeColour(look,tint,c.uv.y,bladeShade(c.uv.y,push,r.weight));
+ out.normal=vec3f(toEye.x,0.0,toEye.y);
+ out.ground=groundN;
+ out.blend=max(BLADE_NORMAL_FAR,tint.a);
+ out.fade=tint.a;
+ out.now=draw.viewToClip*vec4f(rel+c.offset,1.0);
+ out.before=draw.beforeToClip*vec4f(rel+before,1.0);
+ out.moves=select(0u,1u,moves);
+ out.uv=c.uv;
+ out.share=look.width/wide;
+ out.centres=shape.centres;
+ out.leans=shape.leans;
+ return out;
+}
+@fragment fn tuftFragment(vary:TuftVary,@builtin(front_facing) front:bool)->BladeOut{
+ let du=max(fwidth(vary.uv.x),1e-5);
+ let alpha=tuftAlpha(vary.uv,du,vary.share,vary.centres,vary.leans);
+ if(bladeDitherCut(vary.position.xy,1.0-alpha)){discard;}
+ return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.now,vary.before,vary.moves,front);
 }`,
   [
     DRAW_UNIFORM_WGSL,
@@ -570,6 +704,10 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     bladeShadeWgsl,
     bladeColourWgsl,
     bladeDitherCutWgsl,
+    TUFT_VARY_WGSL,
+    tuftShapeWgsl,
+    tuftCornerAtWgsl,
+    tuftAlphaWgsl,
   ],
 )
 

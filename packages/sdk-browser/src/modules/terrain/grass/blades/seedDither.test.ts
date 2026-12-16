@@ -227,7 +227,8 @@ test('the draws: the one-triangle range of 3 vertices from record 0, the dithere
   assert.deepEqual(args.slice(at(BLADE_DITHER_RANGE), at(BLADE_DITHER_RANGE) + 4), [13, 2, 0, 0])
   // The sixth: none of the surplus in the nearest's room, its own blades filling it.
   assert.deepEqual(args.slice(at(BLADE_TOP_RANGE), at(BLADE_TOP_RANGE) + 4), [13, 0, 0, 0])
-  assert.equal(BLADE_ARGS_WORDS, 3 + 4 * 6)
+  // Then the tufts' cards (`bladeTuft.test.ts`).
+  assert.equal(BLADE_ARGS_WORDS, 3 + 4 * 7)
 })
 
 test('the seeding, its arguments and the raster are valid WGSL (naga, where installed)', (t) =>

@@ -11,6 +11,7 @@ import {
   BLADE_OCCLUSION_K,
   BLADE_PUSH_ROOT,
   BLADE_ROUND,
+  BLADE_TUFT_SALT,
   BLADE_TILT_MOST,
   BLADE_WIND_HALF,
   BLADE_WIND_ROOT,
@@ -493,6 +494,69 @@ export function bladeVertexAt(
     normal: unit3(normal.map((v, k) => v + side[k]! * edge * BLADE_ROUND)),
     t,
   }
+}
+
+/** A tuft's blades on its card as `tuftShape` answers them. */
+export interface TuftShape {
+  centres: Vec4
+  leans: Vec4
+}
+
+/** `tuftShape`'s twin. */
+export function tuftShape(root: readonly number[]): TuftShape {
+  bits[0] = root[0]!
+  bits[1] = root[1]!
+  const a = rand4dPcg32([ints[0]!, ints[1]!, BLADE_TUFT_SALT, 0])
+  const b = rand4dPcg32([ints[0]!, ints[1]!, BLADE_TUFT_SALT, 1])
+  return {
+    centres: a.map((h, k) => (k + 0.5 + (bladeUnit(h) - 0.5) * 0.4) * 0.25) as Vec4,
+    leans: b.map((h) => (bladeUnit(h) - 0.5) * 0.1) as Vec4,
+  }
+}
+
+/** A tuft's corner as `tuftCornerAt` answers it. */
+export interface TuftCorner {
+  offset: Vec3
+  uv: Vec2
+}
+
+/** `tuftCornerAt`'s twin. */
+export function tuftCornerAt(
+  i: number,
+  curve: BladeCurve,
+  side: readonly number[],
+  wide: number,
+): TuftCorner {
+  const t = Math.floor(i / 2) * 0.5,
+    u = i & 1
+  const across = (u - 0.5) * wide
+  const { p1, p2 } = curve
+  const at = (k: number) => p1[k]! * (2 * (1 - t) * t) + p2[k]! * t * t
+  return {
+    offset: [at(0) + side[0]! * across, at(1), at(2) + side[1]! * across],
+    uv: [u, t],
+  }
+}
+
+/** `tuftAlpha`'s twin. */
+export function tuftAlpha(
+  draw: Pick<BladeDrawValues, 'tipTaper'>,
+  uv: readonly number[],
+  du: number,
+  share: number,
+  shape: TuftShape,
+) {
+  const v = saturate(uv[1]!)
+  const half = 0.5 * share * (1 - v ** mix(4, 1, draw.tipTaper))
+  let sum = 0
+  for (let k = 0; k < 4; k++) {
+    const c = shape.centres[k]! + shape.leans[k]! * v
+    sum += Math.max(
+      Math.min(uv[0]! + 0.5 * du, c + half) - Math.max(uv[0]! - 0.5 * du, c - half),
+      0,
+    )
+  }
+  return saturate(sum / du)
 }
 
 /** `bladeTintOf`'s twin. */

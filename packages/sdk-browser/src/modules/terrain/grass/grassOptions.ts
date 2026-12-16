@@ -158,6 +158,13 @@ export type GrassVariety =
        *  the eye until they hide this share, back to `density` by where a blade narrows to a
        *  pixel; 0 adds none. @defaultValue 0.6 */
       nearCover?: number
+      /** Whether its farthest blades are drawn as tufts: past where a blade stands a few
+       *  pixels tall, one card facing the eye in four takes the place of four blades, their
+       *  silhouettes drawn on it — the same colour, wind and push, the same coverage on average,
+       *  the change spread over a band of distances blade by blade. Fewer things drawn far off,
+       *  for a coarser grain there; set by hand alone, never by the quality nor any automatic
+       *  setting. @defaultValue false */
+      tuftCards?: boolean
       /** Whether its density follows the world's (`world.foliage.grassDensityScale`); left out,
        *  its grass's `enableDensityScaling`. */
       enableDensityScaling?: boolean
@@ -226,6 +233,7 @@ const BLADES_FIELDS = [
   'clearUnderObjects',
   'groundCover',
   'nearCover',
+  'tuftCards',
 ] as const
 
 /** A refusal of a terrain's grass, by name. */
@@ -462,6 +470,7 @@ function checkedBlades(
     ),
     groundCover: checkedWithin('groundCover', variety.groundCover ?? BD.groundCover, 1),
     nearCover: checkedWithin('nearCover', variety.nearCover ?? BD.nearCover, 1),
+    tuftCards: checkedFlag('tuftCards', variety.tuftCards, BD.tuftCards),
     enableDensityScaling: checkedFlag('enableDensityScaling', variety.enableDensityScaling, scaled),
     rank,
   })
@@ -490,6 +499,7 @@ function ownBlades(variety: BladesVariety): BladesVariety {
     clearUnderObjects: variety.clearUnderObjects,
     groundCover: variety.groundCover,
     nearCover: variety.nearCover,
+    tuftCards: variety.tuftCards,
     blades: {
       tipTaper: b.tipTaper,
       bend: b.bend,

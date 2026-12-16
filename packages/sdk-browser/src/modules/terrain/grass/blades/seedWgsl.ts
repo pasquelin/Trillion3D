@@ -115,11 +115,26 @@ export const BLADE_DRY_PATCH = 9
 export const BLADE_TINT_DEPTH = 0.02
 /** The flags of `BladeSeedUni.flags`: the depth pyramid is this image's; the variety has a height
  *  layer; the ground's colour is drawn and may be read; the objects' undersides are bound and clear
- *  the blades under them (`bladeCleared`). */
+ *  the blades under them (`bladeCleared`); its farthest blades are drawn as tufts (`tuftCards`,
+ *  `BLADE_CARD_RANGE`). */
 export const BLADE_PYRAMID = 1,
   BLADE_HEIGHT_LAYER = 2,
   BLADE_ALBEDO = 4,
-  BLADE_UNDERSIDE = 8
+  BLADE_UNDERSIDE = 8,
+  BLADE_CARDS = 16
+
+/**
+ * The tufts, a variety's `tuftCards` set (`BLADE_CARDS`): a blade under `BLADE_CARD_PIXELS[0]`
+ * pixels tall goes to a tuft by its own share `card` — the share of blades gone rising to all from
+ * `BLADE_CARD_PIXELS[0]` down to `BLADE_CARD_PIXELS[1]` (`bladeRange`), so they go one by one over
+ * a band of distances —; of the blades gone, one in `BLADE_TUFT`, by its share `tuft`, is drawn as
+ * a card facing the eye, `BLADE_TUFT` blade silhouettes on it (`bladeWgsl.ts`, `tuftAlpha`), the
+ * others not drawn. A blade's expected coverage, `1 / BLADE_TUFT` of a card's `BLADE_TUFT` blades,
+ * is its own. The cards take the one-triangle range's room, which the variety then leaves to them
+ * (`BLADE_CARD_RANGE`).
+ */
+export const BLADE_CARD_PIXELS = [8, 4] as const,
+  BLADE_TUFT = 4
 
 /** The salts of a cell's hashes beyond the levels' (`bladeChild`, from 1): a blade's place and
  *  thinning, its look, its shape, a clump's point and look, the swells of height and the dryness. */
@@ -273,14 +288,20 @@ export const BLADE_TOP_RANGE = BLADE_DITHER_RANGE + 1
 /** The order the raster draws the ranges in: the nearest first, its room's top with it, the
  *  middle, the farthest, the one-triangle range, then the fifth, whose pixels are cut. */
 export const BLADE_DRAW_ORDER = [0, BLADE_TOP_RANGE, 1, 2, 3, BLADE_DITHER_RANGE] as const
+/** The seventh draw: the tufts' cards (`BLADE_CARDS`), in the one-triangle range's room from
+ *  record 0, their counter its own (`counters[4]`), `BLADE_CARD_VERTICES` each; a draw of none
+ *  where the variety draws no tufts, the one-triangle range's then drawn alone. */
+export const BLADE_CARD_RANGE = BLADE_TOP_RANGE + 1
+/** The vertices of a tuft's card: a strip of three pairs, at its root, its middle and its top. */
+export const BLADE_CARD_VERTICES = 6
 
 /** No record: a blade the farthest range has no room left for (`bladePlace`). */
 export const BLADE_NO_RECORD = 0xffffffff
 
-/** Words of the arguments buffer: the second pass's dispatch (three), then the six draws' (four
+/** Words of the arguments buffer: the second pass's dispatch (three), then the seven draws' (four
  *  each: vertices, instances, first vertex, first instance — always 0), by range
- *  (`BLADE_DITHER_RANGE`, `BLADE_TOP_RANGE`). */
-export const BLADE_ARGS_WORDS = 3 + 4 * BLADE_DRAW_ORDER.length
+ *  (`BLADE_DITHER_RANGE`, `BLADE_TOP_RANGE`, `BLADE_CARD_RANGE`). */
+export const BLADE_ARGS_WORDS = 3 + 4 * (BLADE_CARD_RANGE + 1)
 /** Where range `r`'s draw arguments start in the arguments buffer, in bytes: past the dispatch's
  *  three words, four words a draw. */
 export const bladeDrawArgsOffset = (r: number) => 4 * (3 + 4 * r)
@@ -455,12 +476,13 @@ const bladeClumpWgsl = wgslFn(
  *  metres, its height and width — never moved by the distance —, its distance, its share against
  *  sub-pixel widening, its packed words (`BladeRecord.packed`), how far its colour joins the
  *  ground's as a near ring takes it or lets it go (`bladeNearSeed`; 0 for the others), the ground's
- *  normal and the layer's weight at its root (`groundAt`), and its share against the step to one
- *  triangle (`BLADE_LOD_SPREAD`). */
+ *  normal and the layer's weight at its root (`groundAt`), its share against the step to one
+ *  triangle (`BLADE_LOD_SPREAD`), and its shares against going to a tuft and being its card
+ *  (`BLADE_CARD_PIXELS`). */
 const BLADE_SEED_STRUCT_WGSL = wgslStruct(
   'BladeSeed',
   [],
-  'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32,normal:vec3f,weight:f32,lod:f32}',
+  'struct BladeSeed{kept:bool,root:vec3f,height:f32,width:f32,distance:f32,widen:f32,packed:u32,fade:f32,normal:vec3f,weight:f32,lod:f32,card:f32,tuft:f32}',
 )
 
 /** How far a blade `pixels` wide is: 0 from 4 pixels wide, 1 under ¾ of one, smooth between — the
@@ -510,7 +532,7 @@ export const bladeFaceWgsl = wgslFn(
 const bladeUnkeptWgsl = wgslFn(
   'bladeUnkept',
   [BLADE_SEED_STRUCT_WGSL],
-  `fn bladeUnkept(d:f32,fade:f32)->BladeSeed{return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade,vec3f(0.0),0.0,0.0);}`,
+  `fn bladeUnkept(d:f32,fade:f32)->BladeSeed{return BladeSeed(false,vec3f(0.0),0.0,0.0,d,0.0,0u,fade,vec3f(0.0),0.0,0.0,0.0,0.0);}`,
 )
 
 /**
@@ -561,6 +583,8 @@ const bladeGrowWgsl = wgslFn(
  s.width=mix(uni.bladeWidth.x,uni.bladeWidth.y,f32(wq)/15.0);
  s.widen=bladeUnit(e.y);
  s.lod=bladeUnit(e.w);
+ s.card=bladeUnit(f.w);
+ s.tuft=f32(f.x&0xffffffu)*(1.0/16777216.0);
  s.packed=hq|(yaw<<8u)|(wq<<16u)|(dq<<20u)|(tone<<24u);
  return s;
 }`,
@@ -875,6 +899,11 @@ export const bladeRangeWgsl = wgslFn(
  let hi=s.root+vec3f(reach,s.height,reach);
  if((!inside&&bladeBoxOutside(lo,hi))||bladeBoxHidden(lo,hi)){return ${BLADE_NONE}u;}
  let pixels=uni.focal/max(dot(s.root-uni.eye,uni.forward),uni.near);
+ let tall=s.height*pixels;
+ let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
+ if(cards&&s.card<saturate((${BLADE_CARD_PIXELS[0]}.0-tall)*${1 / (BLADE_CARD_PIXELS[0] - BLADE_CARD_PIXELS[1])})){
+  return select(${BLADE_NONE}u,3u,s.tuft<${1 / BLADE_TUFT});
+ }
  let wide=s.width*pixels;
  let flat=uni.eye.xz-s.root.xz;
  let h=length(flat);
@@ -883,10 +912,9 @@ export const bladeRangeWgsl = wgslFn(
  let across=bladeAcross(yaw,toEye,mix(0.2,0.8,bladeFar(wide)));
  let seen=wide*bladeFace(across,toEye,h/max(length(s.root-uni.eye),1e-6));
  if(seen<${BLADE_MIN_PIXELS}.0&&s.widen>=seen/${BLADE_MIN_PIXELS}.0){return ${BLADE_NONE}u;}
- let tall=s.height*pixels;
  if(tall>=${BLADE_LOD_PIXELS[0]}.0){return 0u;}
  if(tall>=${BLADE_LOD_PIXELS[1]}.0){return 1u;}
- if(tall>=${BLADE_LOD_PIXELS[2]}.0*(${1 - BLADE_LOD_SPREAD}+${2 * BLADE_LOD_SPREAD}*s.lod)){return 2u;}
+ if(cards||tall>=${BLADE_LOD_PIXELS[2]}.0*(${1 - BLADE_LOD_SPREAD}+${2 * BLADE_LOD_SPREAD}*s.lod)){return 2u;}
  return 3u;
 }`,
 )
@@ -1029,7 +1057,7 @@ export const bladeSpillWgsl = wgslFn(
  if(p==${BLADE_NO_RECORD}u&&range!=0u&&atomicAdd(&counters[${BLADE_NEAR_TAKEN}],1u)<uni.ranges[1]-uni.ranges[0]){
   p=uni.ranges[1]-1u-atomicAdd(&counters[${BLADE_TOP_COUNTER}],1u);
  }
- if(p==${BLADE_NO_RECORD}u&&range!=3u){p=bladeSpillInto(3u);}
+ if(p==${BLADE_NO_RECORD}u&&range!=3u&&(uni.flags&${BLADE_CARDS}u)==0u){p=bladeSpillInto(3u);}
  return p;
 }`,
 )
@@ -1170,11 +1198,12 @@ export const BLADE_ARGS_BINDINGS = { uni: 0, counters: 1, args: 2 } as const
 
 /**
  * THE SEEDING'S ARGUMENTS, a thread each: `bladeTileArgs` the second pass's dispatch over the
- * listed tiles, in rows (`groupGrid`); `bladeDrawArgs` the six draws', each its range's vertices
- * (`BLADE_LOD_VERTICES`, the fifth and the sixth the nearest's) and its blades — the placed ones,
- * no more than its room; the sixth's, the surplus in the nearest range's room from its top, no
- * more than its own blades leave —, from vertex 0 and instance 0: a draw reads its range's base in
- * the uniform, never a first instance.
+ * listed tiles, in rows (`groupGrid`); `bladeDrawArgs` the seven draws', each its range's vertices
+ * (`BLADE_LOD_VERTICES`, the fifth and the sixth the nearest's, the seventh a card's) and its blades
+ * — the placed ones, no more than its room; the sixth's, the surplus in the nearest range's room
+ * from its top, no more than its own blades leave; the one-triangle range's room drawn as cards
+ * alone where the variety draws tufts (`BLADE_CARDS`) —, from vertex 0 and instance 0: a draw reads
+ * its range's base in the uniform, never a first instance.
  */
 export const BLADE_ARGS_WGSL = wgslProgram(
   `@group(0) @binding(${BLADE_ARGS_BINDINGS.counters}) var<storage,read> counters:array<u32,${BLADE_COUNTERS}>;
@@ -1185,7 +1214,12 @@ export const BLADE_ARGS_WGSL = wgslProgram(
 }
 @compute @workgroup_size(1) fn bladeDrawArgs(){
  let vertices=vec4u(${BLADE_LOD_VERTICES.join('u,')}u);
- for(var r=0u;r<${BLADE_LOD_RANGES}u;r++){drawArgs(r,vertices[r],min(counters[1u+r],bladeRangeEnd(r)-bladeRangeBase(r)));}
+ let cards=(uni.flags&${BLADE_CARDS}u)!=0u;
+ for(var r=0u;r<${BLADE_LOD_RANGES}u;r++){
+  let placed=min(counters[1u+r],bladeRangeEnd(r)-bladeRangeBase(r));
+  drawArgs(r,vertices[r],select(placed,0u,cards&&r==3u));
+ }
+ drawArgs(${BLADE_CARD_RANGE}u,${BLADE_CARD_VERTICES}u,select(0u,min(counters[4],uni.ranges[0]),cards));
  drawArgs(${BLADE_DITHER_RANGE}u,vertices[0],min(counters[${BLADE_DITHER_COUNTER}],uni.ditherEnd-uni.ranges[3]));
  let room=uni.ranges[1]-uni.ranges[0];
  drawArgs(${BLADE_TOP_RANGE}u,vertices[0],min(counters[${BLADE_TOP_COUNTER}],room-min(counters[1],room)));

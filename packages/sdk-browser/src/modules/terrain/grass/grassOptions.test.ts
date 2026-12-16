@@ -103,7 +103,7 @@ test('a variety of blades takes its defaults, frozen, its density following its 
     },
     ...{ density: 2500, startCullDistance: 60, endCullDistance: 100 },
     ...{ allowedDensityRange: [0, 1], castShadow: true, clearUnderObjects: true },
-    ...{ groundCover: 0.85, nearCover: 0.6, enableDensityScaling: true, rank: 0 },
+    ...{ groundCover: 0.85, nearCover: 0.6, tuftCards: false, enableDensityScaling: true, rank: 0 },
   })
   const held = grass.blades[0]!
   for (const frozen of [
@@ -117,6 +117,10 @@ test('a variety of blades takes its defaults, frozen, its density following its 
       LAYERS,
     ).blades[0]!.enableDensityScaling
   assert.deepEqual([fixed(), fixed(true)], [false, true], 'its grass’s, unless it says')
+  // Tufts far off by hand alone: off unless the variety says.
+  const tufts = (tuftCards?: boolean) =>
+    checkedGrass({ layer: 0, varieties: [{ blades: {}, tuftCards }] }, LAYERS).blades[0]!.tuftCards
+  assert.deepEqual([tufts(), tufts(true), tufts(false)], [false, true, false])
   // A layer of the terrain whose weight multiplies the height, by its name or its rank.
   const mown = (heightLayer: string | number) =>
     checkedGrass({ layer: 0, varieties: [{ blades: { heightLayer } }] }, LAYERS).blades[0]!.blades
@@ -206,6 +210,8 @@ test('a field of blades out of its range, of another kind or of a variety of cop
     ['nearCover', -0.1],
     ['nearCover', 1.5],
     ['nearCover', '1'],
+    ['tuftCards', 'yes'],
+    ['tuftCards', 1],
     ['enableDensityScaling', 1],
     ['blades', 'thin'],
     ['blades', [0.3]],
@@ -229,6 +235,7 @@ test('a field of blades out of its range, of another kind or of a variety of cop
     'clearUnderObjects',
     'groundCover',
     'nearCover',
+    'tuftCards',
     'blades',
   ] as const) {
     // `blades` given makes it a variety of blades: its model is the field refused.
