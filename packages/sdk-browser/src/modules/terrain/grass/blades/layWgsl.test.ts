@@ -244,3 +244,22 @@ test('the laid grass is the same wherever the eye stands, ragged at the push’s
     was = now
   }
 })
+
+test('a blade of no width or no length lays the even laid grass, never a NaN', () => {
+  const dir: V2 = [0.6, 0.8]
+  for (const size of [
+    [0, 0.3, 0.2, 0.001],
+    [0.006, 0, 0.2, 0.001],
+    [0, 0, 0.2, 0],
+  ] as V4[])
+    for (const q of points(20))
+      for (const b of [0.3, 1]) {
+        const laid = blade.grassLaidBlade(q, dir, size, b)
+        assert.ok(
+          laid.every((v) => Number.isFinite(v)),
+          `${laid} at ${size}`,
+        )
+        assert.deepEqual([laid[0], laid[1]], [0, 1], 'their mean')
+        assert.ok(Math.abs(laid[2] - b) < 1e-6, 'the bend itself')
+      }
+})

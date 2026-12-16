@@ -96,11 +96,20 @@ export interface GrassLayDraw {
   ground: GroundClipmap | undefined
 }
 
-/** Whether `entry` lays any fine grass under a step: its variety lies down and grows a fine
- *  grass, and its terrain wears the ground cover that lays that fine grass (`entry.covered`) —
- *  a surface the cover leaves bare holds no fine grass to lay. */
-export const laysGrass = (entry: GrassBladesEntry) =>
-  entry.covered === true && entry.variety.groundCover > 0 && entry.variety.blades.trampleDepth > 0
+/** Whether `entry` lays any fine grass under a step: its variety lies down, grows a fine grass of
+ *  blades of some width and length — a blade of none lays no streak —, and its terrain wears the
+ *  ground cover that lays that fine grass (`entry.covered`) — a surface the cover leaves bare
+ *  holds no fine grass to lay. */
+export function laysGrass(entry: GrassBladesEntry) {
+  const { groundCover, blades } = entry.variety
+  return (
+    entry.covered === true &&
+    groundCover > 0 &&
+    blades.trampleDepth > 0 &&
+    blades.width[1] > 0 &&
+    blades.height[1] > 0
+  )
+}
 
 /** The image of a view a variety is laid in. */
 export interface GrassLayFrame {
