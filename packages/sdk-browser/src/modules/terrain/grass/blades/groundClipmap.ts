@@ -1,4 +1,4 @@
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { clamp, wrap } from '../../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
@@ -425,29 +425,25 @@ function widenBlock(k: number, a: number) {
   if (rowHighs[a] > blockHighs[k]) blockHighs[k] = rowHighs[a]
 }
 
-/** The layer's weights of level `l` over the blocks of `BLOCK`² texels that texels `[u, u + width)
- *  × [v, v + depth)` lie in, with the row and column past the last, each read once — 0 off the
- *  terrain — into `weightsStaging`, a row a `SPAN`, from the first block's first texel; and over
+/** The layer's weights of level `l` over blocks `[bu, bu + across) × [bv, bv + down)` of `BLOCK`²
+ *  texels, with the row and column past the last, each read once — 0 off the terrain — into
+ *  `weightsStaging`, a row a `SPAN`, from the first block's first texel; and over
  *  each block's texels and the row and column past it — the four the last texels' reads blend —,
  *  the most weight into `blockMaxima`, the least and most height — the texels', the nearest
  *  sample's off the terrain — into `blockLows` and `blockHighs`, `BLOCKS` a row. */
 function readBlocks(
   clip: GroundClipmap,
   l: number,
-  u: number,
-  v: number,
-  width: number,
-  depth: number,
+  bu: number,
+  bv: number,
+  across: number,
+  down: number,
 ) {
   const { data, layer } = clip,
     { samplesX, samplesZ } = data.grid,
     { weights, heights } = data,
     layers = data.layers.length,
     size = 2 ** l,
-    bu = Math.floor(u / BLOCK),
-    bv = Math.floor(v / BLOCK),
-    across = Math.floor((u + width - 1) / BLOCK) - bu + 1,
-    down = Math.floor((v + depth - 1) / BLOCK) - bv + 1,
     x0 = bu * BLOCK,
     y0 = bv * BLOCK,
     columns = across * BLOCK + 1
@@ -507,10 +503,10 @@ function sendRanges(
     }
   const queue = clip.device.queue
   for (let b = 0; b < down;) {
-    const y = (((bv + b) % R) + R) % R,
+    const y = wrap(bv + b, R),
       rows = Math.min(down - b, R - y)
     for (let a = 0; a < across;) {
-      const x = (((bu + a) % R) + R) % R,
+      const x = wrap(bu + a, R),
         columns = Math.min(across - a, R - x)
       layout.offset = 8 * (b * across + a)
       layout.bytesPerRow = 8 * across
@@ -545,12 +541,14 @@ function sendTexels(
     { weights } = data,
     layers = data.layers.length,
     size = 2 ** l,
-    holes = holesOf(data)
-  readBlocks(clip, l, u, v, width, depth)
-  const bu = Math.floor(u / BLOCK),
+    holes = holesOf(data),
+    bu = Math.floor(u / BLOCK),
     bv = Math.floor(v / BLOCK),
-    // The region's first texel in `weightsStaging`, whose first is its first block's.
-    first = (v - bv * BLOCK) * SPAN + u - bu * BLOCK
+    across = Math.floor((u + width - 1) / BLOCK) - bu + 1,
+    down = Math.floor((v + depth - 1) / BLOCK) - bv + 1
+  readBlocks(clip, l, bu, bv, across, down)
+  // The region's first texel in `weightsStaging`, whose first is its first block's.
+  const first = (v - bv * BLOCK) * SPAN + u - bu * BLOCK
   for (let y = 0, t = 0; y < depth; y++) {
     const j = (v + y) * size,
       within = j >= 0 && j < samplesZ,
@@ -582,14 +580,7 @@ function sendTexels(
     words = prefix(wordsViews, wordsStaging, 4 * texels)
   writeAt(queue, clip.heights, x, y, l, heights, width, depth)
   writeAt(queue, clip.words, x, y, l, words, width, depth)
-  sendRanges(
-    clip,
-    l,
-    bu,
-    bv,
-    Math.floor((u + width - 1) / BLOCK) - bu + 1,
-    Math.floor((v + depth - 1) / BLOCK) - bv + 1,
-  )
+  sendRanges(clip, l, bu, bv, across, down)
 }
 
 /** Texels `[u0, u1) × [v0, v1)` of level `l` sent (`sendTexels`), cut where the level's layer
