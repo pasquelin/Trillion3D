@@ -2,6 +2,7 @@
 // a little, the clipmaps' origin, the undersides drawn again, a terrain whose pose is written again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { followEye } from './groundClipmap.ts'
 import { noteBladeShadows, releaseBladeShadowFrameView } from './shadowFrame.ts'
 import { varietyOf, kit, GROUND, ONE, EYE } from './shadowFrame.fixture.ts'
 
@@ -143,5 +144,30 @@ test('a terrain whose pose is written again in place draws nothing again; one mo
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   noteBladeShadows(rt, EYE, [sown], 1, GROUND, true, image, ONE)
   assert.equal(told.filter((b) => !b.moving).length, 1)
+  releaseBladeShadowFrameView(rt.gpu)
+})
+
+test("the ground's windows stepping over the terrain draw again the pages over the strips they left and entered alone, once", async () => {
+  // Quads of half a metre: the finest level's window, 128 m wide, starts 5 m into the terrain of
+  // 16 m with the eye at x = 69 m, the clipmaps' origin with it.
+  const { rt, sown, image, told, sun } = await kit({}, true, 0.5)
+  const eye = [69, 2, 10]
+  sun.originWorld = eye
+  followEye(sown.ground, 69, 10)
+  noteBladeShadows(rt, eye, [sown], 1, GROUND, true, image, ONE)
+  told.length = 0
+  // A metre on: the finest window's first texels move from 5 m to 6 m; its roots there read the
+  // level after it before, the finest now. The coarser windows' edges lie off the terrain.
+  eye[0] = 70
+  followEye(sown.ground, 70, 10)
+  noteBladeShadows(rt, eye, [sown], 1, GROUND, true, image, ONE)
+  assert.equal(told.length, 1, JSON.stringify(told))
+  const [box] = told
+  assert.ok(!box!.moving)
+  assert.ok(box!.lo[0]! <= 5 && box!.hi[0]! >= 6, `${JSON.stringify(box)}: over the strip`)
+  assert.ok(box!.hi[0]! - box!.lo[0]! < 4, `${JSON.stringify(box)}: the strip alone`)
+  // The eye still: nothing more.
+  noteBladeShadows(rt, eye, [sown], 1, GROUND, true, image, ONE)
+  assert.equal(told.length, 1)
   releaseBladeShadowFrameView(rt.gpu)
 })

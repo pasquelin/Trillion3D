@@ -8,6 +8,7 @@ import { viewState } from '../../../../frame/backend/state/viewState.ts'
 import type { PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
+import { GROUND_CLIPMAP_LEVELS, GROUND_CLIPMAP_SIDE } from './groundClipmapWgsl.ts'
 import { UPRIGHT, type PushField } from './pushers.ts'
 import type { BladeSeedValues } from './seed.ts'
 import {
@@ -117,6 +118,11 @@ interface VarietyShadows {
   /** The lists it last cast into, by their `made` (`bladeShadowCastOf`), 0 before any: a number,
    *  so that no list let go is held. */
   lists: number
+  /** The ground clipmap its shadows were drawn over and each level's origin then, two words a level
+   *  (`followGround`), and those before the image's (`tellGround`). */
+  ground: GroundClipmap | undefined
+  readonly origins: Int32Array
+  readonly was: Int32Array
 }
 
 type ShadowValues = {
@@ -212,6 +218,9 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         matrix: Float64Array.from(sown.entry.land.matrixWorld.elements),
         moves: 0,
         lists: 0,
+        ground: sown.ground,
+        origins: Int32Array.from(sown.ground.origins),
+        was: new Int32Array(2 * GROUND_CLIPMAP_LEVELS),
       }),
     )
   }
@@ -367,13 +376,16 @@ export function noteBladeShadows(
     key[3] = ask.distance
     key[4] = bias
     key[5] = followPlace(held, land)
-    // Before the follow: a map whose sends were missed tells the whole layer at this image, once.
+    // Before the follow: a map whose sends were missed tells the whole layer at this image, once;
+    // so does a ground clipmap made again.
     followUnderside(held, sown.underside, stamped)
+    const groundMoved = followGround(held, sown.ground)
     if (changes) {
       followBladeShadows(held.follow, plan, at, changes)
       followBent(held, view, at, bentMoved, changes)
       // Their ground's heights and reach kept in `local`: each box below its own place alone.
       followWrites(held, sown, changes)
+      if (groundMoved && held.follow.reach > 0) tellGround(held, sown, at, changes)
       if (held.follow.reach > 0) tellUnderside(held, sown, changes)
     }
     // After `followBent`: the level the push left still at the image before is read there.
@@ -526,6 +538,119 @@ function followWrites(held: VarietyShadows, sown: BladeShadowSown, changes: Blad
     worldBoxOf(m)
     changes.worldChanged(toldLo, toldHi, false)
   }
+}
+
+/** The ground clipmap `held` is sown over followed: one other than its shadows were drawn over lets
+ *  its key go, its static layer told whole once; else whether a level's window moved since, the
+ *  origins before kept (`tellGround`). */
+function followGround(held: VarietyShadows, clip: GroundClipmap) {
+  const now = clip.origins,
+    origins = held.origins
+  if (clip !== held.ground) {
+    held.ground = clip
+    origins.set(now)
+    held.follow.key.fill(NaN)
+    return false
+  }
+  let moved = false
+  for (let k = 0; k < origins.length; k++) if (origins[k] !== now[k]) moved = true
+  if (moved) {
+    held.was.set(origins)
+    origins.set(now)
+  }
+  return moved
+}
+
+/**
+ * The ground under the blades whose level changed as the clipmap's windows moved (`followGround`)
+ * told the maps' static layer: the blades are sown over the finest level whose window holds their
+ * root (`groundPlaceAt`), a coarser level weighing and raising them otherwise, so a page drawn
+ * while a window lay elsewhere holds the shadows of other blades than the drawn ones. Each level
+ * moved tells the strips its window left and entered — both windows where they lie apart —, each
+ * held to the terrain and to the light's cylinder its blades cast within (`tellTexels`): a step
+ * of the eye draws again the pages over its windows' edges within the blades' reach alone.
+ */
+function tellGround(
+  held: VarietyShadows,
+  sown: BladeShadowSown,
+  at: VarietyShadows['image'],
+  changes: BladeShadowChanges,
+) {
+  const was = held.was,
+    now = held.origins
+  strip.held = held
+  strip.sown = sown
+  strip.at = at
+  strip.changes = changes
+  for (let l = 0; l < GROUND_CLIPMAP_LEVELS; l++) {
+    const ox = was[2 * l]!,
+      oz = was[2 * l + 1]!,
+      nx = now[2 * l]!,
+      nz = now[2 * l + 1]!
+    if (ox === nx && oz === nz) continue
+    const x0 = Math.min(ox, nx),
+      x1 = Math.max(ox, nx),
+      z0 = Math.min(oz, nz),
+      z1 = Math.max(oz, nz)
+    if (x1 - x0 >= SPAN || z1 - z0 >= SPAN) {
+      tellTexels(l, ox, oz, ox + SPAN, oz + SPAN)
+      tellTexels(l, nx, nz, nx + SPAN, nz + SPAN)
+      continue
+    }
+    if (x0 !== x1) {
+      tellTexels(l, x0, z0, x1, z1 + SPAN)
+      tellTexels(l, x0 + SPAN, z0, x1 + SPAN, z1 + SPAN)
+    }
+    if (z0 !== z1) {
+      tellTexels(l, x0, z0, x1 + SPAN, z1)
+      tellTexels(l, x0, z0 + SPAN, x1 + SPAN, z1 + SPAN)
+    }
+  }
+  forgetStrip()
+}
+
+/** The texels a side of a level's window the roots it holds lie within: `groundPlaceAt` reads the
+ *  four about a root, so its last texel holds none. */
+const SPAN = GROUND_CLIPMAP_SIDE - 1
+
+/** What `tellTexels` tells for, written in place by `tellGround` — every argument it takes a whole
+ *  number, none boxed —, let go after. */
+const strip = {
+  held: undefined as unknown as VarietyShadows,
+  sown: undefined as unknown as BladeShadowSown,
+  at: undefined as unknown as VarietyShadows['image'],
+  changes: undefined as unknown as BladeShadowChanges,
+}
+function forgetStrip() {
+  strip.held = undefined as unknown as VarietyShadows
+  strip.sown = undefined as unknown as BladeShadowSown
+  strip.at = undefined as unknown as VarietyShadows['image']
+  strip.changes = undefined as unknown as BladeShadowChanges
+}
+
+/** The texels `[u0, u1] × [v0, v1]` of level `l`, in the terrain's local metres held to the
+ *  terrain, told the maps' static layer, held about each sun to the light's cylinder the blades
+ *  cast within (`strip.held`'s reach): nothing where it lies off the terrain or out of it. */
+function tellTexels(l: number, u0: number, v0: number, u1: number, v1: number) {
+  const { held, sown, at, changes } = strip,
+    grid = sown.entry.samples.grid,
+    s = grid.quad * 2 ** l
+  local[0] = Math.max(u0 * s, 0)
+  local[1] = Math.max(v0 * s, 0)
+  local[2] = Math.min(u1 * s, (grid.samplesX - 1) * grid.quad)
+  local[3] = Math.min(v1 * s, (grid.samplesZ - 1) * grid.quad)
+  if (local[0]! > local[2]! || local[1]! > local[3]!) return
+  worldBoxOf(sown.entry.land.matrixWorld.elements)
+  bentExtent[0] = told[0]!
+  bentExtent[1] = told[2]!
+  bentExtent[2] = told[3]!
+  bentExtent[3] = told[5]!
+  cylinder.radius = held.follow.reach
+  cylinder.low = told[1]!
+  cylinder.high = told[4]!
+  for (let k = 0; k < at.sunCount; k++)
+    if (bladeShadowCylinderBox(told, at.suns[k]!, cylinder))
+      changes.worldChanged(toldLo, toldHi, false)
 }
 
 /** How many times `held`'s terrain moved in the world: its version read, its matrix compared
