@@ -16,7 +16,7 @@ export function windSpeed(rt: WebgpuPagesRuntime, speed: number) {
 
 /** A model of the world standing over the hills at `(x, z)`, a fixed opaque slab a metre wide,
  *  10 cm over the ground: what clears the blades under it in auto. */
-export function slab(x: number, z: number, y: number) {
+function slab(x: number, z: number, y: number) {
   const source = new Mesh(undefined, material.meshStandard({}))
   return {
     index: 0,
@@ -34,13 +34,18 @@ export function slab(x: number, z: number, y: number) {
   } as unknown as LoadedModel
 }
 
+/** The blades of a world over the hills (`grassOn`), a slab standing among its models at (24, 26). */
+export function slabbedGrass() {
+  const grass = grassOn()
+  const models = [slab(24, 26, groundHeightAt(grass.entry.samples, 24, 26) + 0.1)]
+  grass.store.models = () => models
+  return grass
+}
+
 /** A session of the blades with a slab among the world's models, its surface landed and two images
  *  drawn: the second one the slab clears under. */
 export async function slabSession() {
-  const { store, entry } = grassOn()
-  const ground = groundHeightAt(entry.samples, 24, 26)
-  const models = [slab(24, 26, ground + 0.1)]
-  store.models = () => models
+  const { store, entry } = slabbedGrass()
   const kit = session(store)
   await ready(kit.device)
   const cam = camera()
