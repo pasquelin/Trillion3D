@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { bentLag, ensurePushField, stepPushField, type PushField } from './pushers.ts'
+import { bentLag, ensurePushField, roundOutward, stepPushField, type PushField } from './pushers.ts'
 import { pushBend, pushRead, pushTexels, pushUpdate } from './pushField.fixture.ts'
 import { bladeTrample } from './blade.ts'
 import { GRASS_BLADE_DEFAULTS } from '../varietyDefaults.ts'
@@ -423,4 +423,35 @@ test('past the box the blades read, a texel wider than the bent box, the field b
   }
   // The field held a push past the box, which bent no blade: the boxes cut reads, not bends.
   assert.ok(held > 50, `${held} reads past the box held a push`)
+})
+
+test('the box is rounded outward to f32 at each corner, to the bit', () => {
+  const words = new Float32Array(1),
+    bits = new Uint32Array(words.buffer)
+  const outward = (x: number, up: boolean) => {
+    roundOutward(words, bits, 0, x, up)
+    return words[0]!
+  }
+  // A greatest corner at 0.35, the nearest f32 0.3499999940 within: the next float up.
+  assert.ok(Math.fround(0.35) < 0.35)
+  assert.ok(outward(0.35, true) > 0.35)
+  assert.equal(bits[0], new Uint32Array(Float32Array.of(0.35).buffer)[0]! + 1)
+  // A least corner at 0.6, the nearest f32 0.6000000238 within: the next float down.
+  assert.ok(Math.fround(0.6) > 0.6)
+  assert.ok(outward(0.6, false) < 0.6)
+  assert.equal(bits[0], new Uint32Array(Float32Array.of(0.6).buffer)[0]! - 1)
+  // Rounded outward already, or exact: the nearest kept.
+  assert.equal(outward(0.35, false), Math.fround(0.35))
+  assert.equal(outward(0.6, true), Math.fround(0.6))
+  assert.equal(outward(0.25, true), 0.25)
+  // Below zero, the same corners mirrored.
+  assert.equal(outward(-0.35, true), Math.fround(-0.35))
+  assert.ok(outward(-0.35, false) < -0.35)
+  assert.equal(outward(-0.6, false), Math.fround(-0.6))
+  assert.ok(outward(-0.6, true) > -0.6)
+  // A tiny value the f32 rounds to zero: the least float past it on its side, or zero kept.
+  assert.equal(outward(1e-50, true), 2 ** -149)
+  assert.equal(outward(1e-50, false), 0)
+  assert.equal(outward(-1e-50, false), -(2 ** -149))
+  assert.ok(outward(-1e-50, true) === 0, 'zero, its sign aside')
 })
