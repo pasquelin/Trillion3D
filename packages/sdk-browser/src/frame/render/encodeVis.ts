@@ -2,6 +2,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeMaterialPasses } from '../../materials/classes/materialPasses.ts'
 import { beginTransparentOcclusion } from '../../blend/transparent/occlusionHost.ts'
 import { encodeWebgpuVisibilityPasses } from '../../visibility/passes/passes.ts'
+import { slotsSealPyramid } from '../slots/run.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
 import { abandonFrameEncoder, imagePart, submitColorCopy, withRenderEncoder } from './encoder.ts'
 import { afterImage, sendImage } from '../loop/slot.ts'
@@ -59,7 +60,8 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
     // The post pass's are decoded and binned by the raster's `rest` (`encodeVisSetup.ts`).
     const raster = visibilityRasterStages(rt, device, encoder)
     if (!raster) throw new Error('VISIBILITY_RASTER_UNAVAILABLE')
-    encodeWebgpuVisibilityPasses(rt, encoder, raster)
+    // The trace layers left to a seal of the depth after the surfaces are written, where one comes.
+    encodeWebgpuVisibilityPasses(rt, encoder, raster, slotsSealPyramid(rt))
     if (!gpu.surfaces || !gpu.deferred || !gpu.hdrView) throw new Error('DEFERRED_UNAVAILABLE')
     // Surfaces, one class at a time, and the virtual-texture feedback target where each opaque
     // pixel posts the tile rank it wants — completed by transparents, reduced to counts at submit.
