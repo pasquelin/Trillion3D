@@ -1,5 +1,6 @@
 import { wgslBlock, wgslConst, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/decl.ts'
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
+import { wrap } from '../../../../../../math/src/scalar/reals.ts'
 import {
   COMPUTE,
   computeTextureEntry,
@@ -79,22 +80,28 @@ export const GROUND_SAMPLE_WGSL = wgslStruct(
  *  functions below read; one block a placement, made once. The blocks' ranges are bound apart, by
  *  the hosts that read them alone (`groundRangesBinding`). */
 const bindingBlocks = new Map<string, ReturnType<typeof wgslBlock>>()
-export function groundClipmapBindings(group: number, first: number) {
-  const key = `${group}_${first}`
-  let block = bindingBlocks.get(key)
-  if (!block)
-    bindingBlocks.set(
-      key,
-      (block = wgslBlock(
-        `GROUND_CLIPMAP_BINDINGS`,
-        [GROUND_CLIPMAP_BLOCK_WGSL],
-        `@group(${group}) @binding(${first}) var<uniform> groundBlock:GroundClipmapBlock;
-@group(${group}) @binding(${first + 1}) var groundHeights:texture_2d_array<f32>;
-@group(${group}) @binding(${first + 2}) var groundWords:texture_2d_array<f32>;`,
-      )),
-    )
+/** The block of `cache` at placement `(group, binding)`, made by `make` at its first ask. */
+function placed(
+  cache: Map<string, ReturnType<typeof wgslBlock>>,
+  group: number,
+  binding: number,
+  make: () => ReturnType<typeof wgslBlock>,
+) {
+  const key = `${group}_${binding}`
+  let block = cache.get(key)
+  if (!block) cache.set(key, (block = make()))
   return block
 }
+export const groundClipmapBindings = (group: number, first: number) =>
+  placed(bindingBlocks, group, first, () =>
+    wgslBlock(
+      `GROUND_CLIPMAP_BINDINGS`,
+      [GROUND_CLIPMAP_BLOCK_WGSL],
+      `@group(${group}) @binding(${first}) var<uniform> groundBlock:GroundClipmapBlock;
+@group(${group}) @binding(${first + 1}) var groundHeights:texture_2d_array<f32>;
+@group(${group}) @binding(${first + 2}) var groundWords:texture_2d_array<f32>;`,
+    ),
+  )
 
 /** The layout entries of `groundClipmapBindings(group, first)`, seen by `visibility` (the compute
  *  stage by default). */
@@ -107,20 +114,14 @@ export const groundClipmapLayoutEntries = (first: number, visibility = COMPUTE) 
 /** The binding of the blocks' height ranges `groundRanges` (`GroundClipmap.rangesView`) at
  *  `binding` of group `group`, that `groundBlockRange` reads; one block a placement, made once. */
 const rangesBlocks = new Map<string, ReturnType<typeof wgslBlock>>()
-export function groundRangesBinding(group: number, binding: number) {
-  const key = `${group}_${binding}`
-  let block = rangesBlocks.get(key)
-  if (!block)
-    rangesBlocks.set(
-      key,
-      (block = wgslBlock(
-        'GROUND_RANGES_BINDING',
-        [],
-        `@group(${group}) @binding(${binding}) var groundRanges:texture_2d_array<f32>;`,
-      )),
-    )
-  return block
-}
+export const groundRangesBinding = (group: number, binding: number) =>
+  placed(rangesBlocks, group, binding, () =>
+    wgslBlock(
+      'GROUND_RANGES_BINDING',
+      [],
+      `@group(${group}) @binding(${binding}) var groundRanges:texture_2d_array<f32>;`,
+    ),
+  )
 
 /** The layout entry of `groundRangesBinding(group, binding)`, seen by `visibility`. */
 export const groundRangesLayoutEntry = (binding: number, visibility = COMPUTE) =>
@@ -402,6 +403,6 @@ export function groundBlockMax(
 /** `groundBlockRange`'s twin: block `(bu, bv)` of level `level`, `[least, most]`. */
 export function groundBlockRange(texels: GroundTexels, bu: number, bv: number, level: number) {
   const r = GROUND_RANGE_SIDE,
-    at = 2 * ((level * r + (((bv % r) + r) % r)) * r + (((bu % r) + r) % r))
+    at = 2 * ((level * r + wrap(bv, r)) * r + wrap(bu, r))
   return [texels.ranges[at], texels.ranges[at + 1]] as const
 }
