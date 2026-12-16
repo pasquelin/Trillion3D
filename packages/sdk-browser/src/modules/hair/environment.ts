@@ -1,7 +1,7 @@
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -271,13 +271,11 @@ const skyKernels = new WeakMap<
 function startedSkyKernel(device: GPUDevice, mode: HairEnvironmentMode) {
   const label = `${HAIR_STRANDS_PASS_PREFIX}environment ${mode} sky`
   const empty = device.createBindGroupLayout({ entries: [] })
-  const stages = startedComputeStages(
+  const stages = startedComputeStagesOver(
     device,
     label,
-    device.createPipelineLayout({
-      bindGroupLayouts: [empty, reflectionLayout(device), envLayout(device, mode)],
-    }),
-    device.createShaderModule({ label, code: hairEnvSkyProgram(mode) }),
+    [empty, reflectionLayout(device), envLayout(device, mode)],
+    hairEnvSkyProgram(mode),
     [HAIR_ENV_ENTRY],
   )
   return {
@@ -359,13 +357,9 @@ function startedStaticKernel(device: GPUDevice) {
     entries: bakedLightVolumeLayoutEntries(HAIR_STATIC_LIGHTMAP_FIRST, GPUShaderStage.COMPUTE),
   })
   const own = staticLayout(device)
-  const stages = startedComputeStages(
-    device,
-    label,
-    device.createPipelineLayout({ bindGroupLayouts: [lightmap, own] }),
-    device.createShaderModule({ label, code: hairStaticLightWgsl }),
-    [HAIR_STATIC_ENTRY],
-  )
+  const stages = startedComputeStagesOver(device, label, [lightmap, own], hairStaticLightWgsl, [
+    HAIR_STATIC_ENTRY,
+  ])
   return {
     own,
     /** The kernel's own pass. */

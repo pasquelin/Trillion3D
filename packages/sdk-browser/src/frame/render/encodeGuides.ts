@@ -45,7 +45,7 @@ const awaitingCode = new WeakSet<WebgpuPagesRuntime>()
 function madeAhead(rt: WebgpuPagesRuntime) {
   awaitingCode.delete(rt)
   const device = rt.gpu.device
-  if (device && !rt.run.lost && !rt.context.signal?.aborted) askGuidePass(rt, device)
+  if (device && !rt.run.lost && !rt.signal.aborted) askGuidePass(rt, device)
 }
 
 /** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world

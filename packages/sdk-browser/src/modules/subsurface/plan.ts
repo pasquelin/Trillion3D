@@ -3,7 +3,7 @@ import {
   subsurfaceRecombineHigh,
   type SubsurfaceScatteringSettings,
 } from '../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { ceilDiv, mipCount } from '../../../../math/src/scalar/integers.ts'
 import { SSS_MAX_MIPS, SSS_TILE } from './layout.ts'
 import type { SubsurfaceShape } from './shape.ts'
 
@@ -62,9 +62,7 @@ export function subsurfaceSpecOf(
   tier1: boolean,
 ): SubsurfaceViewSpec {
   const sub = subOf(allocated, shape.half)
-  const mips = shape.forceSeparable
-    ? 1
-    : Math.min(SSS_MAX_MIPS, 1 + Math.floor(Math.log2(Math.min(sub[0], sub[1]))))
+  const mips = shape.forceSeparable ? 1 : Math.min(SSS_MAX_MIPS, mipCount(Math.min(sub[0], sub[1])))
   const fields = {
     scene: allocated,
     sub,

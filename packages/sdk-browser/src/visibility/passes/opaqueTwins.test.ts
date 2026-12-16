@@ -21,14 +21,25 @@ import { VIS_OWN_DEPTH_FRAGMENT } from '../shader/visWgsl.ts'
 import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { drawVis } from './drawVis.ts'
 import { encodeXray } from './xray.ts'
-import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { replayBundles } from '../../../../../tests/kit/fakeDevice/fakeBundles.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
+/** A fake device that keeps the code of every module it makes, in order. */
+function recordingCodes() {
+  const kit = fakeDevice(),
+    codes: string[] = []
+  const make = kit.device.createShaderModule.bind(kit.device)
+  kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+  return { kit, codes }
+}
+
 const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false) => {
   const { device } = fakeDevice({ features: wide ? [FEATURE.wideAtomics] : [] })
   const [module, layout] = [{} as GPUShaderModule, {} as GPUBindGroupLayout]
@@ -38,8 +49,8 @@ const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false
   })
   const { visPipelineBack, visPipelineNone, visPipelineFront } = raster
   /** `pipeline`'s twin of `kind` in the session's raster. */
-  const twin = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer?: boolean) =>
-    twinOf(raster.raster, pipeline, kind, firstLayer)
+  const twin = (pipeline: GPURenderPipeline, kind: BinKind, ownDepth?: boolean) =>
+    twinOf(raster.raster, pipeline, kind, ownDepth)
   return {
     device,
     raster,
@@ -112,9 +123,9 @@ test('the hardware raster draws once: into the depth test and the identifiers wi
 
 test('a diagnostic raster stage imposes itself: no twin', async () => {
   const { all, twin } = await build('geometry-flat')
-  for (const firstLayer of [false, true])
+  for (const ownDepth of [false, true])
     for (const kind of [BIN_KIND.OPAQUE, BIN_KIND.CUTOUT])
-      assert.ok(all.every((pipeline) => !twin(pipeline, kind, firstLayer)))
+      assert.ok(all.every((pipeline) => !twin(pipeline, kind, ownDepth)))
 })
 
 /** The pipelines `drawVis` sets and the indirect offsets it draws. */
@@ -143,6 +154,10 @@ async function drawn(rest: boolean) {
       visBundles: createWebgpuVisState().visBundles,
     },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: VIEW_ROLE.main } },
+    gpu: {},
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, rest)
   const stage = ({ fragment }: GPURenderPipelineDescriptor) =>
@@ -175,10 +190,7 @@ test('each half draws its opaque slots with the twin, then its cutout slots with
 
 test('the project switch picks the raster’s modules once: the voxel twins’ text and the surface’s alike', async () => {
   const modules = async (clipping?: 'pixel' | 'distance') => {
-    const kit = fakeDevice(),
-      codes: string[] = []
-    const make = kit.device.createShaderModule.bind(kit.device)
-    kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+    const { kit, codes } = recordingCodes()
     const shaders = await createWebgpuVisibilityShaders(kit.device, 7, undefined, clipping)
     const raster = await createWebgpuVisibilityRasterPipelines(
       kit.device,
@@ -188,7 +200,7 @@ test('the project switch picks the raster’s modules once: the voxel twins’ t
     )
     // The voxel twins' module is made at the first ask.
     voxelTwinOf(raster.raster, raster.visPipelineFront)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     return codes.filter((code) => code.includes('vis_vs') || code.includes('VisVoxelIn'))
   }
   const [off, pixel, distance] = [
@@ -211,10 +223,7 @@ test('the x-ray view’s module follows the project switch the way the raster’
   // The kit's globals hold no colour-write masks, which the x-ray's target names.
   Object.assign(globalThis, { GPUColorWrite: { RED: 1, GREEN: 2, BLUE: 4, ALPHA: 8, ALL: 15 } })
   const xray = (clipping?: 'pixel' | 'distance') => {
-    const kit = fakeDevice(),
-      codes: string[] = []
-    const make = kit.device.createShaderModule.bind(kit.device)
-    kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+    const { kit, codes } = recordingCodes()
     const rt = {
       run: { diagnostic: 'xray', depthDrawn: true },
       gpu: { hdrView: {} },
@@ -236,10 +245,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
   g.output('baseColor', g.constant(1, 0, 0))
   g.output('worldPositionOffset', g.multiply(g.time(), g.constant(1, 0, 0)))
   const voxelModule = async (wpo?: ReturnType<typeof voxelWpo>) => {
-    const kit = fakeDevice(),
-      codes: string[] = []
-    const make = kit.device.createShaderModule.bind(kit.device)
-    kit.device.createShaderModule = (d) => (codes.push(d.code), make(d))
+    const { kit, codes } = recordingCodes()
     const raster = await createWebgpuVisibilityRasterPipelines(
       kit.device,
       {} as GPUShaderModule,
@@ -247,7 +253,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
       { wpo },
     )
     voxelTwinOf(raster.raster, raster.visPipelineFront)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     return codes.find((code) => code.includes('VisVoxelIn'))!
   }
   const moved = await voxelModule(voxelWpo(graphRastersOf([{ graph: g }])))

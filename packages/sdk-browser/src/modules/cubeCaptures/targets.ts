@@ -24,9 +24,11 @@ import {
 } from '../../lighting/cubeCapture/layout.ts'
 import type { CubeCapturePipelines } from './pipelines.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
-import { cleared, distanceTargets } from './distances.ts'
+import { distanceTargets } from './distances.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { createSeenFold } from './seenRead.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { sequentialGroup } from '../../gpu/core/computeBindings.ts'
 
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
@@ -175,26 +177,20 @@ function diffuseGroups(
 ) {
   const { resultMips, sourceMip, referenceBlock, shBlocks, mipBlock } = blocks
   const group = (block: GPUBuffer, source: GPUTextureView, output: GPUTextureView) =>
-    device.createBindGroup({
-      layout: own.layouts.diffuse,
-      entries: [
-        { binding: 0, resource: { buffer: block } },
-        { binding: 1, resource: { buffer: harmonics, size: IRRADIANCE_VECTORS * 16 } },
-        { binding: 2, resource: source },
-        { binding: 3, resource: output },
-      ],
-    })
+    sequentialGroup(device, own.layouts.diffuse, [
+      { buffer: block },
+      { buffer: harmonics, size: IRRADIANCE_VECTORS * 16 },
+      source,
+      output,
+    ])
   const anyArray = arrayLevelView(captured, 0)
   return {
-    harmonics: device.createBindGroup({
-      layout: own.cube.layouts.irradiance,
-      entries: [
-        { binding: 0, resource: { buffer: mipBlock } },
-        { binding: 1, resource: wholeCube(captured) },
-        { binding: 2, resource: postSamplers(device).clamped },
-        { binding: 3, resource: { buffer: harmonics } },
-      ],
-    }),
+    harmonics: sequentialGroup(device, own.cube.layouts.irradiance, [
+      { buffer: mipBlock },
+      wholeCube(captured),
+      postSamplers(device).clamped,
+      { buffer: harmonics },
+    ]),
     sh: Array.from({ length: capacity }, (_, layer) =>
       resultMips.map((l) =>
         group(shBlocks[l], anyArray, storageMip(filtered, mips - 1 - l, layer)),
@@ -234,10 +230,9 @@ export function createCaptureTargets(
   const distance = distanceTargets(device, side, capacity)
   const { buffer: seenFold, group: seen } = createSeenFold(device, own, distance.scratch)
   const faceTargets = cubeFaceTargets(captured)
-  const copy = device.createBindGroup({
-    layout: own.layouts.copy,
-    entries: [{ binding: 0, resource: { buffer: copyBlock, size: CAPTURE_COPY_LAYOUT.words * 4 } }],
-  })
+  const copy = sequentialGroup(device, own.layouts.copy, [
+    { buffer: copyBlock, size: CAPTURE_COPY_LAYOUT.words * 4 },
+  ])
   return {
     side,
     /** The filter's name for the side. */
@@ -251,10 +246,10 @@ export function createCaptureTargets(
     /** The cube arrays the lighting reads: the colours and the distances. */
     read: { cube: wholeCubeArray(filtered), distance: distance.view },
     faceTargets,
-    /** The face copy's targets of face `f`: the face of the captured cube and of its distances. */
+    /** The face copy's targets of face `f`: the face of the captured cube and of its distances, cleared to zero. */
     copyTargets: Array.from({ length: CUBE_FACES }, (_, f) => [
-      cleared(faceTargets[f]),
-      cleared(distance.faceTargets[f]),
+      clearedView(faceTargets[f]),
+      clearedView(distance.faceTargets[f]),
     ]),
     /** The fold of what the capture saw, six faces' blocks (`seenRead.ts`). */
     seenFold,

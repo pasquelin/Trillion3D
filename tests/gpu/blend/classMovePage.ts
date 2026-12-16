@@ -27,7 +27,7 @@ import {
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { cameraFace, release } from '../../kit/device/sharedSceneProof.ts'
 import { colorAt, HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
+import { recordPassLabels, runReading } from '../../kit/device/deviceProof.ts'
 import { compilesDeadline } from '../../kit/device/frame.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fixedEngine, frame, HALF, heldSince, quadScene } from './classMoveScene.ts'
@@ -230,7 +230,4 @@ async function sequence(device: GPUDevice, events: unknown[]) {
 }
 
 /** The moves and the references, on one device. */
-export const run = () =>
-  runOnDevice<{ reading: Awaited<ReturnType<typeof sequence>> }>(async (device, events, result) => {
-    result.reading = await sequence(device, events)
-  })
+export const run = () => runReading(sequence)

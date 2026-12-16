@@ -27,9 +27,9 @@ const K = wgslConstants(
 /** A perspective map: depth −0.5 a unit of view depth (`lightViewToClip[2][2]`). */
 const CLIP = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -0.5, 0, 0, 0, -0.1, 1])
 
-/** The tap over a map whose stored depth is 0.6, the receiver at clip depth 0.2 (`mapPoint` w 2); the mips
- *  it reads are told. */
-function tap() {
+/** The tap over a map whose stored depth is 0.6 (none mapped where `mapped` is false), the receiver at clip depth 0.2 (`mapPoint`
+ *  w 2), the finest mip `finestMip`; the mips it reads are told. */
+function tap(mapped = true, finestMip = 2) {
   const read: number[] = []
   const run = shaderRun<{
     pagedShadowLocalTap(...a: unknown[]): {
@@ -40,10 +40,12 @@ function tap() {
   }>(CODE, ['pagedShadowLocalTap'], {
     ...K,
     pagedShadowView: { viewToClip: CLIP, viewPixels: [1920, 1080, 0, 0] },
-    pagedShadowProjectionOf: () => ({ finestMip: 2, lightViewToClip: CLIP }),
+    pagedShadowProjectionOf: () => ({ finestMip, lightViewToClip: CLIP }),
     pagedShadowReadMap: (_h: unknown, _uv: number[], mip: number) => (
       read.push(mip),
-      { valid: true, depth: 0.6, mapTexelXY: [0, 0], mapTexelPos: [0.25, 0.75], mipLevel: 3 }
+      mapped
+        ? { valid: true, depth: 0.6, mapTexelXY: [0, 0], mapTexelPos: [0.25, 0.75], mipLevel: 3 }
+        : { valid: false }
     ),
   })
   const m = { handle: { id: 0 }, mapPoint: [0.5, 0.5, 0.4, 2], pInMap: [3, 0, 4] }
@@ -64,15 +66,7 @@ test('the tap is lit where the stored depth, lowered by the ray start, does not 
 })
 
 test('a receiver no page maps is lit and traces no ray', () => {
-  const run = shaderRun<{
-    pagedShadowLocalTap(...a: unknown[]): { shadowFactor: number; rayCount: number }
-  }>(CODE, ['pagedShadowLocalTap'], {
-    ...K,
-    pagedShadowView: { viewToClip: CLIP, viewPixels: [1920, 1080, 0, 0] },
-    pagedShadowProjectionOf: () => ({ finestMip: 0, lightViewToClip: CLIP }),
-    pagedShadowReadMap: () => ({ valid: false }),
-  })
-  const m = { handle: { id: 0 }, mapPoint: [0.5, 0.5, 0.4, 2], pInMap: [3, 0, 4] }
+  const { run, m } = tap(false, 0)
   const none = run.pagedShadowLocalTap(m, 0)
   assert.deepEqual([none.shadowFactor, none.rayCount], [1, 0])
 })

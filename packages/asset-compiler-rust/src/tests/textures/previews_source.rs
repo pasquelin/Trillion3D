@@ -29,25 +29,19 @@ fn regenerate_the_previews_fixture() {
     fs::create_dir_all(&dir).expect("fixture dir");
     let mask = encode_mask();
     let bin = scene_bytes(&mask);
-    fs::write(dir.join("base-gradient.png"), encode_gradient()).expect("base png");
+    let blue = |x: u32, y: u32| ((x + y) * 255 / 62) as u8;
+    fs::write(dir.join("base-gradient.png"), gradient(blue)).expect("base png");
     fs::write(dir.join("glow.jpg"), encode_glow()).expect("shared jpeg");
-    fs::write(dir.join("colour-atlas.bin"), &bin).expect("binary");
-    let gltf = serde_json::to_vec_pretty(&scene(bin.len(), mask.len())).expect("glTF");
-    fs::write(dir.join("colour-atlas.gltf"), &gltf).expect("scene");
-    let run = compile_golden(&dir, "colour-atlas");
-    write_expected(&dir, previews_digest(&run), CASE, RULE);
+    write_scene(&dir, "colour-atlas", &bin, &scene(bin.len(), mask.len()));
+    write_expected(&dir, previews_digest(&dir, "colour-atlas"), CASE, RULE);
 }
 
-/// Opaque 40×24 gradient: neither square nor a multiple of sixteen, so the
-/// reduction box lands on unequal cells and the last level is reached by truncation.
-fn encode_gradient() -> Vec<u8> {
+/// Opaque 40×24 PNG gradient, red across and green down, its blue `blue` of each texel: neither
+/// square nor a multiple of sixteen, so the reduction box lands on unequal cells and the last
+/// level is reached by truncation.
+pub(super) fn gradient(blue: impl Fn(u32, u32) -> u8) -> Vec<u8> {
     encode(image::RgbaImage::from_fn(40, 24, |x, y| {
-        image::Rgba([
-            (x * 255 / 39) as u8,
-            (y * 255 / 23) as u8,
-            ((x + y) * 255 / 62) as u8,
-            255,
-        ])
+        image::Rgba([(x * 255 / 39) as u8, (y * 255 / 23) as u8, blue(x, y), 255])
     }))
 }
 
@@ -79,9 +73,10 @@ fn encode_glow() -> Vec<u8> {
 }
 
 /// `image` as a PNG: the one in-memory encoder of the tests' images.
-pub(crate) fn encode(image: image::RgbaImage) -> Vec<u8> {
+pub(crate) fn encode(image: impl Into<image::DynamicImage>) -> Vec<u8> {
     let mut out = Vec::new();
     image
+        .into()
         .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
         .expect("png");
     out

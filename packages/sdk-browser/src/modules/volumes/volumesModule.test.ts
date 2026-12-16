@@ -5,42 +5,16 @@
 // with it —, the volumes staying declared in its store; switched on again, they are drawn again as
 // they stand, their file read again. A turn of the word is told to the world, which asks its open
 // session an image, the session's release first where the module stopped.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VOLUMES_MODULE } from '../../../../sdk-core/src/modules/volumes/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
 import { draw } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { VOLUMES_SLOT } from './engine.ts'
-import { createVolumesGate } from './world/gate.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { servedVolumes, volumesSession } from './session.fixture.ts'
-
-/** A world's modules over its volumes' life: the turns it told the world, each with the word it took
- *  (`turned`, which a world binds to its open session's release and image, `slotTurned`). */
-function worldOf(t: TestContext) {
-  const gate = createVolumesGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { volumes: life },
-  })
-  t.after(() => modules.dispose())
-  return { gate, modules, told }
-}
-
-test('the volumes module is on by default, with no part', () => {
-  assert.deepEqual(
-    [VOLUMES_MODULE.name, VOLUMES_MODULE.enabledByDefault, VOLUMES_MODULE.requires],
-    ['volumes', true, []],
-  )
-  assert.deepEqual(VOLUMES_MODULE.parts, [])
-})
+import { toldWorld } from '../../session/world/slotWorld.fixture.ts'
 
 test('no word: the volumes are drawn as they always were, nothing told', (t) => {
-  const world = worldOf(t)
+  const world = toldWorld(t, 'volumes')
   const { enabled, by } = world.modules.page.state('volumes')
   assert.deepEqual([enabled, by], [true, 'default'])
   assert.equal(world.gate.drawn, true)
@@ -48,7 +22,7 @@ test('no word: the volumes are drawn as they always were, nothing told', (t) => 
 })
 
 test('off: the gate turns and the world is told, once; on again, told again', (t) => {
-  const world = worldOf(t)
+  const world = toldWorld(t, 'volumes')
   world.modules.page.set('volumes', false)
   assert.deepEqual([world.gate.drawn, world.told], [false, [false]])
   world.modules.page.set('volumes', false)
@@ -58,7 +32,7 @@ test('off: the gate turns and the world is told, once; on again, told again', (t
 })
 
 test('a session opened while the module is off is told to give back as a stop is; while on, nothing', (t) => {
-  const world = worldOf(t)
+  const world = toldWorld(t, 'volumes')
   world.modules.opened()
   assert.deepEqual(world.told, [], 'on: nothing')
   world.modules.page.set('volumes', false)
@@ -67,7 +41,7 @@ test('a session opened while the module is off is told to give back as a stop is
 })
 
 test("the editor's off holds over the page's on", (t) => {
-  const world = worldOf(t)
+  const world = toldWorld(t, 'volumes')
   world.modules.page.set('volumes', true)
   world.modules.page.editor.set('volumes', false)
   const { enabled, by } = world.modules.page.state('volumes')

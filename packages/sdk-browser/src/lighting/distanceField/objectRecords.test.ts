@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
 import { inverse3 } from '../../../../math/src/matrix/matrix3.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { applyMatrix3Vector3, length3 } from '../../../../math/src/vector/vector.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
 import {
@@ -15,6 +15,8 @@ import {
   type ObjectSource,
 } from './objectRecords.ts'
 import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const CM = 100
 const BOUNDS = OBJECT_BOUNDS_STRIDE * 4
@@ -86,7 +88,7 @@ test('a plain placement: the words its centre, volume and draw distance make', (
 })
 
 test('no draw distance, or one with no farthest end, culls nothing far', () => {
-  const world = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const world = Array.from(IDENTITY_MATRIX4)
   const field = fieldOf([-1, -1, -1], [1, 1, 1])
   const source = { world, field, asset: 0, instance: 0, flags: 0 }
   assert.deepEqual([...written(source, 0).data.f32.subarray(20, 22)], [0, Infinity])
@@ -96,7 +98,7 @@ test('no draw distance, or one with no farthest end, culls nothing far', () => {
 
 /** `m · v`, `m` by column. */
 const apply3 = (m: readonly number[], v: readonly number[]) =>
-  [0, 1, 2].map((r) => m[r] * v[0] + m[3 + r] * v[1] + m[6 + r] * v[2])
+  applyMatrix3Vector3([0, 0, 0], m, v[0], v[1], v[2])
 
 /** The two records of `source` from their formulas, with arrays: floats as doubles, by word; `undefined`
  *  for the words left alone. */
@@ -157,8 +159,7 @@ const SPECIAL = [0, -0, 1, -1, NaN, Infinity, -Infinity, 5e-324, 1e-45, 1e39, 3.
 
 /** A seeded stream of placements of every kind: turned, sheared, singular, far, with specials. */
 function placements(count: number) {
-  let seed = 11
-  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const rnd = lcgRandom(11)
   const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
   return Array.from({ length: count }, (_, n) => {
     const world = new Float64Array(16)

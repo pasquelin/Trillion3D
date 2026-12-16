@@ -5,6 +5,7 @@ import { EMISSIVE_AO_BYTES } from './surfaceEmission.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import {
   SURFACE_CLOSURES,
@@ -36,16 +37,8 @@ const layeredTarget = (
   [width, height]: readonly [number, number],
   layers: number,
 ) =>
-  device.createTexture({
-    label: `Trillion3D surface ${name}`,
-    size: [width, height, layers],
-    format,
-    usage:
-      GPUTextureUsage.RENDER_ATTACHMENT |
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.COPY_SRC |
-      GPUTextureUsage.COPY_DST,
+  storageTexture(device, `Trillion3D surface ${name}`, [width, height, layers], format, {
+    also: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
   })
 
 /** The lobes target of a buffer `size`, read by load alone (`../../gpu/core/loadOnlyTarget.ts`):

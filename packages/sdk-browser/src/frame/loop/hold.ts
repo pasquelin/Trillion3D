@@ -9,7 +9,7 @@ import { displayOwed } from '../prepare/displayMoving.ts'
 import { presentHeld } from './present.ts'
 import { awaitsSlot } from './slot.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
-import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
+import { CAMERA_MOVE_WORK, NOISE_PHASE, unsettledMask } from './unsettled.ts'
 import {
   dropDrawnFrame,
   noteDrawnFrame,
@@ -22,7 +22,7 @@ import { drawsEveryImage } from './everyImage.ts'
 import { recordDrawn, recordHeld, recordNotDrawn } from '../../diagnostic/why/image.ts'
 import { drawnForSlot, mainDrawn } from './slotShown.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
-import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
+import { BECAUSE, DRAWN_FORCED, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { composedImageNumber, heldStill } from './imageNumber.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
@@ -64,8 +64,11 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
 
 /** Why a drawn view is drawn again although nothing in it is unsettled (`BECAUSE`): its hold never
  *  kept an image (`firstImage`), else a revision moved since the kept image, the first of them
- *  (asked only now), else what its last keep left unarmed (`confirming` after a change, `unstable`
- *  when its last two images' work differed). */
+ *  (asked only now) — `view` here a view setting (the depth range or the quality threshold alone,
+ *  the camera's post-process, the main view's place, …) or a camera's move its last image drawn
+ *  already showed but its hold never kept, the camera's own move since that image being named
+ *  before (`drawnBecause`) —, else what its last keep left unarmed (`confirming` after
+ *  a change, `unstable` when its last two images' work differed). */
 function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   const { hold } = gate
   if (hold.unarmed === BECAUSE.firstImage) return BECAUSE.firstImage
@@ -73,11 +76,28 @@ function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
   return moved >= 0 ? BECAUSE.scene + moved : hold.unarmed
 }
 
+/** The reason a drawn image is named by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), `view` when the camera moved since the view's last image drawn
+ *  (`cameraMoving`) and nothing is unsettled but the work its move owes itself (`CAMERA_MOVE_WORK`: the cause, named before it), the first work unsettled, why the view
+ *  does not stand (`movedBecause`), the noise's clock changed. */
+function drawnBecause(
+  run: WebgpuPagesRuntime['run'],
+  term: number,
+  unsettled: number,
+  held: boolean,
+) {
+  if (term >= 0) return term
+  if (!held && (unsettled & ~CAMERA_MOVE_WORK) === 0 && run.gate.hold.cameraMoving)
+    return BECAUSE.view
+  if (unsettled) return BECAUSE.lost + lowestBit(unsettled)
+  if (!held) return movedBecause(run)
+  // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
+  return run.gate.hold.noise.changed ? BECAUSE.noiseClock : -1
+}
+
 /**
  * Whether this image is held, and why not: the view stands (`gate.held`), nothing is unsettled, nothing draws it every image (read only then), and it is not the final
- * image of its establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it. `because` is the reason
- * it is drawn by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the first work unsettled, why the view does not stand (`movedBecause`), the noise's clock
- * changed.
+ * image of its establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it. `because` is the
+ * reason it is drawn by (`drawnBecause`), -1 when it is held: the hold draws an image for any reason (`holdWebgpuFrame`).
  */
 function holdDecision(rt: WebgpuPagesRuntime) {
   const { run } = rt
@@ -87,18 +107,7 @@ function holdDecision(rt: WebgpuPagesRuntime) {
     established = held && unsettled === 0
   const term = established ? drawsEveryImage(rt) : -1
   if (beginNoiseImage(rt, established && term < 0, taaRuns(rt))) unsettled |= NOISE_PHASE
-  // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
-  const because =
-    term >= 0
-      ? term
-      : unsettled
-        ? BECAUSE.lost + lowestBit(unsettled)
-        : !held
-          ? movedBecause(run)
-          : run.gate.hold.noise.changed
-            ? BECAUSE.noiseClock
-            : -1
-  return { unsettled, established, because }
+  return { unsettled, established, because: drawnBecause(run, term, unsettled, held) }
 }
 
 /** The verdict of a drawn image (`VERDICT`), the hold's or one a measurement forces (`drawsForced`): withheld from the screen, drawn into targets swapped in, the noise's
@@ -232,6 +241,7 @@ export function imageDrawn(rt: WebgpuPagesRuntime) {
     if (rt.views.active === rt.views.main) mainDrawn(run, composedImageNumber(rt))
   }
   asked.verdict = -1
+  run.gate.hold.drawn()
   run.gpuSelection?.posesDrawn()
 }
 
@@ -252,14 +262,11 @@ export function imageNotDrawn(rt: WebgpuPagesRuntime, reason: number) {
  *  the hold where it would hold still (`holdWebgpuFrame`). */
 const drawsForced = (rt: WebgpuPagesRuntime) => isAsked(rt.timing.forced)
 
-/** The reason of an image a measurement forces (`run.drawnBecause`). */
-const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
-
 /** Whether the view's last frame showed the image its hold holds: held still — an image of the view's number (`heldStill`) —, or drawn
  *  again only because a measurement forces the session's draws (`drawsForced`), as a reference's stand does. */
 export const heldImage = (
   run: Pick<WebgpuPagesRuntime['run'], 'frameHeld' | 'heldEmpty' | 'drawnBecause'>,
-) => heldStill(run) || run.drawnBecause === FORCED
+) => heldStill(run) || run.drawnBecause === DRAWN_FORCED
 
 /** Stores the frame that has just been fully encoded and submitted: it alone allows a hold. The
  *  witness does not see a settle frame: two identical ordinary frames remain two consecutive frames
@@ -268,7 +275,7 @@ export const heldImage = (
  *  meanwhile is kept as ever. */
 export function keepWebgpuFrame(rt: WebgpuPagesRuntime) {
   const { gate, textureConverging, drawnBecause } = rt.run
-  if (textureConverging || drawnBecause === FORCED) return
+  if (textureConverging || drawnBecause === DRAWN_FORCED) return
   sampleWebgpuFrame(rt, gate.hold.sample)
   // The causes since are the next image's (`world.diagnostic.why`).
   gate.keep()

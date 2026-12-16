@@ -24,7 +24,6 @@
  */
 import {
   span,
-  turned,
   type Chart,
   type ChartBox,
   type ChartPose,
@@ -32,9 +31,9 @@ import {
   type Vec3,
 } from './chart.ts'
 import { blockCar, carBox, TOP } from './blockCar.ts'
-import { toAndFro, wayRun } from './drive.ts'
-import { ghostWalk, stand } from './ghost.ts'
-import { LIGHTING_SWITCHES, room, SKY, switchPasses } from './room.ts'
+import { drivenChange, toAndFro, wayRun } from './drive.ts'
+import { ghostWalk } from './ghost.ts'
+import { LIGHTING_SWITCHES, room, SKY } from './room.ts'
 
 /** The street, the room made wide (`room`): its ground's width and depth, its top at 0, the wall's
  *  height at the ground's back and its front face's depth; how far the car drives each way from the
@@ -133,17 +132,9 @@ export const car: Chart<GhostDressed> = {
           half: [LIGHT_WALL[0] / 2, LIGHT_WALL[1] / 2, 0.001],
         },
       ],
-      onChange(values, key) {
-        if (turned(key, 'speed')) way.speed = Number(values.speed)
-        if (turned(key, 'pause', 'freeze')) stand(world, values)
-        // The sun's shadow; a pass switched off is kept out, switched on given back to the world's
-        // preset.
-        switchPasses(world, [sun], values, key)
-        // The page drives the car from its first change on, to and fro at the speed chosen, its
-        // way run summed from the frames' seconds (`wayRun`); a proof that never calls this walks
-        // the motions itself.
-        way.start()
-      },
+      // The page drives the car to and fro at the speed chosen, its way run summed from the
+      // frames' seconds (`wayRun`); the sun's shadow and the passes switched as a page's are.
+      onChange: (values, key) => drivenChange(world, way, [sun], values, key),
     }
   },
 }

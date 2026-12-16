@@ -6,6 +6,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
 import type { WorldOptions } from './options.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** Each frame lives 10 ms, whatever the wall clock. */
 export const STEP_MS = 10
@@ -28,18 +29,25 @@ export type PageWorldOptions = Omit<WorldOptions, 'interactive' | 'device'>
 export const pageWorld = (gpu: ReturnType<typeof fakeDevice>, options: PageWorldOptions = {}) =>
   createWorld(canvasOf(gpu.device), { ...options, interactive: false, device: gpu.device })
 
-/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
-export function drawingWorld(t: TestContext) {
-  const world = pageWorld(quietPage(t), { fixedTimeStep: STEP_MS })
+/** A world `pageWorld` makes with `options` on the quiet page of `t` (`quietPage`), disposed after it. */
+export function quietWorld(t: TestContext, options: PageWorldOptions = {}) {
+  const world = pageWorld(quietPage(t), options)
   t.after(() => world.dispose())
   return world
 }
 
+/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
+export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: STEP_MS })
+
 /** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
- *  once its session can. */
-export async function framed(world: World, log: unknown[]) {
+ *  once its session can. `message` says what a frame never heard breaks. */
+export async function framed(
+  world: World,
+  log: readonly unknown[],
+  message = 'the frame was lived',
+) {
   const heard = log.length
   world.render()
-  for (let turn = 0; log.length === heard && turn < 500; turn++) await new Promise(setImmediate)
-  assert.ok(log.length > heard, 'the frame was lived')
+  await stepUntil(() => log.length !== heard, 500, turns, 1)
+  assert.ok(log.length > heard, message)
 }

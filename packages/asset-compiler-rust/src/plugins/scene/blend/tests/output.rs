@@ -1,23 +1,21 @@
 //! What the driver produced, read as a caller would read it: the scene compiled in a throwaway
 //! directory, then the values the tests compare.
 use super::*;
-use crate::tests::directories::scratch;
+use crate::tests::directories::{scratch, Scratch};
 use std::sync::atomic::AtomicBool;
 
 /// Compiles these bytes through the driver in a throwaway directory, and yields the glTF and the
 /// manifest it wrote — the manifest carries the counts and the report codes.
 pub(super) fn compiled(bytes: &[u8], tag: &str) -> (Value, Value) {
-    let (root, directory) = converted(bytes, tag, RAM_BUDGET);
+    let (_root, directory) = converted(bytes, tag, RAM_BUDGET);
     let directory = directory.expect("conversion");
     let read = |name: &str| read_json(&directory.join(name));
-    let pair = (read("model.gltf"), read("manifest.json"));
-    fs::remove_dir_all(&root).expect("cleanup");
-    pair
+    (read("model.gltf"), read("manifest.json"))
 }
 
-/// Converts these bytes through the driver under this RAM budget, in a throwaway directory the
-/// caller removes: that directory, and what the driver returned.
-pub(super) fn converted(bytes: &[u8], tag: &str, ram_budget: usize) -> (PathBuf, Result<PathBuf>) {
+/// Converts these bytes through the driver under this RAM budget, in a throwaway directory erased
+/// with the returned guard: that guard, and what the driver returned.
+pub(super) fn converted(bytes: &[u8], tag: &str, ram_budget: usize) -> (Scratch, Result<PathBuf>) {
     let root = scratch("blend", tag);
     let source = root.join("scene.blend");
     fs::write(&source, bytes).expect("write");
@@ -52,9 +50,5 @@ pub(super) fn factors(material: &Value, path: &[&str]) -> Vec<f64> {
 }
 
 pub(super) fn close(found: &[f64], wanted: &[f64]) -> bool {
-    found.len() == wanted.len()
-        && found
-            .iter()
-            .zip(wanted)
-            .all(|(one, other)| (one - other).abs() < 1e-6)
+    crate::tests::base::close(found, wanted, 1e-6)
 }

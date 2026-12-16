@@ -21,6 +21,7 @@ import {
 import { encodePage } from '../../codec/encodePage.fixture.ts'
 import { residentGeometryPage } from '../../codec/geometryPage.ts'
 import { createGpuPageCache, type GpuPageCache } from '../pool/pages.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 /** A page on disk of one triangle, its corner at `x`. */
 const triangle = (x: number) =>
@@ -123,7 +124,7 @@ test("the passes compiling after the session's first image hold no frame: a page
   const cache = poolOn(claim.device)
   let loaded = false
   const loading = cache.load('a').then(() => void (loaded = true))
-  for (let tries = 0; tries < 20 && !swapsSettled(claim.device); tries++) await nextTask()
+  await stepUntil(() => swapsSettled(claim.device), 20, nextTask)
   assert.ok(swapsSettled(claim.device), "a page's read waits for them")
   assert.equal(pipelinesCompiling(claim.device), false, 'no frame waits for them')
   await nextTask()
@@ -141,7 +142,7 @@ test("the session's first image waits for the install passes", async () => {
   const { land } = gateCompiles(gpu.device)
   const claim = claimGpuDevice(gpu.device, deviceOwner())
   const cache = poolOn(claim.device)
-  for (let tries = 0; tries < 20 && !pipelinesCompiling(claim.device); tries++) await nextTask()
+  await stepUntil(() => pipelinesCompiling(claim.device), 20, nextTask)
   assert.equal(pipelinesCompiling(claim.device), true, 'the frames wait for them')
   await land()
   await cache.prepare()

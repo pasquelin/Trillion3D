@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { dispatchChain, fillImageParams, heldOf, planSlots } from './frame.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 test('an image of the resampled gather, every pass on, creates nothing', () => {
   const values = {
@@ -45,7 +46,7 @@ test('an image of the resampled gather, every pass on, creates nothing', () => {
     rays,
   })
   Object.assign(state.binds, { resources, noise: {}, normals: {}, vectors: {} })
-  const viewProjection = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const viewProjection = Float64Array.from(IDENTITY_MATRIX4)
   const pre = { now: 1, previous: 0.5 }
   const device = { createBindGroup: () => ({}) } as unknown as GPUDevice
   const pass = {

@@ -42,15 +42,10 @@ export const visualizePrograms = oncePerDevice((device: GPUDevice) => {
       layout: shown,
       entries: [{ binding: 0, resource: { buffer: block } }],
     }),
-    pipeline: screenPassPipeline(
-      device,
-      LABEL,
-      SSS_VISUALIZE_WGSL,
-      SSS_VISUALIZE_ENTRY,
-      device.createPipelineLayout({
-        bindGroupLayouts: [subsurfacePrograms(device).common, shown],
-      }),
-    ),
+    pipeline: screenPassPipeline(device, LABEL, SSS_VISUALIZE_WGSL, SSS_VISUALIZE_ENTRY, [
+      subsurfacePrograms(device).common,
+      shown,
+    ]),
   }
 })
 

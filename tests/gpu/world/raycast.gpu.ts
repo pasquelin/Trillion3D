@@ -8,11 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 type Reading = {
   name: string
@@ -21,11 +17,10 @@ type Reading = {
 }
 
 test('every ray meets what the world draws, as the oracle finds it', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'raycastPage.ts'),
     'raycast',
   )) as PageProofResult & { readings: Reading[] }
-  assertSoundProof(result)
   const faces = new Map<string, number>()
   for (const { name, got, expected } of result.readings) {
     if (!expected) {

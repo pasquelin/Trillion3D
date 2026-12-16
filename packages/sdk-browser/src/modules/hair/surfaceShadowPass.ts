@@ -32,6 +32,7 @@ import {
   HAIR_SURFACE_SHADOW_FORMAT,
   hairSurfaceShadowWgsl,
 } from './surfaceShadowWgsl.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 const GROUP = 8
 /** Room for one element of the largest buffer a program of the pass reads (a deep shadow's view: 160 bytes). */
@@ -97,11 +98,14 @@ function pipelineOf(device: GPUDevice) {
     const module = device.createShaderModule({ label: PASS, code: hairSurfaceShadowWgsl })
     pipelines.set(
       device,
-      (pipeline = preparedComputePipeline(device, {
-        label: PASS,
-        layout: 'auto',
-        compute: { module, entryPoint: HAIR_SURFACE_SHADOW_ENTRY },
-      })),
+      (pipeline = preparedComputeStage(
+        device,
+        'auto',
+        module,
+        HAIR_SURFACE_SHADOW_ENTRY,
+        undefined,
+        PASS,
+      )),
     )
   }
   return pipeline

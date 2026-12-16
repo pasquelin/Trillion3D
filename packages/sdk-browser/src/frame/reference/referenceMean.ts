@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { LentMean } from '../backend/state/viewOverrides.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
@@ -45,12 +46,7 @@ function meanTargets(device: GPUDevice, width: number, height: number) {
       usage,
     }),
   )
-  const mean = device.createTexture({
-    label: 'Trillion3D reference mean',
-    size: [width, height],
-    format: HDR_FORMAT,
-    usage: usage | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const mean = storageTexture(device, 'Trillion3D reference mean', [width, height], HDR_FORMAT)
   const share = uniformBuffer(device, 'Trillion3D reference share', 16)
   return { targets: [...sums, mean], share }
 }

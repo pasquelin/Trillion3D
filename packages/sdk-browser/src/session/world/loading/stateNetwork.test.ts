@@ -7,6 +7,7 @@ import { drawing } from './state.fixture.ts'
 import { waitingFor } from './steps.ts'
 import { checked } from '../../../geometry/cluster/checked.ts'
 import { platform } from '../../../geometry/cluster/checked.fixture.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** The platform offline, the network failing every request, till `back` says `online` and they are
  *  answered; the timers and `Math.random` in the test's hands, `settle` running out the waits of 0. */
@@ -23,7 +24,7 @@ function offline(t: TestContext) {
   const settle = async () => {
     for (let turn = 0; turn < 8; turn++) {
       t.mock.timers.tick(0)
-      await new Promise(setImmediate)
+      await turns(1)
     }
   }
   return { back: () => ((down = false), back()), settle }

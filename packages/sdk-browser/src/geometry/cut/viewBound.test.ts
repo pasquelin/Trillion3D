@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ruleDag } from './cutRule.fixture.ts'
 import { placements, stripCamera } from './cutRuleBackends.fixture.ts'
+import { ranksOf } from './cutRuleHosts.fixture.ts'
 import { selectVisiblePages } from './cut.fixture.ts'
 import { createHeldResidency } from './held.fixture.ts'
 import { createGroupClosure } from './groupClosure.ts'
@@ -26,10 +27,7 @@ function world(copies: number) {
   const roots = placements(dag, copies, 1e5),
     placement = postPackedBases(roots),
     packed = roots.flatMap((root) => root.pages),
-    rank = new Map<PageRec, number>()
-  for (let r = 0; r < roots.length; r++)
-    for (let p = 0; p < roots[r].pages.length; p++)
-      rank.set(roots[r].pages[p], placement.baseOfRoot[r] + p)
+    rank = ranksOf(roots, placement)
   return {
     roots,
     placement,

@@ -70,7 +70,6 @@ fn a_model_placed_second_names_its_own_tables() {
         !text.contains("KHR_draco_mesh_compression"),
         "the box is decoded"
     );
-    clean([dir, cache]);
 }
 
 // Behaviour: a poured mesh keeps its primitives in their ranks, lines among them, as a scene binds
@@ -98,5 +97,4 @@ fn a_poured_mesh_keeps_its_primitives_ranks() {
         .map(|p| p["mode"].clone())
         .collect();
     assert_eq!(modes, [Value::Null, json!(1), Value::Null]);
-    clean([dir, cache]);
 }

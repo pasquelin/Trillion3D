@@ -7,11 +7,11 @@ import type { ChartEngine } from './chart.ts'
 import {
   glassStackBlended,
   glassStackBoard,
-  glassStackPut,
   glassStackTransmissive,
   type GlassStackKit,
   type GlassStackPart,
 } from './glassStackGallery.ts'
+import { placed } from './room.ts'
 
 /** The orange of the three see-throughs, the same in each. */
 const ORANGE = '#ff8c1a'
@@ -46,20 +46,16 @@ function cutOut({ engine, world }: GlassStackKit, at: readonly [number, number, 
       alphaTest: 0.5,
       side: 'double',
     })
-    glassStackPut(world.scene, object.mesh(geometry.box(1, 1.4, 0.01), cut), [...at])
+    placed(world.scene, object.mesh(geometry.box(1, 1.4, 0.01), cut), [...at])
     return
   }
   const solid = material.meshStandard({ color: ORANGE, roughness: 0.3 })
   const upright = geometry.box(0.06, 1.4, 0.01),
     rung = geometry.box(1, 0.06, 0.01)
   for (let k = 0; k <= 5; k++)
-    glassStackPut(world.scene, object.mesh(upright, solid), [
-      at[0] - 0.47 + k * 0.188,
-      at[1],
-      at[2],
-    ])
+    placed(world.scene, object.mesh(upright, solid), [at[0] - 0.47 + k * 0.188, at[1], at[2]])
   for (let k = 0; k <= 7; k++)
-    glassStackPut(world.scene, object.mesh(rung, solid), [at[0], at[1] - 0.67 + k * 0.191, at[2]])
+    placed(world.scene, object.mesh(rung, solid), [at[0], at[1] - 0.67 + k * 0.191, at[2]])
 }
 
 /** Bay 7, three kinds of see-through side by side in one orange: blended by its opacity, casting
@@ -74,8 +70,8 @@ export function glassStackKinds(kit: GlassStackKit, x: number): GlassStackPart {
     inside: ORANGE,
     reach: 0.05,
   })
-  glassStackPut(kit.world.scene, object.mesh(pane, blended), [x - 1.25, 0.85, 0.3])
-  glassStackPut(kit.world.scene, object.mesh(pane, transmissive), [x, 0.85, 0.3])
+  placed(kit.world.scene, object.mesh(pane, blended), [x - 1.25, 0.85, 0.3])
+  placed(kit.world.scene, object.mesh(pane, transmissive), [x, 0.85, 0.3])
   cutOut(kit, [x + 1.25, 0.85, 0.3])
   return {}
 }
@@ -93,7 +89,7 @@ export function glassStackMoving(kit: GlassStackKit, x: number): GlassStackPart 
   const { geometry, material, object } = kit.engine
   const { scene } = kit.world
   glassStackBoard(kit, [x - 0.9, 0.9, -0.6], [1.8, 1.4], [0.02, 0.008])
-  const slider = glassStackPut(
+  const slider = placed(
     scene,
     object.mesh(
       geometry.box(0.6, 0.8, 0.012),
@@ -102,7 +98,7 @@ export function glassStackMoving(kit: GlassStackKit, x: number): GlassStackPart 
     [x - 0.9, 0.9, 0],
   )
   slider.name = 'glassStack.slider'
-  const ball = glassStackPut(
+  const ball = placed(
     scene,
     object.mesh(
       geometry.sphere(BALL, 64, 32),
@@ -113,7 +109,7 @@ export function glassStackMoving(kit: GlassStackKit, x: number): GlassStackPart 
   ball.name = 'glassStack.ball'
   const hues = ['#ff3b30', '#0a84ff', '#30d158']
   const turning = hues.map((hue, k) =>
-    glassStackPut(
+    placed(
       scene,
       object.mesh(geometry.box(0.7, 0.7, 0.01), glassStackBlended(material, hue, 0.45)),
       [x + 1.05 + (k % 2) * 0.55, 0.55 + k * 0.5, -0.5 + k * 0.25],

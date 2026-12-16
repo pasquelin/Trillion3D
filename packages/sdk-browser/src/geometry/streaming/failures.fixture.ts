@@ -1,9 +1,10 @@
 // A page streamer over a server refusing its reads, the clock and its timers in the test's hands:
 // what the failure policy's tests read (`failures.test.ts`, `failureLife.test.ts`, `cutOff.test.ts`).
 import type { TestContext } from 'node:test'
-import { createPageStreamer } from './pageStreamer.ts'
+import { createPageStreamer, type PageStreaming } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import { eventually } from './eventually.fixture.ts'
+import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
 
 /** The clock and its `setTimeout` timers in the test's hands, `Math.random` at 0: each long wait of
  *  the failure policy three quarters of its step. */
@@ -16,9 +17,7 @@ export function handClock(t: TestContext) {
 }
 
 /** Eight turns of the event loop: the reads a step of the clock let go run their course. */
-export async function turns() {
-  for (let turn = 0; turn < 8; turn++) await new Promise(setImmediate)
-}
+export const turns = () => loopTurns(8)
 
 /** The clock moved to `end` in steps of `step` ms, the timers with it, each step followed by
  *  `turns` but never waiting for the streamer to be idle; it stops early once `stop` holds. */
@@ -34,6 +33,13 @@ export async function drift(
     t.mock.timers.tick(step)
     await turns()
   }
+}
+
+/** Whether `streamer` reads nothing and queues nothing once the timers of 0 ms the test holds ran
+ *  out: its reads settled, landed, failed or waiting their turn. */
+export function idleAfterZero(t: TestContext, streamer: Pick<PageStreaming, 'stats'>) {
+  t.mock.timers.tick(0)
+  return streamer.stats().loading === 0 && streamer.stats().queued === 0
 }
 
 /** A streamer of the pages `urls` the server answers with `status`, the clock and its timers in
@@ -65,11 +71,7 @@ export function refusing(
   })
   t.after(() => streamer.dispose())
   /** Its reads settled: landed, failed, or waiting their turn, the quick waits of 0 run out. */
-  const settle = () =>
-    eventually(() => {
-      t.mock.timers.tick(0)
-      return streamer.stats().loading === 0 && streamer.stats().queued === 0
-    })
+  const settle = () => eventually(() => idleAfterZero(t, streamer))
   /** The clock moved to `end` in steps of 250 ms, the timers with it, each step's reads settled
    *  before the next. */
   const until = async (end: number) => {

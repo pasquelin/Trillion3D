@@ -100,13 +100,16 @@ pub(crate) struct Gate {
 /// kept chain encoded again (`verdict.rs`). A level file that cannot be written leaves the chain
 /// out of the family too, under the note.
 /// `files` false writes no level above the tail: the stored family kept no
-/// file, and the levels are the source image's.
+/// file, and the levels are the source image's. `stored` is what the stored family knows of its
+/// file's blocks before it cooks (`Stored`): its verdict is then the one read there, never read a
+/// second time. The verdict is written once the level files it vouches for are: a cook cut short
+/// leaves none to trust.
 pub(super) fn cook_chain(
     o: &Options,
     (key, kind): (&str, AtlasKind),
     format: BlockFormat,
     sheet: &GateSheet,
-    levels: &[Cow<'_, [u8]>],
+    (levels, stored): (&[Cow<'_, [u8]>], Option<&Stored<'_>>),
     (width, height): (u32, u32),
     files: bool,
 ) -> (Gate, Cooked) {
@@ -122,15 +125,20 @@ pub(super) fn cook_chain(
         (gate, cooked)
     };
     let file = format.file_name(sheet.layout);
+    let name = verdict_name(file, stored.is_some_and(|stored| stored.keeps));
     let first = preview_first_level(width, height) as usize;
     let written_levels = if files { first as u32 } else { 0 };
     // A chain that fits in its tail is encoded whole either way: no verdict for it.
     // The stored family is kept whatever it measures: a device that samples no other family
     // decodes it, and its measure is reported. Any other family is kept only when it passes.
     let refused = |measure: &Measure| format != BlockFormat::STORED && !measure.passes();
-    let known = (first > 0)
-        .then(|| verdict::read(o, key, kind, file, written_levels, refused))
-        .flatten();
+    let known = match stored {
+        Some(stored) => stored.verdict,
+        None => (first > 0)
+            .then(|| verdict::read(o, (key, kind), (file, &name), written_levels, refused))
+            .flatten(),
+    };
+    let kept = stored.map_or(&[][..], |stored| &stored.blocks[..]);
     if let Some(measure) = known.filter(|measure| refused(measure)) {
         return gate(measure, Cooked::Refused);
     }
@@ -145,16 +153,19 @@ pub(super) fn cook_chain(
             &levels[from..],
             &sizes,
             codec,
-            sheet.channels,
-            &sheet.cutoffs,
+            (sheet.channels, &sheet.cutoffs),
+            kept.get(from..).unwrap_or_default(),
         )
     };
     let measure = known.unwrap_or(encoded);
-    if fresh && first > 0 {
-        let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
-        verdict::write(o, key, kind, file, &measure);
-    }
+    let remember = || {
+        if fresh && first > 0 {
+            let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
+            verdict::write(o, (key, kind), &name, &measure);
+        }
+    };
     if refused(&measure) {
+        remember();
         return gate(measure, Cooked::Refused);
     }
     // A verdict read back has just seen every level file (`verdict::read`): none is looked for
@@ -174,5 +185,43 @@ pub(super) fn cook_chain(
     if failed {
         return gate(measure, Cooked::Failed(LEVEL_WRITE_FAILED));
     }
+    remember();
     gate(measure, Cooked::Kept(blocks[first - from..].concat()))
+}
+
+/// The name a chain's verdict lives under, beside its family's level `file`: `-stored-blocks` after
+/// it for a stored family that keeps its file's blocks (`keeps`). A warm cook reads that verdict to
+/// check the file's blocks from the tail on (`gated::kept`).
+fn verdict_name(file: &str, keeps: bool) -> String {
+    if keeps {
+        format!("{file}-stored-blocks")
+    } else {
+        file.to_owned()
+    }
+}
+
+/// What the stored family of a chain knows of its file's blocks before it cooks (`gated::kept`):
+/// the blocks it keeps, level by level, `Some` where they read back as the chain
+/// (`Source::kept_blocks`); whether it keeps any, which names its verdict (`verdict_name`); and
+/// that verdict, read once, `None` for a fresh chain.
+pub(super) struct Stored<'a> {
+    pub blocks: Vec<Option<&'a [u8]>>,
+    pub keeps: bool,
+    pub verdict: Option<Measure>,
+}
+
+/// The verdict the stored family's chain of `key` in `layout` left under its name for `keeps`
+/// (`verdict_name`), with the level files below `first` it vouches for; `None` for a chain that
+/// fits in its tail and for a fresh one.
+pub(super) fn stored_verdict(
+    o: &Options,
+    (key, kind): (&str, AtlasKind),
+    layout: Layout,
+    (keeps, first): (bool, u32),
+) -> Option<Measure> {
+    let file = BlockFormat::STORED.file_name(layout);
+    let name = verdict_name(file, keeps);
+    (first > 0)
+        .then(|| verdict::read(o, (key, kind), (file, &name), first, |_| false))
+        .flatten()
 }

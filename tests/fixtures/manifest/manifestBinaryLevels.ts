@@ -5,15 +5,17 @@ import {
   previewGeometry,
 } from '../../../packages/sdk-core/src/texture/previewLevels.ts'
 
-/** The tail of a `width`×`height` source, each level `bytesOf` its dimensions, every byte
- *  deterministic and level-distinct so a round trip that mixed up two levels would show here. */
-function previewTail(
+/** The tail of a `width`×`height` source of `texelBytes` a texel, each level `bytesOf` its
+ *  dimensions, every byte deterministic and level-distinct so a round trip that mixed up two levels
+ *  would show here. */
+export function previewTail(
   width: number,
   height: number,
   seed: number,
   bytesOf: (w: number, h: number) => number,
+  texelBytes = 4,
 ) {
-  return previewGeometry(width, height).sizes.map(
+  return previewGeometry(width, height, texelBytes).sizes.map(
     ([w, h], index) =>
       new Uint8Array(bytesOf(w, h)).map(
         (_byte, i) => (i + index + seed) % 256,

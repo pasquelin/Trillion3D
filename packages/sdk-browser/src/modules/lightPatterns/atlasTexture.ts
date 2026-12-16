@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightPattern/layout.ts'
@@ -36,16 +37,15 @@ export function fitAtlasTexture(atlas: AtlasTexture, plan: LightPatternPlan, at:
   if (!atlas.texture || !sameShape(atlas.shape, at) || plan.rows > atlas.rows) {
     if (atlas.texture) retire(device, atlas.texture)
     atlas.rows = plan.rows
-    atlas.texture = device.createTexture({
-      label: 'Trillion3D light pattern atlas',
-      size: [at.side, at.side + atlas.rows],
-      format: ATLAS_TEXTURE_FORMAT,
-      usage:
-        GPUTextureUsage.RENDER_ATTACHMENT |
-        GPUTextureUsage.TEXTURE_BINDING |
-        GPUTextureUsage.STORAGE_BINDING |
-        GPUTextureUsage.COPY_DST,
-    })
+    atlas.texture = storageTexture(
+      device,
+      'Trillion3D light pattern atlas',
+      [at.side, at.side + atlas.rows],
+      ATLAS_TEXTURE_FORMAT,
+      {
+        also: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST,
+      },
+    )
     atlas.view = atlas.texture.createView()
     atlas.table = undefined
     fresh = true

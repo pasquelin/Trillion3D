@@ -3,9 +3,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSkyShown, skyMoved, skyTilesLanded } from './skyShown.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 const dome = () => ({
-  matrix: { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) },
+  matrix: { elements: Float64Array.from(IDENTITY_MATRIX4) },
   hidden: false,
   placement: undefined as
     { rows: { matrices: Float32Array; live: Uint8Array }; index: number } | undefined,

@@ -4,7 +4,7 @@
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { followsLast } from '../../frame/loop/imageNumber.ts'
-import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -34,21 +34,6 @@ export interface LightPowerImage {
   lightPatterns: boolean
   /** The frame gate the pass's program tells its landing, swapped in while it compiles (`createLightPower`). */
   gate: LandingGate
-}
-
-function createPowerLayout(device: GPUDevice) {
-  return device.createBindGroupLayout({
-    entries: [
-      computeUniformEntry(POWER_BINDING.frame),
-      computeBufferEntry(POWER_BINDING.lights, 'read-only-storage'),
-      lightPatternLayoutEntry(POWER_BINDING.atlas),
-      computeBufferEntry(POWER_BINDING.before, 'read-only-storage'),
-      computeBufferEntry(POWER_BINDING.now, 'storage'),
-      computeBufferEntry(POWER_BINDING.ratios, 'storage'),
-      computeBufferEntry(POWER_BINDING.exposureBefore, 'read-only-storage'),
-      computeBufferEntry(POWER_BINDING.previous, 'read-only-storage'),
-    ],
-  })
 }
 
 /** The frame uniform of an image, written into `floats` and the words over the same bytes: the eye, the exposures and the switches. */
@@ -206,17 +191,30 @@ function bindTurn(
   bound.exposureBefore = exposures[turn ^ 1]!
 }
 
-export function createLightPower(device: GPUDevice, failed: (error: unknown) => void) {
-  const layout = createPowerLayout(device)
-  const groups = createPassGroup(device, layout)
-  const stage = startedComputeStage(
+/** The power pass's program, its compile started: the frame, the lights, the atlas, the power before and now, the ratios and the
+ *  exposures bound. */
+const powerProgram = (device: GPUDevice, failed: (error: unknown) => void) =>
+  startedComputeProgram(
     device,
-    [layout],
+    failed,
+    'Trillion3D sampled light power',
+    [
+      computeUniformEntry(POWER_BINDING.frame),
+      computeBufferEntry(POWER_BINDING.lights, 'read-only-storage'),
+      lightPatternLayoutEntry(POWER_BINDING.atlas),
+      computeBufferEntry(POWER_BINDING.before, 'read-only-storage'),
+      computeBufferEntry(POWER_BINDING.now, 'storage'),
+      computeBufferEntry(POWER_BINDING.ratios, 'storage'),
+      computeBufferEntry(POWER_BINDING.exposureBefore, 'read-only-storage'),
+      computeBufferEntry(POWER_BINDING.previous, 'read-only-storage'),
+    ],
     powerDeltaWgsl(),
     POWER_DELTA_ENTRY,
-    'Trillion3D sampled light power',
-    failed,
   )
+
+export function createLightPower(device: GPUDevice, failed: (error: unknown) => void) {
+  const { layout, pipeline: stage } = powerProgram(device, failed)
+  const groups = createPassGroup(device, layout)
   const { frame, exposures } = createPowerUniforms(device)
   const held: PowerHeld = { capacity: 0, power: [], ratios: undefined }
   let turn = 0

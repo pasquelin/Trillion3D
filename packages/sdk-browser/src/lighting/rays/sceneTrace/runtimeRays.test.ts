@@ -117,10 +117,12 @@ test('a list compacted in place holds other roots at the same count: the structu
   )
 })
 
+/** The flags of the primitive placed by a root of the tree for each material of `worn`. */
+const flags = (...worn: Parameters<typeof root>[2][]) =>
+  rayTracingOf(scene(worn.map((w) => root(4, tree, w))))!.records[2]
+
 test('a primitive placed by two materials is double-sided and masked where one is, translucent where both are', () => {
   const [a, b] = [surface('front', true), surface('double', true)]
-  const flags = (...worn: ReturnType<typeof surface>[]) =>
-    rayTracingOf(scene(worn.map((w) => root(4, tree, w))))!.records[2]
   assert.ok((flags(a, b) & RAY_TRACING_FLAG_TWO_SIDED) !== 0)
   assert.ok((flags(a, b) & RAY_TRACING_FLAG_TRANSLUCENT) !== 0)
   assert.equal(flags(a, surface('front')) & RAY_TRACING_FLAG_TRANSLUCENT, 0)
@@ -128,8 +130,6 @@ test('a primitive placed by two materials is double-sided and masked where one i
 
 test('a primitive is flagged sky where every material that places it is a sky material', () => {
   const sky = { ...surface('front'), sky: true }
-  const flags = (...worn: (typeof sky | ReturnType<typeof surface>)[]) =>
-    rayTracingOf(scene(worn.map((w) => root(4, tree, w))))!.records[2]
   assert.equal(flags(sky, sky) & RAY_TRACING_FLAG_SKY, RAY_TRACING_FLAG_SKY)
   assert.equal(flags(sky, surface('front')) & RAY_TRACING_FLAG_SKY, 0)
 })

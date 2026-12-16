@@ -14,11 +14,7 @@ fn coplanar_fixtures_match_their_golden_expected_json() {
     for name in names {
         let fixture_dir = golden_dir(&format!("coplanar/{name}"));
         let run = compile_golden(&fixture_dir, name);
-        assert_eq!(
-            coplanar_digest(&run),
-            golden_expected(&fixture_dir),
-            "fixture {name}: compiled output diverges from expected.json"
-        );
+        assert_golden(&fixture_dir, coplanar_digest(&run));
     }
 }
 

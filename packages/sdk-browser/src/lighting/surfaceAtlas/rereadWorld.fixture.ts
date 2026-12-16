@@ -6,6 +6,7 @@ import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprint
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
 import type { ImprintRoot } from './placements.ts'
 import { MESH_SEVEN } from './placements.fixture.ts'
+import { lcgWord } from '../../../../math/src/sequence/seeded.fixture.ts'
 
 export type Root = { -readonly [K in keyof ImprintRoot]: ImprintRoot[K] }
 
@@ -53,8 +54,7 @@ export function rootOf(words: Words): Root {
 /** A seeded world of roots: the cut's, two roots of the world DAG among them, the list both tables
  *  read and what their syncs are given. */
 export function worldOf(seed: number) {
-  let state = seed
-  const word = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0)
+  const word = lcgWord(seed)
   const words: Words = { word, pick: (list) => list[word() % list.length] }
   const cut: Root[] = []
   for (let k = 0; k < 24 + (word() % 24); k++) cut.push(rootOf(words))

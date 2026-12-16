@@ -1,12 +1,16 @@
 import { candidates, importFacts, type ImportFacts } from './import-facts.ts'
 import { isUnitTest } from './unit-tests.ts'
+import { CHROME_PAGE_CHECK, CHROME_PROOF, chromePagesOf } from './chrome-pages.ts'
 
 // The unit tests a change can affect, as the "affected" selection of Bazel, Nx or Turborepo: the
 // tests of the changed file's own domain folder, and those that reach it by a chain of value
 // imports. Type-only imports run no code and are not followed. A named import through a barrel
 // also reaches the file that defines the name, so a chain never has to run through the barrel
 // itself; nor does it run through an aggregator that composes a whole subsystem, unless that
-// aggregator imports the changed file itself. A file's direct importers are always selected.
+// aggregator imports the changed file itself. A file's direct importers are always selected. The
+// check of the Chrome pages' imports, which reaches the pages by their proofs and not by an import
+// (`chrome-pages.ts`), is selected by a change to a proof or to any module a page loads, re-exports
+// followed.
 
 /** Modules a file imports from which it is an aggregator: it composes a whole subsystem (the
  *  renderer, the world), so a test that drives it tests that subsystem, not each of its parts. */
@@ -20,10 +24,13 @@ const barrel =
  *  `module` always passes it. */
 type Role = 'barrel' | 'aggregator' | 'module'
 
-/** One source file of the graph: the files it reads values from, and its role. */
+/** One source file of the graph: the files it reads values from, its role, and the files it
+ *  re-exports (`export … from`, `export * from`), which a runtime loads whether or not a name of
+ *  theirs is read. */
 interface GraphNode {
   dependencies: Set<string>
   role: Role
+  reExported: Set<string>
 }
 
 /** The folder of `file` whose tests always run when it changes: two levels under a package's `src/`
@@ -37,6 +44,11 @@ type Facts = Map<string, ImportFacts>
 function resolver(facts: Facts, known: (file: string) => boolean) {
   const targets = (importer: string, specifier: string): string[] =>
     candidates(importer, specifier).filter(known)
+  // The files `file` re-exports (`export … from`, `export * from`).
+  const reExportTargets = (file: string, module: ImportFacts): string[] =>
+    [...module.stars, ...module.reExports.map(({ specifier }) => specifier)].flatMap((specifier) =>
+      targets(file, specifier),
+    )
   // The files that define `name` as `file` exports it; null when `file` does not export it.
   const definers = (file: string, name: string, seen: Set<string>): string[] | null => {
     const module = facts.get(file)
@@ -61,16 +73,11 @@ function resolver(facts: Facts, known: (file: string) => boolean) {
     const module = facts.get(file)
     if (!module || seen.has(file)) return [file]
     seen.add(file)
-    const specifiers = [...module.stars, ...module.reExports.map(({ specifier }) => specifier)]
-    return [
-      file,
-      ...specifiers.flatMap((specifier) =>
-        targets(file, specifier).flatMap((target) => whole(target, seen)),
-      ),
-    ]
+    return [file, ...reExportTargets(file, module).flatMap((target) => whole(target, seen))]
   }
   return (importer: string): GraphNode => {
-    const imports = facts.get(importer)!.imports.map(({ specifier, names }) => ({
+    const module = facts.get(importer)!
+    const imports = module.imports.map(({ specifier, names }) => ({
       names,
       modules: targets(importer, specifier),
     }))
@@ -90,7 +97,11 @@ function resolver(facts: Facts, known: (file: string) => boolean) {
           : names.flatMap((name) => definers(target, name, new Set()) ?? []),
       ),
     )
-    return { dependencies: new Set([...modules, ...read]), role }
+    return {
+      dependencies: new Set([...modules, ...read]),
+      role,
+      reExported: new Set(reExportTargets(importer, module)),
+    }
   }
 }
 
@@ -102,25 +113,62 @@ function importGraph(files: Map<string, string>, changed: Set<string>): Map<stri
   return new Map([...files.keys()].map((file) => [file, node(file)]))
 }
 
-/** Whether running `entry` runs code of a `changed` file: a chain of value imports leads from it to
- *  one, through every module whatever its role. */
+/** Whether running one of `entries` runs code of a `changed` file: a chain of value imports leads
+ *  from it to one, through every module whatever its role — and, where `loaded`, through every
+ *  module one re-exports, as a browser loads them all whether or not a name of theirs is read. */
+function reaches(
+  graph: Map<string, GraphNode>,
+  changed: Set<string>,
+  entries: Iterable<string>,
+  loaded = false,
+) {
+  const reached = new Set(entries)
+  for (const file of reached) {
+    if (changed.has(file)) return true
+    const node = graph.get(file)
+    for (const dependency of node?.dependencies ?? []) reached.add(dependency)
+    if (loaded) for (const target of node?.reExported ?? []) reached.add(target)
+  }
+  return false
+}
+
+/** Whether running `entry` runs code of a `changed` file (`reaches`). */
 export function reachesChanged(
   files: Map<string, string>,
   changed: Set<string>,
   entry: string,
 ): boolean {
-  const graph = importGraph(files, changed)
-  const reached = new Set([entry])
-  for (const file of reached) {
-    if (changed.has(file)) return true
-    for (const dependency of graph.get(file)?.dependencies ?? []) reached.add(dependency)
-  }
-  return false
+  return reaches(importGraph(files, changed), changed, [entry])
+}
+
+/** Whether `changed` touches what the Chrome page check reads: a Chrome proof, or a module one of
+ *  its pages loads (`reaches`, re-exports followed). */
+function chromePagesChanged(
+  files: Map<string, string>,
+  graph: Map<string, GraphNode>,
+  changed: Set<string>,
+) {
+  const proofs = [...files.keys()].filter((file) => CHROME_PROOF.test(file))
+  return (
+    proofs.some((proof) => changed.has(proof)) ||
+    reaches(
+      graph,
+      changed,
+      proofs.flatMap((proof) => chromePagesOf(proof, files.get(proof)!)),
+      true,
+    )
+  )
 }
 
 /** The unit tests `changed` can affect, sorted. */
 export function relatedTests(files: Map<string, string>, changed: Set<string>): string[] {
-  return affectedTests(importGraph(files, changed), changed)
+  const graph = importGraph(files, changed)
+  const tests = affectedTests(graph, changed)
+  return files.has(CHROME_PAGE_CHECK) &&
+    !tests.includes(CHROME_PAGE_CHECK) &&
+    chromePagesChanged(files, graph, changed)
+    ? [...tests, CHROME_PAGE_CHECK].sort()
+    : tests
 }
 
 /** The unit tests of `graph` that `changed` can affect, sorted. */

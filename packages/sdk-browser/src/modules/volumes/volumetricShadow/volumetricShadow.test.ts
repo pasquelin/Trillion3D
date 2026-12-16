@@ -14,10 +14,7 @@ import {
   paddedTexels,
   volumetricShadowBytes,
 } from './volumetricShadowEncode.ts'
-
-const entries = (text: string) =>
-  [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
-const bindings = (text: string) => [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
+import { assertKernelTexts } from '../kernelBindings.fixture.ts'
 
 test('the parameters are laid out as the kernels read them', () => {
   const bytes = packAdaptiveVolumeShadowParams({
@@ -50,20 +47,15 @@ test('the buffers hold the groups of 8 x 8 whole, the lists only the map', () =>
 })
 
 test('each kernel text declares its entry point over the bindings its layout lists', () => {
-  const cases: [string, string, number[]][] = [
+  assertKernelTexts([
     [
       adaptiveVolumeShadowConvertToBeerProgram('rgba16float'),
-      'convertVolumeShadowMapToBeerLaw',
+      ['convertVolumeShadowMapToBeerLaw'],
       [0, 1, 2],
     ],
-    [ADAPTIVE_VOLUME_SHADOW_COMPRESS_WGSL, 'compressVolumeShadowMap', [0, 1, 2, 3, 4]],
-    [ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL, 'combineVolumetricShadowMaps', [0, 1, 2, 3]],
-  ]
-  for (const [text, name, ids] of cases) {
-    assert.deepEqual(entries(text), [name])
-    assert.deepEqual(bindings(text), ids, name)
-    assert.equal(text.includes('`'), false, name)
-  }
+    [ADAPTIVE_VOLUME_SHADOW_COMPRESS_WGSL, ['compressVolumeShadowMap'], [0, 1, 2, 3, 4]],
+    [ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL, ['combineVolumetricShadowMaps'], [0, 1, 2, 3]],
+  ])
   assert.match(
     adaptiveVolumeShadowConvertToBeerProgram('rgba32float'),
     /texture_storage_2d<rgba32float,write>/,

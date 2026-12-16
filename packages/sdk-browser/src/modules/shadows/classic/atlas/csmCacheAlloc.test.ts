@@ -11,8 +11,9 @@ import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { planCascadeCaches, type CascadeRecord, type CascadeRoots } from './csmCache.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
-const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const identity = Array.from(IDENTITY_MATRIX4)
 const light = { direction: [0, 0, -1] as [number, number, number], rotation: identity }
 const turned = { direction: [0, 1, 0] as [number, number, number], rotation: identity }
 const settings = { enabled: true, overlapAreaThrottle: 0.75, maxExtraStaticSubjects: 5 }

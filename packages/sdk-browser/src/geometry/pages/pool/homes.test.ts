@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGpuPageCache, type GpuPageCache } from './pages.ts'
+import { createGpuPageCache } from './pages.ts'
 import { pageHomes } from './homes.ts'
+import { drained } from './residencyChanges.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 const LIMITS = { maxBufferSize: 1 << 20, maxStorageBufferBindingSize: 1 << 20 }
@@ -13,12 +14,6 @@ const WIDTHS = new Map([
   ['c', 8],
 ])
 const source = { read: async (key: string) => new Uint8Array(BYTES[key] ?? 13).fill(7) }
-const drained = (cache: GpuPageCache) => {
-  const keys: string[] = [],
-    slots: number[] = []
-  cache.drainResidencyChanges(keys, slots)
-  return keys.map((key, i) => [key, slots[i]])
-}
 
 test('homes lie one after the other: disjoint, word-aligned, inside the bytes they sum to', () => {
   const homes = pageHomes(WIDTHS)!

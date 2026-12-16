@@ -19,20 +19,16 @@ export function checkRoom(context: GpuPageContext, key: string, bytes: Uint8Arra
   const room = context.placement.room(key)
   if (bytes.byteLength <= room && bytes.byteLength !== 0) return
   const { emit } = context.reader
-  emit?.('gpu-page-corruption', 'Unexpected GPU page size', () => ({
+  // Said twice, a corruption and a refused admission, each its own copy of the one mismatch.
+  const mismatch = () => ({
     version: 1,
     key,
     reason: 'page-size-mismatch',
     expectedBytes: room,
     actualBytes: bytes.byteLength,
-  }))
-  emit?.('gpu-page-admission-blocked', 'Page refused by a GPU slot capacity', () => ({
-    version: 1,
-    key,
-    reason: 'page-size-mismatch',
-    expectedBytes: room,
-    actualBytes: bytes.byteLength,
-  }))
+  })
+  emit?.('gpu-page-corruption', 'Unexpected GPU page size', mismatch)
+  emit?.('gpu-page-admission-blocked', 'Page refused by a GPU slot capacity', mismatch)
   throw new Error('PAGE_SIZE_MISMATCH')
 }
 

@@ -113,7 +113,6 @@ fn mesh_pages_are_cut_under_the_limit_and_give_every_primitive_back_in_order() {
         named,
         "one column file per mesh page"
     );
-    fs::remove_dir_all(directory).expect("cleanup");
 }
 
 #[test]
@@ -141,5 +140,4 @@ fn a_region_page_lists_exactly_the_mesh_pages_its_cells_use() {
         firsts.collect::<BTreeSet<_>>().len() > 1,
         "pages list different meshes"
     );
-    fs::remove_dir_all(directory).expect("cleanup");
 }

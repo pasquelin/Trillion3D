@@ -11,12 +11,7 @@ import type { TableCell } from '../../../../sdk-core/src/scene/core/tablePartiti
 import { cellsStreamed, type StreamedState } from './cellsStreamed.ts'
 import { createStreamingSource } from './source.ts'
 import { createSourceSet } from './sourceSet.ts'
-
-/** A flat grid of loading range `range` at HLOD level `level` (-1: the main grid). */
-const grid = (range: number, level: number) => ({
-  ...{ cell: 10, range, priority: 0, level, blocks: false },
-  ...{ files: level < 0, main: level < 0, flat: true },
-})
+import { looseGrid } from './sourceSet.fixture.ts'
 
 /** What a case's file is: in an HLOD layer (`layered`), its HLOD 0 cell found lost by the frame
  *  (`lost`), placed, resting — placed and drawing nothing —, refused for good, under HLOD level
@@ -33,7 +28,7 @@ type Case = {
 /** Whether a placement whose last plan wished cell 0 at the origin on its main grid, the camera on
  *  it asking the cells activated, streamed what it wishes, its file as `c` says. */
 function streamedOf(c: Case) {
-  const grids = [grid(50, -1), grid(100, 0)]
+  const grids = [looseGrid(10, 50, -1), looseGrid(10, 100, 0)]
   const partition = { scheme: 'hashSet' as const, flat: true, hlod: { grids } }
   const streaming = resolveWorldStreaming({ hlodForcedLevel: c.forced ?? -1 })
   const source = createSourceSet(createStreamingSource(streaming, partition), streaming, partition)

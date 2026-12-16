@@ -36,12 +36,21 @@ function scene() {
   }
 }
 
+/** The scene's plan (`scene`, `more` over it) expanded in the order `order` over the runs `runs`, `RUN_WORDS` words each: the scene, and
+ *  the instances it expanded. */
+function expanded(order: readonly number[], runs: readonly number[], more: object = {}) {
+  const base = { ...scene(), ...more }
+  const total = expandBlendPlan({
+    ...base,
+    order: Uint32Array.from(order),
+    runs: Uint32Array.from(runs),
+    runCount: runs.length / RUN_WORDS,
+  })
+  return { base, total }
+}
+
 test('a run expands the instances of its entries, in plan order', () => {
-  const base = scene()
-  const order = Uint32Array.from([entryOf(2), entryOf(0), entryOf(1)])
-  const runs = new Uint32Array(RUN_WORDS)
-  runs.set([0, 3])
-  const total = expandBlendPlan({ ...base, order, runs, runCount: 1 })
+  const { base, total } = expanded([entryOf(2), entryOf(0), entryOf(1)], [0, 3])
   assert.equal(total, 6, 'one + two + three clusters')
   // The item that carries each instance, then the table entry compaction kept for it.
   assert.deepEqual(
@@ -54,37 +63,26 @@ test('a run expands the instances of its entries, in plan order', () => {
 })
 
 test('an item the frustum rejects expands no instance, and does not shift the others', () => {
-  const base = scene()
-  base.keep[0] = 0b1101
-  const order = Uint32Array.from([entryOf(0), entryOf(1), entryOf(2)])
-  const runs = new Uint32Array(RUN_WORDS)
-  runs.set([0, 3])
-  const total = expandBlendPlan({ ...base, order, runs, runCount: 1 })
+  const { base, total } = expanded([entryOf(0), entryOf(1), entryOf(2)], [0, 3], {
+    keep: Uint32Array.from([0b1101]),
+  })
   assert.equal(total, 3, 'the two clusters of rank 0 and the cluster of rank 2')
   assert.deepEqual(Array.from(base.expanded.subarray(0, 6)), [0, 100, 0, 101, 2, 108])
   assert.equal(base.args[1], 3)
 })
 
 test('the two passes expand into two disjoint regions, each at its base', () => {
-  const base = scene()
-  const order = Uint32Array.from([entryOf(0)])
-  const runs = new Uint32Array(RUN_WORDS)
-  runs.set([0, 1])
-  expandBlendPlan({ ...base, order, runs, runCount: 1, instanceBase: 5, argsBase: 8 })
+  const { base } = expanded([entryOf(0)], [0, 1], { instanceBase: 5, argsBase: 8 })
   assert.deepEqual(Array.from(base.expanded.subarray(10, 14)), [0, 100, 0, 101])
   // The start vertex carries the absolute rank of the first instance: five, shifted by the stride.
   assert.deepEqual(Array.from(base.args.subarray(8, 12)), [48, 2, 5 << 6, 0])
 })
 
 test('a double-sided paged item draws back then face in ONE run, its vertex stage culling', () => {
-  const base = scene()
   // Two double-sided items, far to near: each sets the back (culls the face, 1) then the face.
-  const order = Uint32Array.from(
-    [0, 1].flatMap((item) => [planEntry(item, 1, true), planEntry(item, 2, true)]),
-  )
+  const order = [0, 1].flatMap((item) => [planEntry(item, 1, true), planEntry(item, 2, true)])
   // Four entries of one pipeline: the main class of the pass, one slot, one draw.
-  const runs = Uint32Array.from([0, order.length])
-  const total = expandBlendPlan({ ...base, order, runs, runCount: 1 })
+  const { base, total } = expanded(order, [0, order.length])
   assert.equal(total, 10, 'each item expands its clusters once per side')
   const words = Array.from(base.expanded.subarray(0, 20)).filter((_, k) => k % 2 === 0)
   // The paint order is the one two draws per item gave: back of 0, face of 0, back of 1, face of 1.
@@ -97,21 +95,15 @@ test('a double-sided paged item draws back then face in ONE run, its vertex stag
 })
 
 test('an empty slot draws no instance and shifts none of the slots after it', () => {
-  const base = scene()
   // The main class around one own entry: nothing before it, item 0 after it. The own entry's item
   // has no cluster listed yet: it draws none either.
-  const order = Uint32Array.from([entryOf(3), entryOf(0)])
-  const runs = Uint32Array.from([0, 0, 0, 1, 1, 1])
-  const total = expandBlendPlan({ ...base, order, runs, runCount: 3 })
+  const { base, total } = expanded([entryOf(3), entryOf(0)], [0, 0, 0, 1, 1, 1])
   assert.equal(total, 2, 'the two clusters of item 0')
   assert.deepEqual(Array.from(base.args.subarray(0, 12)), [48, 0, 0, 0, 48, 0, 0, 0, 48, 2, 0, 0])
 })
 
 test('a pipeline cull leaves the instance word as the bare item rank', () => {
-  const base = scene()
-  const order = Uint32Array.from([entryOf(0, 2)])
-  const runs = Uint32Array.from([0, 1])
-  expandBlendPlan({ ...base, order, runs, runCount: 1 })
+  const { base } = expanded([entryOf(0, 2)], [0, 1])
   assert.deepEqual(Array.from(base.expanded.subarray(0, 4)), [0, 100, 0, 101])
 })
 

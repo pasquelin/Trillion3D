@@ -9,7 +9,7 @@
  * Images are decoded by a stand-in answering the size of the bytes given.
  */
 import { fileRanges } from './binary.fixture.ts'
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -20,7 +20,7 @@ import { composeMatrix4 } from '../../../../../math/src/matrix/matrix4Compose.ts
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { sceneCacheFiles } from '../../../../../../tests/kit/scenes/caches.ts'
 import { buildPreparedScene } from './build.ts'
-import { decodingImages } from './decodedImages.fixture.ts'
+import { servedFromDisk } from '../../../session/world/models/compiledModel.fixture.ts'
 import { SCENE_FILE } from '../../tables.ts'
 import { meshes } from '../../meshes.ts'
 
@@ -32,17 +32,6 @@ async function caches() {
   for (const file of await sceneCacheFiles('clusters.json'))
     found.push(new URL('./', new URL(file, repository)))
   return found
-}
-
-/** Files served from disk, and images decoded to the size of their bytes. */
-function serveFiles(t: TestContext) {
-  const browserFetch = globalThis.fetch
-  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
-    const url = input instanceof Request ? input.url : String(input)
-    if (url.startsWith('blob:')) return browserFetch(input)
-    return new Response(await readFile(fileURLToPath(url)))
-  })
-  decodingImages(t)
 }
 
 type Node = {
@@ -133,7 +122,7 @@ async function preparedDraws(folder: URL) {
 }
 
 test('the scene built from the tables is the scene the document describes, on every compiled cache', async (t) => {
-  serveFiles(t)
+  servedFromDisk(t)
   const folders = await caches()
   assert.ok(folders.length > 0, 'the fixture scenes hold compiled caches')
   for (const folder of folders) {

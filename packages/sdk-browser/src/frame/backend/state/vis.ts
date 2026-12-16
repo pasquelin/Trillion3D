@@ -1,6 +1,8 @@
-import { createCopyMoves, type CopyMoves } from '../../../placement/copyMoves.ts'
+import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import type { ProgramSet } from '../../../lighting/deferred/programSet.ts'
+import type { CopyMoves } from '../../../placement/copyMoves.ts'
 import type { SessionCoplanar } from '../../../placement/coplanar/sessionCoplanar.ts'
-import { createMaterialTable, type MaterialTable } from '../../../materials/table/materialTable.ts'
+import type { MaterialTable } from '../../../materials/table/materialTable.ts'
 import type {
   DeformationCode,
   DeformationCompute,
@@ -8,21 +10,15 @@ import type {
   SessionDeformation,
 } from '../../../modules/deformation/engine.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
-import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
 import type { GpuHiz } from '../../../visibility/hiz/gpu/types.ts'
 import type { ReflectionPipelines } from '../../../modules/reflections/engine.ts'
 import type { GpuRaster } from '../../../visibility/raster/raster.ts'
-import { MAX_DRAW_SLOTS } from '../../../visibility/bins/contract.ts'
 import type { BinStages, GpuBins } from '../../../visibility/bins/bins.ts'
 import type { GpuDecode } from '../../../visibility/decode/decode.ts'
 import type { ClusterMeasure } from '../../../geometry/dag/info/measure.ts'
 import type { WebgpuTileStreamer } from '../../../materials/virtual/streamer/streamer.ts'
-import {
-  createWebgpuBindIdentity,
-  type WebgpuBindIdentity,
-} from '../../../gpu/bind/bindIdentity.ts'
-import { RenderBundles } from '../../../gpu/core/renderBundles.ts'
-import { createPresentClasses } from '../../../gpu/core/presentClasses.ts'
+import type { WebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
+import type { RenderBundles } from '../../../gpu/core/renderBundles.ts'
 import type { GeometryBlock } from '../../../geometry/rows/page/pageRowMaterial.ts'
 import type { VertexPool } from '../../../geometry/pages/pool/geometryPool.ts'
 import type { prepareWebgpuGeometry } from '../../../geometry/pages/pool/geometryPrepare.ts'
@@ -32,18 +28,39 @@ import type { ShadeBins } from '../../../materials/classes/shadeBins.ts'
 import type { VoxelSteps } from '../../../visibility/passes/voxelSteps.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { VisRaster } from '../../../visibility/passes/pipelines.ts'
+import type { Clipping } from '../../../gpu/core/clipDistances.ts'
 import type { ClosureState } from '../../prepare/closures.ts'
 import type { ShadeCensus } from '../../../visibility/passes/shadeCensus.ts'
-import {
-  NO_RASTERS,
-  noRefusals,
-  type GraphRasters,
-  type RefusedRasters,
-} from '../../../materials/graph/graphRasters.ts'
-import { createGraphFrame, type GraphFrame } from '../../render/graphFrame.ts'
-import { createRootOffsets, type RootOffsets } from '../../render/rootOffsets.ts'
+import type { GraphRasters, RefusedRasters } from '../../../materials/graph/graphRasters.ts'
+import type { GraphFrame } from '../../render/graphFrame.ts'
+import type { RootOffsets } from '../../render/rootOffsets.ts'
 import type { FeedbackAside } from '../../prepare/feedbackVariant.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
+
+/** The visibility raster's pipelines by face mode and what owns their twins: the session's set, or one made apart. */
+export type VisRasterSet = Pick<
+  WebgpuVisState,
+  'visPipelineBack' | 'visPipelineNone' | 'visPipelineFront' | 'raster'
+>
+
+/** A set of the raster's pipelines made apart to cut at a view's plane (`WebgpuVisState.clipped`). */
+export interface ClippedRaster {
+  readonly clipping: Clipping
+  readonly rasters: WebgpuVisState['rasters']
+  made?: VisRasterSet
+  /** The try again its wait calls where the device refused it for now (held here: the wait holds it weakly,
+   *  `retryAfter`). */
+  retry?: () => void
+  /** The tessellation kernels cut at its plane the mirror's raster binds, as one set, whether it landed and whether one
+   *  refused for good was said (`mirrorKernelsReady`, `../../../visibility/tessellation/ready.ts`): held with the set,
+   *  let go with it. */
+  kernels?: {
+    readonly of: readonly PreparedPipeline<unknown>[]
+    readonly set: ProgramSet
+    landed: boolean
+    said: boolean
+  }
+}
 
 /** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
  *  concatenated geometry, the page table and the material atlases. */
@@ -64,6 +81,10 @@ export interface WebgpuVisState {
   visPipelineFront: GPURenderPipeline | undefined
   /** What owns those pipelines and holds their twins, the session's own (`VisRaster`). */
   raster: VisRaster | undefined
+  /** The same pipelines made for a view that cuts at its plane while the session's do not — a planar
+   *  mirror's (`../../render/clippedRaster.ts`) —: how they cut, the graph outputs they were made over, and
+   *  the set once it landed; none before a mirror asks for them. */
+  clipped: ClippedRaster | undefined
   /** The resolve's pipeline of each class (`../../../visibility/passes/shadePipelines.ts`): the scene's
    *  classes at preparation, and any class a material changed into since, asked before the image
    *  that draws it. */
@@ -232,98 +253,4 @@ export interface WebgpuVisState {
   dataLayer: Map<Texture, number>
   /** The surfaces' records every pass reads (`../../../materials/table/materialTable.ts`). */
   materialTable: MaterialTable
-}
-
-/** The classes the resident clusters wear and the clocks they move with, none yet
- *  (`WebgpuVisState.presentClasses` and the five after it). */
-const classState = () => ({
-  presentClasses: createPresentClasses(),
-  drawnClasses: createPresentClasses(),
-  imprintClasses: createPresentClasses(),
-  displacedClasses: createPresentClasses(),
-  casterClocks: createPresentClasses(),
-  graphsAnimated: 0,
-})
-
-/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the seven after it). */
-const graphState = () => ({
-  rasters: NO_RASTERS,
-  rastersAside: undefined,
-  rasterRebuild: undefined,
-  rastersRefused: noRefusals(),
-  graphFrame: createGraphFrame(),
-  rootOffsets: createRootOffsets(),
-})
-
-/** What the decode of the visible clusters holds, none made yet (`WebgpuVisState.binStages` and the
- *  eight after it): the bins' stages and the bins, the decode and its variant for copies with what
- *  chooses it — no copy drawn, none moved —, the measure of the clusters' edges and the placements'
- *  records. */
-const decodeState = () => ({
-  binStages: undefined,
-  gpuBins: undefined,
-  gpuDecode: undefined,
-  gpuCopyDecode: undefined,
-  drawsCopies: false,
-  fadesCopies: false,
-  copyMoves: createCopyMoves(),
-  clusterMeasure: undefined,
-  placementGpu: undefined,
-})
-
-export function createWebgpuVisState(): WebgpuVisState {
-  return {
-    asIsShown: false,
-    visTexture: undefined,
-    visView: undefined,
-    visPipelineBack: undefined,
-    visPipelineNone: undefined,
-    visPipelineFront: undefined,
-    raster: undefined,
-    shadeClasses: undefined,
-    shadeCensus: undefined,
-    ...classState(),
-    ...graphState(),
-    shadeBins: undefined,
-    voxelSteps: undefined,
-    writesFeedback: true,
-    writesEmissiveAo: true,
-    emissiveAoShown: false,
-    pathTracedClasses: [],
-    gpuHiz: undefined,
-    reflectionPipelines: undefined,
-    gpuRaster: undefined,
-    drawLayerSlots: 1,
-    visBindGroupLayout: undefined,
-    visUniform: undefined,
-    zeroRows: undefined,
-    blendBindGroupLayout: undefined,
-    blendPipelines: undefined,
-    ...decodeState(),
-    shadeModule: undefined,
-    shadeBindGroupLayout: undefined,
-    shadeBindGroup: undefined,
-    visSlotGroups: new Array(MAX_DRAW_SLOTS).fill(undefined),
-    visGroupsRevision: 0,
-    visIdentity: createWebgpuBindIdentity(),
-    // Two keys each: a tested half compacted or not.
-    visBundles: [new RenderBundles(2), new RenderBundles(2)],
-    shadeIdentity: createWebgpuBindIdentity(),
-    concatPos: undefined,
-    concatUv: undefined,
-    concatNrm: undefined,
-    vertexPool: undefined,
-    extendGeometry: undefined,
-    pageTable: undefined,
-    shadeUniform: undefined,
-    textures: undefined,
-    mapsSampler: undefined,
-    shadeUniPacked: new Float32Array(SHADE_UNIFORM_WORDS),
-    visUniPacked: new Float32Array(7 * 64),
-    geometryBlocks: new Map(),
-    deformation: undefined,
-    mapLayer: new Map(),
-    dataLayer: new Map(),
-    materialTable: createMaterialTable(),
-  }
 }

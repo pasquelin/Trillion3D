@@ -4,7 +4,7 @@
 // module turned on after a preparation made with it off finds that stage not compiled, and its
 // images stay those of the module off — never a reflection traced behind glass with no covering
 // depth — until it lands, started at once, no frame held.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -44,14 +44,19 @@ function session(context: Record<string, unknown>, stage: object) {
   return { rt, asked }
 }
 
-test('the front layer traced: the trace ready once the front stage of its reflecting surface landed, started at once', async (t) => {
-  const served = servedFamily('reflections', () => import('./reflectionsCode.ts'))
-  t.after(served.restore)
-  served.open()
-  await served.demand.load()
+/** The traced reflections' code served and held for the test `t`, and a session of settings `context` over a front stage compiling. */
+async function served(t: TestContext, context: Record<string, unknown>) {
+  const family = servedFamily('reflections', () => import('./reflectionsCode.ts'))
+  t.after(family.restore)
+  family.open()
+  await family.demand.load()
   const front = frontStage()
+  return { front, ...session(context, front.stage) }
+}
+
+test('the front layer traced: the trace ready once the front stage of its reflecting surface landed, started at once', async (t) => {
   // The default level traces the front layer (`reflectionFrontLayer`).
-  const { rt, asked } = session({}, front.stage)
+  const { front, rt, asked } = await served(t, {})
   assert.equal(reflectionsTraceReady(rt), false, 'the front stage still compiling')
   assert.deepEqual([asked, front.started()], [[1], 1], 'its reflecting surface, started')
   front.stage.ready = true
@@ -59,12 +64,7 @@ test('the front layer traced: the trace ready once the front stage of its reflec
 })
 
 test("the front layer not traced: its stage is none of the trace's", async (t) => {
-  const served = servedFamily('reflections', () => import('./reflectionsCode.ts'))
-  t.after(served.restore)
-  served.open()
-  await served.demand.load()
-  const front = frontStage()
-  const { rt, asked } = session({ reflectionFrontLayer: false }, front.stage)
+  const { front, rt, asked } = await served(t, { reflectionFrontLayer: false })
   assert.equal(reflectionsTraceReady(rt), true)
   assert.deepEqual([asked, front.started()], [[], 0])
 })

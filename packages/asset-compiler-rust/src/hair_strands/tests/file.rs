@@ -18,7 +18,6 @@ fn the_file_holds_a_head_a_record_per_group_and_the_tables() {
     let directory = crate::tests::directories::scratch("hair", "file");
     let product = write(&built, &directory).expect("written");
     let bytes = fs::read(directory.join(product.name)).expect("the file");
-    fs::remove_dir_all(&directory).expect("cleanup");
     assert_eq!(product.bytes as usize, bytes.len());
     assert_eq!(
         product.sha256,
@@ -66,7 +65,6 @@ fn the_file_holds_a_head_a_record_per_group_and_the_tables() {
     let directory = crate::tests::directories::scratch("hair", "two");
     let product = write(&two, &directory).expect("written");
     let bytes = fs::read(directory.join(product.name)).expect("the file");
-    fs::remove_dir_all(&directory).expect("cleanup");
     // The head, two records, two curves of three and four points, the points of both, two seeds and
     // two lengths, each padded to a word.
     assert_eq!(bytes.len(), 16 + 2 * 80 + 8 + (3 + 4) * 8 + 4 + 4);

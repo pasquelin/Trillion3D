@@ -7,8 +7,10 @@ import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/cont
 import { perspectiveProjection } from '../../../../../../math/src/projection/camera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { castingLights, frameLights } from './pagedShadowCastingLights.ts'
+import { pointLight, sunLight } from '../../../../../../sdk-core/src/scene/light/store.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
-const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const view = Float64Array.from(IDENTITY_MATRIX4)
 const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
 const cam = { view, projection, eye: [0, 0, 0], near: 0.1, viewTarget: new Float64Array(3) }
 
@@ -44,14 +46,9 @@ function runtimeOf(lights: SceneLight[]) {
   } as unknown as WebgpuPagesRuntime
 }
 
-const lamp = (id: string, castsShadow: boolean): SceneLight => ({
-  ...{ id, kind: 'point', position: [0, 0, -10], range: 5 },
-  ...{ color: [1, 1, 1], intensity: 1, castsShadow },
-})
-const sun = (id: string, castsShadow: boolean): SceneLight => ({
-  ...{ id, kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1], intensity: 1 },
-  castsShadow,
-})
+const lamp = (id: string, castsShadow: boolean) =>
+  pointLight({ id, position: [0, 0, -10], range: 5, castsShadow })
+const sun = (id: string, castsShadow: boolean) => sunLight({ id, castsShadow })
 
 test('a light that casts no shadow is asked for neither its gate nor its cascades, one that casts is', () => {
   const rt = runtimeOf([

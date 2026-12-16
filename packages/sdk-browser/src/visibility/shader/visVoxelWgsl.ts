@@ -1,8 +1,7 @@
 import { PAGE_BINDING, PAGE_INFO_WGSL, PAGE_LOOKUP_WGSL } from './pageWgsl.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
 import { VIS_BINDINGS } from '../../gpu/bind/bindLayout.ts'
-import { wpoGraphWgsl } from './wpoGraphWgsl.ts'
+import { wpoDecls } from './wpoGraphWgsl.ts'
 import { VOXEL_HIT_WGSL } from './voxelHitWgsl.ts'
 import { VIS_OUT_WGSL, hardwareWorkBinding } from './visWgsl.ts'
 import { VIS_KEY_WGSL, pixelOffset, visWriteWgsl } from '../raster/pixelWgsl.ts'
@@ -83,6 +82,6 @@ ${voxelFragment(wide, clipping)}
       ...(wide ? [visWriteWgsl(true), pixelOffset] : [VIS_KEY_WGSL, VIS_OUT_WGSL]),
       visTriangle,
       ...(clipping ? [planeDistance] : []),
-      ...(wpo.programs.length ? [materialTableWgsl(VIS_BINDINGS.material), wpoGraphWgsl(wpo)] : []),
+      ...wpoDecls(wpo, VIS_BINDINGS.material),
     ],
   )

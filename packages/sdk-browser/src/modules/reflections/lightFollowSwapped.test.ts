@@ -5,13 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsLanded,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { noteFirstImage, swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageWaits, swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { followReflectionLight } from './reflectionStages.ts'
@@ -39,26 +34,25 @@ test("the kernels of a format the atlas moved to after the session's first image
   const { rt, told, refused } = session()
   noteFirstImage(device)
   followReflectionLight(rt, device)
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const read = swapsSettled(device)
   // Was: compiled off the ledger, a page's read drawn with the stand-ins and a view at rest kept so.
-  assert.ok(read, "a page's read waits for them")
-  await read
-  assert.deepEqual(refused, [])
-  assert.equal(rt.vis.reflectionPipelines?.light, MOVED, 'taken')
-  assert.deepEqual(told, [CAUSE.programLanded], 'their taking draws the view again, once')
+  const taken = async (read: Promise<undefined>) => {
+    await read
+    assert.deepEqual(refused, [])
+    assert.equal(rt.vis.reflectionPipelines?.light, MOVED, 'taken')
+  }
+  await swappedAfterFirstImage(device, told, taken, 1)
   followReflectionLight(rt, device)
   assert.equal(told.length, 1, 'kernels of the format held: nothing asked')
 })
 
 test("the session's first image waits for the kernels of the format its atlas stores", async () => {
   const { device } = fakeDevice()
-  const { rt } = session()
+  const { rt, told } = session()
   followReflectionLight(rt, device)
-  const held = pipelinesCompiling(device)
-  assert.equal(held, true, 'the first image traces with them')
-  await swapsSettled(device)
-  assert.equal(rt.vis.reflectionPipelines?.light, MOVED)
+  await firstImageWaits(device, told, async () => {
+    await swapsSettled(device)
+    assert.equal(rt.vis.reflectionPipelines?.light, MOVED)
+  })
 })
 
 // Before the session's first image the frames wait for the kernels, and the first image is drawn

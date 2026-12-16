@@ -25,12 +25,8 @@ fn folder(directory: &Path) -> BTreeMap<String, Vec<u8>> {
 
 /// The jobs the compile `result` built and those it kept, of its world's every job.
 fn cells(result: &Value) -> (u64, u64, usize) {
-    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
-    (
-        count("hlodCellsBuilt"),
-        count("hlodCellsKept"),
-        keys(result).len(),
-    )
+    let (built, kept) = hlod_cells(result);
+    (built, kept, keys(result).len())
 }
 
 /// The keys of the jobs of the compile `result`'s world.
@@ -118,5 +114,4 @@ fn a_moved_node_rebuilds_its_cells_alone_and_writes_a_full_compiles_folder() {
     let again = compile(&elsewhere, |_| {}).expect("compile");
     assert_ne!(again["key"], moved["key"]);
     assert_eq!(cells(&again), (0, jobs as u64, jobs));
-    fs::remove_dir_all(root).ok();
 }

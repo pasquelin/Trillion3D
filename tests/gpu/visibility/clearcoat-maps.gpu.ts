@@ -7,16 +7,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { assertSoundProof, runPageProof } from '../../kit/device/enginePageProof.ts'
+import { soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { LobeReading } from './physicalLobesPage.ts'
 
 test("the coat's roughness map sharpens it, and its normal map moves its highlight", async () => {
-  const result = await runPageProof(
+  const result = await soundPageProof(
     resolve(import.meta.dirname, 'physicalLobesPage.ts'),
     'physicalLobes',
     'coatMaps',
   )
-  assertSoundProof(result)
   const { sharp, rough, flat, tilted } = (
     result as typeof result & { readings: Record<string, LobeReading> }
   ).readings

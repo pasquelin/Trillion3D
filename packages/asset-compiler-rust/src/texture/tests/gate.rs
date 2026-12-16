@@ -5,13 +5,19 @@ use super::*;
 use crate::texture::blocks::quality::GATE_DB;
 use trillion3d_math::sequence::random::lcg32;
 
-pub(super) fn scene(material: Value) -> Value {
+/// A scene of one mesh whose one `material` reads texture 0, the image `uri`.
+pub(super) fn scene_of(material: Value, uri: &str) -> Value {
     json!({
         "materials": [material],
         "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
         "textures": [{"source": 0}],
-        "images": [{"uri": "map.png"}],
+        "images": [{"uri": uri}],
     })
+}
+
+/// `scene_of` the image `map.png`.
+pub(super) fn scene(material: Value) -> Value {
+    scene_of(material, "map.png")
 }
 
 /// A smooth unit-normal map: X and Y ramps, Z as the shader rebuilds it. The

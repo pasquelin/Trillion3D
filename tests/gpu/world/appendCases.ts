@@ -6,11 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import type { ReferenceDiff } from '../../../bench/runner/references/imageDiff.ts'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 interface AppendResult extends PageProofResult {
   before?: string
@@ -71,20 +67,24 @@ export function assertApart(apart: Apart | undefined) {
   )
 }
 
-/** Registers a test for each `[name, method]` of the page `file` (beside the caller), proved under
- *  the global name `global`: the image the fresh open's, within the bounds of the noise its feedback
- *  leaves (`assertApart`). */
+/** Registers a test for each `[name, method]` of the page `file` (from this directory), proved under
+ *  the global name `global`, `title` its name: the image changed by what the case did (`moved`
+ *  saying so, none where the page reads no image before it), the session never opened again, and
+ *  the image the fresh open's, within the bounds of the noise its feedback leaves (`assertApart`). */
 export function appendCases(
   file: string,
   global: string,
   cases: readonly (readonly [string, string])[],
+  {
+    title = (name: string) => `${name} joins the session in place and draws as a fresh open`,
+    moved = 'the added meshes appeared' as string | null,
+  } = {},
 ) {
   const page = resolve(import.meta.dirname, file)
   for (const [name, method] of cases)
-    test(`${name} joins the session in place and draws as a fresh open`, async () => {
-      const result = (await runPageProof(page, global, method)) as AppendResult
-      assertSoundProof(result)
-      assert.notEqual(result.after, result.before, 'the added meshes appeared')
+    test(title(name), async () => {
+      const result = (await soundPageProof(page, global, method)) as AppendResult
+      if (moved) assert.notEqual(result.after, result.before, moved)
       assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
       assertApart(result.apart)
     })

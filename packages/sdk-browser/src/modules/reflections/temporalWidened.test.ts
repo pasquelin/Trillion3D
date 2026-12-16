@@ -10,7 +10,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
-import { stillMirrorImage } from './temporalRun.fixture.ts'
+import { stillImages } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
 /** The wall's light every ray round the pixel meets now, and the setting's images (`runScope`'s `denoise.x`). */
@@ -19,17 +19,14 @@ const SETTING = 12
 
 /** The light and the count a still lobe of `rough` stores over `images` images from a settled history (96 images) of `WALL + left`,
  *  its spread three times the leftover. */
-function forgetting(left: number, images: number, rough: number) {
-  let [light, moment, count] = [WALL + left, (WALL + left) ** 2 + (3 * left) ** 2, 96]
-  const counts: number[] = []
-  for (let k = 0; k < images; k++) {
-    const texel = [light, 1, moment, count, DEPTH, false]
-    const stored = stillMirrorImage(texel, DEPTH, WALL, WALL, rough)
-    ;[light, moment, count] = [stored.light[0]!, stored.moment, stored.count]
-    counts.push(count)
-  }
-  return { left: light - WALL, counts }
-}
+const forgetting = (left: number, images: number, rough: number) =>
+  stillImages(
+    { light: WALL + left, moment: (WALL + left) ** 2 + (3 * left) ** 2, count: 96, depth: DEPTH },
+    images,
+    WALL,
+    WALL,
+    { rough },
+  )
 
 test('a true mirror’s leftover where the reflected thing left is gone at the first image, whatever its size and its spread: the wall’s light', () => {
   for (const left of [0.0025, 0.01, 0.04, 0.125, 0.25, 1]) {

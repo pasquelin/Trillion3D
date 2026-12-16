@@ -15,6 +15,7 @@ import { createScreenReflection } from '../reflections/gpu.ts'
 import { placeViewProbes, traceViewProbes } from '../../modules/bounce/kit.fixture.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A whole image of the view probes, the pool's pass between the placement and the trace left out: placed, then traced. */
 export function encodeProbeImage(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
@@ -66,7 +67,7 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       const before = h.dispatches.length
       encodeProbeImage(rt, h.encoder)
       if (h.dispatches.length > before) return h
-      await new Promise((done) => setImmediate(done))
+      await turns(1)
     }
     throw new Error(rt.bounce.screen?.reason ?? 'the view probes never cast')
   }
@@ -74,7 +75,12 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
 }
 
 /** The words the lighting was last told of how to read the view probes (`writeViewProbes`). */
-export const viewProbeWords = (h: { writes: { offset: number; data: unknown }[] }) => {
-  const last = h.writes.filter((w) => w.offset === VIEW_LAYOUT.at.viewProbes * 4).at(-1)
+export const viewProbeWords = (h: Written) => lastWordsAt(h, VIEW_LAYOUT.at.viewProbes)
+
+type Written = { writes: { offset: number; data: unknown }[] }
+
+/** The floats last written from word `word` of a buffer among `h`'s writes, none if none was. */
+export const lastWordsAt = (h: Written, word: number) => {
+  const last = h.writes.filter((w) => w.offset === word * 4).at(-1)
   return last ? [...new Float32Array(last.data as ArrayLike<number>)] : []
 }

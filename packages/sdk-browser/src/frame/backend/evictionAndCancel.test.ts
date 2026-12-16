@@ -4,7 +4,14 @@ import { drawnPageIds, installGpuGlobals } from '../../../../../tests/kit/fakeDe
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dagLevel } from '../../session/engine/pagesEngine.fixture.ts'
-import { backendOf, quadScene, camera, flushedImage, packedOf } from './testScenes.fixture.ts'
+import {
+  backendOf,
+  quadScene,
+  camera,
+  flushedImage,
+  packedOf,
+  disposeQuadRun,
+} from './testScenes.fixture.ts'
 import { coarseQuadScene, deepCoarseQuadsEngine } from './coarseQuads.fixture.ts'
 import { settledImage } from './settledImage.fixture.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
@@ -67,9 +74,7 @@ test('a leaf carrying its own coarse representation keeps that GPU fallback duri
     await settledImage(backend)
     assert.deepEqual(backend.selectedPageIds(), ['0'])
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -106,9 +111,7 @@ test('cancelling initial coverage loading cannot publish a ready backend', async
     assert.equal(draws.length, 0)
   } finally {
     release()
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 

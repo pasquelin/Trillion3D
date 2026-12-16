@@ -9,6 +9,7 @@ import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { turn } from '../../../frame/slots/passSlot.fixture.ts'
 import { createCloudMaterialGpu } from './materialGpu.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 const NOISE = 'Trillion3D cloud noise volume'
 /** The material's five textures, by their labels. */
@@ -32,7 +33,7 @@ test('a material let go while its kernels compile gives back the textures made, 
   }
   const material = createCloudMaterialGpu(device, () => {}, 8, NO_GATE)
   const clouds = () => textures.filter(({ label }) => label?.startsWith('Trillion3D cloud'))
-  for (let at = 0; at < 2000 && !clouds().some(({ label }) => label === NOISE); at++) await turn()
+  await stepUntil(() => clouds().some(({ label }) => label === NOISE), 2000, turn)
   const early = clouds()
   assert.ok(
     early.some(({ label }) => label === NOISE),
@@ -54,7 +55,7 @@ test('a material let go while its kernels compile gives back the textures made, 
   const allMade = () => FIVE.every((label) => clouds().some((texture) => texture.label === label))
   // Until every texture is made, not only until none stands: none stands from the drain on, before
   // the kernels landed and the others were made.
-  for (let at = 0; at < 2000 && (!allMade() || standing().length); at++) await turn()
+  await stepUntil(() => allMade() && !standing().length, 2000, turn)
   assert.ok(allMade(), 'the five made')
   assert.ok(clouds().length > early.length, 'textures made after the material was let go')
   assert.deepEqual(

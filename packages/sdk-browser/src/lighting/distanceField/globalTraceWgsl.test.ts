@@ -33,11 +33,14 @@ test('a ray meets a plane at its place less the half voxel it expands the surfac
   assert.equal(march(field, START, DOWN, 60).hitTime, -1)
 })
 
+/** The signed distance to a box of half widths `half` centred 40 cm up the y axis. */
+const boxAt40 = (half: Vec3) => (p: Vec3) => {
+  const q = [Math.abs(p[0]) - half[0], Math.abs(p[1] - 40) - half[1], Math.abs(p[2]) - half[2]]
+  return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
+}
+
 test('a ray meets a box on its way within a voxel, from outside', () => {
-  const box = (p: Vec3) => {
-    const q = [Math.abs(p[0]) - 30, Math.abs(p[1] - 40) - 20, Math.abs(p[2]) - 30]
-    return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
-  }
+  const box = boxAt40([30, 20, 30])
   const field = build({ extents: [140], sdf: box })
   // The box's top face is at y = 60; a ray falls on it from 130 along y.
   const hit = march(field, [5, 130, 3], DOWN, 400)
@@ -48,10 +51,7 @@ test('a ray meets a box on its way within a voxel, from outside', () => {
 
 test('a ray keeps where it came near a surface it left its own for, however far along it is, and not the one it starts on', () => {
   // A block of half widths 5, 10 and 30 cm: a ray falls 8 cm beside it, within a voxel of 10 cm and past the 5 it expands the surface by, and meets nothing.
-  const block = (p: Vec3) => {
-    const q = [Math.abs(p[0]) - 5, Math.abs(p[1] - 40) - 10, Math.abs(p[2]) - 30]
-    return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
-  }
+  const block = boxAt40([5, 10, 30])
   const passing = march(build({ extents: [140], sdf: block }, true), [13, 120, 0], DOWN, 200)
   assert.equal(passing.hitTime, -1)
   assert.ok(passing.nearTime > 40 && passing.nearTime < 90, `${passing.nearTime}`)

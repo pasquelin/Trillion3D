@@ -2,7 +2,7 @@
 // field: the nodes it leaves in the tree's record table (`treeTable.ts`), read and written in place,
 // are the CPU build's (`packPlacementTree`) after the same change, word for word, the frame words
 // read in their record table (`frameTable.ts`); the tree's order beside them is never written.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { placementField } from '../../../packages/sdk-browser/src/geometry/dag/placement/placementTree.fixture.ts'
 import { packDagSelection } from '../../../packages/sdk-browser/src/geometry/dag/pack/pack.ts'
@@ -57,7 +57,7 @@ async function tableWords(device: GPUDevice, texture: GPUTexture, records: numbe
     1,
   ])
   device.queue.submit([encoder.finish()])
-  const words = (await readGpuBuffer(device, into, bytes))!
+  const words = await readWords(device, into, bytes)
   into.destroy()
   return new Uint32Array(words)
 }

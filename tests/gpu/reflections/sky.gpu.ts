@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 import type { SkyCase } from './skyPage.ts'
 
 /** The sky shown, a mid grey. */
@@ -23,13 +23,12 @@ const CASES: SkyCase[] = [
 ]
 
 test('a pane under an open sky with no sky light reflects black, whatever background is drawn or light declared', async () => {
-  const page = (await loadPage(
+  const result = await runPageOnDawn(
     resolve(import.meta.dirname, 'skyPage.ts'),
     'reflectionSky',
-  )) as typeof import('./skyPage.ts')
-  const result = await runOnDawn(page.run, CASES)
-  assert.equal(result.error, undefined, result.error)
-  assert.deepEqual(result.errors, [])
+    (page: typeof import('./skyPage.ts'), given) => page.run(given),
+    CASES,
+  )
   console.log(JSON.stringify(result.poses))
   const poses = result.poses!
   poses.forEach(({ maximum, pixels }, k) => {

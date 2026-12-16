@@ -4,7 +4,7 @@
 // scene watch read that node alone. On generated scenes of 10³ and 10⁵ meshes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countScans, hostScene, withLightStore } from './hostWrite.fixture.ts'
+import { hostScene, scansAlike, withLightStore } from './hostWrite.fixture.ts'
 import { refreshSceneLights } from '../io/hostApi.ts'
 
 test('one host pose write an image costs the same at 10³ and 10⁵ roots', () => {
@@ -50,16 +50,10 @@ test('a light set through the engine an image walks no root, at 10³ as at 10⁵
 })
 
 test('one hide and one announced matrix an image scan the same nodes at 10³ and 10⁵', () => {
-  const scans = [1e3, 1e5].map((count) => {
-    const { meshes, image } = hostScene(count)
-    const reads = countScans(meshes)
-    const before = reads()
-    for (let frame = 0; frame < 4; frame++) {
+  scansAlike(4, ({ meshes }) => ({
+    write: (frame) => {
       meshes[frame * 3].visible = false
       meshes[frame * 3 + 1].matrixWorldNeedsUpdate = true
-      image()
-    }
-    return reads() - before
-  })
-  assert.equal(scans[0], scans[1], `${scans[0]} reads against ${scans[1]}`)
+    },
+  }))
 })

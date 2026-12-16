@@ -1,15 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { compare } from './abStats.ts'
-import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
-
-/** A seeded noise, so the test is the same on every run. */
-const noise = (seed: number, n: number, amp: number) => {
-  const next = lcgRandom(seed)
-  return Array.from({ length: n }, () => (next() - 0.5) * amp)
-}
-const times = (base: number, n: number, seed: number, amp = 0.2) =>
-  noise(seed, n, amp).map((e) => base + e)
+import { seededTimes as times } from './report.fixture.ts'
 
 test('two sides of the same time are noise, whatever the rounds', () => {
   for (const seed of [1, 2, 3, 4, 5]) {

@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { joinedHits } from './check-joined-spreads.ts'
-import { parseProject, projectProgram } from './ts-projects.ts'
+import { plantedProgram } from './ts-projects.fixture.ts'
 
 // Each line that ends `// hit` must be reported, and no other: every read of own properties of a
 // joined object, every declaration that drops its brand; the same reads of a plain object, an
@@ -39,9 +37,7 @@ export const loose: object = made
 
 /** The lines of `source` the check reports, planted in `scripts/check/` under the tools project. */
 function reported(source: string): number[] {
-  const file = resolve(REPOSITORY_ROOT, 'scripts/check/planted-joined.ts')
-  const tools = parseProject(resolve(REPOSITORY_ROOT, 'tsconfig.tools.json'))
-  const program = projectProgram(tools, [file], new Map([[file, source]]))
+  const program = plantedProgram('tsconfig.tools.json', 'scripts/check/planted-joined.ts', source)
   return joinedHits(program)
     .filter((hit) => hit.startsWith('scripts/check/planted-joined.ts:'))
     .map((hit) => Number(hit.split(':')[1]))

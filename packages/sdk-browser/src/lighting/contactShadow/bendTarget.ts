@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import { BEND_MAX_DISPATCHES, BEND_MAX_LAYERS } from './bendDispatches.ts'
@@ -68,14 +69,14 @@ export function bendTargetFor(
     return current
   if (current) dropBendTarget(rt, device)
   const count = Math.max(layers, current?.layers.length ?? 0)
-  const texture = device.createTexture({
-    label: 'Trillion3D contact shadow wavefront',
-    size: [width, height, count],
-    format: BEND_OUTPUT_FORMAT,
-    // `COPY_SRC` serves the proof tools, which read a layer back (`contact-wavefront.gpu.ts`).
-    usage:
-      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
-  })
+  // `COPY_SRC` serves the proof tools, which read a layer back (`contact-wavefront.gpu.ts`).
+  const texture = storageTexture(
+    device,
+    'Trillion3D contact shadow wavefront',
+    [width, height, count],
+    BEND_OUTPUT_FORMAT,
+    { also: GPUTextureUsage.COPY_SRC },
+  )
   const ranks = uniformBuffer(
     device,
     'Trillion3D contact shadow wavefront ranks',

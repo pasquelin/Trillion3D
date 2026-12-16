@@ -16,6 +16,7 @@ import {
   curledOn,
   LET_GO,
   spentOn,
+  spentTwins,
   tipsFalling,
   tipsOf,
   twinsApart,
@@ -57,7 +58,7 @@ test("its time on its knees up, its wound's hand lets go with its muscles", asyn
 const LAIN = 3
 
 test('its time on its knees up, it lies limp till the page asks it an act anew', async () => {
-  const [spent, slack] = [(await spentOn(false)).body, (await spentOn(true)).body]
+  const [spent, slack] = (await spentTwins()).map(({ body }) => body)
   for (const body of [spent, slack]) after(body, Math.round(LAIN / STEP))
   const lain = twinsApart(spent, slack)
   assert.ok(
@@ -78,13 +79,14 @@ function clutchedShivering({ ragdoll }: StandingBody) {
   ragdoll.act('shiver')
 }
 
-test('its time on its knees up, the acts the page asked before pose it no more', async () => {
-  const [spent, slack] = [
-    await spentOn(false, {}, clutchedShivering),
-    await spentOn(true, {}, clutchedShivering),
-  ]
+/** Asserts the spent body, asked `asked`, falls on as its twin with no muscle (`asTwins`). */
+async function fallsAsTwin(...asked: Parameters<typeof spentTwins>) {
+  const [spent, slack] = await spentTwins(...asked)
   asTwins(spent.tips, slack.tips)
-})
+}
+
+test('its time on its knees up, the acts the page asked before pose it no more', () =>
+  fallsAsTwin({}, clutchedShivering))
 
 /** How weightless the page makes it before its time on its knees is up: short of floating it
  *  (`weightless.floats`, half); weightless whole as it runs out, it floats. */
@@ -93,20 +95,11 @@ const LIGHTER = 0.25
 test('its time on its knees up, made weightless whole, it floats slack', async () => {
   const lighter = ({ ragdoll }: StandingBody) => ragdoll.act('weightless', { weight: LIGHTER })
   const floated = ({ ragdoll }: StandingBody) => ragdoll.act('weightless')
-  const [spent, slack] = [
-    await spentOn(false, {}, lighter, floated),
-    await spentOn(true, {}, lighter, floated),
-  ]
-  asTwins(spent.tips, slack.tips)
+  await fallsAsTwin({}, lighter, floated)
 })
 
-test('every reflex off, its time on its knees up, it falls on limp all the same', async () => {
-  const [spent, slack] = [
-    await spentOn(false, { reflexes: NO_REFLEXES }),
-    await spentOn(true, { reflexes: NO_REFLEXES }),
-  ]
-  asTwins(spent.tips, slack.tips)
-})
+test('every reflex off, its time on its knees up, it falls on limp all the same', () =>
+  fallsAsTwin({ reflexes: NO_REFLEXES }))
 
 /** How far ahead of its chest the point its right arm aims at stands, metres. */
 const AIM_AHEAD = 2
@@ -140,20 +133,21 @@ async function limpGap(aimed: boolean) {
   return { kneels: spent.kneels, ...apart(spent.tips, limp.tips) }
 }
 
-test("its time on its knees up, it falls on limp — no brace, guard nor windmill, no tone —: its hands go as a limp body's", async () => {
-  const { kneels, most, frames } = await limpGap(false)
-  assert.ok(kneels, 'it left its knees before its time there was up')
-  assert.ok(
-    most <= LET_GO,
-    `falling on, a forearm's tip ${n(most)} m from the limp body's (${frames} frames read)`,
-  )
-})
-
-test('its time on its knees up, an arm the page aims falls on limp too: its hands go as those of a body let go of its aim', async () => {
-  const { kneels, most, frames } = await limpGap(true)
-  assert.ok(kneels, 'it left its knees before its time there was up')
-  assert.ok(
-    most <= LET_GO,
-    `falling on, a forearm's tip ${n(most)} m from the limp body's (${frames} frames read)`,
-  )
-})
+for (const [aimed, title] of [
+  [
+    false,
+    "its time on its knees up, it falls on limp — no brace, guard nor windmill, no tone —: its hands go as a limp body's",
+  ],
+  [
+    true,
+    'its time on its knees up, an arm the page aims falls on limp too: its hands go as those of a body let go of its aim',
+  ],
+] as const)
+  test(title, async () => {
+    const { kneels, most, frames } = await limpGap(aimed)
+    assert.ok(kneels, 'it left its knees before its time there was up')
+    assert.ok(
+      most <= LET_GO,
+      `falling on, a forearm's tip ${n(most)} m from the limp body's (${frames} frames read)`,
+    )
+  })

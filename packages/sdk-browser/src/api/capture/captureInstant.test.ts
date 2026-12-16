@@ -17,6 +17,7 @@ import { runtimeOf, sessionStandIn, type Open } from '../../session/world/runtim
 import { Scene } from '../../session/world/scene.ts'
 import { awaitViewPages, registerWorld } from '../../session/world/session.ts'
 import { capture } from './index.ts'
+import { documentFor } from '../../session/pageDocument.fixture.ts'
 
 /** The display's refresh the frames are drawn on, ms, and the first frame's timestamp. */
 const REFRESH_MS = 1000 / 120
@@ -37,16 +38,8 @@ const NOTCH = 0.01
  *  has one: written ahead of each frame, standing between two. The page shown, at the address a
  *  world built in code reads its sources against where it has one (`source.ts`). */
 function installTimeline(t: TestContext) {
-  const timeline = { currentTime: START_MS },
-    previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: { timeline, visibilityState: 'visible', baseURI: 'http://localhost/' },
-  })
-  t.after(() => {
-    if (previous) Object.defineProperty(globalThis, 'document', previous)
-    else Reflect.deleteProperty(globalThis, 'document')
-  })
+  const timeline = { currentTime: START_MS }
+  documentFor(t, { timeline, visibilityState: 'visible', baseURI: 'http://localhost/' })
   return timeline
 }
 

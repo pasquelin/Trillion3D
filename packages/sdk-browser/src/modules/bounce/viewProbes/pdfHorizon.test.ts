@@ -9,9 +9,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
+import { unit, type Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { raysShader } from './importanceWgsl.ts'
 import { screenDataShader } from './screenDataWgsl.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 
 const rays = raysShader(8, 8, [4, 2])
 const data = screenDataShader([4, 2])
@@ -25,12 +26,6 @@ type Wanted = { spPdfWanted: (index: number, d: Vec3) => boolean }
 type RayPdf = { spRayPdf: (...args: [number, number[], Vec3, boolean, number]) => number }
 
 const ball = shaderRun<Ball>(data, ['spPdfCentre', 'spHalfUp', 'spPdfBallWords'], {})
-const unit = (v: readonly number[]): Vec3 => {
-  const length = Math.hypot(...v)
-  return v.map((c) => c / length) as Vec3
-}
-const dot = (a: readonly number[], b: readonly number[]) =>
-  a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
 
 /** Whether the rays take a direction along `d` from the record the screen data writes for pixels of normals `normals` (`spherical`:
  *  one asks every direction): their mean's centre, the farthest normal from it, the two words, read back as the rays read them. */
@@ -60,16 +55,20 @@ test('on a flat face the rays give no direction below its horizon, and every dir
   const N = unit([0.36, 0.48, 0.8])
   const wanted = wantedBy([N, N, N])
   for (const d of SPHERE) {
-    const c = dot(d, N)
+    const c = dotVector3(d, N)
     if (c > 1e-6) assert.equal(wanted(d), true, `${d}: above the horizon`)
     if (c < -2e-3) assert.equal(wanted(d), false, `${d}: below it`)
   }
   // Straight into the face, and a ray grazing under it.
   assert.equal(wanted(N.map((c) => -c) as Vec3), false)
   const along = unit([0.8, 0, -0.36])
-  assert.ok(Math.abs(dot(along, N)) < 1e-9)
-  assert.equal(wanted(unit(along.map((c, k) => c - 0.01 * N[k]!))), false, 'grazing under it')
-  assert.equal(wanted(unit(along.map((c, k) => c + 0.01 * N[k]!))), true, 'grazing over it')
+  assert.ok(Math.abs(dotVector3(along, N)) < 1e-9)
+  assert.equal(
+    wanted(unit(along.map((c, k) => c - 0.01 * N[k]!) as Vec3)),
+    false,
+    'grazing under it',
+  )
+  assert.equal(wanted(unit(along.map((c, k) => c + 0.01 * N[k]!) as Vec3)), true, 'grazing over it')
   // The radius is held at or above the farthest normal's distance: a half rounded down would let that normal out.
   for (const x of [1e-4, 0.2017, Math.SQRT1_2, 1 / 3]) assert.ok(ball.spHalfUp(x) >= x, `${x}`)
 })
@@ -83,7 +82,7 @@ test('across an edge or on a curve no direction a pixel asks is cut; on a gentle
   for (const [why, normals] of sets) {
     const wanted = wantedBy(normals)
     for (const d of SPHERE) {
-      const highest = maxOf(normals.map((n) => dot(d, n)))
+      const highest = maxOf(normals.map((n) => dotVector3(d, n)))
       if (highest > 1e-6) assert.equal(wanted(d), true, `${why}, ${d}: above a horizon`)
     }
   }

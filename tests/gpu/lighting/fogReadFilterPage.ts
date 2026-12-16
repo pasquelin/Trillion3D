@@ -4,7 +4,6 @@
 // through the default read filter and through `trilinear`, read back, and the slope jumps of its
 // ramps measured on the lines of texel centres and between them. Nothing else lights the fog, nothing stands behind it: the image is the volume's read.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { capture } from '../../../packages/sdk-browser/src/api/capture/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
@@ -14,7 +13,7 @@ import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
-import { compiledFrame } from '../../kit/device/frame.ts'
+import { held } from '../frame/referenceWorld.ts'
 
 /** The canvas: 24 × 16 cells of the `low` level. */
 const SIZE = { width: 384, height: 256 }
@@ -32,16 +31,8 @@ const SETTLE_FRAMES = 240
 
 type World = ReturnType<typeof createWorld>
 
-/** Draws until the world holds its image, or `SETTLE_FRAMES`; whether it held. */
-async function settle(world: World) {
-  for (let frame = 0; frame < SETTLE_FRAMES; frame++) {
-    await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-    world.render()
-    await sessionOf(world).engine.flush({ image: false })
-    if (lastFrameOf(world)?.frameHeld) return true
-  }
-  return false
-}
+/** Draws until the world holds its image (`held`), or `SETTLE_FRAMES`; whether it held. */
+const settle = (world: World) => held(world, SETTLE_FRAMES)
 
 /** The image's red bytes, top row first (the fog is grey), and its peak's light, linear. */
 const imageOf = async (world: World) => {

@@ -10,6 +10,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { pipelineLayoutOf, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedAttachment } from '../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   programSwapped,
@@ -20,7 +21,6 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWgsl.ts'
 import { decalMasks, type DecalProgram } from './decalProgram.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { loaded } from '../../blend/drawColour.ts'
 
 /** The label of the decals' passes. */
 const LABEL = 'Trillion3D decals'
@@ -258,8 +258,11 @@ const NO_VIEW = undefined as unknown as GPUTextureView
 
 /** The decals' two passes, their views refilled in place for each image (`frameRecord`): the lay's
  *  over the surfaces' base and normal targets, the emission's over the lit image. */
-const layPass = frameRecord({ label: LABEL, colorAttachments: [loaded(), loaded()] }),
-  emitPass = frameRecord({ label: `${LABEL} emission`, colorAttachments: [loaded()] })
+const layPass = frameRecord({
+    label: LABEL,
+    colorAttachments: [loadedAttachment(), loadedAttachment()],
+  }),
+  emitPass = frameRecord({ label: `${LABEL} emission`, colorAttachments: [loadedAttachment()] })
 
 /** The uniforms of the decals on `device`, by decal id: `given` the one of a decal of `bytes` bytes,
  *  made, or made again where its bytes moved — the old one let go with its group —; `keep` lets go

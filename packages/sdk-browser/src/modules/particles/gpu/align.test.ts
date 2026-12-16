@@ -9,11 +9,8 @@ import type { ParticleSpawn } from '../../../../../sdk-core/src/modules/particle
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
-import { drawScope } from './drawScope.fixture.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+import { IDENTITY, drawScope, rounded, viewAxes } from './drawScope.fixture.ts'
 
 /** The corner (+1, +1) of a particle of `spawn` moving at `velocity`, half size 0.5, under a view
  *  whose right is x and up is y: its place in the pool's frame. */
@@ -27,9 +24,7 @@ function corner(spawn: ParticleSpawn, velocity: number[]) {
   }
   const scope = drawScope(
     {
-      clip: new Mat(IDENTITY),
-      right: [1, 0, 0],
-      up: [0, 1, 0],
+      ...viewAxes(),
       ending: [0, 0, 0, 0],
       stretch: spawn.stretch ?? 0,
     },
@@ -40,7 +35,7 @@ function corner(spawn: ParticleSpawn, velocity: number[]) {
     ['vs'],
     scope,
   )
-  return vs(3, 0).local.map((x) => Math.round(x * 1e6) / 1e6 + 0)
+  return rounded(vs(3, 0).local)
 }
 
 test('a sprite faces the view, upright on the screen, whatever its velocity', () => {

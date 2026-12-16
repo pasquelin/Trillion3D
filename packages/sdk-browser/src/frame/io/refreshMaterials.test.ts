@@ -17,7 +17,7 @@ import { materialRecordsSent } from '../../materials/table/materialRecordsSent.f
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera } from '../backend/testScenes.fixture.ts'
+import { backendOf, quadScene, camera, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
@@ -60,9 +60,7 @@ test('a blended surface rewritten in place reaches its record at the values refr
     backend.render(camera())
     assert.deepEqual(rgba(), [0, 0.5, 1, 0.25])
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -94,9 +92,7 @@ test('an opaque colour rewritten in place writes its one record and no cluster',
     assert.equal(sent.length, 1, 'one write of the table')
     assert.deepEqual(sent[0].size, [MATERIAL_RECORD_WORDS / 4, 1, 1], 'of one record, one layer')
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -138,9 +134,7 @@ test('an opaque surface turned masked cuts every cluster of its material', async
     await backend.flush()
     assert.equal(masked(), true, 'every cluster of the material cuts at its cutoff')
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 

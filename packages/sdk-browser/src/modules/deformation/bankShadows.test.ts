@@ -30,11 +30,12 @@ import { createBankTracks } from './bankTracks.ts'
 import { createDeformationFrame } from './frame.ts'
 import { updateWebgpuDeformation } from './webgpuFrame.ts'
 import { deformationRuntime, unitRoot } from './deformationRuntime.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** A view looking at the origin from `distance` units away, under no projection's scale. */
 const camAt = (distance: number) =>
   ({
-    projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    projection: Float64Array.from(IDENTITY_MATRIX4),
     eye: [0, 0, distance],
   }) as unknown as EngineCamera
 

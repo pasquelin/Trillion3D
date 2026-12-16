@@ -14,12 +14,14 @@ import { heldSkyLight } from '../../../frame/render/skyLightHeld.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { draw, litSession, servedFamily, turn } from '../../../frame/slots/passSlot.fixture.ts'
 import { liveOf } from '../../../frame/slots/censusFacts.fixture.ts'
-import { texture } from '../../../materials/live/index.ts'
 import { skyLightStandIn } from '../skyLight/standIn.ts'
 import { skyShown } from '../shown.ts'
 import { backdropDrawOf } from '../frame/skyBackdrop.ts'
 import { createSkyGate } from '../world/engine.ts'
 import { untag } from '../../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+
+/** A backdrop's picture: black texels in 32-bit floats, four by two unless asked. */
+export { floatPicture } from '../backdrop/floatPicture.fixture.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -73,9 +75,6 @@ export function start(
   session.backend.passSlotStarted()
   session.backend.applySky(word(parts))
 }
-
-/** A backdrop's picture made at once on the device once its program landed: four by two texels. */
-export const picture = () => texture.data(new Float32Array(4 * 2 * 4), 4, 2, 'rgba32f')
 
 /** What the sky pass would draw of the backdrop this image (`backdropDrawOf`), none where nothing. */
 export const backdropDrawn = ({ rt }: Session) =>

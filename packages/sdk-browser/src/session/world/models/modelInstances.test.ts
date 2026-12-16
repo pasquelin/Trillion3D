@@ -9,7 +9,7 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLink.ts'
-import { rowDrawDistance, type PlacementRows } from '../../../placement/rows/rows.ts'
+import { rowDrawDistance } from '../../../placement/rows/rows.ts'
 import { SHADOWLESS_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { createWorldModels } from './models.ts'
 import { createWorldRanks } from '../ranks.ts'
@@ -17,7 +17,7 @@ import { createWorldPoses } from '../poses/poses.ts'
 import { eachRun } from '../poses/rowRuns.fixture.ts'
 import type { PoseComposer } from '../poses/poseState.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
-import { loadedModel, meshLinks } from './models.fixture.ts'
+import { loadedModel, meshLinks, rowAt } from './models.fixture.ts'
 import { placeModel, placementIndex, placementRows } from './loadedModel.ts'
 import { answerModelInstances, isModelInstances, ModelInstances } from './modelInstances.ts'
 import { joinWorld } from './modelJoin.fixture.ts'
@@ -57,13 +57,6 @@ function copies() {
   const { rowed } = models.drawsOf(grass)
   return { loaded, drawn, grass, scene, models, rowed }
 }
-
-/** Where row `row` of `rows` stands on x and y, and whether it is drawn. */
-const rowAt = (rows: PlacementRows, row: number) => [
-  rows.matrices[16 * row + 12],
-  rows.matrices[16 * row + 13],
-  rows.live[row],
-]
 
 test('each copy is a row of every mesh: the object’s world, times its matrix, times the mesh’s', () => {
   const { grass, drawn, models, rowed } = copies()

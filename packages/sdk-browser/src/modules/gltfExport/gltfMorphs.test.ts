@@ -12,25 +12,18 @@ import { preparedGeometries } from '../../scene/host/prepared/geometry.ts'
 import { weigh } from '../../scene/host/prepared/nodes.ts'
 import { rangesOf } from '../../scene/host/prepared/binary.fixture.ts'
 import { ARRAY_BUFFER, type GltfDocument } from './document.ts'
-import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
+import { accessorValues, asFloats, readGlb, restQuad } from './glb.fixture.ts'
 
 const list = (values: number[], width: number, name = '') => {
   const attribute = new BufferAttribute(new Float32Array(values), width)
   attribute.name = name
   return attribute
 }
-/** A quad of two triangles, its rest positions and normals. */
-function quad() {
-  const g = new Geometry()
-  g.setAttribute('position', list([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3))
-  g.setAttribute('normal', list([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3))
-  g.setIndex([0, 1, 2, 0, 2, 3])
-  return g
-}
 /** `values` less `rest`, element by element, as a float list holds the difference. */
 const less = (values: ArrayLike<number>, rest: ArrayLike<number>) =>
   asFloats(Array.from(values, (value, i) => value - rest[i]))
-/** The lowest and highest of each of three components over `values`. */
+/** The lowest and highest of each of three components over `values`, reduced here and not by the
+ *  writer's own `componentBounds`: the test checks it. */
 function bounds(values: number[]) {
   const min = values.slice(0, 3),
     max = values.slice(0, 3)
@@ -72,7 +65,7 @@ const tableOf = (json: GltfDocument) =>
   }) as unknown as TableDocument
 
 test('absolute targets are written as displacements the loader reads back exactly', async () => {
-  const g = quad()
+  const g = restQuad()
   const open = list([0.1, -0.2, 0.3, 1, 0, 0.7, 1, 1.3, 0, 0, 1, 1 / 3], 3, 'open')
   const wide = list([-0.5, 0, 0, 1.5, 0, 0, 1.5, 1, 0, -0.5, 1, 0], 3, 'wide')
   g.morphAttributes.position = [open, wide]
@@ -84,7 +77,7 @@ test('absolute targets are written as displacements the loader reads back exactl
   mesh.morphTargetInfluences![0] = 0.25
   mesh.morphTargetInfluences![1] = 0.75
   // Written first, one triangle's three 16-bit indices: six bytes, padded to eight.
-  const triangle = quad()
+  const triangle = restQuad()
   triangle.setDrawRange(0, 3)
   const scene = new Scene()
   scene.add(object.mesh(triangle), mesh)
@@ -133,7 +126,7 @@ test('absolute targets are written as displacements the loader reads back exactl
 })
 
 test('relative targets as held: the positions and their normals alone, as the engine draws them', async () => {
-  const g = quad()
+  const g = restQuad()
   g.setAttribute('tangent', list([1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1], 4))
   g.setAttribute('color', list([1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1], 3))
   g.setAttribute('wear', list([0, 1, 2, 3, 4, 5, 6, 7], 2))
@@ -188,7 +181,7 @@ test('relative targets as held: the positions and their normals alone, as the en
 })
 
 test('one geometry worn by many: one mesh, a node its own weights where they differ', async () => {
-  const g = quad()
+  const g = restQuad()
   g.morphAttributes.position = [list(Array(12).fill(2), 3, 'squash'), list(Array(12).fill(3), 3)]
   const paint = material.meshStandard()
   const herd = [0, 1, 2].map(() => object.mesh(g, paint))
@@ -200,7 +193,7 @@ test('one geometry worn by many: one mesh, a node its own weights where they dif
   flat.setAttribute('position', list([0, 0, 0, 1, 0, 0, 0, 1, 0], 3))
   flat.morphAttributes.normal = [list(Array(9).fill(1), 3)]
   flat.morphAttributes.position = [list(Array(6).fill(1), 3)]
-  const drawn = quad()
+  const drawn = restQuad()
   drawn.morphAttributes.position = []
   drawn.morphAttributes.normal = []
   const scene = new Scene()

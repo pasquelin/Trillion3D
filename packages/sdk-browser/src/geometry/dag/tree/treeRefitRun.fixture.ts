@@ -44,11 +44,12 @@ import {
 } from '../frameTable.ts'
 import { f32Bits, fromF32Bits } from '../../../../../math/src/float/bits.ts'
 import { drawDistanceAt } from '../drawDistance.ts'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
 
 /** `tree`'s record table as the host writes it: its nodes, then its order. */
 function treeTableOf(tree: PlacementTree) {
   const table = recordTable(TREE_TABLE, Math.max(1, treeNodeCount(tree))),
-    words = new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset, tree.nodes.length)
+    words = wordsOf(tree.nodes)
   for (let n = 0; n < treeNodeCount(tree); n++)
     table.set('Node', n, words.subarray(n * DAG_NODE_FLOATS, (n + 1) * DAG_NODE_FLOATS))
   for (let r = 0; r * TREE_SPAN < tree.capacity; r++)
@@ -213,7 +214,7 @@ export function leavesWritten(
   // The cut's nodes as their record table holds them (`nodeTable.ts`).
   const count = dag.nodes.length / DAG_NODE_FLOATS,
     nodes = recordTable(NODE_TABLE, count),
-    words = new Uint32Array(dag.nodes.buffer, dag.nodes.byteOffset, dag.nodes.length)
+    words = wordsOf(dag.nodes)
   for (let n = 0; n < count; n++)
     nodes.set('Node', n, words.subarray(n * DAG_NODE_FLOATS, (n + 1) * DAG_NODE_FLOATS))
   const run = shaderRun<{ writeLeaf(w: number): void }>(

@@ -1,7 +1,7 @@
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { length3, orient2 } from '../../../../math/src/vector/vector.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -180,9 +180,7 @@ function lay(
 
 /** Sets in the mask at `base` the cells whose centre the triangle `p` (in cells) covers, its edges included. */
 function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, base: number) {
-  const edge = (a: readonly number[], b: readonly number[], x: number, y: number) =>
-    (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
-  const turn = Math.sign(edge(p[0], p[1], p[2][0], p[2][1]))
+  const turn = Math.sign(orient2(p[0], p[1], p[2][0], p[2][1]))
   const clampCell = (v: number) => clamp(v, 0, MASK_SIDE - 1)
   const i0 = clampCell(Math.floor(Math.min(p[0][0], p[1][0], p[2][0]) - 0.5)),
     i1 = clampCell(Math.ceil(Math.max(p[0][0], p[1][0], p[2][0]) - 0.5)),
@@ -192,9 +190,9 @@ function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, ba
     for (let i = i0; i <= i1; i++) {
       const [x, y] = [i + 0.5, j + 0.5]
       const inside =
-        edge(p[0], p[1], x, y) * turn >= 0 &&
-        edge(p[1], p[2], x, y) * turn >= 0 &&
-        edge(p[2], p[0], x, y) * turn >= 0
+        orient2(p[0], p[1], x, y) * turn >= 0 &&
+        orient2(p[1], p[2], x, y) * turn >= 0 &&
+        orient2(p[2], p[0], x, y) * turn >= 0
       if (inside) masks[base + ((j * MASK_SIDE + i) >>> 5)] |= 1 << ((j * MASK_SIDE + i) % 32)
     }
 }

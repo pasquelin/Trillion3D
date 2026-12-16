@@ -83,22 +83,20 @@ test('a colour another owner hears keeps its owner when the background lets it g
   assert.deepEqual([calls.invalidate, heard], [asked + 2, 2])
 })
 
-test('a value that says it is a colour and cannot give its hex is refused', () => {
-  const scene = new Scene(noLoad)
-  assert.throws(
-    () => (scene.background = { isColor: true } as never),
-    (error: { code?: string }) => error.code === 'UNSUPPORTED_SCENE_UPDATE',
-  )
-})
-
-test('a picture background is refused by name', () => {
-  const scene = new Scene(noLoad)
-  assert.throws(
-    () => (scene.background = new Texture(null) as never),
-    (error: { code?: string }) => error.code === 'UNSUPPORTED_SCENE_UPDATE',
-  )
-  assert.equal(scene.background, null)
-})
+// A value that says it is a colour and cannot give its hex, and a picture: each refused by name,
+// the background left as it was.
+for (const [name, value] of [
+  ['a value that says it is a colour and cannot give its hex is refused', { isColor: true }],
+  ['a picture background is refused by name', new Texture(null)],
+] as const)
+  test(name, () => {
+    const scene = new Scene(noLoad)
+    assert.throws(
+      () => (scene.background = value as never),
+      (error: { code?: string }) => error.code === 'UNSUPPORTED_SCENE_UPDATE',
+    )
+    assert.equal(scene.background, null)
+  })
 
 test('the session writes the engine, the default colour for none', () => {
   const taken: number[] = []

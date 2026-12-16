@@ -26,17 +26,17 @@ import {
   canStep,
   goesOn,
   heldAt,
-  RUN,
+  runOf,
   swingOn,
   ungainedWith,
   weightOf,
   type EdgeBody,
 } from './ragdollEdgeWindow.fixture.ts'
+import { dotVector2 } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 /** A point or a way on the ground: along the shove, across it. */
 type P = readonly [number, number]
 const plus = (p: P, q: P, k = 1): P => [p[0] + q[0] * k, p[1] + q[1] * k]
-const dot = (p: P, q: P) => p[0] * q[0] + p[1] * q[1]
 const size = (p: P) => Math.hypot(p[0], p[1])
 const unit = (p: P): P => (size(p) > 0 ? [p[0] / size(p), p[1] / size(p)] : [0, 0])
 
@@ -70,8 +70,8 @@ function outside(points: readonly P[], q: P) {
   for (const [i, a] of points.entries())
     for (const b of points.slice(i)) {
       const edge = plus(b, a, -1),
-        long = dot(edge, edge)
-      const t = long > 0 ? Math.min(Math.max(dot(plus(q, a, -1), edge) / long, 0), 1) : 0
+        long = dotVector2(edge, edge)
+      const t = long > 0 ? Math.min(Math.max(dotVector2(plus(q, a, -1), edge) / long, 0), 1) : 0
       const at = plus(a, edge, t),
         far = size(plus(q, at, -1))
       if (far < off) [off, nearest] = [far, at]
@@ -156,7 +156,7 @@ function pressureAt(body: EdgeBody, s: Stance, xi: P, support: readonly P[], t: 
  *  `balance.leanWithin` of its sole's rounding of the line from the other ankle to its own. */
 function caughtPlace(body: EdgeBody, k: number, aimed: P, way: P, other: P): P {
   const place: P = [0, k === 0 ? -body.width : body.width],
-    along = dot(place, way)
+    along = dotVector2(place, way)
   const behind = plus([0, 0], way, Math.min(along, 0)),
     across = plus(place, way, -along)
   const end = (share: number) => plus(plus(aimed, behind), across, share)
@@ -284,6 +284,5 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
  */
 export function edgeRunPlane(body: EdgeBody, edge: number, push: number) {
   const s = stanceOf(body, push)
-  for (let f = 1; f * STEP <= RUN && s.lost === undefined; f++) frame(body, s, edge, f * STEP)
-  return { teetered: s.teetered, lost: s.lost, steps: s.steps }
+  return runOf(s, (t) => frame(body, s, edge, t))
 }

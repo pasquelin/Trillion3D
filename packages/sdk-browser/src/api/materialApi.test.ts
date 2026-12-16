@@ -3,7 +3,8 @@
 // and what it cannot apply to this material alone is refused by name before any write.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { refusal, scene } from './materialApi.fixture.ts'
+import { scene } from './materialApi.fixture.ts'
+import { coded } from '../../../sdk-core/src/contracts/cache.fixture.ts'
 
 test('the scene materials are listed by table rank, each a detached copy', async () => {
   const { api, floor } = await scene()
@@ -30,7 +31,7 @@ test('the scene materials are listed by table rank, each a detached copy', async
   assert.deepEqual(api.importedMaterials()[0], before)
   assert.equal(floor[0].baseColor[0], 0.5)
   for (const id of ['9', '', ' 1', '1.0'])
-    assert.throws(() => api.material(id), refusal('UNKNOWN_MATERIAL'))
+    assert.throws(() => api.material(id), coded('UNKNOWN_MATERIAL'))
 })
 
 test('setMaterial writes each listed value into every surface of the material, live', async () => {
@@ -76,11 +77,11 @@ test('setMaterial writes each listed value into every surface of the material, l
 
 test('setMaterial refuses by name what it cannot apply to this material alone', async () => {
   const { api } = await scene()
-  assert.throws(() => api.setMaterial('9', { roughness: 0 }), refusal('UNKNOWN_MATERIAL'))
-  assert.throws(() => api.setMaterial('0', { roughness: 2 }), refusal('INVALID_MATERIAL'))
-  assert.throws(() => api.setMaterial('0', { tiling: [0, 1] }), refusal('INVALID_MATERIAL'))
-  assert.throws(() => api.setMaterial('1', { tiling: [2, 2] }), refusal('INVALID_MATERIAL'))
-  assert.throws(() => api.setMaterial('2', { tiling: [2, 2] }), refusal('MATERIAL_TEXTURE_SHARED'))
+  assert.throws(() => api.setMaterial('9', { roughness: 0 }), coded('UNKNOWN_MATERIAL'))
+  assert.throws(() => api.setMaterial('0', { roughness: 2 }), coded('INVALID_MATERIAL'))
+  assert.throws(() => api.setMaterial('0', { tiling: [0, 1] }), coded('INVALID_MATERIAL'))
+  assert.throws(() => api.setMaterial('1', { tiling: [2, 2] }), coded('INVALID_MATERIAL'))
+  assert.throws(() => api.setMaterial('2', { tiling: [2, 2] }), coded('MATERIAL_TEXTURE_SHARED'))
 })
 
 test('a source the session draws after a read joins the table; one let go leaves it', async () => {
@@ -109,5 +110,5 @@ test('a source the session draws after a read joins the table; one let go leaves
   // Let go (`Engine.releasePlacements`): drawn no more, listed no more.
   draws.splice(draws.indexOf(bark), 1)
   assert.deepEqual(ids(), ['0', '1', '2', '3', '4'])
-  assert.throws(() => api.setMaterial('5', { roughness: 0 }), refusal('UNKNOWN_MATERIAL'))
+  assert.throws(() => api.setMaterial('5', { roughness: 0 }), coded('UNKNOWN_MATERIAL'))
 })

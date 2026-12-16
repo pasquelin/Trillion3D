@@ -1,6 +1,7 @@
 import type { GlobalFieldRead } from '../view.ts'
 import type { MeshFieldScene } from '../meshFieldScene.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
+import { paramsGroupMaker } from '../paramsGroups.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { hizDepthBindEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
@@ -72,14 +73,14 @@ export function dfaoPackFrom(
 }
 
 /** The group maker of the passes: their layout, the view's parameters, and the entries given. */
-const groupMaker =
-  (device: GPUDevice, programs: DfaoPrograms, view: DfaoView): GroupOf =>
-  (name, ...entries) =>
-    device.createBindGroup({
-      label: `Trillion3D field-sky occlusion ${name}`,
-      layout: programs.layouts[name],
-      entries: [{ binding: B.params, resource: wholeBuffer(view.params) }, ...entries.flat()],
-    })
+const groupMaker = (device: GPUDevice, programs: DfaoPrograms, view: DfaoView): GroupOf =>
+  paramsGroupMaker(
+    device,
+    programs.layouts,
+    view.params,
+    B.params,
+    'Trillion3D field-sky occlusion',
+  )
 
 /** The tile buffers of the view as the passes bind them. */
 const tileBuffers = (view: DfaoView) => ({

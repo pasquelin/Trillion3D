@@ -37,16 +37,19 @@ test('the channel errors give their mean and 99.9th percentile, in 1/255 steps',
   assert.equal(diff.maxChannel, 200)
 })
 
-test('two black captures are refused, never 0 px, whatever their alpha', () => {
-  const diff = imageDiff(capture([0, 0, 0, 255]), capture([0, 0, 0, 0]))
-  assert.deepEqual(diff, { error: 'black capture, RGB 0 everywhere' })
-})
-
-test('a black capture against a drawn one is refused too', () => {
-  assert.deepEqual(imageDiff(capture([0, 0, 1, 255]), capture([0, 0, 0, 255])), {
-    error: 'black capture, RGB 0 everywhere',
-  })
-})
+for (const [name, a, b] of [
+  [
+    'two black captures are refused, never 0 px, whatever their alpha',
+    [0, 0, 0, 255],
+    [0, 0, 0, 0],
+  ],
+  ['a black capture against a drawn one is refused too', [0, 0, 1, 255], [0, 0, 0, 255]],
+] as const)
+  test(name, () =>
+    assert.deepEqual(imageDiff(capture([...a]), capture([...b])), {
+      error: 'black capture, RGB 0 everywhere',
+    }),
+  )
 
 test('every black capture is an error of the report, by its file name', () => {
   const errors: BenchReport['errors'] = [{ kind: 'console', message: 'noise' }]

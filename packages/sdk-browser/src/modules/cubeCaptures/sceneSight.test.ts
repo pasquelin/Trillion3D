@@ -12,6 +12,7 @@ import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { createSceneSight } from './sceneSight.ts'
 import type { SightRoot } from './rootsSight.ts'
+import { counted } from '../../../../../tests/kit/assert/counted.ts'
 
 /** A root of a metre's cube at `x` on the x axis. */
 const root = (x: number): SightRoot & { world: { elements: number[] } } => ({
@@ -152,22 +153,17 @@ test('a surface written reads only the roots that wear it, not every root', () =
   const other = { version: 0 } as unknown as PageSurface
   roots[1].worn = { surface: worn }
   look()
-  let read = 0
-  rt.layout.selectionRoots = new Proxy(roots, {
-    get(target, key, receiver) {
-      if (typeof key === 'string' && /^\d+$/.test(key)) read++
-      return Reflect.get(target, key, receiver)
-    },
-  })
+  const { view, reads } = counted(roots)
+  rt.layout.selectionRoots = view
   // The same list behind another face: the sight reads it as a whole once.
   look()
-  read = 0
+  reads.count = 0
   surfaceWritten(other)
   assert.deepEqual(look(), [])
-  assert.equal(read, 0, 'no root read for a surface none wears')
+  assert.equal(reads.count, 0, 'no root read for a surface none wears')
   surfaceWritten(worn)
   assert.deepEqual(look(), [9.5, -0.5, -0.5, 10.5, 0.5, 0.5])
-  assert.ok(read <= 1, `${read} roots read`)
+  assert.ok(reads.count <= 1, `${reads.count} roots read`)
   sight.dispose()
 })
 

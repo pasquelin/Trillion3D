@@ -28,6 +28,7 @@ import {
   hizReduceCeil,
   hizReduceNearestCeil,
 } from '../../../../sdk-core/src/hiz/oracles.fixture.ts'
+import { quadsOf } from '../../../../math/src/sequence/lists.fixture.ts'
 
 /** The depth readers of `hizDepthWgsl` a march runs (`shaderRun`), the shipped functions by name. */
 export const HIZ_DEPTH_READERS = [
@@ -197,9 +198,7 @@ export function depthField(
     width,
     height,
     levels: {
-      level: Array.from({ length: HIZ_MAX_LEVELS }, (_, k) => [
-        ...words.subarray(k * 4, k * 4 + 4),
-      ]),
+      level: quadsOf(words.subarray(0, HIZ_MAX_LEVELS * 4)),
       count: [...words.subarray(HIZ_MAX_LEVELS * 4)],
     },
     /** Which bound the texel `p` of `slice` holds. */

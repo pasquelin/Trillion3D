@@ -1,4 +1,7 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
+import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
 
 /** A texture of a view and the view the passes bind it through. */
 export interface ViewTexture {
@@ -21,11 +24,7 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
 ) {
   const made: { destroy(): void }[] = []
   const buffer = (name: string, bytes: number, usage: number) => {
-    const gpu = device.createBuffer({
-      label: `${label} ${name}`,
-      size: Math.max(bytes, 16),
-      usage,
-    })
+    const gpu = bindableBuffer(device, `${label} ${name}`, bytes, usage)
     made.push(gpu)
     return gpu
   }
@@ -38,12 +37,14 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
       size: readonly number[],
       format: GPUTextureFormat,
       usage: number,
+      mipLevelCount = 1,
     ): ViewTexture {
       const gpu = device.createTexture({
         label: `${label} ${name}`,
         size: [Math.max(size[0], 1), Math.max(size[1], 1)],
         format,
         usage,
+        mipLevelCount,
       })
       made.push(gpu)
       return { texture: gpu, view: gpu.createView() }
@@ -55,3 +56,10 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
     },
   }
 }
+
+/** The bytes of a view's 2D texture of `size` in `format`. */
+export const planeBytes = (size: readonly number[], format: GPUTextureFormat) =>
+  textureBytesOf({ size: [size[0], size[1]], format }) ?? 0
+
+/** The bytes of a view's buffers of `sizes`. */
+export const buffersBytes = (sizes: Record<string, number>) => sum(Object.values(sizes))

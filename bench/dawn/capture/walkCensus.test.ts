@@ -3,15 +3,14 @@
 // (`spJitterOffset`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
-import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { CENSUS_WGSL, censusLine } from './walkCensus.ts'
+import { assemblesOnIntegration } from './instrument.fixture.ts'
 
 test('the census’s entry assembles on the integration’s own program, reduced or not', () => {
-  for (const integrate of [1, 2]) {
-    const code = integrateShader(1, integrate, 0, [4, 2], false, false, 1, true)
-    assertProgramAssembles(`${code}\n${CENSUS_WGSL}`, 'walkCensus', `integrate ${integrate}`)
-  }
+  assemblesOnIntegration(CENSUS_WGSL, 'walkCensus', [
+    [1, true],
+    [2, true],
+  ])
 })
 
 test('the census’s line', () => {

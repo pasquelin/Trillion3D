@@ -10,7 +10,8 @@ import { shadeShader, SHADE_SHADER } from '../../visibility/shader/shadeWgsl.ts'
 import { SURFACE_BYTES_PER_PIXEL } from './surfaceBuffer.ts'
 import { createSurfaceBuffer } from './surfaceAllocation.ts'
 import { closureOffsetsOf } from './closureOffsets.ts'
-import { treeProgram, valid } from './surfaceClosures.fixture.ts'
+import { treeProgram } from './surfaceClosures.fixture.ts'
+import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 import {
   closureColourLayers,
   closureCoverageLayer,

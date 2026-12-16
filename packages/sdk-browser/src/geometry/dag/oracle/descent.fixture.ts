@@ -1,4 +1,5 @@
 import { DAG_NODE_FLOATS } from '../types.ts'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import {
   dagNodeFloor,
   dagNodeVerdict,
@@ -31,7 +32,7 @@ function keeps(
     t = treeNode(packed, n)
   if (t >= 0) {
     const tree = packed.placementTree!
-    return dagTreeVerdict(frames, tree.nodes, treeInts(tree), t)
+    return dagTreeVerdict(frames, tree.nodes, wordsOf(tree.nodes), t)
   }
   // The root of a placement that names the distances it is drawn at is tested first, as the kernel
   // does: its world is the render frame's, the eye taken off it already, so the eye is the origin.
@@ -96,9 +97,6 @@ const treeNode = (packed: Descended, n: number) => {
   const tree = packed.placementTree
   return tree && n >= tree.cellBase ? n - tree.cellBase : -1
 }
-/** The words of the tree's nodes. */
-const treeInts = (tree: PlacementTree) =>
-  new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset, tree.nodes.length)
 
 /**
  * The first child a kept node opens: a cell of the placement tree its child nodes, past the
@@ -109,7 +107,7 @@ function firstChild(packed: Descended, nodeInts: Uint32Array, n: number) {
   const t = treeNode(packed, n)
   if (t < 0) return nodeInts[n * DAG_NODE_FLOATS + NODE_FIRST_CHILD]
   const tree = packed.placementTree!,
-    ints = treeInts(tree),
+    ints = wordsOf(tree.nodes),
     first = ints[t * DAG_NODE_FLOATS + NODE_FIRST_CHILD]
   return ints[t * DAG_NODE_FLOATS + NODE_KIND] === TREE_GROUP
     ? packed.nodeCount + first

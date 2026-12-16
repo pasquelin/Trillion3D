@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fromHalf } from '../../../../math/src/float/half.ts'
 import { decodeBc4Level, decodeBc6hLevel, decodeRawLevel } from './blockDecodeMore.ts'
 import { tileRecord } from './tileRecords.ts'
 import { tileLevelBytes } from './levelReader.ts'
@@ -47,16 +48,10 @@ test('the blocks of a wide level keep their rows apart', () => {
 test('a BC6H block written by the compiler decodes to its flat colour', () => {
   const block = Uint8Array.of(175, 243, 173, 191, 7, 7, 44, 240, 18, 17, 17, 17, 17, 17, 17, 17)
   const texels = new DataView(decodeBc6hLevel(block, 4, 4).buffer)
-  const half = (value: number) => {
-    const bits = value & 0xffff,
-      exponent = (bits >> 10) & 31,
-      fraction = bits & 1023
-    return exponent === 0 ? fraction * 2 ** -24 : (1 + fraction / 1024) * 2 ** (exponent - 15)
-  }
   for (let t = 0; t < 16; t++)
     [0.5, 0.25, 1.0].forEach((expected, channel) =>
       assert.ok(
-        Math.abs(half(texels.getUint16((t * 4 + channel) * 2, true)) - expected) < 1e-3,
+        Math.abs(fromHalf(texels.getUint16((t * 4 + channel) * 2, true)) - expected) < 1e-3,
         `texel ${t} channel ${channel}`,
       ),
     )

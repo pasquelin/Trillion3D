@@ -5,9 +5,12 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
@@ -24,7 +27,7 @@ const CENTIMETRE = 0.01
 function allocateSkyAo(allocator: ResourceAllocator, width: number, height: number) {
   return {
     merged: allocator.texture('sky occlusion', [width, height], AO_OCCLUSION_FORMAT, {
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      usage: attachmentUsage(),
     }),
     params: allocator.buffer('sky occlusion parameters', HAIR_SKY_AO_PARAM_WORDS, 'uniform'),
   }
@@ -42,31 +45,12 @@ interface SkyAoExtra {
 /** The strands' occlusion pass of a view, kept with it (`HairViewGpu.skyAo`). */
 export type HairSkyAo = ReturnType<typeof allocateSkyAo> & SkyAoExtra & HeldSet
 
-const pipelineOf = (() => {
-  const made = new WeakMap<GPUDevice, ReturnType<typeof preparedPipeline>>()
-  return (device: GPUDevice) => {
-    let pipeline = made.get(device)
-    if (!pipeline) {
-      const name = `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`
-      const module = device.createShaderModule({ label: name, code: hairSkyAoWgsl })
-      made.set(
-        device,
-        (pipeline = preparedPipeline(device, {
-          label: name,
-          layout: 'auto',
-          vertex: { module, entryPoint: 'fullscreen' },
-          fragment: {
-            module,
-            entryPoint: 'hairSkyAoMain',
-            targets: [{ format: AO_OCCLUSION_FORMAT }],
-          },
-          primitive: { topology: 'triangle-list', cullMode: 'none' },
-        })),
-      )
-    }
-    return pipeline
-  }
-})()
+const pipelineOf = oncePerDevice((device) => {
+  const name = `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`
+  return preparedFullscreenCode(device, name, hairSkyAoWgsl, 'auto', 'hairSkyAoMain', [
+    { format: AO_OCCLUSION_FORMAT },
+  ])
+})
 
 /** Whether the strands darken the occlusion this image: the setting is on, the image holds strands and their voxels. */
 const hairSkyAoWanted = (rt: WebgpuPagesRuntime) =>
@@ -108,7 +92,7 @@ function makeSkyAo(
       identity: createWebgpuBindIdentity(),
       descriptor: {
         label: `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`,
-        colorAttachments: [{ view: undefined as never, loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [clearedAttachment()],
       },
     }),
   )

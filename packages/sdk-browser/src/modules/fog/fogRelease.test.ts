@@ -29,6 +29,7 @@ import { createFogVolumeResources } from './resources.ts'
 import { createVoxelBuffers } from './voxelGpu.ts'
 import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
 const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>
@@ -120,7 +121,7 @@ test("the volume's GPU work counts every byte it holds — its passes' textures 
   const voxel = createVoxelBuffers(device)
   const store = createSceneFogVolumeStore()
   store.add({ id: 'smoke' })
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const settings = {
     volumetricFogVoxelizationSlicesPerPass: 8,
     volumetricFogVoxelizationShowOnlyPass: -1,

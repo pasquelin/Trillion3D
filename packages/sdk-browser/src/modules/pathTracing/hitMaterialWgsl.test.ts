@@ -10,6 +10,7 @@ import {
   PT_MATERIAL_FLAG,
   ptHitMaterialSlotBytes,
 } from './hitMaterialWgsl.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 type V3 = [number, number, number]
 interface Material {
@@ -60,12 +61,9 @@ const run = () =>
   }>(PT_HIT_MATERIAL_WGSL, ['ptPackHitMaterial', 'ptUnpackHitMaterial'], {
     directLights: { energy: shadingEnergyWords() },
     unpack2x16unorm: (w: number) => [(w & 0xffff) / 65535, (w >>> 16) / 65535],
-    unpack2x16snorm: (w: number) => [((w << 16) >> 16) / 32767, (w >> 16) / 32767],
     unpack2x16float: (w: number) => [fromF16(w & 0xffff), fromF16(w >>> 16)],
     pack2x16unorm: ([a, b]: number[]) =>
       (Math.round(a * 65535) | (Math.round(b * 65535) << 16)) >>> 0,
-    pack2x16snorm: ([a, b]: number[]) =>
-      ((Math.round(a * 32767) & 0xffff) | (Math.round(b * 32767) << 16)) >>> 0,
     pack2x16float: ([a, b]: number[]) => (f16(a) | (f16(b) << 16)) >>> 0,
   })
 
@@ -91,18 +89,17 @@ test('a hit material survives the record', () => {
   }
   const [a, b, c] = run().ptPackHitMaterial(m)
   const back = run().ptUnpackHitMaterial(a, b, c)
-  const near = (x: number[], y: number[], eps: number) =>
-    x.forEach((v, k) => assert.ok(Math.abs(v - y[k]) <= eps, `${v} ${y[k]}`))
-  near(back.base, m.base, 1e-3)
-  near(back.emission, m.emission, 1e-3)
-  near(back.normal, m.normal, 1e-3)
-  near([back.roughness, back.specular, back.metallic, back.opacity], [0.4, 0.5, 0.5, 0.75], 1e-3)
-  near([back.ior, back.fuzz], [1.5, 0.2], 0.01)
-  near(back.subsurface, m.subsurface, 0.003)
+  const close = (x: number[], y: number[], eps: number) => near(x, y, 'the unpacked material', eps)
+  close(back.base, m.base, 1e-3)
+  close(back.emission, m.emission, 1e-3)
+  close(back.normal, m.normal, 1e-3)
+  close([back.roughness, back.specular, back.metallic, back.opacity], [0.4, 0.5, 0.5, 0.75], 1e-3)
+  close([back.ior, back.fuzz], [1.5, 0.2], 0.01)
+  close(back.subsurface, m.subsurface, 0.003)
   assert.deepEqual([back.model, back.flags], [3, 3])
-  near(back.fuzzColor, m.fuzzColor, 1e-3)
-  near(back.attenuation, m.attenuation, 1e-3)
-  near([back.transmission, back.thickness], [0.75, 0.25], 1e-3)
+  close(back.fuzzColor, m.fuzzColor, 1e-3)
+  close(back.attenuation, m.attenuation, 1e-3)
+  close([back.transmission, back.thickness], [0.75, 0.25], 1e-3)
 })
 
 test('a black medium’s law is held within what a half float stores, so it still takes all the light', () => {

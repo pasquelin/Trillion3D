@@ -9,7 +9,7 @@ playing one writes over it; root motion's bone held, see
 `animation.weightsTrack(path, times, values)` holds all morph weights at each key;
 `animation.skeleton(bones, inverseBindMatrices?, ranks?)` without matrices uses the current bind
 pose; `ranks` gives each bone's rank in its file (a glTF skin's `joints`), what a ragdoll's asset
-names it by when it names no bone ([Ragdolls](../PHYSICS.md#ragdolls)), each bone's rank in `bones`
+names it by when it names no bone ([Ragdolls](../physics/ragdolls-make-and-members.md#ragdolls)), each bone's rank in `bones`
 when left out.
 
 FBX clips are evaluated by ufbx, keys and span kept, curves subdivided to a chord error of 2.5e-7
@@ -41,7 +41,7 @@ animation banks' clocks are the deformation's: they advance whatever the module 
 `quaternion` and `scale`, its file's, which no clip, page or body writes; `skins` gives each skin's
 `joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends; `ragdoll` is the
 ragdoll its compile fitted to its skin ([Ragdoll](../compiler/ragdoll.md#ragdoll)), or `null`
-([Ragdolls](../PHYSICS.md#ragdolls)).
+([Ragdolls](../physics/ragdolls-make-and-members.md#ragdolls)).
 `model.bone(rank)` or `model.bone(name)` (the first of that name by rank) is the bone as this
 placement poses it — each placement its own pose, joint matrices and morph weights, so two
 placements of one manifest play two clips or two ragdolls —, `null` for one the skeleton lacks:

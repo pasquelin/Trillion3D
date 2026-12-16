@@ -6,9 +6,7 @@
 // on the GPU: `tests/gpu/lighting/narrow-resolve.gpu.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createDeferredLighting } from './deferred.ts'
-import { recorder } from './recorder.fixture.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { twinLabels } from './recorder.fixture.ts'
 import { litPassShaders } from '../../gpu/core/shaderTexts.fixture.ts'
 import { functionsOf, reachedFunctions } from '../../materials/texture/shaderRule.fixture.ts'
 
@@ -43,17 +41,6 @@ test('the rectless program runs the full one less its rectangle branch', () => {
 })
 
 test('a scene with no rectangle is lit by the rectless program, one with a rectangle never is', async () => {
-  const gpu = fakeDevice(),
-    { device } = gpu
-  const lighting = await createDeferredLighting(device)
-  const { labels, draw } = recorder(gpu, lighting)
-  const frame = (rectless: boolean) => draw({ rectless })
-  frame(true)
-  await lighting.settle()
   // The twin with rectangle code compiled beside it: a rectangle added is lit at once.
-  frame(true)
-  frame(false)
-  frame(true)
-  assert.deepEqual(labels(), ['DIRECT_RECTLESS', 'DIRECT', 'DIRECT_RECTLESS'])
-  lighting.dispose()
+  assert.deepEqual(await twinLabels('rectless'), ['DIRECT_RECTLESS', 'DIRECT', 'DIRECT_RECTLESS'])
 })

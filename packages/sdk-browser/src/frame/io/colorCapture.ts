@@ -56,7 +56,7 @@ export async function captureColorView(
 ) {
   // Another capture under way is waited out, never a refusal (`waitForSlot`).
   for (let waited = 0; rt.capture.drawing;) waited = await waitForSlot(rt.capture, waited)
-  const { gpu, context } = rt,
+  const { gpu, signal } = rt,
     { device: gpuDevice } = assertCaptureReady(rt),
     images = captureImages(rt)
   checkedDeviceSize(gpuDevice, size)
@@ -72,6 +72,7 @@ export async function captureColorView(
     })
     await drawLanded(rt, () => renderForCapture(rt, camera, aspect))
     if (!gpu.displayTexture) throw new Error('CAPTURE_NOT_READY')
-    return readGpuImage(gpuDevice, gpu.displayTexture, size.width, size.height, context.signal)
+    // The session's signal, as a read of the image reads by (`readbackImage`): a close ends it alike.
+    return readGpuImage(gpuDevice, gpu.displayTexture, size.width, size.height, signal)
   })
 }

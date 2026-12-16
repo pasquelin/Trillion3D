@@ -87,12 +87,16 @@ import { CAUSE } from '../../../../diagnostic/why/names.ts'
  */
 export function preparePagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!shadowsAsked(rt) || !castingLights(rt)) return []
-  return compilePagedShadowPipelines(
-    rt,
-    device,
-    pagedShadowFirstSetLayout(rt, frameLights(rt, 'reserve')),
-  )
+  return compilePagedShadowPipelines(rt, device, firstSetLayout(rt))
 }
+
+/** The layout of the first set of the casting lights of `rt`. */
+const firstSetLayout = (rt: WebgpuPagesRuntime) =>
+  pagedShadowFirstSetLayout(rt, frameLights(rt, 'reserve'))
+
+/** The layout of the reserve of `rt`: the one sun its page adds. */
+const reserveSetLayout = (rt: WebgpuPagesRuntime) =>
+  pagedShadowReserveSetLayout(rt, pagedShadowSunLevels(pagedShadowMapSettings(rt).shadows))
 
 /**
  * The same pipelines for a scene with no casting light yet, where the shadows are on and the view may draw one (`shadowsAsked`): laid out for the one sun its page adds (`pagedShadowReserveSetLayout`), since they depend on the set's
@@ -100,11 +104,7 @@ export function preparePagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUD
  */
 export function prepareReservePagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!shadowsAsked(rt) || castingLights(rt) || !shadowsOn(rt)) return []
-  return compilePagedShadowPipelines(
-    rt,
-    device,
-    pagedShadowReserveSetLayout(rt, pagedShadowSunLevels(pagedShadowMapSettings(rt).shadows)),
-  )
+  return compilePagedShadowPipelines(rt, device, reserveSetLayout(rt))
 }
 
 /** The same pipelines for a session whose lights may take a shadow (`shadowsWanted`) after its
@@ -112,9 +112,7 @@ export function prepareReservePagedShadowPipelines(rt: WebgpuPagesRuntime, devic
  *  first set, else the reserve's, as its preparation would have made them (`preparePagedShadowPipelines`,
  *  `prepareReservePagedShadowPipelines`), asked by the code's ask (`askShadowPrograms`). */
 export function wantedPagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const layout = castingLights(rt, true)
-    ? pagedShadowFirstSetLayout(rt, frameLights(rt, 'reserve'))
-    : pagedShadowReserveSetLayout(rt, pagedShadowSunLevels(pagedShadowMapSettings(rt).shadows))
+  const layout = castingLights(rt, true) ? firstSetLayout(rt) : reserveSetLayout(rt)
   return compilePagedShadowPipelines(rt, device, layout)
 }
 
@@ -141,7 +139,10 @@ function compilePagedShadowPipelines(
     ...(pagedShadowThrottled(shadows)
       ? throttledPipelines(rt, device, layout, marking).map(compileOf)
       : []),
-    ...pagedShadowProjectionStages(device, layout, maskFormat).map(compileOf),
+    // The suns' pass over the nearest translucent layer where its shadow is traced: compiled with the opaque one, never a frame's.
+    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt)).map(
+      compileOf,
+    ),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
@@ -425,7 +426,7 @@ function maskFormatLanded(
   const variant = pagedShadow.frameScratch?.variant
   let ready = true
   for (const stage of [
-    ...pagedShadowProjectionStages(device, layout, format),
+    ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt)),
     ...maskFormatStages(rt, device, layout, variant, shadows, format),
   ])
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -528,7 +529,7 @@ function setStages(
   maskFormat: MaskFormat,
   rasters: GraphRasters = rt.vis.rasters,
 ) {
-  const projection = pagedShadowProjectionStages(device, layout, maskFormat)
+  const projection = pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt))
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels }))

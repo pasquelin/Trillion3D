@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { PoolMarker } from '../../bounce/pool/marks.ts'
@@ -25,20 +25,15 @@ fn markEye(){
   [markPoint(MARKS)],
 )
 
-const kernel = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [computeBufferEntry(GRID, 'uniform'), computeBufferEntry(MARKS, 'storage')],
-  })
-  const stages = startedComputeStages(
+const kernel = oncePerDevice((device: GPUDevice) =>
+  startedComputeKernel(
     device,
     LABEL,
-    device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    device.createShaderModule({ label: LABEL, code: EYE_MARK_SHADER }),
+    [computeBufferEntry(GRID, 'uniform'), computeBufferEntry(MARKS, 'storage')],
+    EYE_MARK_SHADER,
     ['markEye'],
-  )
-  return { layout, stages }
-})
+  ),
+)
 
 /**
  * THE MARK OF THE CELLS ROUND THE EYE (`PoolMarker`), while the scene view reads the world's probes as its far light

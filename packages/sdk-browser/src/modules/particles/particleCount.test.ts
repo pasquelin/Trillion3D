@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { entryPointsSet, passCommands } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { STEP } from './gpu/stepLayout.ts'
@@ -14,6 +15,7 @@ import { NO_TALLY } from './gpu/stateWgsl.ts'
 import { particleSetOf } from './particleSet.fixture.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY } from './gpu/drawScope.fixture.ts'
 
 /** Two pools stepping on the fake device, the first counted, their pipelines landed. */
 async function counting() {
@@ -25,17 +27,11 @@ async function counting() {
     for (const pool of pools) pool.advance(1 / 60)
     const [commands, passes] = [gpu.commands.length, gpu.computePasses.length]
     const dispatches = particles.run(pools, gpu.device.createCommandEncoder())
-    const entries = gpu.computePasses
-      .slice(passes)
-      .flatMap(({ commands: taken }) =>
-        taken.flatMap(([name, [x]]) =>
-          name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-        ),
-      )
-    const windows = gpu.computePasses
-      .slice(passes)
-      .flatMap(({ commands: taken }) => taken)
-      .filter(([name]) => name === 'dispatchWorkgroupsIndirect').length
+    const taken = gpu.computePasses.slice(passes)
+    const entries = entryPointsSet(taken)
+    const windows = passCommands(taken, (name) =>
+      name === 'dispatchWorkgroupsIndirect' ? [name] : [],
+    ).length
     return { commands: gpu.commands.slice(commands), entries, dispatches, windows }
   }
   for (let i = 0; i < 4; i++, await tick()) frame()
@@ -154,7 +150,7 @@ test('WebGPU: an effect made past its culling distance is culled before its firs
   const near = new ParticleEmitter({ capacity: 8, rate: 60 }).pool,
     far = new ParticleEmitter({ capacity: 8, rate: 60, cull: { distance: 10 } }).pool
   const seen = {
-    viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    viewProj: IDENTITY,
     eye: [0, 0, 50],
     time: 0,
     gate: NO_GATE,

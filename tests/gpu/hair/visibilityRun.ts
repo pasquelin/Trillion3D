@@ -1,8 +1,8 @@
 // The hair strands' visibility (`packages/sdk-browser/src/modules/hair/visibility.ts`) run on a real device over
 // ribbons whose coverage is known in closed form (`visibilityScenes.ts`), then read back and checked
 // (`visibilityChecks.ts`).
+import { readWords } from '../../kit/device/computeReadback.ts'
 import {
-  readGpuBuffer,
   readGpuImage,
   readGpuTextureR32F,
 } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
@@ -176,46 +176,38 @@ export async function runHairVisibility(input: {
   const caps = gpuCapsOf(device)
   const wide = caps.wideAtomics
   const grid = hairTileGrid(WIDTH, HEIGHT)
-  const counters = (await readGpuBuffer(device, nodes.nodeCounter, HAIR_NODE_COUNTERS * 4))!
+  const counters = await readWords(device, nodes.nodeCounter, HAIR_NODE_COUNTERS * 4)
   const placed = counters[HAIR_NODE_COUNTER_STORED]!
   const read: Readbacks = {
     wide,
-    samples: (await readGpuBuffer(
-      device,
-      buffers.bands[0]!.samples,
-      WIDTH * HEIGHT * SAMPLES * 8,
-    ))!,
+    samples: await readWords(device, buffers.bands[0]!.samples, WIDTH * HEIGHT * SAMPLES * 8),
     transmittance: insideTiles(
       (await readGpuTextureR32F(device, image.transmittance, WIDTH, HEIGHT))!,
       view.tileRect,
     ),
     tiles: { x: grid.x, y: grid.y, capacity: tiles.capacity },
-    tileCounts: (await readGpuBuffer(device, tiles.counts, HAIR_TILE_LISTS * 4))!,
-    tileLists: (await readGpuBuffer(device, tiles.data, HAIR_TILE_LISTS * tiles.capacity * 4))!,
-    drawArgs: (await readGpuBuffer(
-      device,
-      tiles.drawArgs,
-      HAIR_TILE_LISTS * HAIR_DRAW_ARGS_WORDS * 4,
-    ))!,
-    dispatchArgs: (await readGpuBuffer(
+    tileCounts: await readWords(device, tiles.counts, HAIR_TILE_LISTS * 4),
+    tileLists: await readWords(device, tiles.data, HAIR_TILE_LISTS * tiles.capacity * 4),
+    drawArgs: await readWords(device, tiles.drawArgs, HAIR_TILE_LISTS * HAIR_DRAW_ARGS_WORDS * 4),
+    dispatchArgs: await readWords(
       device,
       tiles.dispatchArgs,
       HAIR_TILE_LISTS * HAIR_DISPATCH_ARGS_WORDS * 4,
-    ))!,
+    ),
     descriptors: new Uint32Array(
       (await readGpuImage(device, image.nodeIndex, WIDTH, HEIGHT, undefined, { topDown: true }))
         .buffer,
     ),
     coverage: (await readGpuTextureR32F(device, image.coverage, WIDTH, HEIGHT))!,
     placed,
-    nodeVis: (await readGpuBuffer(device, nodes.nodeVis, Math.max(placed, 1) * HAIR_SAMPLE_BYTES))!,
-    nodeCoord: (await readGpuBuffer(device, nodes.nodeCoord, Math.max(placed, 1) * 4))!,
-    nodeArgs: (await readGpuBuffer(device, nodes.nodeArgs, HAIR_DISPATCH_ARGS_WORDS * 4))!,
-    nodeData: (await readGpuBuffer(
+    nodeVis: await readWords(device, nodes.nodeVis, Math.max(placed, 1) * HAIR_SAMPLE_BYTES),
+    nodeCoord: await readWords(device, nodes.nodeCoord, Math.max(placed, 1) * 4),
+    nodeArgs: await readWords(device, nodes.nodeArgs, HAIR_DISPATCH_ARGS_WORDS * 4),
+    nodeData: await readWords(
       device,
       nodes.nodeData,
       Math.max(placed, 1) * HAIR_NODE_DATA_WORDS * 4,
-    ))!,
+    ),
     hairOnlyDepth: (await readGpuTextureR32F(device, image.hairOnlyDepth, WIDTH, HEIGHT))!,
     depth: (await readGpuTextureR32F(device, depth, WIDTH, HEIGHT))!,
     flags: new Uint32Array(

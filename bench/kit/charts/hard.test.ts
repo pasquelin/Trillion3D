@@ -6,7 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
 import { CHARTS } from './index.ts'
-import { dressed, freshPanels, headlessWorld, STEP_MS } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { dressed, headlessWorld, STEP_MS } from './charts.fixture.ts'
 import { hardControls, hardDressed, tourAt, type Station } from './hard.ts'
 
 /** Three stations: the first stood at 4 s then left on a 2 s glide, the second cut away from, the

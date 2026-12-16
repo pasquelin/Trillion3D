@@ -4,11 +4,10 @@
 // by the module's stop and wake tests and the set's move's (`shadowsStop.test.ts`,
 // `shadowsWake.test.ts`, `shadowsSetMove.test.ts`).
 import type { TestContext } from 'node:test'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import type { litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { rootSource } from '../../placement/hidden.ts'
-import { createShadowsGate } from './world/engine.ts'
+import { litSlotWorld } from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -32,46 +31,16 @@ const SHADOW_LABELS = {
   factors: ['Trillion3D indirect body shadows'],
 }
 
-/** The lit quad's session opened with `settings` under a world's gate on its shadows, its modules
- *  over the shadows' life (`createSlotLife`) told as a world tells its open session — `session`,
- *  once opened: on, its views drawn again; off, what it holds given back —, the family served by
- *  the test behind its gate. */
-export function shadowedWorld(t: TestContext, settings: Record<string, unknown> = {}) {
-  const served = servedFamily('shadows', () => import('./shadowsCode.ts'))
-  const gate = createShadowsGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('shadows'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { shadows: life },
-  })
-  t.after(() => {
-    modules.dispose()
-    session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = litSession({ ...settings, shadowsGate: gate }))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+/** The lit quad's session opened with `settings` under a world's gate on its shadows
+ *  (`litSlotWorld`), the family served by the test behind its gate. */
+export const shadowedWorld = (t: TestContext, settings: Record<string, unknown> = {}) =>
+  litSlotWorld(t, 'shadows', () => import('./shadowsCode.ts'), settings)
 
 /** The buffers and textures of `session` the shadows' code made and not destroyed, by part
  *  (`SHADOW_LABELS`). */
 export function shadowsHeld({ gpu }: Session) {
   const alive = (labels: readonly string[]) =>
-    [...gpu.buffers, ...gpu.textures].filter(
-      (made: { label?: string }) =>
-        labels.some((label) => made.label?.startsWith(label)) && !gpu.destroyed.includes(made),
-    ).length
+    madeAlive(gpu, (name) => labels.some((label) => name?.startsWith(label))).length
   return {
     maps: alive(SHADOW_LABELS.maps),
     denoise: alive(SHADOW_LABELS.denoise),
@@ -117,15 +86,19 @@ export function compilesHeld({ gpu }: Session, apart: (label: string) => boolean
   return { hold: () => void (holding = true), land, refuse, landApart }
 }
 
-/** Whether a light of `session` takes a shadow this image: a slice of the maps. */
-export const shadowed = ({ rt }: Session) => {
+/** How many lights of `session` take a shadow this image: a slice of the maps each. */
+export function shadowedLights({ rt }: Session) {
   const { store } = rt.lights
-  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) return true
-  return false
+  let shadowed = 0
+  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) shadowed++
+  return shadowed
 }
 
+/** Whether a light of `session` takes a shadow this image. */
+export const shadowed = (session: Session) => shadowedLights(session) > 0
+
 /** The causes `session`'s frame gate is told of its resources from now on. */
-export function heard({ rt }: Session) {
+export function heard({ rt }: Pick<Session, 'rt'>) {
   const causes: number[] = []
   const { gate } = rt.run
   const told = gate.resourcesChanged.bind(gate)

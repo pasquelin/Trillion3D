@@ -100,6 +100,20 @@ export async function stroke(
   }
 }
 
+/** A sheet of `world`, `declared` dynamic or not, read on a first frame, then stroked over
+ *  `frames` frames (`stroke`). */
+export async function strokedSheet(
+  world: ReturnType<typeof dynamicOn>,
+  frames: number,
+  declared = false,
+) {
+  const drawn = sheet(world, declared)
+  await drawn.read()
+  await world.frame()
+  await stroke(world, drawn, frames)
+  return drawn
+}
+
 /** A sheet of `world` read on two frames and rewritten since: its next read turns it dynamic. */
 export async function aboutToTurn(world: ReturnType<typeof dynamicOn>) {
   const drawn = sheet(world)

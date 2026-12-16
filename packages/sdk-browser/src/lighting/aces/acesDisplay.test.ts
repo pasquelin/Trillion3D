@@ -9,21 +9,15 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { TONE_MAPPING_RANK } from '../../../../sdk-core/src/scene/core/environment.ts'
 import { linearToSrgb } from '../../../../math/src/color/color.ts'
 import { mix } from '../../../../math/src/scalar/reals.ts'
-import { near } from '../../../../math/src/float/near.fixture.ts'
+import { near, nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import type { ColorGradingSettings } from '../../../../sdk-core/src/contracts/colorGradingOptions.ts'
-import { bakeRun } from '../toneBake.fixture.ts'
+import { bakeRun, tableFor } from '../toneBake.fixture.ts'
 import { acesDisplay, cuspAt, reachAt } from './acesGamutModel.fixture.ts'
 import { tablesFor } from './acesTables.fixture.ts'
 import { SDR_TABLES } from './acesTables.ts'
 import { STANDARD_OUTPUT_WGSL } from './acesWgsl.ts'
 
 const R = TONE_MAPPING_RANK
-/** The table's colour for the light `light` under the curve `rank`, through its code and back,
- *  scaled back by the table's scale: the display value the table holds for that light. */
-const tableFor = (settings: ColorGradingSettings, rank: number, light: number[]) => {
-  const table = bakeRun(settings, rank)
-  return table.tableColor(table.shaperCode(light, 0)).map((v) => v * table.bake.device[3])
-}
 
 test('the standard output transform’s shader is its CPU twin, and its hue tables are the ones made from the display’s gamut', () => {
   const shader = shaderRun<{ acesDisplay: (light: number[], multiplier: number) => number[] }>(
@@ -57,9 +51,7 @@ test('the standard output transform’s shader is its CPU twin, and its hue tabl
   near(acesDisplay([100, 100, 100], 1.5), [1, 1, 1], 'white', 1e-9)
   const made = tablesFor(100)
   const close = (got: readonly number[], want: readonly number[], what: string) =>
-    got.forEach((x, i) =>
-      assert.ok(Math.abs(x - want[i]) <= 2e-6 * Math.max(1, Math.abs(want[i])), `${what} ${i}`),
-    )
+    got.forEach((x, i) => nearRelative(x, want[i], `${what} ${i}`, 2e-6))
   close(SDR_TABLES.reach, made.reach, 'reach')
   close(SDR_TABLES.cusp.flat(), made.cusp.flat(), 'cusp')
   close(SDR_TABLES.gamma, made.gamma, 'gamma')

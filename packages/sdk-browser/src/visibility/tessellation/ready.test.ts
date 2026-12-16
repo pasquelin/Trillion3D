@@ -6,7 +6,10 @@
 // own set; a displaced class of the scene a row streams in after the first image finds its pipeline
 // made — the first image waited for every one —, the set that landed drawing on, and the velocity
 // stage's displaced program waited for by none of it. Its swap after the first image is
-// `../../modules/displacement/displacementSwap.test.ts`'s.
+// `../../modules/displacement/displacementSwap.test.ts`'s. A planar mirror's raster cut at its plane binds the kernels cut
+// so, a set of their own: the main view tessellates on while they compile, the mirror's view waiting for them; one
+// the device refused for good leaves the mirror's displaced surfaces undrawn, said once; their set is held on the
+// mirror's raster cut at its plane, and goes with it (`releaseClipped`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -26,7 +29,9 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
 import { velocityProgram } from '../../post/taa/velocity.ts'
 import { velocityWpo } from '../../post/taa/velocityWpo.ts'
-import { followTessellationReady } from './ready.ts'
+import { followTessellationReady, mirrorKernels, mirrorKernelsReady } from './ready.ts'
+import { tessellationPrograms } from '../../modules/displacement/engine.ts'
+import { releaseClipped } from '../../frame/render/clippedRelease.ts'
 import { tessellationWanted } from './wanted.ts'
 
 installGpuGlobals()
@@ -40,11 +45,13 @@ const displacedRuntime = ({
   setup = {},
   lights = {},
   resourcesChanged = () => {},
+  failures = [] as string[],
 }: {
   context?: object
   setup?: object
   lights?: object
   resourcesChanged?: (cause: number) => void
+  failures?: string[]
 }) =>
   ({
     context,
@@ -57,6 +64,7 @@ const displacedRuntime = ({
     gpu: { temporal: {} },
     lights,
     run: { gate: { resourcesChanged } },
+    diag: { diagnosticFailure: (code: string) => void failures.push(code) },
   }) as unknown as WebgpuPagesRuntime
 
 test('before the first image the set is asked, the frames waiting for it, and the word is on; off where nothing is displaced', () => {
@@ -210,4 +218,75 @@ test('a displaced class of the scene a row streams in after the first image find
   assert.equal(tessellationWanted(rt), true)
   assert.equal(reads.classes, looked, 'no class pipeline looked up again')
   assert.equal(reads.ready, read, 'no program read again')
+})
+
+test('a planar mirror’s kernels cut at its plane are a set of their own: the main view tessellates on while they compile, the mirror waits', async () => {
+  const { device } = fakeDevice()
+  const rt = displacedRuntime({})
+  assert.equal(mirrorKernels(rt, device, NO_RASTERS), undefined, 'no mirror: none')
+  // The session's preparation: its programs landed, its first image shown, tessellated.
+  followTessellationReady(rt, device)
+  await pipelinesSettled(device, true)
+  noteFirstImage(device)
+  followTessellationReady(rt, device)
+  assert.equal(tessellationWanted(rt), true)
+  // A mirror comes, holding its raster cut at its plane.
+  ;(rt.vis as { clipped?: object }).clipped = { clipping: 'pixel', rasters: NO_RASTERS }
+  assert.deepEqual(
+    mirrorKernels(rt, device, NO_RASTERS),
+    tessellationPrograms(device, true, NO_RASTERS),
+  )
+  followTessellationReady(rt, device)
+  assert.equal(tessellationWanted(rt), true, 'the main view’s displaced surfaces stay tessellated')
+  assert.equal(mirrorKernelsReady(rt, device), false, 'the mirror waits for its own')
+  await swapsSettled(device)
+  assert.equal(mirrorKernelsReady(rt, device), true, 'landed: the mirror draws')
+  ;(rt as { setup: object }).setup = { clipping: 'pixel' }
+  assert.equal(mirrorKernels(rt, device, NO_RASTERS), undefined, 'the session’s cut so already')
+})
+
+test('a planar mirror’s kernel the device refused for good leaves its view waiting, said once', async () => {
+  const { device } = fakeDevice()
+  const failures: string[] = []
+  const rt = displacedRuntime({ failures })
+  followTessellationReady(rt, device)
+  await pipelinesSettled(device, true)
+  noteFirstImage(device)
+  // The device refuses every compile from now on, for good: a validation error.
+  const refused = async () => {
+    throw new GPUPipelineError('NO', { reason: 'validation' })
+  }
+  device.createRenderPipelineAsync = refused
+  device.createComputePipelineAsync = refused
+  ;(rt.vis as { clipped?: object }).clipped = { clipping: 'pixel', rasters: NO_RASTERS }
+  const kernels = mirrorKernels(rt, device, NO_RASTERS)!
+  assert.equal(mirrorKernelsReady(rt, device), false, 'asked: the mirror waits')
+  for (let turn = 0; turn < 50 && !kernels.some(({ unavailable }) => unavailable); turn++)
+    await new Promise((done) => setTimeout(done, 1))
+  assert.equal(
+    mirrorKernelsReady(rt, device),
+    false,
+    'refused for good: nothing drawn rather than wrong',
+  )
+  assert.equal(mirrorKernelsReady(rt, device), false)
+  assert.deepEqual(failures, ['planar-reflection-failed'], 'said once')
+})
+
+test('a planar mirror’s kernels are held with its raster cut at its plane, and go with it', async () => {
+  const { device } = fakeDevice()
+  const rt = displacedRuntime({})
+  followTessellationReady(rt, device)
+  await pipelinesSettled(device, true)
+  noteFirstImage(device)
+  const vis = rt.vis as { clipped?: { kernels?: object } }
+  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as { kernels?: object }
+  mirrorKernelsReady(rt, device)
+  const held = vis.clipped!.kernels
+  assert.ok(held, 'held with the mirror’s set')
+  releaseClipped(rt.vis)
+  assert.equal(rt.vis.clipped, undefined, 'the set let go')
+  // A set asked again starts its own wait: nothing of the one let go is read.
+  vis.clipped = { clipping: 'pixel', rasters: NO_RASTERS } as { kernels?: object }
+  mirrorKernelsReady(rt, device)
+  assert.notEqual(vis.clipped!.kernels, held, 'made again with the new set')
 })

@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { computePassOnce, dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { VG_PARAMS_STRIDE, type VoxelGridPasses } from './gridPasses.ts'
 import { topLevelBitmaskEntries } from './topLevelBitmaskWgsl.ts'
 import { VG_CLEAR_ROW_WORDS } from './clearTopLevelWgsl.ts'
@@ -27,25 +28,10 @@ export function majorantChain(resolution: Vec3): Vec3[] {
   const chain: Vec3[] = []
   let size = resolution
   while (maxOf(size) > 1) {
-    size = size.map((n) => ceilDiv(n, 4)) as unknown as Vec3
+    size = groupsOf(size)
     chain.push(size)
   }
   return chain
-}
-
-/** Runs `stage` over `counts` workgroups on `group` (its dynamic offsets `offsets`); nothing while the stage is not compiled, the frame is held for it. */
-export function run(
-  pass: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
-  group: GPUBindGroup,
-  counts: Vec3,
-  offsets?: number[],
-) {
-  const pipeline = stage.get()
-  if (!pipeline) return
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group, offsets)
-  pass.dispatchWorkgroups(...counts)
 }
 
 export interface Encoding {
@@ -62,7 +48,7 @@ export function encodeClearTopLevel(c: Encoding & { topLevel: GPUBuffer; resolut
     entries: [{ binding: 0, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } }],
   })
   const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid clear' })
-  run(pass, c.passes.clear.pipeline, group, [256, rows, 1])
+  dispatchOn(pass, c.passes.clear.pipeline, group, 256, rows)
   pass.end()
 }
 
@@ -89,9 +75,11 @@ export function encodePerVolume(
       { binding: 1, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } },
     ],
   })
-  const counts = groupsOf(c.resolution)
+  const [x, y, z] = groupsOf(c.resolution)
   const pass = c.encoder.beginComputePass({ label: c.label })
-  c.params.forEach((_, i) => run(pass, c.stage.pipeline, group, counts, [i * VG_PARAMS_STRIDE]))
+  c.params.forEach((_, i) =>
+    dispatchOn(pass, c.stage.pipeline, group, x, y, z, i * VG_PARAMS_STRIDE),
+  )
   pass.end()
 }
 
@@ -102,17 +90,18 @@ export function encodeTopLevelBitmask(
 ) {
   c.encoder.clearBuffer(c.bitmask, 0, topLevelBitmaskEntries(c.resolution) * 8)
   c.device.queue.writeBuffer(c.uniform, 0, new Int32Array([...c.resolution, 0]))
-  const group = c.device.createBindGroup({
-    layout: c.passes.bitmask.layout,
-    entries: [
+  computePassOnce(
+    c.device,
+    c.encoder,
+    c.passes.bitmask,
+    'Trillion3D density volume grid bitmask',
+    [
       { binding: 0, resource: { buffer: c.uniform, size: 16 } },
       { binding: 1, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } },
       { binding: 2, resource: { buffer: c.bitmask } },
     ],
-  })
-  const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid bitmask' })
-  run(pass, c.passes.bitmask.pipeline, group, groupsOf(c.resolution))
-  pass.end()
+    groupsOf(c.resolution),
+  )
 }
 
 /** The bytes of each of the two scratch grids the majorant's chain ping-pongs between: the first, the largest, of the chain (256 at least). */
@@ -121,88 +110,99 @@ export const chainBytes = (resolution: Vec3) => {
   return Math.max(256, first ? cellsOf(first) * 8 : 0)
 }
 
+/** What `encodeMajorantGrid` reads. */
+type MajorantEncoding = Encoding & {
+  topLevel: GPUBuffer
+  indirection: GPUBuffer
+  extinction: GPUBuffer
+  majorant: GPUBuffer
+  chain: readonly [GPUBuffer, GPUBuffer]
+  parameters: GPUBuffer
+  resolution: Vec3
+  indirectionGrid: boolean
+  maximum: boolean
+}
+
 /**
  * The majorant grid in `majorant` (a cell of two words per top-level cell): the greatest extinction of each cell's bottom level; and,
  * with `maximum`, the chain of grids four times coarser down to one cell, folded by the greatest, whose one value is then written into the
  * first cell of the majorant grid. `parameters` holds the uniform slots of the passes (`VG_PARAMS_STRIDE` apart, written now) and `chain` the
  * two scratch grids (`chainBytes` each) the folds take turns in.
  */
-export function encodeMajorantGrid(
-  c: Encoding & {
-    topLevel: GPUBuffer
-    indirection: GPUBuffer
-    extinction: GPUBuffer
-    majorant: GPUBuffer
-    chain: readonly [GPUBuffer, GPUBuffer]
-    parameters: GPUBuffer
-    resolution: Vec3
-    indirectionGrid: boolean
-    maximum: boolean
-  },
-) {
-  const { device, passes } = c
+export function encodeMajorantGrid(c: MajorantEncoding) {
+  const { passes } = c
   const sizes = c.maximum ? majorantChain(c.resolution) : []
-  const inputSizes = [c.resolution, ...sizes.slice(0, -1)]
-  ;[c.resolution, ...inputSizes].forEach((input, slot) =>
-    device.queue.writeBuffer(
-      c.parameters,
-      slot * VG_PARAMS_STRIDE,
-      packMajorantParams(c.resolution, c.indirectionGrid, input),
-    ),
-  )
-  const bind = (
-    stage: VoxelGridPasses['buildMajorant'],
-    slot: number,
-    input: GPUBuffer,
-    output: GPUBuffer,
-  ) =>
-    device.createBindGroup({
-      layout: stage.layout,
-      entries: [
-        {
-          binding: 0,
-          resource: {
-            buffer: c.parameters,
-            offset: slot * VG_PARAMS_STRIDE,
-            size: VG_MAJORANT_PARAMS_BYTES,
-          },
-        },
-        { binding: 1, resource: { buffer: c.topLevel } },
-        { binding: 2, resource: { buffer: c.indirection } },
-        { binding: 3, resource: { buffer: c.extinction } },
-        { binding: 4, resource: { buffer: input } },
-        { binding: 5, resource: { buffer: output } },
-      ],
-    })
+  writeMajorantParameters(c, sizes)
   const pass = c.encoder.beginComputePass({
     label: 'Trillion3D density volume grid majorant',
   })
   // The build reads no input grid; a scratch one stands in, as a buffer may not be read and written by the same dispatch.
-  run(
+  dispatchOn(
     pass,
     passes.buildMajorant.pipeline,
-    bind(passes.buildMajorant, 0, c.chain[0], c.majorant),
-    groupsOf(c.resolution),
+    majorantGroup(c, passes.buildMajorant, 0, c.chain[0], c.majorant),
+    ...groupsOf(c.resolution),
   )
   sizes.forEach((size, k) =>
-    run(
+    dispatchOn(
       pass,
       passes.downsampleMajorant.pipeline,
-      bind(
+      majorantGroup(
+        c,
         passes.downsampleMajorant,
         1 + k,
         k === 0 ? c.majorant : c.chain[(k - 1) % 2],
         c.chain[k % 2],
       ),
-      size,
+      ...size,
     ),
   )
   if (sizes.length)
-    run(
+    dispatchOn(
       pass,
       passes.copyMaximum.pipeline,
-      bind(passes.copyMaximum, 0, c.chain[(sizes.length - 1) % 2], c.majorant),
-      [1, 1, 1],
+      majorantGroup(c, passes.copyMaximum, 0, c.chain[(sizes.length - 1) % 2], c.majorant),
+      1,
     )
   pass.end()
 }
+
+/** The uniform slots of the majorant's passes, and only those: the build's (the copy of the maximum reads it too), then one a fold of the
+ *  chain `sizes`, each over the grid the fold before wrote (the top level for the first). */
+function writeMajorantParameters(c: MajorantEncoding, sizes: readonly Vec3[]) {
+  const inputs = [c.resolution, c.resolution, ...sizes].slice(0, 1 + sizes.length)
+  inputs.forEach((input, slot) =>
+    c.device.queue.writeBuffer(
+      c.parameters,
+      slot * VG_PARAMS_STRIDE,
+      packMajorantParams(c.resolution, c.indirectionGrid, input),
+    ),
+  )
+}
+
+/** The bind group of a majorant pass of `stage` reading uniform slot `slot`, the grid `input` and writing `output`. */
+const majorantGroup = (
+  c: MajorantEncoding,
+  stage: VoxelGridPasses['buildMajorant'],
+  slot: number,
+  input: GPUBuffer,
+  output: GPUBuffer,
+) =>
+  c.device.createBindGroup({
+    layout: stage.layout,
+    entries: [
+      {
+        binding: 0,
+        resource: {
+          buffer: c.parameters,
+          offset: slot * VG_PARAMS_STRIDE,
+          size: VG_MAJORANT_PARAMS_BYTES,
+        },
+      },
+      { binding: 1, resource: { buffer: c.topLevel } },
+      { binding: 2, resource: { buffer: c.indirection } },
+      { binding: 3, resource: { buffer: c.extinction } },
+      { binding: 4, resource: { buffer: input } },
+      { binding: 5, resource: { buffer: output } },
+    ],
+  })

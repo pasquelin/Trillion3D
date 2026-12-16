@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commitSubmitted, destroyRetired, dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { createVerdictRead } from './verdictRead.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 const encoderOf = () => ({ copyBufferToBuffer() {} }) as unknown as GPUCommandEncoder
-const settled = () => new Promise((resolve) => setImmediate(resolve))
 
 test('a copy whose encoder was dropped maps nothing, whatever another view submits', () => {
   const { device } = fakeDevice()
@@ -34,7 +34,7 @@ test('a copy maps when its own encoder is submitted', async () => {
   assert.equal(slot.ring.pending(), 1)
   commitSubmitted(encoder)
   assert.equal(slot.ring.pending(), 0)
-  await settled()
+  await turns(1)
   assert.equal(slot.ring.held(), 0)
   read.destroy()
 })

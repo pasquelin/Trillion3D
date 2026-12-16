@@ -53,7 +53,6 @@ fn an_added_texture_appears_in_the_existing_cache() {
         "back to the previous state, the source finds its key again"
     );
     assert_eq!(uri(&gltf), Value::Null, "the removed image disappears");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a fresh cache and a cache already served yield the same scene for the same source.
@@ -74,5 +73,4 @@ fn a_fresh_cache_and_a_served_cache_render_the_same_scene() {
     assert_eq!(servi, neuf, "the key does not depend on cache state");
     assert_eq!(uri(&servi_gltf), uri(&neuf_gltf));
     assert_eq!(uri(&neuf_gltf), json!("color.png"));
-    fs::remove_dir_all(root).expect("cleanup");
 }

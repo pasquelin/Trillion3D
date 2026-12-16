@@ -25,35 +25,39 @@ function sliced() {
   return state
 }
 
-test('a sliced capture owes the cube under way and the next: no less than a whole cube of frames', () => {
+/** A sliced capture a few steps into a cube: it holds faces drawn before what comes next. */
+function underWay() {
   const state = sliced()
-  // A few steps into a cube: it holds faces drawn before the move.
   for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  return state
+}
+
+/** The frames `state` steps until it owes no cube, a hundred at most. */
+function framesTillPaid(state: CaptureState) {
+  let frames = 0
+  for (; state.owed > 0 && frames < 100; frames++) advanceCapture(state, SLICED)
+  return frames
+}
+
+test('a sliced capture owes the cube under way and the next: no less than a whole cube of frames', () => {
+  // A few steps into a cube: it holds faces drawn before the move.
+  const state = underWay()
   const ready = state.ready
   oweCubes(state, 'change')
   assert.equal(state.owed, 2)
-  let frames = 0
-  while (state.owed > 0 && frames < 100) {
-    advanceCapture(state, SLICED)
-    frames++
-  }
+  const frames = framesTillPaid(state)
   assert.ok(frames > 16, `the next cube is whole too: ${frames} frames`)
   assert.equal(state.ready, ready, 'two cubes on, swapped twice')
   assert.equal(state.owed, 0)
 })
 
 test('a program landing begins the cube under way again: one cube of frames, swapped once', () => {
-  const state = sliced()
   // A few steps into a cube: its faces drawn without the program that landed.
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   const ready = state.ready
   restartCube(state)
   assert.equal(state.owed, 1)
-  let frames = 0
-  while (state.owed > 0 && frames < 100) {
-    advanceCapture(state, SLICED)
-    frames++
-  }
+  const frames = framesTillPaid(state)
   assert.equal(frames, 17, 'its 16 slices from the next frame, swapped in at the one after')
   assert.notEqual(state.ready, ready, 'one cube on, swapped once')
 })
@@ -76,8 +80,7 @@ function barrierImages(state: CaptureState, move: () => void) {
 }
 
 test('a debt the images renew — a look that moves at each, the clouds drifting — is awaited by a barrier for the cubes of one debt at most', () => {
-  const state = sliced()
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   oweCubes(state, 'renewed')
   // Owed again before each step, as the look of a drifting sky tells it (`encodeCapture`).
   const renew = () => oweCubes(state, 'renewed')
@@ -104,8 +107,7 @@ test('a debt the images renew — a look that moves at each, the clouds drifting
 // paid raised nothing: the barrier ended on what was left of the old debt, a cube begun before the
 // change, so the image read showed a sky light of an earlier position.
 test('a change made while a debt is paid is awaited whole: the barrier ends on the cube that holds it', () => {
-  const state = sliced()
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   oweCubes(state, 'change')
   // One swap: the debt is paid down to the cube that holds that first change.
   let frames = 0
@@ -134,8 +136,7 @@ test('a change made while a debt is paid is awaited whole: the barrier ends on t
 // the capture reads at every image, the world's loop drawing images during the barrier's own waits.
 // Before, each change raised the cubes a barrier draws for again: a page's flush never ended.
 test('a change made at each image is never chased: the barrier ends on the cube that holds the state of its first answer', () => {
-  const state = sliced()
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   oweCubes(state, 'change')
   const read = state.changes
   const images = barrierImages(state, () => oweCubes(state, 'change'))
@@ -149,16 +150,11 @@ test('a change made at each image is never chased: the barrier ends on the cube 
 // A program the capture draws with lands between two answers of a barrier, in the image that made
 // the cube of the read's change the ready one: the image the read ends on is drawn with it.
 test('a program landing while a barrier waits is awaited too: the barrier ends on the cube begun with it', () => {
-  const state = sliced()
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   oweCubes(state, 'change')
   assert.equal(cubesAwaited(state, true, BARRIER), true, 'the read begins on the change')
   // Its images step the capture until the cube that holds the change is the ready one…
-  let frames = 0
-  while (state.owed > 0 && frames < 100) {
-    advanceCapture(state, SLICED)
-    frames++
-  }
+  framesTillPaid(state)
   // … and a program lands in the last of them, before the barrier's next answer.
   restartCube(state)
   const landed = state.changes
@@ -173,8 +169,7 @@ test('a program landing while a barrier waits is awaited too: the barrier ends o
 // shared the newest one's count: each newer one noted the moves counted then, and an older one
 // chased them, never ending while the page flushed.
 test('a barrier under way is never raised by newer ones: under a page flushing in a loop over a moving sky, it ends on the cube of its own first answer', () => {
-  const state = sliced()
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   oweCubes(state, 'change')
   const read = state.changes
   const oldest: CubeBarrier = new Map()
@@ -192,8 +187,7 @@ test('a barrier under way is never raised by newer ones: under a page flushing i
 })
 
 test('a renewed debt — the clouds drifting — after a change still ends within the cubes of one debt', () => {
-  const state = sliced()
-  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const state = underWay()
   oweCubes(state, 'change')
   // The clouds drift at each image: renewed, never raising what a barrier draws for.
   const images = barrierImages(state, () => oweCubes(state, 'renewed'))

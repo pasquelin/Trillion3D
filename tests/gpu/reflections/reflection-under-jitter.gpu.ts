@@ -11,11 +11,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { TAA_SAMPLES } from '../../../packages/sdk-browser/src/post/taa/jitter.ts'
 import type { run } from './reflectionUnderJitterPage.ts'
 
@@ -25,11 +21,10 @@ const BOUND = 0.01
 const READ = 6 * TAA_SAMPLES
 
 test('a polished floor reflects as much light under the antialiasing’s jitter as with each of its offsets held', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'reflectionUnderJitterPage.ts'),
     'reflectionUnderJitter',
   )) as PageProofResult & Awaited<ReturnType<typeof run>>
-  assertSoundProof(result)
   const { floor, raw, pane } = result
   console.log(JSON.stringify({ floor, raw, pane }))
   for (const [site, { held, offsets, jittered }] of Object.entries({ floor, raw, pane })) {

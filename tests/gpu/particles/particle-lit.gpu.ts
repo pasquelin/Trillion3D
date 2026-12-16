@@ -11,11 +11,13 @@ import assert from 'node:assert/strict'
 import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particles/kit.fixture.ts'
 import { createWebgpuParticles } from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
 import { saturate } from '../../../packages/math/src/scalar/reals.ts'
+import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { TRANSLUCENCY_CLEAR } from '../../../packages/sdk-browser/src/blend/translucency.ts'
 import { NO_GATE } from '../../../packages/sdk-browser/src/lighting/deferred/gatedDevice.fixture.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { attachmentUsage } from '../../../packages/sdk-browser/src/gpu/core/attachmentTexture.ts'
 
 const SIDE = 32
 /** Orthographic, column-major: x and y as they are; the depth reversed, the eye's plane z = 10 at
@@ -31,15 +33,6 @@ const COLOR = [1, 0.5, 0.25, 0.8] as const,
   STEP = 1 / 15
 
 type Case = { blend: 'additive' | 'premultiplied'; depth: number }
-
-/** A half float's value. */
-function half(bits: number) {
-  const exponent = (bits >> 10) & 31,
-    fraction = bits & 1023,
-    sign = bits & 0x8000 ? -1 : 1
-  if (!exponent) return sign * fraction * 2 ** -24
-  return sign * (1 + fraction / 1024) * 2 ** (exponent - 15)
-}
 
 /** Runs `attempt` until it reports done: the step and the draw compile off the thread, and the
  *  image waits for them. */
@@ -57,7 +50,7 @@ async function drawLit(cases: Case[]) {
   const { device } = gpu
   const failures: string[] = []
   const particles = createWebgpuParticles(device, (error) => failures.push(String(error)))
-  const { RENDER_ATTACHMENT, COPY_SRC, TEXTURE_BINDING } = GPUTextureUsage
+  const { RENDER_ATTACHMENT, COPY_SRC } = GPUTextureUsage
   const texture = (format: GPUTextureFormat, usage: number) =>
     device.createTexture({ size: [SIDE, SIDE], format, usage })
   const images: { lit: number[] }[] = []
@@ -75,7 +68,7 @@ async function drawLit(cases: Case[]) {
       return stepped > 0
     }, 'step')
     const lit = texture('rgba16float', RENDER_ATTACHMENT | COPY_SRC),
-      depthTexture = texture('depth32float', RENDER_ATTACHMENT | TEXTURE_BINDING),
+      depthTexture = texture('depth32float', attachmentUsage()),
       depthView = depthTexture.createView()
     await untilCompiled(() => {
       const encoder = device.createCommandEncoder()
@@ -108,7 +101,7 @@ async function drawLit(cases: Case[]) {
     }, 'draw')
     const litBytes = await readTexture(device, lit, 8),
       halves = new Uint16Array(litBytes.buffer)
-    images.push({ lit: Array.from(halves, half) })
+    images.push({ lit: Array.from(halves, (bits) => fromHalf(bits)) })
     for (const made of [lit, depthTexture]) made.destroy()
   }
   particles.dispose()

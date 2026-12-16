@@ -22,6 +22,7 @@ import {
 } from '../../post/exposure/exposureFrame.fixture.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 import { freshDisplay } from './displayRead.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 type Bytes = { data: Uint8Array }
 
@@ -45,7 +46,7 @@ async function shownAlone(exposure: unknown, settings: object = {}) {
   const display = device.createTexture({
     size: [4, 4],
     format: 'rgba8unorm',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
   const steps: string[] = []
   Object.assign(rt.gpu, {

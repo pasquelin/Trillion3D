@@ -15,7 +15,8 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../../../frame/loop/hold.ts'
+import { holdWebgpuFrame } from '../../../frame/loop/hold.ts'
+import { keptTwice } from '../../../frame/loop/holdFrame.fixture.ts'
 import { drawFinalImage, settledRt } from '../../../frame/loop/hold.fixture.ts'
 import * as G from '../../../scene/host/graph/graph.fixture.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
@@ -156,10 +157,7 @@ test('a filter changed on a held image releases it, and the image draws it', asy
     rt.run.gate.resourcesChanged(CAUSE.textureColor),
   )
   const { device } = fakeDevice(BACKEND)
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
+  keptTwice(rt)
   await follow(textures)
   drawFinalImage(rt, device)
   assert.equal(holdWebgpuFrame(rt, device), true, 'nothing moved: the image is held')

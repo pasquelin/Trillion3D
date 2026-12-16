@@ -31,6 +31,7 @@ import {
 } from '../../../modules/shadows/kit.fixture.ts'
 import { createPagedShadowViewSettles } from '../../../frame/backend/state/pagedShadowSettle.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { lcgWord } from '../../../../../math/src/sequence/seeded.fixture.ts'
 
 /** The limits Chrome gave on the machine the device was lost on (Apple M2 Max, Metal). */
 const LIMITS = { maxBufferSize: 4294967292, maxStorageBufferBindingSize: 4294967292 }
@@ -160,11 +161,8 @@ test('the plan funds never less than the casters the frames hold, the limit risi
   // The casters' buffers never shrink (`ensureCasterFeed`): the plan, read before each frame and
   // after it, funds at least the room they hold, whatever the limit and the ledger did since.
   for (let seed = 1; seed <= 40; seed++) {
-    let state = seed
-    const random = (n: number) => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-      return state % n
-    }
+    const word = lcgWord(seed)
+    const random = (n: number) => word() % n
     const { device } = fakeDevice()
     const rt = session(1 << 20)
     const layout = (rt as unknown as { layout: { clusters: { casterCount: number } } }).layout

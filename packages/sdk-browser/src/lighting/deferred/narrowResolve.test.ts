@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { createDeferredLighting } from './deferred.ts'
-import { recorder } from './recorder.fixture.ts'
+import { recorder, twinLabels } from './recorder.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { contractLightingShader, litPassShaders } from '../../gpu/core/shaderTexts.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -104,19 +104,12 @@ test('a scene with no shadow slot is lit with no shadow code, a shadowed one nev
   const unshadowed = contractLightingShader(false, { unshadowed: true, lobeless: true })
   assert.doesNotMatch(unshadowed, /shade=shadowFactor\(/, 'no shadow read')
   assert.match(contractLightingShader(false), /let shade=shadowFactor\(/)
-  const gpu = fakeDevice(),
-    { device } = gpu
-  const lighting = await createDeferredLighting(device)
-  const { labels, draw } = recorder(gpu, lighting)
-  const frame = (unshadowed: boolean) => draw({ unshadowed })
-  frame(true)
-  await lighting.settle()
   // The twin with shadow code compiled beside it: a light that takes a shadow is lit at once.
-  frame(true)
-  frame(false)
-  frame(true)
-  assert.deepEqual(labels(), ['DIRECT_UNSHADOWED', 'DIRECT', 'DIRECT_UNSHADOWED'])
-  lighting.dispose()
+  assert.deepEqual(await twinLabels('unshadowed'), [
+    'DIRECT_UNSHADOWED',
+    'DIRECT',
+    'DIRECT_UNSHADOWED',
+  ])
 })
 
 test('the opaque resolve binds the ambient occlusion and applies it by the view’s mode, a pixel with none as it was', () => {

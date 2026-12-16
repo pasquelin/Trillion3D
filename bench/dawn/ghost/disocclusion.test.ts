@@ -6,13 +6,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { perspectiveProjection } from '../../../packages/math/src/projection/camera.ts'
 import { DEPTH_TOLERANCE, disocclusionMask, type DepthView } from './disocclusion.ts'
+import { translation } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 /** The engine's perspective of a 90° vertical field at `aspect`. */
 const perspective = (aspect: number) =>
   perspectiveProjection(new Float64Array(16), 90, aspect, 0.1, 1)
 /** The view of a camera at `eye` looking down −z, column-major. */
-const at = ([x, y, z]: number[]) =>
-  Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, -y, -z, 1)
+const at = ([x, y, z]: number[]) => translation(-x, -y, -z)
 
 /** A `w × h` depth view from a camera at `eye` looking down −z: each pixel's depth is what `hit`
  *  finds along the ray from `eye` through its centre, `direction` one metre ahead a step. */

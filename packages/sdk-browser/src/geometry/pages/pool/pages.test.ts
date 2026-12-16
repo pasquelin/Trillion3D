@@ -3,6 +3,7 @@ import { written } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGpuPageCache } from './pages.ts'
+import { drained } from './residencyChanges.fixture.ts'
 
 const LIMITS = { maxBufferSize: 1024 }
 // A slot is the size of the largest cluster: a small page that reuses it writes only its bytes,
@@ -134,18 +135,12 @@ test('the residency log keeps one entry a key, and nothing of a page the host ne
     { read: async () => new Uint8Array([1, 2, 3, 4]) },
     { pageBytes: 4, slots: 1 },
   )
-  const drained = () => {
-    const keys: string[] = [],
-      slots: number[] = []
-    cache.drainResidencyChanges(keys, slots)
-    return keys.map((key, i) => [key, slots[i]])
-  }
   await cache.load('a')
-  assert.deepEqual(drained(), [['a', 0]])
+  assert.deepEqual(drained(cache), [['a', 0]])
   // Undrained, a thousand pages pass through the slot: `a`'s departure and the last arrival stay.
   for (let i = 0; i < 1000; i++)
     await cache.load(`p${i}`, undefined, false, undefined, i ? `p${i - 1}` : 'a')
-  assert.deepEqual(drained(), [
+  assert.deepEqual(drained(cache), [
     ['a', -1],
     ['p999', 0],
   ])
@@ -153,7 +148,7 @@ test('the residency log keeps one entry a key, and nothing of a page the host ne
   await cache.load('a', undefined, false, undefined, 'p999')
   await cache.load('p999', undefined, false, undefined, 'a')
   await cache.load('a', undefined, false, undefined, 'p999')
-  assert.deepEqual(drained(), [
+  assert.deepEqual(drained(cache), [
     ['p999', -1],
     ['a', 0],
   ])

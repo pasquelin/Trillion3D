@@ -22,6 +22,7 @@ import {
 } from '../../modules/hair/kit.fixture.ts'
 import { perLightPassWgsl } from './perLightPassWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 installGpuGlobals()
 
@@ -109,7 +110,7 @@ test('the indirect pass binds what its text reads, under every feature', () => {
 
 test("the strands' light and sky passes bind what their text reads, under every key", () => {
   const { device } = fakeDevice()
-  const hair = hairLightLayout(device) as unknown as { entries: GPUBindGroupLayoutEntry[] }
+  const hair = layoutEntriesOf(hairLightLayout(device))
   const problems: string[] = []
   for (const key of KEYS)
     for (const sampled of [false, true]) {
@@ -117,7 +118,7 @@ test("the strands' light and sky passes bind what their text reads, under every 
       const lights = hairLayoutEntries(false, !key.profileless, false, sampled, !!key.volumeShadow)
       appendAll(
         problems,
-        layoutProblems(text, [lights, hair.entries]).map(
+        layoutProblems(text, [lights, hair]).map(
           (line) => `hair light ${label(key)} sampled ${sampled}: ${line}`,
         ),
       )
@@ -127,7 +128,7 @@ test("the strands' light and sky passes bind what their text reads, under every 
     const sky = indirectLayoutEntries({ bounce: false, skyShadowing: false, lobes: false, cubed })
     appendAll(
       problems,
-      layoutProblems(text, [sky, hair.entries]).map((line) => `hair sky cubed ${cubed}: ${line}`),
+      layoutProblems(text, [sky, hair]).map((line) => `hair sky cubed ${cubed}: ${line}`),
     )
   }
   assert.deepEqual([...new Set(problems)], [])

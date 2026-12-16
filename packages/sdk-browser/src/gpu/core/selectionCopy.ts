@@ -12,6 +12,7 @@ export function sameSelectionUniforms(a: SelectionUniforms, b: SelectionUniforms
   if (
     a.pixelError !== b.pixelError ||
     differs(a.cullOff, b.cullOff, 0) ||
+    differs(a.clipFlags, b.clipFlags, 0) ||
     differs(a.viewDistanceScale, b.viewDistanceScale, 1) ||
     differs(a.primitiveDistanceScale, b.primitiveDistanceScale, 1) ||
     a.filter !== b.filter ||
@@ -45,6 +46,7 @@ export function copySelectionUniforms(source: SelectionUniforms): SelectionUnifo
     viewSize: [source.viewSize[0], source.viewSize[1]],
     occlusion: source.occlusion,
     cullOff: source.cullOff,
+    clipFlags: source.clipFlags,
     viewDistanceScale: source.viewDistanceScale,
     primitiveDistanceScale: source.primitiveDistanceScale,
     clipPlane: [...source.clipPlane],

@@ -8,7 +8,7 @@ import { LIGHT_FIELD, baseOf } from './fields.ts'
 import { createSceneLightStore } from './store.ts'
 import { SCENE_LIGHT_HEADER_FLOATS } from './contracts.ts'
 import { DEFAULT_VIGNETTE, environmentVignette } from '../core/environment.ts'
-import { LIGHT } from './store.fixture.ts'
+import { LIGHT, sunLight } from './store.fixture.ts'
 
 test('a light reset identically raises neither its revision nor the epoch', () => {
   const store = createSceneLightStore()
@@ -57,16 +57,7 @@ test('a light follows the exposure by a blend from 0 to 1, a local light alone; 
       /inverseExposureBlend/,
     )
   assert.throws(
-    () =>
-      store.add({
-        id: 'sun',
-        kind: 'directional',
-        direction: [0, -1, 0],
-        color: [1, 1, 1],
-        intensity: 1,
-        castsShadow: false,
-        inverseExposureBlend: 0.5,
-      }),
+    () => store.add(sunLight({ inverseExposureBlend: 0.5 })),
     /inverseExposureBlend exists only for a point, a spot or a rect/,
   )
 })

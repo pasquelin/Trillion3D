@@ -6,16 +6,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 
 test('a ray passes behind a pole and a fence to the wall, a deep crate still stops it', async () => {
-  const page = (await loadPage(
+  const result = await runPageOnDawn(
     resolve(import.meta.dirname, 'thinPage.ts'),
     'reflectionThin',
-  )) as typeof import('./thinPage.ts')
-  const result = await runOnDawn(page.run, undefined)
-  assert.equal(result.error, undefined, result.error)
-  assert.deepEqual(result.errors, [])
+    (page: typeof import('./thinPage.ts')) => page.run(),
+    undefined,
+  )
   const { behind = 0, behindWall = 0, crate = 0, crateCrate = 0, wallAll = 0, wallHue = 0 } = result
   console.log(JSON.stringify({ wallAll, wallHue, behind, behindWall, crate, crateCrate }))
   assert.ok(

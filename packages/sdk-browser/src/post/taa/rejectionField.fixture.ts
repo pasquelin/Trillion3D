@@ -275,3 +275,19 @@ export function untiledMeasures(run: FieldRun, margin: number) {
     })
   return { blends: inField(square.blend), errors: inField(square.error) }
 }
+
+/** Visits each texel of the tile's inside, past the overscan either side, of `blends` (one list of
+ *  rows a lane, as `inLockstep` returns them): its column, its row and its value. */
+export function eachInner<T>(
+  blends: readonly T[][],
+  visit: (x: number, y: number, value: T) => void,
+) {
+  const inner = (i: number) => i >= REJECT_SHADING_OVERSCAN && i < TILE - REJECT_SHADING_OVERSCAN
+  blends.forEach((column, lane) => {
+    const x = lane % TILE,
+      row = Math.floor(lane / TILE) * LANE_ROWS_GUARANTEED
+    column.forEach((value, r) => {
+      if (inner(x) && inner(row + r)) visit(x, row + r, value)
+    })
+  })
+}

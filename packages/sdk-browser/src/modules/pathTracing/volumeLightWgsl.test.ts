@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PT_LIGHT } from './lightRecords.ts'
 import { PT_VOLUME_LIGHT_WGSL } from './volumeLightWgsl.ts'
+import { DARK_SKY, lightRecord } from './ptLights.fixture.ts'
 
 type Vec3 = [number, number, number]
 interface Setup {
@@ -13,15 +14,8 @@ interface Setup {
   height: number
 }
 
-const lamp = (kind: number, position: Vec3, range: number, exponent = 0) => ({
-  position: [...position, kind],
-  axis: [0, 0, -1, 0],
-  colour: [2, 1, 1, range],
-  tangent: [0, 0, 0, 0],
-  size: [0, 0, 0, 0],
-  shares: [1, 1, exponent, 1],
-  extra: [1, 0, 1, 1],
-})
+const lamp = (kind: number, position: Vec3, range: number, exponent = 0) =>
+  lightRecord(kind, position, [0, 0, -1], [2, 1, 1], { range, exponent, extra: [1, 0, 1, 1] })
 
 const run = (lights: ReturnType<typeof lamp>[]) =>
   shaderRun<{
@@ -29,9 +23,7 @@ const run = (lights: ReturnType<typeof lamp>[]) =>
     ptVolumeDistance: (setup: Setup, e: number) => [number, number]
   }>(PT_VOLUME_LIGHT_WGSL, ['ptPrepareVolumeLight', 'ptVolumeDistance'], {
     directLights: { lights },
-    ptSkyEval: () => [0, 0, 0, 0],
-    ptSkySample: () => ({ radiance: [0, 0, 0], pdf: 0, direction: [0, 0, 1] }),
-    ptSkyEstimate: () => 0,
+    ...DARK_SKY,
   })
 
 test('a lamp keeps the part of the ray inside its range, and the density of the point drawn integrates to the length kept', () => {

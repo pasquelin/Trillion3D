@@ -20,7 +20,6 @@ fn a_subdirectory_whose_name_carries_an_extension_is_not_a_source() {
     fs::write(dir.join("scene.gltf"), b"{}").expect("scene");
     fs::create_dir_all(dir.join("textures.fbx")).expect("subdirectory");
     assert_eq!(routed(&dir), "gltf");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour 3: a directory that holds only subdirectories named like formats carries no source,
@@ -33,5 +32,4 @@ fn a_directory_holding_only_named_subdirectories_carries_no_source() {
     }
     let code = route(&dir).err().expect("no source here").code;
     assert_eq!(code, "SOURCE_FORMAT_UNKNOWN");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

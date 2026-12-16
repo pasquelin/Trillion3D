@@ -9,10 +9,11 @@
 // Played on the engine's own frame on the kit's device, as the rest grid plays it (`restGrid.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAIN_KEY, lastChanges, openGrid, type Grid } from './restGrid.fixture.ts'
+import { MAIN_KEY, onGrid, type Grid } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { REST_TICKS, observe, type GridRow, type Seen } from './restGridRows.fixture.ts'
-import { judgeMoving, judgeNoOp, judgeOpening, judgeStood } from './restGridJudges.fixture.ts'
+import { judgeMoving, judgeNoOp, judgeStood } from './restGridJudges.fixture.ts'
+import { openingJudged } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,
   MEMBERS,
@@ -42,15 +43,6 @@ const green = (row: GridRow) => assert.equal(row.red, false, `${row.id}: ${row.o
 
 /** Whether the main view's images of `seen` were drawn, one at least, for the member's clock. */
 const forClock = (seen: Seen) => seen.views[MAIN_KEY]?.drawnBy.includes(CLOCK) ?? false
-
-/** `grid` opened, nothing drawn yet, the clock standing: every view rests (`judgeOpening`, K read
- *  once it rests, `distant` lamps among its lights), as the grid's opening row judges it. */
-async function opened(grid: Grid, distant: number) {
-  const seen = await observe(grid, () => {}, REST_TICKS)
-  green(
-    judgeOpening('opened, clock standing', seen, imagesToRest(grid, distant), lastChanges(grid)),
-  )
-}
 
 /** `change` applied to `grid` at rest, then the main view drawn at each tick, past every image it
  *  could draw for anything but the clock (`imagesToRest`), and drawn for the clock. */
@@ -87,13 +79,12 @@ async function played(
   play: (grid: Grid, reader: Object3D) => Promise<void>,
 ) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)])
-  const grid = await openGrid(scene, { lights, settings })
-  try {
-    await opened(grid, distant)
+  await onGrid(scene, { lights, settings }, async (grid) => {
+    // Opened, nothing drawn yet, the clock standing: every view rests, as the grid's opening row
+    // judges it.
+    green(await openingJudged(grid, 'opened, clock standing', distant))
     await play(grid, memberOf(scene, `clocked-${output}`))
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 const OUTPUTS = ['worldPositionOffset', 'opacityMask'] as const

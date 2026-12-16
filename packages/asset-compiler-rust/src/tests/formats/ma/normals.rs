@@ -1,7 +1,8 @@
 //! What Maya mesh edges say about smoothing. Maya writes no smoothing group:
 //! hardness flag of each edge, third number of `.ed`, says where
 //! continuity breaks —, `.n`, when present, decides instead.
-use super::driver::{close, compile_ma, normals};
+use super::driver::{alike_normals, compile_ma, normals};
+use serde_json::Value;
 
 use crate::tests::fixtures::{ROOF_LEFT, ROOF_RIGHT};
 
@@ -19,15 +20,21 @@ fn roof(ridge: u8) -> String {
     )
 }
 
+/// The roof of `ridge` compiled as `tag`: the driver's manifest, and the normals its first
+/// primitive writes.
+fn roof_normals(tag: &str, ridge: u8) -> (Value, Vec<[f32; 3]>) {
+    let run = compile_ma(tag, &roof(ridge));
+    let (manifest, gltf) = run.prepared("ma");
+    let written = normals(&run, &gltf, &gltf["meshes"][0]["primitives"][0]);
+    (manifest, written)
+}
+
 // Soft and hard edges of Maya mesh survive, not all normals
 // computed flat. A soft edge continues smoothing face to face,
 // vertices carrying it not written twice.
 #[test]
 fn a_soft_edge_carries_the_shading_from_one_face_to_the_next() {
-    let run = compile_ma("ma-arete-douce", &roof(0));
-    let (manifest, gltf) = run.prepared("ma");
-    let part = &gltf["meshes"][0]["primitives"][0];
-    let written = normals(&run, &gltf, part);
+    let (manifest, written) = roof_normals("ma-arete-douce", 0);
     assert_eq!(
         written.len(),
         6,
@@ -35,12 +42,12 @@ fn a_soft_edge_carries_the_shading_from_one_face_to_the_next() {
     );
     for rank in [1, 2] {
         assert!(
-            close(written[rank], [0.0, 0.0, 1.0]),
+            alike_normals(written[rank], [0.0, 0.0, 1.0]),
             "the ridge averages both slopes: {written:?}"
         );
     }
-    assert!(close(written[0], ROOF_LEFT), "{written:?}");
-    assert!(close(written[4], ROOF_RIGHT), "{written:?}");
+    assert!(alike_normals(written[0], ROOF_LEFT), "{written:?}");
+    assert!(alike_normals(written[4], ROOF_RIGHT), "{written:?}");
     assert_eq!(manifest["unsupported"]["ma-normals-computed"], 1);
 }
 
@@ -49,13 +56,10 @@ fn a_soft_edge_carries_the_shading_from_one_face_to_the_next() {
 // sharp edge not rounded.
 #[test]
 fn a_hard_edge_splits_the_shading_of_the_two_faces_it_separates() {
-    let run = compile_ma("ma-arete-dure", &roof(1));
-    let (_, gltf) = run.prepared("ma");
-    let part = &gltf["meshes"][0]["primitives"][0];
-    let written = normals(&run, &gltf, part);
+    let (_, written) = roof_normals("ma-arete-dure", 1);
     assert_eq!(written.len(), 8, "the ridge is split: two extra vertices");
     for rank in 0..4 {
-        assert!(close(written[rank], ROOF_LEFT), "{written:?}");
-        assert!(close(written[rank + 4], ROOF_RIGHT), "{written:?}");
+        assert!(alike_normals(written[rank], ROOF_LEFT), "{written:?}");
+        assert!(alike_normals(written[rank + 4], ROOF_RIGHT), "{written:?}");
     }
 }

@@ -1,5 +1,6 @@
 import type { StatsSource } from '../collect.ts'
-import { cadence, capture, type CaptureOptions, type CaptureRun } from './capture.ts'
+import { capture, type CaptureOptions, type CaptureRun } from './capture.ts'
+import { cadence } from './captureCadence.ts'
 import { captureZip, noPicture, pictured, pictureOf, shownOf } from './captureZip.ts'
 import { record } from './record.ts'
 

@@ -15,9 +15,11 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import {
   busy,
   instancesOf,
+  land,
   lastDraws,
   placedOf,
   placeOf,
+  samePlace,
   world,
   type World,
 } from '../batched/batchedWorld.fixture.ts'
@@ -41,17 +43,13 @@ const drawnStates = ({ gpu }: World) =>
 
 /** Lands the programs of `worlds` and steps `images` images in each. */
 async function settle(worlds: readonly World[], images: number) {
-  for (let i = 0; i < 4; i++, await tick()) for (const made of worlds) made.frame()
+  await land(worlds)
   for (let image = 0; image < images; image++) for (const made of worlds) made.frame()
 }
 
 /** Asserts that `pool` of `made` holds what the one pool of `alone` holds, bit for bit. */
 function same(made: World, bytes: Uint8Array, pool: ParticlePool, alone: World, what: string) {
-  const got = bytesOf(made, bytes, pool),
-    want = bytesOf(alone, alone.state(), alone.pools[0])
-  assert.deepEqual(got.window, want.window, `${what}'s window`)
-  assert.ok(instancesOf(got.window) > 0, `${what} lives`)
-  assert.deepEqual(got.slots, want.slots, `${what}'s slots`)
+  samePlace(bytesOf(made, bytes, pool), bytesOf(alone, alone.state(), alone.pools[0]), what)
 }
 
 test('a pool grown past its room takes another of its arena; the pool beside it steps as alone', async () => {

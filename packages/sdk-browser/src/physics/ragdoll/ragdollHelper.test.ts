@@ -8,7 +8,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { helper } from '../../api/helperFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { fillRagdollHelper } from './ragdollHelper.ts'
-import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { assertMarksOnParts, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import { withoutPart } from './ragdollHumanoid.fixture.ts'
 import type { Ragdoll, RagdollGuides } from './ragdollTypes.ts'
 
@@ -41,9 +41,7 @@ test('the guides draw a capsule a part and a cone a joint, where the parts stand
   ragdoll.fall()
   world.run(120)
   guides.update()
-  guides.children.forEach((mark, k) =>
-    assert.deepEqual([...mark.position.elements], [...ragdoll.parts[k].position.elements]),
-  )
+  assertMarksOnParts(guides, ragdoll)
 })
 
 test('a ray picks the capsule it meets first, exactly, and follows the parts', async () => {

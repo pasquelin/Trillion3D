@@ -12,11 +12,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { LINGER_MS } from '../../../packages/sdk-browser/src/gpu/core/pipelineCache.ts'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 type Edits = {
   kept: { kept: number; held: number; modules: number }[]
@@ -32,12 +28,11 @@ type Edits = {
  *  its program —, and the shapes before the last, given back while the device keeps them
  *  (`LINGER_MS`), compile nothing. */
 async function assertEdits(method: string) {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'graphEditsPage.ts'),
     'graphEdits',
     method,
   )) as PageProofResult & Edits
-  assertSoundProof(result)
   const { kept, back, labels, sinceLastEdit, warm } = result
   console.log(JSON.stringify({ method, kept, back, labels, sinceLastEdit }))
   const held = kept.map((read) => read.held),

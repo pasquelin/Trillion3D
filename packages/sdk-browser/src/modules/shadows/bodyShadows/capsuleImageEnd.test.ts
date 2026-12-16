@@ -9,13 +9,20 @@ import { capsuleLightMask, capsuleSkyShadows, endCapsuleImage } from './host.ts'
 import { castingSession } from './castingSession.fixture.ts'
 import { pagedShadowImageDropped } from '../pagedShadow/frame/pagedShadowFrameEnd.ts'
 
-test("an image's sources are let go at its end: a depth replaced since is named by none", async () => {
+/** A session whose image prepared both shadows, then drew a depth of its own and was ended by `end`:
+ *  whether the image's first depth was let go, and the session. */
+async function endedImage(end: (rt: ReturnType<typeof castingSession>['rt']) => void) {
   const { rt, cam, depth, drawDepth } = castingSession()
   assert.ok(capsuleSkyShadows(rt, cam) && capsuleLightMask(rt, cam), 'both shadows prepared')
   const drawn = new WeakRef(depth())
   drawDepth()
-  endCapsuleImage(rt)
-  assert.ok(await collectUntil(() => drawn.deref() === undefined), 'the image’s depth let go')
+  end(rt)
+  return { rt, cam, letGo: await collectUntil(() => drawn.deref() === undefined) }
+}
+
+test("an image's sources are let go at its end: a depth replaced since is named by none", async () => {
+  const { rt, cam, letGo } = await endedImage(endCapsuleImage)
+  assert.ok(letGo, 'the image’s depth let go')
   assert.ok(capsuleSkyShadows(rt, cam), 'the next image prepares them again')
 })
 
@@ -37,13 +44,6 @@ test('an object taken out of the scene is named by none of the casters past the 
 // Fails where a dropped image lets go of the capsule records only through a shadow plan: an image
 // dropped with none keeps its depth named until the next capsule image.
 test('an image dropped unsubmitted lets go its sources as a frame end does, with no shadow plan standing', async () => {
-  const { rt, cam, depth, drawDepth } = castingSession()
-  assert.ok(capsuleSkyShadows(rt, cam) && capsuleLightMask(rt, cam), 'both shadows prepared')
-  const drawn = new WeakRef(depth())
-  drawDepth()
-  pagedShadowImageDropped(rt)
-  assert.ok(
-    await collectUntil(() => drawn.deref() === undefined),
-    'the dropped image’s depth let go',
-  )
+  const { letGo } = await endedImage(pagedShadowImageDropped)
+  assert.ok(letGo, 'the dropped image’s depth let go')
 })

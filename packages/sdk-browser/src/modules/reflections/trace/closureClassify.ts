@@ -2,7 +2,6 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { preparedComputePipeline } from '../../../lighting/deferred/fullscreen.ts'
 import type { ClosureSide } from '../../../lighting/reflections/closureSides.ts'
 import type { ClosureTiles } from '../../../visibility/closureTiles/closureTiles.ts'
 import {
@@ -24,6 +23,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
   closureClassifyLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
+import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 
 /**
  * @internal THE CLASSIFICATION OF THE TILES OF A CLOSURE PAST THE FIRST, over its overflow tiles (the tile classification with the
@@ -105,13 +105,12 @@ const programOf = oncePerDeviceKey((device: GPUDevice, group: GPUBindGroupLayout
   const layouts = closureClassifyLayouts(device)
   const module = device.createShaderModule({ label: LABEL, code: closureClassifyWgsl() })
   const kernel = (own: GPUBindGroupLayout, entryPoint: string) =>
-    preparedComputePipeline(device, {
-      layout: device.createPipelineLayout({
-        label: LABEL,
-        bindGroupLayouts: [own, group],
-      }),
-      compute: { module, entryPoint },
-    })
+    preparedComputeStage(
+      device,
+      device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [own, group] }),
+      module,
+      entryPoint,
+    )
   return {
     layouts,
     mark: kernel(layouts.mark, CLOSURE_MARK_ENTRY),

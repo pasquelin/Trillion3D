@@ -7,7 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { written } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  entryPointSet,
+  passCommands,
+  written,
+} from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { particleGroups } from './particlesWgsl.ts'
@@ -20,19 +24,16 @@ import { STEP } from './stepLayout.ts'
 
 /** What `gpu`'s compute passes took: each pipeline set, each dispatch and each end. */
 const logOf = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.computePasses.flatMap(({ commands }) =>
-    commands.flatMap(([name, [x, y = 1]]) =>
-      name === 'setPipeline'
-        ? [(x as { entryPoint: string }).entryPoint]
-        : name === 'dispatchWorkgroups'
-          ? [(y as number) > 1 ? `${x}×${y}` : `${x}`]
-          : name === 'dispatchWorkgroupsIndirect'
-            ? ['window']
-            : name === 'end'
-              ? ['end']
-              : [],
-    ),
-  )
+  passCommands(gpu.computePasses, (name, args) => {
+    const [x, y = 1] = args
+    return name === 'dispatchWorkgroups'
+      ? [(y as number) > 1 ? `${x}×${y}` : `${x}`]
+      : name === 'dispatchWorkgroupsIndirect'
+        ? ['window']
+        : name === 'end'
+          ? ['end']
+          : entryPointSet(name, args)
+  })
 
 test('pools of a set are planned, then step their windows, their records and their bound together; each knows its workgroups', async () => {
   const gpu = fakeDevice()

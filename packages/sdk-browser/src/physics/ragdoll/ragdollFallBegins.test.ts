@@ -10,12 +10,8 @@ import { ragdollWorld } from './ragdoll.fixture.ts'
 import { made, withPerson } from './ragdollBehaviour.fixture.ts'
 import { standActive } from './ragdollBehaviourBodies.fixture.ts'
 import { at, frames, reader, setMotion } from './ragdollBehaviourBody.fixture.ts'
-import { FELLS, massCentre, shove, standing } from './ragdollReflexes.fixture.ts'
+import { ASIDE, carryAside, FELLS, massCentre, shove, standing } from './ragdollReflexes.fixture.ts'
 
-/** How far aside the animation is carried while the body stands (`+x`), metres, over how many
- *  frames. */
-const ASIDE = 0.3
-const CARRIED = 15
 /** How far its centre may go toward the animation's side over its fall, metres. A hold toward the
  *  animation for the step the balance goes gives each part some 1 m/s that way (a 3 Hz hold over
  *  the 0.3 m gap), some 0.3 m over the fall; with none its fall goes straight, within a few cm. */
@@ -25,7 +21,7 @@ test('its balance lost, it falls from that step on: no pull toward the animation
   // A hit takes no hold away: what moves the body is the shove and its own drive.
   const { world, ragdoll, model, told } = await standing({ reflexes: { stagger: 0, getUp: 0 } })
   // The animation goes aside; the balance holds the body where its feet stand.
-  world.run(CARRIED, (f) => void (model.position.x = (ASIDE * (f + 1)) / CARRIED))
+  carryAside(world, model)
   world.run(30)
   const before = massCentre(ragdoll)
   assert.ok(

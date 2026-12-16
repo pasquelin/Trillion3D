@@ -18,17 +18,21 @@ import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sess
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import {
   apartOfImages,
+  ball,
   changed,
   flatWorld,
   imageOf,
   open,
+  paint as ballPaint,
+  placed,
   row,
+  settled,
   type Image,
   type Look,
   type World,
 } from './appendProof.ts'
 import { crowdModel } from './generatedModels.ts'
-import { settled, shaped } from './graphEditsPage.ts'
+import { shaped } from './graphEditsPage.ts'
 
 /** The graphs of new shapes the boxes' material is given in turn, and the waves of the model. */
 const EDITS = 40
@@ -38,7 +42,7 @@ const BOXES = 16
 /** The edit after which the device holds what it holds at most: what grew since is named. */
 const WARM_LAST = 16
 const WAVES = 30
-/** Before and above the box: where the graph edits' page looks from (`settled`). */
+/** Before and above the box: where the graph edits' page looks from. */
 const LOOK: Look = { eye: [0, 2, 4], at: [0, 0, 0] }
 
 /** What the device holds after an edit: the bytes it allocated, the pipelines it keeps and holds. */
@@ -68,7 +72,7 @@ export async function runGraphEdits() {
     let warm: Record<string, number> = {}
     for (let edit = 1; edit <= EDITS; edit++) {
       paint.graph = shaped(edit)
-      image = await settled(world, device, image)
+      image = await settled(world, device, image, LOOK)
       // What the edit let go collected — its finalizers run a task apart, a few turns.
       await collectUntil(() => false, 4, 30)
       reads.push({
@@ -85,18 +89,6 @@ export async function runGraphEdits() {
     world.dispose()
     canvas.remove()
   }
-}
-
-/** The row of meshes the waves' worlds draw. */
-const ball = geometry.sphere(0.6, 16, 12)
-const ballPaint = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
-
-/** The model of `url` spawned in `world`, before its row of meshes. */
-async function spawned(world: World, url: string) {
-  const model = await world.scene.load(url)
-  model.position.set(0, 0, 1)
-  model.scale.setScalar(0.4)
-  return model
 }
 
 /** A world on the proofs' canvas and lights, its row of meshes drawn, handed to `run` with the image
@@ -119,13 +111,13 @@ export async function runModelWaves() {
   const url = crowdModel('rank-churn', 6, 4, [0.85, 0.7, 0.2, 1])
   /** `url`'s model spawned in `world` once it drew `image`, then its settled image. */
   const spawnedIn = async (world: World, image: string) => {
-    await spawned(world, url)
+    await placed(world, url, 0, 1, 0.4)
     await changed(world, image)
     return imageOf(world)
   }
   const grown = await opened(async (world, image) => {
     for (let wave = 0; wave < WAVES; wave++) {
-      const model = await spawned(world, url)
+      const model = await placed(world, url, 0, 1, 0.4)
       image = await changed(world, image)
       world.scene.remove(model)
       image = await changed(world, image)

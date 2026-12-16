@@ -9,9 +9,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { centreOf, made, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
+import { made, withPerson } from './ragdollBehaviour.fixture.ts'
+import { nameOf } from './ragdollGetUpGround.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
-import { gapOf, holdHands, jointsOf, type Made } from './ragdollJoints.fixture.ts'
+import { gapOf, holdHands, jointsOf, partSpeeds, type Made } from './ragdollJoints.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 
 /** How fast its fastest part may move with the body at rest, m/s, and how far off its joint a
@@ -35,7 +36,7 @@ async function hung(sides: readonly (-1 | 1)[], seconds: number) {
   holdHands(world, ragdoll, sides)
   const visits = world.jolt.raw.exports.jolt_held_visits as () => number
   const joined = ragdoll.parts.slice(1).map((_, k) => k + 1)
-  const was = ragdoll.parts.map((_, k) => centreOf(ragdoll, k))
+  const speedsNow = partSpeeds(ragdoll)
   const still = { apart: 0, at: 'none', frames: 0 }
   const crossed = new Set<number>()
   let spent = 0
@@ -44,20 +45,14 @@ async function hung(sides: readonly (-1 | 1)[], seconds: number) {
     world.run(1)
     spent += performance.now() - from
     crossed.add(visits() - before)
-    const speeds = ragdoll.parts.map((_, k) => {
-      const now = centreOf(ragdoll, k)
-      const speed = now.distanceTo(was[k]) / STEP
-      was[k] = now
-      return speed
-    })
+    const speeds = speedsNow()
     if (maxOf(speeds) > STILL) continue
     still.frames++
     for (const k of joined) {
       const gap = gapOf(ragdoll, joints, k)
       if (gap <= still.apart) continue
-      const { role, side } = ragdoll.asset.parts[k]
       still.apart = gap
-      still.at = side ? `${role} ${side}` : role
+      still.at = nameOf(ragdoll.parts[k])
     }
   }
   return { parts: ragdoll.parts.length, still, crossed, ms: spent / frames(seconds) }

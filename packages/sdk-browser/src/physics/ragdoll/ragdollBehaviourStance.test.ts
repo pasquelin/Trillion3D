@@ -25,10 +25,11 @@ import {
 import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
 import { at, frames, jointOf, n, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
 import { calvesOf, ON_FEET, standingBody } from './ragdollBehaviourShot.fixture.ts'
-import { ledge, massOf, solesHeight, solesOf, stepsOf } from './ragdollBehaviourStand.fixture.ts'
+import { ledge, solesHeight, solesOf, stepsOf } from './ragdollBehaviourStand.fixture.ts'
 import { FOOT, FOOTED } from './ragdollFeet.fixture.ts'
 import { massCentre, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** A platform's top, m, and its edge ahead of the ankles (`z`; the humanoid faces `-z`). */
 const TOP = 2

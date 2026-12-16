@@ -20,16 +20,24 @@ function textureValue(s: State, n: GraphNode): Value {
   return slotWord(s.slots.texture(key, texture, name))
 }
 
-/** The texture a sample reads: the one wired to it, else its own. */
-function sampled(s: State, n: GraphNode): Value {
+/** What a sample reads, of `type`: the value wired to its `texture` input — one of another type
+ *  refused, said `refusal` —, else `own` of the node. */
+export function wiredOr(
+  s: State,
+  n: GraphNode,
+  type: 'texture' | 'sparseVolume',
+  refusal: string,
+  own: (s: State, n: GraphNode) => Value,
+): Value {
   const wired = s.input(n, 'texture')
-  if (wired) {
-    if (wired.type !== 'texture')
-      throw graphError('Tex input requires a texture value', { node: n.id })
-    return wired
-  }
-  return textureValue(s, n)
+  if (!wired) return own(s, n)
+  if (wired.type !== type) throw graphError(refusal, { node: n.id })
+  return wired
 }
+
+/** The texture a sample reads: the one wired to it, else its own. */
+const sampled = (s: State, n: GraphNode) =>
+  wiredOr(s, n, 'texture', 'Tex input requires a texture value', textureValue)
 
 /** The coordinate a sample reads at the point `s` stands at: the one wired to it, else its own set's. */
 function coordinateOf(s: State, n: GraphNode): Value {

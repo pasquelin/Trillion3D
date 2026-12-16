@@ -49,12 +49,15 @@ test("a stop destroys at once what the row's code retired, but what an open enco
   }
 })
 
+/** A row's code that holds nothing of `rt`, naming it on `released` when asked to give it back. */
+const releasing = (rt: WebgpuPagesRuntime, released: unknown[]) => async () => ({
+  passSlot: standIn(() => (released.push(rt), false)),
+})
+
 test("a session's close asks every arrived row's code to give back what it holds of the session", async () => {
   const rt = { gpu: { device: {} }, context: {} } as unknown as WebgpuPagesRuntime
   const released: unknown[] = []
-  const served = servedOcclusion(async () => ({
-    passSlot: standIn(() => (released.push(rt), false)),
-  }))
+  const served = servedOcclusion(releasing(rt, released))
   served.open()
   try {
     releaseSlotsHeld(rt)
@@ -75,9 +78,7 @@ test("a row's release that throws at the close leaves no later row's holdings", 
       throw new Error('the first row failed to give back')
     }),
   }))
-  const later = servedFamily('decals', async () => ({
-    passSlot: standIn(() => (released.push(rt), false)),
-  }))
+  const later = servedFamily('decals', releasing(rt, released))
   first.open()
   later.open()
   try {

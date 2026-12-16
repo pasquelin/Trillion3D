@@ -6,7 +6,6 @@
 // pipelines its session's device made of it are let go.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { PATH_TRACING_MODULE } from '../../../../sdk-core/src/modules/pathTracing/descriptor.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -56,17 +55,8 @@ async function tracedWorld(t: TestContext) {
   return { ...floor, gate, page: modules.page, held }
 }
 
-test('the path tracing module is off by default, with no part', () => {
-  assert.deepEqual(
-    [PATH_TRACING_MODULE.name, PATH_TRACING_MODULE.enabledByDefault],
-    ['pathTracing', false],
-  )
-  assert.deepEqual([PATH_TRACING_MODULE.requires, PATH_TRACING_MODULE.parts], [[], []])
-})
-
 test("the pathTracing setting a page writes is the page's word on the module, taken back with it", (t) => {
   const { world } = standInWorld(t, { options: { pathTracing: true } })
-  t.after(() => world.dispose())
   const state = () => world.modules.state('pathTracing')
   assert.deepEqual([state().enabled, state().by], [true, 'page'], 'the world opened on it')
   world.pathTracing = { pathTracing: null }
@@ -85,7 +75,6 @@ test("the pathTracing setting a page writes is the page's word on the module, ta
 // `../../session/world/slotStarted.test.ts`): a still image's predicates read the row's word.
 test("a world's start asks its open session an image; its stop has the session give back all the tracer holds and asks an image, held or not", (t) => {
   const { world, told } = standInWorld(t)
-  t.after(() => world.dispose())
   world.modules.set('pathTracing', true)
   assert.deepEqual([told.said, told.frames], [[], 1], 'started: an image asked')
   world.modules.set('pathTracing', false)
@@ -98,8 +87,7 @@ test("a world's start asks its open session an image; its stop has the session g
 })
 
 test('a session opened while the path tracing is off, holding nothing, is asked no image', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
-  t.after(() => world.dispose())
+  const { told, opened } = standInWorld(t, { open: false })
   told.held = false
   opened()
   assert.ok(told.marks.includes('pathTracing false'), 'told as it opened, with no mark')

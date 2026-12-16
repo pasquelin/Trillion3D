@@ -14,6 +14,8 @@ import assert from 'node:assert/strict'
 import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { heard } from '../shadows/kit.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The view the test shows: its false colour paints the image the lit quad draws. */
 const VIEW = 'paged-shadow-map-shadow-casters'
@@ -39,18 +41,6 @@ function holdColours(device: GPUDevice) {
     return make(descriptor)
   }
   return release
-}
-
-/** The causes `session`'s frame gate is told of its resources from now on. */
-function heard({ rt }: ReturnType<typeof litSession>) {
-  const causes: number[] = []
-  const { gate } = rt.run
-  const told = gate.resourcesChanged.bind(gate)
-  gate.resourcesChanged = (cause: number) => {
-    causes.push(cause)
-    told(cause)
-  }
-  return causes
 }
 
 /** Images of `session` asked from the still pose, never flushed — a read waits for the programs
@@ -100,7 +90,7 @@ test('a debug view whose program lands at rest is drawn again with it as any cha
     const causes = heard(session)
     const drawn = session.drawnImages()
     release()
-    for (let waited = 0; waited < 20; waited++) await turn()
+    await turns(20)
     assert.deepEqual(causes, [CAUSE.programLanded], 'its landing told once')
     assert.ok(await atRest(session), 'at rest again after the landing')
     assert.equal(session.drawnImages(), drawn + cost, 'drawn again as any change at rest, no more')

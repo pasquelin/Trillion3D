@@ -8,6 +8,7 @@ import {
   type TranslucentCaster,
 } from '../../../lighting/shadows/perObject/translucentCasters.ts'
 import { renumberHeld, renumberingOf } from '../../../placement/ranks/rankMap.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 
 const identity = () => {
   const e = new Float64Array(16)
@@ -52,8 +53,7 @@ test('a turned caster keeps its own box: its half sides carried by its world', (
   } as unknown as TranslucentCaster
   const bounds = casterBounds(caster, { origin: [0, 0, 0], extent: [0, 0, 0], radius: 0 })
   assert.deepEqual([...bounds.origin], [0, 300, 0])
-  const close = (a: ArrayLike<number>, b: number[]) =>
-    b.forEach((v, i) => assert.ok(Math.abs(a[i]! - v) < 1e-9, `${[...(a as number[])]} ${b}`))
+  const close = (a: ArrayLike<number>, b: number[]) => near(a, b, 'the bounds')
   close(bounds.axes![0], [0, 0, -100])
   close(bounds.axes![1], [0, 200, 0])
   close(bounds.axes![2], [5, 0, 0])

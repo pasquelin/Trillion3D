@@ -5,7 +5,7 @@
 // scenes of 10³ and 10⁵ meshes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countScans, hostScene, withLightStore } from './hostWrite.fixture.ts'
+import { hostScene, scansAlike, withLightStore } from './hostWrite.fixture.ts'
 import { refreshSceneLights } from '../io/hostApi.ts'
 import {
   nodeWrites,
@@ -56,17 +56,11 @@ test('a frozen node shown again with a new matrix in one image is drawn at its n
 })
 
 test('a hundred hides an image over a hundred images scan the same nodes at 10³ and 10⁵', () => {
-  const scans = [1e3, 1e5].map((count) => {
-    const { meshes, image } = hostScene(count)
-    const reads = countScans(meshes)
-    const before = reads()
-    for (let frame = 0; frame < 100; frame++) {
+  scansAlike(100, ({ meshes }) => ({
+    write: (frame) => {
       for (let k = 0; k < 100; k++) meshes[k].visible = frame % 2 === 1
-      image()
-    }
-    return reads() - before
-  })
-  assert.equal(scans[0], scans[1], `${scans[0]} reads against ${scans[1]}`)
+    },
+  }))
 })
 
 test('a write made while the journal is read is read next, nothing dropped', () => {
@@ -91,20 +85,12 @@ test('a write made while the journal is read is read next, nothing dropped', () 
 })
 
 test('a light out of a world names itself: its colour written scans it alone', () => {
-  const scans = [1e3, 1e5].map((count) => {
-    const { source, meshes, run, image } = hostScene(count)
+  scansAlike(4, ({ source, meshes, run, image }) => {
     const lamp = pointLight()
     source.add(lamp)
     // A light the host adds is a reshape the engine announces: the watch reads the list anew.
     run.gate.sceneChanged(CAUSE.sceneLights)
     image()
-    const reads = countScans([...meshes, lamp])
-    const before = reads()
-    for (let frame = 0; frame < 4; frame++) {
-      lamp.color.setRGB(frame / 4, 0, 0)
-      image()
-    }
-    return reads() - before
+    return { nodes: [...meshes, lamp], write: (frame) => lamp.color.setRGB(frame / 4, 0, 0) }
   })
-  assert.equal(scans[0], scans[1], `${scans[0]} reads against ${scans[1]}`)
 })

@@ -4,13 +4,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAMERA_JUMP_METRES, cameraJumped, createCameraJump } from './cameraJump.ts'
+import { yawPose } from '../../../math/src/matrix/matrix4.fixture.ts'
 
 /** A column-major world matrix: turned by `yaw` radians about +y, scaled by `scale`, its eye at `eye`. */
-function world(yaw: number, eye: readonly number[], scale = 1) {
-  const c = Math.cos(yaw) * scale,
-    s = Math.sin(yaw) * scale
-  return new Float64Array([c, 0, -s, 0, 0, scale, 0, 0, s, 0, c, 0, eye[0], eye[1], eye[2], 1])
-}
+const world = (yaw: number, eye: readonly number[], scale = 1) =>
+  Float64Array.from(yawPose(yaw, eye, scale))
 
 test('an eye moved farther than the threshold in one entry is a jump, nearer it is motion', () => {
   const at = world(0, [0, 1.7, -468])

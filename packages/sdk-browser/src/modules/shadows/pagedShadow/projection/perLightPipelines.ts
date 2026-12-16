@@ -7,10 +7,7 @@ import {
   computeStorageTextureEntry,
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import {
-  preparedComputePipeline,
-  type PreparedPipeline,
-} from '../../../../lighting/deferred/fullscreen.ts'
+import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import {
   PAGED_SHADOW_PER_LIGHT_ENTRY,
@@ -20,6 +17,7 @@ import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/pag
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { hairShadowEntry, sharedEntries, type Pipelines } from './projectionPipelines.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING } from './projectionWgsl.ts'
+import { moduleStageOver } from '../../../../gpu/core/computeStages.ts'
 
 /** The per-light path's pipeline for one pool layout. */
 export interface PerLightPipelines {
@@ -53,19 +51,13 @@ export function perLightPipelinesOf(p: Pipelines, hair = false): PerLightPipelin
   const label = `pagedShadow.projection.perLight${hair ? '.hair' : ''}`
   const made = {
     projectionLayout,
-    projection: preparedComputePipeline(device, {
-      label: PAGED_SHADOW_PROJECTION_PASS,
-      layout: device.createPipelineLayout({
-        bindGroupLayouts: [p.pagedShadowLayout, projectionLayout],
-      }),
-      compute: {
-        module: device.createShaderModule({
-          label,
-          code: pagedShadowPerLightProjectionWgsl(p.layout, hair),
-        }),
-        entryPoint: PAGED_SHADOW_PER_LIGHT_ENTRY,
-      },
-    }),
+    projection: moduleStageOver(
+      device,
+      [p.pagedShadowLayout, projectionLayout],
+      device.createShaderModule({ label, code: pagedShadowPerLightProjectionWgsl(p.layout, hair) }),
+      PAGED_SHADOW_PER_LIGHT_ENTRY,
+      PAGED_SHADOW_PROJECTION_PASS,
+    ),
   }
   if (hair) p.perLightHair = made
   else p.perLight = made

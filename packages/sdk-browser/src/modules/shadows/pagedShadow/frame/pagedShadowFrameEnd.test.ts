@@ -84,31 +84,46 @@ function endedFrame(
   })
 }
 
-test('a frame end the queue takes is kept: its frame is the previous one, its pages and mask held', () => {
-  const encoder = {} as GPUCommandEncoder
-  const found = endedFrame(encoder)
-  commitSubmitted(encoder)
-  assert.deepEqual(found(), {
-    previous: { mapCount: 4, sunBase: 0 },
-    uncached: false,
-    kept: true,
-    held: true,
-    swaps: 1,
+// Each case: the frame end's arguments (whether its encode throws, its view, the stamp its raster
+// drew), whether the queue takes it or its image is dropped unsubmitted, and what it leaves.
+type Ended = readonly [throws: boolean, active: string, drawn: number]
+const KEPT = { previous: { mapCount: 4, sunBase: 0 }, kept: true, held: true, swaps: 1 }
+for (const { name, ended, submitted, left, why } of [
+  {
+    name: 'a frame end the queue takes is kept: its frame is the previous one, its pages and mask held',
+    ended: [false, '', 2] as const satisfies Ended,
+    submitted: true,
+    left: { ...KEPT, uncached: false },
+  },
+  {
+    name: "a frame end reads the plan drawn by its stamp: a stamp a frame before left, its end never run, is not its own, though every frame's plan is the same record — its raster skipped, its lights start uncached",
+    ended: [false, '', 1] as const satisfies Ended,
+    submitted: true,
+    left: { ...KEPT, uncached: true },
+  },
+  {
+    name: 'a frame end whose image is dropped unsubmitted leaves no frame the GPU never ran: its pages are forgotten',
+    ended: [false, '', 2] as const satisfies Ended,
+    submitted: false,
+    left: { previous: null, uncached: true, kept: false, held: false, swaps: 1 },
+    why: 'no previous frame, every light uncached, no buffer read as the previous frame, the mask projected again',
+  },
+  {
+    name: 'a frame end whose own encode throws, its image then dropped, is forgotten: it stands on the queue from its first step',
+    ended: [true, '', 2] as const satisfies Ended,
+    submitted: false,
+    left: { previous: null, uncached: true, kept: false, held: false, swaps: 0 },
+    why: 'its hooks were set before the encode that threw: the pages are forgotten, nothing swapped',
+  },
+])
+  test(name, () => {
+    const encoder = {} as GPUCommandEncoder
+    const [throws, active, drawn] = ended
+    const found = endedFrame(encoder, throws, active, drawn)
+    if (submitted) commitSubmitted(encoder)
+    else dropSubmitted(encoder)
+    assert.deepEqual(found(), left, why)
   })
-})
-
-test("a frame end reads the plan drawn by its stamp: a stamp a frame before left, its end never run, is not its own, though every frame's plan is the same record — its raster skipped, its lights start uncached", () => {
-  const encoder = {} as GPUCommandEncoder
-  const found = endedFrame(encoder, false, '', 1)
-  commitSubmitted(encoder)
-  assert.deepEqual(found(), {
-    previous: { mapCount: 4, sunBase: 0 },
-    uncached: true,
-    kept: true,
-    held: true,
-    swaps: 1,
-  })
-})
 
 test("a frame end lets go of what its frame named, written again by the next that draws: the encoder, the camera and the plan of the scratch's frame, a projection it held, never encoded, the device, the depth pyramid and the camera's view its projection context read, and the lights its raster drew", () => {
   const encoder = {} as GPUCommandEncoder
@@ -125,26 +140,4 @@ test("a frame end tags its pool feedback with the view whose plan it measures: a
   endedFrame(encoder, false, 'view3')
   commitSubmitted(encoder)
   assert.deepEqual(tagged, ['view3'])
-})
-
-test('a frame end whose image is dropped unsubmitted leaves no frame the GPU never ran: its pages are forgotten', () => {
-  const encoder = {} as GPUCommandEncoder
-  const found = endedFrame(encoder)
-  dropSubmitted(encoder)
-  assert.deepEqual(
-    found(),
-    { previous: null, uncached: true, kept: false, held: false, swaps: 1 },
-    'no previous frame, every light uncached, no buffer read as the previous frame, the mask projected again',
-  )
-})
-
-test('a frame end whose own encode throws, its image then dropped, is forgotten: it stands on the queue from its first step', () => {
-  const encoder = {} as GPUCommandEncoder
-  const found = endedFrame(encoder, true)
-  dropSubmitted(encoder)
-  assert.deepEqual(
-    found(),
-    { previous: null, uncached: true, kept: false, held: false, swaps: 0 },
-    'its hooks were set before the encode that threw: the pages are forgotten, nothing swapped',
-  )
 })

@@ -66,7 +66,7 @@ fn ${PAGED_SHADOW_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let screen=min(down*params.factor+downsampleJitter(down),vec2u(view.viewport.xy)-vec2u(1u));
  let P=worldAt(vec2f(screen)+vec2f(0.5),hizOpaqueDepth(vec2i(screen)));
  let N=normalize(textureLoad(colours,vec2i(screen),${closures ? 'pickedNormalLayer(vec2i(screen))' : SURFACE_COLOUR_LAYERS.normal},0).xyz);
- pagedShadowTraceAt(vec2f(screen)+vec2f(0.5));
+ pagedShadowTraceAt(vec2f(screen)+vec2f(0.5),0.0);
  // Occluded with the chance the share leaves dark: a soft share stays soft over the samples it is averaged in. The noise may read 0 or 1: no share is always dark, a whole one always lit.
  let share=pagedShadowTraceFactor(shadowSliceRecord(slice),P,N);
  completeSample(c,share<1.0&&share<=blueNoiseScalar(screen+vec2u(index*37u,index*61u),pagedShadowView.frameIndex));

@@ -4,6 +4,7 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { transformPointRow } from '../../../../math/src/vector/vector.ts'
 
 /** The tangent of the half vertical field of the views below (60°), whose aspect is 2. */
 export const SLOPE = Math.tan(Math.PI / 6)
@@ -43,4 +44,4 @@ export function lastViewAt(eye: number[]) {
 
 /** The clip position of the world point `X` through the column-major matrix `m`. */
 export const clipOf = (m: ArrayLike<number>, X: number[]) =>
-  [0, 1, 2, 3].map((r) => m[r]! * X[0]! + m[4 + r]! * X[1]! + m[8 + r]! * X[2]! + m[12 + r]!)
+  [0, 1, 2, 3].map((r) => transformPointRow(m, r, X[0]!, X[1]!, X[2]!))

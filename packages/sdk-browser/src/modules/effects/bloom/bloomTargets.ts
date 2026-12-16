@@ -7,6 +7,7 @@ import { createGaussianTargets } from '../../../post/filters/gaussianStage.ts'
 import { sizedImage } from '../../../post/filters/sizedImage.ts'
 import { createConvolutionTargets } from './convolution/convolutionTargets.ts'
 import { createDirtMask } from './dirtMask.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
 
 /** The bloom's images, shared by every bloom of a chain (`createBloomTargets`). */
 export type BloomTargets = ReturnType<typeof createBloomTargets>
@@ -26,12 +27,7 @@ export function createBloomTargets(device: GPUDevice) {
     createGaussianTargets(device, HDR_FORMAT, BLOOM_PASS),
   )
   const convolution = createConvolutionTargets(device)
-  const setup = sizedImage(
-    device,
-    BLOOM_PASS,
-    HDR_FORMAT,
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  )
+  const setup = sizedImage(device, BLOOM_PASS, HDR_FORMAT, attachmentUsage())
   const dirt = createDirtMask(device)
   return joined({
     /** The chain under the setup's image: the levels 1 to 5. */

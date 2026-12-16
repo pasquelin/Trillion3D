@@ -113,22 +113,28 @@ const rootsOf = (fixture: ReturnType<typeof blendFixture>) =>
     fixture.indices,
   ).roots
 
-test('a node placed at its own world is a root drawn at the distances its mesh names', () => {
-  const fixture = blendFixture()
-  const collect = () => rootsOf(fixture)
-  assert.equal(collect()[0].drawDistance, undefined, 'none named: every distance')
-  holdDrawDistance(fixture.mesh, { min: 3, max: 90, perInstance: false })
-  assert.deepEqual(collect()[0].drawDistance, { min: 3, max: 90, perInstance: false })
-  fixture.geometry.dispose()
-  fixture.material.dispose()
-})
+type FixtureMesh = ReturnType<typeof blendFixture>['mesh']
 
-test('a node placed at its own world is a root that is an instance of an assembly where its mesh says so', () => {
-  const fixture = blendFixture()
-  const collect = () => rootsOf(fixture)
-  assert.equal(collect()[0].rootParent, undefined, 'none named: it opens at every distance')
-  holdRootParents(fixture.mesh, [[6.5, 1.25, -2, 3, 40]])
-  assert.deepEqual(collect()[0].rootParent, { error: 6.5, sphere: [1.25, -2, 3, 40] })
-  fixture.geometry.dispose()
-  fixture.material.dispose()
-})
+// Each case: what a root reads of its mesh, none until the mesh names it, then what it names.
+for (const [name, field, hold, named] of [
+  [
+    'a node placed at its own world is a root drawn at the distances its mesh names',
+    'drawDistance',
+    (mesh: FixtureMesh) => holdDrawDistance(mesh, { min: 3, max: 90, perInstance: false }),
+    { min: 3, max: 90, perInstance: false },
+  ],
+  [
+    'a node placed at its own world is a root that is an instance of an assembly where its mesh says so',
+    'rootParent',
+    (mesh: FixtureMesh) => holdRootParents(mesh, [[6.5, 1.25, -2, 3, 40]]),
+    { error: 6.5, sphere: [1.25, -2, 3, 40] },
+  ],
+] as const)
+  test(name, () => {
+    const fixture = blendFixture()
+    assert.equal(rootsOf(fixture)[0][field], undefined, 'none named')
+    hold(fixture.mesh)
+    assert.deepEqual(rootsOf(fixture)[0][field], named)
+    fixture.geometry.dispose()
+    fixture.material.dispose()
+  })

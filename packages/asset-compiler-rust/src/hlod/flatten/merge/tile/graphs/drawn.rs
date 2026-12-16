@@ -8,7 +8,6 @@ use crate::hlod::flatten::bake::Maps;
 use crate::shared_math::abi::DEFAULT_OPACITY_MASK_CLIP;
 use crate::texture::linear_to_srgb;
 use serde_json::json;
-use std::fs;
 use trillion3d_math::scalar::unit_to_byte_f32;
 
 /// The centre of texel `k` of the tile, in its laid coordinates — the floor's own.
@@ -35,7 +34,6 @@ fn a_graph_reading_its_place_bakes_the_place_of_each_texel() {
             "texel {k}: {texel:?} against {colour:?}"
         );
     }
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 #[test]
@@ -83,7 +81,6 @@ fn a_graph_bakes_its_opacity_where_it_blends_and_its_mask_where_it_is_cut() {
         off.max().unwrap_or(0) <= 1,
         "the mask, its first texture coordinate: {masked:?}"
     );
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour: a graph's cut is the bake's alone: the library's surface keeps its glTF material's —
@@ -114,5 +111,4 @@ fn a_graph_cuts_the_bake_alone_its_surface_keeping_its_gltf_cut() {
     assert_eq!(cut, Some((clip, 1.0)), "its mask, cut");
     let cut = library.graph(Some(2)).expect("drawn by its graph").cut;
     assert_eq!(cut, Some((0.6, 1.0)), "its material's own clip");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

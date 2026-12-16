@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { wgslBufferBindings } from '../../../gpu/core/wgslBindings.fixture.ts'
-import { SELF_INTERSECTION } from './layout.ts'
+import { sceneTraceAvoidWgsl } from '../../rays/sceneTrace/avoidWgsl.ts'
 import {
   RADIOSITY_TRACE_BINDINGS,
   RADIOSITY_TRACE_ENTRY,
@@ -100,29 +100,9 @@ test('the traced ray starts off its texel along the normal alone, from the bias 
   assert.doesNotMatch(radiance, /ST_SHADOW/)
 })
 
-test('the self-intersection modes are: 0 culls the back faces, 1 traces again, 2 passes the near hits', () => {
-  assert.deepEqual(SELF_INTERSECTION, { cull: 0, retrace: 1, skip: 2 })
-  const T = RADIOSITY_TRACED_WGSL
-  for (const [name, value] of [
-    ['ST_AVOID_CULL', 0],
-    ['ST_AVOID_RETRACE', 1],
-    ['ST_AVOID_SKIP', 2],
-  ] as const)
-    assert.match(T, new RegExp(`const ${name}:u32=${value}u;`))
-  assert.match(T, /if\(avoid==ST_AVOID_CULL\)\{flags\|=ST_CULL_BACK;\}/)
-  // 3, the best the traversal allows, is the skip of an inline traversal.
-  assert.match(T, /if\(avoid>=ST_AVOID_SKIP\)\{flags\|=ST_SKIP_NEAR;\}/)
-  // The retrace: from past a two-sided hit nearer than its distance (a hair beyond it) or a back face nearer than its own (at it).
-  assert.match(T, /if\(avoid!=ST_AVOID_RETRACE\|\|!hit\.hit\|\|trace==1u\)\{break;\}/)
-  assert.match(
-    T,
-    /hit\.distance<stParams\.skipTwoSidedDistance\)\{past=hit\.distance\+0\.01\/100\.0;\}/,
-  )
-  assert.match(
-    T,
-    /!hit\.frontFace&&hit\.distance<stParams\.skipBackFaceDistance\)\{past=stParams\.skipBackFaceDistance;\}/,
-  )
-  assert.match(T, /if\(past<=0\.0\)\{break;\}\n {2}tMin=past;/)
+test('the self-intersection modes are the shared avoiding ray’s (`sceneTraceAvoidWgsl`), over the scene’s group', () => {
+  const { group, first } = RADIOSITY_TRACED_SCENE
+  assert.ok(RADIOSITY_TRACED_WGSL.includes(sceneTraceAvoidWgsl(group, first).text))
 })
 
 test('the hit is read: a stopped trace that met nothing is black, a whole one that met nothing reads the sky, a hit of a stopped trace is a hit with no light, a near or back-face hit brings nothing', () => {
