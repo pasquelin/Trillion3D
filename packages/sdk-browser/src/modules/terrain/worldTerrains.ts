@@ -8,6 +8,9 @@ export interface TerrainLife {
   /** Lets go of everything it built — components, meshes, textures, collision, frame steps,
    *  budget —, its node left in the scene, declared. */
   release(): void
+  /** Its world disposed: what waits for its collision is refused, and every wait asked after,
+   *  never solid again — where a stop alone keeps them for the start that loads it again. */
+  end(): void
 }
 
 /** Grass grown on a terrain of the world (`createGrass`), as the module's part `grass` grows and
@@ -70,6 +73,11 @@ export function createWorldTerrains() {
       grow(false)
       on = false
       for (const life of [...terrains]) life.release()
+    },
+    /** The world disposed, its modules stopped: every terrain told it ends (`TerrainLife.end`),
+     *  whether the module ran or not. */
+    end() {
+      for (const life of [...terrains]) life.end()
     },
     /** Holds a terrain's life; returns what forgets it, once the terrain is disposed. */
     hold(life: TerrainLife) {

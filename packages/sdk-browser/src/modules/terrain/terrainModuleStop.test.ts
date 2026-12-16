@@ -101,3 +101,39 @@ test('started again, a terrain is built as one made then is: heights, levels and
   assert.deepEqual(built(land), built(made), 'the same levels, meshes and collision')
   for (const one of [land, made]) one.dispose()
 })
+
+/** Whether `promise` settled at the next turn, and how. */
+async function settled(promise: Promise<void>) {
+  let state = 'pending'
+  promise.then(
+    () => (state = 'resolved'),
+    () => (state = 'rejected'),
+  )
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  return state
+}
+
+test('a wait for the collision outlives the module stopped and is kept as it starts again', async () => {
+  const { world, modules, frame } = moduleWorld()
+  const land = createTerrain(world, OPTIONS)
+  const waiting = land.solidAt(1, 1)
+  modules.page.set('terrain', false)
+  assert.equal(await settled(waiting), 'pending', 'stopped: its collision comes back at its start')
+  modules.page.set('terrain', true)
+  frame(4)
+  assert.equal(await settled(waiting), 'resolved')
+  land.dispose()
+})
+
+test('the world disposed refuses every wait for its terrains’ collision, and every one asked after', async () => {
+  for (const on of [true, false]) {
+    const { world, modules } = moduleWorld()
+    const land = createTerrain(world, OPTIONS)
+    if (!on) modules.page.set('terrain', false)
+    const waiting = land.solidAt(1, 1)
+    modules.dispose()
+    const refused = { code: 'INVALID_TERRAIN', message: /disposed before its collision was loaded/ }
+    await assert.rejects(waiting, refused, on ? 'module on' : 'module off')
+    await assert.rejects(land.solidAt(1, 1), refused, 'asked after')
+  }
+})
