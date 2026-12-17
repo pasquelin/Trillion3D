@@ -146,7 +146,7 @@ export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MA
  * `lean`, `twist`, `tipTaper`, `stiffness`); their colours and how they take the light; the
  * narrowest they are drawn (`minPixels`); their leaf area (`leafArea`, `bladeOcclusion`); their
  * wake under a step (`trample`, `bladeTrample`); each range's first record (`ranges`); whether
- * the view's wind or its push field moved since the image before (`moving`, `bladeTiltThen`).
+ * the view's wind or its push field moved since the image before (`swaying`, `bladeTiltThen`).
  */
 export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['worldToClip', 'mat4x4f'],
@@ -182,7 +182,7 @@ export const BLADE_DRAW = fieldLayout('BladeDrawUni', [
   ['leafArea', 'f32'],
   ['trample', 'vec4f'],
   ['ranges', 'vec4u'],
-  ['moving', 'u32'],
+  ['swaying', 'u32'],
 ] as const)
 
 /** The bindings of the raster, group 0: its uniform, the world's wind, the clipmap (three), the
@@ -502,7 +502,7 @@ export const bladeTiltBeforeWgsl = wgslFn(
 )
 
 /** The tilts of a blade at the image before (`bladeTiltBefore`), or its tilts now `tilt` where the
- *  view's wind and its push field stand as they stood (`draw.moving` 0: the wind's two states the
+ *  view's wind and its push field stand as they stood (`draw.swaying` 0: the wind's two states the
  *  same words, or both still — `windAt` then a zero of the same value —, the field not drawn again,
  *  both reads the same texture through the same window): the same tilts to the bit, read for no
  *  vertex.
@@ -511,7 +511,7 @@ export const bladeTiltThenWgsl = wgslFn(
   'bladeTiltThen',
   [bladeTiltBeforeWgsl],
   `fn bladeTiltThen(facing:vec2f,world:vec2f,u:f32,tilt:vec4f)->vec4f{
- if(draw.moving==0u){return tilt;}
+ if(draw.swaying==0u){return tilt;}
  return bladeTiltBefore(facing,world,u);
 }`,
 )
