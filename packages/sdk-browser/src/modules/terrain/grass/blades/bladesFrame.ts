@@ -390,8 +390,11 @@ interface UndersideReads {
   swept: number
 }
 
-/** What the pushers are read from at an image, written in place. */
-type Sources = { -readonly [K in keyof PusherSources]: PusherSources[K] }
+/** What the pushers are read from at an image, written in place: its pages the view's own list,
+ *  followed from the world's blades (`followStore`). */
+type Sources = { -readonly [K in Exclude<keyof PusherSources, 'pages'>]: PusherSources[K] } & {
+  readonly pages: MeadowPushers[]
+}
 
 /** A view's blades: its varieties', its terrains', its pushers', its raster's pass and what it
  *  drew. */
@@ -535,7 +538,7 @@ function followStore(gpu: { viewKey?: object }, view: BladesView, store: GrassBl
   if (view.store === store && view.revision === store.revision) return
   view.revision = store.revision
   const sources = view.pushers.sources
-  const pages = sources.pages as MeadowPushers[]
+  const pages = sources.pages
   pages.length = 0
   let reach = 0,
     wake = 0
