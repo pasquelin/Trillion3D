@@ -170,13 +170,14 @@ test('of a face and a line drawn over it in one plane, a ray names the line whic
       [1, 0, 0],
       [0, 1, 0],
     ],
-    rayTriangleWatertight: () => 8,
+    rayTriangleDistance: () => 8,
     raySegmentDistance: () => 8,
     faceNormal: () => [0, 0, 1],
   })
   const none: Hit = { distance: 50, lift: 1, placement: 0, found: false }
   // Placement `w`'s one cluster — page and record `w` — met after `best`.
-  const meet = (w: number, best: Hit) => rqPage([0, 0, 5], [0, 0, -1], 0.5, 0, w, w, w, best)
+  const meet = (w: number, best: Hit) =>
+    rqPage({ origin: [0, 0, 5], direction: [0, 0, -1] }, 0.5, 0, w, w, w, best)
   for (const first of [0, 1]) {
     const hit = meet(1 - first, meet(first, none))
     assert.equal(hit.placement, 1, `the line, the ${first ? 'line' : 'face'} met first`)

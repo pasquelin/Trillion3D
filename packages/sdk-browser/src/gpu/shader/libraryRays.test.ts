@@ -10,6 +10,7 @@ import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { subtract } from '../../../../math/src/vector/vectorTuple.ts'
 import { run, take, type V } from './libraryGeometry.fixture.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { DIRECTION, HALVES, ORIGIN } from '../../../../math/src/geometry/rayTriangle.fixture.ts'
 
 test('the slab entry is where the slab cut starts, from 0 on, or past the limit on a miss', () => {
   const g = lcgRandom(5)
@@ -36,37 +37,51 @@ test('the slab entry is where the slab cut starts, from 0 on, or past the limit 
   assert.deepEqual(floored, [Math.fround(1e20), Math.fround(1e20), 0.5])
 })
 
-for (const name of ['rayTriangleDistance', 'rayTriangleWatertight'] as const)
-  test(`the ray meets the triangle where the ray meets its plane inside its corners (${name})`, () => {
-    const g = lcgRandom(9)
-    let hits = 0
-    for (let i = 0; i < 400; i++) {
-      const [a, b, c] = [take(g, 3), take(g, 3), take(g, 3)]
-      const origin = take(g, 3).map((x) => 2 * x),
-        limit = 3
-      // Aimed at the triangle's plane through weights in [-0.5, 1.5]: about half fall inside.
-      const [u, v] = take(g, 2).map((x) => 0.5 + x)
-      const aim = a.map((x, k) => x + u * (b[k] - x) + v * (c[k] - x))
-      const direction = subtract(aim, origin)
-      const got = run[name]!(origin, direction, a, b, c, limit) as number
-      // Independent: the plane's distance along the ray, then the point's side of each edge.
-      const n = run.faceNormal(a, b, c) as V
-      const t = dotVector3(n, subtract(a, origin)) / dotVector3(n, direction)
-      const p = origin.map((x, k) => x + t * direction[k])
-      const sides = [
-        [a, b],
-        [b, c],
-        [c, a],
-      ].map(([u, w]) => dotVector3(run.faceNormal(u, w, p) as V, n))
-      const inside = sides.every((s) => s >= 0) || sides.every((s) => s <= 0)
-      const want = inside && t > 1e-4 && t < limit ? t : limit
-      // A ray grazing an edge may fall either side of it in rounding: those are left out.
-      if (minOf(sides.map(Math.abs)) < 1e-9) continue
-      nearRelative(got, want, `ray ${i}`)
-      hits += Number(want < limit)
-    }
-    assert.ok(hits > 20, `hits met: ${hits}`)
-  })
+test('the ray meets the triangle where the ray meets its plane inside its corners', () => {
+  const g = lcgRandom(9)
+  let hits = 0
+  for (let i = 0; i < 400; i++) {
+    const [a, b, c] = [take(g, 3), take(g, 3), take(g, 3)]
+    const origin = take(g, 3).map((x) => 2 * x),
+      limit = 3
+    // Aimed at the triangle's plane through weights in [-0.5, 1.5]: about half fall inside.
+    const [u, v] = take(g, 2).map((x) => 0.5 + x)
+    const aim = a.map((x, k) => x + u * (b[k] - x) + v * (c[k] - x))
+    const direction = subtract(aim, origin)
+    const got = run.rayTriangleDistance(
+      run.triangleRay(origin, direction),
+      a,
+      b,
+      c,
+      limit,
+    ) as number
+    // Independent: the plane's distance along the ray, then the point's side of each edge.
+    const n = run.faceNormal(a, b, c) as V
+    const t = dotVector3(n, subtract(a, origin)) / dotVector3(n, direction)
+    const p = origin.map((x, k) => x + t * direction[k])
+    const sides = [
+      [a, b],
+      [b, c],
+      [c, a],
+    ].map(([u, w]) => dotVector3(run.faceNormal(u, w, p) as V, n))
+    const inside = sides.every((s) => s >= 0) || sides.every((s) => s <= 0)
+    const want = inside && t > 1e-4 && t < limit ? t : limit
+    // A ray grazing an edge may fall either side of it in rounding: those are left out.
+    if (minOf(sides.map(Math.abs)) < 1e-9) continue
+    nearRelative(got, want, `ray ${i}`)
+    hits += Number(want < limit)
+  }
+  assert.ok(hits > 20, `hits met: ${hits}`)
+})
+
+test('a ray through the edge two triangles share meets one of them, never neither', () => {
+  const ray = run.triangleRay(ORIGIN, DIRECTION)
+  const met = HALVES.map(([a, b, c]) => run.rayTriangleDistance(ray, a, b, c, 50) as number)
+  assert.ok(
+    met.some((t) => t < 50),
+    `lost between its halves: ${met}`,
+  )
+})
 
 // A line has no area: the ray meets it where it passes within its reach. Against a dense walk of
 // the segment, each point's nearest point on the ray: met exactly where the walk comes within

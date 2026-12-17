@@ -1,5 +1,9 @@
 import { binaryTreeOf } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
-import { rayTriangleWithin } from '../../../../math/src/geometry/rayTriangle.ts'
+import {
+  rayTriangleWithin,
+  TRIANGLE_RAY_WORDS,
+  triangleRay,
+} from '../../../../math/src/geometry/rayTriangle.ts'
 import { crossVector3 } from '../../../../math/src/vector/vector.ts'
 
 /**
@@ -7,7 +11,7 @@ import { crossVector3 } from '../../../../math/src/vector/vector.ts'
  * file's build (`binaryTreeOf`, split at the cheapest cuts) over one tile's triangles, flat — each
  * node's box, its two children or its leaf's run, the triangles' corners in leaf order and their
  * rank in the tile —, walked by a ray (`rayHit`, the nearest triangle, either face, the
- * Möller–Trumbore test of `rayTriangle`) and by an oriented box (`boxOverlap`, the separating axes
+ * watertight test of `rayTriangle`) and by an oriented box (`boxOverlap`, the separating axes
  * of a triangle and a box). Cost: built once a tile, `O(n log n)`; a ray or a box visits the nodes
  * whose boxes it meets, on a stack as deep as the deepest tree walked (`walkStack`), whatever depth
  * the cuts give a tree.
@@ -88,8 +92,10 @@ export function surfaceTree(positions: Float32Array, indices: Uint32Array): Surf
  *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 const entered = new Float64Array(1)
 export const nearest = new Float64Array(1)
-/** Scratch: the range a triangle is tested within, from 0 to the best `t` (`rayTriangleWithin`). */
+/** Scratch: the range a triangle is tested within, from 0 to the best `t` (`rayTriangleWithin`),
+ *  and the ray made ready for that test once a walk (`triangleRay`). */
 const span = new Float64Array(2)
+const sighted = new Float64Array(TRIANGLE_RAY_WORDS)
 
 /** Whether the ray meets the box at word `b` of `boxes` (its low corner, then its high one) at a
  *  `t` in `[0, far[0])`, its entry into `entered`: the slabs of the three axes, an axis it runs
@@ -133,6 +139,7 @@ export function rayHit(
   const { boxes, left, right, first, size, corners } = tree,
     walk = walkStack(tree)
   for (let a = 0; a < 3; a++) inverse[a] = 1 / direction[a]
+  triangleRay(origin, direction, sighted)
   nearest[0] = far[0]
   let hit = -1,
     top = 0
@@ -144,7 +151,7 @@ export function rayHit(
       for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
         span[1] = nearest[0]
         // Kept when nearer than the best: a NaN parameter never is.
-        if (!rayTriangleWithin(origin, direction, corners, 9 * slot, span)) continue
+        if (!rayTriangleWithin(sighted, corners, 9 * slot, span)) continue
         if (!(span[1] < nearest[0])) continue
         nearest[0] = span[1]
         hit = slot

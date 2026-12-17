@@ -1,4 +1,4 @@
-//! The reference values of the ray–triangle hit (`../golden.rs`): the Möller–Trumbore distance of
+//! The reference values of the ray–triangle hit (`../golden.rs`): the watertight distance of
 //! `ray_triangle`, held to the TypeScript and WGSL twins by `packages/math/golden/ray_triangle.json`.
 
 use crate::golden::{f64s, ordinary, Twin, Value, HOSTILE_F64};
@@ -7,7 +7,7 @@ pub(crate) fn twin() -> Twin {
     Twin {
             file: "ray_triangle",
             name: "ray_triangle",
-            about: "rayTriangle (math geometry/rayTriangle.ts), ray_triangle (math/rust geometry/triangle.rs), rayTriangleDistance (math wgsl/geometry.ts): the distance of a two-sided Moller-Trumbore hit within (near, far), none for a miss",
+            about: "rayTriangle (math geometry/rayTriangle.ts), ray_triangle (math/rust geometry/triangle.rs), rayTriangleDistance (math wgsl/geometry.ts): the distance of a two-sided watertight hit (Woop, Benthin and Wald 2013) within (near, far), none for a miss",
             inputs: "origin: 3 f64, direction: 3 f64, a: 3 f64, b: 3 f64, c: 3 f64, near: f64, far: f64",
             outputs: "the distance as 1 f64, none for a miss",
             ulps: 0,
@@ -26,6 +26,33 @@ pub(crate) fn twin() -> Twin {
             },
         }
 }
+
+/// A ray from an origin along a direction through the edge two triangles of a quad off any plane
+/// share, from its corner 0 to its corner 2: a test that rounds each triangle apart — Möller and
+/// Trumbore's, by the edges' triple products — leaves the crossing point out of both.
+pub(crate) const SHARED_EDGE: ([f64; 3], [f64; 3], [[[f64; 3]; 3]; 2]) = {
+    const Q0: [f64; 3] = [-0.9091601329432615, -0.2543543773956385, 1.0659791115047312];
+    const Q1: [f64; 3] = [
+        -0.08907293998127463,
+        -1.0489022652846307,
+        -0.9003726387863851,
+    ];
+    const Q2: [f64; 3] = [
+        -0.5629400827749353,
+        -1.3339711983380704,
+        -0.05393046795107903,
+    ];
+    const Q3: [f64; 3] = [1.5906251462132786, 1.6368324065752478, -1.7577426898096422];
+    (
+        [0.09045789488146738, 0.32583927285197944, 11.380658823242717],
+        [
+            -0.05992284453469947,
+            -0.13591345839221222,
+            -0.9889068634258429,
+        ],
+        [[Q0, Q1, Q2], [Q0, Q2, Q3]],
+    )
+};
 
 /// A ray at `origin` along `direction` against the corners `a`, `b`, `c`, within (`near`, `far`).
 fn ray_case(
@@ -101,6 +128,11 @@ fn ray_triangle_cases() -> Vec<Vec<Value>> {
         (-f64::MAX, f64::INFINITY),
     ));
     cases.push(ray_case([0.25, 0.25, 3.0], down, [[0.0; 3]; 3], range));
+    // A ray through the edge two triangles share, which a test rounding each apart loses.
+    let (origin, ray, halves) = SHARED_EDGE;
+    for half in halves {
+        cases.push(ray_case(origin, ray, half, (1e-4, 50.0)));
+    }
     cases.push(ray_case(
         [0.25, 0.25, 3.0],
         down,

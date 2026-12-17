@@ -141,38 +141,95 @@ pub fn closest_point(p: [f64; 3], a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> [f64
     [0, 1, 2].map(|k| a[k] + ab[k] * v + ac[k] * w)
 }
 
+/// A ray made ready for `TriangleRay::hit`, once for every triangle it is tested against (Woop,
+/// Benthin and Wald, "Watertight Ray/Triangle Intersection", JCGT 2013): the axis its direction is
+/// longest along, the first of equals, becomes the frame's depth, the two others before it in their
+/// cyclic order (`axes`); `origin` is turned to that frame, and `shear` takes the direction onto the
+/// depth axis — its two other components over it, then its reciprocal. The twin of `triangleRay` of
+/// `packages/math/src/geometry/rayTriangle.ts` and of `packages/math/src/wgsl/geometry.ts`.
+#[derive(Clone, Copy, Debug)]
+pub struct TriangleRay {
+    origin: [f64; 3],
+    shear: [f64; 3],
+    axes: [usize; 3],
+}
+
+impl TriangleRay {
+    /// The ray from `origin` along `ray`, made ready.
+    pub fn new(origin: [f64; 3], ray: [f64; 3]) -> Self {
+        let [mx, my, mz] = ray.map(f64::abs);
+        let z = if mx >= my && mx >= mz {
+            0
+        } else if my >= mz {
+            1
+        } else {
+            2
+        };
+        let axes = [(z + 1) % 3, (z + 2) % 3, z];
+        let dz = ray[z];
+        Self {
+            origin: axes.map(|k| origin[k]),
+            shear: [ray[axes[0]] / dz, ray[axes[1]] / dz, 1.0 / dz],
+            axes,
+        }
+    }
+
+    /// Where the ray meets the triangle `[a, b, c]`, either face, for `near < t < far`: `t` and the
+    /// barycentric weights `(u, v)` of `b` and `c`. Watertight: a ray through an edge two triangles
+    /// share meets one of them, never neither (`edge_side`). A triangle seen edge-on, or a hit
+    /// outside it or the range, misses; so does a NaN. Term by term and in the order of
+    /// `rayTriangleWithin` of `packages/math/src/geometry/rayTriangle.ts`; `rayTriangleDistance` of
+    /// `packages/math/src/wgsl/geometry.ts` is its shader twin (`packages/math/golden/ray_triangle.json`).
+    pub fn hit(&self, corners: [[f64; 3]; 3], (near, far): (f64, f64)) -> Option<(f64, [f64; 2])> {
+        let [x, y, z] = self.axes;
+        let [ox, oy, oz] = self.origin;
+        let [sx, sy, sz] = self.shear;
+        // Each corner from the origin, sheared: its two coordinates across the ray, and its depth.
+        let [a, b, c] = corners.map(|p| {
+            let depth = p[z] - oz;
+            [p[x] - ox - sx * depth, p[y] - oy - sy * depth, depth]
+        });
+        // Each corner's weight, unscaled: the origin's side of the edge across from it.
+        let wa = edge_side(b, c);
+        let wb = edge_side(c, a);
+        let wc = edge_side(a, b);
+        if (wa < 0.0 || wb < 0.0 || wc < 0.0) && (wa > 0.0 || wb > 0.0 || wc > 0.0) {
+            return None;
+        }
+        let sum = wa + wb + wc;
+        if sum == 0.0 {
+            return None;
+        }
+        let distance = (wa * a[2] + wb * b[2] + wc * c[2]) * sz / sum;
+        if !(distance > near && distance < far) {
+            return None;
+        }
+        Some((distance, [wb / sum, wc / sum]))
+    }
+}
+
+/// The side of the edge from `p` to `q` the origin lies on, in the plane across the ray: twice the
+/// signed area of the origin and the two corners, taken with the corners in one order whichever way
+/// the edge is walked — the two triangles that share it read the one magnitude, each with its own
+/// sign, so no rounding leaves a point of the edge out of both.
+#[inline]
+fn edge_side(p: [f64; 3], q: [f64; 3]) -> f64 {
+    if p[0] > q[0] || (p[0] == q[0] && p[1] > q[1]) {
+        -(q[0] * p[1] - q[1] * p[0])
+    } else {
+        p[0] * q[1] - p[1] * q[0]
+    }
+}
+
 /// Where the ray `origin + t·ray` meets the triangle `[a, b, c]`, either face, for `near < t <
-/// far`: `t` and the barycentric weights `(u, v)` of `b` and `c`. A ray within `1e-12` of the
-/// triangle's plane (`|det|`, the determinant of the edges and the ray) misses it.
+/// far`: `TriangleRay::hit` of the ray made ready for this one triangle.
 pub fn ray_triangle(
     origin: [f64; 3],
     ray: [f64; 3],
-    [a, b, c]: [[f64; 3]; 3],
-    (near, far): (f64, f64),
+    corners: [[f64; 3]; 3],
+    range: (f64, f64),
 ) -> Option<(f64, [f64; 2])> {
-    let edge0 = sub(b, a);
-    let edge1 = sub(c, a);
-    let perpendicular = cross(ray, edge1);
-    let determinant = dot(edge0, perpendicular);
-    if determinant.abs() < 1e-12 {
-        return None;
-    }
-    let inverse = 1.0 / determinant;
-    let offset = sub(origin, a);
-    let u = dot(offset, perpendicular) * inverse;
-    if !(0.0..=1.0).contains(&u) {
-        return None;
-    }
-    let across = cross(offset, edge0);
-    let v = dot(ray, across) * inverse;
-    if v < 0.0 || u + v > 1.0 {
-        return None;
-    }
-    let distance = dot(edge1, across) * inverse;
-    if distance <= near || distance >= far {
-        return None;
-    }
-    Some((distance, [u, v]))
+    TriangleRay::new(origin, ray).hit(corners, range)
 }
 
 /// One edge `here → next` of a polygon added to its Newell sum: axis `i` gains
