@@ -167,12 +167,7 @@ function unmatchedEntries(
 
 /** The content files' texts, and the tree's own names (`knownNames`), the linked libraries' names
  *  our comments may cite (`LIBRARY_NAMES`) among them, so a rename never deletes one. */
-/** @internal */
-export function readTexts(
-  root: string,
-  files: readonly string[],
-  wanted: (file: string) => boolean,
-) {
+function readTexts(root: string, files: readonly string[], wanted: (file: string) => boolean) {
   const texts = new Map<string, string>()
   for (const file of files) {
     if (!wanted(file)) continue
