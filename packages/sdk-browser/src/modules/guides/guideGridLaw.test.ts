@@ -14,7 +14,16 @@ import {
   rowAhead,
   type GridCamera,
 } from './guideGrid.fixture.ts'
-import { BANDS, LOOK, RATIO, VIEW, bandRows, flicker, moire } from './guideGridLaw.fixture.ts'
+import {
+  BANDS,
+  LOOK,
+  RATIO,
+  RATIOS,
+  VIEW,
+  bandRows,
+  flicker,
+  moire,
+} from './guideGridLaw.fixture.ts'
 
 /** The generated views: the maintainer's (8 m up, 22° down, 50°), and four others, low, grazing,
  *  high and at the start, each turned so that the lines run aslant. */
@@ -35,31 +44,44 @@ const MOIRE_MOST = 0.01
  *  the tent measured 1.48 slowly. */
 const FLICKER_MOST = { slow: 1, fast: 1.25 }
 
-test('at rest the grid shows no moiré: under 1 % of a line’s contrast at every view and band', () => {
-  for (const [name, camera] of Object.entries(CAMERAS))
-    for (const band of BANDS) {
-      const from = bandRows(camera, band, 16)
-      if (from === undefined) continue
-      const measured = moire(camera, from)
-      assert.ok(measured < MOIRE_MOST, `${name} ${band[0]}: ${(measured * 100).toFixed(3)} %`)
-    }
+test('at rest the grid shows no moiré: under 1 % of a line’s contrast at every view and band, at one and two image pixels to the CSS pixel', () => {
+  // Every view and band measured, then each one over the ceiling named.
+  const over: string[] = []
+  for (const ratio of RATIOS)
+    for (const [name, camera] of Object.entries(CAMERAS))
+      for (const band of BANDS) {
+        const from = bandRows(camera, band, 16)
+        if (from === undefined) continue
+        const measured = moire(camera, from, ratio)
+        const said = `${ratio} ${name} ${band[0]}: ${(measured * 100).toFixed(3)} %`
+        console.log(`moire ${said}`)
+        if (measured >= MOIRE_MOST) over.push(said)
+      }
+  assert.deepEqual(over, [], 'over the ceiling of the moiré')
 })
 
-test('walking slowly or fast the grid flickers no more than the same grid drawn twice finer', () => {
-  for (const name of ['maintainer', 'grazing'])
-    for (const band of BANDS) {
-      const camera = CAMERAS[name]!
-      const from = bandRows(camera, band, 8)
-      if (from === undefined) continue
-      // An eighth of a pixel an image, then three pixels an image.
-      for (const [regime, slide] of [
-        ['slow', 0.125],
-        ['fast', 3],
-      ] as const) {
-        const ratio = flicker(camera, from, slide, 1, 10) / flicker(camera, from, slide, 2, 10)
-        assert.ok(ratio < FLICKER_MOST[regime], `${name} ${band[0]} ${regime}: ${ratio.toFixed(2)}`)
+test('walking slowly or fast the grid flickers no more than the same grid drawn twice finer, at one and two image pixels to the CSS pixel', () => {
+  for (const pixels of RATIOS)
+    for (const name of ['maintainer', 'grazing'])
+      for (const band of BANDS) {
+        const camera = CAMERAS[name]!
+        const from = bandRows(camera, band, 8)
+        if (from === undefined) continue
+        // An eighth of a pixel an image, then three pixels an image.
+        for (const [regime, slide] of [
+          ['slow', 0.125],
+          ['fast', 3],
+        ] as const) {
+          const ratio =
+            flicker(camera, from, [slide, 1, pixels], 10) /
+            flicker(camera, from, [slide, 2, pixels], 10)
+          console.log(`flicker ${pixels} ${name} ${band[0]} ${regime} ${ratio.toFixed(2)}`)
+          assert.ok(
+            ratio < FLICKER_MOST[regime],
+            `${pixels} ${name} ${band[0]} ${regime}: ${ratio.toFixed(2)}`,
+          )
+        }
       }
-    }
 })
 
 /** The mean of the sixteen greatest of `values`. */
@@ -70,6 +92,7 @@ function topSixteen(values: number[]) {
 
 test('the grid fades into the horizon with no step: row by row, its ink changes no more than the haze', () => {
   let rows = 0
+  const steps: string[] = []
   const look = gridLook({ step: 0.5 })
   for (const [name, camera] of Object.entries(CAMERAS)) {
     // The haze is a band some f / 20 pixels high: read on a view of 960 by 540, its rows alone.
@@ -99,16 +122,17 @@ test('the grid fades into the horizon with no step: row by row, its ink changes 
         assert.ok(strongest > 0, `${name} row ${row}: something where it shows`)
       if (last !== undefined) {
         const allowed = Math.abs(haze(row) - haze(row + 1)) + 1 / 32
-        assert.ok(
-          Math.abs(strongest - last) <= allowed,
-          `${name} row ${row}: ${Math.abs(strongest - last).toFixed(4)} over ${allowed.toFixed(4)}`,
-        )
+        if (Math.abs(strongest - last) > allowed)
+          steps.push(
+            `${name} row ${row}: ${Math.abs(strongest - last).toFixed(4)} over ${allowed.toFixed(4)}`,
+          )
       }
       last = strongest
       rows++
     }
   }
   assert.ok(rows > 30, `${rows} rows of haze read`)
+  assert.deepEqual(steps, [], 'steps in the fade towards the horizon')
 })
 
 test('a line keeps its width on the screen at every distance, at one and two image pixels to the CSS pixel', () => {
@@ -128,10 +152,13 @@ test('a line keeps its width on the screen at every distance, at one and two ima
       if (row < 6 || row > height - 7) continue
       const { footZ } = footprint(u, width / 2, row + 0.5)
       // Whole: its own size and the one under it shown whole, the haze not begun.
-      if (look.step / footZ < whole + 2 || nearnessAt(u, width / 2, row) < u[53]!) continue
+      // Ten pixels apart at least: the next line out of the window the width is summed over.
+      const apart = Math.max(whole + 2, 10)
+      if (look.step / footZ < apart || nearnessAt(u, width / 2, row) < u[53]!) continue
       const major = k % 10 === 0
       if (major && look.step / footZ < whole) continue
-      const drawn = (major ? look.majorWidth : look.width) * ratio
+      // A width in pixels of the screen, whatever the ratio.
+      const drawn = major ? look.majorWidth : look.width
       for (let column = 8; column < width - 8; column++) {
         let sum = 0,
           crossed = false
@@ -194,7 +221,7 @@ test('a way of lines fades alone only where its lines stand fadeGone / fadeWays 
   // A hatching: in a band of eight rows, the lines of a size one way laying under half the ink of
   // the other way's. Measured where the pixel lies on a line of that size of one way alone.
   const camera = CAMERAS.grazing!
-  for (const ways of [LOOK.fadeWays, 1.5]) {
+  for (const ways of [LOOK.fadeWays, 1.15, 1.5]) {
     const look = { ...LOOK, fadeWays: ways }
     const u = gridUniform(look, camera, VIEW, RATIO)
     const [width, height] = VIEW
