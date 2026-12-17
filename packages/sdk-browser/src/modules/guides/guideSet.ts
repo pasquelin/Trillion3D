@@ -383,7 +383,7 @@ function createGuideGroups() {
  *  change is stamped on a guide's group and told to `onChange` (`changed`; `stamp` alone stamps,
  *  telling no one), with what its handles tell it (`on`). */
 function createGuideCounts(onChange: () => void) {
-  const count = { vertices: 0, shown: 0, revision: 0, grids: 0 }
+  const count = { vertices: 0, shown: 0, revision: 0, grids: 0, layerGrids: [0, 0] }
   const stamp = (entry: HeldEntry) =>
     void (entry.group.stamp = entry.group.shaped = ++count.revision)
   const changed = (entry: FollowedEntry) => {
@@ -400,7 +400,10 @@ function createGuideCounts(onChange: () => void) {
       const entry = followed as HeldEntry
       count.vertices -= entry.vertices
       if (entry.visible) count.shown--
-      if (entry.grid) count.grids--
+      if (entry.grid) {
+        count.grids--
+        count.layerGrids[Number(entry.foreground)]!--
+      }
       entry.group.entries.delete(entry)
       entry.group.grids.delete(entry)
     },
@@ -438,6 +441,7 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     if (grid) {
       group.grids.add(Object.assign(entry, { grid }))
       count.grids++
+      count.layerGrids[Number(foreground)]!++
     }
     count.vertices += entry.vertices
     count.shown++
@@ -464,6 +468,8 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     entries,
     vertices: () => count.vertices,
     grids: () => count.grids,
+    /** The grids held in the scene's layer, or the `foreground`'s, whatever their camera. */
+    layerGrids: (foreground: boolean) => count.layerGrids[Number(foreground)]!,
     shown: () => count.shown,
     revision: () => count.revision,
     /** The set's revision moved with no guide changed: what a turn of the module's word stamps. */
@@ -480,13 +486,26 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
  *  group's packing: the guides a page opens, those that follow a node moved with it. */
 function createGuideStore(onChange: () => void) {
   const groups = createGuideGroups()
-  const { entries, vertices, grids, shown, revision, turn, stamp, on, admit, rewrite, restyled } =
-    createGuideEntries(groups, onChange)
+  const {
+    entries,
+    vertices,
+    grids,
+    layerGrids,
+    shown,
+    revision,
+    turn,
+    stamp,
+    on,
+    admit,
+    rewrite,
+    restyled,
+  } = createGuideEntries(groups, onChange)
   return {
     entries,
     vertices,
     held: () => vertices() + grids(),
     gridCount: grids,
+    layerGrids,
     shown,
     revision,
     turn,
@@ -630,6 +649,9 @@ export function createGuideSet(onChange: () => void = () => {}) {
     get gridCount() {
       return store.gridCount()
     },
+    /** How many grids the scene's layer, or the `foreground`'s, holds, shown or not, through any
+     *  camera: its program is started once it holds one. */
+    gridsIn: (foreground: boolean) => store.layerGrids(foreground),
     /** Vertices it holds, shown or not, a grid counted one: none, and no pass is made. */
     get held() {
       return store.held()

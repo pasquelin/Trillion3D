@@ -140,6 +140,19 @@ test('a grid alone asks its own program, in its layer, and never the lines’ fo
   assert.equal(linesAsked, 0, 'no other guide shown: the first image waits for no lines’ program')
 })
 
+test('a grid of a camera no view looks through has its program made ahead, nothing waiting for it', async () => {
+  const { device, renderPipelines } = recorder()
+  const guides = createGuideSet()
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
+  guides.grid({ foreground: true, camera: {} })
+  askGuidePass(rt, device)
+  await pipelinesSettled(device)
+  assert.ok(
+    renderPipelines.some((p) => p.fragment!.entryPoint === 'gridForeground'),
+    'its layer’s program started',
+  )
+})
+
 test('a grid removed gives its uniform back with no image drawn after it', async () => {
   const { device, encoder } = recorder()
   const guides = createGuideSet()

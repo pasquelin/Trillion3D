@@ -76,36 +76,31 @@ export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!gpu.guides) return
   const camera = viewerCamera(rt)
   let gridsShown = 0
-  if (context.guides.gridCount)
-    for (const front of LAYERS) {
-      const layer = gridsOf(context.guides, front, camera)
-      if (layer.held) gpu.guides.askGrid(front, layer.shown > 0)
-      gridsShown += layer.shown
-    }
+  for (const front of LAYERS) {
+    if (!context.guides.gridsIn(front)) continue
+    // Made ahead wherever the layer holds a grid; waited for where one is shown to this view.
+    const shown = shownGrids(
+      context.guides.grids(front),
+      camera && context.guides.grids(front, camera),
+    )
+    gpu.guides.askGrid(front, shown > 0)
+    gridsShown += shown
+  }
   // A guide other than a grid shown: the lines' program.
   if (context.guides.visibleInstances(camera) > gridsShown) gpu.guides.askShown()
 }
 
 /** The scene's layer, then the foreground's. */
 const LAYERS = [false, true] as const
-/** What `gridsOf` last read, written in place. */
-const layerGrids = { held: false, shown: 0 }
-/** Whether the layer `front` of `guides` holds a grid — every view's or `camera`'s — and how many
- *  of them are shown. */
-function gridsOf(guides: GuideSet, front: boolean, camera: object | undefined) {
-  layerGrids.held = false
-  layerGrids.shown = 0
-  countGrids(guides.grids(front))
-  if (camera) countGrids(guides.grids(front, camera))
-  return layerGrids
-}
-/** `grids` counted into `layerGrids`. */
-function countGrids(grids: ReadonlySet<{ visible: boolean }> | undefined) {
-  if (!grids) return
-  for (const grid of grids) {
-    layerGrids.held = true
-    if (grid.visible) layerGrids.shown++
-  }
+/** How many grids of `every` (every view's) and of `own` (the view's camera's) are shown. */
+function shownGrids(
+  every: ReadonlySet<{ visible: boolean }> | undefined,
+  own: ReadonlySet<{ visible: boolean }> | undefined,
+) {
+  let shown = 0
+  if (every) for (const grid of every) if (grid.visible) shown++
+  if (own) for (const grid of own) if (grid.visible) shown++
+  return shown
 }
 
 /** The guide pass over the composed image (`createWebgpuGuidePass`). */
