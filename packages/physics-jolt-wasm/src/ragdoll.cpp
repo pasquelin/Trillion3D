@@ -297,7 +297,8 @@ void frictionOn(Rig &rig) {
 /// Sets how often each step the solver works `rig`'s joints and its parts' contacts: its speeds
 /// `muscle.velocitySteps` times, its places `muscle.positionSteps` times — 0 the world's own —, on
 /// each joint and each part's body, a part torn off too. The steps an island takes are the most
-/// of its bodies' and its joints': what holds its joints together beside the evening of its masses (`partMasses`, `stiffen`).
+/// of its bodies' and its joints': what holds its joints together beside the evening of its
+/// masses (`partMasses`, `stiffen`).
 void solverOn(Rig &rig) {
   uint32_t speeds = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_VELOCITY_STEPS]));
   uint32_t places = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_POSITION_STEPS]));
