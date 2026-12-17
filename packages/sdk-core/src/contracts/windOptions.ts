@@ -26,8 +26,8 @@ export const WIND_RULES = /* @__PURE__ */ (() =>
     /** How much a gust adds to the wind's speed at its height: 1 doubles it, 0 no gust. Takes a
      *  number from 0 to 1. @defaultValue 0.5 */
     windGustStrength: numberSetting('windGustStrength', 0.5, [0, 1]),
-    /** Gusts a second on average, each rising and falling smoothly; 0 none. Takes a number from
-     *  0 to 10. @defaultValue 0.2 */
+    /** Gusts a second on average, in hertz, each rising and falling smoothly; 0 none. Takes a
+     *  number from 0 to 10. @defaultValue 0.2 */
     windGustFrequency: numberSetting('windGustFrequency', 0.2, [0, 10]),
     /** Metres across the wind's swirls: the size of the patches of stronger and weaker air that
      *  drift over the ground. Takes a finite number above 0. @defaultValue 30 */
