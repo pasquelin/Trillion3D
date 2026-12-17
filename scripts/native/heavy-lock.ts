@@ -1,7 +1,6 @@
-import { realpathSync } from 'node:fs'
 import { getPriority, setPriority } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { git } from '../git/git-paths.ts'
+import { join } from 'node:path'
+import { mainCheckout } from '../git/git-paths.ts'
 import { processAlive, tryLock } from './machine-lock.ts'
 
 // The heavy local steps (a test run, `build`, `build:native`, `compile:caches`) of
@@ -21,9 +20,7 @@ const LOW_PRIORITY = 10
  *  outside a Git checkout. */
 export function heavyLockPath(cwd = process.cwd()): string | undefined {
   try {
-    const common = git(cwd, 'rev-parse', '--git-common-dir')
-    const main = dirname(realpathSync(resolve(cwd, common)))
-    return join(main, '.worktrees', 'logs', 'heavy-step.lock')
+    return join(mainCheckout(cwd), '.worktrees', 'logs', 'heavy-step.lock')
   } catch {
     return undefined
   }
