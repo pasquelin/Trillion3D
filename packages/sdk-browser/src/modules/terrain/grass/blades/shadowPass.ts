@@ -395,6 +395,17 @@ const pagesArgsOf = oncePerDevice((device: GPUDevice) => {
   return { buffer, group }
 })
 
+/** The pages' phases' dispatch made on `device` (`pagesArgsOf`) retired and forgotten — the
+ *  session that drew on it given back, or its device `replaced` (destroyed at once then) —: the
+ *  next image on it makes one again. Whether there was one. */
+export function releaseBladeShadowDispatch(device: GPUDevice, replaced = false) {
+  const made = pagesArgsOf.known(device)
+  if (!made) return false
+  pagesArgsOf.forget(device)
+  retire(device, made.buffer, replaced)
+  return true
+}
+
 /** Whether a variety's shadows ask no page to move at an image: neither the wind nor the push moves
  *  a level (`windLevel` and `pushLevel` at most 0). `bladeShadowLevels` then answers no moving level
  *  (-1) for every map, the push's alike, so no static layer a clipmap's level (0 at least) clears
