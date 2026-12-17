@@ -252,10 +252,7 @@ export function writeGrassLay(
   box: Float64Array,
   material: Material,
 ) {
-  const eye = frame.eyeWorld,
-    width = frame.size[0],
-    height = frame.size[1],
-    rect = boxRect(draw.layRect, box, frame.worldToClip, width, height)
+  const rect = boxRect(draw.layRect, box, frame.worldToClip, frame.size[0], frame.size[1])
   if (!(rect[2]! > rect[0]!) || !(rect[3]! > rect[1]!)) return false
   const words = draw.layUniform.words,
     { f } = words,
@@ -267,11 +264,31 @@ export function writeGrassLay(
     for (let r = 0; r < 3; r++) f[to + r] = inverse[4 * c + r]!
     f[to + 3] = 0
   }
-  // The eye's x and z in its tile and the tile's index (`LAY_TILE`), the shader's points taken
-  // from them with no float32 sum of kilometres; the cuts the tile's corner lies on counted again
-  // where it or the blades' size moved — the words held, as the shader reads them, say what they
-  // were counted for.
-  const { width: across, height: along, colorVariation } = variety.blades
+  writeLayEye(words, variety, frame, terrain)
+  writeLayVariety(f, variety, frame, terrain, material)
+  draw.layUniform.send()
+  draw.layRoughness = bladeRoughness(variety.blades.roughness, 1)
+  return true
+}
+
+/**
+ * Into `words`, the eye of `frame` in its tile on `terrain` and the tile's index (`LAY_TILE`), and
+ * the laid blades' width and length in the terrain's metres: the shader's points taken from them
+ * with no float32 sum of kilometres; the cuts the tile's corner lies on counted again where it or
+ * the blades' size moved — the words held, as the shader reads them, say what they were counted
+ * for.
+ */
+function writeLayEye(
+  words: GrassLayDraw['layUniform']['words'],
+  variety: CheckedBlades,
+  frame: GrassLayFrame,
+  terrain: GrassLayTerrain,
+) {
+  const { f } = words,
+    { at } = GRASS_LAY,
+    { inverse } = terrain,
+    eye = frame.eyeWorld
+  const { width: across, height: along } = variety.blades
   const stretch = terrain.space.across,
     wide = Math.fround((across[0] + across[1]) / 2 / stretch),
     long = Math.fround((along[0] + along[1]) / 2 / stretch)
@@ -294,27 +311,37 @@ export function writeGrassLay(
       Math.max(wide, LEAST),
       Math.max(long, LEAST),
     )
+  f[at.blade] = wide
+  f[at.blade + 1] = long
+}
+
+/** Into `f`, the eye of `frame` in the world, its viewport, and what the laying reads of `variety`
+ *  and of the ground of `terrain`, which wears `material`. */
+function writeLayVariety(
+  f: Float32Array,
+  variety: CheckedBlades,
+  frame: GrassLayFrame,
+  terrain: GrassLayTerrain,
+  material: Material,
+) {
+  const { at } = GRASS_LAY,
+    eye = frame.eyeWorld
   for (let r = 0; r < 3; r++) f[at.eyeWorld + r] = eye[r]!
   f[at.eyeWorld + 3] = 0
-  f[at.viewport] = width
-  f[at.viewport + 1] = height
+  f[at.viewport] = frame.size[0]
+  f[at.viewport + 1] = frame.size[1]
   f[at.viewport + 2] = f[at.viewport + 3] = 0
   bladeTrample(f, at.trample, variety.blades)
   f[at.cover] = variety.groundCover
   f[at.cover + 1] = variety.allowedDensityRange[0]
   f[at.cover + 2] = variety.allowedDensityRange[1]
   f[at.cover + 3] = 0
-  f[at.blade] = wide
-  f[at.blade + 1] = long
-  f[at.blade + 2] = colorVariation
+  f[at.blade + 2] = variety.blades.colorVariation
   f[at.blade + 3] = 0
   const { scale } = terrain.space
   f[at.ground] = LAY_SLACK / scale[1]!
   f[at.ground + 1] = layDrawnReach(material, scale)
   f[at.ground + 2] = f[at.ground + 3] = 0
-  draw.layUniform.send()
-  draw.layRoughness = bladeRoughness(variety.blades.roughness, 1)
-  return true
 }
 
 /** What a group names, written in place. */
@@ -395,7 +422,9 @@ export function encodeGrassLay(
   for (let k = 0; k < count; k++) {
     const draw = draws[k]!,
       rect = draw.layRect
-    constant.a = draw.layRoughness
+    // Written where it changed alone: a number stored in the record is boxed where the optimiser
+    // keeps it unboxed in the draw's.
+    if (constant.a !== draw.layRoughness) constant.a = draw.layRoughness
     pass.setBlendConstant(constant)
     pass.setBindGroup(0, layGroup(device, draw, targets))
     // Whole pixels as integers: a float handed to a call is boxed.
