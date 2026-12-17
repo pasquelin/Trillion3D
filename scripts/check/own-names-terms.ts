@@ -245,8 +245,10 @@ export const LIBRARY_NAMES: readonly string[] = [
   'BackSide',
   'DoubleSide',
   'FrontSide',
-  // The physics library's settings our vehicle reads.
+  // The physics library's settings our vehicle reads, and the error bits its step returns to our
+  // binding, which hands them up.
   'VehicleTransmissionSettings',
+  'EPhysicsUpdateError',
   // An image container's format, the system's resident memory counter, the WebGPU
   // implementation's runner the bench drives.
   'AsyncRunner',
