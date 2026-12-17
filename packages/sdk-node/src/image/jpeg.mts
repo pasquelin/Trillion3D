@@ -203,47 +203,81 @@ interface Tables {
   ac: Uint16Array[]
 }
 
-/** The scan of `scanned` components whose entropy-coded data starts at `at`; where it ends. */
-function decodeScan(
-  data: Uint8Array,
-  at: number,
-  frame: Frame,
-  scanned: { component: Component; dc: Uint16Array; ac: Uint16Array }[],
-  tables: Tables,
-  interval: number,
+/** A component a scan reads, with its two Huffman tables. */
+interface Scanned {
+  component: Component
+  dc: Uint16Array
+  ac: Uint16Array
+}
+
+/** The next block of `scanned`'s component read from `reader` (its DC difference, then its run
+ *  and sizes of AC coefficients) into `coefficients`, dequantised by `quant`, and written at block
+ *  (`x`, `y`) of the component through `rows`. */
+function readBlock(
+  reader: BitReader,
+  { component, dc, ac }: Scanned,
+  quant: Float64Array,
+  coefficients: Float64Array,
+  rows: Float64Array,
+  x: number,
+  y: number,
 ) {
-  const reader = new BitReader(data, at)
-  const [coefficients, rows] = [new Float64Array(64), new Float64Array(64)]
-  const block = (
-    { component, dc, ac }: (typeof scanned)[number],
-    quant: Float64Array,
-    x: number,
-    y: number,
-  ) => {
-    coefficients.fill(0)
-    component.dc += reader.receive(reader.decode(dc))
-    coefficients[0] = component.dc * quant[0]
-    for (let k = 1; k < 64;) {
-      const rs = reader.decode(ac)
-      const [run, size] = [rs >> 4, rs & 15]
-      if (!size) {
-        if (run !== 15) break
-        k += 16
-        continue
-      }
-      k += run
-      if (k > 63) throw refuse('a JPEG block runs past its 64 coefficients')
-      coefficients[ZIGZAG[k]] = reader.receive(size) * quant[k]
-      k++
+  coefficients.fill(0)
+  component.dc += reader.receive(reader.decode(dc))
+  coefficients[0] = component.dc * quant[0]
+  for (let k = 1; k < 64;) {
+    const rs = reader.decode(ac)
+    const [run, size] = [rs >> 4, rs & 15]
+    if (!size) {
+      if (run !== 15) break
+      k += 16
+      continue
     }
-    writeBlock(coefficients, rows, component, x * 8, y * 8)
+    k += run
+    if (k > 63) throw refuse('a JPEG block runs past its 64 coefficients')
+    coefficients[ZIGZAG[k]] = reader.receive(size) * quant[k]
+    k++
   }
-  const quants = scanned.map(({ component }) => {
+  writeBlock(coefficients, rows, component, x * 8, y * 8)
+}
+
+/** The quantisation table of each of `scanned`'s components, refused where one is never defined. */
+const quantsOf = (scanned: Scanned[], tables: Tables) =>
+  scanned.map(({ component }) => {
     const quant = tables.quant[component.tq]
     if (!quant)
       throw refuse(`a JPEG component uses quantisation table ${component.tq}, never defined`)
     return quant
   })
+
+/** Where the next marker after `end` lies: past any padding, a restart marker left over, or fill
+ *  bytes. */
+function nextMarker(data: Uint8Array, end: number) {
+  while (
+    end + 1 < data.length &&
+    !(
+      data[end] === 0xff &&
+      data[end + 1] !== 0 &&
+      data[end + 1] !== 0xff &&
+      (data[end + 1] < 0xd0 || data[end + 1] > 0xd7)
+    )
+  )
+    end++
+  return end
+}
+
+/** The scan of `scanned` components whose entropy-coded data starts at `at`; where it ends. */
+function decodeScan(
+  data: Uint8Array,
+  at: number,
+  frame: Frame,
+  scanned: Scanned[],
+  tables: Tables,
+  interval: number,
+) {
+  const reader = new BitReader(data, at)
+  const [coefficients, rows] = [new Float64Array(64), new Float64Array(64)]
+  const quants = quantsOf(scanned, tables)
   for (const { component } of scanned) component.dc = 0
   // One component: its blocks in raster order, as many as cover its own size. Several: MCUs of
   // each one's h × v blocks.
@@ -260,27 +294,16 @@ function decodeScan(
       for (const { component } of scanned) component.dc = 0
     }
     const [mx, my] = [n % blocksX, Math.floor(n / blocksX)]
-    if (single) block(single, quants[0], mx, my)
+    if (single) readBlock(reader, single, quants[0], coefficients, rows, mx, my)
     else
       scanned.forEach((each, i) => {
         const { h, v } = each.component
         for (let by = 0; by < v; by++)
-          for (let bx = 0; bx < h; bx++) block(each, quants[i], mx * h + bx, my * v + by)
+          for (let bx = 0; bx < h; bx++)
+            readBlock(reader, each, quants[i], coefficients, rows, mx * h + bx, my * v + by)
       })
   }
-  // The next marker: past any padding, a restart marker left over, or fill bytes.
-  let end = reader.pos
-  while (
-    end + 1 < data.length &&
-    !(
-      data[end] === 0xff &&
-      data[end + 1] !== 0 &&
-      data[end + 1] !== 0xff &&
-      (data[end + 1] < 0xd0 || data[end + 1] > 0xd7)
-    )
-  )
-    end++
-  return end
+  return nextMarker(data, reader.pos)
 }
 
 /** The frame of a SOF0 segment's `body`, its planes allocated. */
@@ -369,16 +392,101 @@ function toRgba(frame: Frame, rgb: boolean) {
   return rgba
 }
 
+/** What the segments read so far set: the tables, the frame, the restart interval, the scans
+ *  read, and what says the colour space (`holdsRgb`). */
+interface Reading {
+  tables: Tables
+  frame: Frame | null
+  interval: number
+  scans: number
+  jfif: boolean
+  adobe: number | undefined
+}
+
+/** The quantisation tables of a DQT segment's `body` kept in `tables`. */
+function readQuantTables(body: Uint8Array, tables: Tables) {
+  for (let i = 0; i < body.length;) {
+    const [wide, id] = [body[i] >> 4, body[i] & 15]
+    const quant = new Float64Array(64)
+    for (let k = 0; k < 64; k++)
+      quant[k] = wide ? (body[i + 1 + 2 * k] << 8) | body[i + 2 + 2 * k] : body[i + 1 + k]
+    tables.quant[id] = quant
+    i += 1 + 64 * (wide ? 2 : 1)
+  }
+}
+
+/** The Huffman tables of a DHT segment's `body` kept in `tables`. */
+function readHuffmanTables(body: Uint8Array, tables: Tables) {
+  for (let i = 0; i < body.length;) {
+    const [kind, id] = [body[i] >> 4, body[i] & 15]
+    const counts = body.subarray(i + 1, i + 17)
+    const total = counts.reduce((sum, count) => sum + count, 0)
+    ;(kind ? tables.ac : tables.dc)[id] = huffmanTable(
+      counts,
+      body.subarray(i + 17, i + 17 + total),
+    )
+    i += 17 + total
+  }
+}
+
+/** The components an SOS segment's `body` names in `frame`, each with its Huffman tables. */
+function scannedOf(body: Uint8Array, frame: Frame, tables: Tables): Scanned[] {
+  return Array.from({ length: body[0] }, (_, i) => {
+    const [id, selectors] = [body[1 + 2 * i], body[2 + 2 * i]]
+    const component = frame.components.find((each) => each.id === id)
+    const [dc, ac] = [tables.dc[selectors >> 4], tables.ac[selectors & 15]]
+    if (!component || !dc || !ac)
+      throw refuse(`a JPEG scan names component ${id} or a Huffman table never defined`)
+    return { component, dc, ac }
+  })
+}
+
+/** The segment of marker `marker` and body `body` read into `reading`, `next` where the next one
+ *  starts; a scan's data read past, from there: where the next segment starts. */
+function readSegment(
+  jpeg: Uint8Array,
+  marker: number,
+  body: Uint8Array,
+  next: number,
+  reading: Reading,
+) {
+  const { tables } = reading
+  if (marker === 0xc0) reading.frame = readFrame(body)
+  else if (isFrameMarker(marker))
+    throw refuse(`decodeJpeg reads baseline JPEG only (SOF0): this frame is SOF${marker - 0xc0}`)
+  else if (marker === 0xdb) readQuantTables(body, tables)
+  else if (marker === 0xc4) readHuffmanTables(body, tables)
+  else if (marker === 0xdd) reading.interval = (body[0] << 8) | body[1]
+  else if (marker === 0xe0 && tagged(body, 'JFIF\0')) reading.jfif = true
+  else if (marker === 0xee && tagged(body, 'Adobe')) reading.adobe = body[11]
+  else if (marker === 0xda) {
+    const frame = reading.frame
+    if (!frame) throw refuse('a JPEG scan comes before its frame')
+    const scanned = scannedOf(body, frame, tables)
+    reading.scans++
+    return decodeScan(jpeg, next, frame, scanned, tables, reading.interval)
+  }
+  return next
+}
+
+/** Whether `frame`'s three components hold RGB, read as libjpeg reads the colour space: a JFIF
+ *  segment says YCbCr, else an Adobe one by its transform, else components named R, G and B say
+ *  RGB, else YCbCr. */
+const holdsRgb = (frame: Frame, { jfif, adobe }: Reading) =>
+  frame.components.length === 3 &&
+  !jfif &&
+  (adobe === undefined ? frame.components.map(({ id }) => id).join() === '82,71,66' : adobe === 0)
+
 /** A baseline JPEG decoded to RGBA8 rows, top row first, as `decodePng` gives a PNG. Any frame
  *  but 8-bit baseline of one or three components is refused (`JPEG_UNSUPPORTED`). */
 export function decodeJpeg(jpeg: Uint8Array) {
   if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8)
     throw refuse('decodeJpeg reads a JPEG only: no SOI marker')
-  const tables: Tables = { quant: [], dc: [], ac: [] }
-  let [frame, interval, scans] = [null as Frame | null, 0, 0]
-  // The colour space as libjpeg reads it: a JFIF segment says YCbCr, else an Adobe one by its
-  // transform, else components named R, G and B say RGB, else YCbCr.
-  let [jfif, adobe] = [false, undefined as number | undefined]
+  const reading: Reading = {
+    tables: { quant: [], dc: [], ac: [] },
+    ...{ frame: null, interval: 0, scans: 0 },
+    ...{ jfif: false, adobe: undefined },
+  }
   let at = 2
   while (at + 1 < jpeg.length) {
     if (jpeg[at] !== 0xff) throw refuse('a JPEG segment does not start with a marker')
@@ -389,59 +497,10 @@ export function decodeJpeg(jpeg: Uint8Array) {
     }
     if (marker === 0xd9) break
     const { body, next } = segmentAt(jpeg, at)
-    at = next
-    if (marker === 0xc0) frame = readFrame(body)
-    else if (isFrameMarker(marker))
-      throw refuse(`decodeJpeg reads baseline JPEG only (SOF0): this frame is SOF${marker - 0xc0}`)
-    else if (marker === 0xdb)
-      for (let i = 0; i < body.length;) {
-        const [wide, id] = [body[i] >> 4, body[i] & 15]
-        const quant = new Float64Array(64)
-        for (let k = 0; k < 64; k++)
-          quant[k] = wide ? (body[i + 1 + 2 * k] << 8) | body[i + 2 + 2 * k] : body[i + 1 + k]
-        tables.quant[id] = quant
-        i += 1 + 64 * (wide ? 2 : 1)
-      }
-    else if (marker === 0xc4)
-      for (let i = 0; i < body.length;) {
-        const [kind, id] = [body[i] >> 4, body[i] & 15]
-        const counts = body.subarray(i + 1, i + 17)
-        const total = counts.reduce((sum, count) => sum + count, 0)
-        ;(kind ? tables.ac : tables.dc)[id] = huffmanTable(
-          counts,
-          body.subarray(i + 17, i + 17 + total),
-        )
-        i += 17 + total
-      }
-    else if (marker === 0xdd) interval = (body[0] << 8) | body[1]
-    else if (marker === 0xe0 && tagged(body, 'JFIF\0')) jfif = true
-    else if (marker === 0xee && tagged(body, 'Adobe')) adobe = body[11]
-    else if (marker === 0xda) {
-      if (!frame) throw refuse('a JPEG scan comes before its frame')
-      const current = frame
-      const scanned = Array.from({ length: body[0] }, (_, i) => {
-        const [id, selectors] = [body[1 + 2 * i], body[2 + 2 * i]]
-        const component = current.components.find((each) => each.id === id)
-        const [dc, ac] = [tables.dc[selectors >> 4], tables.ac[selectors & 15]]
-        if (!component || !dc || !ac)
-          throw refuse(`a JPEG scan names component ${id} or a Huffman table never defined`)
-        return { component, dc, ac }
-      })
-      at = decodeScan(jpeg, at, current, scanned, tables, interval)
-      scans++
-    }
+    at = readSegment(jpeg, marker, body, next, reading)
   }
-  if (!frame || !scans) throw refuse('decodeJpeg reads a whole JPEG only: its frame and a scan')
-  return {
-    width: frame.width,
-    height: frame.height,
-    rgba: toRgba(
-      frame,
-      frame.components.length === 3 &&
-        !jfif &&
-        (adobe === undefined
-          ? frame.components.map(({ id }) => id).join() === '82,71,66'
-          : adobe === 0),
-    ),
-  }
+  const { frame } = reading
+  if (!frame || !reading.scans)
+    throw refuse('decodeJpeg reads a whole JPEG only: its frame and a scan')
+  return { width: frame.width, height: frame.height, rgba: toRgba(frame, holdsRgb(frame, reading)) }
 }
