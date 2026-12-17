@@ -1,6 +1,6 @@
 //! The walk of a `RayTree`, nearest box first, and the proof its answer is the scene's tree's.
 use super::{Node, RayTree, Vec3, COUNT_BITS};
-use crate::hlod::flatten::bake::tree::{beats, entered, Tree};
+use crate::hlod::flatten::bake::tree::{beats, beyond, entered, Tree};
 use crate::ray_tracing::abi::RAY_TRACING_WIDTH;
 use trillion3d_math::geometry::ray_box::inverse;
 use trillion3d_math::geometry::triangle::TriangleRay;
@@ -125,7 +125,8 @@ impl RayTree {
     }
 
     /// Whether the walk of `tree` reaches `found`, the meeting of `line` nearest of all (the module's
-    /// second and third reasons), `rival` the next.
+    /// second and third reasons), `rival` the next: its leaf is entered up to `beyond` its `t`, as
+    /// that walk enters a box while it holds a meeting there, or before any rival.
     pub(super) fn reached(
         &self,
         tree: &Tree,
@@ -135,8 +136,9 @@ impl RayTree {
         let (t, slot) = found;
         let leaf = &tree.nodes[self.leaves[slot] as usize];
         let spanned = (line.0, inverse(line.1));
-        entered(leaf, spanned, (0.0, 1.0))
-            .is_some_and(|entry| entry <= t || (entry <= f64::from(upward(t)) && rival > entry))
+        entered(leaf, spanned, (0.0, 1.0)).is_some_and(|entry| {
+            entry <= beyond(t) || (entry <= f64::from(upward(t)) && rival > entry)
+        })
     }
 
     /// What `tree.first_hit_beyond(line, 0.0, None)` gives, `tree` being the one this was built from,
