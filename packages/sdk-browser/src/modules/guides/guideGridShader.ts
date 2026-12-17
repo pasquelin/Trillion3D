@@ -88,15 +88,17 @@ fn axisInk(at: f32, line: f32, slope: vec2f, near: f32, ink: vec4f) -> vec4f {
   let alpha = cover(pixelsTo(at, line, slope, near), view.widths.z) * view.pales.z;
   return vec4f(ink.rgb * alpha, alpha);
 }
-// Whether the plane point \`q\` lies behind the eye or past the haze: no ink there.
-fn gridGone(q: vec3f) -> bool {
-  return q.z <= 0.0 || smoothstep(view.haze.x, view.haze.y, q.z) <= 0.0;
+// How much of the grid the haze leaves at the plane point \`q\`: none behind the eye.
+fn hazeOf(q: vec3f) -> f32 {
+  if (q.z <= 0.0) { return 0.0; }
+  return smoothstep(view.haze.x, view.haze.y, q.z);
 }
+// Whether the plane point \`q\` lies behind the eye or past the haze: no ink there.
+fn gridGone(q: vec3f) -> bool { return hazeOf(q) <= 0.0; }
 // The grid's ink at the point \`q\` of the plane (\`G · (column, row, 1)\`): none where it lies
 // behind the eye or past the haze, the lines' work skipped there.
 fn gridOf(q: vec3f) -> vec4f {
-  if (q.z <= 0.0) { return vec4f(0.0); }
-  let haze = smoothstep(view.haze.x, view.haze.y, q.z);
+  let haze = hazeOf(q);
   if (haze <= 0.0) { return vec4f(0.0); }
   let inv = 1.0 / q.z;
   let x = q.x * inv;
