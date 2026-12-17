@@ -157,7 +157,9 @@ export class Mesh<M extends object = Material> extends Object3D {
   }
   /**
    * The mesh as a body of the world's physics, `null` when it is none. Set `'static'`,
-   * `'dynamic'`, `'kinematic'` or options; the shape is inferred from the geometry.
+   * `'dynamic'`, `'kinematic'` or options; the shape is inferred from the geometry. Set to the
+   * one it holds, the body is made again of it as it stands: what the page changed in place (its
+   * shape's arrays, `quad`, its materials) reaches the simulation.
    * @defaultValue null
    * @example box.physics = 'dynamic'; box.physics.applyImpulse(0, 5, 0);
    */
@@ -168,6 +170,8 @@ export class Mesh<M extends object = Material> extends Object3D {
     const before = this._physics
     this._physics =
       option === null || option instanceof ObjectPhysics ? option : new ObjectPhysics(option)
+    // The same body set again: made again, never only its matter sent (`content`).
+    if (before && before === this._physics) before._host?.rebuild(before)
     this.heard()
     noteBodySet(this, before, this._physics)
   }
