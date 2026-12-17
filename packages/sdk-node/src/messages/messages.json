@@ -2336,6 +2336,14 @@
       "action": "Save the image again as 8-bit RGBA without interlacing."
     },
     {
+      "id": "T3D-E114",
+      "code": "JPEG_UNSUPPORTED",
+      "level": "error",
+      "message": "A JPEG image is not a whole 8-bit baseline file of one or three components.",
+      "cause": "The Node adapter's JPEG reader (the bench's textures) reads baseline (SOF0) 8-bit JPEG files only, grey or three components, any sampling factors and restart markers, every scan present; progressive, lossless, arithmetic-coded and 12-bit frames are refused rather than misread.",
+      "action": "Save the image again as a baseline JPEG, or as a PNG."
+    },
+    {
       "id": "T3D-E090",
       "code": "FAMILY_LOAD_FAILED",
       "level": "error",
