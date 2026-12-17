@@ -3,14 +3,12 @@
 // pool names each share, and each call rewrites the record of the share it names alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
-import { recordsRuntime } from './rayRecords.fixture.ts'
+import { recordsRuntime, recordTables } from './rayRecords.fixture.ts'
 import { createResidencyFollower } from '../../geometry/residency/residencyFollow.ts'
 import { createPackedInstances } from '../../geometry/rows/instances.ts'
 import { postPackedBases } from '../../geometry/selection/placements.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import {
   createRayRecords,
   RECORD_DRAWABLE,
@@ -42,20 +40,16 @@ test("placements of one geometry wearing other sprite surfaces each have a recor
     record({ rotation: 0, sizeAttenuation: false }),
   ]
   const rt = recordsRuntime(recs, slots, [0, 1])
-  const tables = {
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: 2,
-    cutLinks: [
+  // One page residency for both, a cluster record each: two shares.
+  const tables = recordTables(
+    [
       { pageBase: 0, pageCount: 1 },
       { pageBase: 1, pageCount: 1 },
     ],
-    // One page residency for both, a cluster record each: two shares.
-    shares: [0, 1],
-    recordShift: new Uint32Array([0, 0xffffffff]),
-    infoCount: 2,
-    infoShift: new Uint32Array([0, 0]),
-  } as unknown as CutTables
+    [0, 1],
+    { record: [0, -1], info: [0, 0] },
+    2,
+  )
   const records = createRayRecords(rt)
   records.sync(tables)
   const { words } = records
@@ -89,17 +83,13 @@ test('a page moved under fifty surfaces rewrites each record once', () => {
   }))
   const ranks = recs.map((_, k) => k)
   const rt = recordsRuntime(recs, slots, ranks)
-  const tables = {
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: SHARES,
-    cutLinks: ranks.map((k) => ({ pageBase: k, pageCount: 1 })),
-    shares: ranks,
-    // One page residency for all, a cluster record each.
-    recordShift: Uint32Array.from(ranks, (k) => -k >>> 0),
-    infoCount: SHARES,
-    infoShift: new Uint32Array(SHARES),
-  } as unknown as CutTables
+  // One page residency for all, a cluster record each.
+  const tables = recordTables(
+    ranks.map((k) => ({ pageBase: k, pageCount: 1 })),
+    ranks,
+    { record: ranks.map((k) => -k), info: ranks.map(() => 0) },
+    SHARES,
+  )
   const records = createRayRecords(rt)
   records.sync(tables)
   let writes = 0
@@ -139,16 +129,14 @@ test('a page the residency log moves under three surfaces reaches every record t
   )
   // The second surface's two placements share its record: the fourth reads the second's.
   const records = createRayRecords(rt)
-  records.sync({
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: 4,
-    cutLinks: [0, 1, 2, 3].map((k) => ({ pageBase: k, pageCount: 1 })),
-    shares: [0, 1, 2],
-    recordShift: Uint32Array.from([0, 1, 2, 3], (k) => -k >>> 0),
-    infoCount: 3,
-    infoShift: Uint32Array.from([0, 0, 0, -2 >>> 0]),
-  } as unknown as CutTables)
+  records.sync(
+    recordTables(
+      [0, 1, 2, 3].map((k) => ({ pageBase: k, pageCount: 1 })),
+      [0, 1, 2],
+      { record: [0, -1, -2, -3], info: [0, 0, 0, -2] },
+      3,
+    ),
+  )
   const moved = ['quad']
   const follower = createResidencyFollower({
     table: { instances },
