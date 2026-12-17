@@ -170,9 +170,8 @@ export class Mesh<M extends object = Material> extends Object3D {
     const before = this._physics
     this._physics =
       option === null || option instanceof ObjectPhysics ? option : new ObjectPhysics(option)
-    // The same body set again: made again, never only its matter sent (`content`).
-    if (before && before === this._physics) before._host?.rebuild(before)
     this.heard()
+    // The same body set again: made again, never only its matter sent (`noteBodySet`).
     noteBodySet(this, before, this._physics)
   }
   /** A shallow clone shares this mesh's geometry and material, and keeps its primitive. */
