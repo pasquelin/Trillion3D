@@ -2,7 +2,7 @@ import '../../materials/graph/compilerHeld.fixture.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { coverGraph } from '../../modules/terrain/grass/groundCover.ts'
+import { coverGraph } from '../../modules/terrain/kit.fixture.ts'
 import { declareSurface } from '../../geometry/pages/surfaceRecord.ts'
 
 /** The program of a surface graph that reads two textures, the vertex colour and the camera's vector,
