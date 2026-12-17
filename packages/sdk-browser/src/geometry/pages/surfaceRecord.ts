@@ -87,6 +87,13 @@ const thinColour = (d: SurfaceDeclaration, sheet: boolean, coloured: boolean): R
 const holdsColour = (model: number | undefined) =>
   model === PIXEL_MODEL.skin || model === PIXEL_MODEL.subsurface
 
+/** Whether its graph's `shadingModel` output decides its pixels' model: where it says
+ *  `fromMaterialExpression`, or names no model and its graph wires that output
+ *  (`MaterialShadingModel`). */
+const modelFromGraph = (d: SurfaceDeclaration) =>
+  d.shadingModel === 'fromMaterialExpression' ||
+  (d.shadingModel === undefined && !!d.graph?.outputs.shadingModel)
+
 /** The shading model a lit standard surface gives its pixels without a graph's (`pixelModelOfName`); none where its graph decides. */
 const modelOf = (d: SurfaceDeclaration, { lit, standard }: Reading) => {
   const model =
@@ -165,7 +172,7 @@ function factors(into: PageSurface, d: SurfaceDeclaration, reader: Reading) {
     subsurfaceOpacity: sheet || model !== undefined ? modelOpacity(d, model) : 1,
     shadingModel: model,
     irisDistance: model === PIXEL_MODEL.eye ? saturate(d.irisDistance ?? 0.1) : 0,
-    modelFromGraph: d.shadingModel === 'fromMaterialExpression',
+    modelFromGraph: modelFromGraph(d),
     subsurfaceProfile: profileRow(into, d, model, lit),
     vertexColors: d.vertexColors === true,
   }

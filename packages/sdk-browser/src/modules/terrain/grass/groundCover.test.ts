@@ -4,6 +4,7 @@
 // canopy at every distance and weight — no edge at the rings nor at the fade —; the covered graph
 // computes the twin's arithmetic; the copy follows the page's material without a new program for
 // what it can write in place, and nothing of it is left once its blades or its terrain go.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
@@ -19,6 +20,9 @@ import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { World } from '../../../session/world/world.ts'
 import { compileGraph } from '../../../materials/graph/compile.ts'
+import { isProgram, programOf } from '../../../materials/graph/surfaceProgram.ts'
+import { hostSurface } from '../../../session/world/materials/surface.ts'
+import { shadeGraph } from '../../../visibility/shader/shadeGraphWgsl.ts'
 import { CANOPY_SHADING_MODEL } from '../../../materials/surface/canopy.ts'
 import { COLOR_SAMPLE_WGSL } from '../../../materials/virtual/wgsl.ts'
 import { followCover } from '../component.ts'
@@ -1203,4 +1207,42 @@ test('a page that picks its own shading model or thin sheet keeps them: its cove
   // A page of neither lays the canopy.
   const g = coverGraph(pageGraph(), [1])!
   assert.ok(g.outputs.shadingModel && g.outputs.subsurfaceColor)
+})
+
+test('the canopy a terrain’s material wears is lit as one by its surface, whatever model it names or not', () => {
+  /** What the resolve of the surface the terrain wears does of its graph's model (`shadeGraph`),
+   *  the surface declared as the session declares it (`hostSurface`). */
+  const resolved = (state: TerrainState) => {
+    const surface = hostSurface(state.worn)
+    const program = programOf(surface)
+    assert.ok(isProgram(program), 'the covered graph compiles')
+    return { surface, model: shadeGraph(program.compiled).model }
+  }
+  const lays = `mgModel==${CANOPY_SHADING_MODEL}`
+  for (const shadingModel of [undefined, 'fromMaterialExpression'] as const) {
+    const material = new Material('meshStandard', shadingModel ? { shadingModel } : {})
+    material.graph = pageGraph()
+    const { state, entry } = covered(material)
+    const { world, image } = standIn()
+    holdGroundCover(world, state, undefined, [entry])
+    image(state)
+    const { surface, model } = resolved(state)
+    assert.equal(surface.modelFromGraph, true, `${shadingModel}: its graph picks the model`)
+    assert.ok(model.includes(lays), `${shadingModel}: the canopy lit as the far blades`)
+  }
+  // A material that names its model keeps it: no canopy, nor a thin sheet read from its values.
+  const material = new Material('meshStandard', { shadingModel: 'defaultLit' })
+  material.graph = pageGraph()
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  assert.equal(state.worn.graph!.outputs.shadingModel, undefined)
+  assert.equal(state.worn.graph!.outputs.subsurfaceColor, undefined)
+  assert.equal(resolved(state).surface.modelFromGraph, false)
+  // Naming none afterwards lays it: the copy made again.
+  material.shadingModel = undefined
+  image(state)
+  image(state)
+  assert.ok(resolved(state).model.includes(lays), 'named none since: the canopy laid')
 })
