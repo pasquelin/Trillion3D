@@ -33,7 +33,7 @@ test('a kinematic body moved before its worker is ready reads no velocity until 
     ...{ ready: false, live: false },
   }
   const frame = createSessionFrame(
-    frameParts(drawn, { s, clock, bodies: { left: [], kinematic: moves } }),
+    frameParts(drawn, { s, clock, bodies: { left: [], slots: { meshes: [] }, kinematic: moves } }),
   )
   const camera = new Camera('perspective')
   let x = 0
