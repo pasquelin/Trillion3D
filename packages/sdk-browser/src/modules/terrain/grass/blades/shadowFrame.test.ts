@@ -18,6 +18,7 @@ import { bladeShadowPrograms } from './shadowPass.ts'
 import { camera, grassOn, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 import { releaseBladesOfView } from './bladesFrame.ts'
+import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { varietyOf, kit, GROUND, ONE, EYE } from './shadowFrame.fixture.ts'
 
@@ -234,6 +235,26 @@ test("the blades sown at writtenSurfaces cast at shadowPagesCleared, the image's
   passSlot.encode!(rt, 'shadowPagesCleared', { device, encoder, cam, shadowPages: res } as never)
   assert.equal(encodeBladeShadowsAt(rt, device, encoder, res), false, 'cast once an image')
   releaseBladesOfView(rt.gpu)
+})
+
+test("a session given back retires its shadows' pages' dispatch with its views", async () => {
+  const { store } = grassOn()
+  const { fake, device, rt } = session(store)
+  await ready(device)
+  await Promise.all(bladeShadowPrograms(device).stages.map((s) => s.prepare()))
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 7,
+    poolPages: 512,
+  })
+  const encoder = device.createCommandEncoder()
+  passSlot.encode!(rt, 'writtenSurfaces', { device, encoder, cam: camera() } as never)
+  passSlot.encode!(rt, 'shadowPagesCleared', { device, encoder, shadowPages: res } as never)
+  const dispatch = fake.buffers.find(({ label }) => label?.endsWith("shadow pages' dispatch"))
+  assert.ok(dispatch, 'cast: the dispatch made')
+  assert.equal(passSlot.release!(rt), true)
+  destroyRetired(device)
+  assert.ok(fake.destroyed.includes(dispatch as never), "the session's close finds none left")
 })
 
 test("a variety sown no more is named by none of the view's lists", async () => {
