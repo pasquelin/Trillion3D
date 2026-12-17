@@ -92,6 +92,13 @@ export function createWorldContents(
     get joining() {
       return joining(state)
     },
+    /** Whether something handed to the session is still to be taken or refused: what `joining`
+     *  settles on, read with nothing made — what a session's first image waits for
+     *  (`EngineContext.arriving`). */
+    get inFlight() {
+      const { batches, joins, dressing } = state
+      return batches.inFlight || joins.inFlight || dressing.inFlight
+    },
     plan: () => plan(state),
     /** The revision of the scene's shape: it moves whenever a node, a loaded model among them,
      *  entered or left (`members.ts`, `shape`). */

@@ -124,6 +124,18 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
   store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
 }
 
+/**
+ * Whether the world's scene still has content on its way to its session: a change not seated yet
+ * (`seatWanted`), a pass of its resolution — a mesh's cut —, or what was handed to the session and
+ * not taken or refused yet (`contents.inFlight`): a batch whose classes still compile, a model, a
+ * variant. Never a model still loading over the network: the indicator says that one, and the
+ * image the scene holds is shown meanwhile. What the session's first image waits for
+ * (`EngineContext.arriving`): a terrain made while the session opened, whose material's program
+ * compiles seconds, is in that image, never the sky's ground where it will stand.
+ */
+export const contentsArriving = ({ state, resolves, contents }: WorldRuntimeParts) =>
+  state.seatWanted || resolves.running !== null || contents.inFlight
+
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
 async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
   const { inputs, state, placeCamera, moveNamed } = parts
@@ -150,6 +162,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
+      arriving: () => contentsArriving(parts),
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,
