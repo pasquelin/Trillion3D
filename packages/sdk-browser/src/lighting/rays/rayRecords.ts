@@ -242,11 +242,11 @@ export function createRayRecords(rt: WebgpuPagesCore) {
       if (t.written) surfaceJournals.close(t.written)
       t.written = undefined
     },
-    /** Packed page `page` — its primitive page's least rank — took a slot, moved or left the pool,
-     *  as the residency log names it once per primitive (`../../geometry/residency/residencyFollow.ts`),
-     *  or was given up for good or taken back (`../../geometry/cluster/clusterResidency.ts`,
-     *  `onRefused`): its records, one a surface its placements wear, read the slot again on the
-     *  cache. */
+    /** Packed page `page` took a slot, moved or left the pool, as the residency log names it once
+     *  a share — its least rank (`../../geometry/residency/residencyFollow.ts`) —, or was given up
+     *  for good or taken back, every rank of it named (`../../geometry/cluster/clusterResidency.ts`,
+     *  `onRefused`): the record of the share it names, and of it alone, reads the slot again on the
+     *  cache (`followMoved`). */
     moved: (page: number) => followMoved(rt, t, page),
     /** The words. */
     get words() {

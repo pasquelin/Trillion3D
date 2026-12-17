@@ -1,6 +1,6 @@
 // The records a ray decodes for placements of one geometry wearing other surfaces
-// (`createRayRecords`): one record a cluster record, each with its own surface's rule, and a move of
-// the pool rewrites all of them.
+// (`createRayRecords`): one record a cluster record, each with its own surface's rule; a move of the
+// pool names each share, and each call rewrites the record of the share it names alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
