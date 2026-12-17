@@ -12,6 +12,7 @@ import {
   rayBoxFrom,
   rayInverseDirection,
   raySegmentDistance,
+  rayHitWeights,
   rayTriangleHit,
   triangleRay,
   sinFromCosUnclamped,
@@ -37,6 +38,7 @@ export const run = shaderRun<Record<string, (...args: never[]) => never>>(
     rayBoxFrom,
     triangleRay,
     rayTriangleHit,
+    rayHitWeights,
     raySegmentDistance,
   ),
   [
@@ -57,6 +59,7 @@ export const run = shaderRun<Record<string, (...args: never[]) => never>>(
     'triangleRay',
     'rayEdgeSide',
     'rayTriangleHit',
+    'rayHitWeights',
     'raySegmentDistance',
   ],
   {},

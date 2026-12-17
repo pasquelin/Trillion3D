@@ -49,7 +49,9 @@ test('the weights of the shader’s hit are the Rust twin’s, within 1e-6', () 
   eachGolden('ray_triangle', 'ray_triangle_weights', (v, out, line) => {
     const hit = hitOf(v)
     if (!hit || !out.length) return
-    assert.ok(Math.abs(hit[1]! - out[0]!) < 1e-6 && Math.abs(hit[2]! - out[1]!) < 1e-6, line)
+    // The shader keeps the sides undivided: its weights are them over their sum (`rayHitWeights`).
+    const [wb, wc] = [hit[1]! / hit[3]!, hit[2]! / hit[3]!]
+    assert.ok(Math.abs(wb - out[0]!) < 1e-6 && Math.abs(wc - out[1]!) < 1e-6, line)
     hits++
   })
   assert.ok(hits > 20, `${hits} hits`)
