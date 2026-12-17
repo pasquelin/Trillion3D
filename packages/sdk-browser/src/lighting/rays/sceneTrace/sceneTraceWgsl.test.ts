@@ -200,7 +200,7 @@ test('the trace holds no accumulation of its own: it asks the program’s stAccu
   assert.doesNotMatch(SCENE_TRACE_PROBE, /stVisibility/)
   const triangle = SCENE_TRACE_PROBE.slice(
     SCENE_TRACE_PROBE.indexOf('fn stTriangle'),
-    SCENE_TRACE_PROBE.indexOf('fn stBarycentric'),
+    SCENE_TRACE_PROBE.indexOf('fn stBlas'),
   )
   assert.ok(triangle.indexOf('stMaskKeeps') < triangle.indexOf('stAccumulates'))
   assert.ok(triangle.indexOf('stAccumulates') < triangle.indexOf('stDone=true'))

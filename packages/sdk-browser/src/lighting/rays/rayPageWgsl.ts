@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   faceNormal,
   raySegmentDistance,
-  rayTriangleDistance,
+  rayTriangleHit,
   TriangleRay,
   triangleRay,
 } from '../../../../math/src/wgsl/geometry.ts'
@@ -39,7 +39,7 @@ import { SPRITE_WGSL } from '../../visibility/shader/spriteWgsl.ts'
  * that segment — and `lineSlope` more per unit of its way, a pointer's pixels —
  * (`raySegmentDistance`), its normal facing the ray.
  *
- * The test is the engine's watertight one (`rayTriangleDistance`), two-sided — a ray through an
+ * The test is the engine's watertight one (`rayTriangleHit`), two-sided — a ray through an
  * edge two triangles share, a sprite's diagonal among them, meets them —, in the placement's own space: the
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
  * is the world distance; `lineReach` is in that space too. The hit keeps the placement, the page,
@@ -57,7 +57,7 @@ export const RAY_PAGE_WGSL = wgslBlock(
     DEFORMED_OF_PAGE_WGSL,
     TriangleRay,
     triangleRay,
-    rayTriangleDistance,
+    rayTriangleHit,
     raySegmentDistance,
     faceNormal,
     SPRITE_WGSL,
@@ -81,7 +81,7 @@ fn rqSprite(p:mat3x3f,sprite:vec2f,lift:f32,w:u32,page:u32,tri:u32,best:RqHit)->
  let b=spriteAt(rqFacing,rqPlace,p[1].xy,sprite).xyz;
  let e=spriteAt(rqFacing,rqPlace,p[2].xy,sprite).xyz;
  let reach=best.distance/lift;
- let distance=rayTriangleDistance(rqSighted,a,b,e,reach);
+ let distance=rayTriangleHit(rqSighted,a,b,e,reach).x;
  if(distance>=reach){return best;}
  // The world's transpose: its inverse transpose (\`rqAnswer\`) gives the world normal back.
  let n=faceNormal(a,b,e);
@@ -126,7 +126,7 @@ fn rqPage(ray:TriangleRay,lineReach:f32,lineSlope:f32,page:u32,record:u32,w:u32,
    continue;
   }
   let reach=out.distance/lift;
-  let distance=rayTriangleDistance(ray,a,b,e,reach);
+  let distance=rayTriangleHit(ray,a,b,e,reach).x;
   if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,faceNormal(a,b,e),true);}
  }
  return out;

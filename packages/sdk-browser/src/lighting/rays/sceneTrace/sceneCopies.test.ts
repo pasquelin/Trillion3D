@@ -122,8 +122,7 @@ function anyHit(programs: ReturnType<typeof fadingFoliage>, metres: number, copy
       maskAlpha: () => 1,
     },
   )
-  const zero = [0, 0, 0]
-  return run.stMaskKeeps(1, 0, 0, zero, [1, 0, 0], zero, zero, zero)
+  return run.stMaskKeeps(1, 0, 0, [0, 0])
 }
 
 test('the any-hit test cuts a copy inside its fade band as a raster’s cutout test does: measured from the trace’s eye to the copy’s centre', () => {
