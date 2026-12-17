@@ -111,17 +111,19 @@ test('the size above is skipped only where its line lays nothing: the same ink, 
 
 test('the scene’s depth is read only where the grid may lay ink: never past the haze nor behind the eye', () => {
   const u = gridUniform(gridLook({ step: 0.5 }), { ...ASLANT, pitch: -5 }, SIZE, 1)
-  const run = (hidden: (pixel: number[], q: number[]) => boolean) =>
-    shaderRun<{ sceneKept: (pixel: number[], q: number[]) => boolean }>(GRID_WGSL, ['sceneKept'], {
-      view: gridView(u),
-      hiddenAt: hidden,
-    })
   let read = 0,
     gone = 0
-  const { sceneKept } = run(() => {
-    read++
-    return false
-  })
+  const { sceneKept } = shaderRun<{ sceneKept: (pixel: number[], q: number[]) => boolean }>(
+    GRID_WGSL,
+    ['sceneKept'],
+    {
+      view: gridView(u),
+      hiddenAt: () => {
+        read++
+        return false
+      },
+    },
+  )
   const { gridGone } = shaderRun<{ gridGone: (q: number[]) => boolean }>(GRID_WGSL, ['gridGone'], {
     view: gridView(u),
   })
@@ -137,4 +139,5 @@ test('the scene’s depth is read only where the grid may lay ink: never past th
       } else assert.equal(read, before + 1, `${pixel}: in the haze, its depth read`)
     }
   assert.ok(gone > 0, 'the view holds sky and haze')
+  assert.ok(gone < SIZE[0] * SIZE[1], 'the view holds ground whose depth is read')
 })
