@@ -95,7 +95,7 @@ export const nearest = new Float64Array(1)
 /** Scratch: the range a triangle is tested within, from 0 to the best `t` (`rayTriangleWithin`),
  *  and the ray made ready for that test once a walk (`triangleRay`). */
 const span = new Float64Array(2)
-const sighted = createTriangleRay()
+const sighted = /* @__PURE__ */ createTriangleRay()
 
 /** Whether the ray meets the box at word `b` of `boxes` (its low corner, then its high one) at a
  *  `t` in `[0, far[0])`, its entry into `entered`: the slabs of the three axes, an axis it runs
