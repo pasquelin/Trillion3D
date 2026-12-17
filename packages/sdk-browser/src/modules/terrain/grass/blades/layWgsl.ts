@@ -27,7 +27,10 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  * `μ = −ln(1 − f)`); laid, by `S + (1 − S) · b`. Its colour being the blades' mean `a + b·C` over
  * the ground `C` (`writeCoverColour`, at `LAID_HEIGHT`: a blade seen whole), the surface gains
  * `k · (a + b·C)`, `k = f · (1 − S) · b`: `C' = C · (1 + k·b) + k·a`, by the blend alone
- * (`layPass.ts`). Its roughness goes toward the laid grass's by `f · b`. Where no push is held, or
+ * (`layPass.ts`). Its roughness goes toward the laid grass's by `f · b`: its blades' widened by
+ * the slopes of a mat laid flat (`bladeRoughness` at a full lie), as a laid blade's is — leaves
+ * pressed down cross and curl over one another, a rougher surface than the blades', never a
+ * smoother one, which mirrored a low sun. Where no push is held, or
  * the variety grows none, the pixel is left as the resolve wrote it, bit for bit.
  *
  * Laid, the fine grass shows its blades (`grassLaidBlade`): streaks a blade wide and a blade long
@@ -59,9 +62,6 @@ const LAY_PUSH_GROUP = 1
 export const GRASS_LAY_ENTRY = 'grassLay'
 /** Where along a laid blade its colour is taken: the whole blade seen flat, its mean. */
 export const LAID_HEIGHT = 0.5
-/** The laid grass's roughness, a share of its blades': leaves pressed flat face the sky together,
- *  their tilts no longer widening the glint. */
-export const LAID_ROUGHNESS = 0.75
 /** The side of the square tiles of the terrain the eye is taken into, its local metres: the eye's
  *  place in its tile under `LAY_TILE` and the tile's index whole, so a point is found from the
  *  eye's tile's corner, metres from it, with no float32 sum of kilometres (blades of 6 mm, 7 km
