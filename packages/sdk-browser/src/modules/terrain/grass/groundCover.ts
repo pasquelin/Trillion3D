@@ -478,16 +478,18 @@ function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
  * varieties laying on the layers `layers` (one a slot, by the layer's rank), their height layers
  * `heights` (by rank, `null` or unsaid for none), cover (`coveredSurface`, the same arithmetic),
  * each slot's values its vector parameters (`coverParameter`), at none until written: nothing
- * covered. Where the page picks no shading model and gives no `subsurfaceColor`, it lights its
- * canopy as the far blades (`CANOPY_SHADING_MODEL`, its share, transmission and opacity in that
- * output); a page that does keeps its own, its cover lit as a level ground. None for a graph of no
- * base colour, of another domain or of a closure tree, which no cover lays on.
+ * covered. Where the page picks no shading model — neither its graph nor its material (`named`,
+ * whose model the graph's output could not change, `namesModel`) — and gives no `subsurfaceColor`,
+ * it lights its canopy as the far blades (`CANOPY_SHADING_MODEL`, its share, transmission and
+ * opacity in that output); a page that does keeps its own, its cover lit as a level ground. None
+ * for a graph of no base colour, of another domain or of a closure tree, which no cover lays on.
  */
 export function coverGraph(
   page: MaterialGraph,
   layers: readonly number[],
   own = false,
   heights: readonly (number | null)[] = [],
+  named = false,
 ) {
   if (page.domain !== 'surface' || page.closureRoot !== undefined || !page.outputs.baseColor)
     return undefined
@@ -577,7 +579,7 @@ export function coverGraph(
   g.output('baseColor', g.multiply(laid, held))
   if (roughness) g.output('roughness', g.lerp(roughness, g.multiply(rough, inverse), cover))
   // The canopy's light (`canopy.ts`), where the page picks no model and gives no thin sheet itself.
-  if (!g.outputs.shadingModel && !g.outputs.subsurfaceColor) {
+  if (!named && !g.outputs.shadingModel && !g.outputs.subsurfaceColor) {
     g.output('shadingModel', g.constant(CANOPY_SHADING_MODEL))
     const sheet = g.appendVector(g.multiply(through, inverse), g.multiply(stops, inverse))
     g.output('subsurfaceColor', g.appendVector(cover, sheet))
@@ -595,6 +597,11 @@ const FIELD_PARAMETERS = {
 } as const
 /** The kinds whose plain fields a graph of them reads as they do (`fieldsCovered`). */
 const FIELD_KINDS: ReadonlySet<string> = new Set(['meshStandard', 'meshPhysical'])
+
+/** Whether `material` names its shading model, which its graph's `shadingModel` output then does
+ *  not change: any model but `fromMaterialExpression` (`MaterialShadingModel`). */
+const namesModel = (material: Material) =>
+  material.shadingModel !== undefined && material.shadingModel !== 'fromMaterialExpression'
 
 /** Whether the colour `c` is black. */
 const black = (c: unknown) => {
@@ -718,6 +725,9 @@ class GroundCover implements TerrainCover {
   private graph: MaterialGraph | null = null
   /** Whether the copy's graph is made of the page's plain fields (`fieldGraph`). */
   private fielded = false
+  /** Whether the page named its shading model when the copy was made (`namesModel`): its canopy
+   *  laid only where it names none, another word makes the copy again. */
+  private named = false
   /** The coordinate set the graph of the page's fields reads its map at: its map's `channel` then,
    *  which a plain surface reads again at each build. */
   private mapChannel = 0
@@ -794,10 +804,11 @@ class GroundCover implements TerrainCover {
     // A plain material is covered as the graph of its fields, where one reads it as it is.
     this.fielded = !page && fieldsCovered(material)
     this.mapChannel = (material.map as Texture | null | undefined)?.channel ?? 0
+    const named = (this.named = namesModel(material))
     const graph = page
-      ? coverGraph(page, layers, false, heights)
+      ? coverGraph(page, layers, false, heights, named)
       : this.fielded
-        ? coverGraph(fieldGraph(material), layers, true, heights)
+        ? coverGraph(fieldGraph(material), layers, true, heights, named)
         : undefined
     this.graph = page
     this.signature = page?.signature() ?? ''
@@ -914,6 +925,8 @@ class GroundCover implements TerrainCover {
     if (graph !== this.graph || (graph?.signature() ?? '') !== this.signature) return this.remake()
     // A plain page that comes to read as its fields' graph, or no longer does: made again.
     if (!graph && fieldsCovered(page) !== this.fielded) return this.remake()
+    // A page that names its model, or no longer does: its canopy laid or taken away.
+    if (namesModel(page) !== this.named) return this.remake()
     if (!worn) return
     const fields = this.fields
     for (let k = 0; k < fields.length; k++) {

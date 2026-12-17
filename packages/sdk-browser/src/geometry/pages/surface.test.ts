@@ -98,6 +98,21 @@ test('a physical surface refracts where it declares its ior, or where its graph 
   )
 })
 
+test('a graph that wires its shadingModel picks its pixels’ model unless its material names one', () => {
+  const graph = material.graph('surface')
+  graph.output('baseColor', graph.constant(0.5, 0.5, 0.5))
+  graph.output('shadingModel', graph.constant(6))
+  const fromGraph = (shadingModel?: string) =>
+    declareSurface({ family: 'standard', graph, shadingModel }).modelFromGraph
+  assert.equal(fromGraph(), true, 'naming none, as `fromMaterialExpression`')
+  assert.equal(fromGraph('fromMaterialExpression'), true)
+  assert.equal(fromGraph('defaultLit'), false, 'a model named is the material’s')
+  assert.equal(fromGraph('subsurface'), false)
+  const plain = material.graph('surface')
+  plain.output('baseColor', plain.constant(0.5, 0.5, 0.5))
+  assert.equal(declareSurface({ family: 'standard', graph: plain }).modelFromGraph, false)
+})
+
 test('a lit surface whose graph wires a thin translucent output transmits, whatever its transmission', () => {
   const thin = material.graph('surface')
   thin.output('transmittanceColor', thin.constant(0.2, 0.5, 0.9))

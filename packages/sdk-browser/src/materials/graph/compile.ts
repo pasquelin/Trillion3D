@@ -83,7 +83,7 @@ export interface CompileOptions {
   /** The most closures a surface with a closure tree keeps (the project's `surfaceLayersPerPixel`), held between one and the format's most;
    *  the setting's default where not given or no number. */
   readonly closureLimit?: number
-  /** Whether the `shadingModel` output decides the pixels' model: only where the material says `fromMaterialExpression`. True by default. */
+  /** Whether the `shadingModel` output decides the pixels' model: where the material says `fromMaterialExpression` or names no model (`MaterialShadingModel`). True by default. */
   readonly modelFromGraph?: boolean
   /** A check (`graphCheck.ts`): each refusal is written there, and the compile goes on to its
    *  end. */

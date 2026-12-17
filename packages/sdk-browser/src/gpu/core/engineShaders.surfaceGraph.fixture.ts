@@ -3,6 +3,7 @@ import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { coverGraph } from '../../modules/terrain/grass/groundCover.ts'
+import { declareSurface } from '../../geometry/pages/surfaceRecord.ts'
 
 /** The program of a surface graph that reads two textures, the vertex colour and the camera's vector,
  *  wires a normal, the lobes and the specular and reads the time: what the resolve of its class (`shadeShader`'s `graph`) is made of; of an unlit
@@ -29,14 +30,15 @@ export function surfaceGraphProgram(lit = true) {
   return program.compiled
 }
 
-/** The program of a terrain's page covered by a meadow (`coverGraph`): its canopy model and thin
- *  sheet, which its resolve lights as the far blades (`shadeGraphWgsl.ts`'s `canopy`). */
+/** The program of a terrain's page covered by a meadow (`coverGraph`), worn by a standard surface
+ *  that names no model (`declareSurface`): its canopy model and thin sheet, which its resolve
+ *  lights as the far blades (`shadeGraphWgsl.ts`'s `canopy`). */
 export function groundCoverProgram() {
   const page = material.graph('surface')
   page.output('baseColor', page.constant(0.3, 0.25, 0.15))
   const g = coverGraph(page, [1])
   if (!g) throw new Error('the ground cover fixture covers nothing')
-  const program = programOf({ graph: g, lit: true })
+  const program = programOf(declareSurface({ family: 'standard', graph: g }))
   if (!isProgram(program)) throw new Error('the ground cover fixture does not compile')
   return program.compiled
 }
