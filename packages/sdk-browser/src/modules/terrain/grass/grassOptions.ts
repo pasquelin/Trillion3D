@@ -1,10 +1,10 @@
 import { isFiniteNumber, isShare } from '../../../../../math/src/scalar/reals.ts'
-import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { isRecord } from '../../../../../sdk-core/src/contracts/nameMatch.ts'
 import { isLoadedModel } from '../../../../../sdk-core/src/world/object/instances.ts'
 import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
 import { sourceRecord } from '../../../session/world/models/modelInstances.ts'
 import type { TerrainLayer } from '../layers.ts'
+import { grassRefusal as refusal } from './grassRefusal.ts'
 import {
   GRASS_BLADE_DEFAULTS as BD,
   GRASS_MODEL_DEFAULTS as MD,
@@ -237,10 +237,6 @@ const BLADES_FIELDS = [
   'nearCover',
   'tuftCards',
 ] as const
-
-/** A refusal of a terrain's grass, by name. */
-const refusal = (what: string, details: Record<string, unknown>) =>
-  new EngineError('INVALID_GRASS', `Terrain grass: ${what}`, details)
 
 /** `range`, refused by name unless a list of two finite numbers, the first not above the second —
  *  checked before it is read —; a list of its own, whatever the page holds. */
