@@ -142,6 +142,10 @@ export function createModelJoins(inputs: Inputs) {
     get flying() {
       return settledAll(flights)
     },
+    /** Whether a join is in flight: what `flying` settles on, read with nothing made. */
+    get inFlight() {
+      return flights.size > 0
+    },
     /** The models the scene holds now against those the session holds: a new one joins, one that
      *  left is parked — unless it `stays` drawn, what replaces it not drawn yet (`park`) —, one
      *  that returned is drawn again. */

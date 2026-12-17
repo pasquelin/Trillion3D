@@ -18,9 +18,11 @@ test('a model the scene gains is handed to the session, its cells first, then ea
   add(loaded)
   joins.reconcile(members, session)
   assert.ok(joins.flying, 'a join is in flight until the session has taken it')
+  assert.equal(joins.inFlight, true, 'said with nothing made')
   await joins.flying
   assert.deepEqual(calls, ['prepare', 'add 0/0', 'add 1/1', 'follow'])
   assert.equal(joins.flying, undefined)
+  assert.equal(joins.inFlight, false)
 })
 
 test('a model the session was opened with is never handed to it again', async () => {

@@ -205,6 +205,7 @@ function engineContext(
     forgetPages: (urls) => streamer.forget(urls),
     onContentRefused: session.options.onContentRefused,
     placedTargets: session.options.placedTargets,
+    arriving: session.options.arriving,
     readGeometryPage: (url, own, priority) =>
       streamer.readBytes(url, own ?? streamer.signal, priority),
     geometryPageFailed: streamer.failed,
