@@ -79,7 +79,7 @@ export function gridUniform(
 }
 
 /** The `view` of the grid program read from its uniform `u`, as `shaderRun` binds it. */
-function viewOf(u: Float32Array) {
+export function gridView(u: Float32Array) {
   const at = (from: number, count = 4) => Array.from(u.subarray(from, from + count))
   return {
     viewport: at(0),
@@ -101,10 +101,17 @@ function viewOf(u: Float32Array) {
 
 /** The grid of the uniform `u` over an image `width` pixels wide, its rows `from` to the one
  *  before `to`: its premultiplied ink, four numbers a pixel, top row first, as the shipped `gridAt`
- *  lays it. */
-export function gridInk(u: Float32Array, width: number, from: number, to: number) {
+ *  lays it, the functions of `bound` run in place of the shipped ones. */
+export function gridInk(
+  u: Float32Array,
+  width: number,
+  from: number,
+  to: number,
+  bound: object = {},
+) {
   const { gridAt } = shaderRun<{ gridAt: (pixel: number[]) => number[] }>(GRID_WGSL, ['gridAt'], {
-    view: viewOf(u),
+    view: gridView(u),
+    ...bound,
   })
   const ink = new Float64Array(width * (to - from) * 4)
   for (let row = from; row < to; row++)

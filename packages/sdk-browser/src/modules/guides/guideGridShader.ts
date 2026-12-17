@@ -46,6 +46,16 @@ fn pixelsTo(at: f32, line: f32, slope: vec2f, near: f32) -> f32 {
   let w = vec2f(view.toPlane[0].z, view.toPlane[1].z);
   return abs(at - line) * near / length(slope - line * w);
 }
+// Whether the line \`along\` metres from the pixel along a way lies past the reach of a line
+// \`width\` pixels wide, its tent's half added (\`cover\` naught there), read no nearer than it can
+// be, a thousandth spared for rounding: the metres a pixel spans across the line are at most those
+// at the pixel, \`read\` or less, and the change of the way's \`W\` over those \`along\` metres
+// (\`pixelsTo\`), with no root.
+fn lineBeyond(along: f32, read: f32, near: f32, width: f32) -> bool {
+  let w = vec2f(view.toPlane[0].z, view.toPlane[1].z);
+  let span = read + abs(along) * (abs(w.x) + abs(w.y)) / near;
+  return abs(along) >= (0.5 * width + 1.0) * span * 1.001;
+}
 // The ink of the lines of one way at \`at\` metres from the foot along it, the pixel of nearness
 // \`near\` and the change \`slope\` (\`pixelsTo\`), their spacing read as \`read\` metres a pixel,
 // a size whole from \`whole\` pixels apart: premultiplied.
@@ -58,10 +68,11 @@ fn wayInk(at: f32, slope: vec2f, near: f32, read: f32, way: u32, whole: f32) -> 
   var best = vec4f(0.0);
   for (var level = first; level < min(first + 2u, levels); level++) {
     let shows = smoothstep(gone, whole, size / read);
-    let line = at - (fract(at / size + phaseOf(level, way) + 0.5) - 0.5) * size;
-    let off = pixelsTo(at, line, slope, near);
-    let alpha = cover(off, mix(view.widths.x, view.widths.y, under))
-      * mix(view.pales.x, view.pales.y, under) * shows;
+    let along = (fract(at / size + phaseOf(level, way) + 0.5) - 0.5) * size;
+    let width = mix(view.widths.x, view.widths.y, under);
+    if (level > first && lineBeyond(along, read, near, width)) { break; }
+    let off = pixelsTo(at, at - along, slope, near);
+    let alpha = cover(off, width) * mix(view.pales.x, view.pales.y, under) * shows;
     if (alpha > best.a) {
       best = vec4f(mix(view.color.rgb, view.majorColor.rgb, under) * alpha, alpha);
     }
