@@ -108,6 +108,85 @@ const bladeDrawLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
+/** What the raster's pipelines are made of on a device: its program and its layout. */
+type DrawProgram = { device: GPUDevice; module: GPUShaderModule; layout: GPUPipelineLayout }
+
+/** A raster pipeline of `program`: `vertex`, then the fragment entry `fragment` into `targets`. */
+const drawPipeline = (
+  program: DrawProgram,
+  vertex: GPUProgrammableStage,
+  fragment: string,
+  label: string,
+  targets: readonly (GPUColorTargetState | null)[],
+) =>
+  preparedPipeline(program.device, {
+    label: `${GRASS_BLADES_DRAW_PASS} ${label}`,
+    layout: program.layout,
+    vertex,
+    fragment: { module: program.module, entryPoint: fragment, targets },
+    // A strip a blade, both of its sides drawn: its pixel turns its normal to the side seen.
+    primitive: { topology: 'triangle-strip', cullMode: 'none', frontFace: 'ccw' },
+    // Reverse-Z: the nearer is the greater. Written, the early test keeps what lies behind out.
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  })
+
+/** The blades' vertex stage of `program` for range `range`, a strip of `vertices`. */
+const bladeStage = (
+  program: DrawProgram,
+  range: number,
+  vertices: number,
+): GPUProgrammableStage => ({
+  module: program.module,
+  entryPoint: 'bladeVertex',
+  constants: { BLADE_RANGE: range, BLADE_ROWS: (vertices - 1) / 2 },
+})
+
+/** The seven pipelines of `program` into `targets`, one a range, their labels marked `still`. */
+function drawRanges(
+  program: DrawProgram,
+  targets: readonly (GPUColorTargetState | null)[],
+  still: string,
+) {
+  const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
+    drawPipeline(
+      program,
+      bladeStage(program, range, vertices),
+      'bladeFragment',
+      `${vertices}${still}`,
+      targets,
+    ),
+  )
+  // The fifth range, the nearest's vertices, its pixels cut: no early depth test of its own,
+  // drawn after the ranges that keep it (`BLADE_DRAW_ORDER`). The sixth, the surplus in the
+  // nearest's room from its top. The seventh, the tufts' cards, their pixels cut too: a strip
+  // of `BLADE_CARD_VERTICES` from a record of the one-triangle range's room, no override read.
+  const nearest = BLADE_LOD_VERTICES[0]
+  ranges.push(
+    drawPipeline(
+      program,
+      bladeStage(program, BLADE_DITHER_RANGE, nearest),
+      'bladeFragmentDithered',
+      `${nearest} dithered${still}`,
+      targets,
+    ),
+    drawPipeline(
+      program,
+      bladeStage(program, BLADE_TOP_RANGE, nearest),
+      'bladeFragment',
+      `${nearest} top${still}`,
+      targets,
+    ),
+    drawPipeline(
+      program,
+      { module: program.module, entryPoint: 'tuftVertex' },
+      'tuftFragment',
+      `tufts${still}`,
+      targets,
+    ),
+  )
+  return ranges
+}
+
 /** The raster's seven pipelines on `device`, one a range, and the push field's pass, prepared
  *  off the frame. */
 export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
@@ -116,54 +195,14 @@ export const bladeDrawPrograms = oncePerDevice((device: GPUDevice) => {
     label: GRASS_BLADES_DRAW_PASS,
     bindGroupLayouts: [bladeDrawLayout(device), pushReadLayout(device)],
   })
-  const pipeline = (
-    vertex: GPUProgrammableStage,
-    fragment: string,
-    label: string,
-    targets: readonly (GPUColorTargetState | null)[],
-  ) =>
-    preparedPipeline(device, {
-      label: `${GRASS_BLADES_DRAW_PASS} ${label}`,
-      layout,
-      vertex,
-      fragment: { module, entryPoint: fragment, targets },
-      // A strip a blade, both of its sides drawn: its pixel turns its normal to the side seen.
-      primitive: { topology: 'triangle-strip', cullMode: 'none', frontFace: 'ccw' },
-      // Reverse-Z: the nearer is the greater. Written, the early test keeps what lies behind out.
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
-    })
-  const blade = (range: number, vertices: number): GPUProgrammableStage => ({
-    module,
-    entryPoint: 'bladeVertex',
-    constants: { BLADE_RANGE: range, BLADE_ROWS: (vertices - 1) / 2 },
-  })
-  const rangesOf = (targets: readonly (GPUColorTargetState | null)[], still: string) => {
-    const ranges = BLADE_LOD_VERTICES.map((vertices, range) =>
-      pipeline(blade(range, vertices), 'bladeFragment', `${vertices}${still}`, targets),
-    )
-    // The fifth range, the nearest's vertices, its pixels cut: no early depth test of its own,
-    // drawn after the ranges that keep it (`BLADE_DRAW_ORDER`). The sixth, the surplus in the
-    // nearest's room from its top. The seventh, the tufts' cards, their pixels cut too: a strip
-    // of `BLADE_CARD_VERTICES` from a record of the one-triangle range's room, no override read.
-    const nearest = BLADE_LOD_VERTICES[0]
-    ranges.push(
-      pipeline(
-        blade(BLADE_DITHER_RANGE, nearest),
-        'bladeFragmentDithered',
-        `${nearest} dithered${still}`,
-        targets,
-      ),
-      pipeline(blade(BLADE_TOP_RANGE, nearest), 'bladeFragment', `${nearest} top${still}`, targets),
-      pipeline({ module, entryPoint: 'tuftVertex' }, 'tuftFragment', `tufts${still}`, targets),
-    )
-    return ranges
-  }
+  const program: DrawProgram = { device, module, layout }
   const targets = BLADE_TARGET_FORMATS.map((format) => ({ format }))
   return {
-    ranges: rangesOf(targets, ''),
+    ranges: drawRanges(program, targets, ''),
     // The same with no vectors' target: a view whose wind and push field stand, every blade's own
     // vector 0 (`bladeTiltThen`), the word of none, which the velocity stage's patch leaves alone.
-    stillRanges: rangesOf(
+    stillRanges: drawRanges(
+      program,
       targets.map((target, k) => (k === VECTORS_TARGET ? null : target)),
       ' still',
     ),
