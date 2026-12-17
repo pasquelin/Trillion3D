@@ -74,7 +74,6 @@ import {
   undersidePending,
   releaseUndersideView,
   UNDERSIDE_BUDGET_MS,
-  type UndersideMap,
 } from './underside.ts'
 import { createUndersideObjects, type UndersideObjects } from './undersideObjects.ts'
 import { BLADE_CARDS, BLADE_MIN_PIXELS } from './seedWgsl.ts'
@@ -794,6 +793,9 @@ const seedTargets: { -readonly [K in keyof BladeSeedTargets]: BladeSeedTargets[K
   albedo: undefined as unknown as GPUTextureView,
 }
 
+/** The surfaces' views of a view's image, by their rank (`viewOf`). */
+type SurfaceViews = ReturnType<NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>['views']>
+
 /** The surfaces' views the raster draws into, in the order of `BladeDrawTargets`. */
 const targets: (GPUTextureView | undefined)[] = []
 const BASE_VIEW = viewOf('baseMetal'),
@@ -835,20 +837,75 @@ export function encodeBlades(
     surfaces = gpu.surfaces,
     hiz = vis.gpuHiz,
     depth = hiz?.depth()
+  const held = views.get(gpu)
+  quietView(rt, store, held)
+  if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
+  if (!gpu.depthView || !hiz || !depth) return 0
+  // The pyramid's level 0 is built again over the depth the blades draw into: one size.
+  if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return 0
+  const view = viewOn(rt, device, held, store)
+  // The image of the world and its seconds, the same for every view drawn in it.
+  const world = bladesWind(rt, device, store),
+    wind = world.buffer!
+  // The view's own wind: the world's now, and as it stood at the view's last image.
+  const windMoving = followViewWind(view, world, rt.run.images)
+  // The objects that clear the blades under them, read once an image of the world.
+  const objects = bladesUndersides(rt, store)
+  const field = stepViewField(rt, device, encoder, view, store, world, cam.eye)
+  // Where neither the wind nor the field moved, the blades' tilts before are their tilts now.
+  drawFrame.moving = windMoving || field.drawn
+  // A wake whose image is too short to sink it lives all the same: the view is drawn again.
+  view.pushing = field.live
+  const before = aimImage(rt, cam)
+  const density = readFoliage(rt, 'grassDensityScale')
+  const own = surfaces.views()
+  aimSeeds(rt, depth, own)
+  const sown = sowVarieties(device, encoder, gpu, view, store, density, objects)
+  // What the view sowed moves by itself where its wind or its push field moved it: nothing sown,
+  // nothing of its image moves.
+  // An image that only gathers the field's seconds turns none of it (`field.drawn`): nothing moved.
+  view.movesBySelf = sown > 0 && (windMoving || field.drawn)
+  view.sown = sown > 0
+  // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
+  sweepBladeLists(gpu)
+  // Their shadows planned, and what they change told the shadow maps before the maps read the
+  // image's changes; cast into the pages the maps clear (`shadowPagesCleared`, `./bladesCode.ts`).
+  shadowImage.wind = wind
+  shadowImage.field = field
+  const still = !bladesWindMoving(store)
+  noteBladeShadows(rt, cam.eye, shadowSown, sown, groundOfSown, still, shadowImage, view)
+  const draws = drawSown(rt, device, encoder, view, field, sown, own, before !== undefined)
+  forgetImage()
+  return draws
+}
+
+/** The view `held` of the blades, before the image looks at it: let go with what it holds where the
+ *  world of `rt` grows no blade any more (`store` none), and nothing of it moving at this image yet. */
+function quietView(
+  rt: WebgpuPagesRuntime,
+  store: GrassBladesStore | undefined,
+  held: BladesView | undefined,
+) {
   // The world grows no blade any more — its last grass or terrain gone, the module still on —:
   // everything the view held of them goes at once, not with the view.
-  const held = views.get(gpu)
   if (!store && held) {
-    releaseBladesOfView(gpu)
+    releaseBladesOfView(rt.gpu)
     forgetWindsLeft(rt, held.device)
   }
   // Nothing moves in a view that draws no blade at this image: neither its push field nor a map of
   // the undersides it no longer follows draws it again.
   if (held) held.pushing = held.undersidesPending = held.movesBySelf = held.sown = false
-  if (!store || !drawsLit(rt.run.diagnostic) || !surfaces?.hasSubsurface) return 0
-  if (!gpu.depthView || !hiz || !depth) return 0
-  // The pyramid's level 0 is built again over the depth the blades draw into: one size.
-  if (hiz.level0.width !== surfaces.width || hiz.level0.height !== surfaces.height) return 0
+}
+
+/** The view of the blades of `rt` on `device` at this image, `held` the one it held: made again on
+ *  a device replaced, made at its first image, following `store`, stamped. */
+function viewOn(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  held: BladesView | undefined,
+  store: GrassBladesStore,
+) {
+  const gpu = rt.gpu
   let view = held
   if (view && view.device !== device) {
     // The device was replaced: the old one runs nothing more, what the view held on it goes at
@@ -864,21 +921,26 @@ export function encodeBlades(
   view.store = store
   if (left) forgetWindsLeft(rt, device)
   view.stamp++
-  // The image of the world and its seconds, the same for every view drawn in it.
-  const world = bladesWind(rt, device, store),
-    wind = world.buffer!
-  // The view's own wind: the world's now, and as it stood at the view's last image.
-  const windMoving = followViewWind(view, world, rt.run.images)
-  // The objects that clear the blades under them, read once an image of the world.
-  const objects = bladesUndersides(rt, store)
-  // The push field about the eye, stepped by the frame's pushers before the blades read it.
+  return view
+}
+
+/** The push field about the eye `eye` of `view`, stepped by the frame's pushers of `store`, and of
+ *  the world `world`, before the blades read it, and its pass encoded. */
+function stepViewField(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  view: BladesView,
+  store: GrassBladesStore,
+  world: BladesWind,
+  eye: Float64Array,
+) {
   const programs = bladeDrawPrograms(device)
   const pushPipeline = programs.push.get()
-  const field = ensurePushField(device, gpu)
+  const field = ensurePushField(device, rt.gpu)
   const sources = view.pushers.sources
   store.pushers?.(sources)
   followGroundTop(view)
-  const eye = cam.eye
   // The eye and the clocks read in place (`PushClock`, `FieldClock`): no number crosses a call.
   const count = gatherPushers(view.pushers.list, eye, world.image, world, sources)
   // What a held view's next frame looks at again (`bladesMoving`).
@@ -888,11 +950,14 @@ export function encodeBlades(
   fieldClock.time = world.time
   fieldClock.image = rt.run.viewImages
   stepPushField(field, eye, fieldClock, list, count, !!pushPipeline, view.wake)
-  // Where neither the wind nor the field moved, the blades' tilts before are their tilts now.
-  drawFrame.moving = windMoving || field.drawn
-  // A wake whose image is too short to sink it lives all the same: the view is drawn again.
-  view.pushing = field.live
   encodePushField(field, encoder, pushPipeline)
+  return field
+}
+
+/** The image's matrices and eye the raster and the seeding read (`drawFrame`), from `cam`: the
+ *  camera of the image before it measures the blades' own vectors from, if one was seen. */
+function aimImage(rt: WebgpuPagesRuntime, cam: EngineCamera) {
+  const gpu = rt.gpu
   // The view's projection with its jitter, the eye at the origin: the opaque raster's own.
   taaRenderProjection(rt, cam, projection)
   multiplyMatrix4(worldToClip, projection, cam.viewRelative)
@@ -905,20 +970,37 @@ export function encodeBlades(
   if (before) matrixAtRenderOrigin(beforeToClip, before.viewProjection, cam.eye)
   else beforeToClip.set(viewToClip)
   cameraForward(forward, cam.world)
-  const width = gpu.targetSize[0],
-    height = gpu.targetSize[1]
-  drawFrame.focal = (projection[5]! * height) / 2
+  drawFrame.focal = (projection[5]! * gpu.targetSize[1]) / 2
   drawFrame.near = cam.near
-  eyeWorld.set(eye)
-  const density = readFoliage(rt, 'grassDensityScale')
-  const own = surfaces.views()
+  eyeWorld.set(cam.eye)
+  return before
+}
+
+/** What every variety's seeding reads of the image (`seedView`, `seedTargets`): the raster's
+ *  focal and near, the target's size, the pyramid of `depth` and the base colour of `own`. */
+function aimSeeds(rt: WebgpuPagesRuntime, depth: HizDepth, own: SurfaceViews) {
+  const gpu = rt.gpu
   seedView.focal = drawFrame.focal
   seedView.near = drawFrame.near
-  seedView.width = width
-  seedView.height = height
+  seedView.width = gpu.targetSize[0]
+  seedView.height = gpu.targetSize[1]
   seedView.pyramid = rt.run.hizPyramidFresh
   seedTargets.depth = depth
   seedTargets.albedo = own[BASE_VIEW]!
+}
+
+/** Each variety of `store` sown for `view` (`sowVariety`), and what each sown casts its shadows
+ *  from (`shadowSown`): how many are, in `view.drawn`. The maps of the undersides no variety read
+ *  let go. */
+function sowVarieties(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  gpu: { viewKey?: object },
+  view: BladesView,
+  store: GrassBladesStore,
+  density: number,
+  objects: UndersideObjects,
+) {
   const drawn = view.drawn
   let sown = 0
   for (let k = 0; k < store.entries.length; k++) {
@@ -941,30 +1023,36 @@ export function encodeBlades(
   }
   drawn.length = sown
   sweepUndersides(gpu, view, store)
-  // What the view sowed moves by itself where its wind or its push field moved it: nothing sown,
-  // nothing of its image moves.
-  // An image that only gathers the field's seconds turns none of it (`field.drawn`): nothing moved.
-  view.movesBySelf = sown > 0 && (windMoving || field.drawn)
-  view.sown = sown > 0
-  // The lists of a variety not sown at this image let go at once (`sweepBladeLists`).
-  sweepBladeLists(gpu)
-  // Their shadows planned, and what they change told the shadow maps before the maps read the
-  // image's changes; cast into the pages the maps clear (`shadowPagesCleared`, `./bladesCode.ts`).
-  shadowImage.wind = wind
-  shadowImage.field = field
-  const still = !bladesWindMoving(store)
-  noteBladeShadows(rt, eye, shadowSown, sown, groundOfSown, still, shadowImage, view)
+  return sown
+}
+
+/**
+ * The `sown` varieties of `view` drawn into the surfaces `own` of `rt`, the fine grass `field`
+ * bends laid under them first, their own vectors handed to the velocity stage where a camera of
+ * the image before was `seen`, and the pyramid built again over the depth: the draws encoded,
+ * none where none is sown or a program still compiles.
+ */
+function drawSown(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  view: BladesView,
+  field: ReturnType<typeof ensurePushField>,
+  sown: number,
+  own: SurfaceViews,
+  seen: boolean,
+) {
+  const gpu = rt.gpu,
+    surfaces = gpu.surfaces!,
+    drawn = view.drawn
   // The tufts' pipelines asked only where a variety of the image is sown with them.
   let tufts = false
   for (let k = 0; k < sown; k++) tufts ||= drawn[k]!.tufts
-  if (!sown || !bladeDrawPipelines(device, view.pipelines, tufts)) {
-    forgetImage()
-    return 0
-  }
+  if (!sown || !bladeDrawPipelines(device, view.pipelines, tufts)) return 0
   // The fine grass the field bends laid before the blades are drawn over it.
   layTargets.base = own[BASE_VIEW]!
   layTargets.normal = own[NORMAL_VIEW]!
-  layTargets.depth = gpu.depthView
+  layTargets.depth = gpu.depthView!
   layTargets.flags = own[FLAGS_VIEW]!
   layVarieties(device, encoder, view, field, sown, layTargets, gpu.targetSize)
   targets[0] = own[BASE_VIEW]!
@@ -977,7 +1065,7 @@ export function encodeBlades(
   const vectors = drawFrame.moving || !bladeStillPipelines(device, view.pipelines, tufts)
   view.vectors.fit(surfaces.width, surfaces.height)
   targets[4] = vectors ? view.vectors.view! : undefined
-  targets[5] = gpu.depthView
+  targets[5] = gpu.depthView!
   const draws = encodeBladeDraws(
     device,
     encoder,
@@ -991,18 +1079,22 @@ export function encodeBlades(
     rt.vis.graphFrame.bufferOn(device),
   )
   // Their own vectors, patched over the velocity stage's by its measure that follows.
-  if (vectors && before && gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
-  // The pyramid built again over the depth, which holds the blades now, level 0 written with it:
-  // every reader of the depth after — the shadows' projection, the occlusion, the contact shadows,
-  // the traces — meets them, and so does the next image's culling; its trace layers with it where
-  // the image makes them (`buildsTraceLayers`), which the visibility passes then left to it
-  // (`hizTraceOwed`, `bladesSealPyramid`).
+  if (vectors && seen && gpu.velocity?.active) gpu.velocity.drawGrass(view.vectors.view)
+  sealPyramid(rt, encoder)
+  return draws
+}
+
+/** The pyramid built again over the depth, which holds the blades now, level 0 written with it:
+ *  every reader of the depth after — the shadows' projection, the occlusion, the contact shadows,
+ *  the traces — meets them, and so does the next image's culling; its trace layers with it where
+ *  the image makes them (`buildsTraceLayers`), which the visibility passes then left to it
+ *  (`hizTraceOwed`, `bladesSealPyramid`). */
+function sealPyramid(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const traced = buildsTraceLayers(rt)
   const open = sealPass.begin(encoder)
-  if (hiz.encodeFromDepth(open, gpu.depthView, traced) && traced) rt.run.hizTraceOwed = false
+  if (rt.vis.gpuHiz!.encodeFromDepth(open, rt.gpu.depthView!, traced) && traced)
+    rt.run.hizTraceOwed = false
   sealPass.end()
-  forgetImage()
-  return draws
 }
 
 /**
@@ -1218,24 +1310,8 @@ function sowVariety(
   const blades = entry.variety
   const frame = terrainFrame(view, entry.land)
   if (!frame.holds) return false
-  const { space, inverse } = frame
-  // The eye in the terrain's local metres.
-  const e = eyeWorld
-  for (let r = 0; r < 3; r++)
-    eyeLocal[r] =
-      inverse[r]! * e[0]! + inverse[4 + r]! * e[1]! + inverse[8 + r]! * e[2]! + inverse[12 + r]!
-  // The terrain's local metres relative to the eye, to clip: the world's, through its axes.
-  for (let c = 0; c < 3; c++)
-    for (let r = 0; r < 3; r++) frameMatrix[4 * c + r] = space.axes[3 * c + r]!
-  multiplyMatrix4(localToClip, worldToClip, frameMatrix)
-  // Its forward in local metres, so that a local offset's depth along it is the world's, then
-  // over the least scale, as the local sizes are (`localBlades`).
-  for (let c = 0; c < 3; c++)
-    seedForward[c] =
-      (space.axes[3 * c]! * forward[0]! +
-        space.axes[3 * c + 1]! * forward[1]! +
-        space.axes[3 * c + 2]! * forward[2]!) /
-      space.least
+  const { space } = frame
+  aimTerrain(frame)
   const data = entry.samples
   // The undersides of the objects that clear this variety's blades, about the eye: those of auto
   // too where it clears under objects, the `clear` ones alone else; no map where none stands.
@@ -1262,30 +1338,8 @@ function sowVariety(
     bladeSeedValuesOf(gpu, entry),
   )
   if (!values) return false
-  // The map made for a variety sown alone — held with its terrain (`view.terrains`) —, let go once
-  // no variety reads it (`sweepUndersides`).
-  let map: UndersideMap | undefined
-  if (clears) {
-    map = ensureUndersideMap(device, data, gpu, blades.clearUnderObjects)
-    // One map a terrain and a set, whichever varieties read it: followed once an image of the view
-    // (its budget spent once), on the terrain's frame of this image.
-    const version = entry.land._worldVersion
-    followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
-    if (undersidePending(map)) view.undersidesPending = true
-  }
-  seedTargets.underside = map
-  const held = families.terrain.get()?.heldStateOf(entry.land)?.held
-  const ground: GroundClipmap = ensureGroundClipmap(
-    device,
-    data,
-    entry.layer,
-    gpu,
-    blades.blades.heightLayer,
-    held,
-  )
-  view.terrains.add(data)
-  followWrites(ground)
-  followEyeAt(ground, eyeLocal)
+  seedTargets.underside = clears ? undersideOf(device, gpu, view, entry, frame, set) : undefined
+  const ground = groundOf(device, gpu, view, entry)
   const lists = ensureBladeLists(device, gpu, entry)
   seedTargets.ground = ground
   if (!encodeBladeSeed(device, encoder, lists, values, seedTargets)) return false
@@ -1298,6 +1352,75 @@ function sowVariety(
   writeBladeDraw(variety.uniform.words.f, variety.uniform.words.u, blades, drawFrame)
   variety.uniform.send()
   return true
+}
+
+/** The eye in the local metres of the terrain of `frame` (`eyeLocal`), those metres relative to the
+ *  eye to clip (`localToClip`), and its forward in them (`seedForward`). */
+function aimTerrain(frame: TerrainFrame) {
+  const { space, inverse } = frame
+  // The eye in the terrain's local metres.
+  const e = eyeWorld
+  for (let r = 0; r < 3; r++)
+    eyeLocal[r] =
+      inverse[r]! * e[0]! + inverse[4 + r]! * e[1]! + inverse[8 + r]! * e[2]! + inverse[12 + r]!
+  // The terrain's local metres relative to the eye, to clip: the world's, through its axes.
+  for (let c = 0; c < 3; c++)
+    for (let r = 0; r < 3; r++) frameMatrix[4 * c + r] = space.axes[3 * c + r]!
+  multiplyMatrix4(localToClip, worldToClip, frameMatrix)
+  // Its forward in local metres, so that a local offset's depth along it is the world's, then
+  // over the least scale, as the local sizes are (`localBlades`).
+  for (let c = 0; c < 3; c++)
+    seedForward[c] =
+      (space.axes[3 * c]! * forward[0]! +
+        space.axes[3 * c + 1]! * forward[1]! +
+        space.axes[3 * c + 2]! * forward[2]!) /
+      space.least
+}
+
+/** The map of the undersides of the objects of `set` that clear `entry`'s blades, followed about
+ *  the eye on the terrain's `frame` of this image.
+ *
+ *  The map made for a variety sown alone — held with its terrain (`view.terrains`) —, let go once
+ *  no variety reads it (`sweepUndersides`). */
+function undersideOf(
+  device: GPUDevice,
+  gpu: { viewKey?: object },
+  view: BladesView,
+  entry: GrassBladesEntry,
+  frame: TerrainFrame,
+  set: UndersideObjects['auto'],
+) {
+  const map = ensureUndersideMap(device, entry.samples, gpu, entry.variety.clearUnderObjects)
+  // One map a terrain and a set, whichever varieties read it: followed once an image of the view
+  // (its budget spent once), on the terrain's frame of this image.
+  const version = entry.land._worldVersion
+  followUnderside(map, eyeLocal, set, frame, version, UNDERSIDE_BUDGET_MS, view.stamp)
+  if (undersidePending(map)) view.undersidesPending = true
+  return map
+}
+
+/** The ground's clipmap `entry`'s blades stand on, held with its terrain (`view.terrains`),
+ *  following its writes and the eye. */
+function groundOf(
+  device: GPUDevice,
+  gpu: { viewKey?: object },
+  view: BladesView,
+  entry: GrassBladesEntry,
+) {
+  const data = entry.samples
+  const held = families.terrain.get()?.heldStateOf(entry.land)?.held
+  const ground: GroundClipmap = ensureGroundClipmap(
+    device,
+    data,
+    entry.layer,
+    gpu,
+    entry.variety.blades.heightLayer,
+    held,
+  )
+  view.terrains.add(data)
+  followWrites(ground)
+  followEyeAt(ground, eyeLocal)
+  return ground
 }
 
 /** Whether a quiet view is drawn again for the blades (`PassSlotCode.drawsAgain`): what it sowed
