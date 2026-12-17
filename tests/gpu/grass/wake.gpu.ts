@@ -42,15 +42,15 @@ const OUT = join(REPOSITORY_ROOT, '.mesure/out/grass-wake')
 
 /**
  * The bounds, set from the runs on Dawn (80 blades a square metre, the defaults' wake), `change`
- * being the mean of a box's pixels' channel steps from the rest image, 0 to 255. Measured: the band
- * 6.4 to 6.7 steps at 0.5 s, 5.5 to 5.8 at 2 s, 0.0 at 7 s; the witness 0.0 once the shadows'
- * pages hold their blades.
+ * being the mean of a box's pixels' channel steps from the rest image, 0 to 255. Measured at a
+ * `trampleDepth` of 0.5: the band 4.7 steps at 0.5 s, 3.15 to 3.2 at 2 s, 0.6 at 3.5 s, 0.0 at 7 s;
+ * the witness 0.001 at most once the shadows' pages hold their blades.
  *  - `LAID_STEPS`: a laid band moves its pixels by at least this many steps on average;
  *  - `STILL_STEPS`: the untouched grass moves by at most this many at every read — no shadow of a
  *    blade lost, the walk or not;
  *  - `RISEN_STEPS`: risen, the band lies within this many steps of its rest: the image it had.
  */
-const LAID_STEPS = 4
+const LAID_STEPS = 2.5
 const STILL_STEPS = 0.25
 const RISEN_STEPS = 0.25
 /** The share of the band's pixels at rest that are blades (green near red or above it, well above
@@ -58,9 +58,8 @@ const RISEN_STEPS = 0.25
  *  of its wake. Measured 0.21 over the band, 0.07 over the bare ground's foot of the image. */
 const GRASS_SHARE = 0.12
 /** The least standard deviation of the band's luminance, 0 to 255, within the hold: the laid
- *  fine grass shows its blades, no even paint. Set before a run on Dawn, low; to be raised to the
- *  measured spreads once printed. */
-const LAID_SPREAD = 3
+ *  fine grass shows its blades, no even paint. Measured 15.7 to 16.2 at 0.5 s and 2 s. */
+const LAID_SPREAD = 12
 
 /** Rec. 709 luminance of pixel `i` of `pixels`, 0 to 255. */
 const luminance = (pixels: Uint8Array, i: number) =>
