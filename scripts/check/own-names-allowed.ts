@@ -2,7 +2,7 @@
 // each with why, and the filter that takes their hits out of the count (`allow`). The terms it
 // refuses are in `own-names-terms.ts`.
 import type { Hit } from './own-names-hits.ts'
-import { THREE_JS, UNITY } from './own-names-terms.ts'
+import { FOREIGN_SYMBOL_TERM, THREE_JS, UNITY } from './own-names-terms.ts'
 
 /** A place allowed to name a product: one file (`file`) or every path that opens with a prefix
  *  (`under`: a string the path starts with, not a folder — `…/scene/unity` covers `unity.rs`,
@@ -127,6 +127,36 @@ export const ALLOWED: readonly Allowed[] = [
   // that name it.
   { file: 'bench/perf/browser/support/scenesLoading.ts', terms: [THREE_JS] },
   { file: 'bench/runner/trajectory/poses.ts', terms: [THREE_JS] },
+  // The physics module is linked to that library: its binding names the public API it calls or
+  // stands in for, never the library's source files. The error bits its step returns, which the
+  // binding hands up and the page's module reads.
+  {
+    file: 'packages/physics-jolt-wasm/src/world.cpp',
+    line: /`EPhysicsUpdateError`/,
+    terms: [FOREIGN_SYMBOL_TERM],
+  },
+  {
+    file: 'packages/sdk-browser/src/physics/joltModule.ts',
+    line: /`EPhysicsUpdateError`/,
+    terms: [FOREIGN_SYMBOL_TERM],
+  },
+  // The shape's method whose submerged volume the binding's integrator measures in its place.
+  {
+    file: 'packages/physics-jolt-wasm/src/submerged.h',
+    line: /`GetSubmergedVolume`/,
+    terms: [FOREIGN_SYMBOL_TERM],
+  },
+  {
+    file: 'packages/physics-jolt-wasm/src/submerged.cpp',
+    line: /`GetSubmergedVolume`/,
+    terms: [FOREIGN_SYMBOL_TERM],
+  },
+  // The ragdoll's motor drive, which the binding's own drive does as it does.
+  {
+    file: 'packages/physics-jolt-wasm/src/ragdollDrive.cpp',
+    line: /`DriveToPoseUsingMotors`/,
+    terms: [FOREIGN_SYMBOL_TERM],
+  },
 ]
 
 /** `hits` without the allowed ones, and the entries of `allowed` that allow none: a guard moved

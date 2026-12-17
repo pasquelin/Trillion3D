@@ -29,9 +29,9 @@ std::vector<Spring> springs;
 /// page gave it; under its share of the weight it sags `share g / stiffness`, less its preload. The
 /// suspension hangs from one radius above the wheel at full bump, and the wheel rests where that sag
 /// leaves it: the centre the page placed it at. The stiffness and damping are handed to Jolt as
-/// they are: its own frequency mode takes the arm from the body's origin (`VehicleConstraint.cpp`,
-/// `SetupVelocityConstraint`), millimetres off once `lower` moved the centre of mass between the
-/// wheels.
+/// they are: its own frequency mode turns a frequency `f` into the stiffness `m ω²` and damping
+/// `2 m ζ ω` (`ω = 2π f`) of a mass `m` felt along an arm taken from the body's origin, millimetres
+/// off once `lower` moved the centre of mass between the wheels.
 Spring tuneWheel(WheelSettings &wheel, const uint32_t *p, const Load &load, const Body &body) {
   const Vec3 down = wheel.mSuspensionDirection;
   const Vec3 arm = (vec3(p) - body.GetShape()->GetCenterOfMass()).Cross(down);

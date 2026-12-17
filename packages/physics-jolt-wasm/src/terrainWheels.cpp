@@ -1,10 +1,10 @@
-// The wheels' collision testers (`terrain.h`): Jolt's own ray and cylinder cast
-// (`VehicleCollisionTester.cpp`), and a sphere cast of each wheel's own radius, their hits on a
-// height field's holes passed as every ray's are (`castRayPastHoles`): a wheel's trace passes them as any scene query does. Jolt's testers take no shape
-// filter and keep their collectors to themselves: their query alone is made here again, as theirs
-// but for the holes; the prediction between two collisions is Jolt's for the ray, the sphere's of
-// the wheel's radius, and the cylinder's of its own rounded cylinder, its contact where its tread
-// stands (`standing`).
+// The wheels' collision testers (`terrain.h`): Jolt's own ray and cylinder cast, and a sphere cast
+// of each wheel's own radius, their hits on a height field's holes passed as every ray's are
+// (`castRayPastHoles`): a wheel's trace passes them as any scene query does. Jolt's testers take no
+// shape filter and keep their collectors to themselves: their query alone is made here again, as
+// theirs but for the holes; the prediction between two collisions is Jolt's for the ray, the
+// sphere's of the wheel's radius, and the cylinder's of its own rounded cylinder, its contact where
+// its tread stands (`standing`).
 #include "terrain.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
@@ -235,9 +235,11 @@ bool WheelCylinder::Collide(PhysicsSystem &system, const VehicleConstraint &vehi
   ground.found.give(body, part, contact, normal);
   length = travel * ground.fraction;
   // The cast meets the flat along a line across it and hands one point of it, an end Jolt's
-  // support ties to its axle (`Sign(0)`, `CylinderShape.cpp`): the same side of the world for a
-  // left wheel as for a right one, swapped by a breath of roll. On its flat the tread stands under
-  // its centre (`standing`); on its shoulder the cast's point is that edge already, and is kept.
+  // support ties to its axle: its support point lies at `sign(d.y) × half height` along it, `d` the
+  // direction asked in its frame and `sign(0)` = +1, so a cast square to the axle gets its +y end,
+  // the same side of the world for a left wheel as for a right one, swapped by a breath of roll.
+  // On its flat the tread stands under its centre (`standing`); on its shoulder the cast's point is
+  // that edge already, and is kept.
   RVec3 under = contact;
   if (standing(tread, origin + length * direction, start.GetAxisY(), normal, under)) contact = under;
   return true;
