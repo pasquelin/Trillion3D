@@ -340,6 +340,15 @@ material shows between the blades near the eye, where every blade is drawn; fart
 not drawn is still laid, the whole of it past the fade, so far off the ground reads as the meadow
 at 0 too.
 
+The cover keeps the ground's grain. The page's base colour is read a second time with each of its
+textures five levels coarser — its mean over some thirty pixels about the point; the terrain's
+weights and a read at a level of its own are not read again —, and the canopy's colour is the
+blades' mean times the ground's luminance over that mean's, each lifted by 0.01, at most 4. Under a
+closed canopy the photos' light and dark show as the meadow's own, tinted and darkened to the
+blades' colour, and over a few dozen pixels they average to that colour, which the blades drawn far
+off meet without a seam. Where nothing is covered the ground is the page's, bit for bit; a base
+colour that reads no texture is covered as before, flat.
+
 The cover is laid after the page's own graph, on its `baseColor` and `roughness` outputs —
 `blendLayers` or a graph of its own alike —, in a copy of the terrain's `material` its components
 wear while blades grow on it. The copy follows
