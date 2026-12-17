@@ -379,59 +379,18 @@ export function bladeSeedValues(
   const top = clamp(Math.ceil(Math.log2(end / d0)), 0, BLADE_MAX_RINGS - 1)
   const half = Math.ceil(d0 / (BLADE_TILE * cell) + 1.25 / BLADE_TILE)
   into.rings = top + 1
-  for (let r = 0; r < BLADE_RING_SLOTS; r++) {
-    const tile = BLADE_TILE * cell * 2 ** ringLevel(into, r),
-      origin = into.ringOrigin[r]!
-    origin[0] = BLADE_TILE * (Math.floor(view.eye[0] / tile) - half)
-    origin[1] = BLADE_TILE * (Math.floor(view.eye[2] / tile) - half)
-  }
-  const h0 = blades.height[0],
-    h1 = blades.height[1]
-  // Each list written member by member: a helper shared by lists of several kinds was not inlined
-  // and boxed the numbers it moved, 352 bytes an image (`seedAlloc.test.ts`).
-  const m = view.localToClip
-  for (let k = 0; k < 16; k++) into.localToClip[k] = m[k]!
-  bladeFrustumPlanes(into.planes, m)
-  for (let k = 0; k < 3; k++) {
-    into.eye[k] = view.eye[k]!
-    into.forward[k] = view.forward[k]!
-    into.rootColor[k] = blades.rootColor[k]!
-  }
-  const axes = view.axes
-  for (let c = 0; c < 3; c++)
-    for (let r = 0; r < 3; r++) into.axes[c]![r] = axes ? axes[3 * c + r]! : c === r ? 1 : 0
-  into.lift = Math.max(0, view.lift)
-  into.focal = view.focal
-  into.near = view.near
-  into.bladeHeight[0] = h0
-  into.bladeHeight[1] = h1
-  into.bladeWidth[0] = blades.width[0]
-  into.bladeWidth[1] = blades.width[1]
-  into.ground[0] = ground[0]
-  into.ground[1] = ground[1]
-  into.allowed[0] = variety.allowedDensityRange[0]
-  into.allowed[1] = variety.allowedDensityRange[1]
   into.cell = cell
   into.d0 = d0
-  into.start = variety.startCullDistance
   into.end = end
   into.densityScale = densityScale
-  into.clumpSize = Math.max(1.5 * (h0 + h1), 4 * cell)
-  into.clumping = blades.clumping
-  into.variationScale = blades.heightVariation.scale
-  into.variationAmount = blades.heightVariation.amount
-  into.dryness = blades.dryness
-  into.drynessVariation = blades.drynessVariation
   into.seed = seed
-  into.width = view.width
-  into.height = view.height
   into.tileSide = 2 * half + 1
-  into.flags =
-    (view.pyramid ? BLADE_PYRAMID : 0) |
-    (blades.heightLayer !== null ? BLADE_HEIGHT_LAYER : 0) |
-    (view.albedo ? BLADE_ALBEDO : 0) |
-    (view.underside ? BLADE_UNDERSIDE : 0) |
-    (variety.tuftCards ? BLADE_CARDS : 0)
+  // Every number the parts below read is read from `into`, written above: a number passed to a
+  // call the optimiser does not inline is boxed (`bladeNearValues`).
+  placeRings(into, view, half)
+  copyView(into, view, ground)
+  copyVariety(into, variety)
+  into.flags = seedFlags(variety, view)
   bladeNearValues(variety, into)
   // The one-triangle range first, from record 0 (`bladeRangeBase`) — the tufts' cards' where it
   // sows them (`bladeOneTriangleRecords`) —, then the nearest, the middle and the farthest. The
@@ -450,6 +409,70 @@ export function bladeSeedValues(
   into.ditherEnd = ranges[3] + bladeDitherRecords(near)
   return into
 }
+
+/** Each ring slot's first cell about the eye of `view` (`ringOrigin`), `half` the tiles a side
+ *  past the eye's, by the cell `into` holds. */
+function placeRings(into: BladeSeedValues, view: BladeSeedView, half: number) {
+  for (let r = 0; r < BLADE_RING_SLOTS; r++) {
+    const tile = BLADE_TILE * into.cell * 2 ** ringLevel(into, r),
+      origin = into.ringOrigin[r]!
+    origin[0] = BLADE_TILE * (Math.floor(view.eye[0] / tile) - half)
+    origin[1] = BLADE_TILE * (Math.floor(view.eye[2] / tile) - half)
+  }
+}
+
+/** What the seeding reads of `view` and of the terrain's `ground` heights, copied into `into`. */
+function copyView(into: BladeSeedValues, view: BladeSeedView, ground: readonly [number, number]) {
+  // Each list written member by member: a helper shared by lists of several kinds was not inlined
+  // and boxed the numbers it moved, 352 bytes an image (`seedAlloc.test.ts`).
+  const m = view.localToClip
+  for (let k = 0; k < 16; k++) into.localToClip[k] = m[k]!
+  bladeFrustumPlanes(into.planes, m)
+  for (let k = 0; k < 3; k++) {
+    into.eye[k] = view.eye[k]!
+    into.forward[k] = view.forward[k]!
+  }
+  const axes = view.axes
+  for (let c = 0; c < 3; c++)
+    for (let r = 0; r < 3; r++) into.axes[c]![r] = axes ? axes[3 * c + r]! : c === r ? 1 : 0
+  into.lift = Math.max(0, view.lift)
+  into.focal = view.focal
+  into.near = view.near
+  into.width = view.width
+  into.height = view.height
+  into.ground[0] = ground[0]
+  into.ground[1] = ground[1]
+}
+
+/** What the seeding reads of `variety`, copied into `into` — its clumps' size by the cell `into`
+ *  holds. */
+function copyVariety(into: BladeSeedValues, variety: CheckedBlades) {
+  const { blades } = variety,
+    h0 = blades.height[0],
+    h1 = blades.height[1]
+  for (let k = 0; k < 3; k++) into.rootColor[k] = blades.rootColor[k]!
+  into.bladeHeight[0] = h0
+  into.bladeHeight[1] = h1
+  into.bladeWidth[0] = blades.width[0]
+  into.bladeWidth[1] = blades.width[1]
+  into.allowed[0] = variety.allowedDensityRange[0]
+  into.allowed[1] = variety.allowedDensityRange[1]
+  into.start = variety.startCullDistance
+  into.clumpSize = Math.max(1.5 * (h0 + h1), 4 * into.cell)
+  into.clumping = blades.clumping
+  into.variationScale = blades.heightVariation.scale
+  into.variationAmount = blades.heightVariation.amount
+  into.dryness = blades.dryness
+  into.drynessVariation = blades.drynessVariation
+}
+
+/** The seeding's flags for `variety` on `view`. */
+const seedFlags = (variety: CheckedBlades, view: BladeSeedView) =>
+  (view.pyramid ? BLADE_PYRAMID : 0) |
+  (variety.blades.heightLayer !== null ? BLADE_HEIGHT_LAYER : 0) |
+  (view.albedo ? BLADE_ALBEDO : 0) |
+  (view.underside ? BLADE_UNDERSIDE : 0) |
+  (variety.tuftCards ? BLADE_CARDS : 0)
 
 /** The first pass's threads, a tile of every ring, the near ones too: fixed by the rings alone. */
 export const bladeTileThreads = (uni: BladeSeedValues) => (uni.rings + uni.fine) * uni.tileSide ** 2
