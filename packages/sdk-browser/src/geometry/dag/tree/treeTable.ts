@@ -59,8 +59,7 @@ function writeWhole(table: ReturnType<typeof createRecordTexture>, tree: Placeme
     tree.nodes.buffer as ArrayBuffer,
     tree.nodes.byteOffset,
   )
-  const { order } = tree
-  table.writeTexels('Members', 0, order.length, order.buffer as ArrayBuffer, order.byteOffset)
+  writeMembers(table, tree, 0, tree.order.length)
   const always = mirroredWords(tree.always)
   table.writeTexels(
     'Always',
