@@ -600,16 +600,13 @@ export function createWebgpuGuidePass(
   const grids = createGridLayer(device, gate)
   const layers = createGuideLayers(device, gate, refused, grids)
   return {
-    /**
-     * Draws the visible guides over `color` — the grids through `light`, its view as light —,
-     * tested against `depth`, seen through the camera's
-     * own view-projection — never the jittered one — at the host's `pixelRatio`; `jitter` is the
-     * pixel offset `depth` was drawn with, `scene` the size it was drawn at, the display's by
-     * default; then those of the foreground over everything. Every view's guides, and those of the
-     * camera `viewer` looks through. Returns false, and encodes nothing, when none is shown, or none
-     * of its layers' programs is compiled yet (swapped in: `createGuidePrograms`); a layer whose
-     * program compiles is left out meanwhile, the other drawn.
-     */
+    /** Draws the visible guides over `color` — the grids through `light`, its view as light —,
+     *  tested against `depth`, seen through the camera's own view-projection — never the jittered
+     *  one — at the host's `pixelRatio`; `jitter` is the pixel offset `depth` was drawn with,
+     *  `scene` the size it was drawn at, the display's by default; then those of the foreground over
+     *  everything. Every view's guides, and those of the camera `viewer` looks through. Returns
+     *  false, and encodes nothing, when none is shown, or none of its layers' programs is compiled
+     *  yet (`createGuidePrograms`); a layer whose program compiles is left out, the other drawn. */
     encode(
       encoder: GPUCommandEncoder,
       guides: GuideSet,
@@ -639,9 +636,8 @@ export function createWebgpuGuidePass(
     askShown: () => {
       if (!layers.segments.ready) askedWhileLoading(device, layers.segments)
     },
-    /** The program of the grids of the layer `front`, started once the layer holds a grid through
-     *  any camera, and waited for by the session's first image where one is `shown` to its view
-     *  (`createGridLayer`). */
+    /** The grids' program of the layer `front`, started once it holds a grid through any camera,
+     *  waited for by the first image where one is `shown` to its view (`createGridLayer`). */
     askGrid: grids.ask,
     /** The buffers of the grids no set holds any more given back, an image drawn or not. */
     sweepGrids: grids.sweep,
