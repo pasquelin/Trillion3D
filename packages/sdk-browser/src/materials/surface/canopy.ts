@@ -1,5 +1,5 @@
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { dotVector3, length3 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * A CANOPY LAID AS A SURFACE: how a meadow's blades seen from afar take the light, for the blades a
@@ -58,8 +58,6 @@ export const canopyNormalWgsl = wgslFn(
 }`,
 )
 
-const dot3 = (a: readonly number[], b: readonly number[]) =>
-  a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
 const unit = (v: readonly number[]): Vec3 => {
   const l = length3(v[0]!, v[1]!, v[2]!)
   return [v[0]! / l, v[1]! / l, v[2]! / l]
@@ -67,7 +65,7 @@ const unit = (v: readonly number[]): Vec3 => {
 
 /** `canopyToward`'s twin. */
 export function canopyToward(n: readonly number[], v: readonly number[]): Vec3 {
-  const d = dot3(n, v)
+  const d = dotVector3(n, v)
   const h = [0, 1, 2].map((k) => v[k]! - n[k]! * d)
   const l = length3(h[0]!, h[1]!, h[2]!)
   return l > TOWARD_LEAST ? [h[0]! / l, h[1]! / l, h[2]! / l] : [0, 0, 0]

@@ -1,5 +1,6 @@
 import { SRGB_LUMINANCE } from '../../../../../math/src/color/color.ts'
 import { clamp, saturate } from '../../../../../math/src/scalar/reals.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import {
   copyMaterial,
@@ -279,9 +280,8 @@ export function fineLit(values: CoverValues, w: number, mu: number) {
 /** The ground's grain the cover keeps at a pixel (`r`): the ground's luminance over its mean's
  *  about it, each lifted by `GRAIN_FLOOR`, at most `GRAIN_MOST`. */
 export function groundGrain(colour: readonly number[], mean: readonly number[]) {
-  const [lr, lg, lb] = SRGB_LUMINANCE
-  const y = (c: readonly number[]) => c[0]! * lr + c[1]! * lg + c[2]! * lb
-  return Math.min((y(colour) + GRAIN_FLOOR) / (y(mean) + GRAIN_FLOOR), GRAIN_MOST)
+  const y = (c: readonly number[]) => dotVector3(c, SRGB_LUMINANCE) + GRAIN_FLOOR
+  return Math.min(y(colour) / y(mean), GRAIN_MOST)
 }
 
 /**
@@ -414,16 +414,14 @@ function weightsOf(g: MaterialGraph, group: number, reads: Map<number, Pin>) {
   return read
 }
 
-/** The stem of the names of the layers' weights (`weightsParameter`), a group's rank after it. */
-const WEIGHTS_STEM = weightsParameter(0).slice(0, -1)
+/** The names of the layers' weights (`weightsParameter`): their stem, a group's rank after it. */
+const WEIGHTS_NAME = new RegExp(`^${weightsParameter(0).slice(0, -1)}\\d+$`)
 
 /** Whether the node `id` of `g` reads a texture of the terrain's weights (`weightsRead`). */
 function readsWeights(g: MaterialGraph, id: number) {
   const from = g.nodes[id]!.inputs.texture
   const name = from && g.nodes[from.node]!.props.name
-  return typeof name === 'string' && name.startsWith(WEIGHTS_STEM)
-    ? /^\d+$/.test(name.slice(WEIGHTS_STEM.length))
-    : false
+  return typeof name === 'string' && WEIGHTS_NAME.test(name)
 }
 
 /**
@@ -470,9 +468,8 @@ export function groundMean(g: MaterialGraph, pin: Pin): Pin | undefined {
 
 /** The ground's grain at a pixel in `g` (`groundGrain`), `ground` its colour, `mean` its mean. */
 function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
-  const weights = g.constant(...SRGB_LUMINANCE),
-    ones = g.constant(1, 1, 1)
-  const y = (c: Pin) => g.add(g.dot(g.multiply(c, weights), ones), GRAIN_FLOOR)
+  const weights = g.constant(...SRGB_LUMINANCE)
+  const y = (c: Pin) => g.add(g.dot(c, weights), GRAIN_FLOOR)
   return g.min(g.divide(y(ground), y(mean)), GRAIN_MOST)
 }
 

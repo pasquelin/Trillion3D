@@ -697,7 +697,7 @@ test('a closed canopy keeps the ground’s grain about its mean, which is the ca
 test('the covered graph reads the page’s textures again a few levels coarser for the grain', () => {
   const photo = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
   const page = new MaterialGraph('surface')
-  const soil = sampleColour(page, page.textureSample(photo))
+  const soil = page.channel(page.textureSample(photo), 'rgb')
   page.output(
     'baseColor',
     blendLayers(page, [{ name: 'soil' }, { name: 'grass' }], [soil, page.constant(0.1, 0.3, 0.05)]),
@@ -760,9 +760,6 @@ test('the covered graph reads the page’s textures again a few levels coarser f
         assert.ok(near(colour[k]!, twin.colour[k], 1e-9), `${d} m: ${colour} ≠ ${twin.colour}`)
     }
 })
-
-/** The colour of the sample `pin` reads, in `g`. */
-const sampleColour = (g: MaterialGraph, pin: Pin) => g.channel(pin, 'rgb')
 
 /** A world that runs its steps when asked, and counts what asks it to draw again. */
 function standIn() {
