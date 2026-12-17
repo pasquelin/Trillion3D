@@ -1,7 +1,7 @@
 import { binaryTreeOf } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import {
   rayTriangleWithin,
-  TRIANGLE_RAY_WORDS,
+  createTriangleRay,
   triangleRay,
 } from '../../../../math/src/geometry/rayTriangle.ts'
 import { crossVector3 } from '../../../../math/src/vector/vector.ts'
@@ -95,7 +95,7 @@ export const nearest = new Float64Array(1)
 /** Scratch: the range a triangle is tested within, from 0 to the best `t` (`rayTriangleWithin`),
  *  and the ray made ready for that test once a walk (`triangleRay`). */
 const span = new Float64Array(2)
-const sighted = new Float64Array(TRIANGLE_RAY_WORDS)
+const sighted = createTriangleRay()
 
 /** Whether the ray meets the box at word `b` of `boxes` (its low corner, then its high one) at a
  *  `t` in `[0, far[0])`, its entry into `entered`: the slabs of the three axes, an axis it runs
