@@ -16,6 +16,26 @@ fn unit(rng: &mut Rng) -> Vec3 {
     normalized_or([0, 1, 2].map(|_| rng.between(-1.0, 1.0)), [0.0, 1.0, 0.0])
 }
 
+/// Where `ray_triangle` meets `triangle` — its corners widened — for `0 < t < 1`, checked within
+/// `stray` of its box for a ray along `direction` in a scene of `1000` across: that stray, none
+/// for a miss.
+fn within_stray(triangle: &[f32; 9], (origin, ray): (Vec3, Vec3), direction: Vec3) -> Option<f64> {
+    let corners = [0, 1, 2].map(|k| [0, 1, 2].map(|j| f64::from(triangle[3 * k + j])));
+    let (t, _) = ray_triangle(origin, ray, corners, (0.0, 1.0))?;
+    let (low, high) = aabb_of_f32(triangle.as_chunks::<3>().0.iter().copied());
+    let at = add(origin, scale(ray, t));
+    let off = (0..3).fold(0.0f64, |most, k| {
+        most.max(f64::from(low[k]) - at[k])
+            .max(at[k] - f64::from(high[k]))
+    });
+    let strays = stray(triangle, &[direction], 1000.0);
+    assert!(
+        off <= strays,
+        "{off} past {strays}, {corners:?} {origin:?} {ray:?}"
+    );
+    Some(strays)
+}
+
 // Behaviour: what `ray_triangle` reports on a ray nearly along a triangle's plane, however thin the
 // triangle, lies within `stray` of its box: rounding never takes a meeting out of its grown box.
 #[test]
@@ -51,21 +71,10 @@ fn a_meeting_lies_within_its_triangles_stray() {
             add(within, scale(normal, lift * rng.between(-1.0, 1.0))),
             scale(ray, 0.5),
         );
-        let Some((t, _)) = ray_triangle(origin, ray, [a, b, c], (0.0, 1.0)) else {
+        let Some(strays) = within_stray(&triangle, (origin, ray), direction) else {
             continue;
         };
         met += 1;
-        let (low, high) = aabb_of_f32(triangle.as_chunks::<3>().0.iter().copied());
-        let at = add(origin, scale(ray, t));
-        let off = (0..3).fold(0.0f64, |most, k| {
-            most.max(f64::from(low[k]) - at[k])
-                .max(at[k] - f64::from(high[k]))
-        });
-        let strays = stray(&triangle, &[direction], 1000.0);
-        assert!(
-            off <= strays,
-            "{off} past {strays}, {corners:?} {origin:?} {ray:?}"
-        );
         bounded += u32::from(strays < 1000.0);
     }
     assert!(
@@ -103,22 +112,10 @@ fn a_meeting_from_far_off_lies_within_its_small_triangles_stray() {
         let from = scale(unit(&mut rng), rng.between(100.0, 600.0));
         let origin = add(within, from);
         let ray = scale(from, -2.0);
-        let Some((t, _)) = ray_triangle(origin, ray, [a, b, c], (0.0, 1.0)) else {
-            continue;
-        };
-        met += 1;
-        let (low, high) = aabb_of_f32(triangle.as_chunks::<3>().0.iter().copied());
-        let at = add(origin, scale(ray, t));
-        let off = (0..3).fold(0.0f64, |most, k| {
-            most.max(f64::from(low[k]) - at[k])
-                .max(at[k] - f64::from(high[k]))
-        });
         let direction = normalized_or(ray, [0.0, 1.0, 0.0]);
-        let strays = stray(&triangle, &[direction], 1000.0);
-        assert!(
-            off <= strays,
-            "{off} past {strays}, {corners:?} {origin:?} {ray:?}"
-        );
+        if within_stray(&triangle, (origin, ray), direction).is_some() {
+            met += 1;
+        }
     }
     assert!(met > 100_000, "{met} met");
 }
