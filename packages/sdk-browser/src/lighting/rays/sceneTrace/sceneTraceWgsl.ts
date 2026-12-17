@@ -5,8 +5,7 @@ import {
   faceNormal,
   rayBoxFrom,
   rayInverseDirection,
-  rayTriangleBarycentric,
-  rayTriangleDistance,
+  rayTriangleHit,
 } from '../../../../../math/src/wgsl/geometry.ts'
 import { pow2FromExponent } from '../../../../../math/src/wgsl/integer.ts'
 import { inverseTranspose3, unitOrZero } from '../../../../../math/src/wgsl/inverseTranspose.ts'
@@ -386,7 +385,7 @@ export const MASK_WORD = wgslBlock(
 const ST_MASK_KEEPS_DEFAULT = wgslFn(
   'stMaskKeeps',
   [],
-  'fn stMaskKeeps(placement:u32,record:u32,triangle:u32,origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f)->bool{return true;}',
+  'fn stMaskKeeps(placement:u32,record:u32,triangle:u32,weights:vec2f)->bool{return true;}',
   { weak: true },
 )
 
@@ -412,7 +411,8 @@ const stTriangleWgsl = (
 ) => `/** The nearer of best and the triangle ti of the file against the ray in the instance's space, made ready for the walk
  *  (triangleRay): kept when nearer
  *  than the best hit, past the ray's tMin and not a front face the ray culls; its normal is the winding's, in the
- *  placement's space. */
+ *  placement's space, and the weights of its second and third corners the test met it at are what the any-hit test
+ *  reads and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  // Three vec4u: the nine floats of the corners, then the cluster, the rank and a zero word.
  let at=ti*ST_TRIANGLE_VECS;
@@ -422,7 +422,8 @@ fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  let a=bitcast<vec3f>(v0.xyz);
  let b=bitcast<vec3f>(vec3u(v0.w,v1.x,v1.y));
  let c=bitcast<vec3f>(vec3u(v1.z,v1.w,v2.x));
- let t=rayTriangleDistance(ray,a,b,c,best.distance);
+ let met=rayTriangleHit(ray,a,b,c,best.distance);
+ let t=met.x;
  ${reach ? 'if(t>=best.distance){return best;}\n if(!stStep()){stReached=max(t,stRay.tMin);return best;}' : 'if(t>=best.distance||!stStep()){return best;}'}
  let normal=faceNormal(a,b,c);
  // Counter-clockwise from the ray's origin: the winding against the ray, turned over by a mirroring world.
@@ -433,20 +434,11 @@ fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  // A two-sided primitive's hit under its distance, a one-sided primitive's back face under its own: passed by.
  if((stRay.flags&ST_SKIP_NEAR)!=0u&&select(!front&&t<stParams.skipBackFaceDistance,t<stParams.skipTwoSidedDistance,inst.twoSided)){return best;}
  // The any-hit test of a masked surface: a triangle the material cuts away at the hit is passed by, unless the ray forces every surface opaque.
- if(inst.masked&&(stRay.flags&ST_FORCE_OPAQUE)==0u&&!stMaskKeeps(inst.placement,inst.record,ti,ray.origin,ray.direction,a,b,c)){return best;}
+ if(inst.masked&&(stRay.flags&ST_FORCE_OPAQUE)==0u&&!stMaskKeeps(inst.placement,inst.record,ti,met.yz)){return best;}
  // A shadow ray that accumulates (with ST_ANY_HIT) passes a translucent surface by (stAccumulates), after the any-hit test of the masks.
  if(stAccumulates(inst.placement,inst.record)){return best;}
  if((stRay.flags&ST_ANY_HIT)!=0u){stDone=true;}
- return StHit(t,inst.placement,inst.record,ti,inst.object,normal,vec2f(0.0),front,inst.twoSided,true);
-}
-/** The weights of the second and third corners of the triangle ti at which the ray in the instance's space meets it: asked once of a placement's winning hit, not of each nearer candidate. */
-fn stBarycentric(origin:vec3f,direction:vec3f,ti:u32)->vec2f{
- let at=ti*ST_TRIANGLE_VECS;
- let v0=stGeometry[stParams.triangleBase+at];
- let v1=stGeometry[stParams.triangleBase+at+1u];
- let v2=stGeometry[stParams.triangleBase+at+2u];
- let a=bitcast<vec3f>(v0.xyz);
- return rayTriangleBarycentric(origin,direction,a,bitcast<vec3f>(vec3u(v0.w,v1.x,v1.y)),bitcast<vec3f>(vec3u(v1.z,v1.w,v2.x)));
+ return StHit(t,inst.placement,inst.record,ti,inst.object,normal,select(vec2f(0.0),met.yz,(stRay.flags&ST_BARYCENTRIC)!=0u),front,inst.twoSided,true);
 }`
 
 /** The wide traversal of one instance's nodes, `test` the line run on each leaf entry: the nearest hit under `limit`, ended at once by an any-hit ray. */
@@ -548,7 +540,6 @@ fn stEnter(w:u32,best:StHit)->StHit{
  if(world){hit=stDirectory(entry.origin,entry.direction,best.distance,inst);}
  else{hit=stBlas(entry.origin,entry.direction,best.distance,inst);}
  if(hit.hit&&hit.distance<best.distance){
-  if((stRay.flags&ST_BARYCENTRIC)!=0u){hit.bary=stBarycentric(entry.origin,entry.direction,hit.triangle);}
   return hit;
  }
  return best;
@@ -680,8 +671,7 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false, shor
       faceNormal,
       rayBoxFrom,
       rayInverseDirection,
-      rayTriangleDistance,
-      rayTriangleBarycentric,
+      rayTriangleHit,
       pow2FromExponent,
       NO_INDEX,
       MASK_WORD,

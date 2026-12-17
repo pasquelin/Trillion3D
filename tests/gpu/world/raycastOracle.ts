@@ -45,7 +45,7 @@ export function drawnTriangles(mesh: Mesh): OracleTriangle[] {
   return out
 }
 
-/** Where the engine's test rejects a hit, as near (`rayTriangleDistance`): at or under 1e-4. */
+/** Where the engine's test rejects a hit, as near (`rayTriangleHit`): at or under 1e-4. */
 const NEAR = 1e-4
 
 /** The nearest of `triangles` the ray meets — the engine's watertight test, its processor twin in

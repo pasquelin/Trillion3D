@@ -1,6 +1,5 @@
 import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
-import { rayTriangleBarycentric } from '../../../../../math/src/wgsl/geometry.ts'
 import {
   RAY_TRACING_CORNER_AT,
   RAY_TRACING_FLAG_ATTRIBUTES,
@@ -177,7 +176,6 @@ export const sceneMaskWgsl = (
           MASKED,
           MASK_WORD,
           MASK_CORNER,
-          rayTriangleBarycentric,
           maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL),
           ...(graphs ? sceneGraphMasks(group, first, programs) : []),
         ],
@@ -185,7 +183,7 @@ export const sceneMaskWgsl = (
 @group(${group}) @binding(${b.sampler}) var mapsSampler:sampler;`,
       ),
     ],
-    `fn stMaskKeeps(placement:u32,record:u32,triangle:u32,origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f)->bool{
+    `fn stMaskKeeps(placement:u32,record:u32,triangle:u32,weights:vec2f)->bool{
  let flags=stTable[record*ST_RECORD_WORDS+ST_RECORD_FLAGS];
  let at=stMaskWord(placement,record,flags);
  if(at==NO_INDEX){return true;}
@@ -194,7 +192,7 @@ export const sceneMaskWgsl = (
  var uv=vec2f(0.0);
  var vertexAlpha=1.0;
  if((flags&${RAY_TRACING_FLAG_ATTRIBUTES}u)!=0u){
-  let corner=stMaskCorner(triangle,record,flags,rayTriangleBarycentric(origin,direction,a,b,c),(bits>>${TRACED_MASK_SET_SHIFT}u)&7u,(bits&${TRACED_MASK_FLAGS.coloured}u)!=0u);
+  let corner=stMaskCorner(triangle,record,flags,weights,(bits>>${TRACED_MASK_SET_SHIFT}u)&7u,(bits&${TRACED_MASK_FLAGS.coloured}u)!=0u);
   uv=corner.uv;
   vertexAlpha=corner.alpha;
  }

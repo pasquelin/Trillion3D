@@ -7,24 +7,45 @@ pub(crate) fn twin() -> Twin {
     Twin {
             file: "ray_triangle",
             name: "ray_triangle",
-            about: "rayTriangle (math geometry/rayTriangle.ts), ray_triangle (math/rust geometry/triangle.rs), rayTriangleDistance (math wgsl/geometry.ts): the distance of a two-sided watertight hit (Woop, Benthin and Wald 2013) within (near, far), none for a miss",
+            about: "rayTriangle (math geometry/rayTriangle.ts), ray_triangle (math/rust geometry/triangle.rs), rayTriangleHit (math wgsl/geometry.ts): the distance of a two-sided watertight hit (Woop, Benthin and Wald 2013) within (near, far), none for a miss",
             inputs: "origin: 3 f64, direction: 3 f64, a: 3 f64, b: 3 f64, c: 3 f64, near: f64, far: f64",
             outputs: "the distance as 1 f64, none for a miss",
             ulps: 0,
             cases: ray_triangle_cases,
-            compute: |v| {
-                let at = |k: usize| [v[k].f64(), v[k + 1].f64(), v[k + 2].f64()];
-                match crate::geometry::triangle::ray_triangle(
-                    at(0),
-                    at(3),
-                    [at(6), at(9), at(12)],
-                    (v[15].f64(), v[16].f64()),
-                ) {
-                    Some((distance, _)) => f64s(&[distance]),
-                    None => Vec::new(),
-                }
+            compute: |v| match hit(v) {
+                Some((distance, _)) => f64s(&[distance]),
+                None => Vec::new(),
             },
         }
+}
+
+/// The weights of the corners `b` and `c` at the hit of `ray_triangle`, held to the shader's
+/// (`rayTriangleHit`, its `yz`) on the same cases.
+pub(crate) fn weights_twin() -> Twin {
+    Twin {
+        file: "ray_triangle",
+        name: "ray_triangle_weights",
+        about: "ray_triangle (math/rust geometry/triangle.rs), rayTriangleHit (math wgsl/geometry.ts): the weights of the corners b and c at the watertight hit, each corner's side of the edge across from it over their sum, none for a miss",
+        inputs: "origin: 3 f64, direction: 3 f64, a: 3 f64, b: 3 f64, c: 3 f64, near: f64, far: f64",
+        outputs: "the weights of b and c as 2 f64, none for a miss",
+        ulps: 0,
+        cases: ray_triangle_cases,
+        compute: |v| match hit(v) {
+            Some((_, weights)) => f64s(&weights),
+            None => Vec::new(),
+        },
+    }
+}
+
+/// `ray_triangle` of a case's inputs.
+fn hit(v: &[Value]) -> Option<(f64, [f64; 2])> {
+    let at = |k: usize| [v[k].f64(), v[k + 1].f64(), v[k + 2].f64()];
+    crate::geometry::triangle::ray_triangle(
+        at(0),
+        at(3),
+        [at(6), at(9), at(12)],
+        (v[15].f64(), v[16].f64()),
+    )
 }
 
 /// A ray from an origin along a direction through the edge two triangles of a quad off any plane
