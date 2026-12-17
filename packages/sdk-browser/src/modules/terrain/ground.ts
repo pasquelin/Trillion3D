@@ -70,53 +70,18 @@ export function groundUnder(
   z: number,
 ) {
   const { grid } = data
-  const ax = inverse[0]! * x + inverse[8]! * z + inverse[12]!,
-    ay = inverse[1]! * x + inverse[9]! * z + inverse[13]!,
-    az = inverse[2]! * x + inverse[10]! * z + inverse[14]!,
-    dx = inverse[4]!,
-    dy = inverse[5]!,
-    dz = inverse[6]!
+  const ax = (vertical[0] = inverse[0]! * x + inverse[8]! * z + inverse[12]!),
+    ay = (vertical[1] = inverse[1]! * x + inverse[9]! * z + inverse[13]!),
+    az = (vertical[2] = inverse[2]! * x + inverse[10]! * z + inverse[14]!),
+    dx = (vertical[3] = inverse[4]!),
+    dy = (vertical[4] = inverse[5]!),
+    dz = (vertical[5] = inverse[6]!)
   if (!(Math.abs(dy) > 1e-12)) return false
   // `y = (h(a + y · d) - a.y) / d.y`: one step where the vertical is the terrain's own.
-  let y = (localHeight(data, ax, az) - ay) / dy
-  if (dx !== 0 || dz !== 0) {
-    const tolerance = GROUND_TOLERANCE * grid.quad
-    let off = (localHeight(data, ax + y * dx, az + y * dz) - ay) / dy - y,
-      steps = 0
-    if (Math.abs(off) > tolerance * (1 + Math.abs(y))) {
-      // The bracket: `y` and a height a step past it toward the ground, the step doubled — at
-      // least a quad, so a small first reading does not crawl — until the ground is on the other
-      // side. It ends: the ground's heights are bounded, the steps not.
-      let low = y,
-        lowOff = off,
-        step = off > 0 ? Math.max(off, grid.quad) : Math.min(off, -grid.quad),
-        high = low + step,
-        highOff = (localHeight(data, ax + high * dx, az + high * dz) - ay) / dy - high
-      while (lowOff * highOff > 0 && ++steps < GROUND_STEPS) {
-        low = high
-        lowOff = highOff
-        step *= 2
-        high = low + step
-        highOff = (localHeight(data, ax + high * dx, az + high * dz) - ay) / dy - high
-      }
-      // False position between them, the end kept twice weighed half (Illinois): the ground stays
-      // between `low` and `high`, so the search never leaves it.
-      y = high
-      off = highOff
-      while (Math.abs(off) > tolerance * (1 + Math.abs(y)) && ++steps < GROUND_STEPS) {
-        y = high - (highOff * (high - low)) / (highOff - lowOff)
-        off = (localHeight(data, ax + y * dx, az + y * dz) - ay) / dy - y
-        if (off * highOff < 0) {
-          low = high
-          lowOff = highOff
-        } else lowOff /= 2
-        high = y
-        highOff = off
-      }
-      if (Math.abs(off) > tolerance * (1 + Math.abs(y))) return false
-    }
-  }
-  const lx = ax + y * dx,
+  vertical[6] = (localHeight(data, ax, az) - ay) / dy
+  if ((dx !== 0 || dz !== 0) && !seekGround(data)) return false
+  const y = vertical[6]!,
+    lx = ax + y * dx,
     lz = az + y * dz
   out[0] = y
   out[1] = lx
@@ -127,6 +92,59 @@ export function groundUnder(
     lx <= (grid.samplesX - 1) * grid.quad &&
     lz <= (grid.samplesZ - 1) * grid.quad
   )
+}
+
+/** The vertical `groundUnder` seeks the ground on, in the terrain's metres, handed in place — no
+ *  number crosses a call —: its point at the world's height 0 (`a`, 0 to 2), the world's up (`d`, 3
+ *  to 5), and the world's height of the ground on it (6), its first reading, then the one met. */
+const vertical = new Float64Array(7)
+
+/** The world's height of `data`'s ground on the slanted `vertical`, sought from its first reading
+ *  (`groundUnder`): into `vertical[6]`, whether it was met within `GROUND_STEPS`. */
+function seekGround(data: TerrainSamples) {
+  const quad = data.grid.quad,
+    ax = vertical[0]!,
+    ay = vertical[1]!,
+    az = vertical[2]!,
+    dx = vertical[3]!,
+    dy = vertical[4]!,
+    dz = vertical[5]!
+  const tolerance = GROUND_TOLERANCE * quad
+  let y = vertical[6]!,
+    off = (localHeight(data, ax + y * dx, az + y * dz) - ay) / dy - y,
+    steps = 0
+  if (!(Math.abs(off) > tolerance * (1 + Math.abs(y)))) return true
+  // The bracket: `y` and a height a step past it toward the ground, the step doubled — at
+  // least a quad, so a small first reading does not crawl — until the ground is on the other
+  // side. It ends: the ground's heights are bounded, the steps not.
+  let low = y,
+    lowOff = off,
+    step = off > 0 ? Math.max(off, quad) : Math.min(off, -quad),
+    high = low + step,
+    highOff = (localHeight(data, ax + high * dx, az + high * dz) - ay) / dy - high
+  while (lowOff * highOff > 0 && ++steps < GROUND_STEPS) {
+    low = high
+    lowOff = highOff
+    step *= 2
+    high = low + step
+    highOff = (localHeight(data, ax + high * dx, az + high * dz) - ay) / dy - high
+  }
+  // False position between them, the end kept twice weighed half (Illinois): the ground stays
+  // between `low` and `high`, so the search never leaves it.
+  y = high
+  off = highOff
+  while (Math.abs(off) > tolerance * (1 + Math.abs(y)) && ++steps < GROUND_STEPS) {
+    y = high - (highOff * (high - low)) / (highOff - lowOff)
+    off = (localHeight(data, ax + y * dx, az + y * dz) - ay) / dy - y
+    if (off * highOff < 0) {
+      low = high
+      lowOff = highOff
+    } else lowOff /= 2
+    high = y
+    highOff = off
+  }
+  vertical[6] = y
+  return !(Math.abs(off) > tolerance * (1 + Math.abs(y)))
 }
 
 /** The rank of the component of `data` over local `(x, z)`, on the terrain: its far edges its
