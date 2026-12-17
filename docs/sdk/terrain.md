@@ -347,8 +347,9 @@ same light, within 2 % under a sun 10.9° or 60° high ahead, to the side or beh
 30° over the ground, 9 % at most at any height (a sun 20° high ahead), where a ground lit as a level sheet sent four times the blades' light against a
 low sun — a bright, glossy ground under the last blades — and half of it with that sun behind. It
 costs some twenty operations a covered pixel and no texture read; a covered pixel is lit as a
-blade's, its thin transmission with it. A page whose graph picks its own shading model or gives its
-own `subsurfaceColor` keeps them, its cover lit as a level ground.
+blade's, its thin transmission with it. A page whose material names its `shadingModel` (any but
+`fromMaterialExpression`), or whose graph picks its own or gives its own `subsurfaceColor`, keeps
+them, its cover lit as a level ground.
 
 Under the blades a fine grass grows too, as in a real meadow: a variety's `groundCover`, from 0 to
 1 (0.85), is the share of the ground it hides, at every distance, where its layer weighs fully —
