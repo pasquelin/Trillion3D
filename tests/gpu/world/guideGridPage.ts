@@ -91,6 +91,9 @@ export async function views(): Promise<Record<ViewName, ViewReading>> {
   const { world, grid, close, canvas } = furnished()
   try {
     await world.ready
+    // Its session open first, in the frames and the time a busy machine takes (`openedSession`):
+    // the frames a view is given to hold are counted from there, not from the device's grant.
+    await openedSession(world)
     const readings = {} as Record<ViewName, ViewReading>
     for (const name of Object.keys(VIEWS) as ViewName[]) {
       const view = VIEWS[name]
