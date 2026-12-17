@@ -36,19 +36,30 @@ export const blendReceiverSurface = () =>
     litFrom: 'lights',
   })
 
-export function penumbraScene(receiver: Receiver, { open = false, half = 2 } = {}) {
+/** The penumbra scene of `receiver`, the slats taken away where `open`; with `receiverCasts` false, an opaque receiver casts nothing
+ *  into the sun's maps, as a blended one never does (its clusters cast nothing: `renderCandidatesWgsl.ts`): the same casters, the
+ *  same estimator, for the two receivers. With `floorLit` false the floor is unlit: it asks no page of the sun's maps (the marking
+ *  leaves an unlit pixel out, `markingWgsl.ts`). Seen under a blended receiver, a lit floor asks the pages of its own footprint, wider
+ *  than the receiver's (it lies further from the eye), which an opaque receiver hides: the rays of the two receivers then march maps
+ *  of other pages (#1679). Unlit, the two scenes ask the receiver's pages alone. */
+export function penumbraScene(
+  receiver: Receiver,
+  { open = false, half = 2, receiverCasts = true, floorLit = true } = {},
+) {
   const builder = batisseur()
-  const add = (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
-    const mesh = G.mesh(square(1), s)
-    mesh.position.set(x, 0, z)
-    mesh.scale.set(sx, sy, 1)
-    builder.source.add(mesh)
-    builder.add(mesh, pass, 1)
-  }
+  const add = squareAdder(builder)
   const grey = () => G.standardSurface({ color: 0xbbbbbb, roughness: 0.8, side: G.DOUBLE_SIDE })
-  add(0, 0, 8, 8, grey(), 'exact-clusters')
+  add(
+    0,
+    0,
+    8,
+    8,
+    floorLit ? grey() : G.basicSurface({ color: 0xbbbbbb, side: G.DOUBLE_SIDE }),
+    'exact-clusters',
+  )
   if (!open) for (let x = -4.5; x <= 4.5; x += 0.3) add(3, x, 0.05, 8, grey(), 'exact-clusters')
-  if (receiver === 'opaque') add(RECEIVER_Z, 0, half, half, grey(), 'exact-clusters')
+  if (receiver === 'opaque')
+    add(RECEIVER_Z, 0, half, half, grey(), 'exact-clusters').castShadow = receiverCasts
   if (receiver === 'blend')
     add(RECEIVER_Z, 0, half, half, blendReceiverSurface(), 'clustered-blend')
   return builder.fini()
@@ -58,3 +69,16 @@ export function penumbraScene(receiver: Receiver, { open = false, half = 2 } = {
 export function penumbraCamera(aspect = 1) {
   return G.aimed(G.perspectiveCamera(55, aspect, 0.05, 50), [0, 0, CAMERA_Z])
 }
+
+/** Adds to `builder` a square of surface `s`, at `x` and height `z`, `sx` by `sy`, drawn by `pass`: the planes the
+ *  shadow proofs lay out. */
+export const squareAdder =
+  (builder: ReturnType<typeof batisseur>) =>
+  (z: number, x: number, sx: number, sy: number, s: PageSurface, pass: string) => {
+    const mesh = G.mesh(square(1), s)
+    mesh.position.set(x, 0, z)
+    mesh.scale.set(sx, sy, 1)
+    builder.source.add(mesh)
+    builder.add(mesh, pass, 1)
+    return mesh
+  }

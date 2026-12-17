@@ -9,7 +9,7 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 | `world.budget.geometryPool` | 512 MiB                  | 128 KiB streaming-page slots, root pages in the root region; clamped to `geometryPoolCeiling` |
 | `world.budget.texturePool`  | 512 MiB                  | virtual-texture tiles, tails resident; clamped to `texturePoolCeiling`                        |
 | `world.budget.canvas`       | 3840 × 2160              | largest drawing buffer `{ width, height }`, effect targets reserved at it                     |
-| `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
+| `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../physics/soft-bodies-budgets-models-and-character.md#budgets)                  |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
   texture pools up to their ceilings: the texture pool at its default, the geometry pool at the

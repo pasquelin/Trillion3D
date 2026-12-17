@@ -33,8 +33,8 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  before the lit pass is bound to them, its view written and drawn (`lightSurfaces`);
  *  `markedLayers`: among the transparents' layers the sun's page marking reads, their groups bound
  *  over the lights resolved ahead of it, before their front pass
- *  (`../render/encodeBlend.ts`, `encodeMarkedLayers`); `inTransparents`: within the transparents,
- *  after the layers drawn under the water and before those drawn over it (`encodeBlend`);
+ *  (`../render/composeLayers.ts`, `encodeMarkedLayers`); `inTransparents`: within the transparents,
+ *  after the layers drawn under the water and before those drawn over it (`../render/encodeBlend.ts`);
  *  `afterToneTable`: the tone table baked, before the transparents are selected
  *  (`../render/surfaceLighting.ts`, `encodeToneAndHair`); `afterSkyTraced`: the sky lit by rays added
  *  to the lit image, before the translucent light volume is built (`encodeSurfaceLighting`);

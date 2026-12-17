@@ -100,7 +100,7 @@ export function cutOut(copies: boolean, view: CullView) {
       node: { minimum: number[]; maximum: number[] },
     ): boolean
     outsideGroupDrawDistance(t: number, low: number[], high: number[]): boolean
-  }>(dagSelectionShader(false, copies), ['outsideDrawDistance', 'outsideGroupDrawDistance'], {
+  }>(dagSelectionShader(copies), ['outsideDrawDistance', 'outsideGroupDrawDistance'], {
     cutView,
     preparedPose: (w: number) => new Mat(view.poses[w]),
     framesWord: farWord(view),

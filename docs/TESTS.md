@@ -177,11 +177,11 @@ node bench/dawn/proofs.ts tests/gpu/dag/cut-rule.gpu.ts       # run one, exclude
 - **stale duplicate**: the proof copies a contract that drifted; repair it.
 
 Some proofs read compiled scenes under `.mesure/assets/` (off git): `node bench/runner/assets/assets.ts`
-builds them ([Assets](../bench/runner/README.md#assets)); default `DEFAULT_SCENE` = `'sponza'`
+builds them ([Assets](../bench/runner/readme/assets-references-and-reports.md#assets)); default `DEFAULT_SCENE` = `'sponza'`
 (`bench/runner/assets/scene.ts`). A sibling worktree has none: set `TRILLION3D_ASSETS`.
 
 The ghost measure — how much the live image keeps of what moved — is a bench run, not a proof
-([The GPU bench on Dawn](../bench/runner/README.md#the-gpu-bench-on-dawn), "The ghost measure"):
+([The GPU bench on Dawn](../bench/runner/readme/gpu-bench-dissect-truth-ghost-and-tools.md), "The ghost measure"):
 a path's references drawn once (`--ghost`), live plays held to them (`--ghost-from`) or to each
 other (`--ghost-aa`). Read its section of the report thus: a frame's error is the LDR-FLIP of the
 live image against the truth image of the same instant, 0 identical to 1, its mean, 95th percentile

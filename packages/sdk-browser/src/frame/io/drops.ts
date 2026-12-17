@@ -4,6 +4,7 @@ import type { WebgpuRunState } from '../backend/state/run.ts'
 import { disposeEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { releaseClipped } from '../render/clippedRelease.ts'
 import { forgetGraphClassWearer } from '../../materials/graph/surfaceClasses.ts'
 
 /** The previous image's occluders no longer describe this one. */
@@ -76,6 +77,8 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   // Kept a while (`LINGER_MS`): the same scene opened again on the device compiles none of them.
   if (vis.raster) lingerPipelines(vis.raster)
   vis.raster = undefined
+  // The set a mirror's view drew with, made apart (`../render/clippedRelease.ts`): let go with them.
+  releaseClipped(vis)
   vis.drawLayerSlots = 1
   // Their bundles hold the pipelines and groups that go.
   for (const bundles of vis.visBundles) bundles.clear()

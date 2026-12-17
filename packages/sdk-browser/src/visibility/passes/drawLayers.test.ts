@@ -1,17 +1,11 @@
 import { createGraphFrame } from '../../frame/render/graphFrame.ts'
-import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  BASE_SLOTS,
-  BIN_KIND,
-  BIN_KINDS,
-  CULL_BINS,
-  MAX_DRAW_SLOTS,
-  slotCount,
-} from '../bins/contract.ts'
-import { createWebgpuVisState, type WebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { BASE_SLOTS, BIN_KIND, CULL_BINS, slotCount } from '../bins/contract.ts'
+import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { replayBundles } from '../../../../../tests/kit/fakeDevice/fakeBundles.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { drawVis } from './drawVis.ts'
@@ -22,30 +16,11 @@ import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { NO_VIEW_SET } from '../../../../sdk-core/src/world/camera/viewSet.ts'
 import { imageTimeMs, newGraphClocks, takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { SHADING } from '../../materials/surface/pixelModel.ts'
+import { boundResources } from './drawLayers.fixture.ts'
 
 // Follow-up of `../../frame/backend/layersState.test.ts`: the per-image draw modules, where the coplanar-
 // layer lot was reapplied too. The layer a cluster carries is its record's, covered by
 // `../../geometry/rows/page/pageRowDepthBias.test.ts`.
-
-/** The resources drawVis binds into each slot's group, stand-ins alike for every session below. */
-function boundResources() {
-  return {
-    visBindGroupLayout: {},
-    concatPos: {},
-    concatUv: {},
-    // The float pool's normal atlas, which every slot's group binds (`VIS_BINDINGS.normals`).
-    concatNrm: {},
-    pageTable: {},
-    visUniform: {},
-    textures: { color: { views: [{}, {}, {}], pages: { buffer: {} } } },
-    mapsSampler: {},
-    zeroRows: {},
-    gpuHiz: undefined,
-    visSlotGroups: new Array(MAX_DRAW_SLOTS).fill(undefined),
-    gpuBins: { indirectBuffer: {}, instanceBuffer: {}, slotOffsetBuffer: {} },
-    presentClasses: createPresentClasses(),
-  }
-}
 
 // drawVis.ts
 test("drawVis draws each coplanar layer's slots by their own indirect command", () => {
@@ -75,6 +50,9 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
     },
     gpu: { cache: { buffer: {} }, device },
     run: { gpuDrawCalls: 0 },
+    // Drawing the main view, with the session's pipelines (`drawnRaster`).
+    setup: {},
+    views: { active: { role: VIEW_ROLE.main } },
   } as unknown as WebgpuPagesRuntime
 
   drawVis(rt, device, pass, false)
@@ -90,61 +68,6 @@ test("drawVis draws each coplanar layer's slots by their own indirect command", 
     'the slots of each layer are drawn in layer order',
   )
   assert.equal(rt.run.gpuDrawCalls, 2 * half.length)
-})
-
-/** The pipelines drawVis sets over a session of one granted coplanar layer, on a device without the
- *  64-bit word — each face mode's pipeline with its twins by kind, the own-depth ones of layer 0
- *  past them (`twinOf`) —, its detector's placements lifted as deep as `deepest`; and the own-depth
- *  twins among them. */
-function drawnOnOneLayer(deepest: number) {
-  const set: unknown[] = []
-  const pass = {
-    setPipeline: (pipeline: unknown) => void set.push(pipeline),
-    setBindGroup() {},
-    drawIndirect() {},
-    executeBundles: (bundles: GPURenderBundle[]): void => replayBundles(pass, bundles),
-  } as unknown as GPURenderPassEncoder
-  const { device } = fakeDevice()
-  const { visBundles, materialTable } = createWebgpuVisState()
-  const ownDepth = new Set<object>()
-  const twins = new Map<object, { cull: string; kinds: object[] }>()
-  const pipelines = ['back', 'none', 'front'].map((cull) => {
-    const pipeline = { cull }
-    const kinds = Array.from({ length: 2 * BIN_KINDS }, (_, k) => ({ cull, k }))
-    kinds.slice(BIN_KINDS).forEach((twin) => ownDepth.add(twin))
-    twins.set(pipeline, { cull, kinds })
-    return pipeline
-  })
-  const rt = {
-    vis: {
-      drawLayerSlots: 1,
-      visPipelineBack: pipelines[0],
-      visPipelineNone: pipelines[1],
-      visPipelineFront: pipelines[2],
-      raster: { twins },
-      coplanar: { layers: { deepest } },
-      ...boundResources(),
-      gpuRaster: { hardwareGroup: {}, wide: false },
-      visBundles,
-      materialTable,
-      graphFrame: createGraphFrame(),
-    },
-    gpu: { cache: { buffer: {} }, device },
-    run: { gpuDrawCalls: 0 },
-  } as unknown as WebgpuPagesRuntime
-  drawVis(rt, device, pass, false)
-  return { set, ownDepth: set.filter((pipeline) => ownDepth.has(pipeline as object)) }
-}
-
-test('while a lifted placement waits for its slots, layer 0 draws with the twins that write each row its key', () => {
-  // No placement lifted: layer 0 holds rows of no coplanar units, drawn by the rasterizer's depth.
-  assert.ok(drawnOnOneLayer(0).ownDepth.length > 0, 'layer 0 draws with its own-depth twins')
-  // A placement lifted one layer, its slots not granted yet (`grantDepthLayers`): its rows are
-  // binned in layer 0 (`slotOf` caps them), and the rasterizer's depth would drop their coplanar
-  // units — the two faces in one plane fighting. They draw with the twins that write the key.
-  const lifted = drawnOnOneLayer(1)
-  assert.ok(lifted.set.length > 0, 'the slots drawn')
-  assert.deepEqual(lifted.ownDepth, [], 'no row drawn without its coplanar units')
 })
 
 // uniforms.ts
@@ -195,7 +118,8 @@ test('the image’s own clock is the wall clock, or a world’s real seconds on 
 test('the visibility uniform carries the view’s plane where the project switch is on, and whether the cut routes what reaches behind it', () => {
   const { device } = fakeDevice(),
     cam = createEngineCamera(),
-    slots = (rt: WebgpuPagesRuntime) => rt.vis.visUniPacked
+    slots = (rt: WebgpuPagesRuntime) => rt.vis.visUniPacked,
+    main = { role: VIEW_ROLE.main }
   const rt = {
     vis: {
       drawLayerSlots: 1,
@@ -213,7 +137,13 @@ test('the visibility uniform carries the view’s plane where the project switch
       diagnosticPixelError: 0,
     },
     gpu: { targetSize: [64, 32], displaySize: [64, 32], temporal: undefined },
-    setup: { pixelRatio: () => 1, clipping: undefined as 'pixel' | undefined },
+    // The main view drawn: it clips as the session does, a mirror's view the device's way (`planeClipping`).
+    views: { main, active: main },
+    setup: {
+      pixelRatio: () => 1,
+      clipping: undefined as 'pixel' | undefined,
+      planeClipping: 'pixel',
+    },
     capture: { capturing: false },
     context: {},
   } as unknown as WebgpuPagesRuntime
