@@ -9,7 +9,7 @@ const inverse = new Float64Array(16)
 export const origin = new Float64Array(3)
 export const through = new Float64Array(3)
 /** That ray made ready for the triangle test (`triangleRay`), once for every triangle of the frame. */
-export const sighted = createTriangleRay()
+export const sighted = /* @__PURE__ */ createTriangleRay()
 
 /** The ray taken into the frame `matrix` places its guide in (`origin`, `through`, `sighted`): its
  *  parameter is the world ray's. */
