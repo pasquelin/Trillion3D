@@ -1,8 +1,9 @@
 // What the canopy's light tests share (`bladeOcclusion.test.ts`, `bladeLobe.test.ts`).
-import assert from 'node:assert/strict'
+import { near as nearTo } from '../../../../../../math/src/float/near.fixture.ts'
 
+/** Asserts `a` lies within `tolerance` of `b`. */
 export const near = (a: number, b: number, tolerance: number, what: string) =>
-  assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} against ${b}`)
+  nearTo(a, b, what, tolerance)
 
 export const eyeAt = (degrees: number) => {
   const e = (degrees * Math.PI) / 180

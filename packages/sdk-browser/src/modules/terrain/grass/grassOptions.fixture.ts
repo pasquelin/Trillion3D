@@ -6,4 +6,4 @@ export const refused = { code: 'INVALID_GRASS' }
 
 /** Refused as the grass's, its details naming `key`. */
 export const named = (key: string) => (error: { code?: string; details?: object }) =>
-  error.code === 'INVALID_GRASS' && Object.keys(error.details ?? {}).includes(key)
+  error.code === refused.code && Object.keys(error.details ?? {}).includes(key)
