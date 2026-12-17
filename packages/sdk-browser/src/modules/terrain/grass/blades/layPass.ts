@@ -18,7 +18,7 @@ import { boxRect } from '../../../effects/engine.ts'
 import { writeCoverColour } from '../groundCover.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeLeafArea, bladeTrample, type BladeSpace } from './blade.ts'
+import { bladeLeafArea, bladeRoughness, bladeTrample, type BladeSpace } from './blade.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
 import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
 import {
@@ -27,7 +27,6 @@ import {
   GRASS_LAY_ENTRY,
   grassLayWgsl,
   LAID_HEIGHT,
-  LAID_ROUGHNESS,
   LAY_ANGLES,
   LAY_DIRECTIONS,
   LAY_LEAST,
@@ -317,7 +316,7 @@ export function writeGrassLay(
   f[at.ground + 1] = layDrawnReach(material, scale)
   f[at.ground + 2] = f[at.ground + 3] = 0
   draw.layUniform.send()
-  draw.layRoughness = LAID_ROUGHNESS * variety.blades.roughness
+  draw.layRoughness = bladeRoughness(variety.blades.roughness, 1)
   return true
 }
 

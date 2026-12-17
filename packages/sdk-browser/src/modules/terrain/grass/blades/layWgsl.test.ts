@@ -9,7 +9,7 @@ import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { createCoverValues, fineLit, writeCoverColour } from '../groundCover.ts'
 import { blades } from './bladesFrame.fixture.ts'
-import { bladeLeafArea, bladeTrample } from './blade.ts'
+import { bladeLeafArea, bladeRoughness, bladeTrample } from './blade.ts'
 import {
   grassLaidBladeWgsl,
   grassLaidStreakWgsl,
@@ -18,7 +18,6 @@ import {
   grassLaySpanWgsl,
   grassLaysOnWgsl,
   LAID_HEIGHT,
-  LAID_ROUGHNESS,
   LAY_ANGLES,
   LAY_DIRECTIONS,
   LAY_SLACK,
@@ -157,12 +156,12 @@ test('the shader lays the shares its twin does, at every age of a step and weigh
     }
 })
 
-test('a fresh full step lays the fine grass: lighter, toward the laid grass, smoother; stood up after trampleHold + trampleDuration, the surface bit for bit', () => {
+test('a fresh full step lays the fine grass: lighter, toward the laid grass, rougher; stood up after trampleHold + trampleDuration, the surface bit for bit', () => {
   const trample = trampleOf(),
     cover = coverOf()
   const laid = new Float64Array(5)
   writeCoverColour(blades, laid, 0, LAID_HEIGHT)
-  laid[4] = LAID_ROUGHNESS * blades.blades.roughness
+  laid[4] = bladeRoughness(blades.blades.roughness, 1)
   // The covered ground of a meadow, as the graph leaves it, in float32.
   const colour = [0.035, 0.06, 0.018].map(Math.fround),
     rough = Math.fround(0.68)
@@ -173,7 +172,8 @@ test('a fresh full step lays the fine grass: lighter, toward the laid grass, smo
     Math.hypot(...c.map((v, i) => v - (laid[i]! + laid[3]! * colour[i]!)))
   assert.ok(toward(now.colour) < toward(colour), 'nearer the laid grass')
   for (let i = 0; i < 3; i++) assert.ok(now.colour[i]! > colour[i]!, `lighter in ${i}`)
-  assert.ok(now.roughness < rough, 'smoother')
+  // Rougher: leaves pressed flat cross and curl, never a sheet that mirrors a low sun.
+  assert.ok(now.roughness > rough, 'rougher')
   // The wake stands back up by `trampleHold + trampleDuration` (the stiffness shortens it).
   const { trampleHold, trampleDuration } = blades.blades
   for (const age of [trample[1], trampleHold + trampleDuration]) {
