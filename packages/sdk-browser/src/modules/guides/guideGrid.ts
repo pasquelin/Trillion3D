@@ -36,10 +36,10 @@ export interface GuideGridLook {
   /** The width of an axis, in pixels of the screen. @defaultValue 3 */
   axisWidth: number
   /** The space between the lines of a size, in CSS pixels, from which it shows whole.
-   *  @defaultValue 14 */
+   *  @defaultValue 4 */
   fadeWhole: number
   /** The space between the lines of a size, in CSS pixels, at which it has faded out; read no
-   *  greater than `fadeWhole`. @defaultValue 7 */
+   *  greater than `fadeWhole`. @defaultValue 2 */
   fadeGone: number
   /** The most times farther apart than those of the other way a way of lines fades as, from 1
    *  (both ways fade together) up. @defaultValue 1.1 */
@@ -83,7 +83,8 @@ export interface GuideGridHandle
 }
 
 /** The look of a grid made with no option: the desktop editor's grid — its widths 1, 2 and 3
- *  pixels of the screen at every density, its sizes fading between 14 and 7 CSS pixels apart. */
+ *  pixels of the screen at every density, its sizes fading between 4 and 2 CSS pixels apart: small
+ *  cells kept at middle distance and middle ones far away, never large empty ones. */
 export const GUIDE_GRID_LOOK: Readonly<GuideGridLook> = Object.freeze({
   step: 1,
   levels: 5,
@@ -94,8 +95,8 @@ export const GUIDE_GRID_LOOK: Readonly<GuideGridLook> = Object.freeze({
   width: 1,
   majorWidth: 2,
   axisWidth: 3,
-  fadeWhole: 14,
-  fadeGone: 7,
+  fadeWhole: 4,
+  fadeGone: 2,
   fadeWays: 1.1,
   hazeWhole: 20,
   hazeGone: 1000,
