@@ -20,7 +20,7 @@ import type { TerrainCover, TerrainState } from '../state.ts'
 import { holdEntries, type GrassBladesEntry } from './bladesStore.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { Settings } from './grassCode.ts'
-import { bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
+import { bladeCanopyRoughness, bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
 import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './blades/bladeWgsl.ts'
 import {
   BLADE_SILHOUETTE,
@@ -37,7 +37,9 @@ import {
  * sand. Here the material its components wear (`TerrainState.worn`) is a copy of the page's whose
  * graph mixes, after the page's own outputs, its base colour and roughness toward the blades':
  *
- * `albedo = mix(ground, cover, 1 − exp(−Σ (λ + μ)))`, the cover the blades' mean colour weighted by
+ * `albedo = mix(ground, cover, 1 − exp(−Σ (λ + μ)))` — the roughness the same way toward the
+ * canopy's (`bladeCanopyRoughness`), the blades' widened by the spread of their faces, a canopy
+ * being no sheet facing the sky —, the cover the blades' mean colour weighted by
  * each variety's depth: `λ`, the optical depth of the canopy the image does not draw,
  * `λ = G · L · cot α · max(w − min(w·s, 1) · ring(d) · (1 − fade(d)), 0)`, and `μ`, the fine grass
  * under the blades, which hides `groundCover · w` of the ground at every distance,
@@ -106,7 +108,8 @@ type Vec4 = [number, number, number, number]
  *  - `rings`, its rings' first radius at a unit focal length and at its widest: `d0` is
  *    `min(focal · slope, widest)`, as the seeding finds it (`bladeSeedValues`); then its
  *    `groundCover`, the share of the ground its fine grass hides at weight 1;
- *  - `grow`, its density factor `scale`, the weights it grows at, its roughness. */
+ *  - `grow`, its density factor `scale`, the weights it grows at, the roughness of its canopy
+ *    laid as a surface (`bladeCanopyRoughness`): its blades' widened by the spread of their faces. */
 export interface CoverValues {
   colour: Vec4
   reach: Vec4
@@ -358,7 +361,7 @@ export function coverValues(
   into.grow[0] = s
   into.grow[1] = variety.allowedDensityRange[0]
   into.grow[2] = variety.allowedDensityRange[1]
-  into.grow[3] = variety.blades.roughness
+  into.grow[3] = bladeCanopyRoughness(variety.blades.roughness)
   return into
 }
 

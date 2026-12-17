@@ -6,6 +6,7 @@ import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
 import { BLADE_NORMAL_BITS } from './seedWgsl.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
+  BLADE_CANOPY_SLOPES,
   BLADE_DRAW,
   BLADE_DRAW_SALT,
   BLADE_LAID_SLOPES,
@@ -621,6 +622,25 @@ export const bladeShade = (
  *  push's lie is its tilt, `min(|push|, 1)`; a laid mat's, 1 (the lay's, `layPass.ts`). */
 export const bladeRoughness = (roughness: number, lie: number) =>
   Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + BLADE_LAID_SLOPES * saturate(lie))), 1)
+
+/** `bladeLobe`'s twin: the unit normal and the roughness a blade's pixel writes. */
+export function bladeLobe(
+  face: readonly number[],
+  ground: readonly number[],
+  blend: number,
+  fade: number,
+  rough: number,
+): Vec4 {
+  const m = [0, 1, 2].map((k) => mix(face[k]!, ground[k]!, blend))
+  const l = Math.max(length3(m[0]!, m[1]!, m[2]!), 1e-4)
+  const a = rough ** 4 + mix((2 * (1 - l)) / l, BLADE_CANOPY_SLOPES, fade)
+  return [m[0]! / l, m[1]! / l, m[2]! / l, Math.min(Math.sqrt(Math.sqrt(a)), 1)]
+}
+
+/** The roughness of a canopy of blades of roughness `roughness` laid as a surface on the ground,
+ *  the far blades of every yaw averaged (`BLADE_CANOPY_SLOPES`): `bladeLobe`'s at a full fade. */
+export const bladeCanopyRoughness = (roughness: number) =>
+  Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + BLADE_CANOPY_SLOPES)), 1)
 
 /** `bladeColour`'s twin. */
 export function bladeColour(

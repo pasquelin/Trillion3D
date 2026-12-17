@@ -102,7 +102,14 @@ export const BLADE_ROUND = 0.6
  */
 export const BLADE_LAID_SLOPES = 2 * BLADE_ROUND ** 2
 /** How much of the ground's normal a blade's takes once it is under a pixel wide. */
-const BLADE_NORMAL_FAR = 0.8
+export const BLADE_NORMAL_FAR = 0.8
+/**
+ * The slope variance a canopy's mean normal stands for (`bladeLobe`, the ground cover): the far
+ * blades of every yaw averaged, `mix(face, ground, BLADE_NORMAL_FAR)` over faces lying about the
+ * ground, give `BLADE_NORMAL_FAR · ground`, a mean normal of length `B = BLADE_NORMAL_FAR`; by the
+ * rule a filtered normal follows, `2 (1 − B) / B` — 0.5 —, added to the lobe's `α²`.
+ */
+export const BLADE_CANOPY_SLOPES = (2 * (1 - BLADE_NORMAL_FAR)) / BLADE_NORMAL_FAR
 /** A tuft's card's width over its height (`tuftVertex`). */
 export const BLADE_TUFT_WIDE = 0.5
 /** The salt of a tuft's own hash (`tuftShape`), apart from the blades'. */
@@ -208,6 +215,7 @@ const BLADE_NORMAL_FAR=${BLADE_NORMAL_FAR};
 const BLADE_OCCLUSION_K=${BLADE_OCCLUSION_K};
 const BLADE_OCCLUSION_FLOOR=${BLADE_OCCLUSION_FLOOR};
 const BLADE_LAID_SLOPES=${BLADE_LAID_SLOPES};
+const BLADE_CANOPY_SLOPES=${BLADE_CANOPY_SLOPES};
 const BLADE_DRAW_SALT=${BLADE_DRAW_SALT};`,
 )
 
@@ -405,6 +413,33 @@ export const bladeRoughnessWgsl = wgslFn(
   `fn bladeRoughness(push:vec2f)->f32{
  let a=draw.roughness*draw.roughness;
  return min(sqrt(sqrt(a*a+BLADE_LAID_SLOPES*min(length(push),1.0))),1.0);
+}`,
+)
+
+/**
+ * The normal a blade's pixel writes and the roughness of its lobe (`xyz`, `w`): its face's normal
+ * `face` mixed toward the ground's `ground` by `blend`, the far filter's share (`BLADE_NORMAL_FAR`)
+ * or the fade's, and `rough`, the blade's own (`bladeRoughness`). A mix of normals is the mean of a
+ * pixel's spread of them, shorter than a unit vector by that spread: its length `ℓ` keeps the
+ * slope variance the mean lost, `2 (1 − ℓ) / ℓ` (a lobe's `1 − ℓ` is the mean square slope along
+ * an axis, `α²` twice it), added to the lobe's `α² = rough⁴`, so a far blade nearly flat to the eye
+ * keeps the spread of its blades' faces, not a sheet's gloss: a standing blade 80 % toward the
+ * ground under a sun 10.9° high, seen 5° to 40° over the ground toward it, sent up to four times a
+ * near standing blade's light at the blades' roughness, one and a half at most with it
+ * (`bladeOcclusion.test.ts`). A blade fading into the ground (its colour's share `fade`) takes the
+ * canopy's lobe as the cover lays it (`BLADE_CANOPY_SLOPES`) by that share, as it takes its
+ * colour. 1 at most; near, `ℓ` 1, nothing added. Its cost, a pixel: the length the normalize took,
+ * a division, two square roots and a few products. TypeScript twin: `bladeLobe`.
+ */
+export const bladeLobeWgsl = wgslFn(
+  'bladeLobe',
+  [CONSTS_WGSL],
+  `fn bladeLobe(face:vec3f,ground:vec3f,blend:f32,fade:f32,rough:f32)->vec4f{
+ let m=mix(face,ground,blend);
+ let l=max(length(m),1e-4);
+ let r=rough*rough;
+ let a=r*r+mix(2.0*(1.0-l)/l,BLADE_CANOPY_SLOPES,fade);
+ return vec4f(m/l,min(sqrt(sqrt(a)),1.0));
 }`,
 )
 
@@ -688,11 +723,10 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
 }
 fn bladeOutOf(colour:vec3f,normal:vec3f,ground:vec3f,blend:f32,fade:f32,rough:f32,now:vec4f,before:vec4f,moves:u32,front:bool)->BladeOut{
  let face=normalize(select(-normal,normal,front));
- let n=normalize(mix(face,ground,blend));
  // A branch, not a select, which would measure the vector of a still blade too.
  var vector=0u;
  if(moves!=0u){vector=bladeVector(now,before);}
- return BladeOut(vec4f(colour,0.0),vec4f(n,rough),${BLADE_SURFACE_FLAGS}u,
+ return BladeOut(vec4f(colour,0.0),bladeLobe(face,ground,blend,fade,rough),${BLADE_SURFACE_FLAGS}u,
   vec4f(colour*(draw.transmission*(1.0-fade)),draw.opacity),vector);
 }
 fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
@@ -774,6 +808,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     bladeOcclusionWgsl,
     bladeShadeWgsl,
     bladeRoughnessWgsl,
+    bladeLobeWgsl,
     bladeColourWgsl,
     bladeDitherCutWgsl,
     TUFT_VARY_WGSL,
