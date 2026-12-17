@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
@@ -758,7 +759,7 @@ frameMatrix[15] = 1
 
 /** What the raster's uniform is written from at an image, written in place: the terrain's frame
  *  set by each variety before its uniform is written (`sowVariety`). */
-const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = {
+const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = frameRecord({
   worldToClip,
   viewToClip,
   beforeToClip,
@@ -771,7 +772,7 @@ const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = 
   ranges: [0, 0, 0, 0] as ArrayLike<number>,
   minPixels: BLADE_MIN_PIXELS,
   moving: true,
-}
+})
 
 /** What a variety's seeding is given at an image (`bladeSeedValues`, `encodeBladeSeed`), written
  *  in place. */
@@ -787,17 +788,17 @@ const seedView: { -readonly [K in keyof BladeSeedView]: BladeSeedView[K] } = {
   pyramid: false,
   albedo: true,
 }
-const seedTargets: { -readonly [K in keyof BladeSeedTargets]: BladeSeedTargets[K] } = {
+const seedTargets: { -readonly [K in keyof BladeSeedTargets]: BladeSeedTargets[K] } = frameRecord({
   ground: undefined as unknown as GroundClipmap,
   depth: undefined as unknown as HizDepth,
   albedo: undefined as unknown as GPUTextureView,
-}
+})
 
 /** The surfaces' views of a view's image, by their rank (`viewOf`). */
 type SurfaceViews = ReturnType<NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>['views']>
 
 /** The surfaces' views the raster draws into, in the order of `BladeDrawTargets`. */
-const targets: (GPUTextureView | undefined)[] = []
+const targets: (GPUTextureView | undefined)[] = frameRecord([])
 const BASE_VIEW = viewOf('baseMetal'),
   NORMAL_VIEW = viewOf('normalRough')
 const sealPass = new LazyComputePass(GRASS_BLADES_SEAL_PASS)
@@ -1129,7 +1130,7 @@ const layFrame = {
   eyeWorld,
   size: undefined as unknown as readonly [number, number],
 }
-const laid: VarietyView[] = []
+const laid: VarietyView[] = frameRecord([])
 /** The box the field bends over a terrain's ground, in the world and in the terrain's metres, and
  *  the world's box along x and z the laying reaches (`layReach`). */
 const layBox = new Float64Array(6),
@@ -1182,12 +1183,12 @@ function cutToBent(bent: Float64Array) {
   return layBox[0] <= layBox[3]! && layBox[2] <= layBox[5]!
 }
 /** The surfaces' views the laying reads and writes, set in place at each image. */
-const layTargets = {
+const layTargets = frameRecord({
   base: undefined as unknown as GPUTextureView,
   normal: undefined as unknown as GPUTextureView,
   depth: undefined as unknown as GPUTextureView,
   flags: undefined as unknown as GPUTextureView,
-}
+})
 
 /**
  * The fine grass of the `sown` varieties of `view` laid where `field` bends it (`encodeGrassLay`),
@@ -1227,11 +1228,11 @@ function layVarieties(
 /** What each variety sown at an image casts its shadows from (`noteBladeShadows`), a record a
  *  rank written in place, and the wind's buffer and push field the image read: let go with the
  *  image's scratch (`forgetImage`). */
-const shadowSown: { -readonly [K in keyof BladeShadowSown]: BladeShadowSown[K] }[] = []
-const shadowImage = {
+const shadowSown: { -readonly [K in keyof BladeShadowSown]: BladeShadowSown[K] }[] = frameRecord([])
+const shadowImage = frameRecord({
   wind: undefined as unknown as GPUBuffer,
   field: undefined as unknown as ReturnType<typeof ensurePushField>,
-}
+})
 /** The terrain's lowest and highest ground under a sown variety, in its local metres. */
 const groundOfSown = (sown: BladeShadowSown) => groundRange(sown.entry.samples)
 

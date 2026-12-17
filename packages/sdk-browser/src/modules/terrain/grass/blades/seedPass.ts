@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
@@ -122,17 +123,17 @@ const groups = new WeakMap<
 >()
 /** What the seeding's group and the arguments' name, written in place at each image and let go once
  *  its group is found (`forgetNaming`): a view ended or a grass stopped is held by none. */
-const seedResources: unknown[] = []
-const argsResources: unknown[] = []
+const seedResources: unknown[] = frameRecord([])
+const argsResources: unknown[] = frameRecord([])
 
 /** What the group being made names, set in place before each ask and let go after it
  *  (`forgetNaming`): the entries' one function reads them, made once, so that an image allocates
  *  nothing. */
-const naming = {
+const naming = frameRecord({
   lists: undefined as unknown as BladeLists,
   targets: undefined as unknown as BladeSeedTargets,
   underside: undefined as unknown as UndersideBound,
-}
+})
 const seedEntries = (): GPUBindGroupEntry[] => {
   const { lists, underside: under } = naming,
     { ground, depth, albedo } = naming.targets
