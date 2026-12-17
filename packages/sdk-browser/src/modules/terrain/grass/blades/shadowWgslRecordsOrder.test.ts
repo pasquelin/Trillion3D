@@ -17,7 +17,9 @@ import { COUNTING, LISTING, recordsRun } from './shadowWgslRecords.fixture.ts'
 
 /** Three pages of a room of 64 items and 2000 cells cleared, page 0 counted asking `first`, then
  *  page 1 asking `second`, page 2 asking `third` counted once page 1 took `steps` atomic steps
- *  (`between`) or after it: which pages spilled, and the moving pages' demand. */
+ *  (`between`) or after it: which pages spilled, and the moving pages' demand. Only past one step
+ *  is page 2 left to count once page 1 is done (`settle`): at one step it must have run between,
+ *  or never. */
 function countedThree(first: V2, second: V2, third: V2, order: 'between' | 'after', steps = 1) {
   const { run, scope, interleave, settle } = recordsRun(3, 64, 2000)
   for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
@@ -25,7 +27,7 @@ function countedThree(first: V2, second: V2, third: V2, order: 'between' | 'afte
   const last = () => run.bladeShadowCount(2, third)
   if (order === 'between') interleave(last, steps)
   run.bladeShadowCount(1, second)
-  settle()
+  if (steps > 1) settle()
   if (order === 'after') last()
   return {
     spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
