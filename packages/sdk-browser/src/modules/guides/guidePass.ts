@@ -639,8 +639,9 @@ export function createWebgpuGuidePass(
     askShown: () => {
       if (!layers.segments.ready) askedWhileLoading(device, layers.segments)
     },
-    /** The grids' program, started once the world holds a grid, asked for the first image where
-     *  one is `shown` (`createGridLayer`). */
+    /** The program of the grids of the layer `front`, started once the layer holds a grid through
+     *  any camera, and waited for by the session's first image where one is `shown` to its view
+     *  (`createGridLayer`). */
     askGrid: grids.ask,
     /** The buffers of the grids no set holds any more given back, an image drawn or not. */
     sweepGrids: grids.sweep,
