@@ -48,7 +48,6 @@ test("placements of one geometry wearing other sprite surfaces each have a recor
     ],
     // One page residency for both, a cluster record each: two shares.
     shares: [0, 1],
-    recordCount: 1,
     recordShift: new Uint32Array([0, 0xffffffff]),
     infoCount: 2,
     infoShift: new Uint32Array([0, 0]),

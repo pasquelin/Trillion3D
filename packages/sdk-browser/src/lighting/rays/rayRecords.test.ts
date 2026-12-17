@@ -42,7 +42,6 @@ function rig(aSprite?: Sprite) {
     views: undefined,
     treeRoot: NO_INDEX,
     placements: 2,
-    recordCount: 8,
     cutLinks: [
       { pageBase: 0, pageCount: 1 },
       { pageBase: 1, pageCount: 1 },
@@ -188,7 +187,6 @@ function siblingRig() {
     views: undefined,
     treeRoot: NO_INDEX,
     placements: 1,
-    recordCount: 8,
     cutLinks: [{ pageBase: 0, pageCount: 3, structure }],
     shares: [0],
     recordShift: new Uint32Array([2]),

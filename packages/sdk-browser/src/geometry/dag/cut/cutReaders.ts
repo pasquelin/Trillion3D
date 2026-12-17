@@ -30,12 +30,11 @@ export type CutTables = {
   always: number
   placements: number
   /** Each placement's first page and group links, the first placement of each share (a page array
-   *  on a node array, `PackedDag.shares`), its record shift, and the records the packing holds
-   *  room for: what names a page's shared record (`../layout.ts`, `recordOf`). */
+   *  on a node array, `PackedDag.shares`), and its record shift: what names a page's shared record
+   *  (`../layout.ts`, `recordOf`). */
   cutLinks: readonly DagCutLinks[]
   shares: readonly number[]
   recordShift: Uint32Array
-  recordCount: number
   /** What a page's index adds to reach its cluster record (`../info/clusterInfoLayout.ts`), and the
    *  records the packing holds room for. */
   infoShift: Uint32Array
@@ -97,7 +96,6 @@ function writeTables(resources: DagResources, block: Uint32Array, into: CutTable
   into.cutLinks = packed.cutLinks
   into.shares = packed.shares
   into.recordShift = packed.recordShift
-  into.recordCount = packed.recordCount
   into.infoShift = packed.infoShift
   into.infoCount = packed.infoCount
   descent.block = block
