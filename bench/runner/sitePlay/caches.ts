@@ -7,9 +7,10 @@
 // site's own recipe (`COOKED_SCENES` of `scripts/site-caches.ts`, its arguments made by
 // `scripts/native-compiler.ts`, both read on the engine played: `readSiteOnEngine`), from the built
 // site's sources, into a folder of the play's own outside the site (`cacheStore`), one per compiler
-// hash. A cache is served again while its stamp holds (`stampOf`: the recipe, the arguments the
-// compiler is given and the modules that make them, the sources); any change compiles it again in
-// its place. The site's repository is never written.
+// hash, those of compilers built no more removed after each play (`pruneStore`). A cache
+// is served again while its stamp holds (`stampOf`: the recipe, the arguments the compiler is given
+// and the modules that make them, the sources); any change compiles it again in its place. The
+// site's repository is never written.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -36,6 +37,8 @@ import { compilerFileName } from '../../../packages/sdk-node/src/compiler/platfo
 import { readSiteOnEngine } from '../../dawn/page/sitePage.ts'
 import {
   compilerWords,
+  IMPLEMENTATION_HASH,
+  nativeCompilerHashes,
   nativeCompilerOf,
   type EngineSources,
   type NativeCompiler,
@@ -119,12 +122,32 @@ function templateParts(path: string) {
 }
 
 /**
- * Whether the path `parts` (`templateParts`) the page `text` writes may be `served`: its written
- * parts in their places, each `${…}` a string the page writes between quotes — a constant it
- * joins (`${SCENE}cache`), a word of a list or a map (`interchange-${format}`, `${BAKES[bake]}`).
+ * Whether the page `text` writes `word` between two quotes of a kind. A word with no quote is one
+ * only between two quotes of that kind in a row: every such string is read once, into a set, and
+ * not searched for again in the whole page for each word asked.
  */
-function mayBe(parts: readonly string[], served: string, text: string) {
-  const quoted = (word: string) => [...QUOTES].some((quote) => text.includes(quote + word + quote))
+function quotedIn(text: string) {
+  const words = new Set<string>()
+  for (const quote of QUOTES)
+    for (let at = text.indexOf(quote); at >= 0;) {
+      const end = text.indexOf(quote, at + 1)
+      if (end < 0) break
+      words.add(quote + text.slice(at + 1, end) + quote)
+      at = end
+    }
+  return (word: string) =>
+    [...QUOTES].some((quote) =>
+      word.includes(quote) ? text.includes(quote + word + quote) : words.has(quote + word + quote),
+    )
+}
+
+/**
+ * Whether the path `parts` (`templateParts`) the page writes may be `served`: its written parts in
+ * their places, each `${…}` a string the page writes between quotes (`quoted`, of `quotedIn`) — a
+ * constant it joins (`${SCENE}cache`), a word of a list or a map (`interchange-${format}`,
+ * `${BAKES[bake]}`).
+ */
+function mayBe(parts: readonly string[], served: string, quoted: (word: string) => boolean) {
   const matches = (whole: string) => {
     const from = (k: number, at: number): boolean => {
       if (!whole.startsWith(parts[k]!, at)) return false
@@ -148,9 +171,10 @@ function mayBe(parts: readonly string[], served: string, text: string) {
  */
 export function pageScenes(text: string, scenes: Readonly<Record<string, SiteScene>>) {
   const loaded = new Set<SiteScene>()
+  const quoted = quotedIn(text)
   for (const path of cachePaths(text)) {
     const parts = templateParts(path)
-    const named = Object.values(scenes).filter((scene) => mayBe(parts, servedCache(scene), text))
+    const named = Object.values(scenes).filter((scene) => mayBe(parts, servedCache(scene), quoted))
     if (!named.length)
       throw new Error(
         `${REFUSED}: the page loads ${path}/native/…, which names no scene of the site's recipe ` +
@@ -171,6 +195,25 @@ function cacheStore(cwd = REPOSITORY_ROOT) {
 /** Where the caches compiled by `compiler` lie under `store`: one folder per compiler hash, laid
  *  out as the site's root is. Not one per engine: the stamp says what made each cache. */
 const compilerStore = (store: string, compiler: { hash: string }) => join(store, compiler.hash)
+
+/**
+ * Removes from `store` the folders named by a compiler hash (`compilerStore`,
+ * `IMPLEMENTATION_HASH`) no compiler of `candidates` is of any more (`nativeCompilerHashes`),
+ * `kept`'s always left, and nothing goes while a compiler could not be asked: every `build:native` of changed sources would otherwise leave a whole set
+ * of caches behind. Only a folder of the store named by a hash is removed, its links never
+ * followed; anything else in it is left as it is.
+ */
+function pruneStore(store: string, kept: string, candidates: readonly { file: string }[]) {
+  const stale = readdirSync(store).filter(
+    (name) =>
+      name !== kept && IMPLEMENTATION_HASH.test(name) && lstatSync(join(store, name)).isDirectory(),
+  )
+  if (!stale.length) return
+  const built = nativeCompilerHashes(candidates)
+  if (!built) return
+  for (const name of stale)
+    if (!built.has(name)) rmSync(join(store, name), { recursive: true, force: true })
+}
 
 /** The native compiler programs that may be the engine's at `root`: its own build, then those of
  *  every worktree of this repository. */
@@ -210,22 +253,29 @@ const IMPORTS = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
 /**
  * The hash of the modules that make the compiler's arguments: the site's `SITE_COMPILER` and every
  * module of the site or of the engine `engine` it imports, through them (`#engine/…` read in the
- * engine, as `readSiteOnEngine` reads it). Packages and Node's own are left out.
+ * engine, as `readSiteOnEngine` reads it). Packages and Node's own are left out. Each module is
+ * named by its path from the root it is read in (`site:…`, `engine:…`), never where that root lies:
+ * an engine played from a commit is laid out in a new folder at every play, and two worktrees of
+ * the same compiler share its caches.
  */
 function makersHash(site: string, engine: string) {
   const digest = createHash('sha256')
   const seen = new Set<string>()
-  const read = (file: string) => {
+  const read = (file: string, root: { name: string; dir: string }) => {
     if (seen.has(file) || !existsSync(file)) return
     seen.add(file)
     const text = readFileSync(file, 'utf8')
-    digest.update(file).update(Buffer.of(0)).update(text).update(Buffer.of(0))
+    digest
+      .update(`${root.name}:${relative(root.dir, file)}`)
+      .update(Buffer.of(0))
+      .update(text)
+      .update(Buffer.of(0))
     for (const [, specifier] of text.matchAll(IMPORTS))
       if (specifier!.startsWith(ENGINE_IMPORT))
-        read(join(engine, specifier!.slice(ENGINE_IMPORT.length)))
-      else if (specifier!.startsWith('.')) read(resolve(dirname(file), specifier!))
+        read(join(engine, specifier!.slice(ENGINE_IMPORT.length)), { name: 'engine', dir: engine })
+      else if (specifier!.startsWith('.')) read(resolve(dirname(file), specifier!), root)
   }
-  read(join(site, SITE_COMPILER))
+  read(join(site, SITE_COMPILER), { name: 'site', dir: site })
   return digest.digest('hex')
 }
 
@@ -421,11 +471,8 @@ export async function pageCaches(
   const scenes = pageScenes(text, COOKED_SCENES)
   if (!scenes.length) return []
   const name = compilerFileName(process.platform)
-  const compiler = await nativeCompilerOf(
-    name,
-    programs ?? programCandidates(engine, name),
-    sources,
-  )
+  const candidates = programs ?? programCandidates(engine, name)
+  const compiler = await nativeCompilerOf(name, candidates, sources)
   if ('withheld' in compiler)
     throw new Error(`${REFUSED}: the page loads scene caches, and ${compilerWords(compiler)}`)
   const root = store ?? cacheStore()
@@ -438,7 +485,7 @@ export async function pageCaches(
     { site, engine },
     compiles.map(({ job }) => job),
   )
-  return scenes.map((scene, index) => {
+  const served = scenes.map((scene, index) => {
     const compile = compiles[index]!
     const folder = compile.into
     const compiled = compiledCache(scene, compile, {
@@ -456,4 +503,7 @@ export async function pageCaches(
       words: `${path} ${how} by ${compilerWords(compiler)}, in ${relative(root, folder)}`,
     }
   })
+  // The served hash's folder holds its caches: the folders of compilers built no more go.
+  pruneStore(root, compiler.hash, candidates)
+  return served
 }
