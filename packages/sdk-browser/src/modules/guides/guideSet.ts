@@ -486,29 +486,17 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
  *  group's packing: the guides a page opens, those that follow a node moved with it. */
 function createGuideStore(onChange: () => void) {
   const groups = createGuideGroups()
-  const {
-    entries,
-    vertices,
-    grids,
-    layerGrids,
-    shown,
-    revision,
-    turn,
-    stamp,
-    on,
-    admit,
-    rewrite,
-    restyled,
-  } = createGuideEntries(groups, onChange)
+  const counted = createGuideEntries(groups, onChange)
+  const { entries, vertices, grids, stamp, on, admit, rewrite, restyled } = counted
   return {
     entries,
     vertices,
     held: () => vertices() + grids(),
     gridCount: grids,
-    layerGrids,
-    shown,
-    revision,
-    turn,
+    layerGrids: counted.layerGrids,
+    shown: counted.shown,
+    revision: counted.revision,
+    turn: counted.turn,
     drop: groups.drop,
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
