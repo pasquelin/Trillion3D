@@ -69,7 +69,8 @@ function footOf() {
 /**
  * The map from a pixel to the plane (`map`, rows): the inverse of the map of the plane's x, z and
  * the foot onto clip x, y, w (`onScreen`'s columns 0 and 2, and `image`), times the map of a pixel
- * of an image `width` by `height` onto clip x and y.
+ * of an image `width` by `height` onto clip x and y: none, `false`, where the plane is seen edge on
+ * (the eye on it) or posed flat to nothing, its determinant naught next to its entries.
  */
 function writeMap(width: number, height: number) {
   const k = onScreen
@@ -93,6 +94,11 @@ function writeMap(width: number, height: number) {
   inverse[7] = b * g - a * h
   inverse[8] = a * e - b * d
   const det = a * inverse[0] + b * inverse[3] + c * inverse[6]
+  const scale =
+    (Math.abs(a) + Math.abs(b) + Math.abs(c)) *
+    (Math.abs(d) + Math.abs(e) + Math.abs(f)) *
+    (Math.abs(g) + Math.abs(h) + Math.abs(i))
+  if (!(Math.abs(det) > DEGENERATE * scale)) return false
   // Each row times the pixel's map: clip x = 2 column / width − 1, clip y = 1 − 2 row / height.
   for (let r = 0; r < 3; r++) {
     const p = inverse[3 * r]! / det,
@@ -102,12 +108,19 @@ function writeMap(width: number, height: number) {
     map[3 * r + 1] = (-2 * q) / height
     map[3 * r + 2] = s - p + q
   }
+  return map.every(Number.isFinite)
 }
+
+/** The determinant of the map of the plane onto the screen, over the product of its rows' sizes,
+ *  under which the plane is taken as seen edge on. */
+const DEGENERATE = 1e-9
 
 /**
  * Writes `into` (`GRID_UNIFORM_FLOATS`) for the grid of `look` on the plane `y = 0` of `plane` (a
  * pose of sixteen, column-major), seen through `viewProjection` over an image of `size` pixels at
- * `pixelRatio` image pixels to the CSS pixel, the scene depth drawn with `jitter` at `scene`.
+ * `pixelRatio` image pixels to the CSS pixel, the scene depth drawn with `jitter` at `scene`:
+ * whether the grid is drawn this image, none where its plane is seen edge on or posed flat to
+ * nothing (no map from the screen onto it).
  */
 export function writeGridView(
   into: Float32Array,
@@ -122,12 +135,13 @@ export function writeGridView(
   fromView.set(viewProjection)
   multiplyMatrix4(onScreen, fromView, plane)
   invertMatrix4(fromScreen, onScreen)
+  if (!fromScreen.every(Number.isFinite) || fromScreen.every((v) => v === 0)) return false
   const perspective = footOf()
   const fx = foot[0]!,
     fz = foot[1]!
   for (let r = 0; r < 4; r++)
     image[r] = onScreen[r]! * fx + onScreen[8 + r]! * fz + onScreen[12 + r]!
-  writeMap(size[0]!, size[1]!)
+  if (!writeMap(size[0]!, size[1]!) || !foot.every(Number.isFinite)) return false
   into[0] = size[0]!
   into[1] = size[1]!
   into[2] = jitter[0]!
@@ -145,7 +159,7 @@ export function writeGridView(
   writePhases(into, look.step)
   writeLook(into, look, pixelRatio)
   writeHaze(into, perspective, plane, look)
-  return into
+  return into.every(Number.isFinite)
 }
 
 /** Each size's phase (24): the fraction of the foot's place over its step, across x and across z. */
