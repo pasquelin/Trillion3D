@@ -12,20 +12,20 @@ import { gridInk, gridUniform, nearnessAt, rowAhead, type GridCamera } from './g
 export const VIEW = [320, 180] as const
 export const RATIO = 2
 export const RATIOS = [1, 2] as const
-export const GROUND = [0x8c / 255, 0x9c / 255, 0xb0 / 255]
+const GROUND = [0x8c / 255, 0x9c / 255, 0xb0 / 255]
 /** The look measured: the maintainer's step, the axes left out (the grid alone is measured). */
 export const LOOK = gridLook({ step: 0.5, axisWidth: 1e-9 })
 
 /** The light the eye gets of a pixel of premultiplied `ink` (light) at `at` laid over the ground,
  *  as the display seen as light blends it: the mean of its three channels. */
-export function lightOf(ink: ArrayLike<number>, at: number) {
+function lightOf(ink: ArrayLike<number>, at: number) {
   let sum = 0
   for (let c = 0; c < 3; c++) sum += ink[at + c]! + srgbToLinear(GROUND[c]!) * (1 - ink[at + 3]!)
   return sum / 3
 }
 
 /** The light a line of the look's colour takes off the ground: what a share of the moiré is of. */
-export const LINE_CONTRAST = Math.abs(
+const LINE_CONTRAST = Math.abs(
   lightOf([...[0x45, 0x48, 0x4e].map((v) => srgbToLinear(v / 255)), 1], 0) -
     lightOf([0, 0, 0, 0], 0),
 )
@@ -33,7 +33,7 @@ export const LINE_CONTRAST = Math.abs(
 /** The rows `from` to `to` of the grid seen by `camera` at `ratio`, `finer` times finer each way —
  *  its widths, pixels of the screen, as many times wider — and brought back to the view's pixels by
  *  a box in light (`finer` 1: as drawn): their light, row by row. */
-export function lightRows(
+function lightRows(
   camera: GridCamera,
   [from, to]: readonly [number, number],
   finer = 1,
@@ -100,14 +100,14 @@ export function moire(camera: GridCamera, from: number, ratio: number = RATIO) {
 }
 
 /** `camera` walked `metres` ahead, along the ground. */
-export function walked(camera: GridCamera, metres: number): GridCamera {
+function walked(camera: GridCamera, metres: number): GridCamera {
   const yaw = (camera.yaw * Math.PI) / 180
   return { ...camera, x: camera.x - Math.sin(yaw) * metres, z: camera.z - Math.cos(yaw) * metres }
 }
 
 /** How many pixels the plane at the row `row` in the middle of the view slides by as `camera` walks
  *  a metre: read on the rows, where the plane a given distance ahead lies. */
-export function slidePerMetre(camera: GridCamera, row: number) {
+function slidePerMetre(camera: GridCamera, row: number) {
   const trial = 0.01
   const u = gridUniform(LOOK, camera, VIEW, RATIO),
     moved = gridUniform(LOOK, walked(camera, trial), VIEW, RATIO)
