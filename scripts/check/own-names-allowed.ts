@@ -2,7 +2,7 @@
 // each with why, and the filter that takes their hits out of the count (`allow`). The terms it
 // refuses are in `own-names-terms.ts`.
 import type { Hit } from './own-names-hits.ts'
-import { FOREIGN_SYMBOL_TERM, THREE_JS, UNITY } from './own-names-terms.ts'
+import { THREE_JS, UNITY } from './own-names-terms.ts'
 
 /** A place allowed to name a product: one file (`file`) or every path that opens with a prefix
  *  (`under`: a string the path starts with, not a folder — `…/scene/unity` covers `unity.rs`,
@@ -19,9 +19,6 @@ const GUARD = /unreal\|epic/i
 /** The licences an asset is sold under, named by their vendor's identifiers; the public site's scan
  *  of its texts reads them too. */
 export const LICENCE_IDS = /quixel-epic-engine|unity-asset-store/
-
-/** The error bits the physics library's step returns to our binding, which hands them up. */
-const STEP_ERRORS = /`EPhysicsUpdateError`/
 
 export const ALLOWED: readonly Allowed[] = [
   // The rename that takes those names out spells each one it replaces: its map, its tests and its
@@ -130,18 +127,6 @@ export const ALLOWED: readonly Allowed[] = [
   // that name it.
   { file: 'bench/perf/browser/support/scenesLoading.ts', terms: [THREE_JS] },
   { file: 'bench/runner/trajectory/poses.ts', terms: [THREE_JS] },
-  // The physics module is linked to that library: its binding names the error bits the library's
-  // step returns to it, which it hands up and the page's module reads.
-  {
-    file: 'packages/physics-jolt-wasm/src/world.cpp',
-    line: STEP_ERRORS,
-    terms: [FOREIGN_SYMBOL_TERM],
-  },
-  {
-    file: 'packages/sdk-browser/src/physics/joltModule.ts',
-    line: STEP_ERRORS,
-    terms: [FOREIGN_SYMBOL_TERM],
-  },
 ]
 
 /** `hits` without the allowed ones, and the entries of `allowed` that allow none: a guard moved
