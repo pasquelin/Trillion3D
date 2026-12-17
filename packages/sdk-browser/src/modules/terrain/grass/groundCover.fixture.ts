@@ -17,7 +17,7 @@ import { hillsTerrain } from './blades/groundClipmap.fixture.ts'
 import { meadowAround, variety } from './blades/seed.fixture.ts'
 import { COVER_HEIGHT, coverValues, GRAIN_BIAS } from './groundCover.ts'
 
-export const near = (a: number, b: number, tolerance = 1e-9) => Math.abs(a - b) <= tolerance
+export { nearly as near } from '../../../../../math/src/float/near.fixture.ts'
 
 /** A blade's colour as the raster draws it (`bladeColour`), its tone the mean, its dryness the
  *  variety's, over `tint` — the ground drawn at its root —, at `COVER_HEIGHT`, shaded at weight
