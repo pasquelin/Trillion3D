@@ -48,10 +48,6 @@ type Primitive = {
 interface RecordTable {
   /** The primitives by their first record: one a share, each wearing its own surface. */
   readonly prims: Map<number, Primitive>
-  /** The shares of each page residency, by its first residency record (`recordShift`): the
-   *  placements of one geometry wearing other surfaces, whose records a move of the pool rewrites
-   *  together. */
-  readonly byResidency: Map<number, Primitive[]>
   readonly block: ReturnType<typeof emptyGeometryBlock>
   readonly dirty: ReturnType<typeof createChangedRuns>
   words: Uint32Array<ArrayBuffer>
@@ -147,7 +143,6 @@ function indexWorn(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: numb
 function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.tables = next
   t.prims.clear()
-  t.byResidency.clear()
   t.worn.clear()
   t.dirty.clear()
   t.words = new Uint32Array(Math.max(1, next.infoCount) * RECORD_WORDS)
@@ -157,8 +152,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   // placements of one geometry wearing other surfaces share.
   for (const w of next.shares) {
     const links = next.cutLinks[w],
-      base = (links.pageBase + next.infoShift[w]) >>> 0,
-      residency = (links.pageBase + next.recordShift[w]) >>> 0
+      base = (links.pageBase + next.infoShift[w]) >>> 0
     if (t.prims.has(base) || !links.pageCount) continue
     const readiness = createCutReadiness(links.structure)
     const prim = {
@@ -169,9 +163,6 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
       sources: links.structure?.sources,
     }
     t.prims.set(base, prim)
-    const shares = t.byResidency.get(residency)
-    if (shares) shares.push(prim)
-    else t.byResidency.set(residency, [prim])
     for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
     readiness.settle()
     for (let p = 0; p < prim.count; p++) {
@@ -202,17 +193,19 @@ function syncTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   return true
 }
 
-/** Packed page `page` moved in the pool (`RayRecords.moved`): the records of every share of its
- *  residency, one a surface its placements wear, read its slot again. */
+/** Packed page `page` moved in the pool (`RayRecords.moved`): the record of the share it names —
+ *  its placement's cluster records (`infoShift`), one a surface its placements wear — reads its
+ *  slot again. Every share is named on its own: the residency log names a moved page once a share
+ *  (`eachPrimitive`), a refusal every packed rank of the page (`clusterResidency.ts`,
+ *  `followRefusal`), so no call rewrites the shares beside it. */
 function followMoved(rt: WebgpuPagesCore, t: RecordTable, page: number) {
   const { tables } = t
   if (!tables) return
   const w = rootOfPacked(rt.layout.placement, page),
     links = tables.cutLinks[w]
   if (!links) return
-  const shares = t.byResidency.get((links.pageBase + tables.recordShift[w]) >>> 0)
-  if (!shares) return
-  for (const prim of shares) followPage(rt, t, prim, page - links.pageBase)
+  const prim = t.prims.get((links.pageBase + tables.infoShift[w]) >>> 0)
+  if (prim) followPage(rt, t, prim, page - links.pageBase)
 }
 
 /**
@@ -231,7 +224,6 @@ function followMoved(rt: WebgpuPagesCore, t: RecordTable, page: number) {
 export function createRayRecords(rt: WebgpuPagesCore) {
   const t: RecordTable = {
     prims: new Map(),
-    byResidency: new Map(),
     worn: new Map(),
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
