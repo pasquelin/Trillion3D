@@ -113,7 +113,7 @@ async function main() {
     const started = new Date()
     const name = `${started.toISOString().replace(/[:.]/g, '-')}-${options.page}`
     const chart = options.chart ? options.page : null
-    const tree = await pageTree(options.site, options.engine, name, chart)
+    const tree = await pageTree(options.site, options.engine, name, chart, pageAddress(options))
     // A play ended by a signal leaves no scratch tree behind either.
     process.once('exit', tree.remove)
     try {
