@@ -7,10 +7,12 @@ import { bladeSpace, createBladeSpace } from './blade.ts'
 import type { UndersideMap, UndersideTerrain } from './underside.ts'
 import type { UndersideShape } from './undersideRaster.ts'
 import {
+  edgeOf,
   UNDERSIDE_BLOCK_SIDE,
   UNDERSIDE_LEVELS,
   UNDERSIDE_NONE,
   UNDERSIDE_SIDE,
+  UNDERSIDE_TEXEL,
   type UndersideTexels,
 } from './undersideWgsl.ts'
 
@@ -113,5 +115,32 @@ export function undersideDevice() {
       }
       return { count, blocks }
     },
+  }
+}
+
+/** What the shader reads of `map` through `undersideBindings(0, 0)`, its texels `texels`: its
+ *  block, and its three textures by their names, loaded from the texels. */
+export function undersideReads(map: UndersideMap, texels: UndersideTexels) {
+  const origin = Array.from({ length: UNDERSIDE_LEVELS }, (_, l) => [
+    map.origins[2 * l],
+    map.origins[2 * l + 1],
+    0,
+    0,
+  ])
+  const R = UNDERSIDE_BLOCK_SIDE,
+    SIDE = UNDERSIDE_SIDE
+  const load = (texture: string, c: number[], layer: number) => {
+    if (texture === 'blocks') return [texels.blocks[(layer * R + c[1]) * R + c[0]], 0, 0, 1]
+    const at = (layer * SIDE + c[1]) * SIDE + c[0]
+    return texture === 'heights'
+      ? [texels.heights[at], 0, 0, 1]
+      : [edgeOf(texels.edges[at]), 0, 0, 1]
+  }
+  return {
+    undersideBlock: { origin, texel: [UNDERSIDE_TEXEL, 1, 0, 0] },
+    undersideHeights: 'heights',
+    undersideEdges: 'edges',
+    undersideBlocks: 'blocks',
+    textureLoad: load,
   }
 }
