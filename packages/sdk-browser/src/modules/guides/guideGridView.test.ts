@@ -108,3 +108,33 @@ test('the size above is skipped only where its line lays nothing: the same ink, 
       assert.ok(skipped > (SIZE[0] * SIZE[1]) / 4, `${skipped} skipped: the skip at work`)
     }
 })
+
+test('the scene’s depth is read only where the grid may lay ink: never past the haze nor behind the eye', () => {
+  const u = gridUniform(gridLook({ step: 0.5 }), { ...ASLANT, pitch: -5 }, SIZE, 1)
+  const run = (hidden: (pixel: number[], q: number[]) => boolean) =>
+    shaderRun<{ sceneKept: (pixel: number[], q: number[]) => boolean }>(GRID_WGSL, ['sceneKept'], {
+      view: gridView(u),
+      hiddenAt: hidden,
+    })
+  let read = 0,
+    gone = 0
+  const { sceneKept } = run(() => {
+    read++
+    return false
+  })
+  const { gridGone } = shaderRun<{ gridGone: (q: number[]) => boolean }>(GRID_WGSL, ['gridGone'], {
+    view: gridView(u),
+  })
+  for (let row = 0; row < SIZE[1]; row++)
+    for (let column = 0; column < SIZE[0]; column++) {
+      const pixel = [column + 0.5, row + 0.5]
+      const q = [0, 1, 2].map((r) => u[8 + r]! * pixel[0]! + u[12 + r]! * pixel[1]! + u[16 + r]!)
+      const before = read
+      sceneKept(pixel, q)
+      if (gridGone(q)) {
+        gone++
+        assert.equal(read, before, `${pixel}: past the haze, no depth read`)
+      } else assert.equal(read, before + 1, `${pixel}: in the haze, its depth read`)
+    }
+  assert.ok(gone > 0, 'the view holds sky and haze')
+})

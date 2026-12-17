@@ -88,11 +88,15 @@ fn axisInk(at: f32, line: f32, slope: vec2f, near: f32, ink: vec4f) -> vec4f {
   let alpha = cover(pixelsTo(at, line, slope, near), view.widths.z) * view.pales.z;
   return vec4f(ink.rgb * alpha, alpha);
 }
+// Whether the plane point \`q\` lies behind the eye or past the haze: no ink there.
+fn gridGone(q: vec3f) -> bool {
+  return q.z <= 0.0 || smoothstep(view.haze.x, view.haze.y, q.z) <= 0.0;
+}
 // The grid's ink at the point \`q\` of the plane (\`G · (column, row, 1)\`): none where it lies
 // behind the eye or past the haze, the lines' work skipped there.
 fn gridOf(q: vec3f) -> vec4f {
+  if (gridGone(q)) { return vec4f(0.0); }
   let haze = smoothstep(view.haze.x, view.haze.y, q.z);
-  if (q.z <= 0.0 || haze <= 0.0) { return vec4f(0.0); }
   let inv = 1.0 / q.z;
   let x = q.x * inv;
   let z = q.y * inv;
@@ -117,15 +121,21 @@ fn gridOf(q: vec3f) -> vec4f {
   ink = over(axisInk(x, -view.foot.x, slopeX, q.z, view.axisZ), ink);
   return ink * haze;
 }
+// Whether the scene's surface stands in front of the plane point \`q\` under the pixel \`pixel\`.
+fn hiddenAt(pixel: vec2f, q: vec3f) -> bool {
+  let depth = dot(view.depthRow.xyz, q);
+  return depth < guideDepthLimit(pixel * (view.scene / view.viewport.xy), depth);
+}
+// Whether the scene's grid works out the pixel \`pixel\` of plane point \`q\`: not past the haze nor
+// behind the eye, tested first, before the scene's depth is read; not behind the scene's surface.
+fn sceneKept(pixel: vec2f, q: vec3f) -> bool { return !(gridGone(q) || hiddenAt(pixel, q)); }
 // The grid's ink at the pixel \`pixel\` (\`gridOf\`).
 fn gridAt(pixel: vec2f) -> vec4f { return gridOf(view.toPlane * vec3f(pixel, 1.0)); }
-// In the scene, a plane point behind the scene's surface is left before its lines are worked out.
+// In the scene, a plane point behind the scene's surface is left before its lines are worked out;
+// one past the haze before the scene's depth is read.
 @fragment fn gridMain(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   let q = view.toPlane * vec3f(pixel.xy, 1.0);
-  let depth = dot(view.depthRow.xyz, q);
-  if (q.z <= 0.0 || depth < guideDepthLimit(pixel.xy * (view.scene / view.viewport.xy), depth)) {
-    discard;
-  }
+  if (!sceneKept(pixel.xy, q)) { discard; }
   let ink = gridOf(q);
   if (ink.a <= 0.0) { discard; }
   return ink;
