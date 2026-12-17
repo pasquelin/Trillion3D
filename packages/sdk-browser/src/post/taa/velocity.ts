@@ -400,16 +400,14 @@ function velocityPass(
   uniform: GPUBuffer,
   wpo: WpoSet,
 ) {
-  const programs = velocityProgram(device, wpo),
-    { layout, flat, displaced } = programs
-  const identity = createWebgpuBindIdentity()
-  let group: GPUBindGroup | undefined, last: readonly number[] | undefined
-  let drew: GPUComputePipeline | undefined
-  // The vectors the grass's blades drew this image (`drawGrass`), patched by its next measure alone.
-  let grass: GPUTextureView | undefined
-  const waters = waterPatch(device, programs),
-    hairs = hairPatch(device, programs),
-    grasses = grassPatch(device, programs)
+  const programs = velocityProgram(device, wpo)
+  const pass: PassState = {
+    ...{ device, target, uniform, programs, identity: createWebgpuBindIdentity() },
+    ...{ group: undefined, last: undefined, drew: undefined, grass: undefined },
+    waters: waterPatch(device, programs),
+    hairs: hairPatch(device, programs),
+    grasses: grassPatch(device, programs),
+  }
   return {
     encode(
       encoder: GPUCommandEncoder,
@@ -417,53 +415,87 @@ function velocityPass(
       render: readonly number[],
       tessellated: boolean,
     ) {
-      const drawn = grass
-      grass = undefined
-      const { next } = identity
-      nameVelocityInputs(next, inputs, target.view)
-      if (identity.moved() || !group) group = velocityGroup(device, layout, inputs, uniform, target)
-      const pipeline = tessellated ? landedStage(displaced) : (landedStage(flat) ?? drew)
-      last = pipeline ? render : undefined
-      if (!pipeline) return false
-      drew = pipeline
-      // The surfaces' own vectors over the `render` texels: a pass of their own.
-      const compute = encoder.beginComputePass(PASS)
-      dispatchTiled(compute, pipeline, group, render[0], render[1], TEXEL_TILE)
-      // The grass's own vectors over the stage's, where its blades drew them this image.
-      if (drawn) grasses.encode(compute, drawn, group, render)
-      compute.end()
-      return true
+      return encodeVelocityPass(pass, encoder, inputs, render, tessellated)
     },
     /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the
      *  stage's own), rewritten as the camera's alone at the water's depth. None before the stage ran
      *  this image. */
     encodeWater(steps: ComputeRun, waterDepth: GPUTextureView) {
-      if (group && last) waters.encode(steps, waterDepth, group, last)
+      if (pass.group && pass.last) pass.waters.encode(steps, waterDepth, pass.group, pass.last)
     },
     /** The vectors of the texels the hair strands cover (`hair`: the strands' samples), rewritten as the camera's alone at the depth
      *  of their nearest sample, the mean of them or the largest (`type`), flagged as a pixel that moves by itself, and as one resolved
      *  at once where a sample moves faster than `threshold` (`HairVelocityInputs`). None before the stage ran this image. */
     encodeHair(steps: ComputeRun, hair: HairVelocityInputs) {
-      if (group && last) hairs.encode(steps, hair, group, last)
+      if (pass.group && pass.last) pass.hairs.encode(steps, hair, pass.group, pass.last)
     },
     /** The grass's blades drew their own vectors into `vectors` this image (`grassVelocity`): the
      *  measure that follows writes them over its own, in its pass. `undefined`, at each image's
      *  entry (`followVelocity`), forgets an image's that no measure followed. */
     drawGrass(vectors: GPUTextureView | undefined) {
-      grass = vectors
+      pass.grass = vectors
     },
     /** The group names the target no more. */
     forget() {
-      group = undefined
-      last = undefined
-      waters.forget()
-      hairs.forget()
-      grasses.forget()
-      identity.clear()
+      pass.group = undefined
+      pass.last = undefined
+      pass.waters.forget()
+      pass.hairs.forget()
+      pass.grasses.forget()
+      pass.identity.clear()
     },
     /** The strands' rule given back, with the stage. */
-    destroy: hairs.destroy,
+    destroy: pass.hairs.destroy,
   }
+}
+
+/** What the stage's pass keeps (`velocityPass`): what it is made of, its group and the grid of the
+ *  image it measured (`last`), the pipeline it drew with last (`drew`), the vectors the grass's
+ *  blades drew this image (`grass`, patched by its next measure alone), and its patches. */
+type PassState = {
+  readonly device: GPUDevice
+  readonly target: ReturnType<typeof vectorTarget>
+  readonly uniform: GPUBuffer
+  readonly programs: ReturnType<typeof velocityProgram>
+  readonly identity: ReturnType<typeof createWebgpuBindIdentity>
+  group: GPUBindGroup | undefined
+  last: readonly number[] | undefined
+  drew: GPUComputePipeline | undefined
+  grass: GPUTextureView | undefined
+  readonly waters: ReturnType<typeof waterPatch>
+  readonly hairs: ReturnType<typeof hairPatch>
+  readonly grasses: ReturnType<typeof grassPatch>
+}
+
+/** The stage's measure of `inputs` over the `render` grid by `pass` (`velocityPass`), by the
+ *  program of an image that draws displaced surfaces where `tessellated`: whether it was encoded. */
+function encodeVelocityPass(
+  pass: PassState,
+  encoder: GPUCommandEncoder,
+  inputs: VelocityInputs,
+  render: readonly number[],
+  tessellated: boolean,
+) {
+  const { identity, programs, target } = pass
+  const drawn = pass.grass
+  pass.grass = undefined
+  const { next } = identity
+  nameVelocityInputs(next, inputs, target.view)
+  if (identity.moved() || !pass.group)
+    pass.group = velocityGroup(pass.device, programs.layout, inputs, pass.uniform, target)
+  const pipeline = tessellated
+    ? landedStage(programs.displaced)
+    : (landedStage(programs.flat) ?? pass.drew)
+  pass.last = pipeline ? render : undefined
+  if (!pipeline) return false
+  pass.drew = pipeline
+  // The surfaces' own vectors over the `render` texels: a pass of their own.
+  const compute = encoder.beginComputePass(PASS)
+  dispatchTiled(compute, pipeline, pass.group, render[0], render[1], TEXEL_TILE)
+  // The grass's own vectors over the stage's, where its blades drew them this image.
+  if (drawn) pass.grasses.encode(compute, drawn, pass.group, render)
+  compute.end()
+  return true
 }
 
 /** What the stage keeps of an image: whether a pass reads its vectors (`active`, `followVelocity`)
