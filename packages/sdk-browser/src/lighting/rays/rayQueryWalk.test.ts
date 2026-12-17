@@ -161,7 +161,7 @@ function pick(tree: Node[], nodes: Node[], layers: number[], units: number[]) {
         [8, 1, 0],
         [8, 0, 1],
       ],
-      rayTriangleWatertight: () => 8,
+      rayTriangleDistance: () => 8,
       faceNormal: () => [-1, 0, 0],
       rqAnswer: (_k: number, best: typeof named) => (named = best),
     },

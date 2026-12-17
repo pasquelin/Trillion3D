@@ -2,7 +2,9 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   faceNormal,
   raySegmentDistance,
-  rayTriangleWatertight,
+  rayTriangleDistance,
+  TriangleRay,
+  triangleRay,
 } from '../../../../math/src/wgsl/geometry.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
@@ -37,7 +39,7 @@ import { SPRITE_WGSL } from '../../visibility/shader/spriteWgsl.ts'
  * that segment — and `lineSlope` more per unit of its way, a pointer's pixels —
  * (`raySegmentDistance`), its normal facing the ray.
  *
- * The test is the engine's watertight one (`rayTriangleWatertight`), two-sided — a ray through an
+ * The test is the engine's watertight one (`rayTriangleDistance`), two-sided — a ray through an
  * edge two triangles share, a sprite's diagonal among them, meets them —, in the placement's own space: the
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
  * is the world distance; `lineReach` is in that space too. The hit keeps the placement, the page,
@@ -53,17 +55,20 @@ export const RAY_PAGE_WGSL = wgslBlock(
     PAGE_INFO_STRUCT_WGSL,
     PAGE_POINTS_WGSL,
     DEFORMED_OF_PAGE_WGSL,
-    rayTriangleWatertight,
+    TriangleRay,
+    triangleRay,
+    rayTriangleDistance,
     raySegmentDistance,
     faceNormal,
     SPRITE_WGSL,
   ],
   `struct RqHit{distance:f32,lift:f32,placement:u32,page:u32,triangle:u32,normal:vec3f,found:bool,}
-/** The view the sprites of the ray traced face (\`RqRay.facing\`, zeros for none), its unit
- *  direction in the world, and the world of the placement entered at the ray's origin
+/** The view the sprites of the ray traced face (\`RqRay.facing\`, zeros for none), the ray from
+ *  the world's origin along its unit direction in the world, made ready for the triangle test
+ *  (\`triangleRay\`), and the world of the placement entered at the ray's origin
  *  (\`placementEnter\`): what a sprite's quad is turned and met by (\`rqSprite\`). */
 var<private> rqFacing:mat4x4f;
-var<private> rqDirection:vec3f;
+var<private> rqSighted:TriangleRay;
 var<private> rqPlace:mat4x4f;
 /** Whether the ray is cast through a view: a sprite faces none else, and none is met. */
 fn rqFaces()->bool{let r=vec3f(rqFacing[0].x,rqFacing[1].x,rqFacing[2].x);return dot(r,r)>0.0;}
@@ -76,7 +81,7 @@ fn rqSprite(p:mat3x3f,sprite:vec2f,lift:f32,w:u32,page:u32,tri:u32,best:RqHit)->
  let b=spriteAt(rqFacing,rqPlace,p[1].xy,sprite).xyz;
  let e=spriteAt(rqFacing,rqPlace,p[2].xy,sprite).xyz;
  let reach=best.distance/lift;
- let distance=rayTriangleWatertight(vec3f(0.0),rqDirection,a,b,e,reach);
+ let distance=rayTriangleDistance(rqSighted,a,b,e,reach);
  if(distance>=reach){return best;}
  // The world's transpose: its inverse transpose (\`rqAnswer\`) gives the world normal back.
  let n=faceNormal(a,b,e);
@@ -84,9 +89,9 @@ fn rqSprite(p:mat3x3f,sprite:vec2f,lift:f32,w:u32,page:u32,tri:u32,best:RqHit)->
  return RqHit(distance*lift,lift,w,page,tri,placed,true);
 }
 /** The nearest of \`best\` and the triangles of \`page\`, placement \`w\`'s, whose record is
- *  \`record\`: its segments within \`lineReach\` — and \`lineSlope\` more a unit of the way — where
- *  it draws a line. */
-fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,record:u32,w:u32,best:RqHit)->RqHit{
+ *  \`record\`, met by \`ray\` (\`triangleRay\`, made ready once for the walk): its segments within
+ *  \`lineReach\` — and \`lineSlope\` more a unit of the way — where it draws a line. */
+fn rqPage(ray:TriangleRay,lineReach:f32,lineSlope:f32,page:u32,record:u32,w:u32,best:RqHit)->RqHit{
  let at=params.recordWord+record*${RECORD_WORDS}u;
  let flags=query[at+1u];
  let sprite=(flags&${RECORD_SPRITE}u)!=0u;
@@ -116,12 +121,12 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,reco
    // The quad's segment: from one corner to the farther of the two others.
    let end=select(e,b,dot(b-a,b-a)>dot(e-a,e-a));
    let reach=out.distance/lift;
-   let distance=raySegmentDistance(origin,direction,a,end,lineReach,lineSlope,reach);
-   if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,-direction,true);}
+   let distance=raySegmentDistance(ray.origin,ray.direction,a,end,lineReach,lineSlope,reach);
+   if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,-ray.direction,true);}
    continue;
   }
   let reach=out.distance/lift;
-  let distance=rayTriangleWatertight(origin,direction,a,b,e,reach);
+  let distance=rayTriangleDistance(ray,a,b,e,reach);
   if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,faceNormal(a,b,e),true);}
  }
  return out;

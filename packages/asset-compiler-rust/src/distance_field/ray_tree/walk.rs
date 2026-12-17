@@ -3,7 +3,7 @@ use super::{Node, RayTree, Vec3, COUNT_BITS};
 use crate::hlod::flatten::bake::tree::{beats, entered, Tree};
 use crate::ray_tracing::abi::RAY_TRACING_WIDTH;
 use trillion3d_math::geometry::ray_box::inverse;
-use trillion3d_math::geometry::triangle::ray_triangle;
+use trillion3d_math::geometry::triangle::TriangleRay;
 use trillion3d_math::vector::vec3::point;
 
 /// A child waiting: where the ray enters it, and its word (`Node::children`).
@@ -79,6 +79,7 @@ impl RayTree {
         pending: &mut Vec<Pending>,
     ) -> (Option<Meeting>, f64) {
         let single = Ray::of(origin, ray);
+        let sighted = TriangleRay::new(origin, ray);
         let mut found: Option<Meeting> = None;
         let mut rival = f64::INFINITY;
         let mut reach = upward(1.0);
@@ -107,7 +108,7 @@ impl RayTree {
             }
             for triangle in at..at + count {
                 let corners = Self::corners(&self.triangles[triangle]);
-                let Some((t, _)) = ray_triangle(origin, ray, corners, (0.0, 1.0)) else {
+                let Some((t, _)) = sighted.hit(corners, (0.0, 1.0)) else {
                     continue;
                 };
                 let met = (t, self.slots[triangle] as usize);
