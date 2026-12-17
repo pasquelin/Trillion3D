@@ -6,6 +6,10 @@ import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { recordsRuntime } from './rayRecords.fixture.ts'
+import { createResidencyFollower } from '../../geometry/residency/residencyFollow.ts'
+import { createPackedInstances } from '../../geometry/rows/instances.ts'
+import { postPackedBases } from '../../geometry/selection/placements.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import {
   createRayRecords,
@@ -105,5 +109,62 @@ test('a page moved under fifty surfaces rewrites each record once', () => {
   for (const k of ranks) records.moved(k)
   assert.ok(writes <= 2 * SHARES, `${writes} record writes for ${SHARES} shares`)
   for (const k of ranks) assert.equal(records.words[k * RECORD_WORDS], 81, `record ${k} moved`)
+  records.dispose()
+})
+
+// The move as the engine names it: the residency log's follower over the packed instances, roots of
+// three surfaces on one geometry — the second placed twice —, each its own `pages`. The follower
+// names each share once by its least rank (`eachPrimitive`), and every record reads the new slot.
+test('a page the residency log moves under three surfaces reaches every record through the follower', () => {
+  const slots = new Map([['quad', 40]])
+  const surface = (k: number) =>
+    [
+      {
+        url: `quad#${k}`,
+        depthLayer: 0,
+        attributes: {},
+        geometryPage: { url: 'quad', vertexCount: 4, indexCount: 6, flags: 0, bytes: 64 },
+        material: { version: k, lineWidth: 0 },
+      },
+    ] as unknown as PageRec[]
+  const [a, b, c] = [surface(0), surface(1), surface(2)]
+  const roots = [{ pages: a }, { pages: b }, { pages: c }, { pages: b }]
+  const placement = postPackedBases(roots)
+  const instances = createPackedInstances(roots, placement)
+  const recs = roots.flatMap((root) => root.pages)
+  const rt = recordsRuntime(
+    recs.map((rec) => ({ ...rec, url: 'quad' })),
+    slots,
+    Array.from(placement.baseOfRoot),
+  )
+  // The second surface's two placements share its record: the fourth reads the second's.
+  const records = createRayRecords(rt)
+  records.sync({
+    views: undefined,
+    treeRoot: NO_INDEX,
+    placements: 4,
+    cutLinks: [0, 1, 2, 3].map((k) => ({ pageBase: k, pageCount: 1 })),
+    shares: [0, 1, 2],
+    recordShift: Uint32Array.from([0, 1, 2, 3], (k) => -k >>> 0),
+    infoCount: 3,
+    infoShift: Uint32Array.from([0, 0, 0, -2 >>> 0]),
+  } as unknown as CutTables)
+  const moved = ['quad']
+  const follower = createResidencyFollower({
+    table: { instances },
+    getCache: () => ({
+      drainResidencyChanges: (keys: string[], words: number[]) => {
+        for (const key of moved.splice(0)) (keys.push(key), words.push(80))
+      },
+    }),
+    onPrimitiveChange: (page) => records.moved(page),
+  })
+  let writes = 0
+  const read = rt.layout.recordOf
+  rt.layout.recordOf = (page: number) => (writes++, read(page))
+  slots.set('quad', 80)
+  follower.sync()
+  for (const r of [0, 1, 2]) assert.equal(records.words[r * RECORD_WORDS], 81, `record ${r} moved`)
+  assert.ok(writes <= 2 * 3, `${writes} record writes for three shares`)
   records.dispose()
 })
