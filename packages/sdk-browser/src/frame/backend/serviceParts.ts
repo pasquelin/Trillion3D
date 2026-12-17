@@ -39,7 +39,7 @@ export function createClusterSyncFor(
       clusters.touchPage(page),
       updateTransparentSpan(rt, page, words)
     ),
-    // A ray's record is one per primitive, shared by its placements: followed once.
+    // A ray's record is one a share, a surface its placements wear: each share's named once.
     onPrimitiveChange: (page) => rt.rays?.moved(page),
   })
   // The placements' records are made from the session, bound now that it exists.
