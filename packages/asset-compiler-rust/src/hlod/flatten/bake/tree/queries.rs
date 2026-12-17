@@ -29,7 +29,7 @@ const TIE_SLACK: f64 = 1.0 / (1u64 << 40) as f64;
 
 /// The reach a walk enters boxes up to while it holds a meeting at `reach`: that, and `TIE_SLACK`
 /// of it more.
-fn beyond(reach: f64) -> f64 {
+pub(crate) fn beyond(reach: f64) -> f64 {
     reach + reach.abs() * TIE_SLACK
 }
 
