@@ -1,9 +1,9 @@
-import { EngineError } from '../../../../../../sdk-core/src/contracts/cache.ts'
 import { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveCameraWorld } from '../../../../camera/world.ts'
 import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { NEAR_BODY_FLOATS } from '../../../../physics/bodies/engine.ts'
 import type { PushClock } from './pusherList.ts'
+import { grassRefusal as refusal } from '../grassRefusal.ts'
 import { PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
 /** The widest pusher a page names, in metres: a quarter of the field's side (8 m). */
@@ -38,9 +38,6 @@ type PageEntry = {
   vz: number
   frame: number
 }
-
-const refusal = (what: string, details: Record<string, unknown>) =>
-  new EngineError('INVALID_GRASS', `Terrain grass: ${what}`, details)
 
 /** `options.radius`, refused by name unless a number above 0 and at most `MAX_PUSHER_RADIUS`. */
 function checkedRadius(options: unknown) {
