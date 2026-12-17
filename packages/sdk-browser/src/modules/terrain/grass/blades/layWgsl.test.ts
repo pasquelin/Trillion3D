@@ -1,23 +1,22 @@
 // The fine grass laid by a step (`layWgsl.ts`): the shipped text run as the shaders run it
-// (`shaderRun`) against the cover's own twin (`fineLit`) and the field's (`pushBend`), and the
-// blend the pass lays it by (`layPass.ts`) — toward the laid grass at a fresh step, the surface
-// left bit for bit once the wake has stood back up.
+// (`shaderRun`) against the cover's share of fine grass and the field's bend (`pushBend`), and the
+// blend the pass lays it by (`layPass.ts`) — streaks about the colour that lay there at a fresh
+// step, never lighter on average, nothing on bare ground, the surface left bit for bit once the
+// wake has stood back up.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { createCoverValues, fineLit, writeCoverColour } from '../groundCover.ts'
 import { blades } from './bladesFrame.fixture.ts'
-import { bladeLeafArea, bladeRoughness, bladeTrample } from './blade.ts'
+import { bladeRoughness, bladeTrample } from './blade.ts'
 import {
   grassLaidBladeWgsl,
   grassLaidStreakWgsl,
-  grassLaySharesWgsl,
+  grassLayCoverWgsl,
   grassLayReachWgsl,
   grassLaySpanWgsl,
   grassLaysOnWgsl,
-  LAID_HEIGHT,
   LAY_ANGLES,
   LAY_DIRECTIONS,
   LAY_SLACK,
@@ -85,9 +84,8 @@ const on = shaderRun<{
 }>(wgslModule(grassLaysOnWgsl), ['grassLaysOn'], {})
 
 const shader = shaderRun<{
-  grassFineShade(leaf: number, w: number, mu: number): number
-  grassLayShares(push: V2, trample: V4, cover: V4, w: number): V2
-}>(wgslModule(grassLaySharesWgsl), ['grassFineShade', 'grassLayShares'], {})
+  grassLayCover(cover: V4, w: number): number
+}>(wgslModule(grassLayCoverWgsl), ['grassLayCover'], {})
 
 /** The variety's wake, as the pass's uniform holds it (`bladeTrample`). */
 function trampleOf(variety = blades) {
@@ -98,98 +96,87 @@ function trampleOf(variety = blades) {
 /** The variety's cover, as the pass's uniform holds it. */
 const coverOf = (variety = blades): V4 => [
   variety.groundCover,
-  bladeLeafArea(variety),
   variety.allowedDensityRange[0],
   variety.allowedDensityRange[1],
+  0,
 ]
 /** A push of a step `age` seconds old (`pushDeposit`'s clock), at full strength along x. */
 const pushAged = (age: number): V2 => [1 - age / PUSH_LIFE_SECONDS, 0]
+/** The bend a push lays the fine grass by, as the fragment reads it. */
+const bendOf = (push: V2, trample: V4) => Math.min(Math.hypot(...pushBend(push, trample)), 1)
 
-/** `grassLayShares`' twin: the cover's fine grass (`fineLit`) and the field's bend (`pushBend`). */
-function sharesTwin(push: V2, trample: V4, cover: V4, w: number): V2 {
-  if (!(w > cover[2] && cover[3] >= w)) return [0, 0]
-  const b = Math.min(Math.hypot(...pushBend(push, trample)), 1),
-    f = Math.min(cover[0] * w, 1 - 1e-6)
-  if (!(b > 0) || !(f > 0)) return [0, 0]
-  const values = createCoverValues()
-  values.reach[3] = cover[1]
-  const mu = -Math.log(1 - f)
-  return [f * (1 - fineLit(values, w, mu) / mu) * b, f * b]
-}
+/** `grassLayCover`'s twin: the cover's fine grass, `groundCover · w` where the variety grows. */
+const coverTwin = (cover: V4, w: number) =>
+  w > cover[1] && cover[2] >= w ? Math.min(cover[0] * w, 1) : 0
 
-/** The pass's blend (`layPass.ts`), in float32 as the target holds it: the colour `C · (1 + k·b)
- *  + k·a`, the roughness toward the laid one by its share. */
-function blend(colour: readonly number[], rough: number, shares: V2, laid: ArrayLike<number>) {
-  const f = Math.fround
-  const [k, r] = shares
+/** The pass's blend (`layPass.ts`) of the fragment's laid blade `laid` (`grassLaidBlade`) over the
+ *  fine grass's share `f`, in float32 as the target holds it: the colour times `1 + s · (m − 1)`,
+ *  `s = f · laid.z`, `m` the streak's tone times its sheen; the roughness toward the laid one by
+ *  `s`. */
+function blend(
+  colour: readonly number[],
+  rough: number,
+  f: number,
+  laid: readonly number[],
+  laidRough: number,
+) {
+  const r = Math.fround,
+    s = f * laid[2]!,
+    tone = [1.1, 1, 0.7].map((k) => Math.max(1 + laid[0]! * k, 0))
   return {
-    colour: colour.map((c, i) => f(f(c * f(1 + f(k * laid[3]!))) + f(k * laid[i]!))),
-    roughness: f(f(r * laid[4]!) + f(rough * f(1 - r))),
+    colour: colour.map((c, i) => r(c * r(1 + s * (laid[1]! * tone[i]! - 1)))),
+    roughness: r(r(r(s) * laidRough) + r(rough * r(1 - r(s)))),
   }
 }
 
-test("the shader's shade of the fine grass is the cover's, `fineLit / μ`", () => {
-  const values = createCoverValues()
-  for (const leaf of [0.5, 2, 6])
-    for (const w of [0.2, 0.6, 1])
-      for (const g of [0.3, 0.85, 0.99]) {
-        values.reach[3] = leaf
-        const mu = -Math.log(1 - g * w)
-        const got = shader.grassFineShade(leaf, w, mu),
-          want = fineLit(values, w, mu) / mu
-        assert.ok(Math.abs(got - want) <= 1e-6, `${got} ≠ ${want} at ${leaf}, ${w}, ${g}`)
-      }
+test('the shader takes the share of fine grass its twin does: groundCover · w where the variety grows, none on bare ground', () => {
+  const cover = coverOf()
+  for (const w of [0, 1e-3, 0.05, 0.3, 1]) {
+    const got = shader.grassLayCover(cover, w)
+    assert.ok(Math.abs(got - coverTwin(cover, w)) <= 1e-6, `${got} at ${w}`)
+  }
+  assert.equal(shader.grassLayCover(cover, 0), 0, 'off its layer, bare ground: none')
+  assert.equal(shader.grassLayCover([0.85, 0.4, 1, 0], 0.3), 0, 'under its range: none')
+  assert.equal(shader.grassLayCover([0.85, 0, 0.5, 0], 0.7), 0, 'over its range: none')
+  assert.equal(shader.grassLayCover([0, 0, 1, 0], 1), 0, 'no fine grass: none')
 })
 
-test('the shader lays the shares its twin does, at every age of a step and weight', () => {
+test('a fresh full step lays the fine grass in streaks, its colour on average as it lay, never a band painted lighter, and rougher; nothing on bare ground, nor once it stood up', () => {
   const trample = trampleOf(),
-    cover = coverOf()
-  for (let age = 0; age <= PUSH_LIFE_SECONDS; age += 0.25)
-    for (const w of [0, 0.3, 1]) {
-      const push = pushAged(age)
-      const got = shader.grassLayShares(push, trample, cover, w),
-        want = sharesTwin(push, trample, cover, w)
-      assert.ok(
-        Math.abs(got[0] - want[0]) <= 1e-6 && Math.abs(got[1] - want[1]) <= 1e-6,
-        `${got} ≠ ${want} at ${age} s, ${w}`,
-      )
-    }
-})
-
-test('a fresh full step lays the fine grass: lighter, toward the laid grass, rougher; stood up after trampleHold + trampleDuration, the surface bit for bit', () => {
-  const trample = trampleOf(),
-    cover = coverOf()
-  const laid = new Float64Array(5)
-  writeCoverColour(blades, laid, 0, LAID_HEIGHT)
-  laid[4] = bladeRoughness(blades.blades.roughness, 1)
+    cover = coverOf(),
+    laidRough = bladeRoughness(blades.blades.roughness, 1)
   // The covered ground of a meadow, as the graph leaves it, in float32.
   const colour = [0.035, 0.06, 0.018].map(Math.fround),
     rough = Math.fround(0.68)
-  const fresh = shader.grassLayShares(pushAged(0), trample, cover, 1)
-  assert.ok(fresh[0] > 0.05 && fresh[1] > 0.5, `laid by ${fresh}`)
-  const now = blend(colour, rough, fresh, laid)
-  const toward = (c: readonly number[]) =>
-    Math.hypot(...c.map((v, i) => v - (laid[i]! + laid[3]! * colour[i]!)))
-  assert.ok(toward(now.colour) < toward(colour), 'nearer the laid grass')
-  for (let i = 0; i < 3; i++) assert.ok(now.colour[i]! > colour[i]!, `lighter in ${i}`)
-  // Rougher: leaves pressed flat cross and curl, never a sheet that mirrors a low sun.
-  assert.ok(now.roughness > rough, 'rougher')
-  // The wake stands back up by `trampleHold + trampleDuration` (the stiffness shortens it).
-  const { trampleHold, trampleDuration } = blades.blades
-  for (const age of [trample[1], trampleHold + trampleDuration]) {
-    const shares = shader.grassLayShares(pushAged(age), trample, cover, 1)
-    assert.deepEqual(shares, [0, 0], `nothing laid at ${age} s`)
-    const left = blend(colour, rough, shares, laid)
-    assert.deepEqual(left.colour, colour, 'the colour bit for bit')
-    assert.equal(left.roughness, rough, 'the roughness bit for bit')
+  const b = bendOf(pushAged(0), trample),
+    f = shader.grassLayCover(cover, 1)
+  assert.ok(b > 0.5 && f > 0.5, `laid by ${b}, over ${f}`)
+  const size = bladeOf(0.001),
+    dir: V2 = [1, 0]
+  const sums = [0, 0, 0],
+    seen: number[] = []
+  const all = points(400)
+  for (const q of all) {
+    const laid = laidAt(q, dir, size, b)
+    const now = blend(colour, rough, f, laid, laidRough)
+    for (let k = 0; k < 3; k++) sums[k]! += now.colour[k]! / colour[k]! / all.length
+    seen.push(now.colour[1]!)
+    // Rougher: leaves pressed flat cross and curl, never a sheet that mirrors a low sun.
+    assert.ok(now.roughness >= rough, 'never smoother')
+    // On bare ground — the layer's weight 0 — the very same blade lays nothing: the surface bit for bit.
+    const bare = blend(colour, rough, shader.grassLayCover(cover, 0), laid, laidRough)
+    assert.deepEqual(bare.colour, colour, 'bare ground: the colour bit for bit')
+    assert.equal(bare.roughness, rough, 'bare ground: the roughness bit for bit')
   }
-  // No push, no fine grass, a weight it grows none at: nothing laid.
-  assert.deepEqual(shader.grassLayShares([0, 0], trample, cover, 1), [0, 0])
-  assert.deepEqual(
-    shader.grassLayShares(pushAged(0), trample, [0, ...cover.slice(1)] as V4, 1),
-    [0, 0],
-  )
-  assert.deepEqual(shader.grassLayShares(pushAged(0), trample, cover, 0), [0, 0])
+  for (let k = 0; k < 3; k++)
+    assert.ok(Math.abs(sums[k]! - 1) < 0.03, `channel ${k}: ${sums[k]} its colour on average`)
+  assert.ok(spread(seen) > 0.05 * colour[1]!, `streaked: ${spread(seen)}`)
+  // The wake stands back up by `trampleHold + trampleDuration` (the stiffness shortens it): no
+  // bend, the pixel discarded, the surface as the resolve wrote it.
+  const { trampleHold, trampleDuration } = blades.blades
+  for (const age of [trample[1], trampleHold + trampleDuration])
+    assert.equal(bendOf(pushAged(age), trample), 0, `nothing laid at ${age} s`)
+  assert.equal(bendOf([0, 0], trample), 0, 'no push: nothing laid')
 })
 
 /** The variety's laid blades, as the pass's uniform holds them, seen at `footprint` metres a
