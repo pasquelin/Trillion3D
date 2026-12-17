@@ -181,10 +181,11 @@ export function createSessionControls(c: SessionParts) {
     },
     /** A mesh's geometry, material or `physics` changed: not a soft body drawn where it is. A
      *  static height field made is its own samples, its density weighing nothing: what changed is
-     *  its matter alone, sent in place (`tune`) — never the body made again with every sample. */
+     *  its matter alone, sent in place (`tune`) — never the body made again with every sample —,
+     *  but for one already to be made again: its `physics` set again (`Mesh.physics`). */
     content(node: Object3D) {
       if (drawnBySoft()) return
-      if (hasBody(node) && node.physics._host && matterAlone(node.physics))
+      if (hasBody(node) && node.physics._host && !c.stale.has(node) && matterAlone(node.physics))
         return void node.physics._host.tune(node.physics)
       if (hasBody(node)) c.stale.add(node)
       s.dirty = true
