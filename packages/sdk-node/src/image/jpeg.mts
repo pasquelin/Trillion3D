@@ -32,6 +32,11 @@ const byte = (value: number) => (value <= 0 ? 0 : value >= 255 ? 255 : Math.roun
 
 const refuse = (detail: string) => compilerError('JPEG_UNSUPPORTED', detail)
 
+const latin1 = new TextDecoder('latin1')
+/** Whether an application segment's `body` opens with `tag` (its identifier, JFIF's or Adobe's). */
+const tagged = (body: Uint8Array, tag: string) =>
+  latin1.decode(body.subarray(0, tag.length)) === tag
+
 /** One component of the frame: its id, sampling factors, quantisation table, and the plane its
  *  blocks are written to, a whole number of MCUs wide and high. */
 interface Component {
@@ -409,10 +414,8 @@ export function decodeJpeg(jpeg: Uint8Array) {
         i += 17 + total
       }
     else if (marker === 0xdd) interval = (body[0] << 8) | body[1]
-    else if (marker === 0xe0 && new TextDecoder().decode(body.subarray(0, 5)) === 'JFIF\0')
-      jfif = true
-    else if (marker === 0xee && new TextDecoder().decode(body.subarray(0, 5)) === 'Adobe')
-      adobe = body[11]
+    else if (marker === 0xe0 && tagged(body, 'JFIF\0')) jfif = true
+    else if (marker === 0xee && tagged(body, 'Adobe')) adobe = body[11]
     else if (marker === 0xda) {
       if (!frame) throw refuse('a JPEG scan comes before its frame')
       const current = frame
