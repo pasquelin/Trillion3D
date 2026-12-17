@@ -273,11 +273,9 @@ export function stepPushField(
   if (clock.image === field.image) return field.drawn
   stepped[WAKE] = wake
   stepClock(field, clock, ready)
-  const moved = aimWindow(field, eye, ready),
-    dt = stepped[DT]!
+  const dt = stepped[DT]!
   const taken = dt > 0 && wake > 0 ? Math.min(count, MAX_PUSHERS) : 0
-  const drawn = sink(field, taken, moved)
-  placeWindow(field, drawn, taken)
+  const drawn = moveField(field, eye, ready, taken)
   ageBent(field)
   layPaths(field, pushers, taken)
   const wide = field.wide > 0
@@ -294,9 +292,6 @@ export function stepPushField(
   return drawn
 }
 
-/** The window's least cell along x and z the step snaps it to. */
-const aim = new Float64Array(2)
-
 /** The world's seconds `field` is stepped by at `clock` (`stepped[DT]`), and the clock kept. */
 function stepClock(field: PushField, clock: FieldClock, ready: boolean) {
   const seconds = field.image < 0 ? 0 : clock.time - field.clockAt
@@ -306,16 +301,16 @@ function stepClock(field: PushField, clock: FieldClock, ready: boolean) {
   stepped[DT] = ready ? Math.max(seconds, 0) : 0
 }
 
-/** The window snapped to the cell of `eye` (`aim`), where `ready`: whether it moved. */
-function aimWindow(field: PushField, eye: ArrayLike<number>, ready: boolean) {
-  aim[0] = ready ? pushWindowOrigin(eye[0]!) : field.origin[0]!
-  aim[1] = ready ? pushWindowOrigin(eye[2]!) : field.origin[1]!
-  return aim[0] !== field.origin[0] || aim[1] !== field.origin[1]
-}
-
-/** The step's seconds gathered into `field`, and what it holds once sunk by them (`stepped`):
- *  whether the frame draws the pass, `taken` pushers pushing and the window `moved`. */
-function sink(field: PushField, taken: number, moved: boolean) {
+/**
+ * `field` moved on by the step: its window snapped to the cell of `eye` where `ready`, the step's
+ * seconds gathered and the field sunk by them once they come to a fall (`stepped`), its bounds now
+ * and before: whether the frame draws the pass, `taken` pushers pushing. One function, its numbers
+ * held in its own code: the bound carried, read back in place and stored, would be boxed.
+ */
+function moveField(field: PushField, eye: ArrayLike<number>, ready: boolean, taken: number) {
+  const ox = ready ? pushWindowOrigin(eye[0]!) : field.origin[0]!,
+    oz = ready ? pushWindowOrigin(eye[2]!) : field.origin[1]!,
+    moved = ox !== field.origin[0] || oz !== field.origin[1]
   // The length under which a push bends no blade of the view's: the field under it is upright.
   const floor = Math.max(PUSH_FLOOR, 1 - stepped[WAKE]! / PUSH_LIFE_SECONDS)
   field.pending += stepped[DT]!
@@ -324,25 +319,21 @@ function sink(field: PushField, taken: number, moved: boolean) {
   // A bound of what the field holds once sunk: below the floor, every texel bends none.
   const sunk = falls ? field.bound - fall : field.bound
   const carried = sunk >= floor ? sunk : 0
+  const drawn = taken > 0 || (carried > 0 && (falls || moved))
   // The seconds gathered are spent where the field sinks by them, or holds nothing to sink.
   if (falls || carried === 0) field.pending = 0
   stepped[FALL] = falls ? fall : 0
   stepped[CARRIED] = carried
-  return taken > 0 || (carried > 0 && (falls || moved))
-}
-
-/** The window and the bounds of `field` moved on by the step, which `drawn` the pass or not. */
-function placeWindow(field: PushField, drawn: boolean, taken: number) {
-  const carried = stepped[CARRIED]!
   // A frame that draws reads the window before where it lay; one that does not changes nothing,
   // and the field reads as it stands, now and before — the eye still, or the field all upright,
   // which follows the eye at once, as every window of it is.
-  field.before[0] = drawn ? field.origin[0]! : aim[0]!
-  field.before[1] = drawn ? field.origin[1]! : aim[1]!
-  field.origin[0] = aim[0]!
-  field.origin[1] = aim[1]!
+  field.before[0] = drawn ? field.origin[0]! : ox
+  field.before[1] = drawn ? field.origin[1]! : oz
+  field.origin[0] = ox
+  field.origin[1] = oz
   field.boundBefore = drawn ? field.bound : carried
   field.bound = drawn && taken > 0 ? 1 : carried
+  return drawn
 }
 
 /** The paths of `field`'s bent blades aged by the step: let go once they lay a wake's seconds and
