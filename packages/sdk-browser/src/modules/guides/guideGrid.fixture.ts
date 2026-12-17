@@ -22,7 +22,7 @@ export type GridCamera = {
 }
 
 /** The view-projection of `camera` over an image of `width` by `height` pixels. */
-export function gridViewProjection(camera: GridCamera, [width, height]: readonly number[]) {
+function gridViewProjection(camera: GridCamera, [width, height]: readonly number[]) {
   const yaw = (camera.yaw * Math.PI) / 180,
     pitch = (camera.pitch * Math.PI) / 180
   const back = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
