@@ -177,18 +177,21 @@ function retireMap(map: UndersideMap, replaced = false) {
   retire(map.device, map.block, replaced)
 }
 
-/** A map on `device`, nothing drawn: the first eye draws it whole. */
-function createMap(device: GPUDevice, auto: boolean): UndersideMap {
-  const texture = (name: string, format: GPUTextureFormat, side = SIDE) =>
-    device.createTexture({
-      label: `Trillion3D grass undersides ${name}`,
-      size: { width: side, height: side, depthOrArrayLayers: UNDERSIDE_LEVELS },
-      format,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    })
-  const heights = texture('heights', 'r32float'),
-    edges = texture('edges', 'r8snorm'),
-    blocks = texture('blocks', 'r32float', R)
+/** A map's texture of `name` on `device`, `side` texels square, a layer a level. */
+const mapTexture = (device: GPUDevice, name: string, format: GPUTextureFormat, side = SIDE) =>
+  device.createTexture({
+    label: `Trillion3D grass undersides ${name}`,
+    size: { width: side, height: side, depthOrArrayLayers: UNDERSIDE_LEVELS },
+    format,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  })
+
+/** A map's textures and block on `device`, the block's words with its texel and rise, the blocks
+ *  written at nothing, so no tile is cleared. */
+function mapResources(device: GPUDevice) {
+  const heights = mapTexture(device, 'heights', 'r32float'),
+    edges = mapTexture(device, 'edges', 'r8snorm'),
+    blocks = mapTexture(device, 'blocks', 'r32float', R)
   const block = device.createBuffer({
     label: 'Trillion3D grass undersides block',
     size: UNDERSIDE_BLOCK_BYTES,
@@ -207,15 +210,28 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     { width: R, height: R, depthOrArrayLayers: UNDERSIDE_LEVELS },
   )
   return {
-    device,
-    auto,
-    heights,
-    edges,
-    blocks,
+    ...{ heights, edges, blocks, block, blockWords },
     heightsView: heights.createView({ dimension: '2d-array' }),
     edgesView: edges.createView({ dimension: '2d-array' }),
     blocksView: blocks.createView({ dimension: '2d-array' }),
-    block,
+    blockOrigins: new Int32Array(blockWords, 0, 4 * UNDERSIDE_LEVELS),
+    blockRise: texel.subarray(1, 2),
+  }
+}
+
+/** A map on `device`, nothing drawn: the first eye draws it whole. */
+function createMap(device: GPUDevice, auto: boolean): UndersideMap {
+  const resources = mapResources(device)
+  return {
+    device,
+    auto,
+    heights: resources.heights,
+    edges: resources.edges,
+    blocks: resources.blocks,
+    heightsView: resources.heightsView,
+    edgesView: resources.edgesView,
+    blocksView: resources.blocksView,
+    block: resources.block,
     origins: new Int32Array(2 * UNDERSIDE_LEVELS),
     mirrorHeights: new Float32Array(UNDERSIDE_LEVELS * SIDE * SIDE),
     mirrorEdges: new Int8Array(UNDERSIDE_LEVELS * SIDE * SIDE),
@@ -242,9 +258,9 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     terrainVersion: -1,
     image: NaN,
     toLocal: new Float64Array(16),
-    blockWords,
-    blockOrigins: new Int32Array(blockWords, 0, 4 * UNDERSIDE_LEVELS),
-    blockRise: texel.subarray(1, 2),
+    blockWords: resources.blockWords,
+    blockOrigins: resources.blockOrigins,
+    blockRise: resources.blockRise,
   }
 }
 
@@ -932,9 +948,23 @@ export function followUnderside(
   map.sentFrom = map.sends
   map.sentCount = 0
   map.sentImage = image
-  const x = eye[0]!,
-    z = eye[2]!
-  const { origins, filled } = map
+  let moved = followTerrain(map, terrain, terrainVersion)
+  let sent = false
+  if (set.revision !== map.revision) {
+    takeSet(map, set)
+    takeChanged(map)
+    sent = goneCount > 0
+  }
+  for (let l = 0; l < UNDERSIDE_LEVELS; l++) if (followLevel(map, l, eye)) moved = true
+  if (moved) sendOrigins(map)
+  const drew = drawPending(map, eye[0]!, eye[2]!, set, budget)
+  return sent || moved || drew
+}
+
+/** `map` brought level with the terrain's frame `terrain`, whose world's `_worldVersion` is
+ *  `terrainVersion`: every level forgotten and its rise written again where the frame moved —
+ *  whether it did. */
+function followTerrain(map: UndersideMap, terrain: UndersideTerrain, terrainVersion: number) {
   let moved = false
   // A version moved at the same matrix — a pose written again, a parent worked again — moves no
   // texel: the levels are forgotten where the terrain's frame did move alone.
@@ -942,6 +972,7 @@ export function followUnderside(
     terrainVersion !== map.terrainVersion &&
     !(map.terrainVersion >= 0 && sameElements(map.toLocal, terrain.inverse))
   ) {
+    const filled = map.filled
     map.toLocal.set(terrain.inverse)
     map.blockRise[0] = terrain.space.least * map.toLocal[5]!
     for (let l = 0; l < UNDERSIDE_LEVELS; l++) if (filled[l]) forgetLevel(map, l)
@@ -955,66 +986,70 @@ export function followUnderside(
     moved = true
   }
   map.terrainVersion = terrainVersion
-  let sent = false
-  if (set.revision !== map.revision) {
-    takeSet(map, set)
-    takeChanged(map)
-    sent = goneCount > 0
-  }
+  return moved
+}
+
+/** Level `l`'s window of `map` following the eye `eye` by whole texels past `UNDERSIDE_LAG`, the
+ *  texels it brings in forgotten and left to draw: whether it moved. */
+function followLevel(map: UndersideMap, l: number, eye: ArrayLike<number>) {
+  const { origins, filled } = map
+  const s = UNDERSIDE_TEXEL * 2 ** l,
+    ox = origins[2 * l],
+    oz = origins[2 * l + 1],
+    tx = Math.floor(eye[0]! / s) - HALF,
+    tz = Math.floor(eye[2]! / s) - HALF,
+    nx = filled[l] && Math.abs(tx - ox) <= UNDERSIDE_LAG ? ox : tx,
+    nz = filled[l] && Math.abs(tz - oz) <= UNDERSIDE_LAG ? oz : tz
+  if (filled[l] && nx === ox && nz === oz) return false
+  origins[2 * l] = nx
+  origins[2 * l + 1] = nz
+  // A chunk being drawn the window no longer holds whole would write the texels brought in.
+  const r = map.drawRect
+  if (
+    map.drawing === l &&
+    (r[0] < nx || r[1] < nz || r[2] > nx + SIDE || r[3] > nz + SIDE || !filled[l])
+  )
+    abandonChunk(map)
+  if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE) {
+    if (filled[l]) {
+      // The window left forgotten with the one come: both read anew, each its own box, never
+      // the ground between them.
+      noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE)
+      forgetLevel(map, l)
+    }
+    markPending(map, l, nx, nz, nx + SIDE, nz + SIDE)
+  } else slideLevel(map, l, ox, oz, nx, nz)
+  filled[l] = 1
+  return true
+}
+
+/** Level `l`'s window of `map` slid from origin `(ox, oz)` to `(nx, nz)`, less than a window: the
+ *  texels brought in forgotten and left to draw, the blocks along its edges sent again. */
+function slideLevel(map: UndersideMap, l: number, ox: number, oz: number, nx: number, nz: number) {
+  // The texels brought in hold those the window left, toric: forgotten before they are read.
+  if (nx > ox) enterRegion(map, l, ox + SIDE, nz, nx + SIDE, nz + SIDE)
+  else if (nx < ox) enterRegion(map, l, nx, nz, ox, nz + SIDE)
+  const keptFrom = Math.max(nx, ox),
+    keptTo = Math.min(nx, ox) + SIDE
+  if (nz > oz) enterRegion(map, l, keptFrom, oz + SIDE, keptTo, nz + SIDE)
+  else if (nz < oz) enterRegion(map, l, keptFrom, nz, keptTo, oz)
+  // A block whose ring the window no longer holds clears no tile: those along its edges
+  // found again.
+  sendBlocks(map, l, nx, nz, nx + 1, nz + SIDE)
+  sendBlocks(map, l, nx + SIDE - 1, nz, nx + SIDE, nz + SIDE)
+  sendBlocks(map, l, nx, nz, nx + SIDE, nz + 1)
+  sendBlocks(map, l, nx, nz + SIDE - 1, nx + SIDE, nz + SIDE)
+}
+
+/** `map`'s block written with its levels' origins, once one moved. */
+function sendOrigins(map: UndersideMap) {
+  const words = map.blockOrigins,
+    origins = map.origins
   for (let l = 0; l < UNDERSIDE_LEVELS; l++) {
-    const s = UNDERSIDE_TEXEL * 2 ** l,
-      ox = origins[2 * l],
-      oz = origins[2 * l + 1],
-      tx = Math.floor(x / s) - HALF,
-      tz = Math.floor(z / s) - HALF,
-      nx = filled[l] && Math.abs(tx - ox) <= UNDERSIDE_LAG ? ox : tx,
-      nz = filled[l] && Math.abs(tz - oz) <= UNDERSIDE_LAG ? oz : tz
-    if (filled[l] && nx === ox && nz === oz) continue
-    moved = true
-    origins[2 * l] = nx
-    origins[2 * l + 1] = nz
-    // A chunk being drawn the window no longer holds whole would write the texels brought in.
-    const r = map.drawRect
-    if (
-      map.drawing === l &&
-      (r[0] < nx || r[1] < nz || r[2] > nx + SIDE || r[3] > nz + SIDE || !filled[l])
-    )
-      abandonChunk(map)
-    if (!filled[l] || Math.abs(nx - ox) >= SIDE || Math.abs(nz - oz) >= SIDE) {
-      if (filled[l]) {
-        // The window left forgotten with the one come: both read anew, each its own box, never
-        // the ground between them.
-        noteSent(map, l, ox, oz, ox + SIDE, oz + SIDE)
-        forgetLevel(map, l)
-      }
-      markPending(map, l, nx, nz, nx + SIDE, nz + SIDE)
-    } else {
-      // The texels brought in hold those the window left, toric: forgotten before they are read.
-      if (nx > ox) enterRegion(map, l, ox + SIDE, nz, nx + SIDE, nz + SIDE)
-      else if (nx < ox) enterRegion(map, l, nx, nz, ox, nz + SIDE)
-      const keptFrom = Math.max(nx, ox),
-        keptTo = Math.min(nx, ox) + SIDE
-      if (nz > oz) enterRegion(map, l, keptFrom, oz + SIDE, keptTo, nz + SIDE)
-      else if (nz < oz) enterRegion(map, l, keptFrom, nz, keptTo, oz)
-      // A block whose ring the window no longer holds clears no tile: those along its edges
-      // found again.
-      sendBlocks(map, l, nx, nz, nx + 1, nz + SIDE)
-      sendBlocks(map, l, nx + SIDE - 1, nz, nx + SIDE, nz + SIDE)
-      sendBlocks(map, l, nx, nz, nx + SIDE, nz + 1)
-      sendBlocks(map, l, nx, nz + SIDE - 1, nx + SIDE, nz + SIDE)
-    }
-    filled[l] = 1
+    words[4 * l] = origins[2 * l]
+    words[4 * l + 1] = origins[2 * l + 1]
   }
-  if (moved) {
-    const words = map.blockOrigins
-    for (let l = 0; l < UNDERSIDE_LEVELS; l++) {
-      words[4 * l] = origins[2 * l]
-      words[4 * l + 1] = origins[2 * l + 1]
-    }
-    map.device.queue.writeBuffer(map.block, 0, map.blockWords)
-  }
-  const drew = drawPending(map, x, z, set, budget)
-  return sent || moved || drew
+  map.device.queue.writeBuffer(map.block, 0, map.blockWords)
 }
 
 /** What `map` sent of level `l`'s texels `[u0, u1) × [v0, v1)`: one more send, its box one more of
