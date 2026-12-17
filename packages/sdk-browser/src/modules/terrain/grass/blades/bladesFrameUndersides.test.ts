@@ -16,7 +16,7 @@ import * as geometry from '../../../../../../sdk-core/src/world/geometry/basic.t
 import { bladeSeedValuesOf } from './bladeLists.ts'
 import { ensureUndersideMap, undersideBytes } from './underside.ts'
 import { BLADE_UNDERSIDE } from './seedWgsl.ts'
-import { slabbedGrass, slabSession } from './bladesFrameKit.fixture.ts'
+import { drawnTwice, slabbedGrass, slabSession } from './bladesFrameKit.fixture.ts'
 
 // The world's objects that clear the blades: read once an image of the world, a variety that
 // clears under objects (the default) is sown over the map of their undersides about the eye — its
@@ -65,14 +65,9 @@ test("the undersides' map goes with its terrain's grass, and with the view", asy
 test("a terrain sown nothing lets its undersides' reads go with its grass", async () => {
   const { store, entry } = slabbedGrass()
   entry.variety = { ...entry.variety, density: 0 }
-  const { rt, device, clock } = session(store)
-  await ready(device)
-  const cam = camera()
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
-  await new Promise((done) => setTimeout(done, 0))
-  clock[0] += 1 / 60
-  nextImage(rt)
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  const kit = session(store)
+  const { rt, device } = kit
+  const cam = await drawnTwice(kit)
   assert.equal(bladesUndersideReadsOf(rt.gpu), 1, 'read while it grows')
   store.entries.push(grassOn(hillsTerrain(1.5, 2)).entry)
   store.entries.shift()
@@ -106,18 +101,13 @@ test('the map no variety reads any more goes, its variety clearing by the other 
 
 test('a session of blades over undersides, closed, leaves nothing its teardown forgot', async () => {
   const { store } = slabbedGrass()
-  const { rt, device, clock } = session(store)
+  const kit = session(store)
+  const { rt, device } = kit
   const ledger = installGpuDeviceLedger(device, {
     counts: (label) => !!label?.startsWith('Trillion3D grass'),
   })
   const tenure = holdDeviceTenure(device)
-  await ready(device)
-  const cam = camera()
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
-  await new Promise((done) => setTimeout(done, 0))
-  clock[0] += 1 / 60
-  nextImage(rt)
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  await drawnTwice(kit)
   const made = Object.keys(ledger.snapshot().byLabel)
   for (const kind of ['Trillion3D grass wind', 'Trillion3D grass undersides none block'])
     assert.ok(made.includes(kind), `${kind} made`)

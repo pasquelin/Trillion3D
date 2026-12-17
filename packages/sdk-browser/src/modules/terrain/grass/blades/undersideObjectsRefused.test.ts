@@ -52,7 +52,9 @@ test('a model compiled with no cook is asked no more, but as its module turns or
   assert.equal(rock.asks, 3, 'a new record asked')
 })
 
-test('a model drawn by two worlds clears by the word of the foliage module of each', async () => {
+/** One model's record drawn in two worlds, each its own objects of the undersides, an image of
+ *  each drawn. */
+async function oneRecordInTwoWorlds() {
   const one = worldScene(),
     two = worldScene()
   const here = modelIn(one.scene, one.settings, 0),
@@ -62,6 +64,11 @@ test('a model drawn by two worlds clears by the word of the foliage module of ea
     second = createUndersideObjects()
   await images(first, [here], 1)
   await images(second, [there], 1)
+  return { one, two, here, there, first, second }
+}
+
+test('a model drawn by two worlds clears by the word of the foliage module of each', async () => {
+  const { one, two, here, there, first, second } = await oneRecordInTwoWorlds()
   assert.equal(first.auto.shapes.length, 1)
   assert.equal(second.auto.shapes.length, 1)
   turnFoliage(one.settings as never, false)
@@ -143,15 +150,7 @@ test('a file refused with another 4xx — a bad request, gone, withheld — is a
 })
 
 test('a surface held is let go once no world clears by it — its module stopped in each —, kept while one does', async () => {
-  const one = worldScene(),
-    two = worldScene()
-  const here = modelIn(one.scene, one.settings, 0),
-    there = modelIn(two.scene, two.settings, 5)
-  ;(there as unknown as { record: object }).record = here.record
-  const first = createUndersideObjects(),
-    second = createUndersideObjects()
-  await images(first, [here], 1)
-  await images(second, [there], 1)
+  const { one, two, here, there, first, second } = await oneRecordInTwoWorlds()
   assert.equal(here.asks + there.asks, 1, 'read once for the record')
   turnFoliage(one.settings as never, false)
   first.update([here])

@@ -6,6 +6,7 @@ import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 import { groundAt } from './groundClipmapWgsl.ts'
 import { ensureUndersideMap, followUnderside } from './underside.ts'
 import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
+import { view } from './seed.fixture.ts'
 import {
   bladeCleared,
   bladeLevelSeed,
@@ -45,37 +46,12 @@ export function ground(steep = 0.02): GroundRead {
  *  the undersides bound where `underside`. */
 export function values(g: GroundRead, underside: boolean): BladeSeedValues {
   const h = groundAt(g.texels, g.origins, g.grid, EYE[0], EYE[1]).height
-  const focal = 600,
-    width = 400,
-    height = 300
-  const f = [1, -0.2, 0.3].map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
-  const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a))
-  const u = [r[1]! * f[2] - r[2]! * f[1], r[2]! * f[0] - r[0]! * f[2], r[0]! * f[1] - r[1]! * f[0]]
-  const m = new Array<number>(16).fill(0)
-  for (let c = 0; c < 3; c++) {
-    m[4 * c] = ((2 * focal) / width) * r[c]!
-    m[4 * c + 1] = ((2 * focal) / height) * u[c]!
-    m[4 * c + 3] = f[c]!
-  }
-  m[14] = 0.1
   const range: [number, number] = [
     g.texels.heights.reduce((a, b) => Math.min(a, b)),
     g.texels.heights.reduce((a, b) => Math.max(a, b)),
   ]
-  const view = {
-    eye: [EYE[0], h + 1.7, EYE[1]] as [number, number, number],
-    lift: 1.7,
-    localToClip: m,
-    forward: f,
-    focal,
-    near: 0.1,
-    width,
-    height,
-    pyramid: false,
-    albedo: false,
-    underside,
-  }
-  return bladeSeedValues(blades, 1, bladeSeedOf('meadow', 0), view, range)!
+  const seen = { ...view([EYE[0], h + 1.7, EYE[1]], [1, -0.2, 0.3], 600), underside }
+  return bladeSeedValues(blades, 1, bladeSeedOf('meadow', 0), seen, range)!
 }
 
 /** A slab lying under the ground from (82, 82) to (94, 98), its top 5 cm over the highest ground,

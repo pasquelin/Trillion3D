@@ -5,16 +5,14 @@ import assert from 'node:assert/strict'
 import { type CheckedBlades } from '../grassOptions.ts'
 import { BLADE_COUNTERS, BLADE_NO_RECORD, BLADE_NONE, BLADE_TILE } from './seedWgsl.ts'
 import {
-  bladeLeaf,
   bladeOwnPlace,
   bladeRange,
   BLADE_RECORDS_MOST,
-  bladeLevelSeed,
   bladeSeedValues,
   bladeTileShown,
   ringSlot,
 } from './seed.ts'
-import { meadowAround, variety, SEED } from './seed.fixture.ts'
+import { meadowAround, variety, SEED, tileKept, view } from './seed.fixture.ts'
 
 /**
  * The blades the two passes draw at the most density on a 4K screen (3840 × 2160 pixels), `high`
@@ -31,33 +29,12 @@ function drawnAt4K(
   const width = 3840,
     height = 2160,
     focal = height / 2 / Math.tan(high / 2)
-  const f = look.map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
-  const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a))
-  const u = [r[1]! * f[2] - r[2]! * f[1], r[2]! * f[0] - r[0]! * f[2], r[0]! * f[1] - r[1]! * f[0]]
-  const m = new Array<number>(16).fill(0)
-  for (let c = 0; c < 3; c++) {
-    m[4 * c] = ((2 * focal) / width) * r[c]!
-    m[4 * c + 1] = ((2 * focal) / height) * u[c]!
-    m[4 * c + 3] = f[c]!
-  }
-  m[14] = 0.1
   const eye: [number, number, number] = [5000.3, lift, 5000.7]
   const uni = bladeSeedValues(
     blades,
     1,
     SEED,
-    {
-      eye,
-      lift,
-      localToClip: m,
-      forward: f,
-      focal,
-      near: 0.1,
-      width,
-      height,
-      pyramid: false,
-      albedo: false,
-    },
+    view(eye, look, focal, { lift, width, height }),
     [0, 0],
   )!
   const ground = meadowAround(eye[0], eye[2]),
@@ -69,15 +46,9 @@ function drawnAt4K(
       const fx = ox + (j % uni.tileSide) * BLADE_TILE,
         fz = oz + Math.floor(j / uni.tileSide) * BLADE_TILE
       if (!bladeTileShown(uni, ground, k, fx, fz, none)) continue
-      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
-        const x = fx + (c % BLADE_TILE),
-          z = fz + Math.floor(c / BLADE_TILE)
-        if (!bladeLeaf(uni, x, z, k)) continue
-        const s = bladeLevelSeed(uni, ground, x, z, k)
-        if (s.kept) {
-          const range = bladeRange(uni, s, none)
-          if (range < BLADE_NONE) own.push(range)
-        }
+      for (const s of tileKept(uni, ground, k, fx, fz)) {
+        const range = bladeRange(uni, s, none)
+        if (range < BLADE_NONE) own.push(range)
       }
     }
   }

@@ -21,7 +21,7 @@ import {
   ringSlot,
   type GroundRead,
 } from './seed.ts'
-import { variety, groundNear, valuesOver, leaves } from './seed.fixture.ts'
+import { variety, groundNear, valuesOver, leaves, tileKept } from './seed.fixture.ts'
 import { runner } from './seedShader.fixture.ts'
 
 test('the shader answers as its twin: leaves, blades, tiles, ranges and tints', () => {
@@ -133,18 +133,12 @@ test("the first pass boxes a tile on its own ground, not the terrain's: fewer ti
       if (shown) tight++
       if (before) wide++
       if (shown) continue
-      for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
-        const x = fx + (c % BLADE_TILE),
-          z = fz + Math.floor(c / BLADE_TILE)
-        if (!bladeLeaf(uni, x, z, k)) continue
-        const s = bladeLevelSeed(uni, ground, x, z, k)
-        if (s.kept)
-          assert.equal(
-            bladeRange(uni, s, () => false),
-            BLADE_NONE,
-            `tile ${j}, ${k}`,
-          )
-      }
+      for (const s of tileKept(uni, ground, k, fx, fz))
+        assert.equal(
+          bladeRange(uni, s, () => false),
+          BLADE_NONE,
+          `tile ${j}, ${k}`,
+        )
     }
   }
   assert.ok(tight < wide, `${tight} tiles on their own ground, ${wide} on the terrain's`)

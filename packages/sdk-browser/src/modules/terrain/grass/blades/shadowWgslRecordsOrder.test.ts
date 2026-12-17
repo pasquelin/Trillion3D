@@ -15,23 +15,29 @@ import {
 import { type V2 } from './shadowWgsl.fixture.ts'
 import { COUNTING, LISTING, recordsRun } from './shadowWgslRecords.fixture.ts'
 
+/** Three pages of a room of 64 items and 2000 cells cleared, page 0 counted asking `first`, then
+ *  page 1 asking `second`, page 2 asking `third` counted once page 1 took `steps` atomic steps
+ *  (`between`) or after it: which pages spilled, and the moving pages' demand. */
+function countedThree(first: V2, second: V2, third: V2, order: 'between' | 'after', steps = 1) {
+  const { run, scope, interleave, settle } = recordsRun(3, 64, 2000)
+  for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
+  run.bladeShadowCount(0, first)
+  const last = () => run.bladeShadowCount(2, third)
+  if (order === 'between') interleave(last, steps)
+  run.bladeShadowCount(1, second)
+  settle()
+  if (order === 'after') last()
+  return {
+    spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
+    demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
+  }
+}
+
 test("a cost the half refuses is never seen by another thread: the moving pages' half holds the same pages whatever order the threads count in", () => {
   // A room of 2000 cells, its half 1000. Page 0 counted first, 600 cells; page 1 asks 600 more,
   // past the half; page 2 asks 300, which the half holds beside page 0's.
-  const counted = (order: 'between' | 'after') => {
-    const { run, scope, interleave } = recordsRun(3, 64, 2000)
-    for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
-    run.bladeShadowCount(0, [600, 2])
-    const third = () => run.bladeShadowCount(2, [300, 1])
-    // Page 2 counted while page 1 is half way through its own count, or after it.
-    if (order === 'between') interleave(third)
-    run.bladeShadowCount(1, [600, 2])
-    if (order === 'after') third()
-    return {
-      spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
-      demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
-    }
-  }
+  // Page 2 counted while page 1 is half way through its own count, or after it.
+  const counted = (order: 'between' | 'after') => countedThree([600, 2], [600, 2], [300, 1], order)
   const after = counted('after')
   assert.deepEqual(after, { spilled: [false, true, false], demand: [900, 3] })
   assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
@@ -41,22 +47,10 @@ test("a cost the items refuse once its cells would hold never moves the cells: t
   // A room of 2000 cells and 64 items, its half 1000 and 32. Page 0 counted first, 100 cells and
   // 30 items; page 1 asks 500 cells, which the half holds, and 5 items, which it does not; page 2
   // asks 450 cells and 1 item, which the half holds beside page 0's.
-  const counted = (order: 'between' | 'after') => {
-    const { run, scope, interleave, settle } = recordsRun(3, 64, 2000)
-    for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
-    run.bladeShadowCount(0, [100, 30])
-    const third = () => run.bladeShadowCount(2, [450, 1])
-    // Page 2 counted once page 1 took two atomic steps — where its cells would be claimed alone —,
-    // or after it.
-    if (order === 'between') interleave(third, 2)
-    run.bladeShadowCount(1, [500, 5])
-    settle()
-    if (order === 'after') third()
-    return {
-      spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
-      demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
-    }
-  }
+  // Page 2 counted once page 1 took two atomic steps — where its cells would be claimed alone —,
+  // or after it.
+  const counted = (order: 'between' | 'after') =>
+    countedThree([100, 30], [500, 5], [450, 1], order, 2)
   const after = counted('after')
   assert.deepEqual(after, { spilled: [false, true, false], demand: [550, 31] })
   assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')

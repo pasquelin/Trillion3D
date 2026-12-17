@@ -14,13 +14,7 @@ import { terrainState, type TerrainState } from '../state.ts'
 import type { GrassBladesEntry } from './bladesStore.ts'
 import { bladeColour, bladeLeafArea, bladeOcclusion, type BladeDrawValues } from './blades/blade.ts'
 import { hillsTerrain } from './blades/groundClipmap.fixture.ts'
-import {
-  GROUND_CLIPMAP_LEVELS,
-  GROUND_CLIPMAP_SIDE as SIDE,
-  GROUND_RANGE_SIDE,
-} from './blades/groundClipmapWgsl.ts'
-import { type GroundRead } from './blades/seed.ts'
-import { variety } from './blades/seed.fixture.ts'
+import { meadowAround, variety } from './blades/seed.fixture.ts'
 import { COVER_HEIGHT, coverValues, GRAIN_BIAS } from './groundCover.ts'
 
 export const near = (a: number, b: number, tolerance = 1e-9) => Math.abs(a - b) <= tolerance
@@ -44,25 +38,7 @@ export function bladeMean(
   )
 }
 
-/** A flat ground the layer weighs 1 on everywhere, about `(x, z)` (`seedDensity.test.ts`), its
- *  height layer weighing `tall` 255ths. */
-export function meadowAround(x: number, z: number, tall = 255): GroundRead {
-  const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
-    words = new Uint8Array(4 * texels)
-  for (let t = 0; t < texels; t++) words.set([255, 0, 255, tall], 4 * t)
-  return {
-    texels: {
-      heights: new Float32Array(texels),
-      words,
-      ranges: new Float32Array(2 * GROUND_CLIPMAP_LEVELS * GROUND_RANGE_SIDE ** 2),
-    },
-    origins: Array.from(
-      { length: 2 * GROUND_CLIPMAP_LEVELS },
-      (_, i) => Math.floor((i & 1 ? z : x) / 2 ** (i >> 1)) - SIDE / 2,
-    ),
-    grid: { quad: 1, samplesX: 100_001, samplesZ: 100_001 },
-  }
-}
+export { meadowAround }
 
 /** The focal length of a 1080-line view of 70° (`d0` some 60 m at the default density). */
 export const FOCAL = 540 / Math.tan((35 * Math.PI) / 180)

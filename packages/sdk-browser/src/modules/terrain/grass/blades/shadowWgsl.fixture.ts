@@ -1,6 +1,5 @@
 // The blades' shadows' shader run on the processor (`shadowWgsl.test.ts` and its sibling): the shipped
 // text's entries, the tolerance the twin is held to, a sun's map and the views of it.
-import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -83,16 +82,7 @@ export const run = shaderRun<{
   {},
 )
 
-export const close = (
-  a: readonly number[],
-  b: readonly number[],
-  tolerance: number,
-  what: string,
-) => {
-  assert.equal(a.length, b.length, what)
-  for (let k = 0; k < a.length; k++)
-    assert.ok(Math.abs(a[k]! - b[k]!) <= tolerance, `${what}: ${a} against ${b}`)
-}
+export { close } from './bladeWgsl.fixture.ts'
 
 /** A sun's map: the world turned to the light's frame (`d` the way it travels), then scaled to UV
  *  over `across` metres about the shifted origin, its depth along the light over `depth` metres,

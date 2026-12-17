@@ -20,12 +20,12 @@ import {
   bladeShadowLevelsWgsl,
 } from './shadowWgsl.ts'
 import { type V2 } from './shadowWgsl.fixture.ts'
+import { steppedAtomics } from './shadowWgslRecords.fixture.ts'
 
 /** `bladeShadowList` run over a scope of its own: the cells of a metre, the image's room and cells
  *  (`room`, `cells`), the counters and the items, the marks it stores; its listing stopped at half
  *  the room (the still pages', listed first) or at the whole (`limit`). */
 function listRun(limit: 'half' | 'whole', room: number, cells: number) {
-  type Ref = { get(): number; set(v: number): void }
   // What runs between a thread's first atomic step and its next (`midway`): another thread's work.
   let midway: (() => void) | undefined
   const step = <T>(value: T) => {
@@ -41,22 +41,7 @@ function listRun(limit: 'half' | 'whole', room: number, cells: number) {
     items: [] as unknown[],
     marks: [] as number[],
     pagedShadowRasterMarksStore: (at: number, value: number) => void scope.marks.push(at, value),
-    atomicSub: (p: Ref, value: number) => {
-      const old = p.get()
-      p.set(old - value)
-      return step(old)
-    },
-    atomicAdd: (p: Ref, value: number) => {
-      const old = p.get()
-      p.set(old + value)
-      return step(old)
-    },
-    atomicLoad: (p: Ref) => step(p.get()),
-    atomicCompareExchangeWeak: (p: Ref, compare: number, value: number) => {
-      const old = p.get()
-      if (old === compare) p.set(value)
-      return step({ old_value: old, exchanged: old === compare })
-    },
+    ...steppedAtomics(step),
   }
   /** `work` run by another thread between the next thread's first atomic step and its second. */
   const interleave = (work: () => void) => {

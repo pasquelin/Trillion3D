@@ -8,6 +8,34 @@ import { BLADE_COUNTERS, BLADE_NO_RECORD, bladeNearestWgsl, bladePlaceWgsl } fro
 import { bladeOwnPlace, bladePlace } from './seed.ts'
 import { variety, valuesAt } from './seed.fixture.ts'
 
+type Values = ReturnType<typeof valuesAt>
+
+/** `bladePlace` run on the shader over `uni` and `counters`, which it writes. */
+const placeRun = (uni: Values, counters: number[]) =>
+  shaderRun<{ bladePlace(range: number, at: number): number }>(
+    wgslModule(bladePlaceWgsl),
+    ['bladePlace'],
+    { uni, counters },
+  )
+
+/** `count` blades of `range` placed one by one from record `base` of its room, by the shader and by
+ *  its twin, which agree on each place and on their counters: the places. */
+function placedAsTwin(uni: Values, range: number, base: number, count: number) {
+  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
+    twin = new Array<number>(BLADE_COUNTERS).fill(0)
+  const placed: number[] = []
+  for (let n = 0; n < count; n++) {
+    const at = base + twin[1 + range]!
+    twin[1 + range]!++
+    shader[1 + range]!++
+    const place = bladePlace(uni, twin, range, at)
+    assert.equal(placeRun(uni, shader).bladePlace(range, at), place)
+    placed.push(place)
+  }
+  assert.deepEqual(shader, twin)
+  return placed
+}
+
 test("a range's surplus passes to the next, 13 vertices to 9 then 5, and the shader places as its twin", () => {
   const uni = valuesAt(variety(), [40, 5, 40])
   // Rooms of 2, 1 and 2 blades.
@@ -46,25 +74,8 @@ test("the one-triangle range's surplus takes the farthest's room, the middle's, 
   const uni = valuesAt(variety(), [40, 5, 40])
   // Rooms of 2 blades of one triangle, then 2, 1 and 2 blades, every blade asking one triangle.
   uni.ranges.splice(0, 4, 2, 4, 5, 7)
-  const run = (counters: number[]) =>
-    shaderRun<{ bladePlace(range: number, at: number): number }>(
-      wgslModule(bladePlaceWgsl),
-      ['bladePlace'],
-      { uni, counters },
-    )
-  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
-    twin = new Array<number>(BLADE_COUNTERS).fill(0)
-  const placed: number[] = []
-  for (let n = 0; n < 8; n++) {
-    // Range 3's room from record 0 (`bladeRangeBase`).
-    const at = twin[4]!
-    twin[4]!++
-    shader[4]!++
-    const place = bladePlace(uni, twin, 3, at)
-    assert.equal(run(shader).bladePlace(3, at), place)
-    placed.push(place)
-  }
-  assert.deepEqual(shader, twin)
+  // Range 3's room from record 0 (`bladeRangeBase`).
+  const placed = placedAsTwin(uni, 3, 0, 8)
   // Two in their own room, two in the farthest's, the middle's one, then the nearest's room from
   // its top down; none past it.
   assert.deepEqual(placed, [0, 1, 5, 6, 4, 3, 2, BLADE_NO_RECORD])
@@ -76,37 +87,14 @@ test("the middle range's surplus, every other room full, is drawn as one triangl
   // The nearest's room given, the farthest's full: a blade of range 1 past its room.
   const counters = [0, 0, 1, 2, 0, 0, 0, 2]
   assert.equal(bladePlace(uni, [...counters], 1, 4), 0)
-  const shader = [...counters]
-  const ran = shaderRun<{ bladePlace(range: number, at: number): number }>(
-    wgslModule(bladePlaceWgsl),
-    ['bladePlace'],
-    { uni, counters: shader },
-  ).bladePlace(1, 4)
-  assert.equal(ran, 0)
+  assert.equal(placeRun(uni, [...counters]).bladePlace(1, 4), 0)
 })
 
 test("the farthest range's surplus takes the middle range's room, then the nearest's from its top, and the shader places as its twin", () => {
   const uni = valuesAt(variety(), [40, 5, 40])
   // Rooms of 2, 1 and 2 blades, every blade asking the farthest.
   uni.ranges.splice(0, 4, 0, 2, 3, 5)
-  const run = (counters: number[]) =>
-    shaderRun<{ bladePlace(range: number, at: number): number }>(
-      wgslModule(bladePlaceWgsl),
-      ['bladePlace'],
-      { uni, counters },
-    )
-  const shader = new Array<number>(BLADE_COUNTERS).fill(0),
-    twin = new Array<number>(BLADE_COUNTERS).fill(0)
-  const placed: number[] = []
-  for (let n = 0; n < 6; n++) {
-    const at = uni.ranges[2]! + twin[3]!
-    twin[3]!++
-    shader[3]!++
-    const place = bladePlace(uni, twin, 2, at)
-    assert.equal(run(shader).bladePlace(2, at), place)
-    placed.push(place)
-  }
-  assert.deepEqual(shader, twin)
+  const placed = placedAsTwin(uni, 2, uni.ranges[2]!, 6)
   // Two in their own room, then range 1's one, then the nearest's room from its top down, never
   // among its own blades, which its workgroups count in blocks from its base; none past it.
   assert.deepEqual(placed, [3, 4, 2, 1, 0, BLADE_NO_RECORD])

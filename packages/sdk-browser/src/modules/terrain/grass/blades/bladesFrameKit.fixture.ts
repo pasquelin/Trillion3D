@@ -48,6 +48,13 @@ export function slabbedGrass() {
 export async function slabSession() {
   const { store, entry } = slabbedGrass()
   const kit = session(store)
+  const cam = await drawnTwice(kit)
+  return { ...kit, store, entry, cam }
+}
+
+/** `kit`'s view drawn from the slab's camera once its programs are ready, then again a sixtieth of
+ *  a second later, the undersides' objects read between: the camera. */
+export async function drawnTwice(kit: ReturnType<typeof session>) {
   await ready(kit.device)
   const cam = camera()
   encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
@@ -55,5 +62,5 @@ export async function slabSession() {
   kit.clock[0] += 1 / 60
   nextImage(kit.rt)
   encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), cam)
-  return { ...kit, store, entry, cam }
+  return cam
 }

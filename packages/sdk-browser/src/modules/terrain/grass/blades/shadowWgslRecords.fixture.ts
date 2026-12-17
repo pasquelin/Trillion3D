@@ -24,6 +24,27 @@ export const LISTING = [BLADE_SHADOW_PHASE_MOVING, BLADE_SHADOW_PHASE_SPILLED]
 
 type Ref = { get(): number; set(v: number): void }
 
+/** The atomics a thread runs on the processor, each answer handed through `step`, which runs there
+ *  what another thread does between two of its steps. */
+export const steppedAtomics = (step: <T>(value: T) => T) => ({
+  atomicSub: (p: Ref, value: number) => {
+    const old = p.get()
+    p.set(old - value)
+    return step(old)
+  },
+  atomicAdd: (p: Ref, value: number) => {
+    const old = p.get()
+    p.set(old + value)
+    return step(old)
+  },
+  atomicLoad: (p: Ref) => step(p.get()),
+  atomicCompareExchangeWeak: (p: Ref, compare: number, value: number) => {
+    const old = p.get()
+    if (old === compare) p.set(value)
+    return step({ old_value: old, exchanged: old === compare })
+  },
+})
+
 /** The records' functions over a scope of their own: `pages` records, the counters, a room of
  *  `room` items and `cells` cells. */
 export function recordsRun(pages: number, room: number, cells: number) {
@@ -42,22 +63,7 @@ export function recordsRun(pages: number, room: number, cells: number) {
     shade: { room, cells, turn: 0 },
     counters: new Array<number>(BLADE_SHADOW_COUNTERS).fill(0),
     records: new Array<number>(pages).fill(0),
-    atomicSub: (p: Ref, value: number) => {
-      const old = p.get()
-      p.set(old - value)
-      return step(old)
-    },
-    atomicAdd: (p: Ref, value: number) => {
-      const old = p.get()
-      p.set(old + value)
-      return step(old)
-    },
-    atomicLoad: (p: Ref) => step(p.get()),
-    atomicCompareExchangeWeak: (p: Ref, compare: number, value: number) => {
-      const old = p.get()
-      if (old === compare) p.set(value)
-      return step({ old_value: old, exchanged: old === compare })
-    },
+    ...steppedAtomics(step),
   }
   /** `work` run by another thread between the next thread's `after`-th atomic step and its next. */
   const interleave = (work: () => void, after = 1) => {

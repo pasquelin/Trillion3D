@@ -30,6 +30,25 @@ function model(x: number) {
   return node as unknown as LoadedModel
 }
 
+/** Asserts a hundred images change none of `objects`' shapes over `models` and `meshes`, `step`
+ *  run before each, and that the images after allocate nothing. */
+function assertStillFree(
+  objects: ReturnType<typeof createUndersideObjects>,
+  models: Iterable<LoadedModel>,
+  meshes: Iterable<Mesh>,
+  step: (i: number) => void = () => {},
+) {
+  let changed = 0
+  const frame = (i: number) => {
+    step(i)
+    if (objects.update(models, meshes)) changed++
+  }
+  for (let i = 0; i < 100; i++) frame(i)
+  assert.equal(changed, 0)
+  const bytes = grown(frame, [frame, objects.update])
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+}
+
 // A world's models and a page's meshes, none changing: what an image of a still world costs.
 test('an image where no object changed allocates nothing', async () => {
   const models = new Set([model(0), model(2), model(4)])
@@ -46,14 +65,7 @@ test('an image where no object changed allocates nothing', async () => {
   await new Promise((done) => setTimeout(done, 0))
   objects.update(models, meshes)
   assert.equal(objects.auto.shapes.length, 6)
-  let changed = 0
-  const frame = (_i: number) => {
-    if (objects.update(models, meshes)) changed++
-  }
-  for (let i = 0; i < 100; i++) frame(i)
-  assert.equal(changed, 0)
-  const bytes = grown(frame, [frame, objects.update])
-  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+  assertStillFree(objects, models, meshes)
 })
 
 // A world's meshes in its list that counts its changes, an eye moving among them: what an image of a
@@ -76,14 +88,8 @@ test('an image of a still world followed by the journals allocates nothing, its 
   const objects = createUndersideObjects()
   objects.update(models, meshes)
   assert.equal(objects.auto.shapes.length, 3)
-  let changed = 0
-  const frame = (i: number) => {
+  assertStillFree(objects, models, meshes, (i) => {
     eye.position.x = i
     root.updateMatrixWorld()
-    if (objects.update(models, meshes)) changed++
-  }
-  for (let i = 0; i < 100; i++) frame(i)
-  assert.equal(changed, 0)
-  const bytes = grown(frame, [frame, objects.update])
-  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+  })
 })

@@ -18,6 +18,7 @@ import {
 } from './groundClipmapWgsl.ts'
 import {
   bladeKey,
+  bladeLeaf,
   bladeLevelSeed,
   bladeSeedOf,
   bladeSeedValues,
@@ -26,6 +27,7 @@ import {
   type BladeSeedValues,
   type GroundRead,
 } from './seed.ts'
+import { BLADE_TILE } from './seedWgsl.ts'
 
 const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
 
@@ -42,20 +44,18 @@ export function variety(
 }
 
 /** A view from `eye` (the terrain's local metres) looking along `look`, `focal` pixels at a unit
- *  depth, 400 × 300 pixels, reverse-Z with an infinite far plane. */
+ *  depth, `width` × `height` pixels (400 × 300 by default), reverse-Z with an infinite far plane. */
 export function view(
   eye: [number, number, number],
   look: [number, number, number] = [1, -0.3, 0.2],
   focal = 200,
-  { lift = 1.7, pyramid = false, albedo = false } = {},
+  { lift = 1.7, pyramid = false, albedo = false, width = 400, height = 300 } = {},
 ) {
   const length = Math.hypot(...look)
   const f = look.map((v) => v / length) as [number, number, number]
   const r = [f[2], 0, -f[0]].map((v, _, a) => v / Math.hypot(...a)) as [number, number, number]
   const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]
-  const width = 400,
-    height = 300,
-    near = 0.1,
+  const near = 0.1,
     sx = (2 * focal) / width,
     sy = (2 * focal) / height
   // Column-major: clip.x = sx·(r·p), clip.y = sy·(u·p), clip.z = near, clip.w = f·p.
@@ -129,6 +129,23 @@ export function leaves(uni: BladeSeedValues) {
   return all
 }
 
+/** Each blade of ring `k`'s tile from `(fx, fz)` the seeding keeps on `ground`. */
+export function* tileKept(
+  uni: BladeSeedValues,
+  ground: GroundRead,
+  k: number,
+  fx: number,
+  fz: number,
+) {
+  for (let c = 0; c < BLADE_TILE * BLADE_TILE; c++) {
+    const x = fx + (c % BLADE_TILE),
+      z = fz + Math.floor(c / BLADE_TILE)
+    if (!bladeLeaf(uni, x, z, k)) continue
+    const s = bladeLevelSeed(uni, ground, x, z, k)
+    if (s.kept) yield s
+  }
+}
+
 /** Every kept blade of the rings from `uni`, by its cell and the level it is its own at
  *  (`bladeKey`). */
 export function keptBlades(
@@ -144,11 +161,12 @@ export function keptBlades(
   return kept
 }
 
-/** A flat ground the layer weighs 1 on everywhere, about `(x, z)`. */
-export function meadowAround(x: number, z: number): GroundRead {
+/** A flat ground the layer weighs 1 on everywhere, about `(x, z)`, its height layer weighing
+ *  `tall` 255ths. */
+export function meadowAround(x: number, z: number, tall = 255): GroundRead {
   const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
     words = new Uint8Array(4 * texels)
-  for (let t = 0; t < texels; t++) words.set([255, 0, 255, 255], 4 * t)
+  for (let t = 0; t < texels; t++) words.set([255, 0, 255, tall], 4 * t)
   return {
     texels: {
       heights: new Float32Array(texels),

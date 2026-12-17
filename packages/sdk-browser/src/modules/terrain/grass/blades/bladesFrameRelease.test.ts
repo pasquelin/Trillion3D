@@ -12,7 +12,8 @@ import { localHeight } from '../../ground.ts'
 import { camera, grassOn, nextImage, ready, session } from './bladesFrame.fixture.ts'
 import { passSlot } from './bladesCode.ts'
 
-test("a grass that ends gives its terrain's clipmap back; a view released, every byte of the blades'", async () => {
+/** Two grasses on two terrains, drawn once. */
+async function twoGrasses() {
   const { store } = grassOn()
   const other = grassOn(hillsTerrain(1.5, 2)).entry
   store.entries.push(other)
@@ -20,6 +21,11 @@ test("a grass that ends gives its terrain's clipmap back; a view released, every
   const { device, rt } = session(store)
   await ready(device)
   encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  return { store, device, rt }
+}
+
+test("a grass that ends gives its terrain's clipmap back; a view released, every byte of the blades'", async () => {
+  const { store, device, rt } = await twoGrasses()
   const two = groundClipmapBytes(rt.gpu)
   assert.ok(two > 0 && bladeListsBytes(rt.gpu) > 0)
   // The second grass ends: its terrain's clipmap goes at the next image, the first's stays.
@@ -34,13 +40,7 @@ test("a grass that ends gives its terrain's clipmap back; a view released, every
 })
 
 test("a variety let go gives its lists back at the next image, not at the view's end", async () => {
-  const { store } = grassOn()
-  const other = grassOn(hillsTerrain(1.5, 2)).entry
-  store.entries.push(other)
-  store.revision++
-  const { device, rt } = session(store)
-  await ready(device)
-  encodeBlades(rt, device, device.createCommandEncoder(), camera())
+  const { store, device, rt } = await twoGrasses()
   const both = bladeListsBytes(rt.gpu)
   store.entries.pop()
   store.revision++
