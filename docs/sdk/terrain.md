@@ -414,9 +414,10 @@ under the sole the blades lie `trampleDepth` over for `trampleHold` seconds, the
 soft lift, upright by `trampleDuration` — on the world's clock, the lift half again as long for the
 softest `stiffness` and half as long for the stiffest. The rim of a step is brushed rather than
 crushed and stands first, so a wake narrows as it fades; a step again on it lays it anew. The fine
-grass under them (`groundCover`) lies down by the same wake: lit as a laid blade is, the open sky
-over it, the path reads lighter and a little smoother than the meadow beside it, until it stands
-back up with the blades. It shows its blades as it lies: streaks a blade wide and long along the
+grass under them (`groundCover`) lies down by the same wake, under the blades laid over it: its
+colour on average stays the meadow's — no lighter path painted on the ground —, its surface a little
+rougher, leaves pressed flat crossing and curling over one another, so neither it nor a laid blade
+mirrors a low sun, until it stands back up with the blades. It shows its blades as it lies: streaks a blade wide and long along the
 way it was pushed, in tufts, each blade of its own tone (`colorVariation`) and brighter along its
 middle, the path's rim ragged where some tufts lie and others stand — drawn from the ground's
 place alone, the same wherever the eye stands, and evened out to their mean where a pixel spans
