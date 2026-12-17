@@ -64,7 +64,7 @@ import {
  * program the blades wait for with their own).
  */
 
-/** The raster's pass. */
+/** @internal The raster's pass. */
 export const GRASS_BLADES_DRAW_PASS = `${GRASS_BLADES_PASS_PREFIX}draw`
 /** The pass that seals the blades into the depth pyramid built before them. */
 export const GRASS_BLADES_SEAL_PASS = `${GRASS_BLADES_PASS_PREFIX}seal`

@@ -37,7 +37,7 @@ import {
   BLADE_SEED_WGSL,
 } from './seedWgsl.ts'
 
-/** The seeding's compute pass: tiles, their dispatch, cells, the draws' arguments. */
+/** @internal The seeding's compute pass: tiles, their dispatch, cells, the draws' arguments. */
 export const GRASS_BLADES_SEED_PASS = `${GRASS_BLADES_PASS_PREFIX}seed`
 /** The arguments' program and group. */
 const ARGUMENTS_LABEL = `${GRASS_BLADES_PASS_PREFIX}arguments`
@@ -66,7 +66,7 @@ const argsLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
 ]
 
 /** The seeding's four stages on a device, prepared off the frame, and their two layouts. */
-export const bladeSeedPrograms = oncePerDevice((device: GPUDevice) => {
+const bladeSeedPrograms = oncePerDevice((device: GPUDevice) => {
   const seed = labelledProgramParts(
     device,
     GRASS_BLADES_SEED_PASS,
@@ -93,7 +93,8 @@ export const bladeSeedPrograms = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** The seeding's four stages on `device`, in the order an image runs them (`bladeSeedPrograms`). */
+/** The seeding's four stages on `device`, in the order an image runs them (`bladeSeedPrograms`).
+ *  @internal */
 export function bladeSeedStages(device: GPUDevice) {
   const { tiles, cells, tileArgs, drawArgs } = bladeSeedPrograms(device)
   return [tiles, tileArgs, cells, drawArgs]

@@ -12,7 +12,7 @@ import { reportUncaught } from '../../session/thrown.ts'
  *  or let go, or began drawing a level (`revision`): a reader of which are drawn — held at a level,
  *  `HeldComponent.level` from -1 to 0 or more — reads them again only once it moved
  *  (`grass/blades/groundClipmap.ts`, `GroundHeld`). */
-export type HeldComponents = (HeldComponent | undefined)[] & { revision: number }
+type HeldComponents = (HeldComponent | undefined)[] & { revision: number }
 
 /** What a page's streaming listener threw, which the terrain goes past (`reportUncaught`). */
 const reportStreamingThrown = (error: unknown) =>

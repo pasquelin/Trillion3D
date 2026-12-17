@@ -64,14 +64,14 @@ const unit = (v: readonly number[]): Vec3 => {
 }
 
 /** `canopyToward`'s twin. */
-export function canopyToward(n: readonly number[], v: readonly number[]): Vec3 {
+function canopyToward(n: readonly number[], v: readonly number[]): Vec3 {
   const d = dotVector3(n, v)
   const h = [0, 1, 2].map((k) => v[k]! - n[k]! * d)
   const l = length3(h[0]!, h[1]!, h[2]!)
   return l > TOWARD_LEAST ? [h[0]! / l, h[1]! / l, h[2]! / l] : [0, 0, 0]
 }
 
-/** `canopyNormal`'s twin. */
+/** @internal `canopyNormal`'s twin. */
 export function canopyNormal(n: readonly number[], v: readonly number[], share: number): Vec3 {
   const h = canopyToward(n, v)
   const c = unit(h.map((x, k) => x + (n[k]! - x) * BLADE_NORMAL_FAR))

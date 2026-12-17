@@ -85,8 +85,7 @@ const SIDE = PUSH_FIELD_SIDE,
   HALF = SIDE / 2
 
 /** Bytes a field holds on the device: its two textures (4 bytes a texel), its two blocks. */
-export const PUSH_FIELD_BYTES =
-  2 * SIDE * SIDE * 4 + 4 * (PUSH_FIELD_VIEW.words + PUSH_UPDATE.words)
+const PUSH_FIELD_BYTES = 2 * SIDE * SIDE * 4 + 4 * (PUSH_FIELD_VIEW.words + PUSH_UPDATE.words)
 
 /** A view's field: let go with the view (`releasePushFieldView`). */
 const fields = viewState<{ field: PushField }>(
@@ -160,12 +159,13 @@ export const UPRIGHT = Float64Array.from([Infinity, Infinity, -Infinity, -Infini
  * some 6 % along an axis at a screen's 1/60 s, a fall of 4.27 steps stored as 4, more across them
  * —; toward zero, it sinks faster. Then two falls more: the seconds gathered before a fall, and a
  * frame.
- */
+ *  @internal */
 export const bentLag = (wake: number) => wake / 6 + 2 * PUSH_FALL_STEP * PUSH_LIFE_SECONDS
 
 /** Into `f` at `k` (`u` the same words), `x` rounded to `f32` outward — toward +∞ where `up` (a
  *  box's greatest corner), toward −∞ where not (its least): the nearest float, or where that lies
- *  inward the next one past `x`, to the bit; past zero, the least float on `x`'s side. */
+ *  inward the next one past `x`, to the bit; past zero, the least float on `x`'s side.
+ *  @internal */
 export function roundOutward(f: Float32Array, u: Uint32Array, k: number, x: number, up: boolean) {
   f[k] = x
   const r = f[k]!
@@ -177,7 +177,7 @@ export function roundOutward(f: Float32Array, u: Uint32Array, k: number, x: numb
 
 /** The window's least cell along one axis for an eye at `eye` metres: the eye's cell, less half
  *  the side. */
-export const pushWindowOrigin = (eye: number) => Math.floor(eye / PUSH_FIELD_TEXEL) - HALF
+const pushWindowOrigin = (eye: number) => Math.floor(eye / PUSH_FIELD_TEXEL) - HALF
 
 /** Into `words` at `at`, the window's origin now and before (`origins` of both blocks). */
 function writeOrigins(field: PushField, words: Int32Array, at: number) {

@@ -18,10 +18,10 @@ import {
   type UndersideRead,
 } from './seed.ts'
 
-export const EYE = [80, 90] as const
+const EYE = [80, 90] as const
 
 /** A variety of blades of the default fields but its fade. */
-export const blades = checkedGrass(
+const blades = checkedGrass(
   {
     layer: 'grass',
     varieties: [{ blades: {}, endCullDistance: 40, startCullDistance: 30 } as never],

@@ -74,7 +74,8 @@ const BLADE_RING_TILES = 40
 export const BLADE_ROOM_STEP = 1 << 12
 /** The share of the ground the blades hide near the eye that the near rings hold (`nearCover`'s
  *  default): the density there rises until the blades, seen at their distance and the eye's height,
- *  hide this much of it (`bladeNearValues`). */
+ *  hide this much of it (`bladeNearValues`).
+ *  @internal */
 export const BLADE_NEAR_COVER = GRASS_BLADE_DEFAULTS.nearCover
 /** The mean share of a blade's leaf its outline shows to an eye looking along the ground, its faces
  *  turned every way: what makes a leaf area seen at a grazing angle a hidden share. */
@@ -93,7 +94,7 @@ export const BLADE_SILHOUETTE = 0.75
  * `BLADE_LOD_PIXELS[2]` about as many as those between it and `BLADE_LOD_PIXELS[1]`, a ring's
  * blades halving as their height in pixels does —: a surplus passes to the other ranges, into the
  * nearest's from its top alone (`bladeSpill`).
- */
+ *  @internal */
 export const bladeRecordsFor = (across: number) =>
   alignUp(Math.PI * across * across, BLADE_ROOM_STEP)
 
@@ -116,7 +117,7 @@ const bladeDitherRecords = (near: number) => near
  * the fifth range's never (`bladeDithers`); in whole steps of the rooms. A surplus would take no
  * blade's place (`bladeSpill`).
  */
-export const bladeOneTriangleRecords = (records: number, near: number, cards: boolean) =>
+const bladeOneTriangleRecords = (records: number, near: number, cards: boolean) =>
   cards ? alignUp((records + near) / BLADE_TUFT, BLADE_ROOM_STEP) : records / 8
 
 /** The rings' blades at their widest (`bladeRecordsFor`). */
@@ -478,10 +479,9 @@ const seedFlags = (variety: CheckedBlades, view: BladeSeedView) =>
 export const bladeTileThreads = (uni: BladeSeedValues) => (uni.rings + uni.fine) * uni.tileSide ** 2
 
 /** `ringLevel`'s twin: the level of slot `r` of `ringOrigin`. */
-export const ringLevel = (uni: BladeSeedValues, r: number) =>
-  r < uni.rings ? r : uni.rings - 1 - r
+const ringLevel = (uni: BladeSeedValues, r: number) => (r < uni.rings ? r : uni.rings - 1 - r)
 
-/** The slot of level `k` in `ringOrigin`: `ringLevel`'s inverse. */
+/** @internal The slot of level `k` in `ringOrigin`: `ringLevel`'s inverse. */
 export const ringSlot = (uni: BladeSeedValues, k: number) => (k >= 0 ? k : uni.rings - 1 - k)
 
 /** `uni` written into the uniform's words `words` (`BLADE_SEED.words` of them). */
@@ -552,6 +552,7 @@ export function rand4dPcg32(p: readonly number[]) {
 export const smoothstepBetween = (e0: number, e1: number, x: number) =>
   smooth(saturate((x - e0) / (e1 - e0)))
 
+/** @internal */
 export const bladeHash = (uni: BladeSeedValues, x: number, z: number, salt: number) =>
   rand4dPcg32([x, z, salt, uni.seed])
 export const bladeUnit = (w: number) => (w >>> 8) * (1 / 16777216)
@@ -562,6 +563,7 @@ function ringDistance(uni: BladeSeedValues, x: number, z: number) {
     dz = z - uni.eye[2]
   return Math.sqrt(dx * dx + dz * dz + uni.lift * uni.lift)
 }
+/** @internal */
 export const ringRadius = (uni: BladeSeedValues, k: number) =>
   k < 0 ? uni.nearRadius[-1 - k]! : uni.d0 * 2 ** k
 
@@ -588,16 +590,19 @@ function bladeAncestorsOpen(
 }
 
 /** Whether cell `(x, z)` of level `k` is a leaf of the rings' quadtree, whole: what the passes
- *  answer by `bladeTileOpen` of its tile and `bladeCellLeaf` of it. */
+ *  answer by `bladeTileOpen` of its tile and `bladeCellLeaf` of it.
+ *  @internal */
 export const bladeLeaf = (uni: BladeSeedValues, x: number, z: number, k: number) =>
   !bladeCellOpened(uni, x, z, k) && bladeAncestorsOpen(uni, x, z, k + 1, uni.rings)
 
-/** `bladeLeaf`'s twin (`seedWgsl.ts`): the cell's test and its ancestors' below its tile's own. */
+/** `bladeLeaf`'s twin (`seedWgsl.ts`): the cell's test and its ancestors' below its tile's own.
+ *  @internal */
 export const bladeCellLeaf = (uni: BladeSeedValues, x: number, z: number, k: number) =>
   !bladeCellOpened(uni, x, z, k) &&
   bladeAncestorsOpen(uni, x, z, k + 1, Math.min(k + BLADE_TILE_LEVELS - 1, uni.rings))
 
-/** `bladeTileOpen`'s twin: the ancestors the cells of the tile of level `k` from `(fx, fz)` share. */
+/** `bladeTileOpen`'s twin: the ancestors the cells of the tile of level `k` from `(fx, fz)` share.
+ *  @internal */
 export const bladeTileOpen = (uni: BladeSeedValues, k: number, fx: number, fz: number) =>
   bladeAncestorsOpen(
     uni,
@@ -607,13 +612,13 @@ export const bladeTileOpen = (uni: BladeSeedValues, k: number, fx: number, fz: n
     uni.rings,
   )
 
-/** `bladeChild`'s twin. */
+/** @internal `bladeChild`'s twin. */
 export function bladeChild(uni: BladeSeedValues, x: number, z: number, k: number): Vec2 {
   const h = bladeHash(uni, x, z, k)[0]!
   return [h >>> 31, (h >>> 30) & 1]
 }
 
-/** `bladeCell`'s twin: the level-0 cell cell `(x, z)` of level `k` carries. */
+/** @internal `bladeCell`'s twin: the level-0 cell cell `(x, z)` of level `k` carries. */
 export function bladeCell(uni: BladeSeedValues, x: number, z: number, k: number): Vec2 {
   let bx = x,
     bz = z
@@ -625,7 +630,7 @@ export function bladeCell(uni: BladeSeedValues, x: number, z: number, k: number)
   return [bx, bz]
 }
 
-/** `bladeCarried`'s twin. */
+/** @internal `bladeCarried`'s twin. */
 export function bladeCarried(uni: BladeSeedValues, x: number, z: number, k: number) {
   const [cx, cz] = bladeChild(uni, x >> 1, z >> 1, k + 1)
   return cx === (x & 1) && cz === (z & 1)
@@ -688,7 +693,7 @@ function bladeClump(uni: BladeSeedValues, px: number, pz: number): Vec2 {
   return best
 }
 
-/** The ground the twin reads: a clipmap's texels, its origins and the terrain's grid
+/** @internal The ground the twin reads: a clipmap's texels, its origins and the terrain's grid
  *  (`groundAt`). */
 export interface GroundRead {
   readonly texels: GroundTexels
@@ -696,7 +701,7 @@ export interface GroundRead {
   readonly grid: { readonly quad: number; readonly samplesX: number; readonly samplesZ: number }
 }
 
-/** A blade as `bladeSeed` answers it, `BladeSeed`'s members. */
+/** @internal A blade as `bladeSeed` answers it, `BladeSeed`'s members. */
 export interface BladeSeed {
   kept: boolean
   root: Vec3
@@ -731,7 +736,7 @@ const unkept = (distance: number, fade: number): BladeSeed => ({
 })
 
 /** `bladeGrow`'s twin. */
-export function bladeGrow(
+function bladeGrow(
   uni: BladeSeedValues,
   ground: GroundRead,
   bx: number,
@@ -791,7 +796,7 @@ export function bladeGrow(
   return s
 }
 
-/** `bladeSeed`'s twin: the blade of leaf `(x, z)` of level `k`, 0 or more. */
+/** @internal `bladeSeed`'s twin: the blade of leaf `(x, z)` of level `k`, 0 or more. */
 export function bladeSeed(
   uni: BladeSeedValues,
   ground: GroundRead,
@@ -809,7 +814,7 @@ export function bladeSeed(
 }
 
 /** `bladeNearShare`'s twin. */
-export function bladeNearShare(uni: BladeSeedValues, d: number, o: number) {
+function bladeNearShare(uni: BladeSeedValues, d: number, o: number) {
   const asked = Math.min(
     uni.nearMost,
     1 +
@@ -821,7 +826,8 @@ export function bladeNearShare(uni: BladeSeedValues, d: number, o: number) {
 }
 
 /** `bladeNearFadeWgsl`'s twin: the share of its pixels cut of a near level's own blade of hash
- *  `u` at the level's share `keep`, `1` for one not kept. */
+ *  `u` at the level's share `keep`, `1` for one not kept.
+ *  @internal */
 export function bladeNearFade(keep: number, u: number) {
   const h = BLADE_NEAR_FADE / 2,
     lo = Math.max(keep - h, 0),
@@ -834,7 +840,8 @@ export function bladeNearFade(keep: number, u: number) {
 }
 
 /** The density the near rings ask at distance `d`, as a multiple of the variety's: what their levels'
- *  shares (`bladeNearShare`) sum to, `1` where there is no near ring. */
+ *  shares (`bladeNearShare`) sum to, `1` where there is no near ring.
+ *  @internal */
 export function bladeNearDensity(uni: BladeSeedValues, d: number) {
   let sum = 1
   for (let o = 1; o <= uni.fine; o++) sum += 3 * 4 ** (o - 1) * bladeNearShare(uni, d, o)
@@ -843,7 +850,7 @@ export function bladeNearDensity(uni: BladeSeedValues, d: number) {
 
 /** The cell whose blade leaf `(x, z)` of near level `−j` holds, `[x, z, o]`: of level 0 (`o` 0) or of
  *  near level `−o`'s own (`bladeNearSeed`'s walk). */
-export function bladeNearOwner(uni: BladeSeedValues, x: number, z: number, j: number) {
+function bladeNearOwner(uni: BladeSeedValues, x: number, z: number, j: number) {
   let o = 0,
     bx = x >> j,
     bz = z >> j,
@@ -863,7 +870,7 @@ export function bladeNearOwner(uni: BladeSeedValues, x: number, z: number, j: nu
 }
 
 /** `bladeNearSeed`'s twin. */
-export function bladeNearSeed(
+function bladeNearSeed(
   uni: BladeSeedValues,
   ground: GroundRead,
   x: number,
@@ -881,7 +888,8 @@ export function bladeNearSeed(
   return bladeGrow(uni, ground, bx, bz, o, px, pz, d, a[2]!, fade)
 }
 
-/** `bladeLevelSeed`'s twin: the blade of leaf `(x, z)` of level `k`, a near level under 0. */
+/** `bladeLevelSeed`'s twin: the blade of leaf `(x, z)` of level `k`, a near level under 0.
+ *  @internal */
 export const bladeLevelSeed = (
   uni: BladeSeedValues,
   ground: GroundRead,
@@ -891,7 +899,8 @@ export const bladeLevelSeed = (
 ) => (k < 0 ? bladeNearSeed(uni, ground, x, z, -k) : bladeSeed(uni, ground, x, z, k))
 
 /** Which blade leaf `(x, z)` of level `k` holds, the same key whichever leaf finds it: its cell and
- *  the level it is its own at, `o:x,z`. */
+ *  the level it is its own at, `o:x,z`.
+ *  @internal */
 export function bladeKey(uni: BladeSeedValues, x: number, z: number, k: number) {
   if (k >= 0) return `0:${bladeCell(uni, x, z, k).join(',')}`
   const { x: bx, z: bz, o } = bladeNearOwner(uni, x, z, -k)
@@ -907,7 +916,7 @@ function bladeClip(uni: BladeSeedValues, p: readonly number[]): Vec4 {
   ) as Vec4
 }
 
-/** `bladeBoxOutside`'s twin, `boxBehindPlane`'s rule at each plane. */
+/** @internal `bladeBoxOutside`'s twin, `boxBehindPlane`'s rule at each plane. */
 export function bladeBoxOutside(
   uni: BladeSeedValues,
   lo: readonly number[],
@@ -923,7 +932,7 @@ export function bladeBoxOutside(
 }
 
 /** `bladeBoxInside`'s twin. */
-export function bladeBoxInside(uni: BladeSeedValues, lo: readonly number[], hi: readonly number[]) {
+function bladeBoxInside(uni: BladeSeedValues, lo: readonly number[], hi: readonly number[]) {
   const a = [0, 1, 2].map((i) => lo[i]! - uni.eye[i]!),
     b = [0, 1, 2].map((i) => hi[i]! - uni.eye[i]!)
   let most = 0
@@ -938,7 +947,8 @@ export function bladeBoxInside(uni: BladeSeedValues, lo: readonly number[], hi: 
 }
 
 /** What the pyramid answers of a pixel rectangle (inclusive, `x0, y0, x1, y1`) and its nearest
- *  depth: whether it hides it (`hiddenByPyramid`). */
+ *  depth: whether it hides it (`hiddenByPyramid`).
+ *  @internal */
 export type PyramidHides = (rect: Vec4, nearest: number) => boolean
 
 /** `bladeBoxHidden`'s twin, the pyramid answering by `hides`. */
@@ -982,7 +992,7 @@ const ndcToPixel = (x: number, y: number, width: number, height: number): Vec2 =
 
 /** `bladeTileGround`'s twin: `[most weight, least height, most height]`, `uni.ground` where
  *  nothing is known. */
-export function bladeTileGround(
+function bladeTileGround(
   uni: BladeSeedValues,
   ground: GroundRead,
   lo: readonly number[],
@@ -1035,14 +1045,15 @@ export function bladeTileGround(
 
 /** The objects' undersides as the twins read them (`underside.ts`): their texels, each level's
  *  origin, two numbers a level, and the rise (`UndersideBlock`: 1 where the terrain is not
- *  stretched). */
+ *  stretched).
+ *  @internal */
 export interface UndersideRead {
   readonly texels: UndersideTexels
   readonly origins: ArrayLike<number>
   readonly rise?: number
 }
 
-/** `bladeCleared`'s twin. */
+/** @internal `bladeCleared`'s twin. */
 export const bladeCleared = (
   uni: BladeSeedValues,
   under: UndersideRead | undefined,
@@ -1061,7 +1072,7 @@ export const bladeCleared = (
     under.rise,
   )
 
-/** `bladeTileShown`'s twin, the objects' undersides `under` read where the values say. */
+/** @internal `bladeTileShown`'s twin, the objects' undersides `under` read where the values say. */
 export const bladeTileShown = (
   uni: BladeSeedValues,
   ground: GroundRead,
@@ -1072,7 +1083,8 @@ export const bladeTileShown = (
   under?: UndersideRead,
 ) => bladeTileCull(uni, ground, k, fx, fz, hides, under) !== 0
 
-/** `bladeTileCull`'s twin: 0 dropped, 1 shown, `BLADE_TILE_INSIDE` shown wholly inside the frustum. */
+/** `bladeTileCull`'s twin: 0 dropped, 1 shown, `BLADE_TILE_INSIDE` shown wholly inside the frustum.
+ *  @internal */
 export function bladeTileCull(
   uni: BladeSeedValues,
   ground: GroundRead,
@@ -1123,7 +1135,8 @@ export function bladeTileCull(
   return bladeBoxInside(uni, blo!, top) ? BLADE_TILE_INSIDE : 1
 }
 
-/** `bladeRange`'s twin, `inside` its tile's box wholly inside the frustum (`BLADE_TILE_INSIDE`). */
+/** `bladeRange`'s twin, `inside` its tile's box wholly inside the frustum (`BLADE_TILE_INSIDE`).
+ *  @internal */
 export function bladeRange(
   uni: BladeSeedValues,
   s: BladeSeed,
@@ -1161,11 +1174,11 @@ export function bladeRange(
 }
 
 /** `bladeRangeBase`'s twin: the first record of range `r` of the four. */
-export const bladeRangeBase = (uni: BladeSeedValues, r: number) =>
+const bladeRangeBase = (uni: BladeSeedValues, r: number) =>
   r === BLADE_ONE_TRIANGLE_RANGE ? 0 : uni.ranges[r]!
 
 /** `bladeRangeEnd`'s twin: the record past range `r` of the four. */
-export const bladeRangeEnd = (uni: BladeSeedValues, r: number) =>
+const bladeRangeEnd = (uni: BladeSeedValues, r: number) =>
   uni.ranges[r === BLADE_ONE_TRIANGLE_RANGE ? 0 : r + 1]!
 
 /** `bladeSpillInto`'s twin. */
@@ -1174,7 +1187,7 @@ function bladeSpillInto(uni: BladeSeedValues, counters: number[], r: number) {
   return p < bladeRangeEnd(uni, r) ? p : BLADE_NO_RECORD
 }
 
-/** `bladeSpill`'s twin, the counters counted on as the shader's atomics. */
+/** @internal `bladeSpill`'s twin, the counters counted on as the shader's atomics. */
 export function bladeSpill(uni: BladeSeedValues, counters: number[], range: number) {
   const r = uni.ranges,
     cards = (uni.flags & BLADE_CARDS) !== 0
@@ -1190,7 +1203,7 @@ export function bladeSpill(uni: BladeSeedValues, counters: number[], range: numb
   return p
 }
 
-/** `bladeNearest`'s twin. */
+/** @internal `bladeNearest`'s twin. */
 export function bladeNearest(uni: BladeSeedValues, counters: number[], count: number) {
   const taken = counters[BLADE_NEAR_TAKEN]!
   if (taken + count > uni.ranges[1] - uni.ranges[0]) return BLADE_NO_RECORD
@@ -1201,7 +1214,8 @@ export function bladeNearest(uni: BladeSeedValues, counters: number[], count: nu
 }
 
 /** The record a blade of range `range` takes placed alone, as a workgroup of one places it in
- *  `bladeCells`: the nearest's through `bladeNearest`, a surplus where it has no room left. */
+ *  `bladeCells`: the nearest's through `bladeNearest`, a surplus where it has no room left.
+ *  @internal */
 export function bladeOwnPlace(uni: BladeSeedValues, counters: number[], range: number) {
   if (range !== 0)
     return bladePlace(uni, counters, range, bladeRangeBase(uni, range) + counters[1 + range]!++)
@@ -1211,15 +1225,17 @@ export function bladeOwnPlace(uni: BladeSeedValues, counters: number[], range: n
 
 /** `bladePlace`'s twin: the record a blade of range `range` is written at from its place `at`, the
  *  counters `counters` (`BLADE_COUNTERS`) counted on as the shader's atomics; `BLADE_NO_RECORD`
- *  where no range has room left. */
+ *  where no range has room left.
+ *  @internal */
 export const bladePlace = (uni: BladeSeedValues, counters: number[], range: number, at: number) =>
   at < bladeRangeEnd(uni, range) ? at : bladeSpill(uni, counters, range)
 
-/** `bladeDithers`'s twin. */
+/** @internal `bladeDithers`'s twin. */
 export const bladeDithers = (s: BladeSeed) => s.fade > 0
 
 /** `bladeDitherPlace`'s twin, `at` its place in the fifth range's room, the counters counted on as
- *  `bladePlace`'s. */
+ *  `bladePlace`'s.
+ *  @internal */
 export function bladeDitherPlace(
   uni: BladeSeedValues,
   counters: number[],
@@ -1237,7 +1253,8 @@ function bladePackTint(colour: readonly number[], fade: number) {
   return (q[0]! | (q[1]! << 8) | (q[2]! << 16) | (q[3]! << 24)) >>> 0
 }
 
-/** What the image drew at a pixel, for `bladeTint`'s twin: its opaque depth and its base colour. */
+/** What the image drew at a pixel, for `bladeTint`'s twin: its opaque depth and its base colour.
+ *  @internal */
 export interface DrawnSurfaces {
   depth(x: number, y: number): number
   albedo(x: number, y: number): readonly number[]
@@ -1253,7 +1270,7 @@ function octEncode(x: number, y: number, z: number): Vec2 {
   return [(1 - Math.abs(py)) * (px >= 0 ? 1 : -1), (1 - Math.abs(px)) * (py >= 0 ? 1 : -1)]
 }
 
-/** `bladeGroundWord`'s twin. */
+/** @internal `bladeGroundWord`'s twin. */
 export function bladeGroundWord(normal: readonly number[], weight: number) {
   const top = (1 << BLADE_NORMAL_BITS) - 1,
     cell = (e: number) => Math.trunc(saturate(e * 0.5 + 0.5) * top + 0.5)
@@ -1262,7 +1279,7 @@ export function bladeGroundWord(normal: readonly number[], weight: number) {
   return (cell(u) | (cell(v) << BLADE_NORMAL_BITS) | (w << (2 * BLADE_NORMAL_BITS))) >>> 0
 }
 
-/** `bladeTint`'s twin. */
+/** @internal `bladeTint`'s twin. */
 export function bladeTint(uni: BladeSeedValues, s: BladeSeed, drawn: DrawnSurfaces) {
   let colour: readonly number[] = uni.rootColor
   const c = bladeClip(uni, s.root)
@@ -1285,7 +1302,8 @@ export function bladeTint(uni: BladeSeedValues, s: BladeSeed, drawn: DrawnSurfac
 
 /** Every leaf of ring `k`'s tiles — a near ring under 0 —, as the first pass lists the tiles and the
  *  second runs their cells, each `visit(x, z)` — the twin of the passes' walk, the tiles not
- *  culled. */
+ *  culled.
+ *  @internal */
 export function forEachRingCell(
   uni: BladeSeedValues,
   k: number,
