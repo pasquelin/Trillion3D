@@ -56,6 +56,112 @@ function checkedRadius(options: unknown) {
   return radius
 }
 
+/** The rank of `node`'s entry in `entries`, -1 for none. */
+function indexOf(entries: PageEntry[], node: Object3D) {
+  for (let k = 0; k < entries.length; k++) if (entries[k].node === node) return k
+  return -1
+}
+
+/** Entry `k` of `entries` taken out, the last in its place. */
+function drop(entries: PageEntry[], k: number) {
+  const last = entries.pop()!
+  if (k < entries.length) entries[k] = last
+}
+
+/** The destroyed nodes of `entries` let go. */
+function prune(entries: PageEntry[]) {
+  for (let k = entries.length - 1; k >= 0; k--) if (!entries[k].node._alive) drop(entries, k)
+}
+
+/** `node` added to `entries` with the radius `options` gives it, or its radius taken anew where it
+ *  is there (`MeadowPushers.add`). */
+function addPusher(entries: PageEntry[], node: Object3D, options: PusherOptions) {
+  if (!(node instanceof Object3D) || !node._alive)
+    throw refusal('a pusher is a node of the scene, not destroyed', { node })
+  const radius = checkedRadius(options)
+  // The destroyed ones let go here too: a page that adds and destroys while no frame writes
+  // holds none of them.
+  prune(entries)
+  const k = indexOf(entries, node)
+  if (k >= 0) entries[k].radius = radius
+  else entries.push({ node, radius, x: 0, y: 0, z: 0, vx: 0, vz: 0, frame: -Infinity })
+}
+
+/** Where a pusher stands as `standing` reads it, `x, y, z`, in place: no number crosses a call. */
+const stood = new Float64Array(3)
+
+/** Into `stood`, where `entry`'s node stands at frame `frame`: where the frame's first read found
+ *  it, read now at that read — kept, with the velocity since the frame before over `clock` —; with
+ *  no clock, read now, nothing kept. */
+function standing(entry: PageEntry, frame: number, clock: PushClock | null) {
+  if (clock && entry.frame === frame) {
+    stood[0] = entry.x
+    stood[1] = entry.y
+    stood[2] = entry.z
+    return
+  }
+  // The frame's first read; the views after it read where that one found it.
+  const w = resolveCameraWorld(entry.node).matrixWorld.elements
+  const px = (stood[0] = w[12]),
+    py = (stood[1] = w[13]),
+    pz = (stood[2] = w[14])
+  if (!clock) return
+  // From where it stood at the frame before, read then; else, or past the fastest a node
+  // moves, it starts still.
+  const seconds = clock.seconds,
+    moves = followsLast(entry.frame, frame) && seconds > 0
+  let vx = moves ? (px - entry.x) / seconds : 0,
+    vz = moves ? (pz - entry.z) / seconds : 0
+  if (vx * vx + vz * vz > MAX_PUSHER_SPEED * MAX_PUSHER_SPEED) vx = vz = 0
+  entry.vx = vx
+  entry.vz = vz
+  entry.x = px
+  entry.y = py
+  entry.z = pz
+  entry.frame = frame
+}
+
+/** The pushers of `entries` written into `out` from pusher `at` (`MeadowPushers.write`) at frame
+ *  `frame` over `clock`; with no clock, as `look` reads them: every node read where it stands
+ *  now, nothing kept, none let go. The count written so far. */
+function readPushers(
+  entries: PageEntry[],
+  out: Float32Array,
+  at: number,
+  eye: ArrayLike<number>,
+  reach: number,
+  frame: number,
+  clock: PushClock | null,
+) {
+  const x = eye[0]!,
+    z = eye[2]!
+  for (let k = entries.length - 1; k >= 0; k--) {
+    const entry = entries[k]
+    if (!entry.node._alive) {
+      if (clock) drop(entries, k)
+      continue
+    }
+    standing(entry, frame, clock)
+    // Written here, not through `writeNearRow`: a call handed these numbers boxes them.
+    const px = stood[0]!,
+      py = stood[1]!,
+      pz = stood[2]!
+    const o = at * NEAR_BODY_FLOATS,
+      dx = px - x,
+      dz = pz - z,
+      within = reach + entry.radius
+    if (o + NEAR_BODY_FLOATS > out.length || dx * dx + dz * dz > within * within) continue
+    out[o] = px
+    out[o + 1] = py
+    out[o + 2] = pz
+    out[o + 3] = entry.radius
+    out[o + 4] = entry.vx
+    out[o + 5] = entry.vz
+    at++
+  }
+  return at
+}
+
 /**
  * THE PAGE'S PUSHERS OF A MEADOW, `meadow.addPusher(node, { radius })` and
  * `meadow.removePusher(node)`: nodes with no body — a page's animation, a thing the page moves —
@@ -68,79 +174,6 @@ function checkedRadius(options: unknown) {
  */
 export function createMeadowPushers() {
   const entries: PageEntry[] = []
-  const indexOf = (node: Object3D) => {
-    for (let k = 0; k < entries.length; k++) if (entries[k].node === node) return k
-    return -1
-  }
-  /** Entry `k` taken out, the last in its place. */
-  const drop = (k: number) => {
-    const last = entries.pop()!
-    if (k < entries.length) entries[k] = last
-  }
-  /** The destroyed nodes let go. */
-  const prune = () => {
-    for (let k = entries.length - 1; k >= 0; k--) if (!entries[k].node._alive) drop(k)
-  }
-  /** `write` at frame `frame` over `clock`; with no clock, `look`: every node read where it stands
-   *  now, nothing kept, none let go. */
-  const read = (
-    out: Float32Array,
-    at: number,
-    eye: ArrayLike<number>,
-    reach: number,
-    frame: number,
-    clock: PushClock | null,
-  ) => {
-    const x = eye[0]!,
-      z = eye[2]!
-    for (let k = entries.length - 1; k >= 0; k--) {
-      const entry = entries[k],
-        { node } = entry
-      if (!node._alive) {
-        if (clock) drop(k)
-        continue
-      }
-      let px = entry.x,
-        py = entry.y,
-        pz = entry.z
-      if (!clock || entry.frame !== frame) {
-        // The frame's first read; the views after it read where that one found it.
-        const w = resolveCameraWorld(node).matrixWorld.elements
-        px = w[12]
-        py = w[13]
-        pz = w[14]
-        if (clock) {
-          // From where it stood at the frame before, read then; else, or past the fastest a node
-          // moves, it starts still.
-          const seconds = clock.seconds,
-            moves = followsLast(entry.frame, frame) && seconds > 0
-          let vx = moves ? (px - entry.x) / seconds : 0,
-            vz = moves ? (pz - entry.z) / seconds : 0
-          if (vx * vx + vz * vz > MAX_PUSHER_SPEED * MAX_PUSHER_SPEED) vx = vz = 0
-          entry.vx = vx
-          entry.vz = vz
-          entry.x = px
-          entry.y = py
-          entry.z = pz
-          entry.frame = frame
-        }
-      }
-      // Written here, not through `writeNearRow`: a call handed these numbers boxes them.
-      const o = at * NEAR_BODY_FLOATS,
-        dx = px - x,
-        dz = pz - z,
-        within = reach + entry.radius
-      if (o + NEAR_BODY_FLOATS > out.length || dx * dx + dz * dz > within * within) continue
-      out[o] = px
-      out[o + 1] = py
-      out[o + 2] = pz
-      out[o + 3] = entry.radius
-      out[o + 4] = entry.vx
-      out[o + 5] = entry.vz
-      at++
-    }
-    return at
-  }
   return {
     /** How many nodes push now. */
     get count() {
@@ -148,21 +181,13 @@ export function createMeadowPushers() {
     },
     /** `node` pushes the blades within `options.radius` metres of its origin along the ground. */
     add(node: Object3D, options: PusherOptions) {
-      if (!(node instanceof Object3D) || !node._alive)
-        throw refusal('a pusher is a node of the scene, not destroyed', { node })
-      const radius = checkedRadius(options)
-      // The destroyed ones let go here too: a page that adds and destroys while no frame writes
-      // holds none of them.
-      prune()
-      const k = indexOf(node)
-      if (k >= 0) entries[k].radius = radius
-      else entries.push({ node, radius, x: 0, y: 0, z: 0, vx: 0, vz: 0, frame: -Infinity })
+      addPusher(entries, node, options)
     },
     /** `node` pushes no more: whether it did. */
     remove(node: Object3D) {
-      const k = indexOf(node)
+      const k = indexOf(entries, node)
       if (k < 0) return false
-      drop(k)
+      drop(entries, k)
       return true
     },
     /** Every node let go (the meadow ended). */
@@ -186,13 +211,13 @@ export function createMeadowPushers() {
       frame: number,
       clock: PushClock,
     ) {
-      return read(out, at, eye, reach, frame, clock)
+      return readPushers(entries, out, at, eye, reach, frame, clock)
     },
     /** The pushers as `write` writes them, each where its node stands now, at the velocity its
      *  last read found, nothing kept nor let go: what a held view looks at to know whether a pusher
      *  came, went or moved since its image (`pushersMovedSince`). Allocates nothing. */
     look(out: Float32Array, at: number, eye: ArrayLike<number>, reach: number) {
-      return read(out, at, eye, reach, -Infinity, null)
+      return readPushers(entries, out, at, eye, reach, -Infinity, null)
     },
   }
 }
