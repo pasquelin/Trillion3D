@@ -8,6 +8,7 @@ import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {
   BLADE_DRAW,
   BLADE_DRAW_SALT,
+  BLADE_LAID_SLOPES,
   BLADE_LEAF_SHAPE,
   BLADE_OCCLUSION_FLOOR,
   BLADE_OCCLUSION_K,
@@ -615,6 +616,11 @@ export const bladeShade = (
   push: readonly number[],
   weight = 1,
 ) => mix(bladeOcclusion(draw, t, weight), 1, Math.min(length2(push[0]!, push[1]!), 1))
+
+/** `bladeRoughness`'s twin: `roughness` widened by the share `lie` a blade lies by, 0 to 1. A
+ *  push's lie is its tilt, `min(|push|, 1)`; a laid mat's, 1 (the lay's, `layPass.ts`). */
+export const bladeRoughness = (roughness: number, lie: number) =>
+  Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + BLADE_LAID_SLOPES * saturate(lie))), 1)
 
 /** `bladeColour`'s twin. */
 export function bladeColour(

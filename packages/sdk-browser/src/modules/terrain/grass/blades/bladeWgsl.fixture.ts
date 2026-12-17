@@ -14,6 +14,7 @@ import {
   bladeJitterWgsl,
   bladeLookWgsl,
   bladeOcclusionWgsl,
+  bladeRoughnessWgsl,
   bladeShadeWgsl,
   bladeTiltWgsl,
   bladeTintOfWgsl,
@@ -114,6 +115,7 @@ export function runner(draw: BladeDrawValues) {
     bladeTintOf(tint: number): number[]
     bladeOcclusion(t: number, weight: number): number
     bladeShade(t: number, push: number[], weight: number): number
+    bladeRoughness(push: number[]): number
     bladeColour(
       look: { height: number; yaw: number; width: number; dry: number; tone: number },
       tint: number[],
@@ -131,6 +133,7 @@ export function runner(draw: BladeDrawValues) {
       bladeTintOfWgsl,
       bladeOcclusionWgsl,
       bladeShadeWgsl,
+      bladeRoughnessWgsl,
       bladeColourWgsl,
     ),
     [
@@ -142,6 +145,7 @@ export function runner(draw: BladeDrawValues) {
       'bladeTintOf',
       'bladeOcclusion',
       'bladeShade',
+      'bladeRoughness',
       'bladeColour',
     ],
     { draw: { ...draw, worldToClip: new Mat(draw.worldToClip) } },
