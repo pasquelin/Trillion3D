@@ -19,13 +19,13 @@ pub(crate) fn twin() -> Twin {
         }
 }
 
-/// The weights of the corners `b` and `c` at the hit of `ray_triangle`, held to the shader's
-/// (`rayTriangleHit`, its `yz`) on the same cases.
+/// The weights of the corners `b` and `c` at the hit of `ray_triangle`, held to the shader's on the
+/// same cases: its hit's sides `yz` over their sum `w` (`rayTriangleHit`, `rayHitWeights`).
 pub(crate) fn weights_twin() -> Twin {
     Twin {
         file: "ray_triangle",
         name: "ray_triangle_weights",
-        about: "ray_triangle (math/rust geometry/triangle.rs), rayTriangleHit (math wgsl/geometry.ts): the weights of the corners b and c at the watertight hit, each corner's side of the edge across from it over their sum, none for a miss",
+        about: "ray_triangle (math/rust geometry/triangle.rs), rayTriangleHit then rayHitWeights (math wgsl/geometry.ts), its yz over its w: the weights of the corners b and c at the watertight hit, each corner's side of the edge across from it over the three sides' sum, none for a miss",
         inputs: "origin: 3 f64, direction: 3 f64, a: 3 f64, b: 3 f64, c: 3 f64, near: f64, far: f64",
         outputs: "the weights of b and c as 2 f64, none for a miss",
         ulps: 0,
