@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { GRID_UNIFORM_FLOATS, writeGridView } from './guideGridView.ts'
 import { GUIDE_GRID_LOOK, gridLook } from './guideGrid.ts'
-import { gridViewProjection, type GridCamera } from './guideGrid.fixture.ts'
+import { gridUniform, gridViewProjection, type GridCamera } from './guideGrid.fixture.ts'
 
 const SIZE = [320, 180] as const
 const ASLANT: GridCamera = { height: 8, pitch: -22, yaw: 23, fov: 50, x: 3.3, z: -7.1 }
@@ -63,4 +63,12 @@ test('a grid at the bounds of its members is drawn, its uniform finite, never hi
     { hazeLeast: 1e-300 },
   ])
     assert.throws(() => gridLook(refused), TypeError, `${JSON.stringify(refused)} refused`)
+})
+
+test('the laws’ uniform of a camera that cannot see the plane is an error, not a grid unread', () => {
+  assert.throws(
+    () => gridUniform(GUIDE_GRID_LOOK, { ...ASLANT, height: 0 }, SIZE, 1),
+    /no grid drawn/,
+  )
+  assert.ok(gridUniform(GUIDE_GRID_LOOK, ASLANT, SIZE, 1).every(Number.isFinite))
 })

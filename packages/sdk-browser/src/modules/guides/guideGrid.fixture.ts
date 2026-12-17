@@ -55,7 +55,8 @@ export function gridViewProjection(camera: GridCamera, [width, height]: readonly
   return multiplyMatrix4(new Float64Array(16), projection, view)
 }
 
-/** The uniform of `look` for `camera` over `size` at `pixelRatio`, the plane the world's ground. */
+/** The uniform of `look` for `camera` over `size` at `pixelRatio`, the plane the world's ground:
+ *  an error where the camera cannot see that plane, no grid drawn. */
 export function gridUniform(
   look: GuideGridLook,
   camera: GridCamera,
@@ -63,7 +64,7 @@ export function gridUniform(
   pixelRatio: number,
 ) {
   const into = new Float32Array(GRID_UNIFORM_FLOATS)
-  writeGridView(
+  const drawn = writeGridView(
     into,
     gridViewProjection(camera, size),
     Float64Array.from(IDENTITY_MATRIX4),
@@ -72,6 +73,8 @@ export function gridUniform(
     look,
     [0, 0],
   )
+  // A law read on a grid that is not drawn would measure nothing.
+  if (!drawn) throw new Error(`no grid drawn for ${JSON.stringify(camera)}`)
   return into
 }
 
