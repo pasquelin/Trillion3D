@@ -4,11 +4,9 @@
 // moves wrote.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
-import { recordsRuntime } from './rayRecords.fixture.ts'
-import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
+import { recordsRuntime, recordTables } from './rayRecords.fixture.ts'
 import {
   createRayRecords,
   RECORD_DEPTH_SHIFT,
@@ -38,21 +36,16 @@ function rig(aSprite?: Sprite) {
   })
   const recs = [record('a', 0, 0, aSprite), record('b', 2, LINE_DEPTH_LAYER)]
   const rt = recordsRuntime(recs, slots, [0, 1])
-  const tables = {
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: 2,
-    cutLinks: [
+  // Two page arrays, each its placement's, each its own surface: its cluster records' shift the same.
+  const tables = recordTables(
+    [
       { pageBase: 0, pageCount: 1 },
       { pageBase: 1, pageCount: 1 },
     ],
-    // Two page arrays, each its placement's.
-    shares: [0, 1],
-    recordShift: new Uint32Array([3, 4]),
-    // Each its own surface: its cluster records' shift the same.
-    infoCount: 8,
-    infoShift: new Uint32Array([3, 4]),
-  } as unknown as CutTables
+    [0, 1],
+    { record: [3, 4], info: [3, 4] },
+    8,
+  )
   return { records: createRayRecords(rt), tables, slots, recs }
 }
 
@@ -183,16 +176,12 @@ function siblingRig() {
     roots: [1, 2],
   }
   const rt = recordsRuntime(recs, slots, [0], refused)
-  const tables = {
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: 1,
-    cutLinks: [{ pageBase: 0, pageCount: 3, structure }],
-    shares: [0],
-    recordShift: new Uint32Array([2]),
-    infoCount: 8,
-    infoShift: new Uint32Array([2]),
-  } as unknown as CutTables
+  const tables = recordTables(
+    [{ pageBase: 0, pageCount: 3, structure }],
+    [0],
+    { record: [2], info: [2] },
+    8,
+  )
   return { records: createRayRecords(rt), tables, slots, refused }
 }
 
