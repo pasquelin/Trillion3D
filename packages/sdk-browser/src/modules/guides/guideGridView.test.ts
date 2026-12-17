@@ -5,7 +5,15 @@ import assert from 'node:assert/strict'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { GRID_UNIFORM_FLOATS, writeGridView } from './guideGridView.ts'
 import { GUIDE_GRID_LOOK, gridLook } from './guideGrid.ts'
-import { gridUniform, gridViewProjection, type GridCamera } from './guideGrid.fixture.ts'
+import {
+  gridInk,
+  gridUniform,
+  gridView,
+  gridViewProjection,
+  type GridCamera,
+} from './guideGrid.fixture.ts'
+import { GRID_WGSL } from './guideGridShader.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 
 const SIZE = [320, 180] as const
 const ASLANT: GridCamera = { height: 8, pitch: -22, yaw: 23, fov: 50, x: 3.3, z: -7.1 }
@@ -71,4 +79,32 @@ test('the laws’ uniform of a camera that cannot see the plane is an error, not
     /no grid drawn/,
   )
   assert.ok(gridUniform(GUIDE_GRID_LOOK, ASLANT, SIZE, 1).every(Number.isFinite))
+})
+
+test('the size above is skipped only where its line lays nothing: the same ink, at every view and density', () => {
+  const look = gridLook({ step: 0.5 })
+  for (const ratio of [1, 2])
+    for (const camera of [
+      ASLANT,
+      { height: 0.6, pitch: -3, yaw: 61, fov: 50, x: 0.77, z: 1.3 },
+      { height: 1.7, pitch: -12, yaw: 37, fov: 60, x: -12.21, z: 4.4 },
+      { height: 40, pitch: -40, yaw: 12, fov: 45, x: 101.1, z: -55.5 },
+    ]) {
+      const u = gridUniform(look, camera, SIZE, ratio)
+      const { lineBeyond } = shaderRun<{ lineBeyond: (...values: number[]) => boolean }>(
+        GRID_WGSL,
+        ['lineBeyond'],
+        { view: gridView(u) },
+      )
+      let skipped = 0
+      const counted = (...values: number[]) => {
+        const beyond = lineBeyond(...values)
+        if (beyond) skipped++
+        return beyond
+      }
+      const shipped = gridInk(u, SIZE[0], 0, SIZE[1], { lineBeyond: counted })
+      const whole = gridInk(u, SIZE[0], 0, SIZE[1], { lineBeyond: () => false })
+      assert.deepEqual(Array.from(shipped), Array.from(whole), `${camera.height} m at ${ratio}`)
+      assert.ok(skipped > (SIZE[0] * SIZE[1]) / 4, `${skipped} skipped: the skip at work`)
+    }
 })
