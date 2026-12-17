@@ -47,16 +47,10 @@ fn pixelsTo(at: f32, line: f32, slope: vec2f, near: f32) -> f32 {
   return abs(at - line) * near / length(slope - line * w);
 }
 // The ink of the lines of one way at \`at\` metres from the foot along it, the pixel of nearness
-// \`near\` and the change \`slope\` (\`pixelsTo\`), their spacing read as \`read\` metres a pixel:
-// premultiplied.
-fn wayInk(at: f32, slope: vec2f, near: f32, read: f32, way: u32) -> vec4f {
+// \`near\` and the change \`slope\` (\`pixelsTo\`), their spacing read as \`read\` metres a pixel,
+// a size whole from \`whole\` pixels apart: premultiplied.
+fn wayInk(at: f32, slope: vec2f, near: f32, read: f32, way: u32, whole: f32) -> vec4f {
   let gone = view.fade.x;
-  // Near the horizon a size's spacing shrinks fast from one row to the next, \`rows\` pixels below
-  // it: its fade then starts earlier, so that it spans enough rows to change by little a row
-  // (under a 32nd of a line, the haze's own change aside, at two pixels the CSS pixel). Read in
-  // sizes of \`gone\`, so that the same view drawn finer fades alike.
-  let rows = near / length(vec2f(view.toPlane[0].z, view.toPlane[1].z));
-  let whole = max(view.fade.y, gone * exp(24.0 * gone / rows));
   let levels = u32(view.fade.w);
   let first = u32(max(0.0, ceil(log2(gone * read / view.haze.z) / log2(10.0))));
   var size = view.haze.z * pow(10.0, f32(first));
@@ -100,8 +94,14 @@ fn gridOf(q: vec3f) -> vec4f {
   let footX = length(slopeX - x * w) * inv;
   let footZ = length(slopeZ - z * w) * inv;
   let least = max(footX, footZ) * view.fade.z;
-  var ink = wayInk(x, slopeX, q.z, max(footX, least), 0u);
-  ink = over(wayInk(z, slopeZ, q.z, max(footZ, least), 1u), ink);
+  // Near the horizon a size's spacing shrinks fast from one row to the next, \`rows\` pixels below
+  // it: its fade then starts earlier, so that it spans enough rows to change by little a row
+  // (under a 32nd of a line, the haze's own change aside, at two pixels the CSS pixel). Read in
+  // sizes of \`gone\`, so that the same view drawn finer fades alike; the same for both ways.
+  let rows = q.z / length(w);
+  let whole = max(view.fade.y, view.fade.x * exp(24.0 * view.fade.x / rows));
+  var ink = wayInk(x, slopeX, q.z, max(footX, least), 0u, whole);
+  ink = over(wayInk(z, slopeZ, q.z, max(footZ, least), 1u, whole), ink);
   ink = over(axisInk(z, -view.foot.y, slopeZ, q.z, view.axisX), ink);
   ink = over(axisInk(x, -view.foot.x, slopeX, q.z, view.axisZ), ink);
   return ink * haze;
