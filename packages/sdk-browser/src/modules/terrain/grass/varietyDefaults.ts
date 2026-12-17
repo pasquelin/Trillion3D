@@ -41,7 +41,7 @@ export const GRASS_BLADE_DEFAULTS: GrassBladeDefaults = Object.freeze({
     stiffness: 0.5,
     trampleHold: 2.5,
     trampleDuration: 5,
-    trampleDepth: 0.9,
+    trampleDepth: 0.5,
     clumping: 0.5,
     heightVariation: Object.freeze({ scale: 25, amount: 0.3 }),
     rootColor: colour(0.03, 0.08, 0.012),
