@@ -157,6 +157,22 @@ test('a grid removed gives its uniform back with no image drawn after it', async
   assert.equal(pass.bytes, before, 'removed, no guide shown: given back without an image')
 })
 
+test('a grid that was the only guide gives its uniform back once removed', async () => {
+  const { device, encoder } = recorder()
+  const guides = createGuideSet()
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
+  const grid = guides.grid()
+  askGuidePass(rt, device)
+  await pipelinesSettled(device)
+  const pass = rt.gpu.guides!
+  encodeImage(pass, encoder, guides, DOWN)
+  assert.ok(pass.bytes > 0, 'drawn: its uniform made')
+  grid.remove()
+  assert.equal(guides.held, 0, 'nothing held any more')
+  askGuidePass(rt, device)
+  assert.equal(pass.bytes, 0, 'given back though the set holds nothing')
+})
+
 test('with the guides module off the grid is held as declared and none is drawn', (t) => {
   const { guides, page } = worldOf(t)
   const grid = guides.grid({ step: 0.25 })
