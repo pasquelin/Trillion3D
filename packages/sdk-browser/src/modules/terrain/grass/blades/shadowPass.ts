@@ -462,8 +462,7 @@ export function encodeBladeShadows(
     count === 0 ||
     writeCasting(device, encoder, gpu, res, varieties, count) === 0
   ) {
-    phases.fill(undefined)
-    stages.pagesArgs = stages.args = stages.sow = undefined
+    forgetStages()
     return false
   }
   const empty = emptyGroup(device),
@@ -484,8 +483,7 @@ export function encodeBladeShadows(
   castLists.fill(undefined)
   pagesResources.fill(undefined)
   cellsResources.fill(undefined)
-  phases.fill(undefined)
-  stages.pagesArgs = stages.args = stages.sow = undefined
+  forgetStages()
   mapsResources[0] = undefined
   forgetNaming()
   return true
@@ -497,6 +495,12 @@ const stages = frameRecord({
   args: undefined as GPUComputePipeline | undefined,
   sow: undefined as GPUComputePipeline | undefined,
 })
+
+/** The stages the image asked (`readyStages`) let go. */
+function forgetStages() {
+  phases.fill(undefined)
+  stages.pagesArgs = stages.args = stages.sow = undefined
+}
 
 /** Every stage of `programs` asked into `phases` and `stages`: whether all are compiled. */
 function readyStages(programs: ReturnType<typeof bladeShadowPrograms>) {

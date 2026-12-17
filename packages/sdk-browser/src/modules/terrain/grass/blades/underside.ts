@@ -222,17 +222,10 @@ function mapResources(device: GPUDevice) {
 
 /** A map on `device`, nothing drawn: the first eye draws it whole. */
 function createMap(device: GPUDevice, auto: boolean): UndersideMap {
-  const resources = mapResources(device)
   return {
     device,
     auto,
-    heights: resources.heights,
-    edges: resources.edges,
-    blocks: resources.blocks,
-    heightsView: resources.heightsView,
-    edgesView: resources.edgesView,
-    blocksView: resources.blocksView,
-    block: resources.block,
+    ...mapResources(device),
     origins: new Int32Array(2 * UNDERSIDE_LEVELS),
     mirrorHeights: new Float32Array(UNDERSIDE_LEVELS * SIDE * SIDE),
     mirrorEdges: new Int8Array(UNDERSIDE_LEVELS * SIDE * SIDE),
@@ -259,9 +252,6 @@ function createMap(device: GPUDevice, auto: boolean): UndersideMap {
     terrainVersion: -1,
     image: NaN,
     toLocal: new Float64Array(16),
-    blockWords: resources.blockWords,
-    blockOrigins: resources.blockOrigins,
-    blockRise: resources.blockRise,
   }
 }
 
