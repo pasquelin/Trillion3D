@@ -84,19 +84,19 @@ export function pageScenes(text: string, scenes: Readonly<Record<string, SiteSce
 
 /** The folder every play's compiled caches lie in: the main checkout's `.mesure/`, which every
  *  worktree shares, so an engine's caches are compiled once on the machine. */
-export function cacheStore(cwd = REPOSITORY_ROOT) {
+function cacheStore(cwd = REPOSITORY_ROOT) {
   const common = git(cwd, 'rev-parse', '--git-common-dir')
   return join(dirname(realpathSync(resolve(cwd, common))), '.mesure', 'site-play-caches')
 }
 
 /** Where the caches of the engine at `commit` compiled by `compiler` lie under `store`: one
  *  folder per engine and compiler hash, laid out as the site's root is. */
-export const engineStore = (store: string, commit: string | null, compiler: { hash: string }) =>
+const engineStore = (store: string, commit: string | null, compiler: { hash: string }) =>
   join(store, (commit ?? 'uncommitted').slice(0, 12), compiler.hash)
 
 /** The native compiler programs that may be the engine's at `root`: its own build, then those of
  *  every worktree of this repository. */
-export function programCandidates(root: string, cwd = REPOSITORY_ROOT) {
+function programCandidates(root: string, cwd = REPOSITORY_ROOT) {
   const name = compilerFileName(process.platform)
   const trees = git(cwd, 'worktree', 'list', '--porcelain')
     .split('\n')
@@ -126,7 +126,7 @@ function filesOf(dir: string) {
 
 /** The stamp of `scene`'s cache compiled by `compiler` from the sources in `sources`: its recipe
  *  (the output's own options left out), the compiler's hash and the sources' files. */
-export const stampOf = (scene: SiteScene, compiler: { hash: string }, sources: string) => {
+const stampOf = (scene: SiteScene, compiler: { hash: string }, sources: string) => {
   const { stdio: _, ...recipe } = scene
   return JSON.stringify({ recipe, compiler: compiler.hash, sources: filesOf(sources) })
 }
@@ -139,7 +139,7 @@ function linkTo(target: string, link: string) {
 }
 
 /** What compiles one cache: the site's `compileFullCache`, or a test's. */
-export type CompileCache = (job: Record<string, unknown>) => void
+type CompileCache = (job: Record<string, unknown>) => void
 
 /**
  * The cache of `scene` compiled by `compiler` into `store` (`engineStore`), laid out as the site's
@@ -148,7 +148,7 @@ export type CompileCache = (job: Record<string, unknown>) => void
  * from nothing unless its stamp (`stampOf`) is the one it would be written with. Returns the
  * cache's folder, and whether it was compiled now.
  */
-export function compiledCache(
+function compiledCache(
   scene: SiteScene,
   {
     site,
