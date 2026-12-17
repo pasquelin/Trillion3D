@@ -6,8 +6,21 @@
 // processor answers as its twin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BLADE_LEAF_SHAPE, BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'
-import { bladeLeafArea, bladeOcclusion, bladeRoughness, bladeShade } from './blade.ts'
+import {
+  BLADE_CANOPY_SLOPES,
+  BLADE_LEAF_SHAPE,
+  BLADE_NORMAL_FAR,
+  BLADE_OCCLUSION_FLOOR,
+  BLADE_OCCLUSION_K,
+} from './bladeWgsl.ts'
+import {
+  bladeCanopyRoughness,
+  bladeLeafArea,
+  bladeLobe,
+  bladeOcclusion,
+  bladeRoughness,
+  bladeShade,
+} from './blade.ts'
 import { close, drawOf, runner, variety } from './bladeWgsl.fixture.ts'
 import { clamp, mix } from '../../../../../../math/src/scalar/reals.ts'
 
@@ -199,6 +212,91 @@ test("a blade's roughness widens as it lies: its variety's upright, a laid mat's
         [bladeRoughness(draw.roughness, Math.min(Math.hypot(push[0]!, push[1]!), 1))],
         1e-6,
         `roughness under ${push}`,
+      )
+  }
+})
+
+/** The golden hour of the laid blade's test: a sun 10.9° over the ground ahead, the eye behind it
+ *  looking down toward it `degrees` over the ground; the tip's green. */
+const GOLDEN = (() => {
+  const sun = (10.9 * Math.PI) / 180
+  return { l: [0, Math.sin(sun), Math.cos(sun)], g: 0.35 }
+})()
+const eyeAt = (degrees: number) => {
+  const e = (degrees * Math.PI) / 180
+  return [0, Math.sin(e), -Math.cos(e)]
+}
+const UP = [0, 1, 0]
+
+test("a far blade mixed toward the ground keeps its faces' spread: toward a low sun, a blade's light, not a mirror's", () => {
+  const rough = drawOf(variety({}, {})).roughness
+  const { l, g } = GOLDEN
+  let most = 0,
+    mostBefore = 0
+  for (const degrees of [5, 10, 15, 25, 40]) {
+    const v = eyeAt(degrees)
+    // A near blade standing, facing the eye, the sun behind it: the brightest a standing blade is.
+    const standing = sentLight([0, 0, -1], v, l, rough, g)
+    // Far, its face any way the eye sees it, 80 % toward the ground.
+    for (let yaw = -85; yaw <= 85; yaw += 5) {
+      const y = (yaw * Math.PI) / 180,
+        face = [Math.sin(y), 0, -Math.cos(y)]
+      const lobe = bladeLobe(face, UP, BLADE_NORMAL_FAR, 0, rough)
+      const n = lobe.slice(0, 3)
+      most = Math.max(most, sentLight(n, v, l, lobe[3]!, g) / standing)
+      // Before: the mixed normal at the blades' own roughness.
+      mostBefore = Math.max(mostBefore, sentLight(n, v, l, rough, g) / standing)
+    }
+  }
+  assert.ok(most <= 1.55, `far, at most ${most} times a standing blade's light`)
+  assert.ok(mostBefore > 3.5, `at the blades' roughness, a mirror: ${mostBefore}`)
+})
+
+test("the ground cover's roughness is the far canopy's: under a low sun, a meadow's sheen, not a sheet's", () => {
+  const rough = drawOf(variety({}, {})).roughness
+  const canopy = bladeCanopyRoughness(rough)
+  near(canopy, Math.min((rough ** 4 + BLADE_CANOPY_SLOPES) ** 0.25, 1), 1e-12, 'the canopy lobe')
+  near(BLADE_CANOPY_SLOPES, 0.5, 1e-12, 'the far blades averaged: 2 (1 − 0.8) / 0.8')
+  const { l, g } = GOLDEN
+  let most = 0,
+    mostBefore = 0
+  for (const degrees of [5, 10, 15, 25, 40]) {
+    const v = eyeAt(degrees)
+    const standing = sentLight([0, 0, -1], v, l, rough, g)
+    most = Math.max(most, sentLight(UP, v, l, canopy, g) / standing)
+    mostBefore = Math.max(mostBefore, sentLight(UP, v, l, rough, g) / standing)
+  }
+  assert.ok(most <= 1.6, `the cover, at most ${most} times a standing blade's light`)
+  assert.ok(mostBefore > 5, `at the blades' roughness, a mirror: ${mostBefore}`)
+})
+
+test("a blade's lobe: near, its face and roughness as they were; fading, the cover's; the shader as its twin", () => {
+  for (const r of [0.2, 0.7, 1]) {
+    const face = [0.6, 0, -0.8]
+    const lobe = bladeLobe(face, UP, 0, 0, r)
+    close(lobe, [...face, r], 1e-12, `near, ${r}`)
+    near(bladeLobe(face, UP, 1, 1, r)[3]!, bladeCanopyRoughness(r), 1e-12, `faded, ${r}`)
+    // The face and the ground at right angles: the spread most at an even mix.
+    for (const blend of [0.2, 0.5, BLADE_NORMAL_FAR]) {
+      const a = bladeLobe(face, UP, blend, 0, r)[3]!
+      assert.ok((a > r || r === 1) && a <= 1, `rougher mixed, ${r} at ${blend}: ${a}`)
+      assert.ok(a <= bladeLobe(face, UP, 0.5, 0, r)[3]!, `most at an even mix, ${r} at ${blend}`)
+    }
+  }
+  for (const draw of [drawOf(variety({}, {})), drawOf(variety({}, { roughness: 0.3 }))]) {
+    const run = runner(draw)
+    for (const [face, ground, blend, fade, rough] of [
+      [[0, 0, -1], UP, 0, 0, 0.3],
+      [[1, 0, 0], UP, 0.8, 0, 0.7],
+      [[0.6, 0, -0.8], [0.1, 0.99, 0], 0.4, 0.3, 0.5],
+      [[0, -1, 0], UP, 0.5, 0, 0.7],
+      [[0, 0, -1], UP, 1, 1, 0.2],
+    ] as [number[], number[], number, number, number][])
+      close(
+        run.bladeLobe(face, ground, blend, fade, rough),
+        bladeLobe(face, ground, blend, fade, rough),
+        1e-5,
+        `lobe of ${face} at ${blend}, ${fade}`,
       )
   }
 })
