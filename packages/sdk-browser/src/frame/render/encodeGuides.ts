@@ -7,7 +7,6 @@ import { guidesGate, type GuideViewer } from '../../modules/guides/engine.ts'
 import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { frameRecord } from '../frameRecord.ts'
-import type { GuideSet } from '../../modules/guides/guideSet.ts'
 
 /** The page's camera the drawn view looks through (`ViewCamera.drawnFrom`): whose own guides it
  *  draws beside every view's (`GuideLayer.camera`). */
