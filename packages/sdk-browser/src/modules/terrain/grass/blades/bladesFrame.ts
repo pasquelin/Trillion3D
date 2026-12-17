@@ -83,6 +83,7 @@ import {
   releaseBladeShadowFrameView,
   type BladeShadowSown,
 } from './shadowFrame.ts'
+import { releaseBladeShadowDispatch } from './shadowPass.ts'
 import {
   bladeSpace,
   createBladeSpace,
@@ -854,6 +855,7 @@ export function encodeBlades(
     // once, and the worlds' winds written on it with it.
     disposeView(view, true)
     forgetWindsOf(view.device)
+    releaseBladeShadowDispatch(view.device, true)
     view = undefined
   }
   if (!view) views.set(gpu, (view = createView(device)))
@@ -1387,12 +1389,13 @@ export function releaseBladesOfView(gpu: { viewKey?: object }) {
 }
 
 /** Everything the session `rt` holds of the blades given back (`PassSlotCode.release`): every
- *  view's (`releaseBladesOfView`), and the worlds' winds written on its device (`windBuffers`).
- *  Whether it held any. */
+ *  view's (`releaseBladesOfView`), the worlds' winds written on its device (`windBuffers`) and its
+ *  shadows' pages' dispatch (`releaseBladeShadowDispatch`). Whether it held any. */
 export function releaseBladesOfSession(rt: WebgpuPagesRuntime) {
-  const held = releaseEveryView(rt, releaseBladesOfView)
-  const device = rt.gpu.device,
-    buffers = device && windBuffers.known(device)
+  const device = rt.gpu.device
+  let held = releaseEveryView(rt, releaseBladesOfView)
+  if (device) held = releaseBladeShadowDispatch(device) || held
+  const buffers = device && windBuffers.known(device)
   if (!buffers) return held
   windBuffers.forget(device)
   for (const [wind, { buffer }] of buffers) retireWind(device, wind, buffer)

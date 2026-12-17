@@ -23,6 +23,7 @@ import {
   bladeShadowPrograms,
   encodeBladeShadows,
   ensureBladeShadowLists,
+  releaseBladeShadowDispatch,
   type BladeShadowVariety,
 } from './shadowPass.ts'
 import { BLADE_SHADOW, BLADE_SHADOW_PHASE_FAR, BLADE_SHADOW_PHASE_NEAR } from './shadowWgsl.ts'
@@ -174,6 +175,31 @@ test('lists made on a replaced device are destroyed at once and made again', asy
   assert.notEqual(lists, first)
   for (const buffer of [first.seed.buffer, first.shade.buffer, first.items, first.counters])
     assert.ok(fake.destroyed.includes(buffer as never), buffer.label)
+  releaseBladeListsView(gpu)
+})
+
+test("the pages' dispatch of a replaced device is destroyed at once, and made again at the next cast", async () => {
+  const { fake, device, gpu, res, variety, image, key } = await kit()
+  const cast = () =>
+    encodeBladeShadows(
+      device,
+      device.createCommandEncoder(),
+      gpu,
+      res,
+      image,
+      [{ key, variety }],
+      1,
+    )
+  assert.equal(releaseBladeShadowDispatch(device, true), false, 'none made yet')
+  cast()
+  const first = phasesArgsOf(fake)
+  assert.equal(releaseBladeShadowDispatch(device, true), true)
+  assert.ok(fake.destroyed.includes(first as never), 'destroyed now')
+  assert.equal(releaseBladeShadowDispatch(device, true), false, 'forgotten')
+  cast()
+  const dispatches = fake.buffers.filter(({ label }) => label?.endsWith("shadow pages' dispatch"))
+  assert.equal(dispatches.length, 2, 'made again')
+  releaseBladeShadowDispatch(device, true)
   releaseBladeListsView(gpu)
 })
 
