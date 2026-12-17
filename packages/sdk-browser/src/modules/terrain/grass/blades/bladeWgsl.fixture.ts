@@ -74,7 +74,7 @@ export function drawOf(blades: CheckedBlades, m: number[] = IDENTITY): BladeDraw
     near: 0.1,
     ranges: [0, 65536, 196608, 458752],
     minPixels: 1,
-    moving: true,
+    swaying: true,
   })
   return bladeDrawValues(words.f, words.u)
 }
