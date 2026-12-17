@@ -274,7 +274,8 @@ export function writeBladeDraw(
 }
 
 /** The uniform's words read back by member (`writeBladeDraw` undone): what the twin and the shader
- *  runner read. */
+ *  runner read.
+ *  @internal */
 export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValues {
   const at = BLADE_DRAW.at
   const v2 = (k: number): Vec2 => [f[k]!, f[k + 1]!]
@@ -320,7 +321,7 @@ export function bladeDrawValues(f: Float32Array, u: Uint32Array): BladeDrawValue
 
 // ---- The twin of `bladeWgsl.ts` ----
 
-/** A blade as `bladeLook` answers it. */
+/** @internal A blade as `bladeLook` answers it. */
 export interface BladeLook {
   height: number
   yaw: number
@@ -329,7 +330,7 @@ export interface BladeLook {
   tone: number
 }
 
-/** `bladeLook`'s twin. */
+/** @internal `bladeLook`'s twin. */
 export const bladeLook = (draw: BladeDrawValues, packed: number): BladeLook => ({
   height: ((packed & 255) / 255) * draw.heightMax,
   yaw: ((packed >>> 8) & 255) * (6.283185307179586 / 256),
@@ -349,7 +350,7 @@ function octCellsDecode(cx: number, cy: number, bits: number): Vec3 {
   return unit3([ex >= 0 ? ex - lack : ex + lack, ey >= 0 ? ey - lack : ey + lack, z])
 }
 
-/** `bladeGroundOf`'s twin: `[normal x, y, z, weight]`. */
+/** @internal `bladeGroundOf`'s twin: `[normal x, y, z, weight]`. */
 export function bladeGroundOf(word: number): Vec4 {
   const mask = (1 << BLADE_NORMAL_BITS) - 1
   const [x, z, y] = octCellsDecode(
@@ -370,7 +371,7 @@ function rootHash(root: readonly number[], salt: number, k: number) {
   return rand4dPcg32([ints[0]!, ints[1]!, salt, k])
 }
 
-/** `bladeJitter`'s twin. */
+/** @internal `bladeJitter`'s twin. */
 export const bladeJitter = (root: readonly number[]) =>
   bladeUnit(rootHash(root, BLADE_DRAW_SALT, 0)[0]!)
 
@@ -379,7 +380,7 @@ const cut = (t: Vec2): Vec2 => {
   return l > BLADE_TILT_MOST ? [(t[0] * BLADE_TILT_MOST) / l, (t[1] * BLADE_TILT_MOST) / l] : t
 }
 
-/** `bladeTilt`'s twin. */
+/** @internal `bladeTilt`'s twin. */
 export function bladeTilt(
   draw: BladeDrawValues,
   facing: readonly number[],
@@ -412,13 +413,13 @@ function bladeLean(tx: number, tz: number): Vec3 {
   return [dx * Math.sin(a), Math.cos(a), dz * Math.sin(a)]
 }
 
-/** A spine as `bladeCurve` answers it. */
+/** @internal A spine as `bladeCurve` answers it. */
 export interface BladeCurve {
   p1: Vec3
   p2: Vec3
 }
 
-/** `bladeCurve`'s twin. */
+/** @internal `bladeCurve`'s twin. */
 export function bladeCurve(height: number, tilt: readonly number[]): BladeCurve {
   const a = bladeLean(tilt[0]!, tilt[1]!),
     b = bladeLean(tilt[2]!, tilt[3]!)
@@ -431,7 +432,7 @@ export function bladeCurve(height: number, tilt: readonly number[]): BladeCurve 
   return { p1: p1.map((v) => v * s) as Vec3, p2: p2.map((v) => v * s) as Vec3 }
 }
 
-/** A vertex as `bladeVertexAt` answers it. */
+/** @internal A vertex as `bladeVertexAt` answers it. */
 export interface BladeVertex {
   offset: Vec3
   normal: Vec3
@@ -448,7 +449,7 @@ const dot3 = (a: readonly number[], b: readonly number[]) =>
 /** `bladeFar`'s twin. */
 export const bladeFar = (pixels: number) => 1 - smoothstepBetween(0.75, 4, pixels)
 
-/** `bladeAcross`'s twin. */
+/** @internal `bladeAcross`'s twin. */
 export function bladeAcross(yaw: number, toEye: readonly number[], turn: number): Vec2 {
   const own: Vec2 = [Math.cos(yaw), Math.sin(yaw)]
   const square2: Vec2 = [toEye[1]!, -toEye[0]!]
@@ -458,7 +459,7 @@ export function bladeAcross(yaw: number, toEye: readonly number[], turn: number)
   return al * al > 1e-12 ? [across[0] / al, across[1] / al] : own
 }
 
-/** `bladeFace`'s twin. */
+/** @internal `bladeFace`'s twin. */
 export function bladeFace(across: readonly number[], toEye: readonly number[], level: number) {
   const a = (across[0]! * toEye[0]! + across[1]! * toEye[1]!) * level
   return Math.sqrt(Math.max(1 - a * a, 0))
@@ -479,7 +480,7 @@ export function bladeToEye(rel: readonly number[]): Vec3 {
 export const bladeSeenFace = (yaw: number, eye: readonly number[], far: number) =>
   bladeFace(bladeAcross(yaw, eye, mix(0.2, 0.8, far)), eye, eye[2]!)
 
-/** `bladeVertexAt`'s twin. */
+/** @internal `bladeVertexAt`'s twin. */
 export function bladeVertexAt(
   draw: BladeDrawValues,
   i: number,
@@ -522,13 +523,13 @@ export function bladeVertexAt(
   }
 }
 
-/** A tuft's blades on its card as `tuftShape` answers them. */
+/** @internal A tuft's blades on its card as `tuftShape` answers them. */
 export interface TuftShape {
   centres: Vec4
   leans: Vec4
 }
 
-/** `tuftShape`'s twin. */
+/** @internal `tuftShape`'s twin. */
 export function tuftShape(root: readonly number[]): TuftShape {
   const a = rootHash(root, BLADE_TUFT_SALT, 0),
     b = rootHash(root, BLADE_TUFT_SALT, 1)
@@ -538,13 +539,13 @@ export function tuftShape(root: readonly number[]): TuftShape {
   }
 }
 
-/** A tuft's corner as `tuftCornerAt` answers it. */
+/** @internal A tuft's corner as `tuftCornerAt` answers it. */
 export interface TuftCorner {
   offset: Vec3
   uv: Vec2
 }
 
-/** `tuftCornerAt`'s twin. */
+/** @internal `tuftCornerAt`'s twin. */
 export function tuftCornerAt(
   i: number,
   curve: BladeCurve,
@@ -562,7 +563,7 @@ export function tuftCornerAt(
   }
 }
 
-/** `bladeDrawnWidth`'s twin. */
+/** @internal `bladeDrawnWidth`'s twin. */
 export const bladeDrawnWidth = (
   draw: Pick<BladeDrawValues, 'minPixels' | 'focal'>,
   width: number,
@@ -570,7 +571,7 @@ export const bladeDrawnWidth = (
   depth: number,
 ) => Math.max(width, (draw.minPixels * depth) / (draw.focal * Math.max(face, 0.01)))
 
-/** `tuftBladeWide`'s twin. */
+/** @internal `tuftBladeWide`'s twin. */
 export const tuftBladeWide = (
   draw: Pick<BladeDrawValues, 'minPixels' | 'focal'>,
   width: number,
@@ -578,7 +579,7 @@ export const tuftBladeWide = (
   depth: number,
 ) => Math.max(width * face, (draw.minPixels * depth) / draw.focal)
 
-/** `tuftAlpha`'s twin. */
+/** @internal `tuftAlpha`'s twin. */
 export function tuftAlpha(
   draw: Pick<BladeDrawValues, 'tipTaper'>,
   uv: readonly number[],
@@ -599,7 +600,7 @@ export function tuftAlpha(
   return saturate(sum / du)
 }
 
-/** `bladeTintOf`'s twin. */
+/** @internal `bladeTintOf`'s twin. */
 export function bladeTintOf(tint: number): Vec4 {
   const q = [tint & 255, (tint >>> 8) & 255, (tint >>> 16) & 255, tint >>> 24].map(
     (v) => v * (1 / 255),
@@ -611,7 +612,7 @@ export function bladeTintOf(tint: number): Vec4 {
 export const bladeOcclusion = (draw: Pick<BladeDrawValues, 'leafArea'>, t: number, weight = 1) =>
   clamp(Math.exp(-BLADE_OCCLUSION_K * draw.leafArea * weight * (1 - t)), BLADE_OCCLUSION_FLOOR, 1)
 
-/** `bladeShade`'s twin. */
+/** @internal `bladeShade`'s twin. */
 export const bladeShade = (
   draw: Pick<BladeDrawValues, 'leafArea'>,
   t: number,
@@ -628,7 +629,7 @@ export const bladeRoughness = (roughness: number, lie: number) =>
 const widenedRoughness = (roughness: number, slopes: number) =>
   Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + slopes)), 1)
 
-/** `bladeLobe`'s twin: the unit normal and the roughness a blade's pixel writes. */
+/** @internal `bladeLobe`'s twin: the unit normal and the roughness a blade's pixel writes. */
 export function bladeLobe(
   face: readonly number[],
   ground: readonly number[],
@@ -650,7 +651,7 @@ export function bladeLobe(
 export const bladeCanopyRoughness = (roughness: number) =>
   widenedRoughness(roughness, BLADE_CANOPY_SLOPES)
 
-/** `bladeColour`'s twin. */
+/** @internal `bladeColour`'s twin. */
 export function bladeColour(
   draw: BladeDrawValues,
   look: BladeLook,
@@ -671,7 +672,8 @@ export function bladeColour(
 }
 
 /** `bladeDitherCut`'s twin: the graph frame's `eye.w` and `frame` and the image's blue noise
- *  `noise` given. */
+ *  `noise` given.
+ *  @internal */
 export function bladeDitherCut(
   pixel: readonly number[],
   gone: number,
@@ -685,7 +687,8 @@ export function bladeDitherCut(
 }
 
 /** `bladeVector`'s twin, the vector before its code: the device place of `now` (a clip position)
- *  less the one of `before`, or off the screen where `before` lies behind the camera then. */
+ *  less the one of `before`, or off the screen where `before` lies behind the camera then.
+ *  @internal */
 export function bladeVector(now: readonly number[], before: readonly number[]): Vec2 {
   const sx = now[0]! / now[3]!,
     sy = now[1]! / now[3]!

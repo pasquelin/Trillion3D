@@ -6,7 +6,7 @@ import {
 import { MAX_PUSHER_RADIUS, type MeadowPushers } from './pushersApi.ts'
 import { MAX_PUSHERS, PUSH_FIELD_SIDE, PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 
-/** Metres about the eye a pusher is looked for within: the field's corner. */
+/** @internal Metres about the eye a pusher is looked for within: the field's corner. */
 export const PUSHER_REACH = ((PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL) / 2) * Math.SQRT2
 
 /** A view's pushers of a frame (`gatherPushers`): `NEAR_BODY_FLOATS` numbers each
@@ -38,7 +38,7 @@ export type PusherSources = {
  * The radius over which a sphere of `radius` whose centre stands `gap` metres above the ground
  * meets blades up to `reachUp` metres tall: its widest section within the blades' layer, `radius`
  * where its centre lies within it, 0 where it passes above or below.
- */
+ *  @internal */
 export function footprintRadius(radius: number, gap: number, reachUp: number) {
   const d = Math.max(0, gap - reachUp, -gap)
   return d >= radius ? 0 : Math.sqrt(radius * radius - d * d)

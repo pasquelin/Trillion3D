@@ -22,7 +22,7 @@ export const varietyOf = (
     { name: 'grass' },
   ]).blades[0] as CheckedBlades
 
-export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** The kit over a terrain of quads `quad` metres a side (`hillsTerrain`). */
 export async function kit(context: Record<string, unknown> = {}, prepared = true, quad = 1.5) {

@@ -12,7 +12,7 @@ import type { TerrainSamples } from '../../samples.ts'
  */
 
 /** Samples a side of a block. */
-export const GROUND_BLOCK = 8
+const GROUND_BLOCK = 8
 
 /** Bits of a block's zeros: a `+0` among its samples, a `-0`. */
 const POSITIVE_ZERO = 1,
@@ -164,7 +164,8 @@ export function groundRangeOfBlocks(
 }
 
 /** Into `out[0]` and `out[1]`, the least and the most of `data`'s heights over the samples
- *  `[i0, i1] × [j0, j1]`, every one read row by row: the reference `groundRangeOfBlocks` answers. */
+ *  `[i0, i1] × [j0, j1]`, every one read row by row: the reference `groundRangeOfBlocks` answers.
+ *  @internal */
 export function groundRangeOfSamples(
   data: TerrainSamples,
   i0: number,

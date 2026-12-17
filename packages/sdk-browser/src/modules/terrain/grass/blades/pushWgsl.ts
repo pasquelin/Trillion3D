@@ -53,12 +53,14 @@ export const PUSH_FALL_STEP = 1 / 512
 /** Below this length a texel's push is none. */
 export const PUSH_FLOOR = 1 / 1024
 /** Texels from the window's edge over which a push read fades out, so a push leaves no edge as
- *  the eye moves away from it. */
+ *  the eye moves away from it.
+ *  @internal */
 export const PUSH_FADE_TEXELS = 8
 /** How much more a moving pusher bends the blades along its motion than away from its path, at
- *  `PUSH_FULL_SPEED` and past it. */
+ *  `PUSH_FULL_SPEED` and past it.
+ *  @internal */
 export const PUSH_FORWARD = 2
-/** Metres per second at which a pusher bends the blades fully along its motion. */
+/** @internal Metres per second at which a pusher bends the blades fully along its motion. */
 export const PUSH_FULL_SPEED = 1.5
 /** Squared lengths under which a direction is none. */
 const TINY = 1e-12
@@ -94,7 +96,7 @@ export const PUSH_UPDATE = fieldLayout('PushUpdate', [
 /** Where the pass binds what it reads, in group 0. */
 export const PUSH_UPDATE_BINDING = { update: 0, before: 1 } as const
 /** The pass's entry points. */
-export const PUSH_UPDATE_ENTRY = { vertex: 'fullscreen', fragment: 'pushUpdateMain' } as const
+const PUSH_UPDATE_ENTRY = { vertex: 'fullscreen', fragment: 'pushUpdateMain' } as const
 
 const CONSTS = wgslBlock(
   'PUSH_FIELD_CONSTS',
@@ -114,7 +116,7 @@ const PUSH_LIFE_SECONDS=${PUSH_LIFE_SECONDS}.0;`,
  * from where it stood `seconds` before. Along its motion (by `PUSH_FORWARD` at full speed) and
  * away from its path, of length `1 − (d / r)⁴` at the distance `d` from the path; kept where it is
  * longer — fresher — than `v`.
- */
+ *  @internal */
 export const pushDepositWgsl = wgslFn(
   'pushDeposit',
   [CONSTS],

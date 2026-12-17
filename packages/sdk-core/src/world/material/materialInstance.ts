@@ -132,7 +132,7 @@ export function materialInstance(
 /** What lets each instance's graph go (`releaseInstance`). */
 const releases = new WeakMap<object, () => void>()
 
-/** @internal `instance`'s graph let go — the instance of its parent's graph it holds now, never
+/** `instance`'s graph let go — the instance of its parent's graph it holds now, never
  *  one made by reading it —: an instance the engine made and lets go for good (a terrain's
  *  component dressed again) holds no listener on the textures it wrote. Nothing for a material that
  *  is no instance. */

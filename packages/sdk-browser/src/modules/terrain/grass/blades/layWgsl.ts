@@ -197,7 +197,7 @@ const DIRECTIONS = wgslBlock(
  * terrain's own, whatever tile the eye stands in, and never a float32 of kilometres over a blade.
  * `x` and `y` the blade's two hashed shares (its tone, its threshold to lie), `z` its profile
  * across, `1 − s²` from its edge (0) to its middle (1). `salt` tells blades from tufts.
- */
+ *  @internal */
 export const grassLaidStreakWgsl = wgslFn(
   'grassLaidStreak',
   [DIRECTIONS, rand4dPcg32],
@@ -221,7 +221,7 @@ export const grassLaidStreakWgsl = wgslFn(
  * scale faded to its mean as the pixel spans from half of it to all of it, and wholly where the
  * blades have no width or no length; the two directions about `dir` crossfaded (`LAY_ANGLES`),
  * each with what the corner adds to its streaks (`lay.cutWhole`, `lay.cutPart`).
- */
+ *  @internal */
 export const grassLaidBladeWgsl = wgslFn(
   'grassLaidBlade',
   [CONSTS, LAY_UNIFORM, grassLaidStreakWgsl],
@@ -252,7 +252,8 @@ export const grassLaidBladeWgsl = wgslFn(
 /** The share of the ground a variety's fine grass hides at the layer's weight `w`, its cover
  *  `cover` (`GRASS_LAY.cover`): `groundCover · w`, as the cover lays it (`fineDepth`), none where
  *  the variety grows none at `w` — off its layer, on bare ground, outside its
- *  `allowedDensityRange`. */
+ *  `allowedDensityRange`.
+ *  @internal */
 export const grassLayCoverWgsl = wgslFn(
   'grassLayCover',
   [],
@@ -265,7 +266,8 @@ export const grassLayCoverWgsl = wgslFn(
 /** The span on the ground of a pixel whose point lies `rel` from the eye and whose next pixel's
  *  lies `step` from it, the ground's unit normal there `n`, all in one frame — the terrain's
  *  metres, where the laid blades are drawn —: the step over the sine the eye sees the ground at,
- *  against the ground's own normal, never under `GRAZING`. */
+ *  against the ground's own normal, never under `GRAZING`.
+ *  @internal */
 export const grassLaySpanWgsl = wgslFn(
   'grassLaySpan',
   [CONSTS],
@@ -279,7 +281,8 @@ export const grassLaySpanWgsl = wgslFn(
  *  (`layDrawnReach`) — at a pixel of span `span` on a ground of unit normal `n`: the slack and the
  *  span, and the reach over the normal's up. A drawn point moved by `δ` off the clipmap's surface
  *  stands off its height there by `δ.y − ∇h · δ.xz`, at most `|δ| · √(1 + |∇h|²) = |δ| / n.y`
- *  (Cauchy–Schwarz), the slope never counted past `GRAZING`. */
+ *  (Cauchy–Schwarz), the slope never counted past `GRAZING`.
+ *  @internal */
 export const grassLayReachWgsl = wgslFn(
   'grassLayReach',
   [CONSTS],
@@ -290,7 +293,8 @@ export const grassLayReachWgsl = wgslFn(
 
 /** Whether the fine grass is laid on a pixel of surface flags `flags` standing `off` above the
  *  ground under it: a surface drawn with a model that takes marks — no body that moves carries it, no
- *  blade — and is not what the camera's owner holds, within `reach` of the ground. */
+ *  blade — and is not what the camera's owner holds, within `reach` of the ground.
+ *  @internal */
 export const grassLaysOnWgsl = wgslFn(
   'grassLaysOn',
   [],

@@ -27,7 +27,7 @@ import {
   type GroundRead,
 } from './seed.ts'
 
-export const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
+const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
 
 /** A variety of blades checked as the page would write it, `blades` and the rest its fields. */
 export function variety(

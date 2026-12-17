@@ -22,7 +22,8 @@ export type PusherOptions = { readonly radius: number }
 /** The fastest a page's node is taken to move, m/s: a jump past it between two frames read in a
  *  row — a node placed elsewhere, a teleport — is no motion, and pushes no band of blades along the
  *  way it never went. 100 m/s is past anything a page animates through grass (a car at 360 km/h);
- *  over a frame of 1/60 s it lets 1.7 m pass, over a hitch of half a second 50 m. */
+ *  over a frame of 1/60 s it lets 1.7 m pass, over a hitch of half a second 50 m.
+ *  @internal */
 export const MAX_PUSHER_SPEED = 100
 
 /** A node a page pushes the blades with: its radius, where it stood at the frame it was last read

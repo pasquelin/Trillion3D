@@ -97,7 +97,7 @@ export const close = (
 /** A sun's map: the world turned to the light's frame (`d` the way it travels), then scaled to UV
  *  over `across` metres about the shifted origin, its depth along the light over `depth` metres,
  *  column-major as the engine's (`shiftedToMapUv`). */
-export function sunMap(d: V3, across: number, depth = 200): number[] {
+function sunMap(d: V3, across: number, depth = 200): number[] {
   const l = Math.hypot(...d),
     f = d.map((v) => v / l) as V3
   const up: V3 = Math.abs(f[1]) > 0.99 ? [1, 0, 0] : [0, 1, 0]
