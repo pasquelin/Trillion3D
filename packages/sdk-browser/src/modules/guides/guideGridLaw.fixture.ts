@@ -6,10 +6,12 @@ import { srgbToLinear } from '../../../../math/src/color/color.ts'
 import { gridLook } from './guideGrid.ts'
 import { gridInk, gridUniform, nearnessAt, rowAhead, type GridCamera } from './guideGrid.fixture.ts'
 
-/** The view the laws are measured on, its pixel ratio (two image pixels to the CSS pixel, as the
- *  desktop's screen), and the ground under the grid (the bottom of the desktop editor's sky). */
+/** The view the laws are measured on, its pixel ratios (one and two image pixels to the CSS pixel,
+ *  the desktop's screen the second), and the ground under the grid (the bottom of the desktop
+ *  editor's sky). */
 export const VIEW = [320, 180] as const
 export const RATIO = 2
+export const RATIOS = [1, 2] as const
 export const GROUND = [0x8c / 255, 0x9c / 255, 0xb0 / 255]
 /** The look measured: the maintainer's step, the axes left out (the grid alone is measured). */
 export const LOOK = gridLook({ step: 0.5, axisWidth: 1e-9 })
@@ -28,11 +30,26 @@ export const LINE_CONTRAST = Math.abs(
     lightOf([0, 0, 0, 0], 0),
 )
 
-/** The rows `from` to `to` of the grid seen by `camera`, `finer` times finer each way and brought
- *  back to the view's pixels by a box in light (`finer` 1: as drawn): their light, row by row. */
-export function lightRows(camera: GridCamera, from: number, to: number, finer = 1, look = LOOK) {
+/** The rows `from` to `to` of the grid seen by `camera` at `ratio`, `finer` times finer each way —
+ *  its widths, pixels of the screen, as many times wider — and brought back to the view's pixels by
+ *  a box in light (`finer` 1: as drawn): their light, row by row. */
+export function lightRows(
+  camera: GridCamera,
+  [from, to]: readonly [number, number],
+  finer = 1,
+  ratio: number = RATIO,
+) {
   const [width, height] = VIEW
-  const u = gridUniform(look, camera, [width * finer, height * finer], RATIO * finer)
+  const look =
+    finer === 1
+      ? LOOK
+      : gridLook({
+          ...LOOK,
+          width: LOOK.width * finer,
+          majorWidth: LOOK.majorWidth * finer,
+          axisWidth: LOOK.axisWidth * finer,
+        })
+  const u = gridUniform(look, camera, [width * finer, height * finer], ratio * finer)
   const ink = gridInk(u, width * finer, from * finer, to * finer)
   const light = new Float64Array(width * (to - from))
   for (let row = 0; row < (to - from) * finer; row++)
@@ -62,9 +79,9 @@ export function bandRows(camera: GridCamera, [, near, far]: (typeof BANDS)[numbe
 /** The moiré of the rows `from` to `from + 16` of `camera`'s view, in shares of a line's contrast:
  *  the gap to the grid drawn four times finer, averaged over blocks of 8 by 8 pixels, the root of
  *  the mean of their squares. */
-export function moire(camera: GridCamera, from: number) {
-  const drawn = lightRows(camera, from, from + 16),
-    finer = lightRows(camera, from, from + 16, 4)
+export function moire(camera: GridCamera, from: number, ratio: number = RATIO) {
+  const drawn = lightRows(camera, [from, from + 16], 1, ratio),
+    finer = lightRows(camera, [from, from + 16], 4, ratio)
   const [width] = VIEW
   let sum = 0,
     blocks = 0
@@ -101,18 +118,17 @@ export function slidePerMetre(camera: GridCamera, row: number) {
 }
 
 /** The flicker of the rows `from` to `from + 8` as `camera` walks `steps` steps of `slide` pixels,
- *  drawn `finer` times finer: the mean square of the second difference of each pixel's light from
+ *  drawn `finer` times finer at `ratio`: the mean square of the second difference of each pixel's light from
  *  one step to the next, in shares of a line's contrast squared. */
 export function flicker(
   camera: GridCamera,
   from: number,
-  slide: number,
-  finer: number,
+  [slide, finer, ratio]: readonly [number, number, number],
   steps = 16,
 ) {
   const metres = slide / slidePerMetre(camera, from + 4)
   const frames = Array.from({ length: steps }, (_, k) =>
-    lightRows(walked(camera, k * metres), from, from + 8, finer),
+    lightRows(walked(camera, k * metres), [from, from + 8], finer, ratio),
   )
   let sum = 0,
     count = 0
