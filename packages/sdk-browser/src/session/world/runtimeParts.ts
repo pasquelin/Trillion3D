@@ -143,7 +143,7 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
  * holds the first image one round, one seat and the joins then in flight, never forever. Never a
  * model still loading over the network: the indicator says that one, and the image the scene holds
  * is shown meanwhile. One answer per session: each opening asks its own.
- */
+ *  @internal */
 export function contentsArriving({ state, resolves, contents }: WorldRuntimeParts) {
   let round = -1,
     seat = -1,

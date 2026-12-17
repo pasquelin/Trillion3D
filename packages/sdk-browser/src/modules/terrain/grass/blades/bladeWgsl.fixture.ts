@@ -52,7 +52,7 @@ export function bladeCurveLength({ p1, p2 }: BladeCurve, steps = 512) {
   return sum
 }
 
-export const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
+const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
 
 export function variety(
   fields: Record<string, unknown> = {},

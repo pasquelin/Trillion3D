@@ -146,7 +146,7 @@ export const UNDERSIDE_BUDGET_MS = 1
 /** The boxes an image's sends are told by at most (`UndersideMap.sentBoxes`): a slid level sends its
  *  four strips and the regions it brings in, eight a level at most, the eight levels' 64, a chunk
  *  or two drawn besides. */
-export const UNDERSIDE_SENT_BOXES = 96
+const UNDERSIDE_SENT_BOXES = 96
 /** Texels the eye's may lie from a level's middle along an axis before its window follows. */
 const UNDERSIDE_LAG = 1
 
@@ -331,7 +331,7 @@ export function releaseUndersideMapsUnread(
 /** Every map of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held any. */
 export const releaseUndersideView = (gpu: { viewKey?: object }) => maps.release(gpu)
 
-/** The bytes the view of `gpu`'s maps hold. */
+/** @internal The bytes the view of `gpu`'s maps hold. */
 export function undersideBytes(gpu: { viewKey?: object }) {
   const terrains = maps.get(gpu)
   return terrains ? countOf(terrains) * UNDERSIDE_BYTES : 0

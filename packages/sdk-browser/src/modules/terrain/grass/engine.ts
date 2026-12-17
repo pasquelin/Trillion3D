@@ -6,8 +6,8 @@
  */
 export type { TerrainGrass } from './grassCode.ts'
 export type { TerrainGrassOptions } from './grassOptions.ts'
-export type { GrassBladesEntry, GrassBladesStore, GrassPusherReads } from './bladesStore.ts'
-export { drawnGrassBlades, grassBladesWanted } from './wanted.ts'
+export type { GrassBladesStore, GrassPusherReads } from './bladesStore.ts'
+export { grassBladesWanted } from './wanted.ts'
 import type { PassSlot } from '../../../frame/slots/passSlot.ts'
 import { grassBladesWanted } from './wanted.ts'
 

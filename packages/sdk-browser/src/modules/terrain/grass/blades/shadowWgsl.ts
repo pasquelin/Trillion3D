@@ -87,7 +87,7 @@ import { undersideBindings } from './undersideWgsl.ts'
 /** Cells a side of an item at most: 1024 cells, sixteen of a workgroup's turns. */
 export const BLADE_SHADOW_CHUNK = 32
 /** Slabs of height a page's strip is cut in at most. */
-export const BLADE_SHADOW_SLABS = 16
+const BLADE_SHADOW_SLABS = 16
 /** The items a variety lists at an image at most (`room`), and the cells they hold at most
  *  (`cells`): what bounds a frame's cost, whatever the density and however many pages it clears. */
 export const BLADE_SHADOW_ROOM = 2048,
@@ -113,7 +113,7 @@ export const BLADE_SHADOW_WORD = {
  *  (`bladeShadowPromoted`), a word of two fields as `demand`, past the proof's (`BLADE_SHADOW_WORD`):
  *  held apart from the moving pages' demand, which the still pages' room is read from in the same
  *  phase. */
-export const BLADE_SHADOW_PROMOTED = 11
+const BLADE_SHADOW_PROMOTED = 11
 /** Words of the counters (`BLADE_SHADOW_WORD`, `BLADE_SHADOW_PROMOTED`). */
 export const BLADE_SHADOW_COUNTERS = 12
 /** A demand's word (`BLADE_SHADOW_WORD.demand`, `BLADE_SHADOW_PROMOTED`): its cells in the low
@@ -132,7 +132,7 @@ fn bladeShadowDemandWord(demand:vec2u)->u32{return demand.x|(demand.y<<${BLADE_S
 )
 /** How far a blade's width turns toward the sun, as the drawn blade's turns toward the eye when
  *  it is seen near (`bladeVertexAt`'s `turn`). */
-export const BLADE_SHADOW_TURN = 0.2
+const BLADE_SHADOW_TURN = 0.2
 /** The flags of `BladeShadowUni.flags`: the maps keep their pages from frame to frame. */
 export const BLADE_SHADOW_CACHED = 1
 /** No pose, a still one (the static layer's, or an uncached map's), a moving one (the dynamic
@@ -156,11 +156,12 @@ export const BLADE_SHADOW_NONE = 0,
  * dynamic one draws the blades where the static one was drawn without them, and only there.
  */
 export const BLADE_SHADOW_RECORD_MOVING = 1,
-  BLADE_SHADOW_RECORD_CLEARED = 2,
-  BLADE_SHADOW_RECORD_PENDING = 4,
-  BLADE_SHADOW_RECORD_STILL = 8,
+  BLADE_SHADOW_RECORD_CLEARED = 2
+/** @internal The records' flags the shaders alone write and read past the two above. */
+export const BLADE_SHADOW_RECORD_PENDING = 4,
   BLADE_SHADOW_RECORD_DEMOTED = 16,
   BLADE_SHADOW_RECORD_SPILLED = 32
+const BLADE_SHADOW_RECORD_STILL = 8
 
 /**
  * The phases of the pages' pass (`BLADE_SHADOW_PHASE`), one dispatch each over the pages the image
@@ -312,7 +313,7 @@ const BLADE_SHADOW_CACHED:u32=${BLADE_SHADOW_CACHED}u;`,
  * (`level < windLevel`) in its dynamic layer alone, moving; a still level in its static layer, or
  * in its dynamic layer where its map is drawn uncached (`uncached`), still. TypeScript twin:
  * `bladeShadowPose`.
- */
+ *  @internal */
 export const bladeShadowPoseWgsl = wgslFn(
   'bladeShadowPose',
   [],
@@ -328,7 +329,7 @@ export const bladeShadowPoseWgsl = wgslFn(
 /** The level a pixel `metres` from the clipmaps' origin reads under the resolution bias `bias`,
  *  as the maps sample (`pagedShadowSampledLevel`); -1 at no distance. TypeScript twin:
  *  `shadowLevelOf`. */
-export const bladeShadowLevelAtWgsl = wgslFn(
+const bladeShadowLevelAtWgsl = wgslFn(
   'bladeShadowLevelAt',
   [],
   `fn bladeShadowLevelAt(metres:f32,bias:f32)->i32{
@@ -341,7 +342,8 @@ export const bladeShadowLevelAtWgsl = wgslFn(
 /** The last level a map of resolution bias `bias` takes the blades in and the first the wind
  *  leaves still there (-1 for none), the variety's bounds `lastLevel` and `windLevel` held to the
  *  shadow's `distance` and its wind's share under the map's own bias. TypeScript twin:
- *  `bladeShadowLevels`. */
+ *  `bladeShadowLevels`.
+ *  @internal */
 export const bladeShadowLevelsWgsl = wgslFn(
   'bladeShadowLevels',
   [bladeShadowLevelAtWgsl],
@@ -356,7 +358,8 @@ export const bladeShadowLevelsWgsl = wgslFn(
 /** The layer a page the blades are listed into is marked drawn in (the raster's marks: 0 the
  *  dynamic, 1 the static), as the maps mark a caster's: the moving pose's and every pose of a map
  *  drawn uncached — both land in the dynamic slice, the one the maps read — in the dynamic, the
- *  still pose of a cached map in the static. TypeScript twin: `bladeShadowDrawnLayer`. */
+ *  still pose of a cached map in the static. TypeScript twin: `bladeShadowDrawnLayer`.
+ *  @internal */
 export const bladeShadowDrawnLayerWgsl = wgslFn(
   'bladeShadowDrawnLayer',
   [],
@@ -375,7 +378,7 @@ const SPACE_WGSL = wgslStruct(
 )
 
 /** The map's UV and depth a world vector `v` moves by, under `m` (its matrix's linear part). */
-export const bladeShadowMapOfWgsl = wgslFn(
+const bladeShadowMapOfWgsl = wgslFn(
   'bladeShadowMapOf',
   [],
   `fn bladeShadowMapOf(m:mat4x4f,v:vec3f)->vec3f{return m[0].xyz*v.x+m[1].xyz*v.y+m[2].xyz*v.z;}`,
@@ -388,7 +391,7 @@ export const bladeShadowMapOfWgsl = wgslFn(
  * static layer over that box grown by the blades' reach wherever it changes (`shadowFrame.ts`), so
  * a page that turns moving or still is drawn again in both layers. TypeScript twin:
  * `bladeShadowBent`.
- */
+ *  @internal */
 export const bladeShadowBentWgsl = wgslFn(
   'bladeShadowBent',
   [bladeShadowMapOfWgsl],
@@ -411,7 +414,7 @@ export const bladeShadowBentWgsl = wgslFn(
  * sun's) and whose shift is `high + low`, over the terrain's local axes (`draw.axisX`…) about the
  * eye: the eye's shifted place summed high parts first, then low, as the maps sum theirs. TypeScript
  * twin: `bladeShadowSpace`.
- */
+ *  @internal */
 export const bladeShadowSpaceWgsl = wgslFn(
   'bladeShadowSpace',
   [SPACE_WGSL, bladeShadowMapOfWgsl],
@@ -435,7 +438,8 @@ const bladeShadowGroundAtWgsl = wgslFn(
 )
 
 /** The determinant of the map's 2 × 2 over the ground's x and z: near 0 where the sun lies along
- *  the ground, and no strip is bounded. */
+ *  the ground, and no strip is bounded.
+ *  @internal */
 export const bladeShadowDetWgsl = wgslFn(
   'bladeShadowDet',
   [SPACE_WGSL],
@@ -447,7 +451,7 @@ export const bladeShadowDetWgsl = wgslFn(
  * whose UV lies within `[lo, hi]` at a height between `y0` and `y1` (the terrain's local metres): the
  * eight points the rect's corners take at both heights, about the eye's place `eye`. TypeScript
  * twin: `bladeShadowSlab`.
- */
+ *  @internal */
 export const bladeShadowSlabWgsl = wgslFn(
   'bladeShadowSlab',
   [SPACE_WGSL, bladeShadowGroundAtWgsl],
@@ -487,7 +491,8 @@ const bladeShadowUvWgsl = wgslFn(
 
 /** Whether a root of the cell centred at `c` (the terrain's local metres, `half` a side), between
  *  the heights `y`, may lie within `[lo, hi]` of UV: its centre's UV at their middle, held to the
- *  cell and the heights' reach on the map. TypeScript twin: `bladeShadowNear`. */
+ *  cell and the heights' reach on the map. TypeScript twin: `bladeShadowNear`.
+ *  @internal */
 export const bladeShadowNearWgsl = wgslFn(
   'bladeShadowNear',
   [SPACE_WGSL, bladeShadowUvWgsl],
@@ -502,7 +507,7 @@ export const bladeShadowNearWgsl = wgslFn(
  * Whether the texel centre `p` lies in the triangle `a`, `b`, `c` (x and y in texels, z the map's
  * depth), either winding, its edges in, and its depth there (`y`): `x` 1 inside, 0 out — 0 for a
  * triangle of no area. TypeScript twin: `bladeShadowCover`.
- */
+ *  @internal */
 export const bladeShadowCoverWgsl = wgslFn(
   'bladeShadowCover',
   [],
@@ -518,7 +523,8 @@ export const bladeShadowCoverWgsl = wgslFn(
 )
 
 /** The rows of pairs a blade `tall` texels high is cast with: the draw's own by its height in
- *  pixels (`BLADE_LOD_PIXELS`), 6, 4 then 2. */
+ *  pixels (`BLADE_LOD_PIXELS`), 6, 4 then 2.
+ *  @internal */
 export const bladeShadowRowsWgsl = wgslFn(
   'bladeShadowRows',
   [],
@@ -530,7 +536,8 @@ export const bladeShadowRowsWgsl = wgslFn(
 )
 
 /** The way toward the sun on the ground (x and z, unit) of a light travelling along `d`; the
- *  world's x under a sun overhead, which turns no blade. */
+ *  world's x under a sun overhead, which turns no blade.
+ *  @internal */
 export const bladeShadowToLightWgsl = wgslFn(
   'bladeShadowToLight',
   [],
@@ -545,7 +552,7 @@ export const bladeShadowToLightWgsl = wgslFn(
  * most `x` each edge's side leaves (`x` past `y` where none), the edges read as `bladeShadowCover`
  * reads them, either winding; none for a triangle of no area. A thin blade lying across a page is walked along its own texels,
  * never over the square its corners span. TypeScript twin: `bladeShadowSpan`.
- */
+ *  @internal */
 export const bladeShadowSpanWgsl = wgslFn(
   'bladeShadowSpan',
   [],
@@ -662,7 +669,8 @@ const bladeShadowSpaceOfWgsl = wgslFn(
 )
 
 /** What `bladeShadowList` answers of a page's box: listed whole, cut at the page's own share
- *  (`BLADE_SHADOW_CAPPED`), or stopped where the image's room ran out (`BLADE_SHADOW_FULL`). */
+ *  (`BLADE_SHADOW_CAPPED`), or stopped where the image's room ran out (`BLADE_SHADOW_FULL`).
+ *  @internal */
 export const BLADE_SHADOW_LISTED = 0,
   BLADE_SHADOW_CAPPED = 1,
   BLADE_SHADOW_FULL = 2
@@ -672,7 +680,7 @@ export const BLADE_SHADOW_LISTED = 0,
  * or `BLADE_SHADOW_REFUSED` where it would pass `most` — the counter then never moved, so a cost
  * refused is seen by no other thread and never refuses one the counter holds.
  */
-export const bladeShadowClaimWgsl = wgslFn(
+const bladeShadowClaimWgsl = wgslFn(
   'bladeShadowClaim',
   [wgslConst('BLADE_SHADOW_REFUSED', [], 'const BLADE_SHADOW_REFUSED:u32=0xffffffffu;')],
   `fn bladeShadowClaim(word:u32,most:u32,cost:u32)->u32{
@@ -698,7 +706,7 @@ export const bladeShadowClaimWgsl = wgslFn(
  * claimed only where it holds (`bladeShadowClaim`): the items' count is never past the last written,
  * and an item refused never refuses another. Answers the outcome and the page's cells and items
  * taken after.
- */
+ *  @internal */
 export const bladeShadowListWgsl = wgslFn(
   'bladeShadowList',
   [ITEM_WGSL, CONSTS_WGSL, bladeShadowClaimWgsl],
@@ -731,7 +739,7 @@ export const bladeShadowListWgsl = wgslFn(
 }`,
 )
 
-/** The cells and the items the box `box` (the terrain's local metres) is listed in
+/** @internal The cells and the items the box `box` (the terrain's local metres) is listed in
  *  (`bladeShadowList`): its cells along x times along z, and its `BLADE_SHADOW_CHUNK`² blocks of
  *  them. TypeScript twin: `bladeShadowBoxCost`. */
 export const bladeShadowBoxCostWgsl = wgslFn(
@@ -763,7 +771,7 @@ export const bladeShadowBoxCostWgsl = wgslFn(
  * after every other, in what they leave of the room (`BLADE_SHADOW_PHASE_SPILLED`). TypeScript twin:
  * `bladeShadowAdmitted`.
  */
-export const bladeShadowAdmittedWgsl = wgslFn(
+const bladeShadowAdmittedWgsl = wgslFn(
   'bladeShadowAdmitted',
   [bladeShadowDemandWgsl],
   `fn bladeShadowTake(word:u32,base:vec2u,cost:vec2u)->bool{
@@ -810,7 +818,7 @@ fn bladeShadowAdmitted(record:u32,cost:vec2u)->bool{
  *  - `bladeShadowForget`: a static layer cleared that is none of the variety's (another light's,
  *    past its last level, a map drawn uncached) recorded still.
  * Run on the processor phase after phase by `shadowWgslRecords.test.ts`.
- */
+ *  @internal */
 export const bladeShadowRecordsWgsl = wgslBlock(
   'BLADE_SHADOW_RECORD_FNS',
   [bladeShadowAdmittedWgsl],
@@ -874,7 +882,8 @@ const RECORDS_WGSL = wgslBlock(
 /** The workgroups of the pages' phases (`bladeShadowPagesArgs`) over the `listed` pages an image
  *  clears of a pool of `pool`, two words a pool page at most: a thread each, in rows
  *  (`groupGrid`), none where it clears none — every thread a dispatch over the whole list
- *  (`2 * pool` threads) would run below `listed`, the same ranks (`flatIndex`). */
+ *  (`2 * pool` threads) would run below `listed`, the same ranks (`flatIndex`).
+ *  @internal */
 export const bladeShadowPagesGroupsWgsl = wgslFn(
   'bladeShadowPagesGroups',
   [GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL],

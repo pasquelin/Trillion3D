@@ -40,7 +40,7 @@ export const UNDERSIDE_TEXEL = 1 / 16
 export const UNDERSIDE_EDGE = 1
 /** Texels a side of a block (`blocks`), a power of two: half a metre at level 0, so that a tile of
  *  the seeding's first pass — some 50 texels at the level it is read at — spans 8 at most. */
-export const UNDERSIDE_BLOCK_SHIFT = 3
+const UNDERSIDE_BLOCK_SHIFT = 3
 export const UNDERSIDE_BLOCK = 1 << UNDERSIDE_BLOCK_SHIFT
 /** Blocks a side a tile may span to be cleared whole (`undersideTileClears`). */
 const UNDERSIDE_TILE_BLOCKS = 8
@@ -66,7 +66,7 @@ const UNDERSIDE_BLOCK_SIDE=${UNDERSIDE_BLOCK_SIDE};`,
  *  local metres up a blade's height rises by, a blade's height told in the seeding's metres
  *  (`localBlades`: the least scale's) and standing up in the world — 1 where the terrain is not
  *  stretched. */
-export const UNDERSIDE_BLOCK_WGSL = wgslStruct(
+const UNDERSIDE_BLOCK_WGSL = wgslStruct(
   'UndersideBlock',
   [],
   `struct UndersideBlock{origin:array<vec4i,${UNDERSIDE_LEVELS}>,texel:vec4f}`,
@@ -121,7 +121,8 @@ const undersideTexel = wgslFn(
 
 /** Where `p` (the terrain's local metres) lies at the finest level from `first` whose window holds
  *  the four texel centres about it (`UndersidePlace`). Its host lists `undersideBindings`.
- *  TypeScript twin: `undersidePlaceAt`. */
+ *  TypeScript twin: `undersidePlaceAt`.
+ *  @internal */
 export const undersidePlaceAtWgsl = wgslFn(
   'undersidePlaceAt',
   [UNDERSIDE_PLACE_WGSL, CONSTS_WGSL],
@@ -223,13 +224,13 @@ const SIDE = UNDERSIDE_SIDE
  *  as its textures. */
 export const undersideRank = (l: number, u: number, v: number) =>
   (l * SIDE + (v & (SIDE - 1))) * SIDE + (u & (SIDE - 1))
-/** An edge byte as the shader loads it from its r8snorm texel. */
+/** @internal An edge byte as the shader loads it from its r8snorm texel. */
 export const edgeOf = (byte: number) => Math.max(byte / 127, -1)
 
 /** Where a point lies in the map, as `undersidePlaceAt` answers it. */
 export type UndersidePlace = { u: number; v: number; fx: number; fz: number; level: number }
 
-/** `undersidePlaceAt`'s twin: `origins` two numbers a level, `texel` the level 0's. */
+/** @internal `undersidePlaceAt`'s twin: `origins` two numbers a level, `texel` the level 0's. */
 export function undersidePlaceAt(
   origins: ArrayLike<number>,
   texel: number,

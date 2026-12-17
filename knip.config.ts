@@ -116,8 +116,9 @@ const config: KnipConfig = {
       // (`scripts/check/mutation.ts`).
       ignoreDependencies: ['@stryker-mutator/tap-runner'],
       // `ioreg` and `sips`: macOS's own, the GPU bench reads how busy other programs keep the GPU
-      // and decodes the images its pages load.
-      ignoreBinaries: ['rustfmt', /^c\+\+$/, 'ioreg', 'sips'],
+      // and decodes the images its pages load. `naga`: the WGSL validator the grass's shader tests
+      // run where it is installed, skipped where not (`assertNagaValid`, `seed.fixture.ts`).
+      ignoreBinaries: ['rustfmt', /^c\+\+$/, 'ioreg', 'sips', 'naga'],
     },
   },
 }

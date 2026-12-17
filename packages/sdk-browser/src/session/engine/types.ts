@@ -1,4 +1,5 @@
 import type { WhyRecord } from '../../diagnostic/why/record.ts'
+import type { GrassBladesStore } from '../../modules/terrain/grass/engine.ts'
 import type { TimeRecord } from '../../diagnostic/time/record.ts'
 import type { SettingOptions } from '../settingOptions.ts'
 import type { AdmitGpuMemory } from '../memory/activeMemory.ts'
@@ -446,7 +447,7 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
   /** The varieties of blades the world's growing grass holds, read live (`drawnGrassBlades`); none
    *  in a session no world opened. */
-  grassBlades?: import('../../modules/terrain/grass/engine.ts').GrassBladesStore
+  grassBlades?: GrassBladesStore
   sceneLights?: SceneLightStore // the host's contract lights, shared by the session's engines
   /** The meshes' distance fields the cache carries (`distanceFields.bin`), none for a cache without. */
   distanceFields?: readonly MeshField[]

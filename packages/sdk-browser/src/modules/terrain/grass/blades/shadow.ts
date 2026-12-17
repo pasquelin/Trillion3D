@@ -29,7 +29,8 @@ type Vec2 = [number, number]
 type Vec3 = [number, number, number]
 
 /** What the rings and the fade of the shadows' seeding read: endless, so no blade is thinned by
- *  the eye's distance. A float32 holds it and its logarithm stays finite. */
+ *  the eye's distance. A float32 holds it and its logarithm stays finite.
+ *  @internal */
 export const BLADE_SHADOW_ENDLESS = 1e30
 
 /**
@@ -49,7 +50,8 @@ export function writeBladeShadowSeed(words: ArrayBuffer, values: BladeSeedValues
 }
 
 /** The seeding's values of the shadows (`writeBladeShadowSeed`) as the twin reads them, written
- *  into `into`. */
+ *  into `into`.
+ *  @internal */
 export function bladeShadowSeedValues(values: BladeSeedValues, into: BladeSeedValues) {
   Object.assign(into, values)
   into.d0 = into.start = into.end = BLADE_SHADOW_ENDLESS
@@ -114,7 +116,8 @@ export function writeBladeShadow(words: ArrayBuffer, values: BladeShadowValues, 
 
 /** `bladeShadowBent`'s twin: whether the box `bent` (`[x0, z0, x1, z1]` from the eye, between the
  *  heights `y` from the eye's) casts into the page `[lo, hi]` of the map `m` whose UV at the eye is
- *  `base`. */
+ *  `base`.
+ *  @internal */
 export function bladeShadowBent(
   m: ArrayLike<number>,
   base: ArrayLike<number>,
@@ -140,7 +143,8 @@ export function bladeShadowBent(
   return a[0]! <= hi[0]! && a[1]! <= hi[1]! && b[0]! >= lo[0]! && b[1]! >= lo[1]!
 }
 
-/** `bladeShadowPose`'s twin: the pose a page cleared in `slice` of a map of level `level` takes. */
+/** `bladeShadowPose`'s twin: the pose a page cleared in `slice` of a map of level `level` takes.
+ *  @internal */
 export function bladeShadowPose(
   slice: number,
   level: number,
@@ -155,7 +159,7 @@ export function bladeShadowPose(
   return uncached ? BLADE_SHADOW_STILL : BLADE_SHADOW_NONE
 }
 
-/** A map's view of the terrain about the eye (`BladeShadowSpace`). */
+/** @internal A map's view of the terrain about the eye (`BladeShadowSpace`). */
 export interface BladeShadowSpace {
   base: Vec3
   ex: Vec3
@@ -166,13 +170,13 @@ export interface BladeShadowSpace {
 
 /** `bladeShadowMapOf`'s twin: the UV and depth a world vector `v` moves by under the column-major
  *  `m`. */
-export const bladeShadowMapOf = (m: ArrayLike<number>, v: ArrayLike<number>): Vec3 => [
+const bladeShadowMapOf = (m: ArrayLike<number>, v: ArrayLike<number>): Vec3 => [
   m[0]! * v[0]! + m[4]! * v[1]! + m[8]! * v[2]!,
   m[1]! * v[0]! + m[5]! * v[1]! + m[9]! * v[2]!,
   m[2]! * v[0]! + m[6]! * v[1]! + m[10]! * v[2]!,
 ]
 
-/** `bladeShadowSpace`'s twin: the view of the map `m` shifted by `high + low`, the eye at
+/** @internal `bladeShadowSpace`'s twin: the view of the map `m` shifted by `high + low`, the eye at
  *  `eyeHigh + eyeLow`, over the terrain's local axes `ax`, `ay`, `az`. */
 export function bladeShadowSpace(
   m: ArrayLike<number>,
@@ -195,7 +199,7 @@ export function bladeShadowSpace(
   }
 }
 
-/** `bladeShadowDet`'s twin. */
+/** @internal `bladeShadowDet`'s twin. */
 export const bladeShadowDet = (s: BladeShadowSpace) => s.ex[0] * s.ez[1] - s.ez[0] * s.ex[1]
 
 /** `bladeShadowGroundAt`'s twin. */
@@ -206,7 +210,8 @@ function bladeShadowGroundAt(s: BladeShadowSpace, det: number, u: number, v: num
 }
 
 /** `bladeShadowSlab`'s twin: the box on the ground of the roots whose UV lies within `[lo, hi]`
- *  between the heights `y0` and `y1`, `[lo.x, lo.z, hi.x, hi.z]`. */
+ *  between the heights `y0` and `y1`, `[lo.x, lo.z, hi.x, hi.z]`.
+ *  @internal */
 export function bladeShadowSlab(
   s: BladeShadowSpace,
   det: number,
@@ -234,7 +239,7 @@ export function bladeShadowSlab(
   return [a[0]! + eye[0], a[1]! + eye[2], b[0]! + eye[0], b[1]! + eye[2]]
 }
 
-/** The UV of the terrain's local point `p` in the view `s` about the eye `eye`. */
+/** @internal The UV of the terrain's local point `p` in the view `s` about the eye `eye`. */
 export function bladeShadowUv(s: BladeShadowSpace, p: ArrayLike<number>, eye: Vec3): Vec2 {
   const dx = p[0]! - eye[0],
     dy = p[1]! - eye[1],
@@ -246,7 +251,8 @@ export function bladeShadowUv(s: BladeShadowSpace, p: ArrayLike<number>, eye: Ve
 }
 
 /** `bladeShadowNear`'s twin: whether a root of the cell centred at `c`, `half` a side, between the
- *  heights `y`, may lie within `[lo, hi]`. */
+ *  heights `y`, may lie within `[lo, hi]`.
+ *  @internal */
 export function bladeShadowNear(
   s: BladeShadowSpace,
   c: Vec2,
@@ -266,7 +272,8 @@ export function bladeShadowNear(
 }
 
 /** `bladeShadowCover`'s twin: whether the texel centre `p` lies in the triangle `a`, `b`, `c`, and
- *  its depth there; `[0, 0]` outside or for a triangle of no area. */
+ *  its depth there; `[0, 0]` outside or for a triangle of no area.
+ *  @internal */
 export function bladeShadowCover(a: Vec3, b: Vec3, c: Vec3, p: Vec2): Vec2 {
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
   if (Math.abs(area) < 1e-12) return [0, 0]
@@ -277,11 +284,11 @@ export function bladeShadowCover(a: Vec3, b: Vec3, c: Vec3, p: Vec2): Vec2 {
   return [1, w0 * a[2] + w1 * b[2] + w2 * c[2]]
 }
 
-/** `bladeShadowRows`'s twin. */
+/** @internal `bladeShadowRows`'s twin. */
 export const bladeShadowRows = (tall: number) =>
   tall >= BLADE_LOD_PIXELS[0] ? 6 : tall >= BLADE_LOD_PIXELS[1] ? 4 : 2
 
-/** `bladeShadowToLight`'s twin. */
+/** @internal `bladeShadowToLight`'s twin. */
 export function bladeShadowToLight(d: ArrayLike<number>): Vec2 {
   const x = -d[0]!,
     z = -d[2]!,
@@ -289,7 +296,7 @@ export function bladeShadowToLight(d: ArrayLike<number>): Vec2 {
   return l > 1e-12 ? [x / Math.sqrt(l), z / Math.sqrt(l)] : [1, 0]
 }
 
-/** `bladeShadowSpan`'s twin: the centres along the row at `y` the triangle may hold. */
+/** @internal `bladeShadowSpan`'s twin: the centres along the row at `y` the triangle may hold. */
 export function bladeShadowSpan(a: Vec3, b: Vec3, c: Vec3, y: number): Vec2 {
   const s = Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
   if (s === 0) return [1, 0]
@@ -311,7 +318,8 @@ export function bladeShadowSpan(a: Vec3, b: Vec3, c: Vec3, y: number): Vec2 {
 
 /** The texels of a page `side` texels a side the triangle `a`, `b`, `c` covers by their centres,
  *  each `[x, y, depth]`, row by row along its span: what `bladeShadowTriangle` joins to the pool,
- *  read by the tests; and how many centres it tested (`tested`). */
+ *  read by the tests; and how many centres it tested (`tested`).
+ *  @internal */
 export function bladeShadowTexels(a: Vec3, b: Vec3, c: Vec3, side: number) {
   const out: Vec3[] & { tested?: number } = []
   const last = side - 1
@@ -333,12 +341,14 @@ export function bladeShadowTexels(a: Vec3, b: Vec3, c: Vec3, side: number) {
 }
 
 /** `bladeShadowDrawnLayerWgsl`'s twin: the layer a page the blades are listed into is marked drawn in,
- *  0 the dynamic, 1 the static. */
+ *  0 the dynamic, 1 the static.
+ *  @internal */
 export const bladeShadowDrawnLayer = (pose: number, uncached: boolean) =>
   pose === BLADE_SHADOW_MOVING || uncached ? 0 : 1
 
 /** `bladeShadowBoxCostWgsl`'s twin: the cells and the items the box `box` (`[x0, z0, x1, z1]`, the
- *  terrain's local metres) is listed in on a lattice of `cell` metres. */
+ *  terrain's local metres) is listed in on a lattice of `cell` metres.
+ *  @internal */
 export function bladeShadowBoxCost(box: ArrayLike<number>, cell: number): [number, number] {
   const c0x = Math.floor(box[0]! / cell),
     c0z = Math.floor(box[1]! / cell),
@@ -350,18 +360,21 @@ export function bladeShadowBoxCost(box: ArrayLike<number>, cell: number): [numbe
 }
 
 /** `bladeShadowDemandWgsl`'s twins: a demand's word (`BLADE_SHADOW_DEMAND_SHIFT`) read as its
- *  cells and items, and written from them. */
+ *  cells and items, and written from them.
+ *  @internal */
 export const bladeShadowDemandOf = (word: number): Vec2 => [
   word & ((1 << BLADE_SHADOW_DEMAND_SHIFT) - 1),
   word >>> BLADE_SHADOW_DEMAND_SHIFT,
 ]
+/** @internal */
 export const bladeShadowDemandWord = (cells: number, items: number) =>
   (cells | (items << BLADE_SHADOW_DEMAND_SHIFT)) >>> 0
 
 /** `bladeShadowAdmittedWgsl`'s twin: whether a page asking to move, recorded `record` and costing
  *  `cost` (cells, items), takes the moving pose, under a room of `room` items and `cells` cells;
  *  `counters` the shader's, their demand's word (`BLADE_SHADOW_WORD.demand`) the moving pages'
- *  cells and items asked so far, its cost added where admitted — both or neither. */
+ *  cells and items asked so far, its cost added where admitted — both or neither.
+ *  @internal */
 export function bladeShadowAdmitted(
   record: number,
   cost: readonly [number, number],

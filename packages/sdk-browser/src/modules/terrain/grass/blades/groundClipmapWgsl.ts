@@ -59,7 +59,7 @@ const LEVELS_WGSL = wgslConst(
 /** The clipmap's block: each level's origin, its window's least texel along x and z (`xy`, the
  *  rest unread), the terrain's quad in metres (`quad.x`) and its extent along x and z (`quad.yz`,
  *  past which no layer weighs). */
-export const GROUND_CLIPMAP_BLOCK_WGSL = wgslStruct(
+const GROUND_CLIPMAP_BLOCK_WGSL = wgslStruct(
   'GroundClipmapBlock',
   [],
   `struct GroundClipmapBlock{origin:array<vec4i,${GROUND_CLIPMAP_LEVELS}>,quad:vec4f}`,
@@ -69,7 +69,7 @@ export const GROUND_CLIPMAP_BLOCK_WGSL = wgslStruct(
  *  layer's weight (0 to 1), the height layer's (`GROUND_HEIGHT_WEIGHT`, read as the layer's but
  *  never cut at the terrain's edge), whether its quad is a hole, and the level it was read at, -1
  *  past the coarsest window (both weights 0, flat at 0). */
-export const GROUND_SAMPLE_WGSL = wgslStruct(
+const GROUND_SAMPLE_WGSL = wgslStruct(
   'GroundSample',
   [],
   `struct GroundSample{height:f32,normal:vec3f,weight:f32,heightWeight:f32,hole:bool,level:i32}`,
@@ -137,7 +137,7 @@ const groundTexel = wgslFn(
 /** Where a point lies in the clipmap (`groundPlaceAt`): the texel `cell` of level `level` whose quad
  *  holds it, its place within that quad (`fraction`, 0 to 1 along x and z), the quad's side in
  *  metres (`size`); level -1 past the coarsest window. */
-export const GROUND_PLACE_WGSL = wgslStruct(
+const GROUND_PLACE_WGSL = wgslStruct(
   'GroundPlace',
   [],
   `struct GroundPlace{cell:vec2i,fraction:vec2f,size:f32,level:i32}`,
@@ -146,7 +146,8 @@ export const GROUND_PLACE_WGSL = wgslStruct(
 /** Where `p` (the terrain's local metres) lies at the finest level whose window holds the four
  *  texels about it (`GroundPlace`), its level and texel worked out once for every read after it
  *  (`groundAtPlace`, `groundBlockMaxAt`). Its host lists `groundClipmapBindings`. TypeScript twin:
- *  `groundPlaceAt`. */
+ *  `groundPlaceAt`.
+ *  @internal */
 export const groundPlaceAtWgsl = wgslFn(
   'groundPlaceAt',
   [GROUND_PLACE_WGSL, SIDE_WGSL, LEVELS_WGSL],
@@ -172,7 +173,7 @@ export const groundPlaceAtWgsl = wgslFn(
  * up; the hole flag of the quad. Off the terrain, the weight is 0: the bilinear weight does not
  * leak past its edge. Its host lists `groundClipmapBindings`. TypeScript twin: `groundAtPlace`.
  */
-export const groundAtPlaceWgsl = wgslFn(
+const groundAtPlaceWgsl = wgslFn(
   'groundAtPlace',
   [GROUND_SAMPLE_WGSL, GROUND_PLACE_WGSL, groundTexel],
   `fn groundAtPlace(p:vec2f,place:GroundPlace)->GroundSample{
@@ -218,7 +219,8 @@ export const groundAtWgsl = wgslFn(
 
 /** The most weight the layer has over the block of texels holding `place`'s texel, at its level
  *  (`groundBlockMax` at `place`'s level, the texel known): 1 past the coarsest window. Its host
- *  lists `groundClipmapBindings`. TypeScript twin: `groundBlockMaxAt`. */
+ *  lists `groundClipmapBindings`. TypeScript twin: `groundBlockMaxAt`.
+ *  @internal */
 export const groundBlockMaxAtWgsl = wgslFn(
   'groundBlockMaxAt',
   [GROUND_PLACE_WGSL, groundTexel],
@@ -294,7 +296,7 @@ export type GroundPlace = {
   level: number
 }
 
-/** `groundPlaceAt`'s twin: `origins` two numbers a level, `quad` the terrain's. */
+/** @internal `groundPlaceAt`'s twin: `origins` two numbers a level, `quad` the terrain's. */
 export function groundPlaceAt(
   origins: ArrayLike<number>,
   quad: number,
@@ -319,7 +321,7 @@ export function groundPlaceAt(
 type GroundGrid = { readonly quad: number; readonly samplesX: number; readonly samplesZ: number }
 
 /** `groundAtPlace`'s twin, over the texels `texels` of a clipmap on a terrain of `grid`. */
-export function groundAtPlace(
+function groundAtPlace(
   texels: GroundTexels,
   grid: GroundGrid,
   x: number,
@@ -376,7 +378,7 @@ export const groundAt = (
   z: number,
 ) => groundAtPlace(texels, grid, x, z, groundPlaceAt(origins, grid.quad, x, z))
 
-/** `groundBlockMaxAt`'s twin. */
+/** @internal `groundBlockMaxAt`'s twin. */
 export const groundBlockMaxAt = (texels: GroundTexels, place: GroundPlace) =>
   place.level < 0
     ? 1

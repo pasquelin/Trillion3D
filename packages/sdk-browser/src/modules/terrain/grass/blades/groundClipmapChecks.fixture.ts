@@ -16,11 +16,11 @@ import { clipmapDevice, hillsTerrain } from './groundClipmap.fixture.ts'
 export const LAYER = 1
 
 /** Whether component `rank` is drawn, as a test's terrain says: every one unless told. */
-export type Drawn = (rank: number) => boolean
-export const allDrawn: Drawn = () => true
+type Drawn = (rank: number) => boolean
+const allDrawn: Drawn = () => true
 
 /** The height texel `(u, v)` of level `l` should hold: the nearest sample's. */
-export function expectedHeight(data: TerrainSamples, l: number, u: number, v: number) {
+function expectedHeight(data: TerrainSamples, l: number, u: number, v: number) {
   const { samplesX: sx, samplesZ: sz } = data.grid,
     size = 2 ** l
   return data.heights[

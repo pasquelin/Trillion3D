@@ -65,7 +65,7 @@ const cornerReach = (e: BodyExtent) =>
  * the box its node's subtree draws (`graphSubtree`, `../../session/world/models/modelNodes.ts`),
  * off its origin where it is drawn: a mast whose origin is at its foot stands over its foot. A
  * hull under a subtree that draws nothing: no box, its reach.
- */
+ *  @internal */
 export function nodeMove(
   at: ModelNode,
   parent: number,

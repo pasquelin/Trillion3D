@@ -39,7 +39,7 @@ export interface BladeLists {
   readonly args: GPUBuffer
 }
 
-/** Bytes the lists hold beside their tiles and their records. */
+/** @internal Bytes the lists hold beside their tiles and their records. */
 export const BLADE_LISTS_BYTES = 4 * BLADE_SEED.words + 4 * BLADE_COUNTERS + 4 * BLADE_ARGS_WORDS
 
 /** What a variety holds for a view beside the lists it is sown into — its shadows'
@@ -111,10 +111,11 @@ const TILES_LABEL = `${GRASS_BLADES_PASS_PREFIX}tiles`,
 const tilesBuffer = (device: GPUDevice, held: GPUBuffer | undefined, tiles: number) =>
   sizedBuffer(device, held, 4 * Math.max(tiles, 1), GPUBufferUsage.STORAGE, TILES_LABEL)
 
-/** Images in a row the records' need stays under half of them before they shrink to it. */
+/** Images in a row the records' need stays under half of them before they shrink to it.
+ *  @internal */
 export const BLADE_RECORDS_SHRINK_IMAGES = 120
 
-/** The most records one binding of `device` holds, in whole steps of the ranges' rooms
+/** @internal The most records one binding of `device` holds, in whole steps of the ranges' rooms
  *  (`BLADE_ROOM_STEP`): `maxStorageBufferBindingSize` — 128 MiB on a device granted no more, under
  *  the most a variety's ranges may ask (`BLADE_RECORDS_MOST`) — and its largest buffer. Never under a
  *  step: WebGPU grants every device 128 MiB. */
@@ -127,7 +128,8 @@ export const bladeRecordsLimit = (device: Pick<GPUDevice, 'limits'>) => {
 /** The records a buffer is made for to hold `records`: a quarter more, in whole steps of the
  *  ranges' rooms (`BLADE_ROOM_STEP`), `most` at most — `BLADE_RECORDS_MOST`, or what one binding of
  *  the device holds (`bladeRecordsLimit`) —: room for the rooms to move by a few steps as the eye
- *  rises or the view zooms, the buffer made again only past it. */
+ *  rises or the view zooms, the buffer made again only past it.
+ *  @internal */
 export const bladeRecordsRoom = (records: number, most = BLADE_RECORDS_MOST) =>
   Math.min(alignUp(1.25 * Math.max(records, 1), BLADE_ROOM_STEP), most)
 
@@ -170,7 +172,7 @@ function fitRecords(device: GPUDevice, lists: BladeLists, records: number) {
  * others' rooms (`bladeSpill`), the farthest blades left out once all are full. Unchanged where they
  * fit. Allocates nothing.
  */
-export function fitBladeRanges(values: BladeSeedValues, room: number) {
+function fitBladeRanges(values: BladeSeedValues, room: number) {
   const end = values.ditherEnd
   if (end <= room) return
   const ranges = values.ranges,
@@ -315,7 +317,7 @@ export function sweepBladeLists(gpu: { viewKey?: object }) {
 /** Every list of the view of `gpu` let go: whether it held any. */
 export const releaseBladeListsView = (gpu: { viewKey?: object }) => held.release(gpu)
 
-/** The bytes the view of `gpu`'s lists hold. */
+/** @internal The bytes the view of `gpu`'s lists hold. */
 export function bladeListsBytes(gpu: { viewKey?: object }) {
   const all = held.get(gpu)
   return all ? sumBytes(all) : 0

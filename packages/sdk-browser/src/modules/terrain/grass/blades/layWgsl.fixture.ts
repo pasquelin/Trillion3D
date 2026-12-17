@@ -37,7 +37,7 @@ export function cutsOf(tile: V2, size: V2) {
  *  first. */
 export const lay = cutsOf([0, 0], [1, 1])
 
-export const blade = shaderRun<{
+const blade = shaderRun<{
   grassLaidBlade(rest: V2, dir: V2, size: V4, b: number): V4
 }>(wgslModule(grassLaidBladeWgsl), ['grassLaidBlade'], { lay })
 

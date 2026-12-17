@@ -11,7 +11,7 @@ import { registerWorld } from '../../../../session/world/session.ts'
 import type { WorldParts } from '../../../../session/world/worldParts.ts'
 import { foliageDrawnIn } from '../../../foliage/world/engine.ts'
 
-export let rank = 0
+let rank = 0
 
 /** A unit triangle as a model's surface reads it. */
 const unitTriangle = () => ({

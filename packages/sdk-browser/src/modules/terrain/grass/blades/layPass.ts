@@ -46,7 +46,7 @@ import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
  * bit for bit.
  */
 
-/** The pass's label. */
+/** @internal The pass's label. */
 export const GRASS_BLADES_LAY_PASS = `${GRASS_BLADES_PASS_PREFIX}lay`
 
 const FRAGMENT = 2
@@ -168,7 +168,7 @@ function splitCut(words: LayWords, cut: number, part: number, value: number) {
  * (`LAY_TUFT` blades) and the blades along, counted in doubles — their whole count wrapped and its
  * fraction —, so the shader adds to them the point's metres from the corner alone. Allocates
  * nothing.
- */
+ *  @internal */
 export function writeLayCuts(
   words: LayWords,
   tileX: number,
@@ -208,7 +208,7 @@ const moved = new WeakMap<Material, Moved>()
  * stays `LAY_SLACK`, a plank's thickness never reached. A `pixelDepthOffset` declares no bound
  * and is not counted. Read again where the material was written (`Material.version`); allocates
  * nothing otherwise.
- */
+ *  @internal */
 export function layDrawnReach(material: Material, scale: ArrayLike<number>) {
   let held = moved.get(material)
   if (!held || held.version !== material.version) {

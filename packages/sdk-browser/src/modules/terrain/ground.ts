@@ -12,7 +12,8 @@ import type { HeldComponent } from './component.ts'
 /** The height of `data`'s surface at local `(x, z)` (metres), the nearest edge's past its edge: on
  *  the two triangles of its quad, cut along the diagonal from its sample nearest the origin to the
  *  farthest, as its meshes and its collision cut them (`levelMesh.ts`, `levelIndices`)
- *  (`localHeightInto`). */
+ *  (`localHeightInto`).
+ *  @internal */
 export function localHeight(data: TerrainSamples, x: number, z: number) {
   pointAt[0] = x
   pointAt[2] = z

@@ -42,7 +42,7 @@ const NONE = new Float32Array(0)
 /** A body made at no mirror: a page's mesh with no scale held, and a walk between two bodies. */
 const UNMIRRORED: readonly number[] = [1, 1, 1]
 
-/** A walk made once by its owner (`bodiesNear`). */
+/** @internal A walk made once by its owner (`bodiesNear`). */
 export const nearWalk = (): NearWalk => ({
   out: NONE,
   velocity: NONE,
@@ -145,7 +145,7 @@ function writeMesh(
  * `physics` was taken off since its body was made: its type is the one it was made with. Reads
  * typed arrays and the nodes' poses alone: nothing allocated, nothing of the caller's kept past
  * the call.
- */
+ *  @internal */
 export function bodiesNear(
   sources: NearSources,
   walk: NearWalk,

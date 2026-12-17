@@ -210,12 +210,13 @@ interface ShadowLists extends BladeSideLists {
   }
 }
 
-/** Bytes a variety's lists hold beside their records (`bladeShadowRecordsBytes`), and before. */
+/** Bytes a variety's lists hold beside their records (`bladeShadowRecordsBytes`), and before.
+ *  @internal */
 export const BLADE_SHADOW_LISTS_BYTES =
   4 * (BLADE_SEED.words + BLADE_SHADOW.words + BLADE_SHADOW_COUNTERS) +
   BLADE_SHADOW_ROOM * BLADE_SHADOW_ITEM_BYTES
 
-/** Bytes the records of a pool of `pages` pages hold: a word a page, one at least. */
+/** @internal Bytes the records of a pool of `pages` pages hold: a word a page, one at least. */
 export const bladeShadowRecordsBytes = (pages: number) => 4 * Math.max(pages, 1)
 
 /** The lists made so far (`ShadowLists.made`). */
@@ -285,12 +286,13 @@ function fitRecords(lists: ShadowLists, pages: number) {
 
 /** The lists of variety `key` for the view of `gpu` on `device`, held beside its sown ones
  *  (`ensureBladeSideLists`: made at the first ask, found again at no allocation, kept while asked
- *  at each image, let go with the variety and the view, made again on a replaced device). */
+ *  at each image, let go with the variety and the view, made again on a replaced device).
+ *  @internal */
 export const ensureBladeShadowLists = (device: GPUDevice, gpu: { viewKey?: object }, key: object) =>
   ensureBladeSideLists(device, gpu, key, createLists)
 
 let casts = 0
-/** The varieties' casts so far, every view's (`castAt`). */
+/** @internal The varieties' casts so far, every view's (`castAt`). */
 export const bladeShadowCasts = () => casts
 
 /** The counters of variety `key`'s shadows for the view of `gpu`, the cast that wrote them
@@ -421,7 +423,8 @@ export function releaseBladeShadowDispatch(device: GPUDevice, replaced = false) 
  *  a level (`windLevel` and `pushLevel` at most 0). `bladeShadowLevels` then answers no moving level
  *  (-1) for every map, the push's alike, so no static layer a clipmap's level (0 at least) clears
  *  asks to move (`bladeShadowDecide`), and the admission's phases (`BLADE_SHADOW_PHASE_NEAR`,
- *  `_FAR`) find none asking: they write nothing, and are not dispatched. */
+ *  `_FAR`) find none asking: they write nothing, and are not dispatched.
+ *  @internal */
 export const bladeShadowNoneMoves = (shadow: BladeShadowValues) =>
   shadow.windLevel <= 0 && (shadow.pushLevel ?? -1) <= 0
 

@@ -97,7 +97,8 @@ import {
  */
 
 /** Where along its height the cover takes a blade's colour: the root's mix with the tip's the
- *  ground under a canopy shows on average. */
+ *  ground under a canopy shows on average.
+ *  @internal */
 export const COVER_HEIGHT = 0.3
 /** The least facing of the view to the ground the cover reads: past it, the view along the
  *  ground is a canopy closed at every weight. */
@@ -106,20 +107,21 @@ const FACING_LEAST = 1e-3
 const DEPTH_LEAST = 1e-6
 /** How many levels coarser than its own each texture of the page's base colour is read for the
  *  ground's mean about a pixel (`groundMean`): its grain finer than `2^GRAIN_BIAS` pixels is what
- *  the cover keeps. */
+ *  the cover keeps.
+ *  @internal */
 export const GRAIN_BIAS = 5
 /** The luminance added to the ground's and its mean's before their ratio (`r`): a ground near
  *  black keeps its cover's colour, no grain drawn out of nothing. */
-export const GRAIN_FLOOR = 0.01
+const GRAIN_FLOOR = 0.01
 /** The most the ground's grain brightens the cover (`r`): a white pebble on a dark soil, held. */
-export const GRAIN_MOST = 4
+const GRAIN_MOST = 4
 /** The parts of a variety's values, in the order its vector parameters are written. */
 const PARTS = ['colour', 'reach', 'rings', 'grow', 'light'] as const
 
 type Vec3 = [number, number, number]
 type Vec4 = [number, number, number, number]
 
-/** What one variety lays, as its four vector parameters hold it (`coverParameter`):
+/** @internal What one variety lays, as its four vector parameters hold it (`coverParameter`):
  *  - `colour`, its blades' mean colour unshaded `a + b · ground` (`b` its alpha, `coverColour`);
  *  - `reach`, its canopy's depth at weight 1 seen across (`G · L`), `start`, `end`, and its leaf
  *    area `L`, which shades its blades (`coverShade`);
@@ -138,7 +140,7 @@ export interface CoverValues {
 }
 
 /** The cover values to fill (`coverValues`): those a slot holds until written, which lay none. */
-export const createCoverValues = (): CoverValues => ({
+const createCoverValues = (): CoverValues => ({
   colour: [0, 0, 0, 0],
   reach: [0, -1, 0, 0],
   rings: [1, 1, 0, 0],
@@ -146,7 +148,8 @@ export const createCoverValues = (): CoverValues => ({
   light: [0, 1, 0, 0],
 })
 
-/** The name of the vector parameter `part` of the variety a covered graph holds at `slot`. */
+/** The name of the vector parameter `part` of the variety a covered graph holds at `slot`.
+ *  @internal */
 export const coverParameter = (slot: number, part: keyof CoverValues) =>
   `terrainGrassCover${slot}${part[0]!.toUpperCase()}${part.slice(1)}`
 
@@ -155,7 +158,7 @@ export const coverParameter = (slot: number, part: keyof CoverValues) =>
  * linear. A blade's colour (`bladeColour`) at `COVER_HEIGHT` along it — its root tinted by the
  * ground by `groundTint` — dried by `dryness`, its tone's variation even on average; its shade
  * (`coverShade`) the layer's weight's.
- */
+ *  @internal */
 export function coverColour(variety: CheckedBlades): [Vec3, number] {
   const into: Vec4 = [0, 0, 0, 0]
   writeCoverColour(variety, into)
@@ -164,7 +167,7 @@ export function coverColour(variety: CheckedBlades): [Vec3, number] {
 
 /** `coverColour` written into `into` from `at`, `b` its fourth: a blade's colour at `t` along it,
  *  `COVER_HEIGHT` where unsaid. */
-export function writeCoverColour(
+function writeCoverColour(
   variety: CheckedBlades,
   into: { [k: number]: number },
   at = 0,
@@ -179,14 +182,16 @@ export function writeCoverColour(
 }
 
 /** The shade of `values`' blades at `COVER_HEIGHT` at weight `w`: a blade's (`bladeOcclusion`), the
- *  weight its root's. */
+ *  weight its root's.
+ *  @internal */
 export const coverShade = (values: CoverValues, w: number) =>
   bladeOcclusion({ leafArea: values.reach[3] }, COVER_HEIGHT, w)
 
 /** The share of a variety's blades the rings keep at `d` from the eye, `d0` their first radius:
  *  all nearer than `d0 / 2`; past it, in the ring of level `k`, the level's `4^−k` less the share
  *  its thinning took (`bladeThinKeeps`: a quarter of its cells carried by their parent, kept
- *  whatever, the others kept while their hash passes `log2(d / d0) + 1 − k`). */
+ *  whatever, the others kept while their hash passes `log2(d / d0) + 1 − k`).
+ *  @internal */
 export function ringShare(d: number, d0: number) {
   const x = Math.max(Math.log2(d / d0) + 1, 0)
   return 2 ** (-2 * Math.floor(x)) * (1 - 0.75 * (x - Math.floor(x)))
@@ -194,20 +199,23 @@ export function ringShare(d: number, d0: number) {
 
 /** The share of a variety's blades the fade to `end` took at `d` (`bladeFade`): smooth from
  *  `start` to `end`, all at `end` and past. A start at the end or past it is written just before it
- *  (`coverValues`): the step there. */
+ *  (`coverValues`): the step there.
+ *  @internal */
 export function fadeShare(d: number, start: number, end: number) {
   const t = saturate((d - start) / (end - start))
   return t * t * (3 - 2 * t)
 }
 
-/** The rings' first radius of `values`' variety in a view of `focal` pixels at a unit depth. */
+/** The rings' first radius of `values`' variety in a view of `focal` pixels at a unit depth.
+ *  @internal */
 export const ringRadiusAt = (values: CoverValues, focal: number) =>
   Math.min(focal * values.rings[0], values.rings[1])
 
 /** The share of a variety's blades the image draws at weight `w`, `d` from the eye in a view of
  *  `focal` pixels at a unit depth (`drawnShare · h · depth · cot α` their optical depth, `h` the
  *  height layer's weight): its blades kept by the weight — `w · s`, at most all —, the rings and
- *  the fade. */
+ *  the fade.
+ *  @internal */
 export function drawnShare(values: CoverValues, w: number, d: number, focal: number) {
   const [, start, end] = values.reach
   return (
@@ -222,7 +230,8 @@ export function drawnShare(values: CoverValues, w: number, d: number, focal: num
 const grows = (values: CoverValues, w: number) => w > values.grow[1] && values.grow[2] >= w
 
 /** The cotangent of the view's angle over the ground, `facing` the cosine of its angle to the
- *  ground's normal, held above `FACING_LEAST`. */
+ *  ground's normal, held above `FACING_LEAST`.
+ *  @internal */
 export function viewCotangent(facing: number) {
   const mu = Math.max(facing, FACING_LEAST)
   return Math.sqrt(Math.max(1 - mu * mu, 0)) / mu
@@ -231,7 +240,8 @@ export function viewCotangent(facing: number) {
 /** The optical depth of the canopy of a variety the image does not draw, at weight `w`, `d` from
  *  the eye, `cot` the view's cotangent over the ground (`viewCotangent`), in a view of `focal`
  *  pixels at a unit depth, its height layer weighing `h` (1 where it names none): what the cover
- *  lays — the whole canopy `w` less the blades drawn, each holding `h` of its leaf area. */
+ *  lays — the whole canopy `w` less the blades drawn, each holding `h` of its leaf area.
+ *  @internal */
 export function missingDepth(
   values: CoverValues,
   w: number,
@@ -250,7 +260,7 @@ const FINE_LEAST = 1e-6
  *  floor (`fineLit`). */
 const FLOOR_DEPTH = -Math.log(BLADE_OCCLUSION_FLOOR)
 
-/** The optical depth of the fine grass under a variety's blades at weight `w`: `−ln(1 −
+/** @internal The optical depth of the fine grass under a variety's blades at weight `w`: `−ln(1 −
  *  groundCover · w)`, the ground it hides at every distance, none where the variety grows none. */
 export function fineDepth(values: CoverValues, w: number) {
   if (!grows(values, w)) return 0
@@ -266,7 +276,7 @@ export function fineDepth(values: CoverValues, w: number) {
  * `(e^−a · (1 − e^−(1+K)m) / (1 + K) + floor · (e^−m − e^−μ)) / (1 − e^−μ)`, `a = K·L·w`, `m` the
  * depth where the shade reaches its floor (`(−ln floor − a) / K`), held within `[0, μ]`. Times `mu`
  * (`fineLit`): 0 where it has no depth, as its weight in the cover's colour.
- */
+ *  @internal */
 export function fineLit(values: CoverValues, w: number, mu: number) {
   const k = BLADE_OCCLUSION_K,
     a = k * values.reach[3] * w,
@@ -279,7 +289,8 @@ export function fineLit(values: CoverValues, w: number, mu: number) {
 }
 
 /** The ground's grain the cover keeps at a pixel (`r`): the ground's luminance over its mean's
- *  about it, each lifted by `GRAIN_FLOOR`, at most `GRAIN_MOST`. */
+ *  about it, each lifted by `GRAIN_FLOOR`, at most `GRAIN_MOST`.
+ *  @internal */
 export function groundGrain(colour: readonly number[], mean: readonly number[]) {
   const y = (c: readonly number[]) => dotVector3(c, SRGB_LUMINANCE) + GRAIN_FLOOR
   return Math.min(y(colour) / y(mean), GRAIN_MOST)
@@ -296,7 +307,7 @@ export function groundGrain(colour: readonly number[], mean: readonly number[]) 
  * the sums of `λ · shade · a` and `λ · shade · b`, `D` of `λ`. The canopy's thin sheet
  * (`canopy.ts`): the share `cover` it lays, its blades' `transmission` and `opacity` weighted by
  * their depth, as the roughness is.
- */
+ *  @internal */
 export function coveredSurface(
   ground: { colour: readonly number[]; mean?: readonly number[]; roughness: number },
   laid: readonly { values: CoverValues; w: number; h?: number }[],
@@ -369,7 +380,8 @@ function seedRadius(variety: CheckedBlades, scale: number, focal: number) {
 /** `into` written for `variety` — its fine grass's share of the ground (`groundCover`) —, the world's density
  *  factor `scale`: its colour (`coverColour`), its rings' first radius at a unit focal length and
  *  at its widest and its cull distances the seeding's own (`bladeSeedValues`); none drawn where it
- *  grows none. */
+ *  grows none.
+ *  @internal */
 export function coverValues(
   variety: CheckedBlades,
   scale: number,
@@ -431,7 +443,7 @@ function readsWeights(g: MaterialGraph, id: number) {
  * read `GRAIN_BIAS` levels coarser — the terrain's weights and a read at a level of its own as
  * they are, shared —, so the ground at a footprint `2^GRAIN_BIAS` times the pixel's. None where
  * `pin` reads no such texture: its grain, if any, is not a texture's.
- */
+ *  @internal */
 export function groundMean(g: MaterialGraph, pin: Pin): Pin | undefined {
   const cone = new Set<number>()
   const walk = [pin.node]
@@ -484,7 +496,7 @@ function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
  * it lights its canopy as the far blades (`CANOPY_SHADING_MODEL`, its share, transmission and
  * opacity in that output); a page that does keeps its own, its cover lit as a level ground. None
  * for a graph of no base colour, of another domain or of a closure tree, which no cover lays on.
- */
+ *  @internal */
 export function coverGraph(
   page: MaterialGraph,
   layers: readonly number[],
@@ -694,7 +706,7 @@ const black = (c: unknown) => {
  * reflectance another index gives, are its own, which no graph of its fields would reproduce bit
  * for bit. Another kind (a lambert, a phong…) is lit by its own family, no graph's.
  */
-export function fieldsCovered(material: Material) {
+function fieldsCovered(material: Material) {
   if (material.graph || !FIELD_KINDS.has(material.kind)) return false
   if (material.transparent || material.vertexColors || material.alphaTest > 0) return false
   for (const [key, value] of materialParameters(material)) {
@@ -718,7 +730,7 @@ export function fieldsCovered(material: Material) {
  * parameter (`FIELD_PARAMETERS`) the cover writes again where the page's field changes
  * (`writeFieldParameters`).
  */
-export function fieldGraph(material: Material) {
+function fieldGraph(material: Material) {
   const g = new MaterialGraph('surface')
   const c = material.color,
     e = material.emissive

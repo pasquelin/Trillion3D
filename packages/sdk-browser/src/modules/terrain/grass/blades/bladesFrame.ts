@@ -276,7 +276,7 @@ export const bladesWindBuffersOf = (device: GPUDevice) => windBuffers.known(devi
 /** Whether the world's wind of `store` moves the blades: it blows, or blew at the image before, and
  *  the world's clock ran at its last advance — a still image after advances it by none, its image
  *  before standing as this one. */
-export function bladesWindMoving(store: GrassBladesStore) {
+function bladesWindMoving(store: GrassBladesStore) {
   const held = winds.get(store)
   return !!held && held.seconds > 0 && held.blows
 }
@@ -708,7 +708,8 @@ interface HeightRange {
 const ranges = new WeakMap<TerrainSamples, HeightRange>()
 
 /** `data`'s lowest and highest heights: O(1) while unwritten, its blocks read again else — the
- *  written components' alone made again (`groundRangeOfBlocks`). */
+ *  written components' alone made again (`groundRangeOfBlocks`).
+ *  @internal */
 export function groundRange(data: TerrainSamples) {
   let held = ranges.get(data)
   if (!held) ranges.set(data, (held = { revision: -1, range: [0, 0] }))

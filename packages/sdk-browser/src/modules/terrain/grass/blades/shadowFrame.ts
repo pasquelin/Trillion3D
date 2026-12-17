@@ -166,7 +166,7 @@ interface ViewShadows {
 /** The step the box of the blades a push bends is grown to, in metres: a body that walks in the
  *  grass turns the pages about it moving a few metres ahead at once, and draws their static layer
  *  again only as it crosses a step — not at each image. */
-export const BLADE_SHADOW_PUSH_STEP = 4
+const BLADE_SHADOW_PUSH_STEP = 4
 
 const views = viewState<ViewShadows>((view) => {
   view.varieties.clear()
@@ -854,7 +854,7 @@ function forgetHeld(this: ViewShadows, held: VarietyShadows) {
   if (this.changes) forgetBladeShadows(held.follow, held.image, this.changes)
 }
 
-/** The keys of the varieties the view of `gpu` follows the shadows of, their lists' keys
+/** @internal The keys of the varieties the view of `gpu` follows the shadows of, their lists' keys
  *  (`ensureBladeShadowLists`): what a proof reads their counters back by. */
 export const bladeShadowKeys = (gpu: { viewKey?: object }): object[] => [
   ...(views.get(gpu)?.varieties.keys() ?? []),

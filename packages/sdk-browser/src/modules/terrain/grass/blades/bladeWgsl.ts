@@ -114,7 +114,7 @@ export { BLADE_NORMAL_FAR }
  */
 export const BLADE_CANOPY_SLOPES = (2 * (1 - BLADE_NORMAL_FAR)) / BLADE_NORMAL_FAR
 /** A tuft's card's width over its height (`tuftVertex`). */
-export const BLADE_TUFT_WIDE = 0.5
+const BLADE_TUFT_WIDE = 0.5
 /** The salt of a tuft's own hash (`tuftShape`), apart from the blades'. */
 export const BLADE_TUFT_SALT = 0x7475
 /**
@@ -131,7 +131,8 @@ export const BLADE_TUFT_SALT = 0x7475
 export const BLADE_OCCLUSION_K = 0.5,
   BLADE_LEAF_SHAPE = 0.55,
   BLADE_OCCLUSION_FLOOR = 0.15
-/** The surface flags the blades write: lit, physical, a thin transmitting sheet, no tyre mark. */
+/** The surface flags the blades write: lit, physical, a thin transmitting sheet, no tyre mark.
+ *  @internal */
 export const BLADE_SURFACE_FLAGS = MODEL_FLAG.physical | SUBSURFACE_FLAG | NO_MARKS_SURFACE_FLAG
 
 /**
@@ -246,7 +247,8 @@ export const bladeLookWgsl = wgslFn(
 
 /** The ground under a blade as its record holds it (`BladeRecord.normalWeight`, `bladeGroundWord`):
  *  its unit normal in the terrain's local axes, its octahedral cells unfolded about the up axis
- *  (`octCellsDecode`), and the layer's weight (`w`). TypeScript twin: `bladeGroundOf`. */
+ *  (`octCellsDecode`), and the layer's weight (`w`). TypeScript twin: `bladeGroundOf`.
+ *  @internal */
 export const bladeGroundOfWgsl = wgslFn(
   'bladeGroundOf',
   [octCellsDecode],
@@ -374,7 +376,8 @@ export const bladeVertexAtWgsl = wgslFn(
 )
 
 /** The linear colour `tint` (`BladeRecord.tint`): its first three bytes squared, and its top byte —
- *  how far the blade's colour has joined the ground's. */
+ *  how far the blade's colour has joined the ground's.
+ *  @internal */
 export const bladeTintOfWgsl = wgslFn(
   'bladeTintOf',
   [],
@@ -386,7 +389,8 @@ export const bladeTintOfWgsl = wgslFn(
 
 /** The share of the sky's light a blade standing in its canopy takes at height `t` along it
  *  (`BLADE_OCCLUSION_K`), its root on a layer of weight `weight`: 1 at its tip, less down to its
- *  root, never below the floor. */
+ *  root, never below the floor.
+ *  @internal */
 export const bladeOcclusionWgsl = wgslFn(
   'bladeOcclusion',
   [CONSTS_WGSL],
@@ -397,7 +401,8 @@ export const bladeOcclusionWgsl = wgslFn(
 
 /** The light a blade takes at height `t` under the push `push` (`pushBend`, a tilt in quarter
  *  turns), its root on a layer of weight `weight`: its canopy's (`bladeOcclusion`), lifted to the
- *  open sky's as it lies — by its tilt, a quarter turn flat above the others. */
+ *  open sky's as it lies — by its tilt, a quarter turn flat above the others.
+ *  @internal */
 export const bladeShadeWgsl = wgslFn(
   'bladeShade',
   [bladeOcclusionWgsl],
@@ -409,7 +414,8 @@ export const bladeShadeWgsl = wgslFn(
 /** The roughness of a blade under the push `push` (`pushBend`, a tilt in quarter turns): its
  *  variety's, widened as it lies — by its tilt, a quarter turn flat — by the slopes of a laid mat
  *  (`BLADE_LAID_SLOPES`), the variances added to its lobe's `α² = roughness⁴`; 1 at most.
- *  TypeScript twin: `bladeRoughness`. */
+ *  TypeScript twin: `bladeRoughness`.
+ *  @internal */
 export const bladeRoughnessWgsl = wgslFn(
   'bladeRoughness',
   [CONSTS_WGSL],
@@ -438,7 +444,7 @@ export const bladeRoughnessWgsl = wgslFn(
  * colour. 1 at most; near, `ℓ` 1, nothing added — nor taken where a unit face's length rounds a
  * hair over 1, which left a roughness under ~0.022 a NaN. Its cost, a pixel: the length the normalize took,
  * a division, two square roots and a few products and mixes. TypeScript twin: `bladeLobe`.
- */
+ *  @internal */
 export const bladeLobeWgsl = wgslFn(
   'bladeLobe',
   [CONSTS_WGSL],
@@ -457,7 +463,7 @@ export const bladeLobeWgsl = wgslFn(
  * tone raising or lowering it by `colorVariation`, a little warmer when lighter; its dryness
  * drawing it to `dryColor`; times the light its canopy lets it take (`shade`, `bladeShade`);
  * joining the ground's colour by the tint's share.
- */
+ *  @internal */
 export const bladeColourWgsl = wgslFn(
   'bladeColour',
   [BLADE_LOOK_WGSL],
@@ -485,7 +491,7 @@ const BLADE_VARY_WGSL = wgslStruct(
 @location(9) @interpolate(flat) rough:f32,@location(10) @interpolate(flat) toward:vec3f}`,
 )
 
-/** The tilts of a blade (`bladeTilt`) at the image before: the wind as it blew then
+/** @internal The tilts of a blade (`bladeTilt`) at the image before: the wind as it blew then
  *  (`Wind.prev`), the push as the field held it then (`pushPrevAt`), at its root `world`. */
 export const bladeTiltBeforeWgsl = wgslFn(
   'bladeTiltBefore',
@@ -499,7 +505,8 @@ export const bladeTiltBeforeWgsl = wgslFn(
  *  view's wind and its push field stand as they stood (`draw.moving` 0: the wind's two states the
  *  same words, or both still — `windAt` then a zero of the same value —, the field not drawn again,
  *  both reads the same texture through the same window): the same tilts to the bit, read for no
- *  vertex. */
+ *  vertex.
+ *  @internal */
 export const bladeTiltThenWgsl = wgslFn(
   'bladeTiltThen',
   [bladeTiltBeforeWgsl],
@@ -515,7 +522,7 @@ export const bladeTiltThenWgsl = wgslFn(
  * image before (`before`, where its blade stood then, by the camera then), flagged as a surface's own
  * motion — never 0, the word of a pixel no blade moved on (`grassVelocity`). A point behind the
  * camera then left no trace and is put off its screen, as the stage puts it (`lastScreenMotion`).
- */
+ *  @internal */
 export const bladeVectorWgsl = wgslFn(
   'bladeVector',
   [VECTOR_CODEC_WGSL],
@@ -545,6 +552,7 @@ const TUFT_VARY_WGSL = wgslStruct(
  *  to a fifth of a quarter each way —, and how far it leans across by the card's top, up to 0.05
  *  each way: every blade within the card. TypeScript twin: `tuftShape`. */
 const TUFT_SHAPE_WGSL = wgslStruct('TuftShape', [], 'struct TuftShape{centres:vec4f,leans:vec4f}')
+/** @internal */
 export const tuftShapeWgsl = wgslFn(
   'tuftShape',
   [TUFT_SHAPE_WGSL, rand4dPcg32, bladeUnitWgsl, CONSTS_WGSL],
@@ -563,7 +571,8 @@ const TUFT_CORNER_WGSL = wgslStruct('TuftCorner', [], 'struct TuftCorner{offset:
 
 /** Corner `i` of a tuft's card (`BLADE_CARD_VERTICES`: three pairs, at its root, its middle and
  *  its top, the left first) on the spine `curve`, `wide` metres across along `side`, the line on
- *  the ground square to the ray. TypeScript twin: `tuftCornerAt`. */
+ *  the ground square to the ray. TypeScript twin: `tuftCornerAt`.
+ *  @internal */
 export const tuftCornerAtWgsl = wgslFn(
   'tuftCornerAt',
   [TUFT_CORNER_WGSL, BLADE_CURVE_WGSL],
@@ -578,7 +587,8 @@ export const tuftCornerAtWgsl = wgslFn(
 /** The width a blade `width` metres wide is drawn at a depth `depth`, `face` the share of its
  *  width seen across the ray (`bladeSeenFace`): its own, or `minPixels` across the ray at least —
  *  the seeding kept a blade seen thinner by the chance of its width seen (`bladeRange`), so its
- *  coverage stays. TypeScript twin: `bladeDrawnWidth`. */
+ *  coverage stays. TypeScript twin: `bladeDrawnWidth`.
+ *  @internal */
 export const bladeDrawnWidthWgsl = wgslFn(
   'bladeDrawnWidth',
   [DRAW_UNIFORM_WGSL],
@@ -589,7 +599,8 @@ export const bladeDrawnWidthWgsl = wgslFn(
  *  `face` (`bladeSeenFace`) at a depth `depth`: what the raster covers across the ray of a blade it
  *  draws, `bladeDrawnWidth · face` — its width seen, or `minPixels` —, so a tuft of `BLADE_TUFT`
  *  covers what its blades would, a variety wide or narrow, face on or by its edge. TypeScript twin:
- *  `tuftBladeWide`. */
+ *  `tuftBladeWide`.
+ *  @internal */
 export const tuftBladeWideWgsl = wgslFn(
   'tuftBladeWide',
   [DRAW_UNIFORM_WGSL],
@@ -604,7 +615,7 @@ export const tuftBladeWideWgsl = wgslFn(
  * covered — the blades box filtered across the pixel, so a card whose blades are far under a pixel
  * covers on average what they would: over the card, `BLADE_TUFT · share · p / (p + 1)` of it, the
  * blades' leaf area. 1 at most. TypeScript twin: `tuftAlpha`.
- */
+ *  @internal */
 export const tuftAlphaWgsl = wgslFn(
   'tuftAlpha',
   [DRAW_UNIFORM_WGSL],
@@ -635,7 +646,7 @@ const BLADE_OUT_WGSL = wgslStruct(
  * as `maskNoise` reads it); bound but not averaged (1), it holds still, a pattern that does not
  * shimmer; where no noise is bound (0), the blade is cut whole from half gone. TypeScript twin:
  * `bladeDitherCut`.
- */
+ *  @internal */
 export const bladeDitherCutWgsl = wgslFn(
   'bladeDitherCut',
   [graphFrameWgsl(BLADE_DRAW_BINDINGS.frame), blueNoiseWgsl(0, BLADE_DRAW_BINDINGS.noise, true)],
@@ -832,5 +843,5 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
   ],
 )
 
-/** The pieces a test runs on the processor, with the uniform they read. */
+/** @internal The pieces a test runs on the processor, with the uniform they read. */
 export const BLADE_DRAW_PARTS_WGSL = [DRAW_UNIFORM_WGSL, CONSTS_WGSL] as const

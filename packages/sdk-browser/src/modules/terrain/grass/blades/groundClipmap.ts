@@ -350,7 +350,7 @@ export function releaseGroundClipmapsUnasked(
 /** Every clipmap of the view of `gpu` let go (`PassSlotCode.releaseView`): whether it held any. */
 export const releaseGroundClipmapView = (gpu: { viewKey?: object }) => clipmaps.release(gpu)
 
-/** The bytes the view of `gpu`'s clipmaps hold. */
+/** @internal The bytes the view of `gpu`'s clipmaps hold. */
 export function groundClipmapBytes(gpu: { viewKey?: object }) {
   const terrains = clipmaps.get(gpu)
   return terrains ? countOf(terrains) * GROUND_CLIPMAP_BYTES : 0
@@ -705,7 +705,7 @@ export function followEyeAt(clip: GroundClipmap, eye: ArrayLike<number>) {
 
 const eyePoint = new Float64Array(3)
 
-/** `followEyeAt` of the eye at local `(x, z)`. */
+/** @internal `followEyeAt` of the eye at local `(x, z)`. */
 export function followEye(clip: GroundClipmap, x: number, z: number) {
   eyePoint[0] = x
   eyePoint[2] = z

@@ -1,4 +1,5 @@
 import type { ReferenceOptions } from '../frame/reference/referenceMode.ts'
+import type { GrassBladesStore } from '../modules/terrain/grass/engine.ts'
 import type { WhyRecord } from '../diagnostic/why/record.ts'
 import type { PlacedTargets } from '../api/query/types.ts'
 import type { TimeRecord } from '../diagnostic/time/record.ts'
@@ -179,7 +180,7 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** The varieties of blades the world's growing grass holds (`WorldTerrains.blades`), read live
    *  by the frame and by the code it asks. None: no blade is drawn (a measurement's session, whose
    *  world grows none). */
-  grassBlades?: import('../modules/terrain/grass/engine.ts').GrassBladesStore
+  grassBlades?: GrassBladesStore
   /** The world's controls (`world.controls`), read live: while they wait for the avatar family — the
    *  character or an avatar asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */

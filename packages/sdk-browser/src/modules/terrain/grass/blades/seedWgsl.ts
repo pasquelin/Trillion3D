@@ -152,13 +152,13 @@ export const BLADE_SALT = {
 /** `bladeTileCull`'s answer for a tile whose every blade's box lies inside the frustum, and the bit
  *  of the tile's listed word (`bladeTiles`) that says so; the slot from bit 16, the rank under bit
  *  15 — a ring's tiles are fewer than `2¹⁵` (`tileSide` at most 83). */
-export const BLADE_TILE_INSIDE = 2,
-  BLADE_TILE_INSIDE_BIT = 0x8000
+export const BLADE_TILE_INSIDE = 2
+const BLADE_TILE_INSIDE_BIT = 0x8000
 
 /** No range: the blade is not drawn. */
 export const BLADE_NONE = BLADE_LOD_VERTICES.length
 /** The ranges of the levels of detail, one a count of `BLADE_LOD_VERTICES`. */
-export const BLADE_LOD_RANGES = BLADE_LOD_VERTICES.length
+const BLADE_LOD_RANGES = BLADE_LOD_VERTICES.length
 /** The one-triangle range, the last of the levels of detail: its records from 0 to `ranges[0]`
  *  (`bladeRangeBase`), drawn as the tufts' cards where a variety sows them (`BLADE_CARD_RANGE`). */
 export const BLADE_ONE_TRIANGLE_RANGE = BLADE_LOD_RANGES - 1
@@ -275,14 +275,15 @@ export const BLADE_SEED_BINDINGS = {
   underside: 12,
 } as const
 
+/** @internal The fifth range's counter (`bladeDitherPlace`), past the four ranges' (`counters`). */
+export const BLADE_DITHER_COUNTER = 1 + BLADE_DITHER_RANGE
 /** The counters (`counters`): the tiles listed, then the blades of each of the four ranges placed —
  *  its own and the surplus the other ranges passed it (`bladePlace`), past its room too: the draws
  *  take the room alone (`bladeDrawArgs`); the nearest's its own placed alone (`bladeNearest`) —,
  *  then the fifth range's (`BLADE_DITHER_COUNTER`, `bladeDitherPlace`), then the surplus the
  *  nearest range's room takes from its top (`BLADE_TOP_COUNTER`, `bladeSpill`), then the places the
  *  nearest range's room has given either way (`BLADE_NEAR_TAKEN`). */
-export const BLADE_DITHER_COUNTER = 1 + BLADE_DITHER_RANGE,
-  BLADE_TOP_COUNTER = BLADE_DITHER_COUNTER + 1,
+export const BLADE_TOP_COUNTER = BLADE_DITHER_COUNTER + 1,
   BLADE_NEAR_TAKEN = BLADE_TOP_COUNTER + 1,
   BLADE_COUNTERS = BLADE_NEAR_TAKEN + 1
 
@@ -306,7 +307,8 @@ export const BLADE_DRAW_ORDER = [
   BLADE_CARD_RANGE,
   BLADE_DITHER_RANGE,
 ] as const
-/** The vertices of a tuft's card: a strip of three pairs, at its root, its middle and its top. */
+/** The vertices of a tuft's card: a strip of three pairs, at its root, its middle and its top.
+ *  @internal */
 export const BLADE_CARD_VERTICES = 6
 
 /** No record: a blade the farthest range has no room left for (`bladePlace`). */
@@ -372,7 +374,8 @@ const bladeAncestorsOpenWgsl = wgslFn(
 /** Whether cell `c` of level `k`, in a tile `bladeTileOpen` keeps, is a leaf of the rings' quadtree:
  *  not opened — its centre no nearer than ring `k − 1`'s radius, or of the lowest level, `−fine` —,
  *  its parent and its ancestors below its tile's own (`BLADE_TILE_LEVELS`) up to the level past the
- *  last ring opened. TypeScript twin: `bladeCellLeaf`. */
+ *  last ring opened. TypeScript twin: `bladeCellLeaf`.
+ *  @internal */
 export const bladeLeafWgsl = wgslFn(
   'bladeLeaf',
   [RING_WGSL, bladeAncestorsOpenWgsl],
@@ -382,7 +385,7 @@ export const bladeLeafWgsl = wgslFn(
 }`,
 )
 
-/** Whether the tile of level `k` from cell `first` has its cells' ancestors from
+/** @internal Whether the tile of level `k` from cell `first` has its cells' ancestors from
  *  `BLADE_TILE_LEVELS` levels up opened, up to the level past the last ring — the same for its every
  *  cell, `first >> (m − k)`, the test `bladeLeaf` leaves to it: else no cell of it is a leaf.
  *  TypeScript twin: `bladeTileOpen`. */
@@ -538,7 +541,7 @@ export const bladeAcrossWgsl = wgslFn(
  * `|across · perp(toEye)|`, which the turn toward the eye (`bladeAcross`, a turn of 0.2 at least)
  * holds over 0.24. TypeScript twin: `bladeFace`.
  */
-export const bladeFaceWgsl = wgslFn(
+const bladeFaceWgsl = wgslFn(
   'bladeFace',
   [],
   `fn bladeFace(across:vec2f,toEye:vec2f,level:f32)->f32{
@@ -585,7 +588,7 @@ export const BLADE_NORMAL_BITS = 12
  * (`groundClipmapWgsl.ts`), blended between them; it only shades the blade's canopy
  * (`bladeOcclusion`). The raster reads it back (`bladeGroundOf`). TypeScript twin:
  * `bladeGroundWord`.
- */
+ *  @internal */
 export const bladeGroundWordWgsl = wgslFn(
   'bladeGroundWord',
   [octEncode],
@@ -703,7 +706,7 @@ const bladeNearShareWgsl = wgslFn(
  * (under `f/2`) or lowered (over `1 − f/2`) by what keeps the level's drawn shares, summed over the
  * hashes, at `keep` exactly: none where `keep` is 0, every blade whole where it is 1, its levels
  * summing to the density asked. TypeScript twin: `bladeNearFade`.
- */
+ *  @internal */
 export const bladeNearFadeWgsl = wgslFn(
   'bladeNearFade',
   [],
@@ -749,7 +752,8 @@ const bladeNearSeedWgsl = wgslFn(
 }`,
 )
 
-/** The blade of leaf `c` of level `k`, a near level's (`bladeNearSeed`) or another's (`bladeSeed`). */
+/** The blade of leaf `c` of level `k`, a near level's (`bladeNearSeed`) or another's (`bladeSeed`).
+ *  @internal */
 export const bladeLevelSeedWgsl = wgslFn(
   'bladeLevelSeed',
   [bladeSeedWgsl, bladeNearSeedWgsl],
@@ -888,7 +892,7 @@ export const bladeTileGroundWgsl = wgslFn(
  * Inside: the box the tile is shown by, its top the highest ground's under it and a whole blade's
  * height, the terrain's rise or not, holds each of its blades' (`bladeRange`'s), inside every plane
  * (`bladeBoxInside`). Its host lists `undersideBindings`. TypeScript twin: `bladeTileCull`.
- */
+ *  @internal */
 export const bladeTileCullWgsl = wgslFn(
   'bladeTileCull',
   [
@@ -928,7 +932,8 @@ export const bladeTileCullWgsl = wgslFn(
 )
 
 /** Whether the tile of level `k` from cell `first` may hold a drawn blade (`bladeTileCull`).
- *  TypeScript twin: `bladeTileShown`. */
+ *  TypeScript twin: `bladeTileShown`.
+ *  @internal */
 export const bladeTileShownWgsl = wgslFn(
   'bladeTileShown',
   [bladeTileCullWgsl],
@@ -952,7 +957,7 @@ export const bladeClearedWgsl = wgslFn(
 
 /** Whether blade `s` is drawn in the fifth range (`BLADE_DITHER_RANGE`): a near blade coming or
  *  going, its share `BladeSeed.fade` above 0. TypeScript twin: `bladeDithers`. */
-export const bladeDithersWgsl = wgslFn(
+const bladeDithersWgsl = wgslFn(
   'bladeDithers',
   [BLADE_SEED_STRUCT_WGSL],
   `fn bladeDithers(s:BladeSeed)->bool{return s.fade>0.0;}`,
@@ -986,7 +991,7 @@ export const bladeDithersWgsl = wgslFn(
  * one in `BLADE_TUFT` drawn as its card, the others not — but a near blade coming or going
  * (`bladeDithers`), which the fifth range draws alone: one in four of them would else be drawn, as
  * a blade, never as a tuft. TypeScript twin: `bladeRange`.
- */
+ *  @internal */
 export const bladeRangeWgsl = wgslFn(
   'bladeRange',
   [
@@ -1045,7 +1050,7 @@ const bladePackTintWgsl = wgslFn(
  * not yet drawn (`BladeSeed.fade`, its pixels cut) in the high four bits, its colour's toward the
  * ground's by the thinning to the end (`bladeFade`) in the low four — read as one share where the
  * fifth range had no room left. Its host binds `groundAlbedo` and the depth (`hizDepthWgsl`).
- */
+ *  @internal */
 export const bladeTintWgsl = wgslFn(
   'bladeTint',
   [
@@ -1096,7 +1101,7 @@ const bladeRangeBaseWgsl = wgslFn(
 
 /** The record past range `r` of the four: the next range's first, the one-triangle range's
  *  `ranges[0]`. TypeScript twin: `bladeRangeEnd`. */
-export const bladeRangeEndWgsl = wgslFn(
+const bladeRangeEndWgsl = wgslFn(
   'bladeRangeEnd',
   [],
   `fn bladeRangeEnd(r:u32)->u32{return uni.ranges[select(r+1u,0u,r==${BLADE_ONE_TRIANGLE_RANGE}u)];}`,
@@ -1111,7 +1116,7 @@ export const bladeRangeEndWgsl = wgslFn(
  * never write one record, whatever the order. A block the room cannot hold counts none of its
  * places — taken by a compare-exchange only where they all fit —, so a smaller one after it still
  * takes what is left. TypeScript twin: `bladeNearest`.
- */
+ *  @internal */
 export const bladeNearestWgsl = wgslFn(
   'bladeNearest',
   [],
@@ -1153,7 +1158,7 @@ const bladeSpillIntoWgsl = wgslFn(
  * surplus takes no blade's place, where it would be drawn as one blade for `BLADE_TUFT`, and no
  * blade's surplus takes theirs — the room is made for every card the rings may ask
  * (`bladeOneTriangleRecords`). TypeScript twin: `bladeSpill`.
- */
+ *  @internal */
 export const bladeSpillWgsl = wgslFn(
   'bladeSpill',
   [bladeSpillIntoWgsl],
@@ -1178,7 +1183,7 @@ export const bladeSpillWgsl = wgslFn(
  * (`bladeSpill`). However the workgroups interleave, each range's count is its own blades and the
  * others' surplus: the draws draw as many of each (`bladeDrawArgs`); the nearest range's blades keep
  * it while its room holds them (`bladeNearest`). TypeScript twin: `bladePlace`.
- */
+ *  @internal */
 export const bladePlaceWgsl = wgslFn(
   'bladePlace',
   [bladeSpillWgsl, bladeRangeEndWgsl],
@@ -1194,7 +1199,7 @@ export const bladePlaceWgsl = wgslFn(
  * holds it; past it, a place of its own range taken alone — the nearest's counted as its own
  * blades' are (`bladeNearest`), a surplus where none is left (`bladeSpill`) —, drawn there in the
  * ground's colour by its share (`bladeTint`). TypeScript twin: `bladeDitherPlace`.
- */
+ *  @internal */
 export const bladeDitherPlaceWgsl = wgslFn(
   'bladeDitherPlace',
   [bladePlaceWgsl, bladeNearestWgsl, bladeRangeBaseWgsl],
