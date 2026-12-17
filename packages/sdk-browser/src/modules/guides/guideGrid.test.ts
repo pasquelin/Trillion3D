@@ -14,7 +14,10 @@ import { GUIDE_UNIFORM_FLOATS } from './guideShaders.ts'
 import { GRID_UNIFORM_FLOATS } from './guideGridView.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { GUIDE_GRID_LOOK } from './guideGrid.ts'
-import { encodeImage } from './guidePass.fixture.ts'
+import { DOWN_VIEW, encodeImage } from './guidePass.fixture.ts'
+
+/** The images of these tests, seen straight down onto the grid. */
+const DOWN = { camera: DOWN_VIEW }
 import { worldOf } from './guidesModule.fixture.ts'
 
 await families.guides.load()
@@ -54,6 +57,8 @@ test('grid declares a guide handle that setVisible, setTransform and remove work
     ['fadeWays', 0.5],
     ['width', -1],
     ['hazeGone', Number.NaN],
+    ['fadeWhole', 0],
+    ['fadeGone', 0],
   ] as const)
     assert.throws(
       () => Object.assign(grid, { [field]: value }),
@@ -61,6 +66,17 @@ test('grid declares a guide handle that setVisible, setTransform and remove work
       `${field} ${value} refused`,
     )
   assert.throws(() => guides.grid({ fadeWhole: -2 }), TypeError, 'refused at the making too')
+  for (const value of [undefined, null, 'not a colour'])
+    assert.throws(
+      () => Object.assign(grid, { axisXColor: value }),
+      (error: unknown) => error instanceof TypeError && error.message.includes('axisXColor'),
+      `axisXColor ${String(value)} refused, the field named`,
+    )
+  assert.throws(
+    () => guides.grid({ color: null as never }),
+    TypeError,
+    'a colour of null refused at the making',
+  )
   assert.equal(grid.step, 2, 'a refused write changes nothing')
   grid.remove()
   grid.remove()
@@ -86,11 +102,11 @@ test('a world with no guide shown encodes no guide pass, a grid shown encodes on
     renderPipelines.some((p) => p.fragment!.entryPoint === 'gridMain'),
     'its program compiled before it shows',
   )
-  assert.equal(encodeImage(pass, encoder, guides), false, 'hidden: nothing encoded')
+  assert.equal(encodeImage(pass, encoder, guides, DOWN), false, 'hidden: nothing encoded')
   assert.equal(passDescriptors.length, 0)
   grid.setVisible(true)
   assert.deepEqual(frameFamilies({ guides }), ['guides'])
-  assert.equal(encodeImage(pass, encoder, guides), true)
+  assert.equal(encodeImage(pass, encoder, guides, DOWN), true)
   assert.equal(passDescriptors.length, 1, 'one pass over the image')
   assert.deepEqual(
     draws.map((d) => [d.vertexCount, d.instanceCount]),
@@ -106,7 +122,39 @@ test('a world with no guide shown encodes no guide pass, a grid shown encodes on
   )
   assert.equal([...bindGroups.at(-1)!.entries].length, 2, 'its view and the scene depth')
   grid.remove()
-  assert.equal(encodeImage(pass, encoder, guides), false, 'removed: no pass')
+  assert.equal(encodeImage(pass, encoder, guides, DOWN), false, 'removed: no pass')
+})
+
+test('a grid alone asks its own program, in its layer, and never the lines’ for the first image', async () => {
+  const { device, renderPipelines } = recorder()
+  const guides = createGuideSet()
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
+  guides.grid({ foreground: true })
+  askGuidePass(rt, device)
+  let linesAsked = 0
+  rt.gpu.guides!.askShown = () => void linesAsked++
+  askGuidePass(rt, device)
+  await pipelinesSettled(device)
+  const entries = renderPipelines.map((p) => p.fragment!.entryPoint)
+  assert.ok(entries.includes('gridForeground'), 'the foreground grid’s program made ahead')
+  assert.equal(linesAsked, 0, 'no other guide shown: the first image waits for no lines’ program')
+})
+
+test('a grid removed gives its uniform back with no image drawn after it', async () => {
+  const { device, encoder } = recorder()
+  const guides = createGuideSet()
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
+  const grid = guides.grid()
+  askGuidePass(rt, device)
+  await pipelinesSettled(device)
+  const pass = rt.gpu.guides!
+  const before = pass.bytes
+  encodeImage(pass, encoder, guides, DOWN)
+  assert.ok(pass.bytes > before, 'drawn: its uniform made')
+  grid.remove()
+  askGuidePass(rt, device)
+  assert.equal(pass.bytes, before, 'removed, no guide shown: given back without an image')
 })
 
 test('with the guides module off the grid is held as declared and none is drawn', (t) => {
@@ -131,7 +179,7 @@ test('the grid holds no vertex against the ceiling and its cost does not grow wi
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   await pipelinesSettled(device)
   const grid = guides.grid()
-  encodeImage(pass, encoder, guides)
+  encodeImage(pass, encoder, guides, DOWN)
   await pipelinesSettled(device)
   // Generated sizes of the world: a step from a millimetre to a kilometre, every count of sizes.
   for (const [step, levels] of [
@@ -142,7 +190,7 @@ test('the grid holds no vertex against the ceiling and its cost does not grow wi
     Object.assign(grid, { step, levels })
     const [made, written] = [buffers.length, writes.length]
     draws.length = 0
-    encodeImage(pass, encoder, guides, { size: [1920, 1080] })
+    encodeImage(pass, encoder, guides, { size: [1920, 1080], camera: DOWN_VIEW })
     assert.equal(guides.vertexCount, 2, 'the segment alone counts')
     assert.ok(guides.ceiling === GUIDE_VERTEX_CEILING)
     assert.deepEqual(draws[0], { ...draws[0], vertexCount: 3, instanceCount: 1 })

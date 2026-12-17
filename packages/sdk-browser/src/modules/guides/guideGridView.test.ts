@@ -1,0 +1,38 @@
+// The map from a pixel to the ground grid's plane (`writeGridView`): a view that sees the plane
+// edge on, or a plane flattened to nothing, has none, and the grid draws nothing for that image.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { GRID_UNIFORM_FLOATS, writeGridView } from './guideGridView.ts'
+import { GUIDE_GRID_LOOK } from './guideGrid.ts'
+import { gridViewProjection, type GridCamera } from './guideGrid.fixture.ts'
+
+const SIZE = [320, 180] as const
+const ASLANT: GridCamera = { height: 8, pitch: -22, yaw: 23, fov: 50, x: 3.3, z: -7.1 }
+
+/** Whether the grid is drawn for `camera`, the plane posed by `plane`, and its uniform finite. */
+function drawn(camera: GridCamera, plane = Float64Array.from(IDENTITY_MATRIX4)) {
+  const into = new Float32Array(GRID_UNIFORM_FLOATS)
+  const shown = writeGridView(
+    into,
+    gridViewProjection(camera, SIZE),
+    plane,
+    SIZE,
+    1,
+    GUIDE_GRID_LOOK,
+    [0, 0],
+  )
+  if (shown) assert.ok(into.every(Number.isFinite), 'a grid drawn reads finite numbers')
+  return shown
+}
+
+test('a grid seen edge on, or flattened to nothing, draws nothing for that image', () => {
+  assert.equal(drawn(ASLANT), true, 'seen aslant: drawn')
+  assert.equal(drawn({ ...ASLANT, height: 0 }), false, 'the eye on the plane: nothing')
+  const flat = Float64Array.from(IDENTITY_MATRIX4)
+  flat[0] = 0
+  assert.equal(drawn(ASLANT, flat), false, 'a plane of no width: nothing')
+  flat[0] = 1
+  flat[10] = 0
+  assert.equal(drawn(ASLANT, flat), false, 'a plane of no depth: nothing')
+})

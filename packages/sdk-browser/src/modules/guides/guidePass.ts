@@ -546,7 +546,7 @@ function createGuideLayers(
       // The grids first, under the layer's other guides, in a pass of their own (`createGridLayer`).
       const grid = grids.encode(encoder, guides, viewer.camera, front, reads)
       // The foreground's depth while it shows, released once it shows none.
-      const own = front ? fronts.of(viewer.key, reads[1].size, shows || grid.shown) : undefined
+      const own = front ? fronts.of(viewer.key, reads[1].size, shows) : undefined
       if (!ready || (front && !own)) return grid.drawn
       packings.drawLayer(encoder, packs, held, reads, own)
       return true
@@ -628,7 +628,9 @@ export function createWebgpuGuidePass(
       layers.reads[0] = depth
       writeView(layers.reads[1], camera, size, pixelRatio, jitter, scene)
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
-      return layers.layer(encoder, guides, viewer, true) || sceneDrawn
+      const frontDrawn = layers.layer(encoder, guides, viewer, true)
+      grids.end()
+      return frontDrawn || sceneDrawn
     },
     /** The program of the scene's segments, started since the world held a guide, once one is
      *  shown: asked while the session has not shown its first image, which waits for it — known
@@ -640,6 +642,8 @@ export function createWebgpuGuidePass(
     /** The grids' program, started once the world holds a grid, asked for the first image where
      *  one is `shown` (`createGridLayer`). */
     askGrid: grids.ask,
+    /** The buffers of the grids no set holds any more given back, an image drawn or not. */
+    sweepGrids: grids.sweep,
     releaseView: layers.releaseView,
     /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
     get bytes() {

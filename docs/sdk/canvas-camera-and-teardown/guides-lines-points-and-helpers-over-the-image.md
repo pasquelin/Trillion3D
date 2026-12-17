@@ -72,23 +72,23 @@ hidden where the scene stands in front; `foreground` and `camera` as the other g
 view's numbers are worked out in double precision about the eye, so a grid seen 10 km from the
 origin keeps its lines where they are.
 
-| Member       | Default    | Bounds        | What it is                                                                  |
-| ------------ | ---------- | ------------- | --------------------------------------------------------------------------- |
-| `step`       | 1          | over 0        | metres between two of the finest lines                                      |
-| `levels`     | 5          | 1 to 8, whole | sizes of cells, each ten times the one before                               |
-| `color`      | `0x45484e` | a colour      | a line                                                                      |
-| `majorColor` | `0x2c2e33` | a colour      | a major line                                                                |
-| `axisXColor` | `0xe03131` | a colour      | the x axis                                                                  |
-| `axisZColor` | `0x1971c2` | a colour      | the z axis                                                                  |
-| `width`      | 1          | over 0, to 64 | a line, pixels of the screen at every density (under one: one pixel, paler) |
-| `majorWidth` | 2          | over 0, to 64 | a major line, pixels of the screen                                          |
-| `axisWidth`  | 3          | over 0, to 64 | an axis, pixels of the screen                                               |
-| `fadeWhole`  | 4          | 0 to 4096     | CSS pixels between lines from which a size shows whole                      |
-| `fadeGone`   | 2          | 0 to 4096     | CSS pixels between lines at which it is gone                                |
-| `fadeWays`   | 1.1        | 1 to 64       | most times one way of lines fades as farther apart than the other           |
-| `hazeWhole`  | 20         | 0 to 10⁶      | heights of the eye ahead from which the grid fades                          |
-| `hazeGone`   | 1000       | 0 to 10⁶      | heights of the eye ahead at which it is gone                                |
-| `hazeLeast`  | 5          | over 0        | least eye height the haze counts, metres                                    |
+| Member       | Default    | Bounds          | What it is                                                                  |
+| ------------ | ---------- | --------------- | --------------------------------------------------------------------------- |
+| `step`       | 1          | over 0          | metres between two of the finest lines                                      |
+| `levels`     | 5          | 1 to 8, whole   | sizes of cells, each ten times the one before                               |
+| `color`      | `0x45484e` | a colour        | a line                                                                      |
+| `majorColor` | `0x2c2e33` | a colour        | a major line                                                                |
+| `axisXColor` | `0xe03131` | a colour        | the x axis                                                                  |
+| `axisZColor` | `0x1971c2` | a colour        | the z axis                                                                  |
+| `width`      | 1          | over 0, to 64   | a line, pixels of the screen at every density (under one: one pixel, paler) |
+| `majorWidth` | 2          | over 0, to 64   | a major line, pixels of the screen                                          |
+| `axisWidth`  | 3          | over 0, to 64   | an axis, pixels of the screen                                               |
+| `fadeWhole`  | 4          | over 0, to 4096 | CSS pixels between lines from which a size shows whole                      |
+| `fadeGone`   | 2          | over 0, to 4096 | CSS pixels between lines at which it is gone                                |
+| `fadeWays`   | 1.1        | 1 to 64         | most times one way of lines fades as farther apart than the other           |
+| `hazeWhole`  | 20         | 0 to 10⁶        | heights of the eye ahead from which the grid fades                          |
+| `hazeGone`   | 1000       | 0 to 10⁶        | heights of the eye ahead at which it is gone                                |
+| `hazeLeast`  | 5          | over 0, to 10⁶  | least eye height the haze counts, metres                                    |
 
 A value of the wrong kind or out of its bounds is a `TypeError`, nothing changed;
 `GUIDE_GRID_LOOK` holds the defaults. Its cost: one triangle and a uniform written an image,
@@ -103,7 +103,7 @@ a fixed count of operations a covered pixel, two sizes a way.
   buffer, is said once as `content-refused` (`what: 'guides'`), the layer drawing what it held until
   there is room, and the session goes on.
 - Picked as drawn: `world.raycast(point, { guides: true })` — or a list of handles, `{ guides:
-[bone, joint] }` — meets them at a canvas point, on the CPU at once, the foreground's before the
+  [bone, joint] }` — meets them at a canvas point, on the CPU at once, the foreground's before the
   scene, a line within `linePixels` CSS pixels of its drawn edge; the hit names the handle
   (`guide`), the node of the object `add` drew whose mesh was met (`object`), and the segment, dot
   or triangle (`index`) ([picking](picking-moving-and-saving.md#raycast)). A transform control
