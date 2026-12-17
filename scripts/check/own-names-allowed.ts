@@ -20,6 +20,9 @@ const GUARD = /unreal\|epic/i
  *  of its texts reads them too. */
 export const LICENCE_IDS = /quixel-epic-engine|unity-asset-store/
 
+/** The error bits the physics library's step returns to our binding, which hands them up. */
+const STEP_ERRORS = /`EPhysicsUpdateError`/
+
 export const ALLOWED: readonly Allowed[] = [
   // The rename that takes those names out spells each one it replaces: its map, its tests and its
   // replace, and the delta it writes of the public names it replaced, old beside new, for the site
@@ -131,12 +134,12 @@ export const ALLOWED: readonly Allowed[] = [
   // step returns to it, which it hands up and the page's module reads.
   {
     file: 'packages/physics-jolt-wasm/src/world.cpp',
-    line: /`EPhysicsUpdateError`/,
+    line: STEP_ERRORS,
     terms: [FOREIGN_SYMBOL_TERM],
   },
   {
     file: 'packages/sdk-browser/src/physics/joltModule.ts',
-    line: /`EPhysicsUpdateError`/,
+    line: STEP_ERRORS,
     terms: [FOREIGN_SYMBOL_TERM],
   },
 ]

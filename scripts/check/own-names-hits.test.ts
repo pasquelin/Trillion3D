@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { git as gitIn } from '../git/git-paths.ts'
 import { foreignSymbolHits } from './own-names-hits.ts'
 import { knownNames } from './cited-symbols.ts'
 import { LIBRARY_NAMES } from './own-names-terms.ts'
@@ -61,7 +61,7 @@ test('a name the code uses, or its end from an inner capital, is ours; a word of
 test('a checked-out submodule adds no name of ours: the gate reads the same with it or without it', () => {
   const root = mkdtempSync(join(tmpdir(), 'own-names-submodule-'))
   const git = (cwd: string, ...args: string[]) =>
-    execFileSync('git', ['-c', 'protocol.file.allow=always', ...args], { cwd, stdio: 'ignore' })
+    gitIn(cwd, '-c', 'protocol.file.allow=always', ...args)
   const commit = (cwd: string) =>
     git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'c')
   try {
