@@ -272,7 +272,44 @@ export function noteBladeShadows(
   image: { wind: GPUBuffer; field: PushField },
   stamped: { readonly stamp: number },
 ) {
-  const gpu = rt.gpu
+  const view = viewShadowsOf(rt.gpu)
+  view.image.wind = image.wind
+  view.image.field = image.field
+  // A runtime of no lights (a test's) tells nothing.
+  const changes = (view.changes = (rt.lights as Partial<typeof rt.lights> | undefined)?.changes)
+  readImage(rt, view, still)
+  const bentMoved = stepBent(view, image.field.bent)
+  ask.pushing = view.bent[0]! <= view.bent[2]!
+  view.count = 0
+  for (let v = 0; v < count; v++) {
+    const sown = varieties[v]!
+    const held = varietyShadows(view, sown)
+    held.noted = true
+    const shadow = noteVariety(held, sown, eye)
+    placeVariety(held, sown, ground, view, image.field, eye)
+    // Before the follow: a map whose sends were missed tells the whole layer at this image, once;
+    // so does a ground clipmap made again.
+    followUnderside(held, sown.underside, stamped)
+    const groundMoved = followGround(held, sown.ground)
+    if (changes) {
+      followBladeShadows(held.follow, plan, held.image, changes)
+      followBent(held, view, held.image, bentMoved, changes)
+      // Their ground's heights and reach kept in `local`: each box below its own place alone.
+      followWrites(held, sown, changes)
+      if (groundMoved && held.follow.reach > 0) tellGround(held, sown, held.image, changes)
+      if (held.follow.reach > 0) tellUnderside(held, sown, changes)
+    }
+    // After `followBent`: the level the push left still at the image before is read there.
+    shadow.pushLevel = plan.pushLevel!
+    if (plan.last >= 0) view.cast[view.count++] = held.cast
+  }
+  emptyCast(view)
+  // A variety sown no more: its pages drawn again without it, once.
+  view.varieties.forEach(forgetUnnoted, view)
+}
+
+/** The shadows of the view of `gpu`, made at its first image. */
+function viewShadowsOf(gpu: WebgpuPagesRuntime['gpu']) {
   let view = views.get(gpu)
   if (!view)
     views.set(
@@ -289,16 +326,19 @@ export function noteBladeShadows(
         was: Float64Array.from(UPRIGHT),
       }),
     )
-  view.image.wind = image.wind
-  view.image.field = image.field
-  // A runtime of no lights (a test's) tells nothing.
-  const changes = (view.changes = (rt.lights as Partial<typeof rt.lights> | undefined)?.changes)
-  const scale = readFoliage(rt, 'grassShadowDistanceScale'),
-    bias = readFoliage(rt, 'grassWindShadowLevelBias')
+  return view
+}
+
+/** What every variety's plan reads of the image, `still` whether the wind moves no blade, read
+ *  into `ask`, `wind` and `imageReads`: the settings, the wind, and the suns the view of `view`
+ *  planned last. */
+function readImage(rt: WebgpuPagesRuntime, view: ViewShadows, still: boolean) {
+  imageReads[SCALE] = readFoliage(rt, 'grassShadowDistanceScale')
+  ask.bias = readFoliage(rt, 'grassWindShadowLevelBias')
   wind.speed = readWind(rt, 'windSpeed')
   wind.gustStrength = readWind(rt, 'windGustStrength')
   wind.direction = readWind(rt, 'windDirection')
-  const stillStep = bladeShadowStillWind(stillWind, wind)
+  imageReads[STILL_STEP] = bladeShadowStillWind(stillWind, wind)
   // The suns the view planned last, its maps' origin, light and bias: what the boxes and the levels
   // are read by. None planned yet: no page holds a blade to tell.
   const cache = (rt.lights as Partial<typeof rt.lights> | undefined)?.pagedShadow?.state.cache
@@ -306,95 +346,94 @@ export function noteBladeShadows(
   const sunCount = (view.sunCount = pagedShadowViewSuns(cache, rt.views.active.id, suns))
   for (let k = sunCount; k < suns.length; k++) suns[k] = undefined as unknown as PagedShadowClipmap
   ask.levelBias = bladeShadowBiasOf(suns, sunCount)
-  ask.bias = bias
   ask.still = still
-  const bentMoved = stepBent(view, image.field.bent)
-  ask.pushing = view.bent[0]! <= view.bent[2]!
-  view.count = 0
-  for (let v = 0; v < count; v++) {
-    const sown = varieties[v]!
-    const held = varietyShadows(view, sown)
-    held.noted = true
-    const { variety } = sown.entry
-    const { blades } = variety
-    const cast = held.cast.variety
-    // The image's own values and buffers, the same objects from one image to the next.
-    cast.values = sown.values
-    cast.draw = sown.draw
-    cast.ground = sown.ground
-    cast.underside = sown.underside
-    if (held.of !== variety) {
-      held.of = variety
-      held.turn++
-    }
-    ask.castShadow = variety.castShadow
-    ask.distance = blades.shadowDistance * scale
-    ask.height = blades.height[1]
-    ask.stiffness = blades.stiffness
-    planBladeShadow(plan, ask, wind)
-    const last = plan.last
-    const shadow = cast.shadow
-    shadow.lastLevel = last
-    shadow.windLevel = plan.windLevel
-    shadow.reach = blades.height[1] + blades.width[1]
-    shadow.distance = ask.distance
-    shadow.eye[0] = eye[0]!
-    shadow.eye[1] = eye[1]!
-    shadow.eye[2] = eye[2]!
-    const land = sown.entry.land,
-      m = land.matrixWorld.elements,
-      grid = sown.entry.samples.grid
-    const range = ground(sown),
-      low = range[0]!,
-      high = range[1]!
-    const at = held.image,
-      key = at.key
-    // The terrain's box in the world, its tallest blade in it: the ground under the pages and the
-    // extent the light's cylinders are held to.
-    local[0] = local[1] = 0
-    local[2] = (grid.samplesX - 1) * grid.quad
-    local[3] = (grid.samplesZ - 1) * grid.quad
-    local[4] = low
-    local[5] = high
-    local[6] = shadow.reach
-    worldBoxOf(m)
-    at.extent[0] = told[0]!
-    at.extent[1] = told[2]!
-    at.extent[2] = told[3]!
-    at.extent[3] = told[5]!
-    at.low = told[1]!
-    at.high = told[4]!
-    at.reach = shadow.reach
-    at.sunCount = sunCount
-    bentFrom(shadow.bent, view.bent, shadow.eye)
-    bentFrom(shadow.near, image.field.bent, shadow.eye)
-    shadow.bentY[0] = at.low - eye[1]!
-    shadow.bentY[1] = at.high - eye[1]!
-    key[0] = held.turn
-    key[1] = sown.values.densityScale
-    key[2] = stillStep
-    key[3] = ask.distance
-    key[4] = bias
-    key[5] = followPlace(held, land)
-    // Before the follow: a map whose sends were missed tells the whole layer at this image, once;
-    // so does a ground clipmap made again.
-    followUnderside(held, sown.underside, stamped)
-    const groundMoved = followGround(held, sown.ground)
-    if (changes) {
-      followBladeShadows(held.follow, plan, at, changes)
-      followBent(held, view, at, bentMoved, changes)
-      // Their ground's heights and reach kept in `local`: each box below its own place alone.
-      followWrites(held, sown, changes)
-      if (groundMoved && held.follow.reach > 0) tellGround(held, sown, at, changes)
-      if (held.follow.reach > 0) tellUnderside(held, sown, changes)
-    }
-    // After `followBent`: the level the push left still at the image before is read there.
-    shadow.pushLevel = plan.pushLevel!
-    if (last >= 0) view.cast[view.count++] = held.cast
+}
+
+/** What `readImage` reads of the image for every variety, in place: the shadows' distance scale
+ *  (`SCALE`) and the still wind's step (`STILL_STEP`) — no number crosses a call boxed. */
+const imageReads = new Float64Array(2)
+const SCALE = 0,
+  STILL_STEP = 1
+
+/** `held`'s cast brought to `sown`'s values of this image, and planned (`plan`): its shadow's
+ *  levels, reach and distance from the eye `eye`. Its shadow's values. */
+function noteVariety(held: VarietyShadows, sown: BladeShadowSown, eye: ArrayLike<number>) {
+  const { variety } = sown.entry
+  const { blades } = variety
+  const cast = held.cast.variety
+  // The image's own values and buffers, the same objects from one image to the next.
+  cast.values = sown.values
+  cast.draw = sown.draw
+  cast.ground = sown.ground
+  cast.underside = sown.underside
+  if (held.of !== variety) {
+    held.of = variety
+    held.turn++
   }
-  emptyCast(view)
-  // A variety sown no more: its pages drawn again without it, once.
-  view.varieties.forEach(forgetUnnoted, view)
+  ask.castShadow = variety.castShadow
+  ask.distance = blades.shadowDistance * imageReads[SCALE]!
+  ask.height = blades.height[1]
+  ask.stiffness = blades.stiffness
+  planBladeShadow(plan, ask, wind)
+  const shadow = cast.shadow
+  shadow.lastLevel = plan.last
+  shadow.windLevel = plan.windLevel
+  shadow.reach = blades.height[1] + blades.width[1]
+  shadow.distance = ask.distance
+  shadow.eye[0] = eye[0]!
+  shadow.eye[1] = eye[1]!
+  shadow.eye[2] = eye[2]!
+  return shadow
+}
+
+/** Where `held`'s blades stand at this image (`held.image`), `sown` on its terrain's `ground`: the
+ *  terrain's box in the world, its tallest blade in it — the ground under the pages and the
+ *  extent the light's cylinders are held to —, the boxes the push bends (`view`'s, `field`'s) from
+ *  the eye `eye`, and its key. */
+function placeVariety(
+  held: VarietyShadows,
+  sown: BladeShadowSown,
+  ground: (sown: BladeShadowSown) => readonly [number, number],
+  view: ViewShadows,
+  field: PushField,
+  eye: ArrayLike<number>,
+) {
+  const shadow = held.cast.variety.shadow
+  const land = sown.entry.land,
+    m = land.matrixWorld.elements,
+    grid = sown.entry.samples.grid
+  const range = ground(sown),
+    low = range[0]!,
+    high = range[1]!
+  const at = held.image,
+    key = at.key
+  // The terrain's box in the world, its tallest blade in it: the ground under the pages and the
+  // extent the light's cylinders are held to.
+  local[0] = local[1] = 0
+  local[2] = (grid.samplesX - 1) * grid.quad
+  local[3] = (grid.samplesZ - 1) * grid.quad
+  local[4] = low
+  local[5] = high
+  local[6] = shadow.reach
+  worldBoxOf(m)
+  at.extent[0] = told[0]!
+  at.extent[1] = told[2]!
+  at.extent[2] = told[3]!
+  at.extent[3] = told[5]!
+  at.low = told[1]!
+  at.high = told[4]!
+  at.reach = shadow.reach
+  at.sunCount = view.sunCount
+  bentFrom(shadow.bent, view.bent, shadow.eye)
+  bentFrom(shadow.near, field.bent, shadow.eye)
+  shadow.bentY[0] = at.low - eye[1]!
+  shadow.bentY[1] = at.high - eye[1]!
+  key[0] = held.turn
+  key[1] = sown.values.densityScale
+  key[2] = imageReads[STILL_STEP]!
+  key[3] = ask.distance
+  key[4] = ask.bias
+  key[5] = followPlace(held, land)
 }
 
 /** The view's box of the blades the push bends, from the field's (`bent`), grown to whole steps
