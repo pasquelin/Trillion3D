@@ -1,7 +1,7 @@
 //! The tree's queries: whether a ray escapes, the nearest triangle a ray meets, the nearest point.
 use super::{box_distance2, corner, entered, Tree};
 use trillion3d_math::geometry::ray_box::inverse;
-use trillion3d_math::geometry::triangle::{closest_point, ray_triangle};
+use trillion3d_math::geometry::triangle::{closest_point, TriangleRay};
 use trillion3d_math::vector::vecn::distance2;
 use trillion3d_page_codec::proxy::bvh::Node;
 
@@ -13,11 +13,24 @@ const PENDING: usize = 64;
 
 /// Whether a meeting at `t` with the triangle `slot` beats `held`: it is nearer, or at the same `t`
 /// from a lower slot, so of the triangles a walk reaches, the one that wins does not depend on the
-/// order it reaches them in. Which ones it reaches can: where a meeting lies on a box's face and
-/// rounding puts the box's entry just past it, the box is refused once the walk holds any meeting
-/// before that entry, so the order boxes are entered in can decide between two such meetings.
+/// order it reaches them in. Which ones it reaches could: a meeting on a box's face is one point
+/// taken two ways, its `t` by the triangle test and the box's entry by the slab test, each rounded
+/// on its own, so the entry may fall a few units past the meeting — and the box be refused once the
+/// walk holds a meeting there, two triangles that share an edge, or a triangle held twice, met at
+/// the one `t`. A box is refused only past `TIE_SLACK` of the reach (`beyond`); a meeting the
+/// triangle test rounds farther off its triangle than that can still go to the order.
 pub(crate) fn beats(held: Option<(f64, usize)>, (t, slot): (f64, usize)) -> bool {
     held.is_none_or(|(best, at)| t < best || (t == best && slot < at))
+}
+
+/// How far, as a share of the reach, a box's entry may round past the meeting held and the box
+/// still be entered (`beats`): far above the few units of `2⁻⁵³` the two tests round apart.
+const TIE_SLACK: f64 = 1.0 / (1u64 << 40) as f64;
+
+/// The reach a walk enters boxes up to while it holds a meeting at `reach`: that, and `TIE_SLACK`
+/// of it more.
+fn beyond(reach: f64) -> f64 {
+    reach + reach.abs() * TIE_SLACK
 }
 
 impl<T: AsRef<[f32]>> Tree<T> {
@@ -73,10 +86,11 @@ impl<T: AsRef<[f32]>> Tree<T> {
     /// Whether `origin + t·ray` meets any triangle for `t` inside `span`, stopped at the first.
     fn meets(&self, (origin, ray): ([f64; 3], [f64; 3]), span: (f64, f64)) -> bool {
         let line = (origin, inverse(ray));
+        let sighted = TriangleRay::new(origin, ray);
         let mut found = false;
         let mut enter = |node: &Node| entered(node, line, span).is_some();
         self.walk(&mut enter, |slot| {
-            found = ray_triangle(origin, ray, self.corners(slot), span).is_some();
+            found = sighted.hit(self.corners(slot), span).is_some();
             found
         });
         found
@@ -155,6 +169,7 @@ impl<T: AsRef<[f32]>> Tree<T> {
         skip: Option<usize>,
     ) -> Option<(f64, usize)> {
         let line = (origin, inverse(ray));
+        let sighted = TriangleRay::new(origin, ray);
         let root = self.nodes.first()?;
         let mut found: Option<(f64, usize)> = None;
         // The boxes still to enter and where the ray enters each, the nearest on top.
@@ -165,14 +180,15 @@ impl<T: AsRef<[f32]>> Tree<T> {
             depth -= 1;
             let (entry, at) = pending[depth];
             // A box entered beyond the nearest meeting holds no nearer one; at it, a tie.
-            let reach = found.map_or(1.0, |(t, _)| t);
+            let reach = found.map_or(1.0, |(t, _)| beyond(t));
             if entry > reach {
                 continue;
             }
             let node = &self.nodes[at as usize];
             if node.children().is_empty() {
                 for slot in (node.first..node.first + node.count).filter(|&s| Some(s) != skip) {
-                    let met = ray_triangle(origin, ray, self.corners(slot), (near, 1.0))
+                    let met = sighted
+                        .hit(self.corners(slot), (near, 1.0))
                         .map(|(t, _)| (t, slot))
                         .filter(|&met| beats(found, met));
                     found = met.or(found);

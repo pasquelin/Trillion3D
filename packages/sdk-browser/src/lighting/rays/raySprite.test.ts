@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { RAY_QUERY_WGSL } from './rayQueryWgsl.ts'
+import { madeReady } from './rayFrame.fixture.ts'
 import {
   RECORD_DRAWABLE,
   RECORD_ROTATION,
@@ -58,7 +59,7 @@ function meet(y: number, z: number, flags: number, rotation = 0, facing = true) 
     rqPlacements: [{ switches: 0 }],
     rqFacing: new Mat(facing ? Array.from(seen) : new Array<number>(16).fill(0)),
     rqPlace: new Mat(Array.from(place)),
-    rqDirection: [-1, 0, 0],
+    rqSighted: madeReady([0, 0, 0], [-1, 0, 0]),
     deformedOf: () => [0, 0],
     pageHeaderFor: () => ({}),
     pageTriangle: (_info: unknown, _h: unknown, tri: number) => tri,
@@ -66,7 +67,7 @@ function meet(y: number, z: number, flags: number, rotation = 0, facing = true) 
   })
   const none: Hit = { distance: 50, lift: 1, normal: [0, 0, 0], found: false }
   // The placement-space ray, which a sprite does not read: its quad is turned in the world.
-  return rqPage([0, 0, 0], [0, 0, 1], 0, 0, 0, 0, 0, none)
+  return rqPage(madeReady([0, 0, 0], [0, 0, 1]), 0, 0, 0, 0, 0, none)
 }
 
 const SPRITE = RECORD_DRAWABLE | RECORD_SPRITE

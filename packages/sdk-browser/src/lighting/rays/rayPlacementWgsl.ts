@@ -204,7 +204,7 @@ ${wideTraversal({
   stack: DAG_STACK,
   visit: '',
   stop: '',
-  test: 'best=rqPage(origin,direction,lineReach,lineSlope,index,index+shift,w,best);',
+  test: 'best=rqPage(rayFrame,lineReach,lineSlope,index,index+shift,w,best);',
   overflow: 'rqCut=true;',
   answer: 'best',
 })}
@@ -240,7 +240,8 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,reach,lineReach,ray.lineSlope,w);}
  else{
   let first=pageBase+nodesWord(entry.root,RQ_FIRST_PAGE);
-  for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(entry.origin,entry.direction,lineReach,ray.lineSlope,first+k,first+k+shift,w,hit);}
+  let rayFrame=triangleRay(entry.origin,entry.direction);
+  for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(rayFrame,lineReach,ray.lineSlope,first+k,first+k+shift,w,hit);}
  }
  if(hit.found&&hit.distance<best.distance){return hit;}
  return best;

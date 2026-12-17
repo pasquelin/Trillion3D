@@ -409,10 +409,11 @@ const ST_ACCUMULATES_DEFAULT = wgslFn(
 /** One triangle of the file against the ray, in the instance's space. */
 const stTriangleWgsl = (
   reach: boolean,
-) => `/** The nearer of best and the triangle ti of the file against the ray in the instance's space: kept when nearer
+) => `/** The nearer of best and the triangle ti of the file against the ray in the instance's space, made ready for the walk
+ *  (triangleRay): kept when nearer
  *  than the best hit, past the ray's tMin and not a front face the ray culls; its normal is the winding's, in the
  *  placement's space. */
-fn stTriangle(inst:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit{
+fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  // Three vec4u: the nine floats of the corners, then the cluster, the rank and a zero word.
  let at=ti*ST_TRIANGLE_VECS;
  let v0=stGeometry[stParams.triangleBase+at];
@@ -421,18 +422,18 @@ fn stTriangle(inst:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->S
  let a=bitcast<vec3f>(v0.xyz);
  let b=bitcast<vec3f>(vec3u(v0.w,v1.x,v1.y));
  let c=bitcast<vec3f>(vec3u(v1.z,v1.w,v2.x));
- let t=rayTriangleDistance(origin,direction,a,b,c,best.distance);
+ let t=rayTriangleDistance(ray,a,b,c,best.distance);
  ${reach ? 'if(t>=best.distance){return best;}\n if(!stStep()){stReached=max(t,stRay.tMin);return best;}' : 'if(t>=best.distance||!stStep()){return best;}'}
  let normal=faceNormal(a,b,c);
  // Counter-clockwise from the ray's origin: the winding against the ray, turned over by a mirroring world.
- let front=(dot(normal,direction)<0.0)!=inst.mirrored;
+ let front=(dot(normal,ray.direction)<0.0)!=inst.mirrored;
  if((stRay.flags&ST_CULL_FRONT)!=0u&&front&&!inst.twoSided){return best;}
  if((stRay.flags&ST_CULL_BACK)!=0u&&!front&&!inst.twoSided){return best;}
  if(t<stRay.tMin){return best;}
  // A two-sided primitive's hit under its distance, a one-sided primitive's back face under its own: passed by.
  if((stRay.flags&ST_SKIP_NEAR)!=0u&&select(!front&&t<stParams.skipBackFaceDistance,t<stParams.skipTwoSidedDistance,inst.twoSided)){return best;}
  // The any-hit test of a masked surface: a triangle the material cuts away at the hit is passed by, unless the ray forces every surface opaque.
- if(inst.masked&&(stRay.flags&ST_FORCE_OPAQUE)==0u&&!stMaskKeeps(inst.placement,inst.record,ti,origin,direction,a,b,c)){return best;}
+ if(inst.masked&&(stRay.flags&ST_FORCE_OPAQUE)==0u&&!stMaskKeeps(inst.placement,inst.record,ti,ray.origin,ray.direction,a,b,c)){return best;}
  // A shadow ray that accumulates (with ST_ANY_HIT) passes a translucent surface by (stAccumulates), after the any-hit test of the masks.
  if(stAccumulates(inst.placement,inst.record)){return best;}
  if((stRay.flags&ST_ANY_HIT)!=0u){stDone=true;}
@@ -477,7 +478,7 @@ function stInstanceWalk(name: string, test: string, visit: string) {
 
 /** The walk of one primitive's structure, the engine's wide traversal. */
 const stBlasWgsl = (visit: string) =>
-  stInstanceWalk('stBlas', 'best=stTriangle(inst,origin,direction,index,best);', visit)
+  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', visit)
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
