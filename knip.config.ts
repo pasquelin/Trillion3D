@@ -52,6 +52,8 @@ const config: KnipConfig = {
         'scripts/lint/check-staged-format.ts',
         'bench/runner/bench.ts',
         'bench/runner/sitePlay/sitePlay.ts',
+        // Started by the site play as a heavy step, to compile a scene cache in a child of its own.
+        'bench/runner/sitePlay/compileJob.ts',
         // The GPU bench in Node (`pnpm run bench:gpu`, `bench:gpu:suite`), its recorder, and the
         // first module of its worker threads, started by URL (`bench/kit/worker.ts`).
         'bench/dawn/{run,suite,recorder}.ts',
