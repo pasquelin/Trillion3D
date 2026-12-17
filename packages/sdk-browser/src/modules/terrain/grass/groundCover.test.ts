@@ -19,6 +19,7 @@ import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { World } from '../../../session/world/world.ts'
 import { compileGraph } from '../../../materials/graph/compile.ts'
+import { CANOPY_SHADING_MODEL } from '../../../materials/surface/canopy.ts'
 import { COLOR_SAMPLE_WGSL } from '../../../materials/virtual/wgsl.ts'
 import { followCover } from '../component.ts'
 import { blendLayers } from '../layerBlend.ts'
@@ -483,6 +484,9 @@ function evaluate(g: MaterialGraph, pin: Pin, at: At): number[] {
     case 'dot':
       value = [a().reduce((s, v, k) => s + v * b()[k]!, 0)]
       break
+    case 'appendVector':
+      value = [...a(), ...b()]
+      break
     case 'if': {
       const greater = input('aGreaterThanB')!,
         less = input('aLessThanB')!
@@ -533,10 +537,13 @@ test('the covered graph computes the twin’s cover over the page’s own surfac
   assert.ok(program.functions.baseColor && program.functions.roughness, 'its program compiles')
   // A layer the page reads no weights of — a mask — is read by the cover itself.
   assert.equal(reads(coverGraph(page, [5])!), reads(page) + 1)
-  const thin = coverValues(variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1] }), 1)
+  const thin = coverValues(
+    variety({ density: 900 }, { tipColor: [0.3, 0.35, 0.1], transmission: 0.8, opacity: 0.3 }),
+    1,
+  )
   const laid: CoverValues[] = [DEFAULT_VALUES, thin]
   laid.forEach((values, slot) => {
-    for (const part of ['colour', 'reach', 'rings', 'grow'] as const)
+    for (const part of ['colour', 'reach', 'rings', 'grow', 'light'] as const)
       g.set(coverParameter(slot, part), values[part])
   })
   // One material for every view: each view's own focal length, its own rings.
@@ -591,6 +598,15 @@ test('the covered graph computes the twin’s cover over the page’s own surfac
       for (let k = 0; k < 3; k++)
         assert.ok(near(colour[k]!, twin.colour[k], 1e-9), `${d} m: ${colour} ≠ ${twin.colour}`)
       assert.ok(near(rough[0]!, twin.roughness, 1e-9), `${d} m roughness`)
+      // The canopy's light: its model, and its share, transmission and opacity as the twin's.
+      assert.deepEqual(evaluate(g, g.outputs.shadingModel!, at), [CANOPY_SHADING_MODEL])
+      const sheet = evaluate(g, g.outputs.subsurfaceColor!, at)
+      const want = [twin.cover, twin.transmission, twin.opacity]
+      for (let k = 0; k < 3; k++)
+        assert.ok(near(sheet[k]!, want[k]!, 1e-9), `${d} m sheet: ${sheet} ≠ ${want}`)
+      // Two varieties of their own light: each weighs by its depth, within the two.
+      assert.ok(twin.transmission > 0.5 && twin.transmission < 0.8, `${twin.transmission}`)
+      assert.ok(twin.opacity > 0.3 && twin.opacity < 0.6, `${twin.opacity}`)
       // The fine grass covers its share of the layer at every distance.
       assert.ok(twin.cover > 0, `${d} m covers, focal ${focal}`)
     }
@@ -603,7 +619,7 @@ test('the covered graph shortens the blades drawn by their height layer’s weig
   assert.equal(reads(g), reads(page))
   assert.equal(reads(coverGraph(page, [1], false, [5])!), reads(page) + 1)
   const values = coverValues(variety({ density: 20000 }, { heightLayer: 'rock' }), 1)
-  for (const part of ['colour', 'reach', 'rings', 'grow'] as const)
+  for (const part of ['colour', 'reach', 'rings', 'grow', 'light'] as const)
     g.set(coverParameter(0, part), values[part])
   for (const h of [1, 0.5, 0.1, 0])
     for (const world of [
@@ -702,7 +718,7 @@ test('the covered graph reads the page’s textures again a few levels coarser f
   assert.ok(program.functions.baseColor, 'its program compiles')
   // A page of no texture in its colour reads none again.
   assert.equal(groundMean(page, page.outputs.roughness!), undefined)
-  for (const part of ['colour', 'reach', 'rings', 'grow'] as const)
+  for (const part of ['colour', 'reach', 'rings', 'grow', 'light'] as const)
     g.set(coverParameter(0, part), DEFAULT_VALUES[part])
   const mean = [0.3, 0.22, 0.14]
   for (const texel of [
@@ -1172,4 +1188,22 @@ test('near the eye the fine grass reads darker than the blades over it, as their
     const ratio = luminance(under) / mean
     assert.ok(ratio <= 1 && ratio > 0.5, `w ${w}: the fine grass ${ratio} of the blades`)
   }
+})
+
+test('a page that picks its own shading model or thin sheet keeps them: its cover is lit as a level ground', () => {
+  for (const output of ['shadingModel', 'subsurfaceColor'] as const) {
+    const page = pageGraph()
+    const own = output === 'shadingModel' ? page.constant(1) : page.constant(0.2, 0.3, 0.1)
+    page.output(output, own)
+    const g = coverGraph(page, [1])!
+    assert.deepEqual(g.outputs[output], page.outputs[output], `its own ${output}`)
+    assert.equal(
+      output === 'shadingModel' ? g.outputs.subsurfaceColor : g.outputs.shadingModel,
+      undefined,
+      'no canopy laid beside it',
+    )
+  }
+  // A page of neither lays the canopy.
+  const g = coverGraph(pageGraph(), [1])!
+  assert.ok(g.outputs.shadingModel && g.outputs.subsurfaceColor)
 })

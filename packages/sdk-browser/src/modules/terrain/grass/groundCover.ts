@@ -21,6 +21,7 @@ import { holdEntries, type GrassBladesEntry } from './bladesStore.ts'
 import type { CheckedBlades } from './grassOptions.ts'
 import type { Settings } from './grassCode.ts'
 import { bladeCanopyRoughness, bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
+import { CANOPY_SHADING_MODEL } from '../../../materials/surface/canopy.ts'
 import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './blades/bladeWgsl.ts'
 import {
   BLADE_SILHOUETTE,
@@ -67,6 +68,16 @@ import {
  * blades drawn and the cover laid are one canopy's colour. Each blade's shade follows the layer's
  * weight at its root (`bladeOcclusion`): the cover's, the weight at the pixel.
  *
+ * The cover takes the light as the canopy it lays (`canopy.ts`): where the page's graph picks no
+ * shading model and gives no `subsurfaceColor` of its own, the covered graph outputs the canopy
+ * model (`CANOPY_SHADING_MODEL`) and, as its `subsurfaceColor`, the share it covers, `1 − exp(−Σ (λ
+ * + μ))`, and its blades' `transmission` and `opacity` weighted by each variety's depth, as its
+ * roughness is: the resolve leans its normal toward the eye by that share and lets the light
+ * through it as the far blades do, so a blade faded into it (`bladeLobe`) and the cover it fades
+ * into send the eye the same light, within 9 % under a sun of any height from any side — a
+ * ground lit as a level sheet sent four times the far blades' light against a sun 10.9° high and
+ * half of it with that sun behind the eye.
+ *
  * The cover keeps the ground's grain: the canopy's colour is its mean times `r`, the ground's
  * luminance at the pixel over its mean about it (`groundMean`: the page's graph read again, each
  * of its textures `GRAIN_BIAS` levels coarser, `2^GRAIN_BIAS` pixels across), `r = (Y(ground) +
@@ -77,8 +88,8 @@ import {
  * ground is the page's, bit for bit, and a graph whose base colour reads no texture keeps none.
  *
  * Its cost: one copy of the page's graph and program, compiled once a grass starts or stops; per
- * pixel some fifty operations a variety and no texture read where the page's graph reads the
- * layer's weights already (`blendLayers`), and the page's base colour read once more at its coarse
+ * pixel some fifty operations a variety, the canopy's normal and thin sheet some twenty more, and
+ * no texture read where the page's graph reads the layer's weights already (`blendLayers`), and the page's base colour read once more at its coarse
  * levels for its grain (`groundMean`); per image, one comparison a variety, its values written
  * only when its fields or the world's density change.
  */
@@ -101,7 +112,7 @@ export const GRAIN_FLOOR = 0.01
 /** The most the ground's grain brightens the cover (`r`): a white pebble on a dark soil, held. */
 export const GRAIN_MOST = 4
 /** The parts of a variety's values, in the order its vector parameters are written. */
-const PARTS = ['colour', 'reach', 'rings', 'grow'] as const
+const PARTS = ['colour', 'reach', 'rings', 'grow', 'light'] as const
 
 type Vec3 = [number, number, number]
 type Vec4 = [number, number, number, number]
@@ -114,12 +125,14 @@ type Vec4 = [number, number, number, number]
  *    `min(focal · slope, widest)`, as the seeding finds it (`bladeSeedValues`); then its
  *    `groundCover`, the share of the ground its fine grass hides at weight 1;
  *  - `grow`, its density factor `scale`, the weights it grows at, the roughness of its canopy
- *    laid as a surface (`bladeCanopyRoughness`): its blades' widened by the spread of their faces. */
+ *    laid as a surface (`bladeCanopyRoughness`): its blades' widened by the spread of their faces;
+ *  - `light`, its blades' `transmission` and `opacity`, which the canopy's thin sheet takes. */
 export interface CoverValues {
   colour: Vec4
   reach: Vec4
   rings: Vec4
   grow: Vec4
+  light: Vec4
 }
 
 /** The cover values to fill (`coverValues`): those a slot holds until written, which lay none. */
@@ -128,6 +141,7 @@ export const createCoverValues = (): CoverValues => ({
   reach: [0, -1, 0, 0],
   rings: [1, 1, 0, 0],
   grow: [1, 0, 1, 0.5],
+  light: [0, 1, 0, 0],
 })
 
 /** The name of the vector parameter `part` of the variety a covered graph holds at `slot`. */
@@ -278,7 +292,9 @@ export function groundGrain(colour: readonly number[], mean: readonly number[]) 
  * the fixed point `C = ground + (mean − ground) · cover`, `mean` the blades' over `C` with the
  * ground's grain `r` (`groundGrain`, 1 with no `mean`) — `Σ λ · shade · (a · r + b · C) / Σ λ`
  * —: `C = (ground · (1 − cover) + cover · min(r · P / D, 1)) / (1 − cover · Q / D)`, `P` and `Q`
- * the sums of `λ · shade · a` and `λ · shade · b`, `D` of `λ`.
+ * the sums of `λ · shade · a` and `λ · shade · b`, `D` of `λ`. The canopy's thin sheet
+ * (`canopy.ts`): the share `cover` it lays, its blades' `transmission` and `opacity` weighted by
+ * their depth, as the roughness is.
  */
 export function coveredSurface(
   ground: { colour: readonly number[]; mean?: readonly number[]; roughness: number },
@@ -290,7 +306,9 @@ export function coveredSurface(
   const cot = viewCotangent(facing)
   let depth = 0,
     tint = 0,
-    rough = 0
+    rough = 0,
+    through = 0,
+    stops = 0
   const colour = [0, 0, 0]
   for (const { values, w, h } of laid) {
     // The canopy not drawn shaded as the blades are, the fine grass by its own depth (`fineLit`).
@@ -301,6 +319,8 @@ export function coveredSurface(
     depth += l
     tint += lit * values.colour[3]
     rough += l * values.grow[3]
+    through += l * values.light[0]
+    stops += l * values.light[1]
     for (let k = 0; k < 3; k++) colour[k] += lit * values.colour[k]!
   }
   const inverse = 1 / Math.max(depth, DEPTH_LEAST),
@@ -315,6 +335,8 @@ export function coveredSurface(
     ) as Vec3,
     roughness: ground.roughness + (rough * inverse - ground.roughness) * cover,
     cover,
+    transmission: through * inverse,
+    opacity: stops * inverse,
   }
 }
 
@@ -370,6 +392,8 @@ export function coverValues(
   into.grow[1] = variety.allowedDensityRange[0]
   into.grow[2] = variety.allowedDensityRange[1]
   into.grow[3] = bladeCanopyRoughness(variety.blades.roughness)
+  into.light[0] = variety.blades.transmission
+  into.light[1] = variety.blades.opacity
   return into
 }
 
@@ -457,8 +481,10 @@ function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
  * varieties laying on the layers `layers` (one a slot, by the layer's rank), their height layers
  * `heights` (by rank, `null` or unsaid for none), cover (`coveredSurface`, the same arithmetic),
  * each slot's values its vector parameters (`coverParameter`), at none until written: nothing
- * covered. None for a graph of no base colour, of another domain or of a closure tree, which no
- * cover lays on.
+ * covered. Where the page picks no shading model and gives no `subsurfaceColor`, it lights its
+ * canopy as the far blades (`CANOPY_SHADING_MODEL`, its share, transmission and opacity in that
+ * output); a page that does keeps its own, its cover lit as a level ground. None for a graph of no
+ * base colour, of another domain or of a closure tree, which no cover lays on.
  */
 export function coverGraph(
   page: MaterialGraph,
@@ -481,12 +507,14 @@ export function coverGraph(
   let depth: Pin = zero,
     tint: Pin = zero,
     rough: Pin = zero,
+    through: Pin = zero,
+    stops: Pin = zero,
     colour: Pin = g.constant(0, 0, 0)
   layers.forEach((layer, slot) => {
     const w = g.channel(weightsOf(g, layer >> 2, reads), 'rgba'[layer & 3]!)
     const tall = heights[slot] ?? null
     const unwritten = createCoverValues()
-    const [c, reach, rings, grow] = PARTS.map((part) =>
+    const [c, reach, rings, grow, light] = PARTS.map((part) =>
       g.vectorParameter(coverParameter(slot, part), unwritten[part]),
     )
     const [lambda, start, end, leaf] = ['r', 'g', 'b', 'a'].map((m) => g.channel(reach!, m))
@@ -536,6 +564,8 @@ export function coverGraph(
     depth = g.add(depth, l)
     tint = g.add(tint, g.multiply(lit, g.channel(c!, 'a')))
     rough = g.add(rough, g.multiply(l, r!))
+    through = g.add(through, g.multiply(l, g.channel(light!, 'r')))
+    stops = g.add(stops, g.multiply(l, g.channel(light!, 'g')))
     colour = g.add(colour, g.multiply(lit, g.channel(c!, 'rgb')))
   })
   const inverse = g.divide(1, g.max(depth, DEPTH_LEAST))
@@ -549,6 +579,12 @@ export function coverGraph(
   const held = g.divide(1, g.subtract(1, g.multiply(cover, g.multiply(tint, inverse))))
   g.output('baseColor', g.multiply(laid, held))
   if (roughness) g.output('roughness', g.lerp(roughness, g.multiply(rough, inverse), cover))
+  // The canopy's light (`canopy.ts`), where the page picks no model and gives no thin sheet itself.
+  if (!g.outputs.shadingModel && !g.outputs.subsurfaceColor) {
+    g.output('shadingModel', g.constant(CANOPY_SHADING_MODEL))
+    const sheet = g.appendVector(g.multiply(through, inverse), g.multiply(stops, inverse))
+    g.output('subsurfaceColor', g.appendVector(cover, sheet))
+  }
   return g
 }
 

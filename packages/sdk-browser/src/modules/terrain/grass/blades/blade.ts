@@ -11,6 +11,7 @@ import {
   BLADE_DRAW_SALT,
   BLADE_LAID_SLOPES,
   BLADE_LEAF_SHAPE,
+  BLADE_NORMAL_FAR,
   BLADE_OCCLUSION_FLOOR,
   BLADE_OCCLUSION_K,
   BLADE_PUSH_ROOT,
@@ -627,11 +628,13 @@ export const bladeRoughness = (roughness: number, lie: number) =>
 export function bladeLobe(
   face: readonly number[],
   ground: readonly number[],
+  toward: readonly number[],
   blend: number,
   fade: number,
   rough: number,
 ): Vec4 {
-  const m = [0, 1, 2].map((k) => mix(face[k]!, ground[k]!, blend))
+  const b = mix(blend, BLADE_NORMAL_FAR, fade)
+  const m = [0, 1, 2].map((k) => mix(mix(face[k]!, toward[k]!, fade), ground[k]!, b))
   const l = Math.max(length3(m[0]!, m[1]!, m[2]!), 1e-4)
   const a = rough ** 4 + mix((2 * (1 - l)) / l, BLADE_CANOPY_SLOPES, fade)
   return [m[0]! / l, m[1]! / l, m[2]! / l, Math.min(Math.sqrt(Math.sqrt(a)), 1)]
