@@ -20,8 +20,8 @@ import {
   type GrassLayDraw,
 } from './layPass.ts'
 import { GRASS_BLADES_DRAW_PASS } from './bladePass.ts'
-import { GRASS_LAY, LAID_ROUGHNESS, LAY_ANGLES, LAY_SLACK, LAY_TILE } from './layWgsl.ts'
-import { bladeSpace, createBladeSpace } from './blade.ts'
+import { GRASS_LAY, LAY_ANGLES, LAY_SLACK, LAY_TILE } from './layWgsl.ts'
+import { bladeRoughness, bladeSpace, createBladeSpace } from './blade.ts'
 import { PUSH_FIELD_TEXEL } from './pushWgsl.ts'
 import { UPRIGHT } from './pushers.ts'
 import { invertMatrix4 } from '../../../../../../math/src/matrix/matrix4Inverse.ts'
@@ -169,7 +169,8 @@ test("the lay's pass is held to the bent box and lays the laid grass's roughness
   // The step's half metre about (24, 26), seen from 2 m above (24, 30): far less than the image.
   assert.ok(scissor[2]! * scissor[3]! < 64 * 48, `${scissor} smaller than the image`)
   assert.ok(scissor[2]! > 0 && scissor[3]! > 0)
-  assert.equal(constant.a, LAID_ROUGHNESS * blades.blades.roughness)
+  assert.equal(constant.a, bladeRoughness(blades.blades.roughness, 1))
+  assert.ok(constant.a > blades.blades.roughness, 'rougher than its blades standing')
   releaseBladesOfView(rt.gpu)
 })
 
