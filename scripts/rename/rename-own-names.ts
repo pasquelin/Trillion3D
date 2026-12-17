@@ -28,6 +28,7 @@ import { compileMatcher, type Form, type Group, type Matcher } from './rename-ma
 import { renameText } from './rename-text.ts'
 import { deleteCitations } from './rename-regions.ts'
 import { knownNames, regionsOf, type Known, type Span } from '../check/cited-symbols.ts'
+import { LIBRARY_NAMES } from '../check/own-names-terms.ts'
 import { excludedNames, keeper, type Keeper } from './rename-kept.ts'
 import {
   anchorRenamer,
@@ -164,15 +165,21 @@ function unmatchedEntries(
   return unmatched
 }
 
-/** The content files' texts, and the tree's own names (`knownNames`). */
-function readTexts(root: string, files: readonly string[], wanted: (file: string) => boolean) {
+/** The content files' texts, and the tree's own names (`knownNames`), the linked libraries' names
+ *  our comments may cite (`LIBRARY_NAMES`) among them, so a rename never deletes one. */
+/** @internal */
+export function readTexts(
+  root: string,
+  files: readonly string[],
+  wanted: (file: string) => boolean,
+) {
   const texts = new Map<string, string>()
   for (const file of files) {
     if (!wanted(file)) continue
     const text = readFileSync(join(root, file), 'utf8')
     if (!text.includes('\0')) texts.set(file, text)
   }
-  return { texts, known: knownNames(root, files, texts, []) }
+  return { texts, known: knownNames(root, files, texts, LIBRARY_NAMES) }
 }
 
 /** What the run would do in the tree at `root`, nothing changed yet. */
