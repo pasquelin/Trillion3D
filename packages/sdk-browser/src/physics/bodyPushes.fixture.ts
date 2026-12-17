@@ -17,6 +17,7 @@ import { physicsLink } from './physicsLink.ts'
 import { createPhysicsPoses } from './poses.ts'
 import { createSessionHost } from './session/sessionHost.ts'
 import { createPendingPushes } from './session/sessionPushes.ts'
+import { createPendingFields } from './session/sessionFields.ts'
 import { createStepClock } from './step/stepClock.ts'
 
 /** Three numbers, each to `digits` decimals (no negative zero). */
@@ -64,6 +65,7 @@ export async function pushRig(gravity = 0) {
     () => {},
     () => {},
     pushes,
+    createPendingFields(),
   )
   const bodies = createPhysicsBodies(writer, budget, host, scene, poses.state, {
     fixedStep: PHYSICS_STEP,

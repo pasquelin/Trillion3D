@@ -58,7 +58,7 @@ export function createPhysicsSession(
   const stale = new Set<Object3D>()
   const s = createSessionState()
   const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
-  const { poses, bodies, joints, retire, pushes } = createSessionBodies(
+  const { poses, bodies, joints, retire, pushes, fields } = createSessionBodies(
     { writer, budget, root, pace: clock.pace, stale, s, invalidate, retired, touched },
     wanted,
   )
@@ -67,7 +67,7 @@ export function createPhysicsSession(
   const vehicles = createPhysicsVehicles(writer, bodies, invalidate)
   const parts: SessionParts = {
     ...{ root, budget, invalidate, failed, wanted },
-    ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
+    ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes, fields },
     ...{ vehicles, hooks, reads: createStepReads({ poses, vehicles, bodies }) },
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
