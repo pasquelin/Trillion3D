@@ -14,6 +14,7 @@ export function frameParts(drawn: { step: number; owed: number }, parts: object)
     tiles: { update() {} },
     ragdolls: null,
     pushes: { write() {} },
+    fields: { write() {} },
     character: { flush() {} },
     vehicles: { flush() {} },
     bodies: { left: [], kinematic: { settle() {}, stepped() {} } },
