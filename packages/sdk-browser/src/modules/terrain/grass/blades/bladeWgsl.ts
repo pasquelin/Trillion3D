@@ -6,6 +6,7 @@ import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import { MODEL_FLAG } from '../../../../materials/surface/surfaceModelWord.ts'
 import { NO_MARKS_SURFACE_FLAG } from '../../../../materials/surface/surfaceModel.ts'
 import { SUBSURFACE_FLAG } from '../../../../materials/surface/subsurface.ts'
+import { BLADE_NORMAL_FAR, canopyTowardWgsl } from '../../../../materials/surface/canopy.ts'
 import { WIND_AT_WGSL, WIND_WGSL } from '../../../../scene/wind/windWgsl.ts'
 import { groundClipmapBindings } from './groundClipmapWgsl.ts'
 import { pushAtWgsl, pushBendWgsl, pushFieldBindings, pushPrevAtWgsl } from './pushWgsl.ts'
@@ -52,7 +53,8 @@ import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
  * into the ground's as the blade narrows on screen; a colour from its root's to its tip's, the
  * ground's colour under it taken at the root (`groundTint`), its tone, its dryness, shaded by the
  * canopy above each point of it (`bladeOcclusion`) less as a step lays it down, joining the
- * ground's colour past the thinning's start (`BladeRecord.tint`'s top byte); a physical surface
+ * ground's colour past the thinning's start (`BladeRecord.tint`'s top byte) and the light of the
+ * canopy the cover lays there (`bladeLobe`, `../../../../materials/surface/canopy.ts`); a physical surface
  * of no metal, a thin sheet that lets `transmission` of its colour through and stops `opacity` of
  * the light behind it (`SUBSURFACE_FLAG`), taking no tyre mark. It writes the depth (reverse-Z)
  * — the depth pyramid is built again over it (`encodeFromDepth`) — and, as a colour, its own
@@ -101,8 +103,9 @@ export const BLADE_ROUND = 0.6
  * times a standing blade's light, a quarter more at most with it (`bladeOcclusion.test.ts`).
  */
 export const BLADE_LAID_SLOPES = 2 * BLADE_ROUND ** 2
-/** How much of the ground's normal a blade's takes once it is under a pixel wide. */
-export const BLADE_NORMAL_FAR = 0.8
+/** How much of the ground's normal a blade's takes once it is under a pixel wide: the canopy's
+ *  (`canopy.ts`). */
+export { BLADE_NORMAL_FAR }
 /**
  * The slope variance a canopy's mean normal stands for (`bladeLobe`, the ground cover): the far
  * blades of every yaw averaged, `mix(face, ground, BLADE_NORMAL_FAR)` over faces lying about the
@@ -418,8 +421,12 @@ export const bladeRoughnessWgsl = wgslFn(
 
 /**
  * The normal a blade's pixel writes and the roughness of its lobe (`xyz`, `w`): its face's normal
- * `face` mixed toward the ground's `ground` by `blend`, the far filter's share (`BLADE_NORMAL_FAR`)
- * or the fade's, and `rough`, the blade's own (`bladeRoughness`). A mix of normals is the mean of a
+ * `face` mixed toward the ground's `ground` by `blend`, the far filter's share (`BLADE_NORMAL_FAR`),
+ * and `rough`, the blade's own (`bladeRoughness`). A blade fading into the ground (its colour's share
+ * `fade`) joins the canopy the cover lays there (`canopyNormal`): its face turns toward `toward`, the
+ * way to the eye along the ground (`canopyToward`), and its mix toward the ground's normal goes to
+ * `BLADE_NORMAL_FAR`, by that share — faded, `mix(toward, ground, BLADE_NORMAL_FAR)`, the cover's
+ * normal where its canopy is whole. A mix of normals is the mean of a
  * pixel's spread of them, shorter than a unit vector by that spread: its length `ℓ` keeps the
  * slope variance the mean lost, `2 (1 − ℓ) / ℓ` (a lobe's `1 − ℓ` is the mean square slope along
  * an axis, `α²` twice it), added to the lobe's `α² = rough⁴`, so a far blade nearly flat to the eye
@@ -429,13 +436,13 @@ export const bladeRoughnessWgsl = wgslFn(
  * (`bladeOcclusion.test.ts`). A blade fading into the ground (its colour's share `fade`) takes the
  * canopy's lobe as the cover lays it (`BLADE_CANOPY_SLOPES`) by that share, as it takes its
  * colour. 1 at most; near, `ℓ` 1, nothing added. Its cost, a pixel: the length the normalize took,
- * a division, two square roots and a few products. TypeScript twin: `bladeLobe`.
+ * a division, two square roots and a few products and mixes. TypeScript twin: `bladeLobe`.
  */
 export const bladeLobeWgsl = wgslFn(
   'bladeLobe',
   [CONSTS_WGSL],
-  `fn bladeLobe(face:vec3f,ground:vec3f,blend:f32,fade:f32,rough:f32)->vec4f{
- let m=mix(face,ground,blend);
+  `fn bladeLobe(face:vec3f,ground:vec3f,toward:vec3f,blend:f32,fade:f32,rough:f32)->vec4f{
+ let m=mix(mix(face,toward,fade),ground,mix(blend,BLADE_NORMAL_FAR,fade));
  let l=max(length(m),1e-4);
  let r=rough*rough;
  let a=r*r+mix(2.0*(1.0-l)/l,BLADE_CANOPY_SLOPES,fade);
@@ -474,7 +481,7 @@ const BLADE_VARY_WGSL = wgslStruct(
   `struct BladeVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
 @location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
 @location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) @interpolate(flat) gone:f32,
-@location(9) @interpolate(flat) rough:f32}`,
+@location(9) @interpolate(flat) rough:f32,@location(10) @interpolate(flat) toward:vec3f}`,
 )
 
 /** The tilts of a blade (`bladeTilt`) at the image before: the wind as it blew then
@@ -529,7 +536,7 @@ const TUFT_VARY_WGSL = wgslStruct(
 @location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
 @location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) uv:vec2f,
 @location(9) @interpolate(flat) share:f32,@location(10) @interpolate(flat) centres:vec4f,@location(11) @interpolate(flat) leans:vec4f,
-@location(12) @interpolate(flat) rough:f32}`,
+@location(12) @interpolate(flat) rough:f32,@location(13) @interpolate(flat) toward:vec3f}`,
 )
 
 /** A tuft's blades (`BLADE_TUFT`, four) on its card, by its root's own hash (`BLADE_TUFT_SALT`):
@@ -667,8 +674,9 @@ override BLADE_ROWS:u32=6u;
 // A record's blade as bladeVertex and tuftVertex both read it: its root by the eye, the ground's
 // normal and the layer's weight (bladeGroundOf), its look, jitter and push, its spine now and its tilts at the image before, the way to the
 // eye on the ground and its level (bladeToEye: the seeding's frame too), its depth, how far it is
-// (bladeFar) and the share of its width seen across the ray (bladeSeenFace), as the seeding read it.
-struct BladeRoot{rel:vec3f,groundN:vec3f,weight:f32,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32,far:f32,face:f32}
+// (bladeFar) and the share of its width seen across the ray (bladeSeenFace), as the seeding read it;
+// the way to the eye along its ground, which its faces turn toward as it fades (canopyToward).
+struct BladeRoot{rel:vec3f,groundN:vec3f,toward:vec3f,weight:f32,look:BladeLook,u:f32,push:vec2f,curve:BladeCurve,tiltBefore:vec4f,moves:bool,eye:vec3f,toEye:vec2f,depth:f32,far:f32,face:f32}
 fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let d=vec3f(r.rootX,r.ground,r.rootZ)-draw.eyeLocal;
  let rel=draw.axisX.xyz*d.x+draw.axisY.xyz*d.y+draw.axisZ.xyz*d.z;
@@ -684,7 +692,7 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  let eye=bladeToEye(rel);
  let depth=max(dot(rel,draw.forward),draw.near);
  let far=bladeFar(look.width*draw.focal/depth);
- return BladeRoot(rel,groundN,ground.w,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth,far,bladeSeenFace(look.yaw,eye,far));
+ return BladeRoot(rel,groundN,canopyToward(groundN,normalize(-rel)),ground.w,look,u,push,bladeCurve(look.height,tilt),tiltBefore,any(tiltBefore!=tilt),eye,eye.xy,depth,far,bladeSeenFace(look.yaw,eye,far));
 }
 @vertex fn bladeVertex(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->BladeVary{
  var at=draw.ranges[min(BLADE_RANGE,${BLADE_ONE_TRIANGLE_RANGE}u)]+n;
@@ -712,8 +720,9 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  out.colour=bladeColour(look,tint,v.t,bladeShade(v.t,b.push,b.weight));
  out.normal=v.normal;
  out.ground=b.groundN;
- out.blend=max(far*BLADE_NORMAL_FAR,tint.a);
+ out.blend=far*BLADE_NORMAL_FAR;
  out.fade=tint.a;
+ out.toward=b.toward;
  out.now=draw.viewToClip*vec4f(rel+v.offset,1.0);
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
  out.moves=select(0u,1u,b.moves);
@@ -721,16 +730,16 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  out.rough=bladeRoughness(b.push);
  return out;
 }
-fn bladeOutOf(colour:vec3f,normal:vec3f,ground:vec3f,blend:f32,fade:f32,rough:f32,now:vec4f,before:vec4f,moves:u32,front:bool)->BladeOut{
+fn bladeOutOf(colour:vec3f,normal:vec3f,ground:vec3f,toward:vec3f,blend:f32,fade:f32,rough:f32,now:vec4f,before:vec4f,moves:u32,front:bool)->BladeOut{
  let face=normalize(select(-normal,normal,front));
  // A branch, not a select, which would measure the vector of a still blade too.
  var vector=0u;
  if(moves!=0u){vector=bladeVector(now,before);}
- return BladeOut(vec4f(colour,0.0),bladeLobe(face,ground,blend,fade,rough),${BLADE_SURFACE_FLAGS}u,
-  vec4f(colour*(draw.transmission*(1.0-fade)),draw.opacity),vector);
+ return BladeOut(vec4f(colour,0.0),bladeLobe(face,ground,toward,blend,fade,rough),${BLADE_SURFACE_FLAGS}u,
+  vec4f(colour*draw.transmission,draw.opacity),vector);
 }
 fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
- return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.rough,vary.now,vary.before,vary.moves,front);
+ return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.toward,vary.blend,vary.fade,vary.rough,vary.now,vary.before,vary.moves,front);
 }
 @fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
  return bladeSurface(vary,front);
@@ -760,8 +769,9 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  out.colour=bladeColour(look,tint,c.uv.y,bladeShade(c.uv.y,b.push,b.weight));
  out.normal=vec3f(toEye.x,0.0,toEye.y);
  out.ground=b.groundN;
- out.blend=max(BLADE_NORMAL_FAR,tint.a);
+ out.blend=BLADE_NORMAL_FAR;
  out.fade=tint.a;
+ out.toward=b.toward;
  out.now=draw.viewToClip*vec4f(rel+c.offset,1.0);
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
  out.moves=select(0u,1u,b.moves);
@@ -776,7 +786,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  let du=max(fwidth(vary.uv.x),1e-5);
  let alpha=tuftAlpha(vary.uv,du,vary.share,vary.centres,vary.leans);
  if(bladeDitherCut(vary.position.xy,1.0-alpha)){discard;}
- return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.rough,vary.now,vary.before,vary.moves,front);
+ return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.toward,vary.blend,vary.fade,vary.rough,vary.now,vary.before,vary.moves,front);
 }`,
   [
     DRAW_UNIFORM_WGSL,
@@ -809,6 +819,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     bladeShadeWgsl,
     bladeRoughnessWgsl,
     bladeLobeWgsl,
+    canopyTowardWgsl,
     bladeColourWgsl,
     bladeDitherCutWgsl,
     TUFT_VARY_WGSL,

@@ -120,6 +120,7 @@ export function runner(draw: BladeDrawValues) {
     bladeLobe(
       face: number[],
       ground: number[],
+      toward: number[],
       blend: number,
       fade: number,
       rough: number,

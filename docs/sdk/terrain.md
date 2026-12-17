@@ -336,6 +336,20 @@ tint and their fade from the ground drawn under them, cover included: the cover'
 blades' mean over that covered ground, so the two read as one canopy. Several varieties on a layer
 lay theirs by their share of the canopy.
 
+The cover takes the light as that canopy does, not as a level ground. A far blade's face turns
+toward the eye and its normal goes 80 % toward the ground's; the faces the eye sees of a far meadow
+lean toward it, dark against a low sun — the light comes through them, by `transmission` — and
+bright with the sun behind the eye. So the cover leans its normal toward the eye by its share of the
+pixel, as far as those blades' mean, and lets the light through as a thin sheet of their colour,
+`transmission` and `opacity` (each variety's weighted by its depth); a blade fading into it takes
+that same normal, roughness and light. The blades seen and the cover they fade into send the eye the
+same light, within 2 % under a sun 10.9° or 60° high ahead, to the side or behind, seen from 3° to
+30° over the ground, 9 % at most at any height (a sun 20° high ahead), where a ground lit as a level sheet sent four times the blades' light against a
+low sun — a bright, glossy ground under the last blades — and half of it with that sun behind. It
+costs some twenty operations a covered pixel and no texture read; a covered pixel is lit as a
+blade's, its thin transmission with it. A page whose graph picks its own shading model or gives its
+own `subsurfaceColor` keeps them, its cover lit as a level ground.
+
 Under the blades a fine grass grows too, as in a real meadow: a variety's `groundCover`, from 0 to
 1 (0.85), is the share of the ground it hides, at every distance, where its layer weighs fully —
 less where it weighs less. Near the eye, where every blade is drawn, the ground shows that share
@@ -401,8 +415,8 @@ like any opaque surface — lit, shadowed and fogged as the ground under it is, 
 shines through from behind (`transmission`, `opacity`), its normal rounded across its width and
 blended into the ground's as it narrows on screen — the spread of faces that blend averages away
 kept in its roughness, so a far blade nearly flat to the eye never mirrors a low sun —, its colour from `rootColor` (tinted by the
-ground's colour by `groundTint`) to `tipColor`, dried by `dryness`, joining the ground's past
-`startCullDistance`. The canopy shades each blade down to its root by Beer's law, from the
+ground's colour by `groundTint`) to `tipColor`, dried by `dryness`, joining the ground's — and the
+canopy's light the ground lays there — past `startCullDistance`. The canopy shades each blade down to its root by Beer's law, from the
 variety's leaf area — its blades a square metre times their mean height and root width — times the
 layer's weight at its root (the share the seeding keeps at a density scale of 1), never below a
 floor: a denser or taller meadow is darker at its foot, while a sparse one — the defaults, 25

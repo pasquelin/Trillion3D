@@ -63,7 +63,7 @@ import { PAGE_LINK_WGSL, PAGE_TRANSCODE_WGSL } from '../../geometry/pages/instal
 import { TILE_SORT_WGSL } from '../../materials/virtual/evictSortWgsl.ts'
 import { TRANSPARENT_COMPACT_SHADER } from '../../blend/transparent/shader.ts'
 import { PARTICLE_SHADERS } from './engineShaders.particles.fixture.ts'
-import { surfaceGraphProgram } from './engineShaders.surfaceGraph.fixture.ts'
+import { groundCoverProgram, surfaceGraphProgram } from './engineShaders.surfaceGraph.fixture.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
 import { ENGINE_SHADERS_CORE } from './engineShaders.core.fixture.ts'
 
@@ -108,6 +108,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SHADE_GRAPH: shadeShader({ graph: surfaceGraphProgram() }),
   SHADE_GRAPH_DISPLACED: shadeShader({ graph: surfaceGraphProgram(), displaced: true }),
   SHADE_GRAPH_UNLIT: shadeShader({ graph: surfaceGraphProgram(false) }),
+  SHADE_GROUND_COVER: shadeShader({ graph: groundCoverProgram() }),
   BLEND_SHADER,
   WATER_COPY: waterCopyShader(),
   WATER_MASK: waterMaskShader(),
