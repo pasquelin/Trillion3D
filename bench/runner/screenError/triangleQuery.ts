@@ -2,7 +2,7 @@ import { slabCut } from '../../../packages/math/src/geometry/slab.ts'
 import type { TriangleTree } from './triangleTree.ts'
 import {
   rayTriangle,
-  TRIANGLE_RAY_WORDS,
+  createTriangleRay,
   triangleRay,
 } from '../../../packages/math/src/geometry/rayTriangle.ts'
 
@@ -100,7 +100,7 @@ function enterBox(
 }
 
 /** Scratch: the ray made ready for the triangle test once a query (`triangleRay`). */
-const sighted = new Float64Array(TRIANGLE_RAY_WORDS)
+const sighted = createTriangleRay()
 
 /**
  * The nearest triangle of `tree` the ray `o + t·d` crosses: its parameter `t` and `at`, its first
