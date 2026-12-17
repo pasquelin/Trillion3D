@@ -55,12 +55,12 @@ const rethrow: Refused = (error) => {
  * (`write`): writes that overlap or touch go as one region, the least that covers them, writes
  * apart as regions apart — two dabs at the ends of a large field send two dabs, never the field
  * between —; their values are read from the field's arrays as they hold then, and checked there
- * (`checkHeightFieldRegion`): a region holding a height not finite or a rank of no material is
- * not sent but refused (`refused`). A field written in many pieces in one frame — a terrain
- * painted band by band, layer after layer — sends its ground once, never once a piece: the words a
- * frame hands the module stay within its memory (`memoryBytes`), and a write waits for the body
- * made before it. A body out of the simulation by then sends nothing: made again, it is made of
- * its arrays as they hold.
+ * alone, once (`checkHeightFieldRegion`; the call checked its bounds only): a region holding a
+ * height not finite or a rank of no material is not sent but refused (`refused`). A field written
+ * in many pieces in one frame — a terrain painted band by band, layer after layer — sends its
+ * ground once, never once a piece: the words a frame hands the module stay within its memory
+ * (`memoryBytes`), and a write waits for the body made before it. A body out of the simulation by
+ * then sends nothing: made again, it is made of its arrays as they hold.
  */
 export function createPendingFields() {
   const kept = new Map<ObjectPhysics, Written>()
