@@ -181,6 +181,8 @@ export type BladesVariety = Extract<GrassVariety, { blades: object }>
  *  of its fields at a time — those left out keep their value, one given as `undefined` goes back to
  *  its default. */
 export type GrassBladesChanges = Partial<Omit<BladesVariety, 'blades'>> & {
+  /** The blades the GPU draws, changed one of their fields at a time: a field left out keeps its
+   *  value, one given as `undefined` goes back to its default. */
   blades?: BladesVariety['blades']
 }
 
