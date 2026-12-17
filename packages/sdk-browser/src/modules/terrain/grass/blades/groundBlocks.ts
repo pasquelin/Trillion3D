@@ -164,7 +164,7 @@ export function groundRangeOfBlocks(
 }
 
 /** Into `out[0]` and `out[1]`, the least and the most of `data`'s heights over the samples
- *  `[i0, i1] × [j0, j1]`, every one read row by row: the reference `groundRangeOfBlocks` answers.
+ *  `[i0, i1] × [j0, j1]`, every one read row by row: what `groundRangeOfBlocks` must answer.
  *  @internal */
 export function groundRangeOfSamples(
   data: TerrainSamples,
