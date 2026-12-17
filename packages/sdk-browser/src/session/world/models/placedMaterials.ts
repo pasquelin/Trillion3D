@@ -228,11 +228,6 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
     get flying() {
       return settledAll(state.joining)
     },
-    /** Whether a variant handed to the session is still to be taken or refused: what `flying`
-     *  settles on, read with nothing made. */
-    get inFlight() {
-      return state.joining.size > 0
-    },
   })
 }
 

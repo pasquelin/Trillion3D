@@ -25,6 +25,8 @@ import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store
 export const startingRuntimeState = (): WorldRuntimeState => ({
   explorer: null,
   seatWanted: false,
+  rounds: 0,
+  seats: 0,
   lightsChanged: true,
   picturesChanged: false,
   ending: new AbortController(),
@@ -41,6 +43,10 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
 export type WorldRuntimeState = {
   explorer: MeasuredWorld | null
   seatWanted: boolean
+  /** The rounds of the scene's resolution ended (`runtime.ts`, `worldResolution`), and the seats
+   *  made (`seatContents`): what a session's first image counts its waits by (`contentsArriving`). */
+  rounds: number
+  seats: number
   lightsChanged: boolean
   /** Only a picture the lights hold was written: handed again alone, the lights as they were. */
   picturesChanged: boolean
@@ -125,16 +131,37 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
 }
 
 /**
- * Whether the world's scene still has content on its way to its session: a change not seated yet
- * (`seatWanted`), a pass of its resolution — a mesh's cut —, or what was handed to the session and
- * not taken or refused yet (`contents.inFlight`): a batch whose classes still compile, a model, a
- * variant. Never a model still loading over the network: the indicator says that one, and the
- * image the scene holds is shown meanwhile. What the session's first image waits for
- * (`EngineContext.arriving`): a terrain made while the session opened, whose material's program
- * compiles seconds, is in that image, never the sky's ground where it will stand.
+ * Whether the world's scene still has content on its way to its session, as it stood when the
+ * session first asked (`EngineContext.arriving`, read once the rest of its view loaded): the round
+ * of its resolution then under way — a mesh's cut —, then the seat of what that round and the
+ * changes before it landed (`seatWanted`), then what that seat and those before it handed to the
+ * session and is not taken or refused yet (`contents.joining`): a batch whose classes still
+ * compile, a model, a variant. A terrain made while the session opened, whose material's program
+ * compiles seconds, is in its first image, never the sky's ground where it will stand. What is
+ * asked after each step is not waited for: a scene that changes at every frame — a page writing a
+ * mesh's geometry each frame, a resolution that never runs dry, joins that follow one another —
+ * holds the first image one round, one seat and the joins then in flight, never forever. Never a
+ * model still loading over the network: the indicator says that one, and the image the scene holds
+ * is shown meanwhile. One answer per session: each opening asks its own.
  */
-export const contentsArriving = ({ state, resolves, contents }: WorldRuntimeParts) =>
-  state.seatWanted || resolves.running !== null || contents.inFlight
+export function contentsArriving({ state, resolves, contents }: WorldRuntimeParts) {
+  let round = -1,
+    seat = -1,
+    joined: boolean | undefined
+  return () => {
+    if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
+    // The round under way ended, or its pass did, by a throw too.
+    if (state.rounds < round && resolves.running) return true
+    if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
+    if (state.seats < seat) return true
+    if (joined === undefined) {
+      const joining = contents.joining
+      joined = !joining
+      void joining?.then(() => (joined = true))
+    }
+    return !joined
+  }
+}
 
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
 async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
@@ -162,7 +189,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
-      arriving: () => contentsArriving(parts),
+      arriving: contentsArriving(parts),
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,
@@ -247,6 +274,7 @@ function seatContents(
 ) {
   const { state, contents } = parts
   state.seatWanted = false
+  state.seats++
   contents.seat(session ?? undefined)
   // No session: this opens the first (or the one a failed opening left), never reopens one.
   if (!session && !reopens.running) reopens.request()

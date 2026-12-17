@@ -244,8 +244,10 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
   content, cut waiting on no page, and nothing the world's scene holds still on its way to the
   session — a change not seated, a mesh being cut, a batch whose classes compile (`viewLoading`,
   `EngineContext.arriving`, `WorldCells.shown`; `frame/loop/firstImage.ts`): a terrain made while the
-  session opened is in its first image, never the sky's ground where it stands; a model loading over
-  the network is not waited for. Once shown, none is withheld again.
+  session opened is in its first image, never the sky's ground where it stands. Only what was on its
+  way when the rest had loaded is waited for, not what the scene asks after: a scene that changes at
+  every frame shows its first image all the same. A model loading over the network is not waited
+  for. Once shown, none is withheld again.
 - Placements are sized by reach, cell size, stretch; outgrown, they grow in place (`growsInPlace`):
   appended into room the cut's tables kept (`dag/pack/pack.ts`, `appendDagRoots`); past it, cut
   remade over every root at twice the capacity, first main cut whole (`growth/webgpuGrowth.ts`;
