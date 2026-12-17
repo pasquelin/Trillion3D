@@ -193,13 +193,12 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
       pass.end()
       return true
     },
-    /** An image begun over the display seen as light, `light`: the buffers of the grids no set
-     *  holds any more given back. */
+    /** An image begun over the display seen as light, `light`. */
     begin(light: GPUTextureView) {
       gridTarget.view = light
-      buffers.sweep()
     },
-    /** The buffers of the grids no set holds any more given back. */
+    /** The buffers of the grids no set holds any more given back: swept as the frame asks the
+     *  guides, an image drawn or not (`askGuidePass`). */
     sweep: buffers.sweep,
     /** The image's layers encoded: the display's view let go of, until the next image's. */
     end() {
