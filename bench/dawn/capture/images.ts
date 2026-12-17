@@ -34,7 +34,9 @@ function decode(bytes: Uint8Array) {
     try {
       return decodeJpeg(bytes)
     } catch (error) {
-      if (process.platform !== 'darwin') throw error
+      // Only the reader's refusal goes to sips; a fault of the reader stays seen.
+      const refused = (error as { code?: string }).code === 'JPEG_UNSUPPORTED'
+      if (process.platform !== 'darwin' || !refused) throw error
     }
   const dir = measureOutput('bench-gpu', 'images')
   mkdirSync(dir, { recursive: true })
