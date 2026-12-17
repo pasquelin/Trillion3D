@@ -69,13 +69,13 @@ function createGridPrograms(device: GPUDevice, gate: LandingGate) {
     layout,
     /** The program of the scene's grids, or the foreground's, none while it compiles. */
     program: (front: boolean) => swappedPipeline(device, made.of(front), gate),
-    /** The scene's program started once a grid is held; asked, where one is `shown`, for the
-     *  session's first image, which waits for it (`askedWhileLoading`). */
-    ask: (shown: boolean) => {
-      const scene = made.of(false)
-      if (scene.ready) return
-      if (shown) askedWhileLoading(device, scene)
-      else scene.start()
+    /** The program of the layer `front` started once it holds a grid; asked, where one is
+     *  `shown`, for the session's first image, which waits for it (`askedWhileLoading`). */
+    ask: (front: boolean, shown: boolean) => {
+      const program = made.of(front)
+      if (program.ready) return
+      if (shown) askedWhileLoading(device, program)
+      else program.start()
     },
   }
 }
@@ -86,17 +86,10 @@ function createGridBuffers(device: GPUDevice, layout: GPUBindGroupLayout) {
   const view = new Float32Array(GRID_UNIFORM_FLOATS)
   const groups = new WeakMap<GPUTextureView, GPUBindGroup>()
   return {
-    /** `grid` written for the view `of`, and its group over `depth`. */
+    /** `grid` written for the view `of`, and its group over `depth`; none where the view has no
+     *  map onto its plane (seen edge on, or posed flat). */
     prepare(grid: HeldEntry, depth: GPUTextureView, of: GridViewOf) {
-      let group = groups.get(depth)
-      if (!group) {
-        group = device.createBindGroup({
-          layout,
-          entries: sequentialEntries([{ buffer: uniform }, depth]),
-        })
-        groups.set(depth, group)
-      }
-      writeGridView(
+      const drawn = writeGridView(
         view,
         of.camera.viewProjection,
         grid.matrix,
@@ -106,6 +99,15 @@ function createGridBuffers(device: GPUDevice, layout: GPUBindGroupLayout) {
         of.jitter,
         of.scene,
       )
+      if (!drawn) return undefined
+      let group = groups.get(depth)
+      if (!group) {
+        group = device.createBindGroup({
+          layout,
+          entries: sequentialEntries([{ buffer: uniform }, depth]),
+        })
+        groups.set(depth, group)
+      }
       device.queue.writeBuffer(uniform, 0, view)
       return group
     },
@@ -155,9 +157,11 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
   const groups: GPUBindGroup[] = []
   const drew = { shown: false, drawn: false }
   let count = 0
-  /** The grid `grid` prepared for the view `of` over `depth`, where it is shown. */
+  /** The grid `grid` prepared for the view `of` over `depth`, where it is shown and seen. */
   const prepare = (grid: HeldEntry, depth: GPUTextureView, of: GridViewOf) => {
-    if (grid.visible) groups[count++] = buffers.of(grid).prepare(grid, depth, of)
+    if (!grid.visible) return
+    const group = buffers.of(grid).prepare(grid, depth, of)
+    if (group) groups[count++] = group
   }
   return {
     ask: programs.ask,
@@ -177,6 +181,8 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
       for (const grid of guides.grids(front) ?? NO_GRIDS) prepare(grid, depth, of)
       if (camera)
         for (const grid of guides.grids(front, camera) ?? NO_GRIDS) prepare(grid, depth, of)
+      // No group of a grid gone kept past this image.
+      groups.length = count
       const program = count ? programs.program(front) : undefined
       drew.shown = count > 0
       drew.drawn = !!program
@@ -195,6 +201,12 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
     begin(light: GPUTextureView) {
       gridTarget.view = light
       buffers.sweep()
+    },
+    /** The buffers of the grids no set holds any more given back. */
+    sweep: buffers.sweep,
+    /** The image's layers encoded: the display's view let go of, until the next image's. */
+    end() {
+      gridTarget.view = undefined as never
     },
     get bytes() {
       return buffers.bytes

@@ -22,7 +22,7 @@ export type GridCamera = {
 }
 
 /** The view-projection of `camera` over an image of `width` by `height` pixels. */
-function gridViewProjection(camera: GridCamera, [width, height]: readonly number[]) {
+export function gridViewProjection(camera: GridCamera, [width, height]: readonly number[]) {
   const yaw = (camera.yaw * Math.PI) / 180,
     pitch = (camera.pitch * Math.PI) / 180
   const back = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
@@ -62,8 +62,9 @@ export function gridUniform(
   size: readonly number[],
   pixelRatio: number,
 ) {
-  return writeGridView(
-    new Float32Array(GRID_UNIFORM_FLOATS),
+  const into = new Float32Array(GRID_UNIFORM_FLOATS)
+  writeGridView(
+    into,
     gridViewProjection(camera, size),
     Float64Array.from(IDENTITY_MATRIX4),
     size,
@@ -71,6 +72,7 @@ export function gridUniform(
     look,
     [0, 0],
   )
+  return into
 }
 
 /** The `view` of the grid program read from its uniform `u`, as `shaderRun` binds it. */

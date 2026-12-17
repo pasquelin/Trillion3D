@@ -117,8 +117,8 @@ const BOUNDS: Record<NumberField, readonly [least: number, most: number, open?: 
   width: [0, 64, true],
   majorWidth: [0, 64, true],
   axisWidth: [0, 64, true],
-  fadeWhole: [0, 4096],
-  fadeGone: [0, 4096],
+  fadeWhole: [0, 4096, true],
+  fadeGone: [0, 4096, true],
   fadeWays: [1, 64],
   hazeWhole: [0, 1e6],
   hazeGone: [0, 1e6],
@@ -142,13 +142,25 @@ function checkedNumber(field: NumberField, value: unknown) {
   return value
 }
 
+/** `value` read as the colour `field`: refused with a `TypeError` naming it — none (`undefined`,
+ *  `null`) nor anything that is no colour is taken for white. */
+function checkedColor(field: ColorField, value: unknown) {
+  if (value !== undefined && value !== null)
+    try {
+      return hexOf(value as ColorInput)
+    } catch (error) {
+      throw new TypeError(`grid ${field}: ${(error as Error).message}`, { cause: error })
+    }
+  throw new TypeError(`grid ${field}: ${String(value)} is no colour`)
+}
+
 /** The look `input` asks, every member it leaves its default, each checked. */
 export function gridLook(input: GuideGridLookInput = {}): GuideGridLook {
   const look = { ...GUIDE_GRID_LOOK }
   for (const field of NUMBER_FIELDS)
     if (input[field] !== undefined) look[field] = checkedNumber(field, input[field])
   for (const field of COLOR_FIELDS)
-    if (input[field] !== undefined) look[field] = hexOf(input[field])
+    if (input[field] !== undefined) look[field] = checkedColor(field, input[field])
   return look
 }
 
@@ -178,7 +190,7 @@ export function gridHandle(
       enumerable: true,
       get: () => look[field],
       set(value: ColorInput) {
-        const next = hexOf(value)
+        const next = checkedColor(field, value)
         if (next === look[field]) return
         look[field] = next
         changed()
