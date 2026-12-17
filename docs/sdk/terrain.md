@@ -319,7 +319,9 @@ default density, less as the rings thin them far off and the fade takes them to
 `endCullDistance` —, and where the variety's layer weighs, the terrain's surface takes the rest of
 the canopy. Its colour goes toward the blades' mean colour — the root's mixed with the tip's a third
 of the way up, tinted by the ground by `groundTint`, dried by `dryness`, darkened as deep in the
-canopy as the layer's weight makes it — and its roughness toward theirs, by `1 − exp(−λ)`, `λ` the
+canopy as the layer's weight makes it — and its roughness toward the canopy's, the blades' widened
+by the spread of their faces about the ground, as far blades of every yaw averaged lay them (so a
+far meadow under a low sun keeps a sheen, never a sheet of water's glare), by `1 − exp(−λ)`, `λ` the
 depth of the canopy the image does not draw: the variety's leaf area, seen at the view's angle
 over the ground, its weight, less what the blades drawn there cover at that distance, after the
 world's density, the rings and the fade, the rings' radii those of the view that draws the pixel
@@ -392,7 +394,8 @@ Each image, for each view, the GPU sows the blades about the eye and draws them 
 they are: a strip curved from its root, standing on the terrain as drawn, written into the image
 like any opaque surface — lit, shadowed and fogged as the ground under it is, a thin sheet the sun
 shines through from behind (`transmission`, `opacity`), its normal rounded across its width and
-blended into the ground's as it narrows on screen, its colour from `rootColor` (tinted by the
+blended into the ground's as it narrows on screen — the spread of faces that blend averages away
+kept in its roughness, so a far blade nearly flat to the eye never mirrors a low sun —, its colour from `rootColor` (tinted by the
 ground's colour by `groundTint`) to `tipColor`, dried by `dryness`, joining the ground's past
 `startCullDistance`. The canopy shades each blade down to its root by Beer's law, from the
 variety's leaf area — its blades a square metre times their mean height and root width — times the
