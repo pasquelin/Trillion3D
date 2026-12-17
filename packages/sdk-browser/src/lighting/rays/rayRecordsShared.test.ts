@@ -154,7 +154,10 @@ test('a page the residency log moves under three surfaces reaches every record t
     table: { instances },
     getCache: () => ({
       drainResidencyChanges: (keys: string[], words: number[]) => {
-        for (const key of moved.splice(0)) (keys.push(key), words.push(80))
+        for (const key of moved.splice(0)) {
+          keys.push(key)
+          words.push(80)
+        }
       },
     }),
     onPrimitiveChange: (page) => records.moved(page),
