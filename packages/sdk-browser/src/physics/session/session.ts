@@ -88,8 +88,13 @@ export function createPhysicsSession(
   }
   listenToWorker(parts)
   const controls = createSessionControls(parts)
+  return sessionOf(parts, controls)
+}
+
+/** The session of `parts`, steered by `controls`: what `createPhysicsSession` hands the world. */
+function sessionOf(parts: SessionParts, controls: ReturnType<typeof createSessionControls>) {
   return {
-    ...{ stats: parts.stats, writer },
+    ...{ stats: parts.stats, writer: parts.writer },
     characterBody: createPhysicsCharacter.bind(null, parts.character),
     /** The moving bodies and the possessed character within `r` metres of `(x, z)` along the
      *  ground, written into `out` from row `at` (`bodiesNear`, `NEAR_BODY_FLOATS` numbers each):
