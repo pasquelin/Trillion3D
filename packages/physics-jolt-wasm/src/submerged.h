@@ -2,8 +2,9 @@
 // for every shape a body is made of — a box, a hull, a sphere, a capsule, a cylinder, a tapered
 // cylinder, through Scaled, RotatedTranslated and OffsetCenterOfMass shapes and compounds of them:
 // the volume `V` of the shape on the water's side of its plane (`n · x + d <= 0`) and its moment
-// `V c`, `c` that volume's centre, a round shape's never bounded by a box. A leaf is measured in its own frame, the planes taken there (`submerged.cpp`): a round
-// one by its sections (`roundVolume.cpp`), a polyhedral one clipped by the planes.
+// `V c`, `c` that volume's centre, a round shape's never bounded by a box. A leaf is measured in
+// its own frame, the planes taken there (`submerged.cpp`): a round one by its sections
+// (`roundVolume.cpp`), a polyhedral one clipped by the planes.
 #pragma once
 
 #include <Jolt/Jolt.h>
