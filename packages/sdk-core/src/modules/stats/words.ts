@@ -1506,6 +1506,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "Draws the image into a view of the page; rises with the view's size.",
   ),
   'pass.guides': word('guides', 'Draws the guides over the image; rises with the guides shown.'),
+  'pass.guide grid': word(
+    'guide grid',
+    "Draws the guides' ground grids over the image; rises with the ground they cover on the screen.",
+  ),
   'pass.x ray': word(
     'x ray',
     'Draws the edges of the x-ray view over the lit image; rises with the render size.',
