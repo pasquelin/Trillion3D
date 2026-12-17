@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import {
   GRASS_BLADES_PASS_PREFIX,
   GRASS_BLADES_SHADOW_PASS,
@@ -303,13 +304,13 @@ export const bladeShadowCastOf = (
 
 /** What the group being made names, set in place before each ask, so that an image allocates
  *  nothing; let go once the image cast (`forgetNaming`). */
-const naming = {
+const naming = frameRecord({
   lists: undefined as unknown as ShadowLists,
   variety: undefined as unknown as BladeShadowVariety,
   image: undefined as unknown as BladeShadowImage,
   res: undefined as unknown as PagedShadowResources,
   underside: undefined as unknown as UndersideBound,
-}
+})
 /** What the groups were made of let go, and the groups bound (`bound`), once an image cast: no
  *  session's maps nor variety held. */
 function forgetNaming() {
@@ -322,9 +323,9 @@ function forgetNaming() {
 }
 /** The resources each group names, of fixed length and written in place: an array emptied by
  *  `length = 0` gives its store back (`cachedGroup.ts`). Cleared after the image, holding nothing. */
-const pagesResources: unknown[] = [undefined, undefined, undefined, undefined]
-const cellsResources: unknown[] = [undefined, undefined, undefined, undefined]
-const mapsResources: unknown[] = [undefined]
+const pagesResources: unknown[] = frameRecord([undefined, undefined, undefined, undefined])
+const cellsResources: unknown[] = frameRecord([undefined, undefined, undefined, undefined])
+const mapsResources: unknown[] = frameRecord([undefined])
 
 /** Group 0's entries both passes share. */
 function shared(): GPUBindGroupEntry[] {
@@ -375,7 +376,9 @@ const PHASE_ORDER = [
   BLADE_SHADOW_PHASE_SPILLED,
 ] as const
 const PHASES = PHASE_ORDER.length
-const phases: (GPUComputePipeline | undefined)[] = Array.from({ length: PHASES }, () => undefined)
+const phases: (GPUComputePipeline | undefined)[] = frameRecord(
+  Array.from({ length: PHASES }, () => undefined),
+)
 
 /** The empty group of the pages' pass's group 1, once a device. */
 const emptyGroup = oncePerDevice((device: GPUDevice) =>
@@ -429,7 +432,7 @@ const admits = (phase: number) =>
 
 /** The lists of the varieties an image casts, in their order, held in place: an image allocates
  *  nothing once the most it cast is reached; emptied after the image. */
-const castLists: (ShadowLists | undefined)[] = []
+const castLists: (ShadowLists | undefined)[] = frameRecord([])
 
 /**
  * The shadows of `varieties` (their first `count`) cast into the pages the shadow maps `res` clear
@@ -486,11 +489,11 @@ export function encodeBladeShadows(
 }
 
 /** The stages of the image but the phases (`phases`), held in place: let go after it. */
-const stages = {
+const stages = frameRecord({
   pagesArgs: undefined as GPUComputePipeline | undefined,
   args: undefined as GPUComputePipeline | undefined,
   sow: undefined as GPUComputePipeline | undefined,
-}
+})
 
 /** Every stage of `programs` asked into `phases` and `stages`: whether all are compiled. */
 function readyStages(programs: ReturnType<typeof bladeShadowPrograms>) {
@@ -532,12 +535,12 @@ function writeCasting(
 
 /** The groups a variety's cast binds, found for it in place (`bindVariety`): let go after the
  *  image. */
-const bound = {
+const bound = frameRecord({
   own: undefined as unknown as GPUBindGroup,
   cells: undefined as unknown as GPUBindGroup,
   pagesMaps: undefined as unknown as GPUBindGroup,
   cellsMaps: undefined as unknown as GPUBindGroup,
-}
+})
 
 /** The groups `variety`'s cast from `lists` binds (`bound`), of the image's `naming`. */
 function bindVariety(

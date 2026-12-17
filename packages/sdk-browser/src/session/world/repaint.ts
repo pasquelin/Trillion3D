@@ -187,14 +187,13 @@ function writeParameter(target: MaterialGraph, name: string, value: ParameterVal
   } else target[HOLD_VALUE](name, ownParameter(value))
 }
 
-/** The graph `writeGraphValues` writes into now, and whether it wrote a value. */
-let writing: MaterialGraph | null = null
+/** Whether the `writeGraphValues` running now wrote a value. */
 let wrote = false
-/** One value of the source's written into `writing` where it holds another (`writeGraphValues`). */
-const writeValue = (value: ParameterValue, name: string) => {
-  const target = writing!
-  if (sameParameter(target.values.get(name), value)) return
-  writeParameter(target, name, value)
+/** One value of the source's written into the graph `writeGraphValues` writes into (`this`) where
+ *  it holds another. */
+function writeValue(this: MaterialGraph, value: ParameterValue, name: string) {
+  if (sameParameter(this.values.get(name), value)) return
+  writeParameter(this, name, value)
   wrote = true
 }
 
@@ -209,16 +208,13 @@ export function writeGraphValues(into: Material, from: Material) {
   const source = from.graph?.values
   // Each value read in place (`writeValue`), making nothing: a page that animates a value writes it
   // at each image. A write told may write again within it: the graph written before is kept.
-  const outer = writing,
-    outerWrote = wrote
-  writing = target
+  const outerWrote = wrote
   wrote = false
   let written: boolean
   try {
-    source?.forEach(writeValue)
+    source?.forEach(writeValue, target)
   } finally {
     written = wrote
-    writing = outer
     wrote = outerWrote
   }
   if (target instanceof GraphInstance)

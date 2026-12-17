@@ -285,8 +285,7 @@ export const bladeSideListsOf = <L extends BladeSideLists>(
   key: object,
 ) => held.get(gpu)?.get(key)?.side as L | undefined
 
-let sweeping: ViewVarieties | undefined
-function sweepVariety(variety: HeldVariety, key: object) {
+function sweepVariety(variety: HeldVariety, key: object, all: ViewVarieties) {
   if (!variety.sown && variety.lists) {
     retireLists(variety.lists)
     variety.lists = undefined
@@ -296,7 +295,7 @@ function sweepVariety(variety: HeldVariety, key: object) {
     variety.side = undefined
   }
   // A key deleted while the map is walked: the walk goes on past it, as `forEach` says.
-  if (!variety.asked && !variety.sideAsked) sweeping!.delete(key)
+  if (!variety.asked && !variety.sideAsked) all.delete(key)
   variety.asked = variety.sown = variety.sideAsked = false
 }
 
@@ -310,9 +309,7 @@ function sweepVariety(variety: HeldVariety, key: object) {
 export function sweepBladeLists(gpu: { viewKey?: object }) {
   const all = held.get(gpu)
   if (!all) return
-  sweeping = all
   all.forEach(sweepVariety)
-  sweeping = undefined
 }
 
 /** Every list of the view of `gpu` let go: whether it held any. */

@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { boxTransform, BOX_VALUES } from '../../../../../../math/src/geometry/box.ts'
 import { sameElements } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { wrap } from '../../../../../../math/src/scalar/reals.ts'
@@ -315,14 +316,15 @@ export function releaseUndersideMapsUnread(
 ) {
   const list = maps.get(gpu)?.get(terrain)
   if (!list) return false
-  let kept = 0
-  for (let k = 0; k < list.length; k++) {
+  // Taken out in place, the kept keeping their order: no map is written back into the view's list.
+  let gone = false
+  for (let k = list.length - 1; k >= 0; k--) {
     const map = list[k]!
-    if (map.auto ? auto : clear) list[kept++] = map
-    else retireMap(map)
+    if (map.auto ? auto : clear) continue
+    retireMap(map)
+    list.splice(k, 1)
+    gone = true
   }
-  const gone = kept < list.length
-  list.length = kept
   return gone
 }
 
@@ -748,8 +750,8 @@ function localBoxesOf(map: UndersideMap, shape: UndersideShape) {
 /** The boxes of the shapes that came (`cameCount`) and went (`goneCount`) since the map's last
  *  set, in the terrain's local metres (made once, grown as asked); `NO_BOX` in each once taken
  *  (`takeChanged`), so that a shape gone holds none of its boxes after. */
-const came: Float64Array[] = [],
-  gone: Float64Array[] = [],
+const came: Float64Array[] = frameRecord([]),
+  gone: Float64Array[] = frameRecord([]),
   NO_BOX = new Float64Array(0)
 let cameCount = 0,
   goneCount = 0
@@ -768,9 +770,7 @@ function takeSet(map: UndersideMap, set: UndersideSet) {
     if (!held) came[cameCount++] = held = localBoxesOf(map, shape)
     next.set(shape, held)
   }
-  taking = next
-  map.held.forEach(noteGone)
-  taking = null
+  map.held.forEach(noteGone, next)
   map.spare = map.held
   map.held = next
   // The shapes that went held no longer: their boxes are in `gone` for this call alone.
@@ -778,10 +778,13 @@ function takeSet(map: UndersideMap, set: UndersideSet) {
   map.revision = set.revision
 }
 
-/** The shapes `takeSet` keeps: a held shape it does not names its box as gone. */
-let taking: Map<UndersideShape, Float64Array> | null = null
-const noteGone = (held: Float64Array, shape: UndersideShape) => {
-  if (!taking!.has(shape)) gone[goneCount++] = held
+/** A held shape the shapes `takeSet` keeps (`this`) do not names its box as gone. */
+function noteGone(
+  this: Map<UndersideShape, Float64Array>,
+  held: Float64Array,
+  shape: UndersideShape,
+) {
+  if (!this.has(shape)) gone[goneCount++] = held
 }
 
 /** The texel rectangles of a level about `count` boxes of `boxes` (`rects`): each widened by
