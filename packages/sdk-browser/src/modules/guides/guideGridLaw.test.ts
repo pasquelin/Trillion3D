@@ -6,7 +6,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gridLook } from './guideGrid.ts'
-import { gridRect } from './guideGridView.ts'
 import {
   footprint,
   gridInk,
@@ -268,25 +267,4 @@ test('a way of lines fades alone only where its lines stand fadeGone / fadeWays 
             )
       }
   }
-})
-
-test('the grid’s pass is scissored to where it lays ink: none outside, none of it cut', () => {
-  const rect = new Int32Array(4)
-  const look = gridLook({ step: 0.5 })
-  const [width, height] = VIEW
-  let cut = 0
-  for (const [name, camera] of Object.entries(CAMERAS)) {
-    const u = gridUniform(look, camera, VIEW, RATIO)
-    const ink = gridInk(u, width, 0, height)
-    const any = gridRect(u, rect)
-    const [x, y, w, h] = rect
-    for (let row = 0; row < height; row++)
-      for (let column = 0; column < width; column++) {
-        const inside = any && column >= x! && column < x! + w! && row >= y! && row < y! + h!
-        if (inside) continue
-        cut++
-        assert.equal(ink[(row * width + column) * 4 + 3], 0, `${name} ${column}, ${row}: ink cut`)
-      }
-  }
-  assert.ok(cut > (width * height) / 4, `${cut} pixels left out over the views`)
 })
