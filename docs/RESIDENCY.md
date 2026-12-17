@@ -241,8 +241,11 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 - First frame reads the view's bytes (`primePartitions`); cells, arrivals, texture tiles spend one
   main-thread clock per frame, in that order (`MAIN_THREAD_FRAME_MS`); streaming pages spend none.
 - No image is presented until the main view has loaded once: every wished HLOD cell showing its own
-  content, cut waiting on no page (`viewLoading`, `WorldCells.shown`; `frame/loop/firstImage.ts`);
-  once shown, none is withheld again.
+  content, cut waiting on no page, and nothing the world's scene holds still on its way to the
+  session — a change not seated, a mesh being cut, a batch whose classes compile (`viewLoading`,
+  `EngineContext.arriving`, `WorldCells.shown`; `frame/loop/firstImage.ts`): a terrain made while the
+  session opened is in its first image, never the sky's ground where it stands; a model loading over
+  the network is not waited for. Once shown, none is withheld again.
 - Placements are sized by reach, cell size, stretch; outgrown, they grow in place (`growsInPlace`):
   appended into room the cut's tables kept (`dag/pack/pack.ts`, `appendDagRoots`); past it, cut
   remade over every root at twice the capacity, first main cut whole (`growth/webgpuGrowth.ts`;
