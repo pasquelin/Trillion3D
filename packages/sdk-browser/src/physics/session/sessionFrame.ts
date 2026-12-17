@@ -46,13 +46,14 @@ function drawAtTime(c: SessionParts) {
 /** The frame's writes sent: the vehicles' specs set since they were last sent, once each, the
  *  forces as the impulses they give over `seconds` — none to a worker not ready —, the regions of
  *  height fields written, once each, to a ready worker — kept until then, a body made since
- *  sending them with its own —, the commands and the character's keys, ahead of the steps they
+ *  sending them with its own; one its arrays no longer hold as a field can refused, naming its
+ *  node (`PHYSICS_FAILED`) —, the commands and the character's keys, ahead of the steps they
  *  reach. */
 function sendWrites(c: SessionParts, seconds: number) {
   const { s } = c
   c.vehicles.flush()
   c.pushes.write(c.writer, s.ready ? seconds : 0)
-  if (s.ready) c.fields.write(c.writer)
+  if (s.ready) c.fields.write(c.writer, c.failed, c.objectOf)
   c.link.flush()
   if (s.ready) c.character.flush()
 }
