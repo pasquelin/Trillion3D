@@ -23,8 +23,10 @@ float polyhedronVolume(const Shape &shape, const Cut *cuts, uint32_t count, Vec3
 
 namespace {
 
-/// Walks `shape`'s single-child decorators as Jolt places them (its `GetSubmergedVolume`), down to
-/// the first shape that is none, `transform` and `scale` brought along.
+/// Walks `shape`'s single-child decorators down to the first shape that is none, `transform` and
+/// `scale` brought along: a scale multiplies `scale`, a turn and shift turns `transform` by its
+/// rotation and `scale` into its frame, a moved centre of mass shifts `transform` by
+/// `-scale × offset`.
 const Shape *undecorated(const Shape &shape, Mat44 &transform, Vec3 &scale) {
   const Shape *at = &shape;
   for (;;) switch (at->GetSubType()) {
