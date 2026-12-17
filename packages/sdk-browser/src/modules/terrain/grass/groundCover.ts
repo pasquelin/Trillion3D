@@ -41,18 +41,23 @@ import {
  * canopy's (`bladeCanopyRoughness`), the blades' widened by the spread of their faces, a canopy
  * being no sheet facing the sky —, the cover the blades' mean colour weighted by
  * each variety's depth: `λ`, the optical depth of the canopy the image does not draw,
- * `λ = G · L · cot α · max(w − min(w·s, 1) · ring(d) · (1 − fade(d)), 0)`, and `μ`, the fine grass
+ * `λ = G · L · cot α · max(w − min(w·s, 1) · η · ring(d) · (1 − fade(d)), 0)`, and `μ`, the fine grass
  * under the blades, which hides `groundCover · w` of the ground at every distance,
  * `μ = −ln(1 − groundCover · w)`: the cover lays `1 − (1 − groundCover · w) · exp(−λ)`,
  * `groundCover · w` near the eye where every blade is drawn, the whole canopy far off where none is,
  * `L` the variety's leaf area (`bladeLeafArea`), `G` the share of it a blade shows across
  * (`BLADE_SILHOUETTE`), `α` the view's angle over the ground, `w` the layer's weight (none outside
  * the variety's `allowedDensityRange`), `s` the world's density factor where the variety follows it,
+ * `η` the weight of its `heightLayer` (1 where it names none): a blade it shortens holds `η` of its
+ * leaf area, the canopy keeps all of it — a mown grass tillers, a lawn at a tenth of the meadow's
+ * height as closed a mat as the meadow —, so the cover lays the share the short blades drawn no
+ * longer hold,
  * `ring` the share of blades the rings keep at `d` and `fade` the share the fade takes (`ringShare`,
  * `fadeShare`, twins of the seeding's), the rings' first radius `d0` from the focal length of the
  * view that draws the pixel (`viewFocal`), as the seeding takes it for that view. The blades drawn
  * and the cover make the whole canopy over the fine grass: `exp(−λ_drawn) · exp(−λ) = exp(−G · L ·
- * cot α · w)` at every distance, so neither the rings at `d0 / 2`, `d0`, … nor the fade from
+ * cot α · w)` at every distance and height, `λ_drawn` the blades' `G · η · L · cot α · min(w·s, 1) ·
+ * ring · (1 − fade)`, so neither the rings at `d0 / 2`, `d0`, … nor the fade from
  * `startCullDistance` to `endCullDistance` leave an edge, in any view at any size it is drawn at;
  * with no fine grass (`groundCover` 0, `μ` 0) the cover is that complement alone.
  *
@@ -183,9 +188,10 @@ export function fadeShare(d: number, start: number, end: number) {
 export const ringRadiusAt = (values: CoverValues, focal: number) =>
   Math.min(focal * values.rings[0], values.rings[1])
 
-/** The share of a variety's canopy the image draws at weight `w`, `d` from the eye in a view of
- *  `focal` pixels at a unit depth (`drawnShare · depth · cot α` its blades' optical depth): its
- *  blades kept by the weight — `w · s`, at most all —, the rings and the fade. */
+/** The share of a variety's blades the image draws at weight `w`, `d` from the eye in a view of
+ *  `focal` pixels at a unit depth (`drawnShare · h · depth · cot α` their optical depth, `h` the
+ *  height layer's weight): its blades kept by the weight — `w · s`, at most all —, the rings and
+ *  the fade. */
 export function drawnShare(values: CoverValues, w: number, d: number, focal: number) {
   const [, start, end] = values.reach
   return (
@@ -208,16 +214,18 @@ export function viewCotangent(facing: number) {
 
 /** The optical depth of the canopy of a variety the image does not draw, at weight `w`, `d` from
  *  the eye, `cot` the view's cotangent over the ground (`viewCotangent`), in a view of `focal`
- *  pixels at a unit depth: what the cover lays. */
+ *  pixels at a unit depth, its height layer weighing `h` (1 where it names none): what the cover
+ *  lays — the whole canopy `w` less the blades drawn, each holding `h` of its leaf area. */
 export function missingDepth(
   values: CoverValues,
   w: number,
   d: number,
   cot: number,
   focal: number,
+  h = 1,
 ) {
   if (!grows(values, w)) return 0
-  return values.reach[0] * cot * Math.max(w - drawnShare(values, w, d, focal), 0)
+  return values.reach[0] * cot * Math.max(w - h * drawnShare(values, w, d, focal), 0)
 }
 
 /** The least share of the ground the fine grass leaves seen: its depth `μ` stays finite. */
@@ -265,7 +273,7 @@ export function groundGrain(colour: readonly number[], mean: readonly number[]) 
 /**
  * The colour and roughness a covered graph gives over `ground` (its colour, its `mean` about the
  * pixel where the page's colour reads a texture — `groundMean` —, and its roughness), the
- * varieties `laid` at their weights, `d` from the eye, `facing` the view to the ground's normal, in a
+ * varieties `laid` at their weights — `h` their height layer's, 1 where unsaid —, `d` from the eye, `facing` the view to the ground's normal, in a
  * view of `focal` pixels at a unit depth: the graph's arithmetic (`coverGraph`). Its colour `C` is
  * the fixed point `C = ground + (mean − ground) · cover`, `mean` the blades' over `C` with the
  * ground's grain `r` (`groundGrain`, 1 with no `mean`) — `Σ λ · shade · (a · r + b · C) / Σ λ`
@@ -274,7 +282,7 @@ export function groundGrain(colour: readonly number[], mean: readonly number[]) 
  */
 export function coveredSurface(
   ground: { colour: readonly number[]; mean?: readonly number[]; roughness: number },
-  laid: readonly { values: CoverValues; w: number }[],
+  laid: readonly { values: CoverValues; w: number; h?: number }[],
   d: number,
   facing: number,
   focal: number,
@@ -284,9 +292,9 @@ export function coveredSurface(
     tint = 0,
     rough = 0
   const colour = [0, 0, 0]
-  for (const { values, w } of laid) {
+  for (const { values, w, h } of laid) {
     // The canopy not drawn shaded as the blades are, the fine grass by its own depth (`fineLit`).
-    const missing = missingDepth(values, w, d, cot, focal),
+    const missing = missingDepth(values, w, d, cot, focal, h),
       fine = fineDepth(values, w)
     const l = missing + fine,
       lit = missing * coverShade(values, w) + fineLit(values, w, fine)
@@ -446,12 +454,18 @@ function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
 
 /**
  * A copy of the surface graph `page` whose base colour — and roughness, where it wires one — the
- * varieties laying on the layers `layers` (one a slot, by the layer's rank) cover (`coveredSurface`,
- * the same arithmetic), each slot's values its vector parameters (`coverParameter`), at none until
- * written: nothing covered. None for a graph of no base colour, of another domain or of a closure
- * tree, which no cover lays on.
+ * varieties laying on the layers `layers` (one a slot, by the layer's rank), their height layers
+ * `heights` (by rank, `null` or unsaid for none), cover (`coveredSurface`, the same arithmetic),
+ * each slot's values its vector parameters (`coverParameter`), at none until written: nothing
+ * covered. None for a graph of no base colour, of another domain or of a closure tree, which no
+ * cover lays on.
  */
-export function coverGraph(page: MaterialGraph, layers: readonly number[], own = false) {
+export function coverGraph(
+  page: MaterialGraph,
+  layers: readonly number[],
+  own = false,
+  heights: readonly (number | null)[] = [],
+) {
   if (page.domain !== 'surface' || page.closureRoot !== undefined || !page.outputs.baseColor)
     return undefined
   const g = own ? page : page.clone()
@@ -470,6 +484,7 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[], own =
     colour: Pin = g.constant(0, 0, 0)
   layers.forEach((layer, slot) => {
     const w = g.channel(weightsOf(g, layer >> 2, reads), 'rgba'[layer & 3]!)
+    const tall = heights[slot] ?? null
     const unwritten = createCoverValues()
     const [c, reach, rings, grow] = PARTS.map((part) =>
       g.vectorParameter(coverParameter(slot, part), unwritten[part]),
@@ -490,7 +505,10 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[], own =
     )
     const t = g.saturate(g.divide(g.subtract(d, start!), g.subtract(end!, start!)))
     const fade = g.multiply(g.multiply(t, t), g.subtract(3, g.multiply(t, 2)))
-    const drawn = g.multiply(g.multiply(g.min(g.multiply(w, scale!), 1), ring), g.oneMinus(fade))
+    let drawn = g.multiply(g.multiply(g.min(g.multiply(w, scale!), 1), ring), g.oneMinus(fade))
+    // The blades drawn hold their height layer's share of the canopy's leaf area (`missingDepth`).
+    if (tall !== null)
+      drawn = g.multiply(drawn, g.channel(weightsOf(g, tall >> 2, reads), 'rgba'[tall & 3]!))
     const missing = g.multiply(
       g.multiply(g.multiply(lambda!, cot), within),
       g.max(g.subtract(w, drawn), 0),
@@ -658,6 +676,9 @@ class GroundCover implements TerrainCover {
   /** The entries the worn copy's graph holds a slot for, in their order. */
   private slots: GrassBladesEntry[] = []
   private written: Written[] = []
+  /** The height layer of each slot's variety the copy's graph reads (`coverGraph`): another one
+   *  written to a variety makes the copy again. */
+  private heights: (number | null)[] = []
   private worn: Material | null = null
   private page: Material | null = null
   /** The page's graph and its program the copy was made from. */
@@ -735,14 +756,15 @@ class GroundCover implements TerrainCover {
     this.dropCopy()
     this.hear(material)
     const page = material.graph instanceof MaterialGraph ? material.graph : null
-    const layers = this.entries.map((entry) => entry.layer)
+    const layers = this.entries.map((entry) => entry.layer),
+      heights = this.entries.map((entry) => entry.variety.blades.heightLayer)
     // A plain material is covered as the graph of its fields, where one reads it as it is.
     this.fielded = !page && fieldsCovered(material)
     this.mapChannel = (material.map as Texture | null | undefined)?.channel ?? 0
     const graph = page
-      ? coverGraph(page, layers)
+      ? coverGraph(page, layers, false, heights)
       : this.fielded
-        ? coverGraph(fieldGraph(material), layers, true)
+        ? coverGraph(fieldGraph(material), layers, true, heights)
         : undefined
     this.graph = page
     this.signature = page?.signature() ?? ''
@@ -752,6 +774,7 @@ class GroundCover implements TerrainCover {
     for (const entry of this.entries) entry.covered = graph !== undefined
     if (!graph) return material
     this.slots = [...this.entries]
+    this.heights = heights
     this.written = this.slots.map(() => ({ variety: null, scale: NaN }))
     // The page's graph swapped for its cover; a plain page's fields copied as they are, never its
     // cover, which is held as the copy's graph just below (`HOLD`).
@@ -820,6 +843,7 @@ class GroundCover implements TerrainCover {
     for (const entry of this.slots) entry.covered = false
     this.slots = []
     this.written = []
+    this.heights = []
   }
 
   private frame() {
@@ -883,7 +907,8 @@ class GroundCover implements TerrainCover {
   }
 
   /** Each slot's values written to the copy's graph where its variety or the world's density
-   *  changed since it was last written. */
+   *  changed since it was last written; the copy made again where a variety's height layer
+   *  changed. */
   private write() {
     const graph = this.worn?.graph
     if (!graph) return
@@ -892,6 +917,8 @@ class GroundCover implements TerrainCover {
       const variety = this.slots[slot]!.variety,
         was = this.written[slot]!
       if (was.variety === variety && was.scale === scale) continue
+      // Another height layer is another read of the weights: the graph made again.
+      if (variety.blades.heightLayer !== this.heights[slot]) return this.remake()
       was.variety = variety
       was.scale = scale
       const now = coverValues(variety, scale, this.scratch)

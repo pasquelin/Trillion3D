@@ -269,7 +269,10 @@ Its `blades` take, with their defaults, in real units:
   0, and the `amount` of height they take away (`{ scale: 25, amount: 0.3 }`); `heightLayer`, a
   painted layer of the terrain, by its name or its rank, whose weight multiplies the height — a
   mown strip, a path, a roadside —, none by default or `null`: a layer the terrain does not paint
-  is refused;
+  is refused. It shortens the blades, never the grass's cover of the ground: mown grass tillers
+  and closes again, so a lawn at a tenth of the meadow's height hides the ground as the meadow
+  does — the short blades drawn hold a tenth of their leaf area, the ground under them takes the
+  rest (below) —, with no blade more sown;
 - its colours in linear red, green and blue from 0 to 1: `rootColor` (`[0.03, 0.08, 0.012]`),
   `tipColor` (`[0.22, 0.35, 0.045]`) and `dryColor`, straw (`[0.45, 0.36, 0.13]`), with
   `dryness` (0.1), `drynessVariation` in patches (0.3), `colorVariation` (0.15) and `groundTint`
@@ -324,7 +327,8 @@ by the spread of their faces about the ground, as far blades of every yaw averag
 far meadow under a low sun keeps a sheen, never a sheet of water's glare), by `1 − exp(−λ)`, `λ` the
 depth of the canopy the image does not draw: the variety's leaf area, seen at the view's angle
 over the ground, its weight, less what the blades drawn there cover at that distance, after the
-world's density, the rings and the fade, the rings' radii those of the view that draws the pixel
+world's density, the rings, the fade and the `heightLayer`'s weight, which shortens them and keeps
+the canopy whole, the rings' radii those of the view that draws the pixel
 (its own focal length, at the size its image is drawn). The blades drawn and this cover make the
 whole canopy at every distance and weight, in every view, so no edge shows where the rings thin nor
 where the fade ends, and a meadow past `endCullDistance` stays a meadow. The blades take their root
@@ -383,7 +387,8 @@ value, one given as `undefined` goes back to its default, `blades` field by fiel
 at the making, each bad field refused by name (`INVALID_GRASS`) with nothing changed. Its shape,
 colours, light, density, distances, shadows and `heightLayer` change; no blade is grown again and
 no clipmap sent again: the world's blades hold the new fields from the next frame, their
-`revision` one more. Refused by name too: an `index` naming none of its varieties, a variety of
+`revision` one more. Another `heightLayer` alone makes the terrain's covered material again, its
+program compiled once, for its ground reads that layer's weights. Refused by name too: an `index` naming none of its varieties, a variety of
 copies (grow the grass again), `layer` (the grass's: grow the grass again), a grass disposed.
 
 ```ts
