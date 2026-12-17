@@ -178,7 +178,7 @@ impl TriangleRay {
     /// barycentric weights `(u, v)` of `b` and `c`. Watertight: a ray through an edge two triangles
     /// share meets one of them, never neither (`edge_side`). A triangle seen edge-on, or a hit
     /// outside it or the range, misses; so does a NaN. Term by term and in the order of
-    /// `rayTriangleWithin` of `packages/math/src/geometry/rayTriangle.ts`; `rayTriangleDistance` of
+    /// `rayTriangleWithin` of `packages/math/src/geometry/rayTriangle.ts`; `rayTriangleHit` of
     /// `packages/math/src/wgsl/geometry.ts` is its shader twin (`packages/math/golden/ray_triangle.json`).
     pub fn hit(&self, corners: [[f64; 3]; 3], (near, far): (f64, f64)) -> Option<(f64, [f64; 2])> {
         let [x, y, z] = self.axes;

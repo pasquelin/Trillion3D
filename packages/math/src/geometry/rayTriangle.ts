@@ -44,7 +44,7 @@ export function triangleRay(
  * `near < t < far`: its parameter `t` along the ray's direction, or `far` when it misses — a
  * triangle seen edge-on, a hit outside the triangle or the range. Watertight: a ray through an edge
  * two triangles share meets one of them, never neither (`edgeSide`). Term by term and in the order
- * of `TriangleRay::hit` of `packages/math/rust/src/geometry/triangle.rs`; `rayTriangleDistance` of
+ * of `TriangleRay::hit` of `packages/math/rust/src/geometry/triangle.rs`; `rayTriangleHit` of
  * `../wgsl/geometry.ts` is its shader twin (`packages/math/golden/ray_triangle.json`).
  */
 export function rayTriangle(

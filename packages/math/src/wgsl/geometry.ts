@@ -252,7 +252,7 @@ export const segmentBoxSpan = wgslFn(
   'fn segmentBoxSpan(start:vec3f,end:vec3f,low:vec3f,high:vec3f)->vec2f{return saturate(rayBoxSpan(low,high,start,rayInverseDirection(end-start)));}',
 )
 
-/** A ray made ready for `rayTriangleDistance`, once for every triangle it is tested against
+/** A ray made ready for `rayTriangleHit`, once for every triangle it is tested against
  *  (Woop, Benthin and Wald, "Watertight Ray/Triangle Intersection", JCGT 2013): its origin and
  *  direction, `axis` the one its direction is longest along, and the shear that takes the direction
  *  onto that axis in the frame `triangleRayTurn` turns to — `x`, `y` the two other components over
@@ -304,14 +304,17 @@ const rayEdgeSide = wgslFn(
 /** The ray–triangle intersection, two-sided and watertight (Woop, Benthin and Wald 2013): the
  *  corners `a, b, c` taken from the ray's origin, turned and sheared into the frame of `ray`
  *  (`triangleRay`) where the ray runs along the depth axis, the origin's side of each edge read by
- *  `rayEdgeSide` — a ray through an edge two triangles share meets one of them, never neither —:
- *  the distance along the ray's direction, or `limit` when it misses — a triangle seen edge-on, a
- *  hit at or under 1e-4 or at or past `limit`. Its twins in doubles: `rayTriangle`
- *  (`../geometry/rayTriangle.ts`) and `ray_triangle` (`rust/src/geometry/triangle.rs`). */
-export const rayTriangleDistance = wgslFn(
-  'rayTriangleDistance',
+ *  `rayEdgeSide` — a ray through an edge two triangles share meets one of them, never neither —.
+ *  Its hit: `x` the distance along the ray's direction, `yz` the weights of the corners `b` and `c`
+ *  there (`a`'s is one less their sum), each corner's side over their sum; `x` is `limit` when it
+ *  misses — a triangle seen edge-on, a hit at or under 1e-4 or at or past `limit`. A caller that
+ *  reads `x` alone pays no weight. Its twins in doubles: `rayTriangle`
+ *  (`../geometry/rayTriangle.ts`) and `ray_triangle` (`rust/src/geometry/triangle.rs`), weights
+ *  and all. */
+export const rayTriangleHit = wgslFn(
+  'rayTriangleHit',
   [TriangleRay, triangleRayTurn, rayEdgeSide],
-  `fn rayTriangleDistance(ray:TriangleRay,a:vec3f,b:vec3f,c:vec3f,limit:f32)->f32{
+  `fn rayTriangleHit(ray:TriangleRay,a:vec3f,b:vec3f,c:vec3f,limit:f32)->vec3f{
  let pa=triangleRayTurn(a-ray.origin,ray.axis);
  let pb=triangleRayTurn(b-ray.origin,ray.axis);
  let pc=triangleRayTurn(c-ray.origin,ray.axis);
@@ -321,39 +324,20 @@ export const rayTriangleDistance = wgslFn(
  let u=rayEdgeSide(sb,sc);
  let v=rayEdgeSide(sc,sa);
  let w=rayEdgeSide(sa,sb);
- if((u<0.0||v<0.0||w<0.0)&&(u>0.0||v>0.0||w>0.0)){return limit;}
+ let miss=vec3f(limit,0.0,0.0);
+ if((u<0.0||v<0.0||w<0.0)&&(u>0.0||v>0.0||w>0.0)){return miss;}
  let sum=u+v+w;
- if(sum==0.0){return limit;}
+ if(sum==0.0){return miss;}
  let distance=(u*pa.z+v*pb.z+w*pc.z)*ray.shear.z/sum;
- if(!(distance>1e-4&&distance<limit)){return limit;}
- return distance;
-}`,
-)
-
-/** The weights of the corners `b` and `c` (`x`, `y`; `a`'s is one less their sum) at which the ray meets the plane of the triangle `a, b, c`:
- *  the Möller–Trumbore weights, for a ray `rayTriangleDistance` found to hit; the three weights stay between zero and one. */
-export const rayTriangleBarycentric = wgslFn(
-  'rayTriangleBarycentric',
-  [],
-  `fn rayTriangleBarycentric(origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f)->vec2f{
- let edge0=b-a;
- let edge1=c-a;
- let perpendicular=cross(direction,edge1);
- let determinant=dot(edge0,perpendicular);
- let inverse=1.0/select(determinant,1e-12,abs(determinant)<1e-12);
- let offset=origin-a;
- let u=dot(offset,perpendicular)*inverse;
- let v=dot(direction,cross(offset,edge0))*inverse;
- let clamped=clamp(vec2f(u,v),vec2f(0.0),vec2f(1.0));
- // A point past the hypotenuse is brought back along it, so the three weights stay within zero and one.
- return clamped-vec2f(max(clamped.x+clamped.y-1.0,0.0)*0.5);
+ if(!(distance>1e-4&&distance<limit)){return miss;}
+ return vec3f(distance,v/sum,w/sum);
 }`,
 )
 
 /** How far along `direction` from `origin` the ray passes within `reach` of the segment `a, b` —
  *  and `slope` more per unit it went, a cone a pointer's pixels open (`RayReach.lineSlope`) —: the
  *  parameter of its point nearest the segment, or `limit` when it passes farther — or at or under
- *  1e-4, or at or past `limit`, as `rayTriangleDistance`. The segment's point nearest the ray's
+ *  1e-4, or at or past `limit`, as `rayTriangleHit`. The segment's point nearest the ray's
  *  line, then the ray's point nearest that one, each clamped, twice: what a line with no area
  *  meets, within the reach a ray is given. */
 export const raySegmentDistance = wgslFn(
