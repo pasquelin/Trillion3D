@@ -53,7 +53,7 @@ function sendWrites(c: SessionParts, seconds: number) {
   const { s } = c
   c.vehicles.flush()
   c.pushes.write(c.writer, s.ready ? seconds : 0)
-  if (s.ready) c.fields.write(c.writer, c.failed, c.objectOf)
+  if (s.ready) c.fields.write(c.writer, c.failed, c.bodies.slots.meshes)
   c.link.flush()
   if (s.ready) c.character.flush()
 }
