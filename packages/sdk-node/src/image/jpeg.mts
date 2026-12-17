@@ -27,6 +27,9 @@ const COSINES = Float64Array.from({ length: 64 }, (_, i) => {
   return ((u ? 1 : Math.SQRT1_2) * Math.cos(((2 * x + 1) * u * QUARTER_PI) / 4)) / 2
 })
 
+/** `value` rounded to a byte, held in 0 to 255. */
+const byte = (value: number) => (value <= 0 ? 0 : value >= 255 ? 255 : Math.round(value))
+
 const refuse = (detail: string) => compilerError('JPEG_UNSUPPORTED', detail)
 
 /** One component of the frame: its id, sampling factors, quantisation table, and the plane its
@@ -183,7 +186,7 @@ function writeBlock(
     for (let px = 0; px < 8; px++) {
       let sum = 128
       for (let v = 0; v < 8; v++) sum += COSINES[py * 8 + v] * rows[v * 8 + px]
-      plane[line + px] = sum <= 0 ? 0 : sum >= 255 ? 255 : Math.round(sum)
+      plane[line + px] = byte(sum)
     }
   }
 }
@@ -338,8 +341,6 @@ function fullSize(component: Component, frame: Frame) {
   }
   return out
 }
-
-const byte = (value: number) => (value <= 0 ? 0 : value >= 255 ? 255 : Math.round(value))
 
 /** The frame's components as RGBA8 rows: grey copied to the three colours, YCbCr turned to RGB by
  *  JFIF's equations, or RGB as it is when an Adobe segment says the file holds no YCbCr. */

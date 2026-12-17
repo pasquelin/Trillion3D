@@ -23,6 +23,7 @@ import type { CheckedBlades } from './grassOptions.ts'
 import type { Settings } from './grassCode.ts'
 import { bladeCanopyRoughness, bladeLeafArea, bladeOcclusion } from './blades/blade.ts'
 import { CANOPY_SHADING_MODEL } from '../../../materials/surface/canopy.ts'
+import { namesShadingModel } from '../../../geometry/pages/surfaceRecord.ts'
 import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './blades/bladeWgsl.ts'
 import {
   BLADE_SILHOUETTE,
@@ -479,7 +480,7 @@ function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
  * `heights` (by rank, `null` or unsaid for none), cover (`coveredSurface`, the same arithmetic),
  * each slot's values its vector parameters (`coverParameter`), at none until written: nothing
  * covered. Where the page picks no shading model — neither its graph nor its material (`named`,
- * whose model the graph's output could not change, `namesModel`) — and gives no `subsurfaceColor`,
+ * whose model the graph's output could not change, `namesShadingModel`) — and gives no `subsurfaceColor`,
  * it lights its canopy as the far blades (`CANOPY_SHADING_MODEL`, its share, transmission and
  * opacity in that output); a page that does keeps its own, its cover lit as a level ground. None
  * for a graph of no base colour, of another domain or of a closure tree, which no cover lays on.
@@ -597,11 +598,6 @@ const FIELD_PARAMETERS = {
 } as const
 /** The kinds whose plain fields a graph of them reads as they do (`fieldsCovered`). */
 const FIELD_KINDS: ReadonlySet<string> = new Set(['meshStandard', 'meshPhysical'])
-
-/** Whether `material` names its shading model, which its graph's `shadingModel` output then does
- *  not change: any model but `fromMaterialExpression` (`MaterialShadingModel`). */
-const namesModel = (material: Material) =>
-  material.shadingModel !== undefined && material.shadingModel !== 'fromMaterialExpression'
 
 /** Whether the colour `c` is black. */
 const black = (c: unknown) => {
@@ -725,7 +721,7 @@ class GroundCover implements TerrainCover {
   private graph: MaterialGraph | null = null
   /** Whether the copy's graph is made of the page's plain fields (`fieldGraph`). */
   private fielded = false
-  /** Whether the page named its shading model when the copy was made (`namesModel`): its canopy
+  /** Whether the page named its shading model when the copy was made (`namesShadingModel`): its canopy
    *  laid only where it names none, another word makes the copy again. */
   private named = false
   /** The coordinate set the graph of the page's fields reads its map at: its map's `channel` then,
@@ -804,7 +800,7 @@ class GroundCover implements TerrainCover {
     // A plain material is covered as the graph of its fields, where one reads it as it is.
     this.fielded = !page && fieldsCovered(material)
     this.mapChannel = (material.map as Texture | null | undefined)?.channel ?? 0
-    const named = (this.named = namesModel(material))
+    const named = (this.named = namesShadingModel(material.shadingModel))
     const graph = page
       ? coverGraph(page, layers, false, heights, named)
       : this.fielded
@@ -926,7 +922,7 @@ class GroundCover implements TerrainCover {
     // A plain page that comes to read as its fields' graph, or no longer does: made again.
     if (!graph && fieldsCovered(page) !== this.fielded) return this.remake()
     // A page that names its model, or no longer does: its canopy laid or taken away.
-    if (namesModel(page) !== this.named) return this.remake()
+    if (namesShadingModel(page.shadingModel) !== this.named) return this.remake()
     if (!worn) return
     const fields = this.fields
     for (let k = 0; k < fields.length; k++) {

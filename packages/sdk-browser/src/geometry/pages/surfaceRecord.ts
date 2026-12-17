@@ -87,12 +87,17 @@ const thinColour = (d: SurfaceDeclaration, sheet: boolean, coloured: boolean): R
 const holdsColour = (model: number | undefined) =>
   model === PIXEL_MODEL.skin || model === PIXEL_MODEL.subsurface
 
+/** Whether a material's shading model `name` is its own, which its graph's `shadingModel` output
+ *  then does not change: any model but `fromMaterialExpression` (`MaterialShadingModel`). */
+export const namesShadingModel = (name: unknown) =>
+  name !== undefined && name !== 'fromMaterialExpression'
+
 /** Whether its graph's `shadingModel` output decides its pixels' model: where it says
  *  `fromMaterialExpression`, or names no model and its graph wires that output
  *  (`MaterialShadingModel`). */
 const modelFromGraph = (d: SurfaceDeclaration) =>
   d.shadingModel === 'fromMaterialExpression' ||
-  (d.shadingModel === undefined && !!d.graph?.outputs.shadingModel)
+  (!namesShadingModel(d.shadingModel) && !!d.graph?.outputs.shadingModel)
 
 /** The shading model a lit standard surface gives its pixels without a graph's (`pixelModelOfName`); none where its graph decides. */
 const modelOf = (d: SurfaceDeclaration, { lit, standard }: Reading) => {
