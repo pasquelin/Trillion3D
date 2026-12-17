@@ -4,21 +4,27 @@
 // engine has no compiler built. On a site of the test's own: its recipe of one scene, and a maker
 // of the compiler's arguments that runs the program in the scene's folder; each engine's compiler
 // a script that answers `--version` and `--build-inputs` as the native one does and writes its own
-// hash as the cache's manifest.
+// hash as the cache's manifest, from its last two arguments: the source and the cache.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { git } from '../../../scripts/git/git-paths.ts'
 import { pageCaches, pageScenes, servedCache, type SiteScene } from './caches.ts'
 import { linkPlan } from './tree.ts'
 
@@ -29,6 +35,11 @@ const INPUT = 'src/lib.rs'
 const MANIFEST = 'native/full/manifest.json'
 const SCENE: SiteScene = { directory: 'site/assets/examples/district', source: 'source' }
 const PAGE = "world.scene.load('../assets/examples/district/cache/native/full/manifest.json')"
+/** The site's maker of the compiler's arguments: it runs the program in the scene's folder. */
+const COMPILER =
+  "import { execFileSync } from 'node:child_process'\n" +
+  'export const compileFullCache = ({ cwd, source, cache, executable }) =>\n' +
+  '  execFileSync(executable, [source, cache], { cwd })\n'
 
 /** The implementation hash of an engine whose compiler's one input holds `text`, as `build.rs`
  *  makes it. */
@@ -36,8 +47,13 @@ const hashOf = (text: string) =>
   createHash('sha256').update(INPUT).update(Buffer.of(0)).update(text).update(JOLT).digest('hex')
 
 /** A site of the test's own, built (`dist/site`, the scene's sources and a cache of the site's own
- *  engine), and a folder for the caches compiled. */
-function fixture(t: TestContext) {
+ *  engine), its recipe `scenes` and its maker of arguments `compiler`, and a folder for the caches
+ *  compiled. */
+function fixture(
+  t: TestContext,
+  scenes: Record<string, SiteScene> = { district: SCENE },
+  compiler = COMPILER,
+) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'site-play-caches-')))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   // The test's compile writes one line: no heavy step, never waiting for the machine's lock.
@@ -51,14 +67,9 @@ function fixture(t: TestContext) {
   mkdirSync(join(site, 'scripts'), { recursive: true })
   writeFileSync(
     join(site, 'scripts/site-caches.ts'),
-    `export const COOKED_SCENES = { district: ${JSON.stringify(SCENE)} }\n`,
+    `export const COOKED_SCENES = ${JSON.stringify(scenes)}\n`,
   )
-  writeFileSync(
-    join(site, 'scripts/native-compiler.ts'),
-    "import { execFileSync } from 'node:child_process'\n" +
-      'export const compileFullCache = ({ cwd, source, cache, executable }) =>\n' +
-      '  execFileSync(executable, [source, cache], { cwd })\n',
-  )
+  writeFileSync(join(site, 'scripts/native-compiler.ts'), compiler)
   const built = join(site, 'dist/site')
   const scene = join(built, 'assets/examples/district')
   mkdirSync(join(scene, 'source'), { recursive: true })
@@ -80,7 +91,7 @@ function engine(root: string, text: string, built = true) {
       '#!/bin/sh\n' +
         `case "$1" in --version) echo '{"implementationHash":"${hash}"}' ;;\n` +
         `--build-inputs) echo 'src/'; echo '${INPUT}' ;;\n` +
-        `*) mkdir -p "$2/native/full" && test -e "$1/district.gltf" && echo ${hash} > "$2/${MANIFEST}" ;;\n` +
+        `*) shift $(($# - 2)); mkdir -p "$2/native/full" && { test -e "$1/district.gltf" || test -f "$1"; } && echo ${hash} > "$2/${MANIFEST}" ;;\n` +
         'esac\n',
     )
     chmodSync(file, 0o755)
@@ -98,7 +109,7 @@ test('a cache served for an engine is the one its own compiler wrote, never the 
   const { root, site, built, store } = fixture(t)
   const play = (text: string) => {
     const { sources, programs } = engine(root, text)
-    return pageCaches(PAGE, { site, built, engine: root, commit: text, sources, store, programs })
+    return pageCaches(PAGE, { site, built, engine: root, sources, store, programs })
   }
   const [a] = await play('a')
   const [b] = await play('b')
@@ -108,7 +119,7 @@ test('a cache served for an engine is the one its own compiler wrote, never the 
   ] as const) {
     assert.equal(served.path, 'assets/examples/district/cache')
     assert.equal(readFileSync(join(served.folder, MANIFEST), 'utf8').trim(), hashOf(text))
-    assert.ok(served.folder.startsWith(join(store, text, hashOf(text))), 'its engine’s and hash’s')
+    assert.ok(served.folder.startsWith(join(store, hashOf(text))), 'its compiler hash’s')
     assert.match(served.words, /compiled now/)
   }
   const plan = linkPlan(built, ['assets', 'examples'], join(root, 'tree'), [a!])
@@ -128,7 +139,7 @@ test('a cache served for an engine is the one its own compiler wrote, never the 
 test('a page that loads a cache, with no compiler of its engine built, is refused', async (t) => {
   const { root, site, built, store } = fixture(t)
   const { sources, programs } = engine(root, 'c', false)
-  const options = { site, built, engine: root, commit: 'c', sources, store, programs }
+  const options = { site, built, engine: root, sources, store, programs }
   await assert.rejects(pageCaches(PAGE, options), /SITE_PLAY_CACHES: .*pnpm run build:native/)
   assert.deepEqual(await pageCaches('no cache here', options), [], 'one that loads none plays')
 })
@@ -147,8 +158,155 @@ test('a page loads the caches it names whole, or by its scene’s folder joined 
     ['assets/examples/district/cache'],
   )
   assert.deepEqual(
-    names("texture('../assets/examples/district/source/a.png'); load('../hero/cache/native/x')"),
+    names("texture('../assets/examples/district/source/a.png')"),
     [],
     'a folder named for its sources alone loads no cache',
   )
+})
+
+test('a page that builds a cache’s path loads every scene its words can name', () => {
+  const example = (name: string, cache?: string): SiteScene => ({
+    ...SCENE,
+    directory: `site/assets/examples/${name}`,
+    ...(cache ? { cache } : {}),
+  })
+  const scenes = {
+    tiles: example('terrain-tiles'),
+    exact: example('terrain-tiles', 'cache-none'),
+    kept: example('kept-triangles'),
+    room: example('room'),
+    coarse: example('room', 'cache-coarse'),
+    fbx: example('interchange-fbx'),
+    maya: example('interchange-maya'),
+    blend: example('interchange-blend'),
+  }
+  const names = (text: string) => pageScenes(text, scenes).map(servedCache).sort()
+  assert.deepEqual(
+    names(
+      "const cook = new Map([['exact', ['terrain-tiles/cache-none', 1]]]).get(model);\n" +
+        "const [cache] = cook ?? ['kept-triangles/cache'];\n" +
+        'load(`../assets/examples/${cache}/native/full/manifest.json`)',
+    ),
+    ['assets/examples/kept-triangles/cache', 'assets/examples/terrain-tiles/cache-none'],
+  )
+  assert.deepEqual(
+    names(
+      "const BAKES = { fine: 'cache', coarse: 'cache-coarse' };\n" +
+        'load(`../assets/examples/room/${BAKES[bake]}/native/full/manifest.json`)',
+    ),
+    ['assets/examples/room/cache', 'assets/examples/room/cache-coarse'],
+  )
+  assert.deepEqual(
+    names(
+      "const FILES = ['fbx', 'maya'];\n" +
+        'FILES.map((f) => load(`../assets/examples/interchange-${f}/cache/native/full/x`))',
+    ),
+    ['assets/examples/interchange-fbx/cache', 'assets/examples/interchange-maya/cache'],
+  )
+})
+
+test('a page that loads a cache no scene of the recipe explains is refused', () => {
+  for (const text of [
+    "load('../hero/cache/native/x')",
+    "load('../assets/examples/' + name + '/cache/native/full/x')",
+    'load(`../assets/examples/${name}/native/full/x`)',
+  ])
+    assert.throws(() => pageScenes(text, { district: SCENE }), /SITE_PLAY_CACHES: .*native/, text)
+})
+
+test('a cache of the same compiler and recipe is shared by every engine that has them', async (t) => {
+  const { root, site, built, store } = fixture(t)
+  const { sources, programs } = engine(root, 'a')
+  const options = { site, built, engine: root, sources, store, programs }
+  const [first] = await pageCaches(PAGE, options)
+  // The same compiler, built in another worktree: an engine of another commit with its hash.
+  const other = join(root, 'other-worktree-compiler')
+  copyFileSync(programs[0]!.file, other)
+  const elsewhere = [{ from: 'another worktree', file: other }]
+  const [second] = await pageCaches(PAGE, { ...options, programs: elsewhere })
+  assert.equal(second!.folder, first!.folder)
+  assert.match(second!.words, /compiled before/)
+})
+
+test('a link of the cache’s folder to another place, or to none, is made again', async (t) => {
+  const { root, site, built, store } = fixture(t)
+  const { sources, programs } = engine(root, 'a')
+  const options = { site, built, engine: root, sources, store, programs }
+  const [served] = await pageCaches(PAGE, options)
+  const link = join(dirname(served!.folder), 'source')
+  const target = join(built, 'assets/examples/district/source')
+  for (const elsewhere of [join(root, 'nowhere'), join(built, 'examples')]) {
+    rmSync(link)
+    symlinkSync(elsewhere, link)
+    await pageCaches(PAGE, options)
+    assert.equal(readlinkSync(link), target, elsewhere)
+  }
+})
+
+test('a change to the compiler’s arguments, or to a module that makes them, compiles again', async (t) => {
+  const maker =
+    "import { execFileSync } from 'node:child_process'\n" +
+    "import { flags } from '#engine/flags.ts'\n" +
+    'export const compileFullCache = ({ cwd, source, cache, executable }) =>\n' +
+    '  execFileSync(executable, [...flags(), source, cache], { cwd })\n'
+  const { root, site, built, store } = fixture(t, { district: SCENE }, maker)
+  const { sources, programs } = engine(root, 'a')
+  const options = { site, built, engine: root, sources, store, programs }
+  const flags = join(root, 'flags.ts')
+  writeFileSync(flags, "export const flags = () => ['--one']\n")
+  const play = async () => (await pageCaches(PAGE, options))[0]!.words
+  assert.match(await play(), /compiled now/)
+  assert.match(await play(), /compiled before/)
+  writeFileSync(flags, "export const flags = () => ['--two']\n")
+  assert.match(await play(), /compiled now/, 'an argument changed')
+  writeFileSync(join(site, 'scripts/native-compiler.ts'), `${maker}// A word more.\n`)
+  assert.match(await play(), /compiled now/, 'its maker changed')
+})
+
+test('a downloaded scene’s stamp holds its own file, never the other downloads', async (t) => {
+  const heavy: SiteScene = {
+    directory: 'site/assets/examples/square',
+    source: '../../../../.scenes/square.glb',
+    download: { file: 'square.glb', sha256: '0'.repeat(64) },
+  }
+  const { root, site, built, store } = fixture(t, { square: heavy })
+  mkdirSync(join(site, '.scenes'))
+  writeFileSync(join(site, '.scenes/square.glb'), 'square')
+  writeFileSync(join(site, '.scenes/other.glb'), 'other')
+  const { sources, programs } = engine(root, 'a')
+  const options = { site, built, engine: root, sources, store, programs }
+  const page = "load('../assets/examples/square/cache/native/full/manifest.json')"
+  const play = async () => (await pageCaches(page, options))[0]!.words
+  assert.match(await play(), /compiled now/)
+  writeFileSync(join(site, '.scenes/other.glb'), 'another')
+  utimesSync(join(site, '.scenes/other.glb'), new Date(), new Date(Date.now() + 5000))
+  assert.match(await play(), /compiled before/, 'another download changed')
+  writeFileSync(join(site, '.scenes/square.glb'), 'the square again')
+  assert.match(await play(), /compiled now/, 'its own download changed')
+})
+
+test('a compile leaves the play’s own priority as it was: only its process is lowered', (t) => {
+  const { root, site, built, store } = fixture(t)
+  git(root, 'init', '-q')
+  const { programs } = engine(root, 'a')
+  const caches = join(import.meta.dirname, 'caches.ts')
+  const code = `import { pageCaches } from ${JSON.stringify(caches)};
+import { getPriority } from 'node:os';
+const before = getPriority();
+const sources = { where: 'the engine a', jolt: ${JSON.stringify(JOLT)},
+  read: (paths) => paths.map((path) => (path.endsWith(${JSON.stringify(INPUT)}) ? Buffer.from('a') : null)) };
+await pageCaches(${JSON.stringify(PAGE)}, { site: ${JSON.stringify(site)}, built: ${JSON.stringify(built)},
+  engine: ${JSON.stringify(root)}, sources, store: ${JSON.stringify(store)}, programs: ${JSON.stringify(programs)} });
+console.log(JSON.stringify({ before, after: getPriority() }));`
+  const env = { ...process.env }
+  delete env.CI
+  delete env[HEAVY_LOCK]
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+  })
+  assert.equal(run.status, 0, run.stderr)
+  const { before, after } = JSON.parse(run.stdout.trim().split('\n').at(-1)!)
+  assert.equal(after, before)
 })
