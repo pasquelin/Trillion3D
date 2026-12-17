@@ -10,6 +10,8 @@ import type { BladesVariety, ModelVariety } from './grassOptions.ts'
  *  grass's where the variety gives none (`true` by default). */
 export type GrassBladeDefaults = Readonly<
   Required<Omit<BladesVariety, 'blades'>> & {
+    /** Every field of the blades the GPU draws at its default, but `heightLayer`, which has none:
+     *  their shape, their colours and how they take the light. */
     blades: Readonly<Required<Omit<BladesVariety['blades'], 'heightLayer'>>>
   }
 >

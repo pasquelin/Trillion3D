@@ -17,7 +17,11 @@ export const MAX_PUSHER_RADIUS = (PUSH_FIELD_SIDE * PUSH_FIELD_TEXEL) / 4
  *  the path the origin swept since the frame before are trodden, laid along its motion and away from
  *  that path, as freshly as `1 − (d / r)⁴` at the distance `d` from it (`pushDeposit`): fully on the
  *  path, not at all from the circle's rim on. */
-export type PusherOptions = { readonly radius: number }
+export type PusherOptions = {
+  /** The pusher's radius, in the world's metres, required: above 0 and at most
+   *  `MAX_PUSHER_RADIUS` (8 m), else refused by name (`INVALID_GRASS`). */
+  readonly radius: number
+}
 
 /** The fastest a page's node is taken to move, m/s: a jump past it between two frames read in a
  *  row — a node placed elsewhere, a teleport — is no motion, and pushes no band of blades along the
