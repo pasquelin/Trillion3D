@@ -41,7 +41,7 @@ const COUNT_BITS: u32 = RAY_TRACING_LEAF_TRIANGLES.ilog2() + 1;
 const MARGIN: f64 = 1.0 / (1u64 << 20) as f64;
 
 /// A bound of `ray_triangle`'s rounding, twice what its operations add up to: 128 units of `2⁻⁵³` of
-/// the square of the longest vector it reads, for each `longest edge / |d·(e₀×e₁)|` (`stray`).
+/// the longest vector it reads, for each `|e₀||e₁| / |d·(e₀×e₁)|` (`stray`).
 const ROUNDING: f64 = 1.0 / (1u64 << 45) as f64;
 
 /// The bytes a triangle holds in a `RayTree`: its corners, its two ranks and its share of the nodes,
@@ -99,23 +99,21 @@ impl Node {
 
 /// How far off `triangle` a meeting `ray_triangle` reports may lie for a ray along one of
 /// `directions`, `bound` the largest coordinate of a ray or a triangle. The test is watertight (Woop,
-/// Benthin and Wald 2013): the corners, taken from the origin and sheared across the ray, round by
-/// some units of the longest of those vectors, `2·bound` at most; the origin's side of each edge, a
-/// product of two of them, by some units of its square, `4·bound²`. Once divided by their sum — the
-/// triangle's area across the ray, `|d·(e₀×e₁)|` over the ray's longest component, no less than
-/// `|d·(e₀×e₁)|` for a unit `d` — that many units of `4·bound²`, a share of the triangle's longest
-/// edge. A ray along the triangle's plane has no such bound: what it reports may lie anywhere rays
-/// reach, four `bound`s across.
+/// Benthin and Wald 2013): it takes the corners from the origin and shears them across the ray, each
+/// rounded by some units of the longest vector it reads. A ray that meets the triangle passes within
+/// it, so across the ray each corner lies within the triangle's edges of it, and the origin's side of
+/// an edge, a product of two such corners, rounds by some units of that vector times the edges. Once
+/// divided by the sum of the three — the triangle's area across the ray, `|d·(e₀×e₁)|` over the
+/// ray's longest component —, that many units of the longest vector, times `|e₀||e₁| / |d·(e₀×e₁)|`.
+/// It holds from far off as near (`tests::bounds`). A ray along the triangle's plane has no such
+/// bound: what it reports may lie anywhere rays reach, four `bound`s across.
 fn stray(triangle: &[f32; 9], directions: &[Vec3], bound: f64) -> f64 {
     let [a, b, c] = RayTree::corners(triangle);
     let cross = triangle_cross(a, b, c);
-    let longest = [sub(b, a), sub(c, b), sub(a, c)]
-        .map(length)
-        .into_iter()
-        .fold(0.0, f64::max);
+    let square = length(sub(b, a)) * length(sub(c, a));
     let facing =
         (directions.iter()).fold(f64::INFINITY, |least, &d| least.min(dot(d, cross).abs()));
-    (ROUNDING * 4.0 * bound * (4.0 * bound * longest) / facing).min(4.0 * bound)
+    (ROUNDING * 4.0 * bound * square / facing).min(4.0 * bound)
 }
 
 /// What the tree is built from for `triangle`: its box, grown by what `first_hit` needs of it.

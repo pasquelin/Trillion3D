@@ -74,6 +74,55 @@ fn a_meeting_lies_within_its_triangles_stray() {
     );
 }
 
+// Behaviour: from far off, a small triangle's meeting lies within `stray` of its box too. The
+// watertight test takes the corners from the origin, each rounded by units of that distance, and
+// multiplies them two by two: the bound must hold where a ray comes from across the scene to a
+// triangle a millimetre across, not only from near it.
+#[test]
+fn a_meeting_from_far_off_lies_within_its_small_triangles_stray() {
+    let mut rng = Rng(43);
+    let mut met = 0;
+    for round in 0..1_000_000u32 {
+        let size = 10f64.powf(rng.between(-3.0, 0.0));
+        let a = [0, 1, 2].map(|_| rng.between(-300.0, 300.0));
+        let (along, across) = (unit(&mut rng), unit(&mut rng));
+        let corners = [
+            a,
+            add(a, scale(along, size)),
+            add(a, scale(across, size * rng.between(0.1, 1.0))),
+        ];
+        let triangle: [f32; 9] = std::array::from_fn(|i| corners[i / 3][i % 3] as f32);
+        let [a, b, c] = corners.map(|corner| corner.map(|v| f64::from(v as f32)));
+        // Aimed at a corner or along an edge, from 100 to 600 away, at any angle to the plane.
+        let within = match round % 4 {
+            0 => a,
+            1 => b,
+            2 => c,
+            _ => add(a, scale(sub(b, a), rng.next())),
+        };
+        let from = scale(unit(&mut rng), rng.between(100.0, 600.0));
+        let origin = add(within, from);
+        let ray = scale(from, -2.0);
+        let Some((t, _)) = ray_triangle(origin, ray, [a, b, c], (0.0, 1.0)) else {
+            continue;
+        };
+        met += 1;
+        let (low, high) = aabb_of_f32(triangle.as_chunks::<3>().0.iter().copied());
+        let at = add(origin, scale(ray, t));
+        let off = (0..3).fold(0.0f64, |most, k| {
+            most.max(f64::from(low[k]) - at[k])
+                .max(at[k] - f64::from(high[k]))
+        });
+        let direction = normalized_or(ray, [0.0, 1.0, 0.0]);
+        let strays = stray(&triangle, &[direction], 1000.0);
+        assert!(
+            off <= strays,
+            "{off} past {strays}, {corners:?} {origin:?} {ray:?}"
+        );
+    }
+    assert!(met > 100_000, "{met} met");
+}
+
 // Behaviour: of two boxes, one holding the other, `ray_span` enters the larger no later and accepts
 // it whenever it accepts the smaller: rounding keeps order, so no ancestor refuses what a leaf takes.
 #[test]
