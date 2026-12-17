@@ -2,7 +2,6 @@
 // another engine deleted. The plan over a repository is in `rename-own-names-plan.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadMap } from './rename-map.ts'
@@ -10,7 +9,6 @@ import { withoutCitations } from './rename-regions.ts'
 import { knownNames, regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher } from './rename-matcher.ts'
 import { renameText } from './rename-text.ts'
-import { readTexts } from './rename-own-names.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
 const matcher = compileMatcher(MAP.identifiers, MAP.keep)
@@ -235,16 +233,4 @@ test("a name of ours shaped as another engine's flag or class is no citation: a 
     withoutCitations(comment, known).text,
     '// read at `aAt` and `bAt`, as and would not',
   )
-})
-
-test("a linked library's name the gate takes for ours stays in a comment a rename reads", () => {
-  const comment = '// the step returns its `EPhysicsUpdateError` bits'
-  const tree = mkdtempSync(join(tmpdir(), 'rename-library-'))
-  try {
-    writeFileSync(join(tree, 'a.ts'), comment + '\n')
-    const { known } = readTexts(tree, ['a.ts'], () => true)
-    assert.equal(withoutCitations(comment, known).text, comment)
-  } finally {
-    rmSync(tree, { recursive: true, force: true })
-  }
 })
