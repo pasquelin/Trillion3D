@@ -1,11 +1,18 @@
 /**
- * The words of a ray made ready for `rayTriangle` (`triangleRay`), once for every triangle it is
- * tested against: its origin turned to its frame (`TRIANGLE_RAY_ORIGIN`), its shear
- * (`TRIANGLE_RAY_SHEAR`) and the three axes of that frame (`TRIANGLE_RAY_AXES`), the depth last.
+ * A ray made ready for `rayTriangle` (`triangleRay`), once for every triangle it is tested
+ * against: `frame` its origin turned to its frame, then its shear; `axes` the three axes of that
+ * frame, the depth last — integers, which a vertex's coordinates are read by.
  */
-export const TRIANGLE_RAY_WORDS = 9
-const TRIANGLE_RAY_SHEAR = 3,
-  TRIANGLE_RAY_AXES = 6
+export type TriangleRay = { readonly frame: Float64Array; readonly axes: Int32Array }
+
+/** A `TriangleRay` to make ready (`triangleRay`): a holder kept for every ray it is given. */
+export const createTriangleRay = (): TriangleRay => ({
+  frame: new Float64Array(6),
+  axes: new Int32Array(3),
+})
+
+/** Where `TriangleRay.frame` holds the shear, after the origin. */
+const SHEAR = 3
 
 /**
  * The ray from `origin` along `direction` made ready for `rayTriangle`, in `into` (Woop, Benthin
@@ -18,7 +25,7 @@ const TRIANGLE_RAY_SHEAR = 3,
 export function triangleRay(
   origin: ArrayLike<number>,
   direction: ArrayLike<number>,
-  into: Float64Array = new Float64Array(TRIANGLE_RAY_WORDS),
+  into: TriangleRay = createTriangleRay(),
 ) {
   const mx = Math.abs(direction[0]),
     my = Math.abs(direction[1]),
@@ -26,16 +33,17 @@ export function triangleRay(
   const z = mx >= my && mx >= mz ? 0 : my >= mz ? 1 : 2,
     x = (z + 1) % 3,
     y = (x + 1) % 3
-  const dz = direction[z]
-  into[0] = origin[x]
-  into[1] = origin[y]
-  into[2] = origin[z]
-  into[TRIANGLE_RAY_SHEAR] = direction[x] / dz
-  into[TRIANGLE_RAY_SHEAR + 1] = direction[y] / dz
-  into[TRIANGLE_RAY_SHEAR + 2] = 1 / dz
-  into[TRIANGLE_RAY_AXES] = x
-  into[TRIANGLE_RAY_AXES + 1] = y
-  into[TRIANGLE_RAY_AXES + 2] = z
+  const dz = direction[z],
+    { frame, axes } = into
+  frame[0] = origin[x]
+  frame[1] = origin[y]
+  frame[2] = origin[z]
+  frame[SHEAR] = direction[x] / dz
+  frame[SHEAR + 1] = direction[y] / dz
+  frame[SHEAR + 2] = 1 / dz
+  axes[0] = x
+  axes[1] = y
+  axes[2] = z
   return into
 }
 
@@ -48,7 +56,7 @@ export function triangleRay(
  * `../wgsl/geometry.ts` is its shader twin (`packages/math/golden/ray_triangle.json`).
  */
 export function rayTriangle(
-  ray: Float64Array,
+  ray: TriangleRay,
   v: ArrayLike<number>,
   at: number,
   near: number,
@@ -81,19 +89,20 @@ function edgeSide(px: number, py: number, qx: number, qy: number) {
  * handed to the call nor back (docs/engine/rules-across-files.md, "No garbage in a frame").
  */
 export function rayTriangleWithin(
-  ray: Float64Array,
+  ray: TriangleRay,
   v: ArrayLike<number>,
   at: number,
   range: Float64Array,
 ) {
-  const x = ray[TRIANGLE_RAY_AXES],
-    y = ray[TRIANGLE_RAY_AXES + 1],
-    z = ray[TRIANGLE_RAY_AXES + 2]
-  const ox = ray[0],
-    oy = ray[1],
-    oz = ray[2]
-  const sx = ray[TRIANGLE_RAY_SHEAR],
-    sy = ray[TRIANGLE_RAY_SHEAR + 1]
+  const { frame, axes } = ray
+  const x = axes[0],
+    y = axes[1],
+    z = axes[2]
+  const ox = frame[0],
+    oy = frame[1],
+    oz = frame[2]
+  const sx = frame[SHEAR],
+    sy = frame[SHEAR + 1]
   const az = v[at + z] - oz,
     bz = v[at + 3 + z] - oz,
     cz = v[at + 6 + z] - oz
@@ -110,7 +119,7 @@ export function rayTriangleWithin(
   if ((wa < 0 || wb < 0 || wc < 0) && (wa > 0 || wb > 0 || wc > 0)) return false
   const sum = wa + wb + wc
   if (sum === 0) return false
-  const distance = ((wa * az + wb * bz + wc * cz) * ray[TRIANGLE_RAY_SHEAR + 2]) / sum
+  const distance = ((wa * az + wb * bz + wc * cz) * frame[SHEAR + 2]) / sum
   if (!(distance > range[0] && distance < range[1])) return false
   range[1] = distance
   return true
