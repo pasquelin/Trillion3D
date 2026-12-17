@@ -100,7 +100,7 @@ function enterBox(
 }
 
 /** Scratch: the ray made ready for the triangle test once a query (`triangleRay`). */
-const sighted = createTriangleRay()
+const sighted = /* @__PURE__ */ createTriangleRay()
 
 /**
  * The nearest triangle of `tree` the ray `o + t·d` crosses: its parameter `t` and `at`, its first
