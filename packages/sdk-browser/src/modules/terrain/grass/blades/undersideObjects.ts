@@ -447,40 +447,110 @@ function visit<T>(list: Iterable<T>, each: (item: T) => void) {
   else for (const item of list) each(item)
 }
 
-/** A world's objects that clear its grass (`UndersideObjects`), none at first. */
-export function createUndersideObjects(): UndersideObjects {
-  const entries = new Map<object, Entry>()
+/** What an object is read at, as `look` reads it at an image: written in place (`readNow`), one
+ *  record a world's objects, never made at an image. */
+type Now = {
+  switches: ReturnType<typeof offsetSwitchesOf>
+  world: number
+  copies: number
+  count: number
+  hides: number
+  kept: Kept
+  scale: number
+  seed: number
+  bodies: number
+  surface: Triangles | null
+}
+
+/** Whether `entry` was read at what `now`, `shown`, `source`, `form`, `worn` and `material` are,
+ *  but the count of bodies turned. */
+const readAsNow = (
+  entry: Entry,
+  now: Now,
+  shown: boolean,
+  source: object | null,
+  form: number,
+  worn: number,
+  material: unknown,
+) =>
+  entry.world === now.world &&
+  entry.switches === now.switches.revision &&
+  entry.copies === now.copies &&
+  entry.count === now.count &&
+  entry.hides === now.hides &&
+  entry.scale === now.scale &&
+  entry.seed === now.seed &&
+  entry.shown === shown &&
+  entry.surface === now.surface &&
+  entry.source === source &&
+  entry.form === form &&
+  entry.worn === worn &&
+  wearsAsHeld(entry.materials, material)
+
+/** A world's objects that clear its grass, and what the last image read of them
+ *  (`createUndersideObjects`). */
+class ObjectsRead {
+  readonly entries = new Map<object, Entry>()
   /** The entries by their node's slot, what the journals name; and those looked at at each image
    *  (`unsettled`): of a node whose changes no journal names, or of no slot or one another holds. */
-  const bySlot = new Map<number, Entry>(),
-    unsettled = new Set<Entry>()
-  const auto = { revision: 0, shapes: [] as UndersideShape[] },
-    clear = { revision: 0, shapes: [] as UndersideShape[] }
-  let frame = 0,
-    changed = false,
-    /** The word of the foliage module of the world whose models these are, read at this image's
-     *  first model (`worldRead`): whether it runs, and its count of turns. */
-    worldRead = false,
-    worldRuns = true,
-    worldTurns = 0,
-    /** What the last walk of the lists read: the lists, their revisions (`revisionOf`), their
-     *  first model, the count of bodies turned, and each journal's count read up to since. */
-    walkedModels: Iterable<LoadedModel> | null = null,
-    walkedMeshes: Iterable<Mesh> | null = null,
-    modelsRevision = -1,
-    meshesRevision = -1,
-    firstModel: LoadedModel | null = null,
-    bodiesRead = -1,
-    writesRead = 0,
-    movesRead = 0,
-    contentsRead = 0,
-    /** The page's tree the nodes are slots of, from the first node of one looked at. */
-    tree: TransformTree | null = null
+  readonly bySlot = new Map<number, Entry>()
+  readonly unsettled = new Set<Entry>()
+  readonly auto = { revision: 0, shapes: [] as UndersideShape[] }
+  readonly clear = { revision: 0, shapes: [] as UndersideShape[] }
+  readonly now: Now = {
+    switches: null!,
+    world: 0,
+    copies: 0,
+    count: 0,
+    hides: 0,
+    kept: undefined,
+    scale: 1,
+    seed: 0,
+    bodies: 0,
+    surface: null,
+  }
+  frame = 0
+  changed = false
+  /** The word of the foliage module of the world whose models these are, read at this image's
+   *  first model (`worldRead`): whether it runs, and its count of turns. */
+  worldRead = false
+  worldRuns = true
+  worldTurns = 0
+  /** What the last walk of the lists read: the lists, their revisions (`revisionOf`), their
+   *  first model, the count of bodies turned, and each journal's count read up to since. */
+  walkedModels: Iterable<LoadedModel> | null = null
+  walkedMeshes: Iterable<Mesh> | null = null
+  modelsRevision = -1
+  meshesRevision = -1
+  firstModel: LoadedModel | null = null
+  bodiesRead = -1
+  writesRead = 0
+  movesRead = 0
+  contentsRead = 0
+  /** The page's tree the nodes are slots of, from the first node of one looked at. */
+  tree: TransformTree | null = null
+
+  /** What `node` is read at this image (`now`), `read` its triangles where it may clear. */
+  readNow(node: Object3D, read: Triangles | null | undefined) {
+    const now = this.now,
+      copies = node as unknown as Partial<Copies> & Hides & Partial<ModelInstances>
+    now.switches = offsetSwitchesOf(node)
+    now.world = node._worldVersion
+    now.copies = copies.instanceMatrix?.version ?? 0
+    now.count = copies.count ?? 1
+    now.hides = copies._visibility ?? 0
+    now.kept = keptOf(copies)
+    now.scale = now.kept?.scale ?? 1
+    now.seed = copies.instancingRandomSeed ?? 0
+    now.bodies = bodyTurns()
+    now.surface = read ?? null
+    return now
+  }
 
   /** `node`'s entry brought level with it: `read` its triangles where it may clear (none yet, or
    *  none), `source`, `form`, `material` and `worn` what they are read at, `fixed` and `opaque`
    *  what `auto` asks. */
-  function look<N extends Object3D>(
+  look<N extends Object3D>(
     node: N,
     held: Entry | undefined,
     shown: boolean,
@@ -492,67 +562,61 @@ export function createUndersideObjects(): UndersideObjects {
     fixed: boolean,
     opaque: (node: N) => boolean,
   ) {
-    const switches = offsetSwitchesOf(node),
-      copies = node as unknown as Partial<Copies> & Hides & Partial<ModelInstances>,
-      world = node._worldVersion,
-      version = copies.instanceMatrix?.version ?? 0,
-      count = copies.count ?? 1,
-      hides = copies._visibility ?? 0,
-      kept = keptOf(copies),
-      scale = kept?.scale ?? 1,
-      seed = copies.instancingRandomSeed ?? 0,
-      bodies = bodyTurns(),
-      surface = read ?? null
-    let entry = held
-    if (
-      entry &&
-      entry.world === world &&
-      entry.switches === switches.revision &&
-      entry.copies === version &&
-      entry.count === count &&
-      entry.hides === hides &&
-      entry.scale === scale &&
-      entry.seed === seed &&
-      entry.shown === shown &&
-      entry.surface === surface &&
-      entry.source === source &&
-      entry.form === form &&
-      entry.worn === worn &&
-      wearsAsHeld(entry.materials, material)
-    ) {
-      entry.seen = frame
-      if (entry.bodies === bodies) return entry
+    const now = this.readNow(node, read)
+    if (held && readAsNow(held, now, shown, source, form, worn, material)) {
+      held.seen = this.frame
+      if (held.bodies === now.bodies) return held
       // Some node's body turned moving or still: whether one carries this walked up again alone.
-      entry.bodies = bodies
-      if (carriedOf(node, shown) === entry.carried) return entry
+      held.bodies = now.bodies
+      if (carriedOf(node, shown) === held.carried) return held
     }
     const carried = carriedOf(node, shown)
-    const mode = shown && read ? modeOf(node, switches.grassUnder, fixed, carried, opaque) : NONE
-    const shape = mode === NONE || !read ? null : shapeOf(node, read, kept)
-    if (shape || entry?.shape) changed = true
+    const mode =
+      shown && read ? modeOf(node, now.switches.grassUnder, fixed, carried, opaque) : NONE
+    const shape = mode === NONE || !read ? null : shapeOf(node, read, now.kept)
+    if (shape || held?.shape) this.changed = true
+    return this.write(node, held, shown, carried, mode, shape, source, form, material, worn)
+  }
+
+  /** `node`'s entry, made where it has none, written as read at this image (`now`) with what
+   *  `look` made of it. */
+  write(
+    node: Object3D,
+    held: Entry | undefined,
+    shown: boolean,
+    carried: boolean,
+    mode: number,
+    shape: UndersideShape | null,
+    source: object | null,
+    form: number,
+    material: unknown,
+    worn: number,
+  ) {
+    const now = this.now
+    let entry = held
     if (!entry)
-      entries.set(
+      this.entries.set(
         node,
         (entry = { materials: [] as unknown[], surface: null, loose: false } as Entry),
       )
-    if (entry.surface !== surface) {
+    if (entry.surface !== now.surface) {
       letGo(entry.surface)
-      take(surface)
+      take(now.surface)
     }
     holdWorn(entry.materials, material)
     Object.assign(entry, {
-      seen: frame,
-      world,
-      switches: switches.revision,
-      bodies,
+      seen: this.frame,
+      world: now.world,
+      switches: now.switches.revision,
+      bodies: now.bodies,
       carried,
-      copies: version,
-      count,
-      hides,
-      scale,
-      seed,
+      copies: now.copies,
+      count: now.count,
+      hides: now.hides,
+      scale: now.scale,
+      seed: now.seed,
       shown,
-      surface,
+      surface: now.surface,
       source,
       form,
       worn,
@@ -563,72 +627,87 @@ export function createUndersideObjects(): UndersideObjects {
   }
 
   /** The word of the foliage module of `model`'s world read (`worldRuns`, `worldTurns`). */
-  function readWorld(model: LoadedModel) {
+  readWorld(model: LoadedModel) {
     const settings = settingsOf(model)
-    worldRuns = !settings || foliageDrawnIn(settings)
-    worldTurns = settings ? foliageTurnsIn(settings) : 0
-    worldRead = true
+    this.worldRuns = !settings || foliageDrawnIn(settings)
+    this.worldTurns = settings ? foliageTurnsIn(settings) : 0
+    this.worldRead = true
   }
 
   /** `entry`, just looked at, of `node` of kind `kind`: kept by its slot the first time, and looked
    *  at at each image where `unheard` — its changes named by no journal —, where it has no slot, or
    *  where another holds it; one it took the slot from then is. */
-  function settle(entry: Entry, node: Object3D, kind: number, unheard: boolean) {
-    if (entry.node !== node) {
-      entry.node = node
-      entry.kind = kind
-      const slot = (node as { index?: unknown }).index
-      entry.slot = typeof slot === 'number' ? slot : -1
-      if (entry.slot >= 0) {
-        const other = bySlot.get(entry.slot)
-        if (other) {
-          other.loose = true
-          unsettled.add(other)
-        }
-        bySlot.set(entry.slot, entry)
-      }
-      if (!tree && node instanceof Object3D) tree = Object3D._treeOf(node)
-    }
-    const loose = unheard || entry.slot < 0 || bySlot.get(entry.slot) !== entry
+  settle(entry: Entry, node: Object3D, kind: number, unheard: boolean) {
+    if (entry.node !== node) this.place(entry, node, kind)
+    const loose = unheard || entry.slot < 0 || this.bySlot.get(entry.slot) !== entry
     if (loose === entry.loose) return
     entry.loose = loose
-    if (loose) unsettled.add(entry)
-    else unsettled.delete(entry)
+    if (loose) this.unsettled.add(entry)
+    else this.unsettled.delete(entry)
+  }
+
+  /** `entry` made `node`'s, of kind `kind`, and kept by its slot: the entry that held the slot
+   *  looked at at each image from now. */
+  place(entry: Entry, node: Object3D, kind: number) {
+    entry.node = node
+    entry.kind = kind
+    const slot = (node as { index?: unknown }).index
+    entry.slot = typeof slot === 'number' ? slot : -1
+    if (entry.slot >= 0) {
+      const other = this.bySlot.get(entry.slot)
+      if (other) {
+        other.loose = true
+        this.unsettled.add(other)
+      }
+      this.bySlot.set(entry.slot, entry)
+    }
+    if (!this.tree && node instanceof Object3D) this.tree = Object3D._treeOf(node)
   }
 
   /** Each model and mesh looked at, and each entry swept, by a function made once: a closure made
    *  at a call, an iterator or a pair destructured are an image's garbage. */
-  const lookModel = (model: LoadedModel) => {
-    if (!worldRead) {
+  readonly lookModel = (model: LoadedModel) => {
+    if (!this.worldRead) {
       // One world's models: its module's word read once an image, from the first.
-      readWorld(model)
-      firstModel = model
+      this.readWorld(model)
+      this.firstModel = model
     }
-    const entry = entries.get(model),
+    const entry = this.entries.get(model),
       shown = model._alive && shownOf(model),
       asks = shown && offsetSwitchesOf(model).grassUnder !== 'keep'
-    const turned = entry !== undefined && entry.turns !== worldTurns
-    const read = asks ? surfaceOf(model, worldRuns, turned) : undefined
-    const held = look(model, entry, shown, read, null, 0, null, model._dressVersion, true, opaqueOf)
+    const turned = entry !== undefined && entry.turns !== this.worldTurns
+    const read = asks ? surfaceOf(model, this.worldRuns, turned) : undefined
+    const held = this.look(
+      model,
+      entry,
+      shown,
+      read,
+      null,
+      0,
+      null,
+      model._dressVersion,
+      true,
+      opaqueOf,
+    )
     // Only a placement asked takes the count: a turn while it was not is heard as it is.
-    if (asks) held.turns = worldTurns
+    if (asks) held.turns = this.worldTurns
     // A surface on its way, or refused for a time, is asked about at each image.
-    const waits = asks && worldRuns && read === undefined && !refusedForGood(model)
+    const waits = asks && this.worldRuns && read === undefined && !refusedForGood(model)
     const unheard =
       !model._link ||
       model._posePulled ||
       (model as { enableDensityScaling?: boolean }).enableDensityScaling === true ||
       waits
-    settle(held, model, MODEL, unheard)
+    this.settle(held, model, MODEL, unheard)
   }
-  const lookMesh = (mesh: Mesh) => {
+  readonly lookMesh = (mesh: Mesh) => {
     const shown = mesh._alive && shownOf(mesh) && meshDrawnAsRead(mesh)
     const shape = mesh.geometry
     const read =
       shown && offsetSwitchesOf(mesh).grassUnder !== 'keep' ? trianglesOf(shape) : undefined
-    const held = look(
+    const held = this.look(
       mesh,
-      entries.get(mesh),
+      this.entries.get(mesh),
       shown,
       read,
       shape,
@@ -638,108 +717,118 @@ export function createUndersideObjects(): UndersideObjects {
       shape.usage !== 'dynamic',
       meshOpaqueOf,
     )
-    settle(held, mesh, MESH, !mesh._link || mesh._posePulled || Array.isArray(mesh.material))
+    this.settle(held, mesh, MESH, !mesh._link || mesh._posePulled || Array.isArray(mesh.material))
   }
-  const sweep = (entry: Entry, node: object) => {
-    if (entry.seen === frame) return
-    if (entry.shape) changed = true
+  readonly sweep = (entry: Entry, node: object) => {
+    if (entry.seen === this.frame) return
+    if (entry.shape) this.changed = true
     letGo(entry.surface)
-    entries.delete(node)
-    unsettled.delete(entry)
-    if (entry.slot >= 0 && bySlot.get(entry.slot) === entry) bySlot.delete(entry.slot)
+    this.entries.delete(node)
+    this.unsettled.delete(entry)
+    if (entry.slot >= 0 && this.bySlot.get(entry.slot) === entry) this.bySlot.delete(entry.slot)
   }
   /** `entry` looked at again, once an image. */
-  const revisit = (entry: Entry) => {
-    if (entry.seen === frame) return
-    if (entry.kind === MODEL) lookModel(entry.node as LoadedModel)
-    else lookMesh(entry.node as Mesh)
+  readonly revisit = (entry: Entry) => {
+    if (entry.seen === this.frame) return
+    if (entry.kind === MODEL) this.lookModel(entry.node as LoadedModel)
+    else this.lookMesh(entry.node as Mesh)
   }
   /** The entry of the node of slot `slot`, if any, looked at again. */
-  const revisitAt = (slot: number) => {
-    const entry = bySlot.get(slot)
-    if (entry) revisit(entry)
+  readonly revisitAt = (slot: number) => {
+    const entry = this.bySlot.get(slot)
+    if (entry) this.revisit(entry)
   }
   /** The entries of the node of slot `slot` and of every node under it — the leaves its lazy lists
    *  hold among them —: what a write of a node's visibility, parent or marks reaches. A slot freed
    *  holds no subtree: its nodes were named each as they went (`removeTransformNode`). */
-  const revisitUnder = (slot: number) => {
-    const nodes = tree
+  readonly revisitUnder = (slot: number) => {
+    const nodes = this.tree
     if (nodes && slot >= 0 && slot < nodes.end && nodes.flags[slot] & NODE_ALIVE)
-      visitSubtreeAndLeaves(nodes, slot, revisitAt)
-    else revisitAt(slot)
+      visitSubtreeAndLeaves(nodes, slot, this.revisitAt)
+    else this.revisitAt(slot)
+  }
+  readonly gather = (entry: Entry) => {
+    if (!entry.shape) return
+    this.auto.shapes.push(entry.shape)
+    if (entry.mode === CLEAR) this.clear.shapes.push(entry.shape)
   }
 
   /** Whether the lists are those of the last walk and hold the same objects, no body turned, and
    *  the foliage module of their world did not turn (read again from the first model). */
-  function still(models: Iterable<LoadedModel>, meshes: Iterable<Mesh>) {
-    if (models !== walkedModels || meshes !== walkedMeshes || bodyTurns() !== bodiesRead)
-      return false
-    if (modelsRevision < 0 || revisionOf(models) !== modelsRevision) return false
-    if (meshesRevision < 0 || revisionOf(meshes) !== meshesRevision) return false
-    if (!firstModel) return true
-    const runs = worldRuns,
-      turns = worldTurns
-    readWorld(firstModel)
-    return worldRuns === runs && worldTurns === turns
+  still(models: Iterable<LoadedModel>, meshes: Iterable<Mesh>) {
+    if (models !== this.walkedModels || meshes !== this.walkedMeshes) return false
+    if (bodyTurns() !== this.bodiesRead) return false
+    if (this.modelsRevision < 0 || revisionOf(models) !== this.modelsRevision) return false
+    if (this.meshesRevision < 0 || revisionOf(meshes) !== this.meshesRevision) return false
+    if (!this.firstModel) return true
+    const runs = this.worldRuns,
+      turns = this.worldTurns
+    this.readWorld(this.firstModel)
+    return this.worldRuns === runs && this.worldTurns === turns
   }
 
   /** The entries the journals name from what was read up to the counts `writes`, `moves` and
    *  `contents` looked at again, and those no journal names (`unsettled`): false — the lists are
    *  walked — where a journal no longer holds them all. */
-  function follow(writes: number, moves: number, contents: number) {
+  follow(writes: number, moves: number, contents: number) {
     if (
-      !nodesWrittenSince(writesRead, revisitUnder, writes) ||
-      !nodesMovedSince(movesRead, revisitAt, moves) ||
-      !contentsWrittenSince(contentsRead, revisitAt, contents)
+      !nodesWrittenSince(this.writesRead, this.revisitUnder, writes) ||
+      !nodesMovedSince(this.movesRead, this.revisitAt, moves) ||
+      !contentsWrittenSince(this.contentsRead, this.revisitAt, contents)
     )
       return false
-    unsettled.forEach(revisit)
+    this.unsettled.forEach(this.revisit)
     return true
   }
 
   /** Every object of `models` and `meshes` looked at, those gone let go, and what was read kept. */
-  function walk(models: Iterable<LoadedModel>, meshes: Iterable<Mesh>) {
+  walk(models: Iterable<LoadedModel>, meshes: Iterable<Mesh>) {
     const bodies = bodyTurns()
-    worldRead = false
-    firstModel = null
-    visit(models, lookModel)
-    visit(meshes, lookMesh)
-    entries.forEach(sweep)
-    walkedModels = models
-    walkedMeshes = meshes
-    modelsRevision = revisionOf(models)
-    meshesRevision = revisionOf(meshes)
-    bodiesRead = bodies
-  }
-  const gather = (entry: Entry) => {
-    if (!entry.shape) return
-    auto.shapes.push(entry.shape)
-    if (entry.mode === CLEAR) clear.shapes.push(entry.shape)
+    this.worldRead = false
+    this.firstModel = null
+    visit(models, this.lookModel)
+    visit(meshes, this.lookMesh)
+    this.entries.forEach(this.sweep)
+    this.walkedModels = models
+    this.walkedMeshes = meshes
+    this.modelsRevision = revisionOf(models)
+    this.meshesRevision = revisionOf(meshes)
+    this.bodiesRead = bodies
   }
 
+  /** The sets brought level with `models` and `meshes` (`UndersideObjects.update`). */
+  update(models: Iterable<LoadedModel>, meshes: Iterable<Mesh>) {
+    this.frame++
+    tick++
+    this.worldRead = false
+    this.changed = false
+    // The journals' counts as the image starts: what it reads, walked or followed, from next.
+    const writes = nodeWrites(),
+      moves = worldMoves(),
+      contents = contentWrites()
+    if (!this.still(models, meshes) || !this.follow(writes, moves, contents))
+      this.walk(models, meshes)
+    this.writesRead = writes
+    this.movesRead = moves
+    this.contentsRead = contents
+    if (!this.changed) return false
+    this.auto.shapes.length = 0
+    this.clear.shapes.length = 0
+    this.entries.forEach(this.gather)
+    this.auto.revision++
+    this.clear.revision++
+    return true
+  }
+}
+
+/** A world's objects that clear its grass (`UndersideObjects`), none at first. */
+export function createUndersideObjects(): UndersideObjects {
+  const objects = new ObjectsRead()
   return {
-    auto,
-    clear,
+    auto: objects.auto,
+    clear: objects.clear,
     update(models, meshes = NO_MESHES) {
-      frame++
-      tick++
-      worldRead = false
-      changed = false
-      // The journals' counts as the image starts: what it reads, walked or followed, from next.
-      const writes = nodeWrites(),
-        moves = worldMoves(),
-        contents = contentWrites()
-      if (!still(models, meshes) || !follow(writes, moves, contents)) walk(models, meshes)
-      writesRead = writes
-      movesRead = moves
-      contentsRead = contents
-      if (!changed) return false
-      auto.shapes.length = 0
-      clear.shapes.length = 0
-      entries.forEach(gather)
-      auto.revision++
-      clear.revision++
-      return true
+      return objects.update(models, meshes)
     },
   }
 }

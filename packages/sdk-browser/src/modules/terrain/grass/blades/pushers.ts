@@ -187,21 +187,25 @@ function writeOrigins(field: PushField, words: Int32Array, at: number) {
   words[at + 3] = field.before[1]!
 }
 
-/** The pass's block: the window, the length a push sinks by, the pushers' first `count` of `pushers`
- *  (`NEAR_BODY_FLOATS` each, `x, y, z, radius, vx, vz`) from the window's origin. */
-function writeUpdate(
-  field: PushField,
-  fall: number,
-  seconds: number,
-  pushers: Float32Array,
-  count: number,
-) {
+/** What a step of the field hands between its parts, in place — no number crosses a call boxed:
+ *  the seconds it is stepped by (`DT`), the wake (`WAKE`), the length it sinks by where it does,
+ *  0 where not (`FALL`), and the bound of what it holds once sunk (`CARRIED`). */
+const stepped = new Float64Array(4)
+const DT = 0,
+  WAKE = 1,
+  FALL = 2,
+  CARRIED = 3
+
+/** The pass's block: the window, the length a push sinks by and the step's seconds (`stepped`), the
+ *  pushers' first `count` of `pushers` (`NEAR_BODY_FLOATS` each, `x, y, z, radius, vx, vz`) from the
+ *  window's origin. */
+function writeUpdate(field: PushField, pushers: Float32Array, count: number) {
   const { origin } = field,
     { f, i: n, u } = field.update.words,
     { at } = PUSH_UPDATE
   writeOrigins(field, n, at.origins)
-  f[at.fall] = fall
-  f[at.seconds] = seconds
+  f[at.fall] = stepped[FALL]!
+  f[at.seconds] = stepped[DT]!
   n[at.count] = count
   n[at.carry] = field.boundBefore > 0 ? 1 : 0
   const x0 = origin[0] * PUSH_FIELD_TEXEL,
@@ -267,45 +271,93 @@ export function stepPushField(
   wake = PUSH_LIFE_SECONDS,
 ) {
   if (clock.image === field.image) return field.drawn
-  const eyeX = eye[0]!,
-    eyeZ = eye[2]!,
-    seconds = field.image < 0 ? 0 : clock.time - field.clockAt
+  stepped[WAKE] = wake
+  stepClock(field, clock, ready)
+  const moved = aimWindow(field, eye, ready),
+    dt = stepped[DT]!
+  const taken = dt > 0 && wake > 0 ? Math.min(count, MAX_PUSHERS) : 0
+  const drawn = sink(field, taken, moved)
+  placeWindow(field, drawn, taken)
+  ageBent(field)
+  layPaths(field, pushers, taken)
+  const wide = field.wide > 0
+  clipBent(field, wide)
+  writeBentBoxes(field, drawn, wide)
+  field.then = field.now
+  field.drawn = drawn
+  field.live = drawn || (stepped[CARRIED]! > 0 && dt > 0)
+  if (drawn) {
+    field.now = field.now === 0 ? 1 : 0
+    writeUpdate(field, pushers, taken)
+  }
+  writeView(field)
+  return drawn
+}
+
+/** The window's least cell along x and z the step snaps it to. */
+const aim = new Float64Array(2)
+
+/** The world's seconds `field` is stepped by at `clock` (`stepped[DT]`), and the clock kept. */
+function stepClock(field: PushField, clock: FieldClock, ready: boolean) {
+  const seconds = field.image < 0 ? 0 : clock.time - field.clockAt
   field.clockAt = clock.time
   field.image = clock.image
   // Not ready reads as a frame with no time and no move: the field stands as the frame before left it.
-  const ox = ready ? pushWindowOrigin(eyeX) : field.origin[0],
-    oz = ready ? pushWindowOrigin(eyeZ) : field.origin[1],
-    moved = ox !== field.origin[0] || oz !== field.origin[1]
-  const dt = ready ? Math.max(seconds, 0) : 0
-  const taken = dt > 0 && wake > 0 ? Math.min(count, MAX_PUSHERS) : 0
+  stepped[DT] = ready ? Math.max(seconds, 0) : 0
+}
+
+/** The window snapped to the cell of `eye` (`aim`), where `ready`: whether it moved. */
+function aimWindow(field: PushField, eye: ArrayLike<number>, ready: boolean) {
+  aim[0] = ready ? pushWindowOrigin(eye[0]!) : field.origin[0]!
+  aim[1] = ready ? pushWindowOrigin(eye[2]!) : field.origin[1]!
+  return aim[0] !== field.origin[0] || aim[1] !== field.origin[1]
+}
+
+/** The step's seconds gathered into `field`, and what it holds once sunk by them (`stepped`):
+ *  whether the frame draws the pass, `taken` pushers pushing and the window `moved`. */
+function sink(field: PushField, taken: number, moved: boolean) {
   // The length under which a push bends no blade of the view's: the field under it is upright.
-  const floor = Math.max(PUSH_FLOOR, 1 - wake / PUSH_LIFE_SECONDS)
-  field.pending += dt
+  const floor = Math.max(PUSH_FLOOR, 1 - stepped[WAKE]! / PUSH_LIFE_SECONDS)
+  field.pending += stepped[DT]!
   const fall = field.pending / PUSH_LIFE_SECONDS,
     falls = fall >= PUSH_FALL_STEP
   // A bound of what the field holds once sunk: below the floor, every texel bends none.
   const sunk = falls ? field.bound - fall : field.bound
   const carried = sunk >= floor ? sunk : 0
-  const drawn = taken > 0 || (carried > 0 && (falls || moved))
   // The seconds gathered are spent where the field sinks by them, or holds nothing to sink.
   if (falls || carried === 0) field.pending = 0
+  stepped[FALL] = falls ? fall : 0
+  stepped[CARRIED] = carried
+  return taken > 0 || (carried > 0 && (falls || moved))
+}
+
+/** The window and the bounds of `field` moved on by the step, which `drawn` the pass or not. */
+function placeWindow(field: PushField, drawn: boolean, taken: number) {
+  const carried = stepped[CARRIED]!
   // A frame that draws reads the window before where it lay; one that does not changes nothing,
   // and the field reads as it stands, now and before — the eye still, or the field all upright,
   // which follows the eye at once, as every window of it is.
-  field.before[0] = drawn ? field.origin[0] : ox
-  field.before[1] = drawn ? field.origin[1] : oz
-  field.origin[0] = ox
-  field.origin[1] = oz
+  field.before[0] = drawn ? field.origin[0]! : aim[0]!
+  field.before[1] = drawn ? field.origin[1]! : aim[1]!
+  field.origin[0] = aim[0]!
+  field.origin[1] = aim[1]!
   field.boundBefore = drawn ? field.bound : carried
   field.bound = drawn && taken > 0 ? 1 : carried
-  // The blades bent lie on the paths taken since the field was last upright — each pusher's
-  // capsule, `pushDeposit`'s: from where it stood `dt` before to where it stands, its radius about
-  // it —, those of the last `wake` seconds alone (a path older stands again), within the window
-  // (past it the field reads none); upright, none. A wake grown since a path was let go, the whole
-  // window, as long as a path let go before may bend a blade under it: its new seconds and lag.
-  const bent = field.bent,
-    now = field.bentNow,
-    old = field.bentOld
+}
+
+/** The paths of `field`'s bent blades aged by the step: let go once they lay a wake's seconds and
+ *  its lag, all at once where the field is upright; and the seconds its box spans the whole window.
+ *
+ *  The blades bent lie on the paths taken since the field was last upright — each pusher's
+ *  capsule, `pushDeposit`'s: from where it stood `dt` before to where it stands, its radius about
+ *  it —, those of the last `wake` seconds alone (a path older stands again), within the window
+ *  (past it the field reads none); upright, none. A wake grown since a path was let go, the whole
+ *  window, as long as a path let go before may bend a blade under it: its new seconds and lag. */
+function ageBent(field: PushField) {
+  const now = field.bentNow,
+    old = field.bentOld,
+    wake = stepped[WAKE]!,
+    dt = stepped[DT]!
   if (field.bound === 0) {
     now.set(UPRIGHT)
     old.set(UPRIGHT)
@@ -323,7 +375,13 @@ export function stepPushField(
     field.wide = wake > field.wake && field.letGo ? held : field.wide - dt
   }
   field.wake = wake
-  const wide = field.wide > 0
+}
+
+/** The paths of the first `taken` of `pushers` over the step laid into `field`'s box of the
+ *  paths since `bentFor` seconds ago. */
+function layPaths(field: PushField, pushers: Float32Array, taken: number) {
+  const now = field.bentNow,
+    dt = stepped[DT]!
   for (let k = 0; k < taken; k++) {
     const p = k * NEAR_BODY_FLOATS
     for (let a = 0; a < 2; a++) {
@@ -336,6 +394,14 @@ export function stepPushField(
       if (hi > now[2 + a]!) now[2 + a] = hi
     }
   }
+}
+
+/** `field`'s box of the bent blades (`bent`): its paths' two boxes, or the whole window where
+ *  `wide`, cut to the window. */
+function clipBent(field: PushField, wide: boolean) {
+  const bent = field.bent,
+    now = field.bentNow,
+    old = field.bentOld
   for (let a = 0; a < 2; a++) {
     const w0 = field.origin[a]! * PUSH_FIELD_TEXEL,
       w1 = w0 + SIDE * PUSH_FIELD_TEXEL
@@ -346,14 +412,20 @@ export function stepPushField(
   }
   // A box cut empty along either axis is none: its readers look at x alone.
   if (bent[0]! > bent[2]! || bent[1]! > bent[3]!) bent.set(UPRIGHT)
-  // The boxes the blades read the field in (`PushFieldView.bent`): the bent box grown by a texel
-  // each side, as a read between texels takes the four about it, rounded outward to `f32`
-  // (`roundOutward`); empty, `[1, 1, 0, 0]`. The field before's is the one written for it at its
-  // own frame where this frame draws, the box now where it does not — the same texture —; the
-  // whole window it lay in, grown alike, while the box spans its own (`wide`): the frame the wake
-  // grows, the box written before held less than its blades now bend. Written here, in the step's
-  // own code: no number boxed.
-  const box = field.view.words.f,
+}
+
+/**
+ * The boxes the blades read the field in (`PushFieldView.bent`): the bent box grown by a texel
+ * each side, as a read between texels takes the four about it, rounded outward to `f32`
+ * (`roundOutward`); empty, `[1, 1, 0, 0]`. The field before's is the one written for it at its
+ * own frame where this frame `drawn` the pass, the box now where it does not — the same texture —;
+ * the whole window it lay in, grown alike, while the box spans its own (`wide`): the frame the wake
+ * grows, the box written before held less than its blades now bend. Written in the block's words
+ * in place: no number boxed.
+ */
+function writeBentBoxes(field: PushField, drawn: boolean, wide: boolean) {
+  const bent = field.bent,
+    box = field.view.words.f,
     bits = field.view.words.u,
     to = PUSH_FIELD_VIEW.at.bent,
     then = PUSH_FIELD_VIEW.at.bentThen
@@ -377,13 +449,4 @@ export function stepPushField(
       roundOutward(box, bits, at + k, x, up)
     }
   if (!wide && !drawn) box.copyWithin(then, to, to + 4)
-  field.then = field.now
-  field.drawn = drawn
-  field.live = drawn || (carried > 0 && dt > 0)
-  if (drawn) {
-    field.now = field.now === 0 ? 1 : 0
-    writeUpdate(field, falls ? fall : 0, dt, pushers, taken)
-  }
-  writeView(field)
-  return drawn
 }
