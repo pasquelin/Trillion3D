@@ -343,7 +343,7 @@ function fullSize(component: Component, frame: Frame) {
 }
 
 /** The frame's components as RGBA8 rows: grey copied to the three colours, YCbCr turned to RGB by
- *  JFIF's equations, or RGB as it is when an Adobe segment says the file holds no YCbCr. */
+ *  JFIF's equations, or RGB as it is where the file says it holds RGB (`decodeJpeg`). */
 function toRgba(frame: Frame, rgb: boolean) {
   const { width, height, components } = frame
   const rgba = new Uint8Array(width * height * 4)
@@ -370,7 +370,10 @@ export function decodeJpeg(jpeg: Uint8Array) {
   if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8)
     throw refuse('decodeJpeg reads a JPEG only: no SOI marker')
   const tables: Tables = { quant: [], dc: [], ac: [] }
-  let [frame, interval, rgb, scans] = [null as Frame | null, 0, false, 0]
+  let [frame, interval, scans] = [null as Frame | null, 0, 0]
+  // The colour space as libjpeg reads it: a JFIF segment says YCbCr, else an Adobe one by its
+  // transform, else components named R, G and B say RGB, else YCbCr.
+  let [jfif, adobe] = [false, undefined as number | undefined]
   let at = 2
   while (at + 1 < jpeg.length) {
     if (jpeg[at] !== 0xff) throw refuse('a JPEG segment does not start with a marker')
@@ -406,8 +409,10 @@ export function decodeJpeg(jpeg: Uint8Array) {
         i += 17 + total
       }
     else if (marker === 0xdd) interval = (body[0] << 8) | body[1]
+    else if (marker === 0xe0 && new TextDecoder().decode(body.subarray(0, 5)) === 'JFIF\0')
+      jfif = true
     else if (marker === 0xee && new TextDecoder().decode(body.subarray(0, 5)) === 'Adobe')
-      rgb = body[11] === 0
+      adobe = body[11]
     else if (marker === 0xda) {
       if (!frame) throw refuse('a JPEG scan comes before its frame')
       const current = frame
@@ -427,6 +432,13 @@ export function decodeJpeg(jpeg: Uint8Array) {
   return {
     width: frame.width,
     height: frame.height,
-    rgba: toRgba(frame, rgb && frame.components.length === 3),
+    rgba: toRgba(
+      frame,
+      frame.components.length === 3 &&
+        !jfif &&
+        (adobe === undefined
+          ? frame.components.map(({ id }) => id).join() === '82,71,66'
+          : adobe === 0),
+    ),
   }
 }
