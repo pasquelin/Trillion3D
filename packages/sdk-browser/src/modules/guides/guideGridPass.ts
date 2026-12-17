@@ -17,7 +17,7 @@ import { DISPLAY_LIGHT_FORMAT } from '../../scene/targetFormats.ts'
 import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { GRID_WGSL } from './guideGridShader.ts'
-import { GRID_UNIFORM_FLOATS, writeGridView } from './guideGridView.ts'
+import { GRID_UNIFORM_FLOATS, gridRect, writeGridView } from './guideGridView.ts'
 import type { GuideSet, HeldEntry } from './guideSet.ts'
 
 /** What a grid is drawn through: the camera's matrix, the image's size and pixel ratio, the jitter
@@ -86,6 +86,8 @@ function createGridBuffers(device: GPUDevice, layout: GPUBindGroupLayout) {
   const view = new Float32Array(GRID_UNIFORM_FLOATS)
   const groups = new WeakMap<GPUTextureView, GPUBindGroup>()
   return {
+    /** The rectangle of the image the grid lays anything in, as last written (`gridRect`). */
+    rect: (into: Int32Array) => gridRect(view, into),
     /** `grid` written for the view `of`, and its group over `depth`. */
     prepare(grid: HeldEntry, depth: GPUTextureView, of: GridViewOf) {
       let group = groups.get(depth)
@@ -147,17 +149,32 @@ const { target: gridTarget, descriptor: GRID } = loadedColourTarget(GUIDE_GRID_P
 const NO_GRIDS: readonly HeldEntry[] = []
 
 /** The grids a pass draws, each layer's in a pass of its own over the display seen as light, before
- *  the layer's other guides: their programs and their buffers (`createGridBuffersByGrid`). */
+ *  the layer's other guides: their programs and their buffers (`createGridBuffersByGrid`). Each is
+ *  drawn scissored to the rows and columns where it lays anything (`gridRect`): no pixel above its
+ *  haze, nor beyond the horizon, is run. */
 export function createGridLayer(device: GPUDevice, gate: LandingGate) {
   const programs = createGridPrograms(device, gate)
   const buffers = createGridBuffersByGrid(device, programs.layout)
-  /** Each shown grid's group this image, in order: nothing allocated past the first. */
+  /** Each shown grid's group this image, in order, and its rectangle, four a grid: nothing
+   *  allocated past the first. */
   const groups: GPUBindGroup[] = []
+  let rects = new Int32Array(4 * 4)
+  const rect = new Int32Array(4)
   const drew = { shown: false, drawn: false }
   let count = 0
-  /** The grid `grid` prepared for the view `of` over `depth`, where it is shown. */
+  /** The grid `grid` prepared for the view `of` over `depth`, where it is shown and lays anything. */
   const prepare = (grid: HeldEntry, depth: GPUTextureView, of: GridViewOf) => {
-    if (grid.visible) groups[count++] = buffers.of(grid).prepare(grid, depth, of)
+    if (!grid.visible) return
+    const made = buffers.of(grid)
+    const group = made.prepare(grid, depth, of)
+    if (!made.rect(rect)) return
+    if (rects.length < 4 * (count + 1)) {
+      const grown = new Int32Array(8 * (count + 1))
+      grown.set(rects)
+      rects = grown
+    }
+    rects.set(rect, 4 * count)
+    groups[count++] = group
   }
   return {
     ask: programs.ask,
@@ -184,6 +201,7 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
       const pass = encoder.beginRenderPass(GRID)
       pass.setPipeline(program)
       for (let k = 0; k < count; k++) {
+        pass.setScissorRect(rects[4 * k]!, rects[4 * k + 1]!, rects[4 * k + 2]!, rects[4 * k + 3]!)
         pass.setBindGroup(0, groups[k]!)
         pass.draw(3)
       }

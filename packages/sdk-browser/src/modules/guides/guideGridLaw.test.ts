@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gridLook } from './guideGrid.ts'
+import { gridRect } from './guideGridView.ts'
 import {
   footprint,
   gridInk,
@@ -43,6 +44,10 @@ const MOIRE_MOST = 0.01
  *  walking an eighth of a pixel an image and 1.12 three pixels an image; a box of a pixel in place of
  *  the tent measured 1.48 slowly. */
 const FLICKER_MOST = { slow: 1, fast: 1.25 }
+/** The flicker of a band with no line left in it, in shares of a line's contrast squared: under a
+ *  ten-thousandth of the contrast from one step to the next, its rounding (measured 6e-12 where
+ *  the fade near the horizon has taken the lines of the grazing view's far band). */
+const FLICKER_NONE = 1e-8
 
 test('at rest the grid shows no moiré: under 1 % of a line’s contrast at every view and band, at one and two image pixels to the CSS pixel', () => {
   // Every view and band measured, then each one over the ceiling named.
@@ -72,12 +77,12 @@ test('walking slowly or fast the grid flickers no more than the same grid drawn 
           ['slow', 0.125],
           ['fast', 3],
         ] as const) {
-          const ratio =
-            flicker(camera, from, [slide, 1, pixels], 10) /
-            flicker(camera, from, [slide, 2, pixels], 10)
+          const drawn = flicker(camera, from, [slide, 1, pixels], 10)
+          const ratio = drawn / flicker(camera, from, [slide, 2, pixels], 10)
           console.log(`flicker ${pixels} ${name} ${band[0]} ${regime} ${ratio.toFixed(2)}`)
+          // A band the fade has emptied holds rounding alone: nothing there flickers.
           assert.ok(
-            ratio < FLICKER_MOST[regime],
+            drawn < FLICKER_NONE || ratio < FLICKER_MOST[regime],
             `${pixels} ${name} ${band[0]} ${regime}: ${ratio.toFixed(2)}`,
           )
         }
@@ -263,4 +268,25 @@ test('a way of lines fades alone only where its lines stand fadeGone / fadeWays 
             )
       }
   }
+})
+
+test('the grid’s pass is scissored to where it lays ink: none outside, none of it cut', () => {
+  const rect = new Int32Array(4)
+  const look = gridLook({ step: 0.5 })
+  const [width, height] = VIEW
+  let cut = 0
+  for (const [name, camera] of Object.entries(CAMERAS)) {
+    const u = gridUniform(look, camera, VIEW, RATIO)
+    const ink = gridInk(u, width, 0, height)
+    const any = gridRect(u, rect)
+    const [x, y, w, h] = rect
+    for (let row = 0; row < height; row++)
+      for (let column = 0; column < width; column++) {
+        const inside = any && column >= x! && column < x! + w! && row >= y! && row < y! + h!
+        if (inside) continue
+        cut++
+        assert.equal(ink[(row * width + column) * 4 + 3], 0, `${name} ${column}, ${row}: ink cut`)
+      }
+  }
+  assert.ok(cut > (width * height) / 4, `${cut} pixels left out over the views`)
 })

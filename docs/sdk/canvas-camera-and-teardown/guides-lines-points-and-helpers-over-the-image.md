@@ -62,7 +62,8 @@ encoded numbers, so that a line keeps its brightness wherever it falls. The fine
 apart, each size above holds every tenth line of the one below, up to `levels` sizes; a size
 shows whole while its lines stand `fadeWhole` CSS pixels apart, fades smoothly to nothing at
 `fadeGone`, and the size above takes over, a major line while the size under it shows, a line
-once it has gone. Each way of lines (across x, across z) fades by the space of its own lines on
+once it has gone. Close to the horizon, where the space between lines shrinks fast from one
+row of pixels to the next, a size starts to fade sooner, so that no row stands out. Each way of lines (across x, across z) fades by the space of its own lines on
 the screen, never as if they stood more than `fadeWays` times farther apart than the other way's:
 a band of lines one way alone stays short and soft. The axes x (`z = 0`) and z (`x = 0`) are
 drawn in their colours, faded by the horizon alone. Everything fades towards the horizon evenly
@@ -82,8 +83,8 @@ origin keeps its lines where they are.
 | `width`      | 1          | over 0, to 64 | a line, pixels of the screen at every density (under one: one pixel, paler) |
 | `majorWidth` | 2          | over 0, to 64 | a major line, pixels of the screen                                          |
 | `axisWidth`  | 3          | over 0, to 64 | an axis, pixels of the screen                                               |
-| `fadeWhole`  | 14         | 0 to 4096     | CSS pixels between lines from which a size shows whole                      |
-| `fadeGone`   | 7          | 0 to 4096     | CSS pixels between lines at which it is gone                                |
+| `fadeWhole`  | 4          | 0 to 4096     | CSS pixels between lines from which a size shows whole                      |
+| `fadeGone`   | 2          | 0 to 4096     | CSS pixels between lines at which it is gone                                |
 | `fadeWays`   | 1.1        | 1 to 64       | most times one way of lines fades as farther apart than the other           |
 | `hazeWhole`  | 20         | 0 to 10⁶      | heights of the eye ahead from which the grid fades                          |
 | `hazeGone`   | 1000       | 0 to 10⁶      | heights of the eye ahead at which it is gone                                |
