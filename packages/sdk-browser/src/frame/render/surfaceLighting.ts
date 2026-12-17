@@ -513,6 +513,35 @@ function drawOverLitAndAbove(
   return drawn
 }
 
+/** The surfaces the resolve wrote made ready for the lighting: the camera of the image before
+ *  kept, the subsurface settings read, the `writtenSurfaces` point's rows over them, the view's
+ *  overrides, the lightmap's samples, and every texel's motion. The view's overrides. */
+function readySurfaces(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  surfaces: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>,
+) {
+  // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
+  beginCamera(rt, cam)
+  // The view's subsurface settings read once for the image, ahead of all that reads them, their code
+  // arrived or not: the profiles' rows of the lights, the lit program's switches, the passes.
+  followSubsurfaceSettings(rt)
+  // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
+  // over them.
+  encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
+  // The trace layers the visibility passes left to a seal at that point, where it built none.
+  encodeOwedTraceLayers(rt, encoder)
+  const overrides = encodeViewOverrides(rt, device, encoder, surfaces)
+  // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`bakedLightVolumeVisualize`).
+  encodeBakedLightVolumeVisualize(rt, device, encoder, cam)
+  // The motion of every texel, once, before any pass reads it: the indirect light, the temporal pass
+  // and the motion blur (`../../post/taa/velocityFrame.ts`).
+  encodeVelocity(rt, device, encoder, cam)
+  return overrides
+}
+
 /** Lights the surfaces into the HDR target, draws the forward transparents over it, and composes the
  *  display image at its size; returns whether it landed on the presented swap-chain view. An image
  *  cut at its fills ends in the part its last cut opened, which the caller submits (`imagePart`,
@@ -527,22 +556,7 @@ export function encodeSurfaceLighting(
     clear = clearValueOf(run.clearColor)
   if (!gpu.surfaces || !gpu.deferred || !gpu.hdrView || !gpu.depthView || !gpu.displayView)
     throw new Error('DEFERRED_UNAVAILABLE')
-  // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
-  beginCamera(rt, cam)
-  // The view's subsurface settings read once for the image, ahead of all that reads them, their code
-  // arrived or not: the profiles' rows of the lights, the lit program's switches, the passes.
-  followSubsurfaceSettings(rt)
-  // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
-  // over them.
-  encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
-  // The trace layers the visibility passes left to a seal at that point, where it built none.
-  encodeOwedTraceLayers(rt, encoder)
-  const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
-  // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`bakedLightVolumeVisualize`).
-  encodeBakedLightVolumeVisualize(rt, device, encoder, cam)
-  // The motion of every texel, once, before any pass reads it: the indirect light, the temporal pass
-  // and the motion blur (`../../post/taa/velocityFrame.ts`).
-  encodeVelocity(rt, device, encoder, cam)
+  const overrides = readySurfaces(rt, device, encoder, cam, gpu.surfaces)
   // A view the resolve paints, and a lit view that measures, are shown in raw values; a view of
   // the lit image otherwise goes through the display chain as the lit image does (`showsRaw`).
   const raw = showsRaw(run.diagnostic)
