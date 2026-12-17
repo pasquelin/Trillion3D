@@ -87,8 +87,9 @@ export type GrassVariety =
          *  stiffer, later as they are softer —, 0 to `GRASS_TRAMPLE_MOST_SECONDS` (8); one under
          *  `trampleHold` is read as it. @defaultValue 5 */
         trampleDuration?: number
-        /** How far a blade trodden down lies over, 0 upright to 1 flat on the ground.
-         *  @defaultValue 0.9 */
+        /** How far a blade trodden down lies over, 0 upright to 1 flat on the ground: by default
+         *  half, some 45°, a path read by the grass bent and ruffled, never a strip flattened.
+         *  @defaultValue 0.5 */
         trampleDepth?: number
         /** How much the blades gather in clumps, 0 spread evenly to 1, the blades of a clump
          *  sharing their height, their facing and their colour. @defaultValue 0.5 */

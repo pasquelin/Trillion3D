@@ -262,7 +262,10 @@ test('a pass leaves a wake: the blades stay laid down some 2.5 s, then stand bac
       bends.push(Math.hypot(...pushBend(b.at(probe, probe), trample)) * 90)
   }
   const shown = bends.map((d, t) => `${t} s: ${d.toFixed(1)}°`).join(', ')
-  for (let t = 0; t <= 2; t++) assert.ok(bends[t] >= 70, `laid down at ${t} s — ${shown}`)
+  // Laid down as far as the variety lies (`trampleDepth`, a quarter turn flat) within the hold.
+  const lies = trample[2]! * 90
+  for (let t = 0; t <= 2; t++)
+    assert.ok(bends[t]! >= 0.99 * lies, `laid down ${lies}° at ${t} s — ${shown}`)
   for (let t = 1; t <= 6; t++) assert.ok(bends[t] <= bends[t - 1] + 1e-9, `never rising — ${shown}`)
   assert.ok(bends[3] >= 0.25 * bends[0], `still a wake at 3 s — ${shown}`)
   assert.ok(bends[4] >= 0.02 * bends[0], `standing up, not yet upright, at 4 s — ${shown}`)

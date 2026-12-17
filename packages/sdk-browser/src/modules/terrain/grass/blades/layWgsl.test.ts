@@ -150,7 +150,7 @@ test('a fresh full step lays the fine grass in streaks, its colour on average as
     rough = Math.fround(0.68)
   const b = bendOf(pushAged(0), trample),
     f = shader.grassLayCover(cover, 1)
-  assert.ok(b > 0.5 && f > 0.5, `laid by ${b}, over ${f}`)
+  assert.ok(b >= 0.99 * blades.blades.trampleDepth && f > 0.5, `laid by ${b}, over ${f}`)
   const size = bladeOf(0.001),
     dir: V2 = [1, 0]
   const sums = [0, 0, 0],
