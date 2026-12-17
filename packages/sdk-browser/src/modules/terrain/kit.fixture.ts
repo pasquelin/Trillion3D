@@ -3,8 +3,10 @@
  * terrain node itself, made with no world, a terrain framed by hand with no world
  * (`bareTerrain`), the grass blades' seeding, raster, laying, push field and shadows programs, for the
  * engine's shader texts (`gpu/core/engineShaders.fixture.ts`), and their shadows' casts and counters,
- * which the grass wake's proof reads back (`tests/gpu/grass/wakePage.ts`). Test code (`*.fixture.ts`): no bundle and no production gate reads it, and only
- * a test, a fixture, `bench/`, `scripts/` or `tests/` may import it (`check:module-borders`).
+ * which the grass wake's proof reads back (`tests/gpu/grass/wakePage.ts`), and the meadow's cover
+ * graph (`coverGraph`), for the surface graphs' shader texts. Test code (`*.fixture.ts`): no
+ * bundle and no production gate reads it, and only a test, a fixture, `bench/`, `scripts/` or
+ * `tests/` may import it (`check:module-borders`).
  */
 export { Terrain } from './terrain.ts'
 export { bareTerrain } from './terrainFrame.fixture.ts'
@@ -21,3 +23,4 @@ export { grassLayWgsl } from './grass/blades/layWgsl.ts'
 export { bladeShadowDemandOf } from './grass/blades/shadow.ts'
 export { bladeShadowKeys } from './grass/blades/shadowFrame.ts'
 export { bladeShadowCastOf, bladeShadowCasts } from './grass/blades/shadowPass.ts'
+export { coverGraph } from './grass/groundCover.ts'
