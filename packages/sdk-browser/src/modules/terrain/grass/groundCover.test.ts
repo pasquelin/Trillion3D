@@ -32,7 +32,7 @@ import {
   GROUND_CLIPMAP_SIDE as SIDE,
   GROUND_RANGE_SIDE,
 } from './blades/groundClipmapWgsl.ts'
-import { bladeSeed, bladeSeedValues, type GroundRead } from './blades/seed.ts'
+import { bladeLevelSeed, bladeSeed, bladeSeedValues, type GroundRead } from './blades/seed.ts'
 import { leaves, SEED, variety, view } from './blades/seed.fixture.ts'
 import {
   COVER_HEIGHT,
@@ -105,11 +105,12 @@ test('the cover is the colour the blades show on average over the ground, shaded
   }
 })
 
-/** A flat ground the layer weighs 1 on everywhere, about `(x, z)` (`seedDensity.test.ts`). */
-function meadowAround(x: number, z: number): GroundRead {
+/** A flat ground the layer weighs 1 on everywhere, about `(x, z)` (`seedDensity.test.ts`), its
+ *  height layer weighing `tall` 255ths. */
+function meadowAround(x: number, z: number, tall = 255): GroundRead {
   const texels = GROUND_CLIPMAP_LEVELS * SIDE * SIDE,
     words = new Uint8Array(4 * texels)
-  for (let t = 0; t < texels; t++) words.set([255, 0, 255, 255], 4 * t)
+  for (let t = 0; t < texels; t++) words.set([255, 0, 255, tall], 4 * t)
   return {
     texels: {
       heights: new Float32Array(texels),
@@ -313,6 +314,72 @@ test('the cover follows the world density, the weights grown at and its own shar
   assert.equal(fixed.grow[0], 1, 'a variety that does not scale draws all its blades')
   assert.equal(coverValues(variety({ groundCover: 0 }), 1).reach[0], whole.reach[0], 'the canopy')
   assert.equal(coverValues(variety({ groundCover: 0.5 }), 1).rings[2], 0.5, 'the fine grass')
+})
+
+test('a height layer shortens the blades, not the canopy: the cover lays what they no longer hold', () => {
+  // The site's meadow: 0.3 to 0.8 m, 20 000 blades per 100 m², its lawn mown to a tenth.
+  const values = coverValues(
+    variety({ density: 20000 }, { height: [0.3, 0.8], heightLayer: 'rock' }),
+    1,
+  )
+  const ground = { colour: [0.3, 0.2, 0.1], roughness: 0.9 }
+  for (const focal of [FOCAL, 3 * FOCAL]) {
+    const d0 = ringRadiusAt(values, focal)
+    for (const facing of [0.05, 0.3, 0.9])
+      for (const w of [1, 0.6, 0.2])
+        for (const h of [1, 0.5, 0.1, 0]) {
+          const cot = viewCotangent(facing),
+            whole = values.reach[0] * cot * w
+          const at = (d: number, tall: number) => {
+            const drawn = values.reach[0] * cot * tall * drawnShare(values, w, d, focal)
+            const { cover } = coveredSurface(ground, [{ values, w, h: tall }], d, facing, focal)
+            return { drawn, cover, left: Math.exp(-drawn) * (1 - cover) }
+          }
+          for (const d of [
+            2,
+            5,
+            20,
+            d0 / 2,
+            d0,
+            2 * d0,
+            values.reach[1],
+            90,
+            values.reach[2],
+            150,
+          ]) {
+            const { drawn, left } = at(d, h)
+            const missing = missingDepth(values, w, d, cot, focal, h)
+            assert.ok(near(drawn + missing, whole, 1e-12), `h ${h}, ${d} m: ${drawn} + ${missing}`)
+            // The ground the short blades and the cover leave seen is the uncut meadow's: a lawn
+            // as closed as the grass it was mown from, at every distance.
+            assert.ok(near(left, at(d, 1).left, 1e-12), `h ${h}, ${d} m, w ${w}: ${left}`)
+          }
+          for (const d of [d0 / 2, d0, 2 * d0, values.reach[1], values.reach[2]])
+            assert.ok(near(at(d - 1e-6, h).left, at(d + 1e-6, h).left, 1e-5), `edge at ${d} m`)
+        }
+  }
+  // At 5 m from an eye 1.7 m up, the lawn hides 93 % of the ground, the meadow's share — where
+  // the cover laid the fine grass alone, 86 %.
+  const facing = 1.7 / 5,
+    cot = viewCotangent(facing)
+  const lawn = coveredSurface(ground, [{ values, w: 1, h: 0.1 }], 5, facing, FOCAL).cover
+  const drawn = values.reach[0] * cot * 0.1 * drawnShare(values, 1, 5, FOCAL)
+  assert.ok(1 - Math.exp(-drawn) * (1 - lawn) > 0.93, `${lawn}`)
+})
+
+test('a height layer sows no more blades: the lawn draws as many as the meadow, none past it', () => {
+  const blades = variety({}, { height: [0.3, 0.8], heightLayer: 'rock' })
+  const eye: [number, number, number] = [50_000, 1.7, 50_000]
+  const uni = bladeSeedValues(blades, 1, SEED, view(eye), [0, 0])!
+  const count = (tall: number) => {
+    const ground = meadowAround(eye[0], eye[2], tall)
+    let kept = 0
+    for (const [x, z, k] of leaves(uni)) if (bladeLevelSeed(uni, ground, x, z, k).kept) kept++
+    return kept
+  }
+  const meadow = count(255)
+  assert.ok(meadow > 0)
+  for (const tall of [128, 26]) assert.ok(count(tall) <= meadow, `a weight of ${tall} 255ths`)
 })
 
 /** A pixel a covered graph is computed at: the terrain's weights there, the page's texture at the
@@ -526,6 +593,37 @@ test('the covered graph computes the twin’s cover over the page’s own surfac
       assert.ok(near(rough[0]!, twin.roughness, 1e-9), `${d} m roughness`)
       // The fine grass covers its share of the layer at every distance.
       assert.ok(twin.cover > 0, `${d} m covers, focal ${focal}`)
+    }
+})
+
+test('the covered graph shortens the blades drawn by their height layer’s weight, as its twin', () => {
+  const page = pageGraph()
+  // The height layer read with the page's weights; one of another four read by the cover.
+  const g = coverGraph(page, [1], false, [2])!
+  assert.equal(reads(g), reads(page))
+  assert.equal(reads(coverGraph(page, [1], false, [5])!), reads(page) + 1)
+  const values = coverValues(variety({ density: 20000 }, { heightLayer: 'rock' }), 1)
+  for (const part of ['colour', 'reach', 'rings', 'grow'] as const)
+    g.set(coverParameter(0, part), values[part])
+  for (const h of [1, 0.5, 0.1, 0])
+    for (const world of [
+      [3, 0, 4],
+      [20, 0, 9],
+      [130, 0, 0],
+    ]) {
+      const at = { weights: [0, 1, h, 0], eye: [0, 1.7, 0], world, normal: [0, 1, 0], focal: FOCAL }
+      const toEye = at.eye.map((e, k) => e - world[k]!),
+        d = Math.hypot(...toEye)
+      const twin = coveredSurface(
+        { colour: [0.1, 0.3, 0.05], roughness: 0.9 },
+        [{ values, w: 1, h }],
+        d,
+        toEye[1]! / d,
+        FOCAL,
+      )
+      const colour = evaluate(g, g.outputs.baseColor!, at)
+      for (let k = 0; k < 3; k++)
+        assert.ok(near(colour[k]!, twin.colour[k], 1e-9), `h ${h}, ${d} m: ${colour}`)
     }
 })
 
@@ -765,6 +863,29 @@ test('a graph the page wears after its blades grow is covered', () => {
   image(state)
   assert.notEqual(state.worn, material, 'its graph covered')
   assert.ok(state.worn.graph!.nodes.length > material.graph.nodes.length)
+})
+
+test('a variety given another height layer dresses the terrain again, its graph reading it', () => {
+  const material = new Material('meshStandard')
+  material.graph = pageGraph()
+  const { state, entry } = covered(material)
+  const { world, image } = standIn()
+  holdGroundCover(world, state, undefined, [entry])
+  image(state)
+  const copy = state.worn
+  entry.variety = variety({ density: 900 })
+  image(state)
+  image(state)
+  assert.equal(state.worn, copy, 'another density: written in place')
+  entry.variety = variety({ density: 900 }, { heightLayer: 'rock' })
+  image(state)
+  image(state)
+  assert.notEqual(state.worn, copy, 'another height layer: another graph')
+  const made = state.worn
+  entry.variety = variety({ density: 2500 }, { heightLayer: 'rock' })
+  image(state)
+  image(state)
+  assert.equal(state.worn, made, 'the same height layer: in place')
 })
 
 test('a plain material is covered as the graph of its fields, the same where no grass grows', () => {
