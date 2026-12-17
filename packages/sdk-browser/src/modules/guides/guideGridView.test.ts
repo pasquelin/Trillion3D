@@ -11,6 +11,13 @@ const SIZE = [320, 180] as const
 const ASLANT: GridCamera = { height: 8, pitch: -22, yaw: 23, fov: 50, x: 3.3, z: -7.1 }
 
 /** Whether the grid is drawn for `camera`, the plane posed by `plane`, and its uniform finite. */
+/** The uniform of the grid for `camera` on the plane posed by `plane`. */
+function uniformOf(camera: GridCamera, plane = Float64Array.from(IDENTITY_MATRIX4)) {
+  const into = new Float32Array(GRID_UNIFORM_FLOATS)
+  writeGridView(into, gridViewProjection(camera, SIZE), plane, SIZE, 1, GUIDE_GRID_LOOK, [0, 0])
+  return into
+}
+
 function drawn(
   camera: GridCamera,
   plane = Float64Array.from(IDENTITY_MATRIX4),
@@ -31,6 +38,14 @@ test('a grid seen edge on, or flattened to nothing, draws nothing for that image
   flat[0] = 1
   flat[10] = 0
   assert.equal(drawn(ASLANT, flat), false, 'a plane of no depth: nothing')
+  const thin = Float64Array.from(IDENTITY_MATRIX4)
+  thin[5] = 0
+  assert.equal(drawn(ASLANT, thin), true, 'a pose of no height: the plane drawn all the same')
+  assert.deepEqual(
+    Array.from(uniformOf(ASLANT, thin)),
+    Array.from(uniformOf(ASLANT)),
+    'as at a height of one',
+  )
 })
 
 test('a grid at the bounds of its members is drawn, its uniform finite, never hidden', () => {

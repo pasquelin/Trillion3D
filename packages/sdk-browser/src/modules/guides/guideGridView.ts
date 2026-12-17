@@ -25,8 +25,10 @@ import { GUIDE_GRID_LEVELS, type GuideGridLook } from './guideGrid.ts'
  */
 export const GRID_UNIFORM_FLOATS = 72
 
-/** Scratch, in double precision: the view, its map of the plane and that map's inverse. */
-const fromView = new Float64Array(16),
+/** Scratch, in double precision: the plane's pose, its y the plane's unit normal; the view, its
+ *  map of the plane and that map's inverse. */
+const pose = new Float64Array(16),
+  fromView = new Float64Array(16),
   onScreen = new Float64Array(16),
   fromScreen = new Float64Array(16)
 /** The eye's foot on the plane, in its frame; the foot's image (clip x, y, z, w); the map. */
@@ -94,6 +96,8 @@ function writeMap(width: number, height: number) {
   inverse[7] = b * g - a * h
   inverse[8] = a * e - b * d
   const det = a * inverse[0] + b * inverse[3] + c * inverse[6]
+  // Its entries' sizes, rows by rows: what the determinant is naught next to. Not a number where
+  // the view has no map at all.
   const scale =
     (Math.abs(a) + Math.abs(b) + Math.abs(c)) *
     (Math.abs(d) + Math.abs(e) + Math.abs(f)) *
@@ -108,7 +112,21 @@ function writeMap(width: number, height: number) {
     map[3 * r + 1] = (-2 * q) / height
     map[3 * r + 2] = s - p + q
   }
-  return map.every(Number.isFinite)
+  return true
+}
+
+/** `plane` (a pose of sixteen) as `pose`, its y made the unit normal of its x and z: the plane is
+ *  their span alone, a pose of any height or none mapped alike, its eye's height a distance. */
+function poseOf(plane: ArrayLike<number>) {
+  pose.set(plane as Float64Array)
+  const nx = plane[2]! * plane[9]! - plane[1]! * plane[10]!,
+    ny = plane[0]! * plane[10]! - plane[2]! * plane[8]!,
+    nz = plane[1]! * plane[8]! - plane[0]! * plane[9]!
+  const length = hypot3(nx, ny, nz)
+  pose[4] = nx / length
+  pose[5] = ny / length
+  pose[6] = nz / length
+  pose[7] = 0
 }
 
 /** The determinant of the map of the plane onto the screen, over the product of its rows' sizes,
@@ -133,15 +151,16 @@ export function writeGridView(
   scene: ArrayLike<number> = size,
 ) {
   fromView.set(viewProjection)
-  multiplyMatrix4(onScreen, fromView, plane)
+  poseOf(plane)
+  multiplyMatrix4(onScreen, fromView, pose)
   invertMatrix4(fromScreen, onScreen)
-  if (!fromScreen.every(Number.isFinite) || fromScreen.every((v) => v === 0)) return false
   const perspective = footOf()
   const fx = foot[0]!,
     fz = foot[1]!
   for (let r = 0; r < 4; r++)
     image[r] = onScreen[r]! * fx + onScreen[8 + r]! * fz + onScreen[12 + r]!
-  if (!writeMap(size[0]!, size[1]!) || !foot.every(Number.isFinite)) return false
+  // The plane seen edge on, or posed flat to nothing: no map, nothing drawn this image.
+  if (!writeMap(size[0]!, size[1]!)) return false
   into[0] = size[0]!
   into[1] = size[1]!
   into[2] = jitter[0]!
@@ -158,8 +177,8 @@ export function writeGridView(
   into[23] = 0
   writePhases(into, look.step)
   writeLook(into, look, pixelRatio)
-  writeHaze(into, perspective, plane, look)
-  return into.every(Number.isFinite)
+  writeHaze(into, perspective, look)
+  return true
 }
 
 /** Each size's phase (24): the fraction of the foot's place over its step, across x and across z. */
@@ -203,23 +222,15 @@ function writeLook(into: Float32Array, look: GuideGridLook, pixelRatio: number) 
 /** The haze (52, 53): one over the distances ahead at which the grid is gone and from which it is
  *  whole, in heights of the eye over the plane (no less than `hazeLeast`); none in an orthographic
  *  view, which has no horizon. */
-function writeHaze(
-  into: Float32Array,
-  perspective: boolean,
-  plane: Float64Array,
-  look: GuideGridLook,
-) {
+function writeHaze(into: Float32Array, perspective: boolean, look: GuideGridLook) {
   if (!perspective) {
     into[52] = -2
     into[53] = -1
     return
   }
   // The eye in the plane's frame is `fromScreen`'s image of (0, 0, 1, 0), straight over the foot:
-  // its height there, along the plane's y in the world.
-  const height = Math.max(
-    Math.abs(fromScreen[9]! / fromScreen[11]!) * hypot3(plane[4]!, plane[5]!, plane[6]!),
-    look.hazeLeast,
-  )
+  // its height there, along the plane's unit normal (`poseOf`), a distance in the world.
+  const height = Math.max(Math.abs(fromScreen[9]! / fromScreen[11]!), look.hazeLeast)
   const whole = look.hazeWhole * height
   const gone = Math.max(look.hazeGone * height, whole * (1 + 1e-3), 1e-30)
   into[52] = 1 / gone
