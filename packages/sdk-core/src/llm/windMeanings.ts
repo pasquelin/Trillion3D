@@ -9,7 +9,8 @@ const WIND_MEANINGS: Readonly<Record<WindField, string>> = {
     'Metres per second the wind blows at between its gusts, and the speed its swirls drift at along its direction; 0 is still air.',
   windGustStrength:
     "How much a gust adds to the wind's speed at its height: 1 doubles it, 0 no gust.",
-  windGustFrequency: 'Gusts a second on average, each rising and falling smoothly; 0 none.',
+  windGustFrequency:
+    'Gusts a second on average, in hertz, each rising and falling smoothly; 0 none.',
   windScale:
     'Metres across the wind swirls: the size of the patches of stronger and weaker air that drift over the ground.',
 }
