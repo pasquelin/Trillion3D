@@ -2,21 +2,21 @@
 
 Thirteen families describe the scene:
 
-| Family              | What it is                                                                                      | Example                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `geometry`          | shape alone                                                                                     | `geometry.sphere(1, 64, 32)`, `geometry.tube(math.path(points), 64, 0.2)`                                            |
-| `material`          | matter alone                                                                                    | `material.meshStandard({ color: 0x8899aa, metalness: 0.9 })`, `material.meshPhysical({ transmission: 1, ior: 1.5 })` |
-| `object`            | shape and matter, placed                                                                        | `object.mesh(geometry.sphere(1), steel)`, `object.instanced(trunk, bark, 1e4)`, `object.group()`                     |
-| `light`             | lights                                                                                          | `light.ambient({ intensity: 0.2 })`, `light.spot({ outerConeAngle: 0.4, innerConeAngle: 0.1, distance: 30 })`        |
-| `camera`            | cameras, and a lens (`await camera.cine({ focalLength: 50 })`)                                  | `world.camera = camera.perspective({ fov: 55, near: 0.1, far: 500 })`                                                |
-| `math`              | vectors, quaternions, boxes, paths                                                              | `math.vector3(0, 1, 0)`, `math.box3().setFromObject(set)`                                                            |
-| `texture`, `loader` | pictures                                                                                        | `const albedo = await loader.texture('wood.jpg')`, `albedo.wrap = wrap.repeat`                                       |
-| `helper`            | marks                                                                                           | `helper.grid(20, 20)`, `helper.axes(2)`                                                                              |
-| `controls`          | mouse handles moving an object                                                                  | `controls.transform(world).attach(ball)`                                                                             |
-| `animation`         | clips, mixers and sequences ([sequence player](sequence-player.md#sequence-player-and-film-camera))               | `animation.createMixer(set)`, `animation.clip('bob', 2, [track])`, `await animation.sequence(world.scene, spec)`     |
-| `buffer`            | hand-built geometry                                                                             | `geometry.createBuffer({ position: buffer.float32(vertices, 3), index: buffer.uint32(indices) })`                    |
-| `effect`            | post-processing                                                                                 | [Canvas, camera and teardown](canvas-camera-and-teardown.md#canvas-camera-and-teardown)                              |
-| constants           | `blending`, `side`, `wrap`, `filter`, `colorSpace`, `toneMapping`, one named value per constant | `steel.side = side.double`, `world.toneMapping = toneMapping.none`                                                   |
+| Family              | What it is                                                                                          | Example                                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `geometry`          | shape alone                                                                                         | `geometry.sphere(1, 64, 32)`, `geometry.tube(math.path(points), 64, 0.2)`                                            |
+| `material`          | matter alone                                                                                        | `material.meshStandard({ color: 0x8899aa, metalness: 0.9 })`, `material.meshPhysical({ transmission: 1, ior: 1.5 })` |
+| `object`            | shape and matter, placed                                                                            | `object.mesh(geometry.sphere(1), steel)`, `object.instanced(trunk, bark, 1e4)`, `object.group()`                     |
+| `light`             | lights                                                                                              | `light.ambient({ intensity: 0.2 })`, `light.spot({ outerConeAngle: 0.4, innerConeAngle: 0.1, distance: 30 })`        |
+| `camera`            | cameras, and a lens (`await camera.cine({ focalLength: 50 })`)                                      | `world.camera = camera.perspective({ fov: 55, near: 0.1, far: 500 })`                                                |
+| `math`              | vectors, quaternions, boxes, paths                                                                  | `math.vector3(0, 1, 0)`, `math.box3().setFromObject(set)`                                                            |
+| `texture`, `loader` | pictures                                                                                            | `const albedo = await loader.texture('wood.jpg')`, `albedo.wrap = wrap.repeat`                                       |
+| `helper`            | marks                                                                                               | `helper.grid(20, 20)`, `helper.axes(2)`                                                                              |
+| `controls`          | mouse handles moving an object                                                                      | `controls.transform(world).attach(ball)`                                                                             |
+| `animation`         | clips, mixers and sequences ([sequence player](sequence-player.md#sequence-player-and-film-camera)) | `animation.createMixer(set)`, `animation.clip('bob', 2, [track])`, `await animation.sequence(world.scene, spec)`     |
+| `buffer`            | hand-built geometry                                                                                 | `geometry.createBuffer({ position: buffer.float32(vertices, 3), index: buffer.uint32(indices) })`                    |
+| `effect`            | post-processing                                                                                     | [Canvas, camera and teardown](canvas-camera-and-teardown.md#canvas-camera-and-teardown)                              |
+| constants           | `blending`, `side`, `wrap`, `filter`, `colorSpace`, `toneMapping`, one named value per constant     | `steel.side = side.double`, `world.toneMapping = toneMapping.none`                                                   |
 
 Nine more, because geometry is **cut into pages** moved in and out of memory:
 
@@ -64,7 +64,7 @@ numbers. A byte of 128 is 0.22 of light on a dome and behind the surfaces alike.
 
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
 `listener` (its ears: [Sound](sound.md)), `loading` and `onLoading` (what a person waits for:
-[Create a world](create-a-world.md#what-a-person-waits-for)), `onFrame`, `render`, `invalidate` and
+[Create a world](create-a-world/preparing-and-waiting.md#what-a-person-waits-for)), `onFrame`, `render`, `invalidate` and
 `dispose`. The
 `object` family also places sounds and rooms of sound: `object.sound(await loader.sound(url))`,
 `object.audioVolume(reverb, zone)`; and the objects a session draws of its own, placed as nodes: `object.planarReflection(settings)`, `object.cubeCapture(settings)`

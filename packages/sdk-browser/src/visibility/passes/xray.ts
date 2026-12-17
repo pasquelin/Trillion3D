@@ -89,6 +89,6 @@ export function encodeXray(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: G
   pass.setViewport(0, 0, gpu.targetSize[0], gpu.targetSize[1], 0, 1)
   pass.setPipeline(program)
   for (const rest of HALVES)
-    run.gpuDrawCalls += walkSlots(rt, device, pass, rest, undefined, true).draws
+    run.gpuDrawCalls += walkSlots(rt, device, pass, rest, false, undefined, true).draws
   pass.end()
 }

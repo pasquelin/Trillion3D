@@ -24,10 +24,12 @@ import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
 import { rasterStagesOf } from '../../visibility/raster/raster.ts'
 import { tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
+import { mirrorKernels } from '../../visibility/tessellation/ready.ts'
 import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { hairWanted } from '../../modules/hair/engine.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
+import { clippedAside } from '../render/clippedRelease.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
@@ -476,17 +478,17 @@ function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error
 }
 
 /** The visibility raster over `set`: its module and its pipelines made aside
- *  (`rasterPipelinesOver`) — what holds the set's cutouts and offsets first. */
-async function visRasterOver(rt: WebgpuPagesRuntime, device: GPUDevice, set: GraphRasters) {
+ *  (`rasterPipelinesOver`) — what holds the set's cutouts and offsets first —, cutting at a view's
+ *  plane as `clipping` says, the session's way by default (a mirror's own: `../render/clippedRaster.ts`). */
+export async function visRasterOver(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  set: GraphRasters,
+  clipping = rt.setup.clipping,
+) {
   const variant = rt.context?.diagnosticGpuVariant,
     masks = cameraMasks(set)
-  const visModule = await createVisModule(
-    device,
-    variant,
-    rt.setup.clipping,
-    masks,
-    visibilityWpo(set),
-  )
+  const visModule = await createVisModule(device, variant, clipping, masks, visibilityWpo(set))
   return rasterPipelinesOver(
     rt,
     device,
@@ -494,6 +496,7 @@ async function visRasterOver(rt: WebgpuPagesRuntime, device: GPUDevice, set: Gra
     variant,
     maskMovesDepth(masks),
     set,
+    clipping,
   )
 }
 
@@ -502,11 +505,19 @@ async function visRasterOver(rt: WebgpuPagesRuntime, device: GPUDevice, set: Gra
  *  whatever the raster's pipelines throw. A session closed meanwhile keeps none. */
 async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
   const { vis } = rt
-  const raster = await visRasterOver(rt, device, next)
+  // A mirror's set cut at its plane compiled at once beside the session's, swapped in with it (`clippedAside`).
+  const session = visRasterOver(rt, device, next),
+    aside = clippedAside(vis, next, (clipping) => visRasterOver(rt, device, next, clipping))
+  const raster = await session.catch(async (error: unknown) => {
+    ;(await aside).drop()
+    throw error
+  })
+  const clipped = await aside
   let temporal: Awaited<ReturnType<typeof temporalAside>> | undefined
   const drop = () => {
     try {
       releasePipelines(raster.raster)
+      clipped.drop()
     } finally {
       temporal?.drop()
     }
@@ -528,6 +539,7 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
         takeRasterPipelines(vis, raster)
       } finally {
         vis.rasters = next
+        clipped.swap()
         temporal?.swap()
       }
     },
@@ -536,15 +548,19 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
 
 /** The compiles of the programs the readers of the set ask over `next` beside the visibility
  *  raster's and the temporal pass's (`rastersOver`), each not compiled yet started off the frame,
- *  none asked (`compilesOf`): the software raster's, its tessellation's where the image may
+ *  none asked (`compilesOf`): the software raster's, its tessellation's — a planar mirror's cut at its plane too — where the image may
  *  tessellate, the shadow maps'. A refused one is waited for as one landed: what binds it draws
  *  without it, as it would have. */
 function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
   const compiles: Promise<unknown>[] = compilesOf(rasterStagesOf(device, next)) ?? []
-  const kernels = tessellationDrawable(rt)
-    ? tessellationPrograms(device, !!rt.setup.clipping, next)
-    : undefined
-  if (kernels) appendAll(compiles, compilesOf(kernels) ?? [])
+  if (tessellationDrawable(rt)) {
+    appendAll(
+      compiles,
+      compilesOf(tessellationPrograms(device, !!rt.setup.clipping, next) ?? []) ?? [],
+    )
+    // A planar mirror's, cut at its plane, made beside them while it holds its raster (`mirrorKernels`).
+    appendAll(compiles, compilesOf(mirrorKernels(rt, device, next) ?? []) ?? [])
+  }
   appendAll(compiles, shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
   return compiles
 }

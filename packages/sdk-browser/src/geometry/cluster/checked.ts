@@ -291,7 +291,7 @@ const resumerOf = (read: Read): Resumer => ({
  * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason
  * and asks nothing more; `request` goes with every request: its `headers` (a texture tile's
  * `Range`), its `priority` (a file no image waits for, `low`). The SDK guide states this policy
- * (docs/sdk/create-a-world.md, « Files over HTTP »).
+ * (docs/sdk/create-a-world/files-over-http.md, « Files over HTTP »).
  */
 export async function checked(
   url: string,

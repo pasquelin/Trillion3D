@@ -202,7 +202,10 @@ test('the loads it is played at are loads the chart’s dials take', () => {
 
 // Mutant: a load added to `CADENCE_LOADS`, red on the README's command.
 test('the README’s command plays every pair of the loads, read from the one list', () => {
-  const readme = readFileSync(join(REPOSITORY_ROOT, 'bench/runner/README.md'), 'utf8')
+  const readme = readFileSync(
+    join(REPOSITORY_ROOT, 'bench/runner/readme/site-pages-in-chrome.md'),
+    'utf8',
+  )
   const command = /sitePlay\.ts --chart cadence --passes 1 --paths \\\n\s+(\S+)\n/.exec(readme)
   assert.equal(command?.[1], cadencePaths())
   const pairs = CADENCE_LOADS.gpuLoad.length * CADENCE_LOADS.cpuLoad.length

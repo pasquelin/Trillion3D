@@ -60,9 +60,58 @@ function waitedOf(rt: WebgpuPagesRuntime) {
   return held
 }
 
+/** The kernels a planar mirror's raster binds where it cuts at its plane while the session's do not: those cut so,
+ *  while it holds a raster cut at its plane (`WebgpuVisState.clipped`, `../../frame/render/clippedRaster.ts`); none
+ *  else. */
+export const mirrorKernels = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  rasters: Vis['rasters'],
+) =>
+  rt.vis.clipped && !rt.setup.clipping ? tessellationPrograms(device, true, rasters) : undefined
+
+/**
+ * Whether a planar mirror's view may draw its displaced surfaces: none drawn in this image, or the kernels cut at its
+ * plane its raster binds landed (`mirrorKernels`), one refused for good said once. A set of their own, apart from the main view's: their compile holds
+ * back the mirror's view alone (`clippedRasterReady`, `../../frame/render/clippedRaster.ts`) — nothing drawn rather than
+ * a hole —, never the main view's tessellation, which goes on drawing its displaced surfaces; asked here, compiled
+ * ahead with the session's where the graph outputs change (`../../frame/prepare/lateGraphs.ts`, `readerCompiles`), its
+ * landing drawing the views again (`CAUSE.reflectionPrograms`).
+ */
+export function mirrorKernelsReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!tessellationDrawable(rt)) return true
+  const kernels = mirrorKernels(rt, device, rt.vis.rasters)
+  const clipped = rt.vis.clipped
+  if (!kernels?.length || !clipped) return true
+  // Held on the mirror's set cut at its plane (`ClippedRaster.kernels`): let go with it.
+  let held = clipped.kernels
+  if (held?.of !== kernels) {
+    held = {
+      of: kernels,
+      set: new ProgramSet('Trillion3D mirror tessellation', kernels),
+      landed: false,
+      said: false,
+    }
+    clipped.kernels = held
+  }
+  if (!held.landed)
+    held.landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.reflectionPrograms)
+  // Nothing rather than wrong: a kernel the device refused for good keeps the mirror's displaced surfaces from it for
+  // the session, said once, as the refusal of its cut raster is (`../../frame/render/clippedRaster.ts`).
+  if (!held.landed && !held.said && kernels.some(({ unavailable }) => unavailable)) {
+    held.said = true
+    rt.diag.diagnosticFailure(
+      'planar-reflection-failed',
+      new Error('PLANAR_MIRROR_TESSELLATION_REFUSED: a kernel cut at its plane refused for good'),
+    )
+  }
+  return held.landed
+}
+
 /**
  * Refills `held.programs` with what the image binds of the tessellation on `device`, where it moved
- * since the last fill; whether it did. The kernels of the raster's instance (`tessellationPrograms`)
+ * since the last fill; whether it did. The kernels of the raster's instance (`tessellationPrograms`) — a planar
+ * mirror's, cut at its plane, are a set of their own, which holds back its view alone (`mirrorKernelsReady`) —
  * and the displaced pipelines of every class a resident displaced surface draws under — and, while
  * the session has shown no image, of every class a displaced surface of the scene draws under
  * (`ShadeCensus.displaced`), as the first image waits for every class of the census

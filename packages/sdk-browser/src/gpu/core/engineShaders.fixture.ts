@@ -1,4 +1,3 @@
-import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { closureClassifyWgsl } from '../../modules/reflections/kit.fixture.ts'
 import { REWRITE_CODE } from '../../lighting/deferred/surfaceRewriteWgsl.ts'
 import { SKY_SHADERS } from './engineShaders.sky.fixture.ts'
@@ -167,5 +166,4 @@ export const ENGINE_SHADERS: Record<string, string> = {
   VIS_XRAY_CLIP: visXrayShader('distance'),
   VIS_XRAY_CLIP_PIXEL: visXrayShader('pixel'),
   VIS_VOXEL_CLIP: visVoxelShader('distance'),
-  DAG_SELECTION_CLIP: dagSelectionShader(true),
 }

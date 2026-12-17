@@ -126,6 +126,7 @@ test('every item retired, the stages ahead of the pass are started for the move 
       ...{ frontLit: false, frontOutputs: 1, waterItems: [], responsive: true },
     },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   } as unknown as WebgpuPagesRuntime
   const ahead = () => {
     startFrontStages(rt)

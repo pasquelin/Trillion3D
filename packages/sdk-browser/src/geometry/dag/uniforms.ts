@@ -198,6 +198,7 @@ function writeOcclusion(target: Float32Array, ints: Uint32Array, uniforms: Selec
   target.set(uniforms.depthMap, W('depthMap'))
   ints.set(uniforms.viewSize, W('viewSize'))
   ints[W('cullOff')] = uniforms.cullOff ?? 0
+  ints[W('clipFlags')] = uniforms.clipFlags ?? 0
   target[W('viewDistanceScale')] = uniforms.viewDistanceScale ?? 1
   target[W('primitiveDistanceScale')] = uniforms.primitiveDistanceScale ?? 1
   ints[W('occlusion')] = occlusion
