@@ -14,6 +14,7 @@ import {
   BLADE_OCCLUSION_K,
 } from './bladeWgsl.ts'
 import {
+  bladeAcross,
   bladeCanopyRoughness,
   bladeLeafArea,
   bladeLobe,
@@ -22,6 +23,9 @@ import {
   bladeShade,
 } from './blade.ts'
 import { close, drawOf, runner, variety } from './bladeWgsl.fixture.ts'
+import { canopyNormal, canopyNormalWgsl } from '../../../../materials/surface/canopy.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { clamp, mix } from '../../../../../../math/src/scalar/reals.ts'
 
 const near = (a: number, b: number, tolerance: number, what: string) =>
@@ -145,8 +149,16 @@ test("the defaults' sparse canopy lights the foot of the blades: the old root sh
  *  lighting's terms for a thin physical sheet of no metal (`standardLighting.ts`,
  *  `thinTransmissionWgsl.ts`) — Lambert's, a GGX lobe of `α = roughness²` with the joint Smith
  *  visibility and Schlick's reflectance from 0.04, and the transmission `thin · transmission · g`
- *  —, its normal `n`, `v` toward the eye and `l` toward the sun, unit. */
-function sentLight(n: number[], v: number[], l: number[], roughness: number, g: number) {
+ *  —, its normal `n`, `v` toward the eye and `l` toward the sun, unit; a sheet of no
+ *  `transmission` lets none through. */
+function sentLight(
+  n: number[],
+  v: number[],
+  l: number[],
+  roughness: number,
+  g: number,
+  transmission = 0.5,
+) {
   const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
   const ggx = (a2: number, c: number) => a2 / (Math.PI * (1 - c * c + c * c * a2) ** 2)
   const half = (c: number, a: number) => Math.sqrt(c * (c - c * a * a) + a * a)
@@ -154,7 +166,7 @@ function sentLight(n: number[], v: number[], l: number[], roughness: number, g: 
     nv = Math.max(dot(n, v), 1e-4)
   const wrapped = clamp((0.5 - nl) / 2.25, 0, 1),
     against = clamp(-dot(v, l), 0, 1)
-  let sent = wrapped * ggx(0.36, against) * 0.5 * g
+  let sent = wrapped * ggx(0.36, against) * transmission * g
   if (nl > 0) {
     const h0 = v.map((x, k) => x + l[k]!),
       hl = Math.hypot(...h0),
@@ -227,6 +239,8 @@ const eyeAt = (degrees: number) => {
   return [0, Math.sin(e), -Math.cos(e)]
 }
 const UP = [0, 1, 0]
+/** The way to the eye along the ground of `eyeAt`'s eye, behind the blades. */
+const TOWARD = [0, 0, -1]
 
 test("a far blade mixed toward the ground keeps its faces' spread: toward a low sun, a blade's light, not a mirror's", () => {
   const rough = drawOf(variety({}, {})).roughness
@@ -241,7 +255,7 @@ test("a far blade mixed toward the ground keeps its faces' spread: toward a low 
     for (let yaw = -85; yaw <= 85; yaw += 5) {
       const y = (yaw * Math.PI) / 180,
         face = [Math.sin(y), 0, -Math.cos(y)]
-      const lobe = bladeLobe(face, UP, BLADE_NORMAL_FAR, 0, rough)
+      const lobe = bladeLobe(face, UP, TOWARD, BLADE_NORMAL_FAR, 0, rough)
       const n = lobe.slice(0, 3)
       most = Math.max(most, sentLight(n, v, l, lobe[3]!, g) / standing)
       // Before: the mixed normal at the blades' own roughness.
@@ -273,30 +287,135 @@ test("the ground cover's roughness is the far canopy's: under a low sun, a meado
 test("a blade's lobe: near, its face and roughness as they were; fading, the cover's; the shader as its twin", () => {
   for (const r of [0.2, 0.7, 1]) {
     const face = [0.6, 0, -0.8]
-    const lobe = bladeLobe(face, UP, 0, 0, r)
+    const lobe = bladeLobe(face, UP, TOWARD, 0, 0, r)
     close(lobe, [...face, r], 1e-12, `near, ${r}`)
-    near(bladeLobe(face, UP, 1, 1, r)[3]!, bladeCanopyRoughness(r), 1e-12, `faded, ${r}`)
+    near(bladeLobe(face, UP, TOWARD, 1, 1, r)[3]!, bladeCanopyRoughness(r), 1e-12, `faded, ${r}`)
     // The face and the ground at right angles: the spread most at an even mix.
     for (const blend of [0.2, 0.5, BLADE_NORMAL_FAR]) {
-      const a = bladeLobe(face, UP, blend, 0, r)[3]!
+      const a = bladeLobe(face, UP, TOWARD, blend, 0, r)[3]!
       assert.ok((a > r || r === 1) && a <= 1, `rougher mixed, ${r} at ${blend}: ${a}`)
-      assert.ok(a <= bladeLobe(face, UP, 0.5, 0, r)[3]!, `most at an even mix, ${r} at ${blend}`)
+      assert.ok(
+        a <= bladeLobe(face, UP, TOWARD, 0.5, 0, r)[3]!,
+        `most at an even mix, ${r} at ${blend}`,
+      )
     }
   }
   for (const draw of [drawOf(variety({}, {})), drawOf(variety({}, { roughness: 0.3 }))]) {
     const run = runner(draw)
-    for (const [face, ground, blend, fade, rough] of [
-      [[0, 0, -1], UP, 0, 0, 0.3],
-      [[1, 0, 0], UP, 0.8, 0, 0.7],
-      [[0.6, 0, -0.8], [0.1, 0.99, 0], 0.4, 0.3, 0.5],
-      [[0, -1, 0], UP, 0.5, 0, 0.7],
-      [[0, 0, -1], UP, 1, 1, 0.2],
-    ] as [number[], number[], number, number, number][])
+    for (const [face, ground, toward, blend, fade, rough] of [
+      [[0, 0, -1], UP, TOWARD, 0, 0, 0.3],
+      [[1, 0, 0], UP, TOWARD, 0.8, 0, 0.7],
+      [[0.6, 0, -0.8], [0.1, 0.99, 0], [0.6, 0, -0.8], 0.4, 0.3, 0.5],
+      [[0, -1, 0], UP, [0, 0, 0], 0.5, 0, 0.7],
+      [[0, 0, -1], UP, [0.8, 0, -0.6], 0, 1, 0.2],
+      [[1, 0, 0], UP, TOWARD, 0.8, 0.6, 0.7],
+    ] as [number[], number[], number[], number, number, number][])
       close(
-        run.bladeLobe(face, ground, blend, fade, rough),
-        bladeLobe(face, ground, blend, fade, rough),
+        run.bladeLobe(face, ground, toward, blend, fade, rough),
+        bladeLobe(face, ground, toward, blend, fade, rough),
         1e-5,
         `lobe of ${face} at ${blend}, ${fade}`,
       )
   }
+})
+
+/** The mean light a patch of far blades sends the eye from the sun `l`, the eye `v` (unit, on the
+ *  side of −z): blades of every yaw, their width turned square to the ray as a far blade's is
+ *  (`bladeAcross` at the turn of a blade under a pixel wide, 0.8), their face the side the eye
+ *  sees, 80 % toward the ground (`bladeLobe`), their colour `g`, their transmission the
+ *  variety's. */
+function farBladesLight(v: number[], l: number[], rough: number, g: number) {
+  const steps = 720
+  let sum = 0
+  for (let k = 0; k < steps; k++) {
+    const across = bladeAcross(
+      ((k + 0.5) / steps) * 2 * Math.PI,
+      [v[0]!, v[2]!].map((x) => x / Math.hypot(v[0]!, v[2]!)),
+      0.8,
+    )
+    let face = [across[1]!, 0, -across[0]!]
+    if (face[0]! * v[0]! + face[2]! * v[2]! < 0) face = face.map((x) => -x)
+    const lobe = bladeLobe(face, UP, TOWARD, BLADE_NORMAL_FAR, 0, rough)
+    sum += sentLight(lobe.slice(0, 3), v, l, lobe[3]!, g)
+  }
+  return sum / steps
+}
+
+test('the cover sends the light of the far blades it lays, under a sun of any height from any side; a level sheet did not', () => {
+  const rough = drawOf(variety({}, {})).roughness
+  const canopy = bladeCanopyRoughness(rough)
+  const { g } = GOLDEN
+  let worst = 0
+  const old: Record<string, number> = {}
+  for (const sun of [10.9, 20, 30, 45, 60, 80])
+    for (const [side, yaw] of [
+      ['ahead', 0],
+      ['aside', 90],
+      ['behind', 180],
+    ] as const)
+      // The eye 2 m over the meadow, 10 to 40 m off, and higher.
+      for (const degrees of [3, 6, 10, 30]) {
+        const s = (sun * Math.PI) / 180,
+          y = (yaw * Math.PI) / 180
+        const l = [Math.cos(s) * Math.sin(y), Math.sin(s), Math.cos(s) * Math.cos(y)]
+        const v = eyeAt(degrees)
+        const blades = farBladesLight(v, l, rough, g)
+        // The cover where its canopy is whole: the canopy's normal, its roughness, a thin sheet.
+        const n = canopyNormal(UP, v, 1)
+        const cover = sentLight(n, v, l, canopy, g)
+        worst = Math.max(worst, Math.abs(cover / blades - 1))
+        // Within 2 % at the golden hour and a sun 60° high; 9 % at most, the sun 20° high ahead.
+        const within = sun === 10.9 || sun === 60 ? 0.02 : 0.09
+        assert.ok(
+          Math.abs(cover / blades - 1) < within,
+          `sun ${sun}° ${side}, eye ${degrees}°: the cover ${cover} against the blades ${blades}`,
+        )
+        // A blade faded whole is lit as the cover it joins.
+        const faded = bladeLobe(
+          [1, 0, 0],
+          UP,
+          [v[0]!, 0, v[2]!].map((x) => x / Math.hypot(v[0]!, v[2]!)),
+          0,
+          1,
+          rough,
+        )
+        close(faded, [...n, canopy], 1e-12, `faded at ${degrees}°`)
+        // Before: a level sheet of the canopy's roughness, no light through it.
+        const level = sentLight(UP, v, l, canopy, g, 0)
+        old[`${sun} ${side} ${degrees}`] = level / blades
+      }
+  assert.ok(worst < 0.09, `at most ${worst} off`)
+  // The level sheet mirrored a low sun ahead at two and a half to four times the blades' light,
+  // took half of it with that sun behind the eye; a sun 60° high, a fifth too much ahead.
+  assert.ok(old['10.9 ahead 3']! > 4, `ahead: ${old['10.9 ahead 3']}`)
+  assert.ok(old['10.9 ahead 30']! > 2.5, `ahead, higher: ${old['10.9 ahead 30']}`)
+  assert.ok(old['10.9 behind 3']! < 0.55, `behind: ${old['10.9 behind 3']}`)
+  assert.ok(old['60 ahead 3']! > 1.15, `a high sun ahead: ${old['60 ahead 3']}`)
+})
+
+test("the canopy's normal: the ground's leaned toward the eye by its share, the shader as its twin", () => {
+  const run = shaderRun<{ canopyNormal(n: number[], v: number[], share: number): number[] }>(
+    wgslModule(canopyNormalWgsl),
+    ['canopyNormal'],
+    {},
+  )
+  const v = eyeAt(10)
+  close(canopyNormal(UP, v, 0), UP, 1e-12, 'no canopy, the ground')
+  const whole = canopyNormal(UP, v, 1)
+  const mean = [0, BLADE_NORMAL_FAR, -(1 - BLADE_NORMAL_FAR)]
+  close(
+    whole,
+    mean.map((x) => x / Math.hypot(...mean)),
+    1e-12,
+    'the far blades’ mean',
+  )
+  // Straight down, no way to the eye along the ground: the ground's normal.
+  close(canopyNormal(UP, [0, 1, 0], 1), UP, 1e-12, 'seen from above')
+  for (const [n, eye, share] of [
+    [UP, v, 0.5],
+    [[0.1, 0.99, 0].map((x) => x / Math.hypot(0.1, 0.99)), eyeAt(3), 1],
+    [UP, [0.6, 0.48, -0.64], 0.3],
+    [UP, [0, 1, 0], 0.7],
+  ] as [number[], number[], number][])
+    close(run.canopyNormal(n, eye, share), canopyNormal(n, eye, share), 1e-6, `at ${share}`)
 })
