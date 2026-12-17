@@ -18,7 +18,7 @@ namespace trillion {
 // |cross|² <= 1e-12): an absolute area, so a small object in metres — a chess piece of
 // sub-millimetre triangles — loses most of its surface, a whole tile of it all of it. The surface
 // Jolt keeps is otherwise bounded by its quantization, relative: a mesh's box in 2^21 steps
-// (`TriangleCodecIndexed8BitPackSOA4Flags::COMPONENT_BITS`). The absolute test is never the
+// (21 bits a coordinate). The absolute test is never the
 // stricter one once a step is 1e-3 or more, the box 2^21 × 1e-3 ≈ 2^11: the scale returned is the
 // power of two bringing the box there, at most the one whose inverse Jolt still accepts as a
 // scale (`ScaleHelpers::cMinScale`, 2^19), and 1 when the box is already that large or no

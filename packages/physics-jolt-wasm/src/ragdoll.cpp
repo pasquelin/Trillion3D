@@ -98,7 +98,7 @@ Ref<SwingTwistConstraintSettings> jointOf(const uint32_t *p, Vec3 parent, Vec3 p
   // cone` about the normal axis, `plane half cone` about the plane axis. Jolt names them by the
   // plane the twist axis swings in: its plane half cone is the turn about the normal axis (swing
   // y), its normal one the turn about the plane axis (swing z) — a hinge about the plane axis is
-  // its normal cone (`RagdollLoader.cpp`).
+  // its normal cone.
   joint->mPlaneHalfConeAngle = state.aboutNormal;
   joint->mNormalHalfConeAngle = state.aboutPlane;
   joint->mTwistMinAngle = state.twistMin;
@@ -297,7 +297,7 @@ void frictionOn(Rig &rig) {
 /// Sets how often each step the solver works `rig`'s joints and its parts' contacts: its speeds
 /// `muscle.velocitySteps` times, its places `muscle.positionSteps` times — 0 the world's own —, on
 /// each joint and each part's body, a part torn off too. The steps an island takes are the most
-/// of its bodies' and its joints' (`CalculateSolverSteps`): what holds its joints together beside
+/// of its bodies' and its joints': what holds its joints together beside
 /// the evening of its masses (`partMasses`, `stiffen`).
 void solverOn(Rig &rig) {
   uint32_t speeds = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_VELOCITY_STEPS]));

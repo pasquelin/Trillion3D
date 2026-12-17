@@ -1,5 +1,4 @@
-//! A joint's swing cone held about the rest pose, as Jolt holds a part in it
-//! (`SwingTwistConstraintPart.h`): the shortest swing from the cone's middle as a quaternion, its
+//! A joint's swing cone held about the rest pose, as Jolt holds a part in it: the shortest swing from the cone's middle as a quaternion, its
 //! parts about the plane and the normal axes over the sines of the half cones' halves, the sum of
 //! their squares 1 on the cone's edge. A rest the cone leaves out widens it; each half cone ends
 //! within a half turn of the rest, its middle moved toward the rest where the cone must.
