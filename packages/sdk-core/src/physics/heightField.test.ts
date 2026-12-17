@@ -154,7 +154,7 @@ test('a body writes a region of its height field through its host; outside it, r
   )
 })
 
-test('a region written again of a height not finite or a rank of no material is refused', () => {
+test('a region written again is checked at the call by its bounds alone: its values are read once, as the frame sends it', () => {
   const calls: unknown[][] = []
   const host = { heightField: (...args: unknown[]) => calls.push(args) } as unknown as PhysicsHost
   const shape = field(),
@@ -163,11 +163,8 @@ test('a region written again of a height not finite or a rank of no material is 
   ;(shape.heights as Float32Array)[4] = NaN
   ;(shape.quadMaterials as Uint8Array)[0] = 2
   const one = { x: 1, z: 1, width: 1, depth: 1 }
-  assert.throws(() => body.writeHeightField('heights', one), /finite: NaN at \(1, 1\)/)
-  assert.throws(() => body.writeHeightField('materials', { ...one, x: 0, z: 0 }), /2 at \(0, 0\)/)
-  assert.equal(calls.length, 0, 'nothing refused is sent')
-  // Outside the region, values are not sent: not read.
-  body.writeHeightField('heights', { x: 0, z: 0, width: 1, depth: 1 })
-  body.writeHeightField('materials', one)
-  assert.equal(calls.length, 2)
+  // The page may fix its arrays before the frame: the frame's send checks what it reads then.
+  body.writeHeightField('heights', one)
+  body.writeHeightField('materials', { ...one, x: 0, z: 0 })
+  assert.equal(calls.length, 2, 'named, not read: the values are checked once, at the send')
 })
