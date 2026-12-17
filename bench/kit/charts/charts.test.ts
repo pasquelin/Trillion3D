@@ -129,6 +129,26 @@ test('the cube chart lays the count of cubes asked, up and down, the camera back
   assert.equal(world.scene.children.length, room + 25)
 })
 
+// Mutants: the grid's `setVisible` left out of `onChange`, red on the grid the control hides; the
+// grid hidden at first, red on the first reading.
+test('the cube chart shows the guides’ ground grid at first, and its control hides and shows it', async (t) => {
+  let grid: { readonly visible: boolean } | undefined
+  await panelled(t, cube, undefined, (world) => {
+    const made = world.guides.grid.bind(world.guides)
+    t.mock.method(
+      world.guides,
+      'grid',
+      (...args: Parameters<typeof made>) => (grid = made(...args)),
+    )
+  })
+  assert.ok(grid, 'the chart draws a ground grid')
+  assert.equal(grid.visible, true, 'shown at first')
+  pressControl('groundGrid', false)
+  assert.equal(grid.visible, false, 'its control hides it')
+  pressControl('groundGrid', true)
+  assert.equal(grid.visible, true, 'and shows it again')
+})
+
 // Mutants: the `turnedAt` guard removed (`if (time === turnedAt) return`), red on the turn a paused
 // frame leaves standing; `turnedAt = NaN` left out of `lay`, red on the cube a new count adds, which
 // stays unturned.
