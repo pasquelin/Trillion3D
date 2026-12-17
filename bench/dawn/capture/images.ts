@@ -27,10 +27,15 @@ export class BenchBitmap {
 const PNG = [137, 80, 78, 71]
 
 /** `bytes` decoded: PNG and baseline JPEG at once, anything else through `sips` to a PNG kept by
- *  its content. */
+ *  its content, as is on macOS a baseline JPEG the Node reader refuses. */
 function decode(bytes: Uint8Array) {
   if (PNG.every((byte, i) => bytes[i] === byte)) return decodePng(bytes)
-  if (isBaselineJpeg(bytes)) return decodeJpeg(bytes)
+  if (isBaselineJpeg(bytes))
+    try {
+      return decodeJpeg(bytes)
+    } catch (error) {
+      if (process.platform !== 'darwin') throw error
+    }
   const dir = measureOutput('bench-gpu', 'images')
   mkdirSync(dir, { recursive: true })
   const name = sha256(bytes).slice(0, 24)

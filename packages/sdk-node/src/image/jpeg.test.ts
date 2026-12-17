@@ -93,6 +93,10 @@ interface Options {
   separate?: boolean
   /** Raw coefficients for every block, in zig-zag order, instead of the planes'. */
   coefficients?: number[]
+  /** The components' identifiers, 1, 2, 3 when left out. */
+  ids?: number[]
+  /** Segments written before the frame: an APP0 or an APP14 and its body. */
+  segments?: [number, number[]][]
 }
 
 /** A baseline JPEG of `width` × `height` from `planes` (one or three). */
@@ -104,6 +108,7 @@ function encode(width: number, height: number, planes: Plane[], options: Options
   const out: number[] = [0xff, 0xd8]
   const segment = (marker: number, body: number[]) =>
     appendAll(out, [0xff, marker, (body.length + 2) >> 8, (body.length + 2) & 255, ...body])
+  for (const [marker, body] of options.segments ?? []) segment(marker, body)
   segment(0xdb, [0, ...new Array(64).fill(q)])
   segment(0xc0, [
     8,
@@ -112,7 +117,7 @@ function encode(width: number, height: number, planes: Plane[], options: Options
     width >> 8,
     width & 255,
     planes.length,
-    ...planes.flatMap((p, i) => [i + 1, (p.h << 4) | p.v, 0]),
+    ...planes.flatMap((p, i) => [options.ids?.[i] ?? i + 1, (p.h << 4) | p.v, 0]),
   ])
   const counts = (length: number, total: number) =>
     Array.from({ length: 16 }, (_, i) => (i === length - 1 ? total : 0))
@@ -120,7 +125,13 @@ function encode(width: number, height: number, planes: Plane[], options: Options
   segment(0xc4, [0x10, ...counts(8, AC_SYMBOLS.length), ...AC_SYMBOLS])
   if (restart) segment(0xdd, [restart >> 8, restart & 255])
   const scan = (indices: number[]) => {
-    segment(0xda, [indices.length, ...indices.flatMap((i) => [i + 1, 0x00]), 0, 63, 0])
+    segment(0xda, [
+      indices.length,
+      ...indices.flatMap((i) => [options.ids?.[i] ?? i + 1, 0x00]),
+      0,
+      63,
+      0,
+    ])
     const writer = new BitWriter()
     const predictions = indices.map(() => 0)
     const block = (slot: number, bx: number, by: number) => {
@@ -241,6 +252,31 @@ test('a flat colour reads as JFIF turns its YCbCr to RGB', () => {
   const { rgba } = decodeJpeg(encode(8, 8, [flat(100), flat(150), flat(90)]))
   assert.deepEqual([...rgba.subarray(0, 4)], [47, 120, 139, 255])
   assert.deepEqual([...rgba.subarray(60 * 4, 61 * 4)], [47, 120, 139, 255])
+})
+
+test('three components read as RGB or YCbCr as libjpeg tells them apart', () => {
+  const flat = (value: number): Plane => ({ width: 8, height: 8, h: 1, v: 1, samples: () => value })
+  const planes = [flat(100), flat(150), flat(90)]
+  const [ycbcr, rgb] = [
+    [47, 120, 139, 255],
+    [100, 150, 90, 255],
+  ]
+  const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0))
+  const jfif: [number, number[]] = [0xe0, [...ascii('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]]
+  const adobe = (transform: number): [number, number[]] => [
+    0xee,
+    [...ascii('Adobe'), 0, 100, 0, 0, 0, 0, transform],
+  ]
+  const read = (options: Options) => [
+    ...decodeJpeg(encode(8, 8, planes, options)).rgba.subarray(0, 4),
+  ]
+  const RGB_IDS = [82, 71, 66]
+  assert.deepEqual(read({}), ycbcr)
+  assert.deepEqual(read({ ids: RGB_IDS }), rgb, 'components named R, G and B')
+  assert.deepEqual(read({ segments: [adobe(0)] }), rgb, 'an Adobe segment without transform')
+  assert.deepEqual(read({ ids: RGB_IDS, segments: [adobe(1)] }), ycbcr, 'Adobe over the names')
+  assert.deepEqual(read({ segments: [jfif, adobe(0)] }), ycbcr, 'JFIF over Adobe')
+  assert.deepEqual(read({ ids: RGB_IDS, segments: [jfif] }), ycbcr, 'JFIF over the names')
 })
 
 test('the first AC coefficient varies along a row and the second down a column', () => {
