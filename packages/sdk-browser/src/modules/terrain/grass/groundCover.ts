@@ -1,3 +1,4 @@
+import { SRGB_LUMINANCE } from '../../../../../math/src/color/color.ts'
 import { clamp, saturate } from '../../../../../math/src/scalar/reals.ts'
 import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import {
@@ -59,9 +60,19 @@ import {
  * blades drawn and the cover laid are one canopy's colour. Each blade's shade follows the layer's
  * weight at its root (`bladeOcclusion`): the cover's, the weight at the pixel.
  *
+ * The cover keeps the ground's grain: the canopy's colour is its mean times `r`, the ground's
+ * luminance at the pixel over its mean about it (`groundMean`: the page's graph read again, each
+ * of its textures `GRAIN_BIAS` levels coarser, `2^GRAIN_BIAS` pixels across), `r = (Y(ground) +
+ * GRAIN_FLOOR) / (Y(mean) + GRAIN_FLOOR)`, at most `GRAIN_MOST`. So a closed canopy shows the
+ * photo's light and dark as the meadow's own, darkened and tinted to the blades' colour, and its
+ * mean over a few dozen pixels — `r`'s is 1 — is the blades' mean, which the blades drawn far off
+ * meet without a seam. The fixed point holds with `a · r` for `a`; where nothing is covered the
+ * ground is the page's, bit for bit, and a graph whose base colour reads no texture keeps none.
+ *
  * Its cost: one copy of the page's graph and program, compiled once a grass starts or stops; per
  * pixel some fifty operations a variety and no texture read where the page's graph reads the
- * layer's weights already (`blendLayers`); per image, one comparison a variety, its values written
+ * layer's weights already (`blendLayers`), and the page's base colour read once more at its coarse
+ * levels for its grain (`groundMean`); per image, one comparison a variety, its values written
  * only when its fields or the world's density change.
  */
 
@@ -73,6 +84,15 @@ export const COVER_HEIGHT = 0.3
 const FACING_LEAST = 1e-3
 /** The least optical depth the cover divides its colour by. */
 const DEPTH_LEAST = 1e-6
+/** How many levels coarser than its own each texture of the page's base colour is read for the
+ *  ground's mean about a pixel (`groundMean`): its grain finer than `2^GRAIN_BIAS` pixels is what
+ *  the cover keeps. */
+export const GRAIN_BIAS = 5
+/** The luminance added to the ground's and its mean's before their ratio (`r`): a ground near
+ *  black keeps its cover's colour, no grain drawn out of nothing. */
+export const GRAIN_FLOOR = 0.01
+/** The most the ground's grain brightens the cover (`r`): a white pebble on a dark soil, held. */
+export const GRAIN_MOST = 4
 /** The parts of a variety's values, in the order its vector parameters are written. */
 const PARTS = ['colour', 'reach', 'rings', 'grow'] as const
 
@@ -231,16 +251,26 @@ export function fineLit(values: CoverValues, w: number, mu: number) {
   return (mu * seen) / Math.max(1 - left, DEPTH_LEAST)
 }
 
+/** The ground's grain the cover keeps at a pixel (`r`): the ground's luminance over its mean's
+ *  about it, each lifted by `GRAIN_FLOOR`, at most `GRAIN_MOST`. */
+export function groundGrain(colour: readonly number[], mean: readonly number[]) {
+  const [lr, lg, lb] = SRGB_LUMINANCE
+  const y = (c: readonly number[]) => c[0]! * lr + c[1]! * lg + c[2]! * lb
+  return Math.min((y(colour) + GRAIN_FLOOR) / (y(mean) + GRAIN_FLOOR), GRAIN_MOST)
+}
+
 /**
- * The colour and roughness a covered graph gives over `ground` (its colour and roughness), the
+ * The colour and roughness a covered graph gives over `ground` (its colour, its `mean` about the
+ * pixel where the page's colour reads a texture — `groundMean` —, and its roughness), the
  * varieties `laid` at their weights, `d` from the eye, `facing` the view to the ground's normal, in a
  * view of `focal` pixels at a unit depth: the graph's arithmetic (`coverGraph`). Its colour `C` is
- * the fixed point `C = ground + (mean − ground) · cover`, `mean` the blades' over `C`
- * (`Σ λ · shade · (a + b · C) / Σ λ`): `C = (ground · (1 − cover) + cover · P / D) / (1 − cover ·
- * Q / D)`, `P` and `Q` the sums of `λ · shade · a` and `λ · shade · b`, `D` of `λ`.
+ * the fixed point `C = ground + (mean − ground) · cover`, `mean` the blades' over `C` with the
+ * ground's grain `r` (`groundGrain`, 1 with no `mean`) — `Σ λ · shade · (a · r + b · C) / Σ λ`
+ * —: `C = (ground · (1 − cover) + cover · min(r · P / D, 1)) / (1 − cover · Q / D)`, `P` and `Q`
+ * the sums of `λ · shade · a` and `λ · shade · b`, `D` of `λ`.
  */
 export function coveredSurface(
-  ground: { colour: readonly number[]; roughness: number },
+  ground: { colour: readonly number[]; mean?: readonly number[]; roughness: number },
   laid: readonly { values: CoverValues; w: number }[],
   d: number,
   facing: number,
@@ -265,9 +295,12 @@ export function coveredSurface(
   const inverse = 1 / Math.max(depth, DEPTH_LEAST),
     cover = 1 - Math.exp(-depth)
   const held = 1 / (1 - cover * tint * inverse)
+  const grain = ground.mean ? groundGrain(ground.colour, ground.mean) : 1
+  const canopy = (k: number) =>
+    ground.mean ? Math.min(colour[k]! * inverse * grain, 1) : colour[k]! * inverse
   return {
     colour: [0, 1, 2].map(
-      (k) => (ground.colour[k]! * (1 - cover) + cover * colour[k]! * inverse) * held,
+      (k) => (ground.colour[k]! * (1 - cover) + cover * canopy(k)) * held,
     ) as Vec3,
     roughness: ground.roughness + (rough * inverse - ground.roughness) * cover,
     cover,
@@ -344,6 +377,68 @@ function weightsOf(g: MaterialGraph, group: number, reads: Map<number, Pin>) {
   read ??= weightsRead(g, group)
   reads.set(group, read)
   return read
+}
+
+/** The stem of the names of the layers' weights (`weightsParameter`), a group's rank after it. */
+const WEIGHTS_STEM = weightsParameter(0).slice(0, -1)
+
+/** Whether the node `id` of `g` reads a texture of the terrain's weights (`weightsRead`). */
+function readsWeights(g: MaterialGraph, id: number) {
+  const from = g.nodes[id]!.inputs.texture
+  const name = from && g.nodes[from.node]!.props.name
+  return typeof name === 'string' && name.startsWith(WEIGHTS_STEM)
+    ? /^\d+$/.test(name.slice(WEIGHTS_STEM.length))
+    : false
+}
+
+/**
+ * The mean of the ground `pin` of `g` about the pixel: the nodes it is computed by made again in
+ * `g`, each texture read that its footprint picks the level of (`mipMode` `none`, or a `bias`)
+ * read `GRAIN_BIAS` levels coarser — the terrain's weights and a read at a level of its own as
+ * they are, shared —, so the ground at a footprint `2^GRAIN_BIAS` times the pixel's. None where
+ * `pin` reads no such texture: its grain, if any, is not a texture's.
+ */
+export function groundMean(g: MaterialGraph, pin: Pin): Pin | undefined {
+  const cone = new Set<number>()
+  const walk = [pin.node]
+  while (walk.length) {
+    const id = walk.pop()!
+    if (cone.has(id)) continue
+    cone.add(id)
+    for (const from of Object.values(g.nodes[id]!.inputs)) walk.push(from.node)
+  }
+  const made = new Map<number, number>()
+  const count = g.nodes.length
+  for (let id = 0; id < count; id++) {
+    if (!cone.has(id)) continue
+    const node = g.nodes[id]!
+    const props = { ...node.props }
+    const inputs = { ...node.inputs }
+    let moved = false
+    for (const [name, from] of Object.entries(inputs)) {
+      const to = made.get(from.node)
+      if (to === undefined) continue
+      inputs[name] = { node: to, output: from.output }
+      moved = true
+    }
+    if (node.kind === 'textureSample' && props.mipMode !== 'level' && !readsWeights(g, id)) {
+      if (props.mipMode === 'bias' && inputs.mip) inputs.mip = g.add(inputs.mip, GRAIN_BIAS)
+      else props.constMip = (props.mipMode === 'bias' ? (props.constMip as number) : 0) + GRAIN_BIAS
+      props.mipMode = 'bias'
+      moved = true
+    }
+    if (moved) made.set(id, g.addNode(node.kind, props, inputs, g.textures.get(id)).node)
+  }
+  const to = made.get(pin.node)
+  return to === undefined ? undefined : { node: to, output: pin.output }
+}
+
+/** The ground's grain at a pixel in `g` (`groundGrain`), `ground` its colour, `mean` its mean. */
+function grainOf(g: MaterialGraph, ground: Pin, mean: Pin) {
+  const weights = g.constant(...SRGB_LUMINANCE),
+    ones = g.constant(1, 1, 1)
+  const y = (c: Pin) => g.add(g.dot(g.multiply(c, weights), ones), GRAIN_FLOOR)
+  return g.min(g.divide(y(ground), y(mean)), GRAIN_MOST)
 }
 
 /**
@@ -425,7 +520,11 @@ export function coverGraph(page: MaterialGraph, layers: readonly number[], own =
   const inverse = g.divide(1, g.max(depth, DEPTH_LEAST))
   const cover = g.oneMinus(g.exp(g.multiply(depth, -1)))
   const bare = g.multiply(ground, g.oneMinus(cover))
-  const laid = g.add(bare, g.multiply(cover, g.multiply(colour, inverse)))
+  // The canopy's colour keeps the ground's grain about its mean (`groundGrain`).
+  let canopy = g.multiply(colour, inverse)
+  const mean = layers.length ? groundMean(g, ground) : undefined
+  if (mean) canopy = g.min(g.multiply(canopy, grainOf(g, ground, mean)), 1)
+  const laid = g.add(bare, g.multiply(cover, canopy))
   const held = g.divide(1, g.subtract(1, g.multiply(cover, g.multiply(tint, inverse))))
   g.output('baseColor', g.multiply(laid, held))
   if (roughness) g.output('roughness', g.lerp(roughness, g.multiply(rough, inverse), cover))
