@@ -73,11 +73,11 @@ export function createPendingFields() {
     },
     /** Every region kept, read from its body's field and checked, written to `writer` — one the
      *  field's arrays no longer hold as a field can told `refused` instead, naming the node of
-     *  its body (`objectOf`) —; none kept. */
+     *  its body, read by its slot (`nodes`, the page's meshes by slot) —; none kept. */
     write(
       writer: CommandWriter,
       refused: Refused = rethrow,
-      objectOf?: (id: number) => Object3D | null,
+      nodes: readonly (Object3D | null)[] = [],
     ) {
       for (const [body, written] of kept) {
         const field = body.shape
@@ -87,7 +87,7 @@ export function createPendingFields() {
             try {
               checkHeightFieldRegion(field, what, region)
             } catch (error) {
-              const name = objectOf?.(body._index)?.name
+              const name = nodes[body._index]?.name
               refused(new EngineError('PHYSICS_FAILED', (error as Error).message, { name }))
               continue
             }
