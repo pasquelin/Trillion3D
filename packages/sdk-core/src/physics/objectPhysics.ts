@@ -312,8 +312,11 @@ export class ObjectPhysics {
   /**
    * Sends `region` of its height field again (`PhysicsHeightField`), read from `shape.heights` or
    * `shape.quadMaterials` as they hold when the next frame sends it: the page writes the arrays,
-   * then names what it wrote. The regions of one kind a frame writes go as one, the least that
-   * covers them: a field written in many pieces sends its ground once.
+   * then names what it wrote. The regions of one kind a frame writes that overlap or touch go as
+   * one, the least that covers them, those apart apart: a field written in many pieces sends its
+   * ground once, two dabs far apart two dabs. The arrays hold a field's values throughout, until
+   * the frame too: a region whose values are no longer a field's when the frame reads them is not
+   * sent, but refused then, `world.physics.error` a `PHYSICS_FAILED` naming the node.
    * The bodies over it wake, those raised ground would bury lifted. Refuses a body of another
    * shape, a region outside the field, and one holding a height not finite or a rank of no
    * material.
