@@ -180,26 +180,36 @@ function sentLight(
   return sent
 }
 
+/** The golden hour: a sun 10.9° over the ground ahead, the eye behind it
+ *  looking down toward it `degrees` over the ground; the tip's green. */
+const GOLDEN = (() => {
+  const sun = (10.9 * Math.PI) / 180
+  return { l: [0, Math.sin(sun), Math.cos(sun)], g: 0.35 }
+})()
+const eyeAt = (degrees: number) => {
+  const e = (degrees * Math.PI) / 180
+  return [0, Math.sin(e), -Math.cos(e)]
+}
+const UP = [0, 1, 0]
+/** The way to the eye along the ground of `eyeAt`'s eye, behind the blades. */
+const TOWARD = [0, 0, -1]
+
 test('a blade laid flat under a low sun is matte: seen toward the sun, never far over a standing blade’s light', () => {
   const draw = drawOf(variety({}, {}))
   const rough = draw.roughness,
     laid = bladeRoughness(rough, 1)
-  // The golden hour: a sun 10.9° over the ground ahead, the eye behind, looking down toward it.
-  const sun = (10.9 * Math.PI) / 180,
-    l = [0, Math.sin(sun), Math.cos(sun)]
   // The tip's green, the brightest a blade's colour reaches.
-  const g = 0.35
+  const { l, g } = GOLDEN
   let mirror = 0
   for (const degrees of [5, 10, 15, 25, 40]) {
-    const e = (degrees * Math.PI) / 180,
-      v = [0, Math.sin(e), -Math.cos(e)]
+    const v = eyeAt(degrees)
     // Standing, the blade faces the eye, the sun behind it; laid, it faces the sky.
     const standing = sentLight([0, 0, -1], v, l, rough, g)
-    const flat = sentLight([0, 1, 0], v, l, laid, g)
+    const flat = sentLight(UP, v, l, laid, g)
     assert.ok(flat <= 1.3 * standing, `${degrees}°: laid ${flat} against standing ${standing}`)
     assert.ok(flat >= 0.5 * standing, `${degrees}°: laid, still lit, ${flat}`)
     // At the blades' own roughness the laid sheet mirrors the sun.
-    mirror = Math.max(mirror, sentLight([0, 1, 0], v, l, rough, g) / standing)
+    mirror = Math.max(mirror, sentLight(UP, v, l, rough, g) / standing)
   }
   assert.ok(mirror > 4, `a sheet at the blades' roughness mirrors the sun: ${mirror}`)
 })
@@ -227,20 +237,6 @@ test("a blade's roughness widens as it lies: its variety's upright, a laid mat's
       )
   }
 })
-
-/** The golden hour of the laid blade's test: a sun 10.9° over the ground ahead, the eye behind it
- *  looking down toward it `degrees` over the ground; the tip's green. */
-const GOLDEN = (() => {
-  const sun = (10.9 * Math.PI) / 180
-  return { l: [0, Math.sin(sun), Math.cos(sun)], g: 0.35 }
-})()
-const eyeAt = (degrees: number) => {
-  const e = (degrees * Math.PI) / 180
-  return [0, Math.sin(e), -Math.cos(e)]
-}
-const UP = [0, 1, 0]
-/** The way to the eye along the ground of `eyeAt`'s eye, behind the blades. */
-const TOWARD = [0, 0, -1]
 
 test("a far blade mixed toward the ground keeps its faces' spread: toward a low sun, a blade's light, not a mirror's", () => {
   const rough = drawOf(variety({}, {})).roughness

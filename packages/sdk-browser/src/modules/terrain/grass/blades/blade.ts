@@ -622,7 +622,11 @@ export const bladeShade = (
 /** `bladeRoughness`'s twin: `roughness` widened by the share `lie` a blade lies by, 0 to 1. A
  *  push's lie is its tilt, `min(|push|, 1)`; a laid mat's, 1 (the lay's, `layPass.ts`). */
 export const bladeRoughness = (roughness: number, lie: number) =>
-  Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + BLADE_LAID_SLOPES * saturate(lie))), 1)
+  widenedRoughness(roughness, BLADE_LAID_SLOPES * saturate(lie))
+
+/** `roughness` whose lobe's `α² = roughness⁴` takes the slope variance `slopes` more; 1 at most. */
+const widenedRoughness = (roughness: number, slopes: number) =>
+  Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + slopes)), 1)
 
 /** `bladeLobe`'s twin: the unit normal and the roughness a blade's pixel writes. */
 export function bladeLobe(
@@ -636,14 +640,14 @@ export function bladeLobe(
   const b = mix(blend, BLADE_NORMAL_FAR, fade)
   const m = [0, 1, 2].map((k) => mix(mix(face[k]!, toward[k]!, fade), ground[k]!, b))
   const l = Math.max(length3(m[0]!, m[1]!, m[2]!), 1e-4)
-  const a = rough ** 4 + mix((2 * (1 - l)) / l, BLADE_CANOPY_SLOPES, fade)
-  return [m[0]! / l, m[1]! / l, m[2]! / l, Math.min(Math.sqrt(Math.sqrt(a)), 1)]
+  const slopes = mix((2 * (1 - l)) / l, BLADE_CANOPY_SLOPES, fade)
+  return [m[0]! / l, m[1]! / l, m[2]! / l, widenedRoughness(rough, slopes)]
 }
 
 /** The roughness of a canopy of blades of roughness `roughness` laid as a surface on the ground,
  *  the far blades of every yaw averaged (`BLADE_CANOPY_SLOPES`): `bladeLobe`'s at a full fade. */
 export const bladeCanopyRoughness = (roughness: number) =>
-  Math.min(Math.sqrt(Math.sqrt(roughness ** 4 + BLADE_CANOPY_SLOPES)), 1)
+  widenedRoughness(roughness, BLADE_CANOPY_SLOPES)
 
 /** `bladeColour`'s twin. */
 export function bladeColour(
