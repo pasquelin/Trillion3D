@@ -8,6 +8,7 @@ import {
 } from '../../../../sdk-core/src/physics/options.ts'
 import { createSessionHost } from '../session/sessionHost.ts'
 import { createPendingPushes } from '../session/sessionPushes.ts'
+import { createPendingFields } from '../session/sessionFields.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_STATE_WORDS,
@@ -63,6 +64,7 @@ export function ragdollPage(
     () => void (dirty = true),
     () => {},
     createPendingPushes(),
+    createPendingFields(),
   )
   const bodies = createPhysicsBodies(writer, full, host, scene, state, {
     fixedStep: PHYSICS_STEP,

@@ -7,6 +7,7 @@ import { createPhysicsJoints } from '../joint/joints.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { createSessionHost } from './sessionHost.ts'
 import { createPendingPushes } from './sessionPushes.ts'
+import { createPendingFields } from './sessionFields.ts'
 import type { SessionState } from './sessionLink.ts'
 import type { Pace } from '../step/stepClock.ts'
 import type { SessionParts, WantedPhysics } from './sessionParts.ts'
@@ -30,7 +31,8 @@ export function createSessionBodies(
   wanted: WantedPhysics,
 ) {
   const { writer, budget, root, pace, stale, s, invalidate, retired, touched } = parts
-  const pushes = createPendingPushes()
+  const pushes = createPendingPushes(),
+    fields = createPendingFields()
   const host = createSessionHost(
     writer,
     () => bodies.meshes,
@@ -40,6 +42,7 @@ export function createSessionBodies(
     },
     invalidate,
     pushes,
+    fields,
   )
   const poses = createPhysicsPoses(budget.bodies, root, pace)
   const bodies = createPhysicsBodies(
@@ -59,5 +62,5 @@ export function createSessionBodies(
     bodies.retire(index)
     s.dirty = true
   }
-  return { poses, bodies, joints, retire, pushes }
+  return { poses, bodies, joints, retire, pushes, fields }
 }
