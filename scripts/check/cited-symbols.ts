@@ -146,7 +146,7 @@ function declarationFiles(folder: string) {
  *  (`used`): every identifier and word the code of `texts` holds, what the type libraries declare,
  *  and `libraries`, the names of the libraries and formats our docs cite. A submodule's files are
  *  never read: checked out in one tree and not in another, they would make the gate's count differ
- *  between the two; a name of a linked library our binding must spell is in `ALLOWED`. */
+ *  between the two; a name of a linked library our binding must spell is in `LIBRARY_NAMES`. */
 export function knownNames(
   root: string,
   files: readonly string[],
