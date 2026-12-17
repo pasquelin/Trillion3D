@@ -265,7 +265,7 @@ export const TriangleRay = wgslStruct(
 
 /** `p` in the frame whose depth is axis `axis` (`TriangleRay`): its components turned so that one
  *  comes last, the two others before it in their cyclic order — by selects, never an index. */
-export const triangleRayTurn = wgslFn(
+const triangleRayTurn = wgslFn(
   'triangleRayTurn',
   [],
   'fn triangleRayTurn(p:vec3f,axis:u32)->vec3f{return select(select(p,p.zxy,axis==1u),p.yzx,axis==0u);}',
