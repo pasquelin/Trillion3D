@@ -565,17 +565,29 @@ class ObjectsRead {
     const now = this.readNow(node, read)
     if (held && readAsNow(held, now, shown, source, form, worn, material)) {
       held.seen = this.frame
-      if (held.bodies === now.bodies) return held
+      if (held.bodies === now.bodies) return this.letGoNow(held)
       // Some node's body turned moving or still: whether one carries this walked up again alone.
       held.bodies = now.bodies
-      if (carriedOf(node, shown) === held.carried) return held
+      if (carriedOf(node, shown) === held.carried) return this.letGoNow(held)
     }
     const carried = carriedOf(node, shown)
     const mode =
       shown && read ? modeOf(node, now.switches.grassUnder, fixed, carried, opaque) : NONE
     const shape = mode === NONE || !read ? null : shapeOf(node, read, now.kept)
     if (shape || held?.shape) this.changed = true
-    return this.write(node, held, shown, carried, mode, shape, source, form, material, worn)
+    return this.letGoNow(
+      this.write(node, held, shown, carried, mode, shape, source, form, material, worn),
+    )
+  }
+
+  /** `entry`, once the node's reads are let go of (`now`): kept past the image, they would hold a
+   *  removed object's triangles and copies until another is looked at. */
+  letGoNow(entry: Entry) {
+    const now = this.now
+    now.switches = null!
+    now.kept = undefined
+    now.surface = null
+    return entry
   }
 
   /** `node`'s entry, made where it has none, written as read at this image (`now`) with what
