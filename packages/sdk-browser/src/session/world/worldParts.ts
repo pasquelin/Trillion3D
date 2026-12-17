@@ -529,6 +529,23 @@ function switchesOf(
   return worldSwitches(options, runtime, frames, benchmark?.quality, loading.drawingChanged)
 }
 
+/** The world's `modules` told of its `physics`, its `controls` and its `runtime`: the blades'
+ *  pushers and the objects that clear them, the avatar the controls hold. */
+function bindModules(
+  modules: WorldParts['modules'],
+  physics: WorldParts['physics'],
+  controls: WorldParts['controls'],
+  runtime: WorldParts['runtime'],
+) {
+  // The blades' pushers beside the page's: the physics' bodies, or the character in hand.
+  modules.terrains.blades.pushers = grassPushersOf(physics, () => controlsInHand(controls))
+  // The models and the meshes that clear the blades under them: the scene's at each image of the
+  // world, its sets themselves — no list made an image.
+  modules.terrains.blades.models = () => runtime.models
+  modules.terrains.blades.meshes = () => runtime.meshes
+  modules.bindAvatar(controlsAvatarSwitch(controls))
+}
+
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
 function builtParts(
   { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
@@ -580,13 +597,7 @@ function builtParts(
   worldMixerView(scene, canvas, () => state.camera)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
-  // The blades' pushers beside the page's: the physics' bodies, or the character in hand.
-  modules.terrains.blades.pushers = grassPushersOf(physics, () => controlsInHand(controls))
-  // The models and the meshes that clear the blades under them: the scene's at each image of the
-  // world, its sets themselves — no list made an image.
-  modules.terrains.blades.models = () => runtime.models
-  modules.terrains.blades.meshes = () => runtime.meshes
-  modules.bindAvatar(controlsAvatarSwitch(controls))
+  bindModules(modules, physics, controls, runtime)
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics, modules.animation))
   const live = liveOf(state, runtime)
