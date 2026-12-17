@@ -155,7 +155,6 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
   const buffers = createGridBuffersByGrid(device, programs.layout)
   /** Each shown grid's group this image, in order: nothing allocated past the first. */
   const groups: GPUBindGroup[] = []
-  const drew = { shown: false, drawn: false }
   let count = 0
   /** The grid `grid` prepared for the view `of` over `depth`, where it is shown and seen. */
   const prepare = (grid: HeldEntry, depth: GPUTextureView, of: GridViewOf) => {
@@ -167,8 +166,8 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
     ask: programs.ask,
     /**
      * The shown grids of the layer `front` of `guides` — every view's, then those of `camera` —
-     * drawn for the view `of` over the scene `depth`, in a pass of their own: whether any is shown,
-     * and whether they were drawn, none while their program compiles.
+     * drawn for the view `of` over the scene `depth`, in a pass of their own: whether they were,
+     * none shown, or seen, or their program compiling.
      */
     encode(
       encoder: GPUCommandEncoder,
@@ -184,9 +183,7 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
       // No group of a grid gone kept past this image.
       groups.length = count
       const program = count ? programs.program(front) : undefined
-      drew.shown = count > 0
-      drew.drawn = !!program
-      if (!program) return drew
+      if (!program) return false
       const pass = encoder.beginRenderPass(GRID)
       pass.setPipeline(program)
       for (let k = 0; k < count; k++) {
@@ -194,7 +191,7 @@ export function createGridLayer(device: GPUDevice, gate: LandingGate) {
         pass.draw(3)
       }
       pass.end()
-      return drew
+      return true
     },
     /** An image begun over the display seen as light, `light`: the buffers of the grids no set
      *  holds any more given back. */

@@ -544,10 +544,10 @@ function createGuideLayers(
       const shows = drawsAny(held[0]) || drawsAny(held[1])
       const ready = shows && programsOf(programs, held, front, drawn)
       // The grids first, under the layer's other guides, in a pass of their own (`createGridLayer`).
-      const grid = grids.encode(encoder, guides, viewer.camera, front, reads)
+      const gridDrawn = grids.encode(encoder, guides, viewer.camera, front, reads)
       // The foreground's depth while it shows, released once it shows none.
       const own = front ? fronts.of(viewer.key, reads[1].size, shows) : undefined
-      if (!ready || (front && !own)) return grid.drawn
+      if (!ready || (front && !own)) return gridDrawn
       packings.drawLayer(encoder, packs, held, reads, own)
       return true
     },
