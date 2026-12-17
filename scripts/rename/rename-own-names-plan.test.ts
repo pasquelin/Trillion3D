@@ -212,3 +212,14 @@ test('the committed delta is in its writer’s own form: a run of the rename chu
   assert.ok(rows.length > 700, `${rows.length} rows`)
   assert.equal(readFileSync(writeDelta(root, { rows, notes }), 'utf8'), committed)
 })
+
+test("a rename leaves a linked library's name the gate takes for ours in a comment", async (t) => {
+  const kept = '// the step returns its `EPhysicsUpdateError` bits\n'
+  const root = fixture({ 'src/step.ts': kept, 'src/turn.ts': '// as `FQuat::Slerp` turns\n' })
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const plan = await planRename(root, SMALL)
+  assert.deepEqual(
+    plan.edits.map((edit) => edit.from),
+    ['src/turn.ts'],
+  )
+})
