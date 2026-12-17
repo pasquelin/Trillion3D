@@ -28,12 +28,12 @@ export interface GuideGridLook {
   axisXColor: number
   /** The z axis, the line `x = 0`. @defaultValue 0x1971c2 */
   axisZColor: number
-  /** The width of a line on the screen, in CSS pixels; under an image pixel, it is drawn one
-   *  pixel wide and as much paler. @defaultValue 0.5 */
+  /** The width of a line on the screen, in pixels of the screen (image pixels), whatever its
+   *  density; under a pixel, it is drawn one pixel wide and as much paler. @defaultValue 1 */
   width: number
-  /** The width of a major line, in CSS pixels. @defaultValue 1 */
+  /** The width of a major line, in pixels of the screen. @defaultValue 2 */
   majorWidth: number
-  /** The width of an axis, in CSS pixels. @defaultValue 1.5 */
+  /** The width of an axis, in pixels of the screen. @defaultValue 3 */
   axisWidth: number
   /** The space between the lines of a size, in CSS pixels, from which it shows whole.
    *  @defaultValue 14 */
@@ -42,7 +42,7 @@ export interface GuideGridLook {
    *  greater than `fadeWhole`. @defaultValue 7 */
   fadeGone: number
   /** The most times farther apart than those of the other way a way of lines fades as, from 1
-   *  (both ways fade together) up. @defaultValue 1.15 */
+   *  (both ways fade together) up. @defaultValue 1.1 */
   fadeWays: number
   /** The distance ahead of the eye, in heights of the eye above the plane, from which the grid
    *  fades towards the horizon. @defaultValue 20 */
@@ -82,8 +82,8 @@ export interface GuideGridHandle
   set axisZColor(color: ColorInput)
 }
 
-/** The look of a grid made with no option: the editors' grid of the desktop, on a screen of two
- *  image pixels to the CSS pixel (its widths 1, 2 and 3 image pixels). */
+/** The look of a grid made with no option: the desktop editor's grid — its widths 1, 2 and 3
+ *  pixels of the screen at every density, its sizes fading between 14 and 7 CSS pixels apart. */
 export const GUIDE_GRID_LOOK: Readonly<GuideGridLook> = Object.freeze({
   step: 1,
   levels: 5,
@@ -91,12 +91,12 @@ export const GUIDE_GRID_LOOK: Readonly<GuideGridLook> = Object.freeze({
   majorColor: 0x2c2e33,
   axisXColor: 0xe03131,
   axisZColor: 0x1971c2,
-  width: 0.5,
-  majorWidth: 1,
-  axisWidth: 1.5,
+  width: 1,
+  majorWidth: 2,
+  axisWidth: 3,
   fadeWhole: 14,
   fadeGone: 7,
-  fadeWays: 1.15,
+  fadeWays: 1.1,
   hazeWhole: 20,
   hazeGone: 1000,
   hazeLeast: 5,

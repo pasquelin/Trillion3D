@@ -168,9 +168,10 @@ function writeWidth(into: Float32Array, k: number, pixels: number) {
 
 /** The widths and shares of each class (40, 44), the fade (48), the step (54), the colours. */
 function writeLook(into: Float32Array, look: GuideGridLook, pixelRatio: number) {
-  writeWidth(into, 0, look.width * pixelRatio)
-  writeWidth(into, 1, look.majorWidth * pixelRatio)
-  writeWidth(into, 2, look.axisWidth * pixelRatio)
+  // The widths are pixels of the screen, whatever its density; the spaces, CSS pixels.
+  writeWidth(into, 0, look.width)
+  writeWidth(into, 1, look.majorWidth)
+  writeWidth(into, 2, look.axisWidth)
   into[43] = into[47] = 0
   const gone = Math.min(look.fadeGone, look.fadeWhole) * pixelRatio
   into[48] = gone
