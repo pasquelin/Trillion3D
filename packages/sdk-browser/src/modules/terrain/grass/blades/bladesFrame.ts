@@ -775,7 +775,7 @@ const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = 
   near: 0.1,
   ranges: [0, 0, 0, 0] as ArrayLike<number>,
   minPixels: BLADE_MIN_PIXELS,
-  moving: true,
+  swaying: true,
 })
 
 /** What a variety's seeding is given at an image (`bladeSeedValues`, `encodeBladeSeed`), written
@@ -858,7 +858,7 @@ export function encodeBlades(
   const objects = bladesUndersides(rt, store)
   const field = stepViewField(rt, device, encoder, view, store, world, cam.eye)
   // Where neither the wind nor the field moved, the blades' tilts before are their tilts now.
-  drawFrame.moving = windMoving || field.drawn
+  drawFrame.swaying = windMoving || field.drawn
   // A wake whose image is too short to sink it lives all the same: the view is drawn again.
   view.pushing = field.live
   const before = aimImage(rt, cam)
@@ -1067,7 +1067,7 @@ function drawSown(
   // Where neither the wind nor the field moved, every blade's own vector is 0 (`bladeTiltThen`: its
   // tilts before its tilts now), the word the velocity stage's patch leaves alone: no vector drawn,
   // none cleared, none handed — the pipelines that write them while the others compile.
-  const vectors = drawFrame.moving || !bladeStillPipelines(device, view.pipelines, tufts)
+  const vectors = drawFrame.swaying || !bladeStillPipelines(device, view.pipelines, tufts)
   view.vectors.fit(surfaces.width, surfaces.height)
   targets[4] = vectors ? view.vectors.view! : undefined
   targets[5] = gpu.depthView!

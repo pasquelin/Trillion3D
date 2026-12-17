@@ -129,7 +129,7 @@ test("a blade's vector is its own motion on the screen, in the velocity stage's 
   }
 })
 
-// Where the view's wind and its push field stand as they stood (`draw.moving` 0: the wind's two
+// Where the view's wind and its push field stand as they stood (`draw.swaying` 0: the wind's two
 // states the same words or both still, the field not drawn again), the tilts before are the tilts
 // now to the bit — the test above —: the vertex reads neither, and its blade moves by itself no more
 // than it did.
@@ -151,7 +151,7 @@ test('a view whose wind and push field stand reads no tilt before: its tilts now
       wgslModule(...BLADE_DRAW_PARTS_WGSL, bladeTiltWgsl, bladeTiltBeforeWgsl, bladeTiltThenWgsl),
       ['bladeTiltThen', 'bladeTiltBefore'],
       {
-        draw: { ...DRAW, moving, worldToClip: new Mat(DRAW.worldToClip) },
+        draw: { ...DRAW, swaying: moving, worldToClip: new Mat(DRAW.worldToClip) },
         wind: { now: gust, prev: blowing },
         windAt,
         pushPrevAt,
