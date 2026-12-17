@@ -435,7 +435,8 @@ export const bladeRoughnessWgsl = wgslFn(
  * near standing blade's light at the blades' roughness, one and a half at most with it
  * (`bladeOcclusion.test.ts`). A blade fading into the ground (its colour's share `fade`) takes the
  * canopy's lobe as the cover lays it (`BLADE_CANOPY_SLOPES`) by that share, as it takes its
- * colour. 1 at most; near, `ℓ` 1, nothing added. Its cost, a pixel: the length the normalize took,
+ * colour. 1 at most; near, `ℓ` 1, nothing added — nor taken where a unit face's length rounds a
+ * hair over 1, which left a roughness under ~0.022 a NaN. Its cost, a pixel: the length the normalize took,
  * a division, two square roots and a few products and mixes. TypeScript twin: `bladeLobe`.
  */
 export const bladeLobeWgsl = wgslFn(
@@ -445,7 +446,7 @@ export const bladeLobeWgsl = wgslFn(
  let m=mix(mix(face,toward,fade),ground,mix(blend,BLADE_NORMAL_FAR,fade));
  let l=max(length(m),1e-4);
  let r=rough*rough;
- let a=r*r+mix(2.0*(1.0-l)/l,BLADE_CANOPY_SLOPES,fade);
+ let a=r*r+mix(max(2.0*(1.0-l)/l,0.0),BLADE_CANOPY_SLOPES,fade);
  return vec4f(m/l,min(sqrt(sqrt(a)),1.0));
 }`,
 )

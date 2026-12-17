@@ -640,7 +640,8 @@ export function bladeLobe(
   const b = mix(blend, BLADE_NORMAL_FAR, fade)
   const m = [0, 1, 2].map((k) => mix(mix(face[k]!, toward[k]!, fade), ground[k]!, b))
   const l = Math.max(length3(m[0]!, m[1]!, m[2]!), 1e-4)
-  const slopes = mix((2 * (1 - l)) / l, BLADE_CANOPY_SLOPES, fade)
+  // A unit normal's length may round a hair over 1: no spread is lost there, none taken away.
+  const slopes = mix(Math.max((2 * (1 - l)) / l, 0), BLADE_CANOPY_SLOPES, fade)
   return [m[0]! / l, m[1]! / l, m[2]! / l, widenedRoughness(rough, slopes)]
 }
 

@@ -12,6 +12,7 @@ import {
   BLADE_NORMAL_FAR,
   BLADE_OCCLUSION_FLOOR,
   BLADE_OCCLUSION_K,
+  bladeLobeWgsl,
 } from './bladeWgsl.ts'
 import {
   bladeAcross,
@@ -25,8 +26,10 @@ import {
 import { close, drawOf, runner, variety } from './bladeWgsl.fixture.ts'
 import { canopyNormal, canopyNormalWgsl } from '../../../../materials/surface/canopy.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { F32_SCOPE } from '../../../../materials/texture/shaderRunF32.fixture.ts'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { clamp, mix } from '../../../../../../math/src/scalar/reals.ts'
+import { length3 } from '../../../../../../math/src/vector/vector.ts'
 
 const near = (a: number, b: number, tolerance: number, what: string) =>
   assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} against ${b}`)
@@ -312,6 +315,28 @@ test("a blade's lobe: near, its face and roughness as they were; fading, the cov
         1e-5,
         `lobe of ${face} at ${blend}, ${fade}`,
       )
+  }
+})
+
+test("a near blade's lobe is a number at any roughness, its unit face's length a hair over one, the shader as its twin", () => {
+  // A unit face whose length rounds one bit over 1: `2 (1 − ℓ) / ℓ` a hair under 0, which a
+  // roughness under ~0.022 in binary32 (0 in doubles) left under the square roots, a NaN.
+  const face = [0.5706433530327609, 0.41717613410538124, -0.7073402553032148]
+  assert.ok(length3(face[0]!, face[1]!, face[2]!) > 1, 'the face is a hair over one')
+  for (const rough of [0, 0.01, 0.02]) {
+    const lobe = bladeLobe(face, UP, TOWARD, 0, 0, rough)
+    assert.ok(Number.isFinite(lobe[3]!), `the twin at ${rough}: ${lobe[3]}`)
+    near(lobe[3]!, rough, 1e-12, `near, its own roughness ${rough}`)
+  }
+  // The shader as the GPU rounds it (`F32_SCOPE`), on a binary32 unit face a bit over one there.
+  const run = shaderRun<{
+    bladeLobe(f: number[], g: number[], t: number[], b: number, d: number, r: number): number[]
+  }>(wgslModule(bladeLobeWgsl), ['bladeLobe'], F32_SCOPE)
+  const single = [0.8644422292709351, 0.15024541318416595, 0.47975626587867737]
+  for (const rough of [0, 0.01, 0.02]) {
+    const shaded = run.bladeLobe(single, UP, TOWARD, 0, 0, rough)
+    assert.ok(Number.isFinite(shaded[3]!), `the shader at ${rough}: ${shaded[3]}`)
+    close(shaded, bladeLobe(single, UP, TOWARD, 0, 0, rough), 1e-6, `as its twin at ${rough}`)
   }
 })
 
