@@ -99,7 +99,11 @@ test('a world with no guide shown encodes no guide pass, a grid shown encodes on
   )
   const [scene] = renderPipelines.filter((p) => p.fragment!.entryPoint === 'gridMain')
   assert.equal(scene!.depthStencil, undefined, 'tested against the scene depth, none written')
-  assert.equal(scene!.fragment!.targets[0]!.blend?.color.srcFactor, 'one', 'premultiplied over')
+  assert.equal(
+    [...scene!.fragment!.targets][0]!.blend?.color.srcFactor,
+    'one',
+    'premultiplied over',
+  )
   assert.equal([...bindGroups.at(-1)!.entries].length, 2, 'its view and the scene depth')
   grid.remove()
   assert.equal(encodeImage(pass, encoder, guides), false, 'removed: no pass')
