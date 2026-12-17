@@ -173,13 +173,13 @@ async function moduleIdentity(file: string) {
 
 /** The implementation hash the native compiler program at `file` says (`--version`), and the
  *  inputs it was hashed over (`--build-inputs`): one that ends with another code than 0, or
- *  takes longer than a few seconds, refused. */
+ *  takes longer than five seconds, refused. */
 const programIdentity = async (file: string) =>
   identityOf((flag) => {
     try {
       return execFileSync(file, [flag], {
         encoding: 'utf8',
-        timeout: 30_000,
+        timeout: 5_000,
         stdio: ['ignore', 'pipe', 'ignore'],
       })
     } catch (error) {

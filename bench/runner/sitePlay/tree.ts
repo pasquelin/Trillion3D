@@ -139,7 +139,8 @@ export async function pageTree(
   if (engine.kind === 'site') return { root: built, engine: siteEngine(site), remove: () => {} }
   const scratch = join(REPOSITORY_ROOT, '.mesure', 'site-play', stamp)
   const tree = join(scratch, 'pages')
-  let plan = linkPlan(built, readdirSync(built), tree)
+  const names = readdirSync(built)
+  let plan = linkPlan(built, names, tree)
   const remove = () => {
     for (const { link } of plan) if (present(link)) rmSync(link)
     rmSync(scratch, { recursive: true, force: true })
@@ -156,10 +157,9 @@ export async function pageTree(
       site,
       built,
       engine: source.root,
-      commit: source.commit,
       sources,
     })
-    plan = linkPlan(built, readdirSync(built), tree, caches)
+    plan = linkPlan(built, names, tree, caches)
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) {
       mkdirSync(dirname(link), { recursive: true })

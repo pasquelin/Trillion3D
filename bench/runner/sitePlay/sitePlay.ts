@@ -9,10 +9,10 @@
 // with the GPU driver holding far more than it uses. Writes `.mesure/out/site-play/<stamp>-<page>`
 // `.json` and `.md`, beside them a folder of the panel's JSON per path and the pictures asked;
 // prints last the Node bench's line of each set of levels the play ran at (`quality.ts`), to paste.
-import { existsSync, realpathSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { git } from '../../../scripts/git/git-paths.ts'
+import { mainCheckout } from '../../../scripts/git/git-paths.ts'
 import { lockHolder, processAlive, tryLock } from '../../../scripts/native/machine-lock.ts'
 import { measureOutput } from '../../core/paths.ts'
 import { takeBenchLock } from '../../dawn/runs/lock.ts'
@@ -30,8 +30,7 @@ import { pageSource, pageTree, pageWords } from './tree.ts'
  *  beside the main checkout of this repository (a worktree's included). */
 function defaultSite() {
   if (process.env.TRILLION3D_SITE) return process.env.TRILLION3D_SITE
-  const common = git(REPOSITORY_ROOT, 'rev-parse', '--git-common-dir')
-  return join(dirname(dirname(realpathSync(resolve(REPOSITORY_ROOT, common)))), 'Trillion3D-Site')
+  return join(dirname(mainCheckout(REPOSITORY_ROOT)), 'Trillion3D-Site')
 }
 
 /** Holds the lock file at `path` for the play (`machine-lock.ts`: a holder whose process died is
