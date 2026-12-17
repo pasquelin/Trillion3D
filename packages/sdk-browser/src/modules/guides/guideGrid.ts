@@ -110,9 +110,11 @@ type NumberField = Exclude<keyof GuideGridLook, ColorField>
 type ColorField = 'color' | 'majorColor' | 'axisXColor' | 'axisZColor'
 const COLOR_FIELDS: readonly ColorField[] = ['color', 'majorColor', 'axisXColor', 'axisZColor']
 
-/** Each number's bounds, `[least, most]`, the least excluded where `open`. */
+/** Each number's bounds, `[least, most]`, the least excluded where `open`: every one of them
+ *  keeps the grid's uniform finite in 32-bit floats (its largest size ten million steps, one over
+ *  its nearest haze no more than a million over the least eye height). */
 const BOUNDS: Record<NumberField, readonly [least: number, most: number, open?: boolean]> = {
-  step: [0, Number.MAX_VALUE, true],
+  step: [1e-6, 1e30],
   levels: [1, GUIDE_GRID_LEVELS],
   width: [0, 64, true],
   majorWidth: [0, 64, true],
@@ -120,9 +122,9 @@ const BOUNDS: Record<NumberField, readonly [least: number, most: number, open?: 
   fadeWhole: [0, 4096, true],
   fadeGone: [0, 4096, true],
   fadeWays: [1, 64],
-  hazeWhole: [0, 1e6],
+  hazeWhole: [1e-3, 1e6],
   hazeGone: [0, 1e6],
-  hazeLeast: [0, 1e6, true],
+  hazeLeast: [1e-3, 1e6],
 }
 const NUMBER_FIELDS = Object.keys(BOUNDS) as NumberField[]
 
