@@ -144,7 +144,7 @@ test('a grid of a camera no view looks through has its program made ahead, nothi
   const { device, renderPipelines } = recorder()
   const guides = createGuideSet()
   const rt = { context: { guides }, gpu: {}, run: {} } as never as WebgpuPagesRuntime
-  guides.grid({ foreground: true, camera: {} })
+  guides.grid({ foreground: true, camera: {} as never })
   askGuidePass(rt, device)
   await pipelinesSettled(device)
   assert.ok(
