@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BLADE_LEAF_SHAPE, BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'
-import { bladeLeafArea, bladeOcclusion, bladeShade } from './blade.ts'
+import { bladeLeafArea, bladeOcclusion, bladeRoughness, bladeShade } from './blade.ts'
 import { close, drawOf, runner, variety } from './bladeWgsl.fixture.ts'
 import { clamp, mix } from '../../../../../../math/src/scalar/reals.ts'
 
@@ -126,4 +126,79 @@ test("the defaults' sparse canopy lights the foot of the blades: the old root sh
   for (let k = 0; k <= 10; k++) assert.ok(bladeOcclusion(draw, k / 10) >= old(k / 10) - 0.02)
   assert.ok(bladeOcclusion(draw, 0) > 0.95, 'the root')
   assert.ok(after > before && after < 1, `the new mean ${after}`)
+})
+
+/** The light a blade sends the eye from a sun of unit radiance, in one channel of albedo `g`: the
+ *  lighting's terms for a thin physical sheet of no metal (`standardLighting.ts`,
+ *  `thinTransmissionWgsl.ts`) — Lambert's, a GGX lobe of `α = roughness²` with the joint Smith
+ *  visibility and Schlick's reflectance from 0.04, and the transmission `thin · transmission · g`
+ *  —, its normal `n`, `v` toward the eye and `l` toward the sun, unit. */
+function sentLight(n: number[], v: number[], l: number[], roughness: number, g: number) {
+  const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
+  const ggx = (a2: number, c: number) => a2 / (Math.PI * (1 - c * c + c * c * a2) ** 2)
+  const half = (c: number, a: number) => Math.sqrt(c * (c - c * a * a) + a * a)
+  const nl = dot(n, l),
+    nv = Math.max(dot(n, v), 1e-4)
+  const wrapped = clamp((0.5 - nl) / 2.25, 0, 1),
+    against = clamp(-dot(v, l), 0, 1)
+  let sent = wrapped * ggx(0.36, against) * 0.5 * g
+  if (nl > 0) {
+    const h0 = v.map((x, k) => x + l[k]!),
+      hl = Math.hypot(...h0),
+      h = h0.map((x) => x / hl)
+    const a = roughness * roughness,
+      a2 = a * a
+    const visibility = 0.5 / (nl * half(nv, a) + nv * half(nl, a))
+    const fresnel = 0.04 + 0.96 * (1 - dot(v, h)) ** 5
+    sent += (g / Math.PI) * nl + ggx(a2, dot(n, h)) * visibility * fresnel * nl
+  }
+  return sent
+}
+
+test('a blade laid flat under a low sun is matte: seen toward the sun, never far over a standing blade’s light', () => {
+  const draw = drawOf(variety({}, {}))
+  const rough = draw.roughness,
+    laid = bladeRoughness(rough, 1)
+  // The golden hour: a sun 10.9° over the ground ahead, the eye behind, looking down toward it.
+  const sun = (10.9 * Math.PI) / 180,
+    l = [0, Math.sin(sun), Math.cos(sun)]
+  // The tip's green, the brightest a blade's colour reaches.
+  const g = 0.35
+  let mirror = 0
+  for (const degrees of [5, 10, 15, 25, 40]) {
+    const e = (degrees * Math.PI) / 180,
+      v = [0, Math.sin(e), -Math.cos(e)]
+    // Standing, the blade faces the eye, the sun behind it; laid, it faces the sky.
+    const standing = sentLight([0, 0, -1], v, l, rough, g)
+    const flat = sentLight([0, 1, 0], v, l, laid, g)
+    assert.ok(flat <= 1.3 * standing, `${degrees}°: laid ${flat} against standing ${standing}`)
+    assert.ok(flat >= 0.5 * standing, `${degrees}°: laid, still lit, ${flat}`)
+    // At the blades' own roughness the laid sheet mirrors the sun.
+    mirror = Math.max(mirror, sentLight([0, 1, 0], v, l, rough, g) / standing)
+  }
+  assert.ok(mirror > 4, `a sheet at the blades' roughness mirrors the sun: ${mirror}`)
+})
+
+test("a blade's roughness widens as it lies: its variety's upright, a laid mat's flat, the shader as its twin", () => {
+  for (const r of [0.2, 0.7, 1]) {
+    near(bladeRoughness(r, 0), r, 1e-12, `upright, ${r}`)
+    assert.ok(bladeRoughness(r, 0.5) > r || r === 1, `half laid, rougher than ${r}`)
+    assert.ok(bladeRoughness(r, 0.5) <= bladeRoughness(r, 1), `more as it lies, ${r}`)
+    assert.ok(bladeRoughness(r, 1) <= 1, `1 at most, ${r}`)
+  }
+  for (const draw of [drawOf(variety({}, {})), drawOf(variety({}, { roughness: 0.3 }))]) {
+    const run = runner(draw)
+    for (const push of [
+      [0, 0],
+      [0.3, -0.2],
+      [0.9, 0],
+      [2, 2],
+    ])
+      close(
+        [run.bladeRoughness(push)],
+        [bladeRoughness(draw.roughness, Math.min(Math.hypot(push[0]!, push[1]!), 1))],
+        1e-6,
+        `roughness under ${push}`,
+      )
+  }
 })

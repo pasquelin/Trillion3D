@@ -89,6 +89,18 @@ export const BLADE_WIND_ROOT = 0.25,
 export const BLADE_TILT_MOST = 0.97
 /** How far a blade's normal leans off its middle at its edges: the round of its width. */
 export const BLADE_ROUND = 0.6
+/**
+ * The slope variance a mat of laid blades adds to a blade's roughness, as GGX's `α²`
+ * (`bladeRoughness`): trodden leaves lie crossed over one another, curled and folded along their
+ * middle, their faces leaning every way off the ground by a root mean square slope of a blade's
+ * own round at its edges (`BLADE_ROUND`) along each axis — a mean square of `BLADE_ROUND²` an
+ * axis, a lobe's `α²` twice that (a Beckmann lobe's: the variances of the slopes add to it). The
+ * strip draws one face a pixel, and a push lays every blade about it the same way up: without it
+ * a laid mat is one sheet facing the sky at the blades' own roughness, a mirror to a low sun — a
+ * blade laid under a sun 10.9° high, seen 5° to 25° over the ground toward it, sent four to six
+ * times a standing blade's light, a quarter more at most with it (`bladeOcclusion.test.ts`).
+ */
+export const BLADE_LAID_SLOPES = 2 * BLADE_ROUND ** 2
 /** How much of the ground's normal a blade's takes once it is under a pixel wide. */
 const BLADE_NORMAL_FAR = 0.8
 /** A tuft's card's width over its height (`tuftVertex`). */
@@ -195,6 +207,7 @@ const BLADE_ROUND=${BLADE_ROUND};
 const BLADE_NORMAL_FAR=${BLADE_NORMAL_FAR};
 const BLADE_OCCLUSION_K=${BLADE_OCCLUSION_K};
 const BLADE_OCCLUSION_FLOOR=${BLADE_OCCLUSION_FLOOR};
+const BLADE_LAID_SLOPES=${BLADE_LAID_SLOPES};
 const BLADE_DRAW_SALT=${BLADE_DRAW_SALT};`,
 )
 
@@ -382,6 +395,19 @@ export const bladeShadeWgsl = wgslFn(
 }`,
 )
 
+/** The roughness of a blade under the push `push` (`pushBend`, a tilt in quarter turns): its
+ *  variety's, widened as it lies — by its tilt, a quarter turn flat — by the slopes of a laid mat
+ *  (`BLADE_LAID_SLOPES`), the variances added to its lobe's `α² = roughness⁴`; 1 at most.
+ *  TypeScript twin: `bladeRoughness`. */
+export const bladeRoughnessWgsl = wgslFn(
+  'bladeRoughness',
+  [CONSTS_WGSL],
+  `fn bladeRoughness(push:vec2f)->f32{
+ let a=draw.roughness*draw.roughness;
+ return min(sqrt(sqrt(a*a+BLADE_LAID_SLOPES*min(length(push),1.0))),1.0);
+}`,
+)
+
 /**
  * The linear colour of blade `look` at height `t` along it, over the ground's `tint`
  * (`bladeTintOf`): from its root's — the ground's colour taken by `groundTint` — to its tip's; its
@@ -405,13 +431,15 @@ export const bladeColourWgsl = wgslFn(
 /** What a blade's vertex hands its pixels: the colour, the strip's normal, the ground's normal and
  *  how much of it the pixel takes, how far the colour joined the ground's, and the vertex's clip
  *  place now and at the image before, unjittered, with whether its blade moved by itself (`moves`);
- *  the share of the fifth range's blade not yet drawn (`gone`, 0 in the others). */
+ *  the share of the fifth range's blade not yet drawn (`gone`, 0 in the others); its roughness as
+ *  it lies (`rough`, `bladeRoughness`). */
 const BLADE_VARY_WGSL = wgslStruct(
   'BladeVary',
   [],
   `struct BladeVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
 @location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
-@location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) @interpolate(flat) gone:f32}`,
+@location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) @interpolate(flat) gone:f32,
+@location(9) @interpolate(flat) rough:f32}`,
 )
 
 /** The tilts of a blade (`bladeTilt`) at the image before: the wind as it blew then
@@ -465,7 +493,8 @@ const TUFT_VARY_WGSL = wgslStruct(
   `struct TuftVary{@builtin(position) position:vec4f,@location(0) colour:vec3f,@location(1) normal:vec3f,
 @location(2) @interpolate(flat) ground:vec3f,@location(3) @interpolate(flat) blend:f32,@location(4) @interpolate(flat) fade:f32,
 @location(5) now:vec4f,@location(6) before:vec4f,@location(7) @interpolate(flat) moves:u32,@location(8) uv:vec2f,
-@location(9) @interpolate(flat) share:f32,@location(10) @interpolate(flat) centres:vec4f,@location(11) @interpolate(flat) leans:vec4f}`,
+@location(9) @interpolate(flat) share:f32,@location(10) @interpolate(flat) centres:vec4f,@location(11) @interpolate(flat) leans:vec4f,
+@location(12) @interpolate(flat) rough:f32}`,
 )
 
 /** A tuft's blades (`BLADE_TUFT`, four) on its card, by its root's own hash (`BLADE_TUFT_SALT`):
@@ -654,19 +683,20 @@ fn bladeRootOf(r:BladeRecord)->BladeRoot{
  out.before=draw.beforeToClip*vec4f(rel+before,1.0);
  out.moves=select(0u,1u,b.moves);
  out.gone=gone;
+ out.rough=bladeRoughness(b.push);
  return out;
 }
-fn bladeOutOf(colour:vec3f,normal:vec3f,ground:vec3f,blend:f32,fade:f32,now:vec4f,before:vec4f,moves:u32,front:bool)->BladeOut{
+fn bladeOutOf(colour:vec3f,normal:vec3f,ground:vec3f,blend:f32,fade:f32,rough:f32,now:vec4f,before:vec4f,moves:u32,front:bool)->BladeOut{
  let face=normalize(select(-normal,normal,front));
  let n=normalize(mix(face,ground,blend));
  // A branch, not a select, which would measure the vector of a still blade too.
  var vector=0u;
  if(moves!=0u){vector=bladeVector(now,before);}
- return BladeOut(vec4f(colour,0.0),vec4f(n,draw.roughness),${BLADE_SURFACE_FLAGS}u,
+ return BladeOut(vec4f(colour,0.0),vec4f(n,rough),${BLADE_SURFACE_FLAGS}u,
   vec4f(colour*(draw.transmission*(1.0-fade)),draw.opacity),vector);
 }
 fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
- return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.now,vary.before,vary.moves,front);
+ return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.rough,vary.now,vary.before,vary.moves,front);
 }
 @fragment fn bladeFragment(vary:BladeVary,@builtin(front_facing) front:bool)->BladeOut{
  return bladeSurface(vary,front);
@@ -705,13 +735,14 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
  out.share=blade/wide;
  out.centres=shape.centres;
  out.leans=shape.leans;
+ out.rough=bladeRoughness(b.push);
  return out;
 }
 @fragment fn tuftFragment(vary:TuftVary,@builtin(front_facing) front:bool)->BladeOut{
  let du=max(fwidth(vary.uv.x),1e-5);
  let alpha=tuftAlpha(vary.uv,du,vary.share,vary.centres,vary.leans);
  if(bladeDitherCut(vary.position.xy,1.0-alpha)){discard;}
- return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.now,vary.before,vary.moves,front);
+ return bladeOutOf(vary.colour,vary.normal,vary.ground,vary.blend,vary.fade,vary.rough,vary.now,vary.before,vary.moves,front);
 }`,
   [
     DRAW_UNIFORM_WGSL,
@@ -742,6 +773,7 @@ fn bladeSurface(vary:BladeVary,front:bool)->BladeOut{
     bladeTintOfWgsl,
     bladeOcclusionWgsl,
     bladeShadeWgsl,
+    bladeRoughnessWgsl,
     bladeColourWgsl,
     bladeDitherCutWgsl,
     TUFT_VARY_WGSL,
