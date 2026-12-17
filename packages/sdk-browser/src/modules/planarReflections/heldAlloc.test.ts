@@ -24,7 +24,7 @@ test('a composite over the views it bound the image before creates nothing', () 
     createTexture: () => ({ createView: () => ({}), destroy() {} }),
     createSampler: () => ({}),
     createBindGroup: () => (groups++, {}),
-    queue: { writeBuffer() {} },
+    queue: { writeBuffer() {}, writeTexture() {} },
   } as unknown as GPUDevice
   const pass = { setPipeline() {}, setBindGroup() {}, setViewport() {}, draw() {}, end() {} }
   const encoder = { beginRenderPass: () => pass } as unknown as GPUCommandEncoder
@@ -52,6 +52,7 @@ test('a composite over the views it bound the image before creates nothing', () 
     {} as GPUTextureView,
     [8, 8],
     [8, 8],
+    undefined,
   )
   commitSubmitted(encoder)
   const inputs = {

@@ -10,7 +10,7 @@ import type { WebgpuRunState } from '../backend/state/run.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { NO_IMAGE } from '../../gpu/core/canvasRecord.ts'
 import { settleImage } from '../../diagnostic/why/image.ts'
-import { NOT_DRAWN, VERDICT } from '../../diagnostic/why/names.ts'
+import { NOT_DRAWN, VERDICT, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { amendFrameVerdict } from '../../diagnostic/time/frameRow.ts'
 
 /** A main image drawn for its slot, not on the canvas yet: its number in its world (`NO_IMAGE`:
@@ -50,7 +50,7 @@ const none = (): ForSlot => ({
   image: NO_IMAGE,
   filed: -1,
   timed: -1,
-  role: 0,
+  role: VIEW_ROLE.main,
   because: -1,
   verdict: -1,
 })

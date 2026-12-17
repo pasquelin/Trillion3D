@@ -68,6 +68,12 @@ export const volumetricShadowsOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
 /** Whether the project traces the translucent surfaces' shadow (`shadowTranslucentQuality` above 0). */
 export const tracesTranslucent = (rt: WebgpuPagesRuntime) => rt.setup.translucentShadow.quality > 0
 
+/** Whether the nearest translucent layer's sun shadow is projected and denoised as the opaque surfaces' are: the project traces the
+ *  translucent surfaces' shadow (`tracesTranslucent`) and a sun's pages are marked in this image (`marksSunPages`). The front pass then
+ *  writes the layer's normals, which the projection's receiver and the denoise read. */
+export const projectsFrontSuns = (rt: WebgpuPagesRuntime) =>
+  tracesTranslucent(rt) && marksSunPages(rt)
+
 /** Whether a sun's shadow pages are marked in this image: a lit view, the shadow maps' plan of an
  *  earlier image in place, a sun that casts. */
 export const marksSunPages = (rt: WebgpuPagesRuntime) => {

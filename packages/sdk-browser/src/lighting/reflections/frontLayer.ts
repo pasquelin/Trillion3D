@@ -38,7 +38,9 @@
  *
  * Bytes: 4 + 4 a pixel (depth, flags) with blends; 8 + 8 + 23 more (normals, radiance, the grid's 28
  * a texel and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
- * lobes target's once one carries a lobe.
+ * lobes target's once one carries a lobe; the normals' 8 alone where only the projection of the suns'
+ * shadow on the layer reads it (`normalsOnly`, `../shadows/pagedShadow/frame/pagedShadowGates.ts`'s
+ * `projectsFrontSuns`).
  */
 import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -74,6 +76,10 @@ const FRONT_OUTPUT = {
   lobes: { wgsl: 'vec4u', format: PHYSICAL_LOBES_FORMAT, from: 2 },
   base: { wgsl: 'vec4f', format: SURFACE_FORMATS[0], from: 3 },
 } as const
+/** The front layer's thin mark (`blend/frontStageWgsl.ts`, its shaded variant): a fragment whose surface is thin (a subsurface colour,
+ *  its \`thinSurface\`) where the suns' shadow is projected onto the layer, a bit of the layer's flags that projection alone reads
+ *  (\`PAGED_SHADOW_FRONT_LAYER\`) — no reflection, no sampled lighting, no surface flag of the opaque surfaces holds it. */
+export const FRONT_THIN_FLAG = 1 << 30
 /** What a front pass writes past the depth and the flags: nothing, the surface, it and its lobes, or those and the base colour and metalness (what the sampled lighting of the layer reads). */
 export type FrontOutputs = (typeof FRONT_OUTPUT)[keyof typeof FRONT_OUTPUT]['from']
 /** Each `FrontOutputs`' outputs in order: the stage's targets, `FrontOut` and attachments read them. */
@@ -118,6 +124,10 @@ type FrontHeld = {
   normals: GPUTexture
   lobes: GPUTexture
   traced: GPUTexture
+  /** The bands of the traced radiance (`growFrontBands`, the one rule of their places): the sampled lighting's and the suns'
+   *  shadow's, −1 for none. */
+  litBand: number
+  shadowBand: number
   /** The front surface's own resolved pixels (`resolvedView`), made at the view's size with its normals: the opaque surface's accumulation reads its own after the front's resolve ran. */
   resolved?: GPUTexture
   /** The surface buffer the sampled lighting reads the layer as (`FrontSurface`), made at the view's size the first time a pass writes the base colour. */
@@ -156,6 +166,14 @@ const frontTexture = (
   size: GPUExtent3D,
 ) => device.createTexture({ label: LABEL, size, format, usage })
 
+/** The usage of the layer's flags and normals: drawn by the front pass, read by the passes that read the layer, and copied into the
+ *  lit layer's surface next to its base colour (`copyIntoSurface`), which a copy's source must allow. */
+const copiedUsage = () => attachmentUsage() | GPUTextureUsage.COPY_SRC
+
+/** The usage of the layer's lobes: drawn by the front pass, sampled by the trace, and read by load by the sampled lighting of the lit
+ *  layer as it reads the opaque surfaces' (`PHYSICAL_LOBES_TARGET`: a read-only storage texture). */
+const lobesUsage = () => attachmentUsage() | GPUTextureUsage.STORAGE_BINDING
+
 /** The textures of a front layer at `width × height`, `blends` sizing its depth and flags. */
 function createFrontHeld(
   device: GPUDevice,
@@ -171,9 +189,9 @@ function createFrontHeld(
       attachmentUsage() | GPUTextureUsage.COPY_DST,
       blends ? full : one,
     ),
-    flags = frontTexture(device, FRONT_OUTPUT.flags.format, attachmentUsage(), blends ? full : one),
-    normals = frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), one),
-    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), one),
+    flags = frontTexture(device, FRONT_OUTPUT.flags.format, copiedUsage(), blends ? full : one),
+    normals = frontTexture(device, FRONT_OUTPUT.normal.format, copiedUsage(), one),
+    lobes = frontTexture(device, FRONT_OUTPUT.lobes.format, lobesUsage(), one),
     traced = createFrontTraced(device, one)
   const views = {
     depth: depth.createView(),
@@ -188,6 +206,8 @@ function createFrontHeld(
     normals,
     lobes,
     traced,
+    litBand: -1,
+    shadowBand: -1,
     grids: createReflectionGrids(device, LABEL, one),
     views,
   }
@@ -230,46 +250,85 @@ function growFront(
   return { texture: remake(), bytes }
 }
 
+/** The front layer's resolved pixels and grids made at the view's size, the first time a pass whose surface the trace reads asks
+ *  for them, their bytes added to `bytes`. */
+function growFrontTraced(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  bytes: { targetBytes: number },
+) {
+  const { width, height } = size
+  if (!held.resolved) {
+    held.resolved = storageTexture(device, LABEL, [width, height], REFLECTION_GRID_FORMAT)
+    held.views.resolved = held.resolved.createView()
+    bytes.targetBytes += resolvedBytes(width, height)
+  }
+  if (held.grids.pixels[0] < width || held.grids.pixels[1] < height) {
+    retire(device, held.grids)
+    held.grids = createReflectionGrids(device, LABEL, [width, height])
+    bytes.targetBytes += gridBytes(width, height) - gridBytes(1, 1)
+  }
+}
+
+/**
+ * THE BANDS OF THE FRONT'S TRACED RADIANCE, the one texture the forward programs read of the layer (`FRONT_TRACED_FORMAT`, their
+ * stage holds no binding to spare), a view tall each, in their order: the reflections' (a pass whose surface the trace reads:
+ * `outputs` past 0, not `normalsOnly`), the sampled lighting's light (`outputs` 3, `modules/sampledLights/frontLightWgsl.ts`), the
+ * suns' shadow on the layer (`shaded`, `modules/shadows/pagedShadow/projection/frontShadowPack.ts`). The texture made at their
+ * height where it is not, its bytes added to `bytes`; held as it is by a pass of none.
+ */
+function growFrontBands(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  outputs: FrontOutputs,
+  normalsOnly: boolean,
+  shaded: boolean,
+  bytes: { targetBytes: number },
+) {
+  const before = (outputs > 0 && !normalsOnly ? 1 : 0) + (outputs > 2 ? 1 : 0)
+  const count = before + (shaded ? 1 : 0)
+  if (!count) return
+  held.litBand = outputs > 2 ? before - 1 : -1
+  held.shadowBand = shaded ? before : -1
+  const tracedSize = { width: size.width, height: size.height * count },
+    t = growFront(device, tracedSize, held.traced, () =>
+      createFrontTraced(device, [tracedSize.width, tracedSize.height]),
+    )
+  if (t.texture !== held.traced) held.views.traced = (held.traced = t.texture).createView()
+  bytes.targetBytes += t.bytes
+}
+
 /** The front layer's normals, radiance and grids made at the view's size, the first time `outputs` ask for them, and its lobes
- *  the first time they ask for those, their bytes added to `bytes`. */
+ *  the first time they ask for those, their bytes added to `bytes`; with `normalsOnly`, its normals alone (`growFrontTraced` not
+ *  asked): what the projection of the suns' shadow on the layer reads where nothing else reads its surface. */
 function growFrontHeld(
   device: GPUDevice,
   size: { width: number; height: number },
   held: FrontHeld,
   outputs: FrontOutputs,
   bytes: { targetBytes: number },
+  normalsOnly: boolean,
+  shaded: boolean,
 ) {
   const { width, height } = size,
     { views } = held
   if (outputs > 0) {
     const n = growFront(device, size, held.normals, () =>
-        frontTexture(device, FRONT_OUTPUT.normal.format, attachmentUsage(), [width, height]),
-      ),
-      // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`modules/sampledLights/frontLightWgsl.ts`).
-      tracedSize = { width, height: outputs > 2 ? height * 2 : height },
-      t = growFront(device, tracedSize, held.traced, () =>
-        createFrontTraced(device, [tracedSize.width, tracedSize.height]),
-      )
-    if (!held.resolved) {
-      held.resolved = storageTexture(device, LABEL, [width, height], REFLECTION_GRID_FORMAT)
-      views.resolved = held.resolved.createView()
-      bytes.targetBytes += resolvedBytes(width, height)
-    }
+      frontTexture(device, FRONT_OUTPUT.normal.format, copiedUsage(), [width, height]),
+    )
     if (n.texture !== held.normals) views.normals = (held.normals = n.texture).createView()
-    if (t.texture !== held.traced) views.traced = (held.traced = t.texture).createView()
-    bytes.targetBytes += n.bytes + t.bytes
-    if (held.grids.pixels[0] < width || held.grids.pixels[1] < height) {
-      retire(device, held.grids)
-      held.grids = createReflectionGrids(device, LABEL, [width, height])
-      bytes.targetBytes += gridBytes(width, height) - gridBytes(1, 1)
-    }
+    bytes.targetBytes += n.bytes
+    if (!normalsOnly) growFrontTraced(device, size, held, bytes)
   }
+  growFrontBands(device, size, held, outputs, normalsOnly, shaded, bytes)
   if (outputs > 1) {
     const l = growFront(
       device,
       size,
       held.lobes,
-      () => frontTexture(device, FRONT_OUTPUT.lobes.format, attachmentUsage(), [width, height]),
+      () => frontTexture(device, FRONT_OUTPUT.lobes.format, lobesUsage(), [width, height]),
       // The lobes target's own accounting (`PHYSICAL_LOBES_TARGET`), as the surface buffer's.
       PHYSICAL_LOBES_TARGET.bytes(width, height, true) -
         PHYSICAL_LOBES_TARGET.bytes(width, height, false),
@@ -291,7 +350,7 @@ function growFrontHeld(
   }
 }
 
-/** The traced radiance `held` holds past the view's `size` (`growFrontHeld`, the sampled lighting's half) made a texel again, retired
+/** The traced radiance `held` holds with the sampled lighting's band (`growFrontBands`) made a texel again, the band of the suns' shadow with it, retired
  *  with the image that may still name it, its bytes taken off `bytes` (`FrontLayer.releaseLit`). Whether it held it. */
 function releaseFrontLit(
   device: GPUDevice,
@@ -300,7 +359,9 @@ function releaseFrontLit(
   bytes: { targetBytes: number },
 ) {
   const { traced } = held
-  if (traced.height <= size.height) return false
+  if (held.litBand < 0 || traced.height <= size.height) return false
+  // The band of the suns' shadow goes with it: the next pass that writes a band makes them again.
+  held.litBand = held.shadowBand = -1
   retire(device, traced)
   held.traced = createFrontTraced(device, [1, 1])
   held.views.traced = held.traced.createView()
@@ -358,7 +419,7 @@ function frontPassTargets(views: FrontHeld['views']) {
 }
 
 /** The front pass's attachments for `outputs` — with `split`, the lit layer's first pass's (`FRONT_SPLIT_OUTPUTS`) —: its normals, radiance and lobes made at the view's size
- *  the first time they are written, their bytes added to `bytes`. */
+ *  the first time they are written, their bytes added to `bytes`; with `normalsOnly`, its normals alone (`growFrontHeld`). */
 function beginFrontOutputs(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -367,10 +428,12 @@ function beginFrontOutputs(
   outputs: FrontOutputs,
   bytes: { targetBytes: number },
   split: boolean,
+  normalsOnly: boolean,
+  shaded: boolean,
 ) {
   const { out, colours, surface, pass } = targets
   pass.colorAttachments = split ? surface : colours[outputs]
-  growFrontHeld(device, size, held, outputs, bytes)
+  growFrontHeld(device, size, held, outputs, bytes, normalsOnly, shaded)
   if (outputs > 0) out.normal.view = held.views.normals
   if (outputs > 1) out.lobes.view = held.views.lobes
   if (outputs > 2) out.base.view = held.surface!.baseView
@@ -407,15 +470,14 @@ export function createFrontLayer(
   height: number,
   blends: boolean,
 ) {
-  const held = createFrontHeld(device, width, height, blends),
-    { views } = held
-  const targets = frontPassTargets(views)
+  const held = createFrontHeld(device, width, height, blends)
+  const targets = frontPassTargets(held.views)
   return joined(
     {
       /** Whether it holds the view's pixels: the scene had a blend when it was made. */
       wanted: blends,
       depth: held.depth,
-      views,
+      views: held.views,
       /** The stamp of the last image that drew the front pass, and of the last one whose pass wrote
        *  the reflecting surface (`frontStamp`): zero before any. */
       drawn: 0,
@@ -423,6 +485,21 @@ export function createFrontLayer(
       /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
        *  before any. */
       surfaced: 0,
+      /** Whether the last front pass drew with the shaded stage variant (`blend/frontStageWgsl.ts`): the layer's flags and normals
+       *  as the suns' projection onto it reads them (`modules/shadows/pagedShadow/frame/pagedShadowFrontShadow.ts`). */
+      drawnShaded: false,
+      /** The stamp of the last image that wrote the suns' shadow into its band of the traced radiance
+       *  (`modules/shadows/pagedShadow/projection/frontShadowPack.ts`): zero before any. */
+      shaded: 0,
+      /** The first row of the traced radiance's sampled-lighting band (`growFrontBands`), −1 where it holds none. */
+      get litRow() {
+        return held.litBand < 0 ? -1 : held.litBand * height
+      },
+      /** The first row of the band of the suns' shadow in the traced radiance (`growFrontBands`), −1
+       *  where it holds none: the last band, `traced.height - height` (`frontShadowPack.ts` reads it so). */
+      get shadowRow() {
+        return held.shadowBand < 0 ? -1 : held.shadowBand * height
+      },
       /** The layer as a surface buffer's layers, once a pass wrote it: the views the lighting reads,
        *  and the base colour's the front pass draws into. */
       get surface():
@@ -444,11 +521,12 @@ export function createFrontLayer(
       },
     },
     frontPasses(device, { width, height }, held, targets),
+    frontHoldings(device, { width, height }, held),
   )
 }
 
 /** A front layer's passes over what it holds (`held`) at the view's `size`, through its
- *  `targets`, stamping the layer they are called on (`drawn`, `reflected`, `surfaced`). */
+ *  `targets`, stamping the layer they are called on (`drawn`, `reflected`). */
 function frontPasses(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -460,7 +538,9 @@ function frontPasses(
      *  `outputs` (`FrontOutputs`): its normals, radiance and lobes made at the view's size the first
      *  time they are written, their bytes added to `bytes`. With `split`, a lit layer a device draws
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
-     *  (`basePass`). */
+     *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 whose normals alone are read — the
+     *  projection of the suns' shadow on the layer —: the trace's targets are not made. With `shaded`,
+     *  the traced radiance holds the band of the suns' shadow (`growFrontBands`, `shadowRow`). */
     begin(
       this: { drawn: number; reflected: number },
       stamp: number,
@@ -468,11 +548,23 @@ function frontPasses(
       outputs: FrontOutputs,
       bytes: { targetBytes: number },
       split = false,
+      normalsOnly = false,
+      shaded = false,
     ) {
       this.drawn = stamp
       targets.out.front.view = front
       if (outputs > 0) this.reflected = stamp
-      return beginFrontOutputs(device, size, held, targets, outputs, bytes, split)
+      return beginFrontOutputs(
+        device,
+        size,
+        held,
+        targets,
+        outputs,
+        bytes,
+        split,
+        normalsOnly,
+        shaded,
+      )
     },
     /** The second pass of a lit layer drawn in two, after the first `begin` gave (`split`): the base
      *  colour alone, over the depth the first wrote, which it tests and keeps. A method, as `begin`
@@ -480,6 +572,17 @@ function frontPasses(
     basePass() {
       return targets.basePass
     },
+  }
+}
+
+/** What a front layer holds (`held`) at the view's `size`, read and given back: its surface copied out after a pass
+ *  (`surfaced`), its lobes' view, the sampled lighting's light and the grids released, everything destroyed. */
+function frontHoldings(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+) {
+  return {
     /** The layer as a surface buffer's layers (`FrontSurface`), after a pass of `outputs` 3: its normals and flags copied next to the base colour the pass wrote. */
     surfaceFrom(this: { drawn: number; surfaced: number }, encoder: GPUCommandEncoder) {
       const { surface } = held
@@ -492,7 +595,7 @@ function frontPasses(
       return held.views.lobes
     },
     /** The sampled lighting's light of the layer given back (its module's stop): the traced radiance,
-     *  twice the view tall while that lighting lights the layer (`growFrontHeld`), made a texel again,
+     *  holding that lighting's band while it lights the layer (`growFrontBands`), made a texel again,
      *  retired with the image that may still name it and its bytes taken off `bytes` — the next pass
      *  that writes the lit layer makes it again, read from nothing, so no light of before the stop is
      *  read after a start. Whether it held it. */

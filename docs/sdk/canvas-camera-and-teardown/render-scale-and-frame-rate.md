@@ -62,7 +62,7 @@ name the family each setting a group writes belongs to (`antialiasing` the tempo
 reads as not enumerable, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks it.
 
 `world.dynamicResolution`: the eleven settings tuning that fit. Fields, ranges, defaults and how to
-set them: [Dynamic resolution](../../engine/temporal-antialiasing.md#dynamic-resolution).
+set them: [Dynamic resolution](../../engine/temporal-antialiasing/dynamic-resolution.md#dynamic-resolution).
 
 ```js
 const world = createWorld('viewer', { renderScale: 'auto', maxFrameRate: 60 })
