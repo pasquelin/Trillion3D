@@ -379,6 +379,35 @@ function createCarry(jolt: JoltExports, memory: WebAssembly.Memory) {
   }
 }
 
+/** What `jolt`'s last step left, read from its `memory`: its `poses` and `events` words, and
+ *  what it dropped, refused, added, left diverged and broke (`startJolt`). */
+const stepReads = (
+  jolt: JoltExports,
+  memory: WebAssembly.Memory,
+  poses: number,
+  events: number,
+) => ({
+  /** The module's pose words, valid until the next step. */
+  poses: (count: number) => u32At(memory, poses, count * POSE_WORDS),
+  /** The module's event words for the last step. */
+  events: () => u32At(memory, events, jolt.jolt_event_count() * EVENT_WORDS),
+  /** Enters the last step dropped past `budget.contactEvents`. */
+  dropped: () => jolt.jolt_dropped_events(),
+  /** The budgets the last step's collision ran out of, named; empty when none. */
+  overflow: () => overflowOf(jolt),
+  /** The engine ids of the bodies whose shape the last step refused. */
+  refused: () => listed(jolt.jolt_refused_count(), jolt.jolt_refused),
+  /** The kinematic bodies the last step added (`centredOf`). */
+  centred: () => centredOf(jolt),
+  /** The engine ids of the bodies the last step left non-finite: taken out, nothing sent. */
+  diverged: () => listed(jolt.jolt_diverged_count(), jolt.jolt_diverged),
+  /** The ids of the joints the last step broke. */
+  broken: () => listed(jolt.jolt_broken_count(), jolt.jolt_broken),
+  active: () => jolt.jolt_active_count(),
+  /** Bounds the jobs a step splits its work into (`createThreadTuner`); returns the bound. */
+  concurrency: (count: number) => jolt.jolt_concurrency(count),
+})
+
 /**
  * Starts an opened module for a budget's bodies, pairs and contacts, stepped by `threads` threads
  * (those it was opened with) in fixed steps of `step` seconds, the page's (`start.step`): what a
@@ -423,25 +452,7 @@ export function startJolt(
       if (posed === 0xffffffff) throw commandFailure(jolt)
       return posed
     },
-    /** The module's pose words, valid until the next step. */
-    poses: (count: number) => u32At(memory, poses, count * POSE_WORDS),
-    /** The module's event words for the last step. */
-    events: () => u32At(memory, events, jolt.jolt_event_count() * EVENT_WORDS),
-    /** Enters the last step dropped past `budget.contactEvents`. */
-    dropped: () => jolt.jolt_dropped_events(),
-    /** The budgets the last step's collision ran out of, named; empty when none. */
-    overflow: () => overflowOf(jolt),
-    /** The engine ids of the bodies whose shape the last step refused. */
-    refused: () => listed(jolt.jolt_refused_count(), jolt.jolt_refused),
-    /** The kinematic bodies the last step added (`centredOf`). */
-    centred: () => centredOf(jolt),
-    /** The engine ids of the bodies the last step left non-finite: taken out, nothing sent. */
-    diverged: () => listed(jolt.jolt_diverged_count(), jolt.jolt_diverged),
-    /** The ids of the joints the last step broke. */
-    broken: () => listed(jolt.jolt_broken_count(), jolt.jolt_broken),
-    active: () => jolt.jolt_active_count(),
-    /** Bounds the jobs a step splits its work into (`createThreadTuner`); returns the bound. */
-    concurrency: (count: number) => jolt.jolt_concurrency(count),
+    ...stepReads(jolt, memory, poses, events),
     ...live,
     ...createCarry(jolt, memory),
     ...queries,

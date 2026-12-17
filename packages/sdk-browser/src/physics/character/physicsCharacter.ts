@@ -155,6 +155,18 @@ function fireEvents(view: View, events: CharacterEvents) {
   view.landed = -1
 }
 
+/** A character's view of its body as the reports leave it: falling, at the origin, before any. */
+const createView = (): View => ({
+  feet: new Float64Array(3),
+  states: { from: new Float64Array(3), to: new Float64Array(3) },
+  velocity: new Float64Array(3),
+  grounded: false,
+  mode: 'falling',
+  crouched: false,
+  landed: -1,
+  jumps: 0,
+})
+
 /**
  * A CHARACTER WHOSE BODY IS THE MODULE'S, in the world's physics worker (`characterDriver.ts`): the
  * same `CharacterBody` the controller drives, with the same settings, but the capsule meets every
@@ -167,16 +179,7 @@ export function createPhysicsCharacter(
   port: CharacterPort,
   settings: CharacterSettings,
 ): CharacterBody {
-  const view: View = {
-    feet: new Float64Array(3),
-    states: { from: new Float64Array(3), to: new Float64Array(3) },
-    velocity: new Float64Array(3),
-    grounded: false,
-    mode: 'falling',
-    crouched: false,
-    landed: -1,
-    jumps: 0,
-  }
+  const view = createView()
   const { feet, velocity } = view,
     { from, to } = view.states,
     steps2 = createTwoSteps(1),
