@@ -8,20 +8,18 @@
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import {
-  BLADE_SHADOW_COUNTERS,
-  BLADE_SHADOW_WORD,
-  bladeShadowCastOf,
-  bladeShadowCasts,
-  bladeShadowDemandOf,
-  bladeShadowKeys,
-} from '../../../packages/sdk-browser/src/modules/terrain/kit.fixture.ts'
-import { readWords } from '../../kit/device/computeReadback.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
-import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { measurementSdk } from '../../kit/device/renderHarness.ts'
 import { HELD_LIGHT, changed, type Look, type World } from '../world/appendProof.ts'
 import { proofWorld } from '../world/proofWorld.ts'
+import {
+  markCasts,
+  runtime,
+  shadowBias,
+  shadowCounts,
+  type ShadowBias,
+  type ShadowCounts,
+} from './wakeShadows.ts'
 
 /** The canvas, CSS pixels, one image pixel each: Dawn's page browser draws every canvas at its
  *  window's size (`tests/kit/device/onDawn.ts`), so the one asked is that one. The image's size is
@@ -69,19 +67,6 @@ const LOOK: Look = { eye: [14.6, 1.8, MIDDLE - 4.5], at: [14.6, 0, MIDDLE] }
 /** A box of the image, pixels, rows counted from the bottom as the capture gives them: columns
  *  `x0` to `x1` and rows `y0` to `y1`, ends excluded. */
 export type Box = { x0: number; x1: number; y0: number; y1: number }
-
-/** What the blades' shadows of one variety counted at an image (`BLADE_SHADOW_WORD`): the pages
- *  listed in the moving pose, those the room refused, and the cells and items the moving ones
- *  asked, their one word read as its two fields (`demand`, `bladeShadowDemandOf`). */
-export type ShadowCounts = Record<Exclude<keyof typeof BLADE_SHADOW_WORD, 'demand'>, number> & {
-  demand: { cells: number; items: number }
-}
-
-/** The shadows' resolution bias at an image, in levels: the page pool's (`pool`, the pressure the
- *  pool's feedback raises, `PagedShadowCacheManager.pressureBias`) and the memory grant's
- *  (`memory`, the halvings of a pool made smaller than asked). Either one moves every map's level,
- *  so the pages the blades and their wake are drawn in: the proof reads its images at one bias. */
-export type ShadowBias = { pool: number; memory: number }
 
 /** One image read: the world's seconds after the walker crossed the band's centre (negative: the
  *  rest image, before the walk), its pixels, RGBA, bottom row first, what each variety's
@@ -137,52 +122,13 @@ function boxOf(world: World, strip: Strip, width: number, height: number): Box {
   }
 }
 
-/** The shadows' casts counted before the frame drawn last (`bladeShadowCasts`): a variety's
- *  counters stamped past it were written at that frame. */
-let castsBefore = 0
-
 /** One frame lived and drawn, its work landed before the next: no frame drawn while a pipeline
  *  compiles (`compiledFrame`), so each one steps the world by `STEP_MS`. */
 async function drawn(world: World) {
   await compiledFrame(sessionOf(world).gpuDevice)
-  castsBefore = bladeShadowCasts()
+  markCasts()
   world.render()
   await sessionOf(world).engine.flush({ image: false })
-}
-
-/** The engine's runtime of the world the page opens (`keepWorldRuntime`): what the shadows'
- *  counters are read back from. */
-const runtime = keepWorldRuntime()
-
-/** What each variety's shadows counted at the image drawn last (`drawn`), its counters copied
- *  back (`readWords`) once the image landed where that image's pass wrote them (`castAt`); none
- *  counted where the pass did not run for it at that image — its counters then hold an older
- *  image's. Their lists are found, never asked, so the read keeps none alive. */
-async function shadowCounts(): Promise<ShadowCounts[]> {
-  const rt = runtime(),
-    device = rt?.gpu.device
-  if (!rt || !device) throw new Error('the world opened no runtime to read the shadows from')
-  const counts: ShadowCounts[] = []
-  for (const key of bladeShadowKeys(rt.gpu)) {
-    const cast = bladeShadowCastOf(rt.gpu, key)
-    const words =
-      cast && cast.castAt > castsBefore
-        ? await readWords(device, cast.counters, 4 * BLADE_SHADOW_COUNTERS)
-        : new Uint32Array(BLADE_SHADOW_COUNTERS)
-    const named = Object.entries(BLADE_SHADOW_WORD).map(([name, at]) => [name, words[at]!])
-    const [cells, items] = bladeShadowDemandOf(words[BLADE_SHADOW_WORD.demand]!)
-    counts.push({ ...Object.fromEntries(named), demand: { cells, items } } as ShadowCounts)
-  }
-  return counts
-}
-
-/** The shadows' resolution bias the image drawn last was drawn at (`ShadowBias`). */
-function shadowBias(): ShadowBias {
-  const lights = runtime()?.lights
-  return {
-    pool: lights?.pagedShadow?.state.cache.pressureBias ?? NaN,
-    memory: lights?.memory.bias ?? NaN,
-  }
 }
 
 /** The image `world` shows, bottom row first: refused unless it is the canvas's size, the one its

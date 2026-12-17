@@ -5,121 +5,20 @@
 // at every image, never none, never both.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
-import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { bladeShadowAdmitted, bladeShadowDemandOf, bladeShadowDemandWord } from './shadow.ts'
 import {
-  BLADE_SHADOW_CELLS,
   BLADE_SHADOW_COUNTERS,
-  BLADE_SHADOW_DEMAND_SHIFT,
   BLADE_SHADOW_PHASE_COUNT,
   BLADE_SHADOW_PHASE_MOVING,
   BLADE_SHADOW_PHASE_SPILLED,
-  BLADE_SHADOW_PHASE_UNCACHED_FIRST,
-  BLADE_SHADOW_PHASE_UNCACHED_LAST,
   BLADE_SHADOW_RECORD_CLEARED,
   BLADE_SHADOW_RECORD_DEMOTED,
   BLADE_SHADOW_RECORD_MOVING,
   BLADE_SHADOW_RECORD_PENDING,
-  BLADE_SHADOW_RECORD_SPILLED,
-  BLADE_SHADOW_ROOM,
   BLADE_SHADOW_WORD,
-  bladeShadowRecordsWgsl,
 } from './shadowWgsl.ts'
 import { type V2 } from './shadowWgsl.fixture.ts'
-
-/** The phases the moving pages' cost is counted in, and those they are listed in, in their order. */
-const COUNTING = [
-  BLADE_SHADOW_PHASE_COUNT,
-  BLADE_SHADOW_PHASE_UNCACHED_FIRST,
-  BLADE_SHADOW_PHASE_UNCACHED_LAST,
-]
-const LISTING = [BLADE_SHADOW_PHASE_MOVING, BLADE_SHADOW_PHASE_SPILLED]
-
-type Ref = { get(): number; set(v: number): void }
-
-/** The records' functions over a scope of their own: `pages` records, the counters, a room of
- *  `room` items and `cells` cells. */
-function recordsRun(pages: number, room: number, cells: number) {
-  // What runs after a thread's `steps`-th atomic step, before its next (`midway`): another
-  // thread's work.
-  let midway: (() => void) | undefined,
-    steps = 0
-  const step = <T>(value: T) => {
-    if (--steps > 0) return value
-    const between = midway
-    midway = undefined
-    between?.()
-    return value
-  }
-  const scope = {
-    shade: { room, cells, turn: 0 },
-    counters: new Array<number>(BLADE_SHADOW_COUNTERS).fill(0),
-    records: new Array<number>(pages).fill(0),
-    atomicSub: (p: Ref, value: number) => {
-      const old = p.get()
-      p.set(old - value)
-      return step(old)
-    },
-    atomicAdd: (p: Ref, value: number) => {
-      const old = p.get()
-      p.set(old + value)
-      return step(old)
-    },
-    atomicLoad: (p: Ref) => step(p.get()),
-    atomicCompareExchangeWeak: (p: Ref, compare: number, value: number) => {
-      const old = p.get()
-      if (old === compare) p.set(value)
-      return step({ old_value: old, exchanged: old === compare })
-    },
-  }
-  /** `work` run by another thread between the next thread's `after`-th atomic step and its next. */
-  const interleave = (work: () => void, after = 1) => {
-    midway = work
-    steps = after
-  }
-  /** The work `interleave` left waiting, run where the thread took fewer steps. */
-  const settle = () => {
-    steps = 0
-    step(undefined)
-  }
-  const run = shaderRun<{
-    bladeShadowMarkCleared(at: number): void
-    bladeShadowCounted(at: number, uncached: boolean, phase: number): boolean
-    bladeShadowCount(at: number, cost: V2): void
-    bladeShadowListing(at: number, phase: number): boolean
-    bladeShadowDecide(at: number, wanted: boolean): void
-    bladeShadowAsks(at: number): boolean
-    bladeShadowSettle(at: number, cost: V2): void
-    bladeShadowStill(at: number): boolean
-    bladeShadowDemoted(at: number): boolean
-    bladeShadowPromoted(at: number, cost: V2): boolean
-    bladeShadowStillRoom(): number[]
-    bladeShadowLetGo(at: number): number
-    bladeShadowForget(at: number): void
-    bladeShadowAdmitted(record: number, cost: V2): boolean
-  }>(
-    wgslModule(bladeShadowRecordsWgsl),
-    [
-      'bladeShadowMarkCleared',
-      'bladeShadowCounted',
-      'bladeShadowCount',
-      'bladeShadowListing',
-      'bladeShadowDecide',
-      'bladeShadowAsks',
-      'bladeShadowSettle',
-      'bladeShadowStill',
-      'bladeShadowDemoted',
-      'bladeShadowPromoted',
-      'bladeShadowStillRoom',
-      'bladeShadowLetGo',
-      'bladeShadowForget',
-      'bladeShadowAdmitted',
-    ],
-    scope,
-  )
-  return { run, scope, interleave, settle }
-}
+import { COUNTING, LISTING, recordsRun } from './shadowWgslRecords.fixture.ts'
 
 /** A page of the pool: what its listing costs (cells, items), whether its level moves there, and
  *  which of its layers hold its blades. */
@@ -350,134 +249,6 @@ test("the maps drawn uncached ask the moving pages' half at most: the still page
     assert.deepEqual(phaseOf(at), [BLADE_SHADOW_PHASE_SPILLED], `page ${at} after them`)
   run.bladeShadowLetGo(1)
   assert.deepEqual(phaseOf(1), [BLADE_SHADOW_PHASE_MOVING], 'let go, its spill forgotten')
-})
-
-test("a cost the half refuses is never seen by another thread: the moving pages' half holds the same pages whatever order the threads count in", () => {
-  // A room of 2000 cells, its half 1000. Page 0 counted first, 600 cells; page 1 asks 600 more,
-  // past the half; page 2 asks 300, which the half holds beside page 0's.
-  const counted = (order: 'between' | 'after') => {
-    const { run, scope, interleave } = recordsRun(3, 64, 2000)
-    for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
-    run.bladeShadowCount(0, [600, 2])
-    const third = () => run.bladeShadowCount(2, [300, 1])
-    // Page 2 counted while page 1 is half way through its own count, or after it.
-    if (order === 'between') interleave(third)
-    run.bladeShadowCount(1, [600, 2])
-    if (order === 'after') third()
-    return {
-      spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
-      demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
-    }
-  }
-  const after = counted('after')
-  assert.deepEqual(after, { spilled: [false, true, false], demand: [900, 3] })
-  assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
-})
-
-test("a cost the items refuse once its cells would hold never moves the cells: the moving pages' half holds the same pages whatever order the threads count in", () => {
-  // A room of 2000 cells and 64 items, its half 1000 and 32. Page 0 counted first, 100 cells and
-  // 30 items; page 1 asks 500 cells, which the half holds, and 5 items, which it does not; page 2
-  // asks 450 cells and 1 item, which the half holds beside page 0's.
-  const counted = (order: 'between' | 'after') => {
-    const { run, scope, interleave, settle } = recordsRun(3, 64, 2000)
-    for (const at of [0, 1, 2]) run.bladeShadowMarkCleared(at)
-    run.bladeShadowCount(0, [100, 30])
-    const third = () => run.bladeShadowCount(2, [450, 1])
-    // Page 2 counted once page 1 took two atomic steps — where its cells would be claimed alone —,
-    // or after it.
-    if (order === 'between') interleave(third, 2)
-    run.bladeShadowCount(1, [500, 5])
-    settle()
-    if (order === 'after') third()
-    return {
-      spilled: scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0),
-      demand: bladeShadowDemandOf(scope.counters[BLADE_SHADOW_WORD.demand]!),
-    }
-  }
-  const after = counted('after')
-  assert.deepEqual(after, { spilled: [false, true, false], demand: [550, 31] })
-  assert.deepEqual(counted('between'), after, 'page 2 held whatever the order')
-})
-
-test('a demand word holds the half of the room in its two fields, no carry between them', () => {
-  const half: V2 = [BLADE_SHADOW_CELLS / 2, BLADE_SHADOW_ROOM / 2]
-  assert.ok(half[0] < 2 ** BLADE_SHADOW_DEMAND_SHIFT, 'the cells below the items')
-  assert.ok(half[1] < 2 ** (32 - BLADE_SHADOW_DEMAND_SHIFT), 'the items within the word')
-  assert.deepEqual(bladeShadowDemandOf(bladeShadowDemandWord(half[0], half[1])), half)
-})
-
-test('the cached pages already moving take the half before the maps drawn uncached: none of them spills, whatever order the threads count in', () => {
-  // A room of 2000 cells, its half 1000. Page 0 a cached page recorded moving, 500 cells; pages 1
-  // and 2 of a sun drawn uncached, 600 cells each: one of them past the half beside page 0.
-  const pages: { cost: V2; uncached: boolean }[] = [
-    { cost: [500, 1], uncached: false },
-    { cost: [600, 2], uncached: true },
-    { cost: [600, 2], uncached: true },
-  ]
-  const counted = (order: number[]) => {
-    const { run, scope } = recordsRun(3, 64, 2000)
-    scope.records[0] = BLADE_SHADOW_RECORD_MOVING
-    for (const at of order) run.bladeShadowMarkCleared(at)
-    for (const phase of COUNTING)
-      for (const at of order)
-        if (run.bladeShadowCounted(at, pages[at]!.uncached, phase))
-          run.bladeShadowCount(at, pages[at]!.cost)
-    return scope.records.map((r) => (r & BLADE_SHADOW_RECORD_SPILLED) !== 0)
-  }
-  const cachedFirst = counted([0, 1, 2])
-  assert.deepEqual(cachedFirst, [false, true, true])
-  assert.deepEqual(counted([1, 2, 0]), cachedFirst, 'the cached page held whatever the order')
-})
-
-test('a page the half could not hold lists after those it held, in what they leave of the room: the same pages listed whatever order the threads list in', () => {
-  // A room of 2000 cells, its half 1000. Pages 0 and 1 of a sun drawn uncached, 600 cells each:
-  // page 0 held in the half, page 1 past it. The still pages listed 500 cells before them.
-  const listed = (order: number[]) => {
-    const { run, scope } = recordsRun(2, 64, 2000)
-    for (const at of [0, 1]) {
-      run.bladeShadowMarkCleared(at)
-      run.bladeShadowCount(at, [600, 2])
-    }
-    let cells = 500
-    const drawn = [false, false]
-    for (const phase of LISTING)
-      for (const at of order) {
-        if (!run.bladeShadowListing(at, phase)) continue
-        run.bladeShadowLetGo(at)
-        if (cells + 600 <= scope.shade.cells) {
-          cells += 600
-          drawn[at] = true
-        }
-      }
-    return { drawn, cells, records: scope.records }
-  }
-  const held = listed([0, 1])
-  assert.deepEqual(held, { drawn: [true, true], cells: 1700, records: [0, 0] })
-  assert.deepEqual(listed([1, 0]), held, 'page 1 listed whatever the order')
-})
-
-test('the maps drawn uncached the half cannot hold together take turns from image to image: none is left out at every image, whatever order the threads count in', () => {
-  // A room of 2000 cells, its half 1000; pages 0 and 1 of a sun drawn uncached, 600 cells each, at
-  // every image: the half holds one of them.
-  for (const order of [
-    [0, 1],
-    [1, 0],
-  ]) {
-    const { run, scope } = recordsRun(2, 64, 2000)
-    const held = [0, 0]
-    for (let turn = 0; turn < 4; turn++) {
-      scope.counters.fill(0)
-      scope.shade.turn = turn
-      for (const at of order) run.bladeShadowMarkCleared(at)
-      for (const phase of COUNTING)
-        for (const at of order)
-          if (run.bladeShadowCounted(at, true, phase)) run.bladeShadowCount(at, [600, 2])
-      for (const at of order) {
-        if ((run.bladeShadowLetGo(at) & BLADE_SHADOW_RECORD_SPILLED) === 0) held[at]!++
-      }
-    }
-    assert.deepEqual(held, [2, 2], `each page held at every other image, the threads in ${order}`)
-  }
 })
 
 test("a static layer decided still or forgotten never asks to move: the admission's phases find none where no level moves", () => {
