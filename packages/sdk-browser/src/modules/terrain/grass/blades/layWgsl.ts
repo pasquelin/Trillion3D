@@ -6,7 +6,6 @@ import { rand4dPcg32 } from '../../../../../../math/src/wgsl/sampling.ts'
 import { fieldLayout, vec4Array } from '../../../../gpu/core/fieldLayout.ts'
 import { madeOnce } from '../../../../gpu/core/madeOnce.ts'
 import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
-import { BLADE_OCCLUSION_FLOOR, BLADE_OCCLUSION_K } from './bladeWgsl.ts'
 import { groundAtWgsl, groundClipmapBindings } from './groundClipmapWgsl.ts'
 import { pushAtWgsl, pushBendWgsl, pushFieldBindings } from './pushWgsl.ts'
 import {
@@ -21,13 +20,17 @@ import { SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWo
  * field bends the blades (`pushBend`) the surface the resolve wrote is laid over too, by the same
  * wake — `trampleHold`, `trampleDuration`, `trampleDepth` —, before the blades are drawn over it.
  *
- * A trodden blade takes the open sky's light as it lies (`bladeShade`: its canopy's shade lifted
- * to 1 by its bend `b`, a quarter turn flat). The fine grass does alike: standing, what is seen of
- * it — the share `f = groundCover · w` of the ground — is shaded by `S` on average (`fineLit / μ`,
- * `μ = −ln(1 − f)`); laid, by `S + (1 − S) · b`. Its colour being the blades' mean `a + b·C` over
- * the ground `C` (`writeCoverColour`, at `LAID_HEIGHT`: a blade seen whole), the surface gains
- * `k · (a + b·C)`, `k = f · (1 − S) · b`: `C' = C · (1 + k·b) + k·a`, by the blend alone
- * (`layPass.ts`). Its roughness goes toward the laid grass's by `f · b`: its blades' widened by
+ * Its mean colour stays the one the cover laid. A trodden blade lies over the fine grass and takes
+ * the open sky's light as it lies (`bladeShade`), drawn by the blades' raster; the fine grass under
+ * it is pressed under the same leaves, flat — a canopy of flat leaves stops more of the light from
+ * above than one of upright leaves, never less —, so nothing lifts its shade: a band painted
+ * lighter where a step passed would be light no leaf sends. What a step shows of it is its leaves
+ * lying in streaks (`grassLaidBlade`), each of its own tone and lit along its middle, their mean
+ * the colour that lay there: the surface's colour `C` times `1 + s · (m − 1)`, `m` a streak's tone
+ * times its sheen — 1 on average —, `s = f · l` the share of the ground the fine grass hides,
+ * `f = groundCover · w` at the layer's weight `w` (`grassLayCover`), times the share its tuft lies
+ * by, `l` (the bend `b` on average): nothing where the variety grows no fine grass. A multiply
+ * by the blend alone (`layPass.ts`). Its roughness goes toward the laid grass's by `s`: its blades' widened by
  * the slopes of a mat laid flat (`bladeRoughness` at a full lie), as a laid blade's is — leaves
  * pressed down cross and curl over one another, a rougher surface than the blades', never a
  * smoother one, which mirrored a low sun. Where no push is held, or
@@ -60,8 +63,6 @@ export const GRASS_LAY_BINDINGS = { lay: 0, depth: 1, flags: 2, ground: 3 } as c
 const LAY_PUSH_GROUP = 1
 /** The pass's entry points. */
 export const GRASS_LAY_ENTRY = 'grassLay'
-/** Where along a laid blade its colour is taken: the whole blade seen flat, its mean. */
-export const LAID_HEIGHT = 0.5
 /** The side of the square tiles of the terrain the eye is taken into, its local metres: the eye's
  *  place in its tile under `LAY_TILE` and the tile's index whole, so a point is found from the
  *  eye's tile's corner, metres from it, with no float32 sum of kilometres (blades of 6 mm, 7 km
@@ -114,15 +115,13 @@ const GOLDEN_WORD = 0x9e3779b9
  *  the pixel's span on the ground, and the material's declared reach, beside: `grassLayReach`):
  *  the clipmap's triangles against the terrain's drawn ones, never a plank's thickness. */
 export const LAY_SLACK = 0.03
-/** The most share of the ground the fine grass hides: its depth stays finite. */
-const FINE_MOST = 1 - 1e-6
 
 /** The pass's uniform: from the image's clip space to the world relative to the eye
  *  (`clipToEye`, the opaque raster's projection inverted, its jitter in it); the terrain's inverse
  *  axes (`toLocalX`…, the columns of its matrix's inverse linear part); the eye in the terrain's
  *  local metres — its x and z in its tile (`LAY_TILE`), the tile's index in `eyeTile.xy` — and in
- *  the world; the drawn size; the laid colour (`a`, then `b`); the wake
- *  (`bladeTrample`); the cover — `groundCover`, the leaf area, the weights it grows at —; the laid
+ *  the world; the drawn size; the wake (`bladeTrample`); the cover — `groundCover`, the weights it
+ *  grows at (`allowedDensityRange`), 0 —; the laid
  *  blades — their mean width and length in the terrain's metres, `colorVariation`
  *  (`grassLaidBlade`) —; how far off the ground a surface is still the ground — `LAY_SLACK` in the
  *  terrain's metres up, and the most its material moves its drawn surface, in its metres
@@ -139,7 +138,6 @@ export const GRASS_LAY = fieldLayout('GrassLay', [
   ['eyeTile', 'vec4f'],
   ['eyeWorld', 'vec4f'],
   ['viewport', 'vec4f'],
-  ['colour', 'vec4f'],
   ['trample', 'vec4f'],
   ['cover', 'vec4f'],
   ['blade', 'vec4f'],
@@ -160,10 +158,7 @@ const LAY_UNIFORM = wgslBlock(
 const CONSTS = wgslBlock(
   'GRASS_LAY_CONSTS',
   [],
-  `const GRASS_LAY_K=${BLADE_OCCLUSION_K};
-const GRASS_LAY_FLOOR=${BLADE_OCCLUSION_FLOOR};
-const GRASS_LAY_FINE_MOST=${FINE_MOST};
-const GRASS_LAY_TUFT=${LAY_TUFT}.0;
+  `const GRASS_LAY_TUFT=${LAY_TUFT}.0;
 const GRASS_LAY_ANGLES=${LAY_ANGLES}.0;
 const GRASS_LAY_SHEEN=${SHEEN};
 const GRASS_LAY_DIM=${DIM};
@@ -254,37 +249,16 @@ export const grassLaidBladeWgsl = wgslFn(
 }`,
 )
 
-/** The mean shade of the fine grass seen from above, of depth `mu` under blades of leaf area
- *  `leaf` at weight `w`: `fineLit / μ` (`../groundCover.ts`), the blades' own law integrated over
- *  the depth what is seen lies at. */
-export const grassFineShadeWgsl = wgslFn(
-  'grassFineShade',
-  [CONSTS],
-  `fn grassFineShade(leaf:f32,w:f32,mu:f32)->f32{
- let a=GRASS_LAY_K*leaf*w;
- let left=exp(-mu);
- let m=clamp((-log(GRASS_LAY_FLOOR)-a)/GRASS_LAY_K,0.0,mu);
- let seen=exp(-a)*(1.0-exp(-(1.0+GRASS_LAY_K)*m))/(1.0+GRASS_LAY_K)+GRASS_LAY_FLOOR*(exp(-m)-left);
- return seen/max(1.0-left,1e-6);
-}`,
-)
-
-/**
- * The shares a pixel is laid by, under the push `push` (`pushAt`), the variety's wake `trample`
- * and cover `cover` (`GRASS_LAY.cover`), at the layer's weight `w`: `x` its colour's,
- * `f · (1 − S) · b`, `y` its roughness's, `f · b` (header). None where the variety grows none at
- * `w`, where the push bends nothing, or where it has no fine grass.
- */
-export const grassLaySharesWgsl = wgslFn(
-  'grassLayShares',
-  [CONSTS, pushBendWgsl, grassFineShadeWgsl],
-  `fn grassLayShares(push:vec2f,trample:vec4f,cover:vec4f,w:f32)->vec2f{
- if(!(w>cover.z&&cover.w>=w)){return vec2f(0.0);}
- let b=min(length(pushBend(push,trample)),1.0);
- let f=min(cover.x*w,GRASS_LAY_FINE_MOST);
- if(!(b>0.0)||!(f>0.0)){return vec2f(0.0);}
- let s=grassFineShade(cover.y,w,-log(1.0-f));
- return vec2f(f*(1.0-s)*b,f*b);
+/** The share of the ground a variety's fine grass hides at the layer's weight `w`, its cover
+ *  `cover` (`GRASS_LAY.cover`): `groundCover · w`, as the cover lays it (`fineDepth`), none where
+ *  the variety grows none at `w` — off its layer, on bare ground, outside its
+ *  `allowedDensityRange`. */
+export const grassLayCoverWgsl = wgslFn(
+  'grassLayCover',
+  [],
+  `fn grassLayCover(cover:vec4f,w:f32)->f32{
+ if(!(w>cover.y&&cover.z>=w)){return 0.0;}
+ return min(cover.x*w,1.0);
 }`,
 )
 
@@ -329,11 +303,12 @@ const SCENE = `@group(0) @binding(${GRASS_LAY_BINDINGS.depth}) var layDepth:text
 @group(0) @binding(${GRASS_LAY_BINDINGS.flags}) var layFlags:texture_2d<u32>;
 struct GrassLayOut{@location(0) base:vec4f,@location(1) rough:vec4f,}`
 
-/** The fragment stage: the pixel's surface found, the push and the ground read there, the shares
- *  laid (`grassLayShares`), on the ground's own surface (`grassLaysOn`), drawn as the laid blades
- *  there (`grassLaidBlade`: the bend each lies by, its sheen, its tone `1 + v · (1.1, 1, 0.7)` as
- *  `bladeColour` tones a blade, `b` by its green) and handed to the blend — the colour `k · a` and `1 + k · b`, the roughness's share —; a pixel
- *  it lays nothing discarded. The pixel's span on the ground, in the terrain's metres as the
+/** The fragment stage: the pixel's surface found, the push and the ground read there, the fine
+ *  grass's share (`grassLayCover`) and the bend, on the ground's own surface (`grassLaysOn`), drawn
+ *  as the laid blades there (`grassLaidBlade`: the share each lies by, its sheen, its tone
+ *  `1 + v · (1.1, 1, 0.7)` as `bladeColour` tones a blade) and handed to the blend — the colour's
+ *  factor `1 + s · (m − 1)`, the roughness's share `s` (header) —; a pixel it lays nothing
+ *  discarded. The pixel's span on the ground, in the terrain's metres as the
  *  blades are: the next pixel's point at its depth, over the sine the eye sees the ground at
  *  (`grassLaySpan`). */
 const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->GrassLayOut{
@@ -351,15 +326,14 @@ const FRAGMENT = `@fragment fn ${GRASS_LAY_ENTRY}(@builtin(position) at:vec4f)->
  let side=unprojectPoint(lay.clipToEye,vec3f(pixelToNdc(at.xy+vec2f(1.0,0.0),lay.viewport.xy),z));
  let span=grassLaySpan(local,toLocal*(side-rel),ground.normal);
  if(!grassLaysOn(textureLoad(layFlags,vec2i(at.xy),0).x,p.y-ground.height,grassLayReach(lay.ground.xy,span,ground.normal))){discard;}
- let k=grassLayShares(push,lay.trample,lay.cover,ground.weight);
- if(!(k.y>0.0)){discard;}
- let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
+ let f=grassLayCover(lay.cover,ground.weight);
  let b=min(length(pushBend(push,lay.trample)),1.0);
+ if(!(f>0.0)||!(b>0.0)){discard;}
+ let dir=(toLocal*vec3f(push.x,0.0,push.y)).xz;
  let laid=grassLaidBlade(rest.xz,dir,vec4f(lay.blade.xyz,span),b);
- let r=laid.z/b;
- let c=k.x*r*laid.y;
+ let s=f*laid.z;
  let tone=max(1.0+laid.x*vec3f(1.1,1.0,0.7),vec3f(0.0));
- return GrassLayOut(vec4f(c*lay.colour.rgb*tone,1.0+c*lay.colour.w*tone.g),vec4f(0.0,0.0,0.0,k.y*r));
+ return GrassLayOut(vec4f(1.0+s*(laid.y*tone-1.0),1.0),vec4f(0.0,0.0,0.0,s));
 }`
 
 /** The pass's program, made on the first ask: the full-screen triangle and `grassLay`. */
@@ -374,7 +348,7 @@ export const grassLayWgsl = madeOnce(() =>
     unprojectPoint,
     pushAtWgsl,
     groundAtWgsl,
-    grassLaySharesWgsl,
+    grassLayCoverWgsl,
     grassLaidBladeWgsl,
     grassLaySpanWgsl,
     grassLayReachWgsl,

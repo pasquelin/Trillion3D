@@ -15,10 +15,9 @@ import {
   displacementReach,
 } from '../../../../visibility/tessellation/numbers.ts'
 import { boxRect } from '../../../effects/engine.ts'
-import { writeCoverColour } from '../groundCover.ts'
 import type { GrassBladesEntry } from '../bladesStore.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeLeafArea, bladeRoughness, bladeTrample, type BladeSpace } from './blade.ts'
+import { bladeRoughness, bladeTrample, type BladeSpace } from './blade.ts'
 import type { GroundClipmap } from './groundClipmap.ts'
 import { groundClipmapLayoutEntries } from './groundClipmapWgsl.ts'
 import {
@@ -26,7 +25,6 @@ import {
   GRASS_LAY_BINDINGS,
   GRASS_LAY_ENTRY,
   grassLayWgsl,
-  LAID_HEIGHT,
   LAY_ANGLES,
   LAY_DIRECTIONS,
   LAY_LEAST,
@@ -72,10 +70,10 @@ const layLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The base colour's blend: `dst · src.a + src`, the shader's `1 + k·b` and `k·a`
+/** The base colour's blend: `dst · src`, the shader's factor `1 + s · (m − 1)` a channel
  *  (`layWgsl.ts`) — a float target, its factor never clamped —, the metalness kept. */
 const BASE: GPUBlendState = {
-  color: { srcFactor: 'one', dstFactor: 'src-alpha', operation: 'add' },
+  color: { srcFactor: 'zero', dstFactor: 'src', operation: 'add' },
   alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
 }
 /** The roughness's blend: toward the blend constant's alpha by the shader's share, the normal
@@ -301,12 +299,11 @@ export function writeGrassLay(
   f[at.viewport] = width
   f[at.viewport + 1] = height
   f[at.viewport + 2] = f[at.viewport + 3] = 0
-  writeCoverColour(variety, f, at.colour, LAID_HEIGHT)
   bladeTrample(f, at.trample, variety.blades)
   f[at.cover] = variety.groundCover
-  f[at.cover + 1] = bladeLeafArea(variety)
-  f[at.cover + 2] = variety.allowedDensityRange[0]
-  f[at.cover + 3] = variety.allowedDensityRange[1]
+  f[at.cover + 1] = variety.allowedDensityRange[0]
+  f[at.cover + 2] = variety.allowedDensityRange[1]
+  f[at.cover + 3] = 0
   f[at.blade] = wide
   f[at.blade + 1] = long
   f[at.blade + 2] = colorVariation
