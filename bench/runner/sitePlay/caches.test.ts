@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -107,9 +108,12 @@ function engine(root: string, text: string, built = true) {
 
 test('a cache served for an engine is the one its own compiler wrote, never the site’s', async (t) => {
   const { root, site, built, store } = fixture(t)
+  // Both engines' compilers stay built, as two worktrees' are: neither's caches are removed.
   const play = (text: string) => {
     const { sources, programs } = engine(root, text)
-    return pageCaches(PAGE, { site, built, engine: root, sources, store, programs })
+    const other = engine(root, text === 'a' ? 'b' : 'a', false).programs
+    const candidates = [...programs, ...other]
+    return pageCaches(PAGE, { site, built, engine: root, sources, store, programs: candidates })
   }
   const [a] = await play('a')
   const [b] = await play('b')
@@ -309,4 +313,100 @@ console.log(JSON.stringify({ before, after: getPriority() }));`
   assert.equal(run.status, 0, run.stderr)
   const { before, after } = JSON.parse(run.stdout.trim().split('\n').at(-1)!)
   assert.equal(after, before)
+})
+
+/** The words of the cache `PAGE` loads, played by a process of its own (a play's own: the site
+ *  read on one engine only) on the engine at `engineRoot`, whose compiler is `programs`'. */
+function playApart(
+  { site, built, store }: { site: string; built: string; store: string },
+  engineRoot: string,
+  programs: readonly { from: string; file: string }[],
+) {
+  const caches = join(import.meta.dirname, 'caches.ts')
+  const code = `import { pageCaches } from ${JSON.stringify(caches)};
+const sources = { where: 'the engine a', jolt: ${JSON.stringify(JOLT)},
+  read: (paths) => paths.map((path) => (path.endsWith(${JSON.stringify(INPUT)}) ? Buffer.from('a') : null)) };
+const [served] = await pageCaches(${JSON.stringify(PAGE)}, { site: ${JSON.stringify(site)}, built: ${JSON.stringify(built)},
+  engine: ${JSON.stringify(engineRoot)}, sources, store: ${JSON.stringify(store)}, programs: ${JSON.stringify(programs)} });
+console.log(served.words);`
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+    encoding: 'utf8',
+  })
+  assert.equal(run.status, 0, run.stderr)
+  return run.stdout.trim().split('\n').at(-1)!
+}
+
+test('the same engine laid in another folder serves the caches compiled before', async (t) => {
+  const maker =
+    "import { execFileSync } from 'node:child_process'\n" +
+    "import { flags } from '#engine/flags.ts'\n" +
+    'export const compileFullCache = ({ cwd, source, cache, executable }) =>\n' +
+    '  execFileSync(executable, [...flags(), source, cache], { cwd })\n'
+  const fixed = fixture(t, { district: SCENE }, maker)
+  const { programs } = engine(fixed.root, 'a')
+  // An engine played from a commit is laid out afresh in a folder of its own at every play.
+  const played = ['engine-one', 'engine-two'].map((name) => {
+    const dir = join(fixed.root, name)
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'flags.ts'), "export const flags = () => ['--one']\n")
+    return dir
+  })
+  assert.match(playApart(fixed, played[0]!, programs), /compiled now/)
+  assert.match(playApart(fixed, played[1]!, programs), /compiled before/)
+})
+
+test('a new compiler hash removes from the store the hashes no compiler built is of', async (t) => {
+  const { root, site, built, store } = fixture(t)
+  const { sources, programs } = engine(root, 'a')
+  const kept = engine(root, 'b').programs
+  const gone = join(store, hashOf('z'))
+  const unknown = join(store, 'notes')
+  for (const dir of [join(store, hashOf('b')), gone, unknown]) {
+    mkdirSync(join(dir, 'site/assets'), { recursive: true })
+    writeFileSync(join(dir, 'site/assets/x'), 'x')
+  }
+  // A link of the store to sources outside it: removed as a link, never followed.
+  const outside = join(root, 'outside')
+  mkdirSync(outside)
+  writeFileSync(join(outside, 'kept'), 'kept')
+  symlinkSync(outside, join(gone, 'source'))
+  const options = { site, built, engine: root, sources, store, programs: [...kept, ...programs] }
+  const [served] = await pageCaches(PAGE, options)
+  assert.match(served!.words, /compiled now/)
+  assert.ok(!existsSync(gone), 'a hash no compiler is of is removed')
+  for (const dir of [join(store, hashOf('a')), join(store, hashOf('b')), unknown])
+    assert.ok(existsSync(dir), dir)
+  assert.equal(readFileSync(join(outside, 'kept'), 'utf8'), 'kept', 'nothing outside it')
+})
+
+test('a compiler that could not be asked its hash leaves every folder of the store', async (t) => {
+  const { root, site, built, store } = fixture(t)
+  const { sources, programs } = engine(root, 'a')
+  const old = join(store, hashOf('z'))
+  mkdirSync(join(old, 'site/assets'), { recursive: true })
+  // Killed before it answers, as one cut short by a time out is: its hash is unknown, not none.
+  const killed = join(root, 'compiler-killed')
+  writeFileSync(killed, '#!/bin/sh\nkill -9 $$\n')
+  chmodSync(killed, 0o755)
+  const options = {
+    site,
+    built,
+    engine: root,
+    sources,
+    store,
+    programs: [...programs, { from: 'a worktree', file: killed }],
+  }
+  await pageCaches(PAGE, options)
+  assert.ok(existsSync(old), 'a folder whose compiler may still be built is kept')
+})
+
+test('a play after one cut short still removes the folders of compilers built no more', async (t) => {
+  const { root, site, built, store } = fixture(t)
+  const { sources, programs } = engine(root, 'a')
+  // The served hash's folder is there before the play, as a play cut short leaves it.
+  mkdirSync(join(store, hashOf('a')), { recursive: true })
+  const old = join(store, hashOf('z'))
+  mkdirSync(join(old, 'site/assets'), { recursive: true })
+  await pageCaches(PAGE, { site, built, engine: root, sources, store, programs })
+  assert.ok(!existsSync(old), 'the folder of a compiler built no more is removed')
 })

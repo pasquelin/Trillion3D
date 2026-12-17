@@ -149,12 +149,22 @@ function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
   }
 }
 
+/** What an implementation hash is written as: 64 hexadecimal digits. */
+export const IMPLEMENTATION_HASH = /^[0-9a-f]{64}$/
+
+/** The implementation hash a compiler says for `--version` (`ask`): refused for one that names
+ *  none. */
+function hashSaid(ask: (flag: string) => string) {
+  const { implementationHash } = JSON.parse(ask('--version')) as { implementationHash?: unknown }
+  if (typeof implementationHash !== 'string' || !IMPLEMENTATION_HASH.test(implementationHash))
+    throw new Error('it names no implementation hash')
+  return implementationHash
+}
+
 /** The implementation hash and build inputs a compiler says, given what it writes for a flag
  *  (`ask`): refused for one that names no hash. */
 function identityOf(ask: (flag: string) => string) {
-  const { implementationHash } = JSON.parse(ask('--version')) as { implementationHash?: unknown }
-  if (typeof implementationHash !== 'string' || !/^[0-9a-f]{64}$/.test(implementationHash))
-    throw new Error('it names no implementation hash')
+  const implementationHash = hashSaid(ask)
   const lines = ask('--build-inputs')
     .split('\n')
     .map((line) => line.trim())
@@ -171,21 +181,46 @@ async function moduleIdentity(file: string) {
   return { ...identityOf((flag) => ask(module, limits, flag)), bytes }
 }
 
+/** What the native compiler program at `file` writes out for `flag`: refused where it ends with
+ *  another code than 0, or takes longer than twenty seconds — the first run of a program just
+ *  built, which macOS checks, can take several on a busy machine. */
+function askProgram(file: string, flag: string) {
+  try {
+    return execFileSync(file, [flag], {
+      encoding: 'utf8',
+      timeout: 20_000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+  } catch (error) {
+    throw new Error(`it does not answer ${flag} (${errorText(error)})`, { cause: error })
+  }
+}
+
 /** The implementation hash the native compiler program at `file` says (`--version`), and the
- *  inputs it was hashed over (`--build-inputs`): one that ends with another code than 0, or
- *  takes longer than five seconds, refused. */
-const programIdentity = async (file: string) =>
-  identityOf((flag) => {
+ *  inputs it was hashed over (`--build-inputs`), each asked as `askProgram` asks. */
+const programIdentity = async (file: string) => identityOf((flag) => askProgram(file, flag))
+
+/** The implementation hashes the native compiler programs of `candidates` that lie there say
+ *  (`hashSaid`, as `askProgram` asks): one that answers without a hash is passed over. Null where
+ *  one could not be asked at all (too slow, killed, not started): its hash is then unknown. */
+export function nativeCompilerHashes(candidates: readonly { file: string }[]) {
+  const hashes = new Set<string>()
+  for (const { file } of candidates.filter(({ file }) => existsSync(file)))
     try {
-      return execFileSync(file, [flag], {
-        encoding: 'utf8',
-        timeout: 5_000,
-        stdio: ['ignore', 'pipe', 'ignore'],
-      })
+      hashes.add(hashSaid((flag) => askProgram(file, flag)))
     } catch (error) {
-      throw new Error(`it does not answer ${flag} (${errorText(error)})`, { cause: error })
+      if (notAsked(error)) return null
+      // No hash said: a build cut short, or one older than `--version`, owns no folder.
     }
-  })
+  return hashes
+}
+
+/** Whether `error`, as `askProgram` throws it, says the program never answered: a time out, a
+ *  signal or a failed start, rather than an exit with another code than 0. */
+function notAsked(error: unknown) {
+  const cause = (error as { cause?: { code?: unknown; signal?: unknown } }).cause
+  return typeof cause?.code === 'string' || cause?.signal != null
+}
 
 /** The hash of `inputs`, named from the compiler's crate, in `sources`, as `build.rs` makes it:
  *  each input's name, a zero, its bytes, then the physics engine's commit; or why it cannot. */
