@@ -13,9 +13,11 @@
 //!    leaves it no sooner. So every node above that leaf accepts the ray too, at any reach the walk
 //!    holds, and its reach is never below the nearest meeting.
 //! 3. The ray can enter that leaf just past the meeting, a triangle lying on the box's face and the
-//!    two rounded apart. The scene's walk still reaches it if no other meeting lies at or before that
-//!    entry: nothing else can bring its reach below the entry. Failing that, which of the two it keeps
-//!    depends on the order it enters boxes, and `first_hit` asks that walk itself.
+//!    two rounded apart. The scene's walk enters a box up to `beyond` the meeting it holds, a slack
+//!    past it, so it still reaches that leaf when the entry lies within that slack of the meeting, a
+//!    tie at its `t` among them, or when no other meeting lies at or before the entry: nothing else
+//!    can bring its reach below it. Failing both, which of the two it keeps depends on the order it
+//!    enters boxes, and `first_hit` asks that walk itself (`walk::reached`).
 //!
 //! The first reason needs the rays' directions when the tree is built, to grow the box of a triangle
 //! they run along, so `Scene::hit`'s rays, along any direction, walk the scene's tree.
