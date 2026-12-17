@@ -8,8 +8,8 @@
  * count adds — the cubes drawn, their shadows, their turn written each image —, not before. Every
  * pass of the engine stays on at its defaults (no `keepOut`): the cost read is a page's. The guides'
  * ground grid (#1612, `world.guides.grid`, its look at its defaults) lies over the floor, shown at
- * first; `groundGrid` hides it, so that the image with it and the image without it are read on the same
- * world. Its proof holds the work of each pass to what the image shows, the grid's pass among them
+ * first; `groundGrid` hides it, so that the image with it and the image without it are read on
+ * the same world. Its proof holds the work of each pass to what the image shows, the grid's pass among them
  * (`tests/gpu/cost/cube-budget.gpu.ts`).
  */
 import { turned, type Chart } from './chart.ts'
