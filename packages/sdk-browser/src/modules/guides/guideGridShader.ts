@@ -95,8 +95,9 @@ fn gridGone(q: vec3f) -> bool {
 // The grid's ink at the point \`q\` of the plane (\`G · (column, row, 1)\`): none where it lies
 // behind the eye or past the haze, the lines' work skipped there.
 fn gridOf(q: vec3f) -> vec4f {
-  if (gridGone(q)) { return vec4f(0.0); }
+  if (q.z <= 0.0) { return vec4f(0.0); }
   let haze = smoothstep(view.haze.x, view.haze.y, q.z);
+  if (haze <= 0.0) { return vec4f(0.0); }
   let inv = 1.0 / q.z;
   let x = q.x * inv;
   let z = q.y * inv;
