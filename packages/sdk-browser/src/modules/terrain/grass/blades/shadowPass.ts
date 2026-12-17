@@ -85,9 +85,9 @@ const sharedEntries = (): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(BLADE_SHADOW_BINDINGS.shade, { minBindingSize: 4 * BLADE_SHADOW.words }),
 ]
 
-/** The two programs, their three layouts each and their four stages on a device, prepared off the
- *  frame. */
-export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
+/** The two programs' layouts and modules on `device`: each one's own group and its maps', and the
+ *  pages' pass's empty group 1 and its dispatch's. */
+function bladeShadowLayouts(device: GPUDevice) {
   const layout = (label: string, entries: GPUBindGroupLayoutEntry[]) =>
     device.createBindGroupLayout({ label, entries })
   const pages = {
@@ -115,35 +115,41 @@ export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
   // for the kernel that writes it.
   const empty = layout(PAGES_LABEL, []),
     pagesArgsOut = layout(PAGES_LABEL, [computeStorageEntry(0, true)])
+  return { pages, cells, empty, pagesArgsOut }
+}
+
+/** The stage of `entry` of `module` on `device` over `layouts`, its `constants` set. */
+const shadowStage = (
+  device: GPUDevice,
+  layouts: GPUBindGroupLayout[],
+  module: GPUShaderModule,
+  entry: string,
+  constants?: Record<string, number>,
+) =>
+  moduleStageOver(device, layouts, module, entry, `${GRASS_BLADES_PASS_PREFIX}${entry}`, constants)
+
+/** The two programs, their three layouts each and their four stages on a device, prepared off the
+ *  frame. */
+export const bladeShadowPrograms = oncePerDevice((device: GPUDevice) => {
+  const { pages, cells, empty, pagesArgsOut } = bladeShadowLayouts(device)
   const widthConstants = groupWidthConstants(groupWidth(device.limits))
   const pagesLayouts = [pages.own, empty, pages.maps],
     cellsLayouts = [cells.own, pushReadLayout(device), cells.maps]
-  const stage = (
-    layouts: GPUBindGroupLayout[],
-    module: GPUShaderModule,
-    entry: string,
-    constants?: Record<string, number>,
-  ) =>
-    moduleStageOver(
-      device,
-      layouts,
-      module,
-      entry,
-      `${GRASS_BLADES_PASS_PREFIX}${entry}`,
-      constants,
-    )
   const phases = PHASE_ORDER.map((phase) =>
-    stage(pagesLayouts, pages.module, 'bladeShadowPages', { BLADE_SHADOW_PHASE: phase }),
+    shadowStage(device, pagesLayouts, pages.module, 'bladeShadowPages', {
+      BLADE_SHADOW_PHASE: phase,
+    }),
   )
   // Bound alone with the maps: none of a variety's.
-  const pagesArgs = stage(
+  const pagesArgs = shadowStage(
+    device,
     [empty, pagesArgsOut, pages.maps],
     pages.module,
     'bladeShadowPagesArgs',
     widthConstants,
   )
-  const args = stage(pagesLayouts, pages.module, 'bladeShadowArgs', widthConstants),
-    sow = stage(cellsLayouts, cells.module, 'bladeShadowCells')
+  const args = shadowStage(device, pagesLayouts, pages.module, 'bladeShadowArgs', widthConstants),
+    sow = shadowStage(device, cellsLayouts, cells.module, 'bladeShadowCells')
   return {
     ...{ pages, cells, empty, pagesArgsOut },
     ...{ phases, pagesArgs, args, sow },
@@ -304,13 +310,15 @@ const naming = {
   res: undefined as unknown as PagedShadowResources,
   underside: undefined as unknown as UndersideBound,
 }
-/** What the groups were made of let go, once an image cast: no session's maps nor variety held. */
+/** What the groups were made of let go, and the groups bound (`bound`), once an image cast: no
+ *  session's maps nor variety held. */
 function forgetNaming() {
   naming.lists = undefined as unknown as ShadowLists
   naming.variety = undefined as unknown as BladeShadowVariety
   naming.image = undefined as unknown as BladeShadowImage
   naming.res = undefined as unknown as PagedShadowResources
   naming.underside = undefined as unknown as UndersideBound
+  bound.own = bound.cells = bound.pagesMaps = bound.cellsMaps = undefined as unknown as GPUBindGroup
 }
 /** The resources each group names, of fixed length and written in place: an array emptied by
  *  `length = 0` gives its store back (`cachedGroup.ts`). Cleared after the image, holding nothing. */
@@ -443,15 +451,67 @@ export function encodeBladeShadows(
   count: number,
 ) {
   const programs = bladeShadowPrograms(device)
-  const pagesArgs = programs.pagesArgs.get(),
-    args = programs.args.get(),
-    sow = programs.sow.get()
-  for (let k = 0; k < PHASES; k++) phases[k] = programs.phases[k]!.get()
-  if (!phases.every(Boolean) || !pagesArgs || !args || !sow || count === 0) {
+  if (
+    !readyStages(programs) ||
+    count === 0 ||
+    writeCasting(device, encoder, gpu, res, varieties, count) === 0
+  ) {
     phases.fill(undefined)
+    stages.pagesArgs = stages.args = stages.sow = undefined
     return false
   }
-  // Every casting variety's uniforms written and counters emptied before the one pass.
+  const empty = emptyGroup(device),
+    push = pushReadGroup(image.field),
+    phasesArgs = pagesArgsOf(device)
+  naming.image = image
+  naming.res = res
+  const pass = encoder.beginComputePass(SHADOW_PASS)
+  let first = true
+  for (let v = 0; v < count; v++) {
+    const lists = castLists[v]
+    if (!lists) continue
+    bindVariety(device, programs, lists, varieties[v]!.variety)
+    castVariety(pass, lists, empty, push, phasesArgs, first)
+    first = false
+  }
+  pass.end()
+  castLists.fill(undefined)
+  pagesResources.fill(undefined)
+  cellsResources.fill(undefined)
+  phases.fill(undefined)
+  stages.pagesArgs = stages.args = stages.sow = undefined
+  mapsResources[0] = undefined
+  forgetNaming()
+  return true
+}
+
+/** The stages of the image but the phases (`phases`), held in place: let go after it. */
+const stages = {
+  pagesArgs: undefined as GPUComputePipeline | undefined,
+  args: undefined as GPUComputePipeline | undefined,
+  sow: undefined as GPUComputePipeline | undefined,
+}
+
+/** Every stage of `programs` asked into `phases` and `stages`: whether all are compiled. */
+function readyStages(programs: ReturnType<typeof bladeShadowPrograms>) {
+  stages.pagesArgs = programs.pagesArgs.get()
+  stages.args = programs.args.get()
+  stages.sow = programs.sow.get()
+  for (let k = 0; k < PHASES; k++) phases[k] = programs.phases[k]!.get()
+  return phases.every(Boolean) && !!stages.pagesArgs && !!stages.args && !!stages.sow
+}
+
+/** Every casting variety of the first `count` of `varieties` — one whose shadows reach a level —:
+ *  its lists (`castLists`) fitted to the pool of `res`, its uniforms written and its counters
+ *  emptied before the one pass. How many cast. */
+function writeCasting(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  gpu: { viewKey?: object },
+  res: PagedShadowResources,
+  varieties: readonly { key: object; variety: BladeShadowVariety }[],
+  count: number,
+) {
   let casting = 0
   for (let v = 0; v < count; v++) {
     const { key, variety } = varieties[v]!
@@ -467,90 +527,85 @@ export function encodeBladeShadows(
     castLists[v] = lists
     casting++
   }
-  if (casting === 0) {
-    phases.fill(undefined)
-    return false
-  }
-  const empty = emptyGroup(device),
-    push = pushReadGroup(image.field),
-    phasesArgs = pagesArgsOf(device)
-  const pass = encoder.beginComputePass(SHADOW_PASS)
-  let first = true
-  for (let v = 0; v < count; v++) {
-    const lists = castLists[v]
-    if (!lists) continue
-    const { variety } = varieties[v]!
-    const underside = variety.underside ?? noUnderside(device)
-    naming.lists = lists
-    naming.variety = variety
-    naming.image = image
-    naming.res = res
-    naming.underside = underside
-    pagesResources[0] = cellsResources[0] = variety.ground
-    pagesResources[1] = cellsResources[1] = variety.draw
-    pagesResources[2] = cellsResources[2] = image.wind
-    pagesResources[3] = lists.records
-    cellsResources[3] = underside
-    mapsResources[0] = res.current
-    const own = lists.groups.pages(
-      device,
-      programs.pages.own,
-      pagesResources,
-      pagesEntries,
-      PAGES_LABEL,
-    )
-    const cells = lists.groups.cells(
-      device,
-      programs.cells.own,
-      cellsResources,
-      cellsEntries,
-      CELLS_LABEL,
-    )
-    const pagesMaps = lists.groups.pagesMaps(
-      device,
-      programs.pages.maps,
-      mapsResources,
-      pagesMapsEntries,
-      PAGES_LABEL,
-    )
-    const cellsMaps = lists.groups.cellsMaps(
-      device,
-      programs.cells.maps,
-      mapsResources,
-      cellsMapsEntries,
-      CELLS_LABEL,
-    )
-    pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, pagesMaps)
-    if (first) {
-      // The phases' dispatch, the same for every variety: the pages the image clears.
-      pass.setBindGroup(0, empty)
-      pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, phasesArgs.group)
-      pass.setPipeline(pagesArgs)
-      pass.dispatchWorkgroups(1)
-      first = false
-    }
-    pass.setBindGroup(0, own)
-    pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, empty)
-    const still = bladeShadowNoneMoves(variety.shadow)
-    for (let k = 0; k < PHASES; k++) {
-      if (still && admits(PHASE_ORDER[k]!)) continue
-      pass.setPipeline(phases[k]!)
-      pass.dispatchWorkgroupsIndirect(phasesArgs.buffer, 0)
-    }
-    pass.setPipeline(args)
+  return casting
+}
+
+/** The groups a variety's cast binds, found for it in place (`bindVariety`): let go after the
+ *  image. */
+const bound = {
+  own: undefined as unknown as GPUBindGroup,
+  cells: undefined as unknown as GPUBindGroup,
+  pagesMaps: undefined as unknown as GPUBindGroup,
+  cellsMaps: undefined as unknown as GPUBindGroup,
+}
+
+/** The groups `variety`'s cast from `lists` binds (`bound`), of the image's `naming`. */
+function bindVariety(
+  device: GPUDevice,
+  programs: ReturnType<typeof bladeShadowPrograms>,
+  lists: ShadowLists,
+  variety: BladeShadowVariety,
+) {
+  const underside = variety.underside ?? noUnderside(device)
+  naming.lists = lists
+  naming.variety = variety
+  naming.underside = underside
+  pagesResources[0] = cellsResources[0] = variety.ground
+  pagesResources[1] = cellsResources[1] = variety.draw
+  pagesResources[2] = cellsResources[2] = naming.image.wind
+  pagesResources[3] = lists.records
+  cellsResources[3] = underside
+  mapsResources[0] = naming.res.current
+  const { groups } = lists
+  bound.own = groups.pages(device, programs.pages.own, pagesResources, pagesEntries, PAGES_LABEL)
+  bound.cells = groups.cells(device, programs.cells.own, cellsResources, cellsEntries, CELLS_LABEL)
+  bound.pagesMaps = groups.pagesMaps(
+    device,
+    programs.pages.maps,
+    mapsResources,
+    pagesMapsEntries,
+    PAGES_LABEL,
+  )
+  bound.cellsMaps = groups.cellsMaps(
+    device,
+    programs.cells.maps,
+    mapsResources,
+    cellsMapsEntries,
+    CELLS_LABEL,
+  )
+}
+
+/** A variety's cast from `lists` encoded on `pass`, its groups `bound`: the phases' dispatch first
+ *  where it is the `first`, its pages' phases, its cells' dispatch, its cells sown. */
+function castVariety(
+  pass: GPUComputePassEncoder,
+  lists: ShadowLists,
+  empty: GPUBindGroup,
+  push: GPUBindGroup,
+  phasesArgs: ReturnType<typeof pagesArgsOf>,
+  first: boolean,
+) {
+  pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, bound.pagesMaps)
+  if (first) {
+    // The phases' dispatch, the same for every variety: the pages the image clears.
+    pass.setBindGroup(0, empty)
+    pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, phasesArgs.group)
+    pass.setPipeline(stages.pagesArgs!)
     pass.dispatchWorkgroups(1)
-    pass.setPipeline(sow)
-    pass.setBindGroup(0, cells)
-    pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, push)
-    pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, cellsMaps)
-    pass.dispatchWorkgroupsIndirect(lists.counters, 4)
   }
-  pass.end()
-  castLists.fill(undefined)
-  pagesResources.fill(undefined)
-  cellsResources.fill(undefined)
-  phases.fill(undefined)
-  mapsResources[0] = undefined
-  forgetNaming()
-  return true
+  pass.setBindGroup(0, bound.own)
+  pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, empty)
+  const still = bladeShadowNoneMoves(naming.variety.shadow)
+  for (let k = 0; k < PHASES; k++) {
+    if (still && admits(PHASE_ORDER[k]!)) continue
+    pass.setPipeline(phases[k]!)
+    pass.dispatchWorkgroupsIndirect(phasesArgs.buffer, 0)
+  }
+  pass.setPipeline(stages.args!)
+  pass.dispatchWorkgroups(1)
+  pass.setPipeline(stages.sow!)
+  pass.setBindGroup(0, bound.cells)
+  pass.setBindGroup(BLADE_SHADOW_PUSH_GROUP, push)
+  pass.setBindGroup(BLADE_SHADOW_MAPS_GROUP, bound.cellsMaps)
+  pass.dispatchWorkgroupsIndirect(lists.counters, 4)
 }
