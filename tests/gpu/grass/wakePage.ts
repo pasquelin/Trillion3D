@@ -77,10 +77,21 @@ export type ShadowCounts = Record<Exclude<keyof typeof BLADE_SHADOW_WORD, 'deman
   demand: { cells: number; items: number }
 }
 
+/** The shadows' resolution bias at an image, in levels: the page pool's (`pool`, the pressure the
+ *  pool's feedback raises, `PagedShadowCacheManager.pressureBias`) and the memory grant's
+ *  (`memory`, the halvings of a pool made smaller than asked). Either one moves every map's level,
+ *  so the pages the blades and their wake are drawn in: the proof reads its images at one bias. */
+export type ShadowBias = { pool: number; memory: number }
+
 /** One image read: the world's seconds after the walker crossed the band's centre (negative: the
- *  rest image, before the walk), its pixels, RGBA, bottom row first, and what each variety's
- *  shadows counted at it. */
-export type Shot = { after: number; pixels: Uint8Array; shadows: ShadowCounts[] }
+ *  rest image, before the walk), its pixels, RGBA, bottom row first, what each variety's
+ *  shadows counted at it and the shadows' resolution bias it was drawn at. */
+export type Shot = {
+  after: number
+  pixels: Uint8Array
+  shadows: ShadowCounts[]
+  bias: ShadowBias
+}
 
 export type WakeReading = {
   size: { width: number; height: number }
@@ -165,14 +176,24 @@ async function shadowCounts(): Promise<ShadowCounts[]> {
   return counts
 }
 
+/** The shadows' resolution bias the image drawn last was drawn at (`ShadowBias`). */
+function shadowBias(): ShadowBias {
+  const lights = runtime()?.lights
+  return {
+    pool: lights?.pagedShadow?.state.cache.pressureBias ?? NaN,
+    memory: lights?.memory.bias ?? NaN,
+  }
+}
+
 /** The image `world` shows, bottom row first: refused unless it is the canvas's size, the one its
- *  boxes are read at; and what its shadows counted. */
+ *  boxes are read at; what its shadows counted, and the bias they were drawn at. */
 async function shot(world: World, after: number): Promise<Shot> {
+  const bias = shadowBias()
   const pixels = Uint8Array.from(new Uint8Array(await sessionOf(world).capture())),
     { width, height } = world.canvas
   if (pixels.length !== width * height * 4)
     throw new Error(`a capture of ${pixels.length} bytes for a canvas of ${width}×${height}`)
-  return { after, pixels, shadows: await shadowCounts() }
+  return { after, pixels, shadows: await shadowCounts(), bias }
 }
 
 /** The most frames the walk and its reads may take: 9.2 s of the world's at 60 a second, and room. */
@@ -186,8 +207,19 @@ export async function run(): Promise<WakeReading> {
   const sdk = await measurementSdk()
   const { world, close } = proofWorld(
     // Still air: the blades stand still but for the walker. The light held as the shadow proofs
-    // hold it — no exposure that adapts over the seconds read, frozen sequences.
-    { ...HELD_LIGHT, fixedTimeStep: STEP_MS, windSpeed: 0 },
+    // hold it — no exposure that adapts over the seconds read, frozen sequences —, and the
+    // shadows' resolution with it: the pool's dynamic resolution off
+    // (`shadowDynamicResolutionMaxPagePoolLoadFactor` 0). On, the bias the pool's feedback raises
+    // as the first frames fill it rests where the feedbacks that landed in time left it — read
+    // back a few frames late, as many as the wall clock and the machine's load make them — and
+    // stays there: one run's maps a level coarser than another's, the push moving no page of the
+    // levels the receivers then read, its wake drawn without the blades' shadows laid with it.
+    {
+      ...HELD_LIGHT,
+      fixedTimeStep: STEP_MS,
+      windSpeed: 0,
+      shadowDynamicResolutionMaxPagePoolLoadFactor: 0,
+    },
     [SIZE.width, SIZE.height],
   )
   try {

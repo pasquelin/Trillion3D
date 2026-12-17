@@ -18,7 +18,10 @@
 //
 // Each read prints, beside its numbers, what the blades' shadows counted at its image, their
 // counters copied back once it landed (`BLADE_SHADOW_WORD`): the pages drawn in the moving pose,
-// those the room refused, the cells and items the moving pages asked, the pages kept still.
+// those the room refused, the cells and items the moving pages asked, the pages kept still; and
+// the shadows' resolution bias it was drawn at (`ShadowBias`), held by the page: every image is
+// read at the rest's, the pool's none — a bias that moved would draw the maps a level apart, the
+// band's change then the bias's, not the wake's.
 //
 // Every image is written as a PNG under `.mesure/out/grass-wake/` (rest, each second read, and the
 // 0.5 s image with the band in red and the witness in blue), for an eye to judge; rule 10 deletes
@@ -168,6 +171,7 @@ test(
       band: readBox(s.pixels, rest.pixels, band, size.width),
       witness: readBox(s.pixels, rest.pixels, witness, size.width),
       shadows: s.shadows,
+      bias: s.bias,
     }))
     // Every number first, printed whole, then judged: a check that fails hides none after it.
     console.log(
@@ -180,6 +184,7 @@ test(
         frames,
         grassAtRest: atRest.grass,
         shadowsAtRest: rest.shadows,
+        biasAtRest: rest.bias,
         out: OUT,
       }),
     )
@@ -213,6 +218,10 @@ test(
       `the band is seen: ${JSON.stringify(band)}`,
     )
     assert.ok(atRest.grass >= GRASS_SHARE, `the meadow is drawn over the band: ${atRest.grass}`)
+    // One bias for every image: the pool's held at none, the memory grant's that of the rest.
+    assert.equal(rest.bias.pool, 0, "the pool's dynamic resolution is held off")
+    for (const read of reads)
+      assert.deepEqual(read.bias, rest.bias, `${read.after.toFixed(2)} s: drawn at the rest's bias`)
     // The reads' seconds are those asked, to a frame.
     for (const [k, read] of reads.entries())
       assert.ok(read.after - [0.5, 2, 3.5, 5, 7][k]! < 1.5 / 60, `read ${k} at ${read.after} s`)
