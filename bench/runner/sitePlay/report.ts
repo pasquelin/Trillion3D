@@ -144,11 +144,12 @@ function setupLines(setup: PlaySetup, result: PlayResult) {
   const { width, height, dpr } = options.display
   const changed = engine.dirty.length ? `, ${engine.dirty.length} files changed` : ''
   const compilers = engine.compilers.map((compiler) => `; ${compilerWords(compiler)}`).join('')
+  const caches = engine.caches.map((cache) => `\n- scene cache: ${cache}`).join('')
   const loads = options.reload ? 'each in a fresh load' : 'in one load'
   return [
     `- page: ${result.url}, played ${setup.startedAt} in ${setup.seconds.toFixed(0)} s`,
     `- engine: ${engine.kind} ${engine.commit ?? '(no commit read)'} (${engine.subject ?? '—'})` +
-      `${changed}, from ${engine.root}${compilers}`,
+      `${changed}, from ${engine.root}${compilers}${caches}`,
     `- site: ${site.dir} at ${site.commit ?? '(no commit read)'}`,
     `- ${result.chrome ?? 'Chrome —'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
       `words ${options.lang}, cross-origin isolation ${options.isolation ? 'on' : 'off'}`,

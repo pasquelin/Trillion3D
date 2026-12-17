@@ -64,7 +64,7 @@ const SETUP = {
   },
   engine: {
     ...{ kind: 'site', root: '/engine', commit: 'abc', subject: 'a commit' },
-    ...{ dirty: [], compilers: [] },
+    ...{ dirty: [], compilers: [], caches: [] },
   },
   site: { dir: '/site', commit: 'def' },
   machine: { power: 'AC Power', driver: null, busy: null },
