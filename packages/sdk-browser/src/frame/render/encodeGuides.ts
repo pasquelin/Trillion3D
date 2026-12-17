@@ -60,6 +60,8 @@ function madeAhead(rt: WebgpuPagesRuntime) {
  *  memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
+  // A grid gone gives its buffers back though no image draws the guides again, nor any is held.
+  gpu.guides?.sweepGrids()
   if (!context.guides?.held || guidesGate(context.guides)?.drawn === false) return
   // Their code, fetched here, which only a frame that shows one waits for (`../../session/host/families.ts`).
   gpu.guides ??= families.guides
@@ -72,8 +74,6 @@ export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
     families.guides.waitArrival(rt, madeAhead)
   }
   if (!gpu.guides) return
-  // A grid gone gives its buffers back though no image draws the guides again.
-  gpu.guides.sweepGrids()
   const camera = viewerCamera(rt)
   let gridsShown = 0
   if (context.guides.gridCount)
