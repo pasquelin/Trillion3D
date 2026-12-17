@@ -345,11 +345,11 @@ function writeLayVariety(
 }
 
 /** What a group names, written in place. */
-const named: unknown[] = []
-const naming = {
+const named: unknown[] = frameRecord([])
+const naming = frameRecord({
   draw: undefined as unknown as GrassLayDraw,
   targets: undefined as unknown as GrassLayTargets,
-}
+})
 const layEntries = (): GPUBindGroupEntry[] => {
   const { draw, targets } = naming,
     ground = draw.ground!

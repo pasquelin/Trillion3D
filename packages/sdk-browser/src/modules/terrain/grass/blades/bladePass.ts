@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { GRASS_BLADES_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import {
@@ -283,15 +284,15 @@ export interface BladeDraw {
 }
 
 /** What a variety's group names, written in place at each image. */
-const named: unknown[] = []
+const named: unknown[] = frameRecord([])
 /** The draw, the wind buffer, the graph frame and the blue noise the group is made for, read by
  *  `drawEntries`: one function for every group, never a closure an image. */
-const naming = {
+const naming = frameRecord({
   draw: undefined as unknown as BladeDraw,
   wind: undefined as unknown as GPUBuffer,
   frame: undefined as unknown as GPUBuffer,
   noise: undefined as unknown as GPUTextureView,
-}
+})
 const drawEntries = (): GPUBindGroupEntry[] => {
   const { draw, wind, frame, noise } = naming,
     lists = draw.lists!,
@@ -374,7 +375,7 @@ export function bladeDrawPass(): GPURenderPassDescriptor & {
 export type BladeDrawTargets = readonly (GPUTextureView | undefined)[]
 
 /** Each variety's group, found once an image before its ranges are drawn. */
-const groups: GPUBindGroup[] = []
+const groups: GPUBindGroup[] = frameRecord([])
 
 /** Whether a variety sown with tufts or not (`BladeDraw.tufts`) draws range `r`: the cards in place
  *  of the one-triangle range, whose draw then holds none (`bladeDrawArgs`). */

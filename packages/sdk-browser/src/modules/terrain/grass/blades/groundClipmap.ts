@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { clamp, wrap } from '../../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
@@ -132,10 +133,10 @@ const heightsViews = new Map<number, Float32Array<ArrayBuffer>>(),
 
 /** What a send names, written in place at each (`sendTexels`, `sendRanges`): no descriptor made
  *  while the eye moves. */
-const target = {
+const target = frameRecord({
     texture: undefined as unknown as GPUTexture,
     origin: { x: 0, y: 0, z: 0 },
-  },
+  }),
   layout = { offset: 0, bytesPerRow: 0, rowsPerImage: 0 },
   extent = { width: 0, height: 0, depthOrArrayLayers: 1 }
 
@@ -336,11 +337,13 @@ export function releaseGroundClipmapsUnasked(
     if (clip) kept.add(clip)
   }
   if (kept.size === list.length) return false
-  let n = 0
-  for (const clip of list)
-    if (kept.has(clip)) list[n++] = clip
-    else retireClipmap(clip)
-  list.length = n
+  // Taken out in place, the kept keeping their order: no clipmap is written back into the view's
+  // list.
+  for (let k = list.length - 1; k >= 0; k--)
+    if (!kept.has(list[k]!)) {
+      retireClipmap(list[k]!)
+      list.splice(k, 1)
+    }
   return true
 }
 

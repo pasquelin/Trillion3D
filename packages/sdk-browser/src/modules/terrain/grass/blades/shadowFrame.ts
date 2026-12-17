@@ -1,3 +1,4 @@
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { alignDown, alignUp } from '../../../../../../math/src/scalar/integers.ts'
 import { sameElements } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { contextReader } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
@@ -654,12 +655,12 @@ const SPAN = GROUND_CLIPMAP_SIDE - 1
 
 /** What `tellTexels` tells for, written in place by `tellGround` — every argument it takes a whole
  *  number, none boxed —, let go after. */
-const strip = {
+const strip = frameRecord({
   held: undefined as unknown as VarietyShadows,
   sown: undefined as unknown as BladeShadowSown,
   at: undefined as unknown as VarietyShadows['image'],
   changes: undefined as unknown as BladeShadowChanges,
-}
+})
 function forgetStrip() {
   strip.held = undefined as unknown as VarietyShadows
   strip.sown = undefined as unknown as BladeShadowSown
@@ -823,10 +824,10 @@ export function encodeBladeShadowsAt(
 }
 
 /** What `encodeBladeShadows` reads of the image, written in place for its call. */
-const shadowImage = {
+const shadowImage = frameRecord({
   wind: undefined as unknown as GPUBuffer,
   field: undefined as unknown as PushField,
-}
+})
 
 /** A variety's static layer told again at the next image that notes it. */
 const staleHeld = (held: VarietyShadows) => void held.follow.key.fill(NaN)
