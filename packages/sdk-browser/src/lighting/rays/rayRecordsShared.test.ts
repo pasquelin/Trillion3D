@@ -60,11 +60,50 @@ test("placements of one geometry wearing other sprite surfaces each have a recor
   assert.equal(rotation(words, 1), 0, 'the second its own')
   assert.ok(flags(words, 1) & RECORD_SPRITE_FIXED, 'and keeps its size on screen')
   assert.ok(flags(words, 1) & RECORD_DRAWABLE, 'its page in the pool, tested')
-  // The page moves in the pool: both records read the slot again.
+  // The page moves in the pool: the residency log names it once a share, by its least packed rank
+  // (`eachPrimitive`), and each record reads the slot again.
   records.takeDirty()
   slots.set('quad', 80)
   records.moved(0)
+  records.moved(1)
   assert.equal(records.words[0], 81, 'the first reads the new slot')
   assert.equal(records.words[RECORD_WORDS], 81, 'and so does the second, which shares it')
+  records.dispose()
+})
+
+// Fifty surfaces on one geometry: a move of its page names each share once (`eachPrimitive`), and
+// each call rewrites the record of the share it names, never all fifty — fifty writes, not 2,500.
+test('a page moved under fifty surfaces rewrites each record once', () => {
+  const SHARES = 50
+  const slots = new Map([['quad', 40]])
+  const recs = Array.from({ length: SHARES }, (_, k) => ({
+    url: 'quad',
+    depthLayer: 0,
+    attributes: {},
+    geometryPage: { url: 'quad', vertexCount: 4, indexCount: 6, flags: 0, bytes: 64 },
+    material: { version: k, lineWidth: 0 },
+  }))
+  const ranks = recs.map((_, k) => k)
+  const rt = recordsRuntime(recs, slots, ranks)
+  const tables = {
+    views: undefined,
+    treeRoot: NO_INDEX,
+    placements: SHARES,
+    cutLinks: ranks.map((k) => ({ pageBase: k, pageCount: 1 })),
+    shares: ranks,
+    // One page residency for all, a cluster record each.
+    recordShift: Uint32Array.from(ranks, (k) => -k >>> 0),
+    infoCount: SHARES,
+    infoShift: new Uint32Array(SHARES),
+  } as unknown as CutTables
+  const records = createRayRecords(rt)
+  records.sync(tables)
+  let writes = 0
+  const read = rt.layout.recordOf
+  rt.layout.recordOf = (page: number) => (writes++, read(page))
+  slots.set('quad', 80)
+  for (const k of ranks) records.moved(k)
+  assert.ok(writes <= 2 * SHARES, `${writes} record writes for ${SHARES} shares`)
+  for (const k of ranks) assert.equal(records.words[k * RECORD_WORDS], 81, `record ${k} moved`)
   records.dispose()
 })
