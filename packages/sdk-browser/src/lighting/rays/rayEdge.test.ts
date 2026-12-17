@@ -3,6 +3,8 @@
 // a quad's diagonal — a sprite's turned at an eighth — is never lost between its halves.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { dotVector3 as dot } from '../../../../math/src/vector/vector.ts'
+import { subtract as sub } from '../../../../math/src/vector/vectorTuple.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { RAY_QUERY_WGSL } from './rayQueryWgsl.ts'
@@ -43,8 +45,6 @@ test("a ray through the edge a page's two triangles share meets one of them", ()
   const hit = rqPage(ORIGIN, DIRECTION, 0, 0, 0, 0, 0, none)
   assert.ok(hit.found, 'met on the diagonal')
   // Where the ray crosses the diagonal: its nearest approach to the diagonal's line.
-  const sub = (p: number[], q: number[]) => p.map((x, k) => x - q[k]!)
-  const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!
   const edge = sub(QUAD[2]!, QUAD[0]!),
     gap = sub(ORIGIN, QUAD[0]!)
   const [b, d, e] = [dot(DIRECTION, edge), dot(DIRECTION, gap), dot(edge, gap)]

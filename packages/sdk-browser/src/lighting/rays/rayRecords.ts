@@ -211,7 +211,8 @@ function followMoved(rt: WebgpuPagesCore, t: RecordTable, page: number) {
     links = tables.cutLinks[w]
   if (!links) return
   const shares = t.byResidency.get((links.pageBase + tables.recordShift[w]) >>> 0)
-  for (const prim of shares ?? []) followPage(rt, t, prim, page - links.pageBase)
+  if (!shares) return
+  for (const prim of shares) followPage(rt, t, prim, page - links.pageBase)
 }
 
 /**
