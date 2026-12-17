@@ -515,7 +515,7 @@ function drawOverLitAndAbove(
 
 /** The surfaces the resolve wrote made ready for the lighting: the camera of the image before
  *  kept, the subsurface settings read, the `writtenSurfaces` point's rows over them, the view's
- *  overrides, the lightmap's samples, and every texel's motion. The view's overrides. */
+ *  overrides, the lightmap's samples, and every texel's motion: the view's overrides returned. */
 function readySurfaces(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
