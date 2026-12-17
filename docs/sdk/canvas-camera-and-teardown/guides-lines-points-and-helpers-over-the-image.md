@@ -74,7 +74,7 @@ origin keeps its lines where they are.
 
 | Member       | Default    | Bounds          | What it is                                                                  |
 | ------------ | ---------- | --------------- | --------------------------------------------------------------------------- |
-| `step`       | 1          | over 0          | metres between two of the finest lines                                      |
+| `step`       | 1          | 10⁻⁶ to 10³⁰    | metres between two of the finest lines                                      |
 | `levels`     | 5          | 1 to 8, whole   | sizes of cells, each ten times the one before                               |
 | `color`      | `0x45484e` | a colour        | a line                                                                      |
 | `majorColor` | `0x2c2e33` | a colour        | a major line                                                                |
@@ -86,9 +86,9 @@ origin keeps its lines where they are.
 | `fadeWhole`  | 4          | over 0, to 4096 | CSS pixels between lines from which a size shows whole                      |
 | `fadeGone`   | 2          | over 0, to 4096 | CSS pixels between lines at which it is gone                                |
 | `fadeWays`   | 1.1        | 1 to 64         | most times one way of lines fades as farther apart than the other           |
-| `hazeWhole`  | 20         | 0 to 10⁶        | heights of the eye ahead from which the grid fades                          |
+| `hazeWhole`  | 20         | 10⁻³ to 10⁶     | heights of the eye ahead from which the grid fades                          |
 | `hazeGone`   | 1000       | 0 to 10⁶        | heights of the eye ahead at which it is gone                                |
-| `hazeLeast`  | 5          | over 0, to 10⁶  | least eye height the haze counts, metres                                    |
+| `hazeLeast`  | 5          | 10⁻³ to 10⁶     | least eye height the haze counts, metres                                    |
 
 A value of the wrong kind or out of its bounds is a `TypeError`, nothing changed;
 `GUIDE_GRID_LOOK` holds the defaults. Its cost: one triangle and a uniform written an image,
