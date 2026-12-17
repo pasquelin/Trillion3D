@@ -1,8 +1,8 @@
 // THE ONE SUBMERGED-VOLUME INTEGRATOR: the part of a shape under the water plane, measured exactly
 // for every shape a body is made of — a box, a hull, a sphere, a capsule, a cylinder, a tapered
-// cylinder, through Scaled, RotatedTranslated and OffsetCenterOfMass shapes and compounds of them —
-// in place of Jolt's `GetSubmergedVolume`, which measures a capsule or a cylinder by the box of its
-// bounds. A leaf is measured in its own frame, the planes taken there (`submerged.cpp`): a round
+// cylinder, through Scaled, RotatedTranslated and OffsetCenterOfMass shapes and compounds of them:
+// the volume `V` of the shape on the water's side of its plane (`n · x + d <= 0`) and its moment
+// `V c`, `c` that volume's centre, a round shape's never bounded by a box. A leaf is measured in its own frame, the planes taken there (`submerged.cpp`): a round
 // one by its sections (`roundVolume.cpp`), a polyhedral one clipped by the planes.
 #pragma once
 
