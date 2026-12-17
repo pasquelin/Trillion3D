@@ -35,9 +35,9 @@ fn turned(axis: [f64; 3], angle: f64, v: [f64; 3]) -> [f64; 3] {
 }
 
 /// How far out the direction `d` of the twist axis lies in the swing cone of `j`, as Jolt tests a
-/// swing (`SwingTwistConstraintPart.h`): the shortest swing from the cone's middle onto `d` as a
-/// quaternion, its parts about the middle's plane and normal axes over the sines of the half
-/// cones' halves, squared and summed — 1 on the edge.
+/// swing: the shortest swing from the cone's middle onto `d` as a quaternion, its parts about the
+/// middle's plane and normal axes over the sines of the half cones' halves, squared and summed — 1
+/// on the edge.
 fn jolt(j: &Joint, d: [f64; 3]) -> f64 {
     let n = cross(j.twist, j.plane);
     let middle = |v| turned(j.plane, j.plane_centre, turned(n, j.normal_centre, v));
