@@ -42,7 +42,7 @@ test('it declares the trace, its ray and its hit, and the any-hit flag a shadow 
   )
   assert.match(
     SCENE_TRACE_PROBE,
-    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,frontFace:bool,twoSided:bool,hit:bool,\}/,
+    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,sides:f32,frontFace:bool,twoSided:bool,hit:bool,\}/,
   )
   assert.match(SCENE_TRACE_PROBE, /const ST_ANY_HIT:u32=1u;/)
 })

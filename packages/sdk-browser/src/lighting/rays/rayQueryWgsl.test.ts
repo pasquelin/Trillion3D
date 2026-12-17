@@ -170,7 +170,7 @@ test('of a face and a line drawn over it in one plane, a ray names the line whic
       [1, 0, 0],
       [0, 1, 0],
     ],
-    rayTriangleHit: () => [8, 0, 0],
+    rayTriangleHit: () => [8, 0, 0, 1],
     raySegmentDistance: () => 8,
     faceNormal: () => [0, 0, 1],
   })

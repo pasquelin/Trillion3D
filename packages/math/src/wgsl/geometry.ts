@@ -305,16 +305,17 @@ const rayEdgeSide = wgslFn(
  *  corners `a, b, c` taken from the ray's origin, turned and sheared into the frame of `ray`
  *  (`triangleRay`) where the ray runs along the depth axis, the origin's side of each edge read by
  *  `rayEdgeSide` — a ray through an edge two triangles share meets one of them, never neither —.
- *  Its hit: `x` the distance along the ray's direction, `yz` the weights of the corners `b` and `c`
- *  there (`a`'s is one less their sum), each corner's side over their sum; `x` is `limit` when it
- *  misses — a triangle seen edge-on, a hit at or under 1e-4 or at or past `limit`. A caller that
- *  reads `x` alone pays no weight. Its twins in doubles: `rayTriangle`
+ *  Its hit: `x` the distance along the ray's direction, `yz` the sides of the edges across from the
+ *  corners `b` and `c` and `w` the three sides' sum, the weights there being `yz / w`
+ *  (`rayHitWeights`; `a`'s is one less their sum), left undivided so that a caller divides only for
+ *  the hit whose weights it reads; `x` is `limit` when it misses — a triangle seen edge-on, a hit at
+ *  or under 1e-4 or at or past `limit`. Its twins in doubles: `rayTriangle`
  *  (`../geometry/rayTriangle.ts`) and `ray_triangle` (`rust/src/geometry/triangle.rs`), weights
  *  and all. */
 export const rayTriangleHit = wgslFn(
   'rayTriangleHit',
   [TriangleRay, triangleRayTurn, rayEdgeSide],
-  `fn rayTriangleHit(ray:TriangleRay,a:vec3f,b:vec3f,c:vec3f,limit:f32)->vec3f{
+  `fn rayTriangleHit(ray:TriangleRay,a:vec3f,b:vec3f,c:vec3f,limit:f32)->vec4f{
  let pa=triangleRayTurn(a-ray.origin,ray.axis);
  let pb=triangleRayTurn(b-ray.origin,ray.axis);
  let pc=triangleRayTurn(c-ray.origin,ray.axis);
@@ -324,14 +325,21 @@ export const rayTriangleHit = wgslFn(
  let u=rayEdgeSide(sb,sc);
  let v=rayEdgeSide(sc,sa);
  let w=rayEdgeSide(sa,sb);
- let miss=vec3f(limit,0.0,0.0);
+ let miss=vec4f(limit,0.0,0.0,1.0);
  if((u<0.0||v<0.0||w<0.0)&&(u>0.0||v>0.0||w>0.0)){return miss;}
  let sum=u+v+w;
  if(sum==0.0){return miss;}
  let distance=(u*pa.z+v*pb.z+w*pc.z)*ray.shear.z/sum;
  if(!(distance>1e-4&&distance<limit)){return miss;}
- return vec3f(distance,v/sum,w/sum);
+ return vec4f(distance,v,w,sum);
 }`,
+)
+
+/** The weights of the corners `b` and `c` at a hit of `rayTriangleHit`: its sides over their sum. */
+export const rayHitWeights = wgslFn(
+  'rayHitWeights',
+  [],
+  'fn rayHitWeights(hit:vec4f)->vec2f{return hit.yz/hit.w;}',
 )
 
 /** How far along `direction` from `origin` the ray passes within `reach` of the segment `a, b` —

@@ -48,7 +48,7 @@ test('the ray meets the triangle where the ray meets its plane inside its corner
     const [u, v] = take(g, 2).map((x) => 0.5 + x)
     const aim = a.map((x, k) => x + u * (b[k] - x) + v * (c[k] - x))
     const direction = subtract(aim, origin)
-    const [got, wb, wc] = run.rayTriangleHit(
+    const [got, sb, sc, sum] = run.rayTriangleHit(
       run.triangleRay(origin, direction),
       a,
       b,
@@ -71,7 +71,7 @@ test('the ray meets the triangle where the ray meets its plane inside its corner
     nearRelative(got!, want, `ray ${i}`)
     // A hit's weights are those the ray was aimed through.
     if (want < limit)
-      assert.ok(Math.abs(wb! - u) < 1e-9 && Math.abs(wc! - v) < 1e-9, `weights ${i}`)
+      assert.ok(Math.abs(sb! / sum! - u) < 1e-9 && Math.abs(sc! / sum! - v) < 1e-9, `weights ${i}`)
     hits += Number(want < limit)
   }
   assert.ok(hits > 20, `hits met: ${hits}`)
@@ -98,7 +98,8 @@ test('the weights of a hit are those of the point met, however small the triangl
     10,
   ) as V
   assert.equal(hit[0], 1)
-  assert.ok(Math.abs(hit[1]! - 0.2) < 1e-9 && Math.abs(hit[2]! - 0.3) < 1e-9, `${hit}`)
+  const [wb, wc] = run.rayHitWeights(hit) as V
+  assert.ok(Math.abs(wb! - 0.2) < 1e-9 && Math.abs(wc! - 0.3) < 1e-9, `${hit}`)
 })
 
 // A line has no area: the ray meets it where it passes within its reach. Against a dense walk of

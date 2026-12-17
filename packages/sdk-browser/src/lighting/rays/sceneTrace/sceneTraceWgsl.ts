@@ -5,6 +5,7 @@ import {
   faceNormal,
   rayBoxFrom,
   rayInverseDirection,
+  rayHitWeights,
   rayTriangleHit,
 } from '../../../../../math/src/wgsl/geometry.ts'
 import { pow2FromExponent } from '../../../../../math/src/wgsl/integer.ts'
@@ -273,8 +274,9 @@ ${SCENE_TRACE_SIGNED_CONSTS}
 struct StRay{origin:vec3f,direction:vec3f,tMin:f32,tMax:f32,flags:u32,}
 /** A hit: its distance, the placement it met, its record, its triangle in the file and the object a hit table names its surface by (the
  *  placement, for a placement's; for an HLOD actor's, the object the cut's cell word gives; NO_INDEX for a miss and for an actor with
- *  none), the normal, the faces, and, for a ray that asks it (ST_BARYCENTRIC), the weights of the triangle's second and third corners at the hit. */
-struct StHit{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,frontFace:bool,twoSided:bool,hit:bool,}
+ *  none), the normal, the faces, and, for a ray that asks it (ST_BARYCENTRIC), the weights of the triangle's second and third corners at the hit:
+ *  during the walk the sides of their edges, undivided, and the sum of the three sides (sides), divided once the trace ends (stTrace). */
+struct StHit{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,sides:f32,frontFace:bool,twoSided:bool,hit:bool,}
 /** A node of a primitive's structure: its corner, the size of a quantum along each axis, how far a
  *  rounded box may fall short of the exact one, the children that are nodes, the links, the eight
  *  metas and the children's boxes' bytes, as the file lays them. */
@@ -411,8 +413,8 @@ const stTriangleWgsl = (
 ) => `/** The nearer of best and the triangle ti of the file against the ray in the instance's space, made ready for the walk
  *  (triangleRay): kept when nearer
  *  than the best hit, past the ray's tMin and not a front face the ray culls; its normal is the winding's, in the
- *  placement's space, and the weights of its second and third corners the test met it at are what the any-hit test
- *  reads and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps. */
+ *  placement's space; the weights of its second and third corners the test met it at are what the any-hit test
+ *  reads, divided for it alone, and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps, as sides divided at the trace's end. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  // Three vec4u: the nine floats of the corners, then the cluster, the rank and a zero word.
  let at=ti*ST_TRIANGLE_VECS;
@@ -434,11 +436,11 @@ fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  // A two-sided primitive's hit under its distance, a one-sided primitive's back face under its own: passed by.
  if((stRay.flags&ST_SKIP_NEAR)!=0u&&select(!front&&t<stParams.skipBackFaceDistance,t<stParams.skipTwoSidedDistance,inst.twoSided)){return best;}
  // The any-hit test of a masked surface: a triangle the material cuts away at the hit is passed by, unless the ray forces every surface opaque.
- if(inst.masked&&(stRay.flags&ST_FORCE_OPAQUE)==0u&&!stMaskKeeps(inst.placement,inst.record,ti,met.yz)){return best;}
+ if(inst.masked&&(stRay.flags&ST_FORCE_OPAQUE)==0u&&!stMaskKeeps(inst.placement,inst.record,ti,rayHitWeights(met))){return best;}
  // A shadow ray that accumulates (with ST_ANY_HIT) passes a translucent surface by (stAccumulates), after the any-hit test of the masks.
  if(stAccumulates(inst.placement,inst.record)){return best;}
  if((stRay.flags&ST_ANY_HIT)!=0u){stDone=true;}
- return StHit(t,inst.placement,inst.record,ti,inst.object,normal,select(vec2f(0.0),met.yz,(stRay.flags&ST_BARYCENTRIC)!=0u),front,inst.twoSided,true);
+ return StHit(t,inst.placement,inst.record,ti,inst.object,normal,select(vec2f(0.0),met.yz,(stRay.flags&ST_BARYCENTRIC)!=0u),met.w,front,inst.twoSided,true);
 }`
 
 /** The wide traversal of one instance's nodes, `test` the line run on each leaf entry: the nearest hit under `limit`, ended at once by an any-hit ray. */
@@ -449,7 +451,7 @@ function stInstanceWalk(name: string, test: string, visit: string) {
     params: ',inst:StInstance',
     returns: 'StHit',
     start:
-      'var best=StHit(limit,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),false,false,false);',
+      'var best=StHit(limit,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),1.0,false,false,false);',
     empty: '',
     root: 'inst.firstNode',
     steps: 'inst.nodes',
@@ -563,7 +565,7 @@ fn stTrace(ray:StRay)->StHit{
  stDone=false;
  stComplete=true;
  stSteps=0u;
-${shortWalk ? ` stBoxesLeft=select(0xffffffffu,${ST_MOST_NODES}u,(ray.flags&ST_SHORT_WALK)!=0u);\n` : ''}${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),false,false,false);
+${shortWalk ? ` stBoxesLeft=select(0xffffffffu,${ST_MOST_NODES}u,(ray.flags&ST_SHORT_WALK)!=0u);\n` : ''}${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),1.0,false,false,false);
 ${placementTreeCast({
   eyeXY: 'stParams.eyeXY',
   eyeZ: 'stParams.eyeZ',
@@ -594,6 +596,8 @@ ${placementTreeCast({
   let turned=unitOrZero(inverseTranspose3(worldsLinear(best.placement),best.normal));
   best.normal=select(-turned,turned,dot(turned,ray.direction)<0.0);
  }
+ // The weights of the hit kept, divided once: the walk kept its sides (stTriangle).
+ if(best.hit&&(ray.flags&ST_BARYCENTRIC)!=0u){best.bary/=best.sides;}
  return best;
 }`
 
@@ -672,6 +676,7 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false, shor
       rayBoxFrom,
       rayInverseDirection,
       rayTriangleHit,
+      rayHitWeights,
       pow2FromExponent,
       NO_INDEX,
       MASK_WORD,
