@@ -169,6 +169,7 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
       while (!state.disposed) {
         if (await contents.resolve(landed, counted)) state.lightsChanged = true
         landed()
+        state.rounds++
         if (!contents.staleCount) break
       }
     } catch (error) {

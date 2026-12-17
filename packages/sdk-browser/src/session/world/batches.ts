@@ -168,11 +168,6 @@ export function createWorldBatches(
     get flying() {
       return settledAll(state.flights)
     },
-    /** Whether a batch handed to the session is still to be taken or refused: what `flying`
-     *  settles on, read with nothing made. */
-    get inFlight() {
-      return state.flights.size > 0
-    },
     reopen: () => reopenBatches(state),
     /** The material entries the batches in the table are worn with. */
     entries: () => new Set(allBatches(state).map((batch) => batch.entry)),
