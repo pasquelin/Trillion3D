@@ -255,8 +255,8 @@ export const CONTACTS = { ahead: 0.02, castFrom: 0.75 } as const
 /** How deep part `k` of `ragdoll` may go into a floor in the step it lands on it, m: as far as a
  *  step carries it past the contacts found ahead of it uncast — under `castFrom` of its radius —,
  *  else the penetration `slop` it sinks to at rest, which a cast lets it no deeper than: a cast
- *  lets it into what it meets `min(slop, ¼ radius)` (`PhysicsSystem.cpp`, its
- *  `mLinearCastMaxPenetration` capped by the slop). */
+ *  lets it into what it meets `min(slop, ¼ radius)`: a quarter of the part's inner radius, the
+ *  physics module's own share of it, capped by the slop. */
 export function landingSink(ragdoll: Ragdoll, k: number, slop = DEFAULT_PENETRATION_SLOP) {
   const { radius } = ragdoll.asset.parts[k]
   const { ahead, castFrom } = CONTACTS
