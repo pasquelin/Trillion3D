@@ -88,35 +88,30 @@ test('the fine grass is laid while a push is held, before the blades are drawn, 
   releaseBladesOfView(rt.gpu)
 })
 
-test('a variety that lies down none, or grows no fine grass, lays none', async () => {
-  for (const variety of [
+/** Asserts no variety of `varieties` lays fine grass under a step. */
+async function laysNone(varieties: CheckedBlades[]) {
+  for (const variety of varieties) {
+    const { rt, image, tread } = await meadow(variety)
+    const node = tread()
+    image()
+    node.position.x += 0.05
+    node.updateWorldMatrix(true, false)
+    assert.ok(!image().includes(LAY))
+    releaseBladesOfView(rt.gpu)
+  }
+}
+
+test('a variety that lies down none, or grows no fine grass, lays none', () =>
+  laysNone([
     { ...blades, groundCover: 0 },
     { ...blades, blades: { ...blades.blades, trampleDepth: 0 } },
-  ] as CheckedBlades[]) {
-    const { rt, image, tread } = await meadow(variety)
-    const node = tread()
-    image()
-    node.position.x += 0.05
-    node.updateWorldMatrix(true, false)
-    assert.ok(!image().includes(LAY))
-    releaseBladesOfView(rt.gpu)
-  }
-})
+  ] as CheckedBlades[]))
 
-test('a variety of blades of no width or no length lays no fine grass: no streak to draw', async () => {
-  for (const variety of [
+test('a variety of blades of no width or no length lays no fine grass: no streak to draw', () =>
+  laysNone([
     { ...blades, blades: { ...blades.blades, width: [0, 0] } },
     { ...blades, blades: { ...blades.blades, height: [0, 0] } },
-  ] as CheckedBlades[]) {
-    const { rt, image, tread } = await meadow(variety)
-    const node = tread()
-    image()
-    node.position.x += 0.05
-    node.updateWorldMatrix(true, false)
-    assert.ok(!image().includes(LAY))
-    releaseBladesOfView(rt.gpu)
-  }
-})
+  ] as CheckedBlades[]))
 
 test('a terrain the ground cover leaves bare lays no fine grass under a step: it holds none', async () => {
   const { rt, entry, image, tread } = await meadow()

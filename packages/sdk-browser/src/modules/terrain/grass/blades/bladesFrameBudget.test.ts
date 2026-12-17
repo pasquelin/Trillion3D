@@ -26,6 +26,20 @@ function stillImage(kit: ReturnType<typeof session>) {
   return encodeBlades(kit.rt, kit.device, kit.device.createCommandEncoder(), camera())
 }
 
+/** The slabs' grass seen still, the wind still, its map's first chunks drawn, then an image more
+ *  under the slow clock (`slowClock`): the view's kit and the clock. */
+async function stillThenSlow(t: { after(fn: () => void): void }) {
+  const { store } = slabbedGrass()
+  const kit = session(store)
+  windSpeed(kit.rt, 0)
+  await ready(kit.device)
+  stillImage(kit)
+  await new Promise((done) => setTimeout(done, 0))
+  const clock = slowClock(t)
+  stillImage(kit)
+  return { kit, clock }
+}
+
 // The map of a terrain's undersides is one for every variety that reads it: followed once an image,
 // its budget spent once, however many varieties grow on the terrain.
 test("two varieties on one terrain spend its undersides' budget once an image", async (t) => {
@@ -51,14 +65,7 @@ test("two varieties on one terrain spend its undersides' budget once an image", 
 // A map of the undersides drawn a budget an image goes on being drawn in a still view, the wind
 // still and nothing pushing, until it is whole: the view is drawn again for it.
 test('a still view is drawn again while its undersides are not drawn whole', async (t) => {
-  const { store } = slabbedGrass()
-  const kit = session(store)
-  windSpeed(kit.rt, 0)
-  await ready(kit.device)
-  stillImage(kit)
-  await new Promise((done) => setTimeout(done, 0))
-  const clock = slowClock(t)
-  stillImage(kit)
+  const { kit, clock } = await stillThenSlow(t)
   assert.equal(bladesMoving(kit.rt), true, 'its map not drawn whole: drawn again')
   // Filling the map is no motion of the blades': a still image converges meanwhile.
   assert.equal(passSlot.movesBySelf!(kit.rt), false, 'the image still')
@@ -98,14 +105,7 @@ test("a terrain's map of the undersides goes with the last object over it", asyn
 // A view that draws no blade at an image — a view the lit image does not hold — is drawn again
 // for neither a map it no longer follows nor a push field it no longer steps.
 test('a view that draws no blade at an image is not drawn again for its blades', async (t) => {
-  const { store } = slabbedGrass()
-  const kit = session(store)
-  windSpeed(kit.rt, 0)
-  await ready(kit.device)
-  stillImage(kit)
-  await new Promise((done) => setTimeout(done, 0))
-  const clock = slowClock(t)
-  stillImage(kit)
+  const { kit, clock } = await stillThenSlow(t)
   clock.restore()
   assert.equal(bladesMoving(kit.rt), true)
   ;(kit.rt.run as { diagnostic: string }).diagnostic = 'wireframe'

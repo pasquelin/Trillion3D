@@ -11,8 +11,6 @@ import { followUnderside } from './underside.ts'
 import {
   bladeUnderObject,
   bladeUnderObjectWgsl,
-  edgeOf,
-  UNDERSIDE_BLOCK_SIDE as R,
   UNDERSIDE_LEVELS as LEVELS,
   UNDERSIDE_SIDE as SIDE,
   UNDERSIDE_TEXEL as TEXEL,
@@ -22,7 +20,7 @@ import {
   undersideTileClears,
   undersideTileClearsWgsl,
 } from './undersideWgsl.ts'
-import { boxShape, eyeAt, IDENTITY, terrainOf } from './underside.fixture.ts'
+import { boxShape, eyeAt, IDENTITY, terrainOf, undersideReads } from './underside.fixture.ts'
 import { mapOf } from './undersideMap.fixture.ts'
 
 /** Where along `from` to `to` (one axis, the other held) the outline begins to hold a root. */
@@ -134,19 +132,6 @@ test('the WGSL reads the undersides as its twin does', () => {
     0.4,
     -0.2,
   )
-  const origin = Array.from({ length: LEVELS }, (_, l) => [
-    map.origins[2 * l],
-    map.origins[2 * l + 1],
-    0,
-    0,
-  ])
-  const load = (texture: string, c: number[], layer: number) => {
-    if (texture === 'blocks') return [texels.blocks[(layer * R + c[1]) * R + c[0]], 0, 0, 1]
-    const at = (layer * SIDE + c[1]) * SIDE + c[0]
-    return texture === 'heights'
-      ? [texels.heights[at], 0, 0, 1]
-      : [edgeOf(texels.edges[at]), 0, 0, 1]
-  }
   const run = shaderRun<{
     bladeUnderObject(p: number[], root: number, height: number): boolean
     undersidePlaceAt(
@@ -162,13 +147,7 @@ test('the WGSL reads the undersides as its twin does', () => {
       undersideTileClearsWgsl,
     ),
     ['bladeUnderObject', 'undersidePlaceAt', 'undersideTileClears'],
-    {
-      undersideBlock: { origin, texel: [TEXEL, 1, 0, 0] },
-      undersideHeights: 'heights',
-      undersideEdges: 'edges',
-      undersideBlocks: 'blocks',
-      textureLoad: load,
-    },
+    undersideReads(map, texels),
   )
   let cleared = 0,
     tiles = 0

@@ -18,7 +18,6 @@ import {
 import {
   bladeUnderObject,
   bladeUnderObjectWgsl,
-  edgeOf,
   UNDERSIDE_BLOCK_SIDE as R,
   UNDERSIDE_LEVELS as LEVELS,
   UNDERSIDE_SIDE as SIDE,
@@ -26,7 +25,14 @@ import {
   undersideBindings,
   undersidePlaceAt,
 } from './undersideWgsl.ts'
-import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
+import {
+  boxShape,
+  eyeAt,
+  IDENTITY,
+  terrainOf,
+  undersideDevice,
+  undersideReads,
+} from './underside.fixture.ts'
 import { mapOf, rocks } from './undersideMap.fixture.ts'
 
 const BYTES = LEVELS * (SIDE * SIDE * 5 + R * R * 4) + 16 * LEVELS + 16
@@ -123,28 +129,10 @@ test('a texel not drawn yet is read at the next level that knows it, by the WGSL
   followUnderside(map, eyeAt(3, 0), set, terrainOf(IDENTITY), 1, 0)
   kit.take(map)
   const { texels } = kit
-  const origin = Array.from({ length: LEVELS }, (_, l) => [
-    map.origins[2 * l],
-    map.origins[2 * l + 1],
-    0,
-    0,
-  ])
-  const load = (texture: string, c: number[], layer: number) => {
-    const at = (layer * SIDE + c[1]) * SIDE + c[0]
-    return texture === 'heights'
-      ? [texels.heights[at], 0, 0, 1]
-      : [edgeOf(texels.edges[at]), 0, 0, 1]
-  }
   const run = shaderRun<{ bladeUnderObject(p: number[], root: number, height: number): boolean }>(
     wgslModule(undersideBindings(0, 0), bladeUnderObjectWgsl),
     ['bladeUnderObject'],
-    {
-      undersideBlock: { origin, texel: [TEXEL, 1, 0, 0] },
-      undersideHeights: 'heights',
-      undersideEdges: 'edges',
-      undersideBlocks: 'blocks',
-      textureLoad: load,
-    },
+    undersideReads(map, texels),
   )
   let cleared = 0,
     coarse = 0

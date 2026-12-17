@@ -14,18 +14,25 @@ import { hillsTerrain } from './blades/groundClipmap.fixture.ts'
 import { variety } from './blades/seed.fixture.ts'
 import { holdGroundCover } from './groundCover.ts'
 
-// A meadow of two varieties over a page's material whose video texture is told at every image: its
-// values found as they were, the copy kept, nothing written, nothing made.
-test('a ground cover whose varieties and density stay allocates nothing an image', () => {
+/** A page's graph blending soil and grass, its emission glowing by the parameter `glow` where
+ *  `glows`, and its material over a video's texture. */
+function meadowPage(glows: boolean) {
   const g = material.graph('surface')
   const layers = [{ name: 'soil' }, { name: 'grass' }]
   g.output(
     'baseColor',
     blendLayers(g, layers, [g.constant(0.3, 0.2, 0.1), g.constant(0.1, 0.3, 0)]),
   )
-  // A video's texture, told at each image: shared with the copy, it tells the copy itself.
+  if (glows) g.output('emissive', g.multiply(g.constant(1, 1, 1), g.scalarParameter('glow', 0.5)))
   const video = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
-  const page = material.meshStandard({ graph: g, map: video })
+  return { g, video, page: material.meshStandard({ graph: g, map: video }) }
+}
+
+// A meadow of two varieties over a page's material whose video texture is told at every image: its
+// values found as they were, the copy kept, nothing written, nothing made.
+test('a ground cover whose varieties and density stay allocates nothing an image', () => {
+  // A video's texture, told at each image: shared with the copy, it tells the copy itself.
+  const { video, page } = meadowPage(false)
   const state = terrainState(hillsTerrain(), {} as Object3D, page, () => undefined)
   const steps: (() => void)[] = []
   const world = {
@@ -59,17 +66,7 @@ test('a ground cover whose varieties and density stay allocates nothing an image
 // A page that animates a number of its graph at every image: the value written to the copy in
 // place, its textures' list kept, nothing made past what the value's two writes make.
 test('a page writing a number of its graph at every image costs its cover nothing', () => {
-  const pageOf = () => {
-    const g = material.graph('surface')
-    const layers = [{ name: 'soil' }, { name: 'grass' }]
-    g.output(
-      'baseColor',
-      blendLayers(g, layers, [g.constant(0.3, 0.2, 0.1), g.constant(0.1, 0.3, 0)]),
-    )
-    g.output('emissive', g.multiply(g.constant(1, 1, 1), g.scalarParameter('glow', 0.5)))
-    const video = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
-    return { g, page: material.meshStandard({ graph: g, map: video }) }
-  }
+  const pageOf = () => meadowPage(true)
   const bare = pageOf(),
     mirror = pageOf(),
     { g, page } = pageOf()

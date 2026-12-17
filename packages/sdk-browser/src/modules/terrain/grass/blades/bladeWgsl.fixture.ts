@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
-import type { TerrainLayer } from '../../layers.ts'
+import type { CheckedBlades } from '../grassOptions.ts'
+import { variety } from './seed.fixture.ts'
 import {
   BLADE_DRAW,
   BLADE_DRAW_PARTS_WGSL,
@@ -31,6 +31,7 @@ import {
 } from './blade.ts'
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
+import { near } from '../../../../../../math/src/float/near.fixture.ts'
 
 /** The length of a spine's Bézier, summed over `steps` chords: what the tests hold the curve's
  *  length to. */
@@ -52,18 +53,7 @@ export function bladeCurveLength({ p1, p2 }: BladeCurve, steps = 512) {
   return sum
 }
 
-const LAYERS: TerrainLayer[] = [{ name: 'rock' }, { name: 'grass' }]
-
-export function variety(
-  fields: Record<string, unknown> = {},
-  blades: Record<string, unknown> = {},
-) {
-  const grass = checkedGrass(
-    { layer: 'grass', varieties: [{ blades, ...fields } as never] },
-    LAYERS,
-  )
-  return grass.blades[0] as CheckedBlades
-}
+export { variety }
 
 export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
@@ -163,13 +153,10 @@ export function runner(draw: BladeDrawValues) {
   )
 }
 
+/** Asserts `a` holds as many numbers as `b`, each within `tolerance` of its own. */
 export const close = (
   a: readonly number[],
   b: readonly number[],
   tolerance: number,
   what: string,
-) => {
-  assert.equal(a.length, b.length, what)
-  for (let k = 0; k < a.length; k++)
-    assert.ok(Math.abs(a[k]! - b[k]!) <= tolerance, `${what}: ${a} against ${b}`)
-}
+) => near(a, b, what, tolerance)

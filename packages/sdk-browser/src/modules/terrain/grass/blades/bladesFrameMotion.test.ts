@@ -16,7 +16,9 @@ import { servedFamily } from '../../../../frame/slots/passSlot.fixture.ts'
 import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
 import { windSpeed } from './bladesFrameKit.fixture.ts'
 
-test('the wind moves the blades only while the world’s clock runs and the air moves', async () => {
+/** A grass's view drawn, then drawn again half a second of the world's clock later: the wind blew
+ *  between. */
+async function windBlown() {
   const { store } = grassOn()
   const { device, rt, clock } = session(store)
   await ready(device)
@@ -25,6 +27,11 @@ test('the wind moves the blades only while the world’s clock runs and the air 
   clock[0] += 0.5
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  return { device, rt, clock, cam }
+}
+
+test('the wind moves the blades only while the world’s clock runs and the air moves', async () => {
+  const { device, rt, clock, cam } = await windBlown()
   assert.equal(bladesMoving(rt), true, 'the clock ran, the wind blows')
   nextImage(rt)
   encodeBlades(rt, device, device.createCommandEncoder(), cam)
@@ -42,14 +49,7 @@ test('the wind moves the blades only while the world’s clock runs and the air 
 })
 
 test('an image redone at its number keeps the wind of the image last shown: its blades still move by themselves', async () => {
-  const { store } = grassOn()
-  const { device, rt, clock } = session(store)
-  await ready(device)
-  const cam = camera()
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
-  clock[0] += 0.5
-  nextImage(rt)
-  encodeBlades(rt, device, device.createCommandEncoder(), cam)
+  const { device, rt, cam } = await windBlown()
   assert.equal(bladesMoveBySelf(rt), true)
   // Judged not drawn and done again: a frame more, no image counted, the world's wind unmoved.
   ;(rt.run as { frame: number }).frame++
