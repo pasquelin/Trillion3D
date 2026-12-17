@@ -1,4 +1,4 @@
-import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../../frame/frameRecord.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
@@ -392,7 +392,7 @@ interface UndersideReads {
 
 /** What the pushers are read from at an image, written in place: its pages the view's own list,
  *  followed from the world's blades (`followStore`). */
-type Sources = { -readonly [K in Exclude<keyof PusherSources, 'pages'>]: PusherSources[K] } & {
+type Sources = Written<Omit<PusherSources, 'pages'>> & {
   readonly pages: MeadowPushers[]
 }
 
@@ -763,7 +763,7 @@ frameMatrix[15] = 1
 
 /** What the raster's uniform is written from at an image, written in place: the terrain's frame
  *  set by each variety before its uniform is written (`sowVariety`). */
-const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = frameRecord({
+const drawFrame: Written<BladeDrawFrame> = frameRecord({
   worldToClip,
   viewToClip,
   beforeToClip,
@@ -780,7 +780,7 @@ const drawFrame: { -readonly [K in keyof BladeDrawFrame]: BladeDrawFrame[K] } = 
 
 /** What a variety's seeding is given at an image (`bladeSeedValues`, `encodeBladeSeed`), written
  *  in place. */
-const seedView: { -readonly [K in keyof BladeSeedView]: BladeSeedView[K] } = {
+const seedView: Written<BladeSeedView> = {
   eye: eyeLocal,
   lift: 0,
   localToClip,
@@ -792,7 +792,7 @@ const seedView: { -readonly [K in keyof BladeSeedView]: BladeSeedView[K] } = {
   pyramid: false,
   albedo: true,
 }
-const seedTargets: { -readonly [K in keyof BladeSeedTargets]: BladeSeedTargets[K] } = frameRecord({
+const seedTargets: Written<BladeSeedTargets> = frameRecord({
   ground: undefined as unknown as GroundClipmap,
   depth: undefined as unknown as HizDepth,
   albedo: undefined as unknown as GPUTextureView,
@@ -1232,7 +1232,7 @@ function layVarieties(
 /** What each variety sown at an image casts its shadows from (`noteBladeShadows`), a record a
  *  rank written in place, and the wind's buffer and push field the image read: let go with the
  *  image's scratch (`forgetImage`). */
-const shadowSown: { -readonly [K in keyof BladeShadowSown]: BladeShadowSown[K] }[] = frameRecord([])
+const shadowSown: Written<BladeShadowSown>[] = frameRecord([])
 const shadowImage = frameRecord({
   wind: undefined as unknown as GPUBuffer,
   field: undefined as unknown as ReturnType<typeof ensurePushField>,
