@@ -70,9 +70,10 @@ export function createLayer(
       if (identity.moved()) group = make(source, layer.view!)
       return group!
     },
-    /** Gives the image back, retired with the frame that may still name it. */
-    release() {
-      if (texture) retire(device, texture)
+    /** Gives the image back, retired with the frame that may still name it — destroyed at once where
+     *  its device was `replaced`, which runs nothing more (`retire`). */
+    release(replaced = false) {
+      if (texture) retire(device, texture, replaced)
       texture = layer.view = group = undefined
       layer.bytes = 0
       size = [0, 0]

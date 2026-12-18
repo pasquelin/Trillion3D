@@ -110,6 +110,7 @@ export function listenToWorker(c: SessionParts) {
     } else if (data.type === 'results') receiveResults(c, posed, contacts, data)
     else if (data.type === 'rest') c.link.rested(data.heard, data.step)
     else if (data.type === 'broken') c.joints.broke(data.joints)
+    else if (data.type === 'centred') c.bodies.centred(data.bodies, data.centres)
     else if (data.type === 'cast' || data.type === 'overlap') {
       c.casts.get(data.id)?.answer(data.hits)
       c.casts.delete(data.id)

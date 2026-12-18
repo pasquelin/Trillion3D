@@ -5,7 +5,7 @@
 //   packages/sdk-browser/src/materials/graph/noiseWgsl.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 
-struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,}
+struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,viewFocal:f32,time:f32,realTime:f32,}
 var<private> mgInstance:vec2f=vec2f(0.0);
 var<private> mgNeighbour:array<MgContext,2>;
 struct BakeSlot{size:vec2f,}
@@ -236,6 +236,7 @@ fn bakeContext(p:BakePoint)->MgContext{
  c.pixelNormal=p.normal;
  c.vertexColor=p.colour;
  c.viewForward=-p.normal;
+ c.viewFocal=0.0;
  c.time=0.0;
  c.realTime=0.0;
  return c;

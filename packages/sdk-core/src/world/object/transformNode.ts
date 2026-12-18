@@ -111,6 +111,13 @@ export class TransformNode extends SceneNode {
     if (this.localView) void this.matrixWorld
     return this.state.tree.version[this.index]
   }
+  /** Whether its `matrix` was handed out (`localView`): a caller may point its `elements` at
+   *  storage of its own and write there unannounced, which only a read of its world takes in
+   *  (`_worldVersion`, `matrixWorld`) — a reader that follows the world matrices by the nodes
+   *  recalculated (`nodesMovedSince`) reads such a node at each of its turns. */
+  get _posePulled() {
+    return this.localView !== null
+  }
   /** False when `matrix` IS the pose and nothing recomposes it. @defaultValue true */
   get matrixAutoUpdate() {
     return (this.state.tree.flags[this.index] & NODE_AUTO_UPDATE) !== 0

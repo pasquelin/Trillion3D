@@ -1,6 +1,7 @@
 import { lightTransportEpoch } from '../backend/state/lights.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { encodePoint } from '../slots/run.ts'
+import type { PagedShadowResources } from '../../lighting/shadows/pagedShadow/resources.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import { environmentCurve } from '../../../../sdk-core/src/scene/core/environment.ts'
@@ -298,6 +299,16 @@ function encodeLightLists(
   return encodeTileLists(rt, device, encoder, viewProjection, cam)
 }
 
+/** The pass slots' casters drawn into the pages the shadow maps cleared (`shadowPagesCleared`),
+ *  handed the maps' set: one function, so that a frame makes no closure. */
+const castIntoClearedPages = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  res: PagedShadowResources,
+) => void encodePoint(rt, 'shadowPagesCleared', device, encoder, cam, res)
+
 /**
  * The shadow pages of a lit image (`lit`), which its lighting reads; returns the encoder the image goes on in. A plan that fills the
  * shadow maps from nothing — the cache holds no frame of this view's —, read before they are encoded, has them drawn in a part of
@@ -317,7 +328,7 @@ function encodeShadowPages(
   if (lit) {
     directLightResources(rt)
     encodePoint(rt, 'beforeMarking', device, encoder, cam)
-    shadowsCode()?.encodePagedShadowFrame(rt, device, encoder, cam)
+    shadowsCode()?.encodePagedShadowFrame(rt, device, encoder, cam, castIntoClearedPages)
   }
   return cutAtFill(rt, device, encoder, filling)
 }

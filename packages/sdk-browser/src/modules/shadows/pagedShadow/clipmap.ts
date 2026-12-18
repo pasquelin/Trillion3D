@@ -209,8 +209,30 @@ export interface PagedShadowClipmap {
 const levelAsk = frameRecord(createLevelAsk())
 
 /** A level's radius in centimetres (float). */
-function pagedShadowClipmapLevelRadiusCm(absoluteLevel: number) {
+export function pagedShadowClipmapLevelRadiusCm(absoluteLevel: number) {
   return Math.fround(Math.pow(2, Math.fround(absoluteLevel + 1)))
+}
+
+/**
+ * The suns' clipmaps the view named `view` last planned in `cache` (its regular ones: no
+ * first-person clipmap), written into `out` from its start: how many. Each the one its entry keeps,
+ * rewritten in place at the view's next plan — its origin (`originWorld`, an orthographic view's
+ * target), its light's way (`lightDirection`) and its resolution bias (`levelBias`) — so a caster
+ * that tells the maps its changes before they plan reads the plan before. Allocates nothing.
+ */
+export function pagedShadowViewSuns(
+  cache: { readonly entryList: readonly PagedShadowLightCache[] } | undefined,
+  view: string,
+  out: PagedShadowClipmap[],
+) {
+  let n = 0
+  if (!cache) return n
+  const entries = cache.entryList
+  for (let k = 0; k < entries.length; k++) {
+    const entry = entries[k]!
+    if (entry.view === view && entry.typeTag === 0 && entry.clipmap) out[n++] = entry.clipmap
+  }
+  return n
 }
 
 /** The shadow settings of a light that names none: every default. */

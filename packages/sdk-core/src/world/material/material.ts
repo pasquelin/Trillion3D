@@ -127,6 +127,10 @@ const SELF: unique symbol = Symbol('material')
  *  world's repaint and an animation write past the check every write of a page passes. */
 export const HOLD: unique symbol = Symbol('hold')
 
+/** The key of a material's own letting go of what its fields hold (`Material[FORGET_FIELDS]`), the
+ *  engine's alone. */
+export const FORGET_FIELDS: unique symbol = Symbol('forget fields')
+
 /** Each parameter `material` has, as `[name, value]`: its own fields but its kind and its
  *  bookkeeping, one it leaves unset too (every material has each field it takes by name from the
  *  start). What its copy and a repaint read. */
@@ -397,8 +401,12 @@ export class Material {
     const texture = (held as Heard | null)?.isTexture
     if (!(held instanceof Observed) && !texture) return
     for (const other in this) if (other !== key && this[other] === held) return
+    this.unhear(held)
+  }
+  /** Stops hearing `held`, a colour, a vector or a texture; anything else is left. */
+  private unhear(held: unknown) {
     if (held instanceof Observed) unlisten(held, this.heard)
-    else (held as Heard)._listeners?.unsubscribe(this.heard)
+    else if ((held as Heard | null)?.isTexture) (held as Heard)._listeners?.unsubscribe(this.heard)
   }
   /** `material.needsUpdate = true`: the meshes wearing it are repainted. Only a write of `true`
    *  is heard; it always reads `false`. @defaultValue false */
@@ -457,6 +465,12 @@ export class Material {
     forgetLightPatternMaterial(this)
     this.graph?._listeners.unsubscribe(this.heard)
     this._listeners.clear()
+  }
+  /** @internal Stops hearing what its fields hold — a colour, a vector, a texture shared with other
+   *  materials —: a copy the engine made for itself and lets go for good (`grass/groundCover.ts`)
+   *  holds no listener on what outlives it. Never a page's: one disposed is worn again as it was. */
+  [FORGET_FIELDS]() {
+    for (const key in this) this.unhear(this[key])
   }
 }
 

@@ -82,7 +82,7 @@ export type GrassField = {
 }
 
 /** The seed of a piece: its grass's name, its component's place, its subsection's and its variety's
- *  rank, lower case, hashed; never 0. */
+ *  rank among those the page wrote, lower case, hashed; never 0. */
 const seedOf = (name: string, ...place: number[]) =>
   fnv1a([name, ...place].join('_').toLowerCase()) | 0 || 1
 
@@ -113,7 +113,7 @@ export function piecesOf(data: TerrainSamples, grass: CheckedGrass, density: num
               z: cz * metres + sz * extent,
               extent,
               cells,
-              seed: seedOf(grass.name, cx, cz, sx, sz, variety),
+              seed: seedOf(grass.name, cx, cz, sx, sz, grass.varieties[variety].rank),
               halton,
               rank,
               variety,

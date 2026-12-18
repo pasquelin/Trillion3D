@@ -1,4 +1,5 @@
 import { noteBodySet, Object3D } from './object3d.ts'
+import { noteContentWrite } from '../../scene/core/nodeEdits.ts'
 import type { Listeners } from '../../runtime/listeners.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { Material } from '../material/material.ts'
@@ -43,22 +44,17 @@ export class Mesh<M extends object = Material> extends Object3D {
   declare morphTargetInfluences?: number[]
   /** The rank of each morph target by its name. */
   declare morphTargetDictionary?: Record<string, number>
-  /** The bones it bends by, when its geometry carries `skinIndex` and `skinWeight`: the GPU
-   *  moves each vertex by its joints every frame. */
-  declare skeleton?: Skeleton
   /** The track of its scene's animation banks it plays, when it is an instanced skinned object's
    *  mesh: the GPU poses it from that track every frame, its skeleton never read
    *  (`../../scene/core/animationBanks.ts`). */
   declare bank?: BankTrack
-  /** The water surface whose waves carry it (`world.physics.waterSurface`): each vertex, a rest
-   *  point of the plane at the surface's level, is moved on the GPU where the waves carry that
-   *  point — the numbers buoyancy reads. Unset, a mesh that lies flat on the world's
-   *  water at its level is carried by it, and set to it; `null`, never. */
-  declare waves?: WaterSurface | null
   /** What the camera's test against the water reads of this mesh when its material is thin water: its underwater material,
    *  its overlap priority and its depth (`../../fluids/waterBody.ts`, all defaults when unset). */
   declare waterBody?: WaterBodyOptions | null
   declare private _physics?: ObjectPhysics | null
+  // Written only when set: a mesh that bends by no bones and rides no waves holds neither.
+  declare private _skeleton?: Skeleton
+  declare private _waves?: WaterSurface | null
   /** What the geometry and materials call while the mesh is in a world; made on its first entry. */
   declare private _heard?: (values?: boolean) => void
   private _geometry: Geometry
@@ -80,8 +76,9 @@ export class Mesh<M extends object = Material> extends Object3D {
     this.updateMorphTargets()
   }
   /** Tells the world this mesh is in that its content changed: only the values of its material's
-   *  graph where `values` (`SceneLink.values`). */
+   *  graph where `values` (`SceneLink.values`); noted as a content write (`noteContentWrite`). */
   private heard(values = false) {
+    noteContentWrite(this)
     const link = this._link
     if (values && link?.values) link.values(this)
     else link?.content(this)
@@ -132,6 +129,30 @@ export class Mesh<M extends object = Material> extends Object3D {
     if (inWorld) this.hear(false)
     change()
     if (inWorld) this.hear(true)
+    this.heard()
+  }
+  /** The bones it bends by, when its geometry carries `skinIndex` and `skinWeight`: the GPU
+   *  moves each vertex by its joints every frame. Set another, or none, and the world is told:
+   *  where it is drawn is no longer where its geometry lies. */
+  get skeleton(): Skeleton | undefined {
+    return this._skeleton
+  }
+  set skeleton(skeleton: Skeleton | undefined) {
+    if (skeleton === this._skeleton) return
+    this._skeleton = skeleton
+    this.heard()
+  }
+  /** The water surface whose waves carry it (`world.physics.waterSurface`): each vertex, a rest
+   *  point of the plane at the surface's level, is moved on the GPU where the waves carry that
+   *  point — the numbers buoyancy reads. Unset, a mesh that lies flat on the world's
+   *  water at its level is carried by it, and set to it; `null`, never. Set on a mesh already in
+   *  a world, the world is told, as a skeleton is. */
+  get waves(): WaterSurface | null | undefined {
+    return this._waves
+  }
+  set waves(waves: WaterSurface | null | undefined) {
+    if (waves === this._waves) return
+    this._waves = waves
     this.heard()
   }
   /**

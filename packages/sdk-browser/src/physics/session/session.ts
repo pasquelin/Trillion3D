@@ -17,6 +17,7 @@ import { createTileStreamer } from '../tiles/tiles.ts'
 import { createPhysicsView } from '../view.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
 import { createAvatarProbes } from '../character/avatarProbes.ts'
+import { createNearQuery } from '../bodies/bodiesNear.ts'
 import { createStepClock } from '../step/stepClock.ts'
 import { createStepHooks, type StepHooks } from '../step/stepHooks.ts'
 import { createStepReads } from '../step/stepReads.ts'
@@ -87,9 +88,18 @@ export function createPhysicsSession(
   }
   listenToWorker(parts)
   const controls = createSessionControls(parts)
+  return sessionOf(parts, controls)
+}
+
+/** The session of `parts`, steered by `controls`: what `createPhysicsSession` hands the world. */
+function sessionOf(parts: SessionParts, controls: ReturnType<typeof createSessionControls>) {
   return {
-    ...{ stats: parts.stats, writer },
+    ...{ stats: parts.stats, writer: parts.writer },
     characterBody: createPhysicsCharacter.bind(null, parts.character),
+    /** The moving bodies and the possessed character within `r` metres of `(x, z)` along the
+     *  ground, written into `out` from row `at` (`bodiesNear`, `NEAR_BODY_FLOATS` numbers each):
+     *  the count written so far. */
+    bodiesNear: createNearQuery(parts.bodies.slots, parts.bodies.state, parts.character),
     ...controls,
     // The possessed avatars' sweeps; the tree's changes heard by them, then by the controls.
     ...createAvatarProbes(parts, controls),

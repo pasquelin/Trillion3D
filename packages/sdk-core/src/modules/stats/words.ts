@@ -2572,6 +2572,34 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
   ),
+  'pass.grass blades': word(
+    'grass blades',
+    'Any pass of the grass blades: their push field, their seeding, their raster into the surfaces and the depth pyramid sealed over them; rises with the blades on screen.',
+  ),
+  'pass.grass blades push field': word(
+    'grass push field',
+    "Steps the field about the eye that the walkers' steps bend the blades by, before the blades read it; rises with the pushers near the eye.",
+  ),
+  'pass.grass blades seed': word(
+    'grass blade seeding',
+    "Sows the blades the image sees: the ground's tiles, their cells and the raster's draw arguments; rises with the grass in view.",
+  ),
+  'pass.grass blades lay': word(
+    'grass laid by steps',
+    'Lays the fine grass down over the surfaces where a step bent it; nothing in a meadow no one walks.',
+  ),
+  'pass.grass blades draw': word(
+    'grass blade raster',
+    'Draws the blades into the surfaces and the depth, nearest first; rises with the blades on screen.',
+  ),
+  'pass.grass blades seal': word(
+    'grass blade seal',
+    'Builds the depth pyramid again over the depth the blades drew, so every pass after reads them as the surface they are; rises with the image size.',
+  ),
+  'pass.grass blades shadow': word(
+    'grass blade shadows',
+    "Casts the grass blades into the sun's shadow pages the image cleared; rises with the pages drawn again near the eye, at every image while the wind sways the blades, nothing once still pages are kept.",
+  ),
   'pass.sun field shadow': word(
     'sun field shadow',
     "Traces the sun's far shadows through the distance fields; rises with the render size.",
@@ -2756,6 +2784,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'term.densityVolumesPlaying': word('playing volumes', 'A density volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
   'term.tyreMarks': word('tyre marks', "A tyre mark fades on the world's clock."),
+  'term.grassBlades': word(
+    'grass blades',
+    "The wind or a push moves the grass's blades on the world's clock.",
+  ),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(

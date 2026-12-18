@@ -65,7 +65,7 @@ class DeclaredTerrain extends Group {
       )
     }
     // Declared, it holds nothing to let go.
-    this.#forget = terrains.hold({ build: this._build, release() {} })
+    this.#forget = terrains.hold({ build: this._build, release() {}, end() {} })
   }
   /** @internal What a saved scene writes of it: a copy of the saved form it was read from, plain
    *  data already (`declareTerrain`), its material itself (`../../../session/saved/write.ts`). */

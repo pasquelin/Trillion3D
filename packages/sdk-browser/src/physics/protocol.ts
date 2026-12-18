@@ -164,6 +164,9 @@ export type FromPhysics =
   | { type: 'carried'; words: Uint32Array; character: CharacterCarry | null }
   /** The joints a step broke, by id (`JOINT_WORDS`): the module took them out. */
   | { type: 'broken'; joints: number[] }
+  /** The kinematic bodies a step added, by engine id, and the centre of mass of the shape the
+   *  module built each on, three numbers a body (`centred` of `joltModule.ts`). */
+  | { type: 'centred'; bodies: number[]; centres: number[] }
   | { type: 'error'; code: EngineErrorCode; message: string; fatal: boolean; bodies?: number[] }
 
 /** Word where a result buffer's earlier poses start: after one pose per body. Record `r` there

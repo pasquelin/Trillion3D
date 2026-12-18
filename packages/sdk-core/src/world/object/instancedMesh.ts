@@ -34,8 +34,11 @@ export class InstancedMesh<M extends object = Material>
   private readonly _placements: InstanceMatrices
   constructor(geometry: Geometry, material: M | M[], capacity: number) {
     super(geometry, material)
-    this._placements = new InstanceMatrices(capacity, "An instanced mesh's", (from, to) =>
-      this._link?.instances?.(this, from, to),
+    this._placements = new InstanceMatrices(
+      capacity,
+      "An instanced mesh's",
+      (from, to) => this._link?.instances?.(this, from, to),
+      this,
     )
   }
   /** One matrix per placement, column after column; its length is the mesh's capacity. */
@@ -49,6 +52,11 @@ export class InstancedMesh<M extends object = Material>
   /** Sets the matrices of placements `start` onward from `matrices`, sixteen numbers each, column
    *  after column: a run written at once. */
   declare setMatrices: (matrices: ArrayLike<number>, start?: number) => void
+  /** @internal Moves at each placement shown or hidden (`setVisibleAt`): what a reader that holds
+   *  which are shown hears it by. */
+  get _visibility() {
+    return this._placements.visibility
+  }
   /** Whether placement `index` is shown: `true` until `setVisibleAt` hides it. */
   getVisibleAt(index: number) {
     return this._placements.visibleAt(index)

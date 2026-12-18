@@ -183,9 +183,13 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
  * wished and not visible yet — its content not loaded, its placements' roots not resident
  * (`WorldCells.shown`) —, or the field of a mesh made at run time that the view's traces reach
- * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in.
+ * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in; or
+ * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
+ * while the session opened — a terrain whose material's program compiles seconds — joins the
+ * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
+ * first image would show the sky's ground where it stands.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed, and what its traces meet built. Textures, shadows, the finer pages and the temporal
+ * completed, what the scene held joined, and what its traces meet built. Textures, shadows, the finer pages and the temporal
  * histories refine an image already whole, and wait for nothing here.
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
@@ -193,7 +197,8 @@ export function viewLoading(rt: WebgpuPagesRuntime) {
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
     (!!world && !world.shown) ||
-    fieldsHoldFirstImage(rt)
+    fieldsHoldFirstImage(rt) ||
+    rt.context.arriving?.() === true
   )
 }
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
