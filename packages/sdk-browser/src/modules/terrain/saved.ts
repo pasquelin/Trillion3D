@@ -3,6 +3,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
 import { levelLists } from './levelMesh.ts'
+import { checkedPhysicalMaterial } from './layers.ts'
 import { listsGeometry } from './component.ts'
 import type { TerrainState } from './state.ts'
 
@@ -41,7 +42,9 @@ export function savedTerrain(state: TerrainState): Omit<SavedTerrain, 'material'
 /**
  * What was written into the terrain `saved` describes written again into `state`, which holds no
  * component yet: its offsets, holes, absent components, weights and components' physical
- * materials, the saved form checked before its terrain was made (`checkSavedTerrain`).
+ * materials — each a frozen copy of its own (`checkedPhysicalMaterial`): the page writing into the
+ * saved form after moves none —, the saved form checked before its terrain was made
+ * (`checkSavedTerrain`).
  */
 export function writeSaved(state: TerrainState, saved: SavedTerrain) {
   const { data } = state,
@@ -53,7 +56,9 @@ export function writeSaved(state: TerrainState, saved: SavedTerrain) {
   }
   if (weights) data.weights.set(weights)
   for (const rank of saved.absent ?? []) data.present[rank] = 0
-  own?.forEach((m, rank) => (data.componentMaterials[rank] = m ?? undefined))
+  own?.forEach(
+    (m, rank) => (data.componentMaterials[rank] = checkedPhysicalMaterial(m ?? undefined)),
+  )
 }
 
 /** Each present component of `state` at its finest level, a mesh of its own wearing the terrain's

@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
+import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 /** Git's output for `args` run in the checkout at `root`, trimmed. Git's own messages are kept
  *  out of the terminal: when git fails, they are in the error thrown. */
@@ -12,6 +12,12 @@ export function git(root: string, ...args: string[]): string {
     // A branch's whole diff passes the default megabyte.
     maxBuffer: 1 << 28,
   }).trim()
+}
+
+/** The main checkout of the repository `cwd` is in, a worktree's included: the folder its shared
+ *  Git directory lies in. */
+export function mainCheckout(cwd = process.cwd()): string {
+  return dirname(realpathSync(resolve(cwd, git(cwd, 'rev-parse', '--git-common-dir'))))
 }
 
 /** Synchronous configuration readers keep their contract without buffering child stdout. */

@@ -301,6 +301,29 @@ const HAIR_STRANDS_PASSES = definePassFamily({
   stage: 'geometry',
   block: 'other',
 })
+/** The grass blades' passes (`../../../modules/terrain/grass/blades/`) — their push field, their
+ *  seeding, their raster into the surfaces and the depth pyramid sealed over them —; their labels
+ *  open with this. They form one family, filed with the geometry they write into the surfaces. */
+export const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
+/** The grass blades' push field's pass (`../../../modules/terrain/grass/blades/pushers.ts`), one of
+ *  the family. */
+export const GRASS_BLADES_PUSH_FIELD_PASS = `${GRASS_BLADES_PASS_PREFIX}push field`
+/** The grass blades' shadows' compute pass (`../../../modules/terrain/grass/blades/shadowPass.ts`):
+ *  it draws into the shadow maps' pages, so it is filed with the shadows, its family declared
+ *  before the blades' own (`GRASS_BLADES_SHADOW_PASSES`). */
+export const GRASS_BLADES_SHADOW_PASS = `${GRASS_BLADES_PASS_PREFIX}shadow`
+/** The family of the grass blades' shadows' passes. */
+const GRASS_BLADES_SHADOW_PASSES = definePassFamily({
+  prefix: GRASS_BLADES_SHADOW_PASS,
+  stage: 'shadows',
+  block: 'other',
+})
+/** The family of the grass blades' passes. */
+const GRASS_BLADES_PASSES = definePassFamily({
+  prefix: GRASS_BLADES_PASS_PREFIX,
+  stage: 'geometry',
+  block: 'other',
+})
 
 /** The surface atlas's update (`../../../lighting/surfaceAtlas/frame.ts`): the captures of the pages the image asks for — their
  *  surfaces shaded, resolved to the imprints' encodings, copied into the atlas — in one compute pass. */
@@ -328,6 +351,9 @@ export const OTHER_PASS_FAMILIES = [
   ...family('residency', 'Trillion3D page install'),
   ...family('selection', 'Trillion3D ray query'),
   HAIR_STRANDS_PASSES,
+  // The blades' shadows before the blades: their labels open with the blades' prefix too.
+  GRASS_BLADES_SHADOW_PASSES,
+  GRASS_BLADES_PASSES,
   // The distance fields and what traces them: the shadow of the sun is a shadow, the rest light.
   ...family('shadows', 'Trillion3D sun field shadow'),
   ...family(

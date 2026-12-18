@@ -400,5 +400,11 @@
     "lines": 83,
     "complexity": 23,
     "reason": "The numbered views' draw an image runs while one is asked: each tile's block written and its group bound in place, in the order the program declares its bindings, in one loop over the tiles; the state it keeps is made apart (`createVisualize`), and a piece of the loop moved out would add a call to every tile of every image."
+  },
+  {
+    "function": "packages/sdk-browser/src/post/taa/surfaceVelocityWgsl.ts::surfaceVelocityShader",
+    "lines": 83,
+    "complexity": 2,
+    "reason": "A shader assembled in one piece: the velocity stage's entries in one program text (the surface's own motion, then the thin water's, the strands' and the grass's blades' written over it), sharing the vectors' target, the depth and the motion's functions they all read; a piece apart would only cut one program's text in two."
   }
 ]

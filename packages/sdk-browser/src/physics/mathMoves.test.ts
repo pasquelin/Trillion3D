@@ -89,7 +89,7 @@ test('a mover reach on length3 decides every tile nearness the old one decided',
       matrixWorld: null,
       position: { x: 0, y: 0, z: 0 },
     } as unknown as Bodied
-    const nested = new Map([[0, { node, reach: 0.5 }]])
+    const nested = new Map([[0, { node, reach: 0.5, within: 0 }]])
     const slots = { meshes: [mesh], nested, at: () => ({ mesh, reach: 0 }) }
     const count = moversOf(slots as never, velocity, moversWalk(movers))
     // The old reaches: half size 0, then 0.5, plus the speed over `LOOKAHEAD_S`, 1 s.

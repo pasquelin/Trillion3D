@@ -58,8 +58,9 @@ function sendWrites(c: SessionParts, seconds: number) {
  * The steps the frame owes, one at a time, while the page's hooks are held (`onStep`): for each,
  * what the page reads moved on to `STEP_DELAY` steps before it (`../step/stepReads.ts`), the hooks
  * told it and its seconds, a body they added or removed reconciled, their writes sent — a force
- * acting over that step alone —, then that step alone, in a tick of its own (`advance.apart`).
- * The forces applied outside the hooks act over the frame's `pushed` seconds, sent with its first
+ * acting over that step alone —, then that step alone, in a tick of its own (`advance.apart`),
+ * the kinematic bodies' velocities told over it, the moves its hooks sent run (`stepped`). The
+ * forces applied outside the hooks act over the frame's `pushed` seconds, sent with its first
  * step. A world at rest runs its hooks all the same, and is sent a step only once they wake it.
  */
 function stepEach(c: SessionParts, pushed: number) {
@@ -81,17 +82,23 @@ function stepEach(c: SessionParts, pushed: number) {
     // what the hooks read up to that step is the state it rests in.
     if (resting && s.live) s.reached = step - 1
     if (s.live) link.advance(1, step, true)
+    c.bodies.kinematic.stepped(dt)
   }
 }
 
 /** The frame's writes and the steps it owes sent: one by one while the page's hooks are held
  *  (`stepEach`); else the writes, the forces over the time these steps simulate, then the steps
- *  they reach while the world is awake — the clock standing still, what was sent runs in place. */
+ *  they reach while the world is awake — the clock standing still, what was sent runs in place.
+ *  The kinematic bodies' velocities are told over the whole steps the frame owes a ready worker
+ *  (`stepped`), their count times the fixed step: none before it is ready, nor on a frame of no
+ *  step, its moves waiting for the steps that run them. A world at rest is sent none, and its
+ *  bodies stand: any move would have woken it. */
 function sendFrame(c: SessionParts, hooked: boolean, pushed: number) {
   const { s, clock } = c
   if (hooked && s.ready && s.owed > 0) return stepEach(c, pushed)
   sendWrites(c, pushed)
   if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) c.link.advance(s.owed)
+  if (s.ready && s.owed > 0) c.bodies.kinematic.stepped(s.owed * clock.pace.fixedStep)
 }
 
 /** Writes into `out` the eyes of what the player views from — the avatar in hand's —; `false` when the camera is the view target. */

@@ -6,10 +6,11 @@
 // that flag.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { compilerOf, engineSources } from './compiler.ts'
+import { join, posix } from 'node:path'
+import { createHash } from 'node:crypto'
+import { compilerOf, engineSources, nativeCompilerOf } from './compiler.ts'
 import { git as gitIn } from '../../../scripts/git/git-paths.ts'
 
 const FILE = 'packages/asset-compiler-rust/src/lib.rs'
@@ -132,4 +133,35 @@ test('a compiler module that does not answer a flag is not served, by that flag 
     answer.withheld,
     /an old build's: it cannot be read as a compiler \(it does not answer --build-inputs \(exit 2\)\)/,
   )
+})
+
+test('a native compiler slow to answer, as a new program on a busy machine is, is served', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const input = 'src/lib.rs'
+  const hash = createHash('sha256')
+    .update(input)
+    .update(Buffer.of(0))
+    .update('slow')
+    .update(JOLT)
+    .digest('hex')
+  const file = join(dir, 'slow-compiler')
+  writeFileSync(
+    file,
+    '#!/bin/sh\n' +
+      `case "$1" in --version) sleep 6; echo '{"implementationHash":"${hash}"}' ;;\n` +
+      `--build-inputs) echo '${input}' ;;\nesac\n`,
+  )
+  chmodSync(file, 0o755)
+  const sources = {
+    where: dir,
+    read: (paths: readonly string[]) =>
+      paths.map((path) =>
+        path === posix.join('packages/asset-compiler-rust', input) ? Buffer.from('slow') : null,
+      ),
+    jolt: JOLT,
+  }
+  const answer = await nativeCompilerOf('slow', [{ from: 'a new build', file }], sources)
+  assert.ok(!('withheld' in answer), 'withheld' in answer ? answer.withheld : '')
+  assert.equal(answer.hash, hash)
 })

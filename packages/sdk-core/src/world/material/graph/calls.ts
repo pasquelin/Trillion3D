@@ -28,11 +28,25 @@ function collectionReads(graph: CallGraph, into: [string, string][] = []) {
 export class CallGraph extends InputGraph {
   /** The material parts the graph's calls run, by name. */
   readonly functions = new Map<string, MaterialPart>()
+  /** The functions it made for itself — a copy's (`clone`), a saved graph's read back
+   *  (`fromJSON`) —, which no other graph holds: those its `dispose` lets go. */
+  private readonly owned = new Set<MaterialPart>()
   /** What a write of a function tells: the graph's program changed. */
   private readonly reshaped = () => {
     this.shape++
     this.changed()
     this.followCollections()
+  }
+
+  /** Stops hearing its functions (`GraphStore.dispose`), and lets go of those it made for itself
+   *  (`owned`): one a page gave it, which other graphs may call, is left as it is. */
+  override dispose() {
+    for (const fn of this.functions.values()) {
+      fn._listeners.unsubscribe(this.reshaped)
+      if (this.owned.has(fn)) fn.dispose()
+    }
+    this.owned.clear()
+    super.dispose()
   }
 
   /** Calls `fn` with `inputs` wired to its inputs by name; returns the wire of each of its outputs,
@@ -135,7 +149,10 @@ export class CallGraph extends InputGraph {
     nodes: readonly GraphNode[],
     textures?: ReadonlyMap<number, Texture>,
   ) {
-    for (const fn of functions) this.holdFunction(fn, !textures)
+    for (const fn of functions) {
+      this.holdFunction(fn, !textures)
+      this.owned.add(fn)
+    }
     const what = (this as Partial<MaterialPart>).isMaterialPart ? 'function' : 'graph'
     for (const node of nodes) {
       if (node.id !== this.nodes.length)

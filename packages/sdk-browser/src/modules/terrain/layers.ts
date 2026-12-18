@@ -21,10 +21,15 @@ export type TerrainPhysicalMaterial = {
 }
 
 /** A painted layer: its weight a sample, blended in the surface (`blendLayers`), and what its quads
- *  are made of where it dominates. */
+ *  are made of where it dominates — or, a mask (`mask`), a weight painted for what reads it alone. */
 export type TerrainLayer = {
   /** Its name. */
   name: string
+  /** A layer painted only to be read by what names it — a grass's `layer` or `heightLayer`: a
+   *  mown strip, a path —, never drawn: `blendLayers` takes no input for it and leaves it out of
+   *  the mix, it dominates no quad (`surfaceAt`, the physics), and it takes no `blend`,
+   *  `physicalMaterial` nor `minimumWeight` (refused by name). @defaultValue false */
+  mask?: boolean
   /** How the surface mixes it: by its weight, by its weight raised by its height, or over the
    *  others by its weight. @defaultValue "weight" */
   blend?: 'weight' | 'height' | 'alpha'
@@ -37,8 +42,11 @@ export type TerrainLayer = {
 
 /** `material` checked: none, or named, its friction a number from 0 up, its restitution, rubber
  *  and print within 0 to 1 — what the physics and the tyre marks take
- *  (`PhysicsHeightField.materials`). */
-export function checkedPhysicalMaterial(material: TerrainPhysicalMaterial | undefined) {
+ *  (`PhysicsHeightField.materials`); a frozen copy of its own, so a page writing into its record
+ *  later moves none of what the physics, the surface and a save read. */
+export function checkedPhysicalMaterial(
+  material: TerrainPhysicalMaterial | undefined,
+): Readonly<TerrainPhysicalMaterial> | undefined {
   if (material === undefined) return material
   const { name, friction = 0, restitution = 0, rubber = 1, print = 0 } = material
   if (
@@ -52,21 +60,46 @@ export function checkedPhysicalMaterial(material: TerrainPhysicalMaterial | unde
       'a physical material is named, its friction 0 and up, its restitution, rubber and print within 0 to 1',
       { material },
     )
-  return material
+  return Object.freeze({ ...material })
+}
+
+/** The fields of a layer drawn in the surface, none a mask's (`TerrainLayer.mask`). */
+const DRAWN_FIELDS = ['blend', 'physicalMaterial', 'minimumWeight'] as const
+
+/** `layer` refused by name unless its `mask` is left out, `true` or `false`, and a mask gives none
+ *  of the fields of a layer drawn (`DRAWN_FIELDS`). */
+function checkedMask(layer: TerrainLayer) {
+  const { mask } = layer
+  if (mask !== undefined && typeof mask !== 'boolean')
+    throw terrainRefusal('a layer’s `mask` is true or false', { name: layer.name, mask })
+  if (mask)
+    for (const field of DRAWN_FIELDS)
+      if (layer[field] !== undefined)
+        throw terrainRefusal(`a mask layer is never drawn: \`${field}\` is a drawn layer’s`, {
+          name: layer.name,
+          [field]: layer[field],
+        })
 }
 
 /** `layers` checked: named, at most `MAX_TERRAIN_LAYERS`, weights within 0 to 1, each physical
- *  material too (`checkedPhysicalMaterial`). */
-export function checkedLayers(layers: readonly TerrainLayer[] | undefined) {
+ *  material too (`checkedPhysicalMaterial`), a mask none of a drawn layer's fields
+ *  (`checkedMask`). Frozen copies, the list and each layer with its physical material: what a
+ *  layer is — a mask, its least weight (`TerrainSamples.leastSums`), what the physics and a save
+ *  read — is set at the terrain's making and never moves. */
+export function checkedLayers(
+  layers: readonly TerrainLayer[] | undefined,
+): readonly TerrainLayer[] {
   const list = layers ?? []
   if (list.length > MAX_TERRAIN_LAYERS)
     throw terrainRefusal(`at most ${MAX_TERRAIN_LAYERS} layers`, { layers: list.length })
-  for (const layer of list) {
+  const checked = list.map((layer) => {
     if (typeof layer.name !== 'string' || !isShare(layer.minimumWeight ?? 0))
       throw terrainRefusal('a layer is named and its minimumWeight lies within 0 to 1', { layer })
-    checkedPhysicalMaterial(layer.physicalMaterial)
-  }
-  return list.map((layer) => ({ ...layer }))
+    const physicalMaterial = checkedPhysicalMaterial(layer.physicalMaterial)
+    checkedMask(layer)
+    return Object.freeze(physicalMaterial ? { ...layer, physicalMaterial } : { ...layer })
+  })
+  return Object.freeze(checked)
 }
 
 /** `layer` of `data`, or a refusal. */
@@ -113,7 +146,8 @@ export function writeLayerWeights(
 
 /**
  * The layer that dominates quad `(i, j)` for the physics: the one of most weight over its four
- * samples, at least its `minimumWeight` on average; -1 for none (the terrain's own material).
+ * samples, at least its `minimumWeight` on average — a mask never, its least sum past any weight
+ * (`TerrainSamples.leastSums`) —; -1 for none (the terrain's own material).
  */
 export function dominantLayer(data: TerrainSamples, i: number, j: number) {
   const { weights, leastSums } = data,

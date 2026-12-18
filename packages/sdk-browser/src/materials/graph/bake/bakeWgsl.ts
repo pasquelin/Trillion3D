@@ -91,6 +91,7 @@ const BAKE_CONTEXT = wgslFn(
  c.pixelNormal=p.normal;
  c.vertexColor=p.colour;
  c.viewForward=-p.normal;
+ c.viewFocal=0.0;
  c.time=0.0;
  c.realTime=0.0;
  return c;

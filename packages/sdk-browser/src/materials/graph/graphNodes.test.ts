@@ -9,7 +9,7 @@ import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { Mat } from '../texture/shaderRunMatrix.fixture.ts'
 import { compileGraph } from './compile.ts'
 import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
-import { VIEW_FORWARD_WGSL } from './programText.ts'
+import { VIEW_FOCAL_WGSL, VIEW_FORWARD_WGSL } from './programText.ts'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { body, constant, type Graph } from './graphBody.fixture.ts'
 
@@ -216,6 +216,25 @@ test('an orthographic view looks along the axis its x and y rows leave still, a 
   // A perspective matrix has the depth in its last row: no direction, the vector to the eye is used.
   const perspective = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0])
   assert.deepEqual(forward(perspective, [0, 0, 5]), [0, 0, 0])
+})
+
+test('a view’s focal length is its clip y row’s length times half its height, as the blades read it', () => {
+  const run = shaderRun<{ mgViewFocal(m: Mat, height: number): number }>(
+    wgslModule(VIEW_FOCAL_WGSL),
+    ['mgViewFocal'],
+    {},
+  )
+  // A perspective of 70° turned about y: its rows turned, their lengths kept — `projection[5] ·
+  // height / 2` (`bladesFrame.ts`) whatever the eye looks at.
+  const p5 = 1 / Math.tan((35 * Math.PI) / 180),
+    c = Math.cos(0.7),
+    s = Math.sin(0.7)
+  // Column-major: clip x = (c, 0, −s) · p, clip y = p5 · y, clip w = (s, 0, c) · p.
+  const turned = new Mat([c, 0, 0, s, 0, p5, 0, 0, -s, 0, 0, c, 0, 0, -0.1, 0])
+  assert.ok(Math.abs(run.mgViewFocal(turned, 1080) - (p5 * 1080) / 2) < 1e-3)
+  // An orthographic view: the same row, pixels a metre.
+  const orthographic = new Mat([0.5, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -0.1, 0, 0, 0, 0.3, 1])
+  assert.ok(Math.abs(run.mgViewFocal(orthographic, 800) - 100) < 1e-4)
 })
 
 test('a normalisation is plain on every path, and a constant that overflows is left to the shader', () => {

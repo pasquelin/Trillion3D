@@ -40,6 +40,7 @@ async function clearShare(
     gravity: () => -9.8,
     cast: (query, answer) => answer(jolt.cast(query)),
     self,
+    body: null,
   }
   const character = createPhysicsCharacter(port, { ...HUMAN_BODY })
   let share = NaN
@@ -70,6 +71,7 @@ test('a sweep of no length is clear, and asks nothing of the physics', async () 
     gravity: () => -9.8,
     cast: () => void asked++,
     self: CAPSULE,
+    body: null,
   }
   const character = createPhysicsCharacter(port, { ...HUMAN_BODY })
   let share = NaN

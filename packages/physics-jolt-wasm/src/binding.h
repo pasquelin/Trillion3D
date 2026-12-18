@@ -155,6 +155,10 @@ struct World {
   /** This step's bodies (engine ids) whose shape was refused, whose pose or vertices went
    *  non-finite (sent nothing, taken out); then its enters the buffer dropped. */
   std::vector<uint32_t> refused, diverged;
+  /** This step's kinematic bodies added, each the centre of mass of the shape it was built on, in
+   *  its frame (`Shape::GetCenterOfMass`): what `MoveKinematic` moves, and what the page reads its
+   *  velocity at (`jolt_centred`). */
+  std::vector<std::pair<uint32_t, JPH::Float3>> centred;
   uint32_t dropped = 0;
   std::unordered_map<uint64_t, JPH::RefConst<JPH::Shape>> primitives;
   uint32_t *buffers[3] = {nullptr, nullptr, nullptr};

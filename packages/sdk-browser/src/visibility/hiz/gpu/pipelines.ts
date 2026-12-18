@@ -9,6 +9,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { HIZ_SLOT_WORDS } from './uniforms.ts'
 import { hasWideAtomics } from '../../../gpu/core/wideAtomics.ts'
 import { hizWorkEntries, hizWorkSource, hizWorkSourceEntries } from './workDepthSource.ts'
+import { HIZ_SCENE_DEPTH_SOURCE, hizSceneDepthEntries } from './sceneDepthSource.ts'
 
 /** The culling layer's build and the full build with the trace layers: the one kernel of the
  *  module of `code` compiled twice, the second specialized by `HIZ_WITH_TRACE`, on the groups
@@ -85,3 +86,40 @@ export const createHizWorkPipelines = oncePerDevice((device) =>
     return kernels && { layout, sourceLayout, ...kernels }
   }),
 )
+
+/** The label of the build over the scene's depth. */
+const SCENE_DEPTH_BUILD = 'Trillion3D Hi-Z scene depth build'
+
+/**
+ * The build again over the scene's depth (`sceneDepthSource.ts`): the culling layer's kernel and
+ * the full one with the trace layers, on a layout of two groups — the pyramid's with level 0
+ * written, as the image's own build binds it (`hizWorkEntries`), and the depth's —, prepared off
+ * the frame once a device, at the first ask of a raster that draws into the depth after the
+ * image's build (`askHizSceneDepthBuild`): a session that draws none compiles none of it.
+ */
+export const hizSceneDepthPipelines = oncePerDevice((device) => {
+  const layout = device.createBindGroupLayout({
+    label: SCENE_DEPTH_BUILD,
+    entries: hizWorkEntries(HIZ_SLOT_WORDS * 4),
+  })
+  const sourceLayout = device.createBindGroupLayout({
+    label: SCENE_DEPTH_BUILD,
+    entries: hizSceneDepthEntries(),
+  })
+  const pipeline = device.createPipelineLayout({ bindGroupLayouts: [layout, sourceLayout] })
+  const module = device.createShaderModule({
+    label: SCENE_DEPTH_BUILD,
+    code: hizBuildShader(HIZ_IMAGE_LEVEL0, HIZ_SCENE_DEPTH_SOURCE),
+  })
+  const stage = (constants?: Record<string, number>) =>
+    preparedComputeStage(device, pipeline, module, 'buildHiz', constants, SCENE_DEPTH_BUILD)
+  return { layout, sourceLayout, build: stage(), full: stage({ [HIZ_WITH_TRACE]: 1 }) }
+})
+
+/** Asks the build over the scene's depth of `device` (`hizSceneDepthPipelines`), compiled off the
+ *  thread, the frames held on it. */
+export function askHizSceneDepthBuild(device: GPUDevice) {
+  const { build, full } = hizSceneDepthPipelines(device)
+  build.ask()
+  full.ask()
+}

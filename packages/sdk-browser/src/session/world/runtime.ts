@@ -169,6 +169,7 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
       while (!state.disposed) {
         if (await contents.resolve(landed, counted)) state.lightsChanged = true
         landed()
+        state.rounds++
         if (!contents.staleCount) break
       }
     } catch (error) {
@@ -223,6 +224,8 @@ function runtimeHandle(
     chain: worldChain(contents, () => state.explorer !== null),
     /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
     models: contents.loaded,
+    /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
+    meshes: contents.meshes,
     /** The run-time assembly `object` is placed in now (`assemblies/assemblyOf.ts`), or `null`. */
     assemblyOf: contents.assemblies.of,
     /** Settles once the session reflects every change made so far. */

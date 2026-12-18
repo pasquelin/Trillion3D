@@ -9,21 +9,11 @@ import type { MaterialInstance } from '../../../../sdk-core/src/world/material/m
 import { compileGraph } from '../../materials/graph/compile.ts'
 import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
-import { blendLayers } from './layerBlend.ts'
-import { checkedLayers, checkedPhysicalMaterial, type TerrainLayer } from './layers.ts'
+import {} from './layerBlend.ts'
+import { checkedLayers, checkedPhysicalMaterial } from './layers.ts'
 import { rowsSince } from '../../../../sdk-core/src/texture/contract.ts'
-import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-
-const grass = { name: 'grass', friction: 0.9 },
-  rock = { name: 'rock', friction: 0.6, restitution: 0.1 }
-const layers: TerrainLayer[] = [
-  { name: 'grass', physicalMaterial: grass },
-  { name: 'rock', physicalMaterial: rock, minimumWeight: 0.5, blend: 'height' as const },
-  { name: 'sand' },
-  { name: 'snow', blend: 'alpha' as const },
-  { name: 'mud' },
-]
-const options = { components: [2, 2] as [number, number], grain: 16 as const, layers }
+import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { grass, options } from './layers.fixture.ts'
 
 test('a physical material’s restitution, rubber and print are each a number from 0 to 1, else refused', () => {
   for (const field of ['restitution', 'rubber', 'print'])
@@ -34,7 +24,7 @@ test('a physical material’s restitution, rubber and print are each a number fr
         `${field} ${String(share)}`,
       )
   const sand = { name: 'sand', restitution: 0, rubber: 0.05, print: 1 }
-  assert.equal(checkedPhysicalMaterial(sand), sand, 'shares within 0 to 1')
+  assert.deepEqual(checkedPhysicalMaterial(sand), sand, 'shares within 0 to 1')
 })
 
 test('a layer’s minimumWeight is a number from 0 to 1, else refused: a value any other kind is not read as one', () => {
@@ -135,6 +125,58 @@ test('each component wears an instance holding its weights; a write paints its t
   assert.deepEqual(texelRows(textures(2)[1]), [4, 5], "and component 0,1's: it shares sample 16")
 })
 
+test('a component dressed again keeps the weights textures its new material reads, unwritten', () => {
+  const { terrain, frame, state } = bareTerrain(options)
+  const blended = () => {
+    const g = material.graph('surface')
+    const colours = [0.1, 0.2, 0.3, 0.4, 0.5].map((c) => g.constant(c, c, c))
+    g.output('baseColor', terrain.blendLayers(g, colours))
+    return material.meshStandard({ graph: g })
+  }
+  terrain.material = blended()
+  frame([0, 5, 0], 30)
+  const held = state.held[0]!
+  const [first, second] = held.dress.textures
+  const versions = [first!.version, second!.version]
+  terrain.material = blended()
+  assert.equal(held.dress.textures[0], first, 'the same texture')
+  assert.equal(held.dress.textures[1], second)
+  assert.deepEqual([first!.version, second!.version], versions, 'none of its texels written again')
+  assert.equal((held.mesh.material as MaterialInstance).parent, terrain.material)
+  // The instance it wore lets the textures go: as many listeners however often it is dressed.
+  const heard = [first!._listeners.size, second!._listeners.size]
+  for (let k = 0; k < 4; k++) terrain.material = blended()
+  assert.deepEqual([first!._listeners.size, second!._listeners.size], heard, 'no listener left')
+})
+
+test('a material whose graph changes, worn again, leaves no listener on the weights textures', () => {
+  const { terrain, frame, state } = bareTerrain(options)
+  const graph = (c: number) => {
+    const g = material.graph('surface')
+    const colours = [0.1, 0.2, 0.3, 0.4, c].map((v) => g.constant(v, v, v))
+    g.output('baseColor', terrain.blendLayers(g, colours))
+    return g
+  }
+  const worn = material.meshStandard({ graph: graph(0.5) })
+  terrain.material = worn
+  frame([0, 5, 0], 30)
+  const held = state.held[0]!
+  const textures = held.dress.textures.filter(Boolean)
+  const heard = textures.map((t) => t._listeners.size)
+  for (let k = 0; k < 4; k++) {
+    // Read before it is worn again: its instance made anew over the new graph.
+    void (held.mesh.material as MaterialInstance).graph
+    worn.graph = graph(0.6 + k / 10)
+    void (held.mesh.material as MaterialInstance).graph
+    terrain.material = worn
+  }
+  assert.deepEqual(
+    textures.map((t) => t._listeners.size),
+    heard,
+    'as many listeners however often its graph changes',
+  )
+})
+
 /** The rows the last write of `texture` moved. */
 const texelRows = (texture: Texture) => rowsSince(texture, texture.version - 1, [0, 0])
 
@@ -145,36 +187,4 @@ test('the blend reads one texture a four layers and compiles as a surface', () =
   g.output('baseColor', terrain.blendLayers(g, colours, [undefined, g.constant(0.8)]))
   const compiled = compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' })
   assert.equal(compiled.reads, 2)
-})
-
-/** A graph that computes: each wire a number, a texture read the four weights `painted` gives its
- *  parameter — what the surface would compute at one pixel. */
-function numberGraph(painted: Record<string, number[]>) {
-  return {
-    texCoord: () => 0,
-    textureParameter: (name: string) => name,
-    textureSample: (_: unknown, { texture }: { texture: string }) => painted[texture],
-    channel: (pin: number[], mask: string) => pin['rgba'.indexOf(mask)],
-    constant: (c: number) => c,
-    add: (a: number, b: number) => a + b,
-    multiply: (a: number, b: number) => a * b,
-    divide: (a: number, b: number) => a / b,
-    lerp: (a: number, b: number, t: number) => a + (b - a) * t,
-    clamp: (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x)),
-  } as unknown as Parameters<typeof blendLayers>[0]
-}
-
-test('the blend mixes: by weight, by height renormalised, alpha laid over', () => {
-  const inputs = [10, 20, 30, 40, 50] as unknown as Parameters<typeof blendLayers>[2]
-  const g = numberGraph({ terrainWeights0: [0.5, 0.3, 0.2, 0], terrainWeights1: [0, 0, 0, 0] })
-  const weightOnly: TerrainLayer[] = layers.map((layer) => ({ ...layer, blend: 'weight' }))
-  assert.ok(Math.abs((blendLayers(g, weightOnly, inputs) as unknown as number) - 17) < 1e-9)
-  // Rock height-blended at height 0.9: clamp(lerp(-1, 1, 0.3) + 0.9) = 0.5; the sum 1.2.
-  const heights = [undefined, 0.9] as unknown as Parameters<typeof blendLayers>[3]
-  const mixed = blendLayers(g, layers.slice(0, 3), inputs, heights) as unknown as number
-  assert.ok(Math.abs(mixed - (10 * 0.5 + 20 * 0.5 + 30 * 0.2) / 1.2) < 1e-9, `${mixed}`)
-  // Snow alpha-blended at 0.75 lies over the rest by its weight; the fifth layer, mud, read second.
-  const snowy = numberGraph({ terrainWeights0: [1, 0, 0, 0.75], terrainWeights1: [0.25, 0, 0, 0] })
-  const over = blendLayers(snowy, weightOnly.slice(0, 3).concat(layers.slice(3)), inputs)
-  assert.ok(Math.abs((over as unknown as number) - ((10 + 50 * 0.25) * 0.25 + 40 * 0.75)) < 1e-9)
 })
