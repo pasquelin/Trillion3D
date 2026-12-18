@@ -9,7 +9,7 @@ import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import { shippedBytes } from '../geometry/cluster/shippedBytes.ts'
-import { platform, violation } from '../geometry/cluster/checked.fixture.ts'
+import { platform, violation, isProbe } from '../geometry/cluster/checked.fixture.ts'
 import { forgetPolicy } from '../geometry/cluster/policyRefusals.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
@@ -104,7 +104,7 @@ test('a read the network fails waits for it, no failure kept: the digest and the
   t.mock.method(Math, 'random', () => 0) // the connectivity gate's shortest waits
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
     // Its gate's first probe finds the network down; it is back for the next.
-    if (init.cache === 'no-store') return down ? ((down = false), network()) : new Response(null)
+    if (isProbe(init)) return down ? ((down = false), network()) : new Response(null)
     reads++
     return down ? network() : new Response(MODULE)
   })

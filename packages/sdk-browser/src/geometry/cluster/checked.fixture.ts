@@ -18,9 +18,13 @@ let epoch = 0
 /** A server answering each request with the next of `answers` (the last again once they run out),
  *  the clock and its timers in the test's hands, `Math.random` at `random`: when each request was
  *  sent since the test began and with what, and `run`, the clock moved ms by ms till `done` or `ms`
- *  passed. A probe (a request past every cache, `no-store`) takes no answer: it fails while the next one is the network's,
+ *  passed. A probe (`isProbe`) takes no answer: it fails while the next one is the network's,
  *  and is answered else — an answer made from the request makes it too —, unless `reachable.now`
  *  says otherwise; when each went is `probes`. */
+/** Whether `init` is a connectivity probe's (`probe.ts`): a probe names its mode, `cors` or
+ *  `no-cors`; a read never does. Not its cache: a ranged read goes past the cache too. */
+export const isProbe = (init: RequestInit | undefined) => init?.mode !== undefined
+
 export function server(t: TestContext, answers: Answer[], random = 0.5) {
   const start = (epoch += 1e7),
     clock = { now: start }
@@ -37,7 +41,7 @@ export function server(t: TestContext, answers: Answer[], random = 0.5) {
     'fetch',
     async (url: string, init: RequestInit = {}) => {
       const answer = answers[Math.min(sent.length, answers.length - 1)]
-      if (init.cache === 'no-store') {
+      if (isProbe(init)) {
         probes.push(clock.now - start)
         if (typeof answer === 'function' && reachable.now === undefined) return answer(url, init)
         if (!(reachable.now ?? answer !== 'network')) throw new TypeError('Failed to fetch')
@@ -150,7 +154,7 @@ export function refusedProbes(
   const { fire, state, back } = platform(t)
   const { run, fetched } = server(t, ['network'], random)
   fetched.mock.mockImplementation(async (url: string, init: RequestInit = {}) => {
-    if (init.cache === 'no-store' && refused(new URL(String(url))))
+    if (isProbe(init) && refused(new URL(String(url))))
       setTimeout(() => fire(violation(String(url))), 0)
     throw new TypeError('Failed to fetch')
   })
