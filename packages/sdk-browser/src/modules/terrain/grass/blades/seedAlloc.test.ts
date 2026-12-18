@@ -14,6 +14,7 @@ import {
 } from './bladeLists.ts'
 import { bladeSeedValues, type BladeSeedView } from './seed.ts'
 import { bladeSeedStages, encodeBladeSeed } from './seedPass.ts'
+import { quietCompute } from './quietCompute.fixture.ts'
 
 // A variety sown image after image from a still eye: its values written into its own, its lists
 // found again, its groups and their entries kept, the view swept — where each image made the
@@ -67,18 +68,7 @@ test('a variety sown image after image allocates nothing', async () => {
     albedo: texture('rgba16float').createView(),
   }
   // The queue's writes and the pass's commands are the device's to record: the measure is the seeding's.
-  device.queue.writeBuffer = () => {}
-  const quiet = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    end() {},
-  }
-  const encoder = {
-    clearBuffer() {},
-    beginComputePass: () => quiet,
-  } as unknown as GPUCommandEncoder
+  const encoder = quietCompute(device)
   let missed = 0
   const sow = (i: number) => {
     eye[0] = 20 + (i & 1) * 0.01
