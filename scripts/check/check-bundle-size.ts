@@ -50,8 +50,10 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  (ambient occlusion, subsurface scattering, the field's sky occlusion, the mesh field trace,
  *  the screen tracing: a few kB minified). Raised to 432 000 on the boss's word to turn the CI
  *  green again (#1648), the core at 429 658 on the CI's Node 26 — past 415 000 since the first
- *  release (423 642 at 1.0.0) —; brought back to 415 000 by #1652. */
-const CORE_BUDGET_BYTES = 432_000
+ *  release (423 642 at 1.0.0) —; brought back to 415 000 by #1652. Raised to 435 000 on the
+ *  boss's word on 2026-12-18 (#1682), the core at 434 500: the grass varieties' defaults, its pushers
+ *  and the ground grid's look, which the public API reads without fetching a family. */
+const CORE_BUDGET_BYTES = 435_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
