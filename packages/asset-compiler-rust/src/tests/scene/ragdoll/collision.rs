@@ -3,7 +3,7 @@
 //! `physics.json` holds no collider of the skinned primitive nor any static placement by the
 //! skinned node, while a floor drawn as it stands beside it keeps both.
 use super::compiled::same;
-use super::mesh::{floats, push};
+use super::mesh::floats;
 use super::*;
 
 /// A 4 m floor at the humanoid's feet, two triangles facing up, drawn by a node of its own.
@@ -15,14 +15,14 @@ fn floor(body: &mut Humanoid) -> usize {
         [2.0, 0.0, 2.0],
         [-2.0, 0.0, 2.0],
     ];
-    let position = push(gltf, bin, floats(corners.concat()), (5126, "VEC3", 4));
+    let position = push_accessor(gltf, bin, floats(corners.concat()), (5126, "VEC3", 4));
     gltf["accessors"][position]["min"] = json!([-2.0, 0.0, -2.0]);
     gltf["accessors"][position]["max"] = json!([2.0, 0.0, 2.0]);
     let bytes = [0u32, 2, 1, 0, 3, 2]
         .iter()
         .flat_map(|i| i.to_le_bytes())
         .collect();
-    let indices = push(gltf, bin, bytes, (5125, "SCALAR", 6));
+    let indices = push_accessor(gltf, bin, bytes, (5125, "SCALAR", 6));
     let primitive = json!({"attributes": {"POSITION": position}, "indices": indices});
     gltf["meshes"]
         .as_array_mut()
@@ -41,19 +41,16 @@ fn floor(body: &mut Humanoid) -> usize {
 
 /// A full-scope compile of `body`: the tables and the `physics.json` it publishes.
 fn compiled_physics(body: &Humanoid) -> (Value, Value) {
-    let (root, mut options) = fixture();
+    let (_root, mut options) = fixture();
     options.scope = "full".into();
     fs::write(options.source.join("mesh.bin"), &body.bin).expect("write bin");
     write_gltf(&options, &body.gltf, Some(&body.bin));
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let read = |file: &str| read_json(&directory.join(file));
-    let published = (
+    (
         read("scene-tables.json"),
         read(crate::physics_cook::PHYSICS_FILE),
-    );
-    fs::remove_dir_all(root).expect("cleanup");
-    published
+    )
 }
 
 // Behaviour: the humanoid's skinned body cooks no collider and places none — its ragdoll, fitted as

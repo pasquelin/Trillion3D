@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invertMatrix4 } from '../matrix/matrix4Inverse.ts'
-import { multiplyMatrix4 } from '../matrix/matrix4.ts'
+import { IDENTITY_MATRIX4, multiplyMatrix4 } from '../matrix/matrix4.ts'
 import { frustumExcludesSphere } from '../geometry/frustum/frustum.ts'
 import {
   createCameraFrame,
@@ -17,7 +17,7 @@ import { ulpBetween } from '../float/ulp.fixture.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
 
 const isNear = (a: number, b: number, tol = 1e-9) => Math.abs(a - b) <= tol
-const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = Float64Array.from(IDENTITY_MATRIX4)
 
 /** Normalized depth of a point on optical axis at `distance` from eye. */
 function depth(p: ArrayLike<number>, distance: number) {

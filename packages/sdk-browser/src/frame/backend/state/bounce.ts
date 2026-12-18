@@ -65,6 +65,8 @@ export interface WebgpuBounceState {
   lightEpoch: number
   /** The light patterns' atlas as the bounce's lights read it (`lightPatternRevision`) already seen: a change restarts it too. */
   lightPatterns: number
+  /** The surface atlas's switch as already seen (`surfaceAtlasOn`): a turn restarts it too. */
+  surfaceAtlasOn: boolean
   /** How many times the sky light's own light changed, its colour or its cube, which no light table holds (`restartOnLightChange`). */
   skyEpoch: number
   /** Scene revision the probes last followed the placements at, -1 before any
@@ -180,6 +182,7 @@ export function createWebgpuBounceState(
     reason: null,
     lightEpoch: 0,
     lightPatterns: -1,
+    surfaceAtlasOn: true,
     skyEpoch: 0,
     sceneEpoch: -1,
     probesUpdated: 0,

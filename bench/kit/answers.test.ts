@@ -14,11 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { countedRead, filesReading, readsBegun, readsInFlight } from './fileFetch.ts'
 import { NodeWorker, type PortEvent } from './worker.ts'
 import { settleAnswers } from './answers.ts'
-
-const turn = () => new Promise<void>((done) => setImmediate(done))
-const turns = async (count: number) => {
-  for (let i = 0; i < count; i++) await turn()
-}
+import { turns } from '../../tests/kit/turns.ts'
 
 /** A worker on a module of `source`, written in a folder of its own; both gone after `t`. */
 function startWorker(t: TestContext, source: string) {

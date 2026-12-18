@@ -2,6 +2,7 @@
 // the sky a ray that leaves the scene reaches (a flat sky light's colour, black without one), and the chain's last stage through a lobe.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_ENVIRONMENT_WGSL } from './field.ts'
@@ -56,10 +57,6 @@ const skyRun = (directLights: object, light: object = noSkyLight) =>
     wgslModule(REFLECTION_FIELD_STAGE_WGSL),
     ['reflectionEnvironment', 'reflectionField', 'skyProbeRadiance'],
     { directLights, reflectionView: { light: [40, 0, 0, 0] }, ...light },
-  )
-const near = (got: number[], want: number[], message: string, tolerance = 1e-9) =>
-  got.forEach((c, i) =>
-    assert.ok(Math.abs(c - want[i]) < tolerance, `${message}: ${got} ≠ ${want}`),
   )
 
 test('a ray that leaves the scene reaches the sky light’s cube along its direction, and none without a sky light, whatever the air draws', () => {

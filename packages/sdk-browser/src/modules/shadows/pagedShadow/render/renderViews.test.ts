@@ -13,6 +13,7 @@ import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { pagedShadowMapViewMips } from '../../../../lighting/shadows/pagedShadow/mapViews.ts'
 import { pagedShadowRenderViewsWgsl } from './renderViewsWgsl.ts'
+import { lcgWord } from '../../../../../../math/src/sequence/seeded.fixture.ts'
 
 const VIEWS = pagedShadowRenderViewsWgsl(SUNS_LAYOUT)
 const C = wgslConstants(VIEWS)
@@ -20,11 +21,8 @@ const MIPS = C.PAGED_SHADOW_MIPS!
 
 /** A generator of a fixed seed: the same frame on every run. */
 function seeded(seed: number) {
-  let state = seed >>> 0
-  return (below: number) => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return (state >>> 8) % below
-  }
+  const word = lcgWord(seed)
+  return (below: number) => (word() >>> 8) % below
 }
 
 type Kind = 'directional' | 'spot' | 'point'

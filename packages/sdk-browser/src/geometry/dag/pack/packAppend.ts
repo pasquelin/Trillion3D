@@ -8,6 +8,7 @@ import { deepestLevel } from '../hierarchy.ts'
 import { cullingOf, levelSizesOf, placeRoot, type Packing, type PackShared } from './packRoots.ts'
 import { countRoots } from './packCapacity.ts'
 import { takesParents } from './packParents.ts'
+import { rootParentOf } from '../../../placement/rows/rows.ts'
 
 /** The live ranges `appendDagRoots` filled: pages and placements `[from, to)`, the primitive nodes
  *  and records of the primitives it brought — none of them for placements of a primitive the
@@ -68,6 +69,7 @@ export function appendDagRoots(
   // The distances' and the parents' columns, when a placement appended is the first to name one.
   packed.drawDistance = p.drawDistance
   packed.parentNode = p.parentNode
+  packed.standIn = p.standIn
   const recordsTo = shared.records!.count
   shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks)
   // Members of the tree from now on, in new groups (`joinPlacementTree`): their order words sent
@@ -126,7 +128,7 @@ function fitsRoom(
   // packed with them all, never appended.
   if (roots.some((root) => root.hlod)) return false
   // The leaves of a tree that named no group hold no ball (`takesParents`): packed again, wide.
-  if (!takesParents(packed) && roots.some((root) => root.rootParent)) return false
+  if (!takesParents(packed) && roots.some((root) => rootParentOf(root))) return false
   const live = packed.live!,
     laid = laidTree(packed),
     shift = memberShift(wakes ? laid : packed.placementTree),

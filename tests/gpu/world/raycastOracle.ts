@@ -7,9 +7,11 @@ import { rayTriangle } from '../../../packages/math/src/geometry/rayTriangle.ts'
 import {
   dotVector3 as dot,
   normalizeVector3,
+  transformAffinePoint,
   writeCrossVector3,
 } from '../../../packages/math/src/vector/vector.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { subVector3 } from '../../../packages/math/src/vector/vector.ts'
 
 /** A world triangle of the oracle: its three corners, and the mesh and rank it comes from. */
 export type OracleTriangle = { corners: number[][]; mesh: Mesh; rank: number }
@@ -31,7 +33,7 @@ export function drawnTriangles(mesh: Mesh): OracleTriangle[] {
       for (let a = 0; a < 3; a++)
         p[a] = shape.morphTargetsRelative ? p[a] + w * q[a] : p[a] + w * (q[a] - p[a])
     })
-    return [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r])
+    return transformAffinePoint([0, 0, 0], m, p[0]!, p[1]!, p[2]!)
   }
   const index = shape.index,
     corners = index ? index.count : position.count
@@ -100,10 +102,9 @@ function drawnCorner(mesh: Mesh, v: number) {
   mesh.updateWorldMatrix(true, false)
   const p = mesh.geometry.attributes.position,
     m = mesh.matrixWorld.elements
-  const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)]
-  return [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
+  return transformAffinePoint([0, 0, 0], m, p.getX(v), p.getY(v), p.getZ(v))
 }
 
 /** `to − from`, three numbers. */
 const edge = (to: number[], from: number[]) =>
-  [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const
+  subVector3([0, 0, 0] as [number, number, number], to, from)

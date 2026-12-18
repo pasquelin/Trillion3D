@@ -1,5 +1,5 @@
 import { createOrbitCameraControls } from './orbitControls.ts'
-import type { ControlCamera } from './types.ts'
+import type { CameraControlBase, ControlCamera } from './types.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { readVec3, Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
@@ -153,12 +153,19 @@ export const round = (value: number, digits = 6) => Number(value.toFixed(digits)
 export const at = ({ position }: { position: { x: number; y: number; z: number } }) =>
   [round(position.x), round(position.y), round(position.z)] as const
 
-/** An orbit `distance` away on +Z of a 400-pixel surface, with its emissions counted. */
-export function fixtureOrbit(distance = 10) {
+/** One camera `distance` away on +Z, one 400-pixel surface and the controller `make` makes of
+ *  them, with its emissions counted. */
+export function steered<T extends CameraControlBase>(
+  make: (camera: FixtureCamera, surface: HTMLElement) => T,
+  distance = 0,
+) {
   const camera = fixtureCamera(0, 0, distance),
     surface = fixtureSurface(400)
-  const controls = createOrbitCameraControls(camera, surface.element)
+  const controls = make(camera, surface.element)
   let changes = 0
   controls.addEventListener('change', () => changes++)
   return { camera, surface, controls, changes: () => changes }
 }
+
+/** An orbit `distance` away on +Z of a 400-pixel surface, with its emissions counted. */
+export const fixtureOrbit = (distance = 10) => steered(createOrbitCameraControls, distance)

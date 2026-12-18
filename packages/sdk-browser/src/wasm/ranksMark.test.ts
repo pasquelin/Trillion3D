@@ -100,18 +100,25 @@ test('a list of no page may name any offset', () => {
   }
 })
 
+/** Pass 1 over `offsets`, `lens` words long, of the catalogue `c`, its blocks `moved` where named
+ *  (`mark`), traps. */
+const traps = (
+  c: Arena,
+  offsets: readonly number[],
+  moved: { [at: number]: number } = {},
+  lens: readonly number[] = [0, 0, 1],
+) => assert.throws(() => mark(c, 1, offsets, lens, moved), WebAssembly.RuntimeError)
+
 test('a list misaligned, or over a block the kernel writes, traps before any mark', () => {
   const c = catalogue()
   const list = listOf([1, 2])
   try {
     const b = c.blocks()
-    const traps = (offsets: number[], lens: number[]) =>
-      assert.throws(() => mark(c, 1, offsets, lens), WebAssembly.RuntimeError)
-    traps([at(list) + 1, 0, 0], [1, 0, 0])
-    traps([0, at(list) + 2, 0], [0, 1, 0])
-    for (const written of [6, 7, 8]) traps([0, 0, b[written].offset], [0, 0, 1])
+    traps(c, [at(list) + 1, 0, 0], {}, [1, 0, 0])
+    traps(c, [0, at(list) + 2, 0], {}, [0, 1, 0])
+    for (const written of [6, 7, 8]) traps(c, [0, 0, b[written].offset])
     // A list on the last word of `passes`.
-    traps([0, 0, b[7].offset - 4], [0, 0, 1])
+    traps(c, [0, 0, b[7].offset - 4])
     assert.deepEqual(mark(c, 2, [at(list), 0, 0], [2, 0, 0]), [1, 2], 'the module still marks')
   } finally {
     c.freed()
@@ -126,15 +133,13 @@ test('a block at address 0, past the memory, over a written one or under a table
     const b = c.blocks(),
       end = sdkWasm.memory.buffer.byteLength
     // Page 0's rank, 0, has no bundle: each pass below writes one stamp and one mark, if it runs.
-    const traps = (offsets: number[], moved: { [at: number]: number }) =>
-      assert.throws(() => mark(c, 1, offsets, [0, 0, 1], moved), WebAssembly.RuntimeError)
-    traps([0, 0, 0], {})
-    traps([0, 0, at(list)], { [ARG.marked]: 0 })
+    traps(c, [0, 0, 0])
+    traps(c, [0, 0, at(list)], { [ARG.marked]: 0 })
     // `passes` on the memory's last word: its first stamp would land inside, the rest past it.
-    traps([0, 0, at(list)], { [ARG.passes]: end - 4 })
-    traps([0, 0, at(list)], { [ARG.closed]: b[6].offset })
-    traps([0, 0, at(list)], { [ARG.marked]: b[7].offset + 4 })
-    traps([0, 0, at(list)], { [ARG.tabled]: b[6].offset })
+    traps(c, [0, 0, at(list)], { [ARG.passes]: end - 4 })
+    traps(c, [0, 0, at(list)], { [ARG.closed]: b[6].offset })
+    traps(c, [0, 0, at(list)], { [ARG.marked]: b[7].offset + 4 })
+    traps(c, [0, 0, at(list)], { [ARG.tabled]: b[6].offset })
     assert.deepEqual(mark(c, 2, [0, 0, at(list)], [0, 0, 1]), [0], 'the module still marks')
   } finally {
     c.freed()
@@ -149,12 +154,10 @@ test('a list one byte off whose misread word is a page, or `passes` whose end pa
     // Page 4's rank, 4, has no bundle: its stamp is `passes`' fifth word, 16 bytes in.
     four = listOf([4])
   try {
-    const traps = (offsets: number[], moved: { [at: number]: number } = {}) =>
-      assert.throws(() => mark(c, 1, offsets, [0, 0, 1], moved), WebAssembly.RuntimeError)
-    traps([0, 0, at(zeros) + 1])
+    traps(c, [0, 0, at(zeros) + 1])
     // `passes` 16 bytes below 2^32: its end counted in 32 bits wraps to 8, inside the memory, and
     // rank 4's stamp to address 0 — no access past the memory would trap.
-    traps([0, 0, at(four)], { [ARG.passes]: 0xfffffff0 })
+    traps(c, [0, 0, at(four)], { [ARG.passes]: 0xfffffff0 })
     assert.deepEqual(mark(c, 2, [0, 0, at(zeros)], [0, 0, 1]), [0], 'the module still marks')
   } finally {
     for (const arena of [c, zeros, four]) arena.freed()

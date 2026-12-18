@@ -5,7 +5,7 @@ import { shaderRun, unsignedZeros } from '../../materials/texture/shaderRun.fixt
 import { directShadowWgsl, type TranslucentMaterialShadow } from './shadowWgsl.ts'
 import { shadowSliceOf } from './shadowSlice.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import { MODEL_FLAG } from '../../materials/surface/surfaceModelWord.ts'
 import { STANDARD_LIGHTING_WGSL } from '../standardLighting.ts'

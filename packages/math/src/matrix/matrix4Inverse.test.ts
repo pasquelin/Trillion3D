@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invertMatrix4 } from './matrix4Inverse.ts'
 import { multiplyMatrix4 } from './matrix4.ts'
+import { translation, translationList } from './matrix4.fixture.ts'
 import { assertBits } from '../float/bits.fixture.ts'
+import { lcgRandom } from '../sequence/random.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-const translation = (x: number, y: number, z: number) =>
-  Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
+const IDENTITY = translationList()
 
 test('invertMatrix4: inverts a translation, the product yields exactly the identity', () => {
   const m = translation(3, -5, 7)
@@ -76,11 +76,8 @@ test('invertMatrix4: the bits of the cofactor rule, signs of zero, rounding and 
     [1e-300, -1e-300, 1e300, 5e-324, 1e-160, 1e160, 1, -1, 0], // the determinant under- or overflows
     [Infinity, -Infinity, NaN, 0, -0, 1, -1, 1e308], // not finite
   ]
-  let seed = 1527
-  const next = (n: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return Math.floor((seed / 4294967296) * n)
-  }
+  const random = lcgRandom(1527)
+  const next = (n: number) => Math.floor(random() * n)
   const m = new Float64Array(16),
     out = new Float64Array(16)
   let singular = 0

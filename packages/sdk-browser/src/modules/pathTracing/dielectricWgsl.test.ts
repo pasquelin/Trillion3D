@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PT_DIELECTRIC_WGSL } from './dielectricWgsl.ts'
+import { unit } from './materialWgsl.fixture.ts'
 
 type V3 = [number, number, number]
 interface Glass {
@@ -26,10 +27,6 @@ const halton = (i: number, base: number) => {
     r += f * (n % base)
   }
   return r
-}
-const unit = (v: V3): V3 => {
-  const n = Math.hypot(...v)
-  return [v[0] / n, v[1] / n, v[2] / n]
 }
 
 test('a glass of rough surface sends back the light it receives: the weights of its samples average one', () => {

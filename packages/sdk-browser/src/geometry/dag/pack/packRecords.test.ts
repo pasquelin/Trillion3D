@@ -24,6 +24,7 @@ import type { DagRoot } from '../types.ts'
 import { ruleResidency } from '../readiness.fixture.ts'
 import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { packedWorldsToRenderOrigin } from './pack.fixture.ts'
+import { ownNodes } from '../gridScene.fixture.ts'
 
 const pages = scenePages(1024, 6)
 const PLACEMENTS = 12
@@ -40,18 +41,13 @@ function placedRoots() {
   })
   return roots
 }
-const unshared = (roots: DagRoot[]) =>
-  roots.map((root) => ({
-    ...root,
-    culling: { ...root.culling!, nodes: root.culling!.nodes.slice() },
-  }))
 
 test('twelve placements of one primitive store its records once', () => {
   const packed = packDagSelection(placedRoots())
   assert.equal(packed.pageCount, PLACEMENTS * pages.length)
   assert.equal(packed.recordCount, pages.length)
   assert.equal(packed.clusters.length, pages.length * CLUSTER_WORDS)
-  const alone = packDagSelection(unshared(placedRoots()))
+  const alone = packDagSelection(ownNodes(placedRoots()))
   assert.equal(alone.recordCount, PLACEMENTS * pages.length)
   // Hot records shrink by the placement count; the cold buffer keeps no word per page.
   assert.equal(alone.clusters.byteLength / packed.clusters.byteLength, PLACEMENTS)
@@ -64,7 +60,7 @@ test('a placement reads its share’s records and cluster records: a page array 
   // records written for its nodes, its residency held apart (`../readiness.ts`).
   for (const [roots, count] of [
     [placedRoots(), 1],
-    [unshared(placedRoots()), PLACEMENTS],
+    [ownNodes(placedRoots()), PLACEMENTS],
   ] as const) {
     const packed = packDagSelection(roots)
     const at = (w: number, shift: ArrayLike<number>) =>
@@ -81,7 +77,7 @@ test('a placement reads its share’s records and cluster records: a page array 
 
 test('every page decodes the same record, owner and placement shared or not', () => {
   const shared = dagRecords(packDagSelection(placedRoots())),
-    alone = dagRecords(packDagSelection(unshared(placedRoots())))
+    alone = dagRecords(packDagSelection(ownNodes(placedRoots())))
   // The owner within its primitive's nodes: shared ones lie once, copies each at their own place.
   const local = (r: typeof shared, i: number) => ownerOf(r, i) - r.rootBases[worldOf(r, i)]
   for (let i = 0; i < PLACEMENTS * pages.length; i++) {
@@ -94,7 +90,7 @@ test('every page decodes the same record, owner and placement shared or not', ()
 test('shared records select, draw and count exactly what unshared ones do', () => {
   const roots = placedRoots(),
     shared = packDagSelection(roots),
-    alone = packDagSelection(unshared(roots))
+    alone = packDagSelection(ownNodes(roots))
   const cam = G.perspectiveCamera(55, 16 / 9, 0.1, 200)
   // A page of the primitive in or out of the pool for every placement alike: its placements read
   // the same slots, and the shared packing holds their residency once (`../readiness.ts`).

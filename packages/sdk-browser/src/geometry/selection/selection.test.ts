@@ -1,34 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { collectClusterPages } from './collect.ts'
 import { rootCoverage } from './selection.ts'
 import { selectVisiblePages } from '../cut/cut.fixture.ts'
 import { blendFixture, camera } from './blend.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
-import { graphDraws } from './drawSource.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { NO_VIEW_SET, type ViewSet } from '../../../../sdk-core/src/world/camera/viewSet.ts'
 import { appendRootsUnder } from '../../frame/render/movedNode.ts'
 import { createViewFilter } from './viewFilter.ts'
-
-/** What the collection makes of the blend fixture's mesh. */
-const collectedOf = (
-  fixture: ReturnType<typeof blendFixture>,
-  options?: Parameters<typeof collectClusterPages>[4],
-) =>
-  collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-    options,
-  )
+import { collectFixture } from './dag.fixture.ts'
 
 test('clustered blend pages retain their source and only select the intersecting part of a mesh', () => {
   const fixture = blendFixture()
-  const { roots, allPages } = collectedOf(fixture)
+  const { roots, allPages } = collectFixture(fixture)
   assert.equal(allPages.length, 2)
   for (const page of allPages) {
     assert.equal(page.transparent, true)
@@ -56,7 +42,7 @@ test('clustered blend pages retain their source and only select the intersecting
 test('clustered blend never reports missing exact coverage as resident', () => {
   const fixture = blendFixture()
   fixture.indices.delete('near')
-  const { roots } = collectedOf(fixture, { allowMissing: true })
+  const { roots } = collectFixture(fixture, { allowMissing: true })
   const selected = selectVisiblePages(roots, engineCamera(camera()), {
     held: createHeldResidency(),
   })
@@ -72,7 +58,7 @@ test('clustered blend never reports missing exact coverage as resident', () => {
 
 test('clustered blend classification remains explicit if material transparency was disabled', () => {
   const fixture = blendFixture(G.basicSurface())
-  const collected = collectedOf(fixture)
+  const collected = collectFixture(fixture)
   assert.equal(collected.allPages[0].transparent, true)
   fixture.geometry.dispose()
   fixture.material.dispose()
@@ -81,7 +67,7 @@ test('clustered blend classification remains explicit if material transparency w
 test('a transparent material on `exact-clusters` pages is collected as transparent', () => {
   const fixture = blendFixture()
   fixture.metadata.primitives[0].pass = 'exact-clusters'
-  const collected = collectedOf(fixture)
+  const collected = collectFixture(fixture)
   assert.equal(collected.allPages[0].transparent, true)
   fixture.geometry.dispose()
   fixture.material.dispose()

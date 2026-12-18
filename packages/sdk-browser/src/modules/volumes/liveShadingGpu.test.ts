@@ -8,6 +8,7 @@ import {
   DENSITY_VOLUME_COMPOSITE_WGSL,
   DENSITY_VOLUME_KERNELS_WGSL,
 } from './liveShadingKernelsWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('the cache is the volume over the factor, held to the limits of its sides', () => {
   assert.deepEqual(lightingCacheResolution([128, 64, 32], 0, 2), [64, 32, 16])
@@ -21,7 +22,7 @@ test('the image is rounded up', () => {
 })
 
 test('the volume buffer holds the matrices, the vectors and the words in the order the shader reads', () => {
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const bytes = packVolume({
     localToWorld: identity,
     worldToLocal: identity,

@@ -6,11 +6,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  finishTimed,
   frameOf,
   mainSample,
   outside,
   sampledImage,
+  timedImage,
   timedSession,
 } from './gpu/imageTimer.fixture.ts'
 import { createTimeRecord } from './record.ts'
@@ -72,12 +72,7 @@ test("every bound covers the differences its value sums: the instrument's clock 
 test("the timer's tallies count the frames read: a one-frame window its own image", async () => {
   const { f, rt, time } = timedSession()
   const reader = openTime(time)
-  const image = () => {
-    const timer = rt.timing.gpuTiming!
-    const encoder = timer.createEncoder(rt.run.frame)
-    finishTimed(f, encoder, [1n, 2n])
-    timer.submitted(encoder, {})
-  }
+  const image = () => timedImage({ f, rt }, [1n, 2n])
   frameOf(rt, image)
   frameOf(rt, image)
   await reader.flush()
@@ -102,11 +97,9 @@ test("a reader that reads every frame gets every sampled image's GPU time, each 
     )
   // The samples land two frames after their image, as a page's: read every frame meanwhile.
   for (let k = 1; k <= 6; k++) {
-    frameOf(rt, () => {
-      const encoder = timer.createEncoder(rt.run.frame)
-      finishTimed(f, encoder, [BigInt(k) * 10n ** 7n, BigInt(k) * 10n ** 7n + 3_000_000n])
-      timer.submitted(encoder, {})
-    })
+    frameOf(rt, () =>
+      timedImage({ f, rt }, [BigInt(k) * 10n ** 7n, BigInt(k) * 10n ** 7n + 3_000_000n]),
+    )
     read()
     if (k % 2 === 0) await timer.flush()
   }
@@ -237,4 +230,24 @@ test('two sessions: a frame whose round is under way waits for it, read with its
   }
   reader.close()
   assert.deepEqual(read, [1, 0, 1, 0, 1, 0], "A's tiles, B's none: no round read under way")
+})
+
+test('a frame asked and not drawn spent its time all the same: its CPU time counts, a held one’s none', () => {
+  const { rt, time } = timedSession()
+  const reader = openTime(time)
+  for (const [verdict, cpuMs] of [
+    ['drawn', 2],
+    ['notDrawn', 5],
+    ['still', 9],
+    ['drawn', 3],
+    // The last row waits for the next frame's interval: read with it.
+    ['still', 1],
+  ] as const) {
+    rt.run.frameVerdict = verdict
+    frameOf(rt, () => {}, cpuMs)
+  }
+  const { frame } = reader.read()!
+  reader.close()
+  assert.equal(frame.cpuMs?.n, 3, 'the drawn frames and the one not drawn, not the held one')
+  assert.equal(frame.cpuMs?.max, 5)
 })

@@ -40,7 +40,7 @@ export async function run() {
     for (let frame = 0; drawn < FRAMES && frame < 4 * FRAMES; frame++) {
       lit.world.render()
       await engine.flush({ image: false })
-      const { verdict } = lit.frames.at(-1)!
+      const { shown: verdict } = lit.frames.at(-1)!
       if (verdict !== 'drawn' && verdict !== 'noiseFinal') continue
       drawn++
       if (!keep) continue

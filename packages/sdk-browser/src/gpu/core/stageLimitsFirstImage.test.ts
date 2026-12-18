@@ -14,14 +14,10 @@
 // holding the defaults, refuses such a layout as it is made (`tests/kit/fakeDevice/limitRules.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
-import { BLEND_MODES } from '../../materials/surface/materialBlending.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import { createFrontStages } from '../../blend/frontStage.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../../blend/variant.ts'
-import type { BlendGpuItem } from '../../blend/state.ts'
 import type { RankedPipelines } from '../../blend/stagePipelines.ts'
 import { WATER_BASE, refractsRank, transmitsRank } from '../../blend/plan/planCull.ts'
 import { layerMotionLayout } from '../../blend/layerMotionWgsl.ts'
@@ -29,6 +25,7 @@ import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { withinDefaults } from './stageLimits.fixture.ts'
+import { everyBlending } from '../../blend/blendItems.fixture.ts'
 
 /** The kinds of rank a pass draws through a set (`../../blend/plan/planCull.ts`), the water's apart
  *  (its own pass draws them): a blending mode's, a transmissive layer's that bends nothing, one that
@@ -66,15 +63,6 @@ function drive(set: RankedPipelines) {
   }
 }
 
-/** One item per blending mode and one that transmits: the blends' sets and the transmissive stages. */
-function items() {
-  return [...BLEND_MODES, 'normal' as const].map((blending, index, all) => {
-    const surface = G.basicSurface()
-    Object.assign(surface, { blending })
-    return { surface: surfaceOf(surface), transmissive: index === all.length - 1 }
-  }) as unknown as BlendGpuItem[]
-}
-
 /** Whether a layout of `list` binds the layers' motion pass's group. */
 const holdsMotion = (list: GPUPipelineLayoutDescriptor[], motion: GPUBindGroupLayout) =>
   list.some((layout) => [...layout.bindGroupLayouts].includes(motion))
@@ -90,7 +78,7 @@ for (const world of [PLAIN_VARIANT, { ...PLAIN_VARIANT, objectShadow: true }] as
     }
     const { blendPipelines } = await createWebgpuBlendPipelines(
       device,
-      items(),
+      everyBlending(),
       undefined,
       true,
       undefined,

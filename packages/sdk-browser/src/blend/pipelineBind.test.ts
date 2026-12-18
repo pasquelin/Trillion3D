@@ -13,6 +13,8 @@ import { translucentCloudVertex } from './cloudVertex.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import type { CloudShadowSet } from '../lighting/atmosphere/cloudShadowRead.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
+import { sunLight } from '../../../sdk-core/src/scene/light/store.fixture.ts'
+import type { SceneLight } from '../../../sdk-core/src/scene/light/contracts.ts'
 
 /** An already-bound blend item: only the pipeline sequence is observed here. Every item reads the
  *  one shared group, its clusters from the page cache: items of one pipeline share draws. */
@@ -88,20 +90,13 @@ test('the translucent cloud shade is the forward light’s map and block, made o
     queue: { writeBuffer: (...args: unknown[]) => writes.push(args) },
   } as unknown as GPUDevice
   const store = createSceneLightStore()
-  const sun = (id: string, extra = {}) => ({
-    id,
-    kind: 'directional' as const,
-    direction: [0, -1, 0] as [number, number, number],
-    color: [1, 1, 1] as [number, number, number],
-    intensity: 2,
-    castsShadow: false,
-    ...extra,
-  })
+  const sun = (id: string, extra: Partial<SceneLight> = {}) =>
+    sunLight({ id, intensity: 2, ...extra })
   store.add(sun('sun', { intensity: 6 }))
   store.add(sun('moon', { atmosphereSunIndex: 1 }))
   const rt = {
     run: { frame: 1 },
-    lights: { store },
+    lights: { store, lampsOn: true },
     gpu: {},
     vis: { blendPipelines: { reads: { clouds: true, fog: false } } },
     blendState: { cloudShade: true },

@@ -1,7 +1,11 @@
 import { isTexture } from '../texture/contract.ts'
 import { EngineError } from '../contracts/cache.ts'
 import { renamed } from '../contracts/renamedNames.ts'
-import { STRONGEST_FIRST, type RenderSettingSource } from '../runtime/renderSettings.ts'
+import {
+  STRONGEST_FIRST,
+  writeCounts,
+  type RenderSettingSource,
+} from '../runtime/renderSettings.ts'
 import {
   mergeModuleParts,
   resolveModuleOption,
@@ -32,6 +36,10 @@ export interface ModuleManager<Name extends string, Context> {
   /** What `source` said of module `name`, as written (`set`): the parts it was given held as they
    *  were, none where it said nothing — what a word written over it for a while gives back. */
   word(source: RenderSettingSource, name: Name): ModuleDecision | undefined
+  /** How many times `source` wrote module `name` (`set`, `clear`), 0 before its first write: each
+   *  write counts, the very word written again too — what tells a tool that wrote over that word
+   *  for a while whether the source wrote since. */
+  revision(source: RenderSettingSource, name: Name): number
   /** Whether module `name` is to run, why — the source or default that decided, or the module that
    *  needs it —, and its merged parts; none is to run once the manager is disposed. */
   state(name: Name): ModuleState
@@ -194,6 +202,28 @@ function runOn<Name extends string, Context, Instance>(
 }
 
 /**
+ * What the sources wrote of the modules: each source's decision by module name (`layers`), the
+ * modules written since the last apply (`written`: a module's parts are its own layers' alone, so
+ * one running that none wrote holds the parts it had, never merged nor keyed again), and each
+ * source's count of writes by module name (`revision`). `write` records one, none taking the
+ * source's word back.
+ */
+function sourceWrites<Name extends string>() {
+  const layers = Object.fromEntries(
+    STRONGEST_FIRST.map((source) => [source, new Map<Name, ModuleDecision>()]),
+  ) as Layers<Name>
+  const written = new Set<Name>()
+  const { count, revision } = writeCounts<Name>()
+  const write = (source: RenderSettingSource, name: Name, decision: ModuleDecision | undefined) => {
+    if (decision === undefined) layers[source].delete(name)
+    else layers[source].set(name, decision)
+    written.add(name)
+    count(source, name)
+  }
+  return { layers, written, revision, write }
+}
+
+/**
  * The manager of `descriptors`, started and stopped through `hooks` by module name. A module's value
  * is the one the strongest source holding it gives (`STRONGEST_FIRST`), its descriptor's default
  * when none does; every module an enabled one requires is enabled too, transitively, even one a
@@ -206,14 +236,9 @@ export function createModuleManager<Name extends string, Context, Instance>(
   hooks: Readonly<Record<Name, ModuleHooks<Context, Instance>>>,
 ): ModuleManager<Name, Context> {
   const byName = new Map<string, ModuleDescriptor<Name>>(descriptors.map((d) => [d.name, d]))
-  const layers = Object.fromEntries(
-    STRONGEST_FIRST.map((source) => [source, new Map<Name, ModuleDecision>()]),
-  ) as Layers<Name>
+  const { layers, written, revision, write } = sourceWrites<Name>()
   // In start order: a Map keeps its insertion order.
   const running = new Map<Name, { instance: Instance; parts: string }>()
-  // The modules a source wrote since the last apply: a module's parts are its own layers' alone
-  // (`partsOf`), so one running that none wrote holds the parts it had, never merged nor keyed again.
-  const written = new Set<Name>()
   let disposed = false
   const descriptorOf = (name: Name) => byName.get(name) ?? (missing([name]) as never)
   const partsOf = (name: Name) =>
@@ -227,13 +252,11 @@ export function createModuleManager<Name extends string, Context, Instance>(
   const manager: ModuleManager<Name, Context> = {
     set(source, given, value) {
       const name = current(given)
-      const decision = resolveModuleOption(descriptorOf(name), value)
-      if (decision === undefined) layers[source].delete(name)
-      else layers[source].set(name, decision)
-      written.add(name)
+      write(source, name, resolveModuleOption(descriptorOf(name), value))
     },
     clear: (source, name) => manager.set(source, name, null),
     word: (source, name) => layers[source].get(current(name)),
+    revision: (source, name) => revision(source, current(name)),
     runs: (name) => running.has(current(name)),
     state(given) {
       const name = current(given)

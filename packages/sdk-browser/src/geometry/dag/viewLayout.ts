@@ -57,9 +57,9 @@ const VIEW_FIELDS = [
   ['treeTop', 'u32'],
   ['cellBase', 'u32'],
   ['worldLinks', 'u32'],
-  // Two spare words, always 0: the words past them lie where every program that reads the block
-  // reads them.
-  ['spareA', 'u32'],
+  // The view's flags of its clip plane (`CLIP_PLANE_RASTER`, `CLIP_PLANE_RESTING`, `shader/viewsWgsl.ts`), then a
+  // spare word, always 0: the words past them lie where every program that reads the block reads them.
+  ['clipFlags', 'u32'],
   ['spareB', 'u32'],
   // The candidates hold `candCap` entries (`shader/listsWgsl.ts`, `../flagSections.ts`).
   ['candCap', 'u32'],
@@ -89,6 +89,9 @@ const VIEW_FIELDS = [
   // The rows waiting on their hand-over the camera's cut asks for and never draws, their list in
   // `work` behind the frame counters: how many it holds, 0 for none (`asking.ts`, `shader/askingWgsl.ts`).
   ['askCount', 'u32'],
+  // The first rank of the placements made since the image before was drawn, which no pyramid of
+  // that image saw: seen by the occlusion (`shader/occlusionWgsl.ts`, `../previousPoses.ts`).
+  ['bornFirst', 'u32'],
 ] as const
 
 const LAYOUT = fieldLayout('Uniforms', VIEW_FIELDS)

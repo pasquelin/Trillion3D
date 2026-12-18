@@ -11,7 +11,7 @@ import {
   withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { chainCompiled } from '../../deferred/fullscreen.ts'
+import { chainCompiled, pipelineLayoutOf } from '../../deferred/fullscreen.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
@@ -19,6 +19,7 @@ import { hizDepthBindEntries, hizDepthEntries } from '../../../visibility/hiz/gp
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
 import { boundingSphere } from '../../distanceField/ao/sphere.ts'
 import { encodeTileScatter, tileScatterPipeline } from '../../distanceField/tileScatter.ts'
+import { paramsGroupMaker } from '../../distanceField/paramsGroups.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
 import { MESH_FIELD_BOUNDS, sceneObjectEntries } from '../../distanceField/sceneBindings.ts'
 import { viewResources, type ViewTexture } from '../../distanceField/viewResources.ts'
@@ -95,8 +96,7 @@ type Program = keyof typeof LAYOUTS
  */
 const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = layoutsOf(device, LABEL, LAYOUTS)
-  const pipelineLayout = (program: Program) =>
-    device.createPipelineLayout({ bindGroupLayouts: [layouts[program]] })
+  const pipelineLayout = (program: Program) => pipelineLayoutOf(device, [layouts[program]])
   const label = (program: Program) => `${LABEL} ${program}`
   const stage = (program: Program, module: GPUShaderModule, entry: string) =>
     preparedComputeStage(device, pipelineLayout(program), module, entry, undefined, label(program))
@@ -301,12 +301,7 @@ function groupsOf(
 ) {
   const over = [inputs.depth, inputs.objects.generation, view]
   if (view.groups && sameValues(view.groups.over, over)) return view.groups.made
-  const group = (name: Program, ...entries: GPUBindGroupEntry[][]) =>
-    device.createBindGroup({
-      label: `${LABEL} ${name}`,
-      layout: programs.layouts[name],
-      entries: [{ binding: B.params, resource: wholeBuffer(view.params) }, ...entries.flat()],
-    })
+  const group = paramsGroupMaker<Program>(device, programs.layouts, view.params, B.params, LABEL)
   const named = (resources: Partial<Record<keyof typeof B, GPUBindingResource>>) =>
     namedEntries(B, resources)
   const made = {

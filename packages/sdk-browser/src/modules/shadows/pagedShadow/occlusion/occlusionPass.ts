@@ -39,6 +39,7 @@ import {
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import {
   encodeKeptTables,
+  type PagedShadowKeptTables,
   type PagedShadowOcclusionResources,
 } from '../../../../lighting/shadows/pagedShadow/occlusion/occlusionResources.ts'
 import {
@@ -250,6 +251,24 @@ export const pagedShadowTwoPass = (res: PagedShadowResources) =>
 
 /** The frame set of `res.current`: 0 or 1. */
 export const frameParity = (res: PagedShadowResources) => (res.current === res.frames[0] ? 0 : 1)
+
+/** The group on `layout` of a pass that reads a frame set's kept tables `kept` against the pyramid:
+ *  the pyramid's view, then the set's page table, pages' marks and stale rects. */
+export const keptTablesGroup = (
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  pyramid: GPUTextureView,
+  kept: PagedShadowKeptTables,
+) =>
+  device.createBindGroup({
+    layout,
+    entries: [
+      { binding: 0, resource: pyramid },
+      { binding: 1, resource: kept.table.createView() },
+      { binding: 2, resource: kept.marks.createView() },
+      { binding: 3, resource: kept.rects.createView() },
+    ],
+  })
 
 /** The frame's page table and pages' marks over its `frame.blocks` table blocks and its
  *  `frame.mapCount` maps' stale rects copied into its frame set's kept tables (`encodeKeptTables`),

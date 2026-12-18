@@ -25,7 +25,7 @@ import { LIGHTS, casesOf, recordOf, type V3 } from './lightReach.fixture.ts'
 import { projectionOf, projectionRecords, reachOf, shadesOf } from './lightReachReaders.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const DIRECT_WGSL = directProgramOf('grey', WORD_LIGHT_FORMAT)

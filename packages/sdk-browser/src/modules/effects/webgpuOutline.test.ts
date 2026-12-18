@@ -15,8 +15,9 @@ import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { drawn, loaded, recorder } from './webgpuEffects.fixture.ts'
 import type { OverlayFrame } from './webgpuKinds.ts'
 import { outlineBytes } from './outline/outlineTarget.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** A scene of two groups: `a` holds a mesh and a loaded model's node, `b` a mesh. Its roots: `a`'s
  *  own page, its mesh's, `b`'s, and a row the node owns. */

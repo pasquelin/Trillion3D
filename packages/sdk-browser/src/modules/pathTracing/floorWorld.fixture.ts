@@ -1,7 +1,6 @@
 // The world the path tracer's proofs trace (`pathTracingArrival.test.ts`, `pathTracingWanted.test.ts`,
 // `pathTracingModule.test.ts`, `ownRays.test.ts`): a floor under a sun on the kit's device, its mesh
 // bringing the acceleration structures the tracer casts through, its session opened with `given`.
-import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -10,6 +9,7 @@ import { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
+import { ledFrame } from '../../session/world/restyle.fixture.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 
 /** The tracer's pass of an image: one an image it traced. */
@@ -37,11 +37,7 @@ export function floorWorld(
     (world.gpu.computePasses as { label?: string }[]).slice(from).map((pass) => pass.label ?? '')
   const lead = async (count = 1) => {
     let metrics: FrameMetrics | null = null
-    for (let frame = 0; frame < count; frame++) {
-      assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
-      metrics = world.runtime.render() as FrameMetrics | null
-      await Promise.all([new Promise((done) => setTimeout(done, 16)), world.runtime.settled()])
-    }
+    for (let frame = 0; frame < count; frame++) metrics = await ledFrame(world)
     return metrics
   }
   return { world, floor, passes, traced: (from = 0) => passes(from).includes(SAMPLE), lead }

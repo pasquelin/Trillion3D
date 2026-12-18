@@ -17,8 +17,9 @@ import {
   withPerson,
 } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
-import { massOf, needOf, solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { needOf, solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
 import { heard, shove } from './ragdollReflexes.fixture.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** The `beam` row's beam on the test humanoid: its width and its top's height, m. */
 const BEAM = needOf(ragdollBehaviour('beam'), 'beam')

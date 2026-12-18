@@ -76,9 +76,8 @@ test('a volume object wired to a sample, or a parameter, is one word of the valu
 })
 
 test('a sparse volume cannot be wired where a number is read, nor a texture where a volume is', () => {
-  assert.throws(() => {
-    const g = material.graph('volume')
-    g.output('emissive', g.sparseVolumeTextureObject(1))
-    compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' })
-  }, /texture cannot be wired|sparse volume texture/)
+  assert.throws(
+    () => compiled((g) => g.output('emissive', g.sparseVolumeTextureObject(1))),
+    /texture cannot be wired|sparse volume texture/,
+  )
 })

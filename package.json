@@ -1,6 +1,6 @@
 {
   "name": "trillion3d",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Virtualized geometry and real-time rendering for the web: GPU-driven cluster culling, streaming under a fixed memory budget, temporal antialiasing and dynamic lighting.",
   "keywords": [
     "3d",
@@ -61,6 +61,7 @@
     "docs/sdk",
     "docs/MATHS.md",
     "docs/PHYSICS.md",
+    "docs/physics",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "packages/README.md"
@@ -98,8 +99,8 @@
     "check:module-borders": "node scripts/check/check-module-borders.ts",
     "check:unused": "node scripts/check/check-unused.ts",
     "validate": "node scripts/check/validate.ts",
-    "check:structure": "tsc -p tsconfig.core.json --noEmit",
-    "check:types:browser": "tsc -p tsconfig.browser.json --noEmit",
+    "check:structure": "node scripts/check/check-types.ts tsconfig.core.json",
+    "check:types:browser": "node scripts/check/check-types.ts tsconfig.browser.json",
     "check:sdk-facade": "node scripts/sdkApi/generate-sdk-facade.ts --check",
     "check:rule-meanings": "node scripts/sdkApi/rule-meanings.ts --check",
     "generate:rule-meanings": "node scripts/sdkApi/rule-meanings.ts",
@@ -114,7 +115,7 @@
     "check:dts": "node scripts/build/rewrite-dts-extensions.ts --check",
     "check:no-js": "node scripts/check/check-no-js.ts",
     "check:webgpu-only": "node scripts/check/check-webgpu-only.ts",
-    "check:tools-types": "tsc -p tsconfig.tools.json --noEmit",
+    "check:tools-types": "node scripts/check/check-types.ts tsconfig.tools.json tsconfig.tests.browser.json tsconfig.tests.browser-systems.json",
     "check:joined": "node scripts/check/check-joined-spreads.ts",
     "check:held": "node scripts/check/check-held.ts",
     "proof:package": "node scripts/release/prove-installed-package.ts",

@@ -97,3 +97,25 @@ export function valueAt(text: string, code: string, from: number) {
 /** A declaration of `name` with a value: `const name =`, `let name: T =`, `, name =`. */
 export const declarationOf = (name: string) =>
   new RegExp(String.raw`(?:\b(?:const|let|var)\s+|,\s*)${name}\s*(?::[^=\n]*)?=(?![=>])`, 'g')
+
+/** The parameter names of the function whose `(` is at `open` in `text` (`code` its code). */
+export const parametersAt = (text: string, open: number, code = codeOf(text)) =>
+  (argumentsAt(text, open, code) ?? []).map(
+    (parameter) => parameter.match(/^(?:\.\.\.)?(\w+)/)?.[1] ?? '',
+  )
+
+/** What follows a function's parameters when it returns a function: its return type, the arrow,
+ *  and the returned function's `(`, last. */
+const RETURNS_A_FUNCTION = /^\s*(?::\s*(\w+)\s*)?=>\s*(?:async\s*)?\(/
+
+/** The function that the one whose parameters open at `open` in `code` returns as its value
+ *  (`(…) => (…) =>`): where its parameters open, and the name of the return type written. */
+export function returnedAt(code: string, open: number) {
+  const close = endOf(code, open + 1, () => false)
+  const returned = close < 0 ? null : code.slice(close + 1).match(RETURNS_A_FUNCTION)
+  if (!returned) return undefined
+  const inner = close + returned[0].length,
+    after = endOf(code, inner + 1, () => false)
+  if (after < 0 || !/^\s*(?::[^=]*?)?=>/.test(code.slice(after + 1))) return undefined
+  return { open: inner, type: returned[1] }
+}

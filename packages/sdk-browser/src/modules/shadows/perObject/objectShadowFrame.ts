@@ -3,6 +3,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { foldsProfiles } from '../../../gpu/core/objectShadowRead.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+import { describeCamera } from '../../../frame/backend/helpers.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   objectShadowAtlasesOf,
@@ -117,16 +118,6 @@ function keepSuns(rt: WebgpuPagesRuntime, keep: Kept, lights: readonly Projected
   }
 }
 
-/** The image the projection reads, written into `image`: the size drawn and the camera. */
-function keepImage(image: Kept['inputs']['image'], rt: WebgpuPagesRuntime, cam: EngineCamera) {
-  image.view = rt.gpu.targetSize
-  image.projection = cam.projection
-  image.world = cam.world
-  image.perspective = cam.perspective > 0.5
-  image.near = cam.near
-  image.far = cam.far
-}
-
 /** A sun's direction where its light names none. */
 const DOWN = [0, -1, 0] as const
 const kept = new WeakMap<object, Kept>()
@@ -179,7 +170,7 @@ export function objectShadowFrameOf(
   const keep = keptOf(key, device)
   keepSuns(rt, keep, lights)
   const { inputs, suns } = keep
-  keepImage(inputs.image, rt, cam)
+  describeCamera(inputs.image, rt, cam)
   inputs.device = device
   inputs.depth = depth
   inputs.array = atlases.array

@@ -136,7 +136,8 @@ test('a primed pyramid is built before the cut’s main pass: a depth of the ima
     const [depth] = labelled('Trillion3D primed depth')
     assert.deepEqual([depth.width, depth.height], [side, side], `bias ${bias}`)
     const built = builtOfLastImage(rt)!
-    assert.ok(built && built.frame === rt.run.frame - 1, 'built for this image')
+    // The frame just encoded: the count moved on past it as it ended (`advanceImageNumber`).
+    assert.equal(built?.frame, rt.run.frame - 1, 'built for this image')
     assert.deepEqual(built.size, [side, side])
     // The cut tests it as the pyramid of the image before, at the matrix and the depth map of this
     // image — drawn from this very view —, in the pixels the primed draw has.

@@ -59,6 +59,9 @@ const { server, port } = await startServer({
   mounts: resolveMounts(REPOSITORY_ROOT, sides),
 })
 
+/** The Chrome that drew the poses: Chrome for Testing, every launch here being headless. */
+let drawnOn = ''
+
 /** Runs `work` on a fresh page of a fresh Chrome (`onFreshPage`), with the page's errors. */
 async function onPage<T>(work: (page: import('playwright').Page) => Promise<T>) {
   const errors: string[] = []
@@ -67,7 +70,8 @@ async function onPage<T>(work: (page: import('playwright').Page) => Promise<T>) 
     { headless: true, args: ENGINES.webgpu.flags },
     view,
     work,
-    (page) => {
+    (page, _, name) => {
+      drawnOn = name
       page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`))
       page.on(
         'console',
@@ -152,6 +156,16 @@ try {
 }
 const commit = git(REPOSITORY_ROOT, 'rev-parse', 'HEAD')
 const cache = readJson(join(full, 'manifest.json')).key
-const report = { scene, poses: set, width: WIDTH, height: HEIGHT, dpr: DPR, commit, cache, rows }
+const report = {
+  scene,
+  poses: set,
+  width: WIDTH,
+  height: HEIGHT,
+  dpr: DPR,
+  commit,
+  cache,
+  browser: drawnOn,
+  rows,
+}
 writeFileSync(join(out, `${scene}.json`), JSON.stringify(report, null, 1))
 if (rows.length === 0 || rows.some((row) => !row.pass)) process.exitCode = 1

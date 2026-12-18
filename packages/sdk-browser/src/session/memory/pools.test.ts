@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { geometryPoolFor } from './pools.ts'
+import { geometryBudgetCeiling, geometryPoolFor } from './pools.ts'
 import { DEFAULT_GEOMETRY_POOL_BUDGET } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import { MIB } from '../../../../math/src/constants.ts'
 
@@ -130,4 +130,29 @@ test('a pool that holds the whole catalogue holds its pages at their own sizes, 
   assert.deepEqual([pool(7 * 1500).slots, pool(7 * 1500).allocatedBytes], [9, 9 * 1500])
   // Exactly the scene in slots of the widest page, the roots with them: the homes.
   assert.equal(pool(8 * 1500).allocatedBytes, 4000)
+})
+
+test('the geometry ceiling is what the device holds past the root region: a budget at it is drawn whole', () => {
+  const pageBytes = 128 * 1024,
+    rootPages = 10,
+    rootBytes = 64 * 1024
+  const limits = { maxBufferSize: 64 * MIB, maxStorageBufferBindingSize: 32 * MIB }
+  const shape = { pageBytes, uniquePages: 10_000, rootPages, rootBytes, limits }
+  const ceiling = geometryBudgetCeiling(
+    { pageBytes, roots: { slots: rootPages, bytes: rootBytes } },
+    limits,
+  )
+  // The binding less the roots' ten grains, in whole streaming slots.
+  assert.equal(ceiling, Math.floor((32 * MIB - rootPages * rootBytes) / pageBytes) * pageBytes)
+  const at = geometryPoolFor({ ...shape, budgetBytes: ceiling })
+  assert.equal(at.clamp, null, 'the ceiling is reachable: no device limit')
+  assert.ok(at.allocatedBytes <= 32 * MIB)
+  assert.equal(
+    geometryPoolFor({ ...shape, budgetBytes: ceiling + pageBytes }).clamp,
+    'device-limit',
+  )
+  assert.equal(
+    geometryBudgetCeiling({ pageBytes, roots: { slots: 1, bytes: pageBytes } }),
+    Infinity,
+  )
 })

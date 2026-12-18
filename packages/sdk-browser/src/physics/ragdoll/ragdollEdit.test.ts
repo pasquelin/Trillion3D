@@ -7,7 +7,7 @@ import {
   RAGDOLL_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { assertAnimated, gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import { withoutPart } from './ragdollHumanoid.fixture.ts'
 import { block } from './ragdollBehaviour.fixture.ts'
 import { madeIn, ofOp, taken } from './ragdollWords.fixture.ts'
@@ -149,9 +149,7 @@ test("animated again, it is back on the animation at once, a paused world's too:
   ragdoll.parts.forEach(({ position }, k) =>
     assert.ok(gap(position.elements, standing[k]) < 1e-6, `part ${k} stands as animated`),
   )
-  ragdoll.parts.forEach(({ bone }, k) =>
-    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
-  )
+  assertAnimated(model, ragdoll, animated)
   assert.ok(!ragdoll.fallen && !ragdoll.settled)
   assert.deepEqual([ragdoll.strength, ragdoll.parts[1].blend], [2, 0.5], 'its asks kept')
   // Simulated again, it starts from rest where the animation stands, not where it lay.

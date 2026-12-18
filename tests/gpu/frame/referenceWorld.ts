@@ -2,6 +2,7 @@
 // code, small, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame
 // left in it — the noise's index, the view's revision and camera, the jitter lent, the motion — read
 // after the frame, so the proof sees every sample the capture draws.
+import { orient2 } from '../../../packages/math/src/vector/vector.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -18,16 +19,20 @@ import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
+import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/engine.ts'
 
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
 /** The camera's field, degrees, and its distance to the plane `z = 0` it faces. */
-const FOV = 40
+export const FOV = 40
 const DISTANCE = 6
 
 /** What one frame left in the runtime. */
 type FrameProbe = {
   verdict: string | null
+  /** The verdict of the image the frame put on the canvas: its own, shown with it, or the one an
+   *  image drawn for its slot went on with since the frame before (`owedShownVerdict`); none. */
+  shown: string | null
   because: string | null
   /** The noise's index after the frame (`noiseFrame`). */
   noise: number
@@ -70,6 +75,7 @@ function probedEngine() {
       const velocity = rt.gpu.velocity
       frames.push({
         verdict: metrics.frameVerdict ?? null,
+        shown: shownVerdictOf(metrics),
         because: metrics.drawnBecause ?? null,
         noise: noiseFrame(rt),
         view: rt.run.gate.revisions.view,
@@ -96,9 +102,9 @@ const HOLD_FRAMES = 640
 /** Draws `world` until it holds its image, each frame's work — its reads back among it — landed
  *  before the next (`Engine.flush`), none drawn while a pipeline compiles: no read is left in flight
  *  to grow a readback ring past the one the frame takes, so worlds drawn alike hold alike rings.
- *  Whether it held. */
-export async function held(world: ReturnType<typeof createWorld>) {
-  for (let frame = 0; frame < HOLD_FRAMES; frame++) {
+ *  Whether it held within `frames`. */
+export async function held(world: ReturnType<typeof createWorld>, frames = HOLD_FRAMES) {
+  for (let frame = 0; frame < frames; frame++) {
     await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
     world.render()
     await sessionOf(world).engine.flush({ image: false })
@@ -222,7 +228,9 @@ export function flat(world: ReturnType<typeof createWorld>, curve = false) {
   world.exposure = 1
   if (!curve) world.toneMapping = 'none'
   world.vignette = 0
+  // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
   world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
+  // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
   world.bloom = { bloomQuality: 'off' }
 }
 
@@ -245,8 +253,8 @@ export function covered(corners: (readonly [number, number])[], px: number, py: 
   ]
   for (let i = 0; i < corners.length; i++) {
     const [a, b] = [corners[i]!, corners[(i + 1) % corners.length]!]
-    const side = (p: number[]) => (b[0] - a[0]) * (p[1]! - a[1]) - (b[1] - a[1]) * (p[0]! - a[0])
-    const sign = Math.sign(side(corners[(i + 2) % corners.length]! as unknown as number[]))
+    const side = (p: readonly number[]) => orient2(a, b, p[0]!, p[1]!)
+    const sign = Math.sign(side(corners[(i + 2) % corners.length]!))
     const next: number[][] = []
     for (let k = 0; k < poly.length; k++) {
       const [p, q] = [poly[k]!, poly[(k + 1) % poly.length]!]
@@ -280,11 +288,12 @@ export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) =
   world.scene.add(floor)
 }
 
-/** The mirror of the floor `mirrored` lays, added to the session once the world draws its scene. */
-export const addFloorMirror = (world: ReturnType<typeof createWorld>) =>
+/** The mirror of the floor `mirrored` lays, added to the session once the world draws its scene: its box the
+ *  reflection's 20 metres along x, `depth` times that along z, for a floor that reaches farther. */
+export const addFloorMirror = (world: ReturnType<typeof createWorld>, depth = 1) =>
   sessionOf(world).addPlanarReflection({
     id: 'floor',
-    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1],
+    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, depth, 0, 0, -1, 0, 1],
     screenPercentage: 100,
     prefilterRoughness: 0,
   })

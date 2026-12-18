@@ -11,6 +11,7 @@ import type { SeenView } from './stepPlan.ts'
 import type { ParticleView } from './webgpuParticleDraw.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { busy, world, type World } from '../batched/batchedWorld.fixture.ts'
+import { idleEncoder } from '../../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 /** The image's view: a camera turned about the vertical and moved off the origin, a projection
  *  with a depth, the world's clock, the scene's depth and the size the image is drawn in. */
@@ -88,21 +89,7 @@ export function stubbed(made: World, each?: (made: World) => void, more?: Partia
     { queue } = gpu.device,
     write = queue.writeBuffer
   queue.writeBuffer = () => {}
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    setViewport() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    drawIndirect() {},
-    end() {},
-  }
-  const encoder = {
-    beginComputePass: () => pass,
-    beginRenderPass: () => pass,
-    clearBuffer() {},
-    copyBufferToBuffer() {},
-  } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   const view = drawView(encoder, more)
   return {
     encoder,

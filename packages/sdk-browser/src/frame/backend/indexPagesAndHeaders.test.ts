@@ -12,6 +12,7 @@ import {
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { describePageSlots, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
+import { trianglePage } from '../../geometry/rows/page/trianglePage.fixture.ts'
 import { GEOMETRY_PAGE_FORMAT_VERSION } from '../../../../sdk-core/src/page/format.ts'
 import { residentGeometryPage } from '../../geometry/codec/geometryPage.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -170,18 +171,6 @@ test('two clusters sharing an index page each keep their own page and draw', asy
   }
 })
 
-/** A quantized page of the shape the manifest declares, at an address of its own. */
-const descriptor = (url: string) => ({
-  url,
-  sha256: '',
-  bytes: 64,
-  residentBytes: 64,
-  residentOffset: 0,
-  vertexCount: 3,
-  indexCount: 3,
-  flags: 0,
-  uncompressedBytes: 128,
-})
 /** A catalogue record reduced to what a pool slot is decided from. */
 const slotRecord = (extra: Partial<PageRec>) =>
   ({ url: 'cluster/0', triangles: 1, indexBytes: 12, ...extra }) as unknown as PageRec
@@ -191,7 +180,7 @@ const slotRecord = (extra: Partial<PageRec>) =>
 // placement, the page a property of the cluster. Their pool addresses differ, so the copy is served
 // the index words its forward draw reads while the opaque record keeps its quantized page.
 test('a blend placement reads index words where the opaque one keeps its page', () => {
-  const opaque = slotRecord({ geometryPage: descriptor('page/0.wgp') }),
+  const opaque = slotRecord({ geometryPage: trianglePage('page/0.wgp') }),
     blend = slotRecord({ transparent: true })
   assert.notEqual(pageAddress(opaque), pageAddress(blend), 'two addresses, therefore two slots')
   const slots = describePageSlots([opaque, blend])

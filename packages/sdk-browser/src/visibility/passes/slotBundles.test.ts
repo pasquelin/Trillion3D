@@ -7,9 +7,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { replayBundles } from '../../../../../tests/kit/fakeDevice/fakeBundles.ts'
 import { BASE_SLOTS, BIN_KIND, CULL_BINS } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { drawVis } from './drawVis.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /** The slots a half walks while no voxel cluster is held: its opaque and cutout bins. */
 const DRAWN = BIN_KIND.VOXEL * CULL_BINS
@@ -27,7 +28,14 @@ function slots() {
     gpuRaster: { hardwareGroup: {}, wide: true },
   })
   vis.visSlotGroups.fill({} as GPUBindGroup, 0, BASE_SLOTS)
-  const rt = { vis, run: { gpuDrawCalls: 0 } } as unknown as WebgpuPagesRuntime
+  // Drawing the main view, with the session's pipelines (`drawnRaster`).
+  const rt = {
+    vis,
+    run: { gpuDrawCalls: 0 },
+    setup: {},
+    views: { active: { role: VIEW_ROLE.main } },
+    gpu: {},
+  } as unknown as WebgpuPagesRuntime
   const offsets: number[] = []
   const pass = {
     setPipeline() {},

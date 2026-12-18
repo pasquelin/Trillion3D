@@ -14,6 +14,7 @@ import {
   threeClosures,
   traceViewProbes,
 } from '../../modules/bounce/kit.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The words the lighting is told are 32-bit floats: the setting's default foliage strength, as one holds it. */
 const FOLIAGE_STRENGTH = Math.fround(0.7)
@@ -242,7 +243,7 @@ test('a budget with no room for the probes leaves the lighting none to read, say
   for (let waited = 0; waited < 100; waited++) {
     encodeProbeImage(rt, h.encoder)
     if (rt.bounce.screen!.metrics?.unavailable?.includes('budget')) break
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
   }
   assert.equal(rt.gpu.viewProbes, undefined, 'none held')
   assert.match(rt.bounce.screen!.metrics!.unavailable ?? '', /budget/)

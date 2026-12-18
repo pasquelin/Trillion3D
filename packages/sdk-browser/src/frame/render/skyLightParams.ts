@@ -4,6 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { capturePreExposure } from './skyLightFog.ts'
 import { skyLightColorScale, skyLightReady, skyLightStateOf } from './skyLightState.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * The light's read uniform written for the view drawn now (`writeSkyLightRead`), after the capture's
@@ -18,11 +19,7 @@ export function writeSkyLightParams(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const ready = skyLightReady(state)
   if (!ready || !state.source) return
   const { skyLighting } = rt.views.active.overrides
-  state.params ??= device.createBuffer({
-    label: 'Trillion3D sky light read',
-    size: SKY_LIGHT_READ_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  state.params ??= uniformBuffer(device, 'Trillion3D sky light read', SKY_LIGHT_READ_WORDS * 4)
   const words = writeSkyLightRead(
     state.uniform,
     state.source.part,

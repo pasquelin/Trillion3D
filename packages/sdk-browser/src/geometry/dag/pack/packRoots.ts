@@ -17,9 +17,15 @@ import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { DagCapacity } from './packCapacity.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
-import { drawDistanceMarks, ROOT_PARENT_MARK } from '../frameTable.ts'
+import {
+  drawDistanceMarks,
+  ROOT_PARENT_MARK,
+  STAND_IN_FREE,
+  STAND_IN_WAITING,
+} from '../frameTable.ts'
 import { DRAW_DISTANCE_STRIDE, writeDrawDistanceAt } from '../drawDistance.ts'
 import { placeParentNode } from './packParents.ts'
+import { rootParentOf, standInOf } from '../../../placement/rows/rows.ts'
 
 /** A ROOT PLACED IN A PACKING (`pack.ts`): its primitive's nodes, shared by its placements, its
  *  world, mark, draw distance and links, and the shift that leads its pages to their records. */
@@ -47,6 +53,7 @@ export type Packing = Pick<
   | 'mark'
   | 'drawDistance'
   | 'parentNode'
+  | 'standIn'
   | 'parentNodes'
   | 'recordShift'
   | 'infoShift'
@@ -105,12 +112,12 @@ function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
  * whatever its root's own bits (`WORLD_ROOT_MARK`), one that names a distance
  * (`DRAW_DISTANCE_MARK`, `DRAW_INSTANCE_MARK`), and one that is an instance of an assembly (`ROOT_PARENT_MARK`). The
  * distances' column is made by the first placement that names some, the parents' likewise: the node
- * that holds the group above an instance's root, shared by the placements that read the same group
- * (`packParents.ts`).
+ * that holds the group above an instance's root — its row's, read where it lies (`rootParentOf`) —,
+ * shared by the placements that read the same group (`packParents.ts`).
  */
 function placeMark(p: Packing, root: DagRoot, w: number) {
   const distance = root.drawDistance,
-    parent = root.rootParent
+    parent = rootParentOf(root)
   p.mark[w] =
     (root.mark ?? 0) |
     (root.hlod ? WORLD_ROOT_MARK : 0) |
@@ -126,6 +133,12 @@ function placeMark(p: Packing, root: DagRoot, w: number) {
     p.parentNode[w] = node ?? NO_INDEX
     // A group the table has no node for names none: the instance opens whatever the group says.
     if (parent && node === undefined) p.mark[w] &= ~ROOT_PARENT_MARK
+    // A run-time assembly's mesh stands in for it: waited on until an adoption or a flip names
+    // its rank (`writeRootParentWords`), never given way to on a packing's word.
+    if (node !== undefined && standInOf(root)) {
+      p.standIn ??= new Uint32Array(p.mark.length)
+      p.standIn[w] = STAND_IN_WAITING
+    } else if (p.standIn) p.standIn[w] = STAND_IN_FREE
   }
 }
 

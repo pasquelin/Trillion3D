@@ -1,3 +1,4 @@
+import { lightTransportEpoch } from '../../frame/backend/state/lights.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import {
@@ -277,9 +278,16 @@ const NO_WORK = { captured: 0, copied: 0, refreshed: 0, waiting: 0 } as const
 const atlasViewOf = (mode: string): number | undefined =>
   (ATLAS_VIEWS as Record<string, number | undefined>)[mode]
 
+/** Whether the surface atlas runs (`surfaceAtlasOn`): off, no pass asks it, nothing of it is made,
+ *  captured nor lit, and what it held is given back at its next encode (`encodeSurfaceAtlas`). */
+export const atlasOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readSurfaceAtlasSetting(rt, 'surfaceAtlasOn')
+
 /** Asks for the surface atlas for the image to come: a pass that reads it calls it each image, before
- *  the surface atlas's own encode. A session with no imprints in its cache makes none. */
+ *  the surface atlas's own encode. A session with no imprints in its cache makes none, nor one whose
+ *  surface atlas is off (`atlasOn`). */
 export function demandSurfaceAtlas(rt: WebgpuPagesRuntime) {
+  if (!atlasOn(rt)) return
   const state = stateOfSession(rt)
   if (state) state.demanded = true
 }
@@ -326,14 +334,22 @@ export const surfaceHitOf = (
   light = surfaceAtlasLightOf(rt, device),
 ): SurfaceHitReads['hit'] => (rt.surfaceAtlas?.hit ?? hitStandIns(device).hit).resources(rt, light)
 
-/** Whether the cache has work left or an atlas view is shown: a frame that is still is not held. The view
- *  follows the cache's own clocks — the age of a page —, which an image advances. */
+/** Whether the cache is asked and not made yet: turned on again, its atlases given back while it was
+ *  off; none the budget refused (`refused`, `why`). */
+const awaited = (state: SurfaceAtlasFrameState) =>
+  state.demanded && !state.atlases && !state.refused && state.why === null
+
+/** Whether the cache has work left, is awaited (`awaited`), or an atlas view is shown: a frame that is
+ *  still is not held. The view follows the cache's own clocks — the age of a page —, which an image advances. */
 export const surfaceAtlasBusy = (
   rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'run' | 'context'>,
-) =>
-  !!rt.surfaceAtlas?.busy ||
-  atlasViewOf(rt.run.diagnostic) !== undefined ||
-  (!!rt.surfaceAtlas && surfaceAtlasViewsAsked(rt, rt.surfaceAtlas.settings))
+) => {
+  const state = rt.surfaceAtlas
+  return (
+    (!!state && (state.busy || awaited(state) || surfaceAtlasViewsAsked(rt, state.settings))) ||
+    atlasViewOf(rt.run.diagnostic) !== undefined
+  )
+}
 
 /** What keeps the cache busy, term by term (`closeImage`, `updateImage`), for a trace: the capture's programs, the requests the last
  *  image left (mesh imprints to add, locked imprints to update, high-resolution pages to add), the imprints' asks and what they are owed, the pages it asked again, and the diagnostic
@@ -357,7 +373,7 @@ export function surfaceAtlasWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'r
     // every image that captured or copied a page and by a new transport epoch, and what the last image captured and copied.
     lightingSettle: state.lighting?.settle ?? null,
     // The light table's epochs: the lighting settles again when `transportEpoch` moves (`surfaceLighting.ts` `uploadParams`).
-    transportEpoch: rt.lights.store.transportEpoch,
+    transportEpoch: lightTransportEpoch(rt.lights),
     lightEpoch: rt.lights.store.epoch,
     captured: state.metrics?.captured ?? null,
     copied: state.metrics?.copied ?? null,
@@ -641,7 +657,8 @@ function ensureGpu(rt: WebgpuPagesRuntime, device: GPUDevice, state: SurfaceAtla
 /**
  * The surface atlas's update for this image of the main view, on `encoder`: the placements brought level
  * with the cut, the cache updated for `cam`, its tables written, the pages it captures drawn, shaded,
- * resolved and copied into the atlas. Nothing where nothing asks for the cache.
+ * resolved and copied into the atlas. Nothing where nothing asks for the cache, nor while it is off
+ * (`atlasOn`): what it held is then given back, and a cache never made is not made.
  */
 export function encodeSurfaceAtlas(
   rt: WebgpuPagesRuntime,
@@ -650,13 +667,15 @@ export function encodeSurfaceAtlas(
   cam: EngineCamera,
 ) {
   if (rt.views.active !== rt.views.main) return
-  const state = stateOf(rt, device)
+  const on = atlasOn(rt)
+  const state = on ? stateOf(rt, device) : rt.surfaceAtlas
   if (!state) return
   resolveSurfaceAtlasSettings(rt.context, viewProbeSettingsOf(rt).level, state.settings)
   const shown =
     atlasViewOf(rt.run.diagnostic) !== undefined || surfaceAtlasViewsAsked(rt, state.settings)
-  if (!state.demanded && !shown) {
+  if (!on || (!state.demanded && !shown)) {
     if (state.atlases) release(state)
+    state.demanded = state.updated = false
     return
   }
   state.demanded = false

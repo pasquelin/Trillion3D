@@ -86,11 +86,13 @@ export type Held = ReturnType<typeof heldSwitches>
  *  (and the scene's level) and the cut's screen error, written at the page's priority. */
 export function pageAccessors(held: Held, settings: WorldSettings) {
   return {
-    get bounce() {
+    get bounce(): boolean {
       return held.bounce
     },
-    set bounce(on: boolean) {
-      settings.set('bounce', on, 'page')
+    /** The page's switch; `null` gives the setting back to the preset. */
+    set bounce(on: boolean | null) {
+      if (on === null) settings.clear('bounce', 'page')
+      else settings.set('bounce', on, 'page')
     },
     /** The level asked, resolved over the page, the preset and the scene; whether the image
      *  carries it is the `'temporal antialiasing'` capability. */

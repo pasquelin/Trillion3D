@@ -211,11 +211,27 @@ test('a Voronoi cell keeps its point, and the colour a cell noise gives it, acro
 })
 
 test('the noise’s Voronoi is the same bit for bit: a minimum takes its cells in any order', () => {
-  const noise = shaderRun<{ mgNoise(...args: unknown[]): number }>(
-    wgslModule(NOISE_WGSL),
-    ['mgNoise'],
-    { rand3dPcg16 },
-  )
+  const noise = shaderRun<{
+    mgNoise(...args: unknown[]): number
+    mgNoiseDraw(n: number, seed: number): number
+  }>(wgslModule(NOISE_WGSL), ['mgNoise', 'mgNoiseDraw'], { rand3dPcg16 })
+  // The lattice's draws, the one 32-bit arithmetic of the noise beside its hash (`rand3dPcg16`, a
+  // twin): every one is the stream's value, stepped here in words (`Math.imul`, `>>> 0`) and made a
+  // draw in binary32 (`u32(f32(s>>9u)*(1.0/8388608.0)*12.0)`, its last product rounded), as the GPU
+  // makes it — the map's 16384 of seed 12345 and the volume's 4096 of seed 4660. Of the 2²³ values of
+  // `s>>9u`, one alone (7689557) draws 10 in doubles where binary32 draws 11; none of these draws is
+  // it, so the runner's doubles give them all.
+  for (const [seed, count] of [
+    [12345, 16384],
+    [4660, 4096],
+  ]) {
+    let stream = seed
+    for (let n = 1; n <= count; n++) {
+      stream = (Math.imul(stream, 196314165) + 907633515) >>> 0
+      const draw = Math.trunc(Math.fround(((stream >>> 9) / 8388608) * 12))
+      if (noise.mgNoiseDraw(n, seed) !== draw) assert.fail(`draw ${n} of seed ${seed}`)
+    }
+  }
   const bits = new Float64Array(1),
     words = new Uint32Array(bits.buffer)
   let hash = 0x811c9dc5
@@ -230,7 +246,8 @@ test('the noise’s Voronoi is the same bit for bit: a minimum takes its cells i
   // The digest of every function at each quality, the same whatever order the search takes its cells
   // in (a minimum). Retaken when the runner came to divide integers as WGSL does (5023cfe17a: `k/3u`,
   // the lattice edge's axis in `noiseWgsl.ts`, truncated where it was a double's quotient) and to round
-  // a half to the even (4299fcc600): `noiseWgsl.ts` unchanged since 7fafcc1fa1, the values now those
-  // the GPU computes.
-  assert.equal(hash.toString(16), '6bf2d19a')
+  // a half to the even (4299fcc600), and again when it came to wrap a `u32` sum to 32 bits (09ed8177c7):
+  // the draw's `mul*s+add` had run past 2³², and its next product in inexact doubles, 18637 of the
+  // 20480 draws off the stream the draws are held to above. `noiseWgsl.ts` unchanged since 7fafcc1fa1.
+  assert.equal(hash.toString(16), 'e1efe1ea')
 })

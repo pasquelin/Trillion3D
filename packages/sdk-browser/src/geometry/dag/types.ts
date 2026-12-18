@@ -66,8 +66,8 @@ export type DagRoot = {
   mark?: number
   /** The distances it is drawn at (`ClusterRoot.drawDistance`): none when absent. */
   drawDistance?: DrawDistance
-  /** The group that replaces its root, when it is an instance of an assembly
-   *  (`ClusterRoot.rootParent`): none when absent. */
+  /** The group that replaces its root, when it is an instance of an assembly no row places
+   *  (`ClusterRoot.rootParent`): none when absent. A row's is read from its row (`rootParentOf`). */
   rootParent?: RootParent
   /** Its primitive's culling hierarchy, with its upward links when the host derived them, shared
    *  by every placement of the primitive (`../cut/links.ts`). */
@@ -158,6 +158,10 @@ export type PackedDag = {
    *  (`DagRoot.rootParent`, `pack/packParents.ts`), `NO_INDEX` for none: made by the first
    *  placement that names one, absent while none does (`writePrimitiveWords`). */
   parentNode?: Uint32Array
+  /** Per placement, the stand-in it gives way to (`STAND_IN_WORD`): made by the first placement
+   *  whose group a run-time assembly's mesh stands in for, absent while none does — every word
+   *  free (`writePrimitiveWords`). */
+  standIn?: Uint32Array
   /** Nodes of each stage, all primitives together: the upper bound of each pass's queue. Its
    *  LENGTH is the depth of the deepest hierarchy, hence the number of descent passes; a second
    *  field to restate it would only be state to keep in agreement. */

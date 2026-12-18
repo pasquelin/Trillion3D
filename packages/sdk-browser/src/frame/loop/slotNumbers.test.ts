@@ -18,6 +18,7 @@ import { followCanvasImages } from '../../gpu/core/canvasRecord.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { holdsImage } from './slot.ts'
 import { regime, slottedQuad } from './slot.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The quad paced `after` ticks a slot (`slottedQuad`), each number told on its canvas in `told`,
  *  and what counts it in `by`; `frame` draws a frame of the world — its stamp taken, then its main
@@ -37,9 +38,6 @@ async function toldQuad(t: TestContext, after: number) {
   return { ...quad, told, by, frame }
 }
 
-/** The device's answers land (the kit's device answers at once): no image reads as late. */
-const answered = () => new Promise((done) => setImmediate(done))
-
 test('an image that waits for no slot is told in its frame, as it goes on the canvas', async (t) => {
   const { rt, tick, told, by, frame } = await toldQuad(t, 0)
   tick(0, false)
@@ -58,7 +56,7 @@ test('a paced image is told at its slot, one owed behind a held frame at its own
   assert.deepEqual(told, [], 'none told in its frame: none went on the canvas there')
   tick(2, true)
   assert.deepEqual(told, [first], 'the owed image, as it goes on the canvas at refresh 2')
-  await answered()
+  await turns(1)
   tick(3, true)
   assert.deepEqual(told, [first, second], 'the held frame’s own, at its slot')
 })
@@ -77,7 +75,7 @@ test('an owed image drawn aside at a door is told by its own number, the frame s
   freshDisplay(rt)
   assert.ok(!holdsImage(rt), 'sent at the read')
   tick(2, true)
-  await answered()
+  await turns(1)
   tick(3, true)
   assert.deepEqual(told, [first, second], 'each its own number, never the later frame’s')
 })
@@ -100,7 +98,7 @@ test('an image drawn outside the loop’s frames before a paced image’s slot i
   tick(0, false)
   const first = frame(awayCamera())
   assert.deepEqual(told, [], 'paced: waiting for its slot')
-  await answered()
+  await turns(1)
   // An explicit render — a flush, a page landed — draws the view again, no frame stamp taken: its
   // image goes on the canvas with it, the paced one never.
   renderWebgpuPages(rt, camera())
@@ -115,7 +113,7 @@ test('an image drawn outside the loop’s frames after a frame held empty is tol
   const { rt, tick, told, frame } = await toldQuad(t, 0)
   tick(0, false)
   frame(awayCamera())
-  await answered()
+  await turns(1)
   tick(1, false)
   // The next frame is held on a program the device still compiles: it draws no image, and leaves
   // its number to the next image drawn.
@@ -125,7 +123,7 @@ test('an image drawn outside the loop’s frames after a frame held empty is tol
   assert.ok(rt.run.heldEmpty, 'held empty, on the program in flight')
   const before = told.length
   arrives()
-  await answered()
+  await turns(1)
   // An explicit render — a flush, a page landed — draws the view, no frame stamp taken.
   renderWebgpuPages(rt, camera())
   assert.deepEqual(told.slice(before), [left], 'told by the number its held frame left')

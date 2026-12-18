@@ -14,7 +14,9 @@ export async function run() {
   shapeSource(source, box([-1, -1, -1], [1, 1, 1]), [0.6, 0.6, 0.6, 1])
   const { world, close } = open()
   try {
-    const { min, max } = (await world.scene.load(compileModel(out, source, 'none'))).bounds
+    const { min, max } = (
+      await world.scene.load(compileModel(out, source, { simplification: 'none' }))
+    ).bounds
     return { low: [min.x, min.y, min.z], high: [max.x, max.y, max.z] }
   } finally {
     close()

@@ -7,13 +7,20 @@ import { softBodyOf } from '../../../../sdk-core/src/physics/soft/softBody.ts'
 import { heldOf } from '../../../../sdk-core/src/physics/soft/softHeld.fixture.ts'
 import { softSettings } from '../../../../sdk-core/src/physics/soft/softSettings.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
-import { addSoft, at, ropeLine, settle, softWorld, WRITEBACK_BOUND } from './soft.fixture.ts'
+import {
+  addSoft,
+  at,
+  clothRow,
+  ropeLine,
+  settle,
+  softWorld,
+  WRITEBACK_BOUND,
+} from './soft.fixture.ts'
 import { clampedCloth } from './softScenes.fixture.ts'
 import { FLAT } from '../records.fixture.ts'
 
-/** A cloth of 1 m, 10 × 10 squares, and its rows of 11 vertices from `y = −0.5`. */
+/** A cloth of 1 m, 10 × 10 squares (`clothRow`). */
 const cloth = () => plane(1, 1, 10, 10)
-const row = (r: number) => Array.from({ length: 11 }, (_, i) => r * 11 + i)
 const ropeLength = (v: Float32Array, count: number) =>
   Array.from({ length: count - 1 }, (_, i) =>
     Math.hypot(...at(v, i + 1).map((x, k) => x - at(v, i)[k])),
@@ -55,7 +62,7 @@ async function ball(
 
 test('a pinned cloth laid flat swings down and hangs from its pins, and falls without them', async () => {
   const jolt = await softWorld()
-  const pins = row(10)
+  const pins = clothRow(10)
   const record = addSoft(jolt, cloth(), { type: 'cloth', pins }, [0, 3, 0], {
     quaternion: FLAT,
     linearDamping: 2,
@@ -69,7 +76,7 @@ test('a pinned cloth laid flat swings down and hangs from its pins, and falls wi
     assert.ok(Math.hypot(y - 0.5, z) < 1e-4, `pin ${pin} held, at ${at(hung, pin)}`)
   }
   // The far edge hangs a metre below the pins: the geometry's −z is the world's down.
-  for (const v of row(0)) assert.ok(at(hung, v)[2] < -0.9, `vertex ${v} hangs, ${at(hung, v)}`)
+  for (const v of clothRow(0)) assert.ok(at(hung, v)[2] < -0.9, `vertex ${v} hangs, ${at(hung, v)}`)
   const free = await softWorld()
   const unpinned = addSoft(free, cloth(), { type: 'cloth' }, [0, 3, 0], { quaternion: FLAT })
   assert.ok(at(settle(free, unpinned, 1), pins[0])[2] < -2.9, 'without pins it falls to the floor')

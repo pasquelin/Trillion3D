@@ -1,7 +1,7 @@
+import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { readHizSetting } from '../../../../../sdk-core/src/contracts/hizOptions.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../../diagnostic/see/screenPass.ts'
@@ -9,6 +9,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { lightGridMode } from '../../../modules/instruments/engine.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { LIGHT_GRID_HEATMAP_WGSL } from './gridDebugWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 const PASS = 'Trillion3D light grid view'
 /** The words of the pass's uniform. */
@@ -48,11 +49,7 @@ export function encodeLightGridHeatmap(
       rt,
       (state = {
         pipeline: screenPassPipeline(device, PASS, LIGHT_GRID_HEATMAP_WGSL, 'fsLightGrid'),
-        params: device.createBuffer({
-          label: PASS,
-          size: PARAM_WORDS * 4,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        }),
+        params: uniformBuffer(device, PASS, PARAM_WORDS * 4),
         words: new Uint32Array(PARAM_WORDS),
       }),
     )
@@ -72,7 +69,7 @@ export function encodeLightGridHeatmap(
   ])
   device.queue.writeBuffer(state.params, 0, state.words)
   drawScreenPass(encoder, PASS, pipeline, gpu.displayView, [
-    screenPassGroup(device, pipeline, [
+    pipelineGroup(device, pipeline, [
       { buffer: state.params },
       gpu.depthView,
       { buffer: tiles.buffer },

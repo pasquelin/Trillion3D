@@ -266,6 +266,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'withheld',
     'Drawn and not shown: before the view has loaded, or while a load waits on slow streaming.',
   ),
+  'verdict.notDrawn': word(
+    'notDrawn',
+    'Asked and not drawn: the cut did not run, a target was missing or the encode failed; the image before stays, and the next frame asks again.',
+  ),
+  'verdict.drawnOwed': word(
+    'drawnOwed',
+    'Drawn for the slot the frame pace gives it, a refresh or more later: shown at that slot, or dropped unshown.',
+  ),
   'role.main': word('main view', "The world's main view."),
   'role.pageView': word('page view', 'A view the page added (`world.addView`).'),
   'role.planarReflection': word(
@@ -292,6 +300,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'image.retryInMs': word(
     'Retry in',
     'Held on targets refused: the milliseconds before the refused size is asked again.',
+  ),
+  'image.notDrawn': word(
+    'Not drawn',
+    'Asked and not drawn, why: its cut did not run (tablesHeld), a target was missing, its encode failed, the root cover was not resident, nothing was submitted, or it was drawn for its slot and dropped before it (owedDropped).',
   ),
   'image.intervalMs': word('Interval', 'The time the image stayed on screen.'),
   'image.refreshes': word('Refreshes', 'The whole display refreshes the image stayed on screen.'),
@@ -351,7 +363,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.snap': word(
     'Snap',
-    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name.',
+    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name. While the view loads it waits for its first image shown; pressed again, it stops.',
   ),
   'control.definition': word(
     'Definition',
@@ -382,6 +394,16 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     '⏹︎ {n} · {time}',
     'The pictures taken and the time since the first. Press to stop: the zip is made of what it took.',
   ),
+  'series.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
+  ),
+  'snap.running': word('⏳︎ snap', 'The snap waits for the next image the view shows.'),
+  'snap.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The snap takes the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
+  ),
+  'snap.saving': word('⏳︎ zip', 'The image is taken: its zip is being made, saved once made.'),
   'series.saving': word(
     '⏳︎ {n} · zip',
     'The images ended: their zip is being made, saved once made.',
@@ -430,6 +452,82 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'control.freeze': word(
     'Freeze culling',
     'Holds the cut (its levels, HLOD, frustum and occlusion) at the camera of now while the camera moves on (`world.diagnostic.freeze`): stepping aside in the X-ray view shows what it submitted and what it dropped.',
+  ),
+  'control.systems': word(
+    'Systems',
+    'Each system of the engine, on or off for this world: a switch turned off writes over the page and the quality, turned back on gives the system back to them; beside each, the GPU time its passes took.',
+  ),
+  'control.systemCost': word(
+    'GPU time',
+    "The GPU time the passes of this system took a frame over the last second, from the engine's timer by stage; a dash while the timer is off or its passes drew nothing.",
+  ),
+  'control.system.lights': word(
+    'Lights',
+    'The light of the suns and the lamps (`directLights`): off, no light list, no shadow map and no pass of a light; the sky light and the emission alone light the image. Its GPU time counts its lists, its shadow maps, its shafts and its atlases; its light in the lit pass is drawn with the rest.',
+  ),
+  'control.system.shadows': word(
+    'Shadows',
+    "The shadows the lights cast (the `shadows` module): off, no shadow map is drawn and every surface is lit as if nothing stood between it and the light. The suns the surface atlas traces through the meshes' fields are the atlas's.",
+  ),
+  'control.system.bounce': word(
+    'Bounced light',
+    'The light that bounces and the view probes (the `bounce` module): off, no probe is traced and the surfaces read the sky light alone.',
+  ),
+  'control.system.surfaceAtlas': word(
+    'Surface atlas',
+    'The captured surfaces the rays of the bounce and of the reflections read their light from (`surfaceAtlasOn`): off, nothing is captured nor lit, and those rays read no light where they meet a surface.',
+  ),
+  'control.system.reflections': word(
+    'Reflections',
+    'The traced reflections (the `reflections` module): off, no ray is traced and the surfaces reflect what the probes hold.',
+  ),
+  'control.system.cubeCaptures': word(
+    'Cube captures',
+    'The cubes the rough reflections read (the `cubeCaptures` module): off, no cube is captured.',
+  ),
+  'control.system.antialiasing': word(
+    'Temporal antialiasing',
+    'The temporal antialiasing (`temporalAntialiasing`): off, every image is drawn on its own, its edges not smoothed over the images.',
+  ),
+  'control.system.ambientOcclusion': word(
+    'Ambient occlusion',
+    'The darkening of the ambient light in corners and creases (the `ambientOcclusion` module).',
+  ),
+  'control.system.fog': word(
+    'Volumetric fog',
+    'The volume of the fog lit by the lights, and the fog spheres (the `fog` module); the height fog itself is drawn all the same.',
+  ),
+  'control.system.atmosphere': word(
+    'Atmosphere and clouds',
+    'The air and the clouds of the sky (`atmosphereOn`, `cloudsOn`): off, neither is drawn nor tints the light.',
+  ),
+  'control.system.lightShafts': word(
+    'Light shafts',
+    'The shafts of light around the sun (`lightShafts`).',
+  ),
+  'control.system.bloom': word(
+    'Bloom',
+    'The glow around the bright parts of the image (the bloom part of the `effects` module).',
+  ),
+  'control.system.motionBlur': word(
+    'Motion blur',
+    'The blur of what moves across the image (the motion blur part of the `effects` module).',
+  ),
+  'control.system.depthOfField': word(
+    'Depth of field',
+    'The blur of what lies before and past the focus (the depth of field part of the `effects` module).',
+  ),
+  'control.system.localExposure': word(
+    'Local exposure',
+    'The exposure brought nearer to middle grey region by region (`localExposure`): off, the image is exposed as one.',
+  ),
+  'control.system.tracedTranslucency': word(
+    'Traced translucency',
+    'The see-through surfaces drawn by rays (`rayTracedTranslucency`): off, the raster draws them.',
+  ),
+  'control.system.subsurface': word(
+    'Subsurface scattering',
+    'The light spread under skin and the like (the `subsurface` module): off, those surfaces are lit as plain ones.',
   ),
   'view.beauty': word('Render', 'The normal image.'),
   'view.xray': word(
@@ -1408,6 +1506,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "Draws the image into a view of the page; rises with the view's size.",
   ),
   'pass.guides': word('guides', 'Draws the guides over the image; rises with the guides shown.'),
+  'pass.guide grid': word(
+    'guide grid',
+    "Draws the guides' ground grids over the image; rises with the ground they cover on the screen.",
+  ),
   'pass.x ray': word(
     'x ray',
     'Draws the edges of the x-ray view over the lit image; rises with the render size.',
@@ -2470,6 +2572,34 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
   ),
+  'pass.grass blades': word(
+    'grass blades',
+    'Any pass of the grass blades: their push field, their seeding, their raster into the surfaces and the depth pyramid sealed over them; rises with the blades on screen.',
+  ),
+  'pass.grass blades push field': word(
+    'grass push field',
+    "Steps the field about the eye that the walkers' steps bend the blades by, before the blades read it; rises with the pushers near the eye.",
+  ),
+  'pass.grass blades seed': word(
+    'grass blade seeding',
+    "Sows the blades the image sees: the ground's tiles, their cells and the raster's draw arguments; rises with the grass in view.",
+  ),
+  'pass.grass blades lay': word(
+    'grass laid by steps',
+    'Lays the fine grass down over the surfaces where a step bent it; nothing in a meadow no one walks.',
+  ),
+  'pass.grass blades draw': word(
+    'grass blade raster',
+    'Draws the blades into the surfaces and the depth, nearest first; rises with the blades on screen.',
+  ),
+  'pass.grass blades seal': word(
+    'grass blade seal',
+    'Builds the depth pyramid again over the depth the blades drew, so every pass after reads them as the surface they are; rises with the image size.',
+  ),
+  'pass.grass blades shadow': word(
+    'grass blade shadows',
+    "Casts the grass blades into the sun's shadow pages the image cleared; rises with the pages drawn again near the eye, at every image while the wind sways the blades, nothing once still pages are kept.",
+  ),
   'pass.sun field shadow': word(
     'sun field shadow',
     "Traces the sun's far shadows through the distance fields; rises with the render size.",
@@ -2597,6 +2727,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "The see-through surfaces' indirect light is still converging.",
   ),
   'reason.viewProbes': word('view probes', 'The view probes are still converging.'),
+  'reason.screenIndirect': word(
+    'screen indirect light',
+    "The screen's indirect light is still forgetting the view's last change.",
+  ),
   'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
   'reason.casterSettling': word(
     'shadow casters settling',
@@ -2609,6 +2743,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'reason.fieldsBuilding': word(
     'fields building',
     'A mesh made at run time still has its distance field built, a chunk an image.',
+  ),
+  'reason.notDrawn': word(
+    'not drawn',
+    "The view's last image asked was not drawn: the next frame draws it.",
   ),
 
   'term.taaConverging': word(
@@ -2646,6 +2784,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'term.densityVolumesPlaying': word('playing volumes', 'A density volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
   'term.tyreMarks': word('tyre marks', "A tyre mark fades on the world's clock."),
+  'term.grassBlades': word(
+    'grass blades',
+    "The wind or a push moves the grass's blades on the world's clock.",
+  ),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(
@@ -2679,7 +2821,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
 
   'because.firstImage': word('first image', "The view's first image."),
   'because.scene': word('scene changed', 'Something of the scene moved since the image kept.'),
-  'because.view': word('view changed', 'The view moved since the image kept.'),
+  'because.view': word(
+    'view changed',
+    "The camera moved since the view's last image, or since the image kept a view setting changed or the engine redrew the view itself.",
+  ),
   'because.resources': word(
     'resources changed',
     'A resource the image reads changed since the image kept.',
@@ -2712,6 +2857,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.cameraCut': word('camera cut', 'Another camera, or a cut of the view history.'),
   'cause.viewMoved': word('view moved', "The view's pose, projection or viewport changed."),
   'cause.viewQuality': word('view quality', "The view's depth range or quality changed."),
+  'cause.viewPlaced': word('view placed', 'The main view was placed elsewhere on its canvas.'),
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
   'cause.skyQuality': word('sky quality', "The sky's quality settings changed."),
@@ -2758,7 +2904,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.targetsResized': word('targets resized', 'The image targets were resized.'),
   'cause.textureColor': word('texture colour', "A texture's colour changed."),
   'cause.tilesServed': word('tiles served', 'Texture tiles arrived.'),
-  'cause.layersGrown': word('layers grown', 'The texture layers grew.'),
+  'cause.layersGrown': word('layers grown', 'The coplanar layers were granted more slots.'),
+  'cause.layersRetried': word(
+    'layers retried',
+    'The coplanar layers the device refused were asked again.',
+  ),
   'cause.bounceSwitched': word('bounce switched', 'The bounced light was switched.'),
   'cause.viewProbes': word('view probes', 'The view probes changed.'),
   'cause.bounceProbes': word('bounce probes', "The bounce's probes changed."),

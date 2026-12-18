@@ -5,7 +5,9 @@
  * cleared by `clearSamplesWgsl`) and sets the tiles' hashes of the lights they saw, which guide the next image (`hashWgsl`). It returns the
  * samples and the rays the later passes trace and shade.
  */
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   computeBufferEntry,
@@ -14,13 +16,15 @@ import {
   computeTextureEntry,
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageMakerOf, type Stage, type StageMaker } from './stageMaker.ts'
+import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
-import { stageSwapped, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { DEFERRED_BINDINGS } from '../../lighting/deferred/bindings.ts'
 import { cutsIn, variantLabel, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
@@ -39,36 +43,14 @@ import {
   type ComplexityImage,
   type ComplexityRequest,
 } from './debug/complexity/replay.ts'
-import {
-  COMPACT_ARGS_ENTRY,
-  COMPACT_ENTRY,
-  compactArgsAt,
-  compactArgsWgsl,
-  compactWgsl,
-} from './compactWgsl.ts'
-import {
-  SOFTWARE_FIELD_BINDING,
-  SOFTWARE_TRACE_ENTRY,
-  softwareTraceWgsl,
-} from './softwareTraceWgsl.ts'
+import { compactArgsAt } from './compactWgsl.ts'
+import { SOFTWARE_FIELD_BINDING } from './softwareTraceWgsl.ts'
 import { globalReadLayoutEntries, type GlobalFieldRead } from '../../lighting/distanceField/view.ts'
-import {
-  PAGED_SHADOW_TRACE_BINDING,
-  PAGED_SHADOW_TRACE_ENTRY,
-  pagedShadowTraceSamplesWgsl,
-} from './pagedShadowTraceWgsl.ts'
+import { PAGED_SHADOW_TRACE_BINDING } from './pagedShadowTraceWgsl.ts'
 import { SPATIAL_ENTRY, spatialWgsl } from './spatialWgsl.ts'
 import { TEMPORAL_ENTRY, temporalWgsl } from './temporalWgsl.ts'
 import { SHADING_ENTRY, shadingWgsl } from './shadingWgsl.ts'
-import { SCREEN_TRACE_ENTRY, screenTraceWgsl } from './screenTraceWgsl.ts'
-import { CLEAR_RESOLVED_ENTRY, clearResolvedWgsl } from './clearResolvedWgsl.ts'
-import {
-  FILTER_HASH_ENTRY,
-  filterHashWgsl,
-  HASH_ENTRY,
-  hashFilterOn,
-  hashWgsl,
-} from './hashWgsl.ts'
+import { hashFilterOn } from './hashWgsl.ts'
 import {
   SAMPLED_GROUP,
   guideRatiosAt,
@@ -91,12 +73,7 @@ import {
   type SampledImage,
   type SampledParamsWords,
 } from '../../lighting/lightSampling/paramsWgsl.ts'
-import {
-  HAIR_SURFACE_OCCLUSION,
-  HAIR_SURFACE_TRACE_ENTRY,
-  HAIR_SURFACE_TRACE_SETTINGS,
-  hairSurfaceTraceWgsl,
-} from './hairSurfaceTraceWgsl.ts'
+import { HAIR_SURFACE_OCCLUSION, HAIR_SURFACE_TRACE_SETTINGS } from './hairSurfaceTraceWgsl.ts'
 import type { HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
 import {
   SAMPLED_TILE,
@@ -109,25 +86,13 @@ import {
   type SampledLightsSettings,
   type WrittenSampledSettings,
 } from '../../lighting/lightSampling/parameters.ts'
-import { CLEAR_ENTRY, SAMPLE_ENTRY, clearSamplesWgsl, samplingWgsl } from './samplingWgsl.ts'
+import { SAMPLE_ENTRY, samplingWgsl } from './samplingWgsl.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
-import {
-  TILE_ARGS_ENTRY,
-  TILE_BITMASK_ENTRY,
-  TILE_LISTS_ENTRY,
-  tileArgsWgsl,
-  tileBitmaskWgsl,
-  tileListsWgsl,
-} from './tileWgsl.ts'
-import {
-  FRONT_TILE_ARGS_ENTRY,
-  FRONT_TILE_LIST_ENTRY,
-  frontTileArgsWgsl,
-  frontTileListWgsl,
-} from './frontTilesWgsl.ts'
+import { createTileStages, createTraceStages } from './kitStages.ts'
 import type { FrontTiles } from '../../lighting/reflections/frontTiles.ts'
 import { geometryLayoutEntries } from './geometryLayout.ts'
 import { madeOnce as lazily } from '../../gpu/core/madeOnce.ts'
+import { standInTexture } from '../../gpu/core/standIns.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -182,7 +147,7 @@ export interface SampledLightsInputs {
   power: GPUBuffer
   /** The strands' voxels where the view holds hair and `sampledLightsHairVoxelTraces` holds: the surfaces' rays the distance field traces are also marched through them; none, no hair is traced. */
   hairVoxels?: { set: HairVoxelSet; settings: HairVoxelSettings }
-  /** The number of the image (`WebgpuRun.frame`): the guide of the image before is history only if this is the very next one. */
+  /** The number of the image among the view's own frames (`run.viewFrames`): the guide of the image before is history only if this is the very next one. */
   image: number
   /** The shadows are classic shadow maps (`shadowVirtualEnable` off). */
   classicShadows: boolean
@@ -252,13 +217,7 @@ const texture = (
   label: string,
   size: readonly [number, number],
   format: GPUTextureFormat = 'r32uint',
-) =>
-  device.createTexture({
-    label,
-    size: [Math.max(1, size[0]), Math.max(1, size[1])],
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+) => storageTexture(device, label, [Math.max(1, size[0]), Math.max(1, size[1])], format)
 
 const resolvedTexture = (device: GPUDevice, label: string, size: readonly [number, number]) =>
   texture(device, label, size, 'rgba16float')
@@ -266,12 +225,7 @@ const resolvedTexture = (device: GPUDevice, label: string, size: readonly [numbe
 /** The temporal filter's history: the diffuse and specular light (the confidence in the alpha), the moments, and the frames with the depth; two sets, taking turns. */
 const historySet = (device: GPUDevice, size: readonly [number, number], at: number) => {
   const make = (label: string, format: GPUTextureFormat) =>
-    device.createTexture({
-      label: `Trillion3D sampled ${label} ${at}`,
-      size: [Math.max(1, size[0]), Math.max(1, size[1])],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    texture(device, `Trillion3D sampled ${label} ${at}`, size, format)
   const textures = {
     diffuse: make('filtered diffuse', 'rgba16float'),
     specular: make('filtered specular', 'rgba16float'),
@@ -302,13 +256,6 @@ const historySet = (device: GPUDevice, size: readonly [number, number], at: numb
     },
   }
 }
-
-const storageBuffer = (device: GPUDevice, label: string, bytes: number, extra = 0) =>
-  device.createBuffer({
-    label,
-    size: Math.max(16, bytes),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extra,
-  })
 
 /** The resources of one size of image: the tiles' bits, the lists by mode of the view's tiles and of the downsampled view's, the samples. */
 function makeResources(device: GPUDevice, g: SampledGeometry, lights: number) {
@@ -692,216 +639,6 @@ const SAMPLING_MODES: readonly { mode: number; tileClass: TileClass; rect: boole
   { mode: SAMPLED_TILE.complexRectTextured, tileClass: TILE_CLASS.complex, rect: true },
 ]
 
-type Stage = PreparedPipeline<GPUComputePipeline>
-
-/** The pipelines of the tiles' classification, of the compaction of the rays and of the clearing of the samples. */
-function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker, front: boolean) {
-  const listsModule = device.createShaderModule({
-    label: 'Trillion3D sampled tiles',
-    code: tileListsWgsl(),
-  })
-  const compactModule = device.createShaderModule({
-    label: 'Trillion3D sampled compact',
-    code: compactWgsl(),
-  })
-  const compactArgsModule = device.createShaderModule({
-    label: 'Trillion3D sampled compact args',
-    code: compactArgsWgsl(),
-  })
-  return {
-    // The nearest translucent layer's: the list of the tiles its pass marked, the arguments over it and the bits of those tiles alone.
-    frontTiles: front
-      ? {
-          list: stage(
-            layouts.frontList,
-            device.createShaderModule({
-              label: 'Trillion3D sampled front tiles',
-              code: frontTileListWgsl(),
-            }),
-            FRONT_TILE_LIST_ENTRY,
-            'Trillion3D sampled front tiles',
-          ),
-          args: stage(
-            layouts.args,
-            device.createShaderModule({
-              label: 'Trillion3D sampled front tiles args',
-              code: frontTileArgsWgsl(),
-            }),
-            FRONT_TILE_ARGS_ENTRY,
-            'Trillion3D sampled front tiles args',
-          ),
-          bitmask: stage(
-            layouts.bitmaskListed,
-            device.createShaderModule({
-              label: 'Trillion3D sampled front tile bits',
-              code: tileBitmaskWgsl(true),
-            }),
-            TILE_BITMASK_ENTRY,
-            'Trillion3D sampled front tile bits',
-          ),
-        }
-      : undefined,
-    fixed: {
-      bitmask: stage(
-        layouts.bitmask,
-        device.createShaderModule({
-          label: 'Trillion3D sampled tile bits',
-          code: tileBitmaskWgsl(),
-        }),
-        TILE_BITMASK_ENTRY,
-        'Trillion3D sampled tile bits',
-      ),
-      listView: stage(layouts.lists, listsModule, TILE_LISTS_ENTRY, 'Trillion3D sampled tiles', {
-        DOWNSAMPLED: 0,
-      }),
-      listDown: stage(
-        layouts.lists,
-        listsModule,
-        TILE_LISTS_ENTRY,
-        'Trillion3D sampled down tiles',
-        { DOWNSAMPLED: 1 },
-      ),
-      args: stage(
-        layouts.args,
-        device.createShaderModule({ label: 'Trillion3D sampled tiles args', code: tileArgsWgsl() }),
-        TILE_ARGS_ENTRY,
-        'Trillion3D sampled tiles args',
-      ),
-      hash: stage(
-        layouts.hash,
-        device.createShaderModule({ label: 'Trillion3D sampled hash', code: hashWgsl() }),
-        HASH_ENTRY,
-        'Trillion3D sampled hash',
-      ),
-      filterHash: stage(
-        layouts.filterHash,
-        device.createShaderModule({
-          label: 'Trillion3D sampled hash filter',
-          code: filterHashWgsl(),
-        }),
-        FILTER_HASH_ENTRY,
-        'Trillion3D sampled hash filter',
-      ),
-    },
-    compacts: [0, 1, 2].map((slot) => ({
-      list: stage(layouts.compact, compactModule, COMPACT_ENTRY, 'Trillion3D sampled compact', {
-        MODE: slot,
-      }),
-      args: stage(
-        layouts.compactArgs,
-        compactArgsModule,
-        COMPACT_ARGS_ENTRY,
-        'Trillion3D sampled compact args',
-        { SLOT: slot },
-      ),
-    })),
-    clearResolved: stage(
-      layouts.clearResolved,
-      device.createShaderModule({
-        label: 'Trillion3D sampled clear resolved',
-        code: clearResolvedWgsl(),
-      }),
-      CLEAR_RESOLVED_ENTRY,
-      'Trillion3D sampled clear resolved',
-      { TILE_MODE: SAMPLED_TILE.empty },
-    ),
-    clears: stage(
-      layouts.clear,
-      device.createShaderModule({ label: 'Trillion3D sampled clear', code: clearSamplesWgsl() }),
-      CLEAR_ENTRY,
-      'Trillion3D sampled clear',
-      { TILE_MODE: SAMPLED_TILE.empty },
-    ),
-  }
-}
-
-/** The pipelines of the rays' traces: the screen's, the maps' (virtual and classic), the distance field's and, made at the first image that has hair to trace, the strands' voxels'. */
-function createTraceStages(
-  device: GPUDevice,
-  failed: (error: unknown) => void,
-  layouts: Layouts,
-  stage: StageMaker,
-) {
-  const traceStage = startedComputeStage(
-    device,
-    [layouts.trace, reflectionLayout(device)],
-    screenTraceWgsl(),
-    SCREEN_TRACE_ENTRY,
-    'Trillion3D sampled screen trace',
-    failed,
-  )
-  // The trace through the maps reads them as the virtual maps, or, with the classic shadow maps, by the classic filter.
-  const pagedShadowStages = [false, true].map((classic) =>
-    startedComputeStage(
-      device,
-      [layouts.pagedShadow, reflectionLayout(device)],
-      pagedShadowTraceSamplesWgsl(classic),
-      PAGED_SHADOW_TRACE_ENTRY,
-      'Trillion3D sampled map trace',
-      failed,
-    ),
-  )
-  // The traces of a view whose pixels hold several closures, compiled at the first image that has one: their rays leave the normal of the closure the pixel is lit as.
-  const traceClosures = lazily(() =>
-    startedComputeStage(
-      device,
-      [layouts.trace, reflectionLayout(device)],
-      screenTraceWgsl(true),
-      SCREEN_TRACE_ENTRY,
-      'Trillion3D sampled screen trace, several closures',
-      failed,
-    ),
-  )
-  const pagedShadowClosures = [false, true].map((classic) =>
-    lazily(() =>
-      startedComputeStage(
-        device,
-        [layouts.pagedShadow, reflectionLayout(device)],
-        pagedShadowTraceSamplesWgsl(classic, true),
-        PAGED_SHADOW_TRACE_ENTRY,
-        'Trillion3D sampled map trace, several closures',
-        failed,
-      ),
-    ),
-  )
-  const softwareStage = startedComputeStage(
-    device,
-    [layouts.software, reflectionLayout(device)],
-    softwareTraceWgsl(hasFloat32Filterable(device.features)),
-    SOFTWARE_TRACE_ENTRY,
-    'Trillion3D sampled software trace',
-    failed,
-  )
-  // The strands' voxels march of the surfaces' rays (`hairSurfaceTraceWgsl.ts`), its pipeline made at the first image that has hair to trace.
-  let hairTraceStage: Stage | undefined
-  const hairTrace = () =>
-    (hairTraceStage ??= stage(
-      layouts.hairTrace,
-      device.createShaderModule({
-        label: 'Trillion3D sampled hair voxel trace',
-        code: hairSurfaceTraceWgsl(),
-      }),
-      HAIR_SURFACE_TRACE_ENTRY,
-      'Trillion3D sampled hair voxel trace',
-    ))
-  const hairTraceSettings = device.createBuffer({
-    label: 'Trillion3D sampled hair voxel trace settings',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  return {
-    traceStage,
-    traceClosures,
-    pagedShadowStages,
-    pagedShadowClosures,
-    softwareStage,
-    hairTrace,
-    hairTraceSettings,
-    /** The strands' march's settings, written at each image that marches them. */
-    hairTraceWords: new Float32Array(4),
-  }
-}
-
 /** The pipelines of the temporal and spatial filters, and the sampler the temporal one reads the history by. */
 function createFilterStages(device: GPUDevice, failed: (error: unknown) => void, layouts: Layouts) {
   return {
@@ -959,8 +696,8 @@ function createFrontLight(device: GPUDevice, stage: StageMaker) {
   return {
     layout,
     /**
-     * Copies the light the sampled lighting left for the nearest translucent layer (`composite`, the image's) into the second half of the front's traced radiance `traced` (twice
-     * the view tall), the layer's `words` marking where it holds a surface (`frontLightWgsl.ts`). False while the kernel compiles: swapped in meanwhile (`programSwapped`), asked
+     * Copies the light the sampled lighting left for the nearest translucent layer (`composite`, the image's) into its band of the front's traced radiance `traced`, the second, a view
+     * tall (`growFrontBands`), the layer's `words` marking where it holds a surface (`frontLightWgsl.ts`). False while the kernel compiles: swapped in meanwhile (`programSwapped`), asked
      * for the session's first image, which waits for it, started after it, no frame held — the blend's fragments walking the layer's lights, as the image's view says no light was
      * packed (`BlendView.frontLit`) —, a page's read waiting for it and its landing telling `gate`.
      */
@@ -1110,14 +847,6 @@ function createSamplingCache(device: GPUDevice, stage: StageMaker, front: boolea
 }
 
 type Layouts = ReturnType<typeof makeLayouts>
-type StageMaker = (
-  layout: GPUBindGroupLayout,
-  module: GPUShaderModule,
-  entry: string,
-  label: string,
-  constants?: Record<string, number>,
-) => Stage
-
 /** Everything a kit holds for a device: its pipelines, its groups, the sampling's family and what the last image left. */
 interface Kit {
   device: GPUDevice
@@ -1412,6 +1141,18 @@ function downSampleEntries(r: Resources): GPUBindGroupEntry[] {
   ]
 }
 
+/** The bindings of the uniform, the view's list of tiles and the resolved light written over them:
+ *  what the clear of the resolved light binds, and the shading among the rest. */
+function resolvedEntries(r: Resources): GPUBindGroupEntry[] {
+  return [
+    { binding: B.params, resource: { buffer: r.params } },
+    { binding: B.tileAllocator, resource: { buffer: r.allocator } },
+    { binding: B.tileData, resource: { buffer: r.data } },
+    { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
+    { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
+  ]
+}
+
 /** The bindings of the filtered light: what the temporal pass writes and the spatial pass reads. */
 function filteredEntries(views: {
   diffuse: GPUTextureView
@@ -1427,43 +1168,17 @@ function filteredEntries(views: {
   ]
 }
 
-/** Each group's names and entries over the view's context `c`, made once with it: the entries read `c` when a group is made. */
-function bindsOf(c: EncodeContext): Binds {
-  /** The list and the arguments of the view's tiles, or of the downsampled view's. */
-  const listEntries =
-    (allocator: () => GPUBuffer, data: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
-      { binding: B.params, resource: { buffer: c.r.params } },
-      { binding: B.tileBitmask, resource: c.r.bitmaskView },
-      { binding: B.tileAllocator, resource: { buffer: allocator() } },
-      { binding: B.tileData, resource: { buffer: data() } },
-    ]
-  const argsEntries =
-    (allocator: () => GPUBuffer, args: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
-      { binding: B.tileAllocator, resource: { buffer: allocator() } },
-      { binding: B.tileArgs, resource: { buffer: args() } },
-    ]
-  /** A tile class's sampling and shading entries, a class a closure. */
-  const sampleEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
-    ...pixelEntries(c),
-    ...lightGridEntries(c),
-    ...downSampleEntries(c.r),
-    { binding: B.guideHistory, resource: { buffer: c.history } },
-    { binding: B.blue, resource: c.inputs.noise },
-    { binding: B.vectors, resource: c.vectors },
-    ...classTargetEntries(c, tileClass),
+/** The arguments of a list of tiles: its allocator and the dispatch arguments made from it. */
+const argsEntries =
+  (allocator: () => GPUBuffer, args: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
+    { binding: B.tileAllocator, resource: { buffer: allocator() } },
+    { binding: B.tileArgs, resource: { buffer: args() } },
   ]
-  const shadeEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
-    ...pixelEntries(c),
-    ...lightGridEntries(c),
-    { binding: B.params, resource: { buffer: c.r.params } },
-    { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
-    { binding: B.tileData, resource: { buffer: c.r.data } },
-    { binding: B.samples, resource: c.r.samplesView },
-    { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
-    { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
-    { binding: B.blue, resource: c.inputs.noise },
-    ...classTargetEntries(c, tileClass),
-  ]
+
+/** The groups of the tiles' bitmask and of the front's tiles: its list, its arguments and the bitmask's listed tiles. */
+function frontListBinds(
+  c: EncodeContext,
+): Pick<Binds, 'bitmask' | 'frontList' | 'frontArgs' | 'bitmaskListed'> {
   return {
     bitmask: bound(6, () => bitmaskEntries(c)),
     frontList: bound(5, () => [
@@ -1473,15 +1188,34 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
       { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
     ]),
-    frontArgs: bound(2, () => [
-      { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
-      { binding: B.tileArgs, resource: { buffer: c.frontTiles.args } },
-    ]),
+    frontArgs: bound(
+      2,
+      argsEntries(
+        () => c.frontTiles.allocator,
+        () => c.frontTiles.args,
+      ),
+    ),
     bitmaskListed: bound(8, () => [
       ...bitmaskEntries(c),
       { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
       { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
     ]),
+  }
+}
+
+/** The groups of the lists of tiles and their arguments, the view's and the downsampled view's. */
+function viewListBinds(
+  c: EncodeContext,
+): Pick<Binds, 'listView' | 'listDown' | 'argsView' | 'argsDown'> {
+  /** The list of the view's tiles, or of the downsampled view's. */
+  const listEntries =
+    (allocator: () => GPUBuffer, data: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.tileBitmask, resource: c.r.bitmaskView },
+      { binding: B.tileAllocator, resource: { buffer: allocator() } },
+      { binding: B.tileData, resource: { buffer: data() } },
+    ]
+  return {
     listView: bound(
       4,
       listEntries(
@@ -1510,6 +1244,24 @@ function bindsOf(c: EncodeContext): Binds {
         () => c.r.downArgs,
       ),
     ),
+  }
+}
+
+/** The groups of the sampling: the clear of the samples, each tile class's sampling and the compaction of its rays. */
+function sampleBinds(
+  c: EncodeContext,
+): Pick<Binds, 'clear' | 'sample' | 'sampleBy' | 'compact' | 'compactArgs'> {
+  /** A tile class's sampling entries, a class a closure. */
+  const sampleEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
+    ...pixelEntries(c),
+    ...lightGridEntries(c),
+    ...downSampleEntries(c.r),
+    { binding: B.guideHistory, resource: { buffer: c.history } },
+    { binding: B.blue, resource: c.inputs.noise },
+    { binding: B.vectors, resource: c.vectors },
+    ...classTargetEntries(c, tileClass),
+  ]
+  return {
     clear: bound(5, () => downSampleEntries(c.r)),
     sample: Array.from({ length: 22 }),
     sampleBy: TILE_CLASSES.map(sampleEntries),
@@ -1525,6 +1277,14 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.compactCount, resource: { buffer: c.r.compactCount } },
       { binding: B.compactArgs, resource: { buffer: c.r.compactArgs } },
     ]),
+  }
+}
+
+/** The groups of the rays' traces: through the shadow maps' pages, the screen, the distance field and the hair strands. */
+function traceBinds(
+  c: EncodeContext,
+): Pick<Binds, 'pagedShadow' | 'trace' | 'software' | 'hairTrace'> {
+  return {
     pagedShadow: bound(14, () => {
       const m = c.inputs.pagedShadow!
       return [
@@ -1570,6 +1330,12 @@ function bindsOf(c: EncodeContext): Binds {
         ...rayEntries(c.r),
       ]
     }),
+  }
+}
+
+/** The groups of the guide's hash: the samples hashed, then the hash filtered into the current guide. */
+function hashBinds(c: EncodeContext): Pick<Binds, 'hash' | 'filterHash'> {
+  return {
     hash: bound(3, () => [
       { binding: B.params, resource: { buffer: c.r.params } },
       { binding: B.samples, resource: c.r.samplesView },
@@ -1580,15 +1346,30 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.hashRaw, resource: { buffer: c.r.hashRaw } },
       { binding: B.guideCurrent, resource: { buffer: c.current } },
     ]),
-    clearResolved: bound(5, () => [
-      { binding: B.params, resource: { buffer: c.r.params } },
-      { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
-      { binding: B.tileData, resource: { buffer: c.r.data } },
-      { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
-      { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
-    ]),
+  }
+}
+
+/** The groups of the shading: the clear of the resolved light and each tile class's shading. */
+function shadeBinds(c: EncodeContext): Pick<Binds, 'clearResolved' | 'shade' | 'shadeBy'> {
+  /** A tile class's shading entries, a class a closure. */
+  const shadeEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
+    ...pixelEntries(c),
+    ...lightGridEntries(c),
+    ...resolvedEntries(c.r),
+    { binding: B.samples, resource: c.r.samplesView },
+    { binding: B.blue, resource: c.inputs.noise },
+    ...classTargetEntries(c, tileClass),
+  ]
+  return {
+    clearResolved: bound(5, () => resolvedEntries(c.r)),
     shade: Array.from({ length: 21 }),
     shadeBy: TILE_CLASSES.map(shadeEntries),
+  }
+}
+
+/** The groups of the denoiser: the temporal pass and the spatial pass. */
+function filterBinds(c: EncodeContext): Pick<Binds, 'temporal' | 'spatial'> {
+  return {
     temporal: bound(16, () => {
       const { read, written, r } = c
       return [
@@ -1624,6 +1405,19 @@ function bindsOf(c: EncodeContext): Binds {
         ...(debugPixels ? [{ binding: B.debugPixels, resource: debugPixels }] : []),
       ]
     }),
+  }
+}
+
+/** Each group's names and entries over the view's context `c`, made once with it: the entries read `c` when a group is made. */
+function bindsOf(c: EncodeContext): Binds {
+  return {
+    ...frontListBinds(c),
+    ...viewListBinds(c),
+    ...sampleBinds(c),
+    ...traceBinds(c),
+    ...hashBinds(c),
+    ...shadeBinds(c),
+    ...filterBinds(c),
   }
 }
 
@@ -2110,12 +1904,7 @@ function releaseKit(k: Kit, state: SampledKitState) {
 
 /** The one-texel stand-in for the motion vectors of an input that has none. */
 function noVectorsOf(device: GPUDevice) {
-  const texture = device.createTexture({
-    label: 'Trillion3D sampled no vectors',
-    size: [1, 1],
-    format: 'rg32uint',
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = standInTexture(device, 'Trillion3D sampled no vectors', 'rg32uint')
   return { texture, view: texture.createView() }
 }
 
@@ -2146,7 +1935,7 @@ function prepareImage(
   const { device } = k
   const input = inputs.input
   // The guide holds the image before only if that was the last one encoded: after a pause, a cut or a skipped image it holds nothing to guide by.
-  let historyValid = state.lastImage === inputs.image - 1
+  let historyValid = followsLast(state.lastImage, inputs.image)
   state.lastImage = inputs.image
   if (!fitsResources(state, g, inputs.lightCount)) {
     releaseKit(k, state)
@@ -2388,23 +2177,6 @@ function encodeImage(
   letGoContext(c)
   return samplesOf(state, g, r, current)
 }
-
-/** The maker of a device's stages over one group each: started at once, prepared off the frame and
- *  swapped in by the images that bind them (`imageReady`), `failed` hearing a compile that failed. */
-const stageMakerOf =
-  (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
-  (layout, module, entry, label, constants) => {
-    const made = preparedComputeStage(
-      device,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      module,
-      entry,
-      constants,
-      label,
-    )
-    made.prepare().catch(failed)
-    return made
-  }
 
 /** The kit's stages made at their first ask (`Kit.spatialDebug`, `spatialClosures`, `complexity`),
  *  and `release`, which gives the light complexity's resources back, retired. */

@@ -1,4 +1,5 @@
 import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { linkHistories, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -19,7 +20,7 @@ import { DFAO_PARAMS } from './layout.ts'
 import { dfaoPrograms, dfaoProgramsReady, type DfaoPrograms } from './pipelines.ts'
 import { writeDfaoParams, type DfaoHistory, type DfaoImage, type DfaoScene } from './params.ts'
 import { HISTORY_GROUP } from './historyWgsl.ts'
-import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
+import { encodeTileScatterPass, tileScatterTargets } from '../tileScatter.ts'
 import { ensureDfaoView, type DfaoShape, type DfaoView } from './view.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -107,7 +108,17 @@ function encodeTileLists(
     ceilDiv(view.shape.objects, CULL_GROUP),
   )
   dispatchOn(first, programs.single.tileCones, groups.tileCones, tiles[0], tiles[1])
-  scatter(steps.apart(), programs, view, groups, tiles, 'count')
+  encodeTileScatterPass(
+    steps.apart(),
+    SCATTER,
+    'count',
+    programs,
+    view,
+    groups.scatter,
+    tiles[0],
+    tiles[1],
+    programs.sphere,
+  )
   const offsets = steps.pass(OFFSETS_PASS)
   dispatchOn(
     offsets,
@@ -116,27 +127,15 @@ function encodeTileLists(
     ceilDiv(view.shape.objects, CULL_GROUP),
   )
   steps.apart().clearBuffer(view.tileCounts)
-  scatter(steps.apart(), programs, view, groups, tiles, 'write')
-}
-
-/** The bounding spheres of the culled meshes drawn into the tile grid: the count pass or the write pass. */
-function scatter(
-  encoder: GPUCommandEncoder,
-  programs: DfaoPrograms,
-  view: DfaoView,
-  groups: Record<string, GPUBindGroup>,
-  tiles: readonly [number, number],
-  which: 'count' | 'write',
-) {
-  SCATTER.target.view = view.standIn.view
-  encodeTileScatter(
-    encoder,
-    SCATTER[which],
-    which === 'count' ? programs.countTiles : programs.writeTiles,
+  encodeTileScatterPass(
+    steps.apart(),
+    SCATTER,
+    'write',
+    programs,
+    view,
     groups.scatter,
     tiles[0],
     tiles[1],
-    view.objectArgs,
     programs.sphere,
   )
 }
@@ -190,42 +189,22 @@ function encodeHistory(
   stability: boolean,
 ) {
   const pass = steps.pass(HISTORY_PASS)
-  historyStep(pass, programs, view, groups, read ? 'updateHistory' : 'upsampleOnly')
+  const step = read ? 'updateHistory' : 'upsampleOnly'
+  overGrid(pass, programs.single[step], view, groups[step])
   const stable = read && stability
-  if (stable) historyStep(pass, programs, view, groups, 'filterHistory')
+  if (stable) overGrid(pass, programs.single.filterHistory, view, groups.filterHistory)
   return stable ? view.historyAt : ((1 - view.historyAt) as 0 | 1)
 }
 
-/** One step of the history (`encodeHistory`) over the grid. */
-function historyStep(
+/** `stage` dispatched on `pass` with `group` over the view's grid of occlusion texels, a workgroup a square of `HISTORY_GROUP`. */
+function overGrid(
   pass: GPUComputePassEncoder,
-  programs: DfaoPrograms,
+  stage: DfaoPrograms['single'][keyof DfaoPrograms['single']],
   view: DfaoView,
-  groups: Record<string, GPUBindGroup>,
-  program: 'upsampleOnly' | 'updateHistory' | 'filterHistory',
+  group: GPUBindGroup,
 ) {
   const { grid } = occlusionBuffers(view.shape.extent, sized)
-  dispatchOn(
-    pass,
-    programs.single[program],
-    groups[program],
-    ceilDiv(grid[0], HISTORY_GROUP),
-    ceilDiv(grid[1], HISTORY_GROUP),
-  )
-}
-
-/** The image the history ended in, in the texture `at` of the history (`encodeHistory`), packed into the buffer the lit pass
- *  reads (`packWgsl.ts`). */
-function encodePack(programs: DfaoPrograms, view: DfaoView, group: GPUBindGroup) {
-  const { grid } = occlusionBuffers(view.shape.extent, sized)
-  const pass = steps.pass(PACK_PASS)
-  dispatchOn(
-    pass,
-    programs.single.pack,
-    group,
-    ceilDiv(grid[0], HISTORY_GROUP),
-    ceilDiv(grid[1], HISTORY_GROUP),
-  )
+  dispatchOn(pass, stage, group, ceilDiv(grid[0], HISTORY_GROUP), ceilDiv(grid[1], HISTORY_GROUP))
 }
 
 type Dfao = {
@@ -242,7 +221,12 @@ function dfaoViewOf(state: DfaoState, device: GPUDevice, inputs: DfaoInputs) {
   asked.extent = inputs.image.extent
   asked.objects = objectCapacity(inputs.objects?.count ?? 0)
   asked.perTile = inputs.settings.objectsPerCullTile
-  return ensureDfaoView(state, device, asked)
+  const before = state.view,
+    view = ensureDfaoView(state, device, asked)
+  // A view made now is linked before its first stamp: its history is its state's, a reset of the
+  // state one of the view's.
+  if (view && view !== before) linkHistories(state, view)
+  return view
 }
 
 /** What the image's uniform and groups are given, written over at each image (`uploadDfao`): frame
@@ -310,11 +294,19 @@ function encodeDfaoChain(
     view.history[at].view,
     occlusionBuffers(view.shape.extent, sized).grid,
   )
-  encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]])
+  // The image the history ended in, in the texture `at` of the history, packed into the buffer the lit pass reads (`packWgsl.ts`).
+  overGrid(
+    steps.pass(PACK_PASS),
+    programs.single.pack,
+    view,
+    lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]],
+  )
   steps.end()
-  view.historyAt = at
-  view.historyValid = settings.useHistory
-  const last = (view.lastView ??= [0, 0])
+  // The next image's history once this one is submitted (`stampFor`): a dropped image leaves it.
+  const next = stampFor(encoder, view)
+  next.set('historyAt', at)
+  next.set('historyValid', settings.useHistory)
+  const last = next.list('lastView', 2)
   last[0] = Math.floor(image.view[0] / AO_DOWNSAMPLE)
   last[1] = Math.floor(image.view[1] / AO_DOWNSAMPLE)
 }

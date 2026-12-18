@@ -1,43 +1,13 @@
-import assert from 'node:assert/strict'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { temporalPixelOf } from './temporalPixel.fixture.ts'
-import { runScope } from './temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope, windowOf } from './temporalRun.fixture.ts'
+import { unit } from '../../../../math/src/vector/vectorTuple.ts'
 
-export const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} against ${b}`)
 /** The depth of the mirror, the plane z = 0 facing +z, in the last view. */
 const MIRROR = 10
-/** The last view, orthographic and oblique: a world point (x, y, z) at device (x / 4 + z / 160 + bx, y / 4 + by), its depth 10 − z, so
- *  that the pixel's point, the origin, stands at the centre of texel (20, 10) — or half a texel right of it where the view `moved` —, and
- *  its hit's image 20 m behind the mirror four pixels left of it, at texel (16, 10): the camera turned since the last image, its image
- *  moved four pixels against its mirror's. The rays of that view lean along (−1/40, 0, 1). `straight`, the last view looked along −z as
- *  this one: no parallax, the image read where its mirror is. */
-function lastView(moved: boolean, straight = false) {
-  const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  const m = [
-    0.25,
-    0,
-    0,
-    0,
-    0,
-    0.25,
-    0,
-    0,
-    straight ? 0 : 1 / 160,
-    0,
-    -1,
-    0,
-    bx,
-    1 - 10.5 / 16,
-    MIRROR,
-    1,
-  ]
-  return {
-    radianceViewProj: new Mat(m),
-    radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]),
-  }
-}
+/** The last view's lean (`orthoView`): its rays along (−1/40, 0, 1), so that the hit's image 20 m behind the mirror stands four pixels
+ *  left of it, at texel (16, 10) — the camera turned since the last image, its image moved four pixels against its mirror's. `straight`,
+ *  the last view looked along −z as this one: no parallax, the image read where its mirror is. */
+const LEAN = 1 / 160
 
 /** A history texel as the stand-ins tell it: its light (in red), whether it holds, its moment, its count, its depth. */
 type Texel = [number, number, number, number, number]
@@ -69,7 +39,6 @@ interface Run {
   /** The device depth the mirror moved by itself since the last image (`temporalOwnDepth`, none by default). */
   ownDepth?: number
 }
-const unit = (a: number[]) => a.map((v) => v / Math.hypot(...a))
 
 /** The images a pixel of roughness `rough` counts, traced at full resolution, its point the origin seen along +z on the mirror, its hit
  *  20 m on, the setting twelve images: the texels left of x = 18 hold its hit's history, `hit` (in red), the others its surface's,
@@ -86,7 +55,6 @@ export function stored(rough: number, hit: number, surface: number, run: Run = {
     high = 0.6,
     ownDepth = 0,
   } = run
-  const HISTORY = {}
   const texel = ([x]: number[]): Texel => [
     x! <= 18 ? hit : surface,
     missing(x!) ? 0 : 1,
@@ -99,7 +67,11 @@ export function stored(rough: number, hit: number, surface: number, run: Run = {
   const neighbour = (at: number[]) =>
     at[0] !== 20 || at[1] !== 10 ? reads.push([at[0]!, at[1]!]) : 0
   return temporalPixelOf(rough, {
-    ...runScope(HISTORY, lastView(moved, straight), still ? 1 : 0, bias),
+    ...runScope(texel, orthoView(moved, MIRROR, straight ? 0 : LEAN), {
+      word: still ? 1 : 0,
+      bias,
+      loads,
+    }),
     temporalOwnDepth: () => ownDepth,
     // The mirror, the plane z = 0, a pixel 10 cm across, its point at (20, 10) the origin; its lobe's normal `N` there, turning by
     // `turn` a pixel away.
@@ -111,17 +83,9 @@ export function stored(rough: number, hit: number, surface: number, run: Run = {
       neighbour(at),
       [...unit([N[0]! + (at[0]! - 20) * bent, N[1]! + (at[1]! - 10) * bent, N[2]!]), rough]
     ),
-    textureLoad: (texture: object, at: number[]) =>
-      texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at)) : [0, 0, 0, 0],
-    freshHit: () => 20,
-    temporalHitMotion: () => ({ known, shift, moves: false }),
+    ...hitScope({ known, shift, moves: false }),
     // The 3 × 3's least and most the box's own bounds, so that a mirror's box is a rough lobe's, unless `high` says.
-    temporalWindow: () => ({
-      centre: [0.5, 0, 0],
-      extent: [0.1, 0.1, 0.1],
-      low: [0.4, -0.1, -0.1],
-      high: [high, 0.1, 0.1],
-    }),
+    temporalWindow: windowOf(0.5, 0.1, 0.1, 0.4, high),
   })
 }
 export const counted = (rough: number, hit: number, surface: number, run: Run = {}) =>

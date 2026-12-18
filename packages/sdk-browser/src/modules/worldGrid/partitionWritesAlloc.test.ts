@@ -5,16 +5,11 @@
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { loadedModel } from '../../session/world/models/models.fixture.ts'
-import { node, worldOf } from './partitionCode.fixture.ts'
+import { mainGrid, node, worldOf } from './partitionCode.fixture.ts'
 
 test('a write of the value a member holds, at every frame, creates nothing and moves nothing', () => {
-  const grid: PartitionGrid = {
-    ...{ cell: 64, range: 192, priority: 0, level: 0 },
-    ...{ blocks: false, files: true, main: true, flat: true },
-  }
-  const model = loadedModel([], { partitions: [{ grids: [grid] }] }).loaded
+  const model = loadedModel([], { partitions: [{ grids: [mainGrid()] }] }).loaded
   const { partition, feed, counted } = worldOf([model])
   const source = partition.addSource({ object: node(), priority: 64 })
   const [range] = partition.grids(model)

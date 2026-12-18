@@ -193,10 +193,8 @@ type Fallbacks = BTreeMap<(usize, usize), crate::hlod::chain::SourceCover>;
 
 /// The mesh each fallback mesh of `mesh_map` stands for (`source/fallback.rs`), by fallback.
 fn fallback_sources(g: &Value, mesh_map: &BTreeMap<usize, usize>) -> BTreeMap<usize, usize> {
-    let meshes = g["meshes"].as_array().into_iter().flatten().enumerate();
-    meshes
+    crate::compiler::source::fallback::fallbacks(g)
         .filter(|(rank, _)| mesh_map.contains_key(rank))
-        .filter_map(|(rank, mesh)| Some((rank, crate::compiler::source::fallback::of(mesh)?)))
         .collect()
 }
 

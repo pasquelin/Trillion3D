@@ -3,26 +3,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { restackMaterial, restackWearers } from './restack.ts'
 import { siblingRef, siblingWord } from '../../materials/virtual/page/pageTable.ts'
-import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import { textureRecord } from '../../materials/virtual/sampling/textureRecord.fixture.ts'
 import type { TileTexture } from '../../materials/virtual/tileTexture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
-const texture = () =>
-  ({
-    channel: 0,
-    wrapS: 'repeat',
-    wrapT: 'repeat',
-    magFilter: 'linear',
-    minFilter: 'linearMipLinear',
-    anisotropy: 1,
-    transform: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-  }) as unknown as Texture
 const sized = (side: number) => ({ layout: { width: side, height: side } }) as TileTexture
 
 test('the maps of a material in the atlases are listed to each other, by the bias of their sizes', () => {
-  const map = texture(),
-    normal = texture()
+  const map = textureRecord(),
+    normal = textureRecord()
   const calls: unknown[] = []
   const rt = {
     vis: {
@@ -43,7 +33,7 @@ test('the maps of a material in the atlases are listed to each other, by the bia
 })
 
 test('a material whose maps lie alone in the atlases lists nothing', () => {
-  const map = texture()
+  const map = textureRecord()
   const calls: unknown[] = []
   const rt = {
     vis: {
@@ -61,10 +51,10 @@ test('a material whose maps lie alone in the atlases lists nothing', () => {
 })
 
 test('a map that took another slot lists its stacks again, on each surface that wears it, once', () => {
-  const map = texture(),
-    normal = texture(),
-    otherMap = texture(),
-    otherNormal = texture()
+  const map = textureRecord(),
+    normal = textureRecord(),
+    otherMap = textureRecord(),
+    otherNormal = textureRecord()
   const joined: { slot: number; kind: string }[] = []
   const worn = { map, normalMap: normal },
     blended = { map, normalMap: normal },

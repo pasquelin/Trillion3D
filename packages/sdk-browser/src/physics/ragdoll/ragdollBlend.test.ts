@@ -21,18 +21,28 @@ function clip(model: LoadedModel) {
   }
 }
 
+/** The clip's frame `f` (`clip`), each of `parts`' bones then kept in `animated` as the clip set
+ *  it. */
+function keptAnimating(
+  model: LoadedModel,
+  parts: readonly { bone: number }[],
+  animated: Map<number, number[]>,
+) {
+  const animate = clip(model)
+  return (f: number) => {
+    animate(f)
+    for (const { bone } of parts) animated.set(bone, localOf(model.bone(bone)!))
+  }
+}
+
 test('a part of blend 0 shows the animation exactly, whatever its body does', async () => {
   const world = await ragdollWorld()
   const { ragdoll, model } = world.place()
-  const animate = clip(model)
   for (const part of ragdoll.parts) part.blend = 0
   ragdoll.fall()
   const animated = new Map<number, number[]>()
   // Within 2 s a limp humanoid lies (`ragdollCollision.test.ts`).
-  world.run(120, (f) => {
-    animate(f)
-    for (const { bone } of ragdoll.parts) animated.set(bone, localOf(model.bone(bone)!))
-  })
+  world.run(120, keptAnimating(model, ragdoll.parts, animated))
   assert.ok(ragdoll.parts[0].position.y < 0.5, 'its bodies fell')
   for (const { bone } of ragdoll.parts)
     assert.deepEqual(localOf(model.bone(bone)!), animated.get(bone), `bone ${bone} is the clip's`)
@@ -53,11 +63,9 @@ test('a hit on an arm moves the upper body alone when the legs show none of thei
   ragdoll.hit(arm.position, { x: 0, y: 0, z: -40 })
   let swung = 0
   const animated = new Map<number, number[]>()
+  const keep = keptAnimating(model, legs, animated)
   for (let f = 30; f < 60; f++) {
-    world.run(1, () => {
-      animate(f)
-      for (const { bone } of legs) animated.set(bone, localOf(model.bone(bone)!))
-    })
+    world.run(1, () => keep(f))
     swung = Math.max(swung, gap(arm.position.elements, before))
     for (const { bone } of legs)
       assert.deepEqual(

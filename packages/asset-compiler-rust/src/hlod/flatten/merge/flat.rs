@@ -58,7 +58,9 @@ mod remap;
 use remap::{remapped, Laid};
 mod sizing;
 pub(crate) use sizing::MAX_HLOD_ATLAS_BYTES;
-pub(in crate::hlod) use sizing::{area, atlas_sides, bounded, cut_counts, sphere, AtlasSides};
+pub(in crate::hlod) use sizing::{
+    area, atlas_sides, bounded, bounded_side, cut_counts, sphere, AtlasSides,
+};
 mod working;
 pub(in crate::hlod) use working::{atlas_bytes, working_bytes, Flattened};
 

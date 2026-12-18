@@ -16,6 +16,7 @@ import {
 } from '../../../../math/src/wgsl/projection.ts'
 import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { goldenSpiral } from '../../../../math/src/vector/goldenSpiral.fixture.ts'
 
 type V = number[]
 type F = (...args: never[]) => never
@@ -43,18 +44,7 @@ const run = shaderRun<Record<string, F>>(
   { Frame3: (x: V, y: V, z: V) => ({ x, y, z }), mat3x3f: (...columns: V[]) => columns },
 ) as unknown as Record<string, (...args: unknown[]) => never>
 /** Unit vectors spread over the sphere, both hemispheres and the poles. */
-const UNITS = [
-  ...Array.from({ length: 64 }, (_, i) => {
-    const z = 1 - (2 * (i + 0.5)) / 64,
-      r = Math.sqrt(1 - z * z),
-      a = i * 2.399963
-    return [r * Math.cos(a), r * Math.sin(a), z]
-  }),
-  [0, 0, 1],
-  [0, 0, -1],
-  [1, 0, 0],
-  [0, 1, 0],
-]
+const UNITS = [...goldenSpiral(64), [0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0]]
 
 test('the frame around an axis is orthonormal, right-handed, its z the axis', () => {
   for (const N of UNITS) {

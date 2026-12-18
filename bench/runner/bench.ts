@@ -6,6 +6,7 @@
 // side, plus A/A capture. `null` = not measured, never inferred; a black capture is an error.
 // Everything it launches it stops, including on error. NO SERIOUS TIMING IS PROMISED HERE: it
 // records machine load at each series boundary. Caller judges if the machine was quiet.
+import { runMain } from './runMain.ts'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
 import { onFreshPage } from './harness/chrome.ts'
@@ -25,7 +26,11 @@ import { runGazeSeries } from './gaze/gazeNetworkRun.ts'
 import { publish } from './harness/benchPublish.ts'
 import { runFluids } from './fluids/fluids.ts'
 import { readLimits } from './harness/limits.ts'
-import { againstReference, sceneReference } from './references/referenceProof.ts'
+import {
+  againstReference,
+  refuseOtherBrowser,
+  sceneReference,
+} from './references/referenceProof.ts'
 import type { BenchReport, RunContext, Series } from './report/types.ts'
 import { REPOSITORY_ROOT } from '../../scripts/git/repository-files.ts'
 import { git } from '../../scripts/git/git-paths.ts'
@@ -95,8 +100,9 @@ async function main() {
   const { width, height, dpr } = settings
   const target = { url: `http://127.0.0.1:${port}/`, width, height, dpr }
   const onPage = <T>(run: (page: Page) => Promise<T>): Promise<T> =>
-    onFreshPage({ headless: !settings.visible, args: FLAGS }, target, run, (tab, browser) => {
-      report.provenance.browser = browser.version()
+    onFreshPage({ headless: !settings.visible, args: FLAGS }, target, run, (tab, _, opened) => {
+      report.provenance.browser = opened
+      if (reference) refuseOtherBrowser(reference, opened, settings.visible)
       tab.on('pageerror', (e) =>
         report.errors.push({ kind: 'pageerror', message: String(e.message) }),
       )
@@ -174,7 +180,4 @@ async function main() {
   await publish(report, sides, captures, OUT)
 }
 
-await main().catch((error) => {
-  process.stderr.write(String((error && error.stack) || error) + '\n')
-  process.exitCode = 1
-})
+await runMain(main)

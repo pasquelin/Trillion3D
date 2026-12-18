@@ -9,8 +9,10 @@ import { samplePosition, type TerrainSamples } from './samples.ts'
 import { remeasure, unmeasured, type LevelErrors } from './levelErrors.ts'
 import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { releaseInstance } from '../../../../sdk-core/src/world/material/materialInstance.ts'
 import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { spanWithin } from './grid.ts'
+import type { TerrainState } from './state.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */
 const OWN = -1
@@ -76,14 +78,20 @@ export type HeldComponent = {
   readonly kept: (KeptLevel | undefined)[]
 }
 
-/** The geometry of `lists`: dynamic, bounded by `box` grown by a quarter of its extent and a metre,
- *  within which a write of heights is uploaded in place. */
-function levelGeometry(lists: LevelLists, box: Float64Array) {
+/** The geometry that wears `lists`: its positions, normals, texture coordinates and indices. */
+export function listsGeometry(lists: LevelLists) {
   const geometry = new Geometry()
   geometry.setAttribute('position', new BufferAttribute(lists.positions, 3))
   geometry.setAttribute('normal', new BufferAttribute(lists.normals, 3))
   geometry.setAttribute('uv', new BufferAttribute(lists.uvs, 2))
   geometry.setIndex(new BufferAttribute(lists.indices, 1))
+  return geometry
+}
+
+/** The geometry of `lists`: dynamic, bounded by `box` grown by a quarter of its extent and a metre,
+ *  within which a write of heights is uploaded in place. */
+function levelGeometry(lists: LevelLists, box: Float64Array) {
+  const geometry = listsGeometry(lists)
   geometry.usage = 'dynamic'
   const grow = 1 + 0.25 * Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
   geometry.maxBounds = new Box3(
@@ -165,17 +173,34 @@ export function holdComponent(
   }
 }
 
-/** `held` and its keepers dressed again in `material` (`dressComponent`), its weights `written`. */
+/** `held` and its keepers dressed again in what `state`'s components wear (`dressComponent`,
+ *  `TerrainState.worn`), its weights `written`; its collision in the page's material. */
 export function dressHeld(
-  data: TerrainSamples,
+  state: Pick<TerrainState, 'data' | 'material' | 'worn'>,
   held: HeldComponent,
-  material: Material,
   written = true,
 ) {
-  held.dress = dressComponent(data, held, material, written)
+  // The instance it wore lets go of the textures it keeps: they are worn again, by the new one.
+  if (held.dress.textures.length) releaseInstance(held.dress.material)
+  held.dress = dressComponent(state.data, held, state.worn, written, held.dress.textures)
   held.mesh.material = held.dress.material
-  if (held.collider) held.collider.material = material
+  if (held.collider) held.collider.material = state.material
   for (const kept of held.kept) if (kept) kept.keeper.material = held.dress.material
+}
+
+/** What `state`'s components wear made again — the page's material, or the copy its ground cover
+ *  lays on it (`TerrainState.cover`) — and every held one dressed in it: what a new material and a
+ *  grass that starts or stops covering run. */
+export function wearCover(state: TerrainState) {
+  state.coverMoved = false
+  state.worn = state.cover?.wear(state.material) ?? state.material
+  for (const held of state.held) if (held) dressHeld(state, held)
+}
+
+/** What `state`'s components wear made again where its cover moved (`TerrainState.coverMoved`): at
+ *  each of its frames, so a terrain that leaves its world dresses nothing again. */
+export function followCover(state: TerrainState) {
+  if (state.coverMoved) wearCover(state)
 }
 
 /** Level `level` of `held` kept, its `lists` built at `place`: a hidden keeper wearing them added

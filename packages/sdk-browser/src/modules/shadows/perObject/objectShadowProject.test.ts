@@ -8,6 +8,7 @@ import {
   objectShadowSunShader,
 } from './objectShadowProjectWgsl.ts'
 import { writeParams, writeSubject } from './objectShadowProject.ts'
+import { FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
 
 const subject = {
   fade: 0.75,
@@ -63,7 +64,7 @@ test('the programs name their entries and hold no product name', () => {
   const local = objectShadowLocalShader()
   const sun = objectShadowSunShader()
   assert.match(local, /fn objectShadowFragment/)
-  assert.match(local, /fn objectShadowVertex/)
+  assert.match(local, new RegExp(`fn ${FULLSCREEN_ENTRY}\\(`))
   assert.match(sun, /fn objectShadowSun/)
   // The suns' pass reads, in each tile, only the subjects its box meets.
   assert.match(sun, /fn objectShadowMeets/)

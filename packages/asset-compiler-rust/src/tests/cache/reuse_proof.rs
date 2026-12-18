@@ -10,7 +10,7 @@ use crate::compiler::tables::partition::pages::{read_slot, write_page};
 // never bake what the compile path bakes again.
 #[test]
 fn an_unfinished_bake_is_not_reused() {
-    let (root, options) = textured();
+    let (_root, options) = textured();
     let (first, _) = compile_with_events(&options);
     let directory = options.key_directory(first["key"].as_str().unwrap());
     let (manifest_path, pages) = (directory.join(MANIFEST_FILE), &MANIFEST_PAGES);
@@ -54,13 +54,12 @@ fn an_unfinished_bake_is_not_reused() {
         refused,
         Err(format!("texture {} was not fully baked", "a".repeat(64)))
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: two textures reading one image share its level files, counted once.
 #[test]
 fn shared_image_levels_are_counted_once() {
-    let (root, options) = textured();
+    let (_root, options) = textured();
     let mut gltf = read_gltf(&options);
     gltf["textures"] = json!([{"source":0},{"source":0}]);
     gltf["materials"] = json!([
@@ -86,14 +85,13 @@ fn shared_image_levels_are_counted_once() {
     let (second, _) = compile_with_events(&options);
     // The level's BC7 file, once for both textures.
     assert_eq!(second["reused"]["textureLevels"], 1, "{}", second["reused"]);
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Behaviour: a folder that fails one check — a corrupted object, sidecar or
 // recorded file, a missing level — is refused with the reason, and rebuilt whole.
 #[test]
 fn corrupted_entry_is_rejected_and_rebuilt() {
-    let (root, options) = textured();
+    let (_root, options) = textured();
     let (first, _) = compile_with_events(&options);
     let directory = options.key_directory(first["key"].as_str().unwrap());
     let native = native_dir(&options.cache);
@@ -153,5 +151,4 @@ fn corrupted_entry_is_rejected_and_rebuilt() {
     let (third, events) = compile_with_events(&options);
     assert_eq!(events[0]["completed"], 1, "whole again, reused: {events:?}");
     assert_eq!(third["key"], first["key"]);
-    fs::remove_dir_all(root).expect("cleanup");
 }

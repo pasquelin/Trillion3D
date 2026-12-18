@@ -21,9 +21,8 @@ const createStaging = (device: Pick<GPUDevice, 'createBuffer'>, label: string, b
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   })
 
-/** A chained read's mapping the device refused, or `destroy` cut short: the one failure such a
- *  read meets quietly — a device lost says so on its own (`device.lost`). Any other is the
- *  caller's. */
+/** A chained read's mapping the device refused (one `destroy` cut short resolves unread): the one
+ *  failure such a read meets quietly — a device lost says so itself (`device.lost`); any other is the caller's. */
 export class ReadbackRefused extends Error {}
 
 /** A chained read's failure: nothing when its mapping was refused, thrown again otherwise. */
@@ -243,6 +242,7 @@ async function mapThenRead<T>(
     await mapStaging(staging.buffer, 0, staging.range)
   } catch (cause) {
     staging.failed()
+    if (state.destroyed) return
     throw new ReadbackRefused('READBACK_MAP_REFUSED', { cause })
   }
   staging.mapped()
@@ -260,7 +260,7 @@ async function mapThenRead<T>(
  * `read(mapped, staging, tag)` runs when a buffer maps, over the mapped range valid for that call
  * alone. With `chain`, a caller whose reads land in order is handed each read (`chain(read, tag)`)
  * to run behind its own work: the buffer is mapped only then, the read awaited there, and a mapping
- * refused rejects with `ReadbackRefused`.
+ * refused rejects with `ReadbackRefused`, one `destroy` cut short resolves with nothing read.
  *
  * `destroy` gives every buffer back: a buffer taken whose copy waits for its encoder's submit — an
  * image held open for its display window — is retired on `device` (`retire`), destroyed once that

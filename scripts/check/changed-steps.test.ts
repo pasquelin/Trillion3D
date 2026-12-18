@@ -139,3 +139,11 @@ test('the held-state gate follows the engine sources, its reading and its baseli
   ])
     assert.ok(!changedSteps([alone], [alone], 0).includes('check:held'), alone)
 })
+
+test('the scene caches the tests read come first, and only when tests run', () => {
+  // A worktree without the native compiler ran the selected tests all the same, and they failed
+  // one by one on the missing caches, twenty minutes on: the gate stops at this first step instead.
+  const file = 'packages/sdk-core/src/x.ts'
+  assert.equal(changedSteps([file], [file], 3)[0], 'compile:caches')
+  assert.ok(!changedSteps([file], [file], 0).includes('compile:caches'), 'no test, no cache')
+})

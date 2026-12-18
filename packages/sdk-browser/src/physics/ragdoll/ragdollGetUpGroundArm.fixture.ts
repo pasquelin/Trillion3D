@@ -96,6 +96,41 @@ export function sendPose(
   writeRagdollPose(world.writer, arm.id, 1, targets, ground)
 }
 
+/** Sends `arm`'s pose `targets` raw (`sendPose`): `from` carried `along` m on the ground along
+ *  `way`. */
+export function sendCarried(
+  world: World,
+  arm: Made,
+  targets: Float32Array,
+  from: Float32Array,
+  way: { x: number; z: number },
+  along: number,
+) {
+  for (let o = 0; o < targets.length; o += PART_POSE_WORDS) {
+    targets[o] = from[o] + way.x * along
+    targets[o + 2] = from[o + 2] + way.z * along
+  }
+  sendPose(world, arm, targets)
+}
+
+/** What `watchArm` runs at each frame: at its third — set on its ground the two before —, `arm`'s
+ *  targets let down `by` m under `from` in one step (`raisePose`). */
+export const letDownAtThird =
+  (world: World, arm: Made, targets: Float32Array, from: Float32Array, by: number) =>
+  (f: number) => {
+    if (f === 3) raisePose(world, arm, targets, from, -by)
+  }
+
+/** A static box `height` tall under the whole of part `k` of `ragdoll` as it stands, reaching past
+ *  it every way as far as it is tall — the part lies more over it than beside it —: its mesh and
+ *  its surface. */
+export function boxUnder(world: World, ragdoll: Ragdoll, k: number, height: number) {
+  const { centre, line, halfHeight, radius } = capsuleNow(ragdoll, k)
+  const reach = (along: number) => Math.abs(along) * halfHeight + radius + height
+  const size = [2 * reach(line.x), height, 2 * reach(line.z)]
+  return boxAt(world, size, [centre.x, height / 2, centre.z])
+}
+
 /** Sends `arm`'s pose `targets` raw on `ground` (`sendPose`), each part's height set `by`, m, over
  *  its height in `from` — let down, `by` under 0. */
 export function raisePose(
@@ -222,15 +257,23 @@ export async function carriedInto(
     const name = k === 0 ? 'mat on it' : 'mat on the mat'
     laid.push(boxAt(world, [size[0], topped, size[2]], top, name).surface)
   }
+  return carriedOnto(world, ragdoll, arm, pose, way, laid)
+}
+
+/** `arm` of `laidArm`, laid in `pose`, set on its ground and carried `CARRIED` m along `way` over
+ *  half a second onto `laid` (`watchArm`'s reads). */
+export function carriedOnto(
+  world: World,
+  ragdoll: Ragdoll,
+  arm: Made,
+  pose: Float32Array,
+  way: { x: number; z: number },
+  laid: readonly Surface[],
+) {
   setOnGround(world, arm)
   const targets = pose.slice()
   const frames = Math.round(0.5 / STEP)
-  return watchArm(world, ragdoll, targets, laid, frames, (f) => {
-    const along = (CARRIED * f) / frames
-    for (let o = 0; o < targets.length; o += PART_POSE_WORDS) {
-      targets[o] = pose[o] + way.x * along
-      targets[o + 2] = pose[o + 2] + way.z * along
-    }
-    sendPose(world, arm, targets)
-  })
+  return watchArm(world, ragdoll, targets, laid, frames, (f) =>
+    sendCarried(world, arm, targets, pose, way, (CARRIED * f) / frames),
+  )
 }

@@ -39,6 +39,8 @@ import {
 } from './layout.ts'
 import { surfaceAtlasReadLayoutEntries } from './sampleWgsl.ts'
 import { spliceAll } from '../../../../math/src/sequence/lists.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { writtenStorage } from '../../gpu/core/storageBuffer.ts'
 
 /**
  * THE CAPTURE'S KERNELS ON THE GPU (`copyWgsl.ts`): the pipelines of the five — six for a compressed
@@ -407,11 +409,11 @@ function paramBuffersOf(device: GPUDevice, order: Kernel[]) {
   return Object.fromEntries(
     order.map((kernel) => [
       kernel,
-      device.createBuffer({
-        label: `Trillion3D surface atlas ${kernel} parameters`,
-        size: CAPTURE_PARAMS.words * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      uniformBuffer(
+        device,
+        `Trillion3D surface atlas ${kernel} parameters`,
+        CAPTURE_PARAMS.words * 4,
+      ),
     ]),
   ) as Record<Kernel, GPUBuffer>
 }
@@ -578,12 +580,11 @@ function createCaptureContext(
   const programs = programsOf(compressed, light)
   const order = Object.keys(programs) as Kernel[]
   const paramWords = new Uint32Array(CAPTURE_PARAMS.words)
-  const energy = device.createBuffer({
-    label: 'Trillion3D surface atlas shading energy',
-    size: SHADING_ENERGY_ALONG_NORMAL.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(energy, 0, SHADING_ENERGY_ALONG_NORMAL)
+  const energy = writtenStorage(
+    device,
+    'Trillion3D surface atlas shading energy',
+    SHADING_ENERGY_ALONG_NORMAL,
+  )
   return {
     device,
     programs,

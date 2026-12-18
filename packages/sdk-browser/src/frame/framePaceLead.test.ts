@@ -27,6 +27,19 @@ function steadyOf({ hz, gpu, cpu }: Load, settle = 6, seconds = 3) {
 
 const fixed = (ms: number) => () => ms
 
+/** `shown` holds `rate` images a second, begun every `spacing` refreshes, each shown `delay` on, as
+ *  begun; `at` names the case. */
+function holdsSteady(
+  shown: ReturnType<typeof steadyOf>,
+  { rate, spacing, delay }: { rate: number; spacing: number; delay: number },
+  at = '',
+) {
+  assert.deepEqual(shown.delays, new Set([delay]), `${at}: each shown ${delay} on`)
+  assert.deepEqual(shown.spaced, new Set([spacing]), `${at}: every ${spacing} refreshes`)
+  assert.ok(shown.even, `${at}: shown as begun`)
+  assert.ok(Math.abs(shown.rate - rate) < 0.5, `${at}: ${shown.rate} a second`)
+}
+
 test('a light scene behind a CPU lead of 6 ms at 120 Hz that keeps up at every refresh is never paced: an image a refresh, each shown two on', () => {
   // 5 to 7 ms of script and 7.83 to 8.83 ms of GPU a frame: every frame begins on time.
   const cpu = (k: number) => spread(k, 5, 2),
@@ -55,21 +68,13 @@ test('the proof’s three loads behind a script time that sways 1.5 ms either wa
   for (const { gpu, cpu, spacing, delay, rate } of LOADS) {
     const load = { hz: 120, gpu: fixed(gpu), cpu: (k: number) => spread(k, cpu - 1.5, 3) },
       at = `${gpu} ms of GPU behind ${cpu} ms of script`
-    const shown = steadyOf(load, 7)
-    assert.deepEqual(shown.delays, new Set([delay]), `${at}: each shown ${delay} on`)
-    assert.deepEqual(shown.spaced, new Set([spacing]), `${at}: every ${spacing} refreshes`)
-    assert.ok(shown.even, `${at}: shown as begun`)
-    assert.ok(Math.abs(shown.rate - rate) < 0.5, `${at}: ${shown.rate} a second`)
+    holdsSteady(steadyOf(load, 7), { rate, spacing, delay }, at)
   }
 })
 
 test('a script that sways past a refresh at 144 Hz is begun every second refresh, each image a refresh later: 8.9 ms of GPU behind 6 ± 0.8 ms', () => {
   const load = { hz: 144, gpu: fixed(8.9), cpu: (k: number) => spread(k, 5.2, 1.6) }
-  const shown = steadyOf(load, 7)
-  assert.ok(Math.abs(shown.rate - 72) < 0.5, `${shown.rate} a second`)
-  assert.deepEqual(shown.spaced, new Set([2]))
-  assert.deepEqual(shown.delays, new Set([3]))
-  assert.ok(shown.even, 'shown as begun')
+  holdsSteady(steadyOf(load, 7), { rate: 72, spacing: 2, delay: 3 })
 })
 
 /**
@@ -144,9 +149,9 @@ test('a cost whose high reading sways about the edge of a later delay keeps one 
 
 test('a script past a refresh before 16 ms of GPU at 120 Hz is begun every third refresh, each image four on', () => {
   // 17 ms of work and its margin pass two refreshes; behind 8.5 ms of script it ends past three.
-  const shown = steadyOf({ hz: 120, gpu: fixed(16), cpu: fixed(8.5) })
-  assert.ok(Math.abs(shown.rate - 40) < 0.5, `${shown.rate} a second`)
-  assert.deepEqual(shown.spaced, new Set([3]))
-  assert.deepEqual(shown.delays, new Set([4]))
-  assert.ok(shown.even, 'shown as begun')
+  holdsSteady(steadyOf({ hz: 120, gpu: fixed(16), cpu: fixed(8.5) }), {
+    rate: 40,
+    spacing: 3,
+    delay: 4,
+  })
 })

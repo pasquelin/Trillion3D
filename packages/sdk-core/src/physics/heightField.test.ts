@@ -51,12 +51,14 @@ test('a height field of no materials has one, the body’s own, and every quad o
   assert.deepEqual([...words.subarray(4 + 9)], [0, 0, 0, 0])
 })
 
+/** That `shape`, on a body of `type` scaled by `s`, is refused by the name of its object. */
+const refused = (shape: PhysicsHeightField, type: 'static' | 'dynamic' = 'static', s = unit) =>
+  assert.throws(() => resolveShape(box(), s, type, shape, 'ground'), {
+    code: 'PHYSICS_FAILED',
+    message: /"ground"/,
+  })
+
 test('a height field that moves, or whose sizes disagree, is refused', () => {
-  const refused = (shape: PhysicsHeightField, type: 'static' | 'dynamic' = 'static', s = unit) =>
-    assert.throws(() => resolveShape(box(), s, type, shape, 'ground'), {
-      code: 'PHYSICS_FAILED',
-      message: /"ground"/,
-    })
   refused(field(), 'dynamic')
   refused({ ...field(), sampleCount: 1, heights: [0] })
   refused({ ...field(), sampleCount: 2.5 })
@@ -72,11 +74,6 @@ test('a height field that moves, or whose sizes disagree, is refused', () => {
 })
 
 test('a height field of under 3 samples, a height not finite or a rank of no material is refused', () => {
-  const refused = (shape: PhysicsHeightField) =>
-    assert.throws(() => resolveShape(box(), unit, 'static', shape, 'ground'), {
-      code: 'PHYSICS_FAILED',
-      message: /"ground"/,
-    })
   // Two samples a side are one block of Jolt's: it makes none.
   refused({ ...field(), sampleCount: 2, heights: [0, 0, 0, 0], quadMaterials: [0] })
   for (const height of [NaN, Infinity, -Infinity, 1e39])
@@ -157,7 +154,7 @@ test('a body writes a region of its height field through its host; outside it, r
   )
 })
 
-test('a region written again of a height not finite or a rank of no material is refused', () => {
+test('a region written again is checked at the call by its bounds alone: its values are read once, as the frame sends it', () => {
   const calls: unknown[][] = []
   const host = { heightField: (...args: unknown[]) => calls.push(args) } as unknown as PhysicsHost
   const shape = field(),
@@ -166,11 +163,8 @@ test('a region written again of a height not finite or a rank of no material is 
   ;(shape.heights as Float32Array)[4] = NaN
   ;(shape.quadMaterials as Uint8Array)[0] = 2
   const one = { x: 1, z: 1, width: 1, depth: 1 }
-  assert.throws(() => body.writeHeightField('heights', one), /finite: NaN at \(1, 1\)/)
-  assert.throws(() => body.writeHeightField('materials', { ...one, x: 0, z: 0 }), /2 at \(0, 0\)/)
-  assert.equal(calls.length, 0, 'nothing refused is sent')
-  // Outside the region, values are not sent: not read.
-  body.writeHeightField('heights', { x: 0, z: 0, width: 1, depth: 1 })
-  body.writeHeightField('materials', one)
-  assert.equal(calls.length, 2)
+  // The page may fix its arrays before the frame: the frame's send checks what it reads then.
+  body.writeHeightField('heights', one)
+  body.writeHeightField('materials', { ...one, x: 0, z: 0 })
+  assert.equal(calls.length, 2, 'named, not read: the values are checked once, at the send')
 })

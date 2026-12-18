@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { constructGpuResources } from '../../../gpu/core/deviceLedger.ts'
 import { createList } from '../../../gpu/dispatch/list.ts'
@@ -22,6 +23,7 @@ import {
   type CacheTemp,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The atlases of the cache: the raw one, the final one with its border and levels of detail and the sky's share (a texel where it is not
  *  kept), and, for the levels of detail the final atlas does not hold, a texel each that the fixup's kernel writes to. */
@@ -30,7 +32,6 @@ function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
   const F = probeCacheFormats(shape.light)
   const size = cacheExtent(resolution, slots)
   const finalSize = cacheExtent(cacheFinalSide(resolution, mipmaps), slots)
-  const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
   const atlas = (
     label: string,
     extent: [number, number],
@@ -38,12 +39,9 @@ function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
     mips = 1,
     extra = 0,
   ) =>
-    device.createTexture({
-      label: `Trillion3D probe cache ${label} v1`,
-      size: extent,
-      format,
-      mipLevelCount: mips,
-      usage: usage | extra,
+    storageTexture(device, `Trillion3D probe cache ${label} v1`, extent, format, {
+      also: extra,
+      mips,
     })
   const raw = atlas('raw', size, F.raw)
   // The final maps and the sky's share are copied to, to be set to black (`clearCacheMaps`).
@@ -101,11 +99,11 @@ export function createCacheStorage(device: GPUDevice, shape: CacheShape, slots: 
         cacheTileCapacity(shape.resolution, slots),
         2,
       ),
-      params: device.createBuffer({
-        label: 'Trillion3D probe cache parameters v1',
-        size: PROBE_CACHE_PARAMS_BYTES,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      params: uniformBuffer(
+        device,
+        'Trillion3D probe cache parameters v1',
+        PROBE_CACHE_PARAMS_BYTES,
+      ),
     }
   })
 }
@@ -124,12 +122,7 @@ export function createCacheTemp(device: GPUDevice, shape: CacheShape, temp: Cach
   const size = cacheTempExtent(shape.resolution, temp)
   const T = probeCacheTempFormats(shape.light)
   const atlas = (label: string, extent: [number, number], format: GPUTextureFormat) =>
-    device.createTexture({
-      label: `Trillion3D probe cache ${label} v1`,
-      size: extent,
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    storageTexture(device, `Trillion3D probe cache ${label} v1`, extent, format)
   const filtered = atlas('filtered', size, T.filtered)
   const filteredSky = atlas('filtered sky', shape.skyVisibility ? size : [1, 1], T.filteredSky)
   return {
@@ -157,19 +150,19 @@ export function createTraceAtlas(
   light: LightAtlasFormat,
   marked = false,
 ) {
-  const texture = device.createTexture({
-    label: 'Trillion3D probe cache trace v1',
-    size: cacheTraceExtent(tiles),
-    format: radianceRawFormat(light),
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = storageTexture(
+    device,
+    'Trillion3D probe cache trace v1',
+    cacheTraceExtent(tiles),
+    radianceRawFormat(light),
+  )
   const marks = marked
-    ? device.createTexture({
-        label: 'Trillion3D probe cache trace marks',
-        size: cacheTraceExtent(tiles),
-        format: CACHE_LIT_MARKS_FORMAT,
-        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-      })
+    ? storageTexture(
+        device,
+        'Trillion3D probe cache trace marks',
+        cacheTraceExtent(tiles),
+        CACHE_LIT_MARKS_FORMAT,
+      )
     : undefined
   // What the atlas holds: whole rows of tiles, so an update asking a few more tiles within the last row keeps it.
   const capacity = Math.max(1, ceilDiv(tiles, CACHE_TRACE_ATLAS_TILES)) * CACHE_TRACE_ATLAS_TILES

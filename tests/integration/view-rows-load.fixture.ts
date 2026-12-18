@@ -19,6 +19,7 @@ import { byteRange } from '../../scripts/check/static-server.ts'
 import { openMeasuredWorld } from '../../packages/sdk-browser/src/session/explorer.ts'
 import type { EngineDiagnostic } from '../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { MIB } from '../../packages/math/src/constants.ts'
+import { canvasOf } from '../../packages/sdk-browser/src/session/world/engineWorldCore.fixture.ts'
 
 /** The exit code of a process that ran out of memory, as a killed renderer's. */
 const OUT_OF_MEMORY = 137
@@ -40,29 +41,6 @@ const M2_LIMITS = {
   maxSamplersPerShaderStage: 16,
 }
 const [WIDTH, HEIGHT] = [1728 * 2, 1117 * 2]
-
-/** A canvas of the boss's case whose WebGPU context presents into a mock texture, and that
- *  grants no other context. */
-function canvasOf(device: GPUDevice) {
-  const context = {
-    configure() {},
-    unconfigure() {},
-    getCurrentTexture: () =>
-      device.createTexture({ size: [WIDTH, HEIGHT], format: 'bgra8unorm', usage: 16 }),
-  }
-  return {
-    nodeName: 'CANVAS',
-    width: WIDTH,
-    height: HEIGHT,
-    clientWidth: WIDTH / 2,
-    clientHeight: HEIGHT / 2,
-    style: {},
-    addEventListener() {},
-    removeEventListener() {},
-    getContext: (kind: string) => (kind === 'webgpu' ? context : null),
-    ownerDocument: { defaultView: undefined },
-  } as unknown as HTMLCanvasElement
-}
 
 /** Opens `manifest` and draws until its first image is drawn, the renderer's memory under `capMb`:
  *  what it held at its peak, and how the image was cut. */
@@ -107,7 +85,7 @@ async function openUnderCap(manifest: string, capMb: number) {
       }
     },
   })
-  const canvas = canvasOf(gpu.device)
+  const canvas = canvasOf(gpu.device, [WIDTH, HEIGHT], [WIDTH / 2, HEIGHT / 2])
   for (const [name, value] of Object.entries({
     location: { href: pathToFileURL(manifest).href },
     document: { getElementById: () => canvas, createElement: () => canvas },

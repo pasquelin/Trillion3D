@@ -6,6 +6,9 @@ import { FakeElement, findAll, installDocument } from '../../../modules/stats/pa
 import { worldLoadingOf } from './follow.ts'
 import type { LoadingIndicatorOptions, LoadingWords, WorldLoading } from './state.ts'
 import { LOADING_WORDS } from './steps.ts'
+import { families } from '../../host/families.ts'
+import { mountLoading } from './indicator.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** The page: its body, a canvas in it laid out at 10, 20, 640 × 360, and the intervals running —
  *  none, ever: the indicator counts no time of its own. */
@@ -52,6 +55,16 @@ export const followed = (canvas: HTMLCanvasElement, option?: LoadingIndicatorOpt
   )
 export const textOf = (box: FakeElement, className: string) =>
   findAll(box, (element) => element.className === className)[0]?.textContent
+
+/** A world's loading on the page's canvas (`followed`), the indicator `option` asked, its family
+ *  come and mounted: the page, the loading, and the words its indicator shows. */
+export async function shownIndicator(t: TestContext, option?: LoadingIndicatorOptions) {
+  const shown = page(t)
+  t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
+  const loading = followed(shown.canvas, option)
+  await turns(1)
+  return { ...shown, loading, said: () => textOf(shown.boxes()[0], 't3l-words') }
+}
 
 /** The indicator's words read from `words`, as a world hands them (`follow.ts`); none, English. */
 export const wordsOf =

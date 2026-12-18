@@ -23,7 +23,7 @@ function followed(sunColour: number, lights: Record<string, unknown>[]) {
       historyLost: false,
     },
     context: {},
-    lights: { store: storeOf(lights) },
+    lights: { store: storeOf(lights), lampsOn: true },
   }
   let discarded = 0
   followGlobalLighting(rt as never, { discard: () => discarded++ })
@@ -69,7 +69,7 @@ test('a big change of the sun’s colour discards the probes, once, where the se
         historyLost: false,
       },
       context: { surfaceAtlasPropagateGlobalLightingChange: propagate },
-      lights: { store: sunWith(1) },
+      lights: { store: sunWith(1), lampsOn: true },
     }
     let discarded = 0
     const probes = { discard: () => discarded++ }
@@ -101,7 +101,7 @@ function skyFollowed() {
   const rt = {
     bounce: { sunColour: 0, skyColour: 0, historyLost: false, skyEpoch: 0 },
     context: {},
-    lights: { store: storeOf([]) },
+    lights: { store: storeOf([]), lampsOn: true },
     // No device: before any first image, the sky shown (`skyShown`).
     gpu: {},
   }

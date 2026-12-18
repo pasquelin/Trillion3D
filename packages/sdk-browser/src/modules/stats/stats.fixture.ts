@@ -28,6 +28,7 @@ export const whyImage = (
   causes: string[] = ['viewMoved'],
 ): WhyImage => ({
   frame,
+  viewImage: frame,
   image: frame,
   atMs: frame * 16,
   view: 0,
@@ -40,6 +41,7 @@ export const whyImage = (
   answer: null,
   retryInMs: null,
   compile: null,
+  notDrawn: null,
 })
 
 /** Frame `frame`'s time image: a 16.7 ms interval, its GPU `gpuMs`. */

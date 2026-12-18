@@ -14,14 +14,12 @@ import { GUIDE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { encodeImage } from './guidePass.fixture.ts'
 
 // The packer and the pass are the guides' code, a family on demand.
 await families.guides.load()
 
 const F = GUIDE_INSTANCE_FLOATS
-const color = { color: true } as unknown as GPUTextureView,
-  depth = { depth: true } as unknown as GPUTextureView
-const view = { viewProjection: Float64Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0)) }
 
 /** The pass's instance buffers on `buffers`, in the order they were made. */
 const instanceBuffers = (buffers: { label?: string; usage: number }[]) =>
@@ -37,7 +35,7 @@ test('the pass uploads a guide rewritten in place by its range alone', async () 
   await pipelinesSettled(device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   const brush = guides.points({ positions: [0, 0, 0, 1, 1, 1] })
-  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const draw = () => encodeImage(pass, encoder, guides)
   draw()
   const [instances] = instanceBuffers(buffers),
     made = buffers.length
@@ -59,16 +57,7 @@ test('a pass that missed rewrites sends every range rewritten since the whole pa
   const passes = [first, second].map((gpu) => createWebgpuGuidePass(gpu.device, NO_GATE))
   await Promise.all([pipelinesSettled(first.device), pipelinesSettled(second.device)])
   const draw = (k: number) =>
-    passes[k]!.encode(
-      [first, second][k]!.device.createCommandEncoder(),
-      guides,
-      color,
-      depth,
-      view,
-      [8, 4],
-      1,
-      [0, 0],
-    )
+    encodeImage(passes[k]!, [first, second][k]!.device.createCommandEncoder(), guides)
   const a = guides.points({ positions: [0, 0, 0] })
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   const b = guides.points({ positions: [0, 0, 0] })
@@ -93,7 +82,7 @@ test('a stroke over a large guide is sent once: the brush moved after it sends i
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
-  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const draw = () => encodeImage(pass, encoder, guides)
   const brush = guides.points({ positions: [0, 0, 0] })
   const edges = Array.from({ length: 6000 }, (_, i) => i % 7)
   const mesh = guides.lines({ positions: edges })
@@ -123,7 +112,7 @@ test('a growth the memory budget refuses keeps the packing drawing what it held,
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(gpu.device, NO_GATE, (reason) => said.push(reason))
   await pipelinesSettled(gpu.device)
-  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const draw = () => encodeImage(pass, encoder, guides)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   draw()
   limit = 0
@@ -155,7 +144,7 @@ test('a buffer grows no larger than the device’s largest; a packing past it is
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(gpu.device, NO_GATE, (reason) => said.push(reason))
   await pipelinesSettled(gpu.device)
-  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const draw = () => encodeImage(pass, encoder, guides)
   const segments = (n: number) =>
     guides.lines({ positions: Array.from({ length: 6 * n }, (_, i) => i % 7) })
   segments(1)
@@ -190,7 +179,7 @@ test('a buffer refused after its twin grew leaves both as they were', async () =
   const encoder = gpu.device.createCommandEncoder()
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(gpu.device, NO_GATE)
-  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const draw = () => encodeImage(pass, encoder, guides)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   guides.add(object.mesh(geometry.box(1, 1, 1)), { faces: true })
   draw()
@@ -236,7 +225,7 @@ test('the pass declares the bytes its packings hold, which its retire whole give
   await pipelinesSettled(device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   guides.points({ positions: [0, 0, 0, 1, 1, 1] })
-  pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  encodeImage(pass, encoder, guides)
   assert.ok(pass.bytes > 0, 'its uniforms and vertices made')
   assert.equal(pass.bytes, ledger.bytes, 'as the device made them')
 })

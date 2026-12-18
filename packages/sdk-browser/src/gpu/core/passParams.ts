@@ -1,4 +1,5 @@
 import { writeChanged } from './writeChanged.ts'
+import { uniformBuffer } from './uniformBlock.ts'
 
 /** A pass's parameters — the roots it runs over, how many roots its list holds, whether it runs
  *  over every root, and what else its `Params` holds —, one uniform block of four words sent when
@@ -26,10 +27,6 @@ export function writePassParams(
   words[1] = b
   words[2] = c
   words[3] = d
-  params.buffer ??= device.createBuffer({
-    label: params.label,
-    size: words.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  params.buffer ??= uniformBuffer(device, params.label, words.byteLength)
   writeChanged(device, params.buffer, words, 0, words.length)
 }

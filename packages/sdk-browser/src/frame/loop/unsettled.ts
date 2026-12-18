@@ -6,6 +6,7 @@ import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage, reflectionsSettling } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
+import { screenTracesSettling } from '../../lighting/screenSpaceTracing/settling.ts'
 import { translucentLightVolumeSettling } from '../../lighting/translucency/read.ts'
 import { translucentBounceSettling } from '../../lighting/translucentBounce/frame.ts'
 import { texturesVerifying } from '../../modules/virtualTextures/hearing/engine.ts'
@@ -23,6 +24,12 @@ const BIT = Object.fromEntries(
 ) as Record<UnsettledReason, number>
 export const TEXTURES_PENDING = BIT.texturesPending,
   SHADOWS_PENDING = BIT.shadowsPending,
+  /** The work a camera's move leaves owed by itself, which the move names before (`drawnBecause`,
+   *  `hold.ts`): the cut taken under the pose before (`cutMoving`), its readback not adopted yet
+   *  (`metricsPending`: every new cut's, and every residency change's, `gpuCutStream.ts`), the pages
+   *  it asks still awaited (`cutPending`) and streamed (`residencyBusy`). The textures, the shadows
+   *  and the HLOD warming a move also asks stay named first: their own work, not the cut's. */
+  CAMERA_MOVE_WORK = BIT.cutMoving | BIT.metricsPending | BIT.cutPending | BIT.residencyBusy,
   /** The final image of an establishment, drawn at the canonical phase of the noise before the view is held (`finalNoiseImage`). */
   NOISE_PHASE = BIT.noisePhase
 /** The bits that say the view has not loaded what its scene holds yet: the root cover, the cut's
@@ -41,10 +48,11 @@ const LIT_WORK =
   BIT.translucentLightVolume |
   BIT.translucentBounce |
   BIT.viewProbes |
+  BIT.screenIndirect |
   BIT.occlusion |
   BIT.fieldsBuilding
 
-/** The run's own state: loss, capture, frame, cut and budget flags. */
+/** The run's own state: loss, capture, frame, cut and budget flags, and an image not drawn. */
 function runMask(rt: WebgpuPagesRuntime) {
   const { run, capture, timing, layout } = rt
   let mask = 0
@@ -65,6 +73,9 @@ function runMask(rt: WebgpuPagesRuntime) {
   if (run.noOccluderHistory && layout.packedPages.length > layout.blendedPageCount)
     mask |= BIT.noOccluderHistory
   if (run.deferredDrops.size) mask |= BIT.deferredDrops
+  // The view's last image asked was not drawn (`imageNotDrawn`, `hold.ts`): the image it shows is
+  // not the one asked, and the next frame draws it, whatever its hold would say.
+  if (run.frameVerdict === 'notDrawn') mask |= BIT.notDrawn
   return mask
 }
 /** The clusters' records, the pages, the shadows and the run-time meshes' fields still on their way. */
@@ -122,7 +133,7 @@ function exposureMask(rt: WebgpuPagesRuntime) {
   } else if (exposureChanged(rt) || finishMoving(rt)) return BIT.finishing
   return 0
 }
-/** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the view probes' and the occlusion's. */
+/** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the view probes', the screen indirect light's and the occlusion's. */
 function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   const { vis, bounce } = rt
   let mask = 0
@@ -143,6 +154,8 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the view
   // probes', built over the frames they hold at most (`slotsSettling`).
   mask |= slotsSettling(rt, BIT)
+  // The screen indirect light accumulates its history over the images it is traced on (`screenTracesSettling`).
+  if (screenTracesSettling(rt, 'indirect')) mask |= BIT.screenIndirect
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).
   if (skyCode()?.skyLightTracedSettling(rt) === true) mask |= BIT.occlusion
   return mask
@@ -152,13 +165,17 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
  * the exposure's change test, whose curves are listed anew (`exposureCurvesOf`); the
  * hold names the `frame` it is about to draw, whose update then reuses what was read. The
  * reflections' bit says that the view holds no lit image of itself yet (`reflectionsPending`), or
- * that their history has not yet forgotten the view's last change (`reflectionsSettling`); a view
- * that keeps no lit image waits for neither (`keepsLitImage`).
+ * that their history, the scene's trace's or the screen's, has not yet forgotten the view's last
+ * change (`reflectionsSettling`, `screenTracesSettling`); a view that keeps no lit image waits for
+ * none (`keepsLitImage`).
  */
 export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
   const other = runMask(rt) | loadMask(rt) | historyMask(rt, frame)
   if (drawsNoLight(rt.views.active.overrides)) return other & ~LIT_WORK
-  return keepsLitImage(rt) && (reflectionsPending(rt.gpu.reflection) || reflectionsSettling(rt))
+  return keepsLitImage(rt) &&
+    (reflectionsPending(rt.gpu.reflection) ||
+      reflectionsSettling(rt) ||
+      screenTracesSettling(rt, 'reflections'))
     ? other | BIT.reflections
     : other
 }
@@ -166,9 +183,13 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
  * wished and not visible yet — its content not loaded, its placements' roots not resident
  * (`WorldCells.shown`) —, or the field of a mesh made at run time that the view's traces reach
- * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in.
+ * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in; or
+ * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
+ * while the session opened — a terrain whose material's program compiles seconds — joins the
+ * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
+ * first image would show the sky's ground where it stands.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed, and what its traces meet built. Textures, shadows, the finer pages and the temporal
+ * completed, what the scene held joined, and what its traces meet built. Textures, shadows, the finer pages and the temporal
  * histories refine an image already whole, and wait for nothing here.
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
@@ -176,7 +197,8 @@ export function viewLoading(rt: WebgpuPagesRuntime) {
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
     (!!world && !world.shown) ||
-    fieldsHoldFirstImage(rt)
+    fieldsHoldFirstImage(rt) ||
+    rt.context.arriving?.() === true
   )
 }
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */

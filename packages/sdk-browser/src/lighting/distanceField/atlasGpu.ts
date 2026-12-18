@@ -15,6 +15,7 @@ import {
   UNIQUE_BRICK,
 } from './layout.ts'
 import { recordWords, type RecordWords } from './objectRecords.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE GPU SIDE OF THE BRICK ATLAS: the 3D texture of bytes that holds the bricks (`sizeXY` bricks
@@ -203,11 +204,7 @@ function writeSceneBlock(
 
 /** The atlas's resources, for a budget whose first two sides are `sizeXY` bricks. */
 export function createAtlasGpu(device: GPUDevice, sizeXY: number) {
-  const sceneBuffer = device.createBuffer({
-    label: 'Trillion3D mesh field scene',
-    size: SCENE_BLOCK.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const sceneBuffer = uniformBuffer(device, 'Trillion3D mesh field scene', SCENE_BLOCK.words * 4)
   const sampler = device.createSampler({
     label: 'Trillion3D mesh field sampler',
     magFilter: 'linear',

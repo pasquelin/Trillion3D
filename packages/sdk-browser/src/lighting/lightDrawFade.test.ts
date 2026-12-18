@@ -8,18 +8,10 @@ import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.t
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import { createDrawnLights, drawLights, lightFade } from './lightDrawRange.ts'
+import { pointLight } from '../../../sdk-core/src/scene/light/store.fixture.ts'
 
-const lamp = (id: string, z: number, more: Partial<SceneLight> = {}): SceneLight => ({
-  id,
-  kind: 'point',
-  position: [0, 0, z],
-  range: 100,
-  color: [1, 1, 1],
-  intensity: 8,
-  castsShadow: false,
-  maxDrawDistance: 40,
-  ...more,
-})
+const lamp = (id: string, z: number, more: Partial<SceneLight> = {}) =>
+  pointLight({ id, position: [0, 0, z], range: 100, intensity: 8, maxDrawDistance: 40, ...more })
 
 test('a light fading before its draw distance keeps the share the view leaves it, the others their strength', () => {
   const fake = fakeDevice()

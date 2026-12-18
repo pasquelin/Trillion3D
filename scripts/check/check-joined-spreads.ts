@@ -17,8 +17,13 @@ import { parseProject, projectProgram, readsDist } from './ts-projects.ts'
 
 /** The projects whose programs hold every TypeScript file of the tree: the packages
  *  (`tsconfig.browser.json` and `tsconfig.core.json` are parts of `tsconfig.json`), and the
- *  scripts, tests and benches. */
-export const JOINED_PROJECTS = ['tsconfig.json', 'tsconfig.tools.json'] as const
+ *  scripts, tests and benches, the browser SDK's tests in two projects of their own. */
+export const JOINED_PROJECTS = [
+  'tsconfig.json',
+  'tsconfig.tools.json',
+  'tsconfig.tests.browser.json',
+  'tsconfig.tests.browser-systems.json',
+] as const
 
 /** The calls that read the own properties of their first argument, by object and name;
  *  `Object.assign` reads those of every argument after its target. */

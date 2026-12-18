@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { entryLevel, packEntry, tileLayout, tilesAt, type TileLayout } from '../../texture/tiles.ts'
 import { createWebgpuTilePageTable, type TileKey } from './pageTable.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
@@ -69,10 +70,7 @@ function oracle(words: Uint32Array, layouts: TileLayout[]) {
  *  each flush made. */
 function shadowDevice() {
   const gpu = fakeDevice()
-  const shadow = () => {
-    const { data } = gpu.buffers[gpu.buffers.length - 1]
-    return new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-  }
+  const shadow = () => words(gpu.buffers[gpu.buffers.length - 1].data)
   return {
     device: gpu.device,
     shadow,

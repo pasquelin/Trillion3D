@@ -5,7 +5,7 @@ import { LIGHT_SETTINGS, type SceneLight } from '../../../../sdk-core/src/scene/
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import type { WgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { createProjectionLight, writeProjectionLight } from '../../modules/shadows/kit.fixture.ts'
 import { PROJECTION_CODE, PROJECTION_SCOPE } from '../../modules/shadows/programs/kit.fixture.ts'
 import { projectionKit } from '../../modules/shadows/pagedShadow/kit.fixture.ts'

@@ -8,34 +8,20 @@ import { resultWords } from '../protocol.ts'
 import { idleTick } from '../worker.fixture.ts'
 import { createSessionFrame } from './sessionFrame.ts'
 import { createSessionState } from './sessionLink.ts'
-import type { SessionParts } from './sessionParts.ts'
-import { createStepHooks } from '../step/stepHooks.ts'
+import { frameParts } from './sessionFrame.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
 
 /** A session's parts as a frame reads them, its clock at `drawn`, each draw of its bodies, wheels
  *  and soft bodies listed in `draws`. */
 function countedParts(drawn: { step: number; owed: number }, draws: string[]) {
   const counted = (kind: string) => ({ apply: () => (draws.push(kind), false) })
-  return {
+  return frameParts(drawn, {
     s: { ...createSessionState(), dirty: false },
-    clock: { drawn, frame: () => 0, advanced: 0, paused: false, asked: 0 },
     link: { at: () => 0.5, flush() {}, advance() {} },
-    touched: { id: 0, eye: null },
-    stats: { mainMs: 0 },
-    view: () => 100,
-    tiles: { update() {} },
-    ragdolls: null,
-    pushes: { write() {} },
-    character: { flush() {} },
-    bodies: { left: [], kinematic: { settle() {} } },
-    // No page hook held: the frame sends its steps at once and the page reads the newest tick.
-    ...{ hooks: createStepHooks(), reads: { follow() {}, reach() {} } },
-    ...{
-      poses: counted('bodies'),
-      vehicles: { ...counted('wheels'), flush() {} },
-      soft: counted('soft'),
-    },
-  } as unknown as SessionParts
+    poses: counted('bodies'),
+    vehicles: { ...counted('wheels'), flush() {} },
+    soft: counted('soft'),
+  })
 }
 
 test('a frame at the time the last drew draws nothing again; a moved clock or a new tick draws all', () => {

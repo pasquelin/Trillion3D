@@ -37,6 +37,7 @@ import {
 } from './standaloneMaskWgsl.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE HOST OF THE LIGHT PATTERNS EVALUATED IN THE MASKS' KERNEL, apart from the atlas (`standaloneMaskWgsl.ts` says what the program is): which lights
@@ -441,11 +442,7 @@ export function uploadStandalone(
     if (state.given) retire(device, state.given)
     state.givenStride = stride
     state.givenSize = size
-    state.given = device.createBuffer({
-      label: 'Trillion3D standalone light pattern blocks',
-      size,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    state.given = uniformBuffer(device, 'Trillion3D standalone light pattern blocks', size)
     state.blocksHeld = new Uint8Array(size)
     state.blocksNext = new Uint8Array(size)
     // The new buffer holds nothing: the blocks are written whatever they are.

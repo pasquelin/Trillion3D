@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { audioWorld, pageContext, playing } from './audioWorld.fixture.ts'
 import { seconds, type FakeContext } from './fakeAudio.fixture.ts'
 
 const close = (actual: number, expected: number, what: string) =>
@@ -18,19 +18,15 @@ const sourcesOf = (context: FakeContext, sound: Sound) =>
 const live = (context: FakeContext, sound: Sound) =>
   context.playing().filter((source) => source.buffer === sound.buffer)
 
-/** A world playing `sounds`, its context and the audio time they started at. */
-async function playing(...sounds: Sound[]) {
-  const world = audioWorld()
-  for (const sound of sounds) world.add(sound)
-  await world.settled()
-  const context = await pageContext()
-  return { world, context, start: context.currentTime }
+/** A world playing music and a click of the interface, ten seconds each, heard everywhere. */
+async function musicAndClick() {
+  const music = object.sound(seconds(10), { attenuation: null })
+  const click = object.sound(seconds(10), { attenuation: null, ui: true })
+  return { music, click, ...(await playing(music, click)) }
 }
 
 test("the world's pause holds its sounds where they stand, the ui ones playing on", async () => {
-  const music = object.sound(seconds(10), { attenuation: null })
-  const click = object.sound(seconds(10), { attenuation: null, ui: true })
-  const { world, context, start } = await playing(music, click)
+  const { music, click, world, context, start } = await musicAndClick()
   context.currentTime = start + 1.5
   world.listener.paused = true
   assert.equal(live(context, music).length, 0, 'the music is held')
@@ -44,9 +40,7 @@ test("the world's pause holds its sounds where they stand, the ui ones playing o
 })
 
 test('the pace slows every sound and the clock, its pitch with it, but the ui ones', async () => {
-  const music = object.sound(seconds(10), { attenuation: null })
-  const click = object.sound(seconds(10), { attenuation: null, ui: true })
-  const { world, context, start } = await playing(music, click)
+  const { music, click, world, context, start } = await musicAndClick()
   const clock = world.listener.time
   world.listener.timeScale = 0.5
   assert.equal(live(context, music)[0].playbackRate.value, 0.5)
@@ -119,9 +113,7 @@ test('a loop turned off while it plays goes on from where it stands to its end',
 })
 
 test("the world clock's pause holds the sounds and the sound clock, the ui ones playing on", async () => {
-  const music = object.sound(seconds(10), { attenuation: null })
-  const click = object.sound(seconds(10), { attenuation: null, ui: true })
-  const { world, context, start } = await playing(music, click)
+  const { music, click, world, context, start } = await musicAndClick()
   context.currentTime = start + 1.5
   const clock = world.listener.time
   world.clock.paused = true
@@ -137,9 +129,7 @@ test("the world clock's pause holds the sounds and the sound clock, the ui ones 
 })
 
 test("the world clock's dilation paces the sounds, their pitch and the clock, times the listener's", async () => {
-  const music = object.sound(seconds(10), { attenuation: null })
-  const click = object.sound(seconds(10), { attenuation: null, ui: true })
-  const { world, context, start } = await playing(music, click)
+  const { music, click, world, context, start } = await musicAndClick()
   const clock = world.listener.time
   world.clock.timeDilation = 0.5
   assert.equal(live(context, music)[0].playbackRate.value, 0.5)

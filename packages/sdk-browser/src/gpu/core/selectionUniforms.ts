@@ -29,6 +29,9 @@ export type SelectionUniforms = {
   /** The culls the host turned off (`CULL_FRUSTUM_OFF`, `CULL_MIN_LOD_OFF`,
    *  `CULL_DRAW_DISTANCE_OFF`, `../../geometry/dag/shader/viewsWgsl.ts`); none when absent. */
   cullOff?: number
+  /** What the view does with its clip plane beside the cull (`CLIP_PLANE_RASTER`, `CLIP_PLANE_RESTING`,
+   *  `../../geometry/dag/shader/viewsWgsl.ts`); none when absent. */
+  clipFlags?: number
   /** The scale every draw distance of an instance of an instanced mesh is multiplied by
    *  (`cutViewDistanceScale`, `../../geometry/dag/shader/drawDistanceWgsl.ts`); 1 when absent. */
   viewDistanceScale?: number
@@ -47,6 +50,10 @@ export type SelectionUniforms = {
   prevViewProj?: Float32Array
   prevDepthMap?: [number, number]
   prevSize?: [number, number]
+  /** The first rank of the placements made since the pyramid the main pass tests against was drawn
+   *  — the view's own (`BornMark`, `../../frame/render/cutPyramid.ts`) —, which no box of theirs is
+   *  tested against (`bornSince`). Read only under `OCCLUSION_TWO_PASS`. */
+  bornFirst?: number
   /** The host's frame: for a cut whose occlusion runs two passes, its identity — such a cut reads
    *  the pyramid of the image before, and no two images cut on the same one. */
   frame?: number

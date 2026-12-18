@@ -12,7 +12,6 @@ import { encodePage } from '../../codec/encodePage.fixture.ts'
 import { randomPage } from '../../codec/randomPages.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { lcgFloatRandom } from '../../../../../math/src/sequence/seeded.fixture.ts'
-import { integer$b } from '../../../visibility/shader/triangleScene.fixture.ts'
 
 type Fn = (...args: unknown[]) => unknown
 const ROUTINES = ['clusterField', 'clusterWidths', 'clusterUnit']
@@ -37,11 +36,9 @@ const HELPERS = [
 ].concat(['clusterPointHeader', 'clusterSurfaceHeader'])
 /** The presence bit of each texture set, in set order. */
 const UV_FLAGS = [FLAG_UV, FLAG_UV1, FLAG_UV2, FLAG_UV3]
-/** WGSL's integers where the decode leans on them: it divides integers alone, and truncates;
- *  `i32` of a `u32` keeps its bits, `>>` of a negative `i32` is arithmetic. */
+/** WGSL's integers where the decode leans on them: `i32` of a `u32` keeps its bits. */
 const INTEGERS = {
   i32: (x: number) => x | 0,
-  $b: integer$b,
 }
 /** Words before the page: its first word is never the pool's. */
 const BASE = 3

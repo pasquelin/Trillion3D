@@ -44,6 +44,8 @@ export const EXPOSURE_MEANINGS: Readonly<Record<ExposureField, string>> = {
     'When above 0, the pre-exposure every light is multiplied by, in place of the exposure of the image before; 0 keeps that exposure. Only read where preExposure is true.',
   storedLightExposure:
     "Stops, from -16 to 16: the lighting kept from one image to the next (the sky light's real-time capture) is written multiplied by 2 to the minus this number and read multiplied by its inverse, so the half floats it is stored in neither clip nor lose precision over the exposure range: 4 covers about -8 to +12 stops of exposure, 8 about -4 to +16. Read whether preExposure is on or off.",
+  localExposure:
+    'Whether the local exposure runs; true by default. Off, none of its passes is drawn, whatever the contrasts and the curves say: the image is finished as with neutral contrasts.',
   localExposureHighlightContrast:
     'Scale of the smooth light of the neighbourhood above middle grey, from 0 up: under 1 the highlights come down, 1 leaves them; 0.8 by default, which turns the local exposure on; 1 for both contrasts with a detail strength of 1 turns it off.',
   localExposureShadowContrast:

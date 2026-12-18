@@ -26,6 +26,8 @@ export function start(
     holds = () => false,
     drawing = true,
     reference,
+    frameWaits = () => undefined,
+    pendingFrame = async () => false,
   }: {
     width?: number
     height?: number
@@ -37,6 +39,10 @@ export function start(
     holds?: () => boolean
     /** Whether the session draws its frames (`SessionState.drawing`). */
     drawing?: boolean
+    /** What the frame that begins waits for (`frameWaits`); none by default. */
+    frameWaits?: () => Promise<unknown> | undefined
+    /** Whether a frame that waited draws once what it waited for came (`pendingFrame`). */
+    pendingFrame?: () => Promise<boolean>
   } = {},
 ) {
   const view = {
@@ -51,8 +57,8 @@ export function start(
     options: { width, height, pixelRatio, reference },
     ownedControls: [],
     state: { disposed: false, drawing },
-    pendingFrame: async () => false,
-    frameWaits: () => undefined,
+    pendingFrame,
+    frameWaits,
     engine: {
       holdsFrame: holds,
       skipsFrame: () => false,

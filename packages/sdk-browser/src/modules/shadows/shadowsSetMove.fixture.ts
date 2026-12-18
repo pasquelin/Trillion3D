@@ -8,6 +8,7 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { compilesHeld, shadowed, shadowedWorld, type Session } from './shadowedWorld.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** The balanced level's quality and pool, the occlusion culling on, the sun's clipmap at levels 3
  *  to 20. */
@@ -78,7 +79,7 @@ export async function heldImages(session: Session, held: object, count: number) 
  *  shadowed: the image that swaps the next set in, and the one after it. */
 export async function landed(session: Session, land: () => void, causes: number[]) {
   land()
-  for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
+  await stepUntil(() => causes.includes(CAUSE.programLanded), 200, turn)
   for (let image = 0; image < 2; image++) {
     const drawn = session.drawnImages()
     session.backend.render(cameraAt(0.2 + image * 0.02, 5))

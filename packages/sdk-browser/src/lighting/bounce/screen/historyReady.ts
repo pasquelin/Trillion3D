@@ -39,7 +39,7 @@ const LOG_DISPLAY_STEPS = Math.log(DISPLAY_STEPS)
  * frames (`accumulationShare`) keeps the share `most / (most + 1)` of what it held at each image, so after `most` images it still holds more than a
  * third of the old light — a view held there shows the old light's residue, which two worlds that reached the same
  * view by other histories do not share — and it is under one display step of the range (`DISPLAY_STEPS`) after this
- * many.
+ * many. None for a history of none (`most` 0), which keeps nothing.
  */
 export function imagesToForget(most: number) {
   return ceilDiv(LOG_DISPLAY_STEPS, Math.log(1 + 1 / most))

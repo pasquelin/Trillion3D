@@ -24,7 +24,7 @@ fn veil_png() -> Vec<u8> {
 }
 
 /// Textured quad with material declared in blend, of the image `png`, ready to compile.
-fn scene_feuillage(png: Vec<u8>) -> (PathBuf, Options) {
+fn scene_feuillage(png: Vec<u8>) -> (Scratch, Options) {
     let (root, mut options) = cube_fixture();
     let source = options.source.clone();
     fs::write(source.join("feuille.png"), png).expect("texture");

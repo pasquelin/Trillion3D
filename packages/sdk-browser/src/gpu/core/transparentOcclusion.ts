@@ -12,11 +12,12 @@ import {
 import { shaderFailed } from './shaderModule.ts'
 import { retire } from './frameRetire.ts'
 import { createHeldCopy, type CullStep, type HeldCopy } from './heldCopy.ts'
-import { computeBufferEntry, computeTextureEntry, sequentialEntries } from './computeBindings.ts'
+import { computeBufferEntry, computeTextureEntry, sequentialGroup } from './computeBindings.ts'
 import { bitWords, workgroupCount } from '../../../../math/src/scalar/integers.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../dispatch/grid.ts'
 import { TRANSPARENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../bind/bindIdentity.ts'
+import { uniformBuffer } from './uniformBlock.ts'
 
 const PASS: GPUComputePassDescriptor = { label: TRANSPARENT_OCCLUSION_PASS }
 
@@ -90,11 +91,11 @@ function newOcclusion(
   buffers: ReturnType<typeof occlusionBuffers>,
   made: NonNullable<Awaited<ReturnType<typeof occlusionPipeline>>>,
 ): Occlusion {
-  const uniforms = device.createBuffer({
-    label: 'Trillion3D transparent occlusion uniform v1',
-    size: PROJECTION_UNI.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniforms = uniformBuffer(
+    device,
+    'Trillion3D transparent occlusion uniform v1',
+    PROJECTION_UNI.words * 4,
+  )
   return {
     ...{ device, entryCount, sources, ...buffers, ...made, uniforms },
     ...{ bound: createWebgpuBindIdentity(), bindGroup: undefined, disposed: false },
@@ -313,18 +314,15 @@ function testOcclusion(
   next[5] = sources.levels
   next[6] = depth
   if (o.bound.moved())
-    o.bindGroup = o.device.createBindGroup({
-      layout: o.layout,
-      entries: sequentialEntries([
-        { buffer: o.corners },
-        pyramid,
-        { buffer: occluded },
-        { buffer: o.uniforms },
-        { buffer: o.unculled },
-        { buffer: sources.levels },
-        depth,
-      ]),
-    })
+    o.bindGroup = sequentialGroup(o.device, o.layout, [
+      { buffer: o.corners },
+      pyramid,
+      { buffer: occluded },
+      { buffer: o.uniforms },
+      { buffer: o.unculled },
+      { buffer: sources.levels },
+      depth,
+    ])
   const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(o.referenceTest ? o.referencePipeline : o.pipeline)
   pass.setBindGroup(0, o.bindGroup!)

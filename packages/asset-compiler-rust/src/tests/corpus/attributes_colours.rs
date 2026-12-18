@@ -1,14 +1,13 @@
 //! Vertex attributes beside the normals: colours, tangents and a second texture set.
 use super::attributes::{hard_normals, smooth_normals};
-use super::shapes::{amplitude, Banded, Exploded, NX, NY};
+use super::shapes::{Banded, Exploded, NX, NY};
 use super::*;
 
 /// A colour per band of columns, stepping where two bands meet.
 pub(super) fn vertex_colour_steps(seed: u64) -> Case {
     let mut rng = seeded(seed);
     let width = rng.between(4, 16);
-    let amplitude = amplitude(&mut rng);
-    let bands = Banded::new(&mut rng, NX, NY, amplitude, width);
+    let bands = Banded::new(&mut rng, width);
     let palette: Vec<[f32; 3]> = (0..NX.div_ceil(width))
         .map(|_| [rng.unit(), rng.unit(), rng.unit()])
         .collect();
@@ -47,14 +46,7 @@ pub(super) fn every_attribute(seed: u64) -> Case {
     case.name = "attributes-every-one";
     let mut rng = seeded(seed ^ 0x5EED);
     let count = case.vertex_count();
-    case.uv0 = Some(
-        (0..count)
-            .flat_map(|v| {
-                let (cx, cy) = Exploded::corner_of(v);
-                [cx as f32, cy as f32]
-            })
-            .collect(),
-    );
+    case.uv0 = Some(Exploded::corner_uvs(count));
     case.uv1 = Some(
         (0..count)
             .flat_map(|v| {

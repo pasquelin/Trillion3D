@@ -5,6 +5,7 @@ import { posePlacement } from './placementPose.ts'
 import { sphereFromBoundsBatch } from '../../../../../math/src/batch/culling.ts'
 import { emptyWorldBox, hostWorldBounds } from '../../../scene/host/world/bounds.ts'
 import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 
 /** A node that may carry a mesh's morph weights. */
 type Weighted = { morphTargetInfluences?: number[] }
@@ -143,7 +144,8 @@ export const graphNodeOf = (node: Object3D): Object3D | undefined => sources.get
 
 /** Each table of a model's nodes by source index, the index of each node (`sourceIndexOf`). */
 const indexOfs = new WeakMap<readonly Object3D[], Map<Object3D, number>>()
-const sphere = new Float64Array(4)
+const sphere = new Float64Array(4),
+  undone = new Float64Array(16)
 
 /** The source index of each graph node of `nodes` (by source index, a hole where a partition's
  *  cell places a node in its stead), made once a table. */
@@ -160,16 +162,24 @@ export function sourceIndexOf(nodes: readonly Object3D[]) {
 /**
  * The subtree of the graph node of source node `index` (`nodes`, by source index, a hole where a
  * partition's cell places a node in its stead): the source indices of the nodes it holds, itself
- * included, and the radius of the box they draw in its parent's frame (0 for none).
+ * included, the radius of the box they draw in its parent's frame (0 for none), and that box in
+ * the node's own frame (each box posed by its world matrix and the node's undone), off its origin where what it
+ * draws is — a mast whose origin is at its foot stands over it —, empty for none: what the grass
+ * reads of a compiled model's body whose hull the page cannot read
+ * (`../../../physics/cooked/cookedBodies.ts`).
  */
 export function graphSubtree(nodes: readonly Object3D[], index: number) {
   const indexOf = sourceIndexOf(nodes)
   const indices: number[] = []
-  nodes[index].traverse((node) => {
+  const graph = nodes[index]
+  graph.traverse((node) => {
     const at = indexOf.get(node)
     if (at !== undefined) indices.push(at)
   })
-  const b = hostWorldBounds(nodes[index], emptyWorldBox())
-  sphereFromBoundsBatch(sphere, b, 1)
-  return { indices, radius: Math.max(0, sphere[3]) }
+  sphereFromBoundsBatch(sphere, hostWorldBounds(graph, emptyWorldBox()), 1)
+  // The world matrices brought up to date by the bounds' frame pass; each box posed in the node's
+  // frame, never the world box brought back, which a turn off the axes inflates.
+  const frame = invertMatrix4(undone, graph.matrixWorld.elements)
+  const box = hostWorldBounds(graph, emptyWorldBox(), null, frame)
+  return { indices, radius: Math.max(0, sphere[3]), box }
 }

@@ -16,6 +16,7 @@ import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute
 import { sceneWithLoads } from './savedScene.fixture.ts'
 import { SCENE_FORMAT_VERSION } from './format.ts'
 import { materialKey } from '../world/repaint.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('what a page placed under a loaded model is saved, what its file carried is not', async () => {
   const scene = sceneWithLoads([])
@@ -126,7 +127,7 @@ test('a model that cannot be loaded leaves the scene as it was, late arrivals in
   saved.children.push(model('late'), model('broken'))
   await assert.rejects(scene.fromJSON(saved), /unreachable/)
   await late
-  await new Promise(setImmediate)
+  await turns(1)
   const left = scene.children
   assert.ok(
     left.length === 1 && left[0] === kept,

@@ -10,7 +10,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createObjectTracker } from './objectTracker.ts'
-import { field, IDENTITY } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { field } from './objectTracker.fixture.ts'
 import { builds, countingAtlas, pair, placementsOf, world } from './objectTrackerEnded.fixture.ts'
 
 test('roots traded between ranks since the whole read, or the builds no longer held, reads the roots as a whole', () => {
@@ -70,7 +71,7 @@ test('roots retired, compacted away and added at the same count while their tree
       for (const root of w.roots) if (!root.retired) w.roots[kept++] = root
       w.roots.length = kept
       while (w.roots.length < count) {
-        const elements = new Float64Array(IDENTITY)
+        const elements = Float64Array.from(IDENTITY_MATRIX4)
         elements[12] = Math.round(w.random() * 1000)
         elements[14] = Math.round(w.random() * 1000)
         const tree = w.kinds[Math.floor(w.random() * w.kinds.length)]

@@ -8,17 +8,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 
 test('a transparent pane in front of the floor is no contact occluder, an opaque wall is', async () => {
-  const page = (await loadPage(
+  const read = await runPageOnDawn(
     resolve(import.meta.dirname, 'glassContactPage.ts'),
     'pagedShadowGlassContact',
-  )) as typeof import('./glassContactPage.ts')
-  const pageErrors: string[] = []
-  const read = await runOnDawn(page.testGlassContact, undefined, pageErrors)
+    (page: typeof import('./glassContactPage.ts')) => page.testGlassContact(),
+    undefined,
+  )
   console.log(JSON.stringify(read))
-  assert.deepEqual([...read.errors, ...pageErrors], [])
   assert.equal(read.floor, read.rayLength, 'the bare floor: nothing blocks the light')
   assert.ok(read.wall < read.rayLength * 0.5, `an opaque wall blocks it: ${read.wall}`)
   assert.equal(read.pane, read.rayLength, 'the pane: no darkening, the transmission is its shadow')

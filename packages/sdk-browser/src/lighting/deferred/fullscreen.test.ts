@@ -3,7 +3,6 @@
 // the source makes one synchronously.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
 import {
   chainCompiled,
   chainPending,
@@ -20,6 +19,7 @@ import { computeDescriptor, fakeClock, refusingDevice, triangle } from './fullsc
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { createKernel } from '../surfaceAtlas/kernel.ts'
 import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
+import { engineSources } from '../../gpu/core/engineSources.fixture.ts'
 
 test('an asked pipeline compiles off the thread once, the frames waiting until it landed', async () => {
   const { device, compiled, land, renderPipelines } = gatedDevice()
@@ -202,13 +202,9 @@ const STILL_SYNCHRONOUS = ['lighting/deferred/fullscreen.ts']
 const SYNC_CREATE = /\.create(?:Render|Compute)Pipeline\(/
 
 test('no new module makes a pipeline synchronously', () => {
-  const root = new URL('../../', import.meta.url)
-  const sources = (readdirSync(root, { recursive: true }) as string[]).filter(
-    (file) => file.endsWith('.ts') && !/\.(test|fixture|perf|browser)\.ts$/.test(file),
-  )
-  const making = sources.filter((file) =>
-    SYNC_CREATE.test(readFileSync(new URL(file, root), 'utf8')),
-  )
+  const making = engineSources(/\.(test|fixture|perf|browser)\.ts$/)
+    .filter(([, text]) => SYNC_CREATE.test(text))
+    .map(([file]) => file)
   assert.deepEqual(
     making.filter((file) => !STILL_SYNCHRONOUS.includes(file)),
     [],

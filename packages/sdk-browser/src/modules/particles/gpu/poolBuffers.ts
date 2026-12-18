@@ -11,6 +11,7 @@ import { giveRows, type PoolState } from './poolModules.ts'
 import { slotsOf, type Arenas } from './arenas.ts'
 import { headAt, memberArgsAt } from './arena.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** Whether one arena binds `pool`, `most` slots at the most; a pool past it is told once, by name. */
 export function bindsState(
@@ -94,11 +95,7 @@ export function makeState(device: GPUDevice, arenas: Arenas, pool: ParticlePool)
     arena,
     member,
     slots,
-    draw: device.createBuffer({
-      label: `${PARTICLES_PASS} draw`,
-      size: DRAW_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    draw: uniformBuffer(device, `${PARTICLES_PASS} draw`, DRAW_BYTES),
     drawn: undefined,
     depth: undefined,
     drawnOn: -1,

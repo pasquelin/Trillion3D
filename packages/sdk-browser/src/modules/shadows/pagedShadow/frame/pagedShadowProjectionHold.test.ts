@@ -12,8 +12,9 @@ import {
   SHADOW_RAY_COUNT_MAX,
   PAGED_SHADOW_UNFILTERED_RAYS,
 } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const IDENTITY = Float64Array.from(IDENTITY_MATRIX4)
 const mask = {}
 const EIGHT_BY_FOUR = {
   ...{ shadowRayCountDirectional: 8, shadowRayCountLocal: 8 },

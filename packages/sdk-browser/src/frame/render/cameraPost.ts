@@ -135,14 +135,22 @@ export function enterCameraContext(rt: WebgpuPagesRuntime, camera: ViewCamera) {
 /** The vignette the drawn view shows: the world's (`environmentVignette`), the camera's blended
  *  over it where its post-process sets one. */
 export function viewVignette(rt: Pick<WebgpuPagesRuntime, 'context' | 'lights'>) {
-  const world = environmentVignette(rt.lights.store.environment),
-    display = rt.context.cameraDisplay
-  return display?.vignette === undefined ? world : lerp(world, display.vignette, display.weight)
+  return overWorld(rt, environmentVignette(rt.lights.store.environment), 'vignette')
 }
 
 /** The tonemapper's sharpening the drawn view takes, as `viewVignette` reads the vignette. */
 export function viewSharpness(rt: Pick<WebgpuPagesRuntime, 'context' | 'lights'>) {
-  const world = environmentSharpness(rt.lights.store.environment),
-    display = rt.context.cameraDisplay
-  return display?.sharpness === undefined ? world : lerp(world, display.sharpness, display.weight)
+  return overWorld(rt, environmentSharpness(rt.lights.store.environment), 'sharpness')
+}
+
+/** The world's setting `world`, the drawn view's camera's `key` blended over it by the camera's
+ *  weight where its post-process sets one (`cameraDisplay`). */
+function overWorld(
+  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  world: number,
+  key: 'vignette' | 'sharpness',
+) {
+  const display = rt.context.cameraDisplay,
+    own = display?.[key]
+  return own === undefined ? world : lerp(world, own, display!.weight)
 }

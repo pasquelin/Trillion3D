@@ -2,7 +2,6 @@
 // settle and hold through their noise, at any read-back lag (`scaleSteady.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { HZ120, HZ60, steadyLoad } from './scaleFit.fixture.ts'
 import { createScaleWindow } from './scaleWindow.ts'
 import {
@@ -17,6 +16,7 @@ import {
   SEEDS,
   SEEN,
   told,
+  drawInto,
 } from './scaleSteady.fixture.ts'
 
 for (const [hz, refresh] of [
@@ -43,10 +43,12 @@ test('a steady load with 3 % noise on the GPU time: no change larger than 3 % on
   )
 })
 
-// Unfinished (`scripts/check/unfinished-tests.ts`): a fixed part of 85 % held at 60 a second
-// leaves about 1.2 ms to the pixels, which the noise of the model's own estimates swings by 3 to 5 %
-// of the scale — a few moves a minute, up to 9 drops over 3 % in five minutes, where develop makes up
-// to 50. Its cure is an issue of its own.
+// Before the cure (#1664): a fixed part of 85 % held at 60 a second leaves about 1.2 ms to the
+// pixels; the part per pixel read off the line at the browse's scales swung 8 % with the few frames
+// drawn since a move, the scale 4 %, every few seconds — and a line from that small move, 20 times
+// vaguer than the split held, passed for its contradiction at last (seed 1, at 66 s: 14.90 ± 0.04
+// replaced by 12.04 ± 0.70, the cadence eaten, the scale lifted to its most): 11 of the 12 seeds
+// dropped more than 3 % once settled, up to 7 times.
 test('a fixed part of 85 % of the budget with 3 % noise on the GPU time: no change larger than 3 % once settled', () => {
   assert.deepEqual(
     breaking(
@@ -71,12 +73,7 @@ test('a settled split, on a move of the scale: no vaguer split replaces it', () 
     const f = createScaleWindow({ auto: true, min: 0.5, max: 1 }),
       h = f.dynamic,
       gpu = steadyLoad(14.88, 2.63, 0.03, seed),
-      draw = (s: number, frames: number) => {
-        for (let i = 0; i < frames; i++) {
-          recordFrame(h, f, gpu(s), s)
-          refreshFraction(h, f)
-        }
-      }
+      draw = drawInto(f, gpu)
     Object.assign(h, { budgetMs: 2 * HZ120, ignore: 0 })
     draw(1, 256)
     draw(0.7, 3000)

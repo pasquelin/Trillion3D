@@ -13,7 +13,7 @@ import { newHeldCensus } from '../../../diagnostic/why/heldCensus.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { createImageDelay } from '../../loop/imageDelay.ts'
 
-/** The frame's counters and what the last image showed. */
+/** The frame's counters: what it drew, what it set aside and the images it counted. */
 function runCounters(
   clearColor: number,
 ): Pick<
@@ -29,19 +29,13 @@ function runCounters(
   | 'occluded'
   | 'postHidden'
   | 'frame'
+  | 'images'
+  | 'viewFrames'
+  | 'viewImages'
   | 'imageRevision'
   | 'timedSamples'
   | 'imagesCut'
   | 'imageCutParts'
-  | 'diagnostic'
-  | 'shownDiagnostic'
-  | 'meshEdges'
-  | 'diagnosticPixelError'
-  | 'lastCamera'
-  | 'gpuSelection'
-  | 'hizPyramidFresh'
-  | 'depthDrawn'
-  | 'gpuMetricsReady'
 > {
   return {
     clearColor,
@@ -55,10 +49,31 @@ function runCounters(
     occluded: 0,
     postHidden: 0,
     frame: 0,
+    images: 0,
+    viewFrames: 0,
+    viewImages: 0,
     imageRevision: 0,
     timedSamples: 0,
     imagesCut: 0,
     imageCutParts: 0,
+  }
+}
+
+/** What the last image showed: its diagnostic view, its camera and the passes it left fresh. */
+function runShown(): Pick<
+  WebgpuRunState,
+  | 'diagnostic'
+  | 'shownDiagnostic'
+  | 'meshEdges'
+  | 'diagnosticPixelError'
+  | 'lastCamera'
+  | 'gpuSelection'
+  | 'hizPyramidFresh'
+  | 'hizTraceOwed'
+  | 'depthDrawn'
+  | 'gpuMetricsReady'
+> {
+  return {
     diagnostic: 'beauty',
     shownDiagnostic: 'beauty',
     meshEdges: null,
@@ -66,6 +81,7 @@ function runCounters(
     lastCamera: undefined,
     gpuSelection: undefined,
     hizPyramidFresh: false,
+    hizTraceOwed: false,
     depthDrawn: false,
     gpuMetricsReady: false,
   }
@@ -164,6 +180,7 @@ function runGate(
   | 'heldOn'
   | 'frameVerdict'
   | 'drawnBecause'
+  | 'imageAsked'
   | 'imageWithheld'
   | 'initialLoad'
   | 'streamingBlocks'
@@ -183,6 +200,7 @@ function runGate(
     // No image yet: the first one is drawn, for no reason recorded.
     frameVerdict: 'drawn',
     drawnBecause: null,
+    imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     // No image is shown before the view has loaded (`../../loop/firstImage.ts`).
     imageWithheld: true,
     initialLoad: true,
@@ -204,6 +222,7 @@ function runFlight(): Pick<
   | 'feedbackWritten'
   | 'worldUploadRevision'
   | 'movedWorlds'
+  | 'rowsEpoch'
   | 'funding'
 > {
   return {
@@ -220,6 +239,7 @@ function runFlight(): Pick<
     worldUploadRevision: 0,
     // No frame before the first image: it uploads, whatever happens.
     movedWorlds: createChangedRuns(),
+    rowsEpoch: 0,
     funding: {
       ledgerBytes: undefined,
       refreshing: undefined,
@@ -235,6 +255,7 @@ export function createWebgpuRunState(
 ): WebgpuRunState {
   return {
     ...runCounters(clearColor),
+    ...runShown(),
     ...createWebgpuBudgetState(),
     ...runDraws(),
     ...runPages(),

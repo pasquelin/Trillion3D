@@ -7,20 +7,11 @@
 // worlds of a page share a measure is `benchmarkShared.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BENCHMARK_MODULE } from '../../../../sdk-core/src/modules/benchmark/descriptor.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
-import { KEPT } from './benchmark.fixture.ts'
-import { ADAPTER, OFF, settle, worldOf, type Made } from './benchmarkModule.fixture.ts'
+import { OFF, keptLoad, settle, worldOf, type Made } from './benchmarkModule.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 import { fakePage } from '../../session/world/fakePage.fixture.ts'
-
-test('the benchmark module is on by default and has no parts', () => {
-  assert.deepEqual(
-    [BENCHMARK_MODULE.name, BENCHMARK_MODULE.enabledByDefault, BENCHMARK_MODULE.parts],
-    ['benchmark', true, []],
-  )
-})
 
 test('no word: auto with nothing kept measures once, after its first image', async (t) => {
   const { modules, quality: q, decided, asked, worker, source } = worldOf(t, 'auto')
@@ -74,8 +65,7 @@ test('a world that never asks: its start and its stop fetch nothing', async (t) 
 
 test('off: auto draws the result kept for the adapter; a run asked is refused before its code', async (t) => {
   const store = createPageStore()
-  const found = async () => async () => ({ result: KEPT, adapter: ADAPTER })
-  await worldOf(t, 'max', { store, load: found }).quality.benchmark() // an earlier visit's run
+  await worldOf(t, 'max', { store, load: keptLoad() }).quality.benchmark() // an earlier visit's run
   const { modules, quality: q, decided, asked } = worldOf(t, 'auto', { store })
   modules.page.set('benchmark', false)
   await decided()
@@ -144,8 +134,7 @@ test('the world disposed stops its run as the module’s stop does: no worker st
 
 test('stopped during the last graphics round, which the device cannot recall: nothing kept', async (t) => {
   const round = createDeferred<void>()
-  const load = async () => async () => (await round.promise, { result: KEPT, adapter: ADAPTER })
-  await stoppedRun(worldOf(t, 'max', { load }), round.resolve)
+  await stoppedRun(worldOf(t, 'max', { load: keptLoad(round.promise) }), round.resolve)
 })
 
 test('its stop refuses a run at once, the device, its work or the code still on its way', async (t) => {

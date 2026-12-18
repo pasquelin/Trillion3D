@@ -64,9 +64,11 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     // (`modules/guides/engine.ts`, `transform/index.ts`, `sdk-core/src/modules/guides/engine.ts`):
     // the world's guide set — the declarations a page makes, the module's word on them — and the
     // life its hooks switch; the control a page makes at once — its options checked, its state and
-    // events (`transform.ts`, `transformStyle.ts`) — and the `controls` family that names it; and
-    // the descriptor the table lists.
+    // events (`transform.ts`, `transformStyle.ts`) — and the `controls` family that names it; the
+    // ground grid a page makes at once, its look checked and its handle (`guideGrid.ts`), whose
+    // default look the package publishes; and the descriptor the table lists.
     held: [
+      'sdk-browser/src/modules/guides/guideGrid.js',
       'sdk-browser/src/modules/guides/guideObject.js',
       'sdk-browser/src/modules/guides/guideSet.js',
       'sdk-browser/src/modules/guides/guideShape.js',
@@ -126,10 +128,16 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/terrain/', 'sdk-core/src/modules/terrain/'],
     // The module's price, which the core reads through its light door (`modules/terrain/engine.ts`,
     // `sdk-core/src/modules/terrain/engine.ts`): the world's terrains its hooks start and stop, the
-    // level a component is drawn at, which the shadows read, and the descriptor the table lists.
+    // level a component is drawn at, which the shadows read, and the descriptor the table lists;
+    // and the grass's light door (`modules/terrain/grass/engine.ts`), through which `terrain`
+    // publishes the varieties' defaults read without fetching the grass's code
+    // (`api/terrainFamily.ts`), with the blades' row of the pass slots and whether an image wants it.
     held: [
       'sdk-browser/src/modules/terrain/worldTerrains.js',
       'sdk-browser/src/modules/terrain/lod.js',
+      'sdk-browser/src/modules/terrain/grass/engine.js',
+      'sdk-browser/src/modules/terrain/grass/wanted.js',
+      'sdk-browser/src/modules/terrain/grass/varietyDefaults.js',
       'sdk-core/src/modules/terrain/descriptor.js',
     ],
   },

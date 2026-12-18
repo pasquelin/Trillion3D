@@ -1,4 +1,5 @@
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import { resetHistory } from '../../gpu/core/stampOnSubmit.ts'
 import {
   AMBIENT_OCCLUSION_RULES,
   resolveAmbientOcclusion,
@@ -113,6 +114,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
       world: [],
       perspective: true,
       noiseIndex: 0,
+      counted: NEVER_SEEN,
       frame: 0,
       viewProjection: [],
       historyCut: false,
@@ -133,10 +135,8 @@ function createAmbientOcclusion(): AmbientOcclusion {
     dispose() {
       state.view?.dispose()
       state.view = state.output = undefined
-      history.view = undefined
-      history.valid = false
-      history.images = 0
-      history.seen = NEVER_SEEN
+      // The images in flight drew on the textures let go: none of their stamps is applied.
+      resetHistory(history, { view: undefined, valid: false, images: 0, seen: NEVER_SEEN })
     },
   })
   return state
@@ -360,6 +360,7 @@ function imageOf(
   image.perspective = cam.perspective > 0.5
   image.noiseIndex = lightingPhase(rt)
   image.frame = rt.run.frame
+  image.counted = rt.run.images
   image.viewProjection = cam.viewProjection
   image.accumulates = !!rt.gpu.temporal?.frame.active
   // The camera the history's image was drawn with: the view's, where that image is the one before; a history that skipped an

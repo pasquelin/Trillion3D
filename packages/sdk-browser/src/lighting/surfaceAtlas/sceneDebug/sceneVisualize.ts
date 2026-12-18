@@ -11,6 +11,7 @@ import { computeBufferEntry, computeTextureEntry } from '../../../gpu/core/compu
 import { lightAtlasSampleType, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
@@ -59,6 +60,7 @@ import { encodeDedicatedRays } from './hardware/dedicatedRays.ts'
 import { createSceneHardware } from './hardware/hardware.ts'
 import { HARDWARE_PARAMS } from './hardware/layout.ts'
 import { createHardwareTarget } from './hardware/target.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SCENE SEEN FROM THE CAMERA (`scene-visualization`, `sceneVisualizeWgsl.ts`): one full-screen draw over the display image, every pixel its own ray. The world's probes it
@@ -216,20 +218,15 @@ interface SceneKept {
 }
 
 /** The render pass the raster draws share, its one attachment rewritten at each image. */
-const sharedAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const sharedPass: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [sharedAttachment] }
+const { target: sharedAttachment, descriptor: sharedPass } = loadedColourTarget(LABEL)
 
 /** The uniform of draw number `draw`. */
 const paramsBufferOf = (device: GPUDevice, kept: SceneKept, draw: number) =>
-  (kept.paramsBuffers[draw] ??= device.createBuffer({
-    label: `${LABEL} parameters ${draw}`,
-    size: kept.params.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  (kept.paramsBuffers[draw] ??= uniformBuffer(
+    device,
+    `${LABEL} parameters ${draw}`,
+    kept.params.byteLength,
+  ))
 
 /** What the image reads once for all its draws written into `kept.image`, the maps' uniform written
  *  and the stand-in of the light's final map made; none where the lighting is not there to read. */
@@ -484,11 +481,7 @@ function encodeSceneVisualize(
 /** The pass that draws the scene seen from the camera, its parameters and the stand-ins for what the world lacks, kept between images. */
 export function createSceneVisualize(device: GPUDevice) {
   const params = new Float32Array(SCENE_VISUALIZE_PARAM_WORDS)
-  const mapsBuffer = device.createBuffer({
-    label: `${LABEL} maps`,
-    size: 48,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const mapsBuffer = uniformBuffer(device, `${LABEL} maps`, 48)
   const grid = standInBuffer(device, `${LABEL} levels`, BOUNCE_GRID_BYTES, GPUBufferUsage.UNIFORM)
   const tableTexture = standInTexture(device, `${LABEL} table`, 'rgba32float')
   const table = { texture: tableTexture, view: tableTexture.createView({ dimension: '2d-array' }) }

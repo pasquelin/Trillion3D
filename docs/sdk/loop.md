@@ -113,13 +113,30 @@ world.onFrame(({ metrics }) => {
 })
 ```
 
-`metrics.frameVerdict` says what became of the image: `drawn`; `still` (held, the previous image
+`metrics.frameVerdict` says what became of the image: `drawn` (drawn at the frame's pose and
+submitted: no verdict says drawn before the image was); `still` (held, the previous image
 to the bit); `heldOnAnswer` (a compile or a buffer the device owes); `targetsAwaited` (targets not
 granted); `swapped` (drawn into targets swapped in); `noiseFinal` (the last image before a still
-view holds); `withheld` (drawn, not shown before the view loaded). `metrics.drawnBecause` names the
+view holds); `withheld` (drawn, not shown before the view loaded); `notDrawn` (asked and not
+drawn — its cut did not run, a target was missing, its encode failed —: the image before stays,
+`drawnBecause` is `null`, and the next frame asks again; `world.diagnostic.why` names why);
+`drawnOwed` (drawn for the slot the frame pace puts it on the canvas at, a refresh or more later:
+the canvas still shows the image before; the first frame after its present tells it shown by its
+number, `metrics.owedShown` — its `metrics.image` —, and the verdict it was asked with,
+`metrics.owedShownVerdict` (`drawn`, `noiseFinal`, `swapped`; a `noiseFinal` never told over),
+and how many went on since the frame before, `metrics.owedShownCount`; one dropped before its slot is
+`notDrawn`, `owedDropped`, in `world.diagnostic.why`, and the view draws again). `metrics.drawnBecause` names the
 one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`clouds`,
-`taaConverging`, `frameDifference`, …), else the first unsettled work (`texturesPending`,
-`noisePhase`, …), else the view's `firstImage`, the revision that moved (`scene`, `view`,
+`taaConverging`, `frameDifference`, …), else `view` when the camera moved since the view's last
+image drawn (its pose, projection or viewport, or a cut the page asked of it; a cut the engine
+asks itself is no move) and nothing is unsettled but the work
+its move owes itself (`cutMoving`, `metricsPending`, `cutPending`, `residencyBusy`, named after it;
+with any other work owed, such as `texturesPending`, the first unsettled names the image as it would
+with the camera still), else the first unsettled work (`texturesPending`, `noisePhase`, …), else
+the view's `firstImage`, the revision that moved (`scene`, `view` — a view setting such as the depth
+range or the quality threshold alone, a held image the engine broke itself (a mirror drawn,
+targets made, a sky face waiting, the simple lights, the view placed, its own cut), or a camera's
+move its last image already drew —,
 `resources`), `confirming` (the image after a change, which proves it settled) or `unstable` (the
 last two images differed in their work with no revision moved), else `noiseClock`; `swapped` for a
 quiet image drawn into targets swapped in, `forced` for one a measurement forces (its verdict

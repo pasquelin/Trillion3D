@@ -43,7 +43,7 @@ fn floats(g: &Value, bin: &[u8], semantic: &str) -> Vec<f32> {
 }
 
 fn near(a: &[f32], b: &[f32]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-5)
+    crate::tests::base::close(a, b, 1e-5)
 }
 
 // Behaviour: a node naming a spline takes a bent copy of its mesh and the spline leaves its

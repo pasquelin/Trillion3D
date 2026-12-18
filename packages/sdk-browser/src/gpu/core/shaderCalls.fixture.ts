@@ -1,21 +1,33 @@
 // How the engine compiles a WGSL text, read from its sources for the shader sweep
 // (`engineShaders.calls.test.ts`): the ways to compile — the device's `createShaderModule`, whose
 // descriptor names the text `code`, and every function one of whose parameters a way is handed as
-// its text (`autoKernel`, `startedComputeStage`, a pass's own wrapper) —, each call of them, what the
-// text it hands is to the list, and the entry points it names. A name is its binding, `name@url` of
-// the module that declares it: two texts of one name are two texts.
-import { argumentsAt, codeOf, declarationOf, uncommented, valueAt } from './sourceCode.fixture.ts'
+// its text (`autoKernel`, `startedComputeStage`, a pass's own wrapper) or that returns such a
+// function (`stageMakerOf`) —, each call of them, what the text it hands is to the list, and the
+// entry points it names. A name is its binding, `name@url` of the module that declares it: two
+// texts of one name are two texts.
+import {
+  argumentsAt,
+  codeOf,
+  declarationOf,
+  parametersAt,
+  returnedAt,
+  uncommented,
+  valueAt,
+} from './sourceCode.fixture.ts'
 
 /** A source file's text by its URL; '' for one that is not there. */
 export type Read = (href: string) => string
 
 /** A way to compile: the function `binding`, its text the argument `text` (its parameter
- *  `parameter`), its entry point or list of them the argument `entry`. */
+ *  `parameter`), its entry point or list of them the argument `entry`. A maker's (`made`) is the
+ *  function `binding` returns: its calls are those of the names that hold what it makes, assigned
+ *  from a call of it or typed `made` (the binding of its return type, '' when it names none). */
 interface Way {
   readonly binding: string
   readonly text: number
   readonly parameter: string
   readonly entry?: number
+  readonly made?: string
 }
 
 /** The device's way: its text is the `code` of its descriptor. */
@@ -98,34 +110,44 @@ export function shaderReader(read: Read) {
       valueAt(bare(file), code(file), d.index + d[0].length),
     )
 
+  /** The names `source` holds what `maker` makes by: assigned from a call of it, or typed `type`. */
+  const madeBy = (source: string, maker?: string, type?: string) =>
+    [
+      maker && String.raw`\b(?:const|let)\s+(\w+)\s*=\s*${maker}\s*\(`,
+      type && String.raw`(\w+)\s*\??:\s*${type}\b(?![.<\w])`,
+    ].flatMap((made) => (made ? [...source.matchAll(new RegExp(made, 'g'))].map((m) => m[1]) : []))
+
   /** The calls of `ways` in `file`, each found by the name the file knows the way by. */
   function callsOf(file: string, ways: readonly Way[]): Call[] {
     const source = code(file)
     const local = new Map([...importsOf(file)].map(([name, binding]) => [binding, name]))
+    const nameOf = (binding: string) =>
+      binding.endsWith(`@${file}`) ? binding.split('@')[0] : local.get(binding)
     const calls: Call[] = []
     for (const way of ways) {
-      const own = way.binding.endsWith(`@${file}`)
-      const name =
-        way === DEVICE
-          ? 'createShaderModule'
-          : own
-            ? way.binding.split('@')[0]
-            : local.get(way.binding)
-      if (!name || !source.includes(name)) continue
-      const pattern =
-        way === DEVICE
-          ? /\.createShaderModule\s*\(/g
-          : new RegExp(String.raw`(?<![.\w$]|function\s+)${name}\s*\(`, 'g')
-      for (const found of source.matchAll(pattern)) {
-        const open = found.index + found[0].length - 1
-        calls.push({ way, at: found.index, args: argumentsAt(bare(file), open, source) })
+      const name = way === DEVICE ? 'createShaderModule' : nameOf(way.binding)
+      const called =
+        way.made === undefined
+          ? [name]
+          : madeBy(source, name, way.made ? nameOf(way.made) : undefined)
+      for (const each of new Set(called)) {
+        if (!each || !source.includes(each)) continue
+        const pattern =
+          way === DEVICE
+            ? /\.createShaderModule\s*\(/g
+            : new RegExp(String.raw`(?<![.\w$]|function\s+)${each}\s*\(`, 'g')
+        for (const found of source.matchAll(pattern)) {
+          const open = found.index + found[0].length - 1
+          calls.push({ way, at: found.index, args: argumentsAt(bare(file), open, source) })
+        }
       }
     }
     return calls
   }
 
   /** Every way to compile of `files`: the device's, and each function of a file one of whose
-   *  parameters a way's call there hands as its text — a name the file gives no value of its own. */
+   *  parameters — or of the function it returns — a way's call there hands as its text: a name the
+   *  file gives no value of its own. */
   function waysOf(files: readonly string[]) {
     const ways: Way[] = [DEVICE]
     for (let more = true; more;) {
@@ -141,13 +163,19 @@ export function shaderReader(read: Read) {
           const binding = `${found[1] ?? found[2]}@${file}`
           if (ways.some((way) => way.binding === binding)) continue
           const open = found.index + found[0].length - 1
-          const names = (argumentsAt(bare(file), open, code(file)) ?? []).map(
-            (parameter) => parameter.match(/^(?:\.\.\.)?(\w+)/)?.[1] ?? '',
-          )
+          let names = parametersAt(bare(file), open, code(file)),
+            made: { made: string } | undefined
+          // A maker: the text is handed to the function it returns, read at that one's calls.
+          const returned = !names.some((n) => handed.has(n)) && returnedAt(code(file), open)
+          if (returned) {
+            names = parametersAt(bare(file), returned.open, code(file))
+            made = { made: returned.type ? bindingOf(file, returned.type) : '' }
+          }
           const at = names.findIndex((name) => handed.has(name))
           if (at < 0) continue
           const entry = names.findIndex((name) => ENTRY_PARAMETER.test(name))
-          ways.push({ binding, text: at, parameter: names[at], ...(entry >= 0 && { entry }) })
+          const extra = { ...(entry >= 0 && { entry }), ...made }
+          ways.push({ binding, text: at, parameter: names[at], ...extra })
           more = true
         }
       }

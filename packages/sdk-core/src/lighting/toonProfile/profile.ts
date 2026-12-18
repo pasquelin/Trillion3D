@@ -1,4 +1,5 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import type { Texture } from '../../world/texture/texture.ts'
 import { isTexture } from '../../texture/contract.ts'
 
@@ -118,9 +119,7 @@ const isKey = (key: unknown, colour: boolean): key is ToonColourKey =>
   Array.isArray(key) &&
   key.length === 2 &&
   Number.isFinite(key[0]) &&
-  (colour && Array.isArray(key[1])
-    ? key[1].length === 3 && key[1].every(Number.isFinite)
-    : Number.isFinite(key[1]))
+  (colour && Array.isArray(key[1]) ? isFiniteTuple(key[1], 3) : Number.isFinite(key[1]))
 
 /** The keys `value` holds if it is a list of one key or more of the right kind, in order of time, else `undefined`. */
 function sortedKeys<K extends ToonColourKey | ToonCurveKey>(value: unknown, colour: boolean) {

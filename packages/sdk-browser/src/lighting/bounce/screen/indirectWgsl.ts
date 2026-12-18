@@ -2,6 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { lambertDiffuse } from '../../../../../math/src/wgsl/lighting.ts'
+import { clampToExtent } from '../../../../../math/src/wgsl/sampling.ts'
 import { PIXEL_MODEL } from '../../../materials/surface/pixelModel.ts'
 import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
 import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
@@ -37,6 +38,7 @@ export const screenFoliageStatement = (cut: { thin: boolean; models: boolean }) 
 
 const SCREEN_INDIRECT_DEPS = [
   lambertDiffuse,
+  clampToExtent,
   unpackLight,
   SP_BENT_WGSL,
   VIEW_WGSL,
@@ -56,17 +58,14 @@ var<private> screenClosure:u32;
 fn screenClosuresGathered()->bool{return (u32(view.viewProbes.w)&${SCREEN_CLOSURES_GATHERED}u)!=0u;}
 fn screenWordsAt(coord:vec2i)->vec4u{
  if(screenClosure==0u||!screenClosuresGathered()){
-  let last=vec2i(textureDimensions(screenIndirect))-vec2i(1);
-  return textureLoad(screenIndirect,clamp(coord,vec2i(0),last),0);
+  return textureLoad(screenIndirect,clampToExtent(coord,vec2i(textureDimensions(screenIndirect))),0);
  }
- let last=vec2i(textureDimensions(screenIndirectClosures))-vec2i(1);
- return textureLoad(screenIndirectClosures,clamp(coord,vec2i(0),last),screenClosure,0);
+ return textureLoad(screenIndirectClosures,clampToExtent(coord,vec2i(textureDimensions(screenIndirectClosures))),screenClosure,0);
 }
 `
     : `@group(0) @binding(${DEFERRED_BINDINGS.screenIndirect}) var screenIndirect:texture_2d<u32>;
 fn screenWordsAt(coord:vec2i)->vec4u{
- let last=vec2i(textureDimensions(screenIndirect))-vec2i(1);
- return textureLoad(screenIndirect,clamp(coord,vec2i(0),last),0);
+ return textureLoad(screenIndirect,clampToExtent(coord,vec2i(textureDimensions(screenIndirect))),0);
 }
 `
 
@@ -75,14 +74,14 @@ const screenNearBounceReads = (closures: boolean) =>
   closures
     ? `fn screenNearBounceAt(coord:vec2i)->vec3f{
  if(screenClosure==0u||!screenClosuresGathered()){
-  return textureLoad(screenNearBounce,clamp(coord,vec2i(0),vec2i(textureDimensions(screenNearBounce))-vec2i(1))).rgb;
+  return textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb;
  }
- return textureLoad(screenNearBounceClosures,clamp(coord,vec2i(0),vec2i(textureDimensions(screenNearBounceClosures).xy)-vec2i(1)),screenClosure,0).rgb;
+ return textureLoad(screenNearBounceClosures,clampToExtent(coord,vec2i(textureDimensions(screenNearBounceClosures).xy)),screenClosure,0).rgb;
 }
 @group(0) @binding(${DEFERRED_BINDINGS.screenNearBounceClosures}) var screenNearBounceClosures:texture_2d_array<f32>;
 `
     : `fn screenNearBounceAt(coord:vec2i)->vec3f{
- return textureLoad(screenNearBounce,clamp(coord,vec2i(0),vec2i(textureDimensions(screenNearBounce))-vec2i(1))).rgb;
+ return textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb;
 }
 `
 

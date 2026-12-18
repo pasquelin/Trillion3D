@@ -5,6 +5,7 @@ import { buildDistanceField, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
 import type { MeshField } from './distanceFieldFile.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
+import { signedBoxDistance } from '../../../math/src/geometry/signedBoxDistance.fixture.ts'
 
 const UNIQUE = DISTANCE_FIELD_UNIQUE_BRICK
 const BRICK = DISTANCE_FIELD_BRICK
@@ -105,8 +106,7 @@ test("a cube's voxels hold its distance to the surface, negative inside, positiv
     outside = 0
   for (const { at, distance } of voxels) {
     // The signed distance to a box of half side 50: positive outside.
-    const q = at.map((c) => Math.abs(c) - 50)
-    const exact = Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
+    const exact = signedBoxDistance(at, [0, 0, 0], [50, 50, 50])
     const held = Math.max(-band, Math.min(band, exact))
     // Past half the band a voxel's rays reach too few faces to say it is inside (they are as long as the band): the compiler's own limit.
     if (exact < -band / 2) continue

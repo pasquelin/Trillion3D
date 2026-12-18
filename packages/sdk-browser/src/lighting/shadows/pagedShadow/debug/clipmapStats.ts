@@ -3,6 +3,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
+import { disposeStatsHeld, statsHeldSubmitted } from './statsHeld.ts'
 import { PAGED_SHADOW_MIPS } from '../constants.ts'
 import { shownClipmapStats } from '../../../../modules/instruments/engine.ts'
 
@@ -78,16 +79,11 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Gives the text and the readback of a runtime back; whether it held them. */
-export function disposeClipmapStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
-  const state = states.get(rt as WebgpuPagesRuntime)
-  state?.overlay.dispose(rt.gpu.device)
-  state?.ring.destroy()
-  return states.delete(rt as WebgpuPagesRuntime)
-}
+export const disposeClipmapStats = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
+  disposeStatsHeld(states, rt)
 
 /** After the frame's submit: the copy of the rects maps, and lands a few frames late. */
-export const clipmapStatsSubmitted = (rt: object) =>
-  states.get(rt as WebgpuPagesRuntime)?.ring.submitted()
+export const clipmapStatsSubmitted = (rt: object) => statsHeldSubmitted(states, rt)
 
 /**
  * THE CLIPMAP'S STATISTICS (`shadowShowClipmapStats`, the index of the sun clipmap to show, -1 off), written over the display image: the rect of pages each level of the clipmap has

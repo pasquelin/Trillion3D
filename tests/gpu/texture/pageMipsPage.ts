@@ -13,6 +13,7 @@ import { mipLevelCountFor } from '../../../packages/sdk-browser/src/materials/te
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 import { readGpuImage } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
 import { checkView } from '../../kit/fakeDevice/textureRules.ts'
 import { encodeReferenceChain, type ChainCase } from './pageMipsReference.ts'
 
@@ -51,33 +52,40 @@ export async function readLevels(device: GPUDevice, texture: GPUTexture) {
   return levels
 }
 
-/** Each case's levels, the engine's (through the pool format) then the reference's. */
-export async function run(cases: ChainCase[]) {
+/** A device as the engine holds one before a texture reduces: the pipelines compiled, none skipped
+ *  for a first use. */
+export async function mipDevice() {
   const gpu = await openGpuDevice()
   if (!gpu) throw new Error('no WebGPU adapter')
+  await prepareHostReductions(gpu.device, poolEncoding(undefined), ['color', 'data'])
+  return gpu
+}
+
+/** A texture of `chain`'s size, format and whole chain of levels as `descriptor` says, level 0 its
+ *  texels. */
+export function chainTexture(
+  device: GPUDevice,
+  chain: ChainCase,
+  descriptor: Partial<GPUTextureDescriptor> & { usage: number },
+) {
+  const { width, height, format } = chain
+  return filledTexture(device, format, [width, height], chain.texels, 4, {
+    mipLevelCount: mipLevelCountFor(width, height),
+    ...descriptor,
+  })
+}
+
+/** Each case's levels, the engine's (through the pool format) then the reference's. */
+export async function run(cases: ChainCase[]) {
+  const gpu = await mipDevice()
   const { device, errors } = gpu
-  // As the engine does before a texture reduces: the pipelines compiled, none skipped for a first use.
-  await prepareHostReductions(device, poolEncoding(undefined), ['color', 'data'])
   const results: Array<{ engine: Uint8Array[]; reference: Uint8Array[] }> = []
   for (const chain of cases) {
     const { width, height, format } = chain
     const mipLevelCount = mipLevelCountFor(width, height)
     const usage =
       GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC
-    const make = (descriptor: Partial<GPUTextureDescriptor> & { usage: number }) => {
-      const texture = device.createTexture({
-        size: [width, height],
-        format,
-        mipLevelCount,
-        ...descriptor,
-      })
-      device.queue.writeTexture({ texture }, chain.texels, { bytesPerRow: width * 4 }, [
-        width,
-        height,
-      ])
-      return texture
-    }
-    const engine = make({
+    const engine = chainTexture(device, chain, {
       ...materialMipTexture(format),
       usage: usage | GPUTextureUsage.STORAGE_BINDING,
     })
@@ -85,7 +93,9 @@ export async function run(cases: ChainCase[]) {
     // whose usage kept storage binding loses the device in Chrome.
     const view = engine.createView.bind(engine)
     engine.createView = (descriptor) => (checkView(engine, descriptor), view(descriptor))
-    const reference = make({ usage: usage | GPUTextureUsage.RENDER_ATTACHMENT })
+    const reference = chainTexture(device, chain, {
+      usage: usage | GPUTextureUsage.RENDER_ATTACHMENT,
+    })
     const pool = device.createTexture({ size: [width, height], format, mipLevelCount, usage })
     generateMaterialMips(device, [{ texture: engine, ...chain }])
     const encoder = device.createCommandEncoder()

@@ -279,3 +279,17 @@ test('a world drawn again after it stopped awaits its image afresh: the pages an
   assert.deepEqual([loading.read().step, loading.read().total], ['fields', 4])
   assert.deepEqual(pause(), ['image', null, null], 'no fields of the frames before')
 })
+
+test('an image drawn for its slot lifts the veil once it is put on the canvas, never at its drawing', () => {
+  // Drawn for a slot the frame pace puts it on at (`drawnOwed`), an image may still be dropped
+  // before it (`owedDropped`): the first image is the one a later frame tells shown (`owedShown`).
+  const { loading, frame } = drawing()
+  loading.granted()
+  frame('drawnOwed')
+  assert.equal(loading.read().opening, true, 'drawn, not shown yet')
+  frame('notDrawn')
+  assert.equal(loading.read().opening, true, 'dropped before its slot (`owedDropped`)')
+  frame('drawnOwed')
+  frame('withheld', 0, 2)
+  assert.equal(loading.read().opening, false, 'put on the canvas at this frame')
+})

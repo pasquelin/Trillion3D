@@ -227,8 +227,9 @@ export type ClusterRoot<T> = {
   /** The distances it is drawn at, absent when it names none: the cut culls it outside them
    *  (`cutDrawDistanceCulling`, `../dag/shader/drawDistanceWgsl.ts`). */
   drawDistance?: DrawDistance
-  /** The group that replaces its root, when it is an instance of an assembly, absent otherwise
-   *  (`RootParent`). */
+  /** The group that replaces its root, when it is an instance of an assembly placed at its own
+   *  world, absent otherwise (`RootParent`): a row's is its row's alone, read where it lies
+   *  (`rootParentOf`, `PlacementRows.rootParent`). */
   rootParent?: RootParent
   /** The instance-buffer row this root reads its world from, when it was collected from one. */
   placement?: PlacementOf

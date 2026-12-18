@@ -3,6 +3,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
+import { disposeStatsHeld, statsHeldSubmitted } from './statsHeld.ts'
 import {
   PAGED_SHADOW_FEEDBACK_ENTRY_WORDS,
   PAGED_SHADOW_FEEDBACK_HEADER_WORDS,
@@ -84,16 +85,11 @@ const makeRing = (device: GPUDevice, state: () => ClusterStatsState, mapSlots: n
   )
 
 /** Gives the text and the readback of a runtime back; whether it held them. */
-export function disposeClusterStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
-  const state = states.get(rt as WebgpuPagesRuntime)
-  state?.overlay.dispose(rt.gpu.device)
-  state?.ring.destroy()
-  return states.delete(rt as WebgpuPagesRuntime)
-}
+export const disposeClusterStats = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
+  disposeStatsHeld(states, rt)
 
 /** After the frame's submit: the copy of the clusters lands a few frames late. */
-export const clusterStatsSubmitted = (rt: object) =>
-  states.get(rt as WebgpuPagesRuntime)?.ring.submitted()
+export const clusterStatsSubmitted = (rt: object) => statsHeldSubmitted(states, rt)
 
 /**
  * THE CLUSTERS TABLE (`shadowShowStats` holding the clusters section), written over the display image at the lower left: for each map that drew clusters, its id, its light and the clusters

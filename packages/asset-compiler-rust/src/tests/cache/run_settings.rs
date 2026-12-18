@@ -29,13 +29,12 @@ fn compiled_under(
 // the same files, byte for byte; each result reports the threads it ran on.
 #[test]
 fn one_and_four_threads_write_the_same_bytes() {
-    for (root, options) in [textured(), two_grids()] {
+    for (_root, options) in [textured(), two_grids()] {
         let [(one, single), (four, pooled)] = compiled_under(&options, [(1, 256), (4, 256)]);
         assert!(!one.is_empty(), "the compile wrote files");
         assert_eq!(one, four, "every file, by its SHA-256");
         assert_eq!(single["metrics"]["threads"], 1);
         assert_eq!(pooled["metrics"]["threads"], 4);
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }
 
@@ -45,7 +44,7 @@ fn one_and_four_threads_write_the_same_bytes() {
 // room made wait.
 #[test]
 fn a_small_and_a_large_ram_budget_write_the_same_bytes() {
-    let (root, options) = two_grids();
+    let (_root, options) = two_grids();
     let [(small, tight), (large, roomy)] =
         compiled_under(&options, [(options.threads, 64), (options.threads, 1024)]);
     assert_eq!(tight["status"], "ready");
@@ -60,5 +59,4 @@ fn a_small_and_a_large_ram_budget_write_the_same_bytes() {
     assert_eq!(roomy["metrics"]["ramBudgetMb"], 1024);
     assert!(!small.is_empty(), "the compile wrote files");
     assert_eq!(small, large, "every file, by its SHA-256");
-    fs::remove_dir_all(root).expect("cleanup");
 }

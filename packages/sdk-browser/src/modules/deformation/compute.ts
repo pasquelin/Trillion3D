@@ -17,6 +17,7 @@ import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { deformationStages } from './stages.ts'
 import type { SessionDeformation } from './session.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The stage's image records, one per dispatch at its own aligned offset (`slot`): the image
  *  number, then the rows that dispatch deforms — its padding groups leave past them. Slot 0 is the
@@ -29,11 +30,7 @@ const tagOf = (frame: number) => frame + 1
 
 function deformationImage(device: GPUDevice) {
   const slots = uniformSlots(device.limits, 3, 4)
-  const buffer = device.createBuffer({
-    label: 'Trillion3D deformation image',
-    size: slots.offset(2)[0] + 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const buffer = uniformBuffer(device, 'Trillion3D deformation image', slots.offset(2)[0] + 16)
   // A record's two words that change, written at each slot; the queue copies them at the call.
   const words = new Uint32Array(2)
   // The image number slot 0 holds: the camera's passes and the shadow casters' read it alike.
@@ -105,11 +102,7 @@ function animationBankPass(
   layout: GPUBindGroupLayout,
   pipeline: GPUComputePipeline,
 ) {
-  const record = device.createBuffer({
-    label: 'Trillion3D animation bank record',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const record = uniformBuffer(device, 'Trillion3D animation bank record', 16)
   const words = new Uint32Array(4)
   const held = heldGroup()
   const buffers: BankBuffers = { sent: -1 }

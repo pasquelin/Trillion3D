@@ -16,28 +16,22 @@ pub(in crate::tests) fn with_bounds(gltf: &mut Value) {
 }
 /// The tables a compilation published, as the runtime will read them.
 pub(in crate::tests) fn tables_of(options: &Options) -> Value {
-    let result = compile(options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(options);
     read_json(&directory.join("scene-tables.json"))
 }
 /// A full-scope compilation of the fixture, altered by the case before it is written back.
-pub(in crate::tests) fn published(alter: impl FnOnce(&mut Value)) -> (PathBuf, Value) {
+pub(in crate::tests) fn published(alter: impl FnOnce(&mut Value)) -> (Scratch, Value) {
     let (root, directory) = published_folder(alter);
     (root, read_json(&directory.join("scene-tables.json")))
 }
 /// The same compilation, answering the folder it wrote: its other products are read beside.
-pub(in crate::tests) fn published_folder(alter: impl FnOnce(&mut Value)) -> (PathBuf, PathBuf) {
-    let (root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    with_bounds(&mut gltf);
-    alter(&mut gltf);
-    write_gltf(&options, &gltf, None);
+pub(in crate::tests) fn published_folder(alter: impl FnOnce(&mut Value)) -> (Scratch, PathBuf) {
+    let (root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        alter(gltf);
+    });
     options.scope = "full".into();
-    let result = compile(&options, |_| {}).expect("compile");
-    (
-        root,
-        options.key_directory(result["key"].as_str().expect("key")),
-    )
+    (root, compiled_folder(&options).1)
 }
 
 #[test]
@@ -120,15 +114,13 @@ fn the_document_lays_out_every_primitive_in_its_binary() {
 fn the_tables_describe_the_published_scene_and_not_the_input() {
     // The slice keeps one node of the two and renumbers what it keeps: the tables follow the
     // document the runtime draws, so a node left out of the slice is absent from them.
-    let (_root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    with_bounds(&mut gltf);
-    gltf["meshes"] = json!([{"primitives":[]}, gltf["meshes"][0]]);
-    gltf["nodes"] = json!([{"mesh":1},{"mesh":1}]);
-    write_gltf(&options, &gltf, None);
+    let (_root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        gltf["meshes"] = json!([{"primitives":[]}, gltf["meshes"][0]]);
+        gltf["nodes"] = json!([{"mesh":1},{"mesh":1}]);
+    });
     options.triangle_budget = 1;
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let tables = read_json(&directory.join("scene-tables.json"));
     // The node left out keeps its place in the graph and draws nothing; the one kept is placed, in
     // a cell.
@@ -178,21 +170,20 @@ fn an_object_naming_a_draw_distance_carries_it_in_its_core_node_or_its_cell_row(
     // nearest distance alone — a distance for an object of its own —, "far" a nearest distance
     // alone for one instance of an instanced mesh and "zero" distances of 0: none, as `false`
     // says; "near" names a farthest distance for an instance, "plain" names none.
-    let (_root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    with_bounds(&mut gltf);
-    gltf["scenes"] = json!([{"nodes": [0]}]);
-    gltf["nodes"] = json!([
-        {"name": "root", "children": [1, 2, 3, 4, 5, 6, 7]},
-        {"name": "left", "mesh": 0},
-        {"name": "right", "mesh": 0},
-        {"name": "behind", "mesh": 0},
-        {"name": "plain", "mesh": 0},
-        {"name": "zero", "mesh": 0},
-        {"name": "far", "mesh": 0},
-        {"name": "near", "mesh": 0},
-    ]);
-    write_gltf(&options, &gltf, None);
+    let (_root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        gltf["scenes"] = json!([{"nodes": [0]}]);
+        gltf["nodes"] = json!([
+            {"name": "root", "children": [1, 2, 3, 4, 5, 6, 7]},
+            {"name": "left", "mesh": 0},
+            {"name": "right", "mesh": 0},
+            {"name": "behind", "mesh": 0},
+            {"name": "plain", "mesh": 0},
+            {"name": "zero", "mesh": 0},
+            {"name": "far", "mesh": 0},
+            {"name": "near", "mesh": 0},
+        ]);
+    });
     options.object_settings = crate::ObjectSettings::read(Some(&json!({"objects": [
         {"match": "left", "drawDistance": {"min": 5.0, "max": 120.0}},
         {"match": "right", "spatiallyLoaded": false, "drawDistance": {"max": 30.0}},

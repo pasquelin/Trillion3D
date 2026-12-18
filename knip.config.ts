@@ -52,12 +52,16 @@ const config: KnipConfig = {
         'scripts/lint/check-staged-format.ts',
         'bench/runner/bench.ts',
         'bench/runner/sitePlay/sitePlay.ts',
+        // Started by the site play as a heavy step, to compile a scene cache in a child of its own.
+        'bench/runner/sitePlay/compileJob.ts',
         // The GPU bench in Node (`pnpm run bench:gpu`, `bench:gpu:suite`), its recorder, and the
         // first module of its worker threads, started by URL (`bench/kit/worker.ts`).
         'bench/dawn/{run,suite,recorder}.ts',
         'bench/kit/workerBoot.ts',
         // The cost model's command lines: the scale laws' sweeps, the model itself.
         'bench/dawn/{laws/sweep,laws/cook,laws/table,model/run}.ts',
+        // The visible law on Dawn (#1618), launched by hand, and the one path it spawns by file a process.
+        'bench/dawn/laws/visible/{run,path}.ts',
         // The water and anisotropy costs on Dawn, launched by hand.
         'bench/dawn/costs/{waterCost,anisotropyCost}.ts',
         // The reference matrix's digest of a run and its report, launched by hand (#1598).
@@ -114,8 +118,9 @@ const config: KnipConfig = {
       // (`scripts/check/mutation.ts`).
       ignoreDependencies: ['@stryker-mutator/tap-runner'],
       // `ioreg` and `sips`: macOS's own, the GPU bench reads how busy other programs keep the GPU
-      // and decodes the images its pages load.
-      ignoreBinaries: ['rustfmt', /^c\+\+$/, 'ioreg', 'sips'],
+      // and decodes the images its pages load. `naga`: the WGSL validator the grass's shader tests
+      // run where it is installed, skipped where not (`assertNagaValid`, `seed.fixture.ts`).
+      ignoreBinaries: ['rustfmt', /^c\+\+$/, 'ioreg', 'sips', 'naga'],
     },
   },
 }

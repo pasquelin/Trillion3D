@@ -91,3 +91,17 @@ test('a value out of its entry is refused, and an editor setting is the editorâ€
   assert.equal(settings.get('bias'), 0.5)
   assert.throws(() => settings.get('unknown' as never), /RENDER_SETTING_UNKNOWN/)
 })
+
+test("each write of a source's value counts, the same value written again too", () => {
+  const settings = createRenderSettings(TABLE)
+  assert.equal(settings.revision('rays', 'page'), 0, 'none written')
+  settings.set('rays', 9, 'page')
+  const first = settings.revision('rays', 'page')
+  settings.set('rays', 9, 'page')
+  assert.ok(settings.revision('rays', 'page') > first, 'the same value again: a write')
+  const second = settings.revision('rays', 'page')
+  settings.set('rays', 3, 'quality')
+  assert.equal(settings.revision('rays', 'page'), second, "another source's: not the page's")
+  settings.clear('rays', 'page')
+  assert.ok(settings.revision('rays', 'page') > second, 'taken back: a write')
+})

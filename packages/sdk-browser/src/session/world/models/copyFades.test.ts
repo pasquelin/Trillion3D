@@ -12,6 +12,7 @@ import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixtur
 import { PLACEMENT_FADE_GROUPS } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import { fadeGroupOf, fadeTable, forgetFadeGroup } from './copyFades.ts'
 import type { ModelInstances } from './modelInstances.ts'
+import { warningsAbout } from '../../../../../../tests/kit/assert/warnings.ts'
 
 /** An object of a model's instances fading from `start` to `end` metres. */
 const copiesFading = (start: number, end: number) =>
@@ -75,7 +76,7 @@ test('the table holds each group’s start and scale at the view’s scale; the 
 })
 
 test('past the last group, a new pair draws no fade and the page is told once, by name', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
+  const warned = warningsAbout(t)
   const taken: ModelInstances[] = []
   let group = 1
   // Pairs no other test takes, until the groups are all taken: one more, past them, has none.
@@ -85,7 +86,7 @@ test('past the last group, a new pair draws no fade and the page is told once, b
   }
   assert.equal(group, 0, 'a pair past the groups: no fade')
   assert.equal(fadeGroupOf(copiesFading(300_001, 300_002)), 0)
-  const told = warned.mock.calls.map((call) => String(call.arguments[0]))
+  const told = warned()
   assert.equal(told.length, 1, 'told once')
   assert.match(told[0]!, /FADE_GROUPS_FULL/)
   for (const copies of taken) forgetFadeGroup(copies)

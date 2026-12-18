@@ -1,6 +1,11 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { dagReadGroupEntries, type DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
+import {
+  DAG_READ_TABLE_COUNT,
+  dagReadGroupEntries,
+  dagReadResourcesAt,
+  type DagReadTables,
+} from '../../../geometry/dag/shader/bindings.ts'
 import { skyLightReadBindEntries } from '../../../modules/sky/read/engine.ts'
 import { cloudShadowBindEntries } from '../../atmosphere/cloudShadowRead.ts'
 import type { SceneTrace } from '../../rays/sceneTrace/sceneTraceResources.ts'
@@ -514,7 +519,9 @@ function shadowArgsPass(e: Encoding, { kernels, buffers }: TracedShadows) {
   single(e, kernels.shadowArgs.pipeline(SHADOW_ARGS_ENTRY), args)
 }
 
-const TRACE_NAMES = frameRecord(slots(12))
+/** The names of the shadow trace's own resources, the cut's tables after them. */
+const TRACE_OWN = 8
+const TRACE_NAMES = frameRecord(slots(TRACE_OWN + DAG_READ_TABLE_COUNT))
 const traceEntries = () => {
   const e = encoded()
   const { buffers, views } = e.traced!
@@ -546,10 +553,7 @@ function shadowTracePass(e: Encoding, { kernels, buffers, sceneTrace, views }: T
   names[5] = buffers.masks
   names[6] = e.inputs.lights
   names[7] = e.resources.compactedLightTiles
-  names[8] = views.nodes
-  names[9] = views.frames
-  names[10] = views.worlds
-  names[11] = views.tree
+  dagReadResourcesAt(views, names, TRACE_OWN)
   const tracing = kernels.shadowTrace.group(names, traceEntries)
   const scene = sceneGroup(kernels.shadowTrace, sceneTrace, SHADOW_TRACE_SCENE)
   fromContext(
@@ -1259,7 +1263,8 @@ function rayTraceShared(
   ]
 }
 
-const TRACED_RAY_NAMES = frameRecord(slots(RAY_SHARED + 5))
+// The shared names, the hits, then the cut's tables.
+const TRACED_RAY_NAMES = frameRecord(slots(RAY_SHARED + 1 + DAG_READ_TABLE_COUNT))
 const tracedRayEntries = () => {
   const e = encoded()
   return [
@@ -1275,10 +1280,7 @@ function traceRaysThroughScene(e: Encoding, { kernels, sceneTrace, views }: Trac
   const names = TRACED_RAY_NAMES
   nameRayShared(names, e)
   names[RAY_SHARED] = e.resources.hits
-  names[RAY_SHARED + 1] = views.nodes
-  names[RAY_SHARED + 2] = views.frames
-  names[RAY_SHARED + 3] = views.worlds
-  names[RAY_SHARED + 4] = views.tree
+  dagReadResourcesAt(views, names, RAY_SHARED + 1)
   const group = kernel.group(names, tracedRayEntries)
   const scene = sceneGroup(kernel, sceneTrace, RADIOSITY_TRACED_SCENE)
   fromContext(e, kernel.pipeline(RADIOSITY_TRACE_ENTRY), group, CONTEXT_ARGS.traces, scene)

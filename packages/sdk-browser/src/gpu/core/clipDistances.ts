@@ -49,6 +49,14 @@ export const clippingFor = (
     ? clippingOf(context.gpuDevice)
     : undefined
 
+/** How the programs a planar mirror's view may draw cut at a view's plane — its raster made apart, the blends, the
+ *  particles —: the device's way (`clippingOf`), the session's own where its switch is on. One text for every view: a
+ *  mirror's view writes its plane, any other a zero one, which keeps all. None without a device. Decided when the world
+ *  opens, beside `clippingFor` (`../../frame/prepare/setup.ts`, `planeClipping`). */
+export const planeClippingFor = (context: {
+  readonly gpuDevice?: GPUDevice
+}): Clipping | undefined => context.gpuDevice && clippingOf(context.gpuDevice)
+
 /** The directive that turns the builtin on, in a module made for a device that has the feature. */
 const CLIP_DISTANCES_WGSL = wgslBlock('CLIP_DISTANCES_WGSL', [], 'enable clip_distances;')
 

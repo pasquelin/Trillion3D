@@ -9,9 +9,10 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
   listSwapped,
-  preparedComputePipeline,
   preparedPipeline,
+  UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearView, loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   RECT_ATLAS_ADD_PASS,
   RECT_ATLAS_CLEAR_PASS,
@@ -38,9 +39,14 @@ import {
   writeFilterSlots,
   type Figures,
 } from './slotData.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 
 /** The pictures drawn into the atlas in one pass at most: eight bound textures. */
 const SLOTS_PER_ADD_PASS = 8
+
+/** The clear of the atlas's levels in the debug view, where no picture is drawn. */
+const MAGENTA: GPUColor = [1, 0, 1, 1]
 
 const VERTEX = 1
 const FRAGMENT = 2
@@ -97,7 +103,7 @@ const programs = oncePerDeviceKey((device: GPUDevice, format: GPUTextureFormat) 
       layout: device.createPipelineLayout({ bindGroupLayouts: [layouts.figures, second] }),
       vertex: { module, entryPoint: 'mainVs' },
       fragment: { module, entryPoint: 'mainPs', targets: [{ format }] },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
     })
   }
   return {
@@ -141,14 +147,9 @@ const clearProgram = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
     entries: [computeUniformEntry(0), computeStorageTextureEntry(1, 'rgba16float')],
   })
-  const module = device.createShaderModule({ label: RECT_ATLAS_CLEAR_PASS, code: CLEAR_WGSL })
   return {
     layout,
-    pipeline: preparedComputePipeline(device, {
-      label: RECT_ATLAS_CLEAR_PASS,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      compute: { module, entryPoint: 'mainCs' },
-    }),
+    pipeline: stageOver(device, [layout], CLEAR_WGSL, 'mainCs', RECT_ATLAS_CLEAR_PASS),
   }
 })
 
@@ -191,10 +192,7 @@ export function encodeClear(
     const size = { x: levelSide(target.size.x, level), y: levelSide(target.size.y, level) }
     if (debug && target.format === 'rgba16float') {
       const { layout, pipeline } = clearProgram(device)
-      const sizes = device.createBuffer({
-        size: 16,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
+      const sizes = uniformBuffer(device, `${RECT_ATLAS_CLEAR_PASS} sizes`, 16)
       device.queue.writeBuffer(sizes, 0, new Uint32Array([size.x, size.y, 0, 0]))
       retire(device, sizes)
       const pass = encoder.beginComputePass({ label: RECT_ATLAS_CLEAR_PASS })
@@ -213,19 +211,7 @@ export function encodeClear(
       pass.end()
       continue
     }
-    encoder
-      .beginRenderPass({
-        label: RECT_ATLAS_CLEAR_PASS,
-        colorAttachments: [
-          {
-            view: target.levels[level]!,
-            loadOp: 'clear',
-            storeOp: 'store',
-            clearValue: debug ? { r: 1, g: 0, b: 1, a: 1 } : { r: 0, g: 0, b: 0, a: 0 },
-          },
-        ],
-      })
-      .end()
+    clearView(encoder, RECT_ATLAS_CLEAR_PASS, target.levels[level]!, debug ? MAGENTA : undefined)
   }
 }
 
@@ -289,11 +275,7 @@ export function releaseAtlasPasses(device: GPUDevice, passes: AtlasPasses) {
 /** `pass` with room for `count` slots: its figures made once, its rectangles and `from` grown —
  *  the old retired, the groups over them made again — where it holds fewer. */
 function holdSlots(device: GPUDevice, pass: HeldPass, count: number) {
-  pass.figures ??= device.createBuffer({
-    label: 'rect light atlas figures',
-    size: FIGURE_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  pass.figures ??= uniformBuffer(device, 'rect light atlas figures', FIGURE_BYTES)
   if (count <= pass.capacity) return
   if (pass.rects) retire(device, pass.rects)
   if (pass.from) retire(device, pass.from)
@@ -411,12 +393,7 @@ function sourceGroupOf(
 
 /** The pass over one level of the atlas, loading what it holds: its attachment and descriptor,
  *  written in place by each pass. */
-const attachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load' as GPULoadOp,
-  storeOp: 'store' as GPUStoreOp,
-})
-const levelPass = frameRecord({ label: '', colorAttachments: [attachment] })
+const { target: attachment, descriptor: levelPass } = frameRecord(loadedColourTarget(''))
 
 /** A render pass over the atlas's level `view`, loading what it holds, with `pipeline` and the
  *  figures' group `figures` set. */

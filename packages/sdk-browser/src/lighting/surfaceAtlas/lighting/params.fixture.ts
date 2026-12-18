@@ -8,6 +8,7 @@ import { MAX_TRACE_DISTANCE_METRES } from '../../../../../sdk-core/src/bounce/vi
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { shapeOf, writeLightingParams, type LightingImage } from './params.ts'
 import { LIGHTING_PARAMS } from './layout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** The lighting's settings at their defaults. */
 export const lightingSettings = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
@@ -18,7 +19,7 @@ export const near = (a: number, b: number, tolerance = 1e-5) =>
   assert.ok(Math.abs(a - b) <= tolerance, `${a} vs ${b}`)
 
 /** A view the words under test do not read: any matrix will do. */
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** An image the lighting's words are written for: the first frame, one page, the eye at the origin, the view `IDENTITY`,
  *  no history lost, no feedback — what `image` names in place. */
@@ -59,12 +60,23 @@ export function viewProjection(eye: readonly number[], near = 0.1) {
 export const outside = (planes: Float32Array, k: number, q: readonly number[]) =>
   planes[4 * k] * q[0] + planes[4 * k + 1] * q[1] + planes[4 * k + 2] * q[2] + planes[4 * k + 3]
 
+/** The parameter words written for the settings `values` and `image`, at their shape over 1024 pages of the plain atlas. */
+export function writtenWords(values = lightingSettings, image = lightingImage()) {
+  const words = new Uint32Array(LIGHTING_PARAMS.words)
+  writeLightingParams(words, shapeOf(values, 1024, false, WORD_LIGHT_FORMAT), values, image)
+  return words
+}
+
+/** The bits of `flag` the words raise, written for the default settings but `over` and for `image`. */
+export const flagWritten = (
+  flag: number,
+  over: Partial<typeof lightingSettings>,
+  image = lightingImage(),
+) => writtenWords({ ...lightingSettings, ...over }, image)[LIGHTING_PARAMS.at.flags] & flag
+
 /** The five planes of the frustum of a camera at `eye` as the parameters hold them. */
 export function planesOf(eye: readonly number[]) {
-  const words = new Uint32Array(LIGHTING_PARAMS.words)
-  writeLightingParams(
-    words,
-    shapeOf(lightingSettings, 1024, false, WORD_LIGHT_FORMAT),
+  const words = writtenWords(
     lightingSettings,
     lightingImage({ eye, viewProjection: viewProjection(eye) }),
   )

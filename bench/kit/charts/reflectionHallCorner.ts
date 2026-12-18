@@ -91,7 +91,7 @@ export function reflectionHallCurved(kit: ReflectionHallKit) {
   put(geometry.torusKnot(0.45, 0.13, 256, 24), paints.chrome, [KNOT[0], 1.05, KNOT[1]])
   const places = spherePlaces()
   const ball = geometry.sphere(1, 48, 24)
-  return shownNodes(world, (k) => {
+  return shownNodes(world.scene, (k) => {
     const [x, z, radius] = places[k]!
     const node = put(ball, paints.chrome, [x, radius + 0.02, z], false)
     node.scale.set(radius, radius, radius)

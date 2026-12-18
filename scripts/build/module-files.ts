@@ -21,7 +21,7 @@ export interface ModuleFiles {
 /**
  * The files of each module (`ENGINE_MODULES`): the families, workers and resources a world asks
  * only while that module runs, and that no other module asks — a module that is off never asks
- * them (`docs/engine/modules.md`, "Files"), so a host may leave them out. A module of the table
+ * them (`docs/engine/modules/switches-and-files.md`, "Files"), so a host may leave them out. A module of the table
  * without a row, or a family absent from `FAMILY_MODULES`, fails the type check; a worker or a
  * resource absent from the build's lists, or a file two modules declare, fails
  * `module-files.test.ts`. A file a world may ask while its module is off is not declared: the
@@ -49,7 +49,7 @@ export const MODULE_FILES = {
       'sdk-browser/src/physics/joltPhysicsThreads.wasm',
     ],
   },
-  terrain: { families: ['terrain', 'terrainGrass'], workers: [], resources: [] },
+  terrain: { families: ['terrain', 'terrainGrass', 'grassBlades'], workers: [], resources: [] },
   particles: { families: ['particles'], workers: [], resources: [] },
   // A world whose audio is off asks it not, nor does `loader.sound`, which decodes through the
   // page's audio (`pageAudio`), no module's. No worker, no worklet.

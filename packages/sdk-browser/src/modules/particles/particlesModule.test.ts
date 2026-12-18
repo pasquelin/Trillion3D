@@ -7,7 +7,6 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/particles.ts'
-import { PARTICLES_MODULE } from '../../../../sdk-core/src/modules/particles/descriptor.ts'
 import { families } from '../../session/host/families.ts'
 import { WorldClock } from '../../session/world/frames/worldClock.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
@@ -45,13 +44,6 @@ const translucent = (pools: readonly ParticlePool[]) =>
     blendState: { blendGpu: [], frontGranted: undefined },
     context: { particles: pools },
   } as unknown as WebgpuPagesRuntime)
-
-test('the particles module is on by default and has no parts', () => {
-  assert.deepEqual(
-    [PARTICLES_MODULE.name, PARTICLES_MODULE.enabledByDefault, PARTICLES_MODULE.parts],
-    ['particles', true, []],
-  )
-})
 
 test('no word: an emitter is attached as it always was, its code asked, a frame asked', (t) => {
   const { pools, set, modules, told, code } = worldOf(t)

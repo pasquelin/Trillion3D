@@ -13,7 +13,11 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { sortStable } from '../../../../../math/src/sequence/stableSort.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  pipelineLayoutOf,
+  preparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import {
   hizLevelZeroBindEntries,
   hizLevelZeroEntries,
@@ -50,23 +54,25 @@ const MIN_BLEND: GPUBlendState = {
   alpha: { operation: 'min', srcFactor: 'one', dstFactor: 'one' },
 }
 
+/** The layout entries of a projection's group, read at `stage`; the sun's adds its mask. */
+const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
+  computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
+  computeBufferEntry(B.subjects, 'read-only-storage', stage),
+  computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
+  ...hizLevelZeroEntries(B.depth, stage),
+  ...(sun
+    ? [
+        computeStorageTextureEntry(
+          B.sunMask,
+          PAGED_SHADOW_SUN_MASK_FORMAT,
+          'read-write',
+          '2d-array',
+        ),
+      ]
+    : []),
+]
+
 const programs = oncePerDevice((device) => {
-  const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
-    computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
-    computeBufferEntry(B.subjects, 'read-only-storage', stage),
-    computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
-    ...hizLevelZeroEntries(B.depth, stage),
-    ...(sun
-      ? [
-          computeStorageTextureEntry(
-            B.sunMask,
-            PAGED_SHADOW_SUN_MASK_FORMAT,
-            'read-write',
-            '2d-array',
-          ),
-        ]
-      : []),
-  ]
   const localLayout = device.createBindGroupLayout({
     label: 'Trillion3D translucent object shadow local',
     entries: entries(FRAGMENT, false),
@@ -85,23 +91,23 @@ const programs = oncePerDevice((device) => {
     if (!pipeline)
       locals.set(
         format,
-        (pipeline = preparedPipeline(device, {
-          label: 'Trillion3D translucent object shadow local',
-          layout: device.createPipelineLayout({ bindGroupLayouts: [localLayout] }),
-          vertex: { module, entryPoint: 'objectShadowVertex' },
-          fragment: {
+        (pipeline = preparedPipeline(
+          device,
+          fullscreenDescriptor(
+            device,
             module,
-            entryPoint: 'objectShadowFragment',
-            targets: [{ format, blend: MIN_BLEND }],
-          },
-          primitive: { topology: 'triangle-list' },
-        })),
+            localLayout,
+            'objectShadowFragment',
+            [{ format, blend: MIN_BLEND }],
+            'Trillion3D translucent object shadow local',
+          ),
+        )),
       )
     return pipeline
   }
   const sun = preparedComputeStage(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: [sunLayout] }),
+    pipelineLayoutOf(device, [sunLayout]),
     device.createShaderModule({
       label: 'Trillion3D translucent object shadow sun',
       code: objectShadowSunShader(),

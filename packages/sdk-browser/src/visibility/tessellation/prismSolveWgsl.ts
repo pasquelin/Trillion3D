@@ -1,4 +1,5 @@
 import { wgslFn, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
+import { pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
 
 /** The weights of a pixel on its triangle, and their steps to the next pixel in x and in y. */
 const PRISM_SOLVE = wgslStruct(
@@ -95,9 +96,9 @@ const PRISM_PIXEL = wgslStruct(
 
 export const prismPixel = wgslFn(
   'prismPixel',
-  [PRISM_PIXEL],
+  [PRISM_PIXEL, pixelToNdc],
   `fn prismPixel(world:mat4x4f,inverse:mat3x3f,invViewProj:mat4x4f,eye:vec3f,viewport:vec2f,pixel:vec2f,depth:f32)->PrismPixel{
- let ndc=vec4f(pixel.x/viewport.x*2.0-1.0,1.0-pixel.y/viewport.y*2.0,depth,1.0);
+ let ndc=vec4f(pixelToNdc(pixel,viewport),depth,1.0);
  let h=invViewProj*ndc;
  let hx=invViewProj*vec4f(2.0/viewport.x,0.0,0.0,0.0);
  let hy=invViewProj*vec4f(0.0,-2.0/viewport.y,0.0,0.0);

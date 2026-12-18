@@ -8,10 +8,16 @@
 // (`fakeParticleStep.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as tick } from 'node:timers/promises'
 import type { ParticleEmitterSpec } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { PARTICLE_FLOATS } from '../../../../../sdk-core/src/modules/particles/particles.ts'
-import { busy, placeOf, poolBytes, world, type World } from '../batched/batchedWorld.fixture.ts'
+import {
+  busy,
+  land,
+  placeOf,
+  poolBytes,
+  world,
+  type World,
+} from '../batched/batchedWorld.fixture.ts'
 import { PARTICLE_BYTES } from './arena.ts'
 
 /** Slot `slot`'s particle among a pool's slots' bytes `slots`: its bytes, and whether it lives —
@@ -40,11 +46,6 @@ function sameLife(got: Bytes, want: Bytes, capacity: number, what: string) {
   return live
 }
 
-/** Lands the programs of `worlds`, `born` born in each pool of no rate. */
-async function bear(worlds: readonly World[], born: number) {
-  for (let i = 0; i < 4; i++, await tick()) for (const made of worlds) made.frame(i ? 0 : born)
-}
-
 /** Steps `made`'s first pool through thirty seconds a second an image: too short to skip. */
 function stepThrough(made: World) {
   for (let image = 0; image < 30; image++) {
@@ -64,7 +65,7 @@ test('a pool whose time ahead was skipped ends as one stepped through it: none o
     stepped = world([SMALL])
   const both = [skipped, stepped]
   // Six born, slots 0 to 5, the programs landed.
-  await bear(both, 6)
+  await land(both, 6)
   const born = placeOf(skipped.state(), SMALL.capacity, 0, 0).slots
   for (let slot = 0; slot < 6; slot++) assert.ok(particle(born, slot).alive, `slot ${slot} born`)
   // Thirty seconds: skipped at once, or stepped a second an image, too short to skip.
@@ -90,7 +91,7 @@ test('a pool reshaped in the image its time ahead is skipped ends as one made at
   const skipped = world([SMALL]),
     stepped = world([{ ...SMALL, capacity: 16 }])
   const both = [skipped, stepped]
-  await bear(both, 6)
+  await land(both, 6)
   // Grown to 16 and thirty seconds ahead in one image: its six carried into its new ring at their
   // birth numbers' slots, 0 to 5, then cleared, the carries in before the clear.
   skipped.emitters[0].update({ capacity: 16 })
@@ -111,7 +112,7 @@ test('a pool grown past its room and skipped in one image beside another: it end
     stepped = world([{ ...SMALL, capacity: 100 }]),
     alone = world([beside])
   const all = [skipped, stepped, alone]
-  await bear(all, 6)
+  await land(all, 6)
   // Grown to 100, past its room — the other pool's lies after it —: a room after the other's, its
   // six carried there, then cleared; and thirty seconds ahead, in one image.
   skipped.emitters[0].update({ capacity: 100 })
@@ -134,7 +135,7 @@ test('two pools of one arena skipping different times in one image each end as s
   const together = world(specs),
     alone = specs.map((spec) => world([spec]))
   const all = [together, ...alone]
-  await bear(all, 6)
+  await land(all, 6)
   // Thirty seconds ahead for the first, ten for the second, in one image: both skipped.
   together.emitters[0].advance(30)
   alone[0].emitters[0].advance(30)

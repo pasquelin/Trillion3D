@@ -137,9 +137,11 @@ function askingAt(store: WebgpuPagesRuntime['lights']['store'], slot: number) {
   return settings.shaftOcclusion || settings.shaftBloom ? settings : undefined
 }
 
-/** Whether a light of the store asks for shafts (`askingAt`): what makes a view's shafts. */
+/** Whether a light of the store asks for shafts (`askingAt`): what makes a view's shafts. None while
+ *  the lights are off (`WebgpuLightState.lampsOn`): no light shines to draw a shaft of. */
 function anyAsking(rt: WebgpuPagesRuntime) {
-  const { store } = rt.lights
+  const { store, lampsOn } = rt.lights
+  if (!lampsOn) return false
   for (let slot = 0; slot < store.count; slot++) if (askingAt(store, slot)) return true
   return false
 }
@@ -238,7 +240,7 @@ function frameOf(
     quality,
     projection,
     exposure: pre.shown,
-    cameras: { frame: rt.run.frame, before: previousCameraOf(rt) },
+    cameras: { image: rt.run.images, before: previousCameraOf(rt) },
     temporal,
   })
   frame.encoder = encoder
@@ -249,7 +251,7 @@ function frameOf(
   frame.quality = quality
   frame.projection = taaRenderProjection(rt, cam, projection)
   frame.exposure = pre.shown
-  frame.cameras.frame = rt.run.frame
+  frame.cameras.image = rt.run.images
   frame.cameras.before = previousCameraOf(rt)
   frame.temporal = temporal
   return frame

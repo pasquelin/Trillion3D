@@ -4,11 +4,15 @@
 // `tests/gpu/blend/runtime-sky.gpu.ts`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { SHADOW_LIMITS, camera, quadScene } from '../backend/testScenes.fixture.ts'
+import {
+  SHADOW_LIMITS,
+  camera,
+  quadScene,
+  disposeRuntimeRun,
+} from '../backend/testScenes.fixture.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { renderWebgpuPages } from './render.ts'
 import { flushWebgpuPages } from './flush.ts'
-import { disposeWebgpuPages } from '../io/metrics.ts'
 import { askBounce, setWebgpuBounce } from '../prepare/bounce.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
@@ -43,12 +47,7 @@ async function world(t: TestContext) {
   rt.lights.store.setView('lit')
   // The sky light given after the first image lights at once, as a sky landed (`landSky`) does.
   landSky(rt)
-  t.after(async () => {
-    const closing = disposeWebgpuPages(rt)
-    scene.geometry.dispose()
-    scene.material.dispose()
-    await closing
-  })
+  t.after(() => disposeRuntimeRun(rt, scene))
   /** Up to `count` images, or fewer once `until` answers. */
   const images = async (count: number, until = () => false) => {
     for (let k = 0; k < count && !until(); k++) {

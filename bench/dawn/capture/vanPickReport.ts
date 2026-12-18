@@ -6,9 +6,9 @@
 // surface at that pixel, the readback's block against the integration's record); a line for each
 // adaptive probe the tiles list, with its rays, its gather and its marches. Pure: held by its test.
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
-import { length3 } from '../../../packages/math/src/vector/vector.ts'
+import { distanceVector3, dotVector3 as dot } from '../../../packages/math/src/vector/vector.ts'
 import { f32, type AdaptiveBlock, type Face, type ProbeWindow } from './vanProbesReport.ts'
-import { dot, fixed, marchesLine, offFace, PREFIX, probeHead, probeRow } from './vanProbesLines.ts'
+import { fixed, marchesLine, offFace, PREFIX, probeHead, probeRow } from './vanProbesLines.ts'
 
 /** The words of the pixel's part, and of each rank of each tile of the window (`PICK_WGSL`). */
 export const PICK_HEAD = 64
@@ -24,8 +24,6 @@ const kindOf = (word: number) => ({
   foliage: (word & 2) !== 0,
   hair: (word & 4) !== 0,
 })
-const distance = (a: readonly number[], b: readonly number[]) =>
-  length3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 const same = (a: readonly number[], b: readonly number[]) => a[0] === b[0] && a[1] === b[1]
 
 /** The pick's words decoded: the pixel's part, then the ranks its tiles keep a probe at. */
@@ -138,10 +136,10 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
   const blockOf = (t: Pick['slots'][number]) =>
     blocks.find((b) => same(b.tile, t.tile) && b.rank === t.rank)
   const moved = kept.filter((t) => !same(t.pixel, t.sample))
-  const stale = kept.filter((t) => !(distance(t.P, t.now.P) <= 0.01))
+  const stale = kept.filter((t) => !(distanceVector3(t.P, t.now.P) <= 0.01))
   const apart = kept.filter((t) => {
     const b = blockOf(t)
-    return !b || !('P' in b) || b.index !== t.index || !(distance(b.P, t.P) <= 0.01)
+    return !b || !('P' in b) || b.index !== t.index || !(distanceVector3(b.P, t.P) <= 0.01)
   })
   const name = (t: Pick['slots'][number]) => `(${t.tile.join(',')})#${t.rank}`
   const listed = (ts: readonly Pick['slots'][number][]) =>
@@ -158,7 +156,7 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
         ` (${t.place.join(',')}); pixel (${t.pixel.join(',')})` +
         `${same(t.pixel, t.sample) ? '' : ` (its sample (${t.sample.join(',')}))`}; record` +
         ` ${along(t.P)} cm along n, N·n ${facing(t.N)}, depth ${t.depth.toFixed(2)} m, speed` +
-        ` ${t.speed.toFixed(3)}; the surface at its pixel now ${(distance(t.P, t.now.P) * 100).toFixed(1)}` +
+        ` ${t.speed.toFixed(3)}; the surface at its pixel now ${(distanceVector3(t.P, t.now.P) * 100).toFixed(1)}` +
         ` cm from it, N·n ${facing(t.now.N)}${t.now.lit ? '' : ', unlit'}; weight by the plane for` +
         ` the face pixel ${t.weight.map((v) => v.toFixed(3)).join('/')}; light along its normal ${t.light.toFixed(3)}`,
     )

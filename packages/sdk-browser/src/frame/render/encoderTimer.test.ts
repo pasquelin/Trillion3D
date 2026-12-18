@@ -11,7 +11,14 @@ import {
   withRenderEncoder,
 } from './encoder.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
-import { makerDevice, stubEncoder, submitting } from './encoder.fixture.ts'
+import {
+  cancellingTimer,
+  listedTimer,
+  makerDevice,
+  selecting,
+  stubEncoder,
+  submitting,
+} from './encoder.fixture.ts'
 
 test('an encoder made with a label carries it', () => {
   const labels: unknown[] = []
@@ -29,24 +36,15 @@ test('an encoder made with a label carries it', () => {
 test('an encoder withRenderEncoder made and left unsubmitted cancels its timer image', () => {
   const device = makerDevice('takes')
   const rt = submitting(device)
-  let cancelled = 0
-  ;(rt.timing as { gpuTiming: unknown }).gpuTiming = {
-    cancelUnsubmitted: () => void cancelled++,
-    markSubmitted: () => undefined,
-    hasSubmittedPart: () => false,
-    isSampled: () => true,
-    createEncoder: () => device.createCommandEncoder(),
-  }
+  const timer = cancellingTimer(rt, { createEncoder: () => device.createCommandEncoder() })
   withRenderEncoder(rt, device, () => undefined)
-  assert.equal(cancelled, 1)
+  assert.equal(timer.cancelled, 1)
 })
 
 test('a readback that throws after the queue took the frame leaves its encoder released and its selection settled as sent', () => {
   const device = makerDevice('takes')
-  const rt = submitting(device)
-  const settled: boolean[] = []
+  const { rt, settled } = selecting(device)
   const frame = openFrameEncoder(rt, device)
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   ;(rt.lights as { tiles?: unknown }).tiles = {
     submitted: () => {
       throw new Error('readback failed')
@@ -96,27 +94,18 @@ test('a device the ledger refused: submitPart says not taken and never throws; t
     createBuffer: () => undefined,
   })
   installGpuDeviceLedger(device as never, { base: { refusal } as never })
-  let cancelled = 0
   const part = stubEncoder()
   const rt = submitting(device)
-  ;(rt.timing as { gpuTiming?: unknown }).gpuTiming = {
-    isSampled: () => true,
-    markSubmitted: () => undefined,
-    hasSubmittedPart: () => false,
-    cancelUnsubmitted: () => cancelled++,
-    submitted: () => undefined,
-  }
+  const timer = cancellingTimer(rt, { submitted: () => undefined })
   assert.equal(submitPart(rt, device, part), false)
-  assert.equal(cancelled, 1)
+  assert.equal(timer.cancelled, 1)
   assert.throws(() => submitColorCopy(rt, device, stubEncoder(), 1, 1, true), /ledger refused/)
 })
 
 test('a throw while the image is presented drops the encoder and the frame’s selection settles as not sent', () => {
   const device = makerDevice('takes')
-  const rt = submitting(device)
-  const settled: boolean[] = []
+  const { rt, settled } = selecting(device)
   const frame = openFrameEncoder(rt, device)
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
   ;(rt.vis as { textures?: unknown }).textures = {
     publishRequests: () => {
       throw new Error('publish failed')
@@ -134,24 +123,12 @@ test('abandoning the frame encoder after a roots part reached the queue closes t
     const device = makerDevice('takes')
     const rt = submitting(device)
     const calls: string[] = []
-    let reached = false
-    let open = false
-    ;(rt.timing as { gpuTiming: unknown }).gpuTiming = {
-      createEncoder: () => ((open = true), device.createCommandEncoder()),
-      isSampled: () => open,
-      markSubmitted: () => void (reached = true),
-      hasSubmittedPart: () => reached,
-      unreachedPart: () => void calls.push('unreached'),
-      cancelUnsubmitted: () => void ((open = false), calls.push('cancelled')),
-      submitted: () => void calls.push('closed'),
-    }
-    Object.assign(rt.gpu, { targetSize: [1, 1] })
-    Object.assign(rt.run, { gate: { cam: { eye: [0, 0, 0] } } })
-    Object.assign(rt.views.active, { scale: { drawn: 1, steered: true } })
-    Object.assign(rt.views.main, { scale: { paced: false } })
+    listedTimer(rt, calls, () => device.createCommandEncoder())
     openFrameEncoder(rt, device)
     if (rootsPart) submitPart(rt, device, createImagePart(rt, device))
     abandonFrameEncoder(rt)
-    assert.deepEqual(calls, rootsPart ? ['unreached', 'closed'] : ['cancelled'])
+    // The part's mark and the image's number left out: what the image ends on.
+    const ends = calls.filter((call) => call !== 'marked').map((call) => call.split(':')[0])
+    assert.deepEqual(ends, rootsPart ? ['unreached', 'closed'] : ['cancelled'])
   }
 })

@@ -57,7 +57,15 @@ toward the edge; where captures overlap the smallest is read first, the sky ligh
 light the rough reflection of opaque surfaces (the lobe share neither the screen nor the scene's rays
 answer), over the sky light's; where the scene's reflection ray is answered, the capture adds nothing.
 A capture is drawn between two images, one at a time, and again when its place moves or a face
-setting changes; `explorer.recaptureCubeCaptures()` redraws all, a still view's too: the ask
+setting changes. It is drawn again by itself when what it sees changes — an object or a light
+entering, leaving, moving or changing inside its box or ball, or where its cube saw it, through an
+opening too (a lamp grown by
+its range), a sun, the environment, or the sky light —: read from the distances its cube holds, and
+until they are read back, from its box or ball grown to the box captures it meets. It is drawn again
+a face per image, the six faces of one capture before another's, the capture waiting longest first,
+its cube read as it was until the six are drawn (each face draws the views once, the cause
+`captureDue`); a change while it is redrawn has it redrawn once more after. Its own brightness, shape or transition asks
+none. `explorer.recaptureCubeCaptures()` redraws all, a still view's too: the ask
 draws the main view once to start them (the cause `reflectionRecapture`), nothing where no capture
 is held. Each capture made draws the
 views again, lit with it, a still one too (the cause `cubeCaptured` of `world.diagnostic.why`):
@@ -149,9 +157,14 @@ Fields:
 - `hidden`: objects the mirrored view does not draw, each with everything under it.
 
 Drawn only while the viewer is on the side the normal points to, the box meets the frustum, and the
-camera is perspective. Clipped to the plane only when the world has `cutClipPlane` on
-(`createWorld({ cutClipPlane: true })`: decided when the world opens, a later write refused by name);
-otherwise the image shows what lies under the plane too. Read
+camera is perspective. What lies wholly under the plane, or rests on it within a millimetre (the
+floor or the water body whose top is the mirror), is always left out of the mirrored image. What
+crosses the plane is cut at it in every world, the device's way (`clip-distances` where it has it,
+else each pixel): an opaque surface by the mirrored view's own programs, made apart when the first
+mirror is drawn — the mirror draws no image of its own while they compile, and a scene with no mirror
+makes none of them —; a translucent surface or a particle by the scene's own, which hold the plane's
+test in every world, a view without a plane keeping all. The fog of the mirrored image starts at
+the plane. Read
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
 Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.

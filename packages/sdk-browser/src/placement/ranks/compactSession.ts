@@ -69,7 +69,6 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   renumberHeld(layout, map)
   compactRuns(layout.worldUpdates, map.roots, MATRIX_VALUES)
   renumberMarks(run.movedWorlds, map.roots)
-  if (run.movedWorlds.since) renumberMarks(run.movedWorlds.since.ranks, map.roots)
   layout.clusters.renumberPages(map.packed)
   // The lists by rank, in place, and what is derived of them.
   compactList(roots, map.roots)

@@ -5,16 +5,14 @@ import {
 } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
-import {
-  clearedAttachment,
-  fullscreenDescriptor,
-  preparedPipeline,
-} from '../deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import type { SurfaceAtlases } from './atlases.ts'
 import { ATLAS_VIEW_UNIFORM, ATLAS_VIEW_WGSL, TILE_LOCKED } from './debugWgsl.ts'
 import { TILE } from './layout.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE VIEWS OF THE ATLAS (the diagnostic modes `surface-atlas-…`): the whole atlas drawn onto the
@@ -60,20 +58,13 @@ function createViewerPipeline(device: GPUDevice) {
       computeBufferEntry(4, 'read-only-storage', fragment),
     ],
   })
-  const module = device.createShaderModule({
-    label: 'Trillion3D surface atlas view',
-    code: ATLAS_VIEW_WGSL,
-  })
-  const pipeline = preparedPipeline(
+  const pipeline = preparedFullscreenCode(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      layout,
-      'atlas',
-      [{ format: CANVAS_FORMAT }],
-      'Trillion3D surface atlas view',
-    ),
+    'Trillion3D surface atlas view',
+    ATLAS_VIEW_WGSL,
+    layout,
+    'atlas',
+    [{ format: CANVAS_FORMAT }],
   ).ask()
   return { layout, pipeline }
 }
@@ -139,11 +130,11 @@ const atlasGroup = (
 /** The viewer of the atlas on `device`. */
 export function createAtlasViewer(device: GPUDevice) {
   const { layout, pipeline } = createViewerPipeline(device)
-  const uniform = device.createBuffer({
-    label: 'Trillion3D surface atlas view uniform',
-    size: ATLAS_VIEW_UNIFORM.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(
+    device,
+    'Trillion3D surface atlas view uniform',
+    ATLAS_VIEW_UNIFORM.words * 4,
+  )
   const words = new Uint32Array(ATLAS_VIEW_UNIFORM.words)
   const floats = new Float32Array(words.buffer)
   const info: TileInfo = { buffer: undefined, words: new Uint32Array(0) }

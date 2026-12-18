@@ -1,5 +1,6 @@
 import { LIGHT_PATTERN_ATLAS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import { copyInto, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -23,6 +24,7 @@ import { createAtlasTexture, fitAtlasTexture, type AtlasTexture } from './atlasT
 import type { AtlasShape, LightPatternPlan } from './plan.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { texturesStream } from '../virtualTextures/session/engine.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** What tells whether a clock a slot reads moved since the view's last image (`clockMoves`), and
  *  whether its session streams its textures (`texturesStream`): the runtime. */
@@ -127,11 +129,11 @@ function fitGiven(atlas: Atlas, count: number, bytes: number) {
   if (atlas.given) retire(atlas.device, atlas.given)
   atlas.givenSlots = count
   if (needed > atlas.stride) atlas.data = slotData((atlas.stride = needed))
-  atlas.given = atlas.device.createBuffer({
-    label: 'Trillion3D light pattern parameters',
-    size: count * atlas.stride,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  atlas.given = uniformBuffer(
+    atlas.device,
+    'Trillion3D light pattern parameters',
+    count * atlas.stride,
+  )
 }
 
 /** The most bytes the parameters of a slot of `plan` take. */
@@ -291,7 +293,7 @@ function passOf(atlas: Atlas, view: GPUTextureView) {
   if (atlas.pass?.colorAttachments[0].view !== view)
     atlas.pass = {
       label: LIGHT_PATTERN_ATLAS_PASS,
-      colorAttachments: [{ view, loadOp: 'load', storeOp: 'store' }],
+      colorAttachments: [loadedView(view)],
     }
   return atlas.pass
 }

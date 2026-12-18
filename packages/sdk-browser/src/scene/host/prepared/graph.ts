@@ -26,6 +26,7 @@ import { isDrawnNode } from '../graph/kinds.ts'
 import { holdPrimitiveGroup, isPrimitiveGroup } from '../../../visibility/shader/castingMark.ts'
 import { Group, Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
+import { countBy } from '../../../../../math/src/sequence/counts.ts'
 import { placedMeshes } from './placed.ts'
 import { bindBanks, bindSkins, clipsOf, movedNodes, streamedMeshes } from './motion.ts'
 import type { RowLink } from '../../../geometry/partition/rows.ts'
@@ -77,8 +78,7 @@ type Unique = ReturnType<typeof uniqueNames>
 function referencer(tables: PreparedSceneTables, unique: Unique, ranks: Map<Object3D, MeshRanks>) {
   const refs = (field: 'mesh' | 'camera') => {
     const counts = new Map<number, number>()
-    for (const node of tables.nodes)
-      if (node[field] !== null) counts.set(node[field], (counts.get(node[field]) ?? 0) + 1)
+    for (const node of tables.nodes) if (node[field] !== null) countBy(counts, node[field], 1)
     return counts
   }
   const counts = { mesh: refs('mesh'), camera: refs('camera') }

@@ -31,7 +31,7 @@ fn laid(shared: bool) -> (Vec<Vec<u8>>, (usize, usize)) {
     let hlod = super::lowered::merged_chain([64, 64, 64]);
     let cache =
         crate::tests::directories::scratch("hlod-lays", if shared { "shared" } else { "alone" });
-    let mut o = crate::tests::fixtures::options(cache.clone(), cache.clone());
+    let mut o = crate::tests::fixtures::options_at(&cache);
     o.hlod = Ok(hlod.clone());
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
@@ -51,7 +51,6 @@ fn laid(shared: bool) -> (Vec<Vec<u8>>, (usize, usize)) {
         bytes.extend(actors.iter().map(actor_bytes));
         Ok::<_, crate::CompilerError>((bytes, library.lays.counts()))
     });
-    fs::remove_dir_all(cache).ok();
     made.expect("the world cooks")
 }
 

@@ -1,9 +1,17 @@
 // The WGSL expressions and their JavaScript (`shaderRun.fixture.ts`), the statements round them read
 // by `Translator` (`shaderRunTranslator.fixture.ts`): every operator a call of `$b`, every swizzle
 // one of `$sw`; each expression's WGSL type followed (`shaderRunTypes.fixture.ts`), so a division
-// or a remainder of integers is the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands.
+// or a remainder of integers is the integer one (`/u`, `/i`, `%u`, `%i`, an abstract integer's
+// `/a`, `%a` at its exact value) wherever it stands.
 import { assigned } from './shaderRunBuiltins.fixture.ts'
-import { BINARY, DEPTH, type Expression, PREFIX, SWIZZLE } from './shaderRunSyntax.fixture.ts'
+import {
+  BINARY,
+  DEPTH,
+  type Expression,
+  PREFIX,
+  SWIZZLE,
+  suffixOf,
+} from './shaderRunSyntax.fixture.ts'
 import {
   binaryType,
   callType,
@@ -13,9 +21,30 @@ import {
   memberOf,
   NO_TYPES,
   type ProgramTypes,
+  TEMPLATED,
   type Type,
   typeOf,
 } from './shaderRunTypes.fixture.ts'
+
+/** The bit searches: a search of an `i32` that finds no bit is −1. */
+const BIT_SEARCH = /^first(?:Leading|Trailing)Bit$/
+/** Each integer kind's reading of 32 bits: an `i32` signed, a `u32` unsigned. */
+const READ_AS: Record<string, string> = { i: '$signed', u: '$unsigned' }
+/** `value` read as its type: an `i32`, or a vector of them, signed, a `u32` wrapped to 32 bits — the
+ *  operators run in doubles, a sum, a difference or a product past 2³² or below zero, and answer a
+ *  bitwise result unsigned (`shaderRunOperators.fixture.ts`), as a bit search answers all ones. */
+const asType = (value: Expression): Expression => {
+  const read = READ_AS[kindOf(value.type)]
+  return read ? { js: `${read}(${value.js})`, type: value.type } : value
+}
+
+/** A bitcast to a word, `token` (`bitcast_u32`, `bitcast_vec2i`) of `value`, read as its type: a
+ *  word's 32 bits as they are, a float's encoding (`bitcast_u32`'s, of the unsigned word as wide). */
+function wordCast(token: string, value: Expression, type: Type): Expression {
+  const word = ['i', 'u', 'AI'].includes(kindOf(value.type))
+  const unsigned = token.replace(/i32$/, 'u32').replace(/(vec[234])i$/, '$1u')
+  return asType({ js: word ? value.js : `${unsigned}(${value.js})`, type })
+}
 
 /** WGSL tokens to JavaScript expressions, each with its WGSL type, the names' types read from the
  *  scopes a reader of statements opens and from the program's. */
@@ -54,14 +83,15 @@ export class ExpressionTranslator {
     }
     return this.types.values.get(name) ?? ''
   }
-  /** `op` on `left` and `right`: a division or a remainder of integers the integer one, `u` or `i`
-   *  appended to the operator by the result's kind (an abstract integer's an `i32`'s). */
+  /** `op` on `left` and `right`: an arithmetic operator named by its result's kind
+   *  (`suffixOf`), `u` or `i` appended for a word, `a` for an abstract integer, `f` for a float —
+   *  so a division of integers truncates, a right shift of a signed integer is the arithmetic one,
+   *  a product of words wraps and one of abstract integers or of floats does not, and a
+   *  single-precision scope rounds the float ones alone. */
   binary(op: string, left: Expression, right: Expression): Expression {
     const type = binaryType(op, left.type, right.type)
     if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
-    const kind = op === '/' || op === '%' ? kindOf(type) : ''
-    const integer = kind === 'u' ? 'u' : kind === 'i' || kind === 'AI' ? 'i' : ''
-    return { js: `$b("${op}${integer}",${left.js},${right.js})`, type }
+    return asType({ js: `$b("${op}${suffixOf(op, type)}",${left.js},${right.js})`, type })
   }
   expression(min = 1): Expression {
     let left = this.unary()
@@ -76,7 +106,7 @@ export class ExpressionTranslator {
     const prefix = PREFIX[token]
     if (prefix) {
       const value = (this.next(), this.unary())
-      return { js: prefix(value.js, value.type), type: value.type }
+      return asType({ js: prefix(value.js, value.type), type: value.type })
     }
     if (token === '*') {
       const value = (this.next(), this.unary())
@@ -106,8 +136,10 @@ export class ExpressionTranslator {
     // A typed array's constructor, `array<vec2f,5>(…)`: its template read for its type, its values
     // an array.
     const array = token === 'array' && this.peek() === '<' ? this.template() : undefined
-    // A vector's templated constructor, `vec3<bool>(…)`: its shorthand, `vec3b` for a boolean one.
-    if (/^vec[234]$/.test(token) && this.peek() === '<') token += this.template()[0][0]
+    // A vector's or a matrix's constructor in its long form, `vec3<bool>(…)`, `mat2x2<f32>(…)`: its
+    // short form's, `vec3b`, `mat2x2f`, read and typed as that one.
+    if (TEMPLATED.test(token) && this.peek() === '<')
+      token = typeOf([token, '<', ...this.template(), '>'], this.types.aliases)
     if (this.peek() !== '(') return { js: token, type: this.typeOfName(token) }
     this.next()
     const args: Expression[] = []
@@ -123,7 +155,11 @@ export class ExpressionTranslator {
           args.map((arg) => arg.type),
           this.types,
         )
-    return { js: `${token}(${args.map((arg) => arg.js)})`, type }
+    if (token.startsWith('bitcast_') && ['i', 'u'].includes(kindOf(type)))
+      return wordCast(token, args[0], type)
+    const js = `${token}(${args.map((arg) => arg.js)})`
+    // A bit search answers all ones when it finds none: −1 when it searches an `i32`.
+    return BIT_SEARCH.test(token) ? asType({ js, type }) : { js, type }
   }
   postfix(value: Expression): Expression {
     for (;;) {

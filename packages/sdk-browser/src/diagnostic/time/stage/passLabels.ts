@@ -273,6 +273,9 @@ export const DIRECT_PRESENT_PASS = 'Trillion3D direct present'
 export const VIEW_PRESENT_PASS = 'Trillion3D view present'
 /** The guides drawn over the image (`../../../modules/guides/guidePass.ts`). */
 export const GUIDE_PASS = 'Trillion3D guides'
+/** The guides' ground grids, each layer's drawn over the display seen as light before its other
+ *  guides (`../../../modules/guides/guideGridPass.ts`). */
+export const GUIDE_GRID_PASS = 'Trillion3D guide grid'
 /** The x-ray view's edges, drawn over the lit image (`../../../visibility/passes/xray.ts`). */
 export const XRAY_PASS = 'Trillion3D x-ray'
 /** The edges of the triangles the image shows — the wireframe view's, the mesh edges laid over a
@@ -295,6 +298,29 @@ export const HAIR_STRANDS_PASS_PREFIX = 'Trillion3D hair strands '
 /** The family of the hair strands' passes. */
 const HAIR_STRANDS_PASSES = definePassFamily({
   prefix: HAIR_STRANDS_PASS_PREFIX,
+  stage: 'geometry',
+  block: 'other',
+})
+/** The grass blades' passes (`../../../modules/terrain/grass/blades/`) — their push field, their
+ *  seeding, their raster into the surfaces and the depth pyramid sealed over them —; their labels
+ *  open with this. They form one family, filed with the geometry they write into the surfaces. */
+export const GRASS_BLADES_PASS_PREFIX = 'Trillion3D grass blades '
+/** The grass blades' push field's pass (`../../../modules/terrain/grass/blades/pushers.ts`), one of
+ *  the family. */
+export const GRASS_BLADES_PUSH_FIELD_PASS = `${GRASS_BLADES_PASS_PREFIX}push field`
+/** The grass blades' shadows' compute pass (`../../../modules/terrain/grass/blades/shadowPass.ts`):
+ *  it draws into the shadow maps' pages, so it is filed with the shadows, its family declared
+ *  before the blades' own (`GRASS_BLADES_SHADOW_PASSES`). */
+export const GRASS_BLADES_SHADOW_PASS = `${GRASS_BLADES_PASS_PREFIX}shadow`
+/** The family of the grass blades' shadows' passes. */
+const GRASS_BLADES_SHADOW_PASSES = definePassFamily({
+  prefix: GRASS_BLADES_SHADOW_PASS,
+  stage: 'shadows',
+  block: 'other',
+})
+/** The family of the grass blades' passes. */
+const GRASS_BLADES_PASSES = definePassFamily({
+  prefix: GRASS_BLADES_PASS_PREFIX,
   stage: 'geometry',
   block: 'other',
 })
@@ -325,6 +351,9 @@ export const OTHER_PASS_FAMILIES = [
   ...family('residency', 'Trillion3D page install'),
   ...family('selection', 'Trillion3D ray query'),
   HAIR_STRANDS_PASSES,
+  // The blades' shadows before the blades: their labels open with the blades' prefix too.
+  GRASS_BLADES_SHADOW_PASSES,
+  GRASS_BLADES_PASSES,
   // The distance fields and what traces them: the shadow of the sun is a shadow, the rest light.
   ...family('shadows', 'Trillion3D sun field shadow'),
   ...family(
@@ -493,6 +522,7 @@ export const ENGINE_PASSES = [
   definePass({ label: DIRECT_PRESENT_PASS, stage: 'present', block: 'other' }),
   definePass({ label: VIEW_PRESENT_PASS, stage: 'present', block: 'other' }),
   definePass({ label: GUIDE_PASS, stage: 'present', block: 'other' }),
+  definePass({ label: GUIDE_GRID_PASS, stage: 'present', block: 'other' }),
   // The views that show how the engine works, and the inspection's rays: an instrument's work.
   definePass({ label: XRAY_PASS, stage: 'diagnostic', block: 'other' }),
   definePass({ label: MESH_EDGES_PASS, stage: 'diagnostic', block: 'other' }),

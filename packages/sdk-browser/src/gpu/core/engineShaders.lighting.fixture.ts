@@ -27,7 +27,11 @@ import {
 } from '../../lighting/surfaceAtlas/sceneDebug/radiosityProbesWgsl.ts'
 import { reflectionTraceWgsl } from '../../lighting/surfaceAtlas/sceneDebug/reflectionTraces.ts'
 import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
-import { CAPTURE_COPY_CODE, CAPTURE_DIFFUSE_CODE } from '../../modules/cubeCaptures/kit.fixture.ts'
+import {
+  CAPTURE_COPY_CODE,
+  CAPTURE_DIFFUSE_CODE,
+  SEEN_FOLD_CODE,
+} from '../../modules/cubeCaptures/kit.fixture.ts'
 import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/kit.fixture.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightPatternRenderWgsl } from '../../lighting/lightPattern/renderWgsl.ts'
@@ -79,15 +83,20 @@ import { TILE_CLASS_NAMES, TILE_CLASSES } from '../../lighting/deferred/tileClas
 import { BEND_WGSL } from '../../modules/shadows/kit.fixture.ts'
 import { SAMPLES_WGSL } from '../../diagnostic/inspection/reflectionSamplesWgsl.ts'
 
-/** A light pattern slot drawn from a graph: a panned, tinted texture (the atlas bound, the time
- *  read), or the sine of the time on a colour (nothing bound). */
-function graphSlotShader(textured: boolean) {
+/** A light pattern drawn from a graph: a panned, tinted texture (the atlas bound, the time read),
+ *  or the sine of the time on a colour (nothing bound). */
+export function lightPatternGraph(textured: boolean) {
   const g = material.graph('lightPattern')
   const colour = textured
     ? g.channel(g.textureSample(new Texture(), { uv: g.panner({ speed: [0.05, 0] }) }), 'rgb')
     : g.constant(1, 0.5, 0.25)
   g.output('emissive', g.multiply(colour, g.sine(g.time(), 2)))
-  const slot = graphSlotOf(material.lightPattern({ graph: g }))
+  return material.lightPattern({ graph: g })
+}
+
+/** A light pattern slot drawn from a graph (`lightPatternGraph`). */
+function graphSlotShader(textured: boolean) {
+  const slot = graphSlotOf(lightPatternGraph(textured))
   if (!slot || !('compiled' in slot)) throw new Error('the graph slot fixture does not compile')
   return graphSlotWgsl(128, 'colour', slot)
 }
@@ -225,6 +234,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   DISTANCE_FIELD_VOXEL_KERNEL: DISTANCE_FIELD_KERNEL_WGSL,
   CUBE_CAPTURE_COPY: CAPTURE_COPY_CODE,
   CUBE_CAPTURE_DIFFUSE: CAPTURE_DIFFUSE_CODE,
+  CUBE_CAPTURE_SEEN_FOLD: SEEN_FOLD_CODE,
   // The light patterns' atlas slot, in each format (`../../lighting/lightPattern/`).
   LIGHT_PATTERN_SLOT_GREY: lightPatternRenderWgsl(128, 'grey', false),
   LIGHT_PATTERN_SLOT_COLOUR: lightPatternRenderWgsl(128, 'colour', false),

@@ -1,51 +1,13 @@
-import { PI } from '../../../math/src/constants.ts'
+import { solveCubic, unitRoot } from '../../../math/src/scalar/cubic.ts'
 import { bezier, lerp } from '../../../math/src/scalar/reals.ts'
 import { length2 } from '../../../math/src/vector/vector.ts'
 import type { ExposureCurve, ExposureCurveKey } from './exposureCurve.ts'
 
-/** How near zero, or to each other, two roots of the weighted cubic are taken for equal. */
+/** How near to one another two keys are taken for one. */
 const SMALL = 1e-8
-
-const cbrt = (x: number) => (x > 0 ? x ** (1 / 3) : x < 0 ? -((-x) ** (1 / 3)) : 0)
-
-/** The real roots of `c[3]·x³ + c[2]·x² + c[1]·x + c[0]`, by Cardano's formula. */
-function solveCubic(c: readonly number[]) {
-  const denominator = c[3] !== 0 ? c[3] : SMALL * SMALL
-  const a = c[2] / denominator
-  const b = c[1] / denominator
-  const d = c[0] / denominator
-  const p = (1 / 3) * ((-1 / 3) * a * a + b)
-  const q = (1 / 2) * ((2 / 27) * a * a * a - (1 / 3) * a * b + d)
-  const cubeOfP = p * p * p
-  const discriminant = q * q + cubeOfP
-  let roots: number[]
-  if (Math.abs(discriminant) <= SMALL) {
-    if (Math.abs(q) <= SMALL) roots = [0]
-    else {
-      const u = cbrt(-q)
-      roots = [2 * u, -u]
-    }
-  } else if (discriminant < 0) {
-    const phi = (1 / 3) * Math.acos(-q / Math.sqrt(-cubeOfP))
-    const t = 2 * Math.sqrt(-p)
-    roots = [t * Math.cos(phi), -t * Math.cos(phi + PI / 3), -t * Math.cos(phi - PI / 3)]
-  } else {
-    const root = Math.sqrt(discriminant)
-    roots = [cbrt(root - q) - cbrt(root + q)]
-  }
-  return roots.map((root) => root - (1 / 3) * a)
-}
-
-/** Of several roots of the time, the greatest inside [0, 1] (within `SMALL` of its ends), 0 where
- *  none is; a root held so far that is negative (within `SMALL` of 0) gives way to the next. */
-function greatestInside(roots: readonly number[]) {
-  const inside = (root: number) =>
-    (root > 0 || Math.abs(root) <= SMALL) && (root < 1 || Math.abs(root - 1) <= SMALL)
-  const best = roots
-    .filter(inside)
-    .reduce((held, root) => (held < 0 || root > held ? root : held), -Number.MAX_VALUE)
-  return best === -Number.MAX_VALUE ? 0 : best
-}
+/** `solveCubic`'s polynomial, `c[0] + c[1] x + c[2] x² + c[3] x³`, and the real roots it finds. */
+const coefficients = new Float64Array(4),
+  roots = new Float64Array(3)
 
 /** The segment from `k1` to `k2` at `ev` when a tangent carries a weight: the handles set at their
  *  angle and weighted length, the Bezier's time solved for `ev`, its value read there. */
@@ -78,9 +40,11 @@ function weightedBetween(k1: ExposureCurveKey, k2: ExposureCurveKey, ev: number)
   const f = n2 - n1
   const g = 1 - n2
   const h = f - e
-  const coeff = [-alpha, 3 * e, 3 * h, g - f - h]
-  const roots = solveCubic(coeff)
-  const at = roots.length === 1 ? roots[0] : greatestInside(roots)
+  coefficients[0] = -alpha
+  coefficients[1] = 3 * e
+  coefficients[2] = 3 * h
+  coefficients[3] = g - f - h
+  const at = unitRoot(roots, solveCubic(coefficients, roots))
   return bezier(k1.compensation, handle1[1], handle2[1], k2.compensation, at)
 }
 

@@ -19,12 +19,12 @@
 // skipped (`if(cornerX||cornerY)` as `if(false)`): a far colour kept past the most an edge allows;
 // `near` as `alone` (both near samples' triangle dropped): a slanted edge's coverage clipped.
 import test from 'node:test'
+import { passView } from './passView.fixture.ts'
 import assert from 'node:assert/strict'
 import { appendAll, maxOf } from '../../../../math/src/sequence/lists.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { historySampleLaws } from './historyWgsl.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { REPROJECT_BITS } from './reprojectWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
@@ -37,7 +37,6 @@ const RENDER = [64, 4] as const,
   HISTORY = [128, 8] as const
 const RATIO = HISTORY[0] / RENDER[0]
 const PHASES = upscalePhases(RENDER[0], HISTORY[0])
-const LAWS = historySampleLaws(1)
 /** The mover's colour and the far surface's: the mover darker in red, lighter in green. */
 const NEAR = [0.1, 0.7, 0.3, 1],
   FAR = [0.7, 0.1, 0.3, 1]
@@ -111,21 +110,12 @@ type Held = Ran & { past: Texel; lo: Texel; hi: Texel }
 /** The pass's uniform of image `n` (its jitter `jx`, `jy`), the kernel moving its far neighbour or
  *  not, surfaces moving apart; every other field none. */
 const viewOf = (n: number, jx: number, jy: number, movesFar: boolean) =>
-  new Proxy<Record<string, number[]>>(
-    {
-      viewport: [HISTORY[0], HISTORY[1], 1 / HISTORY[0], 1 / HISTORY[1]],
-      render: [RENDER[0], RENDER[1], 1 / RENDER[0], 1 / RENDER[1]],
-      jitter: [jx, jy, n, n % 8],
-      draws: [n, 0, 0, 0],
-      history: [LAWS.samples, LAWS.hysteresis, LAWS.rejectedDrop, LAWS.movingDrop],
-      fraction: [LAWS.speedInverse, 1, 0, 0],
-      shadingStep: [1, 1, RENDER[0], RENDER[1]],
-      preExposure: [1, 1, 0, 0],
-      quality: [0, 0, movesFar ? 1 : 0, 0],
-      layers: [0, 0, 1, 0],
-    },
-    { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
-  )
+  passView(HISTORY, RENDER, {
+    jitter: [jx, jy, n, n % 8],
+    draws: [n, 0, 0, 0],
+    quality: [0, 0, movesFar ? 1 : 0, 0],
+    layers: [0, 0, 1, 0],
+  })
 
 /** The history read at `uv` from its pixels `pixel`, bilinear as the sampler reads a tap. */
 function bilinear(uv: Vec, pixel: (i: number, j: number) => number[]) {

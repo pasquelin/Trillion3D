@@ -5,7 +5,7 @@
  */
 import { checked } from './checked.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { onDemand } from '../../session/host/onDemand.ts'
+import { onDemand, orOwnAddress } from '../../session/host/onDemand.ts'
 
 /** The bytes of a shipped file, or a function that reads them: the host may supply them — that is what Node does,
  *  which cannot follow a file URL with `fetch`. */
@@ -42,9 +42,13 @@ export async function shippedBytes(
 const copies = new Map<string, ReturnType<typeof onDemand<{ default?: unknown }>>>()
 
 /** The import of `copy`, an address no bundler follows: the copy is a file beside the one it copies,
- *  not a chunk. */
-const importCopy = (copy: string) => () =>
-  import(/* webpackIgnore: true */ /* @vite-ignore */ copy) as Promise<{ default?: unknown }>
+ *  not a chunk, and imports nothing — an address of its own the loader gives after a failed fetch
+ *  (`onDemand`'s `at`) is the whole copy anew. */
+const importCopy = (copy: string) =>
+  orOwnAddress(
+    () =>
+      import(/* webpackIgnore: true */ /* @vite-ignore */ copy) as Promise<{ default?: unknown }>,
+  )
 
 /**
  * The bytes of the copy at `copy` of the file at `url`, whose fetch the page's policy `refused`: the
@@ -53,7 +57,11 @@ const importCopy = (copy: string) => () =>
  */
 async function copiedBytes(url: string, copy: string, refused: EngineError) {
   let loader = copies.get(copy)
-  if (!loader) copies.set(copy, (loader = onDemand(`copy of ${url}`, importCopy(copy), () => {})))
+  if (!loader) {
+    loader = onDemand(`copy of ${url}`, importCopy(copy), () => {})
+    loader.at(copy)
+    copies.set(copy, loader)
+  }
   let text: unknown
   try {
     text = (await loader.load()).default
@@ -88,4 +96,28 @@ export async function sourceBytes(source: ByteSource): Promise<Uint8Array<ArrayB
   return ArrayBuffer.isView(data)
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
     : new Uint8Array(data)
+}
+
+/** A shipped file of `size` bytes read once (`resource` unless the host supplies the bytes), what
+ *  `made` makes of them its answer: a file of another size is a `RangeError` naming `name`, and a
+ *  read that failed is asked again at the next call. */
+export function shippedFile<T>(
+  name: string,
+  size: number,
+  resource: () => Promise<BufferSource>,
+  made: (bytes: Uint8Array<ArrayBuffer>) => T,
+) {
+  let pending: Promise<T> | undefined
+  return (source: ByteSource = resource): Promise<T> => {
+    pending ??= (async () => {
+      const bytes = await sourceBytes(source)
+      if (bytes.length !== size)
+        throw new RangeError(`the ${name} holds ${bytes.length} bytes, not ${size}`)
+      return made(bytes)
+    })().catch((error: unknown) => {
+      pending = undefined
+      throw error
+    })
+    return pending
+  }
 }

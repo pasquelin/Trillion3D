@@ -1,10 +1,12 @@
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { DEPTH_RANGE_USAGE, depthRangeSizes } from './depthRange.ts'
+import { attachmentDescriptor, attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
+import { depthRangeSizes } from './depthRange.ts'
 import { emptySpaceTableSlot } from './emptySpace.ts'
 import { CLOUD_FORMAT, type ImageSize, type Size } from './reconstructLayout.ts'
 import { createCloudViewState } from './reconstruct.ts'
 import { CLOUD_DEPTH_RANGE_FORMAT } from './traceWgsl.ts'
 import type { CloudDrawn } from './viewChoice.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE IMAGES OF A VIEW'S CLOUDS, made when an image first asks for them and kept while their sizes
@@ -16,11 +18,6 @@ import type { CloudDrawn } from './viewChoice.ts'
  * is never read of a texture that was made again, the caller asking a cut. The reconstructed image
  * with the fog laid on it, for the translucent surfaces, is one more (`fogged`).
  */
-
-/** `GPUTextureUsage`'s flags, written in the clear. */
-const TEXTURE_BINDING = 4,
-  STORAGE_BINDING = 8,
-  RENDER_ATTACHMENT = 16
 
 /** Bytes of a texel of the cloud images (four half floats) and of the depth range (two). */
 const IMAGE_TEXEL_BYTES = 8,
@@ -177,12 +174,14 @@ function imageSlot(device: GPUDevice, label: string, usage: number, depth: Image
 function rangeSlot(device: GPUDevice) {
   let held: CloudDepthRange | undefined
   const make = (name: string, image: ImageSize) =>
-    device.createTexture({
-      label: `Trillion3D cloud depth range ${name}`,
-      size: image.texture,
-      format: CLOUD_DEPTH_RANGE_FORMAT,
-      usage: DEPTH_RANGE_USAGE,
-    })
+    // Both textures are drawn by a pass and read by the next.
+    device.createTexture(
+      attachmentDescriptor(
+        `Trillion3D cloud depth range ${name}`,
+        image.texture,
+        CLOUD_DEPTH_RANGE_FORMAT,
+      ),
+    )
   const slot = {
     get(allocated: Size, view: Size, quarter: boolean): CloudDepthRange {
       // Compared by number: the textures' sizes follow the allocated size alone.
@@ -235,11 +234,7 @@ function passResources(device: GPUDevice) {
     block(slot: string, floats: number): GPUBuffer {
       let buffer = blocks.get(slot)
       if (!buffer) {
-        buffer = device.createBuffer({
-          label: `Trillion3D cloud ${slot}`,
-          size: floats * 4,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        })
+        buffer = uniformBuffer(device, `Trillion3D cloud ${slot}`, floats * 4)
         blocks.set(slot, buffer)
       }
       return buffer
@@ -283,6 +278,22 @@ const emptyLast = () => ({
   drawnWith: undefined as CloudDrawn | undefined,
 })
 
+/** The slots of a view's cloud images, each made on its first ask, and the list of them all. */
+function cloudViewSlots(device: GPUDevice) {
+  const range = rangeSlot(device)
+  const stored = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
+  const traced = imageSlot(device, 'traced', stored, true)
+  const raw = imageSlot(device, 'unhazed', stored, 'withSecondary')
+  const rebuilt = [0, 1].map((slot) =>
+    imageSlot(device, `reconstructed ${slot}`, attachmentUsage(), true),
+  )
+  const fogged = imageSlot(device, 'fogged', attachmentUsage(), false)
+  const holdout = imageSlot(device, 'holdout', stored, false)
+  const table = emptySpaceTableSlot(device)
+  const all = [range, traced, raw, ...rebuilt, fogged, holdout, table]
+  return { range, traced, raw, rebuilt, fogged, holdout, table, all }
+}
+
 /**
  * A view's cloud images, with the reconstruction's state (`createCloudViewState`) they belong to
  * and what the last image left (`last`). `bytes` is what they hold; `release` gives every texture
@@ -291,16 +302,7 @@ const emptyLast = () => ({
  */
 export function createCloudViewGpu(device: GPUDevice) {
   const resources = passResources(device)
-  const range = rangeSlot(device)
-  const traced = imageSlot(device, 'traced', STORAGE_BINDING | TEXTURE_BINDING, true)
-  const raw = imageSlot(device, 'unhazed', STORAGE_BINDING | TEXTURE_BINDING, 'withSecondary')
-  const rebuilt = [0, 1].map((slot) =>
-    imageSlot(device, `reconstructed ${slot}`, RENDER_ATTACHMENT | TEXTURE_BINDING, true),
-  )
-  const fogged = imageSlot(device, 'fogged', RENDER_ATTACHMENT | TEXTURE_BINDING, false)
-  const holdout = imageSlot(device, 'holdout', STORAGE_BINDING | TEXTURE_BINDING, false)
-  const table = emptySpaceTableSlot(device)
-  const all = [range, traced, raw, ...rebuilt, fogged, holdout, table]
+  const { range, traced, raw, rebuilt, fogged, holdout, table, all } = cloudViewSlots(device)
   const release = () => {
     for (const slot of all) slot.release()
     resources.forgetGroups()

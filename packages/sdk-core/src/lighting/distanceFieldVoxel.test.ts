@@ -16,6 +16,7 @@ import {
 } from './distanceFieldKernel.ts'
 import type { Scene } from './distanceFieldScene.ts'
 import { kernelField } from './distanceFieldVoxel.fixture.ts'
+import { quadsOf } from '../../../math/src/sequence/lists.fixture.ts'
 
 /** A box 50 cm wide standing on y = 0 and the job of its field; `at` the rank of the voxel `x, y, z` of the last mip's one brick, a voxel
  *  every 10 cm from (-35, -10, -35): the box's faces at the second voxel and the seventh along each axis. */
@@ -88,9 +89,7 @@ test('the stand-in writes what the shipped kernel writes on a box’s corner, ed
     {
       ...Object.fromEntries([...declared].map(([, name, value]) => [name, Number(value)])),
       params: { first: 0, count: ats.length },
-      scene: Array.from({ length: job.words.length / 4 }, (_, r) =>
-        Array.from(job.words.subarray(4 * r, 4 * r + 4)),
-      ),
+      scene: quadsOf(job.words),
       points: ats.map((voxel) => Array.from(job.points.subarray(4 * voxel, 4 * voxel + 4))),
       values,
     },

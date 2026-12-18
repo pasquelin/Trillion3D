@@ -152,6 +152,8 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-browser/src/modules/stats/startStats.js',
       'sdk-browser/src/modules/stats/profile.js',
       'sdk-core/src/modules/stats/descriptor.js',
+      // The shown image's interval the started module files at each frame (`filed.ts`).
+      'sdk-core/src/modules/stats/shownImage.js',
     ],
   },
   {

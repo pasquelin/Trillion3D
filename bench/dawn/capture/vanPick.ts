@@ -131,20 +131,31 @@ export function integrationOf(engine: Engine, rt: WebgpuPagesRuntime) {
   }
 }
 
-/** The layouts a program appended to the integration's own runs over: the integration's group 0, the reflections' and `own`, a
- *  uniform at 0 and a storage buffer at 1 (the cell asked, the words), labelled `label`. */
-export function pickLayouts(
+/** The pick `entry` of `wgsl`, compiled after the integration's own program (`integration.code`), over the integration's group, the
+ *  reflection group and one of its own — a uniform and the storage it writes —, and that group's layout. */
+export function pickOver(
   engine: Engine,
   device: GPUDevice,
-  integration: GPUBindGroupLayout,
+  integration: { layout: GPUBindGroupLayout; code: string },
   label: string,
+  wgsl: string,
+  entry: string,
 ) {
   const { computeBufferEntry } = engine.bindings
   const own = device.createBindGroupLayout({
     label,
     entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
   })
-  return { own, layouts: [integration, engine.reflections.reflectionLayout(device), own] }
+  const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
+  const pipeline = device.createComputePipeline({
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    compute: {
+      module: device.createShaderModule({ label, code: `${integration.code}\n${wgsl}` }),
+      entryPoint: entry,
+    },
+  })
+  return { own, pipeline }
 }
 
 /** The groups the integration of this image read — its own of the turn the hand-over turned from, as its records are
@@ -162,16 +173,7 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
   const integration = integrationOf(engine, rt)
   if (typeof integration === 'string') return integration
   if (made?.of === integration.layout) return made
-  const { code } = integration
-  const { own, layouts } = pickLayouts(engine, device, integration.layout, LABEL)
-  const pipeline = device.createComputePipeline({
-    label: LABEL,
-    layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
-    compute: {
-      module: device.createShaderModule({ label: LABEL, code: `${code}\n${PICK_WGSL}` }),
-      entryPoint: ENTRY,
-    },
-  })
+  const { own, pipeline } = pickOver(engine, device, integration, LABEL, PICK_WGSL, ENTRY)
   return (made = { of: integration.layout, pipeline, own })
 }
 

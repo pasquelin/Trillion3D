@@ -1,11 +1,11 @@
 import { EngineError } from '../../contracts/cache.ts'
-import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import type { SceneLight } from './contracts.ts'
 
 /** Three finite numbers, as a triple. */
 export function vector(value: unknown, field: string, id: string): [number, number, number] {
-  if (!Array.isArray(value) || value.length !== 3 || !value.every(isFiniteNumber))
+  if (!isFiniteTuple(value, 3))
     throw new EngineError('INVALID_SCENE_LIGHT', `${id}: ${field} expects three finite numbers`, {
       field,
       value,

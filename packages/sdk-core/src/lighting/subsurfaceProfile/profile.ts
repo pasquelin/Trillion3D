@@ -2,6 +2,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { SUBSURFACE_KERNEL_SIZE } from '../../contracts/subsurfaceScatteringOptions.ts'
 import { CM_TO_MM, albedoAndDmfpOfFalloff, meanFreePathOf } from './burleyMath.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 
 /** How the profile is scattered: adaptive filtered importance sampling (the accurate one) or the
  *  two separable passes (the fast one, for a large covering such as ice or snow). */
@@ -92,9 +93,6 @@ const DEFAULT_SUBSURFACE_PROFILE: Readonly<SubsurfaceProfile> = {
 /** What a page may pass for a profile: any of its fields, the others the default skin's. */
 export type SubsurfaceProfileInput = Partial<SubsurfaceProfile>
 
-const isChannels = (value: unknown): value is [number, number, number] =>
-  Array.isArray(value) && value.length === 3 && value.every((c) => Number.isFinite(c))
-
 /** `input` as a whole profile: each field it gives of the right kind, the default skin's for the others and for a field of
  *  another kind (a number for a number, three numbers for a colour, a switch for a switch, a name for the implementation). */
 export function resolveSubsurfaceProfile(input: SubsurfaceProfileInput): SubsurfaceProfile {
@@ -102,7 +100,7 @@ export function resolveSubsurfaceProfile(input: SubsurfaceProfileInput): Subsurf
   for (const [key, fallback] of Object.entries(DEFAULT_SUBSURFACE_PROFILE)) {
     const value = (input as Record<string, unknown>)[key]
     const fits = Array.isArray(fallback)
-      ? isChannels(value)
+      ? isFiniteTuple(value, 3)
       : typeof fallback === 'number'
         ? Number.isFinite(value)
         : typeof fallback === 'boolean'

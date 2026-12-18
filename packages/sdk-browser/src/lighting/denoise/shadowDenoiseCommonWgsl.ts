@@ -59,15 +59,13 @@ fn sdSurfaceAt(p:vec2i)->SdSurface{
  let normal=textureLoad(surfaceNormals,pixel,0);
  return SdSurface(ssWorldAt(ssScreenOfPixel(vec2f(pixel)+vec2f(0.5)),z),ssSceneDepth(z),normalize(normal.xyz),textureLoad(surfaceFlags,pixel,0).r);
 }
-/** The distance the world blurs by at a pixel of the view depth depth, twice its radius times the root of two (the furthest pixel of a three by three). */
-fn sdAmend(radius:f32)->f32{return radius*2.8284271;}
 /** A kernel's accumulator in descending ring order: the ring being taken (n, m, the radius sum, the translucency sum), what the rings after hold (previous), the width of a ring and the
  *  least radius met. */
 struct SdRings{cn:f32,cm:f32,cr:f32,ct:f32,pn:f32,pm:f32,pr:f32,border:f32,highest:f32,least:f32,}
 fn sdRingsNew()->SdRings{return SdRings(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,SD_RADIUS_MISS);}
 /** Starts a ring of outer boundary outer pixels: its border is that many pixels' width (and one) of the surface. */
 fn sdRingStart(a:ptr<function,SdRings>,base:SdSurface,outer:f32){
- (*a).border=sdAmend(ssPixelRadius(base.depth))*(outer+1.0);
+ (*a).border=dnAmend(ssPixelRadius(base.depth))*(outer+1.0);
  (*a).highest=(*a).border*2.0;
  (*a).cn=0.0;(*a).cm=0.0;(*a).cr=0.0;(*a).ct=0.0;
 }
@@ -138,7 +136,7 @@ fn sdBlurRadius(light:SdLight,P:vec3f,hit:f32)->f32{
 /** The weight of a neighbour nb of the surface base within dist (the sample's radius): the light-tangent distance, the plane distance and the normals' agreement. A negative
  *  distance (a reference with no sample) stands for the reach of the reference pixel itself, so that the plane and the depth still reject across edges. */
 fn sdBilateral(light:SdLight,dist:f32,base:SdSurface,nb:SdSurface)->f32{
- let reach=select(dist,sdAmend(ssPixelRadius(base.depth)),dist<0.0);
+ let reach=select(dist,dnAmend(ssPixelRadius(base.depth)),dist<0.0);
  let reciprocal=1.0/select(reach,1e-6,reach==0.0);
  let toRef=base.P-nb.P;
  let toLight=sdToward(light,nb.P);
@@ -170,7 +168,7 @@ const OCCLUSION_SIGNAL_WGSL = wgslBlock(
 fn sdLight()->SdLight{return SdLight(0.0);}
 fn sdNormalsAgree(base:SdSurface,nb:SdSurface)->f32{return pow(max(dot(base.N,nb.N),0.0),4.0);}
 fn sdSpatialWeight(light:SdLight,s:SdSample,least:f32,base:SdSurface,nb:SdSurface)->f32{
- let reach=sdAmend(min(ssPixelRadius(nb.depth),ssPixelRadius(base.depth)));
+ let reach=dnAmend(min(ssPixelRadius(nb.depth),ssPixelRadius(base.depth)));
  let toRef=base.P-nb.P;
  return saturate(1.0-dot(toRef,toRef)/(reach*reach))*sdNormalsAgree(base,nb);
 }

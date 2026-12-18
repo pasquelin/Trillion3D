@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pipelinesSetIn } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
@@ -8,12 +9,20 @@ import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 // Each history carries its colour and, beside it, its metadata — the history's validity alone,
 // since the as-is pixels are composed after the temporal pass (it held the as-is share beside the
 // validity, and the resolve wrote an output share) —: the update
 // dispatches over the history and stores both targets, and the bytes it declares count them with
 // the analysis's targets and render-resolution histories.
+/** The storage textures the first group of a made compute pipeline's layout binds. */
+const storedEntries = ({ layout }: GPUComputePipelineDescriptor) =>
+  [
+    ...(layout as unknown as { bindGroupLayouts: GPUBindGroupLayoutDescriptor[] })
+      .bindGroupLayouts[0].entries,
+  ].filter((entry) => entry.storageTexture)
+
 test('each history is a colour and its validity, stored together and counted', async () => {
   const { device, textures, renderPipelines, computePipelines } = fakeDevice()
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
@@ -21,13 +30,8 @@ test('each history is a colour and its validity, stored together and counted', a
   assert.deepEqual(
     computePipelines
       .filter(({ compute }) => compute.entryPoint === 'resolve')
-      .map(({ layout }) =>
-        [
-          ...(layout as unknown as { bindGroupLayouts: GPUBindGroupLayoutDescriptor[] })
-            .bindGroupLayouts[0].entries,
-        ]
-          .filter((entry) => entry.storageTexture)
-          .map((entry) => [entry.binding, entry.storageTexture!.format]),
+      .map((pipeline) =>
+        storedEntries(pipeline).map((entry) => [entry.binding, entry.storageTexture!.format]),
       ),
     [
       [
@@ -130,15 +134,11 @@ test('histories with layers store within the stage limit and release every histo
   temporal.encode(encoder, { ...frame, filter: [view(), view()] }, [8, 4], taaSlices())
   const layered = () =>
     computePipelines.filter(({ compute }) => / true (true|false) /.test(compute.module.label ?? ''))
-  while (!layered().length) await new Promise((done) => setImmediate(done))
+  await eventually(() => layered().length > 0)
   // The updates: the layered one stores the colour, the validity and the two layers, at the
   // four storage textures WebGPU guarantees a stage; the one that stores the half-size image too
   // is made only where the device binds a fifth.
-  const stores = (pipeline: GPUComputePipelineDescriptor) =>
-    [
-      ...(pipeline.layout as unknown as { bindGroupLayouts: GPUBindGroupLayoutDescriptor[] })
-        .bindGroupLayouts[0].entries,
-    ].filter((entry) => entry.storageTexture).length
+  const stores = (pipeline: GPUComputePipelineDescriptor) => storedEntries(pipeline).length
   const updates = computePipelines.filter(({ compute }) => compute.entryPoint === 'resolve')
   for (const pipeline of updates) assert.ok(stores(pipeline) <= 4, pipeline.compute.module.label)
   assert.deepEqual(
@@ -164,23 +164,6 @@ test('histories with layers store within the stage limit and release every histo
   temporal.dispose()
 })
 
-/** The compute pipelines `encoder`'s passes set, by entry point, as the fake device made them. */
-function pipelinesSet(encoder: GPUCommandEncoder, entryPoint: string) {
-  const seen: Array<{ constants?: Record<string, number> }> = []
-  const begin = encoder.beginComputePass.bind(encoder)
-  encoder.beginComputePass = (descriptor) => {
-    const pass = begin(descriptor)
-    const set = pass.setPipeline.bind(pass)
-    pass.setPipeline = (pipeline) => {
-      if ((pipeline as unknown as { entryPoint: string }).entryPoint === entryPoint)
-        seen.push(pipeline as never)
-      set(pipeline)
-    }
-    return pass
-  }
-  return seen
-}
-
 // One module serves the scene with no displaced surface and the one with some: the pipeline that
 // solves the flat points (`DISPLACED`) is the image's, never made for a scene that draws none. The
 // analysis's nearest velocity reads the stage's vector and has no such pipeline.
@@ -205,13 +188,15 @@ test("the velocity stage runs the displaced pipeline for an image that draws dis
   for (const tessellated of [false, true]) {
     velocity.frame.tessellated = tessellated
     const encoder = device.createCommandEncoder()
-    const nearest = pipelinesSet(encoder, 'nearestVelocity')
-    const own = pipelinesSet(encoder, 'surfaceVelocity')
+    const set = pipelinesSetIn(encoder)
     temporal.encode(encoder, { ...frame }, [8, 4], taaSlices())
     velocity.encode(encoder, frame, [8, 4], tessellated)
     const constants = tessellated ? { DISPLACED: 1 } : undefined
+    const of = (entryPoint: string) => set.filter((pipeline) => pipeline.entryPoint === entryPoint)
     assert.deepEqual(
-      [nearest, own].map((seen) => seen.map((pipeline) => pipeline.constants)),
+      [of('nearestVelocity'), of('surfaceVelocity')].map((seen) =>
+        seen.map((pipeline) => pipeline.constants),
+      ),
       [[undefined], [constants]],
       `tessellated ${tessellated}`,
     )

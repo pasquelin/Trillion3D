@@ -5,6 +5,7 @@
  * (`manifest/paged.ts`) are read through it.
  */
 import { EngineError } from '../../contracts/cache.ts'
+import { fromF64Hex } from '../../../../math/src/float/bits.ts'
 import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 
 /** A kind of page (`partition/pages.rs`): the prefix of its files, the version every page carries,
@@ -68,18 +69,12 @@ export const rankLists = (list: unknown, length: number): list is string[] =>
   list.length === length &&
   list.every((ranks) => typeof ranks === 'string' && /^([0-9a-f]{8})*$/.test(ranks))
 
-const bits = /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(8))
 const text = /* @__PURE__ */ new TextDecoder()
 /** The JSON `bytes` carry, as UTF-8. */
 export const pageJson = (bytes: Uint8Array): unknown => JSON.parse(text.decode(bytes))
-/** The `f64` whose bits are the sixteen hexadecimal digits `hex`. */
-export const float64 = (hex: string) => (
-  bits.setBigUint64(0, BigInt(`0x${hex}`)),
-  bits.getFloat64(0)
-)
 /** The box six `f64` bit patterns of sixteen hexadecimal digits write: the minimum corner, then the maximum. */
 export const boxOfWords = (hex: string) =>
-  [0, 1, 2, 3, 4, 5].map((at) => float64(hex.slice(16 * at, 16 * (at + 1))))
+  [0, 1, 2, 3, 4, 5].map((at) => fromF64Hex(hex.slice(16 * at, 16 * (at + 1))))
 /** Whether `slot` is 168 hexadecimal digits. */
 export const isSlot = (slot: unknown): slot is string =>
   typeof slot === 'string' && /^[0-9a-f]{168}$/.test(slot)

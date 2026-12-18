@@ -1,5 +1,5 @@
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
-import type { CaptureCut } from './capture.ts'
+import type { CaptureCut } from './captureCadence.ts'
 import { buildControls, type ControlsBlock } from './controls.ts'
 import { buildDetails, type DetailsParts } from './details/window.ts'
 import type { DetailsTab } from './details/tabs.ts'
@@ -197,7 +197,7 @@ export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
   const controls = buildControls(words)
   const tools = buildTools(words)
   const open = buildOpen(words)
-  const rows = [tools.box, controls.measure, controls.actions].flatMap((group) =>
+  const rows = [tools.box, tools.systems.box, controls.measure, controls.actions].flatMap((group) =>
     Array.from(group.children),
   )
   area.style.setProperty('--label-w', labelColumn(words, rows))
@@ -209,6 +209,7 @@ export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
     keys,
     summary,
     tools.box,
+    tools.systems.box,
     controls.measure,
     controls.actions,
     open,

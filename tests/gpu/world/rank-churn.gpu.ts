@@ -12,11 +12,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from './appendCases.ts'
 
 const PAGE = resolve(import.meta.dirname, 'rankChurnPage.ts')
@@ -24,11 +20,10 @@ const PAGE = resolve(import.meta.dirname, 'rankChurnPage.ts')
 type Read = { gpu: number; kept: number; held: number }
 
 test('the material sixteen boxes wear, given forty graphs in turn, holds no more device bytes nor pipelines after its last edit than over its eighth to sixteenth', async () => {
-  const result = (await runPageProof(PAGE, 'rankChurn', 'runGraphEdits')) as PageProofResult & {
+  const result = (await soundPageProof(PAGE, 'rankChurn', 'runGraphEdits')) as PageProofResult & {
     reads: Read[]
     grew: Record<string, number>
   }
-  assertSoundProof(result)
   const { reads, grew } = result
   console.log(JSON.stringify({ reads, grew }))
   const warm = reads.slice(7, 16),
@@ -42,11 +37,10 @@ test('the material sixteen boxes wear, given forty graphs in turn, holds no more
 })
 
 test('a model spawned and removed thirty times leaves the image of a fresh scene, and spawned again draws as one spawned once', async () => {
-  const result = (await runPageProof(PAGE, 'rankChurn', 'runModelWaves')) as PageProofResult & {
+  const result = (await soundPageProof(PAGE, 'rankChurn', 'runModelWaves')) as PageProofResult & {
     apart?: { bare: Apart; full: Apart }
     sessions?: number
   }
-  assertSoundProof(result)
   console.log(JSON.stringify({ sessions: result.sessions }))
   assertApart(result.apart?.bare)
   assertApart(result.apart?.full)

@@ -9,6 +9,7 @@ import {
   layerMotionLayout,
 } from './layerMotionWgsl.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /*
  * THE LAYERS' MOTION, what the layers' motion pass draws (`drawLayerMotion`, `layerMotionWgsl.ts`) and
@@ -55,11 +56,7 @@ function layerMotionOf(
   if (!made || made.device !== device) {
     // One made on another device is given back first.
     heldLayerMotion.release(rt.gpu)
-    const view = device.createBuffer({
-      label: 'Trillion3D layers motion view',
-      size: LAYER_MOTION_VIEW_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    const view = uniformBuffer(device, 'Trillion3D layers motion view', LAYER_MOTION_VIEW_BYTES)
     made = { device, view, group: undefined, worlds: undefined, previous: undefined }
     heldLayerMotion.set(rt.gpu, made)
   }

@@ -1,8 +1,8 @@
-import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
-import { encodeTrace } from './fieldShadow.ts'
+import { shiningSunSlot } from '../../../../frame/backend/state/lights.ts'
+import { encodeTrace, startStages } from './fieldShadow.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
@@ -16,12 +16,6 @@ import {
   type PreparedField,
 } from './fieldShadowKit.ts'
 import type { CascadeSun } from './fieldCascadeSuns.ts'
-import {
-  FIELD_SHADOW_TRACE_ENTRY,
-  FIELD_SHADOW_UPSAMPLE_ENTRY,
-  fieldShadowTraceProgram,
-  fieldShadowUpsampleProgram,
-} from './fieldShadowWgsl.ts'
 
 const UPSAMPLE_WATER_PASS: GPUComputePassDescriptor = { label: `${LABEL} upsample water` }
 
@@ -38,8 +32,8 @@ export interface FieldWaterSource {
  * lists, the same cascade, the same options) traced again from the water's depth over the tiles that hold water, then upsampled over the tiles that hold water alone (the trace and the upsample dispatched indirectly
  * over the list) into a layer a sun of the frame, which the water pass multiplies into its separated sun (`modules/water/passes/waterSunShadow.ts`).
  *
- * The prepared run of this image and its forward sun (`SceneLightStore.forwardDirectionalSlot`) with the water's two programs compiled — they are started
- * here, off the frame, and swapped in: none is returned while they compile, no frame held after the session's first image — or none: no cascade this image (the shadows are virtual, no field, a sun without one).
+ * The prepared run of this image and its forward sun (`shiningSunSlot`) with the water's two programs compiled — they are started
+ * here, off the frame, and swapped in: none is returned while they compile, no frame held after the session's first image — or none: no cascade this image (the shadows are virtual, no field, a sun without one, the lights off).
  */
 export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const kit = kitOf(device),
@@ -49,7 +43,7 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!mine || !prepared || prepared.frame !== rt.run.frame || !pagedShadow?.plan) return undefined
   const entry = forwardEntry(rt, prepared, pagedShadow.plan)
   if (!entry) return undefined
-  if (!kit.traceWater || !kit.upsampleWater) startWaterStages(kit, device, rt)
+  if (!kit.traceWater || !kit.upsampleWater) startStages(kit, device, rt, 'water')
   // Each swapped in while it compiles (`programSwapped`): the water drawn without the cascade until both land.
   const { gate } = rt.run,
     traced = programSwapped(device, kit.traceWater!, gate)
@@ -65,37 +59,14 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return sun
 }
 
-/** The water's trace and upsample stages of the device, started once, off the frame (`forwardFieldSun`). A function of its own: the
- *  closure that tells a refusal reads `rt`, which would put it in a context `forwardFieldSun` made at every image. */
-function startWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
-  const refused = (error: unknown) =>
-    rt.diag.engineDiagnostic('field-shadow-water', String(error), {})
-  kit.traceWater ??= startedComputeStage(
-    device,
-    [kit.traceWaterGroup, reflectionLayout(device), kit.lists],
-    fieldShadowTraceProgram('water'),
-    FIELD_SHADOW_TRACE_ENTRY,
-    `${LABEL} trace water`,
-    refused,
-  )
-  kit.upsampleWater ??= startedComputeStage(
-    device,
-    [kit.upsampleWaterGroup, reflectionLayout(device)],
-    fieldShadowUpsampleProgram('water'),
-    FIELD_SHADOW_UPSAMPLE_ENTRY,
-    `${LABEL} upsample water`,
-    refused,
-  )
-}
-
-/** The sun of the run `prepared` the forward pass shades the water with (`SceneLightStore.forwardDirectionalSlot`), none where the run has none. */
+/** The sun of the run `prepared` the forward pass shades the water with (`shiningSunSlot`), none where the run has none or the lights are off. */
 function forwardEntry(
   rt: WebgpuPagesRuntime,
   prepared: PreparedField,
   plan: NonNullable<NonNullable<WebgpuPagesRuntime['lights']['pagedShadow']>['plan']>,
 ) {
   const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   if (slot < 0) return undefined
   for (let k = 0; k < prepared.count; k++) {
     const entry = prepared.suns[k]!
@@ -131,12 +102,12 @@ function waterMaskOf(
   )
     return mask.view
   if (mask) retire(device, mask.texture)
-  const texture = device.createTexture({
-    label: `${LABEL} water mask`,
-    size: [size[0], size[1], layers],
-    format: 'r32float',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = storageTexture(
+    device,
+    `${LABEL} water mask`,
+    [size[0], size[1], layers],
+    'r32float',
+  )
   const view = arrayView(texture)
   held.waterMask = { device, texture, view }
   return view

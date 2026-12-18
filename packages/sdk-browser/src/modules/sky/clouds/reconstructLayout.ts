@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { wgslBlock, wgslConst } from '../../../../../math/src/wgsl/decl.ts'
-import { putVec4, type FieldType } from '../../../gpu/core/fieldLayout.ts'
+import { putVec4, writeInsetBounds, type FieldType } from '../../../gpu/core/fieldLayout.ts'
 import { CLOUD_MODES, type CloudMode, type TargetSize } from './cloudModes.ts'
 
 /**
@@ -63,16 +63,9 @@ export const BOUNDS_FIELD: FieldType = { wgsl: 'ImageBounds', words: 8, align: 4
 
 /** The bounds of `image` into `out` at `at` (`BOUNDS_FIELD`). */
 export function writeSafeBounds(out: Float32Array, at: number, image: ImageSize) {
-  const { texture, view } = image
+  const { view } = image
   putVec4(out, at, 0, 0, view.width - 1, view.height - 1)
-  putVec4(
-    out,
-    at + 4,
-    0.51 / texture.width,
-    0.51 / texture.height,
-    (view.width - 0.51) / texture.width,
-    (view.height - 0.51) / texture.height,
-  )
+  writeInsetBounds(out, at + 4, image, 0.51)
 }
 
 /** The scale from the view's to the texture's coordinates, into `out` at `at` and the next word. */

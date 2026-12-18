@@ -22,8 +22,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { lineSeries, phasesOf, WALL, WIRE } from './stillLine.fixture.ts'
-import { wholeHistoryStep } from './stillView.fixture.ts'
+import { heldWitnessed, lineSeries, phasesOf } from './stillLine.fixture.ts'
 
 const STEP = 2
 const PHASES = phasesOf(STEP)
@@ -53,12 +52,7 @@ const series = (lines: readonly number[], witness: boolean) =>
 
 for (const lines of SERIES) {
   test(`still lines ${WIDTH} of a render texel wide from ${lines.join(' and ')}, witnessed, on the grid of 2 × 2 while something moves elsewhere: no validity falls over three cycles, and past the first no pixel moves by more than its share of a whole history an image`, () => {
-    const { steps, drops } = series(lines, true)
-    const fallen = drops.findIndex((d) => d > 0)
-    assert.equal(fallen, -1, `a validity fell by ${drops[fallen]} at the image ${fallen + 1}`)
-    const largest = maxOf(steps.slice(PHASES))
-    const most = wholeHistoryStep(WALL, WIRE)
-    assert.ok(largest <= most, `an image moved a pixel by ${largest}, at most ${most}`)
+    heldWitnessed(series(lines, true), PHASES)
   })
 }
 

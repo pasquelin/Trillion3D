@@ -9,18 +9,13 @@ import { TEST_MACHINE } from '../machine/machine.fixture.ts'
 import { benchPasses, passTotals, type BenchPass } from './benchPasses.ts'
 import { readPasses } from './passSpans.ts'
 import { emptyWork } from './passWorkHooks.ts'
+import { stampedPass } from '../report/report.fixture.ts'
 
 /** A frame whose passes, in encoding order, ran from their begin to their end (ms). */
 function frameOf(spans: readonly [label: string, begin: number, end: number][]): FrameRecord {
   const ns = (ms: number) => BigInt(Math.round(1e6 + ms * 1e6))
   const stamps = spans.flatMap(([, begin, end]) => [ns(begin), ns(end)])
-  const passes = spans.map(([label], k) => ({
-    label,
-    kind: 'compute' as const,
-    at: 2 * k,
-    ...emptyWork(),
-    calls: 1,
-  }))
+  const passes = spans.map(([label], k) => stampedPass(label, k))
   return {
     drawn: true,
     frame: null,

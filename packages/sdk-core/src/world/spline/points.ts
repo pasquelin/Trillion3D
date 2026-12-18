@@ -1,8 +1,6 @@
 /** The checks of what a spline mesh is given, refused by name: its points and its ground's box. */
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import type { SplinePoint } from './splineTypes.ts'
-
-const finite = (values: readonly number[] | undefined, length: number) =>
-  Array.isArray(values) && values.length === length && values.every(Number.isFinite)
 
 /** `point`, checked, as a spline mesh keeps it: a frozen copy, so no later write of the page's own
  *  arrays moves the curve behind its back. `at` names it in a refusal. */
@@ -10,9 +8,9 @@ function keptPoint(point: SplinePoint, at: number): SplinePoint {
   const refuse = (what: string) => {
     throw new RangeError(`Point ${at} of a spline mesh ${what}`)
   }
-  if (!finite(point?.position, 3)) refuse('needs a position of three finite numbers')
+  if (!isFiniteTuple(point?.position, 3)) refuse('needs a position of three finite numbers')
   const { tangent, width, roll } = point
-  if (tangent !== undefined && !finite(tangent, 3))
+  if (tangent !== undefined && !isFiniteTuple(tangent, 3))
     refuse('has a tangent that is not three finite numbers')
   if (width !== undefined && !(Number.isFinite(width) && width > 0))
     refuse('has a width that is not above 0')

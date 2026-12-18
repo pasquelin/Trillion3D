@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { newMeshStageState } from '../bounce/screen/meshStage.ts'
@@ -6,7 +7,7 @@ import type { MeshGridHeld } from '../rays/meshTrace/gridPasses.ts'
 import type { ReflectionCensus } from './census.ts'
 import type { ClosureSides } from './closureSides.ts'
 import type { FrontLayer } from './frontLayer.ts'
-import { REFLECTION_GRID_FORMAT, createKernelTexture, heldGrids } from './grids.ts'
+import { REFLECTION_GRID_FORMAT, heldGrids } from './grids.ts'
 import type {
   HardwareGroups,
   SurfaceGroups,
@@ -89,7 +90,7 @@ export function createReflectionTrace(
   height: number,
   view: ReflectionTraceView,
 ) {
-  const resolved = createKernelTexture(
+  const resolved = storageTexture(
     device,
     'Trillion3D reflection resolved',
     [width, height],

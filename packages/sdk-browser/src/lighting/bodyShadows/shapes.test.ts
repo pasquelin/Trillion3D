@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import {
   CAPSULE_SHAPE_FLOATS,
   capsuleAxis,
@@ -11,8 +12,6 @@ import {
   writeLightDirection,
   writeShadowShapes,
 } from './shapes.ts'
-
-const identity = () => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
 /** A column-major matrix of uniform scale `s` and translation `t`. */
 const scaleTranslate = (s: number, t: readonly [number, number, number]) =>
@@ -44,8 +43,8 @@ test('the axis a rotation turns z to, by the quaternion x, y, z, w', () => {
 
 test('the world shape: the skin then the object, the view translation on the centre, the largest scale on radius and length', () => {
   const bodies = [
-    restCapsule(0, identity(), [1, 0, 0], 0.2, [0, 0, 1], 1),
-    restSphere(7, identity(), [0, 0, 0], 0.5),
+    restCapsule(0, IDENTITY_MATRIX4.slice(), [1, 0, 0], 0.2, [0, 0, 1], 1),
+    restSphere(7, IDENTITY_MATRIX4.slice(), [0, 0, 0], 0.5),
   ]
   const out = new Float32Array(2 * CAPSULE_SHAPE_FLOATS)
   // Bone 0 is skinned by a doubling and a lift; bone 7 has no skin, so the object's matrix alone carries it.
@@ -63,9 +62,9 @@ test('the scale is the largest of the matrix axes, and a degenerate axis is no n
   writeShadowShapes(
     stretched,
     0,
-    [restSphere(0, identity(), [0, 0, 0], 1)],
+    [restSphere(0, IDENTITY_MATRIX4.slice(), [0, 0, 0], 1)],
     () => new Float64Array([3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1]),
-    identity(),
+    IDENTITY_MATRIX4.slice(),
     [0, 0, 0],
   )
   assert.equal(stretched[3], 3)
@@ -75,9 +74,9 @@ test('the scale is the largest of the matrix axes, and a degenerate axis is no n
   writeShadowShapes(
     out,
     0,
-    [restCapsule(0, identity(), [0, 0, 0], 1, [0, 0, 1], 1)],
+    [restCapsule(0, IDENTITY_MATRIX4.slice(), [0, 0, 0], 1, [0, 0, 1], 1)],
     () => flat,
-    identity(),
+    IDENTITY_MATRIX4.slice(),
     [0, 0, 0],
   )
   assert.deepEqual([...out.slice(4, 7)], [0, 0, 0])
@@ -99,7 +98,7 @@ test('the light record packs the angle and the least visibility as two halves of
 test('the world shape reads every number of a full matrix: its centre, its axis made unit', () => {
   // x goes to z, y to x, z to y, then a move: no entry of the upper three rows is left zero by chance.
   const world = new Float64Array([0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 2, 3, 1])
-  const body = restCapsule(0, identity(), [1, 2, 3], 0.5, [1, 2, 2], 4)
+  const body = restCapsule(0, IDENTITY_MATRIX4.slice(), [1, 2, 3], 0.5, [1, 2, 2], 4)
   const out = new Float32Array(CAPSULE_SHAPE_FLOATS)
   writeShadowShapes(out, 0, [body], () => undefined, world, [10, 20, 30])
   assert.deepEqual(

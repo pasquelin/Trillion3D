@@ -16,7 +16,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { CAMERA, SHEET, SPOT, heightAt } from './tessShadowScene.ts'
 import { compiling, landingWatch, programs, restOf, whyRuns, type Rest } from './tessShadowRest.ts'
 
@@ -26,8 +26,6 @@ type World = ReturnType<typeof createWorld>
 
 /** The most frames drawn on, once held, for the tessellation's losses to be read back (a sample is one image in fifteen). */
 const LOSS_FRAMES = 120
-/** The most frames a world is given to open its session (its meshes are resolved asynchronously). */
-const OPENING_FRAMES = 1200
 /** The image's size. */
 const SIZE = { width: 320, height: 180 }
 /** The size of the last image captured: the canvas' own, read from it, which the proof indexes its images by. */
@@ -148,22 +146,6 @@ function stage(world: World, kind: Kind, source: Source) {
   world.camera.updateMatrixWorld(true)
 }
 
-/** Draws `world` until its session opens: the scene's meshes are resolved off the frame (`createWorldContents`), the first seated some frames in. */
-async function openSession(world: World, kind: Kind, source: Source) {
-  for (let i = 0; i < OPENING_FRAMES; i++) {
-    await animationFrame()
-    world.render()
-    try {
-      return sessionOf(world)
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  throw new Error(
-    `${kind} under the ${source}: the world drew nothing after ${OPENING_FRAMES} frames`,
-  )
-}
-
 /** The losses are sampled one image in fifteen and read back later: `world` drawn on, the view invalidated, until a reading is in. The
  *  frames drawn: 0 where the held image had one, and the image read is then the held one. */
 async function readLosses(world: World) {
@@ -186,7 +168,12 @@ export async function shot(kind: Kind, source: Source, name: string = kind) {
   const why = await whyRuns(world)
   try {
     stage(world, kind, source)
-    const handed = (await openSession(world, kind, source)).gpuDevice
+    const handed = (
+      await openedSession(world, {
+        what: `${kind} under the ${source}: the world`,
+        waitFirst: true,
+      })
+    ).gpuDevice
     const opened = programs()
     await world.awaitPages()
     why.drain()

@@ -27,7 +27,7 @@ const EXPECTED: [Triangle; 3] = [
 const LAMP: [f64; 3] = [10.0, 2.0, -2.0];
 
 fn close(a: &[f64], b: &[f64]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-5)
+    crate::tests::base::close(a, b, 1e-5)
 }
 
 /// The committed fixture: its document and its binary.
@@ -41,8 +41,7 @@ fn committed() -> (Value, Vec<u8>) {
 fn nested_and_instanced_nodes_cook_at_their_world_placement() {
     let (document, bin) = committed();
     let (_root, options) = gltf_fixture("world", &document, &bin);
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
 
     // Meshes: the node table the runtime reads, composed into world matrices.
     // The table writes an absent field as `null`, which a glTF node leaves out.
@@ -104,24 +103,27 @@ fn nested_and_instanced_nodes_cook_at_their_world_placement() {
     assert!(close(&position, &LAMP), "lamp at {position:?}");
 }
 
+/// The refusal code of the committed document once `edit` changed it.
+fn refused(edit: impl FnOnce(&mut Value)) -> String {
+    let (mut document, bin) = committed();
+    edit(&mut document);
+    let (_root, options) = gltf_fixture("world", &document, &bin);
+    let error = compile(&options, |_| {}).expect_err("refused");
+    error.code.to_string()
+}
+
 #[test]
 fn instance_attributes_of_different_counts_are_refused() {
-    let (mut document, bin) = committed();
     // One scale for two translations: the instances cannot be told apart.
-    document["accessors"][4]["count"] = json!(1);
-    let (_root, options) = gltf_fixture("world", &document, &bin);
-    let error = compile(&options, |_| {}).expect_err("mismatched instance counts");
-    assert_eq!(error.code, "INVALID_GLTF", "{error:?}");
+    let code = refused(|document| document["accessors"][4]["count"] = json!(1));
+    assert_eq!(code, "INVALID_GLTF");
 }
 
 #[test]
 fn a_scene_root_past_the_node_table_stays_refused() {
-    let (mut document, bin) = committed();
     // Node 4 does not exist in the file: it must not become `wing`'s first instance.
-    document["scenes"][0]["nodes"] = json!([0, 4]);
-    let (_root, options) = gltf_fixture("world", &document, &bin);
-    let error = compile(&options, |_| {}).expect_err("scene root out of bounds");
-    assert_eq!(error.code, "INVALID_GLTF", "{error:?}");
+    let code = refused(|document| document["scenes"][0]["nodes"] = json!([0, 4]));
+    assert_eq!(code, "INVALID_GLTF");
 }
 
 #[test]

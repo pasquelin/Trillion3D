@@ -152,6 +152,21 @@ export interface FieldTaskRun extends WorkerLane {
   taskMs?: number
 }
 
+/** A half `op` of a distance field over the triangles `positions`, `field` carried, answered: its
+ *  time in the task written on `run`, a failure raised. */
+async function fieldTask(
+  op: 'fieldPlan' | 'fieldFinish',
+  positions: Float32Array,
+  field: PageTaskRequest['field'],
+  asked: number | undefined,
+  run: FieldTaskRun,
+) {
+  const answer = await patientTask(op, bytesOf(positions), { field }, asked, run)
+  if (!answer.ok) throw taskFailure(answer)
+  run.taskMs = answer.taskMs
+  return answer
+}
+
 /** The first CPU half of the distance field of a mesh made at run time (`prepareDistanceField`), in a worker where one lives: `positions`
  *  are its triangles, nine floats each. None for a mesh with no triangle to measure. */
 async function planFieldOffThread(
@@ -160,10 +175,7 @@ async function planFieldOffThread(
   asked?: number,
   run: FieldTaskRun = {},
 ) {
-  const field = { doubleSided }
-  const answer = await patientTask('fieldPlan', bytesOf(positions), { field }, asked, run)
-  if (!answer.ok) throw taskFailure(answer)
-  run.taskMs = answer.taskMs
+  const answer = await fieldTask('fieldPlan', positions, { doubleSided }, asked, run)
   return answer.fieldPlan ?? undefined
 }
 
@@ -178,9 +190,7 @@ async function finishFieldOffThread(
   run: FieldTaskRun = {},
 ) {
   const field = { doubleSided, mesh, results: results.buffer }
-  const answer = await patientTask('fieldFinish', bytesOf(positions), { field }, asked, run)
-  if (!answer.ok) throw taskFailure(answer)
-  run.taskMs = answer.taskMs
+  const answer = await fieldTask('fieldFinish', positions, field, asked, run)
   return answer.distanceField ?? undefined
 }
 

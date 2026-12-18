@@ -4,10 +4,12 @@ import {
   IDENTITY_MATRIX,
   checkPlaced,
   columnLength,
+  finiteNumber,
   volumeRefusal,
   type VolumeRefusal,
 } from '../volume/objectFields.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 
 /**
  * A FOG SPHERE (`SceneFogSphere`): a sphere of fog placed in the scene, the way a light is
@@ -111,17 +113,9 @@ export interface ResolvedFogSphere {
 
 const refuse: VolumeRefusal = volumeRefusal('INVALID_SCENE_FOG_SPHERE', 'fog sphere')
 
-/** A finite number, else refused by `name`. */
-function finite(id: string, name: string, value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value))
-    refuse(id, `${name} expects a finite number`)
-  return value
-}
-
 /** A colour of three finite numbers, held to `[0, most]`. */
 function colour(id: string, name: string, value: unknown, most: number): LinearRgb {
-  if (!Array.isArray(value) || value.length !== 3 || !value.every(Number.isFinite))
-    refuse(id, `${name} expects three finite numbers`)
+  if (!isFiniteTuple(value, 3)) refuse(id, `${name} expects three finite numbers`)
   return value.map((c) => clamp(c, 0, most)) as unknown as LinearRgb
 }
 
@@ -139,7 +133,7 @@ export function resolveFogSphere(volume: SceneFogSphere): ResolvedFogSphere {
   const given = <K extends keyof typeof d>(name: K): unknown =>
     volume[name] === undefined ? d[name] : volume[name]
   const number = (name: keyof typeof d, least: number, most = Infinity) =>
-    clamp(finite(id, name, given(name)), least, most)
+    clamp(finiteNumber(refuse, id, name, given(name)), least, most)
   return {
     id,
     matrix: [...matrix],

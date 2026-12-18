@@ -4,7 +4,8 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { followPlacementRows, MOVE_NONE, rootRankOfRow, rowRoots } from './update.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { takeCellsMoved } from '../geometry/partition/rowCells.ts'
-import type { PlacementRows } from './rows/rows.ts'
+import { rootParentOf, standInOf, type PlacementOf, type PlacementRows } from './rows/rows.ts'
+import { STAND_IN_FREE, STAND_IN_WAITING } from '../geometry/dag/frameTable.ts'
 import { linkWorldCell, waitWorldRow } from '../frame/prepare/worldRoot.ts'
 import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import type { DrawDistance, RootParent } from '../geometry/selection/types.ts'
@@ -13,34 +14,54 @@ import { shadowsFollowDrawDistance } from '../lighting/shadows/casters/followCha
 import { CAUSE } from '../diagnostic/why/names.ts'
 
 /** What a GPU cut holds of a root that its rows decide: parked or taken, its mark, the distances it
- *  is drawn at, the group above its root. */
+ *  is drawn at, the group above its root — its row's (`rootParentOf`), or its node's for a root no
+ *  row places. */
 type RootWords = {
   parked?: boolean
   mark?: number
   reach?: number
   drawDistance?: DrawDistance
+  placement?: PlacementOf
   rootParent?: RootParent
 }
 
 /** The words of root `rank` in `cut` written as `root` says them now, each where it differs: a group
  *  the cut cannot hold asks for a cut that can (`askNodeRoom`). The one writer of them, for a root
- *  that flipped (`flipWorld`) and for every root as a cut made beside the running one, packed from
- *  the roots as they stood when it was asked, is adopted (`webgpuGrownCut.ts`, `swapCut`). */
+ *  that flipped (`flipWorld`) and for every root as a cut is adopted (`../frame/prepare/cut.ts`,
+ *  `adoptCut`). A cut that is not the running one — made beside it, not adopted yet — is refused:
+ *  its adoption writes every word from the rows as they stand then. */
 export function writeRootWords(
   rt: WebgpuPagesRuntime,
   cut: NonNullable<WebgpuPagesRuntime['run']['gpuSelection']>,
   rank: number,
   root: RootWords,
 ) {
+  if (cut !== rt.run.gpuSelection) return
   cut.parkWorld(rank, !!root.parked)
   cut.markWorld(rank, rootMark(root))
   cut.drawDistanceWorld(rank, root.drawDistance)
-  if (!cut.rootParentWorld(rank, root.rootParent)) askNodeRoom(rt)
+  const parent = rootParentOf(root)
+  if (!cut.rootParentWorld(rank, parent, parent && standInWord(rt, root))) askNodeRoom(rt)
+}
+
+/** The stand-in `root`'s row names as the cut reads it (`STAND_IN_WORD`): its rank plus one, waiting
+ *  while no rank reads its seat's row, free for a group compiled into the scene. */
+function standInWord(rt: WebgpuPagesRuntime, root: RootWords) {
+  const standIn = standInOf(root)
+  if (!standIn) return STAND_IN_FREE
+  // Its seat as it stands: a mesh moved holds another (`StandIn`).
+  const seat = standIn.seat(),
+    rows = seat?.batch.rows
+  const rank =
+    seat && rows && seat.row >= 0 ? rootRankOfRow(rt.layout.selectionRoots, rows, seat.row) : -1
+  return rank < 0 ? STAND_IN_WAITING : rank + 1
 }
 
 /** Hands a root that was parked or taken, or began or stopped casting, or is drawn at other
  *  distances, or has another group above its root, to the GPU cut. */
 export const flipWorld = (rt: WebgpuPagesRuntime) => (rank: number, root: RootWords) => {
+  // A row write: the running cut holds it at once (`RunState.rowsEpoch`).
+  rt.run.rowsEpoch++
   const cut = rt.run.gpuSelection
   if (cut) writeRootWords(rt, cut, rank, root)
   // Whether it casts (`MOBILITY_SHADOWLESS`) is its mobility's: the caster passes skip it. A root

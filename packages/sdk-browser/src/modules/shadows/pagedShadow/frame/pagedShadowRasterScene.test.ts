@@ -49,7 +49,10 @@ const tablesOf = () =>
 /** The casters of a frame over `tables`: only what the scene reads of them. */
 const castersOf = (tables: CutTables, drawDistances = false) =>
   ({
-    cut: { previous: view(), drawDistances, holdFilter: () => undefined },
+    cut: {
+      ...{ previous: view(), poses: { kept: { marks: [], count: 0 } } },
+      ...{ drawDistances, holdFilter: () => undefined },
+    },
     tables,
     feed: {},
     rows: 1,

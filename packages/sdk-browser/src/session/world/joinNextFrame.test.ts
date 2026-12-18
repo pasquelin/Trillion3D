@@ -16,22 +16,18 @@
 // (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
+import { FRAME_MS, running, shown, type World } from './restyle.fixture.ts'
 
-/** A display frame's span. */
-const FRAME_MS = 16
 /** Frames each join is led over: its every image after the join is checked. */
 const FRAMES = 10
-/** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */
-const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
-
-type World = ReturnType<typeof engineWorld>
 
 /** A world whose camera, 30 m back, sees every mesh the proof adds: from x = 0 to x = 22. */
 function seeing(t: Parameters<typeof engineWorld>[0]) {
@@ -40,24 +36,10 @@ function seeing(t: Parameters<typeof engineWorld>[0]) {
   return engineWorld(t, undefined, undefined, { camera })
 }
 
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
-
-/** Whether the image of the frame `metrics` describes is the one the display shows. */
-const shown = (metrics: FrameMetrics | null) =>
-  !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
-
 /** `world` opened on what its scene holds — nothing included —, its first image shown — its
  *  initial load over (`../../frame/loop/firstImage.ts`) — with every mesh of it drawn. */
-async function running(world: World) {
-  const meshes = world.scene.children as Mesh[]
-  for (let frame = 0; frame < 60; frame++) {
-    assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
-    const metrics = world.runtime.render() as FrameMetrics | null
-    if (shown(metrics) && meshes.every(world.inImage)) return
-    await pause(FRAME_MS)
-  }
-  assert.fail('what it opened on is shown')
-}
+const opened = (world: World) =>
+  running(world, () => (world.scene.children as Mesh[]).every(world.inImage))
 
 /** A mesh at `x` of `shape`, its geometry declared dynamic when `dynamic`. */
 function meshOf(shape: ReturnType<typeof geometry.box>, x: number, dynamic = false) {
@@ -116,12 +98,12 @@ async function joinsNextFrame(world: World) {
 test('a mesh added to a world holding one is in the image of the next frame: copied, static or dynamic, one or a burst', async (t) => {
   const world = seeing(t)
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
-  await running(world)
+  await opened(world)
   await joinsNextFrame(world)
 })
 
 test('a mesh added to a world opened on nothing is in the image of the next frame: static or dynamic, one or a burst', async (t) => {
   const world = seeing(t)
-  await running(world)
+  await opened(world)
   await joinsNextFrame(world)
 })

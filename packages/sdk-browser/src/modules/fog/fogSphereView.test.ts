@@ -3,6 +3,7 @@
 // volumes of the camera, a write only where the block changed, the volumes taken away —, the directional
 // light they are lit by, the buffer of the lists made for the tile grid and held while a volume is drawn,
 // and the passes that fill it.
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../../math/src/float/near.fixture.ts'
@@ -14,15 +15,15 @@ import { fakeHizDepth } from '../../lighting/shadows/pagedShadow/hizDepth.fixtur
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import { fogReadOf } from '../../frame/render/fogSphereGpu.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { at, harness, later, sunStore } from './fogSphereView.fixture.ts'
+import { harness, later, sunStore } from './fogSphereView.fixture.ts'
 
 test('an image writes the volumes of its camera into the light buffer: none for a scene with none, all the volumes once, again only where they changed', async () => {
   const { gpu, volumes, image, written, header } = harness(sunStore())
   image([0, 2, 0])
   assert.deepEqual(written(), [], 'a scene with none writes nothing')
   assert.equal(gpu.computePipelines.length, 0, 'and makes no pass')
-  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
-  volumes.add({ id: 'behind', matrix: at(0, 2, 30) })
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
+  volumes.add({ id: 'behind', matrix: translationList(0, 2, 30) })
   // Both are written, the one behind the eye too: the culling pass lists them by tile.
   image([0, 2, 0])
   assert.equal(written().length, 2)
@@ -59,7 +60,7 @@ test('an image writes the volumes of its camera into the light buffer: none for 
 test('the sun the volumes are lit by: the forward directional light, its colour times its strength, through the air toward it where it is the air’s', () => {
   const sunOf = (lights: ReturnType<typeof createSceneLightStore>) => {
     const { volumes, image, header } = harness(lights)
-    volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+    volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
     image([0, 2, 0])
     return { light: header(1), toward: header(2) }
   }
@@ -91,9 +92,27 @@ test('the sun the volumes are lit by: the forward directional light, its colour 
   near(sunOf(aired).light, [4, 2, 1, 1], 'not the air’s', 1e-6)
 })
 
+test('the lights off (`lampsOn`): the volumes are lit by no sun; on again, by the forward one', () => {
+  const { rt, volumes, image, header } = harness(sunStore())
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
+  rt.lights.lampsOn = false
+  image([0, 2, 0])
+  assert.deepEqual(
+    [header(1), header(2)],
+    [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    'no sun',
+  )
+  rt.lights.lampsOn = true
+  image([0, 2, 0])
+  near(header(1), [4, 2, 1, 1], 'the sun again', 1e-6)
+})
+
 test('the lists of the tiles: a buffer made for the tile grid while a volume is drawn, the programs bound to it, the passes that fill it, the buffer let go with the last volume', async () => {
   const { gpu, rt, volumes, stand, image, header } = harness(sunStore())
-  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   image([0, 2, 0])
   assert.deepEqual(header(FOG_SPHERE_SLOT.tiling), [0, 0, 0, 0], 'the pass is compiling: not tiled')
   assert.equal(rt.gpu.fogSphere?.tiles, undefined, 'and no buffer')
@@ -158,7 +177,7 @@ test('the tile side is the run’s, never raised: lists that would not fit a sto
   ]
   for (const limits of smaller) {
     const { gpu, rt, volumes, said, image, header } = harness(sunStore(), limits)
-    volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+    volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
     image([0, 2, 0])
     await later()
     image([0, 2, 0])
@@ -173,7 +192,7 @@ test('the tile side is the run’s, never raised: lists that would not fit a sto
 test('the project switch off makes nothing for the volumes: no block written, no pass, no buffer, the programs bound to the stand-in', async () => {
   const { gpu, rt, volumes, stand, image, written } = harness(sunStore())
   Object.assign(rt.setup, { fogSphere: false })
-  volumes.add({ id: 'a', matrix: at(0, 2, -12) })
+  volumes.add({ id: 'a', matrix: translationList(0, 2, -12) })
   image([0, 2, 0])
   await later()
   image([0, 2, 0])

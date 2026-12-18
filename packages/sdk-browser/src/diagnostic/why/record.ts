@@ -18,15 +18,17 @@ const WHY_IMAGES = 512
 export const CAUSE_WORDS = bitWords(WHY_CAUSES.length)
 
 /** The words of one image's record in the ring, by name: its image number in its session
- *  (`run.frame`), its number in the world and its time since the world started, whole ms
- *  (`ImageClock`), its view's index (`WebgpuView.index`) and role (`VIEW_ROLES`), its verdict
+ *  (`run.frame`), its view's own image number (`run.viewImages`), its number in the world and its
+ *  time since the world started, whole ms (`ImageClock`), its view's index (`WebgpuView.index`) and role (`VIEW_ROLES`), its verdict
  *  (`FRAME_VERDICTS`), why it was drawn (`DRAWN_BECAUSE`, -1 held: a term's index when a term drew
  *  it), its unsettled bits (`UNSETTLED_REASONS`), the answer it was held on (`DEVICE_ANSWERS`, -1
  *  none: a drawn image was held on none), the whole milliseconds before targets the device refused
- *  are asked again (-1 none: an image held on `targets refused` alone has some), then its cause
- *  set (`CAUSE_WORDS` words). */
+ *  are asked again (-1 none: an image held on `targets refused` alone has some), why an image
+ *  asked was not drawn (`NOT_DRAWN_REASONS`, -1 none: a `notDrawn` image alone has one), then its
+ *  cause set (`CAUSE_WORDS` words). */
 export const WHY_WORD = ranksOf([
   'frame',
+  'viewImage',
   'image',
   'atMs',
   'view',
@@ -36,6 +38,7 @@ export const WHY_WORD = ranksOf([
   'unsettled',
   'answer',
   'retry',
+  'notDrawn',
   'causes',
 ])
 const WHY_WORDS = WHY_WORD.causes + CAUSE_WORDS
@@ -94,7 +97,15 @@ export type WhyRecord = {
    *  `pipelines` waited for (`noteHeldCompile`), the ledger's own string; read only for such an
    *  image. Made at the first one, `null` before. */
   compiles: (string | null)[] | null
+  /** The open readers (`openWhy`): each the ring's index of the next image when it opened — an
+   *  image filed before it is in no window of that reader — and the counts it reads from (`seen`),
+   *  which an image settled since but filed before it moves alike, so that the reader never counts
+   *  it (`settleImage`). */
+  readers: WhyReader[]
 }
+
+/** An open reader of a record (`WhyRecord.readers`). */
+export type WhyReader = { readonly openedAt: number; readonly seen: Uint32Array }
 
 /** A world's record of why each image was drawn or held, nothing open: its ring is made at the
  *  first reader (`WhyRecord`). */
@@ -106,6 +117,7 @@ export const createWhyRecord = (): WhyRecord => ({
   progress: { sinceChange: NaN, forgetting: NaN, images: NaN, needed: NaN },
   progressAt: -1,
   compiles: null,
+  readers: [],
 })
 
 /** The image filed at word `at` of `why`'s ring waited for the compile `label`: kept by its slot,

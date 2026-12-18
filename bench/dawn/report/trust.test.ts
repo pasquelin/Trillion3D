@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BenchPass, TimerCounts } from '../passes/benchPasses.ts'
 import { readPasses } from '../passes/passSpans.ts'
-import { emptyWork } from '../passes/passWorkHooks.ts'
 import { spread, type NotWholeFrames, type Spread } from './summary.ts'
 import { timerDoubts } from './trust.ts'
+import { stampedPass } from './report.fixture.ts'
 
 const pass = (name: string, median: number, extra: Partial<BenchPass> = {}) =>
   ({
@@ -95,13 +95,9 @@ test('stamps with a pass the driver skipped read as lost, one of no length as em
   const stamps = [ns(10), ns(12), 0n, 0n, ns(13), ns(13), ns(15), ns(18)]
   const frameGpu = readPasses(
     stamps,
-    ['a', 'skipped', 'empty', 'late'].map((label, k) => ({
-      label,
-      kind: 'compute' as const,
-      at: 2 * k,
-      ...emptyWork(),
-      calls: label === 'empty' ? 0 : 1,
-    })),
+    ['a', 'skipped', 'empty', 'late'].map((label, k) =>
+      stampedPass(label, k, label === 'empty' ? 0 : 1),
+    ),
     null,
   )
   assert.deepEqual(
@@ -116,13 +112,7 @@ test("an injected wait is the pass-after-it's gap, not its work", () => {
   const stamps = [ns(10), ns(12), ns(12.8), ns(13.8)]
   const { passes, gapMs, unionMs } = readPasses(
     stamps,
-    ['a', 'b'].map((label, k) => ({
-      label,
-      kind: 'compute' as const,
-      at: 2 * k,
-      ...emptyWork(),
-      calls: 1,
-    })),
+    ['a', 'b'].map((label, k) => stampedPass(label, k)),
     null,
   )
   assert.ok(Math.abs(passes[1].gapMs - 0.8) < 1e-9)

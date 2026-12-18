@@ -18,7 +18,8 @@ import {
  *   faded out past the sky light's distance threshold (from 0.8 of it, smoothly) so that the capture covers nothing where it holds the
  *   sky and the sky light shows there — with the colour multiplied by the alpha (the cube's colour is premultiplied before its mips are
  *   made). The radial distance of a pixel is the depth along the axis, `near / z` for the reversed infinite projection, times the length
- *   of the pixel's ray;
+ *   of the pixel's ray; it is written as well, held to the half float's range, into the face of the distances (the sky, where the depth
+ *   is cleared, at that range's end; 0 where the face has no depth, which keeps every texel on the capture's box);
  * - `shCubeMain` writes the cube's smallest mips from the nine harmonics of the capture (`irradiance`, the packed form the sky light reads): the
  *   diffuse light along the texel's direction, the harmonics' evaluation with the cosine lobe in their weights.
  *   The two diffuse paths give the same quantity — the mean radiance weighted by the cosine;
@@ -43,18 +44,20 @@ const COPY_TEXT = `${CAPTURE_COPY_LAYOUT.wgsl}
 @group(0) @binding(1) var sceneSampler:sampler;
 @group(0) @binding(2) var sceneDepth:texture_depth_2d;
 @group(1) @binding(0) var<uniform> copy:CaptureCopyBlock;
-@fragment fn copyCaptureFaceMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{
+struct CaptureCopyOut{@location(0) colour:vec4f,@location(1) distance:f32,}
+@fragment fn copyCaptureFaceMain(@builtin(position) pixel:vec4f)->CaptureCopyOut{
  let invSide=copy.depth.z;
  let at=vec2f(1.0-pixel.x*invSide,pixel.y*invSide)*copy.image.xy;
  let seen=clamp(textureSampleLevel(scene,sceneSampler,at,0.0).rgb,vec3f(0.0),vec3f(HALF_MAX));
  var alpha=1.0;
- if(copy.flags.x!=0u){
+ var radial=0.0;
+ if(copy.flags.y!=0u){
   let z=textureLoad(sceneDepth,vec2i(at*vec2f(textureDimensions(sceneDepth))),0);
   let ndc=at/copy.image.xy*2.0-1.0;
-  let radial=select(copy.depth.x/z*sqrt(1.0+dot(ndc,ndc)),3.0e38,z<=0.0);
-  alpha=1.0-smoothstep(0.8*copy.depth.y,copy.depth.y,radial);
+  radial=select(copy.depth.x/z*sqrt(1.0+dot(ndc,ndc)),3.0e38,z<=0.0);
+  if(copy.flags.x!=0u){alpha=1.0-smoothstep(0.8*copy.depth.y,copy.depth.y,radial);}
  }
- return vec4f(seen*alpha,alpha);
+ return CaptureCopyOut(vec4f(seen*alpha,alpha),min(radial,HALF_MAX));
 }`
 
 const DIFFUSE_TEXT = `${CAPTURE_DIFFUSE_LAYOUT.wgsl}

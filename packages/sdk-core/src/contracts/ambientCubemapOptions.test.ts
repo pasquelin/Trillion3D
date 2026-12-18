@@ -10,12 +10,7 @@ import {
 } from './ambientCubemapOptions.ts'
 import { AMBIENT_CUBEMAP_MEANINGS } from '../llm/ambientCubemapMeanings.ts'
 import { ruleProperties } from '../llm/settingProperties.ts'
-
-/** A cube of `size` texels a face, every texel `value`. */
-const cube = (size: number, value = 0.5) => ({
-  size,
-  texels: new Float32Array(6 * size * size * 3).fill(value),
-})
+import { uniformCube } from './ambientCubemapOptions.fixture.ts'
 
 test('nothing written is no cube, a white tint and an intensity of one', () => {
   const ambient = resolveAmbientCubemap()
@@ -44,7 +39,7 @@ test('the colour of the light is the tint times the intensity', () => {
 })
 
 test('a cube is drawn unless its colour is black', () => {
-  const data = cube(16)
+  const data = uniformCube(16)
   assert.equal(isAmbientCubemapActive(resolveAmbientCubemap({ ambientCubemap: data })), true)
   assert.equal(
     isAmbientCubemapActive(
@@ -89,16 +84,16 @@ test('the options are refused naming the field when they are out of their range'
     () => resolveAmbientCubemap({ ambientCubemap: { size: 16, texels: new Float32Array(5) } }),
     /ambientCubemap/,
   )
-  const negative = cube(16)
+  const negative = uniformCube(16)
   negative.texels[7] = -1
   assert.throws(() => resolveAmbientCubemap({ ambientCubemap: negative }), /ambientCubemap/)
   // A side that is no power of two, or under 16, has no mip chain to build.
   assert.throws(
-    () => resolveAmbientCubemap({ ambientCubemap: cube(24) }),
+    () => resolveAmbientCubemap({ ambientCubemap: uniformCube(24) }),
     /power of two of at least 16/,
   )
   assert.throws(
-    () => resolveAmbientCubemap({ ambientCubemap: cube(8) }),
+    () => resolveAmbientCubemap({ ambientCubemap: uniformCube(8) }),
     /power of two of at least 16/,
   )
 })

@@ -11,7 +11,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
-import { BLEND_MODES } from '../../materials/surface/materialBlending.ts'
 import { WEBGPU_REQUIRED_LIMITS } from '../../session/engine/common.ts'
 import { createContractVariants } from '../../lighting/deferred/contractVariants.ts'
 import { FULL_CONTRACT, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
@@ -32,6 +31,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { BLEND_BINDINGS } from '../bind/bindLayout.ts'
 import { withinDefaults } from './stageLimits.fixture.ts'
+import { everyBlending } from '../../blend/blendItems.fixture.ts'
 
 test('the engine asks every sampled texture a stage its adapter offers', () => {
   // Sixteen everywhere; past them each optional reader of a stage is granted where the device's limit holds it (`BLEND_TEXTURE_FEATURES`,
@@ -106,12 +106,8 @@ test("the blends and the transmissive stages fit WebGPU's default limits", async
   const failures: unknown[] = []
   // One item per blending mode, every display route among them, and one that transmits: every
   // blend set, the routed ones and the transmissive stages are built.
-  const items = [...BLEND_MODES, 'normal' as const].map((blending, index, all) => {
-    const surface = G.basicSurface()
-    // Every surface asks for contact shadows: the transmissive one's programs hold their code.
-    Object.assign(surface, { blending, contactShadows: true })
-    return { surface: surfaceOf(surface), transmissive: index === all.length - 1 }
-  }) as unknown as BlendGpuItem[]
+  // Every surface asks for contact shadows: the transmissive one's programs hold their code.
+  const items = everyBlending({ contactShadows: true })
   const lit = { precompile: true, key: FULL_CONTRACT, onFailure: (e: unknown) => failures.push(e) }
   // Without the responsiveness and with it (the as-is share's key is gone with the share).
   for (const responsive of [false, true] as const) {

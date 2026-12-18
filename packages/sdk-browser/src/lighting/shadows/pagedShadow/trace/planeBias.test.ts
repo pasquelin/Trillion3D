@@ -9,6 +9,7 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { pagedShadowSunsProjectionWgsl } from '../../../../modules/shadows/kit.fixture.ts'
 import { pagedShadowLayout } from '../layout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 const CODE = pagedShadowSunsProjectionWgsl(
   pagedShadowLayout({
@@ -22,7 +23,7 @@ const TEXELS = K.PAGED_SHADOW_LEVEL0_TEXELS
 /** A mapped, drawable entry at the pool's first page: the word the table reads give. */
 const MAPPED = (K.PAGED_SHADOW_ENTRY_MAPPED_BIT | K.PAGED_SHADOW_ENTRY_DRAWABLE_BIT) >>> 0
 /** World = map UV, a depth unit a unit of the sun level's depth: `lightViewToClip[2][2]` is -0.01. */
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 const DEPTH_PER_UNIT = -0.01
 const record = {
   shiftedToMapUv: new Mat(IDENTITY),

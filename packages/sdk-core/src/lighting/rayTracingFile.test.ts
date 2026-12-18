@@ -52,41 +52,18 @@ test('a file whose head, sizes or records do not close is refused', () => {
     code: 'UNSUPPORTED_FORMAT',
   })
   // Records out of the order of the tables, a flag no format names, a box turned over.
-  assert.throws(
-    () =>
-      parseRayTracing(
-        fileOf({}, (v) =>
-          v.setUint32(RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.firstNode * 4, 1, true),
-        ),
-      ),
-    /nodes out of the order/,
-  )
-  assert.throws(
-    () =>
-      parseRayTracing(
-        fileOf({}, (v) =>
-          v.setUint32(RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.triangleCount * 4, 3, true),
-        ),
-      ),
-    /triangles out of the order/,
-  )
+  const withWord = (field: keyof typeof RAY_TRACING_RECORD_AT, value: number) =>
+    fileOf({}, (v) =>
+      v.setUint32(RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT[field] * 4, value, true),
+    )
+  for (const [field, value, why] of [
+    ['firstNode', 1, /nodes out of the order/],
+    ['triangleCount', 3, /triangles out of the order/],
+    ['flags', 4096, /flags 4096/],
+  ] as const)
+    assert.throws(() => parseRayTracing(withWord(field, value)), why, field)
   // The sky flag is a known bit: a primitive of a sky material is read.
-  assert.doesNotThrow(() =>
-    parseRayTracing(
-      fileOf({}, (v) =>
-        v.setUint32(RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.flags * 4, 2048, true),
-      ),
-    ),
-  )
-  assert.throws(
-    () =>
-      parseRayTracing(
-        fileOf({}, (v) =>
-          v.setUint32(RAY_TRACING_HEAD_BYTES + RAY_TRACING_RECORD_AT.flags * 4, 4096, true),
-        ),
-      ),
-    /flags 4096/,
-  )
+  assert.doesNotThrow(() => parseRayTracing(withWord('flags', 2048)))
   assert.throws(
     () =>
       parseRayTracing(

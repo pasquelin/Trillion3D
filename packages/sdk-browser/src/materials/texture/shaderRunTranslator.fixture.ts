@@ -1,13 +1,17 @@
 // The WGSL tokens and their JavaScript (`shaderRun.fixture.ts`): every operator a call of `$b`,
 // every swizzle one of `$sw`, a declaration's zero by `shaderRunStructs.fixture`; each expression's
 // WGSL type followed (`shaderRunTypes.fixture.ts`), so a division or a remainder of integers is
-// the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands. The functions, blocks and statements
-// are read here, their expressions by `ExpressionTranslator` (`shaderRunExpressions.fixture.ts`).
+// the integer one (`/u`, `/i`, `%u`, `%i`, an abstract integer's `/a`, `%a` at its exact value)
+// wherever it stands. The functions, blocks and statements are read here, their expressions by
+// `ExpressionTranslator` (`shaderRunExpressions.fixture.ts`).
 import { assigned } from './shaderRunBuiltins.fixture.ts'
 import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { zeroOf } from './shaderRunStructs.fixture.ts'
-import { BINARY, DEPTH } from './shaderRunSyntax.fixture.ts'
-import { concrete, type Type, typeOf } from './shaderRunTypes.fixture.ts'
+import { BINARY, DEPTH, type Expression } from './shaderRunSyntax.fixture.ts'
+import { declaredType, type Type, typeOf } from './shaderRunTypes.fixture.ts'
+
+/** The step of `x++` and `x--`, read as `x += 1` and `x -= 1` are: an abstract integer one. */
+const ONE: Expression = { js: '1', type: 'AI' }
 
 /** WGSL tokens to JavaScript text: every operator a call of `$b`, every swizzle one of `$sw`. */
 export class Translator extends ExpressionTranslator {
@@ -139,7 +143,7 @@ export class Translator extends ExpressionTranslator {
   simple(end: string) {
     let text: string
     if (['let', 'var', 'const'].includes(this.peek())) {
-      this.next()
+      const keyword = this.next()
       const name = this.next(),
         type: string[] = []
       while (this.peek() !== '=' && this.peek() !== end) type.push(this.next())
@@ -151,7 +155,7 @@ export class Translator extends ExpressionTranslator {
         this.next()
         const value = this.expression()
         text = `let ${name}=$cp(${value.js})`
-        this.define(name, declared || concrete(value.type))
+        this.define(name, declared || declaredType(keyword, value.type))
       }
     } else {
       const target = this.expression(),
@@ -161,7 +165,7 @@ export class Translator extends ExpressionTranslator {
         this.next()
         text = assigned(target.js, this.binary(op[0], target, this.expression()).js)
       } else if (op === '++' || op === '--')
-        text = (this.next(), assigned(target.js, `$b("${op[0]}",${target.js},1)`))
+        text = (this.next(), assigned(target.js, this.binary(op[0], target, ONE).js))
       else text = target.js
     }
     this.eat(end)

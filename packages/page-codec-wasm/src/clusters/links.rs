@@ -84,8 +84,8 @@ impl Links {
         };
         match linking {
             Linking::Source => {
-                for e in 0..corners {
-                    links.direct[e] = match back(e) {
+                for (e, direct) in links.direct.iter_mut().enumerate() {
+                    *direct = match back(e) {
                         [] => UNLINKED,
                         [(_, _, only)] => *only,
                         _ => SEVERAL,

@@ -83,7 +83,8 @@ export async function prepareRasterPipelines(
 /** The visibility raster's pipelines over the graph outputs `rasters`, made aside — none of the
  *  session's replaced (`takeRasterPipelines`) —, refused by name, the device's refusal kept as its
  *  `cause` (what tells one that may pass, `refusedFinal`); `depthMoves`, whether a surface of the
- *  masks `shaders.visModule` was made from moves its depth (`maskMovesDepth`). */
+ *  masks `shaders.visModule` was made from moves its depth (`maskMovesDepth`); `clipping`, how they
+ *  cut at a view's plane, the session's by default (a mirror's own: `../render/clippedRaster.ts`). */
 export async function rasterPipelinesOver(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
@@ -91,6 +92,7 @@ export async function rasterPipelinesOver(
   variant: Variant,
   depthMoves: boolean,
   rasters: WebgpuPagesRuntime['vis']['rasters'],
+  clipping = rt.setup.clipping,
 ) {
   const rasterPipelines = await createWebgpuVisibilityRasterPipelines(
     gpuDevice,
@@ -98,7 +100,7 @@ export async function rasterPipelinesOver(
     shaders.visBindGroupLayout,
     {
       variant,
-      clipping: rt.setup.clipping,
+      clipping,
       wpo: voxelWpo(rasters),
       depthMoves,
       shown: rt.vis.raster,

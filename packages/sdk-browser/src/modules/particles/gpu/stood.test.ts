@@ -14,6 +14,7 @@ import {
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { STEP } from './stepLayout.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 const FRAME = 1 / 60
 
@@ -46,7 +47,7 @@ async function world(spec: Partial<ParticleEmitterSpec> = {}) {
   }
   // A first burst, stepped once the programs land, lived out (a second at most: a rate spawns on).
   emitter.burst(10)
-  for (let i = 0; i < 8 && !frame(); i++) await tick()
+  await stepUntil(frame, 8, tick)
   for (let i = 0; i < 60 && pool.moving; i++) frame()
   return { emitter, pool, frame }
 }

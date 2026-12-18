@@ -28,6 +28,7 @@ import type { LinearRgb } from '../../contracts/material.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { colourOf, refusal } from './fogChecks.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import {
   ANY_NUMBER,
   atLeast,
@@ -345,7 +346,7 @@ export function validateSceneAtmosphere(value: SceneAtmosphere | true): Resolved
   if (typeof (atmosphere.holdout ?? false) !== 'boolean')
     refuse('holdout must be true or false', atmosphere)
   const place = atmosphere.groundPosition ?? ATMOSPHERE_DEFAULTS.groundPosition
-  if (!Array.isArray(place) || place.length !== 2 || !place.every(isFiniteNumber))
+  if (!isFiniteTuple(place, 2))
     refuse('groundPosition must be two finite numbers, [x, z]', atmosphere)
   return {
     planetRadius: positive(atmosphere, 'planetRadius'),

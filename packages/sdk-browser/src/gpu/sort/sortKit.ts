@@ -7,7 +7,7 @@ import {
   sequentialEntries,
 } from '../core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../bind/bindIdentity.ts'
-import { startedComputeStages } from '../core/computeStages.ts'
+import { startedComputeStagesOver } from '../core/computeStages.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 /** Bytes of a pool sort's counts and scratch over at most `slots` slots, a burst of `burst`. */
@@ -43,10 +43,8 @@ export function createPoolSortKit<More extends string = never>(
   more: readonly More[] = [],
 ) {
   const layout = sortLayout(device, uniformBytes)
-  const module = device.createShaderModule({ label, code })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
   const entries = [...POOL_SORT_STAGES, ...more]
-  const stages = startedComputeStages(device, label, pipelineLayout, module, entries)
+  const stages = startedComputeStagesOver(device, label, [layout], code, entries)
   const width = groupWidth(device.limits)
   const bound = Array.from({ length: families }, () => createWebgpuBindIdentity())
   const groups: GPUBindGroup[] = []

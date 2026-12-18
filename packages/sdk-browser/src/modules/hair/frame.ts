@@ -265,24 +265,19 @@ const voxel: { -readonly [K in keyof HairVoxelSettings]: HairVoxelSettings[K] } 
 
 type HairSettingKey = Parameters<typeof readHairStrandsSetting>[1]
 
-/** A density scale of the volume: the setting `key`, or the global one (`hairVoxelDensityScale`) where it is negative. */
-const voxelDensityScale = (rt: WebgpuPagesRuntime, key: HairSettingKey) => {
+/** The setting `key`, or the global one `global` where it is negative. */
+const ownOrGlobal = (rt: WebgpuPagesRuntime, key: HairSettingKey, global: HairSettingKey) => {
   const own = readHairStrandsSetting(rt, key) as number
-  return Math.max(
-    0,
-    own >= 0 ? own : (readHairStrandsSetting(rt, 'hairVoxelDensityScale') as number),
-  )
+  return own >= 0 ? own : (readHairStrandsSetting(rt, global) as number)
 }
 
+/** A density scale of the volume: the setting `key`, or the global one (`hairVoxelDensityScale`) where it is negative. */
+const voxelDensityScale = (rt: WebgpuPagesRuntime, key: HairSettingKey) =>
+  Math.max(0, ownOrGlobal(rt, key, 'hairVoxelDensityScale'))
+
 /** A stepping scale of the volume: the setting `key`, or the global one (`hairVoxelSteppingScale`) where it is negative, held to 1..10. */
-const voxelSteppingScale = (rt: WebgpuPagesRuntime, key: HairSettingKey) => {
-  const own = readHairStrandsSetting(rt, key) as number
-  return clamp(
-    own >= 0 ? own : (readHairStrandsSetting(rt, 'hairVoxelSteppingScale') as number),
-    1,
-    10,
-  )
-}
+const voxelSteppingScale = (rt: WebgpuPagesRuntime, key: HairSettingKey) =>
+  clamp(ownOrGlobal(rt, key, 'hairVoxelSteppingScale'), 1, 10)
 
 /** The voxel volume's settings of the frame (`hairVoxel*`), lengths in metres. */
 function voxelSettings(rt: WebgpuPagesRuntime): HairVoxelSettings {

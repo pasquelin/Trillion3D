@@ -42,7 +42,8 @@ const changedGreatly = (before: number, now: number) => {
 export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard(): void }) {
   const { bounce, lights } = rt
   const { source } = skyLightStateOf(rt)
-  const sun = sunColourOf(lights.store)
+  // No sun lights the probes while the lights are off (`lampsOn`).
+  const sun = lights.lampsOn ? sunColourOf(lights.store) : 0
   const sky = source && skyShown(rt) ? maxOf(effectiveSkyLightColor(source, true)) : 0
   const changed = changedGreatly(bounce.sunColour, sun) || changedGreatly(bounce.skyColour, sky)
   bounce.sunColour = sun

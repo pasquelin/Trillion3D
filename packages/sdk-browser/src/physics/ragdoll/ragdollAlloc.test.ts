@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import v8 from 'node:v8'
 import { boundedShot } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
-import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { leastBytesPerCall as read } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
@@ -15,38 +14,20 @@ import { placed } from './ragdollReach.fixture.ts'
 import { nearestPart, STRIKES_UNMADE } from './ragdollStrikes.ts'
 import type { RagdollGuides } from './ragdollTypes.ts'
 
-const gc = gcOf()
-
-/** The bytes `run` makes a call, warmed as a page that ran a while has it, read over windows short
- *  enough that no collection falls in one — a run of kilobytes fills the young space within a
- *  few thousand calls, and a window a collection cuts reads what was left, not what was made —:
- *  the middle of five. */
-function bytesPerCall(run: () => void) {
-  for (let i = 0; i < 20_000; i++) run()
-  const read: number[] = []
-  for (let w = 0; w < 5; w++) {
-    gc()
-    const before = v8.getHeapStatistics().used_heap_size
-    for (let i = 0; i < 200; i++) run()
-    read.push((v8.getHeapStatistics().used_heap_size - before) / 200)
-  }
-  return read.sort((a, b) => a - b)[2]
-}
+/** The bytes `run` makes a call, warmed as a page that ran a while has it, read over windows of
+ *  200 calls (`leastBytesPerCall`): the middle of five. */
+const bytesPerCall = (run: () => void) =>
+  read(run, {
+    warm: 20_000,
+    calls: 200,
+    windows: 5,
+    pick: (bytes) => bytes.sort((a, b) => a - b)[2]!,
+  }).bytes
 
 /** The bytes a call that should make nothing makes, warmed ten times longer: the least of twenty
- *  such windows. What the VM compiles in a window only adds to it, and a call that makes nothing
- *  fills no young space: no collection cuts one. */
-function leastBytesPerCall(run: () => void) {
-  for (let i = 0; i < 200_000; i++) run()
-  let least = Infinity
-  for (let w = 0; w < 20; w++) {
-    gc()
-    const before = v8.getHeapStatistics().used_heap_size
-    for (let i = 0; i < 200; i++) run()
-    least = Math.min(least, (v8.getHeapStatistics().used_heap_size - before) / 200)
-  }
-  return least
-}
+ *  such windows. What the VM compiles in a window only adds to it. */
+const leastBytesPerCall = (run: () => void) =>
+  read(run, { warm: 200_000, calls: 200, windows: 20 }).bytes
 
 test('a hit finds the part it strikes making no vector (no module)', () => {
   // Made: its parts framed where they stand.

@@ -171,6 +171,7 @@ function imageRows(tally: WhyTally, at: number, window: TimeWindow | null): Stat
     said('image.causes', image && listed(image.causes)),
     said('image.answer', image?.answer),
     ms('image.retryInMs', image?.retryInMs ?? null),
+    said('image.notDrawn', image?.notDrawn),
     imageMs('image.intervalMs', time?.intervalMs, bound?.interval),
     count('image.refreshes', time?.refreshes ?? null),
     said('image.bound', time?.bound),

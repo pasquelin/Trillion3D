@@ -33,16 +33,15 @@ test('a model destroyed since the scene was read leaves the members at once; the
   assert.deepEqual(contents.plan().models.length, 1)
 })
 
-test('a world disposed watches its models no more: they owe it nothing', async () => {
-  const { contents, first, second } = await read()
-  contents.dispose()
-  second.destroy()
-  assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back at its destroy')
-})
-
-test('a world disposed between a destroy and its next reconcile gives the rank back', async () => {
-  const { contents, first, second } = await read()
-  second.destroy()
-  contents.dispose()
-  assert.equal(placementIndex(placeModel(first)), 1)
-})
+// A world disposed before a placement's destroy, or between the destroy and its next reconcile.
+for (const [name, disposedFirst] of [
+  ['a world disposed watches its models no more: they owe it nothing', true],
+  ['a world disposed between a destroy and its next reconcile gives the rank back', false],
+] as const)
+  test(name, async () => {
+    const { contents, first, second } = await read()
+    if (disposedFirst) contents.dispose()
+    second.destroy()
+    if (!disposedFirst) contents.dispose()
+    assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back')
+  })

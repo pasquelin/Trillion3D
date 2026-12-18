@@ -17,6 +17,7 @@ import { texture } from '../live/index.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 type Rgb = [number, number, number]
 
@@ -131,8 +132,7 @@ test('floats bound for a pool of BC6H blocks fill a chain of half floats, refuse
 test('each level is encoded after the mips, then a tile and a tail go into the pool from the buffer', async () => {
   const { kit, scratch } = bc6hScratch(6, 5)
   const { device } = kit
-  for (let tries = 0; tries < 20 && !scratch.ready(); tries++)
-    await new Promise((done) => setImmediate(done))
+  await stepUntil(() => scratch.ready(), 20, turns, 1)
   assert.equal(scratch.ready(), true, 'the encoder compiled with the levels’ program')
   const encoder = device.createCommandEncoder()
   scratch.reduce(encoder)

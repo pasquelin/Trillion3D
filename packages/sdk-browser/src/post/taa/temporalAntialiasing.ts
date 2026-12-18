@@ -1,4 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { linkHistories } from '../../gpu/core/stampOnSubmit.ts'
 import { TAA_VIEW_BYTES } from './bindingsWgsl.ts'
 import { createTaaResolves } from './resolve.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
@@ -66,6 +67,7 @@ function resizeTargets(
       resolve.ask()
     }
     frame.ring = createFrameRing(shape.sequence)
+    linkHistories(frame, frame.ring)
     frame.historyScale = shape.width / shape.displayWidth
   }
   analysis.allocate(rw, rh, {

@@ -8,7 +8,7 @@
 // pane under a sun, two views of two sizes. At a still view the same changes are the other families'
 // rows, their delay listed.
 import test from 'node:test'
-import { addSide, openGrid, type Grid } from './restGrid.fixture.ts'
+import { addSide, onGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
 import { motionRow, primitiveOf } from './restGridCases.fixture.ts'
@@ -54,12 +54,9 @@ test('the rest grid in motion: a change that needs something made never leaves a
   gridTest(t)
   const rows: GridRow[] = []
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()])
-  const grid = await openGrid(scene, { lights: [SUN] })
-  try {
+  await onGrid(scene, { lights: [SUN] }, async (grid) => {
     await addSide(grid)
     for (const [id, apply] of changes(grid)) await motionRow(rows, grid, `${id}, in motion`, apply)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
   assertGrid('restGridMotion: in motion', rows)
 })

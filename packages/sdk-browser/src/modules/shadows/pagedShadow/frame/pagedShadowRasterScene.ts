@@ -181,6 +181,7 @@ function writeDescent(rt: WebgpuPagesRuntime, { casters, scene, untested }: Page
   Object.assign(descent.tables, tables.views)
   descent.tables.cold = tables.cold
   descent.tables.previous = cut.previous
+  descent.kept = cut.poses.kept
   if (rt.context.diagnosticGpuVariant !== 'descent-cells-untested') descent.info = tables.descent
   else {
     descent.info = Object.assign(untested, tables.descent)

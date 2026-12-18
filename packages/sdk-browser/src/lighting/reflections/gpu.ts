@@ -1,19 +1,13 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { createProgramGroups } from '../../gpu/bind/programGroups.ts'
-import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { REFLECTION_CENSUS_BYTES, createReflectionCensus } from './census.ts'
 import { createFrontLayer, frontLayerBytes } from './frontLayer.ts'
 import { createLitImage, litImageBytes } from './litImage.ts'
-import {
-  REFLECTION_DEPTH_FORMAT,
-  createKernelTexture,
-  depthBytes,
-  gridBytes,
-  resolvedBytes,
-} from './grids.ts'
+import { REFLECTION_DEPTH_FORMAT, depthBytes, gridBytes, resolvedBytes } from './grids.ts'
 import { createReflectionTrace } from './traceState.ts'
 import { createReflectionViewWriter, type ReflectionFrame } from './viewWrite.ts'
 import { createReflectionSettingsReader } from './settings.ts'
@@ -26,6 +20,7 @@ import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import { closureSideBytes, createClosureSides, layersOf } from './closureSides.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** Bytes a view's reflection holds at `width × height` (`createScreenReflection`): its target, its
  *  lit image — the other of the HDR targets that take turns (`litImageBytes`) —, its grids
@@ -56,13 +51,9 @@ export function reflectionBytes(
 
 /** The view uniform and the depth the view keeps of its last image. */
 function createReflectionTargets(device: GPUDevice, width: number, height: number) {
-  const uniform = device.createBuffer({
-    label: 'Trillion3D reflection view',
-    size: REFLECTION_VIEW_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'Trillion3D reflection view', REFLECTION_VIEW_BYTES)
   // The depth the march walked in the last image the trace kept (`reflectionKeptDepth`, `past.ts`): the opaque one, a covering pane folded over it where the image folds the transparents.
-  const depth = createKernelTexture(
+  const depth = storageTexture(
     device,
     'Trillion3D reflection depth',
     [width, height],
@@ -77,16 +68,15 @@ function createLayeredTarget(device: GPUDevice, width: number, height: number, c
   // `COPY_SRC` and `COPY_DST` serve the proof tools, which reread the target and set it first, and the closures' sides (`ClosureSide.copyFirst`),
   // which copy the first closure's two layers into theirs each image until a trace wrote their own (none while no surface has the closure).
   // `RENDER_ATTACHMENT`: the planar reflections are blended over its first layer.
-  const target = device.createTexture({
-    label: 'Trillion3D reflection',
-    size: [width, height, layersOf(REFLECTION_TARGET_LAYERS, closures)],
-    format: HDR_FORMAT,
-    usage:
-      loadOnlyUsage() |
-      GPUTextureUsage.COPY_SRC |
-      GPUTextureUsage.COPY_DST |
-      GPUTextureUsage.RENDER_ATTACHMENT,
-  })
+  const target = storageTexture(
+    device,
+    'Trillion3D reflection',
+    [width, height, layersOf(REFLECTION_TARGET_LAYERS, closures)],
+    HDR_FORMAT,
+    {
+      also: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+    },
+  )
   return {
     closures,
     target,

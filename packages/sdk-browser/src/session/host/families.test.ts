@@ -11,8 +11,7 @@ import { families, familyNotices, familyRefusals } from './families.ts'
 import { onDemand } from './onDemand.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
-
-const turn = () => new Promise((wake) => setImmediate(wake))
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** `name`'s entry of the table in place of the real one for this test, loaded by `load`, its
  *  refusals told as the table tells them. */
@@ -57,7 +56,7 @@ test('a family that never loads is named on the world, and no frame draws withou
   closed.close()
   const waits = chainFrame()
   waits()
-  await turn()
+  await turns(1)
   const error = diagnostic.handle.error
   assert.equal(error?.code, 'FAMILY_LOAD_FAILED')
   assert.equal(error?.details.family, 'effects')
@@ -73,7 +72,7 @@ test('physics arrives through the same loader as the other families', async (t) 
   const runtime = { invalidate() {}, explorer: null }
   const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'))
   physics.handle.enabled = true
-  await turn()
+  await turns(1)
   assert.equal(imports, 1, 'its module at fault: one import')
   assert.equal(physics.handle.error?.code, 'FAMILY_LOAD_FAILED')
   assert.equal(physics.handle.error?.details.family, 'physics')

@@ -6,14 +6,14 @@
 // that moves `movable`; the bolts and pebbles out of every column's shadow.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
+import { pressControl } from '../controls.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { ChartWorld } from './chart.ts'
-import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { movesOnItsClock, panelled } from './charts.fixture.ts'
 import { SHADOW_YARD_STATIONS, shadowYard } from './shadow-yard.ts'
 import {
   BASE_HEIGHT,
@@ -28,7 +28,12 @@ import {
   shadowYardSmallThings,
 } from './shadowYardFar.ts'
 import { SUN_AT } from './shadowYardKit.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
+import {
+  cutsOf,
+  stillLampsThatMove,
+  straightDownAt,
+  tourThroughSolids,
+} from './tourCheck.fixture.ts'
 import { LIGHTS_PER_LOAD, MOST_LIGHTS, lampAt, circles } from './shadowYardHall.ts'
 import { shadowYardDiamonds } from './shadowYardKit.ts'
 import { BLOCKS_PER_LOAD, ringPlace, fanTurn, gateSwing, bobHeight } from './shadowYardMoving.ts'
@@ -56,9 +61,7 @@ function poses(world: ChartWorld) {
 // Mutants: the lights shown as `load` and not `load * LIGHTS_PER_LOAD`, red on the lamps; the ring's
 // blocks left in the scene when the load goes down (`shownNodes` not told), red on the nodes.
 test('each load lays four lights that cast and six blocks of the ring, up then down', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, shadowYard)
-  controls(shadowYard.controls!, chart.onChange)
+  const { world } = await panelled(t, shadowYard)
   const opened = counted(world)
   assert.equal(opened.lamps, 3 * LIGHTS_PER_LOAD, 'the load a page opens at: 3')
   const laid = (load: number) => {
@@ -77,31 +80,14 @@ test('each load lays four lights that cast and six blocks of the ring, up then d
 // Mutant: `animate` left unwritten for the ring (its blocks stood where `lay` made them), red on
 // the moved poses; a mover placed from a clock of its own (`Date.now()`), red on the paused one.
 test('what moves moves on the world’s clock and stands on a paused one', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, shadowYard)
-  controls(shadowYard.controls!, chart.onChange)
-  world.render()
-  const first = poses(world)
-  for (let tick = 0; tick < 6; tick++) world.render()
-  const later = poses(world)
+  const { world } = await panelled(t, shadowYard)
+  const first = movesOnItsClock(world, () => poses(world))
   assert.ok(first.length >= 3 * BLOCKS_PER_LOAD + 3, 'the ring, the fan, the gate and the bob')
-  assert.ok(
-    later.every((pose, k) => pose !== first[k]),
-    'every mover moved',
-  )
-  pressControl('pause', true)
-  world.render()
-  const paused = poses(world)
-  for (let tick = 0; tick < 6; tick++) world.render()
-  assert.deepEqual(poses(world), paused, 'paused, nothing moves')
 })
 
 // Mutant: a bay reaching for `engine.buffer` or `engine.texture` unguarded, red on the dress.
 test('the yard dresses with a page’s five families alone', async (t) => {
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  const chart = shadowYard.dress(world, { geometry, light, material, math, object })
-  controls(shadowYard.controls!, chart.onChange)
+  const { world } = await panelled(t, shadowYard, { geometry, light, material, math, object })
   for (let tick = 0; tick < 3; tick++) world.render()
   assert.ok(counted(world).nodes > 100, 'the yard stands')
 })
@@ -145,9 +131,7 @@ test('the tour cuts to the bolts and to the view straight down, and nowhere else
   const bolts = stations.findIndex(
     ({ target }) => target[0] === BOLTS_AT[0] && target[2] === BOLTS_AT[2],
   )
-  const down = stations.findIndex(
-    ({ eye, target }) => Math.hypot(eye[0] - target[0], eye[2] - target[2]) < 0.1,
-  )
+  const down = straightDownAt(stations)
   const before = (k: number) => (k + stations.length - 1) % stations.length
   assert.deepEqual(
     cutsOf(stations),

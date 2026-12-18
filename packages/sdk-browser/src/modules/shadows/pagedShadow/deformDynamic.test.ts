@@ -53,19 +53,16 @@ function cull(word: number) {
   return { staticLayer, dirty }
 }
 
-test('a deformed caster of a still placement is dynamic and invalidates its dynamic pages alone', () => {
-  const { staticLayer, dirty } = cull(MOBILITY_DEFORMS)
-  assert.equal(staticLayer, false)
-  assert.equal(dirty & STALE_DYNAMIC_MARK, STALE_DYNAMIC_MARK)
-  assert.equal(dirty & STALE_STATIC_MARK, 0, 'its static pages stay cached')
-})
-
-test('a deformed caster of a moving placement is dynamic and invalidates its dynamic pages alone', () => {
-  const { staticLayer, dirty } = cull(MOBILITY_MOVING | MOBILITY_DEFORMS)
-  assert.equal(staticLayer, false)
-  assert.equal(dirty & STALE_DYNAMIC_MARK, STALE_DYNAMIC_MARK)
-  assert.equal(dirty & STALE_STATIC_MARK, 0)
-})
+for (const [placement, mobility] of [
+  ['still', MOBILITY_DEFORMS],
+  ['moving', MOBILITY_MOVING | MOBILITY_DEFORMS],
+] as const)
+  test(`a deformed caster of a ${placement} placement is dynamic and invalidates its dynamic pages alone`, () => {
+    const { staticLayer, dirty } = cull(mobility)
+    assert.equal(staticLayer, false)
+    assert.equal(dirty & STALE_DYNAMIC_MARK, STALE_DYNAMIC_MARK)
+    assert.equal(dirty & STALE_STATIC_MARK, 0, 'its static pages stay cached')
+  })
 
 test('a caster neither deformed nor moving is unchanged: static, no invalidation', () => {
   assert.deepEqual(cull(0), { staticLayer: true, dirty: DIRTY_STATIC })

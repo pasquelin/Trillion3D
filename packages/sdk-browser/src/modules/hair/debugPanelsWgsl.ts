@@ -3,7 +3,7 @@ import { hueToRgb } from '../../../../math/src/wgsl/color.ts'
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { pixelToNdc, transformHomogeneousPoint } from '../../../../math/src/wgsl/projection.ts'
 import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
-import { SCREEN_PASS_VERTEX } from '../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 import { HAIR_VIEW_WGSL } from './ribbonWgsl.ts'
 import { HAIR_VOXEL_JITTER_WGSL, voxelTraversalWgsl } from './voxelTraversalWgsl.ts'
@@ -71,7 +71,6 @@ fn bilinearLayers(uv:vec2f)->vec3f{
  let d=textureLoad(layersAtlas,clamp(base+vec2i(1,1),vec2i(0),top),0).xyz;
  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
-${SCREEN_PASS_VERTEX}
 @fragment fn debugAtlasFs(@builtin(position) position:vec4f)->@location(0) vec4f{
  let p=position.xy;
  var color=vec3f(0.0);
@@ -84,7 +83,7 @@ ${SCREEN_PASS_VERTEX}
  }else{discard;}
  return vec4f(color,1.0);
 }`,
-  [rectFns],
+  [rectFns, FULLSCREEN_VERTEX],
 )
 
 /** The colour of a strands' count: blue at the least, red at `COUNT_RED`, black for none. */
@@ -115,7 +114,6 @@ export const debugVoxelWgsl = (mipmap: boolean) =>
 @group(0) @binding(4) var<uniform> view:HairView;
 @group(0) @binding(5) var<uniform> settings:DebugVoxels;
 @group(0) @binding(6) var sceneDepth:texture_depth_2d;
-${SCREEN_PASS_VERTEX}
 @fragment fn debugVoxelFs(@builtin(position) position:vec4f)->@location(0) vec4f{
  let uv=position.xy/settings.size;
  let depth=max(textureLoad(sceneDepth,vec2i(uv*vec2f(textureDimensions(sceneDepth))),0),1e-7);
@@ -164,5 +162,6 @@ ${SCREEN_PASS_VERTEX}
       interleavedGradientNoise,
       pixelToNdc,
       transformHomogeneousPoint,
+      FULLSCREEN_VERTEX,
     ],
   )

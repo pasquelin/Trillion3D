@@ -156,7 +156,7 @@ export const REFLECTION_TARGET_LAYERS = 2
  *  radiance of the lobe the ray serves — a bare pixel's base lobe by its share, a coated pixel's coat whole —, with the base lobe's
  *  share in its alpha; its layer 1 the share of the
  *  coat's lobe the rays leave to the rough light in its alpha, written only where the surface has a coat (the one reader, `resolvedCoatLeft`, reads it under `hasCoat`). The rough light, the environment through the base lobe
- *  both lobes share, is sampled where it is blended (`resolvedReflectionRough`), not stored; the view probes' replaces it where they read the pixel, each lobe
+ *  both lobes share, is sampled where it is blended (`resolvedReflectionRough`), not stored; the view probes' replaces it, in the share the local light leaves (`resolvedLocalCover`), where they read the pixel, each lobe
  *  taking the share of it its own is left (`resolvedIndirect`). The resolve weighs all of it (`resolvedWeighed`). */
 export const REFLECTION_TARGET = loadOnlyTarget(
   DEFERRED_BINDINGS.reflection,
@@ -169,7 +169,8 @@ export const REFLECTION_TARGET = loadOnlyTarget(
  *  (`bilateralWgsl.ts`): the whole of the lobe is then the rough light, which the resolve takes from the view probes where they read the
  *  pixel (`resolvedIndirect`). A pixel whose base lobe a ray answers in part
  *  writes that share, in (0, 1]: the rest is the rough light (`reflectionLeftShare`), the
- *  view probes' or the environment's through the base lobe (`resolvedReflectionRough`); a target never written, or a pixel that reflects nothing, reads zero. The
+ *  local light's (`resolvedLocalCover`), then in the share it leaves the view probes' or the environment's through the base lobe
+ *  (`resolvedReflectionRough`); a target never written, or a pixel that reflects nothing, reads zero. The
  *  colour holds the rays' share of both lobes whatever the alpha. */
 const REFLECTION_PROBES_LEFT = -1
 export const REFLECTION_PROBES_LEFT_WGSL = wgslBlock(
@@ -186,8 +187,9 @@ fn reflectionLeftShare(alpha:f32)->f32{
 
 /**
  * THE OPAQUE RESOLVE'S REFLECTION WORDS over the local light a pass reads (`local`, a block that defines
- * `resolvedLocalLight(sky, N, V, rough)`): the environment the last pass wrote, the sky, which the local light
- * (`NO_LOCAL_LIGHT_WGSL`: none; the cube captures', `capturedLocalLightWgsl`) lays itself over before the lobes are weighed.
+ * `resolvedLocalCover(N, V, rough)`: the local light of a lobe in `rgb`, the share of it the local light leaves in `a`): the environment
+ * the last pass wrote, the sky, which the local light (`NO_LOCAL_LIGHT_WGSL`: none, all left; the cube captures', `capturedLocalLightWgsl`)
+ * lays itself over before the lobes are weighed.
  */
 export const reflectionResolveWgsl = (
   local: WgslDecl,
@@ -231,8 +233,11 @@ fn resolvedCoatLeft(coord:vec2i)->f32{
  if(!hasCoat()||!surfaceReflects(surfaceModel)){return 0.0;}
  return textureLoad(reflectionTarget,coord,${layered ? `i32(${REFLECTION_TARGET_LAYERS}u*reflectionClosure+1u)` : '1'}).a;
 }
-/** The environment through the base lobe, the rough light the lobes share: the sky's cube along the reflection of the view about the normal, at the surface's roughness. */
-fn resolvedReflectionRough(N:vec3f,V:vec3f,rough:f32)->vec3f{return resolvedLocalLight(reflectionEnvironment(reflect(-V,N),rough),N,V,rough);}
+/** The environment through the base lobe, the rough light the lobes share: the local light (\`resolvedLocalCover\`) over the sky's cube along the reflection of the view about the normal, at the surface's roughness. */
+fn resolvedReflectionRough(N:vec3f,V:vec3f,rough:f32)->vec3f{
+ let local=resolvedLocalCover(N,V,rough);
+ return local.rgb+local.a*reflectionEnvironment(reflect(-V,N),rough);
+}
 fn resolvedLobes(ray:vec3f,base:vec3f,coat:vec3f)->Reflected{
  let coated=hasCoat();
  return Reflected(select(ray,vec3f(0.0),coated)+base,select(vec3f(0.0),ray,coated)+coat);
@@ -293,7 +298,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
    * lobe where flagged `REFLECTION_PROBES_LEFT`, no ray being traced for it) times the one rough light the lobes share — the view probes' where they
    * read the pixel (`screenRoughAt`, four points of its lobe in their radiance) under the specular occlusion their bent normal gives
    * (`screenSpecularOcclusion`); the
-   * environment the last pass wrote (`resolvedReflectionRough`) where they gather none (`screenOcclusionOnly`) — none at all where they gather and left the pixel unread, as the diffuse —, and, where the probes hold the sky (a sky light shines), the
+   * local light (`resolvedLocalCover`, the cube captures) first, then in the share it leaves the environment the last pass wrote where they gather none (`screenOcclusionOnly`) — none at all where they gather and left the pixel unread, as the diffuse —, and, where the probes hold the sky (a sky light shines), the
    * environment's sky giving way to them. Each lobe's light, blended so, is given its look and weighed on its own reflectance, the base lobe's under its coat
    * (`resolvedWeighed`). What the environment gives goes under the occlusion `occluded` (`ambientSpecularOcclusion`);
    * what the probes give is under their own specular occlusion alone. The host lists the lobes' variant of `reflectionWeighWgsl` and of `coatLayerKeep`.
@@ -335,14 +340,23 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
  if((left==0.0&&coatLeft==0.0)||(!screened&&!screenOcclusionOnly())){
   return mat2x3f(diffuse,resolvedWeighed(traced.rgb,vec3f(0.0),vec3f(0.0),rgb,metal,rough,N,V));
  }
- // No ray answered a share of this pixel's lobes: the rest is their one rough light, the environment the last pass wrote beside the rays' answer,
- // and the view probes' where they read the pixel, which holds the sky where a sky light shines, so the environment's sky gives way to it.
+ // No ray answered a share of this pixel's lobes: the rest is their one rough light. The local light (the cube captures) lies over the rest
+ // whole, the sharpest light the pixel has; the share it leaves is the environment the last pass wrote and the view probes' where they read the
+ // pixel, which holds the sky where a sky light shines, so the environment's sky gives way to it. The probes' never lies over the captures:
+ // summed, their few rays' blur would cloud a mirror the captures reflect.
+ let local=resolvedLocalCover(N,V,rough);
  var light=vec3f(0.0);
- // The environment is sampled where it is the rough light: not under the probes' where a sky light shines.
- if(!(screened&&skyLit())){light=resolvedReflectionRough(N,V,rough)*ambientSpecularOcclusion(occluded,N,V,rough);}
+ // The environment is sampled where it is the rough light: not under the probes' where a sky light shines. The material's occlusion is
+ // weighed only where the captures or the environment give light: without a capture under a sky light the probes alone are the light.
+ let environment=!(screened&&skyLit());
+ if(environment||local.a<1.0){
+  let ambient=ambientSpecularOcclusion(occluded,N,V,rough);
+  light=local.rgb*ambient;
+  if(environment){light+=local.a*reflectionEnvironment(reflect(-V,N),rough)*ambient;}
+ }
  if(screened){
   // The probes' rough specular is under their own specular occlusion alone (\`screenSpecularOcclusion\`), never under the material's too.
-  light+=screenRoughAt(coord)*screenSpecularOcclusion(coord,N,V,rough);
+  light+=local.a*screenRoughAt(coord)*screenSpecularOcclusion(coord,N,V,rough);
  }
  return mat2x3f(diffuse,resolvedWeighed(traced.rgb,left*light,coatLeft*light,rgb,metal,rough,N,V));`
  }
@@ -355,7 +369,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
 export const NO_LOCAL_LIGHT_WGSL = wgslBlock(
   'NO_LOCAL_LIGHT_WGSL',
   [],
-  `fn resolvedLocalLight(sky:vec3f,N:vec3f,V:vec3f,rough:f32)->vec3f{return sky;}`,
+  `fn resolvedLocalCover(N:vec3f,V:vec3f,rough:f32)->vec4f{return vec4f(0.0,0.0,0.0,1.0);}`,
 )
 
 /** @internal Read by weight.test.ts, weightLook.test.ts, weightIndirect.test.ts, closureReflections.test.ts and skyShadowing.test.ts. */

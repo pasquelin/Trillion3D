@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { checked } from './checked.ts'
 import { link } from './connectivity.ts'
 import { outcome, platform, server } from './checked.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The address a probe asked, its own query (`t3d-probe`) set apart. */
 const asked = (url: string | URL | Request) => {
@@ -140,10 +141,10 @@ test('a closed gate nobody waits on is let go: the world waits on no host', asyn
   burst('http://gone')
   const leave = new AbortController()
   const read = outcome(checked('http://gone/a.bin', leave.signal))
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(link.waits(), 'gone', 'waited on, by its host')
   leave.abort()
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual([read.done, link.waits()], [true, undefined])
 })
 

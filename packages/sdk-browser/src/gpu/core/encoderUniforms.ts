@@ -1,5 +1,6 @@
 import type { GroupCache } from '../bind/cachedGroup.ts'
 import { isMadeEncoder, onSettled, retire } from './frameRetire.ts'
+import { uniformBuffer } from './uniformBlock.ts'
 
 /** An encoder whose runs hold ranks of the pool, until it is submitted or dropped. */
 interface Owner {
@@ -84,11 +85,7 @@ function nextRun(pool: Pool, on: GPUDevice, forEncoder: GPUCommandEncoder) {
   ranks[index] = owner
   // Registered once the rank is held: an encoder already settled frees it at once, not before it was taken.
   if (fresh) freeAtSettle(pool, forEncoder, owner)
-  run.buffer = pool.buffers[index] ??= on.createBuffer({
-    label: pool.label,
-    size: pool.bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  run.buffer = pool.buffers[index] ??= uniformBuffer(on, pool.label, pool.bytes)
   run.index = index
   return run
 }

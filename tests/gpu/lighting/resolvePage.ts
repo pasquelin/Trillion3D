@@ -17,7 +17,6 @@ import {
   uploadSceneLights,
 } from '../../../packages/sdk-browser/src/frame/backend/state/lightBuffer.ts'
 import { createWebgpuLightState } from '../../../packages/sdk-browser/src/frame/backend/state/lights.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { createDeferredPlaceholders } from '../../../packages/sdk-browser/src/lighting/deferred/setup.ts'
 import { localLayoutEntries } from '../../../packages/sdk-browser/src/lighting/deferred/layoutEntries.ts'
 import {
@@ -31,7 +30,7 @@ import { SAMPLE_FLOATS, SAMPLES_BINDING, SUMS_BINDING, resolveHarness } from './
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { computeBufferEntry } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
-import { bufferHolding } from '../../kit/device/computeReadback.ts'
+import { bufferHolding, readWords } from '../../kit/device/computeReadback.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A cell record — its count, the shadow flag in its high bit, where its list starts in the pool —
@@ -165,7 +164,7 @@ export async function run(scenes: ResolveScene[]) {
       pass.dispatchWorkgroups(ceilDiv(count, 64))
       pass.end()
       device.queue.submit([encoder.finish()])
-      const bits = (await readGpuBuffer(device, output, output.size))!
+      const bits = await readWords(device, output, output.size)
       sums[record.name] = [...bits.subarray(0, count * 4)]
       tiles.destroy()
       output.destroy()

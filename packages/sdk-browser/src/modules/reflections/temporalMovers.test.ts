@@ -9,6 +9,7 @@ import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../lighting/reflections/texelWgsl.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 /** The depth of the road, a plane z = 0 facing +z, in the last view. */
 const ROAD = 10
@@ -31,18 +32,13 @@ interface Run {
 /** What the pixel (20, 10) of a lobe of roughness `rough` stores — its hit read where the lobe is narrow, traced at full resolution, its
  *  resolved light 0.5 in red, its ray's hit 20 m on, the setting twelve images, the window 0.5 ± 0.1. */
 function stored({ motion, texel, loads = [], fresh = false, rough = 0.2 }: Run): Stored {
-  const HISTORY = {}
   return temporalPixelOf(rough, {
-    ...runScope(HISTORY, orthoView(false, ROAD)),
-    textureLoad: (texture: object, at: number[]) =>
-      texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at[0]!)) : [0, 0, 0, 0],
+    ...runScope((at) => texel(at[0]!), orthoView(false, ROAD), { loads }),
     ...hitScope(motion),
     freshMoves: () => fresh,
   })
 }
 
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
 /** A texel of eleven images at the road's depth, its light `light`, the mover's reflection where `mover`. */
 const held = (light: number, mover: boolean): Texel => [light, 1, 0, 11, ROAD, mover]
 const STILL = { known: true, shift: [0, 0, 0], moves: false }

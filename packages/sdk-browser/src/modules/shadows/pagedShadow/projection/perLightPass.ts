@@ -45,15 +45,10 @@ import { pipelinesFor, tablesGroup } from './projectionPipelines.ts'
 import { pagedShadowPerLightState, pagedShadowProjectionReserve } from './projectionStore.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { clearedColourTarget } from '../../../../gpu/core/passTargets.ts'
 
 const PASS = `${PAGED_SHADOW_PASS_PREFIX}projection.perLight`
-const CLEAR_LAYER: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [0, 0, 0, 0],
-})
-const CLEAR: GPURenderPassDescriptor = { label: `${PASS}.clear`, colorAttachments: [CLEAR_LAYER] }
+const { target: CLEAR_LAYER, descriptor: CLEAR } = frameRecord(clearedColourTarget(`${PASS}.clear`))
 const PROJECT: GPUComputePassDescriptor = { label: `${PASS}.project` }
 
 /** The shadowed local lights of a frame the lighting lights one by one, and what lights them. */

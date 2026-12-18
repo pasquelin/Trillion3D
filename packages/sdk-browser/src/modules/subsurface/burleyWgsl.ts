@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { SURFACE_STOOD_WGSL } from '../../lighting/bounce/screen/vectorsWgsl.ts'
 import { SSS_SAMPLE_WGSL } from './separableWgsl.ts'
 import { SSS_TILE_TYPE as T } from './layout.ts'
 
@@ -15,25 +16,23 @@ const MIP_FACTOR = 0.0625
  * THE QUALITY HISTORY of the sampled scattering (`sssHistory`): for each texel the result of the last image's variance estimate
  * (`x` the mean count, `y` the mean count in half resolution, `z` the variance, `w` the mean of the luminance residual), found where the
  * texel's surface was in the last image — the camera's motion with the surface's depth, or the vector of the velocity stage where the
- * surface moves by itself —, the texel nearest that position; none (zero) when the position is outside the image.
+ * surface moves by itself —, the texel nearest that position (`surfaceStood`); none (zero) when the position is outside the image or the
+ * point stood behind the last eye.
  */
 const SSS_HISTORY_WGSL = wgslBlock(
   'SSS_HISTORY_WGSL',
-  [SSS_SAMPLE_WGSL],
+  [SSS_SAMPLE_WGSL, SURFACE_STOOD_WGSL],
   `struct SssHistory{value:vec4f,off:bool}
 fn sssHistory(uv:vec2f)->SssHistory{
  var h:SssHistory;
  let viewport=uv*view.sub.zw/view.sub.xy;
  let ndc=vec2f(viewport.x*2.0-1.0,1.0-viewport.y*2.0);
  let pixel=sssPixelAtUv(uv);
- let before=view.clip*vec4f(ndc,hizOpaqueDepth(pixel),1.0);
- var back=ndc-before.xy/before.w;
- if(view.jitter.z>0.5){
-  let word=textureLoad(vectors,clamp(pixel,vec2i(0),vec2i(textureDimensions(vectors))-vec2i(1)),0).r;
-  if(hasOwnMotion(word)){back=decodeVector(word);}
- }
- let there=ndc-back;
- h.off=max(abs(there.x),abs(there.y))>=1.0;
+ var word=0u;
+ if(view.jitter.z>0.5){word=textureLoad(vectors,clamp(pixel,vec2i(0),vec2i(textureDimensions(vectors))-vec2i(1)),0).r;}
+ let stood=surfaceStood(view.clip,ndc,hizOpaqueDepth(pixel),word);
+ let there=stood.past;
+ h.off=!stood.placed||max(abs(there.x),abs(there.y))>=1.0;
  h.value=vec4f(0.0);
  if(!h.off){
   let huv=vec2f(there.x*0.5+0.5,0.5-there.y*0.5)*view.sub.xy/view.sub.zw;

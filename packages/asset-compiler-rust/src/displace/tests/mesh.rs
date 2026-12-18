@@ -125,14 +125,21 @@ fn a_half_edge_pairs_with_the_latest_earlier_one_that_has_no_partner() {
     assert_eq!(soup.adjacent[0], -1, "the earlier one waits");
 }
 
+/// A policy that displaces by no map: the flips alone are under test.
+const NO_MAP: Displacer<'static> = Displacer {
+    maps: &[],
+    normal: None,
+    uv: None,
+};
+
 /// The refinement of `mesh`, displacing nothing, its first two triangles asking to be split and the
 /// queue holding the first.
-fn refinement<'a>(mesh: Soup, policy: &'a Displacer<'a>) -> Tessellation<'a> {
+fn refinement(mesh: Soup) -> Tessellation<'static> {
     let mut records = vec![Record::default(); mesh.triangle_count()];
     records[0].request = 0;
     Tessellation {
         mesh,
-        policy,
+        policy: &NO_MAP,
         target_error: 1.0,
         sample_rate: 1.0,
         displacements: Vec::new(),
@@ -172,12 +179,7 @@ fn flat_quad(skinny: bool) -> Soup {
 
 #[test]
 fn a_diagonal_whose_angles_are_obtuse_is_flipped_and_its_triangles_look_again() {
-    let policy = Displacer {
-        maps: &[],
-        normal: None,
-        uv: None,
-    };
-    let mut work = refinement(flat_quad(true), &policy);
+    let mut work = refinement(flat_quad(true));
     work.try_flip(0, 2);
     assert_eq!(work.mesh.triangle(0), [3, 1, 2]);
     assert_eq!(work.mesh.triangle(1), [1, 3, 0]);
@@ -189,12 +191,7 @@ fn a_diagonal_whose_angles_are_obtuse_is_flipped_and_its_triangles_look_again() 
 
 #[test]
 fn a_diagonal_whose_triangles_are_as_well_shaped_across_it_stays() {
-    let policy = Displacer {
-        maps: &[],
-        normal: None,
-        uv: None,
-    };
-    let mut work = refinement(flat_quad(false), &policy);
+    let mut work = refinement(flat_quad(false));
     work.try_flip(0, 2);
     assert_eq!(work.mesh.triangle(0), [0, 1, 2]);
     assert!(work.find.is_empty());

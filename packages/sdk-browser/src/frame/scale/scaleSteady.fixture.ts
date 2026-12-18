@@ -52,6 +52,8 @@ import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { HZ120, refreshControl, simulate, steadyLoad } from './scaleFit.fixture.ts'
 import type { RenderScale } from './renderScaleOption.ts'
 import type { ScaleControl } from './scaleControl.ts'
+import { recordFrame, refreshFraction } from './dynamicResolution.ts'
+import type { ScaleWindow } from './scaleWindow.ts'
 
 /** A run: five minutes of display at least. */
 export const RUN_MS = 300_000
@@ -231,3 +233,13 @@ export const SEEN: Load = {
   noise: 0.05,
   bounds: { min: 0.43, max: 0.69 },
 }
+
+/** Draws `frames` images of `gpu` at the scale `s` into the window `f`, the dynamic resolution
+ *  recording each and refreshing its fraction: a law's direct feed, the controller left out. */
+export const drawInto =
+  (f: ScaleWindow, gpu: (s: number) => number) => (s: number, frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      recordFrame(f.dynamic, f, gpu(s), s)
+      refreshFraction(f.dynamic, f)
+    }
+  }

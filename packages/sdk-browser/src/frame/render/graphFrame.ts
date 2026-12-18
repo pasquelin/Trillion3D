@@ -1,5 +1,7 @@
 import type { GraphClocks } from '../../materials/graph/clocks.ts'
 import { GRAPH_FRAME_AT, GRAPH_FRAME_BYTES } from '../../visibility/shader/graphFrameWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
  * THE GRAPH FRAME'S WRITER (`graphFrameWgsl.ts`): the buffer the passes bind and the words it holds.
@@ -17,11 +19,7 @@ export function createGraphFrame() {
     /** The buffer, made at the first ask on `device`, holding the words written so far. */
     bufferOn(device: GPUDevice) {
       if (buffer) return buffer
-      buffer = device.createBuffer({
-        label: 'Trillion3D graph frame',
-        size: GRAPH_FRAME_BYTES,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
+      buffer = uniformBuffer(device, 'Trillion3D graph frame', GRAPH_FRAME_BYTES)
       device.queue.writeBuffer(buffer, 0, words)
       return buffer
     },
@@ -59,3 +57,8 @@ export function createGraphFrame() {
 }
 
 export type GraphFrame = ReturnType<typeof createGraphFrame>
+
+/** The graph frame's buffer on the runtime's device, read live (`liveResources`): none while it has
+ *  no device. Every group that binds the graph frame reads it so. */
+export const liveGraphFrame = (rt: WebgpuPagesRuntime) => () =>
+  rt.gpu.device && rt.vis.graphFrame.bufferOn(rt.gpu.device)

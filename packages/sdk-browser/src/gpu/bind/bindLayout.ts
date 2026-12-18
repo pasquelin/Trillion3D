@@ -1,7 +1,8 @@
 import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFormat.ts'
-import { VIS_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
+import { SHADE_UNIFORM, VIS_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
 import { uniformSlots, uniformStride, type UniformSlots } from '../../session/memory/pools.ts'
 import { computeBufferEntry, computeTextureEntry } from '../core/computeBindings.ts'
+import { uniformBuffer } from '../core/uniformBlock.ts'
 
 /**
  * Binding numbers of the four WebGPU-path layouts, the single source of truth: the layout
@@ -42,11 +43,14 @@ export const visUniformLayout = (limits: Parameters<typeof uniformSlots>[0], cou
     : (visSlots = uniformSlots(limits, count, VIS_UNIFORM_BYTES / 4))
 /** The visibility uniform of `count` slots on `device` (`visUniformLayout`). */
 export const visUniformBuffer = (device: GPUDevice, count: number) =>
-  device.createBuffer({
-    label: 'Trillion3D visibility uniforms',
-    size: visUniformLayout(device.limits, count).bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  uniformBuffer(
+    device,
+    'Trillion3D visibility uniforms',
+    visUniformLayout(device.limits, count).bytes,
+  )
+/** The material resolve's uniform on `device` (`SHADE_UNIFORM`), one block. */
+export const shadeUniformBuffer = (device: GPUDevice) =>
+  uniformBuffer(device, 'Trillion3D resolve uniform', SHADE_UNIFORM.words * 4)
 export const VIS_BINDINGS = {
   cache: 0,
   position: 1,
@@ -268,9 +272,12 @@ export const BLEND_LIGHT_PROFILE_RECT_BINDINGS = {
  *  grants it (`grantsShadowEdges`, `../../blend/groupLayouts.ts`); else the trace reads every tap. */
 export const BLEND_SHADOW_EDGES_BINDING = 56
 /** What a transparent's fragment traces its shadow with (`directShadowWgsl`): the blue noise is a
- *  read-only storage texture, read by load (`loadOnly`). */
+ *  read-only storage texture, read by load (`loadOnly`); the front's traced radiance, whose band of
+ *  the suns' shadow a fragment of the nearest translucent layer reads before it traces (`front`,
+ *  `../../lighting/direct/frontShadowWgsl.ts`). */
 export const BLEND_TRACE_BINDINGS = {
   view: BLEND_BINDINGS.shadowView,
   noise: BLEND_BINDINGS.shadowNoise,
   loadOnly: true,
+  front: BLEND_BINDINGS.frontTraced,
 }

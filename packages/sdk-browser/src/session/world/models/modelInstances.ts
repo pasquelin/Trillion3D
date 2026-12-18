@@ -10,6 +10,7 @@ import { modelInstancing } from '../../../../../sdk-core/src/world/object/instan
 import { LoadedModel, placeRun, type ModelRecord } from './loadedModel.ts'
 import { copiesRefused, readCell, retryCell } from './modelCellRead.ts'
 import { families } from '../../host/families.ts'
+import { noteContentWrite } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 
 /** Who a refusal names (`invalidInstances`). */
 const OWNER = "A model's instances'"
@@ -82,7 +83,7 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
       this._link?.instances?.(this, from, to)
       this._copiesMoved?.(from, to)
     }
-    this._placements = new InstanceMatrices(capacity, OWNER, told)
+    this._placements = new InstanceMatrices(capacity, OWNER, told, this)
     this.castShadow = true
     // The first copies of a model that is one cell read it; once read, its world places its rows.
     void readCell(this.record)?.then(() => this._link?.content(this))
@@ -152,8 +153,10 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     this.#densityScaling = on
     this.#rewrite()
   }
-  /** Every copy that may be drawn is written again before the next frame. */
+  /** Every copy that may be drawn is written again before the next frame; noted a content write
+   *  (`noteContentWrite`) whether or not one is drawn. */
   #rewrite() {
+    noteContentWrite(this)
     if (this.count > 0) this._link?.instances?.(this, 0, this.count - 1)
   }
   /** Always `false`: the copies are decoration, no ground nor body of the model's cook is made for

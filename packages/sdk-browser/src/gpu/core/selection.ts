@@ -169,7 +169,11 @@ export type GpuSelection = JoinedObject & {
   /** The poses the last drawn frame drew kept for its views' next main passes and velocities, before
    *  the frame that calls it sends one (`../../geometry/dag/previousPoses.ts`). */
   keepPoses(): void
-  /** A view of this frame is drawn at the poses the worlds hold: the next frame keeps them. */
+  /** A view of this frame is being drawn at the poses the worlds hold: its newcomers take theirs as
+   *  its cut syncs its tables; the kept poses are left as they are till one is submitted. */
+  posesDrawing(): void
+  /** A view of this frame was drawn — submitted — at the poses the worlds hold: the next frame keeps
+   *  them. A frame asked and not drawn calls none, and keeps the poses the last drawn one drew. */
   posesDrawn(): void
   /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
    *  held — -1, one new to its slot —, `count` pairs: each takes as its previous pose the one the
@@ -187,6 +191,17 @@ export type GpuSelection = JoinedObject & {
    *  poses the last drawn frame drew across the swap; and the placements it unlinked and did not
    *  write yet (`unlinked`), written by this one at their ranks. */
   keepPosesOf(older: GpuSelection, ranks?: Renumbering): void
+  /** The worlds `older`, the cut this one replaces, holds of the placements both hold — those it
+   *  holds, never the room its tables keep —, copied on the GPU run by run, each at its new rank
+   *  where `ranks` compacted them: the poses a parent composed on the GPU among them included. How
+   *  many of its first placements took theirs. What it last received stays what its packing wrote:
+   *  its adoption sends every world, those that differ from it going up and told moved
+   *  (`../../frame/prepare/cut.ts`, `adoptCut`). */
+  takeWorldsOf(older: GpuSelection, ranks?: Renumbering): number
+  /** The rows' epoch its words and worlds are the rows' at (`RunState.rowsEpoch`): stamped by its
+   *  adoption and by each upload of the worlds; none for a cut made beside the running one, not
+   *  adopted yet, which no row write reaches. */
+  epoch?: number
   /** Placement `world` is posed on the GPU by its parent from now on, or no longer
    *  (`../../placement/compose/gpuCompose.ts`): its tree group opens while it is; unlinked, the pose the
    *  host holds is written again over the one its parent composed, as the next cut syncs its tables
@@ -221,14 +236,18 @@ export type GpuSelection = JoinedObject & {
    *  them — the levels, the frustum and the raster split follow the composed poses. `rows` are the
    *  placements whose worlds it wrote: the proxy makes their boxes again and no other. */
   worldsMovedOnGpu(rows: Iterable<number>): void
-  /** Its lists or regions made again between two frames (`../../geometry/dag/queueGrowth.ts`), settled
-   *  once they are in place or refused, never rejected — a failure is its own work's, which `flush`
-   *  awaits —; none while none is: no root is appended meanwhile — the appending caller asks again
-   *  at its next frame, and a join waits for it (`../../placement/growth/grownCutStart.ts`,
-   *  `cutAhead`). */
+  /** Its lists or regions made again beside the ones it cuts on (`../../geometry/dag/queueGrowth.ts`),
+   *  settled once they are made or refused, never rejected — a failure is its own work's, which
+   *  `flush` awaits —; none once a frame's entry put them in place (`commitGrownTables`) or they
+   *  were refused: every frame meanwhile cuts on the tables in place, and no root is appended — the
+   *  appending caller asks again at its next frame, and a join waits for it
+   *  (`../../placement/growth/grownCutStart.ts`, `cutAhead`). */
   readonly growing: Promise<void> | undefined
-  /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`): the frames
-   *  draw the last cut committed, so no page it may draw leaves the pool meanwhile. */
+  /** At a frame's entry, before anything is encoded against them: the tables its growth made beside
+   *  the ones it cuts on put in place, `growing` then settled. Whether any was. */
+  commitGrownTables(): boolean
+  /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`):
+   *  released, or lost. */
   readonly cutHeld: boolean
   /** The caps its lists are held to from the next cut on, the session's settings' at each image
    *  (`../../geometry/dag/lists/cutListCaps.ts`): changed, its lists are made again before it cuts. */
@@ -266,12 +285,13 @@ export type GpuSelection = JoinedObject & {
    *  (`ClusterRoot.drawDistance`). */
   drawDistanceWorld(world: number, distance: DrawDistance | undefined): void
   /** Placement `world` is an instance of an assembly whose root's group is `parent` from now on,
-   *  none when it is no instance (`ClusterRoot.rootParent`). False when the cut cannot take the
+   *  none when it is no instance (`rootParentOf`), and `standIn` the stand-in it gives way to
+   *  (`STAND_IN_WORD`), free when absent. False when the cut cannot take the
    *  group — the leaves of its placement tree hold no ball, its packing having named none
    *  (`geometry/dag/pack/packParents.ts`, `takesParents`), or the group is new and its node table
    *  has no room for the node that holds it: the placement opens whatever the group says until a
    *  cut that can is made (`placement/growth/grownCutStart.ts`). */
-  rootParentWorld(world: number, parent: RootParent | undefined): boolean
+  rootParentWorld(world: number, parent: RootParent | undefined, standIn?: number): boolean
   /** Whether a placement the cut holds names a draw distance: the casters and the rays take the
    *  draw distances only then. */
   readonly drawDistances: boolean

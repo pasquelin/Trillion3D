@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { camera, quadBackend } from '../backend/testScenes.fixture.ts'
+import { camera, quadBackend, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { followTexturePressure, setWebgpuMemoryBudgets } from './memory.ts'
 import { geometryPoolFor } from '../../session/memory/pools.ts'
 import { texturePoolFor } from '../../geometry/residency/memoryBudgets.ts'
@@ -54,9 +54,7 @@ test('setMemoryBudgets sets the pools in session, brings them back by name, and 
     assert.equal(after.coverageReady, true)
     assert.equal(after.texturePoolClamp, null)
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 
@@ -126,9 +124,7 @@ test('a texture budget set before prepare is kept and drawn by prepare, the repo
       /INVALID_TEXTURE_POOL_BUDGET/,
     )
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })
 

@@ -3,20 +3,34 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import type { Size } from '../../modules/sky/read/engine.ts'
 import { LIGHT_SHAFT_FORMAT, type LightShaftSizes } from './layout.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
-/** The usage of a history image: a target a pass draws and reads, never stores — a stored texture is
- *  never losslessly compressed on an Apple GPU (Metal's `shaderWrite`, which Dawn sets for
- *  `STORAGE_BINDING`). */
-const historyUsage = () => GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
-
-/** History image `index` at `size`. */
+/** History image `index` at `size`, with its view: a target a pass draws and reads, never stores —
+ *  a stored texture is never losslessly compressed on an Apple GPU (Metal's `shaderWrite`, which
+ *  Dawn sets for `STORAGE_BINDING`). */
 const historyImage = (device: GPUDevice, size: Size, index: number) =>
-  device.createTexture({
-    label: `Trillion3D light shaft history ${index}`,
-    size,
-    format: LIGHT_SHAFT_FORMAT,
-    usage: historyUsage(),
-  })
+  attachmentTexture(
+    device,
+    `Trillion3D light shaft history ${index}`,
+    LIGHT_SHAFT_FORMAT,
+    size.width,
+    size.height,
+  )
+
+/** Makes the history's two images at `texture` into `textures` and `views`: the bytes they hold. */
+function historyImagesInto(
+  device: GPUDevice,
+  texture: Size,
+  textures: GPUTexture[],
+  views: GPUTextureView[],
+) {
+  for (let i = 0; i < 2; i++) {
+    const image = historyImage(device, texture, i)
+    textures.push(image.texture)
+    views.push(image.view)
+  }
+  return 2 * (textureBytesOf({ size: texture, format: LIGHT_SHAFT_FORMAT }) ?? 0)
+}
 
 /** What the history keeps of the last image's pixels: see `createLightShaftHistory`. */
 function historyState() {
@@ -70,12 +84,7 @@ export function createLightShaftHistory(device: GPUDevice) {
     /** Makes both images at `texture`, the former ones retired, none valid. */
     allocate(texture: Size) {
       history.drop()
-      for (let i = 0; i < 2; i++) {
-        const image = historyImage(device, texture, i)
-        textures.push(image)
-        views.push(image.createView())
-      }
-      bytes = 2 * (textureBytesOf({ size: texture, format: LIGHT_SHAFT_FORMAT }) ?? 0)
+      bytes = historyImagesInto(device, texture, textures, views)
     },
     /** Keeps the images when they have the size of `texture`, else makes them. */
     fit(texture: Size) {

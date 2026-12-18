@@ -97,9 +97,12 @@ fn cellHigh(t:u32)->vec3f{return treeHigh(t)-cutView.cameraWorld;}
  *  (\`outsideGroupRootParent\`), a group not behind the view's clip plane
  *  (\`outsideGroupClipPlane\`), in the frustum, then under the pyramid — a world box, in the render
  *  frame now and before (\`NO_INDEX\`, \`boxSight\`); kept, it is accepted, the next level reads it
- *  (\`openCell\`); the previous pyramid alone hiding it, it waits for the post pass. */
+ *  (\`openCell\`); the previous pyramid alone hiding it, it waits for the post pass. A tree whose fit
+ *  is owed (\`OCCLUSION_TREE_STALE\`) holds boxes that are not its members': none is read, the cell
+ *  is accepted and its members tested one by one. */
 fn testCell(dst:u32,t:u32){
  deformReach=0.0;
+ if((cutView.occlusion&OCCLUSION_TREE_STALE)!=0u){queueAppend(dst,treeEntry(t),1u,0u);return;}
  let lo=cellLow(t);let hi=cellHigh(t);
  if(outsideGroupDrawDistance(t,lo,hi)){return;}
  if(outsideGroupRootParent(t)){return;}

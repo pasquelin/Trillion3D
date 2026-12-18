@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import {
@@ -46,6 +47,7 @@ import {
   computeTextureEntry,
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The bins' kernels, in the order an image dispatches them (`shadeBinsWgsl.ts`). */
 const KERNELS = ['clearBins', 'countBins', 'reserveBins', 'scatterBins'] as const
@@ -103,11 +105,7 @@ function createBinWork(device: GPUDevice, bins: number) {
 /** The bins' buffers and textures: the count, the counters, the meta, the dispatch arguments, the
  *  head and the elements, and the stand-in for a frame with no feedback target. */
 function createBinTargets(device: GPUDevice) {
-  const count = device.createBuffer({
-    label: 'Trillion3D shading bins count',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const count = uniformBuffer(device, 'Trillion3D shading bins count', 16)
   const { work, meta, args } = createBinWork(device, SHADE_BIN_START_CAPACITY)
   // The head is read by the export and the classes, written from the host: it never grows.
   const head = createRecordTexture(
@@ -414,12 +412,12 @@ function encodeFromIds(
   let { masks } = b
   if (masks?.width !== width || masks.height !== height) {
     if (masks) retire(b.device, masks.texture)
-    const texture = b.device.createTexture({
-      label: 'Trillion3D shading bins masks',
-      size: [width, height],
-      format: 'r32uint',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const texture = storageTexture(
+      b.device,
+      'Trillion3D shading bins masks',
+      [width, height],
+      'r32uint',
+    )
     masks = b.masks = { texture, view: texture.createView(), width, height }
   }
   const { next } = b.maskBound

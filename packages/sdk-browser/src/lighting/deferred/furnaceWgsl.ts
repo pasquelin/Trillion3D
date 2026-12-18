@@ -7,6 +7,7 @@ import {
   sampleGgxHalf,
 } from '../../../../math/src/wgsl/sampling.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { GGX_DISTRIBUTION_WGSL } from '../standardLighting.ts'
 import { litPixelStatements, type LitPixelCut } from './litSurfaceWgsl.ts'
 
@@ -40,6 +41,7 @@ export const FURNACE_WGSL = wgslBlock(
     hammersley16,
     sampleCosineHemisphere,
     sampleGgxHalf,
+    FULLSCREEN_VERTEX,
   ],
   `
 override ${FURNACE_SAMPLES}:u32=64u;
@@ -100,10 +102,6 @@ fn coatSampleAlpha2(base:f32)->f32{return base;}`,
 export const furnaceEntries = (cut: LitPixelCut) => `
 @fragment fn ${FURNACE_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{${litPixelStatements(cut)}
  return lightOut(furnaceRadiance(albedo,base.a,normal.a,N,V,P));
-}
-@vertex fn furnaceCorner(@builtin(vertex_index) corner:u32)->@builtin(position) vec4f{
- let at=vec2f(f32((corner<<1u)&2u),f32(corner&2u));
- return vec4f(at*2.0-1.0,0.0,1.0);
 }
 @fragment fn ${FURNACE_SKY_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let flags=textureLoad(words,vec2i(pixel.xy),${SURFACE_WORDS.flags},0).r;

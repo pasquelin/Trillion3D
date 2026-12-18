@@ -1,4 +1,6 @@
 import { analysisStepMade } from './imageWork.ts'
+import { mainWrites } from '../../frame/backend/state/mainWrites.ts'
+import { resetHistory } from '../../gpu/core/stampOnSubmit.ts'
 import { velocityWpo } from './velocityWpo.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/materialOptions.ts'
@@ -70,7 +72,7 @@ async function rigMainTemporal(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * it is ready. The capability says which the image is. The frame's own targets follow
  * (`../../frame/backend/state/renderScale.ts`): off, the images are drawn at the render scale's
  * maximum, which nothing rebuilds below and the composition upscales; a switch remakes the targets
- * only where that changes their size.
+ * only where that changes their size. A write on the main view is counted, its level held or not (`mainWrites`).
  */
 export function setWebgpuTemporalAntialiasing(
   rt: WebgpuPagesRuntime,
@@ -83,13 +85,18 @@ export function setWebgpuTemporalAntialiasing(
     { temporal } = gpu,
     was = gpu.temporalLevel,
     on = isTaaLevelOn(level)
+  if (view === rt.views.main) mainWrites(rt).temporal++
   if (was === level) return
   gpu.temporalLevel = level
   if (isTaaLevelOn(was) && on) {
     // Another level may ask another history: made now, the programs it needs asked before the next image.
     joinTargets(rt, gpu)
     // Its convergence counted anew as after a change of what it binds (`resourcesSeen`).
-    if (temporal) temporal.frame.resourcesSeen = -1
+    if (temporal) {
+      // An image in flight drew under the level before: its stamp, on the state or its ring, would
+      // put its resources back.
+      resetHistory(temporal.frame, { resourcesSeen: -1 })
+    }
     return passChanged(rt, view, CAUSE.taaLevel)
   }
   dropTaaHistory(temporal?.frame)

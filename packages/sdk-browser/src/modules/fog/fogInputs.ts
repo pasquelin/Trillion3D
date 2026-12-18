@@ -17,6 +17,7 @@ import { sampledVolumeFog } from '../sampledLights/engine.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
+import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
 import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
@@ -163,7 +164,7 @@ export function fogInputsOf(
   inputs.tiles = contract.tiles ?? placeholders.tiles
   inputs.localTiles = (fogReadOf(rt) ?? placeholders.fog).tiles
   inputs.pagedShadow = writePagedShadow(pagedShadowOrStandIns(contract.pagedShadow, placeholders))
-  inputs.sunRank = lights.store.forwardDirectionalSlot
+  inputs.sunRank = shiningSunSlot(lights)
   lightCells[0] = direct[1]
   lightCells[1] = direct[2]
   inputs.frameIndex = noiseFrame(rt)

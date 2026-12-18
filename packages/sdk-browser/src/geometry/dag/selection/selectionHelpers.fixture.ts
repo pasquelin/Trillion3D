@@ -1,28 +1,21 @@
 import { readCameraWorld, type ViewCamera } from '../../../camera/world.ts'
 import { createEngineCamera } from '../../../camera/engineCamera.ts'
-import { collectClusterPages } from '../../selection/collect.ts'
 import { selectVisiblePages } from '../../cut/cut.fixture.ts'
 import { cameraSelectionUniforms } from '../../../gpu/core/selection.ts'
 import assert from 'node:assert/strict'
 import { createGpuDagSelection } from './selection.ts'
 import { packDagSelection } from '../pack/pack.ts'
-import { dagFixture, wideCamera } from '../../selection/dag.fixture.ts'
+import { dagFixture, wideCamera, collectFixture } from '../../selection/dag.fixture.ts'
 import { mockDagDevice } from './selection.fixture.ts'
 import { ruleResidency } from '../readiness.fixture.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { packedWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
-import { graphDraws } from '../../selection/drawSource.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
 
 const VIEWPORT: [number, number] = [1280, 720]
 export function packed(fixture: ReturnType<typeof dagFixture>) {
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   return { roots, dag: packDagSelection(roots) }
 }
 
@@ -70,12 +63,7 @@ export function cpuUrls(
   pixelError: number,
   camera: ViewCamera,
 ) {
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   return selectVisiblePages(roots, readCameraWorld(helperCam, camera), {
     pixelError,
     viewport: VIEWPORT,

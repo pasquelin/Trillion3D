@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createExplorerFrameScheduler } from './frameScheduler.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 /** A browser frame queue that runs nothing by itself: the test runs what was asked, oldest first,
  *  and a cancel takes its frame out, as `cancelAnimationFrame` does. */
 export function frameQueue() {
@@ -24,7 +25,7 @@ export function frameQueue() {
 }
 
 /** One turn of the event loop: what the frames' feedbacks decided has run. */
-export const decided = () => new Promise(setImmediate)
+export const decided = () => turns(1)
 
 /** What a fake display runs (`fakeDisplay`): feedbacks settling `late` ticks after they are asked,
  *  `ticks` refreshes, and the ticks the engine leaves out (`skip`). */

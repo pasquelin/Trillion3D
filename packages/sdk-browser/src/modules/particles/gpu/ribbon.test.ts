@@ -7,8 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { drawScope } from './drawScope.fixture.ts'
+import { IDENTITY, drawScope, rounded, viewAxes } from './drawScope.fixture.ts'
 import { runPoolSort } from '../../../gpu/sort/sortRun.fixture.ts'
 import { POOL_SORT_WORDS, poolScratchWords } from '../../../gpu/sort/sortWords.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
@@ -18,15 +17,19 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { depthSortWgsl, SORT_STEP, SORTED_HEAD, SORTED_START } from './depthSortWgsl.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  entryPointsSet,
+  lastWrittenTo,
+  writtenBytes,
+} from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { frame as drawFrame } from './particleDraw.fixture.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const HOST = [
   'poolSlotCount',
   'poolSlotRank',
@@ -71,18 +74,16 @@ function vertex(spec: Partial<ParticleEmitterSpec>, particles: ReturnType<typeof
   const { pool } = new ParticleEmitter({ capacity: 8, ribbon: {}, ...spec })
   const words = new Float32Array(DRAW_FLOATS)
   writeDrawWords(words, pool, IDENTITY)
-  const view = { clip: new Mat(IDENTITY), right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] }
   const total = particles.length
   const { vs } = shaderRun<{ vs: (v: number, i: number) => Out }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    drawScope({ ...structOf(DRAW, words.buffer), ...view }, particles, {
+    drawScope({ ...structOf(DRAW, words.buffer), ...viewAxes() }, particles, {
       sorted: { head: [2 * total, 1, 0, 0, 0, 0, 0, 0], slots: particles.map((_, i) => i) },
     }),
   )
   const out = vs(v, 0)
-  const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
-  return { local: round(out.local), at: round(out.at), uv: round(out.frames ?? []) }
+  return { local: rounded(out.local), at: rounded(out.at), uv: rounded(out.frames ?? []) }
 }
 
 test('each particle stands across its way and the view, its half width its size', () => {
@@ -134,16 +135,7 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
     const encoder = gpu.device.createCommandEncoder()
     pool.advance(0.01)
     const dispatches = step.run([pool], encoder, seen)
-    const view = { encoder, target: {} as GPUTextureView, depth: {} as GPUTextureView }
-    const size = [8, 8]
-    const draws = step.draw([pool], {
-      ...view,
-      size,
-      viewProj: IDENTITY,
-      world: IDENTITY,
-      eye: [0, 0, 0],
-      gate: NO_GATE,
-    })
+    const draws = step.draw([pool], drawFrame(encoder))
     return { dispatches, draws }
   }
   let drawn = { dispatches: 0, draws: 0 }
@@ -153,16 +145,12 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
     { dispatches: 3 + 6, draws: 1 },
     'its plan, window and bound, its order',
   )
-  const pass = gpu.computePasses
-    .at(-1)!
-    .commands.flatMap(([name, [x]]) =>
-      name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-    )
+  const pass = entryPointsSet([gpu.computePasses.at(-1)!])
   assert.ok(!pass.includes('sortRange'), 'no range: an order by birth')
   const [drawIndirect] = gpu.passes.at(-1)!.commands.filter(([name]) => name === 'drawIndirect')
   assert.ok((drawIndirect[1][0] as GPUBuffer).label?.endsWith(' sorted'))
   // Its words name the ring's next slot: four born, the fifth.
-  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).slice(-1)
+  const steps = lastWrittenTo(gpu, ' steps')!
   const bytes = writtenBytes(steps)
   const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
   assert.equal(words[words.length - 64 + SORT_STEP.at.cursor], 4)

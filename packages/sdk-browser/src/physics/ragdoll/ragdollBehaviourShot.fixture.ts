@@ -5,7 +5,9 @@
  * frame, then read frame by frame. Lengths in metres, its front -z, its right +x.
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import type { RAGDOLL_SHOT_ARMS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { RAGDOLL_SHOT_ARMS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { writeRagdollShot } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
+import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { RAGDOLL_SHOT } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type {
   RagdollMeasures,
@@ -14,20 +16,38 @@ import type {
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  made,
-  NO_REACTIONS,
-  personJoints,
-  pointOf,
-  shoot,
-  tune,
-  type World,
-} from './ragdollBehaviour.fixture.ts'
+import { made, personJoints, pointOf, tune, type World } from './ragdollBehaviour.fixture.ts'
 import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
 import { AHEAD, armsForward, DOWN, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
 import { FOOTED, withFeet } from './ragdollFeet.fixture.ts'
 import { FNV_SEED, foldPoses } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll, RagdollReflexes } from './ragdollTypes.ts'
+
+/** Every shot reaction off. */
+export const NO_REACTIONS = { snap: 0, spin: 0, guts: 0, knees: 0, look: 0 }
+
+/** RAGDOLL_SHOT on part `part` of ragdoll `id`: `impulse` (N·s) at `point`, `reactions` over none,
+ *  the arms' `arms`. */
+export function shoot(
+  world: World,
+  id: number,
+  part: number,
+  hit: { point: XYZLike; impulse: readonly number[] },
+  reactions: Partial<typeof NO_REACTIONS>,
+  arms: keyof typeof RAGDOLL_SHOT_ARMS = 'none',
+) {
+  const r = { ...NO_REACTIONS, ...reactions }
+  const point = [hit.point.x, hit.point.y, hit.point.z]
+  const strengths = [r.snap, r.spin, r.guts, r.knees, r.look]
+  writeRagdollShot(
+    world.writer,
+    id,
+    part,
+    { point, impulse: hit.impulse },
+    strengths,
+    RAGDOLL_SHOT_ARMS[arms],
+  )
+}
 
 /** Frames it stands before the shot: settled, awake; with its arms brought forward first, more. */
 export const SHOT_SETTLE = 20

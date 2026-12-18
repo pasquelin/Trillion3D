@@ -10,6 +10,7 @@ import { HOLD_WITHIN, establishedRt, keptImage } from '../../frame/loop/hold.fix
 import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import {
   noteFirstImage,
@@ -30,17 +31,12 @@ import { PIXELS, SAMPLES, session, settle, started } from './oitResources.fixtur
 
 installGpuGlobals()
 
-/** A frame gate that keeps the causes it is told. */
-function told() {
-  const causes: number[] = []
-  return { causes, gate: { resourcesChanged: (cause: number) => void causes.push(cause) } }
-}
-
 /** A session past its first image whose project sorts, its translucent `layers`, on a device that reads the depth from `objectShadowRead`. */
 function sorting(layers: object[], objectShadowRead?: string) {
   const { device } = fakeDevice()
   noteFirstImage(device)
-  const { causes, gate } = told()
+  const gate = tellingGate()
+  const causes = gate.told
   const rt = {
     context: { sortedTranslucentPixels: true },
     diag: { engineDiagnostic() {} },
@@ -106,7 +102,8 @@ test('a refusal of the first buffers draws the view again, asked anew with fewer
 test('a combination an image wanted after the first image draws the view again as it lands, told once however many frames wanted it', async () => {
   const { device } = fakeDevice()
   noteFirstImage(device)
-  const { causes, gate } = told()
+  const gate = tellingGate()
+  const causes = gate.told
   for (let frame = 0; frame < 3; frame++) assert.equal(oitCombineCompiled(device, gate), false)
   assert.deepEqual(causes, [], 'nothing told while it compiles')
   await pipelinesSettled(device)

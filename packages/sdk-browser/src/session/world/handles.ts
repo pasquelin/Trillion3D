@@ -26,6 +26,8 @@ import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import type { MeshEdges, MeshEdgesOptions } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import { resolveMeshEdges } from './meshEdgesOption.ts'
 import type { ImageSequences } from '../../frame/render/imageSequences.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { AssemblyOf } from './assemblies/assemblyOf.ts'
 
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's
@@ -158,9 +160,11 @@ function applyTo(state: DiagnosticState, opened: MeasuredWorld) {
 type DiagnosedWorld = {
   readonly models: Iterable<LoadedModel>
   chain(): WorldRootsHold | undefined
+  /** The run-time assembly an object is placed in now (`assemblies/assemblyOf.ts`). */
+  assemblyOf(object: Object3D): AssemblyOf | null
 }
 /** A world that draws nothing. */
-const NO_WORLD: DiagnosedWorld = { models: [], chain: () => undefined }
+const NO_WORLD: DiagnosedWorld = { models: [], chain: () => undefined, assemblyOf: () => null }
 
 /** What `world.diagnostic` holds: the session in place, the mode, the sessions opened, the last
  *  failure, and what was already said on the console. */
@@ -360,6 +364,15 @@ const hlodCellHandle = (state: DiagnosticState) => ({
     const hold = state.world().chain()
     if (!hold?.table) return []
     return (await families.diagnostics.load()).hlodCellsOf(hold, actor, level)
+  },
+  /** The run-time assembly `object` is placed in now (`AssemblyOf`): its cell, the placements the
+   *  cell holds, whether it is merged, whether its merged mesh is live and whether `object` gives
+   *  way to it; `null` for an object no assembly holds — not a mesh, one that joins no group, one
+   *  still waiting to be placed, or any before the assemblies' code arrived. Read in O(1) from the
+   *  assemblies' own state, nothing kept, no frame paying for it: what a law or a bench reads of
+   *  the objects it judges. */
+  assemblyOf(object: Object3D): AssemblyOf | null {
+    return state.world().assemblyOf(object)
   },
   /** Whether the world's session draws an HLOD chain, read from its models
    *  (`runtimeParts.ts`, `worldChain`): O(1) while nothing enters or leaves the scene, cheap

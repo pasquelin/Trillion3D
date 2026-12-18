@@ -8,12 +8,10 @@
 // The engine's frame entry on the fake device (`restGrid.fixture.ts`); every row from the rule
 // (`restGridRows.fixture.ts`), the whole table asserted once.
 import test from 'node:test'
-import { MAIN_KEY, openGrid, type GridOptions } from './restGrid.fixture.ts'
-import { imagesToRest } from './restGridHorizons.fixture.ts'
-import { assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
+import { onGrid, type GridOptions } from './restGrid.fixture.ts'
+import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
-import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
-import { clockRow, openedRow } from './restGridCases.fixture.ts'
+import { clockRow, clockedRows, openedRow } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,
   LAMP_SHADOWS,
@@ -23,9 +21,6 @@ import {
   type ClockedOutput,
   type GridMember,
 } from './restGridScenes.fixture.ts'
-
-/** The ticks a moving image is watched drawn at every tick. */
-const MOVING_TICKS = 20
 
 /** The still scenes: their members, how they open, and the distant lamps among their lights. */
 const STILL_SCENES: Record<
@@ -69,46 +64,21 @@ const STILL_SCENES: Record<
 /** The R1 rows of one still scene: its opening, then its clock running. */
 async function stillScene(rows: GridRow[], name: string) {
   const { members, options, distant = 0, capture } = STILL_SCENES[name]
-  const grid = await openGrid(gridScene(members()), options)
-  try {
+  await onGrid(gridScene(members()), options, async (grid) => {
     // A capture the scene holds before its first image, as a page adds it (`addCubeCapture`).
     if (capture) grid.session.captures.addCubeCapture({ id: capture, influenceRadius: 5 })
     await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
     await clockRow(rows, grid, `${name}: clock running, nothing in view reads it`)
-  } finally {
-    await grid.engine.dispose()
-  }
+  })
 }
 
 /** The rows of a member whose graph drives `output` by the world's time: at rest while the clock
  *  stands, drawn at every tick while it runs, at rest again within K once it stands. */
-async function clockedScene(rows: GridRow[], output: ClockedOutput) {
-  const name = `a member whose ${output} reads the time`
-  const members = [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.clocked(output)]
-  const grid = await openGrid(gridScene(members), { lights: [SUN] })
-  try {
-    await openedRow(rows, grid, `${name}: opened, clock standing`)
-    const running = `${name}: clock running`
-    await gridRow(
-      rows,
-      running,
-      async () =>
-        judgeMoving(
-          running,
-          await observe(grid, () => (grid.clock.runs = true), MOVING_TICKS, MOVING_TICKS),
-          [MAIN_KEY],
-        ),
-      grid,
-    )
-    const stood = `${name}: clock stood again`
-    await gridRow(rows, stood, async () => {
-      const seen = await observe(grid, () => (grid.clock.runs = false))
-      return judgeStood(stood, seen, imagesToRest(grid))
-    })
-  } finally {
-    await grid.engine.dispose()
-  }
-}
+const clockedScene = (rows: GridRow[], output: ClockedOutput) =>
+  clockedRows(rows, output, `a member whose ${output} reads the time`, { lights: [SUN] }, 0, [
+    'clock stood again',
+    (grid) => (grid.clock.runs = false),
+  ])
 
 test('the rest grid, R1: a settled world draws nothing past K images on one view, its clock standing or running, scene by scene', async (t) => {
   gridTest(t)

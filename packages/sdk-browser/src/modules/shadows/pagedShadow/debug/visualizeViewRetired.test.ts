@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { draw, litSession } from '../../../../frame/slots/passSlot.fixture.ts'
 import { destroyAllRetired, openEncoder } from '../../../../gpu/core/frameRetire.ts'
 import { disposePagedShadowVisualizeView } from '../../../../lighting/shadows/pagedShadow/debug/visualizeHeld.ts'
+import { stepUntil } from '../../../../../../../tests/kit/turns.ts'
 
 /** What the view's pass makes, by its label: its uniform and its copy of the image. */
 const PASS = 'Trillion3D shadow map view'
@@ -23,7 +24,7 @@ test("the projection's view is given back retired with the image that may name i
   try {
     await backend.prepare()
     backend.setDiagnostic('paged-shadow-map-shadow-factor')
-    for (let image = 0; image < 8 && made().length < 2; image++) await draw(backend, 1)
+    await stepUntil(() => made().length >= 2, 8, draw, backend, 1)
     const held = made()
     assert.equal(held.length, 2, 'its uniform and its copy made')
     const device = rt.gpu.device!

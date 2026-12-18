@@ -10,8 +10,9 @@ import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCap
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 // The device first: the kit's device loads the SDK module before any engine module.
 import { gridDevice } from './restGridPool.fixture.ts'
-import { SUN, gridScene, type GridMember } from './restGridScenes.fixture.ts'
+import { MEMBERS, SUN, gridScene, type GridMember } from './restGridScenes.fixture.ts'
 import { camera } from './backend/testScenes.fixture.ts'
+import { drawnUnder } from './slots/passSlot.fixture.ts'
 import { createWebgpuPagesRuntime } from './backend/runtime.ts'
 import { webgpuPagesEngine } from './backend/pages.ts'
 import { resolvedFamilies } from '../session/engine/familySettings.ts'
@@ -20,6 +21,7 @@ import { createTextureCaches } from '../materials/texture/textureCaches.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import { heldCompiles } from '../lighting/deferred/compileLedger.ts'
 import { gateCompiles } from '../lighting/deferred/gatedDevice.fixture.ts'
+import { createExplorerRuleApi } from '../api/ruleApi.ts'
 
 /** The session of the grid's scene of `members`, opened with `settings` and `context` over its own
  *  (a scene's cube captures, a world's word on a module), not prepared; its device's compiles
@@ -64,12 +66,25 @@ export function gridModuleSession(
     /** The compiles the frames wait for, by label, on the session's own handle of the device. */
     waitedFor: () => heldCompiles(rt.gpu.device),
     /** `count` images drawn and flushed under the main camera. */
-    async draw(count: number) {
-      for (let image = 0; image < count; image++) {
-        backend.render(eye)
-        await backend.flush()
-      }
-    },
+    draw: (count: number) => drawnUnder(backend, count, () => eye),
     close: () => backend.dispose(),
   }
+}
+
+/** The session of the grid's floor and caster with `member` between them where `present` (a
+ *  module's subject, or the same scene without it), opened as `gridModuleSession` opens it, and
+ *  the page's writer of its rules over it (`rules`), as `world.image` writes them. */
+export function memberSession(
+  member: () => GridMember,
+  present: boolean,
+  settings: Record<string, unknown>,
+  context: Partial<EngineContext>,
+  later = false,
+) {
+  const members: GridMember[] = [MEMBERS.floor(), MEMBERS.caster()]
+  if (present) members.push(member())
+  const session = gridModuleSession(members, settings, context, later)
+  const { backend, context: opened } = session
+  const rules = createExplorerRuleApi({ check: () => {}, context: opened, engine: backend })
+  return { ...session, rules }
 }

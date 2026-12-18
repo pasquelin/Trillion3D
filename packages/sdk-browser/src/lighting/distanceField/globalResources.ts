@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import {
@@ -18,6 +19,8 @@ import { ARGS_WORDS, CLIP_BLOCK_BYTES, CONTROL, LISTED } from './clipmapBlock.ts
 import { clipmapSizes } from './clipmapUniforms.ts'
 import { OBJECT_COUNTS } from './cullWgsl.ts'
 import { MIP_BLOCK_BYTES } from './mipWgsl.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { storageBuffer } from '../../gpu/core/storageBuffer.ts'
 
 /**
  * THE WORLD FIELD'S RESOURCES: the page tables of the static meshes and of all, the table
@@ -66,20 +69,17 @@ const volume = (
   size: readonly number[],
   format: GPUTextureFormat,
 ) =>
-  device.createTexture({
+  storageTexture(
+    device,
     label,
-    dimension: '3d',
-    size: { width: size[0], height: size[1], depthOrArrayLayers: size[2] },
+    { width: size[0], height: size[1], depthOrArrayLayers: size[2] },
     format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    { dimension: '3d' },
+  )
 
+/** A storage buffer of the field (`storageBuffer`), copied from as well. */
 const storage = (device: GPUDevice, label: string, bytes: number, extra = 0) =>
-  device.createBuffer({
-    label,
-    size: Math.max(16, bytes),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC | extra,
-  })
+  storageBuffer(device, label, bytes, GPUBufferUsage.COPY_SRC | extra)
 
 /** Records a resource of the field to be destroyed with it. */
 type Keep = <T extends GPUTexture | GPUBuffer>(resource: T) => T
@@ -185,14 +185,7 @@ function updateListsOf(
 
 /** The uniform blocks the update is given. */
 function blocksOf(device: GPUDevice, keep: Keep) {
-  const block = (label: string, bytes: number) =>
-    keep(
-      device.createBuffer({
-        label,
-        size: bytes,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
-    )
+  const block = (label: string, bytes: number) => keep(uniformBuffer(device, label, bytes))
   return {
     blocks: block('Trillion3D world field blocks', 2 * MAX * CLIP_BLOCK_BYTES),
     cullBlocks: block('Trillion3D world field culling blocks', 2 * CLIP_BLOCK_BYTES),

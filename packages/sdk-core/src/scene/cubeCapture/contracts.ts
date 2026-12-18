@@ -1,4 +1,5 @@
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import {
@@ -92,8 +93,7 @@ export function resolveCubeCapture(capture: SceneCubeCapture): ResolvedCubeCaptu
   if (!CUBE_CAPTURE_SHAPES.includes(shape as CubeCaptureShape))
     refuse(id, `shape expects ${CUBE_CAPTURE_SHAPES.join(' or ')}`)
   const offset = given('captureOffset')
-  if (!Array.isArray(offset) || offset.length !== 3 || !offset.every(Number.isFinite))
-    refuse(id, 'captureOffset expects three finite numbers')
+  if (!isFiniteTuple(offset, 3)) refuse(id, 'captureOffset expects three finite numbers')
   return {
     id,
     shape: shape as CubeCaptureShape,

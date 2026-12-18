@@ -3,6 +3,7 @@
 // generation lands the old one is parked for good and its items drawn no more — never both drawn,
 // never neither. The last write wins, and a move a later write overtook before it joined leaves
 // nothing behind.
+import { setTimeout as pause } from 'node:timers/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -18,6 +19,7 @@ import {
 import { notDrawn } from '../hidden.ts'
 import { rootRankOfRow } from '../update.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('a source moved into blend draws blended from the image its records join, its opaque ones parked for good', async () => {
   const surface = surfaceOf()
@@ -84,8 +86,7 @@ test('a move overtaken once its records joined lands left out: the old class dra
   try {
     writeMode(rt, [surface], 'blend', 0.5)
     // No image drawn: its join runs until its roots wait to join, past the catalogue.
-    for (let turn = 0; turn < 200 && !rt.growth?.roots.length; turn++)
-      await new Promise((resolve) => setTimeout(resolve, 0))
+    await stepUntil(() => rt.growth?.roots.length, 200, pause, 0)
     assert.ok(rt.growth?.roots.length, 'the blended generation waits to join')
     writeMode(rt, [surface], 'opaque')
     await imagesUntil(rt, () => still(rt))

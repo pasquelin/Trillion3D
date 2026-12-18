@@ -80,10 +80,10 @@ function handOver(field: GrassField) {
   leaving.length = kept
 }
 
-/** Variety `variety` left out of `field` for good, told once by name with `reason`
- *  (`FieldWorld.leftOut`): none of its pieces wanted again, those standing let go — their outgrown
- *  copies at the next hand-over —; the rest grows on. A lap under way begins again: the standing
- *  pieces moved. */
+/** Variety `variety` left out of `field` for good, told once by name — its rank among the
+ *  varieties the page wrote — with `reason` (`FieldWorld.leftOut`): none of its pieces wanted
+ *  again, those standing let go — their outgrown copies at the next hand-over —; the rest grows
+ *  on. A lap under way begins again: the standing pieces moved. */
 function leaveOut(field: GrassField, variety: number, reason: string) {
   field.leftOut[variety] = true
   const { standing } = field
@@ -92,7 +92,7 @@ function leaveOut(field: GrassField, variety: number, reason: string) {
     if (piece.variety === variety) letGoPiece(field, piece)
   }
   field.cursor = 0
-  field.world.leftOut(variety, reason)
+  field.world.leftOut(field.grass.varieties[variety].rank, reason)
 }
 
 /** `piece`'s copies of `matrices`, made anew under the field's node with room to spare (`SLACK`):

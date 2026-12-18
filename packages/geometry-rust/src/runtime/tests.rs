@@ -2,19 +2,37 @@ use super::*;
 use crate::testing::{grid, sphere};
 mod reach;
 
-/// The cut of a static grid of `n × n` quads, its levels asked for or not, in an order of its own
-/// or not.
-fn grid_cut(n: usize, levels: bool, ordered: bool) -> Cut {
-    let (positions, indices) = grid(n);
+/// The cut of `positions` and `indices` deformed by `deformation`, its levels asked for or not, in
+/// an order of its own or not.
+fn cut_of(
+    positions: &[f32],
+    indices: &[u32],
+    deformation: &Deformation,
+    levels: bool,
+    ordered: bool,
+) -> Cut {
     let drawn = Drawn {
-        indices: &indices,
-        positions: &positions,
+        indices,
+        positions,
         attributes: &[],
-        deformation: &Deformation::default(),
+        deformation,
         ordered,
         levels,
     };
     cut(&drawn).expect("cut")
+}
+
+/// The cut of a static grid of `n × n` quads, its levels asked for or not, in an order of its own
+/// or not.
+fn grid_cut(n: usize, levels: bool, ordered: bool) -> Cut {
+    let (positions, indices) = grid(n);
+    cut_of(
+        &positions,
+        &indices,
+        &Deformation::default(),
+        levels,
+        ordered,
+    )
 }
 
 /// The triangles of `pages`.
@@ -192,15 +210,9 @@ fn a_placement_with_no_inverse_stays_out_of_the_assembly() {
 #[test]
 fn an_assembly_of_separate_stones_stays_within_their_box() {
     let (positions, indices) = sphere(12, 0.08);
-    let drawn = Drawn {
-        indices: &indices,
-        positions: &positions,
-        attributes: &[],
-        deformation: &Deformation::default(),
-        ordered: false,
-        levels: true,
-    };
-    let cover = cut(&drawn).expect("cut").cover.expect("roots");
+    let cover = cut_of(&positions, &indices, &Deformation::default(), true, false)
+        .cover
+        .expect("roots");
     let part = Part {
         corners: 0..cover.indices.len(),
         vertices: 0..cover.positions.len() / 3,

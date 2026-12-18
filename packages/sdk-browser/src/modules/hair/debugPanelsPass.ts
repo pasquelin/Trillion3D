@@ -1,7 +1,7 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../diagnostic/see/screenPass.ts'
@@ -18,6 +18,7 @@ import {
 } from './debugPanelsWgsl.ts'
 import type { HairVoxelSet } from './voxelPass.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}debug panels`
 const ATLAS_PASS = `${LABEL} atlas`
@@ -68,13 +69,13 @@ function writeVoxelBlock(
 /** The group of the atlases' panel over its block and the two atlases, kept while they stay (`boundGroups`). */
 const atlasGroups = (block: GPUBuffer) =>
   boundGroups<GPUTextureView, GPUTextureView, undefined>(1, (device, pipeline, front, layers) =>
-    screenPassGroup(device, pipeline, [{ buffer: block }, front, layers]),
+    pipelineGroup(device, pipeline, [{ buffer: block }, front, layers]),
   )
 
 /** The group of the voxels' panel over the volume, the strands' view block, its block and the opaque depth, kept while they stay. */
 const voxelGroups = (block: GPUBuffer) =>
   boundGroups<HairVoxelSet, GPUBuffer, GPUTextureView>(1, (device, pipeline, set, view, depth) =>
-    screenPassGroup(device, pipeline, [
+    pipelineGroup(device, pipeline, [
       { buffer: set.paramsBuffer },
       { buffer: set.nodes },
       { buffer: set.pageIndex },
@@ -92,16 +93,8 @@ const voxelGroups = (block: GPUBuffer) =>
  */
 export function createDebugPanelsGpu(device: GPUDevice, gate: LandingGate) {
   const atlas = screenPassPipeline(device, `${LABEL} atlas`, DEBUG_ATLAS_WGSL, 'debugAtlasFs')
-  const atlasBlock = device.createBuffer({
-    label: `${LABEL} atlas`,
-    size: DEBUG_ATLAS_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const voxelBlock = device.createBuffer({
-    label: `${LABEL} voxels`,
-    size: DEBUG_VOXEL_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const atlasBlock = uniformBuffer(device, `${LABEL} atlas`, DEBUG_ATLAS_WORDS * 4)
+  const voxelBlock = uniformBuffer(device, `${LABEL} voxels`, DEBUG_VOXEL_WORDS * 4)
   // The blocks' words and the panel's group, written in place by each image that draws one.
   const atlasWords = new Float32Array(DEBUG_ATLAS_WORDS)
   const voxelWords = wordViews(new ArrayBuffer(DEBUG_VOXEL_WORDS * 4))

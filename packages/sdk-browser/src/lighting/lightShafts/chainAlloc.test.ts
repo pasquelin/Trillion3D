@@ -22,6 +22,7 @@ import type { LightShaftPrograms } from './programs.ts'
 import { drawLightShaftChain, type LightShaftFrame } from './run.ts'
 import { createLightShaftTargets } from './targets.ts'
 import { shaftTemporal } from './temporal.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 installGpuGlobals()
 
@@ -67,7 +68,7 @@ test('an image of light shafts drawn as the one before allocates nothing', () =>
   const origin: HeldLightShaftOrigin = { w: 0, pixel: [0, 0] }
   const lights = [{ settings, origin }]
   const ids = ['sun']
-  const identity = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = Float64Array.from(IDENTITY_MATRIX4)
   const eye = new Float64Array(3)
   const DOWN = [0.2, -1, 0.1] as const
   const view = { width: 60, height: 30 }
@@ -106,7 +107,7 @@ test('an image of light shafts drawn as the one before allocates nothing', () =>
     quality: { lightShaftFirstStepDistance: 0.1 },
     projection: identity,
     exposure: 1,
-    cameras: { frame: 0, before: NO_CAMERA },
+    cameras: { image: 0, before: NO_CAMERA },
     temporal,
   }
   const maskWords = new Float32Array(LIGHT_SHAFT_MASK_FLOATS)
@@ -114,7 +115,7 @@ test('an image of light shafts drawn as the one before allocates nothing', () =>
   const image = (i: number) => {
     // A jitter of eight phases: the temporal weights are made again at each image.
     state.jitter[0] = ((i & 7) - 3.5) / 8
-    frame.cameras.frame = i
+    frame.cameras.image = i
     lightShaftOrigin(identity, eye, settings, DOWN, view, origin)
     planLightShafts(input, plan)
     targets.begin()

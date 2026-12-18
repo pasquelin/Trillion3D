@@ -1,5 +1,6 @@
 // The forward sun's shadow on the thin water (`projection/waterSunProjection.ts`), asked by the water pass.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../../../frame/backend/state/lights.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { sunCount } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import {
@@ -9,8 +10,8 @@ import {
 } from '../projection/waterSunProjection.ts'
 
 /** The layer of the suns' mask that holds the forward directional light (the one the water's separated sun is,
- *  `SceneLightStore.forwardDirectionalSlot`), or −1 where this frame does not project it: no projection, no
- *  forward light, a light that casts no shadow, or the program over the water still compiling — swapped in, no frame held for it
+ *  `shiningSunSlot`), or −1 where this frame does not project it: no projection, no
+ *  forward light, the lights off, a light that casts no shadow, or the program over the water still compiling — swapped in, no frame held for it
  *  past the session's first image (`waterSunProjectionReady`). */
 export function waterSunLayer(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const pagedShadow = rt.lights.pagedShadow,
@@ -18,7 +19,7 @@ export function waterSunLayer(rt: WebgpuPagesRuntime, device: GPUDevice) {
     scratch = pagedShadow?.frameScratch
   if (!pagedShadow || !plan || !scratch?.projecting) return -1
   const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   const held = pagedShadow.res.projection
   // The projection needs its uniform and the blue noise, else nothing is encoded and the sun would go unshadowed.
   if (

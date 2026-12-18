@@ -13,6 +13,7 @@ import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import { gridCellCount, meshGridShape } from './gridParams.ts'
 import { gridCellBytes } from './layout.ts'
 import { encodeMeshGrid, type MeshGridHeld, type MeshGridInputs } from './gridPasses.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 const settings = () => resolveMeshFieldTrace(resolveSettings(MESH_FIELD_TRACE_RULES, {}))
 
@@ -58,7 +59,7 @@ async function encoded(
 ) {
   let lists = encodeMeshGrid(device, encoder, held, inputs())
   for (let turn = 0; turn < 40 && !lists; turn++) {
-    await new Promise((done) => setImmediate(done))
+    await turns(1)
     lists = encodeMeshGrid(device, encoder, held, inputs())
   }
   assert.ok(lists, held.why)

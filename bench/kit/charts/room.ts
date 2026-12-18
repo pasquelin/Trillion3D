@@ -155,17 +155,43 @@ export function isolation(world: ChartWorld, { passes, nodes }: Kept) {
   }
 }
 
-/** The nodes `make` makes, the first `count` of which stand in `world`'s scene (`show`): each made
- *  as a count first asks it, kept out of the scene when a lower count takes it away. */
-export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) => ChartNode) {
-  const nodes: ChartNode[] = []
+/** A node a chart places: its place and its turn, written where it stands. */
+interface Placeable {
+  position: { set(x: number, y: number, z: number): unknown }
+  rotation: { set(x: number, y: number, z: number): unknown }
+}
+
+/** `node` placed at `at`, turned by `turn` (radians about x, y, z) where one is given, added to
+ *  `parent` where there is one; handed back. */
+export function placed<N extends Placeable>(
+  parent: { add(node: NoInfer<N>): unknown } | undefined,
+  node: N,
+  at: Vec3,
+  turn?: Vec3,
+) {
+  node.position.set(...at)
+  if (turn) node.rotation.set(...turn)
+  parent?.add(node)
+  return node
+}
+
+/** What holds a chart's shown nodes: a world's scene, or a group. */
+export interface NodeParent<T> {
+  add(node: T): unknown
+  remove(node: T): unknown
+}
+
+/** The nodes `make` makes, the first `count` of which stand in `parent` (`show`): each made as a
+ *  count first asks it, taken out of `parent` when a lower count takes it away. */
+export function shownNodes<T>(parent: NodeParent<T>, make: (k: number) => T) {
+  const nodes: T[] = []
   const shown = {
-    nodes: nodes as readonly ChartNode[],
+    nodes: nodes as readonly T[],
     count: 0,
     show(count: number) {
       while (nodes.length < count) nodes.push(make(nodes.length))
-      for (; shown.count < count; shown.count++) world.scene.add(nodes[shown.count]!)
-      for (; shown.count > count; shown.count--) world.scene.remove(nodes[shown.count - 1]!)
+      for (; shown.count < count; shown.count++) parent.add(nodes[shown.count]!)
+      for (; shown.count > count; shown.count--) parent.remove(nodes[shown.count - 1]!)
     },
   }
   return shown
@@ -179,12 +205,18 @@ export const boxOfHalf = (geometry: ChartEngine['geometry'], half: Vec3) =>
 const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 /** The grey pillar of a chart's foreground, which the strafing camera slides across what the chart
- *  reads, standing at `at`, of half sizes `half`: its node, which the chart adds to its scene and its
- *  isolation keeps from casting its shadow (`isolation`), and its box (`GhostDressed.boxes`). */
-export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, half = PILLAR) {
+ *  reads, standing at `at`, of half sizes `half` and of `roughness` (a matte one where left out): its
+ *  node, which the chart adds to its scene and its isolation keeps from casting its shadow
+ *  (`isolation`), and its box (`GhostDressed.boxes`). */
+export function pillar(
+  { geometry, material, object }: ChartEngine,
+  at: Vec3,
+  half = PILLAR,
+  roughness = 0.8,
+) {
   const node = object.mesh(
     boxOfHalf(geometry, half),
-    material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
+    material.meshStandard({ color: '#b4b4b4', roughness }),
   )
   node.position.set(...at)
   const box: ChartBox = { centre: at, half }

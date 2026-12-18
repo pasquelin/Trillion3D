@@ -7,7 +7,7 @@
 // record table (`cutTables.ts`), bound once whatever the binding, the stage five storage buffers
 // (the readout, `work`, the visible clusters, their records and edges). Only the capacity the cut
 // reads changes; the device underneath is the same.
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readWords } from '../../kit/device/computeReadback.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { createDagResources } from '../../../packages/sdk-browser/src/geometry/dag/resources.ts'
 import { encodeDagKernels } from '../../../packages/sdk-browser/src/geometry/dag/encode.ts'
@@ -99,7 +99,7 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
       encodeDagKernels(encoder, resources)
       device.queue.submit([encoder.finish()])
       const result = parseDagOutput(
-        (await readGpuBuffer(device, resources.output, resources.readbackBytes))!.buffer,
+        (await readWords(device, resources.output, resources.readbackBytes)).buffer,
         0,
         resources.readbackBytes,
         {

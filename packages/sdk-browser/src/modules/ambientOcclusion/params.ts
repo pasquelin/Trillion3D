@@ -28,6 +28,8 @@ export interface AoImage {
    *  camera its history's image was drawn with — the view's camera of the image before, where that is its image: none
    *  otherwise (`cameraSeen`). */
   frame: number
+  /** The image's number among those counted (`run.images`): what its history notes as `seen` (`cameraSeen`). */
+  counted: number
   viewProjection: ArrayLike<number>
   historyCut: boolean
   before: CameraImage | undefined

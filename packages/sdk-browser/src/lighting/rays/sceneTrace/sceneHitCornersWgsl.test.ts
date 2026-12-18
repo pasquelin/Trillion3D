@@ -32,7 +32,6 @@ const run = (corners: Corner[]) =>
   }>(sceneHitCornersWgsl({ group: 1, first: 0 }), ['stCornerSurface'], {
     stTable: corners.flat(),
     stParams: { cornerWord: 0 },
-    unpack2x16snorm: (w: number) => [((w << 16) >> 16) / 32767, (w >> 16) / 32767],
     unpack4x8unorm: (w: number) => [0, 8, 16, 24].map((s) => ((w >>> s) & 255) / 255),
   })
 

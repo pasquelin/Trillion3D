@@ -24,14 +24,6 @@ const settings = { ...defaults, surfaceAtlasSize: 512 }
 const BOX = meshImprintsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const PLATE = meshImprintsFromBounds(1, [-2, -0.05, -2, 2, 0.05, 2])
 
-/** The matrix of a placement scaled by `k` at `(x, y, z)` metres. */
-const matrix = (k: number, x: number, y: number, z: number) => [
-  ...[k, 0, 0, 0],
-  ...[0, k, 0, 0],
-  ...[0, 0, k, 0],
-  ...[x, y, z, 1],
-]
-
 /** The matrix of a placement scaled by `k`, turned by `a` radians about the vertical, at `(x, y, z)` metres. */
 const yawed = (k: number, a: number, x: number, y: number, z: number) => [
   ...[Math.cos(a) * k, 0, -Math.sin(a) * k, 0],
@@ -53,7 +45,7 @@ const sheared = (k: number, x: number, y: number, z: number) => [
  *  `id` radians. */
 function matrixOf(id: number, k: number, x: number, y: number, z: number) {
   if (id % 19 === 0) return sheared(k, x, y, z)
-  return id % 7 === 0 ? yawed(k, id, x, y, z) : matrix(k, x, y, z)
+  return id % 7 === 0 ? yawed(k, id, x, y, z) : yawed(k, 0, x, y, z)
 }
 
 /** Placement `id` of a world, at `(x, y, z)` scaled by `k` (`matrixOf`): boxes and plates, a lamp now and then, glass
@@ -148,8 +140,14 @@ function change(i: number, cache: SurfaceAtlas) {
   if (i === 200) removePlacement(cache, 10)
   if (i === 230) place(cache, 10, 4, -60, 1, 10)
   if (i === 310)
-    setPlacement(cache, 11, { world: matrix(5, -55, 1, 0), imprints: BOX, emissive: true })
+    setPlacement(cache, 11, { world: yawed(5, 0, -55, 1, 0), imprints: BOX, emissive: true })
 }
+
+/** A play of the eye `eye` of image `i` at the atlas's `settings`, nothing changed. */
+const seenFrom = (eye: (i: number) => Vec3): Play => ({
+  view: (i) => ({ origins: [eye(i)], orthographic: false, reach: 20000 }),
+  settings: () => settings,
+})
 
 const PLAY: Play = {
   view: (i, cache) => ({
@@ -173,8 +171,7 @@ test('every image decides as the full walk: a full atlas, waiting imprints, move
 
 test('a still view over a still world judges no placement and asks no imprint; a move, its movers alone', () => {
   const walked = sameDecisions(() => world(300), 200, {
-    view: () => ({ origins: [[-3000, 170, 500]], orthographic: false, reach: 20000 }),
-    settings: () => settings,
+    ...seenFrom(() => [-3000, 170, 500]),
     before: (i, cache) => {
       const at = i === 100 ? 0 : i === 150 ? 0.01 : i === 151 ? 50 : Number.NaN
       if (at === at) for (let id = 1; id <= 6; id++) place(cache, id, 3, id * 10 + at, 1, -20)
@@ -201,8 +198,7 @@ test('every placement taken out while imprints wait for room, then new ones plac
   // five anew, whose mesh imprints take the first indices again, below those that waited.
   let waited = -1
   sameDecisions(() => world(300), 60, {
-    view: () => ({ origins: [[-3000, 170, 500]], orthographic: false, reach: 20000 }),
-    settings: () => settings,
+    ...seenFrom(() => [-3000, 170, 500]),
     before: (i, cache) => {
       if (i === 40) {
         for (let at = 0; at < cache.law.waitingCount; at++)
@@ -218,19 +214,13 @@ test('every placement taken out while imprints wait for room, then new ones plac
 test('an image whose eye is not a point is followed by the same decisions as the full walk', () => {
   const eyes = (i: number): Vec3 =>
     i < 30 ? [-3000, 170, 0] : i === 30 ? [Number.NaN, 170, 0] : [2000, 170, 4000]
-  sameDecisions(() => world(150), 60, {
-    view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
-    settings: () => settings,
-  })
+  sameDecisions(() => world(150), 60, seenFrom(eyes))
 })
 
 test('an image whose eye is a point too far for the odometer to count on is followed by the full walk', () => {
   const eyes = (i: number): Vec3 =>
     i < 30 ? [-3000, 170, 0] : i === 30 ? [1e30, 170, 0] : [2000 + (i - 31) * 500, 170, 4000]
-  sameDecisions(() => world(150), 90, {
-    view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
-    settings: () => settings,
-  })
+  sameDecisions(() => world(150), 90, seenFrom(eyes))
 })
 
 test('a world a million kilometres from the origin decides as the full walk, its eye stepping by hairs and by metres', () => {
@@ -242,8 +232,5 @@ test('a world a million kilometres from the origin decides as the full walk, its
     170,
     Math.sin(i / 10) * (i < 100 ? 1e-3 : 300),
   ]
-  sameDecisions(() => world(150, away), 160, {
-    view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
-    settings: () => settings,
-  })
+  sameDecisions(() => world(150, away), 160, seenFrom(eyes))
 })

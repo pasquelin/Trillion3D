@@ -6,11 +6,6 @@ export type { StatsSource } from './collect.ts'
 export type { StatsCorner } from './panel/layout.ts'
 export type { StatsInstruments, StatsInstrumentsReport } from './panel/panel.ts'
 export type { DrawnQuality } from './drawnQuality.ts'
-export type {
-  CaptureCut,
-  CaptureOptions,
-  CaptureRun,
-  Definition,
-  Progress,
-} from './panel/capture.ts'
+export type { CaptureOptions, CaptureRun, Definition } from './panel/capture.ts'
+export type { CaptureCut, Progress } from './panel/captureCadence.ts'
 export type { SeriesOptions } from './panel/series.ts'

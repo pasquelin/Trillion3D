@@ -4,6 +4,7 @@ import {
   type VolumeMaterial,
   type VolumeMaterialOptions,
 } from '../../contracts/volumeMaterial.ts'
+import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
 import { IDENTITY_MATRIX, checkMatrix, volumeRefusal, type VolumeRefusal } from './objectFields.ts'
 
 /**
@@ -63,8 +64,7 @@ export interface ResolvedFogVolume {
 const refuse: VolumeRefusal = volumeRefusal('INVALID_SCENE_FOG_VOLUME', 'fog volume')
 
 function vector(id: string, name: string, value: unknown): Vec3 {
-  if (!Array.isArray(value) || value.length !== 3 || !value.every(Number.isFinite))
-    refuse(id, `${name} expects three finite numbers`)
+  if (!isFiniteTuple(value, 3)) refuse(id, `${name} expects three finite numbers`)
   return [value[0], value[1], value[2]]
 }
 

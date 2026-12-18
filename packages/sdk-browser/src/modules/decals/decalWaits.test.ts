@@ -3,28 +3,26 @@
 // once —, then not again before the compiler arrived, each entry asking the compiler alone; once it
 // arrived the walk asks the graph's programs and the revision is asked for good. No fixture holds the
 // compiler here: the family is the test's own (`servedFamily`).
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { askDecalPrograms } from './decalFrame.ts'
-import { decalRuntime, placed } from './decalRuntime.fixture.ts'
-
-/** A decal graph that lays a constant colour. */
-function laid() {
-  const graph = material.graph('deferredDecal')
-  graph.output('baseColor', graph.constant(1, 0.5, 0.25))
-  return graph
-}
+import { decalRuntime } from './decalRuntime.fixture.ts'
+import { constantGraph } from '../../materials/graph/tinted.fixture.ts'
 
 test('a decal graph waiting for the compiler: the store walked once, not again before it arrived, then its programs asked', async () => {
   const served = servedFamily('materialGraph', () => import('../../materials/graph/graphCode.ts'))
   try {
     const store = createSceneDecalStore()
-    store.add({ id: 'plain', matrix: placed(1), color: [1, 0, 0] })
-    store.add({ id: 'graphed', matrix: placed(2), graph: laid() })
+    store.add({ id: 'plain', matrix: translationList(1), color: [1, 0, 0] })
+    store.add({
+      id: 'graphed',
+      matrix: translationList(2),
+      graph: constantGraph('deferredDecal', 'baseColor'),
+    })
     // Each walk of the store counted.
     const values = Object.getOwnPropertyDescriptor(store, 'values')!.get!.bind(store)
     let walks = 0

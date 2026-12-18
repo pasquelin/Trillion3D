@@ -7,20 +7,15 @@ import { Quaternion } from '../math/quaternion.ts'
 import { ikChain } from './ikChain.fixture.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 
+/** The chain of bones three and two long (`ikChain`) under a moved and turned parent. */
 function parentedChain() {
   const parent = new Object3D(),
-    root = new Object3D(),
-    mid = new Object3D(),
-    end = new Object3D()
+    chain = ikChain(3, 2)
   parent.position.set(4, -2, 3)
   parent.rotation.set(0.3, -0.5, 0.8)
-  parent.add(root)
-  root.add(mid)
-  mid.add(end)
-  mid.position.set(0, 3, 0)
-  end.position.set(0, 2, 0)
+  parent.add(chain.root)
   parent.updateMatrixWorld(true)
-  return { parent, root, mid, end }
+  return { parent, ...chain }
 }
 
 test('two-bone IK reaches arbitrary world targets while keeping both lengths and root position', () => {
