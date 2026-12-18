@@ -13,6 +13,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import type { Placement } from './liveShadingState.ts'
 import { worldBoundsOf } from './volumeLod.ts'
 import { newSource, writeSource } from './voxelGridSource.ts'
+import { idleEncoder } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 installGpuGlobals()
 
@@ -37,13 +38,7 @@ test('a volume as the grids take it is written and sampled at each image making 
   const ortho = storage(64),
     frustum = storage(64),
     args = storage(16)
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroupsIndirect() {},
-    end() {},
-  }
-  const encoder = { beginComputePass: () => pass } as unknown as GPUCommandEncoder
+  const encoder = idleEncoder()
   const source = writeSource(newSource(), item, device, pipeline, group)
   assert.deepEqual([...source.volume.origin, ...source.volume.extent], [9, 10, 11, 8, 8, 8])
   assert.deepEqual([...source.boxMin, ...source.boxMax], [1, 2, 3, 17, 18, 19])

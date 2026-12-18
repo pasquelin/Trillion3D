@@ -17,6 +17,7 @@ import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { TREE_REFIT_WGSL } from '../tree/treeRefitWgsl.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** A cut of four placements whose every one is drawn, but where `spoil` says. */
 const cutOf = (spoil: Partial<StandInCut> = {}): StandInCut => ({
@@ -114,7 +115,7 @@ test('a group culls its instances whole on its own stand-in alone, whatever the 
 })
 
 test('the oracle gives way as the kernel does: on the group, then on its stand-in proven', () => {
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const frames = { views: [identity], scales: [1], focal: 1000, near: 0.1, perspective: 1 }
   const far = [0, 0, -1e6, 1]
   const gives = (word?: number) =>

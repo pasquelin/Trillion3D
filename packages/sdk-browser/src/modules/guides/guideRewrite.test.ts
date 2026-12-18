@@ -3,7 +3,7 @@
 // `guideUpload.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { coded } from '../../../../sdk-core/src/contracts/cache.fixture.ts'
 import { GUIDE_VERTEX_CEILING, createGuideSet } from './guideSet.ts'
 import { GUIDE_INSTANCE_FLOATS, packedLinear } from './guidePack.ts'
 import { families } from '../../session/host/families.ts'
@@ -123,10 +123,7 @@ test('positions of another count pack the group whole and count against the ceil
   guides.lines({ positions: new Float32Array((GUIDE_VERTEX_CEILING - 6) * 3) })
   brush.setPositions([0, 0, 0, 1, 1, 1])
   assert.equal(guides.vertexCount, GUIDE_VERTEX_CEILING, 'its own vertices given back first')
-  assert.throws(
-    () => brush.setPositions([0, 0, 0, 1, 1, 1, 2, 2, 2]),
-    (error: unknown) => error instanceof EngineError && error.code === 'GUIDE_CEILING',
-  )
+  assert.throws(() => brush.setPositions([0, 0, 0, 1, 1, 1, 2, 2, 2]), coded('GUIDE_CEILING'))
   assert.equal(guides.vertexCount, GUIDE_VERTEX_CEILING, 'refused: nothing changed')
   assert.equal(guides.pack().count, 3 + (GUIDE_VERTEX_CEILING - 6) / 2)
 })

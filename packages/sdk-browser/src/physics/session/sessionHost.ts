@@ -4,11 +4,13 @@ import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
 import { physicsFlags } from '../bodies/bodies.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import type { createPendingPushes } from './sessionPushes.ts'
+import type { createPendingFields } from './sessionFields.ts'
 
 /**
  * What a session's bodies call when the page changes one (`mesh.physics`): each change becomes a
  * command for the next frame, and the frame is asked for; a force or a torque waits in `pushes`
- * for the frame that sends it, which knows the time it acts over. `meshes` are the session's
+ * for the frame that sends it, which knows the time it acts over, and a region of a height field in
+ * `fields`, sent once a frame whatever the writes over it. `meshes` are the session's
  * bodies; `rebuild` marks one to be rebuilt (`null`: the body is gone, the scene is reconciled all
  * the same).
  */
@@ -18,6 +20,7 @@ export function createSessionHost(
   rebuild: (mesh: Bodied | null) => void,
   invalidate: () => void,
   pushes: ReturnType<typeof createPendingPushes>,
+  fields: ReturnType<typeof createPendingFields>,
 ): PhysicsHost {
   return {
     rebuild(body) {
@@ -50,19 +53,22 @@ export function createSessionHost(
       writer.wake(body._index)
       invalidate()
     },
+    heightField(body, what, region) {
+      fields.keep(body, what, region)
+      invalidate()
+    },
     ...settingsSent(writer, meshes, invalidate),
   }
 }
 
 /** What a page's write of a body's settings sends again in place, read from the body itself and
  *  the mesh in its slot — which may hold no physics since, or another not made yet —: its gravity
- *  scale and matter (`tune`), its flags (`flagged`), a region of its height field
- *  (`heightField`); each asks for the frame. */
+ *  scale and matter (`tune`), its flags (`flagged`); each asks for the frame. */
 function settingsSent(
   writer: CommandWriter,
   meshes: () => readonly (Bodied | null)[],
   invalidate: () => void,
-): Pick<PhysicsHost, 'tune' | 'flagged' | 'heightField'> {
+): Pick<PhysicsHost, 'tune' | 'flagged'> {
   return {
     tune(body) {
       const mesh = meshes()[body._index]
@@ -80,20 +86,6 @@ function settingsSent(
       // The body's own flags: its mesh may hold no physics since, or another not made yet.
       const mesh = meshes()[body._index]
       if (mesh) writer.flags(body._index, physicsFlags(body, mesh.visible))
-      invalidate()
-    },
-    heightField(body, what, region) {
-      const field = body.shape
-      if (field?.type !== 'heightField') return
-      const heights = what === 'heights',
-        side = heights ? field.sampleCount : field.sampleCount - 1
-      writer.heightFieldWrite(
-        body._index,
-        what,
-        region,
-        heights ? field.heights : field.quadMaterials,
-        side,
-      )
       invalidate()
     },
   }

@@ -18,6 +18,7 @@ import type {
   Primitive,
 } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 // Three manifest reads go from a `find` or `flatMap` per mesh/page to a single indexed walk.
 // `indexManifestPages`/`indexManifestBundles` (../../scene/manifestPageIndex.ts) and `pagesBounds`
@@ -135,8 +136,7 @@ function hostileScene(nanShift: boolean) {
     )
   return { singulier, profond, boxOf }
 }
-const assertBox = (got: ArrayLike<number>, want: number[]) =>
-  want.forEach((v, i) => assert.ok(Math.abs(got[i] - v) < 1e-12, `[${i}]: ${got[i]} vs ${v}`))
+const assertBox = (got: ArrayLike<number>, want: number[]) => near(got, want, 'the box', 1e-12)
 
 test('pagesBounds: a sheared, mirrored, zero-z-row parent flattens the box onto z = 0, and a deeper child follows its shifts', () => {
   const { singulier, profond, boxOf } = hostileScene(false)

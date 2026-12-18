@@ -1,4 +1,6 @@
 import { removeTreeNode, reparentTreeNode } from '../../world/transform/structure.ts'
+import { visitSubtreeAndLeaves } from '../../world/transform/links.ts'
+import { createSlotJournal, noteSlot, slotsNotedSince } from '../../world/transform/slotJournal.ts'
 import { NODE_AUTO_UPDATE } from '../../world/transform/nodeFlags.ts'
 import {
   setTreeNodeAutoUpdate,
@@ -18,12 +20,31 @@ let edits = 0
  * colour's `r`, `g`, `b` are noted once announced — `matrixWorldNeedsUpdate = true`, a light's
  * `needsUpdate = true` —. A reader keeps the count it read up to (`nodeWrites`) and reads the nodes
  * written since (`nodesWrittenSince`), never the scene: the scene watch reads those alone
- * (`host/scan/watch.ts`). Bounded: a ring of `JOURNAL_CAP` slots, and a reader left more than
- * that behind reads every node it watches once.
+ * (`host/scan/watch.ts`). Bounded: a ring of 4096 slots (`SlotJournal`), and a reader left more
+ * than that behind reads every node it watches once. A node destroyed notes each node of its
+ * subtree: each is gone.
  */
-const JOURNAL_CAP = 4096
-const journal = /* @__PURE__ */ new Int32Array(JOURNAL_CAP)
-let journalCount = 0
+const journal = /* @__PURE__ */ createSlotJournal(4096)
+
+/**
+ * The slots of the nodes whose content was written — a mesh's geometry or material replaced or
+ * written, as it hears them while in a world, its placements written, shown, hidden or counted
+ * anew, a model's dress or its copies' seed —, in order, as the writes above are
+ * (`noteContentWrite`): a reader of what a node draws reads those alone (`contentsWrittenSince`,
+ * the grass's undersides). Bounded alike: a ring of 4096 slots.
+ */
+const contents = /* @__PURE__ */ createSlotJournal(4096)
+
+/** How many content writes were noted since the page loaded. */
+export const contentWrites = () => contents.count
+
+/** The content of `node` was written: its slot noted, no reference to it held. */
+export const noteContentWrite = (node: { readonly index: number }) => noteSlot(contents, node.index)
+
+/** The slot of each node whose content was written from count `from` up to `to`, as
+ *  `nodesWrittenSince` reads the writes above. */
+export const contentsWrittenSince = (from: number, visit: (slot: number) => void, to?: number) =>
+  slotsNotedSince(contents, from, visit, to)
 
 /** The current count: compare it with the one an answer was built under. */
 export const objectEdits = () => edits
@@ -32,7 +53,7 @@ export const objectEdits = () => edits
 export const noteObjectEdit = () => void edits++
 
 /** How many node field writes no pose hook hears were noted since the page loaded. */
-export const nodeWrites = () => journalCount
+export const nodeWrites = () => journal.count
 
 /** A field no pose hook hears was written on `node`: its slot noted, no reference to it held. */
 export const noteNodeWrite = (node: { readonly index: number }) => noteSlotWrite(node.index)
@@ -52,7 +73,7 @@ let muted = false
 
 /** `noteNodeWrite` of the node at `slot` of the page's tree. */
 function noteSlotWrite(slot: number) {
-  if (!muted) journal[journalCount++ & (JOURNAL_CAP - 1)] = slot
+  if (!muted) noteSlot(journal, slot)
 }
 
 /** Runs `take`, which takes into the tree a write its caller already read — a matrix the scene
@@ -70,13 +91,8 @@ export function unnoted(take: () => void) {
  *  visit starts by default), in order, a node written twice twice: a write the visit itself makes
  *  is read from `to` on, the next time; false — the reader reads every node it watches — once the
  *  ring no longer holds an entry not yet read, the visit's own writes overwriting it included. */
-export function nodesWrittenSince(from: number, visit: (slot: number) => void, to = journalCount) {
-  for (let i = from; i < to; i++) {
-    if (journalCount - i > JOURNAL_CAP) return false
-    visit(journal[i & (JOURNAL_CAP - 1)])
-  }
-  return true
-}
+export const nodesWrittenSince = (from: number, visit: (slot: number) => void, to?: number) =>
+  slotsNotedSince(journal, from, visit, to)
 
 /** `reparentTreeNode`, counted: the one way a node changes parent. */
 export function reparentTransformNode(tree: TransformTree, node: number, parent: number) {
@@ -85,11 +101,12 @@ export function reparentTransformNode(tree: TransformTree, node: number, parent:
   noteSlotWrite(node)
 }
 
-/** `removeTreeNode`, counted: a freed node leaves its parent. */
+/** `removeTreeNode`, counted: a freed node leaves its parent, and each node of its subtree — the
+ *  leaves its lazy lists hold among them — is noted as it goes, before its slot is freed. */
 export function removeTransformNode(tree: TransformTree, node: number) {
+  visitSubtreeAndLeaves(tree, node, noteSlotWrite)
   removeTreeNode(tree, node)
   noteObjectEdit()
-  noteSlotWrite(node)
 }
 
 /** `setTreeNodeLocalMatrix`, counted: a scene node's matrix set by hand. */

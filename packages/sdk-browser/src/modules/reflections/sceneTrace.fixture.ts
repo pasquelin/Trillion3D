@@ -4,11 +4,6 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
-import {
-  packEnvironment,
-  SCENE_ENVIRONMENT_FLOATS,
-} from '../../../../sdk-core/src/scene/core/environment.ts'
-import { FOG_SLOTS } from '../../../../sdk-core/src/scene/core/fog.ts'
 import { ATMOSPHERE_SLOTS } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { AIR_BUFFER_STRUCT } from '../../lighting/atmosphere/layout.ts'
 import { FOG_VIEW_SLOTS } from '../../lighting/fog/viewSlots.ts'
@@ -16,24 +11,18 @@ import { REFLECTION_FATES } from '../../lighting/reflections/censusWgsl.ts'
 import { REFLECTION_COUNTS } from '../../lighting/reflections/constants.ts'
 import { reflectionSceneTraceWgsl } from './sceneTrace.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { fogBlock, zeroSlots } from '../../lighting/fogShaderRun.fixture.ts'
+import type { SceneFog } from '../../../../sdk-core/src/scene/core/fog.ts'
 
 /** The light buffer's blocks a program reads the fog from (`directLights`): the fog `fog` as the scene packs it (none
  *  where it is undefined), no atmosphere, no volume. */
 export function fogLights(fog: object | undefined) {
-  const zero = (count: number) => Array.from({ length: count }, () => [0, 0, 0, 0])
-  const packed = packEnvironment(
-    { exposure: 1, fog } as never,
-    new Float32Array(SCENE_ENVIRONMENT_FLOATS),
-  )
-  const at = SCENE_ENVIRONMENT_FLOATS - FOG_SLOTS * 4
   const view = Number(/atmosphereView:array<vec4f,(\d+)>/.exec(AIR_BUFFER_STRUCT)![1])
   return {
-    fog: Array.from({ length: FOG_SLOTS }, (_, k) =>
-      Array.from(packed.subarray(at + 4 * k, at + 4 * k + 4)),
-    ),
-    atmosphere: zero(ATMOSPHERE_SLOTS),
-    atmosphereView: zero(view),
-    fogView: zero(FOG_VIEW_SLOTS),
+    fog: fogBlock(fog as SceneFog | undefined),
+    atmosphere: zeroSlots(ATMOSPHERE_SLOTS),
+    atmosphereView: zeroSlots(view),
+    fogView: zeroSlots(FOG_VIEW_SLOTS),
   }
 }
 

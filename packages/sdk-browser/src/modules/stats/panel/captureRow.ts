@@ -12,10 +12,12 @@ import {
 import {
   DEFAULT_DEFINITION,
   DEFINITIONS,
-  type CaptureCut,
   type CaptureRun,
   type Definition,
+  type SnapRun,
 } from './capture.ts'
+import type { CaptureCut } from './captureCadence.ts'
+import { LOAD_WAIT_MS } from './captureWatch.ts'
 import { RECORD_MOST } from './record.ts'
 import { SERIES_MOST, type SeriesOptions } from './series.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
@@ -61,6 +63,12 @@ function makeValues<T extends number | string>(
   return select
 }
 
+/** The snap's face at rest: its icon and word. */
+const snapFace = (words: PanelWords): Face => faceOf(words, 'snap', CAMERA)
+
+/** What a face of a load says: the time waited, and how long a capture waits at most, s. */
+const loadFace = (sinceMs: number) => ({ time: clockOf(sinceMs), s: LOAD_WAIT_MS / 1000 })
+
 /** The series' face at rest: its icon and word, its hint the most it keeps filled in. */
 const seriesFace = (words: PanelWords): Face => {
   const face = faceOf(words, 'series', RECORD)
@@ -70,7 +78,7 @@ const seriesFace = (words: PanelWords): Face => {
 /** Makes the capture's rows, the default definition, cadence and length chosen. */
 export function buildCapture(words: PanelWords): CaptureRows {
   const { word, labelOf } = words
-  const snap = makeAction(words, 'snap', faceOf(words, 'snap', CAMERA)),
+  const snap = makeAction(words, 'snap', snapFace(words)),
     series = makeAction(words, 'series', seriesFace(words))
   /** A word's label and hint, filled with `values`. */
   const said = (key: string, values: Readonly<Record<string, number>> = {}) =>
@@ -115,10 +123,10 @@ const chosenSeries = (rows: CaptureRows): SeriesOptions => ({
   forMs: Number(rows.for.value) * 1000 || null,
 })
 
-/** What the capture's rows run: a snap, and a series run as `run` says (`CaptureRun`), which
- *  answers where it was cut short (`null`: it was not). */
+/** What the capture's rows run: a snap run as `run` says (`SnapRun`), and a series run as `run`
+ *  says (`CaptureRun`), which answers where it was cut short (`null`: it was not). */
 export interface CaptureActions {
-  snap(definition: Definition): Promise<void>
+  snap(definition: Definition, run: SnapRun): Promise<void>
   series(options: SeriesOptions, run: CaptureRun): Promise<CaptureCut | null>
 }
 
@@ -146,11 +154,11 @@ function whilePressed(
 }
 
 /**
- * The capture's rows bound to `actions`: the snap's button takes one at the definition chosen; the
- * series' starts one at the cadence and length chosen (`bindSeries`). Each button pressed while it
- * runs; a failure said (`said.failed`), but a series the viewer stopped before its first image (an
- * `AbortError`). What it returns stops a series running (the panel unmounted): its zip saved all
- * the same, nothing more said.
+ * The capture's rows bound to `actions`: the snap's button takes one at the definition chosen
+ * (`bindSnap`); the series' starts one at the cadence and length chosen (`bindSeries`). Each button
+ * pressed while it runs; a failure said (`said.failed`), but a snap or a series the viewer stopped
+ * before its first image (an `AbortError`). What it returns stops a snap or a series running (the
+ * panel unmounted): a series' zip saved all the same, nothing more said.
  */
 export function bindCapture(
   rows: CaptureRows,
@@ -166,13 +174,100 @@ export function bindCapture(
     },
     cut: (cut) => void (gone || said.cut(cut)),
   }
-  rows.snap.addEventListener('click', () => {
-    if (pressed(rows.snap)) return
+  const stops = [bindSnap(rows, words, actions, told), bindSeries(rows, words, actions, told)]
+  return () => ((gone = true), stops.forEach((stop) => stop()))
+}
+
+/** The faces `button` wears, `rest` its face at rest, `name` its name: `face` puts on the one the
+ *  word `key` says, filled with `values` — its text and title, its name then what it says unless at
+ *  rest, a press doing nothing while `busy` (`aria-disabled`) —; nothing written once `unbind` was
+ *  called (the panel went). */
+function facesOf(button: HTMLButtonElement, words: PanelWords, rest: Face, name: string) {
+  const { word, labelOf } = words
+  let unbound = false
+  const wear = (text: string, title: string, busy = false) => {
+    if (unbound) return
+    put(button, text)
+    setTitle(button, title)
+    setAttr(button, 'aria-label', text === rest.text ? name : `${name}: ${text}`)
+    setAttr(button, 'aria-disabled', String(busy))
+  }
+  const face = (key: string, values: Readonly<Record<string, string | number>>, busy = false) =>
+    wear(fill(labelOf(key), values), fill(word(key, 'hint'), values), busy)
+  return {
+    face,
+    rest: () => wear(rest.text, rest.title),
+    unbind: () => void (unbound = true),
+  }
+}
+
+/** The runs `faces`' button starts (`start`: its signal), the one under way kept until its images
+ *  ended or it settled: `abort` stops it — `false` where none runs —, `ended` puts on the face the
+ *  word `key` says, a press doing nothing, `run` wears the face at rest once `work` settled, and
+ *  `stop` stops the one under way, nothing more written (the panel went). */
+function runsOf(faces: ReturnType<typeof facesOf>) {
+  let stopping: AbortController | null = null
+  return {
+    start: () => (stopping = new AbortController()).signal,
+    abort() {
+      if (!stopping) return false
+      stopping.abort(ABANDONED)
+      return true
+    },
+    ended(key: string, values: Readonly<Record<string, string | number>>) {
+      stopping = null
+      faces.face(key, values, true)
+    },
+    run: <T>(work: Promise<T>) =>
+      work.finally(() => {
+        stopping = null
+        faces.rest()
+      }),
+    stop() {
+      faces.unbind()
+      stopping?.abort(ABANDONED)
+    },
+  }
+}
+
+/**
+ * The snap's button bound to `actions.snap`: pressed, a snap at the definition chosen starts, its
+ * face saying so at once (`snap.running`); while a load withholds the view's images its face says
+ * how long the snap waited (`snap.loading`), and pressed then — only then: a double click keeps the
+ * snap — it stops the snap; once its image is taken its face says the zip is being made
+ * (`snap.saving`), a press doing nothing (`aria-disabled`); at the end it wears its face at rest
+ * again. What it returns stops a snap running.
+ */
+function bindSnap(
+  rows: CaptureRows,
+  words: PanelWords,
+  actions: CaptureActions,
+  told: CaptureSaid,
+) {
+  const button = rows.snap,
+    faces = facesOf(button, words, snapFace(words), words.labelOf('control.snap')),
+    runs = runsOf(faces)
+  // What a press stops: the snap, while its face tells a load.
+  let loads = false
+  const loading = (sinceMs: number) => {
+    loads = true
+    faces.face('snap.loading', loadFace(sinceMs))
+  }
+  const ended = () => runs.ended('snap.saving', {})
+  button.addEventListener('click', () => {
+    if (loads && runs.abort()) return
+    if (pressed(button)) return
+    const signal = runs.start()
+    loads = false
     told.started()
-    whilePressed(rows.snap, () => actions.snap(chosenDefinition(rows)), told.failed)
+    faces.face('snap.running', {})
+    whilePressed(
+      button,
+      () => runs.run(actions.snap(chosenDefinition(rows), { signal, loading, ended })),
+      told.failed,
+    )
   })
-  const stop = bindSeries(rows, words, actions, told)
-  return () => ((gone = true), stop())
+  return runs.stop
 }
 
 /**
@@ -188,54 +283,32 @@ function bindSeries(
   actions: CaptureActions,
   told: CaptureSaid,
 ) {
-  const { word, labelOf } = words
   const button = rows.series,
-    rest = seriesFace(words),
-    name = labelOf('control.series')
-  let unbound = false
-  // Its face, title and name — the series' word, then what its face says unless at rest —; nothing
-  // written once the panel went.
-  const wear = (text: string, title: string, busy = false) => {
-    if (unbound) return
-    put(button, text)
-    setTitle(button, title)
-    setAttr(button, 'aria-label', text === rest.text ? name : `${name}: ${text}`)
-    setAttr(button, 'aria-disabled', String(busy))
-  }
+    faces = facesOf(button, words, seriesFace(words), words.labelOf('control.series')),
+    { face } = faces,
+    runs = runsOf(faces)
   const running = (n: number, sinceMs: number) =>
-    wear(
-      fill(labelOf('series.running'), { n, time: clockOf(sinceMs) }),
-      word('series.running', 'hint'),
-    )
-  let stopping: AbortController | null = null
+    face('series.running', { n, time: clockOf(sinceMs) })
+  const loading = (sinceMs: number) => face('series.loading', loadFace(sinceMs))
   button.addEventListener('click', () => {
-    if (stopping) return void stopping.abort(ABANDONED)
+    if (runs.abort()) return
     if (pressed(button)) return // Its images ended: its zip is being made.
-    const controller = (stopping = new AbortController())
+    const signal = runs.start()
     told.started()
     let count = 0
-    const ended = () => {
-      stopping = null
-      wear(fill(labelOf('series.saving'), { n: count }), word('series.saving', 'hint'), true)
-    }
+    const ended = () => runs.ended('series.saving', { n: count })
     const progress = (n: number, sinceMs: number) => ((count = n), running(n, sinceMs))
     running(0, 0)
     whilePressed(
       button,
       async () => {
-        const cut = await actions
-          .series(chosenSeries(rows), { signal: controller.signal, progress, ended })
-          .finally(() => {
-            stopping = null
-            wear(rest.text, rest.title)
-          })
+        const cut = await runs.run(
+          actions.series(chosenSeries(rows), { signal, progress, loading, ended }),
+        )
         if (cut) told.cut(cut)
       },
       told.failed,
     )
   })
-  return () => {
-    unbound = true
-    stopping?.abort(ABANDONED)
-  }
+  return runs.stop
 }

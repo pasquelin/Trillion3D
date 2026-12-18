@@ -28,7 +28,11 @@ import {
 } from './castInvalidationWgsl.ts'
 import { PAGED_SHADOW_CAST_PARAMS_BYTES } from '../../../../lighting/shadows/pagedShadow/bytes/passStateBytes.ts'
 import { PAGED_SHADOW_INVALIDATION_SPECS } from '../invalidationWgsl.ts'
-import { frameParity, pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import {
+  frameParity,
+  keptTablesGroup,
+  pagedShadowOcclusionEntries,
+} from '../occlusion/occlusionPass.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowComputePipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
@@ -125,18 +129,13 @@ const tablesGroup = (res: PagedShadowResources, state: PagedShadowCastState) =>
 
 /** Group 2 of the stale over the tables of `res.current`: the pyramid, and the kept tables of the
  *  previous frame set, the ones the raster's first cull reads. */
-const hzbGroup = (res: PagedShadowResources, state: PagedShadowCastState) => {
-  const kept = res.kept![1 - frameParity(res)]
-  return state.device.createBindGroup({
-    layout: state.pipes.stale.groups[2]!,
-    entries: [
-      { binding: 0, resource: arrayView(res.occlusion!.pyramid) },
-      { binding: 1, resource: kept.table.createView() },
-      { binding: 2, resource: kept.marks.createView() },
-      { binding: 3, resource: kept.rects.createView() },
-    ],
-  })
-}
+const hzbGroup = (res: PagedShadowResources, state: PagedShadowCastState) =>
+  keptTablesGroup(
+    state.device,
+    state.pipes.stale.groups[2]!,
+    arrayView(res.occlusion!.pyramid),
+    res.kept![1 - frameParity(res)],
+  )
 
 /** The parameters' words: the maps' count, the CPU's boxes' count, whether the pages are tested
  *  against the pyramid, then padding. */

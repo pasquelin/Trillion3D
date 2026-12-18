@@ -6,6 +6,7 @@ import { CONTACT_SHADOW_MEANINGS } from '../llm/contactShadowMeanings.ts'
 import { resolveSetting, resolveSettings } from './settingRules.ts'
 import { CONTACT_SHADOW_RULES } from './contactShadowOptions.ts'
 import { SHADOW_PRESET_LEVELS, SHADOW_RULES } from './shadowOptions.ts'
+import { assertMeanings } from './shadowOptions.fixture.ts'
 
 const FIELDS = [
   'contactShadows',
@@ -61,9 +62,5 @@ test('each takes what its rule says, and nothing else', () => {
 test('the quality levels write none of them, and each says what it means', () => {
   for (const level of Object.values(SHADOW_PRESET_LEVELS))
     for (const field of FIELDS) assert.ok(!(field in level), field)
-  for (const field of FIELDS) {
-    const text = CONTACT_SHADOW_MEANINGS[field]
-    assert.ok(text.length > 20, field)
-    assert.doesNotMatch(text, /reference/i, field)
-  }
+  assertMeanings(CONTACT_SHADOW_MEANINGS, FIELDS)
 })

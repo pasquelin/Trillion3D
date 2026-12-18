@@ -6,21 +6,13 @@
 // the entry calling a function the engine no longer holds (`spJitterOffset`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
-import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { PICK_WGSL } from './vanPick.ts'
 import { PICK_HEAD, PICK_SLOT, pickLines, pickOf, pickWords } from './vanPickReport.ts'
 import { probeWindow, type AdaptiveBlock } from './vanProbesReport.ts'
+import { assemblesOnIntegration } from './instrument.fixture.ts'
 
 test('the entry assembles on the integration’s own program, classified or not, reduced or not', () => {
-  for (const [integrate, classified] of [
-    [1, true],
-    [2, true],
-    [1, false],
-  ] as const) {
-    const code = integrateShader(1, integrate, 0, [4, 2], false, false, 1, classified)
-    assertProgramAssembles(`${code}\n${PICK_WGSL}`, 'vanPick', `integrate ${integrate}`)
-  }
+  assemblesOnIntegration(PICK_WGSL, 'vanPick')
 })
 
 const GEOMETRY = { width: 1497, height: 1007, tile: 32, tilesX: 47, tilesY: 32 }

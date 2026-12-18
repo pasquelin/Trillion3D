@@ -13,8 +13,8 @@ const paints = [0xb04a3a, 0x3a7ab0].map((color) => material.meshStandard({ color
  *  opened on both: `shape` the second row's geometry. */
 const joinedRow = (shape: typeof ball) =>
   joined(
-    (world) => row(world, ball, paints[0], 0, 5),
-    (world) => row(world, shape, paints[1], -2, 5),
+    (world) => void row(world, ball, paints[0], 0, 5),
+    (world) => void row(world, shape, paints[1], -2, 5),
   )
 
 /** Another material on the geometry the session draws. */

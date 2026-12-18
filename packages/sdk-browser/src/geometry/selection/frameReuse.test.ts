@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from './collect.ts'
 import type { PageRec } from './types.ts'
 import {
   createSelectionResult,
@@ -10,7 +9,7 @@ import {
 import { blendFixture, camera } from './blend.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
-import { graphDraws } from './drawSource.ts'
+import { collectFixture } from './dag.fixture.ts'
 
 /** Two frames of one view agree on what they show, want and reject. */
 function assertSameCut(first: SelectionResult<PageRec>, second: SelectionResult<PageRec>) {
@@ -29,12 +28,7 @@ function assertSameCut(first: SelectionResult<PageRec>, second: SelectionResult<
 
 test('a cut frame reuses its flat table, result and arrays: it allocates nothing', () => {
   const fixture = blendFixture()
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   const table = roots[0].culling,
     shown: PageRec[] = [],
     wanted: PageRec[] = []
@@ -75,28 +69,14 @@ test('an invalid cluster band is rejected at prepare, not in the middle of a fra
   }
   page.parentError = 1
   page.parentSphere = [0, 0, 0, -1]
-  assert.throws(
-    () =>
-      collectClusterPages(
-        fixture.source,
-        graphDraws(fixture.source, fixture.associations),
-        fixture.metadata,
-        fixture.indices,
-      ),
-    /Invalid cluster parameters/,
-  )
+  assert.throws(() => collectFixture(fixture), /Invalid cluster parameters/)
   fixture.geometry.dispose()
   fixture.material.dispose()
 })
 
 test('two successive calls with the same camera select the same set of clusters', () => {
   const fixture = blendFixture()
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   const cam = camera()
   const shown1: PageRec[] = []
   const first = selectVisiblePages(
@@ -120,12 +100,7 @@ test('two successive calls with the same camera select the same set of clusters'
 
 test('selection working arrays are reused from one frame to the next', () => {
   const fixture = blendFixture()
-  const { roots } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots } = collectFixture(fixture)
   const cam = camera(),
     ask = {
       pixelError: 100,

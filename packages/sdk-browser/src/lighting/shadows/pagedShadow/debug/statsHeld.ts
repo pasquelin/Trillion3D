@@ -9,16 +9,16 @@ interface StatsHeld {
 }
 
 /** Gives the text and the readback a table holds of a runtime back; whether it held them. */
-export function disposeStatsHeld(
-  states: WeakMap<WebgpuPagesRuntime, StatsHeld>,
+export function disposeStatsHeld<K extends object>(
+  states: WeakMap<K, StatsHeld>,
   rt: Pick<WebgpuPagesRuntime, 'gpu'>,
 ) {
-  const state = states.get(rt as WebgpuPagesRuntime)
+  const state = states.get(rt as K)
   state?.overlay.dispose(rt.gpu.device)
   state?.ring.destroy()
-  return states.delete(rt as WebgpuPagesRuntime)
+  return states.delete(rt as K)
 }
 
 /** After the frame's submit: the copy of a table's figures maps, and lands a few frames late. */
-export const statsHeldSubmitted = (states: WeakMap<WebgpuPagesRuntime, StatsHeld>, rt: object) =>
-  states.get(rt as WebgpuPagesRuntime)?.ring.submitted()
+export const statsHeldSubmitted = <K extends object>(states: WeakMap<K, StatsHeld>, rt: object) =>
+  states.get(rt as K)?.ring.submitted()

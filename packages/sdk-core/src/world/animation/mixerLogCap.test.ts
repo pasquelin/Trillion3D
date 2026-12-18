@@ -77,19 +77,22 @@ test("two actions' events are told update by update once the rich update arrived
   assert.deepEqual(late[1], loaded[1], 'update by update, not action by action')
 })
 
-test('a root take of partial weight moves the root update by update once the rich update arrived, each move topped up by none, as the rich update moves it', () => {
-  const [late, loaded] = walked(
-    (r) => void Object.assign(rootAction(r, walk), { weight: 0.5 }).play(),
-  )
-  near(late, loaded, 'the root, turned and moved update by update')
-})
-
-test('several root takes blend update by update once the rich update arrived, as the rich update blends them', () => {
-  const [late, loaded] = walked((r) => {
-    for (const clip of [walk, heldWalk]) rootAction(r, clip).play()
+for (const [title, start] of [
+  [
+    'a root take of partial weight moves the root update by update once the rich update arrived, each move topped up by none, as the rich update moves it',
+    (r: Rig) => void Object.assign(rootAction(r, walk), { weight: 0.5 }).play(),
+  ],
+  [
+    'several root takes blend update by update once the rich update arrived, as the rich update blends them',
+    (r: Rig) => {
+      for (const clip of [walk, heldWalk]) rootAction(r, clip).play()
+    },
+  ],
+] as const)
+  test(title, () => {
+    const [late, loaded] = walked(start)
+    near(late, loaded, 'the root, turned and moved update by update')
   })
-  near(late, loaded, 'the root, turned and moved update by update')
-})
 
 test('a layer changed after an update was logged leaves its root motion blended in the layer it had, as the rich update blended it', () => {
   const [late, loaded] = walked(

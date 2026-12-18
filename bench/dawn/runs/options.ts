@@ -10,6 +10,7 @@ import { readScenario } from './scenario.ts'
 import { capturedShots, defaultTruthDir } from '../truth/record.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS, truthTimeoutS } from '../truth/settings.ts'
 import {
+  asked,
   defaultGhostDir,
   GHOST_OPTIONS,
   ghostMode,
@@ -242,15 +243,14 @@ export type BenchOptions = ReturnType<typeof benchOptions>
  * `--ab-images` compares the two engines' images with each other.
  */
 function refuseTruthRuns(values: Record<string, unknown>) {
-  const asked = (names: string[]) => names.filter((name) => values[name]).map((name) => `--${name}`)
   if (values.truth) {
-    const beside = asked(['truth-from', 'ab', 'dissect', 'cpu-profile', 'no-capture'])
+    const beside = asked(values, ['truth-from', 'ab', 'dissect', 'cpu-profile', 'no-capture'])
     if (process.env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
     if (beside.length)
       throw new Error(`BENCH_TRUTH: --truth draws the truth alone, not with ${beside.join(', ')}`)
   }
   if (values['truth-from']) {
-    const beside = asked(['dissect', 'ab-images', 'cpu-profile', 'no-capture'])
+    const beside = asked(values, ['dissect', 'ab-images', 'cpu-profile', 'no-capture'])
     if (beside.length)
       throw new Error(
         `BENCH_TRUTH: --truth-from judges a run's or an A/B's captures, none with ${beside.join(', ')}`,

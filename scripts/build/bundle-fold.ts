@@ -50,6 +50,7 @@ export const FAMILY_MODULES = {
   pathTracing: ['sdk-browser/src/modules/pathTracing/pathTracingCode.js'],
   volumes: ['sdk-browser/src/modules/volumes/volumesCode.js'],
   decals: ['sdk-browser/src/modules/decals/decalCode.js'],
+  grassBlades: ['sdk-browser/src/modules/terrain/grass/blades/bladesCode.js'],
   marks: ['sdk-browser/src/modules/marks/markCode.js'],
   subsurface: ['sdk-browser/src/modules/subsurface/subsurfaceCode.js'],
   sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],
@@ -106,6 +107,41 @@ export function familyChunks(dist: string, family: Family, entries?: ReadonlyMap
     const chunk = sharesName(path) ? named.find((file) => mapLists(dist, file, path)) : named[0]
     return { module, chunk }
   })
+}
+
+/** The name the core's build defines as the table of every family's chunk (`chunkPlaceholders`),
+ *  which `sdk-browser/src/session/host/families.ts` reads. */
+export const FAMILY_CHUNKS_DEFINE = '__TRILLION3D_FAMILY_CHUNKS__'
+
+/** The digits of a placeholder's hash: none is one of esbuild's (`A`–`Z`, `2`–`7`). */
+const PLACEHOLDER_DIGITS = '0189'
+/** The length of the hash esbuild gives a chunk's name (`chunkNames`, `[hash]`). */
+const CHUNK_HASH_LENGTH = 8
+/** Any placeholder of `chunkPlaceholders`, wherever a file holds one. */
+export const PLACEHOLDER = new RegExp(
+  `${CHUNK_PREFIX}\\w+-[${PLACEHOLDER_DIGITS}]{${CHUNK_HASH_LENGTH}}\\.js`,
+  'g',
+)
+
+/**
+ * Each family's chunk name with a placeholder for its hash, by family: the table the core's build
+ * defines (`FAMILY_CHUNKS_DEFINE`) before any hash is known, its hashes written once the chunks are
+ * (`filledChunkNames`, `build-bundle.ts`). Each placeholder is its family's own — the index of the
+ * family in `PLACEHOLDER_DIGITS` — and as long as the name it stands for: no line or column of the
+ * bundle moves, its source map stays true. A family whose module the core holds has its
+ * placeholder blanked (`filledChunkNames`): no chunk.
+ */
+export function chunkPlaceholders(): Record<Family, string> {
+  const families = Object.keys(FAMILY_MODULES) as Family[]
+  return Object.fromEntries(
+    families.map((family, index) => {
+      let hash = ''
+      for (let n = index, i = 0; i < CHUNK_HASH_LENGTH; i++, n = Math.floor(n / 4))
+        hash = PLACEHOLDER_DIGITS[n % 4] + hash
+      const module = basename(FAMILY_MODULES[family][0], '.js')
+      return [family, `${CHUNK_PREFIX}${module}-${hash}.js`]
+    }),
+  ) as Record<Family, string>
 }
 
 /** Whether the module of another family has the base name of `path`: their chunks then share

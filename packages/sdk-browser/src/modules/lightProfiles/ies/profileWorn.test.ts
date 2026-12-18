@@ -11,7 +11,6 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { countingLink } from '../../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
-import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   readProfile,
   type LightProfile,
@@ -20,24 +19,13 @@ import { loader } from '../../../api/loaderFamily.ts'
 import { createWorldLights } from '../../../session/world/lights.ts'
 import { engineWorld } from '../../../session/world/engineWorld.fixture.ts'
 import { running } from '../../../session/world/restyle.fixture.ts'
+import { lightStore } from '../../../session/world/lights.fixture.ts'
 import { createLightProfileRegistry } from '../profileSync.ts'
 import { readLightProfile } from './iesCode.ts'
 
 const SMALL =
   'IESNA:LM-63-2002\nTILT=NONE\n1 1000 2 3 1 1 2 0 0 0 1 1 100\n0 90 180\n0\n100 50 0\nEND\n'
 const file = () => new TextEncoder().encode(SMALL)
-
-/** A light api that keeps the records it is written. */
-function recording() {
-  const records = new Map<string, SceneLight>()
-  return {
-    records,
-    addLight: (light: SceneLight) => void records.set(light.id, light),
-    setLight: (id: string, patch: Partial<SceneLight>) =>
-      void records.set(id, { ...records.get(id)!, ...patch }),
-    removeLight: (id: string) => void records.delete(id),
-  }
-}
 
 test('a lamp wearing a profile read names it in its record with the profile’s brightness, kept with its id written back', () => {
   const profile = readLightProfile(file())
@@ -51,10 +39,10 @@ test('a lamp wearing a profile read names it in its record with the profile’s 
   scene.add(spot, named, sun)
   scene.updateMatrixWorld(true)
   const lights = createWorldLights(scene)
-  const api = recording()
+  const api = lightStore()
   lights.sync(api)
   assert.equal(spot.iesProfile, profile.id, 'read, the id of the profile it wears')
-  const [record] = [...api.records.values()].filter((each) => each.kind === 'spot')
+  const [record] = [...api.held.values()].filter((each) => each.kind === 'spot')
   assert.deepEqual(
     [record.iesProfile, record.iesBrightness, record.useIesBrightness],
     [profile.id, 200, true],
@@ -62,7 +50,7 @@ test('a lamp wearing a profile read names it in its record with the profile’s 
   spot.iesProfile = profile.id
   spot.intensity = 2
   lights.sync(api)
-  const [kept] = [...api.records.values()].filter((each) => each.kind === 'spot')
+  const [kept] = [...api.held.values()].filter((each) => each.kind === 'spot')
   assert.deepEqual([kept.iesProfile, kept.iesBrightness], [profile.id, 200], 'its id written back')
   assert.throws(() => (named.iesProfile = {} as never), TypeError)
 })
@@ -72,9 +60,9 @@ function recordedBrightness(light: Light) {
   const scene = new Group()
   scene.add(light)
   scene.updateMatrixWorld(true)
-  const api = recording()
+  const api = lightStore()
   createWorldLights(scene).sync(api)
-  return [...api.records.values()][0]!.iesBrightness
+  return [...api.held.values()][0]!.iesBrightness
 }
 
 /** Collects the garbage, the current job's weak targets let go first. */

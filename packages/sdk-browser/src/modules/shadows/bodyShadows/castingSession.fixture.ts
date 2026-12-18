@@ -2,11 +2,10 @@
 // and its flags made, its shadows on: read by the host's tests (`hostAlloc.test.ts`,
 // `capsuleImageEnd.test.ts`).
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-
-const identity = () => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
 /** The session, its camera, an encoder, and `drawDepth`, which gives its image a depth of its own. */
 export function castingSession() {
@@ -17,7 +16,7 @@ export function castingSession() {
     shadowCapsules: [{ bone: 'none', kind: 'sphere', center: [1, 0, 0], radius: 0.5 }],
     capsuleIndirectShadowMinVisibility: 0.1,
   }
-  const node = { placedSwitches, matrixWorld: { elements: identity() } }
+  const node = { placedSwitches, matrixWorld: { elements: IDENTITY_MATRIX4.slice() } }
   let depth: object = {}
   const views = [{}, {}, {}, {}, {}, {}]
   const rt = {
@@ -34,8 +33,8 @@ export function castingSession() {
     lights: {},
   } as unknown as WebgpuPagesRuntime
   const cam = {
-    world: identity(),
-    projection: identity(),
+    world: IDENTITY_MATRIX4.slice(),
+    projection: IDENTITY_MATRIX4.slice(),
     near: 0.1,
     far: 100,
     perspective: 1,

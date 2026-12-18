@@ -6,21 +6,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from './appendCases.ts'
 import type { DynamicShadow } from './dynamicShadowPage.ts'
 
 test('a mesh of many pieces casts its whole shadow as it first holds', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'dynamicShadowPage.ts'),
     'dynamicShadow',
     'run',
   )) as PageProofResult & { shadows: Record<string, DynamicShadow> }
-  assertSoundProof(result)
   console.log(JSON.stringify(result.shadows))
   for (const [name, { shadows, rewritten, apart }] of Object.entries(result.shadows)) {
     assert.ok(rewritten, `${name}: the rewrite reached the image`)

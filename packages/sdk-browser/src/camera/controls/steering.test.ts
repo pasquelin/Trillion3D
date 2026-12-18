@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFlyCameraControls } from './flyControls.ts'
-import { at, fixtureDrag, round } from './controls.fixture.ts'
-import { facing, steered } from './steering.fixture.ts'
+import { at, fixtureDrag, round, steered } from './controls.fixture.ts'
+import { facing } from './steering.fixture.ts'
 
 test('flight integrates the keys held over the time step it is given', () => {
   const { camera, surface, controls } = steered(createFlyCameraControls)

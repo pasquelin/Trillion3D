@@ -203,29 +203,32 @@ const WRITES = [
   'sdk-core/src/scene/light/shadow/changes.ts store.moving[box]',
 ].sort()
 
+/** Each match of `pattern` in the engine modules of the trees `tops`, as `file text`, the text its
+ *  group `group` — the whole match by default. */
+function matchesIn(
+  pattern: RegExp,
+  group = 0,
+  tops = ['sdk-browser/src', 'sdk-core/src', 'math/src'],
+) {
+  const found: string[] = []
+  for (const top of tops)
+    for (const path of engineSources(join(PACKAGES, top)))
+      for (const match of readFileSync(path, 'utf8').matchAll(pattern))
+        found.push(`${relative(PACKAGES, path)} ${match[group]}`)
+  return found
+}
+
 test('every write of a field the roots’ readers read is a home’s, or names no root', () => {
   // An assignment, a compound one or a step, of a field by its name, on anything; `==` and `=>` are no writes.
   const field =
     /([\w$.[\]]*\.(?:worldAt|parked|hidden|mark|moving|retired)(?:\[\w+\])?)\s*(?:=(?![=>])|\+\+|--|[-+*/|&^]=|\|\|=|&&=|\?\?=)/g
-  const found: string[] = []
-  for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
-    for (const path of engineSources(join(PACKAGES, top))) {
-      const code = readFileSync(path, 'utf8')
-      for (const [, target] of code.matchAll(field))
-        found.push(`${relative(PACKAGES, path)} ${target}`)
-    }
-  assert.deepEqual(found.sort(), WRITES)
+  assert.deepEqual(matchesIn(field, 1).sort(), WRITES)
 })
 
 test('a write by a typed array’s own methods is a home’s, or names no root', () => {
   const method =
     /([\w$.]*\.(?:worldAt|parked|hidden|mark|moving|retired))\.(?:fill|set|copyWithin|sort|reverse)\(/g
-  const found: string[] = []
-  for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
-    for (const path of engineSources(join(PACKAGES, top)))
-      for (const [, target] of readFileSync(path, 'utf8').matchAll(method))
-        found.push(`${relative(PACKAGES, path)} ${target}`)
-  assert.deepEqual(found.sort(), [
+  assert.deepEqual(matchesIn(method, 1).sort(), [
     // No root: the cut delta's epoch marks by packed id, moved to the ids a compaction gives them.
     'sdk-browser/src/geometry/cut/adoption/delta.ts delta.mark',
     'sdk-browser/src/geometry/cut/adoption/heldList.ts held.mark',
@@ -238,12 +241,7 @@ test('a write by a typed array’s own methods is a home’s, or names no root',
 test('every home’s write names the rank of the root it wrote, or is one of every rank', () => {
   // The call and all it passes: a rank's place in the cut's list is read at each of these.
   const call = /(?<!function )\b(?:rootWritten|worldMoved|markCasting)\((?:[^()]|\([^()]*\))*\)/g
-  const found: string[] = []
-  for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
-    for (const path of engineSources(join(PACKAGES, top)))
-      for (const [text] of readFileSync(path, 'utf8').matchAll(call))
-        found.push(`${relative(PACKAGES, path)} ${text}`)
-  assert.deepEqual(found.sort(), [
+  assert.deepEqual(matchesIn(call).sort(), [
     'sdk-browser/src/frame/render/movedRoot.ts worldMoved(root, rank)',
     'sdk-browser/src/frame/render/worldUpload.ts worldMoved(selectionRoots[rank], rank)',
     'sdk-browser/src/geometry/selection/rootWorld.ts rootWritten(rank)',
@@ -273,9 +271,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
 test('no root is written at a rank of the list the readers walk: it only grows, by one writer', () => {
   const list =
     /selectionRoots(?:\[[^\]]*\]\s*=(?![=>])|\.(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\(|\.length\s*=(?!=))/g
-  const found: string[] = []
-  for (const path of engineSources(join(PACKAGES, 'sdk-browser/src')))
-    for (const [text] of readFileSync(path, 'utf8').matchAll(list))
-      found.push(`${relative(PACKAGES, path)} ${text}`)
-  assert.deepEqual(found, ['sdk-browser/src/placement/webgpuGrownCut.ts selectionRoots.push('])
+  assert.deepEqual(matchesIn(list, 0, ['sdk-browser/src']), [
+    'sdk-browser/src/placement/webgpuGrownCut.ts selectionRoots.push(',
+  ])
 })

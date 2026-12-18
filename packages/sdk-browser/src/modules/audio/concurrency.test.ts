@@ -6,7 +6,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { SoundConcurrency } from '../../../../sdk-core/src/modules/audio/soundSettings.ts'
 import { admitted } from './concurrency.ts'
 import type { Voice } from './voice.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { audioWorld, loopingAt, pageContext } from './audioWorld.fixture.ts'
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 
 /** A context whose clock stands at 0: the rules' starts are dated on it. */
@@ -98,11 +98,7 @@ test('a full group makes room by its rule, refuses a start too soon after the la
 test("past the world's voices the quietest are held silent, their time running, and come back where it stands", async () => {
   const world = audioWorld()
   world.listener.maxVoices = 2
-  const sounds = [-5, -10, -30].map((z) => {
-    const sound = object.sound(seconds(8), { loop: true })
-    sound.position.set(0, 0, z)
-    return sound
-  })
+  const sounds = [-5, -10, -30].map((z) => loopingAt([0, 0, z], {}, 8))
   for (const sound of sounds) world.add(sound)
   await world.settled()
   const context = await pageContext()

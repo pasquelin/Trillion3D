@@ -11,20 +11,12 @@ import {
   probeRefused,
 } from '../../geometry/cluster/policyRefusals.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
-import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
+import { OWN_FRAGMENT, cleaned, failedAgain, loadRefused } from './familyRefused.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { later } from '../../frame/scheduling.ts'
 
 /** The origin the family chunks are served from, beside this module: the gate their imports pass. */
 const ORIGIN = new URL(import.meta.url).origin
-
-/** The refusal of a family's round: its chunk absent or broken, the import's `cause` kept. */
-const loadRefused = (family: string, cause: unknown) =>
-  new EngineError(
-    'FAMILY_LOAD_FAILED',
-    `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load: ${String(cause)}`,
-    { id: FAMILY_LOAD_FAILED_ID, family, cause },
-  )
 
 /** The refusal of `family`, its import failing by `cause` at `address` — its chunk, else its
  *  origin's root — where the page's policy lets no probe of that origin tell a network outage from a
@@ -33,10 +25,11 @@ const loadRefused = (family: string, cause: unknown) =>
 function untellable(family: string, cause: unknown, address: string) {
   const refusal = probeRefused(address) ?? { blocked: address, directive: 'connect-src' }
   const written = editedDirective(refusal)
-  return new EngineError(
-    'FAMILY_LOAD_FAILED',
-    `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load: the page's Content-Security-Policy (${refusal.directive}) lets no probe of ${new URL(address).origin} tell a network outage from a missing file, and its code still fails (${String(cause)}); allow that origin in ${written}`,
-    { id: FAMILY_LOAD_FAILED_ID, family, cause, directive: refusal.directive, written },
+  return loadRefused(
+    family,
+    cause,
+    `the page's Content-Security-Policy (${refusal.directive}) lets no probe of ${new URL(address).origin} tell a network outage from a missing file, and its code still fails (${cause}); allow that origin in ${written}`,
+    { directive: refusal.directive, written },
   )
 }
 
@@ -54,6 +47,61 @@ function fetchFailure(cause: unknown) {
   const named = words[1]
   return { url: named !== undefined && URL.canParse(named) ? named : undefined }
 }
+
+/** The addresses of its own a chunk was asked at so far (`ownAddress`). */
+let ownAddresses = 0
+
+/** `url` at an address of its own, by a fragment the server never sees: a browser keeps a failed
+ *  import's failure under its address — some never fetch it again —, but an import of another
+ *  address is a fetch of its own (#1635). */
+function ownAddress(url: string) {
+  const own = new URL(url)
+  own.hash = `${OWN_FRAGMENT}${++ownAddresses}`
+  return own.href
+}
+
+/**
+ * Where a family's imports go (`onDemand`): as the bundle folds them (`undefined`) till one's fetch
+ * fails; then at an address of its chunk's own (`ownAddress`) — the chunk the CDN bundle names
+ * (`at`), else, outside that bundle, the module the failed import's words name —, kept from round
+ * to round and made anew only after an import at it failed: at most one per failed import, never
+ * one whose failure the browser keeps. A failure that names no module, outside the bundle (Safari),
+ * is asked again as it is.
+ */
+function importAddresses() {
+  let chunk: string | undefined, named: string | undefined, address: string | undefined
+  return {
+    /** The family's chunk in the CDN bundle, `undefined` outside it. */
+    chunk: () => chunk,
+    /** Where the next import goes. */
+    address: () => address,
+    /** `url` the chunk, where it is fetched over the network (`http:`, `https:`). */
+    at(url: string) {
+      const parsed = URL.canParse(url) ? new URL(url) : undefined
+      if (parsed?.protocol === 'http:' || parsed?.protocol === 'https:') chunk = parsed.href
+    },
+    /** An import's fetch failed, its words naming `url` where they name one: the next goes to a new
+     *  address of the chunk's own. */
+    failed(url: string | undefined) {
+      named ??= url
+      const base = chunk ?? named
+      if (base) address = ownAddress(base)
+    },
+  }
+}
+type ImportAddresses = ReturnType<typeof importAddresses>
+
+/**
+ * `load`, a module's dynamic import, given the address `onDemand` passes once a fetch of its chunk
+ * failed — the chunk's, of its own (`ownAddress`) —: that address imported as it is, past the
+ * bundle's folding.
+ */
+export const orOwnAddress =
+  <M>(load: () => Promise<M>) =>
+  (address?: string) =>
+    address === undefined
+      ? load()
+      : (import(/* webpackIgnore: true */ /* @vite-ignore */ address) as Promise<M>)
 
 /** A failed import, as it is judged (`judged`): the address its error names, its origin, its mark
  *  (`importSent`), its family's refusal of the round before, and whether an `'untellable'` verdict
@@ -187,31 +235,45 @@ function refusalsOf(refused: (error: EngineError) => void, ended: () => void) {
  *  (`link.ready`) — waited on, the gate's own probe deciding: an import is never one —, each failure
  *  judged (`judged`): the module once one lands; the network's, the next import waits at the gate,
  *  as long as the network is down; its origin reached, the next goes at once, and reached again,
- *  the chunk itself is at fault — absent, refused, broken —; where no probe may tell, the platform
- *  online, sent again at each of its gate's waits and refused once they reached their longest
- *  (`untellable`); else the refusal judged, the round's before (`kept`) told to it. */
-async function imported<M>(family: string, load: () => Promise<M>, kept?: EngineError) {
-  let origin = ORIGIN,
+ *  the chunk itself is at fault — absent, refused, broken — or, asked at an address of its own, a
+ *  module absent or kept failed till a reload (`failedAgain`); where no probe may tell, the platform online, sent again at
+ *  each of its gate's waits and refused once they reached their longest (`untellable`); else the
+ *  refusal judged, the round's before (`kept`) told to it. Each import goes where `targets` says:
+ *  after a failed fetch, an address of the bundle chunk's own (`importAddresses`). */
+async function imported<M>(
+  family: string,
+  load: (address?: string) => Promise<M>,
+  targets: ImportAddresses,
+  kept?: EngineError,
+) {
+  const chunk = targets.chunk()
+  let origin = chunk ? new URL(chunk).origin : ORIGIN,
     reached = false,
     // Its failures in a row where no probe may tell (`'untellable'`), the platform online.
-    untold = 0
+    untold = 0,
+    // The import that failed again with its origin reached, refused once it is done (`failedAgain`).
+    again: { cause: unknown; head: string | undefined } | undefined
   // Listened to before any import: the browser may fire a refusal's violation before it rejects.
   listenPolicy()
-  for (;;) {
+  while (!again) {
     const gate = link.ready(origin)
     if (gate) await gate
     // Out till judged; the violations heard so far: one heard after may be this import's.
     const since = importSent()
+    const address = targets.address()
     try {
-      return { landed: true as const, module: await load() }
-    } catch (cause) {
-      const url = fetchFailure(cause)?.url
+      return { landed: true as const, module: await load(address) }
+    } catch (thrown) {
+      // Its words free of the fragment of an address of its own, before anything reads them.
+      const cause = cleaned(thrown)
+      const fetched = fetchFailure(cause)
+      if (fetched) targets.failed(fetched.url)
+      const url = fetched && (fetched.url ?? chunk)
       if (url) origin = new URL(url).origin
       const last = untold === GATE_STEPS // one more untellable and it gives up
       const verdict = await judged(family, cause, { url, origin, since, kept, last })
       if (verdict instanceof EngineError) return { landed: false as const, refusal: verdict }
-      if (verdict === 'reached' && reached)
-        return { landed: false as const, refusal: loadRefused(family, cause) }
+      if (verdict === 'reached' && reached) again = { cause, head: address && (chunk ?? url) }
       reached = verdict === 'reached'
       untold = verdict === 'untellable' ? untold + 1 : 0
       if (untold > GATE_STEPS)
@@ -220,6 +282,7 @@ async function imported<M>(family: string, load: () => Promise<M>, kept?: Engine
       importDone()
     }
   }
+  return { landed: false as const, refusal: failedAgain(family, again.cause, again.head) }
 }
 
 /**
@@ -244,22 +307,25 @@ async function imported<M>(family: string, load: () => Promise<M>, kept?: Engine
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
  * @param family - The family's name, which its refusal names.
- * @param load - The module's dynamic import, a relative specifier as the bundle folds it.
+ * @param load - The module's dynamic import, a relative specifier as the bundle folds it; given an
+ *   address — its bundle chunk's, of its own (`at`, `ownAddress`) —, the import of that address
+ *   (`orOwnAddress`).
  * @param refused - Told each final refusal, the page's error channel.
  */
 export function onDemand<M>(
   family: string,
-  load: () => Promise<M>,
+  load: (address?: string) => Promise<M>,
   refused: (error: EngineError) => void,
 ) {
   let module: M | undefined, loading: Promise<void> | undefined
   const waiters = arrivalWaiters<M>()
   const refusals = refusalsOf(refused, () => waiters.pauseEnded())
+  const targets = importAddresses()
   const round = async () => {
     waiters.prune()
     const wait = refusals.pauseLeft()
     if (wait > 0) await pause(wait)
-    const tried = await imported(family, load, refusals.refusal)
+    const tried = await imported(family, load, targets, refusals.refusal)
     if (tried.landed) {
       module = tried.module
       demand.arrived = true
@@ -294,6 +360,9 @@ export function onDemand<M>(
     resting: () => module === undefined && refusals.pauseLeft() > 0,
     /** Whether the module is here. */
     arrived: false,
+    /** `url`, the module's chunk in the CDN bundle, written there by the build: an import whose fetch
+     *  failed goes again to an address of that chunk's own (`importAddresses`). */
+    at: (url: string) => targets.at(url),
     settled: () => loading ?? Promise.resolve(),
     async load(): Promise<M> {
       if (module === undefined) await start()

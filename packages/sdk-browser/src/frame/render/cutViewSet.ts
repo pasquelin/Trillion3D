@@ -22,8 +22,8 @@ export const castersFilter = (uniforms: SelectionUniforms) => bases.get(uniforms
  * `Camera.hidden`, `Camera.showOnly`, `Camera.owner`,
  * `../../../../sdk-core/src/contracts/viewOptions.ts`): its
  * clip plane in the render frame — the world plane's offset taken to the eye, in double, then
- * single (`writeViewClipPlaneAtEye`) —, all zero unless the project switch is on and the view has
- * one; its filter's bits (`../../geometry/selection/viewFilter.ts`), when the host allows filters
+ * single (`writeViewClipPlaneAtEye`) —, the cut culling by it where the view clips (the project switch on, or a
+ * planar mirror's view), all zero where it does not or has none; its filter's bits (`../../geometry/selection/viewFilter.ts`), when the host allows filters
  * (`filtering`) and the view lists any. A view with neither writes zeros and no bits.
  */
 export function writeCutViewSet(

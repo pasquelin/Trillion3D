@@ -8,16 +8,21 @@
 // compiles of the repository's test scenes (`models/compiledModel.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as task } from 'node:timers/promises'
+import { setImmediate as task, setTimeout as pause } from 'node:timers/promises'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../host/families.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
 import { compiledModel, modelOfSources } from './models/compiledModel.fixture.ts'
 import type { World } from './restyle.fixture.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
-import { drawingModel, handedOn, joinedIn, pageFrames, SLOWLY } from './replaced.fixture.ts'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
+import {
+  drawingModel,
+  eachReadApart,
+  handedOn,
+  joinedIn,
+  pageFrames,
+  SLOWLY,
+} from './replaced.fixture.ts'
 
 test('a copy whose pages never land is swapped in coarse `WARMUP_FRAMES` frames after it joined, what it replaces let go in that write', async (t) => {
   const { world, model, sources, draws } = await drawingModel(t, () =>
@@ -64,15 +69,7 @@ const ORDERS: [string, (world: World, model: Object3D, copy: Object3D) => Promis
       await task()
     },
   ],
-  [
-    'the placement read first',
-    async (world, model, copy) => {
-      world.scene.add(copy)
-      await task()
-      world.scene.remove(model)
-      await task()
-    },
-  ],
+  ['the placement read first', eachReadApart],
 ]
 
 test('a placement of a model of cells brought in the frame that takes it away draws in no image beside it, its join primed slowly', async (t) => {

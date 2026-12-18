@@ -51,7 +51,8 @@ export function releaseSet(
   for (const texture of [...textures, vis.visTexture]) texture?.destroy()
   gpu.colorTexture = gpu.depthTexture = gpu.hdrTexture = gpu.feedbackTexture = undefined
   gpu.colorView = gpu.depthView = gpu.hdrView = gpu.feedbackView = undefined
-  gpu.displayTexture = gpu.displayView = gpu.canvasOnly = gpu.composedDisplay = undefined
+  gpu.displayTexture = gpu.displayView = gpu.displayLightView = undefined
+  gpu.canvasOnly = gpu.composedDisplay = undefined
   gpu.composingDisplay = gpu.composingCanvas = undefined
   gpu.targetBytes = 0
   // The view's clouds and ray-traced sky light, sized to the targets: the sky's code's share of the
@@ -120,4 +121,10 @@ export function dropAside(rt: WebgpuPagesRuntime) {
   rt.gpu.targetGrant = undefined
   aside.dropped = true
   destroyAside(aside)
+}
+
+/** The drawn view's targets made aside, while it has some: its grant, asked aside. */
+export const asideTargets = (rt: WebgpuPagesRuntime) => {
+  const grant = rt.gpu.targetGrant
+  return grant?.mode === 'aside' ? grant : undefined
 }

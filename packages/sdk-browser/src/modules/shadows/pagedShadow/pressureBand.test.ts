@@ -33,6 +33,7 @@ import {
   heavy,
   movesFrom,
   pair,
+  risenThenDropped,
   run,
   spiking,
   type ModelView,
@@ -74,13 +75,7 @@ test('an overflow measured at a bias finer than the one another view’s overflo
 })
 
 test('a calm feedback of a frame drawn at a coarser bias than the bias left aims above it: a fall never rises', () => {
-  const cache = new PagedShadowCacheManager()
-  cache.frameStamp = 1
-  cache.readPoolFeedback(-PAGED_SHADOW_POOL_PAGES, 0)
-  const risen = cache.pressureBias
-  // At the overflow's own bias the asks dropped: a real change.
-  cache.frameStamp = 2
-  cache.readPoolFeedback(freeOf(SMALL), 0)
+  const { cache, risen } = risenThenDropped(freeOf(SMALL))
   // Past the calm frames, a frame drawn at the limit, its asks under the margin there.
   cache.frameStamp = 3 + PAGED_SHADOW_PRESSURE_CALM_FRAMES
   cache.readPoolFeedback(freeOf(0.7), 2)

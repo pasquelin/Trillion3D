@@ -1,6 +1,6 @@
 import { RAGDOLL_RULES as rules, type RagdollWire } from '../contracts/ragdollAbi.ts'
 import type { SettingRule } from '../contracts/settingRules.ts'
-import { ruleSchema, withUnits } from './schemaParts.ts'
+import { flagOrObject, ruleSchema, withUnits } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 /** The settings of the ragdoll (`ragdollOptions.ts`) the job names how the bones make parts and
@@ -146,14 +146,12 @@ const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ 
 }))()
 
 /** The `ragdoll` option of the settings `properties`. */
-const optionOf = (properties: Record<string, JsonSchemaProperty>): JsonSchemaProperty => ({
-  description:
+const optionOf = (properties: Record<string, JsonSchemaProperty>): JsonSchemaProperty =>
+  flagOrObject(
     'The ragdoll fitted to a skinned model: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.',
-  anyOf: [
-    { type: 'boolean', description: 'true fits it with every default, false fits none.' },
-    { type: 'object', description: 'The settings.', properties },
-  ],
-})
+    'true fits it with every default, false fits none.',
+    properties,
+  )
 
 /** The job's `ragdoll` option (`ragdollOptions.ts`, `resolveRagdoll`): the ragdoll a compile fits,
  *  where `RAGDOLL_SCHEMA` (`ragdollSchema.ts`) describes the runtime's. A tool's parameter, plain

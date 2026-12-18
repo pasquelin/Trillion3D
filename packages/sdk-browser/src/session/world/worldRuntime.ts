@@ -179,6 +179,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     viewport: views.mainRect,
     placeMain: views.follow,
     drawing: () => switches.held.drawing,
+    cachedPages: () => pools.pageCache.pageCount,
     options: () =>
       sessionOptions(options, {
         gpuDevice: device.gpuDevice, // the world's device: a session never asks another
@@ -195,6 +196,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         avatars: waitingOf(parts.avatars),
         // What its animation module lets its frames wait for, read live.
         animation: modules.animation,
+        // The blades its terrains' growing grass holds, read live.
+        grassBlades: modules.terrains.blades,
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
         beforeFrame: () => runtime.beforeFrame(parts.step),
         worldClock: frames.clock,

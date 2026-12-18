@@ -1,7 +1,7 @@
 // The ragdolls' drive, before each step (`ragdoll.h`): the controller sets what drives each part, then
-// it is applied. A kinematic part is moved onto its target over the step, as Jolt's
-// `Ragdoll::DriveToPoseUsingKinematics` moves one; a simulated part is turned toward its target in
-// its parent's frame by its joint's motors, as `DriveToPoseUsingMotors` drives one — each the
+// it is applied. A kinematic part is moved onto its target over the step, given the velocities that
+// reach its target pose in `dt`; a simulated part is turned toward its target in its parent's frame
+// by its joint's motors, a spring of `hertz` and damping ratio `damping` (`driveJoint`) — each the
 // strength of its muscle, a share of what its subtree weighs —, and held toward its target in the
 // world by its velocities: a hit moves it, the hold brings it back. Those holds stand for its
 // muscles, which give a body no momentum of its own: on a body its balance keeps, what they give

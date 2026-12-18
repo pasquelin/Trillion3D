@@ -21,6 +21,7 @@ import {
   oitCombinePipelines,
 } from '../modules/sortedTranslucency/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { loggedStages } from './blendItems.fixture.ts'
 
 test('every item retired, a new light key holds no frame and widens no scope, its program started for the move back; drawn, the frame waits for it', () => {
   const { device } = fakeDevice()
@@ -106,10 +107,7 @@ test('the pass counts the surfaces it draws, none a class move retired', () => {
 
 test('every item retired, the stages ahead of the pass are started for the move back and no responsive target is written, the programs compiled for it; one drawn again, the target is', () => {
   const started: string[] = []
-  const stage = (name: string) => ({
-    start: () => void started.push(name),
-    ask: () => void started.push(`${name} asked`),
-  })
+  const stage = loggedStages(started)
   const blendPipelines = {
     front: () => stage('front'),
     water: undefined,
@@ -128,6 +126,7 @@ test('every item retired, the stages ahead of the pass are started for the move 
       ...{ frontLit: false, frontOutputs: 1, waterItems: [], responsive: true },
     },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   } as unknown as WebgpuPagesRuntime
   const ahead = () => {
     startFrontStages(rt)

@@ -1,8 +1,8 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFloatAtlas } from '../../gpu/core/floatAtlas.ts'
 import { LIGHT_SHAFT_NO_MASK } from '../lightShafts/layout.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
-import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { BOUNCE_ATLAS_FORMAT } from '../bounce/atlas.ts'
 import { BOUNCE_GRID_BYTES } from '../bounce/uniform.ts'
@@ -383,12 +383,13 @@ function pagedShadowStandInTextures(device: GPUDevice) {
     'r32uint',
   )
   // The suns' mask, read as storage (`pagedShadowSunMask`): a share of 1, which lights.
-  const pagedShadowSunMask = device.createTexture({
-    label: 'Trillion3D empty paged shadow map sun mask',
-    size: [1, 1, 1],
-    format: PAGED_SHADOW_SUN_MASK_FORMAT,
-    usage: loadOnlyUsage() | GPUTextureUsage.COPY_DST,
-  })
+  const pagedShadowSunMask = storageTexture(
+    device,
+    'Trillion3D empty paged shadow map sun mask',
+    [1, 1, 1],
+    PAGED_SHADOW_SUN_MASK_FORMAT,
+    { also: GPUTextureUsage.COPY_DST },
+  )
   device.queue.writeTexture(
     { texture: pagedShadowSunMask },
     new Float32Array([1]),

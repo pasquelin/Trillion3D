@@ -56,7 +56,7 @@ test('decomposeMatrix4: round-trip on a rigid pose (non-uniform scale, arbitrary
   const position = [4, -2, 7],
     quaternion = [0.1826, 0.3651, 0.5477, 0.7303], // deliberately unnormalised, near unit
     scale = [2, 0.5, 3]
-  const n = Math.hypot(...quaternion)
+  const n = Math.hypot(quaternion[0], quaternion[1], quaternion[2], quaternion[3])
   const q = quaternion.map((c) => c / n) as [number, number, number, number]
   const m = composeMatrix4(new Float64Array(16), position, q, scale)
   const p2 = new Float64Array(3),

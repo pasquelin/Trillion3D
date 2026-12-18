@@ -1,3 +1,4 @@
+import { mipCount } from '../../../../math/src/scalar/integers.ts'
 import type { PathTracingSettings } from './framePlan.ts'
 
 /** The levels of the motion pyramid and the step between two levels the estimate visits. */
@@ -10,7 +11,7 @@ export const DN_DELTA_E_SCALE = 0.0141
 
 /** The levels of the pyramid of a view: 7 when its smaller side holds them, else fewer (the motion is not estimated). */
 export const denoiseMips = (size: readonly [number, number]) =>
-  Math.min(DN_MIPS, 1 + Math.floor(Math.log2(Math.min(size[0], size[1]))))
+  Math.min(DN_MIPS, mipCount(Math.min(size[0], size[1])))
 
 /** The blending factors of the temporal stage, written into `out`: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`.
  *  The error distance of a CIE 2000 difference `d` is `log2(2 + d · DN_DELTA_E_SCALE)`, summed here where it is read: a call

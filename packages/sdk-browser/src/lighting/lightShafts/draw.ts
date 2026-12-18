@@ -1,5 +1,6 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import type { Size } from '../../modules/sky/read/engine.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 
 /** The slot of a draw's uniform in the buffer the targets hold (`LightShaftTargets.slot`). */
 interface LightShaftSlot {
@@ -83,15 +84,12 @@ function createGroupCache(device: GPUDevice) {
  * no group it did not allocate before.
  */
 export function createLightShaftDraw(device: GPUDevice) {
-  const attachment = {
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: { r: 1, g: 1, b: 1, a: 1 },
-  } as GPURenderPassColorAttachment
-  const descriptor: GPURenderPassDescriptor = {
-    label: 'Trillion3D light shafts',
-    colorAttachments: [attachment],
-  }
+  const { target: attachment, descriptor } = clearedColourTarget('Trillion3D light shafts', {
+    r: 1,
+    g: 1,
+    b: 1,
+    a: 1,
+  })
   const groupOf = createGroupCache(device)
   return {
     groupOf,

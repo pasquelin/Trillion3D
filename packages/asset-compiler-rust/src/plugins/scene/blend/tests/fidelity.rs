@@ -37,26 +37,9 @@ fn an_object_no_collection_of_the_active_scene_holds_is_counted_and_left_out() {
 // or every imported texture would come out upside down.
 #[test]
 fn the_v_coordinate_is_flipped_like_in_the_other_drivers() {
-    let geometry = Geometry {
-        positions: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-        corners: vec![0, 1, 2],
-        offsets: vec![0, 3],
-        uv: vec![0.0, 0.0, 1.0, 0.25, 0.5, 1.0],
-        material: vec![0],
-        sharp: vec![true],
-        sharp_corners: Vec::new(),
-    };
-    let mut out = Out::default();
-    let normals = computed_normals(&geometry).normals;
-    let (mesh, _) = build::mesh_json(
-        &geometry,
-        &normals,
-        &[None],
-        "UV",
-        &mut out,
-        &std::sync::atomic::AtomicBool::new(false),
-    )
-    .expect("the mesh");
+    let uv = vec![0.0, 0.0, 1.0, 0.25, 0.5, 1.0];
+    let (mesh, out) = one_face_mesh(TRIANGLE.to_vec(), uv, "UV", false);
+    let (mesh, _) = mesh.expect("the mesh");
     let written = written(
         &out,
         &mesh["primitives"][0]["attributes"]["TEXCOORD_0"],

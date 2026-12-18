@@ -6,6 +6,7 @@ import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { onDemand } from './onDemand.ts'
 import { link } from '../../geometry/cluster/connectivity.ts'
 import { handClock } from '../../geometry/streaming/failures.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a module on demand is imported once, on the first read, and read once it has arrived', async () => {
   let imports = 0
@@ -137,7 +138,7 @@ test('an import waits while the gate of its chunks’ origin is closed, never it
     () => {},
   )
   void code.get()
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(imports, 0, 'no import while the network is waited for')
   clock.now = 375
   t.mock.timers.tick(375)

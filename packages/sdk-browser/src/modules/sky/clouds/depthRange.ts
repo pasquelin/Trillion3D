@@ -24,13 +24,6 @@ import {
  * read the whole depth (`scene`) need none. The sizes follow the scene's, not the mode's.
  */
 
-/** `GPUTextureUsage`'s flags, written in the clear. */
-const TEXTURE_BINDING = 4,
-  RENDER_ATTACHMENT = 16
-
-/** Both textures are drawn by a pass and read by the next. */
-export const DEPTH_RANGE_USAGE = TEXTURE_BINDING | RENDER_ATTACHMENT
-
 /** The two textures' sizes, and the part of each the view fills, for a view of `view` pixels drawn
  *  in a target allocated at `allocated`: each divides the one before by two, rounding up. */
 export function depthRangeSizes(allocated: Size, view: Size) {

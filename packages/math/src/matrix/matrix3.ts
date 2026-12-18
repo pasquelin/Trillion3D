@@ -1,5 +1,5 @@
 import type { NumberSink } from './matrix4.ts'
-import { adjugateFactor } from './singular.ts'
+import { adjugateFactorOrNaN } from './singular.ts'
 
 /**
  * `out = transpose(inverse(3×3 block of m))`, column-major on nine numbers: the matrix that carries
@@ -43,10 +43,10 @@ export function normalMatrix3<T extends NumberSink>(out: T, m: ArrayLike<number>
   // previous bits —, `1` if it is singular, and nothing at all if its scale is neither finite nor
   // strictly positive. The first three cofactors are already here — the determinant
   // required them — and the other six are those of the multiplication below.
-  const detInv = adjugateFactor(m, det)
+  const detInv = adjugateFactorOrNaN(m, det)
   // Zero, infinite or NaN scale: nine zeros, like the WGSL kernel which then replaces its adjugate.
   // The primitive has neither area nor normal left, and nothing non-finite goes into lighting.
-  if (detInv === null) {
+  if (Number.isNaN(detInv)) {
     for (let i = 0; i < 9; i++) out[outOffset + i] = 0
     return out
   }

@@ -17,6 +17,7 @@ import type { WorldOptions } from './options.ts'
 import {
   controlsLoop,
   controlsAvatarSwitch,
+  controlsInHand,
   worldControlsHandle,
 } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
@@ -51,6 +52,7 @@ import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
 import { sessionLeases, type SessionLeases } from './pageLeave.ts'
 import { worldLoadingOf } from './loading/follow.ts'
+import { grassPushersOf } from './grassPushers.ts'
 import {
   createVehicleSoundsLife,
   createWorldVehicleSounds,
@@ -254,6 +256,20 @@ const worldPhysicsOf = (
     modules.bindPhysics,
   )
 
+/** Runs `release` on the engine of the world's open session, which asks that session an image
+ *  where it says the image changed (it gave back what it held, or follows a module's word). None
+ *  open, nothing is run; a world being disposed releases nothing here: its session's close gives
+ *  everything back. */
+function giveBack(
+  state: WorldState,
+  runtime: () => WorldParts['runtime'],
+  release: (engine: NonNullable<WorldParts['runtime']['explorer']>['engine']) => boolean,
+) {
+  if (state.disposed) return
+  const session = runtime().explorer
+  if (session && release(session.engine)) session.invalidate()
+}
+
 /** The world's particle emitters (`createParticleSet`) on its held pools, stepping with its frames,
  *  spawning at its effects quality; a change asks a frame as `world.invalidate` does, and their
  *  release gives back what its open session holds of them on the GPU, the image after drawn
@@ -277,11 +293,7 @@ function worldParticlesOf(
       beforeFrame: frames.before,
       onFrame: frames.add,
       invalidate: () => runtime().ask(),
-      release() {
-        if (state.disposed) return
-        const session = runtime().explorer
-        if (session?.engine.releaseParticles()) session.invalidate()
-      },
+      release: () => giveBack(state, runtime, (engine) => engine.releaseParticles()),
     },
     !!headless,
   )
@@ -296,11 +308,9 @@ const worldEffectsOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
 ) =>
-  createEffectsLife(switches.held.effectsGate, switches.held.effects, (off) => {
-    if (state.disposed) return
-    const session = runtime().explorer
-    if (session?.engine.releaseEffects(off)) session.invalidate()
-  })
+  createEffectsLife(switches.held.effectsGate, switches.held.effects, (off) =>
+    giveBack(state, runtime, (engine) => engine.releaseEffects(off)),
+  )
 
 /** The life of the world's guides (`createGuidesLife`) over its guide set: drawn no more — at the
  *  turn, or as a session opens after it —, they give back what its open session holds of them on
@@ -311,11 +321,9 @@ const worldGuidesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
 ) =>
-  createGuidesLife(switches.held.guides, () => {
-    if (state.disposed) return
-    const session = runtime().explorer
-    if (session?.engine.releaseGuides()) session.invalidate()
-  })
+  createGuidesLife(switches.held.guides, () =>
+    giveBack(state, runtime, (engine) => engine.releaseGuides()),
+  )
 
 /** The life of the world's deformation (`createDeformationLife`) over its gate: at each turn, and
  *  as a session opens after a turn none heard, its open session follows the word
@@ -363,11 +371,8 @@ const slotTurned =
  *  holding nothing ask none. A world being disposed releases nothing here: its session's close
  *  gives it back. */
 const followTurned =
-  (state: WorldState, runtime: () => WorldParts['runtime'], name: FilledModule) => () => {
-    if (state.disposed) return
-    const session = runtime().explorer
-    if (session?.engine.followModule(name)) session.invalidate()
-  }
+  (state: WorldState, runtime: () => WorldParts['runtime'], name: FilledModule) => () =>
+    giveBack(state, runtime, (engine) => engine.followModule(name))
 
 /** The lives of the world's slot modules over their gates on its sessions (`createSlotLife`,
  *  `SLOT_MODULES`): those behind a row of the pass slots, each turn told as a slot module's
@@ -524,6 +529,23 @@ function switchesOf(
   return worldSwitches(options, runtime, frames, benchmark?.quality, loading.drawingChanged)
 }
 
+/** The world's `modules` told of its `physics`, its `controls` and its `runtime`: the blades'
+ *  pushers and the objects that clear them, the avatar the controls hold. */
+function bindModules(
+  modules: WorldParts['modules'],
+  physics: WorldParts['physics'],
+  controls: WorldParts['controls'],
+  runtime: WorldParts['runtime'],
+) {
+  // The blades' pushers beside the page's: the physics' bodies, or the character in hand.
+  modules.terrains.blades.pushers = grassPushersOf(physics, () => controlsInHand(controls))
+  // The models and the meshes that clear the blades under them: the scene's at each image of the
+  // world, its sets themselves — no list made an image.
+  modules.terrains.blades.models = () => runtime.models
+  modules.terrains.blades.meshes = () => runtime.meshes
+  modules.bindAvatar(controlsAvatarSwitch(controls))
+}
+
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
 function builtParts(
   { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
@@ -575,7 +597,7 @@ function builtParts(
   worldMixerView(scene, canvas, () => state.camera)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
-  modules.bindAvatar(controlsAvatarSwitch(controls))
+  bindModules(modules, physics, controls, runtime)
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics, modules.animation))
   const live = liveOf(state, runtime)

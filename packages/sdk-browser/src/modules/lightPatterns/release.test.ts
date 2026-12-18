@@ -15,6 +15,7 @@ import type { LightPatternMaps } from '../../lighting/lightPattern/maps.ts'
 import { createLightPatternAtlas } from './atlas.ts'
 import { followLightPatterns, releaseLightPatterns } from './frame.ts'
 import type { AtlasShape, LightPatternPlan } from './plan.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** One slot of 8 texels, the atlas's whole side. */
 const AT: AtlasShape = { edge: 1, slot: 8, side: 8 }
@@ -51,9 +52,7 @@ const HELD_LABELS = new Set([
 
 /** The atlas's textures and parameters the device made and has not destroyed. */
 const held = (gpu: ReturnType<typeof fakeDevice>) =>
-  [...gpu.textures, ...gpu.buffers].filter(
-    (made) => HELD_LABELS.has(made.label ?? '') && !gpu.destroyed.includes(made),
-  ).length
+  madeAlive(gpu, (label) => HELD_LABELS.has(label ?? '')).length
 
 test("the session's close gives the light patterns' atlas back, retired then destroyed", async () => {
   const gpu = fakeDevice()

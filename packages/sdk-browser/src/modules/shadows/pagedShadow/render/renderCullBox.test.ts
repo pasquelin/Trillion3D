@@ -8,6 +8,7 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat, matrixProduct } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { CULL, viewCull } from './renderCullView.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 // The layer of a caster is the placement's, map by map: every cluster of a placement whose offset
 // invalidates its shadows is cached as dynamic in the maps that allow the offset (the cluster wears
@@ -66,7 +67,7 @@ test('a moving caster beyond the map’s dynamic depth range is culled, a static
 // while its own body lies a long way off the frustum's side is culled; the same box through the
 // frustum is kept.
 test('the cull tests the caster’s oriented box: a thin turned box off the frustum is culled, the cube about its sphere would keep it', () => {
-  const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = new Mat(Array.from(IDENTITY_MATRIX4))
   // The shifted space turned 45 degrees about z to the map's clip space (an orthographic map).
   const c = Math.SQRT1_2
   const toClip = new Mat([c, -c, 0, 0, c, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])

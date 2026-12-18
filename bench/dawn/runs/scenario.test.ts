@@ -1,19 +1,13 @@
 // What a scenario's segment does to the page, frame by frame: a control of the page's panel pressed
 // by its name ahead of its frame, a press replayed on the canvas read as a click by the page's own
 // kit, the camera turned about the eye; a game's car driven through its city (`chase`).
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt, createPlayer, readScenario, type Segment } from './scenario.ts'
 import { controls } from '../../kit/controls.ts'
 import { onClick } from '../../kit/pointer.ts'
-
-/** A fresh registry of the page's panels for one test. */
-function freshPanels(t: TestContext) {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
-}
+import { freshPanels } from '../../kit/controls.fixture.ts'
+import { near } from '../../../packages/math/src/float/near.fixture.ts'
 
 /** An input event of the bench's browser: its fields those it was made with. */
 class InputEvent extends Event {
@@ -95,21 +89,14 @@ const HOME: NonNullable<Segment['camera']>['from'] = {
   target: [0, 1.7, -100],
 }
 
-/** `a` and `b` within a micrometre, number by number. */
-const near = (a: readonly number[], b: readonly number[]) =>
-  assert.ok(
-    a.every((v, k) => Math.abs(v - b[k]) < 1e-6),
-    `${a} is not ${b}`,
-  )
-
 test('a turn sweeps the sight about the eye, to the right, back where it began, its height kept', () => {
   const turn = { from: HOME, turns: 1 }
-  near(cameraAt(turn, 0).target, HOME.target)
-  near(cameraAt(turn, 0.25).target, [112, 1.7, 12])
-  near(cameraAt(turn, 0.5).target, [0, 1.7, 124])
-  near(cameraAt(turn, 1).target, HOME.target)
-  near(cameraAt(turn, 0.5).position, HOME.position)
-  near(cameraAt({ from: HOME }, 0.5).target, HOME.target)
+  near(cameraAt(turn, 0).target, HOME.target, 'turn 0', 1e-6)
+  near(cameraAt(turn, 0.25).target, [112, 1.7, 12], 'turn 0.25', 1e-6)
+  near(cameraAt(turn, 0.5).target, [0, 1.7, 124], 'turn 0.5', 1e-6)
+  near(cameraAt(turn, 1).target, HOME.target, 'turn 1', 1e-6)
+  near(cameraAt(turn, 0.5).position, HOME.position, 'eye kept', 1e-6)
+  near(cameraAt({ from: HOME }, 0.5).target, HOME.target, 'no turn', 1e-6)
 })
 
 test('a whole turn over a segment of 121 frames is 3° a frame, from its first frame to its last', () => {
@@ -121,7 +108,7 @@ test('a whole turn over a segment of 121 frames is 3° a frame, from its first f
     const step = ((headings[i] - headings[i - 1] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
     assert.ok(Math.abs(step - Math.PI / 60) < 1e-9, `frame ${i}: ${step} rad`)
   }
-  near(looked.at(-1)!, HOME.target)
+  near(looked.at(-1)!, HOME.target, 'last frame', 1e-6)
 })
 
 /** The key a keyboard event names. */

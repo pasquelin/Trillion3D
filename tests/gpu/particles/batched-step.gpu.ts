@@ -18,7 +18,6 @@
 //   node bench/dawn/proofs.ts tests/gpu/particles/batched-step.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particles/kit.fixture.ts'
 import type { ParticleEmitterSpec } from '../../../packages/sdk-core/src/modules/particles/index.ts'
 import {
@@ -33,9 +32,10 @@ import {
 import type { ParticlePool } from '../../../packages/sdk-core/src/modules/particles/engine.ts'
 import { HDR_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
 import { NO_GATE } from '../../../packages/sdk-browser/src/lighting/deferred/gatedDevice.fixture.ts'
-import { readTexture } from '../../kit/device/computeReadback.ts'
+import { readTexture, readWords } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
+import { inTurn } from '../../kit/turns.ts'
 
 const IMAGES = 40
 /** The image's side, its view a reversed-depth perspective from (0, 0, 5) down −z, 28° wide — a
@@ -112,7 +112,7 @@ async function stepped(device: GPUDevice, specs: readonly ParticleEmitterSpec[])
   }
   const images = await drawnAlone(device, particles, pools)
   const state = states.at(-1)!
-  const bytes = new Uint8Array((await readGpuBuffer(device, state, state.size))!.buffer)
+  const bytes = new Uint8Array((await readWords(device, state, state.size)).buffer)
   device.createBuffer = create
   particles.dispose()
   return { bytes: Array.from(bytes), images, failures }
@@ -123,8 +123,7 @@ async function together() {
   const gpu = await openGpuDevice()
   if (!gpu) throw new Error('no WebGPU adapter')
   const all = await stepped(gpu.device, BATCHED)
-  const alone = []
-  for (const spec of BATCHED) alone.push(await stepped(gpu.device, [spec]))
+  const alone = await inTurn(BATCHED, (spec) => stepped(gpu.device, [spec]))
   const adapter = (await gpu.fermer()).court
   return { adapter, all, alone, errors: gpu.errors }
 }

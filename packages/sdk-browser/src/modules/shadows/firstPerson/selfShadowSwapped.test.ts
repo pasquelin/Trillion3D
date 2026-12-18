@@ -6,11 +6,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+  firstImageWaits,
+  swappedAfterFirstImage,
+} from '../../../lighting/deferred/swapIn.fixture.ts'
+import { noteFirstImage, swapsSettled } from '../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { DESKTOP } from '../../../session/world/programsAhead.fixture.ts'
@@ -56,25 +55,14 @@ test("the self shadow's kernels made after the session's first image hold no fra
   noteFirstImage(device)
   // Was: each kernel asked by `get` at every image, the frames held on them.
   assert.equal(image(), false, 'compiling: the image is drawn without the self shadow')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  assert.ok(swapsSettled(device), "a page's read waits for them")
-  await land()
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(
-    told.every((cause) => cause === CAUSE.programLanded),
-    'told as programs landed',
-  )
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  await swappedAfterFirstImage(device, told, land)
 })
 
 test("the session's first image waits for the self shadow's kernels", async () => {
   const { device, land } = gatedDevice({ limits: DESKTOP })
   const { image, told } = runtime(device)
   assert.equal(image(), false)
-  assert.equal(pipelinesCompiling(device), true, 'the first image is built with the self shadow')
-  await land()
-  assert.equal(pipelinesCompiling(device), false)
-  assert.equal(told.length, 0, 'no image drew without them: nothing to draw again')
+  await firstImageWaits(device, told, land)
 })
 
 // Fails where the kernels' group bound five storage textures: a device granted WebGPU's four (the

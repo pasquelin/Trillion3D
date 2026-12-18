@@ -1,7 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { FILTER_FORMAT } from '../../blend/display/displayFilter.ts'
 import { madeBytesOf, texelBytesOf } from '../../gpu/core/textureBytes.ts'
-import { keptTexture } from './keptTexture.ts'
+import { keptView } from './keptTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { computeStorageTextureEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 
@@ -119,12 +119,15 @@ export function createTaaFilterHistory(device: GPUDevice, usage: GPUTextureUsage
     /** Made, at the history's size, for the first image that resolves `filter`. */
     follow(filter: DisplayLayers | undefined, width: number, height: number) {
       const layer = (label: string) =>
-        keptTexture(device, textures, {
-          label: `Trillion3D TAA display ${label}`,
-          size: { width, height },
-          format: FILTER_FORMAT,
+        keptView(
+          device,
+          textures,
+          `Trillion3D TAA display ${label}`,
+          FILTER_FORMAT,
+          width,
+          height,
           usage,
-        }).createView()
+        )
       for (let i = views.length; filter && i < HISTORY_PAIRS; i++)
         views.push([layer(`tint ${i}`), layer(`added value ${i}`)])
     },

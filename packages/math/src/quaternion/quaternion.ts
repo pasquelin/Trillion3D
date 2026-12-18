@@ -200,6 +200,43 @@ export function turnByAngularVelocity(
   )
 }
 
+/**
+ * The angular velocity, radians per unit time about world axes, that turns the unit quaternion at
+ * `from[fromAt]` into the one at `to[toAt]` in `time`, written at `out[outAt]`: the inverse of
+ * `turnByAngularVelocity`, the shorter way round — `to ⊗ from⁻¹` taken with its `w` positive, its
+ * axis times its angle `2 · atan2(|v|, w)` over `time` —, as a kinematic body's move gives it
+ * (Jolt's `MotionProperties::MoveKinematic`). Zero for no turn. `out` may alias an input.
+ */
+export function angularVelocityBetween(
+  out: Float64Array,
+  outAt: number,
+  from: ArrayLike<number>,
+  fromAt: number,
+  to: ArrayLike<number>,
+  toAt: number,
+  time: number,
+) {
+  const ax = -from[fromAt],
+    ay = -from[fromAt + 1],
+    az = -from[fromAt + 2],
+    aw = from[fromAt + 3],
+    bx = to[toAt],
+    by = to[toAt + 1],
+    bz = to[toAt + 2],
+    bw = to[toAt + 3]
+  // The product's `w` taken positive: its sign flips the axis, never the angle.
+  const w = bw * aw - bx * ax - by * ay - bz * az,
+    x = bw * ax + bx * aw + by * az - bz * ay,
+    y = bw * ay - bx * az + by * aw + bz * ax,
+    z = bw * az + bx * ay - by * ax + bz * aw,
+    s = plainLength3(x, y, z),
+    k = s > 0 ? ((w < 0 ? -2 : 2) * Math.atan2(s, Math.abs(w))) / (s * time) : 0
+  out[outAt] = x * k
+  out[outAt + 1] = y * k
+  out[outAt + 2] = z * k
+  return out
+}
+
 /** The arc `slerpQuaternion` follows, rewritten per call. */
 const arcOf = new Float64Array(3)
 

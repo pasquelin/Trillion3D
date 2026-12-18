@@ -12,9 +12,9 @@ import { createPlacementRows, type PlacementRows } from '../../../placement/rows
 import { followWebgpuPlacements } from '../../../placement/webgpuPlacements.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createRecordTexture } from '../../../gpu/core/recordTexture.ts'
-import { recordWordAt } from '../../../gpu/core/recordTexture.fixture.ts'
 import { WORLD_TABLE } from '../../../geometry/dag/worlds/worldTable.ts'
 import { createPreviousPoses } from '../../../geometry/dag/previousPoses.ts'
+import { keptMatrix } from '../../../geometry/dag/keptMatrix.fixture.ts'
 import type { Seat } from '../batches.ts'
 import { loadedModel, meshLinks, noModels } from '../models/models.fixture.ts'
 import { createWorldModels } from '../models/models.ts'
@@ -22,7 +22,6 @@ import { ModelInstances } from '../models/modelInstances.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from './poses.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { FakeTexture } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 
 /** Box `b`'s local matrix: a place of its own, and a height, on the field. */
@@ -172,11 +171,7 @@ export function lookout(capacity: number, moving = false, stale = false) {
       poses.writeSeat(mesh, seat, true, lent ? { from, follow } : undefined)
     },
     poseAt: (slot: number) => asPose(seat.batch.rows!.matrices.subarray(slot * 16, slot * 16 + 16)),
-    previousAt: (slot: number) => {
-      const texture = previous.table.texture as unknown as FakeTexture
-      const at = recordWordAt(WORLD_TABLE, texture, 'Matrix', rankOf(seat, slot))
-      return Array.from(new Float32Array(texture.words!.slice(at, at + 16).buffer))
-    },
+    previousAt: (slot: number) => keptMatrix(previous.table, rankOf(seat, slot)),
   }
 }
 

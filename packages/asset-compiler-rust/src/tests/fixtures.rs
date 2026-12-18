@@ -1,4 +1,4 @@
-pub(super) use super::fixture_shapes::{cube_fixture, grid_fixture_displaced};
+pub(super) use super::fixture_shapes::{cube_fixture, grid_fixture_displaced, one_mesh};
 pub(crate) use super::fixture_shapes::{grid_indices, portable_sin, triangle_bin, triangle_gltf};
 use super::*;
 
@@ -6,7 +6,7 @@ use super::*;
 /// mesh nodes and triangles counted from the document as the compiler counts them, and returns it
 /// with the options every simplified fixture compiles with. The document's only buffer must name
 /// `<tag>.bin`.
-pub(super) fn gltf_fixture(tag: &str, gltf: &Value, bin: &[u8]) -> (PathBuf, Options) {
+pub(super) fn gltf_fixture(tag: &str, gltf: &Value, bin: &[u8]) -> (Scratch, Options) {
     let (gltf_name, bin_name) = (format!("{tag}.gltf"), format!("{tag}.bin"));
     let (root, source, cache) = write_fixture(tag, (&gltf_name, gltf), (&bin_name, bin));
     let options = Options {
@@ -24,7 +24,7 @@ pub(super) fn write_fixture(
     tag: &str,
     (gltf_name, gltf): (&str, &Value),
     (bin_name, bin): (&str, &[u8]),
-) -> (PathBuf, PathBuf, PathBuf) {
+) -> (Scratch, PathBuf, PathBuf) {
     let (mesh_nodes, triangles) = source_stats(gltf).expect("source stats");
     let root = scratch("fixture", tag);
     let source = root.join("source");
@@ -91,9 +91,59 @@ pub(crate) fn hlod_chain() -> crate::Hlod {
     crate::Hlod::read(Some(&chain)).expect("the chain reads")
 }
 
+/// Appends `bytes` to `gltf`'s binary `bin` as one view and one accessor of `component`, `kind`
+/// and `count`: the accessor's rank.
+pub(crate) fn push_accessor(
+    gltf: &mut Value,
+    bin: &mut Vec<u8>,
+    bytes: Vec<u8>,
+    (component, kind, count): (u32, &str, usize),
+) -> usize {
+    let views = gltf["bufferViews"].as_array_mut().expect("views");
+    views.push(json!({"buffer":0,"byteOffset":bin.len(),"byteLength":bytes.len()}));
+    let view = views.len() - 1;
+    bin.extend(bytes);
+    let accessors = gltf["accessors"].as_array_mut().expect("accessors");
+    accessors.push(json!({"bufferView":view,"componentType":component,"type":kind,"count":count}));
+    accessors.len() - 1
+}
+
+/// Compiles with `options`: the answer, and the key folder it wrote.
+pub(crate) fn compiled_folder(options: &Options) -> (Value, PathBuf) {
+    let result = compile(options, |_| {}).expect("compile");
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    (result, directory)
+}
+
+/// The compile of `options`: its result and every event it announced.
+pub(crate) fn announced(options: &Options) -> (Value, Vec<Value>) {
+    let events = std::sync::Mutex::new(Vec::new());
+    let result = compile(options, |event| events.lock().expect("events").push(event));
+    (
+        result.expect("compile"),
+        events.into_inner().expect("events"),
+    )
+}
+
+/// The two metrics `first` and `second` of the compile `result`, as counts.
+pub(crate) fn metric_pair(result: &Value, first: &str, second: &str) -> (u64, u64) {
+    let count = |name: &str| result["metrics"][name].as_u64().expect(name);
+    (count(first), count(second))
+}
+
+/// The HLOD cells the compile `result` built and those it kept.
+pub(crate) fn hlod_cells(result: &Value) -> (u64, u64) {
+    metric_pair(result, "hlodCellsBuilt", "hlodCellsKept")
+}
+
 /// `options` for a source folder that holds its own cache, in `cache` beside the files.
 pub(crate) fn options_in(source: &Path) -> Options {
     options(source.to_path_buf(), source.join("cache"))
+}
+
+/// `options` for a folder that is both the source and the cache.
+pub(crate) fn options_at(dir: &Path) -> Options {
+    options(dir.to_path_buf(), dir.to_path_buf())
 }
 
 /// The JSON document at `path`.
@@ -137,7 +187,7 @@ pub(crate) fn encode_glb(gltf: &Value, bin: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&blob);
     out
 }
-pub(super) fn obj_fixture(name: &str, mtl: bool) -> (PathBuf, Options) {
+pub(super) fn obj_fixture(name: &str, mtl: bool) -> (Scratch, Options) {
     let (root, mut options) = fixture();
     let source = root.join("obj");
     fs::create_dir_all(&source).expect("obj dir");
@@ -178,6 +228,26 @@ pub(crate) const ROOF_RIGHT: [f32; 3] = [
     0.0,
     std::f32::consts::FRAC_1_SQRT_2,
 ];
+
+/// The fixture, its glTF changed by `edit` and written back, its manifest restamped: its
+/// throwaway root and options.
+pub(super) fn edited_fixture(edit: impl FnOnce(&mut Value)) -> (Scratch, Options) {
+    let (root, options) = fixture();
+    let mut gltf = read_gltf(&options);
+    edit(&mut gltf);
+    write_gltf(&options, &gltf, None);
+    (root, options)
+}
+
+/// `edited_fixture` as a direct glTF source compiled whole: without a manifest, the folder is read
+/// as the document itself, and it is the document, not a record written beside it, that says what
+/// it carries.
+pub(super) fn direct_source(edit: impl FnOnce(&mut Value)) -> (Scratch, Options) {
+    let (root, mut options) = edited_fixture(edit);
+    fs::remove_file(options.source.join("manifest.json")).expect("direct source");
+    options.scope = "full".into();
+    (root, options)
+}
 
 /// The regular files left anywhere under `dir`.
 pub(crate) fn files(dir: &Path) -> Vec<PathBuf> {

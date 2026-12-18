@@ -84,7 +84,8 @@ export function linearPartIdentityDistanceSq(m: ArrayLike<number>, at = 0) {
  */
 export function normalizedLinearDeterminant(m: ArrayLike<number>) {
   const t = linearPartScale(m)
-  if (!(t > 0) || !Number.isFinite(t)) return NaN
+  // `0 / 0`, not the global `NaN`: read from the global, the result is boxed on every call.
+  if (!(t > 0) || !Number.isFinite(t)) return 0 / 0
   // The three columns divided first, then `linearPartDeterminantOf`: its first-column expansion is
   // the triple product `a · (b × c)` term for term, the same bits.
   return linearPartDeterminantOf(
@@ -118,10 +119,19 @@ export function normalizedLinearDeterminant(m: ArrayLike<number>) {
  *  — `null`, the scale is neither finite nor strictly positive: the adjugate itself is no longer
  *    worth anything and must be REPLACED by zero, like the kernel's `select(z, cross(…), finite)`.
  *    A NaN term is not fixed by multiplying it by zero, hence `null` rather than a zero factor.
+ *
+ * The published form; the engine's own reads `adjugateFactorOrNaN`, the same decision.
  */
 export function adjugateFactor(m: ArrayLike<number>, determinant: number) {
+  const factor = adjugateFactorOrNaN(m, determinant)
+  return Number.isNaN(factor) ? null : factor
+}
+
+/** `adjugateFactor` with `NaN` where it gives `null`: a number every time, as `normalMatrix3`
+ *  reads it at every image — a `number | null` result is boxed on every call. */
+export function adjugateFactorOrNaN(m: ArrayLike<number>, determinant: number) {
   const normalized = normalizedLinearDeterminant(m)
-  if (Number.isNaN(normalized)) return null
+  if (Number.isNaN(normalized)) return normalized
   if (determinant === 0 || !(Math.abs(normalized) > DIVISOR_FLOOR)) return 1
   return 1 / determinant
 }

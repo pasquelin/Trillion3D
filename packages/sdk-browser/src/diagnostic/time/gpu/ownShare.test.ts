@@ -10,12 +10,17 @@ import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 const ms = (value: number) => BigInt(value * 1e6)
 
-test('overlapping passes keep their spans and get each its own share of the image', () => {
+/** An image of four passes, 1 → 46, 11 → 51 and 13 → 53 ms: three spans that overlap; the last
+ *  pair is invalid. Its sample. */
+function overlapping() {
   const names = ['water composite', 'temporal antialiasing', 'composition', 'unmeasured']
   const entries = names.map((name, i) => ({ slot: i * 2, name, part: 0 }))
-  // 1 → 46, 11 → 51 and 13 → 53 ms: three spans that overlap; the last pair is invalid.
   const values = new BigUint64Array([ms(1), ms(46), ms(11), ms(51), ms(13), ms(53), 0n, ms(9)])
-  const { sample } = summarizeTimestamps(entries, values, () => false)
+  return summarizeTimestamps(entries, values, () => false).sample
+}
+
+test('overlapping passes keep their spans and get each its own share of the image', () => {
+  const sample = overlapping()
   assert.deepEqual(
     sample.passes.map((pass) => [pass.gpuMs, 'ownMs' in pass ? pass.ownMs : undefined]),
     [
@@ -28,10 +33,7 @@ test('overlapping passes keep their spans and get each its own share of the imag
 })
 
 test('each timed pass is placed on its image’s timeline, from the image’s earliest beginning; a pass with no pair is not', () => {
-  const names = ['water composite', 'temporal antialiasing', 'composition', 'unmeasured']
-  const entries = names.map((name, i) => ({ slot: i * 2, name, part: 0 }))
-  const values = new BigUint64Array([ms(1), ms(46), ms(11), ms(51), ms(13), ms(53), 0n, ms(9)])
-  const { sample } = summarizeTimestamps(entries, values, () => false)
+  const sample = overlapping()
   assert.deepEqual(
     sample.passes.map((pass) => [pass.beginMs, pass.endMs]),
     [

@@ -11,7 +11,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { runPageProof, assertSoundProof } from '../../kit/device/enginePageProof.ts'
+import { runPageProof, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { isRed } from '../../kit/device/sceneImageProof.ts'
 import { changedPixels, nearEdge } from './antialiasingDiffs.ts'
 
@@ -42,8 +42,7 @@ function between(pixels: number[]) {
 
 test('accumulation softens edges only, keeps its history under a pan, and leaves no ghost', async () => {
   const page = resolve(import.meta.dirname, 'temporalAntialiasingPage.ts')
-  const result = (await runPageProof(page, 'temporalAntialiasing', 'run')) as Result
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'temporalAntialiasing', 'run')) as Result
   const [width, height] = result.viewport
   const { sans: plain, with: accumulated, witness } = result
   assert.equal(plain.capabilities?.temporalAntialiasing, false, 'without the option, no pass')

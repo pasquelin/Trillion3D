@@ -4,6 +4,8 @@
 // draws no mask.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { transformHomogeneousPoint } from '../../../../math/src/vector/vector.ts'
+import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { selectionClip, selectionMasksOf } from './selectionMask.ts'
 import { SELECTION_HEAD_WGSL, SELECTION_ROWS_WGSL } from './selectionRowsWgsl.ts'
 import { visSelectionShader } from './selectionMaskWgsl.ts'
@@ -17,12 +19,12 @@ const MATRIX = Float64Array.from([1.2, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 0.1, 1, 0.3,
 
 /** The clip position of `p` by the column-major `m`. */
 const clipOf = (m: ArrayLike<number>, [x, y, z]: number[]) =>
-  [0, 1, 2, 3].map((r) => m[r]! * x! + m[4 + r]! * y! + m[8 + r]! * z! + m[12 + r]!)
+  transformHomogeneousPoint([0, 0, 0, 0], m, x!, y!, z!)
 
 /** The display pixel (y down) a clip position lands at over a `width × height` square. */
 const pixelOf = ([x, y, , w]: number[], width: number, height: number) => [
-  ((x! / w! + 1) / 2) * width,
-  ((1 - y! / w!) / 2) * height,
+  clipPixelX(x!, w!, width),
+  clipPixelY(y!, w!, height),
 ]
 
 test('a vertex lands in the rectangle where the camera’s unjittered matrix puts it on the display, whatever the jitter', () => {

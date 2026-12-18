@@ -6,13 +6,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
-import { quadScene } from '../../frame/backend/testScenes.fixture.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
 import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
+import { paneScene } from '../blendItems.fixture.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The kit's device binding the ten storage buffers a fragment stage the collect asks, and WebGPU's sixteen sampled textures: the blends'
  *  group holds sixteen, the collect's depth would be a seventeenth (`grantsOit`). */
@@ -25,14 +28,6 @@ const GRANTS = {
 }
 /** The device the barrier's row draws a translucent layer on: `GRANTS` with the async compiles a browser's device has. */
 const SORTING_DEVICE = { ...GRANTS, asyncPipelines: true }
-/** The blend-only quad: one translucent layer, which the sorting collects (as `persistentView.test.ts` makes it). */
-function paneScene() {
-  const scene = quadScene()
-  scene.metadata.primitives[0].pass = 'clustered-blend'
-  scene.material.transparent = true
-  scene.material.opacity = 0.5
-  return scene
-}
 
 test('the project switch written while the session runs builds the programs again with the stage that collects, those in place drawing meanwhile, and draws the view again once they land; turned off, without it', async () => {
   const { rt } = await drawnQuad({}, undefined, GRANTS)
@@ -94,40 +89,30 @@ test('a barrier after the switch is written waits for the programs built for it:
   Object.assign(rt.context, { sortedTranslucentPixels: true })
   let atEnd: unknown = 'not ended'
   const flushed = flushWebgpuPages(rt).then(() => void (atEnd = rt.vis.blendPipelines?.oit))
-  for (let turn = 0; turn < 10; turn++) await new Promise((next) => setImmediate(next))
+  await turns(10)
   assert.ok(blendCompiles.length > 0, 'the programs built for the switch compile through the gate')
   assert.equal(rt.vis.blendPipelines, opened, 'held: the programs in place draw meanwhile')
   assert.equal(atEnd, 'not ended', 'held while the programs compile')
-  for (let tries = 0; tries < 20 && atEnd === 'not ended'; tries++) await land()
+  await landUntil(land, () => atEnd !== 'not ended', 20)
   await flushed
   assert.ok(atEnd, 'the image it ends on is drawn with them: in place as the barrier ended')
 })
 
-test('a device that cannot bind the sorted buffers is asked no programs for the switch, and says so once, by name', async () => {
+test('a device that cannot bind the sorted buffers is asked no programs for the switch, and says so once, by name', async (t) => {
   const { rt } = await drawnQuad()
   const opened = rt.vis.blendPipelines
-  const warnings: string[] = [],
-    warn = console.warn
-  console.warn = (text: string) => void warnings.push(text)
-  try {
-    Object.assign(rt.context, { sortedTranslucentPixels: true })
-    assert.equal(blendWorldLanding(rt), undefined, 'nothing built: the layers stay blended')
-    assert.equal(blendWorldLanding(rt), undefined)
-  } finally {
-    console.warn = warn
-  }
+  const warned = warningsAbout(t, 'sortedTranslucentPixels')
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
+  assert.equal(blendWorldLanding(rt), undefined, 'nothing built: the layers stay blended')
+  assert.equal(blendWorldLanding(rt), undefined)
   assert.equal(rt.vis.blendPipelines, opened)
-  const said = warnings.filter((text) => text.includes('sortedTranslucentPixels'))
-  assert.equal(said.length, 1, `said once: ${warnings}`)
+  const said = warned()
+  assert.equal(said.length, 1, `said once: ${said}`)
   assert.match(said[0]!, /binds 8\b/, 'the storage buffers the device binds')
 })
 
 test('a device that binds the collect’s buffers and not its depth beside the blends’ textures sorts nothing, asked at the open or written since: no sorted pipeline, nothing refused, said once, the layers blended', async (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
-  const said = () =>
-    warned.mock.calls
-      .map(({ arguments: [text] }) => String(text))
-      .filter((text) => text.includes('sortedTranslucentPixels'))
+  const said = warningsAbout(t, 'sortedTranslucentPixels')
   // Asked at the open, a translucent layer in the scene.
   const { rt, gpu, events } = await drawnQuad(
     { sortedTranslucentPixels: true },

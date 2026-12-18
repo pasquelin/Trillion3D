@@ -4,6 +4,7 @@
 // body cut and taken up time after time never piles its cuts into a refusal.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 import { checked, refusedStatus } from './checked.ts'
 import { link } from './connectivity.ts'
 import {
@@ -138,11 +139,9 @@ test('a service worker answering one address it holds never turns an outage into
 })
 
 test('a relative address is resolved once: its probes carry their own query, the read waits', async (t) => {
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { protocol: 'http:', origin: 'http://relative', href: 'http://relative/app/' },
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(
+    pageLocation({ protocol: 'http:', origin: 'http://relative', href: 'http://relative/app/' }),
+  )
   // The service worker sees every request absolute, and holds one address.
   const answer: Answer = (url) => {
     if (new URL(url, location.href).href === 'http://relative/app/kept.bin')

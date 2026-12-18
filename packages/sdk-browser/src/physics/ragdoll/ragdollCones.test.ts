@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { withElbowCones } from './elbowCones.fixture.ts'
+import { elbowTurns, withElbowCones } from './elbowCones.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
@@ -35,12 +35,8 @@ async function pushed(normal: number, plane: number, about: keyof typeof AXES) {
   const upper = ragdoll.part('upperArm', 1),
     lower = ragdoll.part('lowerArm', 1)
   const turns = () => {
-    const relative = upper.quaternion.clone().invert().multiply(lower.quaternion)
-    const along = new Vector3(1, 0, 0).applyQuaternion(relative)
-    return {
-      plane: Math.abs(Math.atan2(-along.z, along.x)),
-      normal: Math.abs(Math.atan2(along.y, along.x)),
-    }
+    const { aboutPlane, aboutNormal } = elbowTurns(ragdoll)
+    return { plane: Math.abs(aboutPlane), normal: Math.abs(aboutNormal) }
   }
   const most = { plane: 0, normal: 0 }
   for (let f = 0; f < FRAMES; f++) {

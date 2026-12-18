@@ -10,6 +10,7 @@ import { gridModuleSession } from '../../frame/restGridModuleSession.fixture.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import { heldCubeCaptures } from '../../frame/render/cubeCaptureState.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** The capture the scene holds: a sphere of 5 m around the origin. */
 export const HALL = { id: 'hall', influenceRadius: 5 }
@@ -40,18 +41,6 @@ export function capturesSession(
     /** How many captures the runtime made and the lighting reads. */
     made: () => heldCubeCaptures.get(rt)?.made ?? 0,
     /** The captures' buffers and textures the device made and has not destroyed. */
-    alive: () =>
-      [...gpu.buffers, ...gpu.textures].filter(
-        (resource) => heldLabel(resource.label) && !gpu.destroyed.includes(resource),
-      ).length,
-  }
-}
-
-/** Images of `session` drawn a millisecond apart, so what its captures draw aside lands, until
- *  `done` or fifty of them. */
-export async function drawnUntil(session: ReturnType<typeof capturesSession>, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await session.draw(1)
-    await new Promise((land) => setTimeout(land, 1))
+    alive: () => madeAlive(gpu, heldLabel).length,
   }
 }

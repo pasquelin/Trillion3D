@@ -12,15 +12,21 @@ import {
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
+import {
+  dispatchOn,
+  preparedComputeStage,
+  type ComputeStage,
+} from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import {
   RASTER_DEPTH_EXPORT_PASS,
   RASTER_OCCLUDER_HIZ_PASS,
   RASTER_RESOLVE_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -33,13 +39,6 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The threads a side of the export's workgroup (`exportWgsl.ts`). */
 const EXPORT_SIDE = 8
-
-/** The scene's depth is written whole, no test: the export decided every pixel. */
-const EXPORT_DEPTH_STATE: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: true,
-  depthCompare: 'always',
-}
 
 /** The resources the export's group names, in the identity that tells when one moved. */
 function followExport(
@@ -86,29 +85,9 @@ function exportEntries(
   ]
 }
 
-/** The render pass that writes the scene's depth into `view`. */
-const depthExportPass = (view: GPUTextureView): GPURenderPassDescriptor => ({
-  label: RASTER_DEPTH_EXPORT_PASS,
-  colorAttachments: [],
-  depthStencilAttachment: {
-    view,
-    depthClearValue: DEPTH_CLEAR,
-    depthLoadOp: 'clear',
-    depthStoreOp: 'store',
-  },
-})
-
-const dispatchExport = (
-  compute: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
-  width: number,
-  height: number,
-) => {
-  const pipeline = stage.get()
-  if (!pipeline) return
-  compute.setPipeline(pipeline)
-  compute.dispatchWorkgroups(ceilDiv(width, EXPORT_SIDE), ceilDiv(height, EXPORT_SIDE))
-}
+/** The shading masks, written with the identifiers at the image's allocated size. */
+const createShadingMasks = (device: GPUDevice, width: number, height: number) =>
+  storageTexture(device, 'Trillion3D shading masks', [width, height], 'r32uint')
 
 const DEPTH_PASS: GPUComputePassDescriptor = { label: RASTER_OCCLUDER_HIZ_PASS }
 const RESOLVE_PASS: GPUComputePassDescriptor = { label: RASTER_RESOLVE_PASS }
@@ -138,13 +117,7 @@ export function createRasterExport(
 ) {
   const z = exportPipelines(device),
     wide = hasWideAtomics(device)
-  // The shading masks, written with the identifiers at the image's allocated size.
-  const maskTexture = device.createTexture({
-    label: 'Trillion3D shading masks',
-    size: [width, height],
-    format: 'r32uint',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const maskTexture = createShadingMasks(device, width, height)
   const maskView = maskTexture.createView()
   const identity = createWebgpuBindIdentity(),
     sceneDepth = sceneDepthOf(device, z, work, wide)
@@ -159,15 +132,28 @@ export function createRasterExport(
       })
     return group!
   }
+  /** The export's kernel `stage` over the image, in a pass of its own (`descriptor`). */
+  const exported = (
+    steps: ComputeRun,
+    descriptor: GPUComputePassDescriptor,
+    stage: ComputeStage,
+    input: GpuRasterInput,
+  ) => {
+    dispatchOn(
+      steps.pass(descriptor),
+      stage,
+      grouped(input),
+      ceilDiv(width, EXPORT_SIDE),
+      ceilDiv(height, EXPORT_SIDE),
+    )
+  }
   return {
     /** The shading masks of the closed image (`packShadingMask`), the bins' kernels' input. */
     mask: maskView,
     dispose: () => maskTexture.destroy(),
     /** The depth of the buffer, into the level zero the pyramid reduces; no identifier. */
     encodeDepth(steps: ComputeRun, input: GpuRasterInput) {
-      const compute = steps.pass(DEPTH_PASS)
-      compute.setBindGroup(0, grouped(input))
-      dispatchExport(compute, z.depth, width, height)
+      exported(steps, DEPTH_PASS, z.depth, input)
     },
     /** The closed image: the identifiers, then the scene's depth over the viewport `[w, h]`. */
     encodeClose(
@@ -176,17 +162,16 @@ export function createRasterExport(
       viewportWidth: number,
       viewportHeight: number,
     ) {
-      const compute = steps.pass(RESOLVE_PASS)
-      compute.setBindGroup(0, grouped(input))
-      dispatchExport(compute, z.ids, width, height)
+      exported(steps, RESOLVE_PASS, z.ids, input)
       sceneDepth(steps, input, viewportWidth, viewportHeight)
     },
   }
 }
 
 /** What draws the scene's depth attachment of a closed image over its viewport, in a render pass
- *  of its own (`depthExportShader`): its group and its pass held, made again when the resources
- *  they name moved. With the 64-bit word the depth is the buffer's, else level zero's. */
+ *  of its own (`depthExportShader`): its group held, made again when the resources it names moved,
+ *  and its pass held, its depth view the image's. With the 64-bit word the depth is the buffer's,
+ *  else level zero's. */
 function sceneDepthOf(
   device: GPUDevice,
   z: ReturnType<typeof exportPipelines>,
@@ -194,9 +179,9 @@ function sceneDepthOf(
   wide: boolean,
 ) {
   const identity = createWebgpuBindIdentity()
-  let group: GPUBindGroup | undefined,
-    depthFor: GPUTextureView | undefined,
-    pass: GPURenderPassDescriptor | undefined
+  let group: GPUBindGroup | undefined
+  // The render pass that writes the scene's depth, its view the image's.
+  const pass = depthOnlyPass(RASTER_DEPTH_EXPORT_PASS, DEPTH_CLEAR)
   return (steps: ComputeRun, input: GpuRasterInput, width: number, height: number) => {
     identity.next[0] = wide ? work : input.hizView
     identity.next[1] = wide ? input.uniform : undefined
@@ -210,11 +195,8 @@ function sceneDepthOf(
             ])
           : sequentialEntries([input.hizView]),
       })
-    if (depthFor !== input.depthView) {
-      depthFor = input.depthView
-      pass = depthExportPass(input.depthView)
-    }
-    drawFullscreenTriangle(steps.apart(), pass!, z.sceneDepth.get(), group!, width, height)
+    pass.depthStencilAttachment.view = input.depthView
+    drawFullscreenTriangle(steps.apart(), pass, z.sceneDepth.get(), group!, width, height)
   }
 }
 
@@ -259,7 +241,8 @@ function exportPipelinesOf(device: GPUDevice) {
       EXPORT_SCENE_DEPTH,
       [],
     ),
-    depthStencil: EXPORT_DEPTH_STATE,
+    // The export decided every pixel.
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   }).ask()
   return {
     layout,

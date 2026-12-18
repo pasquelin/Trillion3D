@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../contracts/cache.ts'
+import { refusedAs } from '../../../../tests/kit/assert/refused.ts'
 import {
   channelIndex,
   channelsMeet,
@@ -69,13 +69,9 @@ test('responses, channel and enabled override the profile, by name or by number'
 test('an enabled that names none of the four is refused by its own code, the four listed', () => {
   assert.throws(
     () => resolveCollision({ enabled: 'nope' as never }, 'solid'),
-    (error: unknown) => {
-      assert.ok(error instanceof EngineError)
-      assert.equal(error.code, 'COLLISION_ENABLED')
-      assert.match(error.message, /"nope" does not exist: off, queries, simulation, both\./)
-      assert.deepEqual(error.details, { enabled: 'nope' })
-      return true
-    },
+    refusedAs('COLLISION_ENABLED', /"nope" does not exist: off, queries, simulation, both\./, {
+      enabled: 'nope',
+    }),
   )
   // A word every object inherits is no switch either.
   assert.throws(() => resolveCollision({ enabled: 'toString' as never }, 'solid'), {
@@ -89,22 +85,16 @@ test('a response or a profile named by a word every object inherits is refused b
   for (const response of ['toString', 'constructor', '__proto__', 'hasOwnProperty'])
     assert.throws(
       () => resolveCollision({ responses: { avatar: response as never } }, 'solid'),
-      (error: unknown) => {
-        assert.ok(error instanceof EngineError)
-        assert.equal(error.code, 'COLLISION_RESPONSE')
-        assert.match(error.message, new RegExp(`"${response}" for channel "avatar" does not exist`))
-        assert.deepEqual(error.details, { channel: 'avatar', response })
-        return true
-      },
+      refusedAs(
+        'COLLISION_RESPONSE',
+        new RegExp(`"${response}" for channel "avatar" does not exist`),
+        { channel: 'avatar', response },
+      ),
     )
   for (const profile of ['toString', 'constructor', '__proto__', 'valueOf']) {
-    const refused = (error: unknown) => {
-      assert.ok(error instanceof EngineError)
-      assert.equal(error.code, 'COLLISION_PROFILE', profile)
-      assert.match(error.message, new RegExp(`"${profile}" does not exist`))
-      assert.deepEqual(error.details, { profile })
-      return true
-    }
+    const refused = refusedAs('COLLISION_PROFILE', new RegExp(`"${profile}" does not exist`), {
+      profile,
+    })
     assert.throws(() => resolveCollision({ profile: profile as never }, 'solid'), refused)
     assert.throws(() => resolveCollision(undefined, profile as never), refused, 'as a fallback')
   }

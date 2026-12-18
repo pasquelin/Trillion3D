@@ -53,69 +53,59 @@ test('FrontSide visbuffer culls a back-facing triangle', () => {
   material.dispose()
 })
 
-test('a metalness map B=0 keeps a dielectric; B=1 is a metal', () => {
-  const dielectric = G.dataTexture(new Uint8Array([0, 255, 0, 255]), 1, 1, 'rgba')
-  const metal = G.dataTexture(new Uint8Array([0, 255, 255, 255]), 1, 1, 'rgba')
-  const a = G.standardSurface({
-    color: 0xffffff,
-    metalness: 1,
-    roughness: 1,
-    metalnessMap: dielectric,
-  })
-  const b = G.standardSurface({
-    color: 0xffffff,
-    metalness: 1,
-    roughness: 1,
-    metalnessMap: metal,
-  })
+/** Two white metals told apart by one map in `slot`, of the texels `low` and `high`: whether their
+ *  quads shade apart, the first surface given to `held` while its map still lives, then all
+ *  released. */
+function mapsShadeApart(
+  slot: 'metalnessMap' | 'roughnessMap',
+  low: number[],
+  high: number[],
+  held: (a: ReturnType<typeof G.standardSurface>) => void = () => {},
+) {
+  const lowMap = G.dataTexture(new Uint8Array(low), 1, 1, 'rgba')
+  const highMap = G.dataTexture(new Uint8Array(high), 1, 1, 'rgba')
+  const surface = (map: typeof lowMap) =>
+    G.standardSurface({
+      color: 0xffffff,
+      metalness: 1,
+      roughness: 1,
+      ...(slot === 'metalnessMap' ? { metalnessMap: map } : { roughnessMap: map }),
+    })
+  const a = surface(lowMap),
+    b = surface(highMap)
   const { pages, geometry } = quadPages(a, [0, 0, 1, 0, 1, 1, 0, 1])
-  const metalPages = pages.map((page) => ({ ...page, material: surfaceOf(b) }))
+  const other = pages.map((page) => ({ ...page, material: surfaceOf(b) }))
   const cam = camera(),
     size: [number, number] = [16, 16]
   const ids = rasterVisibilityIds(pages, identityRoots(), engineCamera(cam), size)
-  const dark = shadeVisibility(ids, pages, identityRoots(), engineCamera(cam), size),
-    bright = shadeVisibility(ids, metalPages, identityRoots(), engineCamera(cam), size)
-  assert.ok(compareImages(dark, bright).maxChannelError > 0)
-  assert.equal(surfaceOf(a).metalness, 1)
-  assert.ok(surfaceOf(a).metalnessMap)
-  geometry.dispose()
-  a.dispose()
-  b.dispose()
-  dielectric.dispose()
-  metal.dispose()
+  const apart =
+    compareImages(
+      shadeVisibility(ids, pages, identityRoots(), engineCamera(cam), size),
+      shadeVisibility(ids, other, identityRoots(), engineCamera(cam), size),
+    ).maxChannelError > 0
+  try {
+    held(a)
+  } finally {
+    geometry.dispose()
+    a.dispose()
+    b.dispose()
+    lowMap.dispose()
+    highMap.dispose()
+  }
+  return apart
+}
+
+test('a metalness map B=0 keeps a dielectric; B=1 is a metal', () => {
+  assert.ok(
+    mapsShadeApart('metalnessMap', [0, 255, 0, 255], [0, 255, 255, 255], (a) => {
+      assert.equal(surfaceOf(a).metalness, 1)
+      assert.ok(surfaceOf(a).metalnessMap)
+    }),
+  )
 })
 
 test('a roughness map G channel changes the GGX highlight', () => {
-  const smooth = G.dataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, 'rgba')
-  const rough = G.dataTexture(new Uint8Array([0, 255, 0, 255]), 1, 1, 'rgba')
-  const a = G.standardSurface({
-    color: 0xffffff,
-    metalness: 1,
-    roughness: 1,
-    roughnessMap: smooth,
-  })
-  const b = G.standardSurface({
-    color: 0xffffff,
-    metalness: 1,
-    roughness: 1,
-    roughnessMap: rough,
-  })
-  const { pages, geometry } = quadPages(a, [0, 0, 1, 0, 1, 1, 0, 1])
-  const roughPages = pages.map((page) => ({ ...page, material: surfaceOf(b) }))
-  const cam = camera(),
-    size: [number, number] = [16, 16]
-  const ids = rasterVisibilityIds(pages, identityRoots(), engineCamera(cam), size)
-  assert.ok(
-    compareImages(
-      shadeVisibility(ids, pages, identityRoots(), engineCamera(cam), size),
-      shadeVisibility(ids, roughPages, identityRoots(), engineCamera(cam), size),
-    ).maxChannelError > 0,
-  )
-  geometry.dispose()
-  a.dispose()
-  b.dispose()
-  smooth.dispose()
-  rough.dispose()
+  assert.ok(mapsShadeApart('roughnessMap', [0, 0, 0, 255], [0, 255, 0, 255]))
 })
 
 test('transmissive MeshPhysicalMaterial is not packed for the visbuffer', () => {

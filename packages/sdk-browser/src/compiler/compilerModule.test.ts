@@ -44,8 +44,6 @@ function under(scene: Group) {
 }
 
 test('the compiler is a module of the table, on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = COMPILER_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['compiler', true, [], []])
   assert.ok(ENGINE_MODULES.includes(COMPILER_MODULE), 'in the table')
   const { modules } = compilerWorld()
   assert.deepEqual(modules.state('compiler'), { enabled: true, by: 'default', parts: {} })

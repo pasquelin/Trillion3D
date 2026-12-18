@@ -20,6 +20,7 @@ import {
 import { pagedShadowSunsEntryWgsl } from './projectionEntryWgsl.ts'
 import { pipelinesFor } from './projectionPipelines.ts'
 import { pagedShadowLocalsProjectionWgsl, pagedShadowSunsProjectionWgsl } from './projectionWgsl.ts'
+import { layoutEntriesOf } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const CODE = pagedShadowSunsProjectionWgsl(ON)
 
@@ -79,8 +80,7 @@ test('a set that holds the feature has its own projection pipelines, its suns’
     off,
     'a like set shares its pipelines',
   )
-  const bindings = (p: typeof off) =>
-    (p.sunsLayout as unknown as { entries: { binding: number }[] }).entries.map((e) => e.binding)
+  const bindings = (p: typeof off) => layoutEntriesOf(p.sunsLayout).map((e) => e.binding)
   assert.equal(bindings(off).includes(6), false)
   assert.equal(bindings(on).includes(6), true)
   assert.deepEqual(

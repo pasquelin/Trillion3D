@@ -4,16 +4,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { BodyRecord } from '../../../../sdk-core/src/physics/bodyRecord.ts'
-import { cooked, landed, modelStreamer, settle, stubFetch, tile } from './tiles.fixture.ts'
+import { cooked, landed, modelStreamer, place, settle, stubFetch, tile } from './tiles.fixture.ts'
 
 test('a tile its model placed by a skinned node is no body; one a still node placed is ground', async () => {
   // Node 1 draws through a skin; node 0 as it stands. Each places the one tile, 10 m apart.
-  const at = (node: number) => ({
-    ...{ node, collider: 0, position: [node * 10, 0, 0] },
-    ...{ rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
-  })
   const fetched = stubFetch(
-    cooked([{ kind: 'mesh', tiles: [tile()] }], [at(0), at(1)]),
+    cooked(
+      [{ kind: 'mesh', tiles: [tile()] }],
+      [0, 1].map((node) => place(node, { collider: 0 })),
+    ),
     new Uint8Array(8),
   )
   const streamer = modelStreamer({ bodies: 16 })

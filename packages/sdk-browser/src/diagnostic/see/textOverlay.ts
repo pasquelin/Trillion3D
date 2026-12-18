@@ -44,3 +44,22 @@ export function createTextOverlay(device: GPUDevice, gate: LandingGate) {
     },
   }
 }
+
+/** The text of a diagnostic view whose one overlay a session holds (`createTextOverlay`): made at
+ *  the first image of the session's runtime that writes it (`of`), its programs' landing told the
+ *  runtime's frame gate; given back with it to the device the runtime holds now (`dispose`, whether
+ *  it held one). */
+export function sessionTextOverlays() {
+  const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
+  return {
+    of(rt: { readonly run: { readonly gate: LandingGate } }, device: GPUDevice) {
+      let overlay = overlays.get(rt)
+      if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device, rt.run.gate)))
+      return overlay
+    },
+    dispose(rt: { readonly gpu: { readonly device?: GPUDevice | undefined } }) {
+      overlays.get(rt)?.dispose(rt.gpu.device)
+      return overlays.delete(rt)
+    },
+  }
+}

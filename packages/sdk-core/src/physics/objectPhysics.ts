@@ -13,7 +13,7 @@ import { bodyInstanceOf } from './bodyInstance.ts'
 import { checkedShape } from './shapeTypes.ts'
 import { assertFinite, assertFiniteXyz, holdPush } from './pushes.ts'
 import {
-  checkHeightFieldRegion,
+  checkHeightFieldBounds,
   type HeightFieldRegion,
   type HeightFieldWritten,
 } from './heightFieldRegion.ts'
@@ -311,16 +311,20 @@ export class ObjectPhysics {
   }
   /**
    * Sends `region` of its height field again (`PhysicsHeightField`), read from `shape.heights` or
-   * `shape.quadMaterials` as they hold now: the page writes the arrays, then names what it wrote.
-   * The bodies over it wake, those raised ground would bury lifted. Refuses a body of another
-   * shape, a region outside the field, and one holding a height not finite or a rank of no
-   * material.
+   * `shape.quadMaterials` as they hold when the next frame sends it: the page writes the arrays,
+   * then names what it wrote. The regions of one kind a frame writes that overlap or touch go as
+   * one, the least that covers them, those apart apart: a field written in many pieces sends its
+   * ground once, two dabs far apart two dabs. The call reads no value: its values are checked
+   * once, as the frame reads and sends them — a region holding a height not finite or a rank of no
+   * material then is not sent, but refused, `world.physics.error` a `PHYSICS_FAILED` naming the
+   * node. The bodies over it wake, those raised ground would bury lifted. Refuses at once a body
+   * of another shape, and a region outside the field or not of whole numbers.
    * @example ground.physics.writeHeightField('heights', { x: 4, z: 4, width: 3, depth: 3 })
    */
   writeHeightField(what: HeightFieldWritten, region: HeightFieldRegion) {
     if (this.shape?.type !== 'heightField')
       throw new TypeError('Only a height field body writes a region of its height field.')
-    checkHeightFieldRegion(this.shape, what, region)
+    checkHeightFieldBounds(this.shape, what, region)
     this._host?.heightField?.(this, what, region)
   }
   /**

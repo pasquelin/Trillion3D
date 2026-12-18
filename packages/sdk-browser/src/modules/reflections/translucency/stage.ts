@@ -25,12 +25,13 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { hdrTarget } from '../../../scene/targetFormats.ts'
 import {
   BLEND_EQUATIONS,
   COLOUR_ONLY,
@@ -42,11 +43,8 @@ import {
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
-import {
-  fullscreenDescriptor,
-  listSwapped,
-  preparedPipeline,
-} from '../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
@@ -112,16 +110,13 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
     code: TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   })
   const draw = (entry: string, blend: GPUBlendState, writeMask?: number) =>
-    preparedPipeline(
+    preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        composeLayout(device),
-        entry,
-        [{ format: HDR_FORMAT, blend, ...(writeMask !== undefined && { writeMask }) }],
-        'Trillion3D traced translucency compose',
-      ),
+      'Trillion3D traced translucency compose',
+      module,
+      composeLayout(device),
+      entry,
+      [hdrTarget(blend, writeMask)],
     )
   return [
     draw('scale', { color: BLEND_EQUATIONS.multiply.color, alpha: SCALED_BY_ALPHA }),
@@ -133,51 +128,42 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
 const traceKernel = oncePerDeviceOverPrograms(
   (device: GPUDevice, light: LightAtlasFormat, programs) => {
     const label = `Trillion3D traced translucency trace ${light} ${sceneMaskKey(programs)}`
-    const layouts = [
-      device.createBindGroupLayout({ label, entries: tracedTranslucencyEntries(light) }),
-      reflectionLayout(device),
-      device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
-    ]
-    const stages = startedComputeStages(
+    // Over its own group, the reflections' and the scene's.
+    return startedComputeKernel(
       device,
       label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: tracedTranslucencyProgram(light, programs) }),
+      tracedTranslucencyEntries(light),
+      tracedTranslucencyProgram(light, programs),
       [RTT_TRACE_ENTRY],
+      [
+        reflectionLayout(device),
+        device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
+      ],
     )
-    return { layouts, stages }
   },
 )
 const traceMaker = heldMakerOf(traceKernel)
 
 /** The denoising's three kernels (the resolve, the temporal accumulation, the spatial filter), compiled off the frame, each over its own layout. */
 const denoiseKernels = oncePerDevice((device: GPUDevice) =>
-  ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => {
-    const label = `Trillion3D traced translucency ${entry}`
-    const layouts = [
-      device.createBindGroupLayout({ label, entries: RTT_PASS_ENTRIES[entry]() }),
-      reflectionLayout(device),
-    ]
-    const stages = startedComputeStages(
+  ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => ({
+    entry,
+    // Over its own group and the reflections'.
+    ...startedComputeKernel(
       device,
-      label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: tracedTranslucencyDenoiseProgram(entry) }),
+      `Trillion3D traced translucency ${entry}`,
+      RTT_PASS_ENTRIES[entry](),
+      tracedTranslucencyDenoiseProgram(entry),
       [entry],
-    )
-    return { entry, layouts, stages }
-  }),
+      [reflectionLayout(device)],
+    ),
+  })),
 )
 
 /** The textures of one size: the trace's three (a texel a block of pixels), the resolved radiance, the history and its past, two each that take turns, and the radiance and throughput the composition reads. */
 function createTextures(device: GPUDevice, size: readonly [number, number], block: number) {
   const make = (label: string, format: GPUTextureFormat, [w, h]: readonly [number, number]) =>
-    device.createTexture({
-      label: `Trillion3D traced translucency ${label}`,
-      size: [w, h],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    storageTexture(device, `Trillion3D traced translucency ${label}`, [w, h], format)
   const trace: [number, number] = [ceilDiv(size[0], block), ceilDiv(size[1], block)]
   return {
     size: [size[0], size[1]] as const,
@@ -565,7 +551,7 @@ function encodeCompose(
     })
   const pass = encoder.beginRenderPass({
     label: TRACED_TRANSLUCENCY_COMPOSE_PASS,
-    colorAttachments: [{ view: colour, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(colour)],
   })
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setBindGroup(0, state.composeGroup!)

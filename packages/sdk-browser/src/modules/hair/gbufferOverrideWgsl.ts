@@ -12,14 +12,16 @@ import {
   SURFACE_WORDS_FORMAT,
 } from '../../materials/surface/surfaceOutputs.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
-import { hairListedPixel, hairTileQuadVs } from './tilesWgsl.ts'
+import {
+  hairListedPixel,
+  hairTilePixelEntry,
+  hairTileQuadVs,
+  hairTileWalkWgsl,
+} from './tilesWgsl.ts'
 import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
-  HAIR_ONLY_DEPTH_FORMAT,
-  HAIR_TILE_LISTS,
-  HAIR_TILE_EDGE,
 } from './visibilityMath.ts'
 
 /** How much of the strands `hairWriteGBufferData` writes into the surfaces: nothing, a placeholder, the normal and the roughness, the whole surface. */
@@ -56,17 +58,9 @@ const HAIR_PIXEL_FLAGS =
  */
 export const hairGbufferOverrideWgsl = (write: number) =>
   wgslProgram(
-    `@group(0) @binding(1) var<storage,read> counts:array<u32,${HAIR_TILE_LISTS}>;
-@group(0) @binding(2) var<storage,read> tiles:array<u32>;
-@group(0) @binding(3) var nodeIndex:texture_2d<u32>;
-@group(0) @binding(4) var<storage,read> nodeData:array<u32>;
-@group(0) @binding(5) var hairOnlyDepth:texture_storage_2d<${HAIR_ONLY_DEPTH_FORMAT},read>;
-@group(0) @binding(6) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
+    `@group(0) @binding(6) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
 @group(0) @binding(7) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;
-@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairGbufferOverride(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
- let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
- if(!at.ok){return;}
- let pixel=at.pixel;
+${hairTilePixelEntry('hairGbufferOverride')}
  if(!(textureLoad(hairOnlyDepth,vec2i(pixel)).x>0.0)){return;}
  let desc=textureLoad(nodeIndex,vec2i(pixel),0).x;
  let first=desc&${HAIR_NODE_OFFSET_MASK}u;
@@ -96,7 +90,7 @@ export const hairGbufferOverrideWgsl = (write: number) =>
  }
  textureStore(words,vec2i(pixel),0,vec4u(${HAIR_PIXEL_FLAGS}u,0u,0u,0u));
 }`,
-    [HAIR_IMAGE_WGSL, hairListedPixel, FLAT_INDEX_WGSL],
+    [HAIR_IMAGE_WGSL, hairTileWalkWgsl('read'), hairListedPixel, FLAT_INDEX_WGSL],
   )
 
 /**

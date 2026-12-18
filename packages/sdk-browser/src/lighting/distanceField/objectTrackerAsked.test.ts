@@ -8,9 +8,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
-import { atlas, field, IDENTITY, rootAt, type Root } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { atlas, field, rootAt, type Root } from './objectTracker.fixture.ts'
 
-const atOrigin = () => ({ elements: new Float64Array(IDENTITY) })
+const atOrigin = () => ({ elements: Float64Array.from(IDENTITY_MATRIX4) })
 
 test('ask starts the build of a root cut at run time and places nothing; a retired root, a compiled one and a stand-in ask none', () => {
   const built = { ...field, mesh: -1 } as MeshField

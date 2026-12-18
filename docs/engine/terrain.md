@@ -54,9 +54,10 @@ kept levels' triangles: a new list the world cuts anew, drawing the old one mean
 
 **Layers.** `layers.ts`: a byte a layer a sample, the layers of a sample side by side. Each held
 component wears an instance of the terrain's material (`layerTextures.ts`, `material.instance`)
-holding one RGBA texture of `grain + 1` texels a side per four layers, filled from the weights and
-written again over a write's texels; a material whose graph names no `terrainWeights0` is worn as
-it is. The vertices carry their texel's coordinate in their component, at the texel's centre
+holding one RGBA texture of `grain + 1` texels a side for each four layers whose
+`terrainWeights<k>` its graph names, filled from the weights and written again over a write's
+texels. A four the graph never names has no texture — `blendLayers` never names a four of masks
+alone —, and a material whose graph names no `terrainWeights<k>` is worn as it is. The vertices carry their texel's coordinate in their component, at the texel's centre
 (`levelMesh.ts`). `layerBlend.ts` writes the layer blend into a graph: one texture read
 a four layers, then each layer weighed. The layer dominating a quad — most weight over its four
 samples, at least its `minimumWeight` — names what it is made of (`dominantLayer`).
@@ -66,7 +67,10 @@ terrain at its corner, wearing the terrain's material; its body a `PhysicsHeight
 its samples and quad ranks (`HEIGHT_FIELD_HOLE` a hole, else one past the dominant layer, 0 for
 none) and one material a rank (the component's, then each layer's). `sdk-core/src/physics/heightField.ts`
 packs the ADD's data words; a write copies the region into the field's arrays and calls
-`writeHeightField`, which the session sends as `HEIGHT_FIELD_WRITE` (`CommandWriter.heightFieldWrite`).
+`writeHeightField`, which the session sends as `HEIGHT_FIELD_WRITE` (`CommandWriter.heightFieldWrite`),
+the frame's writes of a body and a kind that overlap or touch as one region, the least over them,
+those apart apart, each checked as it is read then (`sessionFields.ts`). A
+new terrain material changes the colliders' matter alone: sent in place, no body made again.
 In the module, `terrain.cpp` builds Jolt's `HeightFieldShape` with the materials and a last hole
 material (`TerrainMaterial`, told apart by its name's address: no RTTI), a rank past the materials
 the last of them; a write widens the region to whole blocks (`GetHeights`, `SetHeights`) or sets the

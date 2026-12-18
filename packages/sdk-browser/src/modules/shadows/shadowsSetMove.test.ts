@@ -27,6 +27,7 @@ import {
   levelThree,
   MOVED,
 } from './shadowsSetMove.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** How many times the cache of the set `session` holds is emptied from now on. */
 function emptied({ rt }: Session) {
@@ -179,7 +180,7 @@ test('a move is one record: the set held, the settings it is planned with, what 
   assert.equal(move.asked.occlusion, false, 'what the next set is asked')
   assert.equal(move.landed, false)
   land()
-  for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
+  await stepUntil(() => causes.includes(CAUSE.programLanded), 200, turn)
   assert.equal(move.landed, true, 'landed')
   assert.equal(
     planMapSettings(rt).shadows.shadowQuality,
@@ -230,7 +231,7 @@ test('a move whose programs are all refused is no landing in the ledger', async 
   const asked = causes.length
   const told = () => causes.indexOf(CAUSE.programLanded, asked) !== -1
   refuse()
-  for (let waited = 0; waited < 200 && !told(); waited++) await turn()
+  await stepUntil(told, 200, turn)
   assert.equal(told(), true, 'their end told')
   assert.equal(swapsLanded(device), undefined, 'refused: no image owed to a page’s read')
 })

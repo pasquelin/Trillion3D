@@ -1,5 +1,7 @@
 import { DEPTH_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../scene/targetFormats.ts'
+import { createReduced, disposeReduced, type ReducedLayers } from './translucencyReduced.ts'
 import { texelBytesOf } from '../gpu/core/textureBytes.ts'
+import { attachmentTexture, type AttachmentTexture } from '../gpu/core/attachmentTexture.ts'
 import { layersGroup, noModulationView } from './translucencyLayers.ts'
 import { RESPONSIVE_FORMAT } from './responsive.ts'
 import type { TranslucencyExtent } from './translucencyScale.ts'
@@ -55,6 +57,11 @@ export interface TranslucencyTargets {
    *  what its image was composed with, which the temporal pass reads (`shownTranslucency`) until the
    *  next image draws. Moved by `markDrawn`, `markFused`, `settle` and `forget` only. */
   phase: 'idle' | 'drawn' | 'fused' | 'shown'
+  /** Whether the image the targets were drawn for composed them onto a view of it: set by each composition
+   *  (`composeSet`), cleared as an image begins its layers (`encodeBlend`), which `forget` leaves as it is — the
+   *  layers composed under the water at once, then forgotten, are still the image's (a planar mirror's prefilter
+   *  reads them, `../modules/planarReflections/layers.ts`). */
+  composed: boolean
   /** The targets of the layers drawn after the motion blur, made while the scene holds some; they
    *  have no `late` of their own. */
   late?: TranslucencyTargets
@@ -63,52 +70,12 @@ export interface TranslucencyTargets {
   holdout?: { texture: GPUTexture; view: GPUTextureView; pending: boolean }
   /** The image the late layers are composed into, at the display's size or the render's, the
    *  larger: the late set's. */
-  lateImage?: { texture: GPUTexture; view: GPUTextureView }
+  lateImage?: AttachmentTexture
 }
-
-/** What a set of textures smaller than the image holds beside them (`TranslucencyTargets.reduced`). */
-export interface ReducedLayers {
-  /** True when this image's layers are drawn at a size other than the image's (`fitLayers`): only then do the passes of the smaller layers
-   *  run (their depth, feedback, marks and the scaled-up composition). False where the share and the basis leave the layers the image's
-   *  size. */
-  apart: boolean
-  /** The scene's depth at the textures' size, the layers' depth test (`translucencyDepth.ts`); the late set holds the first set's. */
-  depthView: GPUTextureView
-  /** The texture behind `depthView`, owned by the first set. */
-  depthTexture?: GPUTexture
-  /** Whether the depth is made this image (`layersReady`): the layers are not drawn before. Read on the first set's (`depthOwner`). */
-  depthReady: boolean
-  /** The late set's link to the first set's, which owns the depth and its state. */
-  main?: ReducedLayers
-  /** The texture feedback the layers write, at the textures' size and read by nothing: the layers write the request of the image's
-   *  pixels, which the smaller target cannot hold. */
-  feedbackTexture: GPUTexture
-  feedbackView: GPUTextureView
-  /** Whether a pass of this image's layers posted requests in `feedbackView`, which is then cleared no more (`layersFeedback`) and laid
-   *  over the image's feedback target after the passes (`layReducedFeedback`). */
-  feedbackPosted: boolean
-  /** The marks of the responsiveness pass (`translucencyResponsive.ts`), made when it first draws. */
-  responsive?: { texture: GPUTexture; view: GPUTextureView }
-  /** What this set's composition at scale reads its place from (`translucencyCompose.ts`), made at the first composition. */
-  upsample?: UpsampleState
-}
-
-/** The set that owns the depth of `reduced`: the first, which the late set links to. */
-export const depthOwner = (reduced: ReducedLayers) => reduced.main ?? reduced
 
 /** Whether the layers of `set` are drawn at a size other than the image's this image. */
 export const layersApart = (set: Pick<TranslucencyTargets, 'reduced'> | undefined) =>
   !!set?.reduced?.apart
-
-/** The words of the place the smaller layers `set` are composed from, their buffer, and the group that binds them with the depths of the
- *  layers and of the scene, made again when either depth changes. */
-export interface UpsampleState {
-  uniform: GPUBuffer
-  floats: Float32Array<ArrayBuffer>
-  group?: GPUBindGroup
-  low?: GPUTextureView
-  full?: GPUTextureView
-}
 
 /** The image drew into the targets. */
 export const markDrawn = (translucency: TranslucencyTargets) => {
@@ -125,6 +92,18 @@ export const settle = (translucency: TranslucencyTargets) => {
 /** The targets hold nothing the image or the temporal pass reads. */
 export const forget = (translucency: TranslucencyTargets) => {
   translucency.phase = 'idle'
+}
+/** An image begins its layers (`encodeBlend`): the targets, the late ones too, hold nothing of it, nothing composed yet
+ *  (`TranslucencyTargets.composed`). */
+export function beginImage(translucency: TranslucencyTargets) {
+  begun(translucency)
+  if (translucency.late) begun(translucency.late)
+}
+
+/** One set of targets at an image's start (`beginImage`): forgotten, nothing composed. */
+function begun(set: TranslucencyTargets) {
+  forget(set)
+  set.composed = false
 }
 
 /** The clear of the translucency target, then of the modulation target. With the alpha holdout the
@@ -172,16 +151,9 @@ function createTargets(
   if (active && extent?.scaled) [width, height] = [extent.width, extent.height]
   const size = { width: active ? width : 1, height: active ? height : 1 }
   const made = (label: string) =>
-    device.createTexture({
-      label,
-      size,
-      format: HDR_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-  const color = made('Trillion3D translucency'),
-    modulation = made('Trillion3D translucency modulation')
-  const colorView = color.createView(),
-    modulationView = modulation.createView()
+    attachmentTexture(device, label, HDR_FORMAT, size.width, size.height)
+  const { texture: color, view: colorView } = made('Trillion3D translucency')
+  const { texture: modulation, view: modulationView } = made('Trillion3D translucency modulation')
   return {
     color,
     colorView,
@@ -199,6 +171,7 @@ function createTargets(
     extent: [size.width, size.height],
     drawn: [size.width, size.height],
     phase: 'idle',
+    composed: false,
   }
 }
 
@@ -217,59 +190,19 @@ export function createTranslucency(
 ): TranslucencyTargets {
   const targets = createTargets(device, width, height, active, extent)
   const smaller = active && !!extent?.scaled
-  if (smaller) targets.reduced = createReduced(device, targets)
+  if (smaller) targets.reduced = createReduced(device, targets.extent)
   if (active && lateImage) {
     targets.late = createTargets(device, width, height, true, extent)
-    if (smaller) targets.late.reduced = createReduced(device, targets.late, targets.reduced)
-    const texture = device.createTexture({
-      label: 'Trillion3D translucency late image',
-      size: lateImage,
-      format: HDR_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    targets.lateImage = { texture, view: texture.createView() }
+    if (smaller) targets.late.reduced = createReduced(device, targets.late.extent, targets.reduced)
+    targets.lateImage = attachmentTexture(
+      device,
+      'Trillion3D translucency late image',
+      HDR_FORMAT,
+      lateImage[0],
+      lateImage[1],
+    )
   }
   return targets
-}
-
-/** What the smaller textures `set` add: the texture feedback it writes and the depth — made by the first set, linked from the late one
- *  (`main`). */
-function createReduced(
-  device: GPUDevice,
-  set: TranslucencyTargets,
-  main?: ReducedLayers,
-): ReducedLayers {
-  const size = [set.extent[0], set.extent[1]]
-  const feedbackTexture = device.createTexture({
-    label: 'Trillion3D translucency feedback',
-    size,
-    format: FEEDBACK_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const own = {
-    apart: false,
-    depthReady: false,
-    feedbackTexture,
-    feedbackView: feedbackTexture.createView(),
-    feedbackPosted: false,
-  }
-  if (main) return { ...own, depthView: main.depthView, main }
-  const depthTexture = device.createTexture({
-    label: 'Trillion3D translucency depth',
-    size,
-    format: DEPTH_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return { ...own, depthTexture, depthView: depthTexture.createView() }
-}
-
-/** Gives back what `createReduced` made and the marks and the place's uniform made later. */
-function disposeReduced(reduced: ReducedLayers | undefined) {
-  if (!reduced) return
-  reduced.depthTexture?.destroy()
-  reduced.feedbackTexture.destroy()
-  reduced.responsive?.texture.destroy()
-  reduced.upsample?.uniform.destroy()
 }
 
 /** The translucency this image was composed with, `undefined` where it composed none: what the temporal pass reads of it — at the image's

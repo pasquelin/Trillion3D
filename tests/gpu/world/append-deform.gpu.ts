@@ -6,11 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { appendCases, assertApart, type Apart } from './appendCases.ts'
 
 appendCases('appendDeformPage.ts', 'appendDeform', [
@@ -38,12 +34,11 @@ interface PosesResult extends PageProofResult {
 }
 
 test('rows of one batch posed differently draw each its own pose, stably', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'appendDeformPage.ts'),
     'appendDeform',
     'runPoses',
   )) as PosesResult
-  assertSoundProof(result)
   for (const sessions of result.sessions)
     assert.deepEqual(sessions, [1, 1], 'the session was never opened again')
   // Each joined image is its fresh open's (`assertApart`), and the three poses' images lie beyond

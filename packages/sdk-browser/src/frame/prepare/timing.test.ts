@@ -89,29 +89,25 @@ const TWO_PASSES: [bigint, bigint][] = [
   [4n, 9n],
 ]
 
-test('the controller reads the busy time of an image whose every pass was read', async () => {
-  assert.deepEqual(
-    (
-      await observed([
-        [1n, 3n],
-        [4n, 7n],
-      ])
-    ).seen,
+for (const [name, passes, seen] of [
+  [
+    'the controller reads the busy time of an image whose every pass was read',
+    [
+      [1n, 3n],
+      [4n, 7n],
+    ],
     [6],
-  )
-})
-
-test('an image with a pass whose timestamps cannot be read hands no time', async () => {
-  assert.deepEqual(
-    (
-      await observed([
-        [1n, 3n],
-        [4n, 0n],
-      ])
-    ).seen,
+  ],
+  [
+    'an image with a pass whose timestamps cannot be read hands no time',
+    [
+      [1n, 3n],
+      [4n, 0n],
+    ],
     [null],
-  )
-})
+  ],
+] as [string, [bigint, bigint][], (number | null)[]][])
+  test(name, async () => assert.deepEqual((await observed(passes)).seen, seen))
 
 test('the controller is handed the views drawn beside the main one in the busy time, over their frames', async () => {
   const { seen } = await observed(TWO_PASSES, [], 0, 6)

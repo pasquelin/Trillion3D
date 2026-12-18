@@ -1,6 +1,7 @@
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
+import { clearedAttachment, clearedView } from '../../gpu/core/passTargets.ts'
 
 type Attachments = Array<GPURenderPassColorAttachment | null>
 
@@ -38,11 +39,7 @@ function attachmentMemo(attach: (view: GPUTextureView) => GPURenderPassColorAtta
   }
 }
 
-const feedback: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-})
+const feedback = frameRecord(clearedAttachment())
 
 /**
  * Attachment of the virtual-texture feedback target, and the only rule of its load: the first pass
@@ -59,12 +56,7 @@ export function feedbackAttachment(rt: WebgpuPagesRuntime) {
 
 /** The surfaces cleared: rebuilding them every image allocated five objects to write the same
  *  fields. */
-const cleared = attachmentMemo((view) => ({
-  view,
-  loadOp: 'clear' as const,
-  storeOp: 'store' as const,
-  clearValue: [0, 0, 0, 0],
-}))
+const cleared = attachmentMemo((view) => clearedView(view))
 
 /** Surface colour attachments, cleared. */
 export const surfaceColorAttachments = cleared.of

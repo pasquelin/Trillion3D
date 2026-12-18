@@ -14,10 +14,7 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import {
-  preparedComputePipeline,
-  type PreparedPipeline,
-} from '../../../../lighting/deferred/fullscreen.ts'
+import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import {
   PAGED_SHADOW_PROJECTION_BINDING,
@@ -39,7 +36,9 @@ import {
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
+import { PAGED_SHADOW_FRONT_CONSTANTS } from './projectionPixelWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { moduleStageOver, preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
 
 type MaskFormat = ReturnType<typeof onePassMaskFormat>
 
@@ -63,7 +62,11 @@ export interface Pipelines extends InputPipelines {
 interface InputPipelines {
   sunsLayout: GPUBindGroupLayout
   sunsPipelineLayout: GPUPipelineLayout
+  /** The suns' module, made at the first ask of a pipeline of it. */
+  sunsModule?: GPUShaderModule
   suns?: PreparedPipeline<GPUComputePipeline>
+  /** The suns' pipeline over the nearest translucent layer: the same module, its pixel the receiver its fragment's own trace makes (`PAGED_SHADOW_FRONT_LAYER`). */
+  sunsFront?: PreparedPipeline<GPUComputePipeline>
   /** The suns' pass of the `hair` cut: a pass that reads the strands' shadow on the surfaces (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`), made at its first ask. */
   sunsHair?: LocalsPass
   locals: Map<string, LocalsPass>
@@ -249,37 +252,47 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   const label = `${inputLabel('pagedShadow.projection.suns.hair', input)}`
   return (passes.sunsHair = {
     groupLayout,
-    pipeline: preparedComputePipeline(p.device, {
-      label: PAGED_SHADOW_PROJECTION_PASS,
-      layout: p.device.createPipelineLayout({
-        bindGroupLayouts: [p.pagedShadowLayout, groupLayout],
+    pipeline: moduleStageOver(
+      p.device,
+      [p.pagedShadowLayout, groupLayout],
+      p.device.createShaderModule({
+        label,
+        code: pagedShadowSunsProjectionWgsl(p.layout, input, true),
       }),
-      compute: {
-        module: p.device.createShaderModule({
-          label,
-          code: pagedShadowSunsProjectionWgsl(p.layout, input, true),
-        }),
-        entryPoint: 'pagedShadowProjectSuns',
-      },
-    }),
+      'pagedShadowProjectSuns',
+      PAGED_SHADOW_PROJECTION_PASS,
+    ),
   })
 }
 
-/** The suns' pipeline of `p` over the pixels of `input`, made at its first ask. */
-export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer') {
+/** The suns' module of `p` over the pixels of `input`, made at its first ask. */
+function sunsModuleOf(p: Pipelines, input: PagedShadowInputType) {
   const passes = passesOf(p, input)
   const label = `${inputLabel('pagedShadow.projection.suns', input)}`
-  return (passes.suns ??= preparedComputePipeline(p.device, {
-    label: PAGED_SHADOW_PROJECTION_PASS,
-    layout: passes.sunsPipelineLayout,
-    compute: {
-      module: p.device.createShaderModule({
-        label,
-        code: pagedShadowSunsProjectionWgsl(p.layout, input),
-      }),
-      entryPoint: 'pagedShadowProjectSuns',
-    },
+  return (passes.sunsModule ??= p.device.createShaderModule({
+    label,
+    code: pagedShadowSunsProjectionWgsl(p.layout, input),
   }))
+}
+
+/** A suns' pipeline of `p` over the pixels of `input`, of `constants`. */
+const sunsStage = (p: Pipelines, input: PagedShadowInputType, constants?: Record<string, number>) =>
+  preparedComputeStage(
+    p.device,
+    passesOf(p, input).sunsPipelineLayout,
+    sunsModuleOf(p, input),
+    'pagedShadowProjectSuns',
+    constants,
+    PAGED_SHADOW_PROJECTION_PASS,
+  )
+
+/** The suns' pipeline of `p` over the pixels of `input`, made at its first ask; with `front`, over the nearest translucent layer
+ *  (`frontSunProjection.ts`): the surfaces' module, its pixel the receiver its fragment's own trace makes (`PAGED_SHADOW_FRONT_LAYER`). */
+export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffer', front = false) {
+  const passes = passesOf(p, input)
+  return front
+    ? (passes.sunsFront ??= sunsStage(p, input, PAGED_SHADOW_FRONT_CONSTANTS))
+    : (passes.suns ??= sunsStage(p, input))
 }
 
 /** The local lights' pipeline of `p` over the pixels of `input` writing a mask of `format`, made at its
@@ -306,11 +319,14 @@ export function localsPipeline(
     })
     pass = {
       groupLayout,
-      pipeline: preparedComputePipeline(p.device, {
-        label: PAGED_SHADOW_PROJECTION_PASS,
+      pipeline: preparedComputeStage(
+        p.device,
         layout,
-        compute: { module, entryPoint: 'pagedShadowProjectLocals' },
-      }),
+        module,
+        'pagedShadowProjectLocals',
+        undefined,
+        PAGED_SHADOW_PROJECTION_PASS,
+      ),
     }
     locals.set(key, pass)
   }
@@ -343,12 +359,18 @@ export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
 
 /** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
  *  of the mask's `format` — prepared by the prepare step (`preparePagedShadowPipelines`), asked with the
- *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`). */
+ *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`) —, and with `front` the suns' over the nearest translucent layer
+ *  (`frontSunProjection.ts`), which the prepare step compiles where the translucent surfaces' shadow is traced. */
 export const pagedShadowProjectionStages = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   format: MaskFormat,
+  front = false,
 ) => {
   const p = pipelinesFor(device, layout)
-  return [sunsPipeline(p), localsPipeline(p, format).pipeline]
+  return [
+    sunsPipeline(p),
+    localsPipeline(p, format).pipeline,
+    ...(front ? [sunsPipeline(p, 'gbuffer', true)] : []),
+  ]
 }

@@ -4,6 +4,7 @@
 // further than that share's complement; nothing changed where the share is none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
@@ -13,12 +14,9 @@ type Run = {
   layeredLift: (lift: number, share: number) => number
 }
 const run = shaderRun<Run>(rejectShadingShader('rgba8unorm'), ['layeredInput', 'layeredLift'], {})
+/** Asserts `actual` is `expected` to 7 decimals (`near`). */
 const close = (actual: number[], expected: number[], what: string) =>
-  assert.deepEqual(
-    actual.map((v) => +v.toFixed(7)),
-    expected.map((v) => +v.toFixed(7)),
-    what,
-  )
+  near(actual, expected, what, 1e-7)
 
 test('with no share of the layers astray, the input and the lift are as they were, bit for bit', () => {
   const held = [0.1234567, 0.7654321, 0.5]

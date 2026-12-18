@@ -6,11 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { entryPointsSet } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
-import {
-  PARTICLE_FLOATS,
-  type ParticlePool,
-} from '../../../../../sdk-core/src/modules/particles/particles.ts'
+import { PARTICLE_FLOATS } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import {
   axisAngleQuaternion,
   rotateByQuaternion,
@@ -20,6 +18,12 @@ import { createWebgpuParticles } from './webgpuParticles.ts'
 import { ARENA_HEAD_BYTES, WINDOW_BYTES } from './stateWgsl.ts'
 import { REFRAME, reframeWgsl } from './reframeWgsl.ts'
 import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
+import { worldOf } from '../../../../../sdk-core/src/modules/particles/poolFrame.fixture.ts'
+import {
+  readParticle,
+  writeParticle,
+} from '../../../../../../tests/kit/fakeDevice/fakeParticleStep.ts'
 
 type Bound = { entries: { resource: { buffer: { data: Uint8Array } } }[] }
 const floatsOf = ({ data }: { data: Uint8Array }) =>
@@ -38,11 +42,9 @@ function reframeKernel(bind: Bound, [offset]: readonly number[]) {
     floats = floatsOf(state),
     head = new Uint32Array(state.data.buffer, state.data.byteOffset, HEAD),
     windowAt = member * WINDOW_WORDS
-  const vec = (at: number) => Array.from(floats.subarray(at, at + 4))
-  const particles = Array.from({ length: (floats.length - HEAD) / PARTICLE_FLOATS }, (_, slot) => {
-    const at = HEAD + slot * PARTICLE_FLOATS
-    return { position: vec(at), velocity: vec(at + 4), shape: vec(at + 8), color: vec(at + 12) }
-  })
+  const particles = Array.from({ length: (floats.length - HEAD) / PARTICLE_FLOATS }, (_, slot) =>
+    readParticle(floats, HEAD + slot * PARTICLE_FLOATS),
+  )
   const rows = [0, 1, 2].map((row) => Array.from(framed.subarray(row * 4, row * 4 + 4)))
   const scope = {
     framing: { rows, member, base: placed[REFRAME.at.base] },
@@ -60,18 +62,8 @@ function reframeKernel(bind: Bound, [offset]: readonly number[]) {
   )
   for (let k = 0; k < particles.length; k++) run.reframe([k, 0, 0], [particles.length, 1, 1])
   scope.state.particles.forEach((p, slot) =>
-    floats.set(
-      [...p.position, ...p.velocity, ...p.shape, ...p.color],
-      HEAD + slot * PARTICLE_FLOATS,
-    ),
+    writeParticle(floats, HEAD + slot * PARTICLE_FLOATS, p),
   )
-}
-
-/** Where `p`, a point of `pool`'s frame, stands in the world. */
-function worldOf(pool: ParticlePool, p: ArrayLike<number>) {
-  if (pool.space === 'world') return [0, 1, 2].map((axis) => p[axis] + pool.anchor[axis])
-  const turned = rotateByQuaternion(new Float64Array(3), pool.orientation, p[0], p[1], p[2])
-  return [0, 1, 2].map((axis) => turned[axis] + pool.origin[axis])
 }
 
 const TURN = [
@@ -122,16 +114,7 @@ async function reframing(before: (emitter: ParticleEmitter) => void = () => {}) 
   return { gpu, emitter, pool: emitter.pool, frame, at }
 }
 
-/** The entry points `gpu`'s passes set, in order. */
-const entriesOf = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.computePasses.flatMap(({ commands }) =>
-    commands.flatMap(([name, [x]]) =>
-      name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
-    ),
-  )
-
-const near = (a: readonly number[], b: readonly number[], what: string) =>
-  a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-5, `${what}: ${a} against ${b}`))
+const close = (a: readonly number[], b: readonly number[], what: string) => near(a, b, what, 1e-5)
 
 test('WebGPU: a space switched re-expresses the live particles where they stand, first in the pass', async () => {
   const { gpu, emitter, pool, frame, at } = await reframing()
@@ -151,14 +134,14 @@ test('WebGPU: a space switched re-expresses the live particles where they stand,
   // Where they stood when the space switched: the emitter moved since, and carries them.
   const stood = (slot: number) =>
     worldOf(pool, at(slot)).map((x, a) => x - pool.origin[a] + [2, 3, 4][a])
-  near([0, 2].flatMap(stood), world.flat(), 'where they stood')
+  close([0, 2].flatMap(stood), world.flat(), 'where they stood')
   const going = rotateByQuaternion(new Float64Array(3), TURN, at(2)[4], at(2)[5], at(2)[6])
-  near([...going], [0, 0, 2], 'its velocity turned alone')
+  close([...going], [0, 0, 2], 'its velocity turned alone')
   assert.deepEqual([...at(1)], SLOTS[1], 'a dead one left')
   assert.deepEqual([...at(3)], SLOTS[3], 'one past the window left')
   emitter.burst(1)
   frame()
-  const entries = entriesOf(gpu)
+  const entries = entryPointsSet(gpu.computePasses)
   assert.deepEqual(
     [entries.filter((entry) => entry === 'reframe').length, entries.at(-1)],
     [1, 'bound'],
@@ -168,7 +151,7 @@ test('WebGPU: a space switched re-expresses the live particles where they stand,
   const carried = [0, 2].flatMap((slot) => worldOf(pool, at(slot)))
   emitter.update({ space: 'world' })
   frame()
-  near(
+  close(
     [0, 2].flatMap((slot) => worldOf(pool, at(slot))),
     carried,
     'back where they were carried',
@@ -181,7 +164,7 @@ test('WebGPU: a switch made before the pool held a particle is owed to none; the
   emitter.update({ space: 'world' })
   frame()
   assert.deepEqual([...pool.anchor], [5, 1, -2], 'anchored where the emitter stands')
-  near(
+  close(
     [0, 2].flatMap((slot) => worldOf(pool, at(slot))),
     world.flat(),
     'where they stood',

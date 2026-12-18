@@ -39,22 +39,27 @@ fn assert_alias_refused(code: Option<i32>, summary: &Value) {
         "{message}"
     );
 }
+/// A batch of two jobs from `obj` writing the caches `first` and `second` is refused as an alias,
+/// then `root` removed.
+fn two_writes_refused(root: &Path, obj: &Path, first: &Path, second: &Path) {
+    let spec = root.join("jobs.json");
+    write_spec(&spec, obj, first, second);
+    let (code, summary) = run_batch(&spec);
+    assert_alias_refused(code, &summary);
+    fs::remove_dir_all(root).ok();
+}
 
 /// A02: `x` and `p/../x` refer to the same missing folder. `canonicalize` failed on a missing
 /// path, raw text then served as identity and both jobs were admitted.
 #[test]
 fn a02_two_writes_of_the_same_absent_cache_are_refused() {
     let (root, obj, cache) = fixture("alias-absent");
-    let spec = root.join("jobs.json");
-    write_spec(
-        &spec,
+    two_writes_refused(
+        &root,
         &obj,
         &cache.join("alias-output"),
         &cache.join("alias-parent/../alias-output"),
     );
-    let (code, summary) = run_batch(&spec);
-    assert_alias_refused(code, &summary);
-    fs::remove_dir_all(root).ok();
 }
 /// A02: the same pair, but the folders already exist before the batch.
 #[test]
@@ -63,16 +68,12 @@ fn a02_two_writes_of_the_same_existing_cache_are_refused() {
     let direct = cache.join("alias-output");
     fs::create_dir_all(cache.join("alias-parent")).expect("parent");
     fs::create_dir_all(&direct).expect("cache");
-    let spec = root.join("jobs.json");
-    write_spec(
-        &spec,
+    two_writes_refused(
+        &root,
         &obj,
         &direct,
         &cache.join("alias-parent/../alias-output"),
     );
-    let (code, summary) = run_batch(&spec);
-    assert_alias_refused(code, &summary);
-    fs::remove_dir_all(root).ok();
 }
 /// A02: an existing symbolic link to another job's cache is the same alias.
 #[cfg(unix)]
@@ -83,9 +84,5 @@ fn a02_a_symlink_to_the_same_cache_is_refused() {
     fs::create_dir_all(&direct).expect("cache");
     let link = cache.join("alias-link");
     std::os::unix::fs::symlink(&direct, &link).expect("lien");
-    let spec = root.join("jobs.json");
-    write_spec(&spec, &obj, &direct, &link);
-    let (code, summary) = run_batch(&spec);
-    assert_alias_refused(code, &summary);
-    fs::remove_dir_all(root).ok();
+    two_writes_refused(&root, &obj, &direct, &link);
 }

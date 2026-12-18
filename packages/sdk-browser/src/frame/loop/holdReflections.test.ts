@@ -10,8 +10,8 @@ import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { atImage } from './imageCount.fixture.ts'
 
-/** The reflections' seventh image staged and traced (the trace's depth that image's). */
-const tracedRt = (settings = defaultReflections()) => reflectionsStagedRt(7, settings)
+/** A settled runtime whose last image traced the reflections under `settings`. */
+const tracedRt = (settings = defaultReflections()) => reflectionsStagedRt(true, settings)
 
 test('reflections traced with their history keep a changed view drawn till the images their setting forgets a change in', () => {
   const { rt } = tracedRt()

@@ -23,6 +23,7 @@ import { createPageStreamer } from '../streaming/pageStreamer.ts'
 import { createPageCache } from '../streaming/pageCache.ts'
 import { createWorldBundles, type BundleMove } from './worldBundles.ts'
 import type { PageQueue } from '../streaming/types.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Dag = ReturnType<typeof worldRootsDag>
 
@@ -69,11 +70,24 @@ test('a hold let go while its bundle waits in the queue drops it, its cell still
   assert.deepEqual(heldBy(roots), [1, 3])
 })
 
-test('a bundle the server refuses (404) is asked again at once, its tries, then given up: never asked again', async (t) => {
+/** A world `served` whose server answers the range of bundle `bundle` with `status`, the others
+ *  whole. */
+function refusing(
+  t: TestContext,
+  bundle: number,
+  status: number,
+  serving: Omit<NonNullable<Parameters<typeof served>[1]>, 'answer'> = {},
+) {
   const world = served(t, {
+    ...serving,
     answer: async (from, _to, respond) =>
-      from === world.table.bundles[2].offset ? new Response('', { status: 404 }) : respond(),
+      from === world.table.bundles[bundle].offset ? new Response('', { status }) : respond(),
   })
+  return world
+}
+
+test('a bundle the server refuses (404) is asked again at once, its tries, then given up: never asked again', async (t) => {
+  const world = refusing(t, 2, 404)
   const { roots, queue } = await opened(t, world.manifest)
   await assert.rejects(roots.hold(1), /PAGE_STREAM_FAILED.*after 4 attempts/)
   await assert.rejects(roots.hold(1), /PAGE_STREAM_FAILED/)
@@ -90,10 +104,7 @@ test('a bundle the server refuses (404) is asked again at once, its tries, then 
 
 test('a bundle whose server fails (503) keeps its hold waiting, never refused; let go, it is dropped', async (t) => {
   t.mock.method(Math, 'random', () => 0) // no wait between the loader's quick tries
-  const world = served(t, {
-    answer: async (from, _to, respond) =>
-      from === world.table.bundles[1].offset ? new Response('', { status: 503 }) : respond(),
-  })
+  const world = refusing(t, 1, 503)
   const { roots, queue } = await opened(t, world.manifest)
   const bundle = bundleOf(world.table, 1)
   const leaving = new AbortController()
@@ -109,11 +120,7 @@ test('a bundle whose server fails (503) keeps its hold waiting, never refused; l
 
 test('a bundle read for one page request alone, refused for good, is refused at once again', async (t) => {
   const { clusters, groups, culling } = worldRootsDag()
-  const world = served(t, {
-    dag: { clusters, groups, culling },
-    answer: async (from, _to, respond) =>
-      from === world.table.bundles[2].offset ? new Response('', { status: 404 }) : respond(),
-  })
+  const world = refusing(t, 2, 404, { dag: { clusters, groups, culling } })
   const { roots, queue } = await opened(t, world.manifest)
   const far = roots.dag!.pages.find((page) => page.holder === 2)! // cell 1's HLOD 1 root
   await assert.rejects(queue.readBytes(far.url, queue.signal), /PAGE_STREAM_FAILED/)
@@ -171,7 +178,7 @@ test('a cell held before its world is bound waits for the bind, then reads', asy
   const queue = createPageStreamer([], 'http://world/', { cache: createPageCache() })
   t.after(() => queue.dispose())
   const held = roots.hold(1)
-  await new Promise(setImmediate)
+  await turns(1)
   roots.bind(queue)
   await held
   assert.deepEqual(ranges, [rangeOf(table, 2, 4)])

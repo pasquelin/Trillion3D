@@ -18,6 +18,7 @@ import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import { createVoxelBuffers, type VoxelGraphMaps } from './voxelGpu.ts'
 import type { FogAtlas } from './voxelGraph.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('the voxelisation of objects whose graph reads a texture writes each image allocating nothing', () => {
   installGpuGlobals()
@@ -31,7 +32,7 @@ test('the voxelisation of objects whose graph reads a texture writes each image 
   const store = createSceneFogVolumeStore()
   store.add({ id: 'smoke', graph: g })
   store.add({ id: 'mist', graph: g })
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const camera = { depthViewProj: identity, world: identity, eye: [0, 0, 0] }
   const settings = {
     volumetricFogVoxelizationSlicesPerPass: 8,

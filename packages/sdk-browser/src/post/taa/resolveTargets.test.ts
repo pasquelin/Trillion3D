@@ -21,6 +21,7 @@ import {
   TAA_SPATIAL_ANTI_ALIASING_PASS,
   TAA_UPDATE_HISTORY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The passes two frames begin — the second updating display layers, once its twin has compiled —,
  *  the updates compiled at preparation, and whether each target stores. */
@@ -48,7 +49,7 @@ async function updatePasses(timed = true) {
   computePasses.length = 0
   // The first frame updates no layer, its layered twin compiling off the frame.
   encode()
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   encode()
   temporal.dispose()
   // The zero texel bound for a responsiveness is no target.

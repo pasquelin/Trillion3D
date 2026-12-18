@@ -9,6 +9,7 @@ import { placeVolumes, placementOf, playbackSeconds, type State } from './liveSh
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a playing volume advances by the world’s seconds since the last image that placed one', () => {
   const scene = { lastClock: NaN }
@@ -32,7 +33,7 @@ test('a playing volume advances by the world’s seconds since the last image th
   )
 })
 
-const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const identity = Array.from(IDENTITY_MATRIX4)
 // Four frames of a volume of 4³ voxels.
 const entry = { resolution: [4, 4, 4], frames: [0, 1, 2, 3].map(() => ({ matrix: identity })) }
 const sparse = { volumeOfNode: () => entry } as unknown as SparseVolumes

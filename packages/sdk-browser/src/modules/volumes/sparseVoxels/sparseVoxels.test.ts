@@ -16,6 +16,7 @@ import {
   voxelListBytes,
 } from './sparseVoxelPlan.ts'
 import { SV_PARAMS_BYTES, SV_ROW_THREADS } from './voxelDataWgsl.ts'
+import { assertKernelTexts } from '../kernelBindings.fixture.ts'
 
 test('the grid of a mip level is the volume shifted down, never under one voxel', () => {
   assert.deepEqual(mipVolumeResolution([64, 32, 3], 2), [16, 8, 1])
@@ -58,24 +59,15 @@ test('the parameters are laid out as the kernels read them', () => {
 })
 
 test('each kernel text declares its entry point over the bindings its layout lists', () => {
-  const entry = (text: string) =>
-    [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
-  const bindings = (text: string) =>
-    [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
-  const cases: [string, string, number[]][] = [
-    [SV_CLEAR_ALLOCATOR_WGSL, 'clearAllocator', [0]],
-    [SV_ALLOCATE_SPARSE_VOXELS_WGSL, 'allocateSparseCells', [0, 1, 2, 3]],
-    [SV_ALLOCATE_TO_REFINE_WGSL, 'allocateSparseCellsToRefine', [0, 1, 2, 3, 4, 5]],
-    [SV_REFINE_SPARSE_VOXELS_WGSL, 'refineSparseCells', [0, 1, 2, 3, 4, 5, 6, 7]],
-    [SV_FLUSH_REFINED_WGSL, 'flushRefinedVoxels', [0, 1, 2, 3, 4]],
-    [SV_GROUP_ARGS_WGSL, 'groupArgs', [0, 1]],
-    [SV_BLAS_WGSL, 'createSparseCellBlas', [0, 1, 2, 3]],
-  ]
-  for (const [text, name, ids] of cases) {
-    assert.deepEqual(entry(text), [name])
-    assert.deepEqual(bindings(text), ids, name)
-    assert.equal(text.includes('`'), false, name)
-  }
+  assertKernelTexts([
+    [SV_CLEAR_ALLOCATOR_WGSL, ['clearAllocator'], [0]],
+    [SV_ALLOCATE_SPARSE_VOXELS_WGSL, ['allocateSparseCells'], [0, 1, 2, 3]],
+    [SV_ALLOCATE_TO_REFINE_WGSL, ['allocateSparseCellsToRefine'], [0, 1, 2, 3, 4, 5]],
+    [SV_REFINE_SPARSE_VOXELS_WGSL, ['refineSparseCells'], [0, 1, 2, 3, 4, 5, 6, 7]],
+    [SV_FLUSH_REFINED_WGSL, ['flushRefinedVoxels'], [0, 1, 2, 3, 4]],
+    [SV_GROUP_ARGS_WGSL, ['groupArgs'], [0, 1]],
+    [SV_BLAS_WGSL, ['createSparseCellBlas'], [0, 1, 2, 3]],
+  ])
 })
 
 test('a list is dispatched in rows of 32768 groups and its kernels read the same row width', () => {

@@ -30,6 +30,7 @@ import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import type { PoseComposer } from '../poses/poseState.ts'
 import { compiledModel } from './compiledModel.fixture.ts'
+import { rowAt } from './models.fixture.ts'
 import { placementIndex, type LoadedModel } from './loadedModel.ts'
 import { answerModelInstances, type ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
@@ -58,13 +59,6 @@ async function copiesOf(model: LoadedModel, capacity: number) {
   const cell = copiedCell(copies)!
   return { copies, scene, models, ...cell, first: placementIndex(copies) }
 }
-
-/** Where row `row` of `rows` stands on x and y, and whether it is drawn. */
-const rowAt = (rows: PlacementRows, row: number) => [
-  rows.matrices[16 * row + 12],
-  rows.matrices[16 * row + 13],
-  rows.live[row],
-]
 
 test('a full-scope compile puts a small model in one cell, which every copy draws', async (t) => {
   const terrain = await compiledModel(t, 'mountain-terrain')

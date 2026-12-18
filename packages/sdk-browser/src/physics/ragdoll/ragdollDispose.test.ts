@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { assertAnimated, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import { humanoid } from './ragdollHumanoid.fixture.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 
@@ -20,9 +20,7 @@ test('dispose frees every body of a ragdoll and gives its bones back to the anim
   world.run(2)
   assert.equal(world.bodies.count.bodies, ground, 'every part let go of')
   assert.equal(world.jolt.active(), 0, 'nothing of it simulates')
-  ragdoll.parts.forEach(({ bone }, k) =>
-    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
-  )
+  assertAnimated(model, ragdoll, animated)
   // Its slots serve again: 16 bodies hold the ground and one ragdoll at a time, never two.
   for (let i = 0; i < 2; i++) {
     const again = world.place(2 * i + 2, 0).ragdoll

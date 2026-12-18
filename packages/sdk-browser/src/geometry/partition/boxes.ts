@@ -134,9 +134,16 @@ const refreshBoxes = (b: Boxes) => {
 /** Whether the core parent `rank` (none: the scene root) moved since the refresh `since`. */
 const moved = (b: Boxes, rank: number, since: number) => (b.frames.get(rank)?.moved ?? 0) > since
 
+/** Whether a parent of `page` moved since its box was written: a loop, not a callback, as each
+ *  page and cell a walk meets asks it, each frame. */
+const parentMoved = (b: Boxes, page: Declared, since: number) => {
+  for (let k = 0; k < page.parents.length; k++) if (moved(b, page.parents[k], since)) return true
+  return false
+}
+
 const boxAround = (b: Boxes, page: Declared) => {
   const since = page.written
-  if (since >= 0 && !page.parents.some((rank) => moved(b, rank, since))) return page.box
+  if (since >= 0 && !parentMoved(b, page, since)) return page.box
   page.box.set(page.declared)
   for (const rank of page.parents) {
     if (!b.displaced.has(rank)) continue

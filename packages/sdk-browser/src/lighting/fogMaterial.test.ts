@@ -38,6 +38,8 @@ import {
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
 import { assertProgramAssembles } from '../gpu/core/wgslNames.fixture.ts'
 import { NO_GATE } from './deferred/gatedDevice.fixture.ts'
+import { mismatchedGraph } from '../materials/graph/graphBody.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 
 test('a fog-free material reaches both the opaque flag and transparent shader', () => {
   const material = G.familySurface('standard', { fog: false })
@@ -176,14 +178,8 @@ test('an object of the store changes with its graph: a write to the graph is a n
 })
 
 /** A graph that wires an output the way the compile refuses: a width no output takes. */
-function brokenGraph(domain: 'volume' | 'lightPattern') {
-  const g = material.graph(domain)
-  g.output(
-    domain === 'volume' ? 'baseColor' : 'emissive',
-    g.add(g.constant(1, 2), g.constant(1, 2, 3)),
-  )
-  return g
-}
+const brokenGraph = (domain: 'volume' | 'lightPattern') =>
+  mismatchedGraph(domain, domain === 'volume' ? 'baseColor' : 'emissive')
 
 test('a graph the voxelisation cannot compile is named once with the others, the light pattern’s by its own frame', () => {
   takeGraphRefusals()
@@ -245,7 +241,7 @@ test('the voxelisation reads the image’s clocks, the world’s time and the wa
   const { device, writes } = fakeDevice()
   const store = createSceneFogVolumeStore()
   store.add({ id: 'smoke' })
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const camera = { depthViewProj: identity, world: identity, eye: [0, 0, 0] }
   const settings = {
     volumetricFogVoxelizationSlicesPerPass: 8,

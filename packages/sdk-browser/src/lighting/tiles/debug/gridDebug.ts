@@ -1,7 +1,7 @@
+import { pipelineGroup } from '../../../gpu/core/computeBindings.ts'
 import { readHizSetting } from '../../../../../sdk-core/src/contracts/hizOptions.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../../diagnostic/see/screenPass.ts'
@@ -69,7 +69,7 @@ export function encodeLightGridHeatmap(
   ])
   device.queue.writeBuffer(state.params, 0, state.words)
   drawScreenPass(encoder, PASS, pipeline, gpu.displayView, [
-    screenPassGroup(device, pipeline, [
+    pipelineGroup(device, pipeline, [
       { buffer: state.params },
       gpu.depthView,
       { buffer: tiles.buffer },

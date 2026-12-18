@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
-import { chainBytes, gridBytes, majorantChain } from './gridBuild.ts'
+import { chainBytes, encodeMajorantGrid, gridBytes, majorantChain } from './gridBuild.ts'
+import { VG_PARAMS_STRIDE } from './gridPasses.ts'
 import { packMajorantParams, packMarkParams, packSizeParams } from './gridPack.ts'
 import { topLevelBitmaskEntries, VG_TOP_LEVEL_BITMASK_WGSL } from './topLevelBitmaskWgsl.ts'
 import { VG_CLEAR_TOP_LEVEL_WGSL } from './clearTopLevelWgsl.ts'
@@ -11,6 +12,7 @@ import { VG_MARK_FRUSTUM_GRID_WGSL, VG_MARK_PARAMS_BYTES } from './markFrustumGr
 import { VG_TOP_LEVEL_VOXEL_SIZE_WGSL, VG_SIZE_PARAMS_BYTES } from './topLevelVoxelSizeWgsl.ts'
 import { VG_TYPES_WGSL } from './gridTypesWgsl.ts'
 import type { GridSettings, GridView } from './gridPlan.ts'
+import { assertKernelTexts } from '../kernelBindings.fixture.ts'
 
 const SETTINGS = {
   minimumVoxelSizeInFrustum: 0.1,
@@ -105,6 +107,40 @@ test('the majorant chain folds four cells a side at a time down to one cell, and
   assert.equal(chainBytes([1, 1, 1]), 256)
 })
 
+/** The uniform slots `encodeMajorantGrid` writes over a top level of `resolution`, each with the input grid's resolution it
+ *  packs (`packMajorantParams`, words 4 to 6), its passes' pipelines not compiled. */
+function majorantSlotsWritten(resolution: readonly [number, number, number], maximum: boolean) {
+  const slots: [number, number[]][] = []
+  const stage = { layout: {}, pipeline: { get: () => undefined } }
+  encodeMajorantGrid({
+    device: {
+      queue: {
+        writeBuffer: (_: GPUBuffer, offset: number, data: ArrayBuffer) =>
+          slots.push([offset / VG_PARAMS_STRIDE, [...new Int32Array(data).slice(4, 7)]]),
+      },
+      createBindGroup: () => ({}),
+    },
+    encoder: { beginComputePass: () => ({ end() {} }) },
+    passes: { buildMajorant: stage, downsampleMajorant: stage, copyMaximum: stage },
+    chain: [{}, {}],
+    resolution,
+    indirectionGrid: false,
+    maximum,
+  } as unknown as Parameters<typeof encodeMajorantGrid>[0])
+  return slots
+}
+
+test('the majorant writes only the uniform slots its passes read: the build, then one a fold of the chain', () => {
+  assert.deepEqual(majorantSlotsWritten([8, 8, 8], false), [[0, [8, 8, 8]]])
+  assert.deepEqual(majorantSlotsWritten([1, 1, 1], true), [[0, [1, 1, 1]]])
+  // Slot 0 the build over the top level, slot 1 the first fold reading it, slot 2 the next fold reading its output.
+  assert.deepEqual(majorantSlotsWritten([8, 8, 8], true), [
+    [0, [8, 8, 8]],
+    [1, [8, 8, 8]],
+    [2, [2, 2, 2]],
+  ])
+})
+
 test('the bitmask has the Morton extent of the 4-cell blocks, and the buffers hold their cells', () => {
   assert.equal(topLevelBitmaskEntries([4, 4, 4]), 1)
   assert.equal(topLevelBitmaskEntries([5, 1, 1]), 8)
@@ -113,32 +149,17 @@ test('the bitmask has the Morton extent of the 4-cell blocks, and the buffers ho
 })
 
 test('each kernel text declares its entry points over the bindings its layout lists', () => {
-  const entries = (text: string) =>
-    [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
-  assert.deepEqual(entries(VG_CLEAR_TOP_LEVEL_WGSL), ['clearTopLevel'])
-  assert.deepEqual(entries(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), ['highGridCellSize'])
-  assert.deepEqual(entries(VG_MARK_FRUSTUM_GRID_WGSL), ['markHighGridCellsForViewGrid'])
-  assert.deepEqual(entries(VG_TOP_LEVEL_BITMASK_WGSL), ['topLevelCreateBitmask'])
-  assert.deepEqual(entries(VG_MAJORANT_WGSL), [
-    'buildMaxDensityGrid',
-    'downsampleMajorantVoxelGrid',
-    'copyMaximumIntoMajorantVoxelGrid',
+  assertKernelTexts([
+    [VG_CLEAR_TOP_LEVEL_WGSL, ['clearTopLevel'], [0]],
+    [VG_TOP_LEVEL_VOXEL_SIZE_WGSL, ['highGridCellSize'], [0, 1]],
+    [VG_MARK_FRUSTUM_GRID_WGSL, ['markHighGridCellsForViewGrid'], [0, 1]],
+    [VG_TOP_LEVEL_BITMASK_WGSL, ['topLevelCreateBitmask'], [0, 1, 2]],
+    [
+      VG_MAJORANT_WGSL,
+      ['buildMaxDensityGrid', 'downsampleMajorantVoxelGrid', 'copyMaximumIntoMajorantVoxelGrid'],
+      [0, 1, 2, 3, 4, 5],
+    ],
   ])
-  const bindings = (text: string) =>
-    [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
-  assert.deepEqual(bindings(VG_CLEAR_TOP_LEVEL_WGSL), [0])
-  assert.deepEqual(bindings(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), [0, 1])
-  assert.deepEqual(bindings(VG_MARK_FRUSTUM_GRID_WGSL), [0, 1])
-  assert.deepEqual(bindings(VG_TOP_LEVEL_BITMASK_WGSL), [0, 1, 2])
-  assert.deepEqual(bindings(VG_MAJORANT_WGSL), [0, 1, 2, 3, 4, 5])
-  for (const text of [
-    VG_CLEAR_TOP_LEVEL_WGSL,
-    VG_TOP_LEVEL_VOXEL_SIZE_WGSL,
-    VG_MARK_FRUSTUM_GRID_WGSL,
-    VG_TOP_LEVEL_BITMASK_WGSL,
-    VG_MAJORANT_WGSL,
-  ])
-    assert.equal(text.includes('`'), false)
 })
 
 test('a cleared cell is empty, a size is a float in the cell, the empty index is the one the clear leaves', () => {

@@ -1,5 +1,5 @@
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { IDENTITY_MATRIX4, multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { ShadowCapsuleBody } from '../../../../sdk-core/src/contracts/bodyShadowOptions.ts'
 import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import {
@@ -28,14 +28,13 @@ export function restBodiesOf(
 ): RestBody[] {
   return bodies.map((body) => {
     const rank = skeleton ? skeleton.bones.findIndex((bone) => bone.name === body.bone) : -1
-    const to = rank >= 0 ? invertMatrix4(bind, skeleton!.inverses[rank]) : IDENTITY
+    const to = rank >= 0 ? invertMatrix4(bind, skeleton!.inverses[rank]) : IDENTITY_MATRIX4
     return body.kind === 'sphere'
       ? restSphere(rank, to, body.center, body.radius)
       : restCapsule(rank, to, body.center, body.radius, capsuleAxis(body.rotation), body.length)
   })
 }
 
-const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const meshInverse = new Float64Array(16)
 const joint = new Float64Array(16)
 

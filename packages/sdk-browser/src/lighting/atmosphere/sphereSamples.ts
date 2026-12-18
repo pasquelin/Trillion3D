@@ -1,6 +1,7 @@
 import { TAU } from '../../../../math/src/constants.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { lcgFractions } from '../../../../math/src/sequence/random.ts'
+import { writeSpherePoint } from '../../../../math/src/vector/spherical.ts'
 
 /**
  * THE DIRECTIONS THE AIR SUMS OVER THE SPHERE: a grid of `side × side` cells over the sphere's
@@ -24,10 +25,7 @@ function stratifiedSphere(side: number) {
     for (let j = 0; j < side; j++) {
       const u0 = Math.fround(Math.fround(i + fraction()) * inverse)
       const u1 = Math.fround(Math.fround(j + fraction()) * inverse)
-      const height = 1 - 2 * u0
-      const ring = Math.sqrt(1 - height * height)
-      const turn = TAU * u1
-      out.set([ring * Math.cos(turn), ring * Math.sin(turn), height], (j * side + i) * 3)
+      writeSpherePoint(out, (j * side + i) * 3, 1 - 2 * u0, TAU * u1)
     }
   return out
 }

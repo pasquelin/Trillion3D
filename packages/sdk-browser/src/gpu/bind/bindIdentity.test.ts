@@ -23,16 +23,20 @@ test('a family moves when one of the resources it names changes identity, and on
   assert.equal(identity.moved(), true)
 })
 
+/** `table` named beside `lights` as the family's next set of `identity`: whether the family moved. */
+const naming =
+  (identity: ReturnType<typeof createWebgpuBindIdentity>, lights: object) => (table: object) => {
+    identity.next[0] = lights
+    identity.next[1] = table
+    return identity.moved()
+  }
+
 test('a family holding two identities finds both again when its resources take turns', () => {
   const identity = createWebgpuBindIdentity(2)
   const lights = {},
     even = {},
     odd = {}
-  const name = (table: object) => {
-    identity.next[0] = lights
-    identity.next[1] = table
-    return identity.moved()
-  }
+  const name = naming(identity, lights)
   assert.equal(name(even), true, 'the first frame set is new')
   const evenSlot = identity.slot
   assert.equal(name(odd), true, 'so is the second')
@@ -55,11 +59,7 @@ test('a family holding two identities finds both again when its resources take t
 test('an identity left unnamed for two rounds of turns lets go of what it named', async () => {
   const identity = createWebgpuBindIdentity(2)
   const lights = {}
-  const name = (table: object) => {
-    identity.next[0] = lights
-    identity.next[1] = table
-    return identity.moved()
-  }
+  const name = naming(identity, lights)
   const before = new WeakRef(
     (() => {
       // The targets of the size before a resize: named in turn with the other set, then never again.

@@ -13,6 +13,7 @@ import * as G from '../scene/host/graph/graph.fixture.ts'
 import { orthographicProjection } from '../../../math/src/projection/camera.ts'
 import { createEngineCamera } from './engineCamera.ts'
 import { readCameraWorld, type ViewCamera } from './world.ts'
+import { near } from '../../../math/src/float/near.fixture.ts'
 
 const BOX = { left: -4, right: 4, top: 4, bottom: -4 }
 
@@ -28,9 +29,7 @@ function eye(position: [number, number, number], at: [number, number, number]): 
 const down = () => eye([0, 50, 0], [0, 0, 0])
 
 const close = (actual: ArrayLike<number>, expected: number[]) =>
-  expected.forEach((value, k) =>
-    assert.ok(Math.abs(actual[k] - value) < 1e-9, `${k}: ${actual[k]} ≠ ${value}`),
-  )
+  near(actual, expected, 'the camera')
 const read = (camera: ViewCamera, context = {}, viewport: [number, number] = [1000, 1000]) =>
   readCameraWorld(createEngineCamera(), camera, 1, context, viewport)
 

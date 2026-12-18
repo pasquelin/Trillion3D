@@ -4,10 +4,7 @@ import assert from 'node:assert/strict'
 import { createPageCache } from '../streaming/pageCache.ts'
 import { createPageStreamer } from '../streaming/pageStreamer.ts'
 import { heldBy, opened, served } from './worldRoots.fixture.ts'
-
-const turns = async (count = 4) => {
-  for (let i = 0; i < count; i++) await new Promise(setImmediate)
-}
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a session closed before it binds is refused: a hold waits for the next one, never spins', async (t) => {
   const { manifest } = served(t)
@@ -18,7 +15,7 @@ test('a session closed before it binds is refused: a hold waits for the next one
   roots.bind(dead)
   let landed = false
   const held = roots.hold(1).then(() => (landed = true))
-  await turns()
+  await turns(4)
   assert.equal(landed, false, 'it waits, bound to nothing')
   const next = createPageStreamer([], 'http://world/', { cache: createPageCache() })
   t.after(() => next.dispose())

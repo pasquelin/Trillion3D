@@ -5,9 +5,18 @@
 // presented intervals and fits the scale to it by the area ratio (`createScaleControl`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitting, HOLD_FRAMES, HZ120, refreshControl, simulate } from './scaleFit.fixture.ts'
+import {
+  assertLeftOutThenMost,
+  budgetedImages,
+  fitting,
+  HOLD_FRAMES,
+  HZ120,
+  measured,
+  refreshControl,
+  simulate,
+} from './scaleFit.fixture.ts'
 import { HISTORY } from './scaleTargets.ts'
-import { NO_TIMING } from './dynamicResolution.ts'
+import type { ScaleControl } from './scaleControl.ts'
 
 /** The non-GPU share of every frame, ms: the browser's compositing and the CPU. */
 const OTHER = 0.6
@@ -120,24 +129,9 @@ for (const [hz, g, holds] of [
 
 // The cut's edge scale is one more budget of the render scale's heuristic: one history, one change
 // period, one reset (`dynamicResolution.ts`); its time is the cut's own, `observe`'s fourth argument.
-/** An 'auto' control past its refresh measure, the edge budget 10 ms, and its images: each takes
- *  `ms` on the GPU in all, `edgeMs` for the cut and its raster, drawn at the fractions in force. */
-function budgeted() {
-  const control = refreshControl('auto'),
-    clock = { now: 0 }
-  for (let i = 0; i < 8; i++) {
-    control.tick((clock.now += HZ120), true)
-    control.hold()
-  }
-  control.edge.ask(10, 30)
-  const image = (edgeMs: number, ms = 1, steered = true) => {
-    control.tick((clock.now += HZ120), true)
-    control.drew(control.wanted(), true)
-    control.observe(ms, control.wanted(), steered, edgeMs)
-    return control.edge.now
-  }
-  return { control, image }
-}
+/** The edge budget 10 ms, asked of an 'auto' control (`budgetedImages`). */
+const askEdge = (control: ScaleControl) => void control.edge.ask(10, 30)
+const budgeted = () => budgetedImages('edge', askEdge)
 
 test('the edge scale moves as the render scale does, on a linear model, a time not steered left out', () => {
   const { control, image } = budgeted(),
@@ -155,18 +149,7 @@ test('the edge scale moves as the render scale does, on a linear model, a time n
 })
 
 test('a time of 0 asks for the most a fraction may be, a time of no timing is left out', () => {
-  const lowered = () => {
-    const b = budgeted()
-    for (let i = 0; i < 9; i++) b.image(20)
-    assert.ok(b.control.edge.now < 1)
-    return b
-  }
-  const unmeasured = lowered()
-  const low = unmeasured.control.edge.now
-  for (let i = 0; i < 12; i++) assert.equal(unmeasured.image(NO_TIMING), low, 'left out')
-  const zero = lowered()
-  for (let i = 0; i < 12; i++) zero.image(0)
-  assert.equal(zero.control.edge.now, 1, 'a time of 0: the most')
+  assertLeftOutThenMost('edge', askEdge, 20)
 })
 
 test('over its budget twice in a row, the render scale moves both fractions at once, the edge scale alone waits', () => {
@@ -188,12 +171,8 @@ test('after a reset of the history, a frame over its budget keeps the scale for 
   counted.image(1, 40)
   assert.ok(counted.control.wanted() < 1, 'moved past the hold')
   // A GPU time every tenth image: a second of images, far fewer times, ends it.
-  const control = refreshControl('auto'),
-    clock = { now: 0 }
-  for (let i = 0; i < 8; i++) {
-    control.tick((clock.now += HZ120), true)
-    control.hold()
-  }
+  const control = refreshControl('auto')
+  const clock = measured(control)
   let images = 0
   while (control.wanted() === 1 && images < 400) {
     control.tick((clock.now += HZ120), true)
@@ -205,13 +184,9 @@ test('after a reset of the history, a frame over its budget keeps the scale for 
 })
 
 test('the start-up hold keeps the page’s top: a throttling maximum of 70 % is never passed while the scale is held', () => {
-  const control = refreshControl('auto'),
-    clock = { now: 0 }
+  const control = refreshControl('auto')
   control.rules.dynamicResolutionThrottlingMaxPercent = 70
-  for (let i = 0; i < 8; i++) {
-    control.tick((clock.now += HZ120), true)
-    control.hold()
-  }
+  const clock = measured(control)
   const drawn: number[] = []
   for (let i = 0; i < 2 * HOLD_FRAMES; i++) {
     control.tick((clock.now += HZ120), true)

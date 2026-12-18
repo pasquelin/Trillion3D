@@ -6,10 +6,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { passCommands, written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../../frame/loop/hold.ts'
-import { drawFinalImage, settledRt } from '../../frame/loop/hold.fixture.ts'
+import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { settledRt } from '../../frame/loop/hold.fixture.ts'
+import { heldImage } from '../../frame/loop/holdFrame.fixture.ts'
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
@@ -23,9 +24,9 @@ import { PARTICLE_BYTES } from './gpu/arena.ts'
 
 /** Each compute pass `gpu` began: its label and its dispatches, `window` for one the GPU sizes. */
 const computePassesOf = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.computePasses.map(({ label, commands }) => ({
-    label,
-    dispatches: commands.flatMap(([name, [x]]) =>
+  gpu.computePasses.map((pass) => ({
+    label: pass.label,
+    dispatches: passCommands([pass], (name, [x]) =>
       name === 'dispatchWorkgroups' ? [x] : name === 'dispatchWorkgroupsIndirect' ? ['window'] : [],
     ),
   }))
@@ -202,13 +203,8 @@ test('WebGPU: a step that cannot compile is heard, and its pools stop asking fra
 })
 
 test("WebGPU: a still frame is held until one of the world's pools moves", () => {
-  const rt = settledRt(),
-    { device } = fakeDevice()
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
-  drawFinalImage(rt, device)
+  const { device } = fakeDevice(),
+    rt = heldImage(settledRt(), device)
   assert.equal(holdWebgpuFrame(rt, device), true, 'still, and no pool: held')
   const idle = emitterOf({ capacity: 8 }).pool
   Object.assign(rt.context, { particles: [idle] })

@@ -16,6 +16,7 @@ import {
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import { risenThenDropped } from './pressureBand.fixture.ts'
 const F64 = new Float64Array(1),
   B64 = new BigInt64Array(F64.buffer)
 /** The double right below `x` (x > 0). */
@@ -62,12 +63,7 @@ test('after an overload the bias falls to none in at most one move a quantum, 33
 })
 
 test('a target within a quantum of the bias moves nothing: it is taken silently, no view woken', () => {
-  const cache = new PagedShadowCacheManager()
-  cache.frameStamp = 1
-  const risen = cache.readPoolFeedback(-PAGED_SHADOW_POOL_PAGES, 0)
-  // At the overflow's own bias the asks dropped: a real change, the band lets the bias fall.
-  cache.frameStamp = 2
-  cache.readPoolFeedback(PAGED_SHADOW_POOL_PAGES / 2, 0)
+  const { cache, risen } = risenThenDropped(PAGED_SHADOW_POOL_PAGES / 2)
   // Past the calm frames, a frame drawn at the bias whose asks put the target a fiftieth of a level
   // under it (`fit` × 2^-0.02, `fit` the load's margin, 0.85 × 15/16).
   cache.frameStamp = 3 + PAGED_SHADOW_PRESSURE_CALM_FRAMES

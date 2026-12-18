@@ -100,9 +100,11 @@ test('a height fog that hides nothing is no fog', () => {
   )
 })
 
+/** Asserts `fog` is refused as an environment out of range. */
+const refused = (fog: unknown) =>
+  assert.throws(() => validateSceneFog(fog as never), { code: 'INVALID_SCENE_ENVIRONMENT' })
+
 test('a fog out of range is refused by name', () => {
-  const refused = (fog: unknown) =>
-    assert.throws(() => validateSceneFog(fog as never), { code: 'INVALID_SCENE_ENVIRONMENT' })
   refused({ color: GREY, near: 5, far: 5 })
   refused({ color: GREY, near: -1, far: 5 })
   refused({ color: [1, 1], near: 0, far: 5 })
@@ -245,8 +247,6 @@ test('a fog that holds out is another fog, and the switch is checked', () => {
 })
 
 test('the new fields are refused by name where out of range', () => {
-  const refused = (fog: unknown) =>
-    assert.throws(() => validateSceneFog(fog as never), { code: 'INVALID_SCENE_ENVIRONMENT' })
   refused({ secondLayer: { baseDensity: -1 } })
   refused({ secondLayer: { falloff: Number.NaN } })
   refused({ secondLayer: { heightShift: Infinity } })

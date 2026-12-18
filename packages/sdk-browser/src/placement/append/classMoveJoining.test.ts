@@ -3,6 +3,7 @@
 // joined, as any source the session draws, and never stays in the class the write left — written
 // while the join still runs, the source among the joining ones alone (`sourcesJoining`), or once
 // the join ended and its roots wait, the source among the drawn ones.
+import { setTimeout as pause } from 'node:timers/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -17,14 +18,14 @@ import {
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { primitive } from './appendSession.fixture.ts'
 import { joiningOf } from './classMoves.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('a source written blended once its first join collected it opaque draws blended once it joined', async () => {
   const { rt } = await movingSession([])
   const surface = surfaceOf()
   const joined = addWebgpuPlacements(rt, rowSource(surface), primitive(7, 'held'))
   // No image drawn: its join runs until its roots wait to join, collected opaque.
-  for (let turn = 0; turn < 200 && !rt.growth?.roots.length; turn++)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+  await stepUntil(() => rt.growth?.roots.length, 200, pause, 0)
   assert.ok(rt.growth?.roots.length, 'its opaque roots wait to join')
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken')
   assert.equal(await joined, undefined, 'joined')

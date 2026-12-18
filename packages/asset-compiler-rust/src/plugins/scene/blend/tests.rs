@@ -126,29 +126,12 @@ fn refusal(bytes: &[u8]) -> &'static str {
 // crossed the U's hollow and yielded eleven for seven; ears yield seven.
 #[test]
 fn a_concave_polygon_keeps_its_own_area() {
-    let geometry = Geometry {
-        positions: U_RING
-            .iter()
-            .flat_map(|[x, y]| [*x as f32, *y as f32, 0.0])
-            .collect(),
-        corners: (0..8).collect(),
-        offsets: vec![0, 8],
-        uv: Vec::new(),
-        material: vec![0],
-        sharp: vec![true],
-        sharp_corners: Vec::new(),
-    };
-    let mut out = Out::default();
-    let normals = computed_normals(&geometry).normals;
-    let (mesh, triangles) = build::mesh_json(
-        &geometry,
-        &normals,
-        &[None],
-        "U",
-        &mut out,
-        &std::sync::atomic::AtomicBool::new(false),
-    )
-    .expect("the mesh");
+    let positions = U_RING
+        .iter()
+        .flat_map(|[x, y]| [*x as f32, *y as f32, 0.0])
+        .collect();
+    let (written_mesh, out) = one_face_mesh(positions, Vec::new(), "U", false);
+    let (mesh, triangles) = written_mesh.expect("the mesh");
     assert_eq!(triangles, 6, "eight corners make six triangles");
     assert_eq!(
         out.scene
@@ -176,6 +159,41 @@ fn written<T>(out: &Out, accessor: &Value, reader: fn(&Value, &[u8], usize) -> V
         &out.scene.bin.bytes,
         accessor.as_u64().expect("accessor") as usize,
     )
+}
+
+/// A right triangle of unit sides in the plane `z = 0`, three floats a vertex.
+const TRIANGLE: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+
+/// One sharp face of material 0 over `positions` (three floats a vertex, each vertex a corner in
+/// order) and the UV `uv` (none when empty), written as the mesh `name` under a token raised
+/// where `cancelled`: what the mesh writer answered, and the scene it wrote into.
+fn one_face_mesh(
+    positions: Vec<f32>,
+    uv: Vec<f32>,
+    name: &str,
+    cancelled: bool,
+) -> (Result<(Value, usize)>, Out) {
+    let vertices = (positions.len() / 3) as u32;
+    let geometry = Geometry {
+        positions,
+        corners: (0..vertices).collect(),
+        offsets: vec![0, vertices],
+        uv,
+        material: vec![0],
+        sharp: vec![true],
+        sharp_corners: Vec::new(),
+    };
+    let normals = computed_normals(&geometry).normals;
+    let mut out = Out::default();
+    let mesh = build::mesh_json(
+        &geometry,
+        &normals,
+        &[None],
+        name,
+        &mut out,
+        &AtomicBool::new(cancelled),
+    );
+    (mesh, out)
 }
 
 /// Non-cancelled normal computation shared by the Blender geometry fixtures.

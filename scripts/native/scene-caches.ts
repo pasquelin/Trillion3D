@@ -101,20 +101,12 @@ export function isStale(
   return (compiled ?? 0) > since || firstNewer(sourceOf(scene, root), since) !== null
 }
 
-/** Compiles every stale cache of `scenes`. Without a compiler, a `required` run throws; another
- *  names what it left and goes on, for a caller that may read none of them. */
-export function compileCaches(required = true, scenes = Object.values(TEST_SCENES)): void {
+/** Compiles every stale cache of `scenes`; without a compiler, throws before any is compiled. */
+export function compileCaches(scenes = Object.values(TEST_SCENES)): void {
   const compiled = compilerTime()
   const stale = scenes.filter((scene) => isStale(scene, REPOSITORY_ROOT, compiled))
   if (!stale.length) return
-  try {
-    requireNativeCompiler()
-  } catch (error) {
-    if (required) throw error
-    const names = stale.map((scene) => `${scene.directory}/${cacheOf(scene)}`).join(', ')
-    console.warn(`Scene caches not compiled (${(error as Error).message}): ${names}.`)
-    return
-  }
+  requireNativeCompiler()
   // Only a real compilation is a heavy step: a fresh check never waits for another worktree's.
   heavyStep('compile:caches', () => {
     for (const scene of stale) compileCache(scene)

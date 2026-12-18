@@ -20,6 +20,8 @@ import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 import { standInDrawn, type StandInCut } from './predicates.fixture.ts'
+import { transformAffinePoint } from '../../../../../math/src/vector/vector.ts'
+import { subtract } from '../../../../../math/src/vector/vectorTuple.ts'
 
 /** The reach of error word `word` of node `n` read by placement `w`, in pixels, at its LOD ball's
  *  smallest edge scale (`edge` 0) or its largest (1): the replacement ceiling the descent compares
@@ -197,13 +199,9 @@ export function outsideRootDrawDistance(
   if (!distance) return false
   const centre = [0, 1, 2].map((a) => 0.5 * (lo[a] + hi[a])),
     half = [0, 1, 2].map((a) => 0.5 * (hi[a] - lo[a]))
-  const away = [0, 1, 2].map(
-    (i) =>
-      world[i] * centre[0] +
-      world[4 + i] * centre[1] +
-      world[8 + i] * centre[2] +
-      world[12 + i] -
-      eye[i],
+  const away = subtract(
+    transformAffinePoint([0, 0, 0], world, centre[0], centre[1], centre[2]),
+    eye,
   )
   let radius = 0
   if (!distance.perInstance) {

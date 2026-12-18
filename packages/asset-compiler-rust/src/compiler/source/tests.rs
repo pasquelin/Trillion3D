@@ -31,7 +31,6 @@ fn mapped_glb_keeps_one_bin_slice_and_original_source_hash() {
         .err()
         .expect("hash refusal");
     assert_eq!(refusal.code, "SOURCE_HASH_MISMATCH");
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 #[test]
@@ -97,7 +96,6 @@ fn multiple_buffers_still_pack_and_validate_embedded_length() {
         refusal.message,
         "glTF buffer byteLength exceeds source bytes"
     );
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour: a buffer is a base64 `data:` URI of the length it declares, or a relative path in a
@@ -127,7 +125,6 @@ fn a_buffer_is_a_data_uri_or_a_path_in_a_sub_folder() {
     ] {
         assert!(read(&refused).is_err(), "{refused}");
     }
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour: a binary made growable keeps its bytes and has the room a pass asked for — a mapped
@@ -148,7 +145,6 @@ fn a_binary_made_growable_has_the_room_asked_for() {
     assert_eq!(owned, [9, 8, 7]);
     assert!(owned.capacity() >= 53);
     owned.clear();
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour: a document requiring an extension no reader implements, or of a version above 2.x, is
@@ -193,5 +189,4 @@ fn a_required_extension_nobody_reads_refuses_the_document() {
         json!(1)
     );
     assert_eq!(loaded.binary.bytes(), &[1, 2, 3, 4]);
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

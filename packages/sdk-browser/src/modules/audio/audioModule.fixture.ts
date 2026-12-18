@@ -26,12 +26,7 @@ export function worldOf(t: TestContext) {
 export const startsOf = (context: FakeContext, sound: Sound) =>
   context.sources.filter((source) => source.buffer === sound.buffer).map((s) => s.started?.[1])
 
-/** The page's timers held by hand, from now on: the close of the page's context waits for the
- *  fades of what a stop stopped, `ms` milliseconds of them run by `tick`. */
-export function handTimers(t: TestContext) {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  return (ms: number) => t.mock.timers.tick(ms)
-}
+export { handTimers } from '../../lighting/deferred/fullscreen.fixture.ts'
 
 /** The page left with no context open: whatever it held closed, as a stop closes it. */
 export async function noContext() {

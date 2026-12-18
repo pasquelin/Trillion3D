@@ -3,6 +3,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
+import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { hasBody } from '../bodies/bodied.ts'
 import { createNodeFollower } from '../followNode.ts'
 import type { AskQuery, SessionParts } from './sessionParts.ts'
@@ -11,6 +12,11 @@ import { drawnBySoft } from '../soft/softVertices.ts'
 import { leaveAll } from '../contacts/contacts.ts'
 import { awaitCarry, carryOut } from './sessionCarry.ts'
 import { wavesFrom } from '../water/water.ts'
+
+/** Whether a body made is shaped by nothing of its mesh's but its matter: a static height field,
+ *  whose samples are its own and whose density weighs nothing. */
+const matterAlone = (body: ObjectPhysics) =>
+  body.type === 'static' && body.shape?.type === 'heightField'
 
 /** What a query posted as a copy hands over: nothing, one frozen list for every query — none made
  *  per sweep. */
@@ -173,9 +179,14 @@ export function createSessionControls(c: SessionParts) {
       c.arrived?.push(node)
       s.dirty = true
     },
-    /** A mesh's geometry, material or `physics` changed: not a soft body drawn where it is. */
+    /** A mesh's geometry, material or `physics` changed: not a soft body drawn where it is. A
+     *  static height field made is its own samples, its density weighing nothing: what changed is
+     *  its matter alone, sent in place (`tune`) — never the body made again with every sample —,
+     *  but for one already to be made again: its `physics` set again (`Mesh.physics`). */
     content(node: Object3D) {
       if (drawnBySoft()) return
+      if (hasBody(node) && node.physics._host && !c.stale.has(node) && matterAlone(node.physics))
+        return void node.physics._host.tune(node.physics)
       if (hasBody(node)) c.stale.add(node)
       s.dirty = true
     },

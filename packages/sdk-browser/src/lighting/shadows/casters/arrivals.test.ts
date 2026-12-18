@@ -17,6 +17,7 @@ import {
   ALL_LIGHT_GROUPS_MASK,
   storedChannelsOf,
 } from '../../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import { rootRuns } from './rootWords.fixture.ts'
 
 /** The bits of the word the channels take (`MOBILITY_CHANNELS_SHIFT`). */
 const MOBILITY_CHANNELS = ALL_LIGHT_GROUPS_MASK << MOBILITY_CHANNELS_SHIFT
@@ -156,11 +157,7 @@ test('the arrivals an image carries are told once it is submitted, none by one d
 test('roots appended within the room the state holds arrive, them alone', () => {
   const mobility = createShadowMobility()
   const cast = [MOBILITY_OFTEN_MOVING, 0, 0, 0, MOBILITY_OFTEN_MOVING, 0]
-  const pushed: number[][] = []
-  const write = () =>
-    mobility.writeRoots((first, count) => pushed.push([first, count]), {
-      castFlags: (rank) => cast[rank]!,
-    })
+  const { pushed, write } = rootRuns(mobility, (rank) => cast[rank]!)
   /** The ranks that arrived since the last call, which forgets them. */
   const arrived = () => {
     const ranks = [...Array(32 * mobility.arrivals.length).keys()].filter(

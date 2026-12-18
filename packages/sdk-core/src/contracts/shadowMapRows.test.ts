@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 
 import { QUALITY_LEVELS } from '../runtime/qualityLevels.ts'
 import { resolveSetting, resolveSettings } from './settingRules.ts'
-import { presetShadows, SHADOW_MAP_DEFAULTS } from './shadowOptions.fixture.ts'
+import { presetShadows, refuses, SHADOW_MAP_DEFAULTS } from './shadowOptions.fixture.ts'
 import {
   SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
   SHADOW_PRESET_LEVELS,
@@ -46,8 +46,6 @@ test('the shadow maps’ settings take the rows of the first three quality level
 })
 
 test('the shadow maps’ settings refuse what they cannot take, in words', () => {
-  const refuses = (field: keyof typeof SHADOW_MAP_DEFAULTS, value: unknown, words: RegExp) =>
-    assert.throws(() => resolveSetting(SHADOW_RULES[field], value as never), words, field)
   refuses('shadowMarkCoarsePagesLocal', 3, /from 0 to 2/)
   refuses('shadowMarkCoarsePagesDirectional', 0.5, /whole/)
   refuses('shadowRayCountLocal', 17, /from 0 to 16/)

@@ -4,6 +4,7 @@
 //!
 //! Provenance: the compiled worlds of `partition_pages.rs`; a synthetic lattice of cells at one and
 //! at sixteen times its area, which no compile needs.
+use super::partition::record_nodes;
 use super::*;
 use crate::compiler::tables::partition::pages::*;
 
@@ -24,12 +25,6 @@ fn listed(root: &Value) -> Vec<(u64, u64, Vec<u64>)> {
     meshes.map(entry).collect()
 }
 
-/// The nodes of each cell file a record names, as that file lists them.
-fn nodes(directory: &Path, record: &Value) -> Vec<Value> {
-    let file = read_json(&directory.join(record["url"].as_str().expect("url")));
-    file["nodes"].as_array().expect("nodes").clone()
-}
-
 /// Whether two boxes meet.
 fn meet(a: &[f64], b: &[f64]) -> bool {
     (0..3).all(|axis| a[axis] <= b[axis + 3] && b[axis] <= a[axis + 3])
@@ -40,7 +35,7 @@ fn meet(a: &[f64], b: &[f64]) -> bool {
 /// whose box meets a cube of that side around any cell never past the rows listed.
 pub(super) fn assert_root(directory: &Path, root: &Value) {
     let records = read_records(directory, root).expect("records");
-    let files: Vec<Vec<Value>> = records.iter().map(|r| nodes(directory, r)).collect();
+    let files: Vec<Vec<Value>> = records.iter().map(|r| record_nodes(directory, r)).collect();
     let mut totals = BTreeMap::<u64, u64>::new();
     for node in files.iter().flatten() {
         *totals
@@ -66,7 +61,7 @@ pub(super) fn assert_root(directory: &Path, root: &Value) {
             .iter()
             .flat_map(|page| page["cells"].as_array().expect("cells"));
         let ranks: BTreeSet<u64> = under
-            .flat_map(|record| nodes(directory, record))
+            .flat_map(|record| record_nodes(directory, record))
             .filter_map(|node| node["parent"].as_u64())
             .collect();
         let expected: String = ranks.iter().map(|rank| format!("{rank:08x}")).collect();

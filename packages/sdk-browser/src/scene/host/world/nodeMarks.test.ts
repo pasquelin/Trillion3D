@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { NodeMarks } from './nodeMarks.ts'
 import { sameNodes } from './sameNodes.fixture.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 
 /** A node destroyed and the next node made, which takes its slot. */
 function sharedSlot() {
@@ -76,8 +77,7 @@ test('emptied, it keeps no node alive and holds them again in the new order', ()
 })
 
 test('seeded batches, slots reused among them, answer as a Set does', () => {
-  let seed = 5
-  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+  const random = lcgRandom(5)
   const nodes: Group[] = Array.from({ length: 12 }, () => new Group())
   const marks = new NodeMarks(),
     truth = new Set<Object3D>()

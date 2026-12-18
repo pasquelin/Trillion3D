@@ -50,7 +50,7 @@ export function reflectionHallHovering(kit: ReflectionHallKit) {
   const places = blockPlaces()
   const part = (height: number, paint: ReflectionHallPaint, rise: number) => {
     const shape = engine.geometry.box(SIDE + 0.02, height, SIDE + 0.02)
-    return shownNodes(world, (k) => {
+    return shownNodes(world.scene, (k) => {
       const [x, y, z] = places[k]!
       return put(shape, paint, [x, y + rise, z], false)
     })
@@ -97,11 +97,13 @@ export function reflectionHallMoving(kit: ReflectionHallKit) {
   const post = geometry.cylinder(0.06, 0.06, 2.4, 16)
   for (let i = 0; i < 5; i++) put(post, tint('#7a1a1a'), [-5 + 1.1 * i, 1.22, -12.4])
   const ball = geometry.sphere(0.18, 32, 16)
-  const orbiters = shownNodes(world, (k) =>
+  const orbiters = shownNodes(world.scene, (k) =>
     put(ball, kit.glow(k % 2 ? '#20e0ff' : '#ff30d0', 5), orbitAt(k, 0), false),
   )
   const racer = geometry.sphere(0.12, 24, 12)
-  const racers = shownNodes(world, (k) => put(racer, kit.glow('#ff8020', 6), raceAt(k, 0), false))
+  const racers = shownNodes(world.scene, (k) =>
+    put(racer, kit.glow('#ff8020', 6), raceAt(k, 0), false),
+  )
   const bulb = put(geometry.sphere(0.1, 24, 12), kit.glow('#fff0d0', 10), swingAt(0))
   bulb.castShadow = false
   const lamp = light.spot({

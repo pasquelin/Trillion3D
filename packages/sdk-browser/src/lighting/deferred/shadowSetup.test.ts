@@ -9,10 +9,7 @@ import { litPassShaders } from '../../gpu/core/shaderTexts.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import {
-  SCENE_LIGHT_FLOATS,
-  type SceneLight,
-} from '../../../../sdk-core/src/scene/light/contracts.ts'
+import { SCENE_LIGHT_FLOATS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_FIELD } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import {
@@ -21,6 +18,7 @@ import {
   uploadSceneLights,
 } from '../../frame/backend/state/lightBuffer.ts'
 import { createWebgpuLightState } from '../../frame/backend/state/lights.ts'
+import { pointLight, sunLight } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 
 /** The text of the entry point `entry` of `shader`, to the next entry point or its end. */
 const entryOf = (shader: string, entry: string) => {
@@ -71,18 +69,8 @@ test('the sun’s pass walks the directional lights by their ranks, the local li
 test('the sun pass walks the directional lights by their ranks: the buffer holds their count, then their slots', () => {
   const gpu = fakeDevice()
   const store = createSceneLightStore()
-  const light = (id: string, kind: 'point' | 'directional'): SceneLight =>
-    kind === 'point'
-      ? {
-          id,
-          kind,
-          position: [0, 1, 0],
-          color: [1, 1, 1],
-          intensity: 1,
-          range: 5,
-          castsShadow: false,
-        }
-      : { id, kind, direction: [0, -1, 0], color: [1, 1, 1], intensity: 1, castsShadow: false }
+  const light = (id: string, kind: 'point' | 'directional') =>
+    kind === 'point' ? pointLight({ id, position: [0, 1, 0], range: 5 }) : sunLight({ id })
   store.add(light('lamp', 'point'))
   store.add(light('sun', 'directional'))
   store.add(light('lamp2', 'point'))
@@ -104,16 +92,14 @@ test('the sun pass walks the directional lights by their ranks: the buffer holds
 test('the buffer holds a light’s own strength and its blend with the exposure, whatever the exposure: an exposure moving writes nothing', () => {
   const gpu = fakeDevice()
   const store = createSceneLightStore()
-  const lamp = (id: string, inverseExposureBlend?: number): SceneLight => ({
-    id,
-    kind: 'point',
-    position: [0, 1, 0],
-    color: [1, 1, 1],
-    intensity: 8,
-    range: 5,
-    castsShadow: false,
-    ...(inverseExposureBlend === undefined ? {} : { inverseExposureBlend }),
-  })
+  const lamp = (id: string, inverseExposureBlend?: number) =>
+    pointLight({
+      id,
+      position: [0, 1, 0],
+      intensity: 8,
+      range: 5,
+      ...(inverseExposureBlend === undefined ? {} : { inverseExposureBlend }),
+    })
   store.add(lamp('plain'))
   store.add(lamp('half', 0.5))
   store.add(lamp('whole', 1))

@@ -121,9 +121,23 @@ test('the thin transmission target asks still clusters their sheets once, again 
   const surfaces = createResidentSurfaces()
   surfaces.set(0, sheet as PageSurface)
   surfaces.set(1, sheet as PageSurface)
-  const rt = { layout: { clusters: { surfaces, infoEpoch: 0 } } } as unknown as WebgpuPagesRuntime
+  const rt = {
+    context: {},
+    layout: { clusters: { surfaces, infoEpoch: 0 } },
+  } as unknown as WebgpuPagesRuntime
   for (let frame = 0; frame < 4; frame++) assert.equal(wantsSubsurface(rt), true)
   assert.equal(reads, 1, 'one read of the one surface over four frames')
   surfaces.clear()
   assert.equal(wantsSubsurface(rt), false)
+})
+
+test("the world's grass blades, thin sheets, ask the thin transmission target with no sheet among the clusters", () => {
+  const blades = { entries: [{}], revision: 1, pushers: null }
+  const rt = {
+    context: { grassBlades: blades },
+    layout: { clusters: { surfaces: createResidentSurfaces(), infoEpoch: 0 } },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(wantsSubsurface(rt), true)
+  blades.entries.length = 0
+  assert.equal(wantsSubsurface(rt), false, 'no blade grows: none asked')
 })

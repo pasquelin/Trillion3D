@@ -4,7 +4,7 @@
 // where a page hands them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
+import { pressControl } from '../controls.ts'
 import { texture } from '../../../packages/sdk-browser/src/materials/live/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -12,7 +12,7 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import type { ChartWorld } from './chart.ts'
-import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { panelled } from './charts.fixture.ts'
 import { fineDetail } from './fine-detail.ts'
 import { PROPELLER_BLADES_PER_LOAD, LEAVES_PER_LOAD } from './fineDetailFloor.ts'
 import { ROLLING_BEADS_PER_LOAD } from './fineDetailGlints.ts'
@@ -40,9 +40,7 @@ const PER_LOAD =
 
 // Mutant: a lay that lowers no count (`mesh.count = Math.max(mesh.count, count)`), red going down.
 test('each load lays its moving fine things, up then down, and the least gives back the start', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, fineDetail)
-  controls(fineDetail.controls!, chart.onChange)
+  const { world } = await panelled(t, fineDetail)
   const [least, most, start] = fineDetail.controls!.load as readonly number[]
   const at = (load: number) => {
     pressControl('load', load)
@@ -68,9 +66,7 @@ const firstMatrix = (node: ReturnType<typeof named>) => [
 // Mutants: `animate` written at time 0 (`write(0, mesh.count, 0)`), red on the fan; the pillar
 // placed at the start whatever the time, red on its place.
 test('what moves moves with the world’s time and stands on a paused clock', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, fineDetail)
-  controls(fineDetail.controls!, chart.onChange)
+  const { world } = await panelled(t, fineDetail)
   pressControl('tour', false)
   world.render()
   const movers = ['fan', 'propeller', 'drifting wires', 'rolling beads', 'swaying leaves']
@@ -95,15 +91,11 @@ test('what moves moves with the world’s time and stands on a paused clock', as
 
 // Mutant: the pictures hung without asking whether the family is handed, red on a headless world.
 test('it dresses with no pictures nor compiler, and hangs its scrolling picture where a page hands them', async (t) => {
-  freshPanels(t)
-  const bare = await dressed(t, fineDetail)
-  controls(fineDetail.controls!, bare.dressed.onChange)
-  bare.world.render()
-  assert.ok(!bare.world.scene.children.some(({ name }) => name === 'scroll'), 'no picture')
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  const page = fineDetail.dress(world, { geometry, light, material, math, object, texture })
-  controls(fineDetail.controls!, page.onChange)
+  const bare = (await panelled(t, fineDetail)).world
+  bare.render()
+  assert.ok(!bare.scene.children.some(({ name }) => name === 'scroll'), 'no picture')
+  const engine = { geometry, light, material, math, object, texture }
+  const { world } = await panelled(t, fineDetail, engine)
   world.render()
   const scroll = named(world, 'scroll') as unknown as {
     material: { map: { offset: { x: number } } }

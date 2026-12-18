@@ -3,21 +3,13 @@
 // family at once. Switched off, its step advances neither — each holds its pose, and goes on from
 // there once it is back on —, and its frames wait for none of its code. Its part `cinematics`
 // alone stops the sequences. The deformation's animation banks are no part of it. What a world
-// holds of the rich update's asks: `animationModuleRich.test.ts`.
+// holds of the rich update's asks: `animationModuleRich.test.ts`; its declaration, with every
+// module's: `sdk-core/src/modules/table.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ANIMATION_MODULE } from '../../../../sdk-core/src/modules/animation/descriptor.ts'
 import { createBankClock } from '../../../../sdk-core/src/world/animation/bankClock.ts'
 import { richUpdate } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { near, pageOf, worldOf } from './animationModule.fixture.ts'
-
-test('the animation module is on by default, its part the cinematics', () => {
-  assert.deepEqual(
-    [ANIMATION_MODULE.name, ANIMATION_MODULE.enabledByDefault, ANIMATION_MODULE.parts],
-    ['animation', true, ['cinematics']],
-  )
-  assert.deepEqual(ANIMATION_MODULE.requires, [])
-})
 
 test('a world that plays nothing: its stop and start ask nothing, fetch nothing', (t) => {
   const world = worldOf(t)

@@ -5,6 +5,7 @@ import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { domainWgsl as D } from '../modules/displacement/kit.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 
 type Domain = {
   pointDisplacement(
@@ -58,7 +59,7 @@ test('a point is pushed along its normal by the height over the centre times the
   const run = domainRun()
   // A normal of length 2: the world is scaled twice.
   const point = { world: [0, 0, 0], normal: [0, 0, 2], uv: [0, 0], clip: [0, 0, 0, 10] }
-  const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const identity = new Mat(Array.from(IDENTITY_MATRIX4))
   const clip = (height: number, fade: number[]) =>
     run.displacedClip(point, height, [2, 0.25, 0, 0], fade, identity)
   // (1 - 0.25) * 2 = 1.5 along it.

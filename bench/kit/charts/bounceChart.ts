@@ -26,18 +26,10 @@
  * `owed`). The page drives the mover itself, from its first change on (`wayRun`): a proof that
  * never calls it places it.
  */
-import {
-  turned,
-  type Chart,
-  type ChartEngine,
-  type ChartWorld,
-  type GhostDressed,
-} from './chart.ts'
+import { type Chart, type ChartEngine, type ChartWorld, type GhostDressed } from './chart.ts'
 import { driveTo, type Situation } from './bounceSituations.ts'
 import { walkIn, type Walked } from './bounceWalks.ts'
-import { wayRun } from './drive.ts'
-import { stand } from './ghost.ts'
-import { switchPasses } from './room.ts'
+import { drivenChange, wayRun } from './drive.ts'
 
 /** The movers' speed by default, metres a second. */
 export const SPEED = 1.2
@@ -72,14 +64,8 @@ export function bounceChart({ situation, walk, ...words }: Bounce): Chart<GhostD
     dress(world, engine) {
       const shown = situation(world, engine)
       const drive = wayRun(world, (run) => driveTo(shown, run))
-      const onChange: GhostDressed['onChange'] = (values, key) => {
-        if (turned(key, 'speed')) drive.speed = Number(values.speed)
-        if (turned(key, 'pause')) stand(world, values)
-        switchPasses(world, shown.lights, values, key)
-        // The page drives the mover from its first change on; a proof that never calls this
-        // places it itself.
-        drive.start()
-      }
+      const onChange: GhostDressed['onChange'] = (values, key) =>
+        drivenChange(world, drive, shown.lights, values, key)
       return { ...walkIn(world, shown, walk, SPEED), onChange }
     },
   }

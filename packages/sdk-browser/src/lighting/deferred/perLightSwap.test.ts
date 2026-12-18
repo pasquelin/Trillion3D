@@ -19,6 +19,7 @@ import {
   pipelinesSettled,
   takeRefusals,
 } from './compileLedger.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The lights' key of the first image: no light takes a shadow. */
 const BEFORE = { lobeless: true, unshadowed: true, rectless: true }
@@ -44,7 +45,7 @@ async function shownLighting(refused?: RegExp) {
   await lighting.settle()
   draw(BEFORE)
   await pipelinesSettled(device)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   noteFirstImage(device)
   const since = told
   return { gpu, device, lighting, draw, told: () => told - since }

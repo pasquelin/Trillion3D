@@ -4,10 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxSphereOf } from './boxSphere.ts'
 import { createMacroGroups, MAX_MACRO_GROUPS, type MacroMember } from './macroGroups.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** A camera at the origin looking down −z with a field of 90 degrees, for an image of 64 by 64. */
 const CAMERA: Parameters<typeof createMacroGroups>[2] = {
-  view: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+  view: Float64Array.from(IDENTITY_MATRIX4),
   projection: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0]),
   near: 0.1,
 }

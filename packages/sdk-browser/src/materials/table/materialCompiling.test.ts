@@ -16,7 +16,9 @@ import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { tinted } from '../graph/tinted.fixture.ts'
+import { releasedOf } from './materialHeld.fixture.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { countedProperty } from '../../../../../tests/kit/assert/counted.ts'
 
 /** What a surface with no graph shows: no program on its rows, no block of values on its record. */
 const PLAIN = { rows: undefined, block: false }
@@ -37,11 +39,7 @@ function compilingTable() {
     const color = [...new Float32Array(words.buffer).slice(at, at + 3)]
     return { rows: seen.row.graph?.id, block: words[at + F.graph] > 0, color }
   }
-  const released = () => {
-    let handed: object[] = []
-    table.followReleased((_: undefined, surfaces) => void (handed = [...surfaces]), undefined)
-    return handed
-  }
+  const released = () => releasedOf(table) ?? []
   /** The compiler let through and arrived. */
   const arrived = async () => {
     served.open()
@@ -115,19 +113,7 @@ const wearersOf = (plain: PageSurface) => [
 
 /** How many times the versions of `surfaces` are read from now: once a write of one of them
  *  (`refresh`), and by nothing else a follow with no write heard does. */
-function versionReads(surfaces: PageSurface[]) {
-  const reads = { count: 0 }
-  for (const surface of surfaces) {
-    let version = surface.version
-    Object.defineProperty(surface, 'version', {
-      get: () => (reads.count++, version),
-      set: (value: number) => void (version = value),
-      configurable: true,
-      enumerable: true,
-    })
-  }
-  return reads
-}
+const versionReads = (surfaces: PageSurface[]) => countedProperty(surfaces, 'version')
 
 test("a record its material and its variants share, held at the compiler's arrival, reads its wearers once, not once a wearer; all released once its classes landed", async () => {
   const { table, l, read, released, arrived, served } = compilingTable()

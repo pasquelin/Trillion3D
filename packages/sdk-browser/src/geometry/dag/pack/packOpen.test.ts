@@ -15,6 +15,7 @@ import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { boxGrownByDisplacement } from '../../../modules/displacement/kit.fixture.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 
 type Reads = { sphere: number; url: number; parentError: number }
 
@@ -170,8 +171,7 @@ test('the box a displacement grows holds every point a normal of the cone can pu
     [unit([0, 1, 0]), -0.2],
   ] as const) {
     const grown = run.boxGrownByDisplacement(center, cos, -0.5, 2, box)
-    let seed = 7
-    const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+    const next = lcgRandom(7)
     // Two axes across the cone's: the normals are its axis turned by an angle within it, round it.
     const [u, v] = perpendicular(center)
     for (let i = 0; i < 4000; i++) {

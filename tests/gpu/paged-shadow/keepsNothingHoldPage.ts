@@ -16,12 +16,8 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
 import { boxOnFloor } from '../world/boxOnFloor.ts'
-import { settleBy } from '../world/proofWorld.ts'
-
-/** The most frames a world is given to open its session: a frame drawn before draws nothing. */
-const OPENING_FRAMES = 1200
+import { openedDevice, proofWorld, settleBy, type WorldSettings } from '../world/proofWorld.ts'
 
 /** The settings of the distant spot's worlds: its map one page, its shadow hard — one ray from one
  *  point, its mask not denoised — and nothing that keeps a history of its own beside the shadow (the
@@ -63,21 +59,6 @@ export interface HoldReading {
   sideImages?: number
 }
 
-/** The device of the world's session, once the first frames have opened it. */
-async function openedDevice(world: World) {
-  for (let i = 0; i < OPENING_FRAMES; i++) {
-    world.render()
-    await animationFrame()
-    try {
-      const device = sessionOf(world).gpuDevice
-      if (device) return device
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-}
-
 /** The scene: a floor, a box on it at `x` and, with `standIn`, a second box standing for a
  *  first-person one, under a casting sun or a casting spot above the box. */
 function furnish(world: World, lamp: 'sun' | 'spot', standIn: boolean, x = -1) {
@@ -113,26 +94,16 @@ function furnish(world: World, lamp: 'sun' | 'spot', standIn: boolean, x = -1) {
 }
 
 /** A fresh world of `settings` in a canvas of its own, and what closes it. */
-function openWorld(settings: object) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:180px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    exposureMethod: 'manual',
-    exposureApplyPhysicalCamera: false,
-    freezeTemporalSequences: true,
-    ...settings,
-  } as Parameters<typeof createWorld>[1])
-  const close = () => {
-    world.dispose()
-    canvas.remove()
-  }
-  return { world, close }
-}
+const openWorld = (settings: object) =>
+  proofWorld(
+    {
+      exposureMethod: 'manual',
+      exposureApplyPhysicalCamera: false,
+      freezeTemporalSequences: true,
+      ...settings,
+    } as WorldSettings,
+    [320, 180],
+  )
 
 /** `world` drawn on `device` until its view holds or the proofs' settle budget is spent. */
 async function holding(world: World, device: GPUDevice): Promise<HoldReading> {

@@ -11,10 +11,11 @@ import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSetti
 import { createGuideSet, type Guides } from '../guides/engine.ts'
 import { guidesHeld } from '../guides/kit.fixture.ts'
 import { armUnder, mountAt } from './armCamera.fixture.ts'
-
-/** Numbers rounded to the micrometre. */
-const round = (values: ArrayLike<number>) =>
-  Array.from(values, (v) => Math.round(v * 1e6) / 1e6 + 0)
+import {
+  notedProbe,
+  round,
+  type Asked,
+} from '../../session/world/controls/controlsStanding.fixture.ts'
 
 /** Where an arm of 4 m under `settings` puts the camera, the look turned 90° left and pitched 30°
  *  down, the parent turned `parent` (`[pitch, yaw, roll]` degrees), from a pivot at the origin. */
@@ -56,15 +57,8 @@ test('`armTargetOffset` moves the origin in the world; `armOffset` moves the cam
 })
 
 test('the probe sweeps from the origin to the camera in `armProbeChannel`, and the camera stops at the clear share', () => {
-  const asked: {
-    from: number[]
-    to: number[]
-    radius: number
-    channel: string
-    answer(share: number): void
-  }[] = []
-  const probe: ArmProbe = (from, to, radius, channel, answer) =>
-    void asked.push({ from: Array.from(from), to: Array.from(to), radius, channel, answer })
+  const asked: Asked[] = []
+  const probe: ArmProbe = notedProbe(asked)
   const s = {
     ...ARM_CAMERA_DEFAULTS,
     armProbeChannel: 'sight' as const,

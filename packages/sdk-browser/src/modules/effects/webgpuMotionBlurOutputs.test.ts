@@ -4,17 +4,23 @@ import assert from 'node:assert/strict'
 import { blurring, input, loaded, wordsOf } from './webgpuEffects.fixture.ts'
 import { MOTION_BLUR_PARAMS, MOTION_BLUR_PARAMS_BYTES } from './motionBlur/motionBlurLayout.ts'
 
+type Gpu = Awaited<ReturnType<typeof loaded>>['gpu']
+
+/** The words of every motion blur uniform `gpu` was written, each buffer once. */
+const paramsWords = (gpu: Gpu) =>
+  [
+    ...new Set(
+      gpu.writes
+        .map(({ buffer }) => buffer)
+        .filter(({ size }) => size === MOTION_BLUR_PARAMS_BYTES),
+    ),
+  ].map((buffer) => wordsOf(buffer))
+
 // The filter stores the half-size image as it stores the blurred one, so the scene's chain draws
 // none over it: the last blur of a chain writes it, its uniform says so, and the stage hands it over.
 test('the last blur of a chain writes the half-size image beside its own, which the stage hands over', async () => {
-  const uniformsOf = (gpu: Awaited<ReturnType<typeof loaded>>['gpu']) =>
-    [
-      ...new Set(
-        gpu.writes
-          .map(({ buffer }) => buffer)
-          .filter(({ size }) => size === MOTION_BLUR_PARAMS_BYTES),
-      ),
-    ].map((buffer) => wordsOf(buffer)[MOTION_BLUR_PARAMS.at.outputs])
+  const uniformsOf = (gpu: Gpu) =>
+    paramsWords(gpu).map((words) => words[MOTION_BLUR_PARAMS.at.outputs])
   const half = (gpu: Awaited<ReturnType<typeof loaded>>['gpu']) =>
     gpu.textures
       .filter(({ label }) => label?.match(/half \d$/))
@@ -64,17 +70,11 @@ test('the last blur of a chain writes the half-size image beside its own, which 
 // (`MotionBlurParams.outputs.y`, with where they lie), the half-size image included; a still image draws
 // no blur, so nothing was laid.
 test('the last blur of a chain lays the layers drawn after it over its image, as it writes it', async () => {
-  const lateOf = (gpu: Awaited<ReturnType<typeof blurring>>['gpu']) =>
-    [
-      ...new Set(
-        gpu.writes
-          .map(({ buffer }) => buffer)
-          .filter(({ size }) => size === MOTION_BLUR_PARAMS_BYTES),
-      ),
-    ].map((buffer) => {
-      const words = wordsOf(buffer)
-      return [words[MOTION_BLUR_PARAMS.at.outputs + 1], words[MOTION_BLUR_PARAMS.at.layers]]
-    })
+  const lateOf = (gpu: Gpu) =>
+    paramsWords(gpu).map((words) => [
+      words[MOTION_BLUR_PARAMS.at.outputs + 1],
+      words[MOTION_BLUR_PARAMS.at.layers],
+    ])
   const layers = { group: {} as GPUBindGroup, extent: [64, 32] }
   const none = await blurring({}, {})
   none.after.resolve(none.encoder, none.chain, input, none.frame)

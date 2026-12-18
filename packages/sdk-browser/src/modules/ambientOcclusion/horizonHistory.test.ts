@@ -12,10 +12,8 @@ import {
 import { ambientOcclusionSettling, encodeAmbientOcclusion, occlusions } from './frame.ts'
 import { runHorizon } from './horizon/chain.fixture.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
+import { worstOf } from './scene.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-
-const worstOf = (a: number[][], b: number[][]) =>
-  maxOf(a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
 
 test('the horizon history counts the images drawn on it: a cut or a remade view starts the count again, a change of intensity does not', async () => {
   const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })

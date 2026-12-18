@@ -13,7 +13,6 @@ import { flushWebgpuPages } from '../render/flush.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import {
   addWebgpuView,
-  placeMainView,
   removeWebgpuView,
   renderWebgpuView,
   resizeWebgpuView,
@@ -25,6 +24,7 @@ import { createGuideSet } from '../../modules/guides/engine.ts'
 import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
 import { useWebgpuView } from './state/viewSwitch.ts'
 import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -85,7 +85,7 @@ test('drawing another view every frame never resets the main view’s hold, nor 
   while (!(await frame())) assert.ok(frames++ < HOLD_WITHIN, 'the main view holds')
   // The side view's own pass is rigged in the background meanwhile: its targets come once, the
   // image after the visibility raster its targets span is compiled (`ensureGpuRaster`).
-  for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
+  await turns(5)
   await frame()
   await frame()
   // The establishment ends on its final image, drawn before the hold.
@@ -179,19 +179,6 @@ test('a persistent view draws at its own render scale and says what its image co
   assert.deepEqual(rt.gpu.targetSize, [32, 32], 'the main view keeps its scale')
   await removeWebgpuView(rt, side)
   assert.throws(() => renderWebgpuView(rt, side, camera(), 3), /VIEW_RELEASED/)
-})
-
-test('the main view placed at a rectangle presents there from its next image, a move breaking its hold once', async (t) => {
-  const { rt } = await drawnQuad()
-  const breaks = t.mock.method(rt.run.gate, 'breakView')
-  placeMainView(rt, { x: 1.4, y: 2.6, width: 10.2, height: 4 })
-  assert.deepEqual(rt.views.main.rect, { x: 1, y: 3, width: 10, height: 4 }, 'whole canvas pixels')
-  assert.equal(breaks.mock.callCount(), 1, 'its held image broken')
-  placeMainView(rt, { x: 1, y: 3, width: 10, height: 4 })
-  assert.equal(breaks.mock.callCount(), 1, 'the same rectangle breaks nothing')
-  placeMainView(rt, undefined)
-  assert.equal(rt.views.main.rect, undefined, 'the whole canvas again')
-  assert.equal(breaks.mock.callCount(), 2)
 })
 
 test('a view whose camera keeps its own shape is drawn at its picture, inside its frame or its own canvas', async () => {

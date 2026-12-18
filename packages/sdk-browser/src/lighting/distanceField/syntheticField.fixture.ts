@@ -7,6 +7,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { GDF_VIEW } from './globalReadWgsl.ts'
 import { globalObjectGridReadWgsl } from './objectGridWgsl.ts'
 import { worldFieldTraceWgsl } from './globalTraceWgsl.ts'
+import { quadsOf } from '../../../../math/src/sequence/lists.fixture.ts'
 
 export type Vec3 = [number, number, number]
 const COVERAGE_BIT = 0x80000000
@@ -162,9 +163,7 @@ function scopeOf(field: Field, cells: Uint32Array = new Uint32Array(4)) {
     gdfView: view,
     gdfPageTable: tableToken,
     gdfPageAtlas: atlas,
-    gdfObjectGrid: Array.from({ length: cells.length / 4 }, (_, k) => [
-      ...cells.subarray(4 * k, 4 * k + 4),
-    ]),
+    gdfObjectGrid: quadsOf(cells),
     gdfMip: {},
     textureLoad: (t: object, c: number[]) =>
       t === tableToken

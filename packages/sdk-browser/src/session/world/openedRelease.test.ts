@@ -30,7 +30,6 @@ function worldOff(t: Parameters<typeof standInWorld>[0]) {
 for (const [name, said] of MODULES)
   test(`the ${name} switched off while no session is open: the session opened gives them back`, (t) => {
     const { world, told, opened, said: own } = worldOff(t)
-    t.after(() => world.dispose())
     world.modules.set(name, false)
     assert.deepEqual([own(), told.frames], [[], 0], 'no session: nothing given back')
     opened()
@@ -41,8 +40,7 @@ for (const [name, said] of MODULES)
   })
 
 test('a world that says nothing of its modules: the session opened is given nothing back', (t) => {
-  const { world, told, opened, said } = worldOff(t)
-  t.after(() => world.dispose())
+  const { told, opened, said } = worldOff(t)
   opened()
   assert.deepEqual([said(), told.frames], [[], 0])
 })

@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askedFrame } from './askedFrame.ts'
-
-const turn = () => new Promise((wake) => setImmediate(wake))
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** A world stand-in: what it lacks (`lack`, until `arrive`), whether its session is open, and
  *  the steps of the frames it drew, in order. A frame's image is the count of steps so far. */
@@ -27,7 +26,7 @@ function world() {
     failed: (error) => state.failures.push(error),
   })
   const lacking = () => void (state.lack = new Promise((wake) => (state.arrive = wake)))
-  const arrived = async () => ((state.lack = undefined), state.arrive(), await turn())
+  const arrived = async () => ((state.lack = undefined), state.arrive(), await turns(1))
   const step = (name: string) => () => void state.steps.push(name)
   return { state, frame, lacking, arrived, step }
 }
@@ -46,7 +45,7 @@ test('frames asked while the world lacks something are one frame, drawn once it 
   assert.deepEqual(state.steps, [], 'nothing steps ahead of the frame that waits')
   await arrived()
   assert.deepEqual(state.steps, ['b'], 'drawn once, with the step the last frame asked')
-  await turn()
+  await turns(1)
   assert.deepEqual(state.steps, ['b'], 'and not again')
 })
 
@@ -58,7 +57,7 @@ test('a frame drawn meanwhile answers the one that waited', async () => {
   state.lack = undefined // what it lacked no longer draws: the next frame draws at once
   frame(step('drawn'))
   arrive()
-  await turn()
+  await turns(1)
   assert.deepEqual(state.steps, ['drawn'], 'the frame that waited is not drawn on top')
 })
 

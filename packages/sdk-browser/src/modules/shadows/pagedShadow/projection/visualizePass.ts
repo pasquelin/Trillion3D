@@ -15,14 +15,12 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
-import {
-  compilesOf,
-  preparedComputePipeline,
-  type PreparedPipeline,
-} from '../../../../lighting/deferred/fullscreen.ts'
+import { compilesOf, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import { moduleStageOver } from '../../../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import {
   pagedShadowBindGroupLayoutEntries,
@@ -132,20 +130,6 @@ const localsEntries = () => [
   computeBufferEntry(PAGED_SHADOW_PROJECTION_BINDING.lightGrid, 'read-only-storage'),
 ]
 
-function pipelineOf(
-  device: GPUDevice,
-  pagedShadowLayout: GPUBindGroupLayout,
-  groupLayout: GPUBindGroupLayout,
-  module: GPUShaderModule,
-  entryPoint: string,
-) {
-  return preparedComputePipeline(device, {
-    label: VISUALIZE_PASS,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [pagedShadowLayout, groupLayout] }),
-    compute: { module, entryPoint },
-  })
-}
-
 /** The kernels of a device by what their programs read of a pool layout (`visualizeKey`), and each
  *  layout's found once: a set made again over a layout of the same programs — the set a move swaps
  *  in (`pagedShadowVisualizeCompiles`) — finds the kernels compiled for it, no text made at a frame. */
@@ -161,6 +145,53 @@ const visualizeKey = ({ poolRowShift, prefilteredDistant, classic, overdraw }: P
   `${poolRowShift}${prefilteredDistant ? ':prefiltered' : ''}${classic ? ':classic' : ''}` +
   `${overdraw ? ':overdraw' : ''}`
 
+/** The kernel `entry` of `device` over the bind-group layouts `layouts`, its program `code` labelled `label`. */
+const visualizeStage = (
+  device: GPUDevice,
+  layouts: readonly GPUBindGroupLayout[],
+  label: string,
+  code: string,
+  entry: string,
+) =>
+  moduleStageOver(
+    device,
+    layouts,
+    device.createShaderModule({ label, code }),
+    entry,
+    VISUALIZE_PASS,
+  )
+
+/** The layouts of the pool `layout` of `device` and the suns' kernel over them, the local lights' kernels not yet made. */
+function layoutsAndSuns(device: GPUDevice, layout: PagedShadowLayout): VisualizePipelines {
+  const pagedShadowLayout = device.createBindGroupLayout({
+    label: 'pagedShadow.visualize.pagedShadow',
+    entries: pagedShadowBindGroupLayoutEntries(pagedShadowVisualizeSpecs(layout), COMPUTE),
+  })
+  const sunsLayout = device.createBindGroupLayout({
+    label: 'pagedShadow.visualize.suns',
+    entries: sunsEntries(),
+  })
+  return {
+    pagedShadowLayout,
+    sunsLayout,
+    localsLayout: device.createBindGroupLayout({
+      label: 'pagedShadow.visualize.locals',
+      entries: localsEntries(),
+    }),
+    perLightLayout: device.createBindGroupLayout({
+      label: 'pagedShadow.visualize.perLight',
+      entries: perLightEntries(),
+    }),
+    suns: visualizeStage(
+      device,
+      [pagedShadowLayout, sunsLayout],
+      `pagedShadow.visualize.suns`,
+      pagedShadowVisualizeSunsWgsl(layout),
+      'pagedShadowVisualizeSuns',
+    ),
+  }
+}
+
 /** The kernels for the pool `layout` of `device`, the local lights' (`locals`) compiled at the first ask. */
 function pipelinesFor(device: GPUDevice, layout: PagedShadowLayout, locals: VisualizeLocals) {
   const { byKey, byLayout } = pipelines(device)
@@ -171,59 +202,24 @@ function pipelinesFor(device: GPUDevice, layout: PagedShadowLayout, locals: Visu
   }
   if (made && (!locals || (locals === 'grid' ? made.locals : made.perLight))) return made
   if (!made) {
-    const pagedShadowLayout = device.createBindGroupLayout({
-      label: 'pagedShadow.visualize.pagedShadow',
-      entries: pagedShadowBindGroupLayoutEntries(pagedShadowVisualizeSpecs(layout), COMPUTE),
-    })
-    const sunsLayout = device.createBindGroupLayout({
-      label: 'pagedShadow.visualize.suns',
-      entries: sunsEntries(),
-    })
-    made = {
-      pagedShadowLayout,
-      sunsLayout,
-      localsLayout: device.createBindGroupLayout({
-        label: 'pagedShadow.visualize.locals',
-        entries: localsEntries(),
-      }),
-      perLightLayout: device.createBindGroupLayout({
-        label: 'pagedShadow.visualize.perLight',
-        entries: perLightEntries(),
-      }),
-      suns: pipelineOf(
-        device,
-        pagedShadowLayout,
-        sunsLayout,
-        device.createShaderModule({
-          label: `pagedShadow.visualize.suns`,
-          code: pagedShadowVisualizeSunsWgsl(layout),
-        }),
-        'pagedShadowVisualizeSuns',
-      ),
-    }
+    made = layoutsAndSuns(device, layout)
     byKey.set(visualizeKey(layout), made)
     byLayout.set(layout, made)
   }
   if (locals === 'grid')
-    made.locals = pipelineOf(
+    made.locals = visualizeStage(
       device,
-      made.pagedShadowLayout,
-      made.localsLayout,
-      device.createShaderModule({
-        label: `pagedShadow.visualize.locals`,
-        code: pagedShadowVisualizeLocalsWgsl(layout),
-      }),
+      [made.pagedShadowLayout, made.localsLayout],
+      `pagedShadow.visualize.locals`,
+      pagedShadowVisualizeLocalsWgsl(layout),
       'pagedShadowVisualizeLocals',
     )
   else if (locals === 'each')
-    made.perLight = pipelineOf(
+    made.perLight = visualizeStage(
       device,
-      made.pagedShadowLayout,
-      made.perLightLayout,
-      device.createShaderModule({
-        label: `pagedShadow.visualize.perLight`,
-        code: pagedShadowVisualizePerLightWgsl(layout),
-      }),
+      [made.pagedShadowLayout, made.perLightLayout],
+      `pagedShadow.visualize.perLight`,
+      pagedShadowVisualizePerLightWgsl(layout),
       'pagedShadowVisualizeLocals',
     )
   return made
@@ -270,13 +266,7 @@ function stateOf(
   })
   if (state.width !== width || state.height !== height) {
     for (const texture of [state.suns, state.locals]) if (texture) retire(device, texture)
-    const make = (label: string) =>
-      device.createTexture({
-        label,
-        size: [width, height],
-        format: VIEW_FORMAT,
-        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-      })
+    const make = (label: string) => storageTexture(device, label, [width, height], VIEW_FORMAT)
     state.suns = make('pagedShadow.visualize.suns')
     state.locals = make('pagedShadow.visualize.locals')
     state.width = width

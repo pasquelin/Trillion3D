@@ -22,6 +22,7 @@ import { bounceCode } from '../../modules/bounce/engine.ts'
 import { askTraceFrontStage } from '../../modules/reflections/engine.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { takeRefusals } from '../../lighting/deferred/compileLedger.ts'
+import { grassBladesWanted } from '../../modules/terrain/grass/engine.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
@@ -135,10 +136,12 @@ function startImprintClasses(rt: WebgpuPagesRuntime) {
 }
 
 /** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
- *  (the shadow projection, the view probes) or a surface dithers its cutout (`askDeviceNoise`):
- *  no frame waits for its file, the light does. */
+ *  (the shadow projection, the view probes), a surface dithers its cutout, or blades grow, whose
+ *  coming near ones it cuts (`askDeviceNoise`): no frame waits for its file, the light does, and
+ *  its landing draws a held view again. */
 function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (wantsContractLighting(rt) || rt.vis.materialTable.dithers) askDeviceNoise(rt, device)
+  if (wantsContractLighting(rt) || rt.vis.materialTable.dithers || grassBladesWanted(rt))
+    askDeviceNoise(rt, device)
 }
 
 /**

@@ -2,6 +2,7 @@ import type { DenoiseGpu } from './denoiseGpu.ts'
 import type { DenoiseViews } from './encodeDenoise.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingSettings } from './framePlan.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 
 /**
  * THE DENOISER'S VIEWS drawn over the lit image `target` after the display (a full-screen triangle each, loaded and replaced): the motion the temporal stage found
@@ -88,7 +89,7 @@ function drawView(
   if (!pipeline) return
   const pass = encoder.beginRenderPass({
     label,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(target)],
   })
   pass.setViewport(0, 0, width, height, 0, 1)
   if (wiper) pass.setScissorRect(0, 0, Math.floor(width / 2), height)

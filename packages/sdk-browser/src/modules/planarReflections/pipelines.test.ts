@@ -5,7 +5,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { firstImageWaits, landCompiled, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { createPlanarGpu, encodePlanarComposite, encodePlanarPrefilter } from './held.ts'
 import { planarPlane } from './mirror.ts'
@@ -36,6 +38,7 @@ function prefilter(
     view,
     size,
     size,
+    undefined,
   )
 }
 
@@ -60,7 +63,7 @@ test('a mirror added after the first image holds no frame: its passes skipped wh
   assert.equal(pipelinesCompiling(device), false, 'its passes ask nothing')
   assert.equal(planar.image, undefined, 'no image made meanwhile')
   assert.equal(told, 0)
-  for (let tries = 0; tries < 5 && told === 0; tries++) await land()
+  await landUntil(land, () => told !== 0)
   assert.equal(told, 1, 'told once, all landed')
   prefilter(device, pipelines, planar)
   assert.ok(planar.image, 'the prefilter draws once they landed')
@@ -69,13 +72,13 @@ test('a mirror added after the first image holds no frame: its passes skipped wh
 
 test('made while the session loads, its programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
-  let told = 0
+  // What the mirror tells the view as its programs landed: written as the cause its frame passes the
+  // gate with that word (`encodePlanarReflection.ts`); the pipelines name none.
+  const told: number[] = []
   createPlanarPipelines(
     device,
     () => {},
-    () => told++,
+    () => told.push(CAUSE.reflectionPrograms),
   )
-  assert.equal(pipelinesCompiling(device), true, 'the frames wait')
-  for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
-  assert.equal(told, 0, 'the first image is drawn with them: nothing to tell')
+  await firstImageWaits(device, told, () => landCompiled(land, device))
 })

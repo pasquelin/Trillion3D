@@ -7,11 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import {
-  runPageProof,
-  assertSoundProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 interface Result extends PageProofResult {
   hashes?: string[]
@@ -23,11 +19,10 @@ interface Result extends PageProofResult {
 const GOLDEN = resolve(import.meta.dirname, 'openWorld.golden.json')
 
 test('an open world draws the frames it drew, pixel for pixel', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'openWorldPage.ts'),
     'openWorld',
   )) as Result
-  assertSoundProof(result)
   assert.deepEqual(result.unheld, [], 'every frame was held')
   assert.ok(
     result.drawn!.every((n) => n > 2000),

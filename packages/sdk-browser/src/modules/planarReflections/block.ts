@@ -3,17 +3,10 @@ import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import type { PlanarPlane } from './mirror.ts'
 import { PLANAR_COMPOSITE_LAYOUT, PLANAR_PREFILTER_LAYOUT } from './wgsl.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 
 /** The smallest divisor (its delta): a fade whose start and end meet divides by this. */
 const DELTA = 1e-5
-
-/** The four words `x, y, z, w` at `at` of `words`, with no array made. */
-const put = (words: Float32Array, at: number, x: number, y: number, z: number, w: number) => {
-  words[at] = x
-  words[at + 1] = y
-  words[at + 2] = z
-  words[at + 3] = w
-}
 
 /**
  * The composite's block of `reflection` (`planar`, its plane and box) for the mirrored view drawn with `projection` (column-major): the plane, its
@@ -38,11 +31,11 @@ export function writeCompositeBlock(
   const cosEnd = Math.cos(reflection.angleFromPlaneFadeEnd * DEG2RAD)
   const range = 1 / Math.max(cosStart - cosEnd, DELTA)
   const { xAxis, zAxis } = planar
-  put(words, at.plane, n[0], n[1], n[2], planar.w)
-  put(words, at.origin, o[0], o[1], o[2], 0)
-  put(words, at.xAxis, xAxis[0], xAxis[1], xAxis[2], planar.xReach)
-  put(words, at.yAxis, zAxis[0], zAxis[1], zAxis[2], planar.zReach)
-  put(
+  putVec4(words, at.plane, n[0], n[1], n[2], planar.w)
+  putVec4(words, at.origin, o[0], o[1], o[2], 0)
+  putVec4(words, at.xAxis, xAxis[0], xAxis[1], xAxis[2], planar.xReach)
+  putVec4(words, at.yAxis, zAxis[0], zAxis[1], zAxis[2], planar.zReach)
+  putVec4(
     words,
     at.params,
     fadeScale,
@@ -50,7 +43,7 @@ export function writeCompositeBlock(
     reflection.normalDistortionStrength,
     0,
   )
-  put(words, at.params2, range, -cosEnd * range, 0, 0)
+  putVec4(words, at.params2, range, -cosEnd * range, 0, 0)
   copyMatrix4(words, projection, at.projection)
 }
 
@@ -80,9 +73,9 @@ export function writePrefilterBlock(
   const at = PLANAR_PREFILTER_LAYOUT.at
   const { world: w, projection } = view
   const { normal: n } = planar
-  put(words, at.size, image[0], image[1], 1 / image[0], 1 / image[1])
-  put(words, at.source, allocated[0], allocated[1], 1 / allocated[0], 1 / allocated[1])
-  put(
+  putVec4(words, at.size, image[0], image[1], 1 / image[0], 1 / image[1])
+  putVec4(words, at.source, allocated[0], allocated[1], 1 / allocated[0], 1 / allocated[1])
+  putVec4(
     words,
     at.kernel,
     reflection.prefilterRoughness * 0.5 * image[0],
@@ -90,10 +83,10 @@ export function writePrefilterBlock(
     view.near,
     0,
   )
-  put(words, at.plane, n[0], n[1], n[2], planar.w)
+  putVec4(words, at.plane, n[0], n[1], n[2], planar.w)
   // The camera looks down its -z: the forward axis is the third column negated.
-  put(words, at.eye, w[12], w[13], w[14], 1 / projection[0])
-  put(words, at.right, w[0], w[1], w[2], 1 / projection[5])
-  put(words, at.up, w[4], w[5], w[6], 0)
-  put(words, at.forward, -w[8], -w[9], -w[10], 0)
+  putVec4(words, at.eye, w[12], w[13], w[14], 1 / projection[0])
+  putVec4(words, at.right, w[0], w[1], w[2], 1 / projection[5])
+  putVec4(words, at.up, w[4], w[5], w[6], 0)
+  putVec4(words, at.forward, -w[8], -w[9], -w[10], 0)
 }

@@ -6,24 +6,24 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { passCommands, writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY } from './drawScope.fixture.ts'
+import { frame, view } from './particleDraw.fixture.ts'
 import { DRAW, poolClip } from '../drawWords.ts'
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** Smoke stepped on the fake device, its draw's and its holdout's programs landed. */
 async function smoke() {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
   const { pool } = new ParticleEmitter({ capacity: 8, rate: 60, blend: 'premultiplied' })
-  const view = {} as GPUTextureView
   const draw = (size: number[], holdout?: GPUTextureView) =>
     particles.draw([pool], {
-      ...{ encoder: gpu.device.createCommandEncoder(), target: view, depth: view, size },
-      ...{ viewProj: IDENTITY, world: IDENTITY, eye: [0, 0, 1], holdout, gate: NO_GATE },
+      ...frame(gpu.device.createCommandEncoder()),
+      size,
+      eye: [0, 0, 1],
+      holdout,
     })
   for (let i = 0; i < 4; i++, await tick()) {
     pool.advance(1 / 60)
@@ -51,13 +51,9 @@ test('WebGPU: a pool drawn twice in one image reads each draw’s own words', as
     [8, 16],
   )
   // Each draw binds its own slot.
-  const offsets = gpu.passes
-    .slice(-2)
-    .flatMap(({ commands }) =>
-      commands.flatMap(([name, args]) =>
-        name === 'setBindGroup' && args[0] === 0 ? [(args[2] as number[])[0]] : [],
-      ),
-    )
+  const offsets = passCommands(gpu.passes.slice(-2), (name, args) =>
+    name === 'setBindGroup' && args[0] === 0 ? [(args[2] as number[])[0]] : [],
+  )
   assert.deepEqual(
     offsets,
     drawn.map(([offset]) => offset),

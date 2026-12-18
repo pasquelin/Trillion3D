@@ -1,12 +1,10 @@
-import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { WATER_SHADOW_BINDINGS as S } from '../waterLayout.ts'
 import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
 import { waterTileVertexWgsl } from '../waterTileVertexWgsl.ts'
 
 /**
- * @internal THE SUN'S SHADOW ON THE WATER, laid on its separated sun: a draw over the tiles that hold water (the list,
+ * THE SUN'S SHADOW ON THE WATER, laid on its separated sun: a draw over the tiles that hold water (the list,
  * `waterTileVertex`) of the share of the forward sun's shadow the projection wrote at each pixel
  * (`water.filters.z` the layer of its mask), blended as `destination · source` so that the separated sun the
  * shading wrote is multiplied by it, and the composite then adds the shadowed sun. The pixels of a tile that
@@ -22,37 +20,3 @@ export const SUN_SHADOW_WGSL = wgslBlock(
  return vec4f(vec3f(share),1.0);
 }`,
 )
-
-/** The draw's pipeline over `format` on the group layout `layout` (`WATER_SHADOW_BINDINGS`). */
-export function sunShadowStage(
-  device: GPUDevice,
-  layout: GPUBindGroupLayout,
-  format: GPUTextureFormat,
-) {
-  const module = device.createShaderModule({
-    label: 'Trillion3D water sun shadow',
-    code: wgslModule(SUN_SHADOW_WGSL),
-  })
-  return {
-    layout,
-    pipeline: preparedPipeline(device, {
-      label: 'Trillion3D water sun shadow',
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      vertex: { module, entryPoint: 'waterTileVertex' },
-      fragment: {
-        module,
-        entryPoint: 'fsWaterSunShadow',
-        targets: [
-          {
-            format,
-            blend: {
-              color: { srcFactor: 'zero', dstFactor: 'src', operation: 'add' },
-              alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
-            },
-          },
-        ],
-      },
-      primitive: { topology: 'triangle-list' },
-    }),
-  }
-}

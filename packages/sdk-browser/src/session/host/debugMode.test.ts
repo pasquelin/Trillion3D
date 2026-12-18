@@ -4,22 +4,17 @@ import { debugMode, setDebugMode } from './debugMode.ts'
 import { worldDiagnostic } from '../world/handles.ts'
 import { EngineProfiler } from '../../diagnostic/time/telemetry.ts'
 import { families } from './families.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 test('debug mode is off unless the page asks: a world option, its setter, or ?profile', (t) => {
-  t.after(() => {
-    setDebugMode(false)
-    Reflect.deleteProperty(globalThis, 'location')
-  })
+  t.after(() => setDebugMode(false))
   assert.equal(debugMode(), false, 'a page that never asks profiles nothing')
   const diagnostic = worldDiagnostic(() => null, true)
   assert.equal(diagnostic.handle.debug, true, '`WorldOptions.debug` turns it on')
   diagnostic.handle.debug = false
   assert.equal(debugMode(), false, '`world.diagnostic.debug` turns it off')
   diagnostic.close()
-  Object.defineProperty(globalThis, 'location', {
-    value: { search: '?scene=city&profile' },
-    configurable: true,
-  })
+  t.after(pageLocation({ search: '?scene=city&profile' }))
   assert.equal(debugMode(), true, '`?profile` in the address turns it on')
 })
 

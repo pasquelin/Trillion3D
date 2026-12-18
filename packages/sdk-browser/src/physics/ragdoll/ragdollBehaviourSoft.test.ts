@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { elbowCones, elbowTurns } from './elbowCones.fixture.ts'
 import { made, STEP } from './ragdollBehaviour.fixture.ts'
 import { elbowTurn, forward, n } from './ragdollBehaviourBody.fixture.ts'
 import { FNV_SEED, foldPoses, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
@@ -20,7 +21,6 @@ import {
   RAGDOLL_ROLE,
   RAGDOLL_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Written } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -30,7 +30,7 @@ const SWING = 4
 const SOFT: RagdollSoftLimit = { margin: 0.3, frequency: 6, damping: 1 }
 
 /** The humanoid with its right elbow's cones `CONE`, its soft limit `soft`. */
-const elbow = (soft?: RagdollSoftLimit) => ranged(CONE, CONE, soft)
+const elbow = (soft?: RagdollSoftLimit) => elbowCones(CONE, CONE, soft)
 
 /**
  * A limp humanoid in no gravity whose right forearm is swung at `SWING` rad/s about its elbow's
@@ -45,17 +45,12 @@ async function swung(soft?: RagdollSoftLimit, patch?: (c: Written) => void) {
   ragdoll.reflexes = NO_REFLEXES
   ragdoll.fall()
   world.run(2)
-  const upper = ragdoll.part('upperArm', 1).index,
-    lower = ragdoll.part('lowerArm', 1)
+  const lower = ragdoll.part('lowerArm', 1)
   // Turned about the elbow: the forearm's centre, 0.125 m out, carried with it.
   const slot = lower._engine & BODY_INDEX
   world.writer.angularVelocity(slot, [0, SWING, 0])
   world.writer.velocity(slot, [0, 0, -SWING * 0.125])
-  const turn = () => {
-    const relative = ragdoll.parts[upper].quaternion.clone().invert().multiply(lower.quaternion)
-    const a = new Vector3(1, 0, 0).applyQuaternion(relative)
-    return Math.atan2(-a.z, a.x)
-  }
+  const turn = () => elbowTurns(ragdoll).aboutPlane
   let [last, rate, most, sharpest, hash] = [turn(), 0, 0, 0, FNV_SEED]
   for (let f = 0; f < 60; f++) {
     world.run(1)
@@ -96,27 +91,6 @@ test('a soft limit of margin 0 drives the joint bit for bit as one with none', a
   const zero = await swung(undefined, forearm)
   assert.equal(zero.hash.toString(16), none.hash.toString(16))
 })
-
-/** The humanoid with its right elbow's cones: `normal` about its normal axis — the forearm up or
- *  down at rest —, `plane` about its plane axis — forward or back, the world's `y` at rest —,
- *  radians; its soft limit `soft`; its twist the humanoid's, ±0.4 rad. */
-const ranged =
-  (normal: number, plane: number, soft?: RagdollSoftLimit) =>
-  (asset: RagdollAsset): RagdollAsset => ({
-    parts: asset.parts.map((part) =>
-      part.role === 'lowerArm' && part.side === 1
-        ? {
-            ...part,
-            joint: {
-              ...part.joint,
-              normalHalfCone: normal,
-              planeHalfCone: plane,
-              ...(soft && { soft }),
-            },
-          }
-        : part,
-    ),
-  })
 
 /** An elbow turn's swing about its normal axis (up), radians (`forward`: about its plane axis). */
 const upward = (q: Quaternion) => 2 * Math.atan2(q.z, q.w)
@@ -175,7 +149,7 @@ const TURNED_BACK = 0.1
 const SOON = 0.15
 
 test('a soft hinge bent far from its limit stays bent; bent within its margin, it is turned back toward the margin', async () => {
-  const hinge = ranged(0, HINGE, HINGE_SOFT)
+  const hinge = elbowCones(0, HINGE, HINGE_SOFT)
   const free = await letGo(hinge, bent(FREE_BEND))
   const drift = maxOf(free.turns.map((q) => Math.abs(forward(q) - FREE_BEND)))
   assert.ok(drift <= HELD, `bent ${FREE_BEND} rad, it moved ${n(drift)} rad over a second`)
@@ -197,11 +171,14 @@ const HALF_RANGE = 0.4
 
 test("a soft margin wider than half the joint's narrowest free range moves it bit for bit as that half does", async () => {
   const wider = await letGo(
-    ranged(0, HINGE, { ...HINGE_SOFT, margin: WIDE_MARGIN }),
+    elbowCones(0, HINGE, { ...HINGE_SOFT, margin: WIDE_MARGIN }),
     bent(DEEP_BEND),
   )
-  const half = await letGo(ranged(0, HINGE, { ...HINGE_SOFT, margin: HALF_RANGE }), bent(DEEP_BEND))
-  const none = await letGo(ranged(0, HINGE), bent(DEEP_BEND))
+  const half = await letGo(
+    elbowCones(0, HINGE, { ...HINGE_SOFT, margin: HALF_RANGE }),
+    bent(DEEP_BEND),
+  )
+  const none = await letGo(elbowCones(0, HINGE), bent(DEEP_BEND))
   assert.notEqual(half.hash, none.hash, 'a margin of the half range springs the elbow')
   assert.equal(wider.hash.toString(16), half.hash.toString(16))
 })
@@ -225,7 +202,7 @@ test("swung along its wide cone near its narrow cone's edge, a soft limit turns 
   const turn = [0, y, z, Math.sqrt(1 - y * y - z * z)] as const
   const start = new Quaternion(...turn)
   const { turns } = await letGo(
-    ranged(NARROW, WIDE, HINGE_SOFT),
+    elbowCones(NARROW, WIDE, HINGE_SOFT),
     turn,
     Math.round(SIDE_TIME / STEP),
   )

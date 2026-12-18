@@ -16,6 +16,7 @@ import {
 import { TAU } from '../../../packages/math/src/constants.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { bufferPacker } from './gltf.ts'
+import { translationList } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 type Vec3 = [number, number, number]
 /** A bone: its name, its parent's (none for the root), its place from its parent at rest. */
@@ -152,7 +153,7 @@ function figure() {
   }
   const binds = bones.flatMap(([name]) => {
     const [x, y, z] = places.get(name)!
-    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, -y, -z, 1]
+    return translationList(-x, -y, -z)
   })
   // A matrix a joint, no vertex attribute: no target nor bounds.
   const inverseBindMatrices = accessor(binds, 16, true)

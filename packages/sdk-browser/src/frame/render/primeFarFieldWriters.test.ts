@@ -126,27 +126,57 @@ test('a world’s batch grown (`size`) repoints its roots, replayed: they read i
   assert.deepEqual(counts, [1, 1], 'its far-field mesh read at its row, before and after')
 })
 
-test('a page list the catalogue lets go reads its node as none: the records let go', () => {
-  const world = worldOf(4),
-    root = farRoot(world)
-  const { before, after } = alone(world, 'let go', () => leaveCatalogue(world.rt, root.pages))
-  assert.equal(after.count, before.count - 1)
-})
+/** `ready`'s write on a world of `seed` read alone (`alone`, labelled `label`): it adds `added`
+ *  far-field roots. */
+function readAlone(
+  seed: number,
+  label: string,
+  added: number,
+  ready: (world: World) => () => unknown,
+) {
+  const world = worldOf(seed)
+  const { before, after } = alone(world, label, ready(world))
+  assert.equal(after.count, before.count + added)
+}
 
-test('a world’s row its mesh is seated on (`seatOn`, `own`) reads it: the rows’ moves', () => {
-  const world = worldOf(5)
-  const { before, after } = alone(world, 'seated', () => {
+test('a page list the catalogue lets go reads its node as none: the records let go', () =>
+  readAlone(4, 'let go', -1, (world) => {
+    const root = farRoot(world)
+    return () => leaveCatalogue(world.rt, root.pages)
+  }))
+
+test('a world’s row its mesh is seated on (`seatOn`, `own`) reads it: the rows’ moves', () =>
+  readAlone(
+    5,
+    'seated',
+    1,
+    (world) => () => seatOn(world.state, world.meshes[0], world.batches[0]),
+  ))
+
+test('a world’s row its mesh leaves (`unseat`, `park`) reads none: the rows’ moves', () =>
+  readAlone(6, 'unseated', -1, (world) => {
     seatOn(world.state, world.meshes[0], world.batches[0])
-  })
-  assert.equal(after.count, before.count + 1)
-})
+    return () => unseat(world.state, world.meshes[0])
+  }))
 
-test('a world’s row its mesh leaves (`unseat`, `park`) reads none: the rows’ moves', () => {
-  const world = worldOf(6)
-  seatOn(world.state, world.meshes[0], world.batches[0])
-  const { before, after } = alone(world, 'unseated', () => unseat(world.state, world.meshes[0]))
-  assert.equal(after.count, before.count - 1)
-})
+test('a model’s row drawn from another object (`draw`) reads it: the rows’ moves', () =>
+  readAlone(8, 'drawn', 1, (world) => () => world.model.draw(2, world.meshes[0])))
+
+test('a model’s rows forgotten (`forget`) read the file’s mesh again: the rows’ moves', () =>
+  readAlone(9, 'forgotten', -2, (world) => {
+    world.model.draw(2, world.meshes[0])
+    world.model.draw(3, world.meshes[3])
+    return () => world.model.forget(1, 4)
+  }))
+
+test('a streamed cell’s row seated on a node’s mesh (`seatRow`) reads it: the rows’ moves', () =>
+  readAlone(10, 'seated', 1, (world) => () => seatRow(world.placed, 2, -1, [world.meshes[0]])))
+
+test('a row’s flag (`seatFarField`) is read: the rows’ moves', () =>
+  readAlone(11, 'flagged', 1, (world) => () => seatFarField(world.model.rows, 3, true)))
+
+test('a node’s flag (`farField`) is read: the flags’ edits', () =>
+  readAlone(12, 'flagged', 1, (world) => () => void (world.meshes[7].farField = true)))
 
 test('a row a mesh drawn elsewhere takes hidden moves no drawn root, and reads its mesh', () => {
   const world = worldOf(7),
@@ -162,42 +192,6 @@ test('a row a mesh drawn elsewhere takes hidden moves no drawn root, and reads i
     assert.equal(followPlacementRows(roots, rows, 0, rows.capacity - 1), false)
   })
   assert.equal(after.count, before.count + 1, 'its hidden row draws the far-field mesh too')
-})
-
-test('a model’s row drawn from another object (`draw`) reads it: the rows’ moves', () => {
-  const world = worldOf(8)
-  const { before, after } = alone(world, 'drawn', () => world.model.draw(2, world.meshes[0]))
-  assert.equal(after.count, before.count + 1)
-})
-
-test('a model’s rows forgotten (`forget`) read the file’s mesh again: the rows’ moves', () => {
-  const world = worldOf(9)
-  world.model.draw(2, world.meshes[0])
-  world.model.draw(3, world.meshes[3])
-  const { before, after } = alone(world, 'forgotten', () => world.model.forget(1, 4))
-  assert.equal(after.count, before.count - 2)
-})
-
-test('a streamed cell’s row seated on a node’s mesh (`seatRow`) reads it: the rows’ moves', () => {
-  const world = worldOf(10)
-  const { before, after } = alone(world, 'seated', () => {
-    seatRow(world.placed, 2, -1, [world.meshes[0]])
-  })
-  assert.equal(after.count, before.count + 1)
-})
-
-test('a row’s flag (`seatFarField`) is read: the rows’ moves', () => {
-  const world = worldOf(11)
-  const { before, after } = alone(world, 'flagged', () => seatFarField(world.model.rows, 3, true))
-  assert.equal(after.count, before.count + 1)
-})
-
-test('a node’s flag (`farField`) is read: the flags’ edits', () => {
-  const world = worldOf(12)
-  const { before, after } = alone(world, 'flagged', () => {
-    world.meshes[7].farField = true
-  })
-  assert.equal(after.count, before.count + 1)
 })
 
 test('a node a placement looks up (`nodeOf`) holds its mesh’s flag: the set it was', () => {

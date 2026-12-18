@@ -1,5 +1,5 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import { preparedFullscreen } from '../deferred/fullscreen.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { describeLightShaftPass, type LightShaftPass } from './describe.ts'
 import { lightShaftPassSizes } from './layout.ts'
@@ -39,10 +39,7 @@ export const lightShaftPrograms = oncePerDevice((device: GPUDevice) => {
     const layout = device.createBindGroupLayout({ label, entries: d.entries })
     return {
       layout,
-      pipeline: preparedPipeline(
-        device,
-        fullscreenDescriptor(device, module, layout, d.fragmentEntry, [d.target], label),
-      ),
+      pipeline: preparedFullscreen(device, label, module, layout, d.fragmentEntry, [d.target]),
     }
   }
   const passes = Object.fromEntries(

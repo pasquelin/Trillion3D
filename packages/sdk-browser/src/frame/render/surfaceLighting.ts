@@ -9,7 +9,7 @@ import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
-import { encodeTaaPass, taaRenderJitter } from '../../post/taa/frame.ts'
+import { encodeTaaPass, taaDrawnJitter } from '../../post/taa/frame.ts'
 import { encodeVelocity } from '../../post/taa/velocityFrame.ts'
 import { encodeExposure, exposureSettings } from '../../post/exposure/frame.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
@@ -48,13 +48,8 @@ import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeBakedLightVolumeVisualize } from '../../modules/bakedLight/samples/engine.ts'
 import { viewProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
-import {
-  bindBlend,
-  composeOnto,
-  encodeBlend,
-  encodeMarkedLayers,
-  prepareBlend,
-} from './encodeBlend.ts'
+import { bindBlend, encodeBlend, prepareBlend } from './encodeBlend.ts'
+import { composeOnto, encodeMarkedLayers } from './composeLayers.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
 import {
@@ -69,6 +64,7 @@ import { beginCamera } from '../backend/state/previousCamera.ts'
 import { encodeSeeThroughBackground, encodeXray } from '../../visibility/passes/xray.ts'
 import { encodeMeshEdges } from '../../visibility/passes/meshEdges.ts'
 import { meshEdgesOf } from '../../visibility/passes/binning.ts'
+import { encodeOwedTraceLayers } from '../../visibility/passes/passes.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { BOUNCE_LIGHT_VIEW, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { createFrameDifference } from '../../diagnostic/see/frameDifference.ts'
@@ -81,7 +77,8 @@ import { frameRecord } from '../frameRecord.ts'
 
 const inverseViewProj = new Float64Array(16),
   cameraWorldArray: [number, number, number, number] = [0, 0, 0, 1]
-/** The jitter the raster drew the image with (`taaRenderJitter`), refilled each image. */
+/** The jitter the raster drew the image with, refilled each image; handed to the lighting only where it is jittered
+ *  (`taaDrawnJitter`). */
 const drawnJitter: [number, number] = [0, 0]
 /** The size of the image composed, the display's and the surfaces', refilled each image
  *  (`ComposeSource`): the session's own sizes until its close puts them back (`frameRecord`). */
@@ -242,7 +239,7 @@ function lightSurfaces(
     (error) => rt.diag.diagnosticFailure('direct-lighting-program-failed', error),
   )
   // The jitter the raster drew this image with: the shadow level reads it.
-  deferred.setJitter(taaRenderJitter(rt, drawnJitter), lightingPhase(rt))
+  deferred.setJitter(taaDrawnJitter(rt, drawnJitter), lightingPhase(rt))
   // The bounced light's view and the toon choice are one decision (`bounceViewOf`).
   const view = bounceViewOf(rt, resources) ? BOUNCE_LIGHT_VIEW : lightViewCode(run.diagnostic)
   const first = draw
@@ -516,6 +513,35 @@ function drawOverLitAndAbove(
   return drawn
 }
 
+/** The surfaces the resolve wrote made ready for the lighting: the camera of the image before
+ *  kept, the subsurface settings read, the `writtenSurfaces` point's rows over them, the view's
+ *  overrides, the lightmap's samples, and every texel's motion: the view's overrides returned. */
+function readySurfaces(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  surfaces: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>,
+) {
+  // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
+  beginCamera(rt, cam)
+  // The view's subsurface settings read once for the image, ahead of all that reads them, their code
+  // arrived or not: the profiles' rows of the lights, the lit program's switches, the passes.
+  followSubsurfaceSettings(rt)
+  // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
+  // over them.
+  encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
+  // The trace layers the visibility passes left to a seal at that point, where it built none.
+  encodeOwedTraceLayers(rt, encoder)
+  const overrides = encodeViewOverrides(rt, device, encoder, surfaces)
+  // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`bakedLightVolumeVisualize`).
+  encodeBakedLightVolumeVisualize(rt, device, encoder, cam)
+  // The motion of every texel, once, before any pass reads it: the indirect light, the temporal pass
+  // and the motion blur (`../../post/taa/velocityFrame.ts`).
+  encodeVelocity(rt, device, encoder, cam)
+  return overrides
+}
+
 /** Lights the surfaces into the HDR target, draws the forward transparents over it, and composes the
  *  display image at its size; returns whether it landed on the presented swap-chain view. An image
  *  cut at its fills ends in the part its last cut opened, which the caller submits (`imagePart`,
@@ -530,20 +556,7 @@ export function encodeSurfaceLighting(
     clear = clearValueOf(run.clearColor)
   if (!gpu.surfaces || !gpu.deferred || !gpu.hdrView || !gpu.depthView || !gpu.displayView)
     throw new Error('DEFERRED_UNAVAILABLE')
-  // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
-  beginCamera(rt, cam)
-  // The view's subsurface settings read once for the image, ahead of all that reads them, their code
-  // arrived or not: the profiles' rows of the lights, the lit program's switches, the passes.
-  followSubsurfaceSettings(rt)
-  // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
-  // over them.
-  encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
-  const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
-  // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`bakedLightVolumeVisualize`).
-  encodeBakedLightVolumeVisualize(rt, device, encoder, cam)
-  // The motion of every texel, once, before any pass reads it: the indirect light, the temporal pass
-  // and the motion blur (`../../post/taa/velocityFrame.ts`).
-  encodeVelocity(rt, device, encoder, cam)
+  const overrides = readySurfaces(rt, device, encoder, cam, gpu.surfaces)
   // A view the resolve paints, and a lit view that measures, are shown in raw values; a view of
   // the lit image otherwise goes through the display chain as the lit image does (`showsRaw`).
   const raw = showsRaw(run.diagnostic)

@@ -8,7 +8,6 @@ import { at, frames, trunkOf, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
 import {
   flatGap,
-  massOf,
   motionOf,
   solesHeight,
   solesOf,
@@ -18,6 +17,7 @@ import { capsuleEnds, edgeBody } from './ragdollEdgeBody.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** How hard it is shoved, its legs a second (a row's shove's measure): what a person takes a step
  *  or two for, and a hard shove a few steps catch. */

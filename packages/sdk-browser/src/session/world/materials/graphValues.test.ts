@@ -13,7 +13,7 @@ import '../../../wasm/sdkWasm.fixture.ts'
 import { createWorldMaterials } from './materials.ts'
 import { windMaterial, world } from './graphWorld.fixture.ts'
 import { Scene } from '../scene.ts'
-import { runtimeOf, sessionStandIn, type Open } from '../runtime.fixture.ts'
+import { refreshedRuntime } from '../runtime.fixture.ts'
 
 test('a collection written reaches each entry in place: no mesh read again, one repaint each', async (t) => {
   const wind = material.parameterCollection('Gust', { strength: 0.5 })
@@ -181,14 +181,7 @@ test('a collection written each frame refreshes the open session with its values
   const wind = material.parameterCollection('Storm', { strength: 0.5 })
   t.after(() => wind.dispose())
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  const { session } = sessionStandIn()
-  let opened = 0
-  const refreshed: (boolean | undefined)[] = []
-  Object.assign(session, {
-    refreshMaterials: (values?: boolean) => (refreshed.push(values), true),
-  })
-  const open = (async () => (opened++, session)) as unknown as Open
-  const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
+  const { runtime, opens, refreshed } = refreshedRuntime(scene)
   scene.add(object.mesh(geometry.box(1, 1, 1), windMaterial(wind)))
   await runtime.settled()
   runtime.render()
@@ -198,7 +191,7 @@ test('a collection written each frame refreshes the open session with its values
     runtime.render()
   }
   runtime.dispose()
-  assert.equal(opened, 1, 'one session')
+  assert.equal(opens.count, 1, 'one session')
   assert.equal(refreshed.length, 60, 'refreshed at each new value')
   assert.ok(
     refreshed.every((values) => values === true),

@@ -9,6 +9,7 @@ import { camera } from '../backend/testScenes.fixture.ts'
 import { holdsImage } from './slot.ts'
 import { drawsApartWebgpuFrame } from './interactiveFrame.ts'
 import { slottedQuad } from './slot.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('a paced frame drawn through the composition takes no canvas texture: the loop puts its image on the canvas at its slot', async () => {
   // Paced at five refreshes: drawn at refresh 0, refreshes 1 to 4 left out.
@@ -21,7 +22,7 @@ test('a paced frame drawn through the composition takes no canvas texture: the l
   assert.equal(tick(4, true).length, 1, 'put on the canvas at refresh 4, the last of its slot')
   // The device ran its work before its refresh: its answer lands (the kit's device answers at once),
   // else the loop reads a miss at refresh 5 and leaves it out (`../framePaceFlight.ts` `behind`).
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   assert.equal(tick(5, false).length, 0, 'once')
   // Two images on the device: the loop begins no third, whatever the pace (`deviceSaturated`).
   rt.run.gpuFramesInFlight = 2
@@ -45,7 +46,7 @@ test('a frame drawn before the last image went on the canvas holds its submit ti
   assert.equal(rt.run.gpuFramesInFlight, sent + 1, 'behind that present')
   // The device ran the image of refresh 0 by its refresh 3: its answer lands, else the loop reads a
   // miss there and moves the next slot a refresh on (`../framePaceFlight.ts` `behind`).
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
 })
 

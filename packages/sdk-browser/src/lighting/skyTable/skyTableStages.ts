@@ -8,12 +8,9 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { skyLightReadLayoutEntries } from '../../modules/sky/read/engine.ts'
 import { PT_SKY_BINDINGS, PT_SKY_BUILD_WGSL } from './skyBuildProgram.ts'
 import { PT_SKY_COMPENSATE_ENTRY, PT_SKY_MIP_ENTRY, PT_SKY_PREPARE_ENTRY } from './skyTableWgsl.ts'
-import {
-  pipelineLayoutOf,
-  preparedComputePipeline,
-  type PreparedPipeline,
-} from '../deferred/fullscreen.ts'
+import { pipelineLayoutOf, type PreparedPipeline } from '../deferred/fullscreen.ts'
 import { SKY_TABLE_PDF_FORMAT, SKY_TABLE_TEXTURE_FORMAT } from './skyTable.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The compute pipelines of the table's build by name, prepared off the frame. */
 type SkyTableStageSet = Readonly<
@@ -43,10 +40,7 @@ export const skyTableStagesOf = oncePerDevice((device: GPUDevice) => {
     code: PT_SKY_BUILD_WGSL,
   })
   const stage = (entryPoint: string) =>
-    preparedComputePipeline(device, {
-      layout: pipelineLayoutOf(device, [sky, build]),
-      compute: { module, entryPoint },
-    })
+    preparedComputeStage(device, pipelineLayoutOf(device, [sky, build]), module, entryPoint)
   return {
     layouts: [sky, build] as const,
     stages: {

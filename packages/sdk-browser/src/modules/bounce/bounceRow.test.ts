@@ -21,17 +21,17 @@ const RESERVOIRS = {
 const runtimeOf = (asked: boolean, context: object = {}, diagnostic = 'beauty') =>
   ({ context, bounce: { asked }, run: { diagnostic } }) as unknown as WebgpuPagesRuntime
 
-test('the row wants every image the bounce is asked in, whatever gathers its pixels', () => {
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true)), true)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, { finalGatherAlgorithm: 'diffuseGrid' })), true)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, { ...RESERVOIRS })), true)
-})
-
-test('without the bounce the row wants no image, whatever gathers its pixels: the reservoirs gather none', () => {
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false)), false)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { finalGatherAlgorithm: 'diffuseGrid' })), false)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { ...RESERVOIRS })), false)
-})
+for (const [asked, name] of [
+  [true, 'the row wants every image the bounce is asked in, whatever gathers its pixels'],
+  [
+    false,
+    'without the bounce the row wants no image, whatever gathers its pixels: the reservoirs gather none',
+  ],
+] as const)
+  test(name, () => {
+    for (const context of [{}, { finalGatherAlgorithm: 'diffuseGrid' }, { ...RESERVOIRS }])
+      assert.equal(BOUNCE_SLOT.wanted(runtimeOf(asked, context)), asked)
+  })
 
 test('a raw view wants no image of the bounce, asked or not: its code draws none there', () => {
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, {}, 'clusters')), false)

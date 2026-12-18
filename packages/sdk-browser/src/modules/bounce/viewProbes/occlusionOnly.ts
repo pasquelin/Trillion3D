@@ -1,3 +1,4 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
@@ -7,9 +8,9 @@ import { createViewProbeParams } from './params.ts'
 import {
   VIEW_PROBE_FORMATS as F,
   VIEW_PROBE_PARAMS_BYTES,
-  geometryOfTile,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { geometryAt } from './view.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The tile of pixels the near occlusion of the diffuse grid is searched over, from its radius in pixels: the search reaches two tiles (`2 · sp.size.z`). */
@@ -65,6 +66,8 @@ export interface FieldOcclusion {
   readonly write: ReturnType<typeof createViewProbeParams>
   readonly previousInverse: Float64Array
   readonly view: GPUTextureView
+  /** The geometry of the last image (`geometryAt`, which makes it again where the image's size, the tile or the view's
+   *  settings key (`settingsKeyOf`) moved). */
   geometry: ViewProbeGeometry | undefined
   /** The pass's bind group and the identity of what it names (the surfaces' normals and flags, the noise, the layout). */
   group: GPUBindGroup | undefined
@@ -111,15 +114,15 @@ function newFieldOcclusion(
     'Trillion3D diffuse grid occlusion parameters',
     VIEW_PROBE_PARAMS_BYTES,
   )
-  const texture = device.createTexture({
-    label: 'Trillion3D diffuse grid occlusion',
-    size: [
+  const texture = storageTexture(
+    device,
+    'Trillion3D diffuse grid occlusion',
+    [
       ceilDiv(size[0], settings.occlusionDownsample),
       ceilDiv(size[1], settings.occlusionDownsample),
     ],
-    format: settings.bentNormal ? F.bentOcclusion : F.occlusion,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+    settings.bentNormal ? F.bentOcclusion : F.occlusion,
+  )
   const view = texture.createView()
   const run: FieldOcclusion = {
     width: size[0],
@@ -144,12 +147,8 @@ function newFieldOcclusion(
 }
 
 /** The geometry of an image of `size` at `settings`, held. */
-export function fieldOcclusionGeometry(
+export const fieldOcclusionGeometry = (
   run: FieldOcclusion,
   size: readonly [number, number],
   settings: ViewProbeSettings,
-) {
-  const held = run.geometry
-  if (held && held.width === size[0] && held.height === size[1]) return held
-  return (run.geometry = geometryOfTile(size[0], size[1], settings.downsampleFactor, settings))
-}
+) => (run.geometry = geometryAt(run.geometry, size, settings.downsampleFactor, settings))

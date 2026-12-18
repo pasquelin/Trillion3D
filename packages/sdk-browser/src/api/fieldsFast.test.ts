@@ -5,7 +5,7 @@
 // deleted would make the object a dictionary, every read of it a lookup by name. On a world
 // `createWorld` made, which its calls by name reach. An object its maker made with options holds
 // what its twin made bare and written after holds, in any order.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../sdk-core/src/world/light/light.ts'
@@ -15,27 +15,11 @@ import { EffectChain, type EffectPass } from '../../../sdk-core/src/world/effect
 import { fieldPasses } from '../../../sdk-core/src/world/fields/fieldOwners.ts'
 import { FIELD_KINDS } from '../../../sdk-core/src/world/fields/fieldTables.ts'
 import type { FieldTarget } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
-import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dictionaries, sameMap } from '../../../math/src/fastProperties.fixture.ts'
-import { canvasOf } from '../session/world/engineWorld.fixture.ts'
-import { createWorld } from '../session/world/world.ts'
+import { quietWorld } from '../session/world/drawingWorld.fixture.ts'
 import { worldPartsOf } from '../session/world/session.ts'
 import { fields } from './fieldsFamily.ts'
 import { fieldMakers } from './fieldMakers.fixture.ts'
-
-/** A world `createWorld` makes on a mock device, its page leading it, disposed after `t`. */
-function madeWorld(t: TestContext) {
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const world = createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device })
-  t.after(() => world.dispose())
-  return world
-}
 
 /** Each own member of `object`, by its key, as a descriptor says it — a value or an accessor, and
  *  its flags —, never its value: what a twin made the same way holds alike. */
@@ -75,7 +59,7 @@ function bothWrite(
 }
 
 test('a write by name installs nothing: a mesh, a light, a material and each effect pass hold what their twin a page wrote holds, on one map; the running physics and the world’s switches what they held', async (t) => {
-  const world = madeWorld(t)
+  const world = quietWorld(t)
   const byName = await fields()
   const paints = [material.meshPhysical(), material.meshPhysical()]
   const lamps = [light.spot(), light.spot()]
@@ -160,7 +144,7 @@ test('a write by name installs nothing: a mesh, a light, a material and each eff
 })
 
 test('a world createWorld made is read and written by name at the call, and refused once disposed', async (t) => {
-  const world = madeWorld(t)
+  const world = quietWorld(t)
   const byName = await fields()
   byName.settings.set(world, 'film', 'filmGrainIntensity', 0.25)
   assert.equal(world.film.filmGrainIntensity, 0.25, 'the family’s own accessor reads it')

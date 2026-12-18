@@ -9,7 +9,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { texture } from '../../materials/live/index.ts'
 import { createWorldMaterials } from './materials/materials.ts'
 import { Scene, type WorldSceneLink } from './scene.ts'
-import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { refreshedRuntime, runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 
 const canvas = () => ({ width: 4, height: 4 }) as HTMLCanvasElement
 
@@ -37,32 +37,23 @@ test('120 redrawn pictures keep one entry, blended or shared, and no value is co
 })
 
 test('a canvas redrawn for 120 frames refreshes the open session and never reopens it', async () => {
-  const ready = Promise.resolve()
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  const { session } = sessionStandIn()
-  let opened = 0,
-    refreshed = 0
-  const calls = new Set<boolean | undefined>()
-  Object.assign(session, {
-    refreshMaterials: (values?: boolean) => (calls.add(values), refreshed++, true),
-  })
-  const open = (async () => (opened++, session)) as unknown as Open
-  const runtime = runtimeOf(scene, ready, (error) => assert.fail(String(error)), open)
+  const { runtime, opens, refreshed } = refreshedRuntime(scene)
   const map = texture.canvas(canvas())
   const screen = material.meshBasic({ map, transparent: true, opacity: 0.9 })
   scene.add(object.mesh(geometry.plane(16, 9), screen))
   await runtime.settled()
   runtime.render()
-  assert.equal(opened, 1)
+  assert.equal(opens.count, 1)
   for (let frame = 0; frame < 120; frame++) {
     map.needsUpdate = true
     await runtime.settled()
     runtime.render()
   }
   runtime.dispose()
-  assert.equal(opened, 1, 'one session for 120 frames')
-  assert.equal(refreshed, 120, 'refreshed at each new picture')
-  assert.deepEqual([...calls], [false], 'as a picture alone: no row rewritten')
+  assert.equal(opens.count, 1, 'one session for 120 frames')
+  assert.equal(refreshed.length, 120, 'refreshed at each new picture')
+  assert.deepEqual([...new Set(refreshed)], [false], 'as a picture alone: no row rewritten')
 })
 
 // A compiled model's image shown live (`LoadedModel.setImage`) is no picture of a page material:

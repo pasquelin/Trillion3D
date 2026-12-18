@@ -6,14 +6,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { establishedRt, settledRt, temporalRt } from '../../frame/loop/hold.fixture.ts'
+import { establishedRt, settledRt } from '../../frame/loop/hold.fixture.ts'
 import { holdFrame } from '../../frame/loop/holdFrame.fixture.ts'
 import { holdWebgpuFrame, imageDrawn, imageNotDrawn } from '../../frame/loop/hold.ts'
 import { NOT_DRAWN } from './names.ts'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
-import { taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
+import { converging, convergingProgress } from './converging.fixture.ts'
 import { openWhy } from './window.ts'
 
 installGpuGlobals()
@@ -119,18 +119,9 @@ test('a frame held on compiles is recorded with the label of the last asked of t
 })
 
 test('a trace asks the terms again after the noise’s clock moved: the progress kept is the hold’s', () => {
-  const { rt, frame } = temporalRt()
-  const { device } = deferredLightingHarness()
-  traced(rt)
-  Object.assign(frame, { hasHistory: true, accumulated: 5, sample: 5 % frame.phases })
-  const reader = openWhy(rt.run.gate.why!)
+  const { rt, frame, device, reader } = converging(traced)
   assert.equal(holdFrame(rt, device), false)
-  assert.deepEqual(reader.read()!.progress, {
-    sinceChange: null,
-    forgetting: taaForgettingImages(frame, 64, 64),
-    images: 5,
-    needed: taaHistoryImages(frame, 64, 64),
-  })
+  assert.deepEqual(reader.read()!.progress, convergingProgress(frame))
 })
 
 test('a drawn frame is traced as the hold decided it, once submitted; one not drawn is not traced', () => {

@@ -60,10 +60,7 @@ export const quadIndices = () =>
 
 /** The camera every page test looks at the quad through. */
 export function frontCamera() {
-  const camera = G.perspectiveCamera(55, 1, 0.1, 100)
-  camera.position.z = 5
-  camera.lookAt(0, 0, 0)
-  return camera
+  return G.aimed(G.perspectiveCamera(55, 1, 0.1, 100), [0, 0, 5])
 }
 
 /** A transparent, double-sided fan of three triangles: clusters 0..2, plus the indices of their

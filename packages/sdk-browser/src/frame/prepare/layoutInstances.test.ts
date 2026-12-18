@@ -8,8 +8,7 @@ import { placements } from '../../geometry/cut/cutRuleBackends.fixture.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { dagPageUrls } from '../../geometry/dag/pack/pack.fixture.ts'
 import type { DagRoot } from '../../geometry/dag/types.ts'
-import { createWebgpuPagesLayout } from './layout.ts'
-import type { WebgpuPagesSetup } from './setup.ts'
+import { layoutOver } from './layout.fixture.ts'
 
 const dag = ruleDag(8)
 
@@ -20,17 +19,7 @@ function shared(count: number) {
   return roots
 }
 
-const layoutOf = (count: number) =>
-  createWebgpuPagesLayout(
-    {
-      roots: shared(count),
-      bootstrap: [],
-      cap: 64,
-      // The census the layout reads: one page a slot, 64 bytes the widest cluster.
-      census: { unitPages: 1 },
-    } as unknown as WebgpuPagesSetup,
-    () => -1,
-  )
+const layoutOf = (count: number) => layoutOver(shared(count))
 
 test('the packed tables hold one entry per primitive page, whatever the placement count', () => {
   const one = layoutOf(1),

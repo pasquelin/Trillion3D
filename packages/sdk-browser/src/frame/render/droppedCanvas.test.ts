@@ -8,18 +8,16 @@
 // followed skipped presenting it, the canvas black while the table was awaited.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawFinalImage, settledRt } from '../loop/hold.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from '../loop/hold.ts'
+import { settledRt } from '../loop/hold.fixture.ts'
+import { holdWebgpuFrame } from '../loop/hold.ts'
+import { heldImage } from '../loop/holdFrame.fixture.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { abandonFrameEncoder } from './encoder.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
-
-/** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
-const display = () =>
-  GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
+import { display } from '../loop/presentedWhole.fixture.ts'
 
 /** A canvas as a browser keeps it: the texture taken within a task is the one handed again until
  *  the task ends (`endTask`); each texture taken, and every view made of it, listed (`taken`). */
@@ -49,12 +47,7 @@ async function shown(held = true) {
   const presenter = createGpuPresenter(device, canvas)
   await pipelinesSettled(device)
   Object.assign(rt.gpu, { device, presenter, displayTexture: image, displaySize: [4, 4] })
-  // Two identical frames arm the hold, and the establishment ends on its final image.
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
-  drawFinalImage(rt, device)
+  heldImage(rt, device)
   if (held) rt.gpu.composedDisplay = image
   presenter.present(device.createCommandEncoder(), image, 4, 4)
   presenter.submitted()

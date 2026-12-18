@@ -25,10 +25,7 @@ const GRIS: [u8; 8] = [0, 64, 128, 255, 16, 32, 48, 64];
 
 /// What the registry yields for this fixture, in read order of the decoded image.
 fn rendus(name: &str) -> Vec<[u8; 4]> {
-    super::decoded_rgba8("tiff", name, MAX_ALLOC, (4, 2))
-        .pixels()
-        .map(|pixel| pixel.0)
-        .collect()
+    super::rgba8_pixels("tiff", name, MAX_ALLOC, (4, 2))
 }
 
 // TIFF driver golden: the seven writings of the three declared profiles yield, pixel by pixel,

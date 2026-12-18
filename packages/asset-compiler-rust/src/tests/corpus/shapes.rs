@@ -35,6 +35,11 @@ impl Sheet {
             indices: grid_indices(nx, ny, |x, y| (y * (nx + 1) + x) as u32),
         }
     }
+    /// A sheet of `nx × ny` quads, its amplitude drawn from `rng` after what the case drew.
+    pub fn drawn(rng: &mut Xorshift, nx: usize, ny: usize) -> Self {
+        let amplitude = amplitude(rng);
+        Sheet::new(rng, nx, ny, amplitude)
+    }
     pub fn vertex(&self, x: usize, y: usize) -> u32 {
         (y * (self.nx + 1) + x) as u32
     }
@@ -67,15 +72,18 @@ impl Relief {
     }
 }
 
-/// A sheet in which every quad owns its four vertices, quad-major: vertex `4q + c` is corner
-/// `c` (`c & 1` along x, `c >> 1` along y) of quad `q`. Positions coincide, indices never meet.
+/// A sheet of `NX × NY` quads in which every quad owns its four vertices, quad-major: vertex
+/// `4q + c` is corner `c` (`c & 1` along x, `c >> 1` along y) of quad `q`. Positions coincide,
+/// indices never meet.
 pub(super) struct Exploded {
-    pub nx: usize,
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
 }
 impl Exploded {
-    pub fn new(rng: &mut Xorshift, nx: usize, ny: usize, amplitude: f32) -> Self {
+    /// Its amplitude drawn from `rng` after what the case drew.
+    pub fn new(rng: &mut Xorshift) -> Self {
+        let (nx, ny) = (NX, NY);
+        let amplitude = amplitude(rng);
         let relief = Relief::new(rng, amplitude);
         let mut positions = Vec::with_capacity(nx * ny * 12);
         let mut indices = Vec::with_capacity(nx * ny * 6);
@@ -89,25 +97,31 @@ impl Exploded {
                 indices.extend([first, first + 1, first + 2, first + 1, first + 3, first + 2]);
             }
         }
-        Exploded {
-            nx,
-            positions,
-            indices,
-        }
+        Exploded { positions, indices }
     }
     /// The quad a vertex belongs to, as `(x, y)`.
-    pub fn quad_of(&self, vertex: usize) -> (usize, usize) {
+    pub fn quad_of(vertex: usize) -> (usize, usize) {
         let quad = vertex / 4;
-        (quad % self.nx, quad / self.nx)
+        (quad % NX, quad / NX)
     }
     /// The corner of its quad a vertex is, as `(0 | 1, 0 | 1)`.
     pub fn corner_of(vertex: usize) -> (usize, usize) {
         ((vertex % 4) & 1, (vertex % 4) >> 1)
     }
+    /// The texture coordinates of `count` vertices, each its corner of its quad: one chart per quad.
+    pub fn corner_uvs(count: usize) -> Vec<f32> {
+        (0..count)
+            .flat_map(|v| {
+                let (cx, cy) = Exploded::corner_of(v);
+                [cx as f32, cy as f32]
+            })
+            .collect()
+    }
 }
 
-/// A sheet cut into vertical bands of `width` columns: the column two bands meet on is written
-/// once per band, so an attribute may step there. `band[v]` names the band of vertex `v`.
+/// A sheet of `NX × NY` quads cut into vertical bands of `width` columns: the column two bands
+/// meet on is written once per band, so an attribute may step there. `band[v]` names the band of
+/// vertex `v`.
 pub(super) struct Banded {
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
@@ -116,7 +130,10 @@ pub(super) struct Banded {
     pub band: Vec<usize>,
 }
 impl Banded {
-    pub fn new(rng: &mut Xorshift, nx: usize, ny: usize, amplitude: f32, width: usize) -> Self {
+    /// Its amplitude drawn from `rng` after what the case drew.
+    pub fn new(rng: &mut Xorshift, width: usize) -> Self {
+        let (nx, ny) = (NX, NY);
+        let amplitude = amplitude(rng);
         let relief = Relief::new(rng, amplitude);
         let (mut positions, mut x, mut y, mut band, mut indices) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -145,6 +162,12 @@ impl Banded {
             band,
         }
     }
+}
+
+/// The case of the plain sheet of `nx × ny` quads its seed draws.
+pub(super) fn plain_sheet(seed: u64, name: &'static str, nx: usize, ny: usize) -> Case {
+    let sheet = Sheet::drawn(&mut seeded(seed), nx, ny);
+    Case::new(name, sheet.positions, sheet.indices)
 }
 
 /// Unit normal of the quad whose first vertex is `first`, from its two edges.

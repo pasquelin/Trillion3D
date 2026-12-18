@@ -8,6 +8,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { landSeen, type SeenReads } from './seenRead.ts'
 import { SEEN_SIDE, type Seen } from './seen.ts'
 import type { CaptureHeld } from './schedule.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -31,8 +32,6 @@ function mappable(fill = 5) {
   }
   return { buffer, land: () => land(), refuse: () => refuse() }
 }
-
-const settled = () => new Promise((done) => setImmediate(done))
 const heldAt = () => ({ seenAsked: 0 }) as CaptureHeld
 const reads = (): SeenReads => ({ buffers: new Map(), mapping: new Set() })
 
@@ -52,7 +51,7 @@ test('a read-back that lands hands the capture its sight, the buffer freed', asy
   )
   assert.ok(r.mapping.has(2), 'the layer’s buffer busy')
   land()
-  await settled()
+  await turns(1)
   assert.equal(told.length, 1)
   assert.deepEqual(told[0]!.eye, [1, 2, 3])
   assert.equal(told[0]!.far[0], 5)
@@ -85,11 +84,11 @@ test('a read-back superseded, or of a capture let go, is ignored; a refused one 
     (s) => told.push(s),
   )
   first.land()
-  await settled()
+  await turns(1)
   assert.equal(told.length, 0, 'superseded')
   assert.equal(first.buffer.unmapped, 1)
   second.land()
-  await settled()
+  await turns(1)
   assert.equal(told.length, 1)
   const gone = mappable()
   landSeen(
@@ -102,7 +101,7 @@ test('a read-back superseded, or of a capture let go, is ignored; a refused one 
     (s) => told.push(s),
   )
   gone.land()
-  await settled()
+  await turns(1)
   assert.equal(told.length, 1, 'let go')
   assert.equal(gone.buffer.unmapped, 1)
   const refused = mappable()
@@ -116,7 +115,7 @@ test('a read-back superseded, or of a capture let go, is ignored; a refused one 
     (s) => told.push(s),
   )
   refused.refuse()
-  await settled()
+  await turns(1)
   assert.deepEqual(told.slice(1), [undefined], 'refused: no sight, its reach stands in')
   assert.equal(r.mapping.size, 0, 'every layer free')
 })

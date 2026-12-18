@@ -8,7 +8,8 @@ import type { Object3D } from '../../../packages/sdk-core/src/world/object/objec
 import { pressControl } from '../controls.ts'
 import { glassStackBottles } from './glassStackVessels.ts'
 import { glassStackPanes, glassStackSpheres } from './glassStackLayers.ts'
-import { dressedGlass } from './glassStack.fixture.ts'
+import { panelled } from './charts.fixture.ts'
+import { glassStack } from './glass-stack.ts'
 
 /** How many nodes named `name` stand in the scene under `root`. */
 function named(root: Object3D, name: string) {
@@ -20,7 +21,7 @@ function named(root: Object3D, name: string) {
 // Mutants: the stack laid at a fixed count, red on its panes; `shownNodes.show` never removing,
 // red on the way down; the bottles laid by the panes' count, red on the bottles.
 test('the glass chart lays the panes, the spheres and the bottles of each load, up then down', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   const counts = (load: number) => [
     glassStackPanes(load),
     glassStackSpheres(load),
@@ -43,7 +44,7 @@ test('the glass chart lays the panes, the spheres and the bottles of each load, 
 // Mutants: the slider written from a time held at 0, red on its move; `animate` carrying state
 // from frame to frame, red on the paused clock that writes nothing.
 test('the glass chart moves its slider and its ball on the clock, and stands them paused', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   const slider = world.scene.getObjectByName('glassStack.slider')!
   const ball = world.scene.getObjectByName('glassStack.ball')!
   world.render()
@@ -65,7 +66,7 @@ test('the glass chart moves its slider and its ball on the clock, and stands the
 // Mutants: the cut-out read from `engine.texture` unguarded, red on the headless world that has
 // none; the sorted translucency left off, red on its setting.
 test('the glass chart dresses without pictures made by code and sorts its layers per pixel', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   for (let tick = 0; tick < 3; tick++) world.render()
   assert.equal(world.orderIndependentTranslucency.sortedTranslucentPixels, true)
   let lattice = 0
@@ -81,7 +82,7 @@ test('the glass chart dresses without pictures made by code and sorts its layers
 // Mutant: the panes' glass picked by the hue's rank alone (`k % 2` beside `k % 4`), red on red,
 // which is never transmissive.
 test('in the shadows’ bay every hue stands in both glasses, at the least load and at the most', async (t) => {
-  const world = await dressedGlass(t)
+  const { world } = await panelled(t, glassStack)
   for (const load of [1, 24]) {
     pressControl('load', load)
     const kinds = new Map<string, Set<boolean>>()

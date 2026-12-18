@@ -11,7 +11,7 @@ import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
-import { startedComputeStages } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { pixelModelOf } from '../../../../materials/surface/pixelModel.ts'
 import { SKY_READ_WGSL } from '../../../atmosphere/skyReadWgsl.ts'
@@ -86,9 +86,10 @@ fn ${ENTRY}(@builtin(global_invocation_id) id:vec3u){
 const kernel = oncePerDevice((device: GPUDevice) => {
   const stage = (binding: number, sampleType: GPUTextureSampleType) =>
     computeTextureEntry(binding, sampleType)
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [
+  return startedComputeKernel(
+    device,
+    LABEL,
+    [
       stage(S.flags, 'uint'),
       stage(S.normals, 'unfilterable-float'),
       stage(S.lobes, 'uint'),
@@ -97,17 +98,10 @@ const kernel = oncePerDevice((device: GPUDevice) => {
       computeStorageTextureEntry(AT.shown, HARDWARE_RADIANCE_FORMAT),
       ...toneReadEntries(AT.tone + 1, GPUShaderStage.COMPUTE),
     ],
-  })
-  return {
-    layout,
-    stages: startedComputeStages(
-      device,
-      LABEL,
-      device.createPipelineLayout({ bindGroupLayouts: [layout, reflectionLayout(device)] }),
-      device.createShaderModule({ label: LABEL, code: dedicatedRaysWgsl }),
-      [ENTRY],
-    ),
-  }
+    dedicatedRaysWgsl,
+    [ENTRY],
+    [reflectionLayout(device)],
+  )
 })
 
 /** What the view's draws keep of a target (`HardwareTarget`): their parameters' fields, rewritten at

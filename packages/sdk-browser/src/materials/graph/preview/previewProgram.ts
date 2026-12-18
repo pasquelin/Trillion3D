@@ -63,6 +63,7 @@ fn previewContext(p:vec2f)->MgContext{
  c.vertexNormal=vec3f(0.0,0.0,1.0);
  c.pixelNormal=vec3f(0.0,0.0,1.0);
  c.vertexColor=vec4f(1.0);
+ c.viewFocal=f32(previewFrame.size.y);
  c.time=previewFrame.time;
  c.realTime=previewFrame.realTime;
  return c;

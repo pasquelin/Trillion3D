@@ -6,17 +6,12 @@ import {
 } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { f64Hex } from '../../../../math/src/float/bits.fixture.ts'
 import { createCellBoxes } from './boxes.ts'
 import { createCellIndex, type CellIndex, type IndexPage } from './cellIndex.ts'
 
 type Box = readonly number[]
-const bits = new DataView(new ArrayBuffer(8))
 const hex = (value: number, width: number) => value.toString(16).padStart(width, '0')
-/** The sixteen hexadecimal digits of the bits of `value`. */
-const f64 = (value: number) => (
-  bits.setFloat64(0, value),
-  bits.getBigUint64(0).toString(16).padStart(16, '0')
-)
 let serial = 0
 
 /** The union of `boxes`. */
@@ -72,7 +67,7 @@ export function paged(
     const json = JSON.stringify({ version: 13, ...body })
     const sha = hex(++serial, 64)
     files.set(`scene-page-${sha}.json`, new TextEncoder().encode(json))
-    return { slot: `${sha}${hex(json.length, 8)}${box.map(f64).join('')}`, box, list }
+    return { slot: `${sha}${hex(json.length, 8)}${box.map(f64Hex).join('')}`, box, list }
   }
   type Page = ReturnType<typeof write>
   const build = (from: number, to: number): Page => {
@@ -98,8 +93,8 @@ export function paged(
   // cells' (`GRID_FILES`, 2).
   const grids = ranges.map(
     (range, at) =>
-      f64(range / 2) +
-      f64(range) +
+      f64Hex(range / 2) +
+      f64Hex(range) +
       hex(0, 8) +
       hex(Math.max(at - 1, 0), 8) +
       hex((at < 2 ? 2 : 0) | (blocking.includes(at) ? 1 : 0), 8),
@@ -113,7 +108,7 @@ export function paged(
     meshes: [...totals]
       .sort(([a], [b]) => a - b)
       .map(([m, n]) => hex(m, 8) + hex(n, 8) + rungs(m, n)),
-    cube: f64(ladder.cube),
+    cube: f64Hex(ladder.cube),
     hlod: { grids, coarser: grids.map(() => null), cells: hex(cells.length, 8) },
   }
   return { partition: tablePartition(root), files, root }

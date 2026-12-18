@@ -1,14 +1,16 @@
-//! The ray-tracing file's tests share one set of builders: a cluster of the DAG, a soup of
-//! triangles, the wide tree of a soup, and a node decoded back from its bytes.
+//! The ray-tracing file's tests share one set of builders: a cluster of the DAG, one triangle and
+//! its tree, a soup of triangles, the wide tree of a soup, and a node decoded back from its bytes.
 use super::abi::RAY_TRACING_NODE_BYTES;
 use super::attributes::{TRIANGLE_ATTRIBUTE_BYTES, TRIANGLE_MASK_BYTES};
 use super::bvh::{build, Item};
 use super::cut::CutTriangle;
 use super::nodes::write_node;
+use super::tree::{primitive_tree, PrimitiveTree, Traced};
 use super::wide::{collapse, Opening, Wide, WideNode};
 use crate::dag::DagCluster;
 use crate::support::le::u32_at;
 use crate::tests::random::Xorshift;
+use trillion3d_page_codec::encode::Attribute;
 
 mod attributes;
 mod cut;
@@ -28,6 +30,21 @@ fn cluster(indices: Vec<u32>, (lod_error, parent_error): (f64, f64), made: bool)
         (lod_error, parent_error),
         (None, made.then_some(0)),
     )
+}
+
+/// One unit right triangle of the z = 0 plane.
+const TRIANGLE: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+
+/// The one cluster of `TRIANGLE`, a finest one.
+fn triangle_cluster() -> [DagCluster; 1] {
+    [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)]
+}
+
+/// The tree of `TRIANGLE` carrying `carried`, traced as `traced`.
+fn triangle_tree(carried: &[&Attribute], traced: Traced) -> PrimitiveTree {
+    primitive_tree(&TRIANGLE, carried, &triangle_cluster(), traced)
+        .expect("a tree")
+        .expect("a triangle")
 }
 
 /// `count` small triangles scattered in a cube of side 10.

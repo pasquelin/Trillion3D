@@ -51,12 +51,11 @@ fn posed() -> Vec<u8> {
 
 /// Every node matrix, then every normal the driver wrote, as single-float bits.
 fn written_bits(bytes: &[u8]) -> Vec<u32> {
-    let (root, directory) = output::converted(bytes, "bits-poses", RAM_BUDGET);
+    let (_root, directory) = output::converted(bytes, "bits-poses", RAM_BUDGET);
     let directory = directory.expect("conversion");
     let gltf = read_json(&directory.join("model.gltf"));
     let uri = gltf["buffers"][0]["uri"].as_str().expect("the binary");
     let bin = fs::read(directory.join(uri)).expect("the binary");
-    fs::remove_dir_all(&root).expect("cleanup");
     let mut bits: Vec<u32> = gltf["nodes"]
         .as_array()
         .expect("nodes")

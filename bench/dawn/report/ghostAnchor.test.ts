@@ -3,8 +3,7 @@
 // said, written with the thresholds where a run sets them, and written again only when asked (#1598).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   anchorInstants,
@@ -16,6 +15,7 @@ import {
   writeAnchor,
 } from './ghostAnchor.ts'
 import { readAnchorAsk } from '../runs/ghostOptions.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
 /** An image of the grid's own size, one pixel a cell, every channel `value`. */
 const flat = (value: number) => ({
@@ -28,11 +28,7 @@ const images: Record<string, ReturnType<typeof flat>> = { ref: flat(120), half: 
 images.half.rgba.fill(50, 0, 48 * 16 * 4)
 const decode = (image: string) => images[image]
 
-const dir = (t: TestContext) => {
-  const at = mkdtempSync(join(tmpdir(), 'anchor-'))
-  t.after(() => rmSync(at, { recursive: true, force: true }))
-  return at
-}
+const dir = (t: TestContext) => plantedTree(t, 'anchor-')
 const census = { nodes: 12, refused: 0, clusters: 9000 }
 const seen = (image: string, drawn = census, refusals: string[] = []) =>
   ['p-f0', 'p-f1', 'p-f2', 'p-f3'].map((shot) => ({ shot, image, census: drawn, refusals }))

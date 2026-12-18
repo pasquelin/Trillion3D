@@ -2,7 +2,7 @@
 // Acceptance entry point. Goldens come from an explicit built baseline, repeated for stable A/A.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
-import { launchChrome } from '../harness/chrome.ts'
+import { chromeName, launchChrome } from '../harness/chrome.ts'
 import { startServer, type Capture } from '../../../tests/kit/server/staticServer.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { fingerprintBuild } from '../../../scripts/build/write-build-provenance.ts'
@@ -89,7 +89,7 @@ async function main() {
     for (const [label, side] of passes) {
       const browser = await launchChrome({ headless: !settings.visible, args: side.engine.flags })
       try {
-        report.browser = browser.version()
+        report.browser = chromeName(browser, { headless: !settings.visible })
         const page = await browser.newPage({
           viewport: { width: settings.width, height: settings.height },
           deviceScaleFactor: settings.dpr,

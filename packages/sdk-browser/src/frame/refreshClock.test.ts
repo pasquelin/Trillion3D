@@ -105,16 +105,23 @@ test('a variable-refresh display presenting off its grid never reads a finer ref
   }
 })
 
-test('a browser that gives every other refresh keeps the display’s own refresh beside the cadence it gives, till its ticks come at that refresh again', () => {
-  const clock = createRefreshClock(1000 / 60),
-    period = 1000 / 120
+/** `clock`'s display frames from 0 ms: `count` of them `gap` apart, each given, every `drawn`th
+ *  one drawn (`tick`). */
+function framesOf(clock: ReturnType<typeof createRefreshClock>) {
   let now = 0
-  const ticks = (count: number, gap: number) => {
+  return (count: number, gap: number, drawn = 1) => {
     for (let k = 0; k < count; k++) {
-      clock.tick((now += gap))
+      now += gap
+      if (k % drawn === 0) clock.tick(now)
       clock.given(now, 0)
     }
   }
+}
+
+test('a browser that gives every other refresh keeps the display’s own refresh beside the cadence it gives, till its ticks come at that refresh again', () => {
+  const clock = createRefreshClock(1000 / 60),
+    period = 1000 / 120,
+    ticks = framesOf(clock)
   ticks(120, period)
   assert.ok(nearly(clock.display, period, 0.01) && Number.isNaN(clock.vsync), 'the display’s own')
   ticks(60, 2 * period)
@@ -129,16 +136,8 @@ test('a browser that gives every other refresh keeps the display’s own refresh
 
 test('a browser that gives a longer cadence, then a shorter one still longer than the display’s own refresh, keeps that refresh beside both', () => {
   const clock = createRefreshClock(1000 / 60),
-    period = 1000 / 120
-  let now = 0
-  // `count` display frames `gap` apart, each given, every `drawn`th one drawn (`tick`).
-  const frames = (count: number, gap: number, drawn = 1) => {
-    for (let k = 0; k < count; k++) {
-      now += gap
-      if (k % drawn === 0) clock.tick(now)
-      clock.given(now, 0)
-    }
-  }
+    period = 1000 / 120,
+    frames = framesOf(clock)
   frames(120, period)
   frames(60, 2 * period)
   assert.ok(nearly(clock.vsync, period, 0.01), `every other refresh given: ${clock.vsync}`)

@@ -9,15 +9,12 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { createWorldDynamic } from './dynamic.ts'
 import { QUIET_MS } from '../quietWindow.ts'
-import { dynamicOn, sheet, stroke } from './dynamicSettle.fixture.ts'
+import { dynamicOn, sheet, strokedSheet } from './dynamicSettle.fixture.ts'
 
 // Where the turn was written in `usage`, the other world took it as declared, and never rested it.
 test('a geometry turned dynamic in one world is not declared in another, nor written on', async (t) => {
   const world = dynamicOn(t)
-  const drawn = sheet(world)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 4)
+  const drawn = await strokedSheet(world, 4)
   assert.ok(world.dynamic.wants(drawn.mesh), 'turned in the world that saw its stroke')
   const other = createWorldDynamic(undefined, { cuts: 0 })
   const there = object.mesh(drawn.plane, material.meshStandard({}))
@@ -31,10 +28,7 @@ test('a geometry turned dynamic in one world is not declared in another, nor wri
 // Where the rest wrote `usage` back to static, the page's declaration was lost at the rest.
 test('a geometry declared dynamic while a world turned it stays declared and dynamic past its rest', async (t) => {
   const world = dynamicOn(t)
-  const drawn = sheet(world)
-  await drawn.read()
-  await world.frame()
-  await stroke(world, drawn, 4)
+  const drawn = await strokedSheet(world, 4)
   drawn.plane.usage = 'dynamic'
   await world.rest(4 * QUIET_MS)
   assert.equal(drawn.plane.usage, 'dynamic', 'its declaration kept')

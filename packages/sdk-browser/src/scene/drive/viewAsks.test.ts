@@ -7,6 +7,7 @@ import { createPageStreamer } from '../../geometry/streaming/pageStreamer.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { createViewAsks } from './viewAsks.ts'
 import { sha256Hex } from '../../geometry/streaming/sha256Hex.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A streamer of `count` pages of four zero bytes the server answers with `status` once `release`
  *  runs; a 503 is a cause that may pass: the loader's quick tries spent — no wait between them,
@@ -33,10 +34,6 @@ async function served(t: TestContext, status: number, count = 1) {
   return { streamer, sent, release }
 }
 
-const turns = async () => {
-  for (let i = 0; i < 4; i++) await new Promise(setImmediate)
-}
-
 test('a page the next frame no longer asks is let go: waiting after a failure, it is dropped', async (t) => {
   const { streamer, release } = await served(t, 503)
   const asks = createViewAsks(streamer)
@@ -60,7 +57,7 @@ test('a page asked again while on its way is waited on till it lands, read once'
   const [again] = asks.ask(['p1.bin']) // asked again
   void again.then(() => (landed = true))
   asks.end()
-  await turns()
+  await turns(4)
   assert.equal(landed, false, 'the frame waits on it')
   release()
   await again

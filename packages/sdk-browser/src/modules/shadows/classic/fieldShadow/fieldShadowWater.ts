@@ -1,9 +1,8 @@
-import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { shiningSunSlot } from '../../../../frame/backend/state/lights.ts'
-import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
-import { encodeTrace } from './fieldShadow.ts'
+import { encodeTrace, startStages } from './fieldShadow.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
@@ -17,12 +16,6 @@ import {
   type PreparedField,
 } from './fieldShadowKit.ts'
 import type { CascadeSun } from './fieldCascadeSuns.ts'
-import {
-  FIELD_SHADOW_TRACE_ENTRY,
-  FIELD_SHADOW_UPSAMPLE_ENTRY,
-  fieldShadowTraceProgram,
-  fieldShadowUpsampleProgram,
-} from './fieldShadowWgsl.ts'
 
 const UPSAMPLE_WATER_PASS: GPUComputePassDescriptor = { label: `${LABEL} upsample water` }
 
@@ -50,7 +43,7 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!mine || !prepared || prepared.frame !== rt.run.frame || !pagedShadow?.plan) return undefined
   const entry = forwardEntry(rt, prepared, pagedShadow.plan)
   if (!entry) return undefined
-  if (!kit.traceWater || !kit.upsampleWater) startWaterStages(kit, device, rt)
+  if (!kit.traceWater || !kit.upsampleWater) startStages(kit, device, rt, 'water')
   // Each swapped in while it compiles (`programSwapped`): the water drawn without the cascade until both land.
   const { gate } = rt.run,
     traced = programSwapped(device, kit.traceWater!, gate)
@@ -64,29 +57,6 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   sun.trace = trace
   sun.upsample = upsample
   return sun
-}
-
-/** The water's trace and upsample stages of the device, started once, off the frame (`forwardFieldSun`). A function of its own: the
- *  closure that tells a refusal reads `rt`, which would put it in a context `forwardFieldSun` made at every image. */
-function startWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
-  const refused = (error: unknown) =>
-    rt.diag.engineDiagnostic('field-shadow-water', String(error), {})
-  kit.traceWater ??= startedComputeStage(
-    device,
-    [kit.traceWaterGroup, reflectionLayout(device), kit.lists],
-    fieldShadowTraceProgram('water'),
-    FIELD_SHADOW_TRACE_ENTRY,
-    `${LABEL} trace water`,
-    refused,
-  )
-  kit.upsampleWater ??= startedComputeStage(
-    device,
-    [kit.upsampleWaterGroup, reflectionLayout(device)],
-    fieldShadowUpsampleProgram('water'),
-    FIELD_SHADOW_UPSAMPLE_ENTRY,
-    `${LABEL} upsample water`,
-    refused,
-  )
 }
 
 /** The sun of the run `prepared` the forward pass shades the water with (`shiningSunSlot`), none where the run has none or the lights are off. */
@@ -132,12 +102,12 @@ function waterMaskOf(
   )
     return mask.view
   if (mask) retire(device, mask.texture)
-  const texture = device.createTexture({
-    label: `${LABEL} water mask`,
-    size: [size[0], size[1], layers],
-    format: 'r32float',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const texture = storageTexture(
+    device,
+    `${LABEL} water mask`,
+    [size[0], size[1], layers],
+    'r32float',
+  )
   const view = arrayView(texture)
   held.waterMask = { device, texture, view }
   return view

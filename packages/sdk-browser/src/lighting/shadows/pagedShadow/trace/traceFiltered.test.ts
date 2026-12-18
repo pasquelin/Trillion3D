@@ -11,6 +11,7 @@ import {
   pagedShadowSunsProjectionWgsl,
 } from '../../../../modules/shadows/kit.fixture.ts'
 import { pagedShadowLayout } from '../layout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 const LAYOUT = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 const SUNS = pagedShadowSunsProjectionWgsl(LAYOUT)
@@ -19,7 +20,7 @@ const TEXELS = K.PAGED_SHADOW_LEVEL0_TEXELS
 /** A mapped, drawable entry at the pool's first page: the word the table reads give. */
 const MAPPED = (K.PAGED_SHADOW_ENTRY_MAPPED_BIT | K.PAGED_SHADOW_ENTRY_DRAWABLE_BIT) >>> 0
 /** World = map UV and depth; a depth unit is a hundredth of a unit of the light view's distance. */
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 const record = {
   shiftedToMapUv: new Mat(IDENTITY),
   planesToMapUv: new Mat(IDENTITY),

@@ -3,7 +3,6 @@
 use super::*;
 use crate::tests::graphs::{apart, library, tinted, write};
 use serde_json::json;
-use std::fs;
 use trillion3d_page_codec::FLAG_NORMAL;
 
 /// A floor of two triangles wearing material `material`, the mesh `mesh`, its first texture set
@@ -72,5 +71,4 @@ fn a_graph_bakes_on_its_objects_mesh_as_the_textured_material_it_equals() {
         graph.iter().any(|texel| texel != &graph[0]),
         "its texture read"
     );
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

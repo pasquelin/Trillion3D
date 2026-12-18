@@ -38,6 +38,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** The images the main view held on compiles so far (`heldEmptyByAnswer`). */
 const heldOnPipelines = (rt: WebgpuPagesRuntime) => rt.run.heldEmptyByAnswer.pipelines ?? 0
@@ -149,7 +150,7 @@ async function firstMove(surface: PageSurface, options: Partial<EngineContext> =
   holdBack(gpu.device, late)
   const held = heldOnPipelines(rt)
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken')
-  for (let at = 0; at < 40 && !late.length; at++) await image(rt)
+  await stepUntil(() => late.length, 40, image, rt)
   assert.ok(late.length > 0, 'the programs the move reaches are compiled')
   assert.equal(census(rt).blended, 0, 'compiled before the move lands: the old class drawn')
   for (let at = 0; at < 8; at++) {
