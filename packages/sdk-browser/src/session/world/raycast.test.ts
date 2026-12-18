@@ -9,6 +9,8 @@ import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.
 import { markHelper } from './helperMark.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit } from '../../api/query/types.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
+import type { WorldView } from './views.ts'
 import { loadedModel } from './models/models.fixture.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
 import { ModelInstances } from './models/modelInstances.ts'
@@ -82,12 +84,27 @@ test('a line is hit within one world unit by default, or as asked; a hit as far 
   raycast({ x: 200, y: 200 })
   raycast({ x: 200, y: 200 }, { lineThreshold: 0.25, reach: 12 })
   assert.deepEqual(
-    asked.map(({ bounds }) => bounds),
+    asked.map(({ bounds }) => ({ ...bounds, facing: undefined })),
     [
-      { reach: undefined, lineReach: 1, lineSlope: 0 },
-      { reach: 12, lineReach: 0.25, lineSlope: 0 },
+      { reach: undefined, lineReach: 1, lineSlope: 0, facing: undefined },
+      { reach: 12, lineReach: 0.25, lineSlope: 0, facing: undefined },
     ],
   )
+})
+
+test('a ray meets the sprites as the view it is cast through draws them: its camera’s view-projection', () => {
+  const { raycast, asked } = recordedRaycast()
+  const seen = new Camera('perspective', { fov: 30 })
+  seen.position.set(1, 2, 3)
+  seen.lookAt(0, 0, 0)
+  const canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 }
+  raycast(new Ray(new Vector3(0, 0, 5), new Vector3(0, 0, -1)))
+  raycast({ x: 200, y: 200 }, { view: { camera: seen, canvas } as unknown as WorldView })
+  const viewProj = (c: Camera) =>
+    Array.from(new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements)
+  const main = new Camera('perspective', { fov: 50 })
+  assert.deepEqual(Array.from(asked[0]!.bounds!.facing!), viewProj(main), 'the main view’s')
+  assert.deepEqual(Array.from(asked[1]!.bounds!.facing!), viewProj(seen), 'the view asked')
 })
 
 test('a line is hit within pixels of the view, at every distance: a slope in perspective, a reach in orthographic', () => {

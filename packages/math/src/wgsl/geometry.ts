@@ -1,4 +1,4 @@
-import { wgslFn } from './decl.ts'
+import { wgslFn, wgslStruct } from './decl.ts'
 import { DIVISOR_FLOOR, PI } from './constants.ts'
 
 /**
@@ -252,56 +252,127 @@ export const segmentBoxSpan = wgslFn(
   'fn segmentBoxSpan(start:vec3f,end:vec3f,low:vec3f,high:vec3f)->vec2f{return saturate(rayBoxSpan(low,high,start,rayInverseDirection(end-start)));}',
 )
 
-/** The ray–triangle intersection by the triple products of the edges, two-sided, with no plane
- *  stored: the distance along `direction`
- *  from `origin` to the triangle `a, b, c`, or `limit` when it misses — a determinant under 1e-12,
- *  a hit at or under 1e-4 or at or past `limit`. */
-export const rayTriangleDistance = wgslFn(
-  'rayTriangleDistance',
+/** A ray made ready for `rayTriangleHit`, once for every triangle it is tested against
+ *  (Woop, Benthin and Wald, "Watertight Ray/Triangle Intersection", JCGT 2013): its origin and
+ *  direction; `across` the two rows that take a point, from the origin, into the plane across the
+ *  ray — the axes other than the one the direction is longest along, in their cyclic order, each
+ *  less that axis sheared by the direction's share of it —, so that a corner's place there is two
+ *  dot products, whatever the axis; `depth` the row of that axis, and `scale` the reciprocal of the
+ *  direction along it. */
+export const TriangleRay = wgslStruct(
+  'TriangleRay',
   [],
-  `fn rayTriangleDistance(origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f,limit:f32)->f32{
- let edge0=b-a;
- let edge1=c-a;
- let perpendicular=cross(direction,edge1);
- let determinant=dot(edge0,perpendicular);
- if(abs(determinant)<1e-12){return limit;}
- let inverse=1.0/determinant;
- let offset=origin-a;
- let u=dot(offset,perpendicular)*inverse;
- if(u<0.0||u>1.0){return limit;}
- let across=cross(offset,edge0);
- let v=dot(direction,across)*inverse;
- if(v<0.0||u+v>1.0){return limit;}
- let distance=dot(edge1,across)*inverse;
- if(distance<=1e-4||distance>=limit){return limit;}
- return distance;
+  'struct TriangleRay{origin:vec3f,direction:vec3f,acrossX:vec3f,acrossY:vec3f,depth:vec3f,scale:f32,}',
+)
+
+/** `p` in the frame whose depth is axis `axis`: its components turned so that one comes last, the
+ *  two others before it in their cyclic order — by selects, never an index. */
+const triangleRayTurn = wgslFn(
+  'triangleRayTurn',
+  [],
+  'fn triangleRayTurn(p:vec3f,axis:u32)->vec3f{return select(select(p,p.zxy,axis==1u),p.yzx,axis==0u);}',
+)
+
+/** The `TriangleRay` of the ray from `origin` along `direction`: its longest axis, the first of
+ *  equals, turned to (`triangleRayTurn`), and its shear folded into the rows. */
+export const triangleRay = wgslFn(
+  'triangleRay',
+  [TriangleRay, triangleRayTurn],
+  `fn triangleRay(origin:vec3f,direction:vec3f)->TriangleRay{
+ let m=abs(direction);
+ var axis=2u;
+ if(m.x>=m.y&&m.x>=m.z){axis=0u;}else if(m.y>=m.z){axis=1u;}
+ let d=triangleRayTurn(direction,axis);
+ let ex=triangleRayTurn(vec3f(1.0,0.0,0.0),axis);
+ let ey=triangleRayTurn(vec3f(0.0,1.0,0.0),axis);
+ let ez=triangleRayTurn(vec3f(0.0,0.0,1.0),axis);
+ let depth=vec3f(ex.z,ey.z,ez.z);
+ return TriangleRay(origin,direction,vec3f(ex.x,ey.x,ez.x)-d.x/d.z*depth,vec3f(ex.y,ey.y,ez.y)-d.y/d.z*depth,depth,1.0/d.z);
 }`,
 )
 
-/** The weights of the corners `b` and `c` (`x`, `y`; `a`'s is one less their sum) at which the ray meets the plane of the triangle `a, b, c`:
- *  the same arithmetic as `rayTriangleDistance`, for a ray known to hit; the three weights stay between zero and one. */
-export const rayTriangleBarycentric = wgslFn(
-  'rayTriangleBarycentric',
+/** The side of the edge from `p` to `q` the origin lies on, in the plane across the ray: twice the
+ *  signed area of the origin, `p` and `q`, taken with the edge's corners in one order whichever way
+ *  it is walked — the two triangles that share it read the one magnitude, each with its own sign,
+ *  so no rounding, nor a fused multiply, leaves a point of the edge out of both. */
+const rayEdgeSide = wgslFn(
+  'rayEdgeSide',
   [],
-  `fn rayTriangleBarycentric(origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f)->vec2f{
- let edge0=b-a;
- let edge1=c-a;
- let perpendicular=cross(direction,edge1);
- let determinant=dot(edge0,perpendicular);
- let inverse=1.0/select(determinant,1e-12,abs(determinant)<1e-12);
- let offset=origin-a;
- let u=dot(offset,perpendicular)*inverse;
- let v=dot(direction,cross(offset,edge0))*inverse;
- let clamped=clamp(vec2f(u,v),vec2f(0.0),vec2f(1.0));
- // A point past the hypotenuse is brought back along it, so the three weights stay within zero and one.
- return clamped-vec2f(max(clamped.x+clamped.y-1.0,0.0)*0.5);
+  `fn rayEdgeSide(p:vec2f,q:vec2f)->f32{
+ let swap=p.x>q.x||(p.x==q.x&&p.y>q.y);
+ let low=select(p,q,swap);
+ let high=select(q,p,swap);
+ let side=low.x*high.y-low.y*high.x;
+ return select(side,-side,swap);
 }`,
+)
+
+/** The side of the edge from `p` to `q` as `rayEdgeSide` reads it, by its two products alone, where
+ *  their rounding cannot turn its sign — its magnitude past 2^-20 of theirs, far beyond the few
+ *  units in the last place a product, a difference or a fused multiply can move it —; else zero,
+ *  a side left for `rayEdgeSide` to read. */
+const rayEdgeSure = wgslFn(
+  'rayEdgeSure',
+  [],
+  `fn rayEdgeSure(p:vec2f,q:vec2f)->f32{
+ let x=p.x*q.y;
+ let y=p.y*q.x;
+ let side=x-y;
+ return select(0.0,side,abs(side)>(abs(x)+abs(y))*9.5367431640625e-7);
+}`,
+)
+
+/** The ray–triangle intersection, two-sided and watertight (Woop, Benthin and Wald 2013): the
+ *  corners `a, b, c` taken from the ray's origin into the plane across it (`triangleRay`'s rows),
+ *  the origin's side of each edge read by `rayEdgeSide` — a ray through an edge two triangles share
+ *  meets one of them, never neither —. A triangle whose sides' sure signs (`rayEdgeSure`) already
+ *  differ is a miss with no more said: `rayEdgeSide` would read those signs, so the answer is the
+ *  same, for a fraction of the work; only the others read the sides whole.
+ *  Its hit: `x` the distance along the ray's direction, `yz` the sides of the edges across from the
+ *  corners `b` and `c` and `w` the three sides' sum, the weights there being `yz / w`
+ *  (`rayHitWeights`; `a`'s is one less their sum), left undivided so that a caller divides only for
+ *  the hit whose weights it reads; `x` is `limit` when it misses — a triangle seen edge-on, a hit at
+ *  or under 1e-4 or at or past `limit`. Its twins in doubles: `rayTriangle`
+ *  (`../geometry/rayTriangle.ts`) and `ray_triangle` (`rust/src/geometry/triangle.rs`), weights
+ *  and all. */
+export const rayTriangleHit = wgslFn(
+  'rayTriangleHit',
+  [TriangleRay, rayEdgeSure, rayEdgeSide],
+  `fn rayTriangleHit(ray:TriangleRay,a:vec3f,b:vec3f,c:vec3f,limit:f32)->vec4f{
+ let qa=a-ray.origin;
+ let qb=b-ray.origin;
+ let qc=c-ray.origin;
+ let sa=vec2f(dot(ray.acrossX,qa),dot(ray.acrossY,qa));
+ let sb=vec2f(dot(ray.acrossX,qb),dot(ray.acrossY,qb));
+ let sc=vec2f(dot(ray.acrossX,qc),dot(ray.acrossY,qc));
+ let miss=vec4f(limit,0.0,0.0,1.0);
+ let su=rayEdgeSure(sb,sc);
+ let sv=rayEdgeSure(sc,sa);
+ let sw=rayEdgeSure(sa,sb);
+ if((su<0.0||sv<0.0||sw<0.0)&&(su>0.0||sv>0.0||sw>0.0)){return miss;}
+ let u=rayEdgeSide(sb,sc);
+ let v=rayEdgeSide(sc,sa);
+ let w=rayEdgeSide(sa,sb);
+ if((u<0.0||v<0.0||w<0.0)&&(u>0.0||v>0.0||w>0.0)){return miss;}
+ let sum=u+v+w;
+ if(sum==0.0){return miss;}
+ let distance=(u*dot(ray.depth,qa)+v*dot(ray.depth,qb)+w*dot(ray.depth,qc))*ray.scale/sum;
+ if(!(distance>1e-4&&distance<limit)){return miss;}
+ return vec4f(distance,v,w,sum);
+}`,
+)
+
+/** The weights of the corners `b` and `c` at a hit of `rayTriangleHit`: its sides over their sum. */
+export const rayHitWeights = wgslFn(
+  'rayHitWeights',
+  [],
+  'fn rayHitWeights(hit:vec4f)->vec2f{return hit.yz/hit.w;}',
 )
 
 /** How far along `direction` from `origin` the ray passes within `reach` of the segment `a, b` —
  *  and `slope` more per unit it went, a cone a pointer's pixels open (`RayReach.lineSlope`) —: the
  *  parameter of its point nearest the segment, or `limit` when it passes farther — or at or under
- *  1e-4, or at or past `limit`, as `rayTriangleDistance`. The segment's point nearest the ray's
+ *  1e-4, or at or past `limit`, as `rayTriangleHit`. The segment's point nearest the ray's
  *  line, then the ray's point nearest that one, each clamped, twice: what a line with no area
  *  meets, within the reach a ray is given. */
 export const raySegmentDistance = wgslFn(

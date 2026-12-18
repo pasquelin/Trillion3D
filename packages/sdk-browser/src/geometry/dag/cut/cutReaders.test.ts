@@ -33,7 +33,6 @@ const stubOf = (packed: Packed) => ({
     cutLinks: packed.cutLinks ?? [],
     shares: [] as number[],
     recordShift: new Uint32Array(1),
-    recordCount: 1,
     infoShift: new Uint32Array(1),
     infoCount: 1,
   }),

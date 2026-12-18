@@ -2,7 +2,8 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   rayBoxFrom,
   rayInverseDirection,
-  rayTriangleDistance,
+  rayTriangleHit,
+  triangleRay,
 } from '../../../../math/src/wgsl/geometry.ts'
 
 /** The structs a wide tree's reader and traversal share: a box, and a child of a node (its box, the link it leads by, the items it holds, whether
@@ -14,10 +15,10 @@ const WIDE_NODE_WGSL = wgslBlock(
 struct WideChild{box:Box,offset:u32,count:u32,present:bool,}`,
 )
 
-/** The slab tests and the triangle test a traversal calls. */
+/** The slab tests and the triangle test a traversal calls, its ray made ready once (`triangleRay`). */
 export const WIDE_TRAVERSAL_WGSL = wgslBlock(
   'WIDE_TRAVERSAL_WGSL',
-  [WIDE_NODE_WGSL, rayInverseDirection, rayBoxFrom, rayTriangleDistance],
+  [WIDE_NODE_WGSL, rayInverseDirection, rayBoxFrom, triangleRay, rayTriangleHit],
   '',
 )
 
@@ -51,7 +52,8 @@ type WideTraversal = {
   /** Statements run once per visited node, and where a bound ends the ray, in each loop. */
   visit: string
   stop: string
-  /** The triangle test of the leaf slot `child`, each triangle `index`. */
+  /** The triangle test of the leaf slot `child`, each triangle `index`: the ray made ready for
+   *  `rayTriangleHit` once for the walk is `rayFrame`. */
   test: string
   /** What a child the stack has no room for does to the ray, a statement: it is never dropped in
    *  silence, the ray is marked cut short. */
@@ -89,6 +91,7 @@ fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
  ${t.start}
  ${t.empty}
  let inverse=rayInverseDirection(direction);
+ let rayFrame=triangleRay(origin,direction);
  var stack:array<u32,${stackBound(t)}>;
  var depth=0u;
  var node=${t.root};

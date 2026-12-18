@@ -98,11 +98,14 @@ test('a mark that moves the list writes the places it moved alone', () => {
     before = gpu.textureWrites.length
   table.writeAlways()
   assert.equal(gpu.textureWrites.length, before, 'a still list writes nothing')
+  assert.equal(table.alwaysWritten, 0, 'none listed as written')
   mirrorKey(tree.always, 70, true)
   mirrorKey(tree.always, 900, true)
+  assert.equal(table.alwaysWritten, 0, 'what the table holds, not the list it follows')
   table.writeAlways()
   const words = held(table, treeNodeCount(tree)).get('Always', 0)
   assert.deepEqual(Array.from(words.subarray(0, 2)), [70, 900])
+  assert.equal(table.alwaysWritten, 2, 'the count written with them, which a ray reads')
 })
 
 // A node of the table means what its kind says: a group of the tree holds its box, its links, the

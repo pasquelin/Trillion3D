@@ -88,6 +88,20 @@ fn ray_triangle_hits_either_face_within_its_range() {
     assert_eq!(parallel, None);
 }
 
+// Watertight: a ray through the edge two triangles share meets one of them, never neither.
+#[test]
+fn ray_triangle_meets_one_of_two_triangles_through_their_shared_edge() {
+    let (origin, ray, halves) = crate::golden::ray_triangle::SHARED_EDGE;
+    let met = halves.map(|half| ray_triangle(origin, ray, half, (1e-4, 50.0)));
+    assert!(
+        met.iter().any(Option::is_some),
+        "lost between its halves: {met:?}"
+    );
+    // Made ready once, the ray answers each triangle as it does alone.
+    let ready = TriangleRay::new(origin, ray);
+    assert_eq!(halves.map(|half| ready.hit(half, (1e-4, 50.0))), met);
+}
+
 #[test]
 fn newell_is_twice_the_area_along_the_normal() {
     let square = [
