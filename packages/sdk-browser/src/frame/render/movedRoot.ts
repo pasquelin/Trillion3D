@@ -3,15 +3,20 @@ import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 
 import { noteWorldMoved } from './movedWorlds.ts'
+import { holdTurnReach } from '../../geometry/dag/placement/rootReach.ts'
 import { extendSpan } from '../../../../math/src/sequence/span.ts'
-import { noteRootWorld } from '../../placement/roots/rootWorlds.ts'
+import { noteRootLocal, noteRootWorld } from '../../placement/roots/rootWorlds.ts'
+import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
+import { SPRITE_UNCULLED } from '../../visibility/shader/spriteWgsl.ts'
 import { worldMoved, worldVersion } from '../../geometry/selection/rootWorld.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** What a moved root rewrites: the memos its world feeds, its transparent entries' corners, and the
  *  runtime's list of moved placements, which names it (`movedWorlds.ts`). */
 export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
-  run?: Parameters<typeof noteWorldMoved>[0]
+  run?: Parameters<typeof noteWorldMoved>[0] & {
+    gpuSelection?: Parameters<typeof holdTurnReach>[1]
+  }
   blendState: {
     occlusionEpoch: number
     occlusionMoved?: { from: number; to: number }
@@ -22,8 +27,9 @@ export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
 
 /**
  * The world of one placement moved: only what reads it follows, and no word of a cluster is
- * written here. Its CPU box and stretch are taken again when read (`worldMoved`); its world goes to
- * the GPU (`rootWorlds.ts`), which the decode of the clusters it draws reads (`../../visibility/decode/`),
+ * written here; a sprite's turn is taken again at it (`followTurn`).
+ * Its CPU box and stretch are taken again when read (`worldMoved`); its world goes to the GPU
+ * (`rootWorlds.ts`), which the decode of the clusters it draws reads (`../../visibility/decode/`),
  * and the winding that picks each cluster's face mode is taken from it there. Placement `rank` is
  * named beside that send: its world alone goes up to the cut (`movedWorlds.ts`), and the GPU cut's
  * tree fits again the group of the pose its send says moved (`updateWorlds`). A transparent
@@ -33,10 +39,50 @@ export function moveRootRows(rt: MovedRootTarget, root: ClusterRoot<PageRec>, ra
   worldMoved(root, rank)
   if (rt.run) noteWorldMoved(rt.run, rank)
   noteRootWorld(rt, rank)
+  followTurn(rt, root, rank)
   poseEntries(rt, root)
   // Its winding is taken at its new world version (`winding.ts`).
   root.windingCw = matrixWindingCw(root.world.elements)
   root.windingEpoch = worldVersion(root)
+}
+
+/** The linear part of the world each sprite root's turn was last taken at (`followTurn`). */
+const turnedAt = new WeakMap<ClusterRoot<PageRec>, Float64Array>()
+
+/** Whether `root`'s world's linear part moved since its turn was last taken, held now if it did. */
+function linearMoved(root: ClusterRoot<PageRec>) {
+  const e = root.world.elements
+  let held = turnedAt.get(root)
+  if (!held) turnedAt.set(root, (held = new Float64Array(9)).fill(NaN))
+  let moved = false
+  for (let k = 0; k < 9; k++) {
+    const value = e[k + Math.floor(k / 3)]!
+    if (held[k] !== value) {
+      held[k] = value
+      moved = true
+    }
+  }
+  return moved
+}
+
+/**
+ * A ROOT'S WORLD MOVED, ITS SPRITE'S TURN FOLLOWS — a move of its own (`moveRootRows`), a parent's
+ * composing it (`../../placement/compose/`), a scene sent again whole (`worldUpload.ts`): for a
+ * sprite that shrinks with distance whose world's linear part moved, its turn reach is taken again
+ * and its mark sent with it (`holdTurnReach`), its transparent entries' boxes sent again when that
+ * reach moved (`markRootEntries`) — the depth test reads them —, and its local box sent again, the
+ * box its quad turns in (`noteRootLocal`). A move that only carries it along takes nothing again.
+ */
+export function followTurn(
+  rt: Pick<MovedRootTarget, 'run' | 'blendState' | 'rootWorlds'>,
+  root: ClusterRoot<PageRec>,
+  rank: number,
+) {
+  const mark = root.mark ?? 0
+  if (!(mark & MARK_BITS.sprite) || mark & SPRITE_UNCULLED || !linearMoved(root)) return
+  if (holdTurnReach(root, rt.run?.gpuSelection, rank))
+    markRootEntries(rt, root, 0, root.pages.length - 1)
+  noteRootLocal(rt, rank)
 }
 
 /** A root's world moved — a move of its own, or its parent's composing it on the GPU

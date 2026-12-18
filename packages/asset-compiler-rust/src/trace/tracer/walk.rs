@@ -2,6 +2,7 @@
 //! walks `proxy::bvh`'s flattened tree.
 use super::{triangle_hit, Hit, World};
 use trillion3d_math::geometry::ray_box::{inverse, ray_aabb};
+use trillion3d_math::geometry::triangle::TriangleRay;
 
 /// Whether the ray crosses node `node`'s box before `limit`: `ray_aabb` on its six stored bounds.
 fn slab(world: &World, node: usize, origin: [f64; 3], inverse: [f64; 3], limit: f64) -> bool {
@@ -24,6 +25,7 @@ pub fn trace(world: &World, origin: [f64; 3], ray: [f64; 3], limit: f64, any: bo
     let mut best = Hit::none(limit);
     let count = world.node_links.len() / 3;
     let inverse = inverse(ray);
+    let sighted = TriangleRay::new(origin, ray);
     let mut node = 0usize;
     while node < count {
         let link = node * 3;
@@ -38,8 +40,7 @@ pub fn trace(world: &World, origin: [f64; 3], ray: [f64; 3], limit: f64, any: bo
         }
         let first = world.node_links[link + 1] as usize;
         for slot in first..first + triangles {
-            let Some((distance, barycentric)) =
-                triangle_hit(world, slot, origin, ray, best.distance)
+            let Some((distance, barycentric)) = triangle_hit(world, slot, &sighted, best.distance)
             else {
                 continue;
             };

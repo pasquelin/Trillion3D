@@ -33,6 +33,7 @@ type Ask = {
   reach: number
   lineReach: number
   lineSlope: number
+  facing: ArrayLike<number> | undefined
   ranks: number[]
   include: boolean
   settle: (hit: EngineHit | null) => void
@@ -242,12 +243,13 @@ export function createRayQueue(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   return {
     /** The nearest drawn triangle `ray` meets within `reach` — or line it passes within
-     *  `lineReach` of, and `lineSlope` more per unit of its way, none unset —, of the objects
+     *  `lineReach` of, and `lineSlope` more per unit of its way, none unset; or sprite turned to
+     *  `facing`, none unset —, of the objects
      *  `filter` lets it meet: a promise its batch's landing settles. */
     cast(
       ray: Ray,
       filter?: RayFilter,
-      { reach = RAY_REACH_MAX, lineReach = 0, lineSlope = 0 }: RayReach = {},
+      { reach = RAY_REACH_MAX, lineReach = 0, lineSlope = 0, facing }: RayReach = {},
     ): Promise<EngineHit | null> {
       const { ranks, include } = rayFilterRanks(rt.layout, filter, rt.context.placedTargets)
       if (include && !ranks.length) return Promise.resolve(null)
@@ -259,6 +261,7 @@ export function createRayQueue(rt: WebgpuPagesRuntime, device: GPUDevice) {
           reach: Math.min(reach, RAY_REACH_MAX),
           lineReach: Math.max(0, lineReach),
           lineSlope: Math.max(0, lineSlope),
+          facing,
           ranks,
           include,
           settle,
@@ -276,6 +279,7 @@ export function createRayQueue(rt: WebgpuPagesRuntime, device: GPUDevice) {
       flying.clear()
       q.ring.destroy()
       q.query.dispose()
+      q.records.dispose()
     },
   }
 }

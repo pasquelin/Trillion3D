@@ -3,7 +3,7 @@
 //! their rays going every way, by walking `proxy::bvh`'s flattened tree (`walk`); the
 //! voxels trace the level-0 mesh (`trace::surface`), each ray against the triangles that overlap its
 //! voxel (`among`), through a hit filter that lets a ray through a cut texel.
-use trillion3d_math::geometry::triangle::{ray_triangle, triangle_cross};
+use trillion3d_math::geometry::triangle::{triangle_cross, TriangleRay};
 use trillion3d_math::vector::vec3::unit_or_itself;
 use trillion3d_page_codec::proxy::PROXY_TRIANGLE_FLOATS;
 
@@ -83,14 +83,14 @@ impl Hit {
 }
 
 /// Ray-triangle test by barycentric coordinates, double-sided: a wall has no front or back for
-/// light. Its distance does not depend on `limit`, which only refuses a hit at or past it.
+/// light. The ray is made ready once by its caller (`TriangleRay`), for every triangle it tests.
+/// Its distance does not depend on `limit`, which only refuses a hit at or past it.
 fn triangle_hit(
     world: &World,
     triangle: usize,
-    origin: [f64; 3],
-    ray: [f64; 3],
+    sighted: &TriangleRay,
     limit: f64,
 ) -> Option<(f64, [f64; 2])> {
     let corners = [0, 1, 2].map(|corner| vertex(world, triangle, corner));
-    ray_triangle(origin, ray, corners, (1e-4, limit))
+    sighted.hit(corners, (1e-4, limit))
 }
