@@ -25,8 +25,7 @@ export function f32Up(value: number) {
 /** One float64 and its two 32-bit words: word 1 is the high word on a little-endian host, every
  *  typed array the engine runs on. No allocation, as the float32 word above. */
 const double = new Float64Array(1),
-  doubleWords = new Uint32Array(double.buffer),
-  doubleBits = new BigUint64Array(double.buffer)
+  doubleWords = new Uint32Array(double.buffer)
 
 /** The high word of the double `value`: sign, eleven exponent bits, twenty mantissa bits. */
 export const f64High = (value: number) => ((double[0] = value), doubleWords[1])
@@ -46,5 +45,9 @@ export const fromF64Words = (high: number, low: number) => (
   double[0]
 )
 
-/** The double whose 64 bits the hexadecimal digits `hex` write (a table's or a file's `f64`). */
-export const fromF64Hex = (hex: string) => ((doubleBits[0] = BigInt(`0x${hex}`)), double[0])
+/** The double whose 64 bits the hexadecimal digits `hex` write (a table's or a file's `f64`), read
+ *  as its two words: no 64-bit view kept alive in a bundle that never reads a table. */
+export function fromF64Hex(hex: string) {
+  const digits = hex.padStart(16, '0')
+  return fromF64Words(parseInt(digits.slice(0, 8), 16), parseInt(digits.slice(8), 16))
+}
