@@ -27,9 +27,10 @@ export function sizeClass(parent: HTMLElement): SizeClass {
 
 const STORE = 't3d.stats.panel.'
 
-/** The layout kept for this viewer and size class, or the default of the class: compact on a phone. */
+/** The layout kept for this viewer and size class, or the default: folded to its header, so a
+ *  panel first seen covers no more of the view than its frame rate; the viewer unfolds it. */
 export function loadLayout(size: SizeClass, corner: StatsCorner): Layout {
-  const fallback: Layout = { compact: size === 's', corner, tab: DETAILS_TABS[0], unfolded: {} }
+  const fallback: Layout = { compact: true, corner, tab: DETAILS_TABS[0], unfolded: {} }
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(STORE + size) ?? 'null') as Record<
       string,
