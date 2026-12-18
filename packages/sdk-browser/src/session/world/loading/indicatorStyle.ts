@@ -3,8 +3,10 @@
  * page reaches its elements, and none of it reaches the page. One group fills the box, laid over
  * the canvas' box. Sober and unbranded, legible over any image: light text with a shadow, over a
  * dark veil while the first image is to come (`veil`, `fault`), over a dark band on the canvas'
- * lower edge for a later load (`line`), the image left visible. The step's words, its count under
- * them in figures of one width, and the bar under both stand together, centred; the bar fills to
+ * lower edge for a later load (`line`), the image left visible. The step's words, the bar under
+ * them and its count under the bar in figures of one width stand together, centred: a step that
+ * counts nothing keeps the count's line, so the bar never jumps (a band's count stays over its
+ * bar, at the canvas' edge, and drops away when empty); the bar fills to
  * its count, or slides where the step counts nothing; under `prefers-reduced-motion` it neither
  * slides nor eases. The box inherits nothing of the page (its inline `all:initial`), so the group
  * states its own font and colour, and none of the page's pseudo-elements is drawn on it (an
@@ -22,8 +24,9 @@ export const LOADING_STYLE = `
 :host::before,:host::after{content:none!important}
 :host([data-mode=line]) .t3l-words,:host([data-mode=line]) .t3l-count{align-self:flex-start;
   margin:0 0 .4em;margin-inline-start:.6em;padding:.15em .6em;border-radius:.3em;background:rgba(12,14,18,.7);font-size:12px}
-.t3l-count{opacity:.8;font-variant-numeric:tabular-nums}
-.t3l-count:empty,:host([data-mode=fault]) .t3l-bar{display:none}
+.t3l-count{order:1;min-height:1.4em;opacity:.8;font-variant-numeric:tabular-nums}
+:host([data-mode=line]) .t3l-count{order:0;min-height:0}
+:host([data-mode=line]) .t3l-count:empty,:host([data-mode=fault]) .t3l-count,:host([data-mode=fault]) .t3l-bar{display:none}
 .t3l-bar{position:relative;width:min(60%,20em);height:3px;border-radius:2px;overflow:hidden;
   background:rgba(255,255,255,.2)}
 :host([data-mode=line]) .t3l-bar{width:100%;border-radius:0}
