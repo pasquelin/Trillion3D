@@ -252,9 +252,10 @@ export class Camera extends Object3D {
     this._link?.pose(this)
   }
   /** The plane that clips what this camera's view draws, `null` for none (the default): the side
-   *  its `normal` points to is drawn, the rest is cut. It takes effect where the world was made
-   *  with the project switch `cutClipPlane` on; a view with a plane is drawn without temporal
-   *  jitter. A write redraws. */
+   *  its `normal` points to is drawn, the rest is cut — what lies wholly behind it left out, what
+   *  crosses it cut —, where the world was made with the project switch `cutClipPlane` on; off, the
+   *  view draws everything, the plane read by nothing (a planar mirror's own view cuts at its
+   *  plane in every world). A write redraws. */
   get clipPlane(): ClipPlane | null {
     const [x, y, z, w] = this._set.clipPlane
     return hasClipPlane(this._set.clipPlane)

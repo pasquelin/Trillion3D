@@ -1,5 +1,5 @@
 // The backticked names a comment or a doc cites, told apart: a name of ours — one our code
-// declares or uses, one of our files, one a library we read declares — or a symbol of another
+// declares or uses, one of our files, one a type library declares — or a symbol of another
 // engine's sources: one of its source files, a class of its prefixes, a flag of its naming, a
 // function or a property it named. The own-names gate counts those symbols
 // (`check-own-names.ts`, its `foreign symbol` term); the rename deletes the citations it tells for
@@ -8,7 +8,6 @@
 // paged shadow map, not `PAGED_SHADOW`), the backticked words inside them code.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { gitPathsSync } from '../git/git-paths.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 /** A half-open range of a text. */
@@ -143,11 +142,11 @@ function declarationFiles(folder: string) {
 }
 
 /** The tree's own names: what the code of `texts` declares (a Markdown or a JSON file declares
- *  nothing), what its submodules' headers declare, and the names of its files and of its
- *  submodules' (a backticked `SpringPart.h` of the physics library is no citation). With
- *  `libraries`, the names the gate also takes for ours (`used`): every identifier and word the
- *  code of `texts` and of the submodules' headers holds, what the type libraries declare, and
- *  `libraries`, the names of the libraries and formats our docs cite. */
+ *  nothing) and the names of `files`. With `libraries`, the names the gate also takes for ours
+ *  (`used`): every identifier and word the code of `texts` holds, what the type libraries declare,
+ *  and `libraries`, the names of the libraries and formats our docs cite. A submodule's files are
+ *  never read: checked out in one tree and not in another, they would make the gate's count differ
+ *  between the two; a name of a linked library our binding must spell is in `LIBRARY_NAMES`. */
 export function knownNames(
   root: string,
   files: readonly string[],
@@ -161,24 +160,11 @@ export function knownNames(
     addDeclared(text, declared)
     if (used) addUsed(text, file, used)
   }
-  let nested: string[] = []
-  try {
-    nested = gitPathsSync(['ls-files', '-z', '--recurse-submodules'], root)
-  } catch {
-    // A git without submodule listing: the tree's own names suffice.
-  }
-  const own = new Set(files)
-  for (const file of nested) {
-    if (own.has(file) || !/\.(?:h|hpp)$/.test(file) || !existsSync(join(root, file))) continue
-    const text = readFileSync(join(root, file), 'utf8')
-    addDeclared(text, declared)
-    if (used) addUsed(text, file, used)
-  }
   if (used)
     for (const folder of TYPE_LIBRARIES)
       for (const file of declarationFiles(join(root, folder)))
         addDeclared(readFileSync(file, 'utf8'), used)
-  const basenames = new Set([...files, ...nested].map((file) => posix.basename(file)))
+  const basenames = new Set(files.map((file) => posix.basename(file)))
   return used ? { basenames, declared, used } : { basenames, declared }
 }
 

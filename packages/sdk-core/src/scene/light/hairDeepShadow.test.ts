@@ -4,15 +4,9 @@ import test from 'node:test'
 import type { SceneLight } from './contracts.ts'
 import { sameSceneLight } from './equal.ts'
 import { validateSceneLight } from './validate.ts'
+import { sunLight } from './store.fixture.ts'
 
-const sun = (extra: Partial<SceneLight> = {}): SceneLight => ({
-  id: 'sun',
-  kind: 'directional',
-  direction: [0, -1, 0],
-  color: [1, 1, 1],
-  castsShadow: true,
-  ...extra,
-})
+const sun = (extra: Partial<SceneLight> = {}) => sunLight({ castsShadow: true, ...extra })
 
 test('a light that names neither field holds neither, and the two fields are kept when valid', () => {
   const plain = validateSceneLight(sun())

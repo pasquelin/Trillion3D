@@ -2,14 +2,16 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { BEHIND, Mat, STILL } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DFAO_CULL_OBJECTS_WGSL } from './cullWgsl.ts'
 import { DFAO_UPDATE_HISTORY_WGSL } from './historyWgsl.ts'
 import { DFAO_FLAG } from './layout.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** `dfCullDistanceSquared` (the shared cull's) of the vector `v` from a mesh to the eye, the view looking along +z. */
 function distanceSquared(v: number[], perspective: boolean) {
@@ -51,15 +53,13 @@ function motionOf(shift: number, vectors = true) {
 }
 
 test("the history takes the velocity stage's vector only where the surface moves by itself, else the camera's motion", () => {
-  const near = (a: number[], b: number[]) =>
-    a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 5e-4, `${a} ${b}`))
   const camera = [-0.1, 0]
   // A still surface's word holds the camera's motion of the texel it was drawn at: it is not read.
-  near(motionOf(0.1)([0.3, 0.2], false), camera)
+  near(motionOf(0.1)([0.3, 0.2], false), camera, 'still: the camera', 5e-4)
   // A surface that moves by itself keeps its vector.
-  near(motionOf(0.1)([0.3, 0.2], true), [0.3, 0.2])
+  near(motionOf(0.1)([0.3, 0.2], true), [0.3, 0.2], 'its own vector', 5e-4)
   // No vector drawn: the camera's alone.
-  near(motionOf(0.1, false)([0.3, 0.2], true), camera)
+  near(motionOf(0.1, false)([0.3, 0.2], true), camera, 'no vector drawn: the camera', 5e-4)
 })
 
 /** The cell (3, 3)'s update over a red history kept at the cell's own depth, the camera's motion `clip` and the last image's

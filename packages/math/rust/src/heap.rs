@@ -1,6 +1,6 @@
 //! The indexed binary heap every queue of the compiler and the codec pops from: ids under a count,
-//! each with an `f32` key, each id's slot kept so its key is updated or the id removed in place,
-//! each id in it at most once.
+//! each with a key (an `f32` unless the queue names another type), each id's slot kept so its key
+//! is updated or the id removed in place, each id in it at most once.
 //!
 //! The order among equal keys is part of what the callers build, so it is fixed by the rules
 //! alone, the same on every run: a sift up moves an entry past its parent only when its key comes
@@ -17,7 +17,11 @@
 //!   does not exceed, a sift down weighing the left child against the entry, then the right one
 //!   against the lesser of the two, the left kept on a tie, an updated entry rising only when its
 //!   key comes strictly before its parent's (the approximated shell's simplifier, the patches
-//!   unwrap's front propagations and the atlas's hole infill).
+//!   unwrap's front propagations and the atlas's hole infill);
+//! - `GreatestWeighingLeft`: the greatest key on top, of any ordered type, a sift down weighing
+//!   the left child against the entry, then the right one against the greater of the two, the
+//!   left kept on a tie, an updated entry sinking only when its key comes strictly after the old
+//!   (the spectral charts' queues of `f64`, `u32` and `i32` keys, `ranked.rs` of the compiler).
 //!
 //! A pop fills the top with the last entry and sinks it; a removal fills the slot with the last
 //! entry and sinks it when the key removed comes strictly first, else raises it. A sift moves the
@@ -28,31 +32,33 @@ use std::marker::PhantomData;
 /// The slot of an id the heap does not hold.
 const OUT: u32 = u32::MAX;
 
-/// Which of two keys comes first, and where a sift down moves an entry.
-pub trait Order {
+/// Which of two keys of type `K` comes first, and where a sift down moves an entry.
+pub trait Order<K = f32> {
     /// Whether `a` comes strictly before `b`.
-    fn before(a: f32, b: f32) -> bool;
+    fn before(a: K, b: K) -> bool;
     /// Where a sift down moves an entry of `key` whose children hold `left` and, when there is
     /// one, `right`: `Some(0)` to the left child, `Some(1)` to the right one, `None` nowhere.
-    fn sink(key: f32, left: f32, right: Option<f32>) -> Option<usize>;
+    fn sink(key: K, left: K, right: Option<K>) -> Option<usize>;
+    /// Whether `rises` reads its `parent` (`LeastRisingOnTie` alone): else `parent` is always `None`.
+    const READS_PARENT: bool = false;
     /// Whether an entry given `key` in place of `old` rises rather than sinks, `parent` the key of
     /// the entry above it, none at the top: by default when the new key comes before the old.
-    fn rises(key: f32, old: f32, _parent: Option<f32>) -> bool {
+    fn rises(key: K, old: K, _parent: Option<K>) -> bool {
         Self::before(key, old)
     }
 }
 
-/// The least key's sift down: the left child when strictly less than the entry, then the right
-/// one when strictly less than that — or than the entry, the left staying.
-fn least_sink(key: f32, left: f32, right: Option<f32>) -> Option<usize> {
-    let left_sinks = left < key;
-    let right_sinks = right.is_some_and(|right| {
-        if left_sinks {
-            right < left
-        } else {
-            right < key
-        }
-    });
+/// The sift down that weighs the left child first: the left child when it comes strictly before
+/// the entry (`first`), then the right one when it comes strictly before that — or before the
+/// entry, the left staying.
+fn sink_weighing_left<K: Copy>(
+    first: impl Fn(K, K) -> bool,
+    key: K,
+    left: K,
+    right: Option<K>,
+) -> Option<usize> {
+    let left_sinks = first(left, key);
+    let right_sinks = right.is_some_and(|right| first(right, if left_sinks { left } else { key }));
     if right_sinks {
         Some(1)
     } else {
@@ -60,6 +66,7 @@ fn least_sink(key: f32, left: f32, right: Option<f32>) -> Option<usize> {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct LeastRightUnlessLeftLess;
 impl Order for LeastRightUnlessLeftLess {
     fn before(a: f32, b: f32) -> bool {
@@ -74,6 +81,7 @@ impl Order for LeastRightUnlessLeftLess {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Greatest;
 impl Order for Greatest {
     fn before(a: f32, b: f32) -> bool {
@@ -88,41 +96,58 @@ impl Order for Greatest {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct LeastRisingOnTie;
 impl Order for LeastRisingOnTie {
+    const READS_PARENT: bool = true;
     fn before(a: f32, b: f32) -> bool {
         not_below(b, a)
     }
     fn sink(key: f32, left: f32, right: Option<f32>) -> Option<usize> {
-        least_sink(key, left, right)
+        sink_weighing_left(|a, b| a < b, key, left, right)
     }
     fn rises(key: f32, _old: f32, parent: Option<f32>) -> bool {
         parent.is_some_and(|parent| key < parent)
     }
 }
 
-pub struct IndexedHeap<O: Order> {
+#[derive(Clone, Copy)]
+pub struct GreatestWeighingLeft;
+impl<K: Copy + PartialOrd> Order<K> for GreatestWeighingLeft {
+    fn before(a: K, b: K) -> bool {
+        a > b
+    }
+    fn sink(key: K, left: K, right: Option<K>) -> Option<usize> {
+        sink_weighing_left(|a, b| a > b, key, left, right)
+    }
+    fn rises(key: K, old: K, _parent: Option<K>) -> bool {
+        not_below(key, old)
+    }
+}
+
+#[derive(Clone)]
+pub struct IndexedHeap<O: Order<K>, K = f32> {
     /// The heap: ids, an entry's key never after its children's.
     order: Vec<u32>,
     /// Each id's key, kept once it leaves.
-    keys: Vec<f32>,
+    keys: Vec<K>,
     /// Each id's slot in `order`, `OUT` when not held.
     slots: Vec<u32>,
     rule: PhantomData<O>,
 }
 
-impl<O: Order> Default for IndexedHeap<O> {
+impl<O: Order<K>, K: Copy + Default> Default for IndexedHeap<O, K> {
     fn default() -> Self {
         Self::new(0)
     }
 }
 
-impl<O: Order> IndexedHeap<O> {
+impl<O: Order<K>, K: Copy + Default> IndexedHeap<O, K> {
     /// An empty heap for the ids under `count`; an id past it grows the heap's tables.
     pub fn new(count: usize) -> Self {
         Self {
             order: Vec::with_capacity(count),
-            keys: vec![0.0; count],
+            keys: vec![K::default(); count],
             slots: vec![OUT; count],
             rule: PhantomData,
         }
@@ -132,8 +157,12 @@ impl<O: Order> IndexedHeap<O> {
         self.slots.get(id as usize).is_some_and(|&s| s != OUT)
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
+
     /// `id`'s key, the last it was given.
-    pub fn key(&self, id: u32) -> f32 {
+    pub fn key(&self, id: u32) -> K {
         self.keys[id as usize]
     }
 
@@ -143,7 +172,7 @@ impl<O: Order> IndexedHeap<O> {
     }
 
     /// The key on top and its id, left in place.
-    pub fn peek(&self) -> Option<(f32, u32)> {
+    pub fn peek(&self) -> Option<(K, u32)> {
         self.top().map(|id| (self.keys[id as usize], id))
     }
 
@@ -156,11 +185,11 @@ impl<O: Order> IndexedHeap<O> {
     }
 
     /// `id`, which the heap does not hold, put in with `key`.
-    pub fn insert(&mut self, id: u32, key: f32) {
+    pub fn insert(&mut self, id: u32, key: K) {
         let i = id as usize;
         if i >= self.slots.len() {
             self.slots.resize(i + 1, OUT);
-            self.keys.resize(i + 1, 0.0);
+            self.keys.resize(i + 1, K::default());
         }
         self.keys[i] = key;
         self.order.push(id);
@@ -168,11 +197,12 @@ impl<O: Order> IndexedHeap<O> {
     }
 
     /// `id`, which the heap holds, given `key`: raised or sunk as `Order::rises` says.
-    pub fn update(&mut self, id: u32, key: f32) {
+    pub fn update(&mut self, id: u32, key: K) {
         let old = self.keys[id as usize];
         let at = self.slots[id as usize] as usize;
         self.keys[id as usize] = key;
-        let parent = (at > 0).then(|| self.keys[self.order[(at - 1) / 2] as usize]);
+        let parent =
+            (O::READS_PARENT && at > 0).then(|| self.keys[self.order[(at - 1) / 2] as usize]);
         if O::rises(key, old, parent) {
             self.up(at);
         } else {
@@ -181,7 +211,7 @@ impl<O: Order> IndexedHeap<O> {
     }
 
     /// `id` given `key`, put in when the heap does not hold it.
-    pub fn set(&mut self, id: u32, key: f32) {
+    pub fn set(&mut self, id: u32, key: K) {
         if self.contains(id) {
             self.update(id, key);
         } else {
@@ -266,3 +296,5 @@ impl<O: Order> IndexedHeap<O> {
         self.slots[id as usize] = at as u32;
     }
 }
+#[cfg(test)]
+mod tests;

@@ -13,8 +13,9 @@ export interface Backdrop {
   tile?: boolean
 }
 
-/** A clear glass: fully transmissive, index 1.5, half a unit thick. */
-const glass = (volume: boolean) =>
+/** A clear glass: fully transmissive, index 1.5, half a unit thick; with a red volume that stops
+ *  blue within a few hundredths of a unit when `volume`. */
+export const clearGlass = (volume = false) =>
   G.physicalSurface({
     ...{ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5 },
     ...{ thickness: 0.5, transparent: true, side: G.DOUBLE_SIDE },
@@ -27,7 +28,7 @@ export function backdropScene({ glass: placed, mirror, tile }: Backdrop = {}) {
   const place = (surface: PageSurface, pass: string, half: number, x: number, z: number) =>
     builder.place(surface, pass, half, [x, 0, z], {}, lit(half))
   place(G.basicSurface({ color: 0x2244aa, side: G.DOUBLE_SIDE }), 'exact-clusters', 4, 0, -1)
-  if (placed) place(glass(!!placed.volume), 'clustered-blend', 0.8, placed.at ?? 0, 0)
+  if (placed) place(clearGlass(placed.volume), 'clustered-blend', 0.8, placed.at ?? 0, 0)
   if (mirror)
     place(
       G.standardSurface({ color: 0xffffff, metalness: 1, roughness: 0.04, side: G.DOUBLE_SIDE }),

@@ -5,6 +5,8 @@
  * generators are `random.ts`.
  */
 import { WORD_RANGE } from '../constants.ts'
+import { lcgRandom } from './random.ts'
+import { lerp } from '../scalar/reals.ts'
 
 /** One step of the recurrence `x · 1103515245 + 12345` on `Math.imul`, wrapping: the state moved, as
  *  an unsigned word. */
@@ -42,4 +44,38 @@ export const lcgFloatRandom = (seed: number) => unit(lcgFloatWord(seed))
 export function lcgMaskedRandom(seed: number) {
   const word = run(lcgMaskedStep, seed)
   return () => word() / 0x7fffffff
+}
+
+/** The words of `lcgRandom` from `seed` (`x · 1664525 + 1013904223`, wrapping): each draw the stepped
+ *  state, read back whole from its fraction. */
+export function lcgWord(seed: number) {
+  const random = lcgRandom(seed)
+  return () => random() * WORD_RANGE
+}
+
+/** `list` shuffled in place by `random` (Fisher–Yates, from the end: each place `i` swapped with a
+ *  draw of `0 … i`), and given back. */
+export function shuffleInPlace<T>(list: T[], random: () => number) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const kept = list[i]!
+    list[i] = list[j]!
+    list[j] = kept
+  }
+  return list
+}
+
+/**
+ * The two distributions the correctness campaigns draw from a generator: `between(a, b)` uniform on
+ * the interval, `log(a, b)` uniform on a log scale — the one that covers the decades of a distance,
+ * a radius or an error equally.
+ */
+export function draws(draw: () => number): {
+  between: (a: number, b: number) => number
+  log: (a: number, b: number) => number
+} {
+  return {
+    between: (a: number, b: number) => lerp(a, b, draw()),
+    log: (a: number, b: number) => a * (b / a) ** draw(),
+  }
 }

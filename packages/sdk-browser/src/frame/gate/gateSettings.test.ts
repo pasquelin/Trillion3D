@@ -5,30 +5,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import {
-  settingFits,
-  settingWriter,
-  trackSettings,
-  type SettingRule,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { settingWriter, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SETTING_FAMILIES } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { createFrameGateCore } from './gateCore.ts'
 import { creeRig } from '../../../../../tests/kit/device/cameraRig.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { createWhyRecord, type WhyRecord } from '../../diagnostic/why/record.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
-
-/** A value `rule` takes that is not its default. */
-function another(rule: SettingRule): unknown {
-  if (rule.kind === 'flag') return !rule.default
-  if (rule.kind === 'choice') return rule.choices.find((name) => name !== rule.default)
-  if (rule.kind === 'text') return `${rule.default}+`
-  if (rule.kind === 'vector') return undefined
-  const { range } = rule
-  return [rule.default + 1, rule.default - 1, range[0], range[1], (range[0] + range[1]) / 2].find(
-    (value) => value !== rule.default && settingFits(rule, value),
-  )
-}
+import { another } from '../../api/anotherSetting.fixture.ts'
 
 /** A still view's frames on a gate: each its entry, then its keep, held once two of them match. */
 function stillView(context: object, why?: WhyRecord) {
@@ -63,7 +47,7 @@ test('every setting of every family, written at a still view, draws it again onc
     for (const [field, rule] of Object.entries(family.rules)) {
       assert.ok(!fields.has(field), `${name}.${field}: a field of another family too`)
       fields.add(field)
-      const value = another(rule)
+      const value = another(rule, rule.default)
       assert.notEqual(value, undefined, `${name}.${field}: no value besides its default`)
       const resources = view.gate.revisions.resources
       write(field as never, value as never)
@@ -92,7 +76,10 @@ test('a setting written while a second view rests draws that view again too, eac
   gate.useViewHold(mainHold)
   const [name, family] = Object.entries(SETTING_FAMILIES)[0]!
   const [field, rule] = Object.entries(family.rules)[0]!
-  settingWriter(family.rules, context as never)(field as never, another(rule) as never)
+  settingWriter(family.rules, context as never)(
+    field as never,
+    another(rule, rule.default) as never,
+  )
   assert.equal(main.image(), false, `${name}.${field}: the main view drawn`)
   gate.useViewHold(sideHold)
   assert.equal(main.image(), false, `${name}.${field}: the second view drawn too`)
@@ -108,7 +95,7 @@ test('the image a write at rest draws names it: `settingsWritten` among its caus
   const [field, rule] = Object.entries(SETTING_FAMILIES.cut.rules)[0]!
   settingWriter(SETTING_FAMILIES.cut.rules, context as never)(
     field as never,
-    another(rule) as never,
+    another(rule, rule.default) as never,
   )
   view.image()
   const stamped = why.stamps[CAUSE.settingsWritten]!
@@ -129,14 +116,14 @@ test('a setting written in another world’s context draws nothing here, every f
   for (let frame = 0; frame < 3; frame++) {
     settingWriter(SETTING_FAMILIES.raster.rules, other as never)(
       field as never,
-      (frame % 2 ? rule.default : another(rule)) as never,
+      (frame % 2 ? rule.default : another(rule, rule.default)) as never,
     )
     assert.equal(view.image(), true, `another world’s write, frame ${frame}: still`)
   }
   assert.equal(view.gate.revisions.resources, resources, 'nothing drawn again')
   settingWriter(SETTING_FAMILIES.raster.rules, mine as never)(
     field as never,
-    another(rule) as never,
+    another(rule, rule.default) as never,
   )
   assert.equal(view.image(), false, 'its own world’s write: drawn')
 })

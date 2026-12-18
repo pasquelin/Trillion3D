@@ -22,6 +22,7 @@ import {
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('the clouds drift by the world’s time of the image, which a wall clock running on does not move', () => {
   const rt = runtime({})
@@ -97,7 +98,7 @@ test('the clouds’ maps are built for the sky occlusion with no light casting a
     for (let tick = 0; tick < 8; tick++) {
       rt.run.frame++
       encodeCloudShadow(rt, device, device.createCommandEncoder(), cam)
-      await new Promise((done) => setImmediate(done))
+      await turns(1)
     }
     return cloudShadowOf(rt)
   }

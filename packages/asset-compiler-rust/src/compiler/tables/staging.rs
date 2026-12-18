@@ -72,10 +72,7 @@ fn core_pages(
 
 /// The ranks of the fallback meshes of the published scene `published` (`source/fallback.rs`).
 pub(crate) fn fallback_meshes(published: &Value) -> impl Iterator<Item = u64> + '_ {
-    let meshes = published["meshes"].as_array().into_iter().flatten();
-    (meshes.enumerate())
-        .filter(|(_, mesh)| crate::compiler::source::fallback::of(mesh).is_some())
-        .map(|(rank, _)| rank as u64)
+    crate::compiler::source::fallback::fallbacks(published).map(|(rank, _)| rank as u64)
 }
 
 /// The tables written as a cache product under their own name, and told on the progress `events`

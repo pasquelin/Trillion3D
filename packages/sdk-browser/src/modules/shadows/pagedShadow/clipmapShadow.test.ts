@@ -7,7 +7,6 @@ import {
   PAGED_SHADOW_CM_PER_UNIT,
   PAGED_SHADOW_MAP_UNCACHED,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { createPagedShadowClipmap } from './clipmap.ts'
 import { sunCascadesOf } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { cascadeMapCount, sunCascadesOf as classicCascadesOf } from './frame/classicSunCascades.ts'
 import { DEFAULT_SUN_CASCADES } from '../../../lighting/shadows/classic/cascadeSplits.ts'
@@ -20,17 +19,16 @@ import { SHADOW_RULES } from '../../../../../sdk-core/src/contracts/shadowOption
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
-import { SUN, PROJECTION, VIEW } from './clipmap.fixture.ts'
+import { SUN, frame } from './clipmap.fixture.ts'
+import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 
 test("a sun's own shadow settings are part of its cache key: another one draws every page again, the same ones none", () => {
   const cache = new PagedShadowCacheManager()
   const sun = (shadow: LightShadowOptions | undefined) =>
-    createPagedShadowClipmap(
-      cache,
-      { ...SUN, shadow: shadow && resolveLightShadow(shadow) },
-      { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
-      { width: 1024, height: 1024 },
-    )
+    frame(cache, [0, 0, 0], 1024, PAGED_SHADOW_DEFAULT_MAPS, {
+      ...SUN,
+      shadow: shadow && resolveLightShadow(shadow),
+    })
   for (let n = 0; n < 2; n++) {
     cache.frameStamp = n
     sun({ shadowDistance: 400 }).cacheEntry.markRendered(n)

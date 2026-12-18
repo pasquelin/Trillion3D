@@ -7,11 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 
 type Churned = {
   reads: { gpu: number; kept: number; held: number; modules: number; heap: number }[]
@@ -20,12 +16,11 @@ type Churned = {
 }
 
 test('content given and taken away round after round leaves the device no larger', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'contentChurnPage.ts'),
     'contentChurn',
     'churned',
   )) as PageProofResult & Churned
-  assertSoundProof(result)
   const { reads, warm } = result
   console.log(JSON.stringify({ reads }))
   const after = reads[warm - 1],

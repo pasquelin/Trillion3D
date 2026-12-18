@@ -4,6 +4,7 @@ import { dressHeld, growBox, keepLists, type Build, type HeldComponent } from '.
 import { measureRow, takeErrors } from './levelErrors.ts'
 import { levelIndices, levelPlace, unwrittenLists, writeRow } from './levelMesh.ts'
 import { colliderRow, unwrittenCollider } from './collision.ts'
+import { collisionJoined } from './ground.ts'
 import { weightsMoved } from './layerTextures.ts'
 import { levelAt } from './lod.ts'
 import type { TerrainState } from './state.ts'
@@ -134,7 +135,10 @@ function loadPiece(state: TerrainState, held: HeldComponent, build: Build & { ki
   if (held.loaded === COLLISION) {
     held.collider ??= unwrittenCollider(data, held.x, held.z, state.material)
     colliderRow(data, held.collider, held.x, held.z, row)
-    if (row === grain) state.root.add(held.collider)
+    if (row === grain) {
+      state.root.add(held.collider)
+      collisionJoined(state, held)
+    }
   } else if (held.loaded === BOX) growBox(data, held, span)
   else if (held.loaded === ERRORS) {
     measureRow(data, held.x, held.z, held.measured, build.level, row)
@@ -144,7 +148,7 @@ function loadPiece(state: TerrainState, held: HeldComponent, build: Build & { ki
     takeErrors(held.measured)
     return nextPart(held, build)
   } else if (held.loaded === WEIGHTS) {
-    if (row === 0) dressHeld(data, held, state.material, false)
+    if (row === 0) dressHeld(state, held, false)
     // A material that reads no weights holds no texture: nothing to write.
     if (!held.dress.textures.length) return nextPart(held, build)
     weightsMoved(data, held, span)

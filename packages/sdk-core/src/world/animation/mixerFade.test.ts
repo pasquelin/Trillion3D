@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // Fades and cross-fades of the mixer's actions, and the montage: blend in, blend out at the end.
 import { animation } from './family.ts'
-import { Mixer, playingOn, richUpdate, type Action } from './mixer.ts'
+import { Mixer, playingOn, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
+import { walkedBy } from './kit.fixture.ts'
 
 // The update of layers, masks, fades, events and root motion, as its family installs it.
 installRich()
@@ -213,17 +214,12 @@ test('a montage played again while it plays starts anew over its earlier instanc
   close(arm.position.x, 0.064 * 1.6 + 0.936 * 51.6, 'no pop')
   mixer.update(0.3)
   close(arm.position.x, 31.6, 'the earlier one blended out: the new instance alone')
-  const write = richUpdate.write!,
-    walked = new Set<number>()
-  richUpdate.write = (on, actions, ...rest) => (
-    walked.add(actions.length),
-    write(on, actions, ...rest)
-  )
-  for (let again = 0; again < 5; again++) {
-    mixer.playMontage(ramp)
-    mixer.update(0.5)
-  }
-  richUpdate.write = write
+  const walked = walkedBy(() => {
+    for (let again = 0; again < 5; again++) {
+      mixer.playMontage(ramp)
+      mixer.update(0.5)
+    }
+  })
   assert.deepEqual([...walked], [2], 'its earlier instance made once, taken again')
 })
 

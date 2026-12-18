@@ -44,38 +44,71 @@ export const preparedComputeStage = (
  *  bind-group layout of its own, prepared off the frame (`preparedComputeStage`), the layout coming with it. */
 export const layoutStagesOf =
   (device: GPUDevice, label: string) =>
-  (name: string, module: GPUShaderModule, entry: string, entries: GPUBindGroupLayoutEntry[]) => {
+  (
+    name: string,
+    module: GPUShaderModule,
+    entry: string,
+    entries: GPUBindGroupLayoutEntry[],
+  ): ComputeProgram<PreparedPipeline<GPUComputePipeline>> => {
     const layout = device.createBindGroupLayout({ label: `${label} ${name}`, entries })
-    const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
     return {
       layout,
-      pipeline: preparedComputeStage(
-        device,
-        pipelineLayout,
-        module,
-        entry,
-        undefined,
-        `${label} ${name}`,
-      ),
+      pipeline: moduleStageOver(device, [layout], module, entry, `${label} ${name}`),
     }
   }
 
-/** The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled
- *  `label`, prepared off the frame and not yet started: its owner asks or starts it. */
+/** The stage `entry` of `module` on the bind-group layouts `layouts`, group by group, labelled
+ *  `label`, its overrides `constants`, prepared off the frame and not yet started: its owner asks
+ *  or starts it. */
+export const moduleStageOver = (
+  device: GPUDevice,
+  layouts: readonly GPUBindGroupLayout[],
+  module: GPUShaderModule,
+  entry: string,
+  label: string,
+  constants?: Record<string, number>,
+) =>
+  preparedComputeStage(
+    device,
+    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    module,
+    entry,
+    constants,
+    label,
+  )
+
+/** The bind-group layout of `entries`, the pipeline layout over it alone and the module of `code`, each
+ *  labelled `label`: what the stages of a program labelled as one are made on. */
+export function labelledProgramParts(
+  device: GPUDevice,
+  label: string,
+  entries: GPUBindGroupLayoutEntry[],
+  code: string,
+) {
+  const layout = device.createBindGroupLayout({ label, entries })
+  return {
+    layout,
+    pipelineLayout: device.createPipelineLayout({ label, bindGroupLayouts: [layout] }),
+    module: device.createShaderModule({ label, code }),
+  }
+}
+
+/** `moduleStageOver` of the module of `code`, labelled `label`. */
 export const stageOver = (
   device: GPUDevice,
   layouts: readonly GPUBindGroupLayout[],
   code: string,
   entry: string,
   label: string,
+  constants?: Record<string, number>,
 ) =>
-  preparedComputeStage(
+  moduleStageOver(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    layouts,
     device.createShaderModule({ label, code }),
     entry,
-    undefined,
     label,
+    constants,
   )
 
 /**
@@ -107,21 +140,53 @@ export function startedComputeProgram(
   entries: GPUBindGroupLayoutEntry[],
   code: string,
   entry: string,
-) {
+): ComputeProgram<PreparedPipeline<GPUComputePipeline>> {
   const layout = device.createBindGroupLayout({ entries })
   return { layout, pipeline: startedComputeStage(device, [layout], code, entry, label, failed) }
 }
 
-/** Runs `stage` on `group`, over `x` × `y` workgroups, in the compute pass `pass`: the dispatches of
- *  one job — a transform's three passes, a kernel's preparation — share one pass, each seeing what the
- *  one before wrote; nothing while the stage is not compiled. A group of dynamic offsets binds at
- *  `offset`. */
+/** A compute stage as a dispatch reads it: its pipeline, none while it is not compiled. */
+export type ComputeStage = { get(): GPUComputePipeline | undefined }
+
+/** A compute stage with the bind-group layout of its group 0 (`layoutStagesOf`, `startedComputeProgram`). */
+export type ComputeProgram<P extends ComputeStage = ComputeStage> = {
+  layout: GPUBindGroupLayout
+  pipeline: P
+}
+
+/** One compute pass labelled `label` running `program` on a group of `entries` made now, over
+ *  `size` workgroups or, with `indirect`, over the groups the buffer names; nothing while the stage
+ *  is not compiled. */
+export function computePassOnce(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  program: ComputeProgram,
+  label: string,
+  entries: GPUBindGroupEntry[],
+  size: readonly [number, number, number] | { indirect: GPUBuffer },
+) {
+  const pipeline = program.pipeline.get()
+  if (!pipeline) return
+  const group = device.createBindGroup({ layout: program.layout, entries })
+  const pass = encoder.beginComputePass({ label })
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, group)
+  if ('indirect' in size) pass.dispatchWorkgroupsIndirect(size.indirect, 0)
+  else pass.dispatchWorkgroups(size[0], size[1], size[2])
+  pass.end()
+}
+
+/** Runs `stage` on `group`, over `x` × `y` × `z` workgroups, in the compute pass `pass`: the
+ *  dispatches of one job — a transform's three passes, a kernel's preparation — share one pass, each
+ *  seeing what the one before wrote; nothing while the stage is not compiled. A group of dynamic
+ *  offsets binds at `offset`. */
 export function dispatchOn(
   pass: GPUComputePassEncoder,
-  stage: { get(): GPUComputePipeline | undefined },
+  stage: ComputeStage,
   group: GPUBindGroup,
   x: number,
   y = 1,
+  z = 1,
   offset?: number,
 ) {
   const pipeline = stage.get()
@@ -133,7 +198,7 @@ export function dispatchOn(
     dynamicOffset[0] = offset
     pass.setBindGroup(0, group, dynamicOffset)
   }
-  pass.dispatchWorkgroups(x, y)
+  pass.dispatchWorkgroups(x, y, z)
 }
 
 /** The one dynamic offset `dispatchOn` binds at, written at each dispatch: the call reads it as it is made. */
@@ -217,6 +282,73 @@ export function startedComputeStages<E extends string>(
     ]),
   )
   return new StartedStages(device, label, stages)
+}
+
+/** `startedComputeStages` of `code` on the bind-group layouts `layouts`, group by group, its
+ *  overrides `constants`: the pipeline layout and the shader module, labelled `label`, made here. */
+export const startedComputeStagesOver = <E extends string>(
+  device: GPUDevice,
+  label: string,
+  layouts: readonly GPUBindGroupLayout[],
+  code: string,
+  entryPoints: readonly E[],
+  constants?: Record<string, number>,
+) =>
+  startedComputeStages(
+    device,
+    label,
+    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    device.createShaderModule({ label, code }),
+    entryPoints,
+    constants,
+  )
+
+/** Kernels of `code` started together off the frame and not waited for (`startedComputeStagesOver`), with the bind-group layouts
+ *  `layouts` they run over, in the order of the groups: whether every one is ready, or swapped in while one is not — what a frame
+ *  that runs them reads —, and the compiled pipeline of an entry point, the first by default, read once they are `ready`. */
+export function startedKernels<E extends string>(
+  device: GPUDevice,
+  label: string,
+  layouts: readonly GPUBindGroupLayout[],
+  code: string,
+  entryPoints: readonly E[],
+  constants?: Record<string, number>,
+) {
+  const stages = startedComputeStagesOver(device, label, layouts, code, entryPoints, constants)
+  const first = entryPoints[0]!
+  return {
+    layouts,
+    get ready() {
+      return stages.ready
+    },
+    get pending() {
+      return stages.pending
+    },
+    /** Whether every kernel is compiled, swapped in while one is not (`ComputeStages.swapped`). */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
+    /** The compiled kernel `entry`, the first by default: read once `ready`. */
+    pipeline: (entry: E = first) => stages.pipelineOf(entry),
+  }
+}
+
+/** `startedComputeStagesOver` on a bind-group layout made from `entries`, labelled `label`, its
+ *  group 0, followed by the layouts `after` of the groups 1 on; the layout and the whole list
+ *  (`layouts`) come with the stages, for the groups they run over. */
+export function startedComputeKernel<E extends string>(
+  device: GPUDevice,
+  label: string,
+  entries: readonly GPUBindGroupLayoutEntry[],
+  code: string,
+  entryPoints: readonly E[],
+  after: readonly GPUBindGroupLayout[] = [],
+) {
+  const layout = device.createBindGroupLayout({ label, entries })
+  const layouts = [layout, ...after]
+  return {
+    layout,
+    layouts,
+    stages: startedComputeStagesOver(device, label, layouts, code, entryPoints),
+  }
 }
 
 /** Compute stages started together (`startedComputeStages`). */

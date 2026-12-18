@@ -78,13 +78,26 @@ export type {
 export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
 export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
 export type {
+  GrassBladeDefaults,
+  GrassModelDefaults,
+} from '../../sdk-browser/src/modules/terrain/grass/varietyDefaults.ts'
+export type {
+  GrassBladesChanges,
   GrassVariety,
   TerrainGrassOptions,
 } from '../../sdk-browser/src/modules/terrain/grass/grassOptions.ts'
+export { GUIDE_GRID_LOOK } from '../../sdk-browser/src/modules/guides/guideGrid.ts'
+export type {
+  GuideGridHandle,
+  GuideGridLook,
+  GuideGridLookInput,
+} from '../../sdk-browser/src/modules/guides/guideGrid.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type {
   GuideAddOptions,
+  GuideGridOptions,
   GuideHandle,
+  GuideLayer,
   GuideLines,
   GuidePoints,
   Guides,
@@ -113,6 +126,7 @@ export type {
   StandIn,
   StandInSeat,
 } from '../../sdk-browser/src/placement/rows/rows.ts'
+export type { PusherOptions } from '../../sdk-browser/src/modules/terrain/grass/blades/pushersApi.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
 export type { SoundClassMix } from '../../sdk-browser/src/modules/audio/mix.ts'

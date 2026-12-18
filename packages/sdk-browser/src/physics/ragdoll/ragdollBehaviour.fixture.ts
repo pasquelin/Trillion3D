@@ -1,10 +1,13 @@
 /**
  * A ragdoll's behaviours driven at the module's own level (`ragdollReflexes.h`, laws 7 to 11): the
- * humanoid of `ragdoll.fixture.ts` made through the page, its targets, shots and tuning written as
- * raw commands (`ragdollCommands.ts`) into the frame's words, its status read from the module's
- * state words (`RAGDOLL_STATE_WORDS`). Lengths in metres, a frame one fixed step.
+ * humanoid of `ragdoll.fixture.ts` made through the page, its targets and tuning written as raw
+ * commands (`ragdollCommands.ts`) into the frame's words — its shots, `ragdollBehaviourShot.fixture.ts`
+ * —, its status read from the module's state words (`RAGDOLL_STATE_WORDS`). Lengths in metres, a
+ * frame one fixed step.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { dotScalar3 } from '../../../../math/src/vector/vector.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import {
   DEFAULT_PENETRATION_SLOP,
@@ -13,13 +16,11 @@ import {
 } from '../../../../sdk-core/src/physics/options.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
-  writeRagdollShot,
   writeRagdollTarget,
   writeRagdollTune,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import {
   PART_POSE_WORDS,
-  RAGDOLL_SHOT_ARMS,
   RAGDOLL_STATE_WORDS,
   RAGDOLL_TARGET,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
@@ -42,6 +43,7 @@ import { capsulePart } from './ragdollModel.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
 import { commandsOf, type Written } from './ragdollWords.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 export type World = Awaited<ReturnType<typeof ragdollWorld>>
 /** Seconds of a frame. */
@@ -158,32 +160,6 @@ export function target(
   )
 }
 
-/** Every shot reaction off. */
-export const NO_REACTIONS = { snap: 0, spin: 0, guts: 0, knees: 0, look: 0 }
-
-/** RAGDOLL_SHOT on part `part` of ragdoll `id`: `impulse` (N·s) at `point`, `reactions` over none,
- *  the arms' `arms`. */
-export function shoot(
-  world: World,
-  id: number,
-  part: number,
-  hit: { point: XYZLike; impulse: readonly number[] },
-  reactions: Partial<typeof NO_REACTIONS>,
-  arms: keyof typeof RAGDOLL_SHOT_ARMS = 'none',
-) {
-  const r = { ...NO_REACTIONS, ...reactions }
-  const point = [hit.point.x, hit.point.y, hit.point.z]
-  const strengths = [r.snap, r.spin, r.guts, r.knees, r.look]
-  writeRagdollShot(
-    world.writer,
-    id,
-    part,
-    { point, impulse: hit.impulse },
-    strengths,
-    RAGDOLL_SHOT_ARMS[arms],
-  )
-}
-
 /** `id`'s status in the module's last state words; `null` when the step wrote none of it. */
 export function statusOf(world: World, id: number) {
   const words = world.jolt.ragdolls()
@@ -223,7 +199,7 @@ export function until(world: World, done: () => boolean, most: number) {
 export async function waitUntil(world: World, done: () => boolean, most: number) {
   for (let f = 0; f < most / STEP && !done(); f++) {
     world.run(1)
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   return done()
 }
@@ -266,6 +242,10 @@ export function lowestOf(ragdoll: Ragdoll, k: number) {
   return centreOf(ragdoll, k).y - Math.abs(lineOf(ragdoll, k).y) * part.halfHeight - part.radius
 }
 
+/** The ground under `ragdoll` now: the lowest of its parts' lowest points (`lowestOf`). */
+export const lowestPoint = (ragdoll: Ragdoll) =>
+  minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
+
 /** Jolt's contacts as the module makes its world (`PhysicsSettings`): how far ahead of a body they
  *  are found, m (`mSpeculativeContactDistance`), and the share of a part's radius a step must carry
  *  it past to be cast along its motion (`mLinearCastThreshold`) — every ragdoll part's motion is cast
@@ -275,15 +255,15 @@ export const CONTACTS = { ahead: 0.02, castFrom: 0.75 } as const
 /** How deep part `k` of `ragdoll` may go into a floor in the step it lands on it, m: as far as a
  *  step carries it past the contacts found ahead of it uncast — under `castFrom` of its radius —,
  *  else the penetration `slop` it sinks to at rest, which a cast lets it no deeper than: a cast
- *  lets it into what it meets `min(slop, ¼ radius)` (`PhysicsSystem.cpp`, its
- *  `mLinearCastMaxPenetration` capped by the slop). */
+ *  lets it into what it meets `min(slop, ¼ radius)`: a quarter of the part's inner radius, the
+ *  physics module's own share of it, capped by the slop. */
 export function landingSink(ragdoll: Ragdoll, k: number, slop = DEFAULT_PENETRATION_SLOP) {
   const { radius } = ragdoll.asset.parts[k]
   const { ahead, castFrom } = CONTACTS
   return Math.max(slop, castFrom * radius - ahead)
 }
 
-export const dot = (a: XYZLike, b: XYZLike) => a.x * b.x + a.y * b.y + a.z * b.z
+export const dot = (a: XYZLike, b: XYZLike) => dotScalar3(a.x, a.y, a.z, b.x, b.y, b.z)
 export const minus = (a: XYZLike, b: XYZLike) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z)
 export const cross = (a: XYZLike, b: XYZLike) =>
   new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)

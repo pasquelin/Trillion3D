@@ -42,7 +42,6 @@ fn every_poured_node_carries_the_actors_layer_and_a_root_child_has_one_parent() 
     let lamp = named(&gltf, "lamp");
     let roots = lamp["children"].as_array().expect("children").len();
     assert_eq!(roots, 2, "Shown and Flag, Morphed under Shown alone");
-    clean([dir, cache]);
 }
 
 // Behaviour: an actor's settings hold only an object's own settings, each value read as the
@@ -90,7 +89,6 @@ fn an_actor_names_only_its_own_settings() {
     assert!(named(&gltf, "Odd")["extras"]
         .get("spatiallyLoaded")
         .is_none());
-    clean([dir, cache]);
 }
 
 // Behaviour: a node keeps the extensions that name no table of its model (a hidden node stays
@@ -113,7 +111,7 @@ fn a_placed_model_keeps_its_hidden_nodes_and_embedded_images() {
     let lamp = json!([{"id":"lamp","source":"Models/Lamp/lamp.gltf"}]);
     let path = world_at(&dir.join("Level.T3DWORLD"), lamp);
     let cache = scratch("world", "kept-cache");
-    for source in [path.clone(), dir.clone()] {
+    for source in [path.clone(), dir.to_path_buf()] {
         let gltf = prepare(&source, &cache).expect("the world converts");
         assert_eq!(
             named(&gltf, "Hidden")["extensions"]["KHR_node_visibility"]["visible"],
@@ -133,7 +131,6 @@ fn a_placed_model_keeps_its_hidden_nodes_and_embedded_images() {
             ]
         );
     }
-    clean([dir, cache]);
 }
 
 // Behaviour: a scene root under a node the scene does not reach heads the actor's nodes, under a
@@ -203,5 +200,4 @@ fn a_model_root_under_an_unreached_node_stays_under_its_actor() {
     let outer = json!([{"id":"u","source":"Models/Main.unity"}, lamp]);
     world_at(&dir.join("outer.t3dworld"), outer);
     assert!(left_out(&manifest(&dir.join("outer.t3dworld"))));
-    clean([dir, cache]);
 }

@@ -8,24 +8,22 @@ import assert from 'node:assert/strict'
 import {
   drawnWorld,
   pictureStandIns,
+  seriesDrawn,
   settle,
   shownIn,
   videoStandIns,
   type WithViews,
 } from './capture.fixture.ts'
 import { series } from './series.ts'
+import { pageTurns } from './pageTurns.fixture.ts'
 
 test("a series' picture is the image its record names, taken where that image goes on the canvas — a paced image at its slot", async (t) => {
-  pictureStandIns(t)
   // Each image on the canvas at the next tick, in a task of its own: its frame's holds none.
-  const { world, draw } = drawnWorld({ paced: true })
-  const running = series(world, { definition: 720, everyMs: 50, forMs: 1000 }, () => null)
-  await settle()
-  for (let k = 0; k <= 20; k++) {
-    draw(200 + k, k * 50)
-    await settle()
-  }
-  const { index, zip } = await running
+  const { index, zip } = await seriesDrawn(
+    t,
+    { paced: true, everyMs: 50, forMs: 1000 },
+    Array.from({ length: 21 }, (_, k) => [200 + k, k * 50] as const),
+  )
   assert.equal(index.count, 20, 'every 50 ms for 1 s')
   assert.deepEqual(
     await shownIn(zip, index.images),
@@ -188,14 +186,11 @@ test('a series whose images stop coming ends, cut by the stall, and says so', as
   pictureStandIns(t)
   const { world, draw } = drawnWorld()
   t.mock.timers.enable({ apis: ['setInterval'] })
-  const turn = async () => {
-    for (let k = 0; k < 10; k++) await new Promise((done) => setImmediate(done))
-  }
   const running = series(world, { definition: 720, everyMs: 100, forMs: null }, () => null)
-  await turn()
+  await pageTurns()
   for (let k = 0; k < 3; k++) {
     draw(k, k * 100)
-    await turn()
+    await pageTurns()
   }
   t.mock.timers.tick(5000)
   const { index } = await running

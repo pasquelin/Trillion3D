@@ -7,9 +7,9 @@
 // Mutants, each red here: the second read made on every pixel again (the reads counted); never made
 // (the pixels the field sends to a neighbour keep their own texel's words: their colours move).
 import test from 'node:test'
+import { PASS_LAWS, passView } from './passView.fixture.ts'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { historySampleLaws } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { SIDE, gridTexture } from './gridTexture.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
@@ -33,22 +33,13 @@ const READ_NEVER = SHIPPED.replace(READ_ONCE, 'let dilated=rejected;')
 /** The columns whose texel took its right neighbour's vector, and its left one's. */
 const TAKES_RIGHT = 2,
   TAKES_LEFT = 5
-const LAWS = historySampleLaws(1)
 
 /** The pass's uniform: the grid's sizes, the history's laws, the field on (`fraction.w`), the
  *  shading grid of step 1, no jitter; every other field none. */
-const VIEW = new Proxy<Record<string, number[]>>(
-  {
-    viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-    render: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-    analysisGrid: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-    history: [LAWS.samples, LAWS.hysteresis, LAWS.rejectedDrop, LAWS.movingDrop],
-    fraction: [LAWS.speedInverse, 1, 0, 1],
-    shadingStep: [1, 1, SIDE, SIDE],
-    preExposure: [1, 1, 0, 0],
-  },
-  { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
-)
+const VIEW = passView([SIDE, SIDE], [SIDE, SIDE], {
+  analysisGrid: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
+  fraction: [PASS_LAWS.speedInverse, 1, 0, 1],
+})
 
 /** The analysis's words of texel (x, y): a rejection, a lift and a drop of their own, no bits. */
 const wordsAt = ([x, y]: number[]): Texel => [0.3 + 0.08 * x, 0.9 - 0.07 * x, 0.05 * y, 0]

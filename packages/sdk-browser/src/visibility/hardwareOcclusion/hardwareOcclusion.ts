@@ -12,10 +12,16 @@ import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
-import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, DEPTH_WRITTEN_WHOLE, sceneDepthState } from '../../scene/targetFormats.ts'
 import {
   BOX_VERTICES,
   MAX_QUERIES,
@@ -42,12 +48,8 @@ const boxPipeline = oncePerDevice((device: GPUDevice) =>
       }),
       entryPoint: OCCLUSION_BOX_ENTRY,
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    primitive: UNCULLED_TRIANGLES,
+    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
   }),
 )
 /** The image's depth reduced to its farthest square by square, into the smaller depth the boxes are tested against. */
@@ -57,12 +59,15 @@ const smallDepthPipeline = oncePerDevice((device: GPUDevice) => {
     code: SMALL_DEPTH_WGSL,
   })
   return preparedPipeline(device, {
-    label: HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint: SMALL_DEPTH_ENTRY, targets: [] },
-    primitive: { topology: 'triangle-list' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+    ...fullscreenDescriptor(
+      device,
+      module,
+      'auto',
+      SMALL_DEPTH_ENTRY,
+      [],
+      HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
+    ),
+    depthStencil: DEPTH_WRITTEN_WHOLE,
   })
 })
 const verdictKernel = autoKernel(
@@ -162,6 +167,9 @@ export type HardwareBuffers = {
   verdict: () => GPUBuffer | undefined
 }
 
+/** The small depth's pass, held: it clears the reduced depth to the far depth and stores it; its view the image's. */
+const SMALL_DEPTH = frameRecord(depthOnlyPass(HARDWARE_OCCLUSION_SMALL_DEPTH_PASS, DEPTH_CLEAR))
+
 /**
  * THE ROOTS' BOXES UNDER HARDWARE OCCLUSION QUERIES, encoded after the corners pass: sixteen roots' boxes to a query, each group drawn depth tested against the image's depth
  * with the samples it lets through counted, the counts resolved, and a verdict a root from them — hidden where its group let none through. Nothing till the two pipelines compile;
@@ -185,26 +193,31 @@ export function encodeHardwareQueries(
   const small = reduce && smallDepthFor(device, queries, sceneDepth, targetSize, reduce)
   const depth = small?.view ?? sceneDepth
   const size = small ? smallDepthSize(targetSize) : targetSize
-  if (small)
-    drawFullscreenTriangle(
-      encoder,
-      {
-        label: HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
-        colorAttachments: [],
-        depthStencilAttachment: {
-          view: small.view,
-          depthLoadOp: 'clear',
-          depthClearValue: DEPTH_CLEAR,
-          depthStoreOp: 'store',
-        },
-      },
-      reduce,
-      small.group,
-      size[0],
-      size[1],
-    )
-  const { buffers } = queries
+  if (small) {
+    SMALL_DEPTH.depthStencilAttachment.view = small.view
+    drawFullscreenTriangle(encoder, SMALL_DEPTH, reduce, small.group, size[0], size[1])
+  }
   const groups = Math.min(MAX_QUERIES, ceilDiv(roots, QUERY_BATCH))
+  composeQueryGroups(device, queries, box, verdict)
+  encodeBoxQueries(encoder, queries, box, depth, size, groups)
+  encoder.resolveQuerySet(queries.set, 0, groups, queries.samples, 0)
+  const compute = encoder.beginComputePass({ label: HARDWARE_OCCLUSION_VERDICT_PASS })
+  compute.setPipeline(verdict)
+  compute.setBindGroup(0, queries.verdictGroup.group!)
+  dispatchRows(compute, ceilDiv(roots, WORKGROUP_THREADS))
+  compute.end()
+  rt.run.gpuComputeDispatches++
+  return true
+}
+
+/** The two passes' groups: their entries named with the first image, then composed for this one. */
+function composeQueryGroups(
+  device: GPUDevice,
+  queries: HardwareQueries,
+  box: GPURenderPipeline,
+  verdict: GPUComputePipeline,
+) {
+  const { buffers } = queries
   queries.boxGroup.identity.entries[0] ??= sequentialEntries([
     liveBuffer(buffers.params),
     liveBuffer(buffers.corners),
@@ -218,6 +231,17 @@ export function encodeHardwareQueries(
   ])
   composeGroup(device, queries.boxGroup, box)
   composeGroup(device, queries.verdictGroup, verdict)
+}
+
+/** The boxes' pass: `groups` queries of `QUERY_BATCH` boxes each, drawn at `size` against `depth`. */
+function encodeBoxQueries(
+  encoder: GPUCommandEncoder,
+  queries: HardwareQueries,
+  box: GPURenderPipeline,
+  depth: GPUTextureView,
+  size: readonly [number, number],
+  groups: number,
+) {
   const pass = encoder.beginRenderPass({
     label: HARDWARE_OCCLUSION_BOX_PASS,
     colorAttachments: [],
@@ -233,12 +257,4 @@ export function encodeHardwareQueries(
     pass.endOcclusionQuery()
   }
   pass.end()
-  encoder.resolveQuerySet(queries.set, 0, groups, queries.samples, 0)
-  const compute = encoder.beginComputePass({ label: HARDWARE_OCCLUSION_VERDICT_PASS })
-  compute.setPipeline(verdict)
-  compute.setBindGroup(0, queries.verdictGroup.group!)
-  dispatchRows(compute, ceilDiv(roots, WORKGROUP_THREADS))
-  compute.end()
-  rt.run.gpuComputeDispatches++
-  return true
 }

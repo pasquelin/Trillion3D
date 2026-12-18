@@ -17,6 +17,7 @@ import {
 import { hasSubgroups, hasSubgroupsOf, uniformSubgroupLanes } from './subgroups.ts'
 import { hasWideAtomics } from './wideAtomics.ts'
 import { hasTextureFormatsTier1, hasTextureFormatsTier2 } from './textureFormatsTier.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 const ALL = [...Object.values(FEATURE), ...Object.values(BLOCK_FEATURES)]
 const INFO = {
@@ -99,25 +100,22 @@ test('the test switch forces the polyfill of the features it names and those the
 })
 
 test('the address switch reaches the record of a device when it is read, once, and the record is held', () => {
-  const scope = globalThis as { location?: unknown },
-    had = 'location' in scope,
-    before = scope.location
+  const address = { search: '' }
+  const restore = pageLocation(address)
   try {
-    scope.location = { search: '' }
     const held = device(ALL)
     const native = gpuCapsOf(held)
     assert.equal(gpuCapsOf(held), native, 'read once, held')
     assert.equal(native.f16, true)
     // The address read at the first ask is the record's: a device read after the switch is forced, the first still native.
-    scope.location = { search: '?trillion3dGpuFeaturesOff=shader-f16,subgroups' }
+    address.search = '?trillion3dGpuFeaturesOff=shader-f16,subgroups'
     assert.equal(gpuCapsOf(held), native)
     const forced = gpuCapsOf(device(ALL))
     assert.deepEqual([forced.f16, forced.subgroups.present], [false, false])
     assert.equal(forced.wideAtomics, true)
     assert.equal(hasSubgroups(held), true)
   } finally {
-    if (had) scope.location = before
-    else delete scope.location
+    restore()
   }
 })
 

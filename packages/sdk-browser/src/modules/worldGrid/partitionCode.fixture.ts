@@ -4,6 +4,7 @@ import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WorldParts } from '../../session/world/worldParts.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { flatMainGrid } from '../../geometry/partition/flatGrid.fixture.ts'
 import { partitionOf } from './partitionCode.ts'
 
 /** The word of a world whose partition module runs, as its modules say it (`world.modules`). */
@@ -24,6 +25,9 @@ export function worldOf(models: LoadedModel[] = []) {
   return { partition: partitionOf(parts as unknown as WorldParts), feed, runtime, counted }
 }
 export const node = () => new Object3D()
+
+/** A model's main grid, flat, of cells of 64 m over a compiled range of 192 m. */
+export const mainGrid = () => flatMainGrid(64, 192)
 /** The `TypeError` `run` throws. */
 export const refusalOf = (run: () => unknown) => {
   try {

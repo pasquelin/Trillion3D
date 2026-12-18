@@ -49,3 +49,23 @@ const COMPILES_WITHIN_MS = 60_000
  *  proof that draws while the engine compiles — a material moved into another pass, its old class
  *  drawn meanwhile — waits as long, the device's time and not a count of images. */
 export const compilesDeadline = () => performance.now() + COMPILES_WITHIN_MS
+
+/**
+ * What `found` answers, asked after each `tick` (a frame drawn), from the first frame it answers on: for at least
+ * `frames` frames and, past them, until `ms` of the clock `now` have passed since the wait began — a world opening behind
+ * a cold compile, whose frames the compile eats on a busy machine, is given the time and not only a count of frames.
+ * Undefined once both have run out.
+ */
+export async function untilFound<T>(
+  tick: () => Promise<void>,
+  found: () => T | undefined,
+  { frames, ms, now = () => performance.now() }: { frames: number; ms: number; now?: () => number },
+) {
+  const end = now() + ms
+  for (let frame = 0; frame < frames || now() < end; frame++) {
+    await tick()
+    const value = found()
+    if (value !== undefined) return value
+  }
+  return undefined
+}

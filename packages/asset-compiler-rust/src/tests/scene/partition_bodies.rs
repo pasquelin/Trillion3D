@@ -24,7 +24,7 @@ fn a_body_streams_with_its_cell_its_node_kept_and_every_row_naming_its_source() 
         json!({"name": "crate", "translation": [5.0, 0.0, 0.0], "extensions": body, "children": [5]}),
         json!({"name": "lid", "mesh": 0}),
     ];
-    let (_options, tables, directory) = compiled_with(nodes, vec![3, 4], |gltf| {
+    let (_root, _options, tables, directory) = compiled_with(nodes, vec![3, 4], |gltf| {
         gltf["extensionsUsed"] = json!(["KHR_physics_rigid_bodies"]);
     });
     let core: Vec<_> = (tables["nodes"].as_array().expect("nodes").iter())
@@ -66,7 +66,7 @@ fn a_static_frame_kept_in_the_core_says_its_mesh_streams_with_its_cell() {
         json!({"name": "table", "mesh": 0, "children": [1]}),
         json!({"name": "cup", "mesh": 0, "translation": [0.0, 1.0, 0.0]}),
     ];
-    let (_options, tables, directory) = compiled_with(nodes, vec![0], |_| {});
+    let (_root, _options, tables, directory) = compiled_with(nodes, vec![0], |_| {});
     let table = (tables["nodes"].as_array().expect("nodes").iter())
         .find(|node| node["sourceNode"] == json!("00000000"))
         .expect("the table kept in the core");

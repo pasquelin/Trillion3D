@@ -15,6 +15,7 @@ import { composeMatrix4 } from '../../../../../math/src/matrix/matrix4Compose.ts
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { stepRun, type RunDepth } from './stepRun.fixture.ts'
+import { transformHomogeneousPoint } from '../../../../../math/src/vector/vector.ts'
 
 /** A camera at (0, 4, 0) looking straight down, its image's up the world's −z (field 60, square). */
 const eye = [0, 4, 0]
@@ -32,7 +33,7 @@ const viewProj = multiplyMatrix4(
 const unproject = invertMatrix4(new Float64Array(16), viewProj)
 /** `m` times the point `p`, its four clip coordinates. */
 const times = (m: ArrayLike<number>, [x, y, z]: number[]) =>
-  [0, 1, 2, 3].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
+  transformHomogeneousPoint([0, 0, 0, 0], m, x, y, z)
 
 /** The image of a floor that camera sees, drawn 64 texels a side at the top left of a depth of
  *  `texture` — a particle under it projects to texel 32 —: the plane y = `slope`·z; from texel

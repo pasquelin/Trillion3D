@@ -1,17 +1,22 @@
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { attachmentTexture } from '../gpu/core/attachmentTexture.ts'
 import { programSwapped, type LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { RESPONSIVE_FORMAT, RESPONSIVE_TARGET } from './responsive.ts'
 import { FEEDBACK_FORMAT } from '../scene/targetFormats.ts'
 import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
-import type { ReducedLayers, TranslucencyTargets } from './translucency.ts'
+import type { TranslucencyTargets } from './translucency.ts'
+import type { ReducedLayers } from './translucencyReduced.ts'
 import {
   pointGroup,
   pointPass,
   pointProgram,
+  releasePassUniforms,
   writePoint,
   type PointPass,
 } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
+import { loadedColourTarget } from '../gpu/core/passTargets.ts'
+import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**
  * THE MARKS OF THE SMALLER LAYERS. The responsiveness pass (`drawResponsive`) and the passes that post the virtual-texture requests
@@ -62,6 +67,13 @@ const laying = oncePerDevice((device: GPUDevice) => ({
   ),
 }))
 
+/** The passes made for `device` given back with its session (`releaseTranslucencyPasses`). */
+export const releaseTranslucencyMarks = (device: GPUDevice) =>
+  releasePassUniforms(laying, device, ({ responsive, feedback }) => [
+    responsive.uniform,
+    feedback.uniform,
+  ])
+
 /** The passes' pipelines, which the targets of the smaller layers are asked to compile. */
 export function upsampleResponsivePipelines(device: GPUDevice) {
   const { responsive, feedback } = laying(device)
@@ -76,30 +88,18 @@ export function reducedResponsiveOf(
   extent: readonly [number, number],
 ) {
   if (!reduced.responsive) {
-    const texture = device.createTexture({
-      label: 'Trillion3D translucency responsiveness',
-      size: { width: extent[0], height: extent[1] },
-      format: RESPONSIVE_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    reduced.responsive = { texture, view: texture.createView() }
+    const label = 'Trillion3D translucency responsiveness'
+    reduced.responsive = attachmentTexture(device, label, RESPONSIVE_FORMAT, extent[0], extent[1])
   }
   return reduced.responsive.view
 }
 
-/** The responsiveness target the marks are laid over, loaded. */
-const responsiveOver: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-})
-/** The marks' pass's one attachment, rewritten in place: a frame record, its first slot back at
- *  every session's close (`frameRecord`). */
-const overTarget = frameRecord<GPURenderPassColorAttachment[]>([responsiveOver])
-const DESCRIPTOR: GPURenderPassDescriptor = {
-  label: TRANSPARENTS_PASS,
-  colorAttachments: overTarget,
-}
+/** The marks' pass, and the responsiveness target they are laid over, loaded: its one attachment
+ *  rewritten in place, a frame record, its first slot back at every session's close
+ *  (`frameRecord`). */
+const { target: responsiveOver, descriptor: DESCRIPTOR } = frameRecord(
+  loadedColourTarget(TRANSPARENTS_PASS),
+)
 
 /** Lays the marks of `set` in `marks` over `target`, the attachment of the image's target of `size` pixels, with `made`'s pass. Nothing while the pipeline
  *  compiles (the marks are then lost for this image): swapped in, no frame held, its landing told `gate` (`programSwapped`). Returns the draws. */
@@ -123,13 +123,8 @@ function lay(
     set.drawn[1] - 1,
   )
   const group = pointGroup(device, made, marks, 'Trillion3D translucency marks')
-  overTarget[0] = target
-  const pass = encoder.beginRenderPass(DESCRIPTOR)
-  pass.setViewport(0, 0, size[0], size[1], 0, 1)
-  pass.setPipeline(made.pipeline.get()!)
-  pass.setBindGroup(0, group)
-  pass.draw(3)
-  pass.end()
+  DESCRIPTOR.colorAttachments[0] = target
+  drawFullscreenTriangle(encoder, DESCRIPTOR, made.pipeline.get(), group, size[0], size[1])
   return 1
 }
 

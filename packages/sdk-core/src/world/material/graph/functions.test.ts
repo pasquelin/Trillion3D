@@ -7,6 +7,7 @@ import { material } from '../index.ts'
 import { MaterialGraph } from './api.ts'
 import { holdsNode } from './calls.ts'
 import { flattenCalls } from './flatten.ts'
+import { Texture } from '../../texture/texture.ts'
 
 /** A function that doubles its input `color` and gives the input itself as `same`. */
 function doubler() {
@@ -173,4 +174,23 @@ test('a graph that calls functions is saved with them, read back alike, and copi
     () => MaterialGraph.fromJSON({ ...data, functions: { Other: data.functions!.Outer } }),
     /listed under another name/,
   )
+})
+
+test('a graph let go lets go of the functions it copied for itself, never of one another graph calls', () => {
+  const tex = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })
+  const fn = material.function('Shared')
+  fn.output('c', fn.channel(fn.textureSample(tex, { uv: fn.texCoord(0) }), 'rgb'))
+  const [a, b] = [material.graph('surface'), material.graph('surface')]
+  for (const g of [a, b]) g.output('baseColor', g.call(fn).c!)
+  const heard = tex._listeners.size
+  a.dispose()
+  assert.equal(tex._listeners.size, heard, 'the shared function still hears its texture')
+  const shape = b.shape
+  fn.output('d', fn.constant(1))
+  assert.ok(b.shape > shape, 'the other graph still hears the function')
+  // A copy's functions are its own: let go with it.
+  const copy = b.clone()
+  assert.ok(tex._listeners.size > heard, 'its copy of the function hears the texture')
+  copy.dispose()
+  assert.equal(tex._listeners.size, heard)
 })

@@ -7,6 +7,7 @@ import { resolveSettings } from '../../contracts/settingRules.ts'
 import { densityVolumeBounds, resolveDensityVolume } from './contracts.ts'
 import { advanceDensityVolumeFrame } from './playback.ts'
 import { createSceneDensityVolumeStore } from './store.ts'
+import { provesNamedStore } from '../namedStore.fixture.ts'
 
 test('a volume that names only its source takes the component defaults', () => {
   const volume = resolveDensityVolume({ id: 'smoke', source: 3 })
@@ -56,17 +57,13 @@ test('a field that is not what the contract takes is refused by name', () => {
 })
 
 test('the store refuses a duplicate and an unknown name and counts a change once', () => {
-  const store = createSceneDensityVolumeStore()
-  store.add({ id: 'a', source: 1 })
-  assert.throws(() => store.add({ id: 'a', source: 1 }), {
-    code: 'DUPLICATE_SCENE_DENSITY_VOLUME',
-  })
-  const revision = store.revision
-  store.set('a', { source: 1 })
-  assert.equal(store.revision, revision)
-  store.set('a', { playing: true })
-  assert.equal(store.revision, revision + 1)
-  assert.throws(() => store.remove('b'), { code: 'UNKNOWN_SCENE_DENSITY_VOLUME' })
+  provesNamedStore(
+    createSceneDensityVolumeStore(),
+    { id: 'a', source: 1 },
+    { source: 1 },
+    { playing: true },
+    { duplicate: 'DUPLICATE_SCENE_DENSITY_VOLUME', unknown: 'UNKNOWN_SCENE_DENSITY_VOLUME' },
+  )
 })
 
 test('the bounds are the voxels from the corner, or around the centre', () => {

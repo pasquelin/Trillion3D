@@ -4,24 +4,22 @@
 // of a world opened on all of them at once. A model that leaves the scene is parked, and drawn again
 // where the scene takes it back. Generated scenes and the compiler's coplanar fixtures: no file of
 // the site.
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { apartOfImages, changed, imageOf, joined, open, row, type World } from './appendProof.ts'
+import {
+  apartOfImages,
+  ball,
+  changed,
+  imageOf,
+  joined,
+  open,
+  paint,
+  placed,
+  row,
+  type World,
+} from './appendProof.ts'
 import { coplanarModel, crowdModel } from './generatedModels.ts'
 
-const ball = geometry.sphere(0.6, 16, 12)
-const paint = material.meshStandard({ color: 0xb04a3a, roughness: 0.7 })
-
-/** A model of the world, at the place its case gives it. */
-async function placed(world: World, url: string, x: number, z: number, scale = 0.15, y = 0) {
-  const model = await world.scene.load(url)
-  model.position.set(x, y, z)
-  model.scale.setScalar(scale)
-  return model
-}
-
 /** The row of meshes every case starts from. */
-const meshes = (world: World) => row(world, ball, paint, -2)
+const meshes = (world: World) => void row(world, ball, paint, -2)
 
 /** The coplanar models, the first of them the one a session is based on. */
 const stack = () => coplanarModel('three-stack')
@@ -35,6 +33,12 @@ const crowdDag = () => crowdModel('crowd-dag', 48, 50, [0.85, 0.3, 0.3, 1], 'qem
 /** A crowd the stream unit holds: one model, no cell. */
 const small = () => crowdModel('small', 6, 4, [0.85, 0.7, 0.2, 1])
 
+/** The row of meshes and the overlay model, as several cases' sessions start. */
+const besideOverlay = async (world: World) => (
+  meshes(world),
+  void (await placed(world, overlay(), -3, 1))
+)
+
 /** A second model beside the one the session is based on. */
 export const run = () =>
   joined(
@@ -44,10 +48,7 @@ export const run = () =>
 
 /** A second model whose coplanar layers the session was opened without: the slots are granted. */
 export const runLayers = () =>
-  joined(
-    async (world) => (meshes(world), void (await placed(world, overlay(), -3, 1))),
-    async (world) => void (await placed(world, stack(), 3, 1)),
-  )
+  joined(besideOverlay, async (world) => void (await placed(world, stack(), 3, 1)))
 
 /** Two models, one after the other. */
 export const runTwo = () =>
@@ -65,17 +66,11 @@ export const runFirst = () =>
 
 /** A model a stream unit holds, no cell. */
 export const runSmall = () =>
-  joined(
-    async (world) => (meshes(world), void (await placed(world, overlay(), -3, 1))),
-    async (world) => void (await placed(world, small(), 3, 3, 0.4)),
-  )
+  joined(besideOverlay, async (world) => void (await placed(world, small(), 3, 3, 0.4)))
 
 /** A model cut in cells, in a session that draws a model. */
 export const runPartitioned = () =>
-  joined(
-    async (world) => (meshes(world), void (await placed(world, overlay(), -3, 1))),
-    async (world) => void (await placed(world, crowd(), 0, -9, 0.3)),
-  )
+  joined(besideOverlay, async (world) => void (await placed(world, crowd(), 0, -9, 0.3)))
 
 /** A model cut in cells with its world DAG, so far along the camera's view that its cells are drawn
  *  by the DAG's super-roots, beside a model. */

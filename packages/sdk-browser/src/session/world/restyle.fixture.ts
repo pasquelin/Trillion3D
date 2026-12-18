@@ -3,11 +3,14 @@
 // frames led from a change on, each read for the look the display shows.
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { engineWorld } from './engineWorld.fixture.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 
 /** A display frame's span. */
-const FRAME_MS = 16
+export const FRAME_MS = 16
 /** The frames a pipeline the device is asked compiles over. */
 export const COMPILE_FRAMES = 4
 /** What the process holds for its own output — `node --test` reports through a pipe, a terminal
@@ -21,21 +24,28 @@ const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFina
 
 export type World = ReturnType<typeof engineWorld>
 
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
-
 /** Whether the image of the frame `metrics` describes is the one the display shows. */
-const shown = (metrics: FrameMetrics | null) =>
+export const shown = (metrics: FrameMetrics | null) =>
   !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
+
+/** One image of `world` led as a display leads it, `ahead` stepping first: drawn, then a frame's span
+ *  and its work settled; its metrics. */
+export async function ledImage(world: World, ahead?: () => void) {
+  const metrics = world.runtime.render(ahead) as FrameMetrics | null
+  await Promise.all([pause(FRAME_MS), world.runtime.settled()])
+  return metrics
+}
+
+/** One frame of `world` led as a display leads it, its session running (`ledImage`); its metrics. */
+export async function ledFrame(world: World) {
+  assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
+  return ledImage(world)
+}
 
 /** `world` opened on what its scene holds, its first image shown with `drawn` true, then settled: the
  *  frame that follows owes nothing to its opening. */
 export async function running(world: World, drawn: () => boolean) {
-  for (let frame = 0; frame < 80; frame++) {
-    assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
-    const metrics = world.runtime.render() as FrameMetrics | null
-    await Promise.all([pause(FRAME_MS), world.runtime.settled()])
-    if (shown(metrics) && drawn()) return
-  }
+  for (let frame = 0; frame < 80; frame++) if (shown(await ledFrame(world)) && drawn()) return
   assert.fail('what it opened on is shown')
 }
 
@@ -46,11 +56,8 @@ const REST_FRAMES = 240
  *  stage its opening started done, no compile in flight —, so that the frames led after a change
  *  count that change's work alone. Fails once `REST_FRAMES` drew on. */
 export async function rested(world: World) {
-  for (let frame = 0; frame < REST_FRAMES; frame++) {
-    const metrics = world.runtime.render() as FrameMetrics | null
-    await Promise.all([pause(FRAME_MS), world.runtime.settled()])
-    if (metrics?.frameVerdict === 'still') return
-  }
+  for (let frame = 0; frame < REST_FRAMES; frame++)
+    if ((await ledImage(world))?.frameVerdict === 'still') return
   assert.fail(`the world rests within ${REST_FRAMES} frames`)
 }
 
@@ -150,6 +157,17 @@ export type Frame = {
 /** What `looks` reads of the world after each frame: whether the look worn before and the new one
  *  are drawn — their rows live, every page resident. */
 export type Looks = () => { before: boolean; after: boolean }
+
+/** The looks of a frame whose change brings `mesh` a look of its own, none worn before: whether it
+ *  is drawn; the compiles each frame waited on kept in `held`, a frame's at its index. */
+export function drawnLooks(world: World, mesh: Mesh) {
+  const held: string[][] = []
+  const looks: Looks = () => {
+    held.push(heldCompiles(world.gpu.device))
+    return { before: false, after: world.draws(mesh) }
+  }
+  return { looks, held }
+}
 
 /**
  * `frames` frames led as a page leads them, `change` made before the first; each read by `looks`

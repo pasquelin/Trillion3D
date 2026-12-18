@@ -26,17 +26,11 @@ import {
   surfaceAt,
   type CpuPose,
 } from './vanPoseReport.ts'
-
-const close = (actual: readonly number[], expected: readonly number[], within = 1e-9) =>
-  expected.forEach((v, k) =>
-    assert.ok(Math.abs(actual[k] - v) <= within, `${actual} and ${expected} at ${k}`),
-  )
+import { near } from '../../../packages/math/src/float/near.fixture.ts'
+import { yawPose } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 /** A world matrix, by column: a turn of `yaw` quarter turns about the vertical, then `t`. */
-const worldOf = (t: readonly number[], yaw = 0) => {
-  const [c, s] = [Math.cos, Math.sin].map((f) => Math.round(f((yaw * Math.PI) / 2)))
-  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, t[0], t[1], t[2], 1]
-}
+const worldOf = (t: readonly number[], yaw = 0) => yawPose((yaw * Math.PI) / 2, t)
 const camera = (t: readonly number[], yaw = 0) => ({
   matrixWorld: { elements: worldOf(t, yaw) },
   fov: 90,
@@ -61,18 +55,19 @@ test('an instrument is asked with the segments it reads at; anything else is ref
 
 test("a pixel's ray goes through its centre, rows top first; its point is under that pixel", () => {
   const ahead = pixelRay(camera([1, 2, 3]), 3, 3, 1, 1)
-  close(ahead.eye, [1, 2, 3])
-  close(ahead.dir, [0, 0, -1])
+  near(ahead.eye, [1, 2, 3], 'eye')
+  near(ahead.dir, [0, 0, -1], 'ahead')
   const corner = pixelRay(camera([0, 0, 0]), 2, 2, 0, 0).dir
-  close(
+  near(
     corner,
     [-0.5, 0.5, -1].map((v) => v / Math.hypot(0.5, 0.5, 1)),
+    'corner',
   )
   const turned = camera([0, 1.7, 12], 1)
-  close(pixelRay(turned, 3, 3, 1, 1).dir, [-1, 0, 0])
+  near(pixelRay(turned, 3, 3, 1, 1).dir, [-1, 0, 0], 'turned')
   const { eye, dir } = pixelRay(turned, 2634, 1772, 1440, 880)
   const at = (t: number) => [0, 1, 2].map((k) => eye[k] + dir[k] * t)
-  close(pixelOf(turned, 2634, 1772, at(30))!, [1440, 880], 1e-6)
+  near(pixelOf(turned, 2634, 1772, at(30))!, [1440, 880], 'pixel', 1e-6)
   assert.equal(pixelOf(turned, 2634, 1772, at(-30)), null)
 })
 
@@ -129,11 +124,11 @@ test("a placement's records read back where the engine writes them: centre, volu
   // The field's centre (0.5, 1, 0) turned a quarter about the vertical, then moved.
   const centre = [350, 100, -4173]
   const read = boundsOf(bounds.f32.buffer as ArrayBuffer, boundsBytes)
-  close(read.centre, centre, 1e-3)
-  close(read.half, [100, 100, 50], 1e-4)
+  near(read.centre, centre, 'centre', 1e-3)
+  near(read.half, [100, 100, 50], 'half', 1e-4)
   assert.equal(read.flags, 16)
   const volume = dataOf(data.f32.buffer as ArrayBuffer, dataBytes)
-  close(volume.volumeCentre, centre, 1e-3)
+  near(volume.volumeCentre, centre, 'volume centre', 1e-3)
   assert.deepEqual([volume.instance, volume.asset], [33, 5])
 })
 

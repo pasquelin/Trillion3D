@@ -21,7 +21,7 @@ playing it. The casters' dispatch is timed with the shadow pass that holds it, o
 `metrics.gpuDeformationMs`.
 
 **A module.** The deformation is the module `deformation` (`sdk-core/modules/deformation/`), on by
-default ([Modules](modules.md), "The deformation keeps it so"). Off, a session's deformation is made
+default ([Modules](modules/lives-path-tracing-to-ambient-occlusion.md), "The deformation keeps it so"). Off, a session's deformation is made
 at rest (`remakeDeformation`): every root joins it with no record, no track and no result, its pages
 read as they lie — the rest pose —, and nothing of the stage is asked, fetched or encoded. A session
 reads the module's word as it is prepared and as a source joins it, and follows a turn as the
@@ -33,7 +33,7 @@ it is off, its simulation unchanged. The animation's run-time settings (`animati
 `animationBankInterpolation`, `animationBankTimeScale`) are its settings family.
 
 **Where it lives.** The deformation is one folder, `sdk-browser/src/modules/deformation/`, held to
-its module's doors ([Modules](modules.md), `check:module-borders`). Its stage — the compute, the
+its module's doors ([Modules](modules/doors-and-the-hair-border.md), `check:module-borders`). Its stage — the compute, the
 bank pass, the per-image records and their encoding, and its stop under an open session
 (`rest.ts`) — is the `deformation` family (`deformationCode.ts`), fetched by the first session that
 deforms while the module runs. The renderer reads the rest through `engine.ts`: a session's

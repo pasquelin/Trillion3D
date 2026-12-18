@@ -5,7 +5,12 @@
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../../../materials/surface/surfaceModelWord.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../../../materials/surface/physicalLobes.ts'
 import { PIXEL_MODEL } from '../../../../materials/surface/pixelModel.ts'
+import { FRONT_THIN_FLAG } from '../../../../lighting/reflections/frontLayer.ts'
 import { TOON_PROFILE_ROWS } from '../../../../../../sdk-core/src/lighting/toonProfile/rows.ts'
+
+/** The pipeline constants of the suns' pass over the nearest translucent layer (`frontSunProjection.ts`,
+ *  `PAGED_SHADOW_FRONT_LAYER`): its pixel the receiver its fragment's own trace makes. */
+export const PAGED_SHADOW_FRONT_CONSTANTS = { PAGED_SHADOW_FRONT_LAYER: 1 }
 
 /** Pixel reconstruction from the depth. */
 export const PAGED_SHADOW_PROJECTION_PIXEL_WGSL = /* wgsl */ `
@@ -21,8 +26,14 @@ fn pagedShadowPixelToShifted(sv:vec4f)->vec3f{
  *  normal the normal bias and the receiver's depth slope follow. A pixel is clear-coated where its
  *  coat factor of its lobes texel is above zero
  *  (\`packedCoat\`; a cloth's texel holds none), the closest per-pixel form of the clear-coat shading
- *  model, whose pixels the projection does not back-face cull. */
+ *  model, whose pixels the projection does not back-face cull. In the pass over the nearest translucent
+ *  layer (\`PAGED_SHADOW_FRONT_LAYER\`) the pixel is the receiver its fragment's own trace makes
+ *  (\`pagedShadowTraceFactor\`): thin where its front pass marked it thin (\`FRONT_THIN_FLAG\`, the
+ *  fragment's \`thinSurface\`: no normal bias, no screen ray, no back face culled), and nothing else of its
+ *  model — no coat, hair, toon or first-person receiver, no thin transmission's opacity, the target bound
+ *  in that one's place being the opaque surfaces'. */
 export const PAGED_SHADOW_PROJECTION_OPAQUE_WGSL = /* wgsl */ `
+override PAGED_SHADOW_FRONT_LAYER:bool=false;
 fn pagedShadowCoatedAt(coord:vec2u,flag:u32)->bool{
  return (flag&${PHYSICAL_SURFACE_FLAG}u)!=0u&&packedCoat(textureLoad(pagedShadowLobes,coord)).x>0.0;
 }
@@ -45,6 +56,10 @@ fn pagedShadowSurfaceOf(coord:vec2u,inRect:bool,normal:vec3f)->PagedShadowSurfac
   r.extinction=pagedShadowView.toonExtinction[row>>2u][row&3u];
  }
  r.firstPerson=isFirstPerson(flag);
+ if(PAGED_SHADOW_FRONT_LAYER){
+  r.subsurface=(flag&${FRONT_THIN_FLAG}u)!=0u;
+  r.coated=false;r.hair=false;r.toon=false;r.firstPerson=false;r.opacity=-1.0;
+ }
  if(r.valid){r.worldNormal=normalize(normal);}
  return r;
 }

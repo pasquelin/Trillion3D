@@ -3,6 +3,7 @@
 // shades nothing where the scene has no clouds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { halfView } from '../clouds/materialEntries.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { AIR_BINDING } from '../../../lighting/atmosphere/binding.ts'
 import { FRAME_FLOATS } from '../../../lighting/atmosphere/frame.ts'
@@ -19,14 +20,7 @@ function setUp(shadowFromOpaque: boolean) {
   const kit = fakeDevice()
   const { device } = kit
   const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
-  const texture = () =>
-    device
-      .createTexture({
-        size: { width: 4, height: 4 },
-        format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING,
-      })
-      .createView()
+  const texture = () => halfView(device)
   const buffer = (usage: number) => device.createBuffer({ size: BLOCK_STRIDE * 6, usage })
   const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
   const UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST

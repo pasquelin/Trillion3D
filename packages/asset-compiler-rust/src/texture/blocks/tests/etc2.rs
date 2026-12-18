@@ -2,26 +2,15 @@
 //! decoder as the others (`texture2ddecoder`): what it reads back is what an
 //! imprint shows, the writer's own idea of its error never enters.
 use super::two_channel::normals;
-use super::{constant, decode, photo, psnr};
+use super::{constant, decode, photo, psnr, round_trip};
 use crate::texture::blocks::*;
 
 fn two_channels(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
-    let level = encode_level(rgba, width, height, BlockFormat::Etc2, Layout::TwoChannel);
-    assert_eq!(level.len(), level_block_bytes(width, height));
-    crate::texture::blocks::decode::decode_level(
-        &level,
-        width,
-        height,
-        BlockFormat::Etc2,
-        Layout::TwoChannel,
-    )
-    .expect("decodable")
+    round_trip(rgba, (width, height), BlockFormat::Etc2, Layout::TwoChannel)
 }
 
 fn rgba(source: &[u8], width: u32, height: u32) -> Vec<u8> {
-    let level = encode_level(source, width, height, BlockFormat::Etc2, Layout::Rgba);
-    assert_eq!(level.len(), level_block_bytes(width, height));
-    decode(&level, width, height, BlockFormat::Etc2)
+    round_trip(source, (width, height), BlockFormat::Etc2, Layout::Rgba)
 }
 
 // Behaviour: the engine pins one white block per family (`WHITE_TAIL`,

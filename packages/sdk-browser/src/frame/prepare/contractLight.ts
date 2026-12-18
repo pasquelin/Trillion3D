@@ -187,7 +187,8 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
   return {
     ...rt.context,
     lit: lit('blend'),
-    clipping: rt.setup.clipping,
+    // Cut at a view's plane in every world: a planar mirror's view writes its plane (`planeClippingFor`).
+    clipping: rt.setup.planeClipping,
     cloudShade: rt.blendState.cloudShade,
     translucentShadow: rt.setup.translucentShadow,
     translucentRectLights: rt.setup.translucentRectLights,

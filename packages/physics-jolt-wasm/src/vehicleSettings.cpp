@@ -134,7 +134,7 @@ void lower(Body &body, const VehicleWords &v) {
 float barStiffness(const BarSpring &bar, float dt) {
   // Jolt adds a bar's `stiffness × travel × dt` to its wheels' suspension constraint as a
   // velocity bias, which the soft spring turns into an impulse through its effective mass
-  // `1 / (1 / felt + softness)`, softness `1 / (dt (c + dt k))` (`SpringPart.h`) of the springs'
+  // `1 / (1 / felt + softness)`, softness `1 / (dt (c + dt k))` of the springs'
   // own stiffness `k` and damping `c`, dt the page's fixed step, the only one a vehicle is driven
   // by: the stiffness handed to Jolt is the bar's over that mass, so that the bar pushes with its
   // own N/m at any mass.

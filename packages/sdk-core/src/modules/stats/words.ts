@@ -363,7 +363,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.snap': word(
     'Snap',
-    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name.',
+    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name. While the view loads it waits for its first image shown; pressed again, it stops.',
   ),
   'control.definition': word(
     'Definition',
@@ -394,6 +394,16 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     '⏹︎ {n} · {time}',
     'The pictures taken and the time since the first. Press to stop: the zip is made of what it took.',
   ),
+  'series.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The series begins at the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
+  ),
+  'snap.running': word('⏳︎ snap', 'The snap waits for the next image the view shows.'),
+  'snap.loading': word(
+    '⏳︎ load · {time}',
+    'The view still loads: it draws its images and withholds them from the screen. The snap takes the first one shown, {s} s at most from the first withheld; pressed again, it stops.',
+  ),
+  'snap.saving': word('⏳︎ zip', 'The image is taken: its zip is being made, saved once made.'),
   'series.saving': word(
     '⏳︎ {n} · zip',
     'The images ended: their zip is being made, saved once made.',
@@ -1496,6 +1506,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "Draws the image into a view of the page; rises with the view's size.",
   ),
   'pass.guides': word('guides', 'Draws the guides over the image; rises with the guides shown.'),
+  'pass.guide grid': word(
+    'guide grid',
+    "Draws the guides' ground grids over the image; rises with the ground they cover on the screen.",
+  ),
   'pass.x ray': word(
     'x ray',
     'Draws the edges of the x-ray view over the lit image; rises with the render size.',
@@ -2558,6 +2572,34 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
   ),
+  'pass.grass blades': word(
+    'grass blades',
+    'Any pass of the grass blades: their push field, their seeding, their raster into the surfaces and the depth pyramid sealed over them; rises with the blades on screen.',
+  ),
+  'pass.grass blades push field': word(
+    'grass push field',
+    "Steps the field about the eye that the walkers' steps bend the blades by, before the blades read it; rises with the pushers near the eye.",
+  ),
+  'pass.grass blades seed': word(
+    'grass blade seeding',
+    "Sows the blades the image sees: the ground's tiles, their cells and the raster's draw arguments; rises with the grass in view.",
+  ),
+  'pass.grass blades lay': word(
+    'grass laid by steps',
+    'Lays the fine grass down over the surfaces where a step bent it; nothing in a meadow no one walks.',
+  ),
+  'pass.grass blades draw': word(
+    'grass blade raster',
+    'Draws the blades into the surfaces and the depth, nearest first; rises with the blades on screen.',
+  ),
+  'pass.grass blades seal': word(
+    'grass blade seal',
+    'Builds the depth pyramid again over the depth the blades drew, so every pass after reads them as the surface they are; rises with the image size.',
+  ),
+  'pass.grass blades shadow': word(
+    'grass blade shadows',
+    "Casts the grass blades into the sun's shadow pages the image cleared; rises with the pages drawn again near the eye, at every image while the wind sways the blades, nothing once still pages are kept.",
+  ),
   'pass.sun field shadow': word(
     'sun field shadow',
     "Traces the sun's far shadows through the distance fields; rises with the render size.",
@@ -2742,6 +2784,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'term.densityVolumesPlaying': word('playing volumes', 'A density volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
   'term.tyreMarks': word('tyre marks', "A tyre mark fades on the world's clock."),
+  'term.grassBlades': word(
+    'grass blades',
+    "The wind or a push moves the grass's blades on the world's clock.",
+  ),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(
@@ -2775,7 +2821,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
 
   'because.firstImage': word('first image', "The view's first image."),
   'because.scene': word('scene changed', 'Something of the scene moved since the image kept.'),
-  'because.view': word('view changed', 'The view moved since the image kept.'),
+  'because.view': word(
+    'view changed',
+    "The camera moved since the view's last image, or since the image kept a view setting changed or the engine redrew the view itself.",
+  ),
   'because.resources': word(
     'resources changed',
     'A resource the image reads changed since the image kept.',
@@ -2808,6 +2857,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.cameraCut': word('camera cut', 'Another camera, or a cut of the view history.'),
   'cause.viewMoved': word('view moved', "The view's pose, projection or viewport changed."),
   'cause.viewQuality': word('view quality', "The view's depth range or quality changed."),
+  'cause.viewPlaced': word('view placed', 'The main view was placed elsewhere on its canvas.'),
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
   'cause.skyQuality': word('sky quality', "The sky's quality settings changed."),
@@ -2854,7 +2904,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.targetsResized': word('targets resized', 'The image targets were resized.'),
   'cause.textureColor': word('texture colour', "A texture's colour changed."),
   'cause.tilesServed': word('tiles served', 'Texture tiles arrived.'),
-  'cause.layersGrown': word('layers grown', 'The texture layers grew.'),
+  'cause.layersGrown': word('layers grown', 'The coplanar layers were granted more slots.'),
+  'cause.layersRetried': word(
+    'layers retried',
+    'The coplanar layers the device refused were asked again.',
+  ),
   'cause.bounceSwitched': word('bounce switched', 'The bounced light was switched.'),
   'cause.viewProbes': word('view probes', 'The view probes changed.'),
   'cause.bounceProbes': word('bounce probes', "The bounce's probes changed."),

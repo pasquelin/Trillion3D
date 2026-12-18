@@ -1,4 +1,5 @@
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { cross } from '../../../../../math/src/vector/vectorTuple.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -60,18 +61,6 @@ export function orthographicShadowToWorld(
   return m
 }
 
-/** @internal The world point a matrix gives `(u, v, z, 1)`, after the division by its fourth coordinate. */
-export function shadowPointToWorld(
-  m: ArrayLike<number>,
-  u: number,
-  v: number,
-  z: number,
-): [number, number, number] {
-  const at = (r: number) => m[r] * u + m[4 + r] * v + m[8 + r] * z + m[12 + r]
-  const w = at(3)
-  return [at(0) / w, at(1) / w, at(2) / w]
-}
-
 /**
  * The basis of a face of the Beer shadow map of a light (`beerBasis`, `beerShadowMapWgsl.ts`): a directional light looks along its direction from the
  * back of the sphere that holds the volumes (`sphere`, centre and radius), a local light from its position along the axis of the face (-x, +x, -y, +y,
@@ -100,11 +89,6 @@ export function beerFaceBasis(
     origin = light.position
   }
   const reference: Vec3 = Math.abs(forward[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0]
-  const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ]
   const side = cross(reference, forward)
   const sideLength = hypot3(side[0], side[1], side[2]) || 1
   const right: Vec3 = [side[0] / sideLength, side[1] / sideLength, side[2] / sideLength]

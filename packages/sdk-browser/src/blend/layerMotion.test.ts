@@ -12,18 +12,14 @@ import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.
 import { LAYER_MOTION_WGSL } from './layerMotionWgsl.ts'
 import { NO_PLACEMENT } from './items.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
+import { near } from '../../../math/src/float/near.fixture.ts'
+import { yawPose as pose } from '../../../math/src/matrix/matrix4.fixture.ts'
 
 type Run = {
   layerBefore: (placement: number, view: number[]) => number[]
   layerMotionOf: (view: number[], before: number[]) => number[]
 }
 
-/** A column-major pose: turned by `angle` about y, then moved to `t`. */
-const pose = (angle: number, t: number[]) => {
-  const c = Math.cos(angle),
-    s = Math.sin(angle)
-  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, t[0], t[1], t[2], 1]
-}
 /** `m` (column-major) times the column `v`. */
 const times = (m: ArrayLike<number>, v: number[]) =>
   [0, 1, 2, 3].map((r) => v.reduce((sum, value, c) => sum + m[c * 4 + r]! * value, 0))
@@ -65,11 +61,8 @@ function runAt(now: number[], then: number[], eye: number[], vpNow: number[], vp
   })
 }
 
-const near = (actual: number[], expected: number[], what: string) =>
-  assert.ok(
-    actual.every((v, k) => Math.abs(v - expected[k]) < 2e-3),
-    `${what}: ${actual} against ${expected}`,
-  )
+/** The motion's bound, in render pixels. */
+const PIXELS = 2e-3
 
 test("a layer's motion is its placement's, read from the poses the last drawn frame drew, anchored at the eye far from the origin", () => {
   const eye = [1234.5, 2.25, -3000.125],
@@ -86,6 +79,7 @@ test("a layer's motion is its placement's, read from the poses the last drawn fr
     run.layerMotionOf(at.slice(0, 3), before),
     pixels(vpNow, vpThen, at, times(then, local)),
     'the car moved and turned, the camera with it',
+    PIXELS,
   )
   // The same placement standing: the camera's motion alone, exactly the identity's step.
   const still = runAt(now, now, eye, vpNow, vpThen)
@@ -93,6 +87,7 @@ test("a layer's motion is its placement's, read from the poses the last drawn fr
     still.layerMotionOf(at.slice(0, 3), still.layerBefore(0, at.slice(0, 3))),
     pixels(vpNow, vpThen, at, at),
     'the shop window stood',
+    PIXELS,
   )
 })
 

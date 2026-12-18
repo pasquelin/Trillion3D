@@ -6,24 +6,21 @@
 // and storage buffers are all spent).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../geometry/pages/surface.ts'
-import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { stageBindingCounts } from '../../../../tests/kit/fakeDevice/limitRules.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../gpu/core/wgslNames.fixture.ts'
+import { valid } from '../gpu/core/wgslNames.fixture.ts'
 import { CLOUD_FOG_MODEL_BIT, MODEL_SHIFT } from '../materials/surface/surfaceModelWord.ts'
 import { cloudFogStandIn, CLOUD_FOG_BLOCK } from '../modules/sky/read/engine.ts'
 import type { CloudShown } from '../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { cloudVertexStandIns, translucentCloudVertex } from './cloudVertex.ts'
-import { createWebgpuBlendPipelines } from './pipelines.ts'
 import { blendShader } from './shader.ts'
-import type { BlendGpuItem } from './state.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
 import { blendVertexWgsl } from './vertexWgsl.ts'
+import { blendItem, builtBlends } from './blendItems.fixture.ts'
+import { locationsOf } from './vertexLocations.fixture.ts'
 
 /** The code that reads the cloud image and lays its layer: none of it is in a program without. */
 const CLOUD_FOG_CODE = ['cloudFogOver', 'cloudFogLayer', 'cloudFogged', 'cloudFogColour']
@@ -36,10 +33,6 @@ const read = blendShader(
     reads: { clouds: true, fog: true },
   },
 )
-
-/** The locations the vertex struct of `code` declares. */
-const locationsOf = (code: string) =>
-  /struct VSOut\{([^}]*)\}/.exec(code)![1].match(/@location\(\d+\)/g)
 
 test('a program that reads no cloud per vertex holds none of the code', () => {
   for (const code of [
@@ -103,9 +96,7 @@ test('the fragment stage lays the layer over the fog of the surfaces that wear t
 })
 
 test('the program that reads the clouds names what it uses, declares nothing twice and is balanced', () => {
-  assert.deepEqual(unresolvedNames(read), [])
-  assert.deepEqual(reservedNames(read), [])
-  assert.equal(unbalanced(read), '')
+  valid(read)
   assert.equal(read.match(/fn cloudFogOver\(/g)!.length, 1)
 })
 
@@ -113,12 +104,7 @@ test('the program that reads the clouds names what it uses, declares nothing twi
  *  fog: their pipeline layouts and the pipelines' flag. */
 async function built(cloudFog: boolean, cloudShade = false) {
   const { device, pipelineLayouts: layouts } = fakeDevice()
-  const surface = G.basicSurface()
-  Object.assign(surface, { blending: 'normal', cloudFog })
-  const items = [{ surface: surfaceOf(surface), transmissive: false }] as unknown as BlendGpuItem[]
-  const lit = { precompile: true, key: FULL_CONTRACT, onFailure: assert.ifError }
-  const made = await createWebgpuBlendPipelines(device, items, undefined, true, undefined, false, {
-    lit,
+  const made = await builtBlends(device, [blendItem({ blending: 'normal', cloudFog })], {
     cloudShade,
   })
   const worst: Record<string, number> = {}

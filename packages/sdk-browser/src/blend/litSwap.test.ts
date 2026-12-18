@@ -18,12 +18,12 @@ import { CAUSE } from '../diagnostic/why/names.ts'
 import { litBlendPipelines } from './draw.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { tellingGate } from '../lighting/deferred/gatedDevice.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** The scene before: a sun casting its shadow, no local light shadowed. */
 const SUN = { ...FULL_CONTRACT, localless: true, lobeless: true }
 /** The scene once a shadowed lamp is added: the local lights' shadow code too. */
 const LAMP = { ...FULL_CONTRACT, lobeless: true }
-const settled = () => new Promise((next) => setImmediate(next))
 
 /** The translucent layers' programs, each its label, the first frame's (`SUN`) compiled; the others compile once `open()` is called —
  *  or once the promise `heldBy` gives one settles —, those `refused` names refused. `tick()` is one frame: its entry, as `askBlendReach`
@@ -79,7 +79,7 @@ test('a shadowed lamp added in motion after the first image: an image at every t
     )
   assert.deepEqual(layers.told, [], 'nothing landed: nothing told')
   layers.open()
-  await settled()
+  await turns(1)
   assert.deepEqual(layers.told, [CAUSE.blendPipelines], 'the landing draws the view again, once')
   const lamp = layers.tick(LAMP)
   assert.equal(lamp.held, false)
@@ -97,7 +97,7 @@ test('a key the frame’s entry did not ask — a capture made since it — is s
   assert.equal(draw(LAMP), before, 'drawn with the program in place')
   assert.equal(pipelinesCompiling(layers.device), false, 'no frame held')
   layers.open()
-  await settled()
+  await turns(1)
   assert.deepEqual(layers.told, [CAUSE.blendPipelines], 'the landing draws the view again, once')
   const lamp = draw(LAMP)
   assert.notEqual(lamp, before, 'from the landing’s image on: the program of the draw’s key')
@@ -110,7 +110,7 @@ test('before the session’s first image, the frames wait for the program the li
   const layers = await translucentLayers()
   assert.equal(layers.tick(LAMP).held, true, 'known ahead, made ahead: the first image waits')
   layers.open()
-  await settled()
+  await turns(1)
   assert.equal(layers.tick(LAMP).held, false)
 })
 
@@ -128,7 +128,7 @@ test('a program the device refuses is said once and wakes nothing; the layers ke
   const before = layers.tick(SUN).drawnWith
   assert.equal(layers.tick(LAMP).drawnWith, before)
   layers.open()
-  await settled()
+  await turns(1)
   assert.equal(layers.said.length, 1, 'the refusal said once')
   assert.deepEqual(layers.told, [], 'a refusal wakes nothing')
   // The next frames: drawn with the program in place, its stand-in (every code path) swapped in.
@@ -136,7 +136,7 @@ test('a program the device refuses is said once and wakes nothing; the layers ke
   assert.deepEqual(layers.tick(LAMP), { held: false, drawnWith: before })
   assert.deepEqual(layers.told, [])
   standInOpen()
-  await settled()
+  await turns(1)
   assert.deepEqual(
     layers.told,
     [CAUSE.blendPipelines],

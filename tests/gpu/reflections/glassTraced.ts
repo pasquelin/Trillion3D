@@ -4,9 +4,7 @@
 // surface that reflects), each a pixel of the proof's image. One run then tells where a pane's reflection is lost:
 // never written as a reflecting surface, written but not answered by the trace, answered without meeting the other
 // pane, or answered and not read by the pane's own fragment (`glass.gpu.ts`).
-import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
-import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
-import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { keepTextures, layerOf, type Made } from './glassDump.ts'
 import { FRONT_TRACED_FORMAT } from '../../../packages/sdk-browser/src/lighting/reflections/frontLayer.ts'
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { HEIGHT, WIDTH } from './glassView.ts'
@@ -17,41 +15,18 @@ import type { ReflectionFrameMetrics } from '../../../packages/sdk-core/src/cont
 const FRONT_LABEL = /^Trillion3D reflection front layer( traced)?( @t3d:\d+)?$/
 const TRACED_LABEL = /^Trillion3D reflection front layer traced( @t3d:\d+)?$/
 
-/** A texture of the front layer and its label. */
-type Made = { texture: GPUTexture; label: string }
-
 /** The front layer's textures each device made since `followFront` last emptied its list, oldest first. */
 const made = new WeakMap<GPUDevice, Made[]>()
 
 /** Keeps the front layer's textures `device` makes from now on: the list emptied, the next engine's alone. */
 export function followFront(device: GPUDevice) {
   if (!made.has(device))
-    hookAfter(device as unknown as Proto, 'createTexture', (_self, [descriptor], texture) => {
-      const label = (descriptor as GPUTextureDescriptor).label ?? ''
-      if (FRONT_LABEL.test(label)) made.get(device)?.push({ texture: texture as GPUTexture, label })
-    })
+    keepTextures(
+      device,
+      (label) => FRONT_LABEL.test(label),
+      () => made.get(device),
+    )
   made.set(device, [])
-}
-
-/** Every texel of a texture of words, four words each (a narrower format's last ones zero), the top row first. */
-const READ = `@group(0) @binding(0) var source:texture_2d<u32>;
-@group(0) @binding(1) var<storage,read_write> words:array<vec4u>;
-@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
- let size=textureDimensions(source);
- if(id.x>=size.x||id.y>=size.y){return;}
- words[id.y*size.x+id.x]=textureLoad(source,id.xy,0);
-}`
-
-async function wordsOf(device: GPUDevice, texture: GPUTexture) {
-  const module = device.createShaderModule({ code: READ })
-  const { width, height } = texture
-  return computeReadback(
-    device,
-    device.createComputePipeline(autoKernel(module)),
-    width * height * 16,
-    [ceilDiv(width, 8), ceilDiv(height, 8)],
-    { inputs: [texture.createView()], words: 'u32' },
-  )
 }
 
 /** A radiance word of the front layer (`frontPack`: nine bits a channel on a shared exponent). */
@@ -73,7 +48,7 @@ export type FrontReading = {
 async function pixelsOf(device: GPUDevice, test: (entry: Made) => boolean) {
   const texture = made.get(device)?.findLast(test)?.texture
   if (!texture) return undefined
-  const words = await wordsOf(device, texture)
+  const words = await layerOf(device, texture, 0, 'u32')
   const scale = texture.width / WIDTH
   const at = (p: number) =>
     4 *

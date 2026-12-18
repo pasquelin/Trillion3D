@@ -81,12 +81,24 @@ ${neighbours} return ${emission ? `${emission}(ctx,given.values)` : fallbackOf('
   }
 }
 
+/** The colour atlas of the maps and its sampler, bound in `group`, where the material samples them (`standaloneMaskMapped`). */
+const mapsDeclarations = (p: StandaloneMaskProgram, group: number) =>
+  standaloneMaskMapped(p)
+    ? `${tileDeclarations(MAP_BINDINGS, 'color', group)}
+@group(${group}) @binding(${MAP_SAMPLER_BINDING}) var mapsSampler:sampler;
+`
+    : ''
+
+/** The libraries the material's text calls: its graph's, else the colour read where it samples a map. */
+export const standaloneLibraries = (p: StandaloneMaskProgram) =>
+  p.graph ? [p.graph.compiled.wgsl] : p.mapped ? [SHADOW_COLOR_SAMPLE_WGSL] : []
+
 /** The types the material's text reads: the maps' where the material samples them, the light's block and the material's given values, bound in `group`. */
 export const standaloneDeclarations = (
-  maps: string,
+  p: StandaloneMaskProgram,
   given: string,
   group = 1,
-) => `${maps}/** A light's block: the rows of the matrix that takes a world point to its axes, then the tangent of a spot's outer cone, the fade
+) => `${mapsDeclarations(p, group)}/** A light's block: the rows of the matrix that takes a world point to its axes, then the tangent of a spot's outer cone, the fade
  *  distance and the disabled brightness, then the light's slot and its kind's. */
 struct LightBlock{toLight:array<vec4f,4>,shape:vec4f,ids:vec4u,}
 ${given}
@@ -137,19 +149,13 @@ ${
 /** @internal The material's text for the mask's program: what it reads and the share it gives at a texel. */
 export function standaloneMaskMaterial(p: StandaloneMaskProgram): StandaloneMaskMaterial {
   const material = materialText(p)
-  const mapped = standaloneMaskMapped(p)
-  const maps = mapped
-    ? `${tileDeclarations(MAP_BINDINGS, 'color', 1)}
-@group(1) @binding(${MAP_SAMPLER_BINDING}) var mapsSampler:sampler;
-`
-    : ''
   return {
-    text: `${standaloneDeclarations(maps, material.given)}
+    text: `${standaloneDeclarations(p, material.given)}
 ${LIGHT_PATTERN_UV}
 ${material.colour}
 ${LIGHT_PATTERN_SHARE}
-${standaloneShareText(mapped)}`,
-    declarations: p.graph ? [p.graph.compiled.wgsl] : mapped ? [SHADOW_COLOR_SAMPLE_WGSL] : [],
+${standaloneShareText(standaloneMaskMapped(p))}`,
+    declarations: standaloneLibraries(p),
   }
 }
 

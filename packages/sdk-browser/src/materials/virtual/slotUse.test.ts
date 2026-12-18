@@ -21,6 +21,7 @@ import { noTails } from '../texture/noTails.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { words } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createWebgpuTilePageTable, type TileKey } from './page/pageTable.ts'
+import { levelZeroTile } from './levelZeroTile.fixture.ts'
 
 /** The last frame the loops run: one past the `TILE_PROTECTED` clocks a use protects. */
 const PAST_PROTECTED = TILE_PROTECTED + 1
@@ -51,10 +52,9 @@ function scene() {
     cut?.read(words((cut.buffer as unknown as { data: Uint8Array }).data))
     now.clock++
   }
-  const level0 = (i: number) => ({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })
   /** Settles the sort's stages, asked as the evictions are made: no cut before. */
   const compiled = () => pipelinesSettled(device)
-  return { atlas, device, frame, level0, pool: atlas.pools[0], compiled }
+  return { atlas, device, frame, pool: atlas.pools[0], compiled }
 }
 
 test('a stamp finds the texture of its entry, an all-tail texture between two streamed ones included', () => {
@@ -80,16 +80,16 @@ test('a stamp finds the texture of its entry, an all-tail texture between two st
 })
 
 test('the ancestor a streaming tile reads is stamped, and never the victim while the tile is asked', async () => {
-  const { atlas, frame, level0, pool, compiled } = scene()
+  const { atlas, frame, pool, compiled } = scene()
   await compiled()
   const ancestor = { slot: 0, level: 1, tx: 0, ty: 0 },
-    child = level0(0)
+    child = levelZeroTile(0)
   const place = atlas.place(ancestor)!
   assert.equal(atlas.servedLevel(child), 1, 'the child reads its ancestor')
   const read = stampedPlace(atlas.pages.words, atlas.pages.feedbackIndexOf(child))
   assert.deepEqual(read, { lane: 0, index: entryIndex(packEntry(place, 1)) })
   // Every other place of the layer holds a level-0 tile no pixel reads any more.
-  for (let i = 1; pool.resident < pool.tiles; i++) atlas.place(level0(i))
+  for (let i = 1; pool.resident < pool.tiles; i++) atlas.place(levelZeroTile(i))
   // The child is asked frame after frame and streams: only its ancestor is read. The others, used
   // at clock 1, are old enough to leave once `TILE_PROTECTED` clocks have passed.
   for (let f = 0; f <= PAST_PROTECTED; f++) frame([child])
@@ -106,11 +106,11 @@ test('the ancestor a streaming tile reads is stamped, and never the victim while
 test('a tile past the feedback cap, read every frame, is stamped and stays resident', async () => {
   // The reduction stamps before the cap: the kernel's order, and its mirror's.
   assert.ok(REDUCE_WGSL.indexOf('tileStampRank(rank') < REDUCE_WGSL.indexOf('if(at<uni.cap)'))
-  const { atlas, frame, level0, pool, compiled } = scene()
+  const { atlas, frame, pool, compiled } = scene()
   await compiled()
-  for (let i = 0; pool.resident < pool.tiles; i++) atlas.place(level0(i))
+  for (let i = 0; pool.resident < pool.tiles; i++) atlas.place(levelZeroTile(i))
   // A view reading the first 600 tiles, a list of 16 entries: 584 of them never listed.
-  const seen = Array.from({ length: 600 }, (_, i) => level0(i))
+  const seen = Array.from({ length: 600 }, (_, i) => levelZeroTile(i))
   const stamped: number[] = []
   const listed = reduceRequests(
     seen.map((key) => atlas.pages.feedbackIndexOf(key) + 1),

@@ -1,5 +1,6 @@
 //! What a world leaves out of its actors, telling it, and the few things that stop it.
 use super::*;
+use trillion3d_math::matrix::IDENTITY;
 
 /// The models the cases place: a robot whose skin bends by a node its scene does not reach, a body,
 /// a model declaring factor animation over a material blending an image, one requiring an extension
@@ -55,7 +56,6 @@ fn an_actor_that_does_not_read_is_left_out_told() {
     odd_models(&dir);
     let cache = scratch("world", "left-out-cache");
     let chair = "Models/Chair/chair.gltf";
-    let identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     let cases = [
         (json!({"id":"b","source":"../chair.gltf"}), "\"b\""),
         (
@@ -64,7 +64,7 @@ fn an_actor_that_does_not_read_is_left_out_told() {
         ),
         (json!({"id":"e","source":chair,"scale":[1,1]}), "\"e\""),
         (
-            json!({"id":"f","source":chair,"matrix":identity,"scale":[1,1,1]}),
+            json!({"id":"f","source":chair,"matrix":IDENTITY,"scale":[1,1,1]}),
             "\"f\"",
         ),
         (json!({"source":chair}), "actors[0].id"),
@@ -93,7 +93,6 @@ fn an_actor_that_does_not_read_is_left_out_told() {
         );
         assert_eq!(manifest["source"]["counts"]["actors"], json!(1), "{actors}");
     }
-    clean([dir, cache]);
 }
 
 // Behaviour: an actor is placed without what does not read, each told naming it: a setting the
@@ -175,7 +174,6 @@ fn an_actor_is_placed_without_what_does_not_read() {
         Some(1),
         "the pointer's left out: {channels}"
     );
-    clean([dir, cache]);
 }
 
 // Behaviour: an id given to two actors stops the job, told before whatever else the second actor
@@ -190,7 +188,6 @@ fn an_id_given_twice_stops_the_job() {
     let (code, message) = prepare(&world(&dir, actors), &cache).expect_err("refused");
     assert_eq!(code, "INVALID_WORLD");
     assert!(message.contains("two actors"), "{message}");
-    clean([dir, cache]);
 }
 
 // Behaviour: an empty id is no id, never one given twice: each actor giving it is left out, told
@@ -209,5 +206,4 @@ fn empty_ids_leave_their_actors_out() {
     assert!(tells(&manifest, left_out, &["actors[1].id"]), "{manifest}");
     assert!(!of_actor(&gltf, "ok").is_empty());
     assert_eq!(manifest["source"]["counts"]["actors"], json!(1));
-    clean([dir, cache]);
 }

@@ -26,6 +26,7 @@ import {
 import { INSTANCE_FADE_WGSL } from '../../../materials/graph/instanceWgsl.ts'
 import { fadeGroupOf, fadeTable } from '../../../session/world/models/copyFades.ts'
 import type { ModelInstances } from '../../../session/world/models/modelInstances.ts'
+import { transformAffinePoint } from '../../../../../math/src/vector/vector.ts'
 
 /** The mark of a copy's row drawn within its object's `maxDrawDistance` (`seatMaxDrawDistance`). */
 export const INSTANCE = DRAW_DISTANCE_MARK | DRAW_INSTANCE_MARK
@@ -54,9 +55,7 @@ export const copyDistance = (ahead: number) => Math.hypot(ahead, 2)
 
 /** Where `pose` carries the point `p` of its frame. */
 export const carried = (pose: readonly number[], p: readonly number[]) =>
-  [0, 1, 2].map(
-    (row) => pose[row] * p[0] + pose[4 + row] * p[1] + pose[8 + row] * p[2] + pose[12 + row],
-  )
+  transformAffinePoint([0, 0, 0], pose, p[0], p[1], p[2])
 
 /** The fade group's word of a copy fading from `start` to `end` at the view distance's `scale`, as
  *  the host sends it (`copyFades.ts`), and its group. */
@@ -101,7 +100,7 @@ export function cutOut(copies: boolean, view: CullView) {
       node: { minimum: number[]; maximum: number[] },
     ): boolean
     outsideGroupDrawDistance(t: number, low: number[], high: number[]): boolean
-  }>(dagSelectionShader(false, copies), ['outsideDrawDistance', 'outsideGroupDrawDistance'], {
+  }>(dagSelectionShader(copies), ['outsideDrawDistance', 'outsideGroupDrawDistance'], {
     cutView,
     preparedPose: (w: number) => new Mat(view.poses[w]),
     framesWord: farWord(view),

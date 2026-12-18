@@ -6,38 +6,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { MATERIAL_SURFACES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND, dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, camera, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
-import type { Engine } from '../../session/engine/types.ts'
-import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
+import {
+  disposeQuadRun,
+  flushedImage,
+  preparedQuad,
+  whiteMapSurface,
+} from '../backend/testScenes.fixture.ts'
 
 const FEEDBACK_TARGET = 'Trillion3D texture feedback target'
 type Gpu = ReturnType<typeof fakeDevice>
 
-async function opened(textured: boolean) {
-  installGpuGlobals()
-  const gpu = fakeDevice(BACKEND)
-  const fixture = quadScene()
-  // The pages read their material when the backend is made.
-  if (textured)
-    (fixture.source.children[0] as PageMesh).material = G.standardSurface({
-      map: G.dataTexture(new Uint8Array(16).fill(255), 2, 2),
-    })
-  const backend = backendOf({
-    ...fixture,
-    gpuDevice: gpu.device,
-  })
-  await backend.prepare()
-  await drawn(backend)
-  return { gpu, fixture, backend: backend as Engine }
-}
-
-async function drawn(backend: Pick<Engine, 'render' | 'flush'>) {
-  backend.render(camera())
-  await backend.flush()
-}
+/** The quad, wearing a texture or not, its session on the kit's device, its first image drawn. */
+const opened = (textured: boolean) => preparedQuad({}, textured ? whiteMapSurface() : undefined)
 
 /** The feedback each image's resolve wrote: the targets its surfaces pass clears, whether its
  *  shade pipelines store the request (`FEEDBACK`), and whether the reduction ran. */
@@ -97,12 +79,12 @@ test('a texture that comes after open brings the target in place, the other targ
     const map = G.dataTexture(new Uint8Array(64), 4, 4)
     await backend.appendTexture(map, 'color')
     // The image asks the variant that writes the feedback; the one in place draws meanwhile.
-    await drawn(backend)
+    await flushedImage(backend)
     assert.deepEqual(feedbackOf(gpu).targets, [])
     assert.equal(feedbackOf(gpu).lastPass?.length, 4)
     // Compiled, it is installed at the next image's entry, with the target it writes.
     await new Promise((settle) => setTimeout(settle))
-    await drawn(backend)
+    await flushedImage(backend)
     const seen = feedbackOf(gpu)
     assert.deepEqual(
       seen.targets.map((t) => [t.width, t.height, gpu.destroyed.includes(t)]),

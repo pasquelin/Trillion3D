@@ -44,14 +44,13 @@ fn each_hlod_cell_names_the_objects_and_actors_it_stands_for() {
         ]),
     );
     let cache = scratch("world", "chain-objects-cache");
-    let mut options = crate::tests::fixtures::options(source, cache.clone());
+    let mut options = crate::tests::fixtures::options(source, cache.to_path_buf());
     options.hlod = crate::Hlod::read(Some(&json!({"layers": [
         {"name": "near", "builder": "instanced", "parent": "mid"},
         {"name": "mid", "builder": "merge", "parent": "far"},
         {"name": "far", "builder": "merge"},
     ], "default": "near"})));
-    let result = compile(&options, |_| {}).expect("the world compiles");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (result, directory) = compiled_folder(&options);
     let bytes = fs::read(directory.join(WORLD_ROOTS_FILE));
     let table = table(&bytes.unwrap_or_else(|e| panic!("{e}: {}", result["worldRoots"])));
     let listed = crate::list_nodes(&options, |_| {}).expect("the nodes list");
@@ -90,5 +89,4 @@ fn each_hlod_cell_names_the_objects_and_actors_it_stands_for() {
         json!(2),
         "far's actor stands for them"
     );
-    clean([dir, cache]);
 }

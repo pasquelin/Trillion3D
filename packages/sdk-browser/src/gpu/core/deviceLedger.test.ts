@@ -47,7 +47,11 @@ test('the ledger sees each allocation, returns it on destroy and installs once',
 test('a format outside the table counts zero bytes and declares itself, never an estimate', () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device)
-  device.createTexture({ size: [8, 8], format: 'r8snorm', usage: GPUTextureUsage.TEXTURE_BINDING })
+  device.createTexture({
+    size: [8, 8],
+    format: 'bc2-rgba-unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  })
   assert.deepEqual(ledger.snapshot(), {
     bytes: 0,
     byLabel: { unlabeled: 0 },
@@ -129,21 +133,15 @@ test('a tentative allocation past the limit throws without refusing the session'
   const ledger = installGpuDeviceLedger(gpu.device, { limit: () => 100 })
   gpu.device.createBuffer({ label: 'held', size: 90, usage: GPUBufferUsage.STORAGE })
   assert.equal(ledger.room, 10)
-  assert.throws(
-    () =>
-      ledger.tentative(() =>
-        gpu.device.createBuffer({ label: 'big', size: 20, usage: GPUBufferUsage.STORAGE }),
-      ),
-    /GPU_BUDGET_EXCEEDED/,
-  )
+  const big = () =>
+    gpu.device.createBuffer({ label: 'big', size: 20, usage: GPUBufferUsage.STORAGE })
+  assert.throws(() => ledger.tentative(big), /GPU_BUDGET_EXCEEDED/)
   assert.equal(ledger.refusal, undefined, 'a caller with a fallback is not a refused session')
   assert.equal(
     ledger.tentative(() => 7),
     7,
   )
-  assert.throws(() =>
-    gpu.device.createBuffer({ label: 'big', size: 20, usage: GPUBufferUsage.STORAGE }),
-  )
+  assert.throws(big)
   assert.match(ledger.refusal!.message, /label=big/, 'outside it, a refusal stands as ever')
 })
 
@@ -156,19 +154,13 @@ test("a shared allocation made tentatively past another session's limit refuses 
   b.device.createBuffer({ label: 'held', size: 90, usage: GPUBufferUsage.STORAGE })
   // The first session tries a shared allocation it has a smaller one to fall back on: past the
   // second's limit, it throws as ever, and neither session is refused for it.
-  assert.throws(
-    () =>
-      first.tentative(() =>
-        gpu.device.createBuffer({ label: 'shared', size: 20, usage: GPUBufferUsage.STORAGE }),
-      ),
-    /GPU_BUDGET_EXCEEDED: requested=20, label=shared/,
-  )
+  const shared = () =>
+    gpu.device.createBuffer({ label: 'shared', size: 20, usage: GPUBufferUsage.STORAGE })
+  assert.throws(() => first.tentative(shared), /GPU_BUDGET_EXCEEDED: requested=20, label=shared/)
   assert.equal(second.refusal, undefined, 'the other session is not refused for it')
   assert.equal(first.refusal, undefined)
   // Outside it, the same allocation refuses the session whose limit it crosses, as ever.
-  assert.throws(() =>
-    gpu.device.createBuffer({ label: 'shared', size: 20, usage: GPUBufferUsage.STORAGE }),
-  )
+  assert.throws(shared)
   assert.match(second.refusal!.message, /label=shared/)
   for (const session of [first, second]) session.releaseAdmission()
   a.release()

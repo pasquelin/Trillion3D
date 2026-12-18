@@ -8,26 +8,15 @@ import {
 } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
 
-import { hdrPreview } from '../../../../../tests/fixtures/manifest/manifestBinaryPreview.ts'
-import { previewLevels } from '../../../../../tests/fixtures/manifest/manifestBinaryLevels.ts'
+import {
+  bakedPreview,
+  hdrPreview,
+} from '../../../../../tests/fixtures/manifest/manifestBinaryPreview.ts'
 import { tileCatalogue } from './catalogue.ts'
 import { createTextureCaches } from '../texture/textureCaches.ts'
 import { poolEncoding } from '../texture/blockFormats.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
-const preview = (width: number, height: number, bakedLevels: number): TexturePreview => ({
-  texture: 0,
-  image: 0,
-  width,
-  height,
-  sourceKind: 0,
-  sourceBufferView: -1,
-  sha256: 'a'.repeat(64),
-  atlas: 0,
-  firstLevel: bakedLevels,
-  bakedLevels,
-  ...previewLevels(width, height, 3),
-})
 const map = () => {
   const texture = new Texture()
   texture.image = { data: new Uint8Array(4 * 4 * 4), width: 4, height: 4 }
@@ -50,7 +39,7 @@ const baked = (preview: TexturePreview) => () => ({ preview, read: reader })
 const SIZE = { width: 4, height: 4, tail: 0 }
 
 test('a catalogue routes each texture to the lane of its layout and hosts what has no chain', () => {
-  const chain = preview(256, 128, 2)
+  const chain = bakedPreview(256, 128, 2, 3)
   const bc7 = poolEncoding('bc7')
   const [fill, entry, hosted] = tileCatalogue(
     [map(), map()],
@@ -81,7 +70,7 @@ test('a catalogue routes each texture to the lane of its layout and hosts what h
     'a host-only scene opens no block layer for the fill alone',
   )
   const raw = poolEncoding(undefined)
-  const [rawFill, small] = tileCatalogue([map()], baked(preview(32, 32, 0)), raw, 'data')
+  const [rawFill, small] = tileCatalogue([map()], baked(bakedPreview(32, 32, 0, 3)), raw, 'data')
   assert.deepEqual([rawFill.lane, small.source.kind, small.lane], ['lossless', 'bytes', 'lossless'])
 })
 
@@ -91,7 +80,7 @@ test('a catalogue routes each texture to the lane of its layout and hosts what h
 // `rgba16f`, no sRGB decode.
 test('a half-float chain is filed as the colour entry of its texture and takes the half-float lane', () => {
   const hdr = { ...hdrPreview(3, 256, 128, 2), bakedLevels: 2 }
-  const data = { ...preview(256, 128, 2), texture: 3, atlas: PREVIEW_ATLAS_DATA }
+  const data = { ...bakedPreview(256, 128, 2, 3), texture: 3, atlas: PREVIEW_ATLAS_DATA }
   const texture = map()
   const caches = createTextureCaches(createPageCache())
   caches.add([

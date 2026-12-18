@@ -131,12 +131,8 @@ fn key_values(keys: &[(&str, &str)]) -> Vec<u8> {
     out
 }
 
-/// The same file, a thirty-two-bit word replaced. Refusals are written that way: a valid
-/// container, then exactly the field the case puts in fault.
-pub(super) fn patched(mut file: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
-    file[at..at + 4].copy_from_slice(&value.to_le_bytes());
-    file
-}
+/// The same file, a thirty-two-bit word replaced (`tests.rs`, which the DDS refusals read too).
+pub(super) use super::super::patched;
 
 /// The same file, a sixty-four-bit word of the level index replaced.
 pub(super) fn patched64(mut file: Vec<u8>, at: usize, value: u64) -> Vec<u8> {

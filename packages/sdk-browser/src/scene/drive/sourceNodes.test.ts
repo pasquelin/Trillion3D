@@ -12,12 +12,11 @@ import type { Model } from '../../physics/tiles/engine.ts'
 import type { PageQueue } from '../../geometry/streaming/types.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import { loadPreparedScene } from './scene.ts'
+import { tableNode } from '../host/graph/graph.fixture.ts'
 
 const BASE = 'http://localhost/flag/'
-const node = (name: string, sourceNode: string, children: number[]) => ({
-  ...{ name, sourceNode, children, mesh: null, camera: null, skin: null, weights: null },
-  ...{ matrix: null, translation: null, rotation: null, scale: null, visible: true },
-})
+const node = (name: string, sourceNode: string, children: number[]) =>
+  tableNode({ name, sourceNode, children })
 /** The flag's core, as its cook writes it: no mesh here, what the node lookup reads alone. */
 const flagTables = {
   ...{ version: 10, nodeTableVersion: 7, materialTableVersion: 6, geometryTableVersion: 1 },

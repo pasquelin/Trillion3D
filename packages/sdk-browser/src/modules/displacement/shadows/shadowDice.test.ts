@@ -23,7 +23,7 @@ import {
   WINDOW_VIEW_WORDS,
   WINDOW_WORDS,
 } from '../../../visibility/tessellation/contract.ts'
-import { wgslBindingNumbers } from '../../../gpu/core/wgslBindings.fixture.ts'
+import { entryBindingNumbers, wgslBindingNumbers } from '../../../gpu/core/wgslBindings.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { shadowPageComputeEntries } from '../../../lighting/shadows/casters/pageGroup.ts'
 import { PAGED_SHADOW_PAGE_TEXELS } from '../../../lighting/shadows/pagedShadow/constants.ts'
@@ -52,18 +52,18 @@ const DICE = pagedShadowTessDiceWgsl(SUNS_LAYOUT)
 
 test('the dicing declares what it reads in the groups its layouts list, and binds the eight storage buffers every device holds', () => {
   const device = fakeDevice().device as unknown as GPUDevice
-  const bindings = (entries: GPUBindGroupLayoutEntry[]) =>
-    entries.map((entry) => entry.binding).sort((a, b) => a - b)
   const page = shadowPageComputeEntries(device)
   // Group 0 is the page group’s compute twin: the dicing reads a subset of it; the others are declared whole.
-  assert.ok(wgslBindingNumbers(DICE, 0).every((binding) => bindings(page).includes(binding)))
+  assert.ok(
+    wgslBindingNumbers(DICE, 0).every((binding) => entryBindingNumbers(page).includes(binding)),
+  )
   assert.deepEqual(
     wgslBindingNumbers(DICE, PAGED_SHADOW_TESS_DICE_TESS_GROUP),
-    bindings(tessLayoutEntries('shadowDice')),
+    entryBindingNumbers(tessLayoutEntries('shadowDice')),
   )
   assert.deepEqual(
     wgslBindingNumbers(DICE, PAGED_SHADOW_TESS_DICE_POOL_GROUP),
-    bindings(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_TESS_DICE_SPECS, 4)),
+    entryBindingNumbers(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_TESS_DICE_SPECS, 4)),
   )
   const storage = (entries: GPUBindGroupLayoutEntry[]) =>
     entries.filter((e) => e.buffer && e.buffer.type !== 'uniform').length
@@ -83,10 +83,13 @@ test('the dicing declares what it reads in the groups its layouts list, and bind
   )
   // The windows’ fill declares its groups whole.
   const fill = pagedShadowWindowFillSource(SUNS_LAYOUT)
-  assert.deepEqual(wgslBindingNumbers(fill, 0), bindings(tessLayoutEntries('shadowWindow')))
+  assert.deepEqual(
+    wgslBindingNumbers(fill, 0),
+    entryBindingNumbers(tessLayoutEntries('shadowWindow')),
+  )
   assert.deepEqual(
     wgslBindingNumbers(fill, 1),
-    bindings(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_WINDOW_SPECS, 4)),
+    entryBindingNumbers(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_WINDOW_SPECS, 4)),
   )
   // The fill reads the maps' draw bias from the atlas buffer, a group of its own.
   assert.deepEqual(wgslBindingNumbers(fill, PAGED_SHADOW_WINDOW_BIAS_GROUP), [

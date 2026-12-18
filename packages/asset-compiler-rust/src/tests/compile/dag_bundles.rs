@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn compile_lays_every_page_in_a_bundle_of_a_geometry_file_and_names_its_group() {
-    let (root, options) = grid_fixture_displaced(100, 100, 3.0);
+    let (_root, options) = grid_fixture_displaced(100, 100, 3.0);
     let result = compile(&options, |_| {}).expect("compile");
     let primitive = &result["primitives"][0];
     let pages = primitive["pages"].as_array().expect("pages");
@@ -125,11 +125,10 @@ fn compile_lays_every_page_in_a_bundle_of_a_geometry_file_and_names_its_group() 
             "only level 0 has no producing group"
         );
     }
-    fs::remove_dir_all(root).expect("cleanup");
 }
 #[test]
 fn compile_dag_covers_transparent_primitives_and_records_their_source_rank() {
-    let (root, options) = grid_fixture_displaced(80, 80, 3.0);
+    let (_root, options) = grid_fixture_displaced(80, 80, 3.0);
     let gltf_path = options.source.join("grid.gltf");
     let mut gltf: Value = read_json(&gltf_path);
     let material = json!({"alphaMode":"BLEND","doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0.2,0.8,0.3,0.45]}});
@@ -183,5 +182,4 @@ fn compile_dag_covers_transparent_primitives_and_records_their_source_rank() {
             > starts.len() / 2,
         "source ranks must discriminate pages"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

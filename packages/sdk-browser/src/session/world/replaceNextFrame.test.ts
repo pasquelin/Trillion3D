@@ -10,7 +10,7 @@
 // (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as task } from 'node:timers/promises'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -19,8 +19,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
 import { askedOn, drawnIn, handedOn, imagesOf, meshSeen, pageFrames } from './replaced.fixture.ts'
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** `world` drawing a mesh of `shape`. */
 async function drawing(world: World, shape: Geometry) {
@@ -106,7 +105,7 @@ test('a mesh added and taken away before a frame draws in no image, its row let 
   // taken away before the next.
   const flash = object.mesh(geometry.box(1, 1, 1), material.meshStandard())
   world.scene.add(flash)
-  for (let k = 0; k < 400 && !world.seatOf(flash); k++) await pause(5)
+  await stepUntil(() => world.seatOf(flash), 400, pause, 5)
   assert.ok(world.seatOf(flash), 'seated')
   world.scene.remove(flash)
   const led = await framesOf(world, () => [mesh, flash])
@@ -198,7 +197,7 @@ test('a session opened while a removal waits for its frame draws the mesh taken 
   const mesh = await drawing(world, geometry.box(1, 1, 1))
   const copy = replaced(world, mesh, geometry.sphere(1, 16, 8))
   // Taken, its change set waiting for the next prologue: the opening comes first.
-  await task()
+  await turns(1)
   world.runtime.renew('option')
   assert.ok(await world.runtime.opened(), 'a session opened')
   assert.ok(world.seatOf(mesh) === null, 'its row let go as the session opened')
@@ -219,14 +218,14 @@ test('a mesh rebuilt every frame is in every image, the last copy drawn once the
     meshes.push(shown)
     const drawn = meshesIn(world, meshes)
     if (drawn) assert.equal(drawn.length, 1, `frame ${frame} draws one of them`)
-    await task()
+    await turns(1)
   }
   const settled = imagesOf(await framesOf(world, () => meshes))
   settled.forEach((drawn) => assert.equal(drawn.length, 1, 'one of them in each image'))
   assert.deepEqual(settled.at(-1), [shown], 'the last copy drawn')
   // Replaced, then undone before its copy drew: the mesh never leaves an image.
   const copy = replaced(world, shown, geometry.sphere(1, 12, 6))
-  await task()
+  await turns(1)
   world.scene.remove(copy)
   world.scene.add(shown)
   const undone = imagesOf(await framesOf(world, () => [shown, copy]))

@@ -5,6 +5,7 @@
 // from the side the image shows it on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { halfView } from '../clouds/materialEntries.fixture.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { COPY_CODE, COPY_LAYOUT, COPY_PANORAMA_ENTRY } from './copyWgsl.ts'
 import { createCopyWords } from './captureCopy.ts'
@@ -15,20 +16,14 @@ import type { SkyLightBackdrop } from './captureInputs.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
+import { attachmentUsage } from '../../../gpu/core/attachmentTexture.ts'
 
 test('a picture turned about the up axis is copied turned: each face’s block carries its turn, which the copy reads its directions by', async () => {
   const { device, land, draws } = gatedDevice()
   const made = createCubemapPipelines(device, () => {})
   made.copyPanorama.ask()
   await land()
-  const view = () =>
-    device
-      .createTexture({
-        size: { width: 4, height: 4 },
-        format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-      })
-      .createView()
+  const view = () => halfView(device, { usage: attachmentUsage() })
   const copy = device.createBuffer({
     size: BLOCK_STRIDE * CUBE_FACES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,

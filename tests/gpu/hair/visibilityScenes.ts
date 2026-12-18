@@ -11,11 +11,8 @@ import {
   hairMinRadiusAtDepth1,
   pixelSizeAtDepth1,
 } from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
-import {
-  createEngineCamera,
-  writeEngineCamera,
-} from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
-import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import { engineCameraAt } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
+import { translation } from '../../../packages/math/src/matrix/matrix4.fixture.ts'
 
 export const WIDTH = 640
 export const HEIGHT = 360
@@ -77,10 +74,13 @@ export const nearStrands = () =>
 
 /** The camera of the proof. */
 export function proofCamera() {
-  const cam = createEngineCamera()
-  cam.world.set(IDENTITY_MATRIX4)
-  cam.world[14] = DISTANCE
-  return writeEngineCamera(cam, { fov: 60, aspect: WIDTH / HEIGHT, near: 0.1, far: 100, zoom: 1 })
+  return engineCameraAt(translation(0, 0, DISTANCE), {
+    fov: 60,
+    aspect: WIDTH / HEIGHT,
+    near: 0.1,
+    far: 100,
+    zoom: 1,
+  })
 }
 
 /** What `camera` shows of the scenes in closed form. */

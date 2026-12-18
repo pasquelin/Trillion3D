@@ -4,11 +4,12 @@ import { reflectionRunner } from '../../modules/reflections/kit.fixture.ts'
 import { viewOf } from './sceneView.fixture.ts'
 import { depthField, depthImage } from './depthField.fixture.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** An orthographic view of `width × height` pixels whose world is its NDC: depth along +z, toward
  *  the eye. */
 function flatView(width: number, height: number) {
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   return viewOf(identity, identity, [0, 0, 1, 0], [width, height])
 }
 

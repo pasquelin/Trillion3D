@@ -52,6 +52,8 @@ const config: KnipConfig = {
         'scripts/lint/check-staged-format.ts',
         'bench/runner/bench.ts',
         'bench/runner/sitePlay/sitePlay.ts',
+        // Started by the site play as a heavy step, to compile a scene cache in a child of its own.
+        'bench/runner/sitePlay/compileJob.ts',
         // The GPU bench in Node (`pnpm run bench:gpu`, `bench:gpu:suite`), its recorder, and the
         // first module of its worker threads, started by URL (`bench/kit/worker.ts`).
         'bench/dawn/{run,suite,recorder}.ts',
@@ -116,8 +118,9 @@ const config: KnipConfig = {
       // (`scripts/check/mutation.ts`).
       ignoreDependencies: ['@stryker-mutator/tap-runner'],
       // `ioreg` and `sips`: macOS's own, the GPU bench reads how busy other programs keep the GPU
-      // and decodes the images its pages load.
-      ignoreBinaries: ['rustfmt', /^c\+\+$/, 'ioreg', 'sips'],
+      // and decodes the images its pages load. `naga`: the WGSL validator the grass's shader tests
+      // run where it is installed, skipped where not (`assertNagaValid`, `seed.fixture.ts`).
+      ignoreBinaries: ['rustfmt', /^c\+\+$/, 'ioreg', 'sips', 'naga'],
     },
   },
 }

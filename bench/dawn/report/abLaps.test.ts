@@ -12,17 +12,8 @@ import {
   type Lap,
   type Side,
 } from './abLaps.ts'
-import type { FrameRecord } from '../capture/frames.ts'
-import { COUNTS, type Counts } from '../capture/captureGpu.ts'
 import type { NotWhole } from '../capture/frameGpu.ts'
-import { emptyWork } from '../passes/passWorkHooks.ts'
-import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
-
-/** `n` times about `base`, a seeded noise of `amp` wide, the same on every run. */
-const times = (base: number, n: number, seed: number, amp = 0.2) => {
-  const next = lcgRandom(seed)
-  return Array.from({ length: n }, () => base + (next() - 0.5) * amp)
-}
+import { drawnFrame, seededTimes as times } from './report.fixture.ts'
 
 test('the laps go A B B A, round after round: each side as many laps, the B laps side by side', () => {
   assert.deepEqual(lapOrder(1), ['A', 'B', 'B', 'A'])
@@ -215,43 +206,8 @@ test('a lap’s segment with no GPU time to read is absent from its rows, never 
 
 /** A drawn frame of one pass, the cut, `gpuMs` long: `notWhole` why its union is not its GPU
  *  time, `heldOn` the answer it was held empty on. */
-const frameOf = (
-  gpuMs: number,
-  notWhole: NotWhole | null = null,
-  heldOn: string | null = null,
-): FrameRecord => ({
-  drawn: true,
-  frame: null,
-  gpu: {
-    passes: [
-      {
-        label: 'Trillion3D cut',
-        kind: 'compute',
-        ms: gpuMs,
-        spanMs: gpuMs,
-        gapMs: 0,
-        beginMs: 0,
-        state: 'ok',
-        dropped: null,
-        work: emptyWork(),
-      },
-    ],
-    unionMs: gpuMs,
-    gapMs: 0,
-    windowMs: gpuMs,
-    notWhole,
-  },
-  cpuMs: 1,
-  wallMs: gpuMs,
-  loopMs: 1,
-  counts: Object.fromEntries(COUNTS.map((key) => [key, 0])) as Counts,
-  engineCpuMs: null,
-  engineGpuMs: null,
-  sample: null,
-  counters: {},
-  heldOn,
-  programs: [],
-})
+const frameOf = (gpuMs: number, notWhole: NotWhole | null = null, heldOn: string | null = null) =>
+  drawnFrame(gpuMs, { label: 'Trillion3D cut', kind: 'compute' }, { heldOn }, notWhole)
 
 test('a lap’s segment says why it has no GPU time to read: held a frame empty, drew none, read none whole', () => {
   assert.deepEqual(lapSegment('move', [frameOf(2), frameOf(3), frameOf(4)]), {

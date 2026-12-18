@@ -8,6 +8,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { askVelocityProgram } from './velocity.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('the velocity program of the offsets a session names is made once across collections; another list makes its own', async () => {
   const { device } = fakeDevice()
@@ -19,7 +20,7 @@ test('the velocity program of the offsets a session names is made once across co
   assert.equal(modules, 1)
   const gc = gcOf()
   for (let turn = 0; turn < 3; turn++) {
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
     gc()
   }
   void askVelocityProgram(device, false, named)

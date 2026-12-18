@@ -42,7 +42,7 @@ export interface GraphSurface {
   readonly water?: boolean
   readonly lit?: boolean
   readonly allowNegativeEmissive?: boolean
-  /** Whether its graph's `shadingModel` output decides its pixels' model (the material says `fromMaterialExpression`); unsaid, it does. */
+  /** Whether its graph's `shadingModel` output decides its pixels' model (the material says `fromMaterialExpression` or names none); unsaid, it does. */
   readonly modelFromGraph?: boolean
 }
 

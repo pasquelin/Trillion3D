@@ -17,6 +17,27 @@ import { reflectionEnvironmentLobesWgsl, reflectionWeighWgsl } from './weight.ts
 const FRONT_DEPTH_THRESHOLD = 1024
 
 /**
+ * The front's traced radiance at binding `traced` of group 0 (`frontLayer.ts`, `frontTraced`), read by load, and the one test of a
+ * fragment's depth against the front pass's a band of it holds (`frontDepthMatches`): the reflections' band (`forwardFront`) and the
+ * band of the suns' shadow on the layer (`../direct/frontShadowWgsl.ts`) each carry those bits in their third word.
+ */
+export const frontDepthWgsl = (traced: number) =>
+  wgslBlock(
+    `frontDepthWgsl(${traced})`,
+    [],
+    `${loadOnlyTarget(traced, FRONT_TRACED_FORMAT, 'frontTraced').wgsl}
+const FRONT_DEPTH_THRESHOLD:u32=${FRONT_DEPTH_THRESHOLD}u;
+/** Whether the depth \`z\` is the front pass's depth bits \`a\` (a band texel's third word): the bit
+ *  patterns of two depths of the view, never negative, within \`FRONT_DEPTH_THRESHOLD\` units. */
+fn frontDepthIs(a:u32,z:f32)->bool{
+ let b=bitcast<u32>(z);
+ return max(a,b)-min(a,b)<=FRONT_DEPTH_THRESHOLD;
+}
+/** Whether the depth \`z\` is the front pass's at texel \`at\` of a band. */
+fn frontDepthMatches(at:vec2i,z:f32)->bool{return frontDepthIs(textureLoad(frontTraced,at).z,z);}`,
+  )
+
+/**
  * A forward program's reflection (blend, water), inline in its fragment stage, its resources in
  * bind group `group` and the front's traced radiance at binding `traced` of group 0
  * (`frontLayer.ts`). `forwardTrace` is what a fragment's lobes reflect: where it is the front surface
@@ -45,18 +66,10 @@ const forwardReflectionWgsl = (
       reflectionFrontTracedWgsl(group),
       surfaceReflects,
       FRONT_PACK_WGSL,
+      frontDepthWgsl(traced),
       ...(scene ? [translucentReflectionWgsl(group, scene)] : []),
     ],
-    `${loadOnlyTarget(traced, FRONT_TRACED_FORMAT, 'frontTraced').wgsl}
-const FRONT_DEPTH_THRESHOLD:u32=${FRONT_DEPTH_THRESHOLD}u;
-/** Whether the depth \`z\` at pixel \`at\` is the front pass's there: the bit patterns of two depths of
- *  the view, never negative, within \`FRONT_DEPTH_THRESHOLD\` units. */
-fn frontDepthMatches(at:vec2i,z:f32)->bool{
- let a=textureLoad(frontTraced,at).z;
- let b=bitcast<u32>(z);
- return max(a,b)-min(a,b)<=FRONT_DEPTH_THRESHOLD;
-}
-/** Whether a fragment at framebuffer \`position\` is the front surface its pixel's trace answered,
+    `/** Whether a fragment at framebuffer \`position\` is the front surface its pixel's trace answered,
  *  where \`front\` lets it be one; and what it wrote there. */
 fn forwardFront(position:vec4f,front:bool)->bool{
  return front&&reflectionFrontTraced()&&frontDepthMatches(vec2i(position.xy),position.z);

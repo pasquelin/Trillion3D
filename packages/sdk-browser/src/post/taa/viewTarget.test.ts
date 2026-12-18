@@ -3,10 +3,11 @@
 // beauty's program and group are what they were, and the target is counted in the frames' bytes and
 // goes with them (`historyTargets.ts`). The update runs in JavaScript from the shipped text.
 import test from 'node:test'
+import { FIELD_OFF, passView } from './passView.fixture.ts'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
 import { HALF_PRECISION } from './colorSpaceWgsl.ts'
@@ -15,13 +16,13 @@ import { outputBytes } from './historyResolve.ts'
 import { historyFormatsOf } from './historyShape.ts'
 import { createTaaHistoryTargets } from './historyTargets.ts'
 import { createHistoryUpdate, type HistoryUpdateParts } from './historyUpdate.ts'
-import { historySampleLaws } from './historyWgsl.ts'
 import type { TaaInputs } from './inputs.ts'
 import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { createTaaResolves } from './resolve.ts'
 import { taaResolveShader, type UpdateOptions } from './resolveWgsl.ts'
 import { taaExecutionOf } from './waveOps.ts'
 import { gridTexture, SIDE } from './gridTexture.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Texel = number[]
 
@@ -43,37 +44,10 @@ const frame = (colour: Texel, validity: number): Frame => ({
 const COLOUR = [0.25, 0.5, 0.75, 1]
 const WORDS = [1, 1, 0, 0]
 const MOTION = [0.75, 0]
-const LAWS = historySampleLaws(1)
-/** What the reprojection field reads, never called: the field is off (`view.fraction.w`). */
-const fieldOff = (name: string) => () => {
-  throw new Error(`${name}: the field is off`)
-}
-const FIELD_OFF = Object.fromEntries(
-  [
-    'decodeReprojectionOffset',
-    'decodeReprojectionBoundary',
-    'historyWithinBoundary',
-    'decodeReprojectionJacobian',
-    'reprojectionUpscale',
-    'screenVelocity',
-  ].map((name) => [name, fieldOff(name)]),
-)
 
 /** The pass's uniform for an image showing `shown`: the grid's sizes, the history's laws, the
  *  shading grid of step 1, no jitter; every other field none. */
-const viewOf = (shown: number) =>
-  new Proxy<Record<string, number[]>>(
-    {
-      viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-      render: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
-      params: [0, 0, 0, shown],
-      history: [LAWS.samples, LAWS.hysteresis, LAWS.rejectedDrop, LAWS.movingDrop],
-      fraction: [LAWS.speedInverse, 1, 0, 0],
-      shadingStep: [1, 1, SIDE, SIDE],
-      preExposure: [1, 1, 0, 0],
-    },
-    { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
-  )
+const viewOf = (shown: number) => passView([SIDE, SIDE], [SIDE, SIDE], { params: [0, 0, 0, shown] })
 
 type Update = {
   resolve: (wg: number[], lane: number) => void
@@ -207,13 +181,15 @@ test("the beauty's group is the one it was; a shown view's binds the view's targ
     uniform: {},
   } as unknown as HistoryUpdateParts)
   const set: GPUBindGroupDescriptor[] = []
-  const steps = {
-    pass: () => ({
-      setPipeline() {},
-      setBindGroup: (_: number, group: GPUBindGroupDescriptor) => void set.push(group),
-      dispatchWorkgroups() {},
-    }),
-  } as unknown as ComputeRun
+  // A run whose every step's pass keeps the groups bound: its own dispatches (`tiled`) as they are.
+  const steps = Object.assign(new ComputeRun(), {
+    pass: () =>
+      ({
+        setPipeline() {},
+        setBindGroup: (_: number, group: GPUBindGroupDescriptor) => void set.push(group),
+        dispatchWorkgroups() {},
+      }) as unknown as GPUComputePassEncoder,
+  })
   const inputs = { current: {} } as TaaInputs
   const slices = { current: 1, previous: 0, resurrection: 0, rolling: 0, resurrects: false }
   const encode = (viewed: boolean) => update.encode(steps, inputs, slices, true, execution, viewed)
@@ -237,7 +213,7 @@ test("the beauty's group is the one it was; a shown view's binds the view's targ
   assert.equal(madeGroups(), groups, 'no group made')
   assert.equal(history.bytes, bytes)
   assert.equal(history.uncounted(), 0)
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
 
   const shown = encode(true)
   const viewed = set.at(-1)!

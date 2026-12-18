@@ -15,7 +15,7 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { destroyRetired, retireBacklog } from '../../../gpu/core/frameRetire.ts'
-import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
+import { sceneStandIn as scene } from '../../distanceField/meshFieldScene.fixture.ts'
 import { dfshLightGroups } from '../../distanceField/shadow/groups.ts'
 import type { DfshPrograms } from '../../distanceField/shadow/pipelines.ts'
 import { ensureDfshView, type DfshShape } from '../../distanceField/shadow/view.ts'
@@ -65,17 +65,6 @@ const unbounded = (): Bounds => ({ binding: 1 << 27, budget: undefined })
 const programs = { layouts: { cull: {}, offsets: {}, scatter: {} } } as unknown as DfshPrograms
 const SHAPE: DfshShape = { objects: 256, tiles: 4, perTile: 8 }
 const WIDER: DfshShape = { objects: 256, tiles: 8, perTile: 8 }
-
-/** A mesh scene, its fields' entries its own buffers. */
-const scene = () => {
-  const fields = [{}, {}, {}]
-  return {
-    generation: 1,
-    count: 1,
-    bindEntries: (first: number) =>
-      fields.map((buffer, k) => ({ binding: first + k, resource: { buffer } })),
-  } as unknown as MeshFieldScene
-}
 
 /** An image's lists made on `device` as `encodeMeshShadow` makes them — the view, the passes'
  *  groups over it and the mesh scene, the store and the lists group over it —, and weak references

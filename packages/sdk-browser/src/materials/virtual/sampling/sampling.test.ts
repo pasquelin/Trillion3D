@@ -16,8 +16,8 @@ import { MAX_ANISOTROPY } from '../../texture/maxAnisotropy.ts'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConstants, functionsOf } from '../../texture/shaderRule.fixture.ts'
+import { textureRecord } from './textureRecord.fixture.ts'
 
-const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 /** The colour's public read, on the camera's pool. */
 const SHADED = atlasReadWgsl('colorSample', 'color', TILE_POOL_WGSL, {
   anisotropic: true,
@@ -25,23 +25,11 @@ const SHADED = atlasReadWgsl('colorSample', 'color', TILE_POOL_WGSL, {
 /** The footprint rule (`tileRead`) the camera's pool provides, with the pool's own text. */
 const FOOTPRINT = wgslSource(TILE_POOL_WGSL)
 
-/** An engine texture record with the default sampling, `fields` written over it. */
-const record = (fields: Partial<Texture> = {}) =>
-  ({
-    wrapS: 'clamp',
-    wrapT: 'clamp',
-    magFilter: 'linear',
-    minFilter: 'linearMipLinear',
-    anisotropy: 1,
-    transform: IDENTITY,
-    ...fields,
-  }) as Texture
-
 /** The filter word of a texture. */
-const filterOf = (fields: Partial<Texture>) => samplingWords(record(fields))[0]
+const filterOf = (fields: Partial<Texture>) => samplingWords(textureRecord(fields))[0]
 
 test('the default sampling is the zero word: the read the pools had before', () => {
-  assert.deepEqual([...samplingWords(record())], [0, 0x3f800000, 0, 0, 0x3f800000, 0, 0])
+  assert.deepEqual([...samplingWords(textureRecord())], [0, 0x3f800000, 0, 0, 0x3f800000, 0, 0])
 })
 
 // #360, #361: the addressing rides above the filter bits, outside the zero test: a repeating
@@ -180,7 +168,7 @@ test('an anisotropic read takes its ratio in taps, up to the grant, its level sh
 test('the affine part of the transform is carried, and flagged when it is not the identity', () => {
   // Repeat 4 × 2, offset (0.25, 0.5), a quarter turn: three columns of three.
   const transform = [0, -2, 0, 4, 0, 0, 0.25, 0.5, 1]
-  const words = samplingWords(record({ transform }))
+  const words = samplingWords(textureRecord({ transform }))
   assert.equal(words[0], SAMPLE_TRANSFORMED)
   assert.deepEqual([...new Float32Array(words.buffer, 4, 6)], [0, -2, 4, 0, 0.25, 0.5])
 })

@@ -1,23 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { frameTag, oursShots, readMatrix, referenceShots } from './cells.ts'
+import { plantedTree } from '../../../scripts/build/plantedPackage.fixture.ts'
 
-const made: string[] = []
-afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
+const folder = (t: TestContext) => plantedTree(t, 'parity-cells-')
 
-function folder() {
-  const dir = mkdtempSync(join(tmpdir(), 'parity-cells-'))
-  made.push(dir)
-  return dir
-}
-
-test('the matrix is the file’s cells, groups and views; a file without one is refused', () => {
-  const dir = folder()
+test('the matrix is the file’s cells, groups and views; a file without one is refused', (t) => {
+  const dir = folder(t)
   const file = join(dir, 'parity-paths.json')
   const cell = { frames: 2, shots: [0], matrix: { group: 'g', tier: 1 }, views: ['final'] }
   writeFileSync(
@@ -38,8 +29,8 @@ test('the matrix is the file’s cells, groups and views; a file without one is 
   assert.throws(() => readMatrix(join(dir, 'none.json')), /no parity file/)
 })
 
-test('a reference run’s captures are those its layout asked, at their file names', () => {
-  const dir = folder()
+test('a reference run’s captures are those its layout asked, at their file names', (t) => {
+  const dir = folder(t)
   writeFileSync(
     join(dir, 'layout.json'),
     JSON.stringify({ map: 't1a', view: 'final', cells: [{ name: 'home_still', shots: [0, 179] }] }),
@@ -56,8 +47,8 @@ test('a reference run’s captures are those its layout asked, at their file nam
   assert.equal(frameTag(7), 'f00007')
 })
 
-test('our report’s captures are its measured segments’ first play’s, by image number', () => {
-  const dir = folder()
+test('our report’s captures are its measured segments’ first play’s, by image number', (t) => {
+  const dir = folder(t)
   mkdirSync(join(dir, 'out'))
   const report = join(dir, 'out', 'run.json')
   writeFileSync(

@@ -18,7 +18,8 @@ import { ANALYSIS_GRID_WGSL } from '../../../packages/sdk-browser/src/post/taa/a
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { postSamplers } from '../../../packages/sdk-browser/src/gpu/core/postSamplers.ts'
-import { bufferWords, dispatchOnce, filledTexture, viewWords } from './analysisGridKit.ts'
+import { bufferWords, dispatchOnce, viewWords } from './analysisGridKit.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,
@@ -27,6 +28,8 @@ import {
   sequentialEntries,
 } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
+import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 
 /** The drawn image, odd on both axes, inside textures larger than it whose extra texels hold
  *  values no read may take. */
@@ -70,7 +73,6 @@ function expected(p: ReturnType<typeof pattern>, gx: number, gy: number, step: 1
     .slice(0, step * step)
     .map(([dx, dy]) => [Math.min(gx * step + dx, W - 1), Math.min(gy * step + dy, H - 1)])
   const at = quad.map(([x, y]) => p.texel(x, y))
-  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
   let closest = 0
   for (let k = 1; k < at.length; k++) if (p.depth[at[k]] > p.depth[at[closest]]) closest = k
   return {
@@ -128,11 +130,9 @@ const ENTRIES: GPUBindGroupLayoutEntry[] = [
 async function reads(device: GPUDevice, name: string, grid: string, step: 1 | 2) {
   const p = pattern()
   const bytes = (data: ArrayBufferView) => new Uint8Array(data.buffer as ArrayBuffer)
-  const uniform = device.createBuffer({
-    size: viewWords([W, H], [AW, AH]).byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(uniform, 0, viewWords([W, H], [AW, AH]))
+  const view = viewWords([W, H], [AW, AH])
+  const uniform = uniformBuffer(device, 'analysis grid view', view.byteLength)
+  device.queue.writeBuffer(uniform, 0, view)
   const [gw, gh] = [Math.ceil(W / step), Math.ceil(H / step)]
   const out = device.createBuffer({
     size: gw * gh * 3 * 16,
@@ -145,11 +145,11 @@ async function reads(device: GPUDevice, name: string, grid: string, step: 1 | 2)
     device.createBindGroupLayout({ entries: ENTRIES }),
     sequentialEntries([
       { buffer: uniform },
-      filledTexture(device, 'rgba32float', AW, AH, bytes(p.color), 16).createView(),
-      filledTexture(device, 'r8unorm', AW, AH, bytes(p.luma), 1).createView(),
-      filledTexture(device, 'r32uint', AW, AH, bytes(p.words), 4).createView(),
-      filledTexture(device, 'rgba8uint', AW, AH, bytes(p.marks), 4).createView(),
-      filledTexture(device, 'depth16unorm', AW, AH, bytes(p.depth), 2).createView(),
+      filledTexture(device, 'rgba32float', [AW, AH], bytes(p.color), 16).createView(),
+      filledTexture(device, 'r8unorm', [AW, AH], bytes(p.luma), 1).createView(),
+      filledTexture(device, 'r32uint', [AW, AH], bytes(p.words), 4).createView(),
+      filledTexture(device, 'rgba8uint', [AW, AH], bytes(p.marks), 4).createView(),
+      filledTexture(device, 'depth16unorm', [AW, AH], bytes(p.depth), 2).createView(),
       samplers.clamped,
       samplers.point,
       { buffer: out },

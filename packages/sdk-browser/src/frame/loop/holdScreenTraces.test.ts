@@ -27,8 +27,8 @@ import {
 const settings = (options: ScreenSpaceTracingOptions = {}) =>
   resolveSettings(SCREEN_SPACE_TRACING_RULES, options)
 
-/** The reflections' seventh image staged, the scene's trace not run in it (its depth another image's). */
-const stagedRt = () => reflectionsStagedRt(6)
+/** A settled runtime whose last image staged the reflections, the scene's trace not run in it. */
+const stagedRt = () => reflectionsStagedRt(false)
 
 const at = (rt: ReturnType<typeof stagedRt>['rt'], image: number) => {
   atImage(rt.run, image)

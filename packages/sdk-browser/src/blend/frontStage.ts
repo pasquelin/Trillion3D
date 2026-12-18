@@ -46,7 +46,9 @@ export function frontStageOf(items: readonly BlendedSurface[]): FrontOutputs {
  * The lit layer's five targets take 40 colour bytes a sample (`FRONT_OUTPUTS[3]`): a device that holds
  * fewer (WebGPU's default is 32, `holdsColorTargets`) draws it in two passes of one module
  * (`blendFrontSplitShader`, `splitStage`), chosen once here from the device's limit, never by a frame.
- * A device that holds them keeps the one pass and its programs as they are.
+ * A device that holds them keeps the one pass and its programs as they are. A layer the suns' shadow is projected onto, whose pass
+ * writes its surface without lighting it (`outputs` one or two), draws the shaded variant (`shaded`): its lit fragments that do not
+ * reflect write their normal too (`blendFrontShader`).
  */
 export function createFrontStages(
   device: GPUDevice,
@@ -61,12 +63,12 @@ export function createFrontStages(
     device.limits,
     FRONT_OUTPUTS[3].map(({ format }) => format),
   )
-  const setOf = (outputs: FrontOutputs, cut: boolean): FrontStagePipelines => {
+  const setOf = (outputs: FrontOutputs, cut: boolean, shaded: boolean): FrontStagePipelines => {
     if (outputs !== 3 || !split) {
       const module = moduleOf(() =>
         device.createShaderModule({
           label: 'Trillion3D front stage',
-          code: blendFrontShader(outputs, clipping, graphs, offsets, cut),
+          code: blendFrontShader(outputs, clipping, graphs, offsets, cut, shaded),
         }),
       )
       return frontCulls(device, module, 'fsFront', FRONT_OUTPUTS[outputs], outputs, cut, true)
@@ -74,7 +76,7 @@ export function createFrontStages(
     const module = moduleOf(() =>
       device.createShaderModule({
         label: 'Trillion3D front stage',
-        code: blendFrontSplitShader(clipping, graphs, offsets, cut),
+        code: blendFrontSplitShader(clipping, graphs, offsets, cut, shaded),
       }),
     )
     const [surface, base] = FRONT_SPLIT_OUTPUTS
@@ -83,11 +85,14 @@ export function createFrontStages(
       frontCulls(device, module, 'fsFrontBase', base, 3, cut, false, EQUAL_DEPTH),
     )
   }
-  // The set of the variant that cuts the water's surface exists where the programs are the variant for a world with exclusion volumes.
-  return (outputs: FrontOutputs, cut = false) =>
-    cut && world.exclusion
-      ? (cutSets[outputs] ??= setOf(outputs, true))
-      : (sets[outputs] ??= setOf(outputs, false))
+  // The set of the variant that cuts the water's surface exists where the programs are the variant for a world with exclusion volumes;
+  // the shaded variant (`blendFrontShader`'s `shaded`) of a layer that writes its surface (`outputs` past zero).
+  return (outputs: FrontOutputs, cut = false, shaded = false) => {
+    const at = shaded && outputs > 0 ? outputs + 4 : outputs
+    return cut && world.exclusion
+      ? (cutSets[at] ??= setOf(outputs, true, at > 3))
+      : (sets[at] ??= setOf(outputs, false, at > 3))
+  }
 }
 
 /** The depth the second pass of a split lit layer tests (`splitStage`): the one the first wrote, equal — written by none. */

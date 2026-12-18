@@ -15,14 +15,15 @@ export type TerrainSamples = {
   /** How many quads are holes: none, and no quad's holes are read. */
   holeCount: number
   readonly present: Uint8Array
-  /** The writes of heights, weights or holes each component's samples were met by, and of them all:
-   *  what grass grown over a component reads to grow it again (`grass/grassField.ts`). */
+  /** The writes of heights, weights or holes each component's samples were met by, and its
+   *  changes of presence (`setComponent`), and of them all: what grass grown over a component
+   *  reads to grow it again (`grass/grassField.ts`, `grass/blades/groundClipmap.ts`). */
   readonly revisions: Uint32Array
   revision: number
   readonly layers: readonly TerrainLayer[]
   readonly weights: Uint8Array
   /** The least sum of its four samples' weights by which each layer dominates a quad
-   *  (`TerrainLayer.minimumWeight`, `dominantLayer`). */
+   *  (`TerrainLayer.minimumWeight`, `dominantLayer`); a mask's infinite: it dominates none. */
   readonly leastSums: Float64Array
   /** What a quad no layer dominates is made of, when its component names nothing. */
   physicalMaterial: TerrainPhysicalMaterial | undefined
@@ -43,7 +44,9 @@ export function terrainSamples(
   return {
     layers,
     weights: new Uint8Array(count * layers.length),
-    leastSums: Float64Array.from(layers, (layer) => 4 * 255 * (layer.minimumWeight ?? 0)),
+    leastSums: Float64Array.from(layers, (layer) =>
+      layer.mask ? Infinity : 4 * 255 * (layer.minimumWeight ?? 0),
+    ),
     physicalMaterial: undefined,
     componentMaterials: new Array(grid.componentsX * grid.componentsZ).fill(undefined),
     grid,

@@ -8,13 +8,14 @@ import type { WebgpuPagesRuntime } from '../runtime.ts'
 import { createWebgpuGpuState, type WebgpuGpuState } from './gpu.ts'
 import { createWebgpuRunState } from './runState.ts'
 import type { WebgpuRunState } from './run.ts'
-import { createWebgpuVisState, type WebgpuVisState } from './vis.ts'
+import type { WebgpuVisState } from './vis.ts'
+import { createWebgpuVisState } from './visState.ts'
 import type { WebgpuTimingState } from './timing.ts'
 import type { ViewFrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { createViewScale, type ViewScale } from '../../view/viewScale.ts'
 import type { ScaleControl } from '../../scale/scaleControl.ts'
 import { NO_OVERRIDES, type ViewOverrides } from './viewOverrides.ts'
-import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
+import { DRAWN_FORCED, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 import type { ColorGradingValues } from '../../../../../sdk-core/src/contracts/colorGradingOptions.ts'
 
 /**
@@ -71,6 +72,7 @@ export const TARGET_GPU_KEYS = [
   'hdrView',
   'displayTexture',
   'displayView',
+  'displayLightView',
   'canvasOnly',
   'composedDisplay',
   'composingDisplay',
@@ -383,10 +385,15 @@ export function breakHeldFrame(
   else if (view.hold) rt.run.gate.breakView(cause, view.hold)
 }
 
-/** After a view drawn aside rendered: breaks the main view's hold for `cause` when that view drew an image (not one held, nor one it waited for),
- *  which the main view composites (a mirror). Whether it did. */
-export function breakMainHeld(rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>, cause: number) {
-  if (rt.run.frameHeld || rt.run.heldEmpty) return false
+/** After a view drawn aside rendered, `drawnBecause` the reason it drew by: breaks the main view's hold for `cause` when that view drew an image
+ *  for a reason of its own (not one held, nor one it waited for, nor one drawn again only because a measurement forces the draws,
+ *  `DRAWN_FORCED`: the image its own hold holds), which the main view composites (a mirror). Whether it did. */
+export function breakMainHeld(
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>,
+  cause: number,
+  drawnBecause: string | null | undefined,
+) {
+  if (rt.run.frameHeld || rt.run.heldEmpty || drawnBecause === DRAWN_FORCED) return false
   breakHeldFrame(rt, rt.views.main, cause)
   return true
 }

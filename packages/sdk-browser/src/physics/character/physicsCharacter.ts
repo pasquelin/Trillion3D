@@ -14,6 +14,7 @@ import type { TickRecords, ToPhysics } from '../protocol.ts'
 import { createTwoSteps, eachRecord } from '../step/twoSteps.ts'
 import { lerpArray } from '../../../../math/src/scalar/reals.ts'
 import { createArmProbe } from './armSweep.ts'
+import type { NearCharacter } from '../bodies/nearBody.ts'
 
 /** The session's end of the character (`PhysicsSession.character`). */
 export interface CharacterPort {
@@ -31,6 +32,8 @@ export interface CharacterPort {
   cast(query: Uint32Array, answer: (hit: Uint32Array) => void): void
   /** The engine id of the character's capsule, which its own queries pass through. */
   readonly self: number
+  /** The body made on it, as drawn (`bodiesNear`), while one is: `null` once disposed. */
+  body: NearCharacter | null
 }
 
 /**
@@ -56,6 +59,7 @@ export function createCharacterPort(
     gravity,
     cast,
     self,
+    body: null as NearCharacter | null,
     flush() {
       open = true
       held.splice(0).forEach(post)
@@ -151,6 +155,18 @@ function fireEvents(view: View, events: CharacterEvents) {
   view.landed = -1
 }
 
+/** A character's view of its body as the reports leave it: falling, at the origin, before any. */
+const createView = (): View => ({
+  feet: new Float64Array(3),
+  states: { from: new Float64Array(3), to: new Float64Array(3) },
+  velocity: new Float64Array(3),
+  grounded: false,
+  mode: 'falling',
+  crouched: false,
+  landed: -1,
+  jumps: 0,
+})
+
 /**
  * A CHARACTER WHOSE BODY IS THE MODULE'S, in the world's physics worker (`characterDriver.ts`): the
  * same `CharacterBody` the controller drives, with the same settings, but the capsule meets every
@@ -163,16 +179,7 @@ export function createPhysicsCharacter(
   port: CharacterPort,
   settings: CharacterSettings,
 ): CharacterBody {
-  const view: View = {
-    feet: new Float64Array(3),
-    states: { from: new Float64Array(3), to: new Float64Array(3) },
-    velocity: new Float64Array(3),
-    grounded: false,
-    mode: 'falling',
-    crouched: false,
-    landed: -1,
-    jumps: 0,
-  }
+  const view = createView()
   const { feet, velocity } = view,
     { from, to } = view.states,
     steps2 = createTwoSteps(1),
@@ -181,6 +188,8 @@ export function createPhysicsCharacter(
   let presses = 0
   const { gravity, changed, configure } = createSettingsSync(port, settings)
   port.hear = (report, records, steps) => hearTick(view, steps2, report, records, steps)
+  const near: NearCharacter = { feet: drawn, velocity, settings }
+  port.body = near
   return {
     feet,
     velocity,
@@ -197,6 +206,7 @@ export function createPhysicsCharacter(
       ;[feet[0], feet[1], feet[2]] = [x, y, z]
       from.set(feet)
       to.set(feet)
+      drawn.set(feet)
       velocity.fill(0)
       configure([x, y, z])
     },
@@ -213,6 +223,7 @@ export function createPhysicsCharacter(
     },
     dispose() {
       port.hear = null
+      if (port.body === near) port.body = null
       port.send({ type: 'character', settings: null, gravity: gravity(), feet: null })
     },
   }

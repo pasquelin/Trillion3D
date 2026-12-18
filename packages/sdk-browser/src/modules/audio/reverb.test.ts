@@ -1,14 +1,16 @@
 // The filters a sound runs through never ring: the early reflections' network, simulated sample by
 // sample with the Web Audio biquad as a browser computes it, dies away in every room, and no
 // low-pass lifts the frequencies at its cutoff.
+import { setTimeout as pause } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { SoundReverb } from '../../../../sdk-core/src/modules/audio/soundSettings.ts'
-import { audioWorld } from './audioWorld.fixture.ts'
-import { FakeContext, asContext, seconds } from './fakeAudio.fixture.ts'
+import { audioWorld, loopingAt } from './audioWorld.fixture.ts'
+import { FakeContext, asContext } from './fakeAudio.fixture.ts'
 import { ReverbUnit } from './reverb.ts'
 import { tailOf as drawnTail } from './reverbTail.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 const RATE = 48000
 
@@ -112,8 +114,7 @@ test("a sound's low-pass lifts no frequency at its cutoff", async () => {
   const world = audioWorld()
   const room = object.audioVolume(null, { exteriorLPF: 800 })
   room.scale.set(10, 10, 10)
-  const outside = object.sound(seconds(4), { loop: true, attenuation: { attenuate: false } })
-  outside.position.set(0, 0, -50)
+  const outside = loopingAt([0, 0, -50], { attenuation: { attenuate: false } })
   world.add(room, outside)
   await world.settled()
   world.frame()
@@ -127,8 +128,7 @@ type Drawn = { convolver: { buffer: Tail | null } }
 /** `unit`'s tail once drawn, the tasks it is drawn across let run. */
 async function tailOf(unit: Network) {
   const { convolver } = unit as unknown as Drawn
-  for (let turn = 0; turn < 10000 && !convolver.buffer; turn++)
-    await new Promise((settle) => setTimeout(settle, 0))
+  await stepUntil(() => convolver.buffer, 10000, pause, 0)
   return convolver.buffer!
 }
 
@@ -167,8 +167,7 @@ test('a tail is drawn off the frame, once for equal settings, again for settings
   assert.ok((await tailOf(second)) === tail, 'one tail for the two')
   settings.decayTime = 3.5
   ;(first as unknown as ReverbUnit).configure(settings, [10, 10, 10])
-  for (let turn = 0; turn < 10000 && (first as unknown as Drawn).convolver.buffer === tail; turn++)
-    await new Promise((settle) => setTimeout(settle, 0))
+  await stepUntil(() => (first as unknown as Drawn).convolver.buffer !== tail, 10000, pause, 0)
   assert.equal((await tailOf(first)).length, 3.5 * 48000, 'drawn again for its edited decay')
 })
 

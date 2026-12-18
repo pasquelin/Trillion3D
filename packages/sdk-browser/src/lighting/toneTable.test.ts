@@ -9,7 +9,7 @@ import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { TONE_MAPPING_RANK } from '../../../sdk-core/src/scene/core/environment.ts'
 import { linearToSrgb, srgbToLinear } from '../../../math/src/color/color.ts'
 import { DISPLAY_VALUE_WGSL } from './toneMappingWgsl.ts'
-import { bakeRun } from './toneBake.fixture.ts'
+import { bakeRun, tableFor } from './toneBake.fixture.ts'
 import { EXPOSURE_MIDDLE_GREY } from '../../../sdk-core/src/contracts/exposureOptions.ts'
 import { balances, whiteBalanceMatrix } from './whiteBalance.ts'
 import { multiply3 } from '../../../math/src/matrix/matrix3.ts'
@@ -65,13 +65,6 @@ test('a light the curve does not define shows 0 on the path that reads no table,
   near(run.displayValue([0.18, 0.18, 0.18], R.filmic), [0.4607, 0.4607, 0.4607], 'grey', 2e-3)
 })
 
-/** The table's colour for the light `light` under the curve `rank`, through its code and back, so
- *  that no interpolation is in it, scaled back by the table's scale: the display value the table
- *  holds for that light. */
-const tableFor = (settings: ColorGradingSettings, rank: number, light: number[]) => {
-  const table = bakeRun(settings, rank)
-  return table.tableColor(table.shaperCode(light, 0)).map((v) => v * table.bake.device[3])
-}
 const greyAt = (value: number) => [value, value, value]
 
 test('the baked table, at its defaults, is the display curve: every curve, over lights the film curve keeps under white', () => {

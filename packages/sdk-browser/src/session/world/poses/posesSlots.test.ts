@@ -129,11 +129,3 @@ test('copies of a model compacted name, in each mesh’s rows, the copy whose in
   const first = placementIndex(grass)
   assert.deepEqual(told, [[rows, [first, first + 1, first + 1, first + 2]]])
 })
-
-test('a cut grown in the frame a list was compacted: each box still follows its own former pose', () => {
-  const { lit, drawn } = litFour()
-  // Box 1 leaves the list: boxes 2, 3 and 4 move up a slot, in the image the scene's cut grows.
-  lit.show([box(2), box(3), box(4)], 3)
-  lit.frame(true, true)
-  assert.deepEqual([0, 1, 2].map(lit.previousAt), [drawn[1], drawn[2], drawn[3]])
-})

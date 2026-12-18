@@ -10,14 +10,15 @@ import { Group } from './object3d.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { Material } from '../material/material.ts'
-import { countingLink } from './sceneLink.fixture.ts'
+import { countingLink, ownKeys } from './sceneLink.fixture.ts'
 import { ObjectPhysics } from '../../physics/body/engine.ts'
+import { Skeleton } from '../animation/engine.ts'
+import { WaterSurface } from '../../fluids/waterSurface.ts'
+import { contentWrites } from '../../scene/core/nodeEdits.ts'
 
 test('a mesh holds its shape, its matter and its primitive, nothing more of its own', () => {
   const mesh = new Mesh(new Geometry(), new Material('meshBasic'))
-  const own = Object.keys(new Group())
-  const added = Object.keys(mesh).filter((key) => !own.includes(key))
-  assert.deepEqual(added.sort(), ['_geometry', '_material', 'primitive'])
+  assert.deepEqual(ownKeys(mesh), ['_geometry', '_material', 'primitive'])
   assert.equal(mesh.isMesh, true, 'the flag reads from the class')
   assert.equal(mesh.morphTargetInfluences, undefined, 'no morph, no weights')
 })
@@ -44,6 +45,35 @@ test('a mesh is heard by its geometry and materials only while it is in a world'
   scene.remove(mesh)
   scene.add(mesh)
   assert.deepEqual([other._listeners.size, material._listeners.size], [1, 1], 'relinked: once')
+})
+
+test('waves or a skeleton set on a mesh in a world reach the world and the content journal', () => {
+  const scene = new Group(),
+    { link, heard } = countingLink()
+  scene._link = link
+  const mesh = new Mesh()
+  scene.add(mesh)
+  const surface = new WaterSurface({ level: 0, waves: [] })
+  const sets: [string, () => void][] = [
+    ['waves', () => (mesh.waves = surface)],
+    ['waves unset', () => (mesh.waves = null)],
+    ['a skeleton', () => (mesh.skeleton = new Skeleton([new Group()]))],
+    ['no skeleton', () => (mesh.skeleton = undefined)],
+  ]
+  for (const [what, set] of sets) {
+    const told = heard.length,
+      noted = contentWrites()
+    set()
+    assert.deepEqual(heard.slice(told), [mesh], `${what}: the world told`)
+    assert.equal(contentWrites(), noted + 1, `${what}: noted once`)
+  }
+  const told = heard.length
+  mesh.waves = null
+  assert.equal(heard.length, told, 'the same waves set again tell nothing')
+  const outside = new Mesh()
+  outside.waves = surface
+  assert.equal(outside.waves, surface, 'out of a world: kept, told to none')
+  assert.deepEqual(ownKeys(new Mesh()), ['_geometry', '_material', 'primitive'], 'none held unset')
 })
 
 test('a mesh wearing matter that tells nothing enters and leaves a world', () => {

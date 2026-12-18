@@ -193,7 +193,7 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
     pictures,
     path: step.name,
     seconds: (read.t1 - read.t0) / 1000,
-    numbers: pathNumbers(read.windows as unknown as KeptWindow[], span),
+    numbers: pathNumbers(read.windows as unknown as KeptWindow[], span, read.whys),
     report,
     landed,
     quality: { begin, end: qualitySaid(JSON.parse(text)) },

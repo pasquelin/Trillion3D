@@ -1,28 +1,17 @@
-import {
-  FRONT_OUTPUTS,
-  frontStamp,
-  type FrontLayer,
-  type FrontOutputs,
-} from '../lighting/reflections/frontLayer.ts'
-import {
-  beginFrontTiles,
-  FRONT_TILE_GROUP,
-  type FrontTiles,
-} from '../lighting/reflections/frontTiles.ts'
-import { colorBytesPerSample } from '../gpu/core/colorBytes.ts'
+import { frontStamp, type FrontOutputs } from '../lighting/reflections/frontLayer.ts'
+import { beginFrontTiles } from '../lighting/reflections/frontTiles.ts'
 import { compiledOrSwapped } from '../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
-import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
-import { drawBlendRuns, type BlendRuns } from './draw.ts'
-import { frameRecord } from '../frame/frameRecord.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
-import { WATER_GROUP, waterFrontOf, waterTableGroup } from '../modules/water/engine.ts'
-import { emptyGroup } from './transmission/distortionGroups.ts'
-import { REFLECTION_GROUP } from '../lighting/rays/view/viewLayout.ts'
+import { waterFrontOf } from '../modules/water/engine.ts'
+import { encodeFrontRuns } from './frontRuns.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
-import { tracesTranslucent } from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import {
+  projectsFrontSuns,
+  tracesTranslucent,
+} from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/wanted.ts'
 import { frontStageOf } from './frontStage.ts'
 import { drawnBlendItems } from './drawnItems.ts'
@@ -32,15 +21,15 @@ import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
 import { translucentLightVolumeAhead } from '../modules/translucentLightVolume/engine.ts'
 
-/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none — and put
- *  back at a session's close (`frameRecord`), so the group a pass drew on names no closed
- *  session: no reflection read, near to far — the depth it writes rejects early what lies behind
- *  —, on the items group (`blendItemsGroup`), which the front stages' layout holds; the water's
- *  with the others, or apart where its surface is cut. */
-const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
-
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
-const frontRead = { outputs: 0 as FrontOutputs, traced: false }
+const frontRead = {
+  outputs: 0 as FrontOutputs,
+  traced: false,
+  normalsOnly: false,
+  shaded: false,
+  /** The outputs of the other variant compiled ahead (`otherAhead`); −1 where none is. */
+  otherOutputs: -1,
+}
 
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
@@ -51,7 +40,9 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false }
  * front layer (`ReflectionSettings.frontLayer`) or the sampled lighting lights it
  * (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the
  * covering depth alone, which the depth pyramid folds in. The traced translucency's denoiser reads
- * the layer's normal and roughness.
+ * the layer's normal and roughness. Where nothing else reads the surface, the projection of the
+ * suns' shadow on the layer (`projectsFrontSuns`) reads its normals alone (`normalsOnly`: outputs 1,
+ * 8 bytes a pixel, none of the trace's targets).
  */
 function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blendState)) {
   const { gpu, blendState } = rt
@@ -75,14 +66,44 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   )
     return
   frontRead.traced = frontLayer
-  frontRead.outputs =
-    lit && sampledFront
-      ? 3
-      : frontLayer || tracedTranslucencyTraced(rt)
-        ? (Math.max(stage, 1) as FrontOutputs)
-        : 0
+  // The suns' shadow projected onto the layer (`projectsFrontSuns`): its band of the traced radiance, and its normals.
+  frontRead.shaded = projectsFrontSuns(rt)
+  const own = (lit && sampledFront) || frontLayer || tracedTranslucencyTraced(rt)
+  // The layer's own outputs; where the translucent layer's sun shadow alone reads its surface, its normals alone (outputs 1): the
+  // receiver's and the denoise's, none of the reflecting surface's other targets, no lobes (the projection reads no coat on the layer:
+  // its fragments' own trace reads none).
+  const outputs = (lit && sampledFront ? 3 : own ? Math.max(stage, 1) : 1) as FrontOutputs
+  frontRead.normalsOnly = !own && frontRead.shaded
+  frontRead.outputs = own || frontRead.shaded ? outputs : 0
+  // The other variant, compiled ahead where the shadow is traced: the shaded one where a sun comes to project, the plain one where
+  // it stops. A layer the shadow alone reads has no plain set to fall back on (its pass draws nothing else): its shaded set is
+  // compiled ahead whatever the suns; a layer of its own falls back on the other variant while one compiles (`drawnSet`), and
+  // compiles it ahead only where a sun of the scene casts (a sun that comes to cast starts it then).
+  const ahead = tracesTranslucent(rt) && (!own || rt.lights.store.shadowedSuns > 0)
+  frontRead.otherOutputs = !ahead ? -1 : frontRead.shaded ? (own ? outputs : 0) : outputs
   return frontRead
 }
+
+/** The other variant of the stage set a pass writing `read` draws with (`frontRead.otherOutputs`): the shaded one while no sun's
+ *  shadow is projected onto the layer, the plain one while one is — compiled ahead, so that the image a sun comes to project in, or
+ *  stops, finds it made. None where none is compiled ahead. */
+const otherAhead = (
+  pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
+  read: typeof frontRead,
+  cut = false,
+) =>
+  read.otherOutputs < 0
+    ? undefined
+    : pipelines.front(read.otherOutputs as FrontOutputs, cut, !read.shaded)
+
+/** The front stage set a pass writing `read` draws with (`createFrontStages`), the water's cut one with `cut`: the shaded variant
+ *  where the suns' shadow is projected onto a layer whose pass writes its surface without lighting it — its lit fragments that do not
+ *  reflect write their normal too. */
+const frontStageSet = (
+  pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
+  read: typeof frontRead,
+  cut = false,
+) => pipelines.front(read.outputs, cut, read.shaded)
 
 /** The blended `layers` as the records will read them (`writeBlendRecords`): a sky surface is a
  *  layer of none. */
@@ -138,11 +159,12 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     // A water surface among them asks the front layer from their join on (`waterFrontOf`): the
     // plan holds it only then, and the stage their first image binds is made before it.
     water = drawn.some((layer) => layer.surface.water === true)
-  const outputs = frontOutputsFor(rt, lit, stage, water)?.outputs,
-    front = outputs === undefined ? undefined : pipelines.front(outputs)
+  const read = frontOutputsFor(rt, lit, stage, water),
+    front = read && frontStageSet(pipelines, read)
+  // The other variant compiled ahead (`otherAhead`) is no join's to wait for: `startFrontStages` starts it.
   return Promise.all([
     front?.prepare(),
-    front && pipelines.water?.exclusion && pipelines.front(outputs!, true).prepare(),
+    read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareLayerStages(rt, layers),
   ])
@@ -154,11 +176,34 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
  *  retired count: the move back draws them at the next image, which finds the stages of the lights
  *  and settings of now made, as the lit program is (`askBlendReach`). */
 export function startFrontStages(rt: WebgpuPagesRuntime) {
-  const outputs = frontOutputsOf(rt, rt.blendState.blendGpu.length)?.outputs,
+  const read = frontOutputsOf(rt, rt.blendState.blendGpu.length),
     pipelines = rt.vis.blendPipelines
-  if (outputs === undefined || !pipelines) return
-  pipelines.front(outputs).start()
-  if (pipelines.water?.exclusion) pipelines.front(outputs, true).start()
+  if (!read || !pipelines) return
+  frontStageSet(pipelines, read).start()
+  otherAhead(pipelines, read)?.start()
+  if (!pipelines.water?.exclusion) return
+  frontStageSet(pipelines, read, true).start()
+  otherAhead(pipelines, read, true)?.start()
+}
+
+/**
+ * The stage set a pass writing `read` draws with now (the water's cut one with `cut`): its own (`frontStageSet`) where compiled —
+ * swapped in where not (`compiledOrSwapped`) —, else, while it compiles, the other variant of the same outputs where that one is: the
+ * shaded and the plain sets keep the same fragments and write the same targets, the shaded one the normals of the lit fragments
+ * that do not reflect besides, so the image a sun comes to project in, or stops, still draws its front pass — those fragments trace
+ * their own shadow meanwhile. None while neither is compiled.
+ */
+function drawnSet(
+  device: GPUDevice,
+  pipelines: NonNullable<WebgpuPagesRuntime['vis']['blendPipelines']>,
+  read: typeof frontRead,
+  gate: WebgpuPagesRuntime['run']['gate'],
+  cut = false,
+) {
+  const own = frontStageSet(pipelines, read, cut)
+  if (compiledOrSwapped(device, own, gate, CAUSE.programLanded)) return own
+  const other = pipelines.front(read.outputs, cut, !read.shaded)
+  return other !== own && other.ready ? other : undefined
 }
 
 /**
@@ -192,19 +237,18 @@ export function encodeFrontPass(
   if (reflection?.front.drawn === frontStamp(run.frame)) return
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
-  const { outputs, traced } = read
+  const { outputs, traced, normalsOnly, shaded } = read
   // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is
   // swapped in (`compiledOrSwapped`): asked, the frames held, before the session's first image, and
   // after it started with no frame held — no front pass until it lands, as while none is wanted —,
   // its landing drawing the view again. A world that comes to want another stage later (the water
   // turned on) never freezes for its compile.
-  const set = vis.blendPipelines.front(outputs)
-  if (!compiledOrSwapped(device, set, run.gate, CAUSE.programLanded)) return
+  const set = drawnSet(device, vis.blendPipelines, read, run.gate)
+  if (!set) return
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
-  const cutSet = vis.blendPipelines.water?.exclusion
-    ? vis.blendPipelines.front(outputs, true)
-    : undefined
-  if (cutSet && !compiledOrSwapped(device, cutSet, run.gate, CAUSE.programLanded)) return
+  const cut = vis.blendPipelines.water?.exclusion === true,
+    cutSet = cut ? drawnSet(device, vis.blendPipelines, read, run.gate, true) : undefined
+  if (cut && !cutSet) return
   const hizFront = hiz.front(true)
   if (!hizFront) return
   const { front } = reflection
@@ -212,89 +256,24 @@ export function encodeFrontPass(
     front.depth.width,
     front.depth.height,
   ])
-  const descriptor = front.begin(frontStamp(run.frame), hizFront, outputs, gpu, !!set.base)
+  const descriptor = front.begin(
+    frontStamp(run.frame),
+    hizFront,
+    outputs,
+    gpu,
+    !!set.base,
+    normalsOnly,
+    // The band of the suns' shadow on the layer, which the shadow projection writes after this pass (`projectsFrontSuns`).
+    shaded,
+  )
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0
+  // Which variant drew the layer: its own, or the other one standing in while its own compiles (`drawnSet`).
+  front.drawnShaded = set === frontStageSet(vis.blendPipelines, read) ? shaded : !shaded
   // The tiles the layer lights start empty where the pass that marks them begins.
   const tiles = outputs === 3 ? front.tiles : undefined
   if (tiles) beginFrontTiles(encoder, tiles)
   const group = blendItemsGroup(rt, device)
   encodeFrontRuns(rt, device, encoder, front, descriptor, { set, cutSet, tiles, group })
   if (outputs === 3) front.surfaceFrom(encoder)
-}
-
-/** What the front pass's render passes draw with: the front stage's set — its second pass's (`base`) where the device draws the lit
- *  layer in two — and the water's cut one where the programs cut its surface, the lit tiles' mask where the layer is lit, the items
- *  group (`blendItemsGroup`). */
-type FrontRunsWith = {
-  set: FrontStagePipelines
-  cutSet: FrontStagePipelines | undefined
-  tiles: FrontTiles | undefined
-  group: GPUBindGroup
-}
-
-/**
- * @internal The front pass's render passes over the layer `front`, the first into `descriptor` (`FrontLayer.begin`): one where the device
- * holds the layer's targets in one. Where it draws the lit layer in two (`set.base`, chosen once with the stages, `frontStage.ts`),
- * the base colour's after it (`FrontLayer.basePass()`), over the same runs in the same order — the same fragment kept at each pixel,
- * the same image —, said once a session (`front-layer-split`).
- */
-export function encodeFrontRuns(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  front: FrontLayer,
-  descriptor: GPURenderPassDescriptor,
-  runs: FrontRunsWith,
-) {
-  drawFrontRuns(rt, device, encoder.beginRenderPass(descriptor), runs, runs.set, runs.cutSet)
-  const { base } = runs.set
-  if (!base) return
-  sayFrontSplit(rt, device)
-  const second = encoder.beginRenderPass(front.basePass())
-  drawFrontRuns(rt, device, second, runs, base, runs.cutSet?.base)
-}
-
-/** The runs drawn into `pass` through `set`, the water's apart through `cutSet` where the programs cut its surface, on the items
- *  group and the lit tiles' mask of `runs`, then the pass ended: the one sequence each pass of a split layer repeats. */
-function drawFrontRuns(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  pass: GPURenderPassEncoder,
-  { tiles, group }: FrontRunsWith,
-  set: RankedPipelines,
-  cutSet: RankedPipelines | undefined,
-) {
-  if (tiles) pass.setBindGroup(FRONT_TILE_GROUP, tiles.maskGroup)
-  pass.setViewport(0, 0, rt.gpu.targetSize[0], rt.gpu.targetSize[1], 0, 1)
-  frontRuns.group = group
-  frontRuns.water = cutSet ? undefined : 'with'
-  rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, frontRuns)
-  if (cutSet) {
-    // The group of the reflection's place holds nothing here, as it does in the water's depth pass.
-    if (!tiles) pass.setBindGroup(REFLECTION_GROUP, emptyGroup(device))
-    pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
-    frontRuns.water = 'only'
-    rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, frontRuns)
-  }
-  pass.end()
-}
-
-/** The sessions told that their device draws the lit layer in two passes: once each. */
-const splitSaid = new WeakSet<WebgpuPagesRuntime>()
-
-/** Says once a session that its device draws the lit front layer in two passes (`front-layer-split`): the same image, a second pass
- *  over the transparent runs, its five targets' colour bytes a sample (`bytes`) past what the device holds (`limit`). */
-function sayFrontSplit(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (splitSaid.has(rt)) return
-  splitSaid.add(rt)
-  rt.diag.engineDiagnostic(
-    'front-layer-split',
-    "The device holds fewer colour bytes a sample than the lit front layer's targets take: it is drawn in two passes, the same image",
-    {
-      kind: 'warning',
-      bytes: colorBytesPerSample(FRONT_OUTPUTS[3].map(({ format }) => format)),
-      limit: device.limits.maxColorAttachmentBytesPerSample,
-    },
-  )
 }

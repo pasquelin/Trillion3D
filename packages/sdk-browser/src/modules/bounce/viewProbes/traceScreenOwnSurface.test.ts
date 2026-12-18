@@ -9,20 +9,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
-import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
+import { unit, type Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { VIEW_PROBE_FLAGS as F } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { traceScreenShader } from './traceWgsl.ts'
 import { traceSceneShader } from './traceSceneWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 const screen = traceScreenShader(8, [4, 4])
-const IDENTITY = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+const IDENTITY = builtins.mat4x4f(...IDENTITY_MATRIX4)
 
 type Probe = { P: Vec3; depth: number; N: Vec3; speed: number; foliage: boolean; hair: boolean }
 type Marching = { spMarch: (...args: unknown[]) => unknown }
-const unit = (v: Vec3): Vec3 => {
-  const length = Math.hypot(...v)
-  return v.map((c) => c / length) as Vec3
-}
 /** A probe at the middle of the view, on a face toward +z unless `N` says another, of the kind `kind` says. */
 const face = (kind: Partial<Probe> = {}): Probe => ({
   P: [0, 0, 0.5],
@@ -64,7 +61,7 @@ function cast(probe: Probe, d: Vec3, flags = 0) {
     screenTraceDepthThresholdScale: () => 1,
     spMaxTrace: () => 10,
   })
-  return spScreenBegin(probe, [32, 32], unit(d)).live
+  return spScreenBegin(probe, [32, 32], unit([d[0], d[1], d[2]])).live
 }
 
 test('the screen casts no ray into a probe’s own surface: below its plane, grazing or straight in, the ray goes to the scene stage; above the plane and along it the screen marches it', () => {

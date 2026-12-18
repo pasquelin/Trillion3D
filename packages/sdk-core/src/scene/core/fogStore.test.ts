@@ -24,6 +24,7 @@ import {
   SKY_MODULE,
   DEFAULT_SKY_QUALITY,
 } from '../../modules/sky/engine.ts'
+import { sunLight } from '../light/store.fixture.ts'
 
 const GREY = [0.5, 0.5, 0.5] as const
 
@@ -34,16 +35,7 @@ test('the store writes the sun the fog scatters: the one it holds, else the firs
     direction: [number, number, number],
     intensity: number,
     atmosphereSun?: boolean,
-  ) =>
-    store.add({
-      id,
-      kind: 'directional',
-      direction,
-      color: [1, 0.5, 0],
-      intensity,
-      castsShadow: false,
-      atmosphereSun,
-    })
+  ) => store.add(sunLight({ id, direction, color: [1, 0.5, 0], intensity, atmosphereSun }))
   const sunSlot = () =>
     Array.from(store.environmentPacked.subarray(36 + FOG_SLOT.sun * 4, 36 + FOG_SLOT.sun * 4 + 4))
   store.setEnvironment({ exposure: 1, fog: {} })
@@ -73,14 +65,7 @@ test('the store writes the sun the fog scatters: the one it holds, else the firs
 test('equal suns are told apart by the order of adding, which a removal does not change', () => {
   const store = createSceneLightStore()
   const sun = (id: string, direction: [number, number, number], intensity = 3) =>
-    store.add({
-      id,
-      kind: 'directional',
-      direction,
-      color: [1, 1, 1],
-      intensity,
-      castsShadow: false,
-    })
+    store.add(sunLight({ id, direction, intensity }))
   const toward = (block: Float32Array, at: number) => block.subarray(at, at + 3)
   const air = () => toward(store.atmospherePacked, ATMOSPHERE_SLOT.sunDirection * 4)
   const fog = () => toward(store.environmentPacked, ENVIRONMENT_COEFFICIENTS * 4 + FOG_SLOT.sun * 4)
@@ -145,14 +130,7 @@ test('a change of fog alone leaves light transport, and the bounce probes, as th
   assert.equal(store.transportEpoch, transport)
   store.setEnvironment({ exposure: 1, irradiance: Array(27).fill(0.1) })
   assert.equal(store.transportEpoch, transport + 1)
-  store.add({
-    id: 'sun',
-    kind: 'directional',
-    direction: [0, -1, 0],
-    color: [1, 1, 1],
-    intensity: 1,
-    castsShadow: false,
-  })
+  store.add(sunLight())
   assert.equal(store.transportEpoch, transport + 2)
 })
 

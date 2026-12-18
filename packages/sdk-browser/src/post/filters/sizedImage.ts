@@ -2,12 +2,10 @@ import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
+import { textureAndView, type AttachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 /** One image: its texture and the view the passes name — every mip level of it. */
-export interface Image {
-  readonly texture: GPUTexture
-  readonly view: GPUTextureView
-}
+export type Image = AttachmentTexture
 /** An image of several mip levels, and a view of each. */
 export interface MippedImage extends Image {
   readonly levels: readonly GPUTextureView[]
@@ -23,15 +21,9 @@ export function imageOf(
   usage: GPUTextureUsageFlags,
   mips = 1,
 ): MippedImage {
-  const texture = device.createTexture({
-    label,
-    size: { width: size[0], height: size[1] },
-    format,
-    usage,
-    mipLevelCount: mips,
-  })
+  const { texture, view } = textureAndView(device, label, format, size[0], size[1], usage, mips)
   const levels = Array.from({ length: mips }, (_, at) => levelView(texture, at))
-  return { texture, view: texture.createView(), levels }
+  return { texture, view, levels }
 }
 
 /**
@@ -78,9 +70,10 @@ export function createLayer(
       if (identity.moved()) group = make(source, layer.view!)
       return group!
     },
-    /** Gives the image back, retired with the frame that may still name it. */
-    release() {
-      if (texture) retire(device, texture)
+    /** Gives the image back, retired with the frame that may still name it — destroyed at once where
+     *  its device was `replaced`, which runs nothing more (`retire`). */
+    release(replaced = false) {
+      if (texture) retire(device, texture, replaced)
       texture = layer.view = group = undefined
       layer.bytes = 0
       size = [0, 0]

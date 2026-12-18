@@ -1,12 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ownNameHits, pathHits, surfaceHits } from './check-own-names.ts'
+import { found, termsOf } from './check-own-names.fixture.ts'
 import { countsOf, ratchet } from './own-names-ratchet.ts'
-
-/** Each hit of `text` as its line and its term. */
-const found = (text: string) => ownNameHits('a.ts', text).map((hit) => [hit.line, hit.term])
-/** The terms of `text`'s hits, in order. */
-const termsOf = (text: string) => ownNameHits('a.ts', text).map((hit) => hit.term)
 
 test('a coined name is caught inside a camel, snake or kebab identifier', () => {
   assert.deepEqual(found('const screenProbeView = VSM_PAGE\nload("surface-cache-cards")'), [

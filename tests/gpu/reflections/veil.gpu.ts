@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { runPageOnDawn } from '../../kit/device/onDawn.ts'
 import { ROOM_MAXIMUM } from './roomFrame.ts'
 import type { VeilCase } from './veilPage.ts'
 
@@ -31,13 +31,12 @@ const STEEP: VeilCase[] = [-8, 0, 8].map((yaw) => ({
 }))
 
 test('a closed room reflects no veil of its white background along a pan', async () => {
-  const page = (await loadPage(
+  const result = await runPageOnDawn(
     resolve(import.meta.dirname, 'veilPage.ts'),
     'reflectionVeil',
-  )) as typeof import('./veilPage.ts')
-  const result = await runOnDawn(page.run, [...PAN, ...STEEP])
-  assert.equal(result.error, undefined, result.error)
-  assert.deepEqual(result.errors, [])
+    (page: typeof import('./veilPage.ts'), given) => page.run(given),
+    [...PAN, ...STEEP],
+  )
   console.log(JSON.stringify(result.poses))
   const poses = result.poses!
   poses.forEach(({ maximum, step, pixels }, k) => {

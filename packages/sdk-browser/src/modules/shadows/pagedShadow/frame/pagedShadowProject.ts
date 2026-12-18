@@ -20,6 +20,7 @@ import {
   onePassMaskFormat,
 } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
+import { encodeFrontSunShadow } from './pagedShadowFrontShadow.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import {
   encodePagedShadowVisualize,
@@ -903,7 +904,7 @@ function encodePagedShadowProjection(
   denoiseIterationsOf(frame, image)
   fillProjectionInputs(frame, scratch, image, views)
   const perLight = perLightPathOf(frame, image, views)
-  const standing = projectionStanding(frame, image)
+  const standing = (image.standing = projectionStanding(frame, image))
   // The per-light path is held with the projection: its lights are traced again where it is not.
   if (!standing) perLight?.markStale()
   const hair = rt.gpu.hair?.visible?.shadow
@@ -952,4 +953,7 @@ function holdPagedShadowProjection(rt: WebgpuPagesRuntime, steps: ComputeRun) {
     scratch,
     held.views,
   )
+  // The nearest translucent layer's sun shadow, each image the context was made for: held where the opaque projection is held and
+  // the layer's targets are the ones it last packed from (`frontShadowStands`), projected again otherwise.
+  if (scratch.projecting) encodeFrontSunShadow(held.frame, steps, projectionImage)
 }

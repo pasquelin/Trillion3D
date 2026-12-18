@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createWebgpuBlendPipelines } from './pipelines.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
+import { layoutEntriesOf } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /**
  * Early depth rejection of the blend pass, guarded by its fragment stage.
@@ -39,8 +40,7 @@ test('the blend fragment stage writes nothing to memory', () => {
 test('the blend layout declares no writable storage buffer', async () => {
   const { device } = fakeDevice()
   const { blendBindGroupLayout } = await createWebgpuBlendPipelines(device, [])
-  const entries = (blendBindGroupLayout as unknown as { entries: GPUBindGroupLayoutEntry[] })
-    .entries
+  const entries = layoutEntriesOf(blendBindGroupLayout)
   const inscriptibles = entries.filter(
     (entry) =>
       (entry.visibility & GPUShaderStage.FRAGMENT) !== 0 && entry.buffer?.type === 'storage',

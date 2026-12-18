@@ -26,9 +26,12 @@ export interface PagedShadowTraceBindings {
   /** The blue noise is a read-only storage texture, read by load, not a sampled texture
    *  (`blueNoiseWgsl`). */
   loadOnly?: boolean
+  /** The front's traced radiance, whose band of the suns' shadow a fragment of the nearest translucent layer reads its sun's share
+   *  from before it traces (`frontShadowWgsl.ts`); absent, every fragment traces. */
+  front?: number
 }
 export const pagedShadowTraceBindingsLabel = (t: PagedShadowTraceBindings) =>
-  `${t.view} ${t.noise} ${!!t.loadOnly}`
+  `${t.view} ${t.noise} ${!!t.loadOnly}${t.front === undefined ? '' : ` front ${t.front}`}`
 
 /** The pool's first slice at `binding` of group `group`, read as the paged shadow map passes read it
  *  (`pagedShadowPoolLoadOf`): the same words, compiled for the layout every pool shares

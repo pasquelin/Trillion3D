@@ -8,6 +8,7 @@ import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../packages/math/src/scalar/reals.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
+import { luminanceOf } from '../../../packages/math/src/color/luminance.fixture.ts'
 
 /** The marches from each probe: along its normal, then four about it at each of 30°, 60° and 85°. */
 export const PROBE_DIRECTIONS = 13
@@ -77,7 +78,13 @@ const scratch = new Uint32Array(1)
 const floats = new Float32Array(scratch.buffer)
 /** The float of the bits `word`. */
 export const f32 = (word: number) => ((scratch[0] = word), floats[0])
-export const luminance = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+/** The text of a number with `digits` decimals where its caller names none, as it is where it is not finite. */
+export const numberText =
+  (digits: number) =>
+  (v: number, places = digits) =>
+    Number.isFinite(v) ? v.toFixed(places) : String(v)
+/** `said` where `on`, `not` where not. */
+export const yes = (on: boolean, said: string, not: string) => (on ? said : not)
 
 /** The unit normal of a probe's word (`spProbeWord`): its two octahedral bytes unfolded. */
 export function probeNormal(word: number) {
@@ -131,7 +138,7 @@ function blockAt(words: Uint32Array, window: ProbeWindow, p: number) {
           k,
         ),
       ),
-      black: share((r) => luminance(r.light) < 1e-5),
+      black: share((r) => luminanceOf(r.light) < 1e-5),
       moving: share((r) => (r.end & 1) === 1),
       end: mean(
         rays.map((r) => [f32(r.end & 0x7ffffffe)]),

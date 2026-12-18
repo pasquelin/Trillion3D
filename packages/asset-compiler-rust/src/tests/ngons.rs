@@ -97,7 +97,6 @@ fn the_ma_driver_keeps_the_area_of_a_concave_polygon() {
     fs::write(&source, scene).expect("scene");
     let run = compile_golden_source(&source, "ma-ngone");
     let area = prepared_area(&run, "ma");
-    fs::remove_dir_all(&dir).ok();
     assert!(
         (area - 7.0).abs() < 1e-5,
         "rendered area {area}, expected 7"

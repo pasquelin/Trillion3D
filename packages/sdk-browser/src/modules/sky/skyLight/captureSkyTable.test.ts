@@ -9,6 +9,7 @@ import { createFaceDrawer } from './captureFaces.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import { createSkyLightTargets } from './targets.ts'
+import { dotVector3 as dot } from '../../../../../math/src/vector/vector.ts'
 
 async function drawn(shape: AirShape, position: [number, number, number]) {
   const kit = fakeDevice()
@@ -44,7 +45,6 @@ test('the table’s frame holds the capture’s place and an axis that is no fac
   // The look of the first face, across the planet's up (the scene's y): forward and left are unit
   // and orthogonal to the up.
   const axis = (name: 'forward' | 'left' | 'up') => [...floats.slice(at[name], at[name] + 3)]
-  const dot = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * b[i], 0)
   assert.ok(Math.abs(dot(axis('forward'), axis('up'))) < 1e-3)
   assert.ok(Math.abs(dot(axis('left'), axis('up'))) < 1e-3)
   assert.ok(Math.abs(dot(axis('left'), axis('forward'))) < 1e-3)

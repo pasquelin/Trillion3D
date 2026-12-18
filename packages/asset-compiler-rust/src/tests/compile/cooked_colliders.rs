@@ -2,7 +2,6 @@
 //! tolerance, on the engine's test scenes and on a family of generated scenes of thin closed
 //! parts (`tests/thin_shapes.rs`), each cooked by the test.
 use super::cooked_scene::{cook_fixture, cook_scene, CookedScene, ENGINE_SCENES};
-use super::*;
 use crate::tests::thin_shapes::ThinShapes;
 
 /// The mesh colliders of `scene` with a tolerance (zero tolerances, no level 1, measure float
@@ -10,7 +9,6 @@ use crate::tests::thin_shapes::ThinShapes;
 /// the scene's folder.
 fn colliders_over(scene: CookedScene, name: &str) -> (usize, Vec<String>) {
     let physics = scene.physics();
-    let _ = fs::remove_dir_all(&scene.root);
     let (mut checked, mut over) = (0, Vec::new());
     for c in physics["colliders"].as_array().expect("colliders") {
         let (t, h) = (

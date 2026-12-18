@@ -8,7 +8,7 @@ import {
   type BinKind,
 } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { voxelTwinComing, voxelTwinOf } from './pipelines.ts'
+import { twinOf, voxelTwinComing, voxelTwinOf, type VisRaster } from './pipelines.ts'
 import { visGroupFor } from './visGroup.ts'
 import type { RenderCommands } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
@@ -50,6 +50,16 @@ const voxelClass = (key: number) => key < FEATURE_CLASS_KEYS && (key & CLASS_FEA
  *  slots are walked only then. */
 export const voxelsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, voxelClass, voxelsSeen)
 
+/** Whether layer 0's slots may hold rows of coplanar units: the session draws one layer alone, and
+ *  the detector lifted a placement over another in one plane (`../../placement/coplanar/`) — its
+ *  slots asked, not in place yet (`grantDepthLayers`), its rows capped into layer 0 (`slotOf`).
+ *  Those slots then draw with the twins that write each row's key, its coplanar units in it: the
+ *  rasterizer's own depth would drop them, and the two faces would fight. Layer 0 draws without its
+ *  early depth rejection meanwhile: slots the device refused are asked again at each frame entry
+ *  (`flushCoplanarLayers`), the refusal said once (`coplanar-layers-refused`). */
+export const liftedOnLayerZero = (rt: Pick<WebgpuPagesRuntime, 'vis'>) =>
+  rt.vis.drawLayerSlots === 1 && (rt.vis.coplanar?.layers.deepest ?? 0) > 0
+
 /** Whether the scene holds a cutout cluster (`cutoutClass`): the software raster's plane of keys is
  *  seeded with the hardware depth only then (`../raster/depthSeed.ts`). */
 export const cutoutsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, cutoutClass, cutoutsSeen)
@@ -69,24 +79,25 @@ export type SlotWalk = { draws: number; complete: boolean }
 
 /**
  * Walks a half's slots (`rest` false the main pass's half, true the post pass's) into `encoder`:
- * each slot with a pipeline is set its pipeline — `pipelineOf` of its raster pipeline, the kind of
- * rows its bin holds and whether it is of coplanar layer 0, or the one its caller set for every
- * slot —, binds its group and draws its indirect command; a slot with a pipeline whose group cannot
- * be made yet leaves the walk incomplete. A coplanar layer
- * is one more set of slots, drawn in the same order with the same pipelines: its clusters carry
- * their layer in their row (`page.depthBias`). The raster's halves (`recordSlots`) and the x-ray
- * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so.
+ * each slot with a pipeline is set its pipeline where `own` — its twin in `raster`, the drawn
+ * view's set (`drawnRaster`), of the kind of rows its bin holds and, for rows of no coplanar units
+ * (`ownDepth`: a slot of layer 0, unless a lifted placement waits for its slots,
+ * `liftedOnLayerZero`), the own-depth one (`twinOf`), else its raster pipeline itself; a voxel slot
+ * `raster`'s voxel twin (`voxelTwinOf`) —, else draws with the one its caller set for every slot;
+ * then binds its group and draws its indirect command. A slot with a pipeline whose group cannot be
+ * made yet leaves the walk incomplete. A coplanar layer is one more set of slots, drawn in the same
+ * order with the same pipelines and twins but layer 0's own-depth ones: its clusters carry their
+ * layer in their row (`page.depthBias`).
+ * The raster's halves (`recordSlots`, `own` true) and the x-ray and mesh edge passes (`./xray.ts`,
+ * `./meshEdges.ts`, `software` true: the software raster's rows too) walk them so.
  */
 export function walkSlots(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: RenderCommands,
   rest: boolean,
-  pipelineOf?: (
-    pipeline: GPURenderPipeline,
-    kind: BinKind,
-    firstLayer: boolean,
-  ) => GPURenderPipeline,
+  own: boolean,
+  raster?: VisRaster,
   software = false,
 ): SlotWalk {
   const { vis } = rt,
@@ -95,7 +106,8 @@ export function walkSlots(
   // No layout: no slot binds this frame, the key holding it.
   if (!vis.visBindGroupLayout) return walk
   // A voxel cluster draws on layer 0 alone (`../bins/binsWgsl.ts`).
-  const voxels = voxelsPresent(rt)
+  const voxels = voxelsPresent(rt),
+    lifted = liftedOnLayerZero(rt)
   for (let layer = 0; layer < vis.drawLayerSlots; layer++) {
     const start = layer * BASE_SLOTS + (rest ? HALF_SLOTS : 0)
     for (let bin = 0; bin < HALF_SLOTS; bin++) {
@@ -103,12 +115,13 @@ export function walkSlots(
       const s = start + bin,
         pipeline = visSlotPipeline(rt, s)
       if (!pipeline) continue
-      // A voxel slot draws with the session's twin once it, asked now, landed — never its boxes as
+      // A voxel slot draws with `raster`'s twin once it, asked now, landed — never its boxes as
       // triangles —, the walk walked again till then.
-      const voxelSlot = !!pipelineOf && binKind(bin) === BIN_KIND.VOXEL
-      const voxel = voxelSlot ? voxelTwinOf(vis.raster, pipeline) : undefined
+      const kind = binKind(bin),
+        voxelSlot = own && kind === BIN_KIND.VOXEL
+      const voxel = voxelSlot ? voxelTwinOf(raster, pipeline) : undefined
       if (voxelSlot && !voxel) {
-        if (voxelTwinComing(vis.raster, pipeline)) walk.complete = false
+        if (voxelTwinComing(raster, pipeline)) walk.complete = false
         continue
       }
       const group = visGroupFor(rt, device, s)
@@ -116,10 +129,13 @@ export function walkSlots(
         walk.complete = false
         continue
       }
-      // Layer 0 holds only rows of no coplanar units, which need no depth of their own: `slotOf`
+      // Layer 0 holds only rows of no coplanar units, which need no depth of their own — `slotOf`
       // caps a row's layer at the session's last, and a source's layers are granted before its
-      // pages draw (`grantDepthLayers`).
-      if (pipelineOf) encoder.setPipeline(voxel ?? pipelineOf(pipeline, binKind(bin), layer === 0))
+      // pages draw (`grantDepthLayers`) —, unless it is the last (`liftedOnLayerZero`).
+      if (own)
+        encoder.setPipeline(
+          voxel ?? twinOf(raster, pipeline, kind, layer === 0 && !lifted) ?? pipeline,
+        )
       encoder.setBindGroup(0, group)
       encoder.drawIndirect(indirect, s * 16)
       walk.draws++

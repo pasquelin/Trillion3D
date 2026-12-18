@@ -5,6 +5,7 @@ import { DENSITY_VOLUME_BINDING } from './liveShadingProgram.ts'
 import { type State, type Targets, bufferOf, composeOf, stepImage } from './liveShadingState.ts'
 import { DENSITY_VOLUME_VIEW_BYTES, packView } from './liveShadingView.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 
 /** What the composition reads of the frame: the camera's unprojection numbers and the settings. */
 export interface ComposeFrame {
@@ -136,7 +137,7 @@ function layHoldout(c: ComposeFrame, compose: Composition, holdout: VolumeHoldou
   )
   const render = encoder.beginRenderPass({
     label: 'Trillion3D density volume holdout',
-    colorAttachments: [{ view: gpu.hdrView!, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(gpu.hdrView!)],
   })
   render.setPipeline(compose.holdout!)
   render.setBindGroup(

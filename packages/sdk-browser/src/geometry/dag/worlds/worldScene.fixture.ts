@@ -10,10 +10,7 @@ import { structureIndex } from '../../selection/structure.ts'
 import type { DagRoot } from '../types.ts'
 import { LINK_WORDS, setLink } from './worldLinks.ts'
 import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
-
-/** The placing of a model `x` units along the strip. */
-export const translated = (x: number) =>
-  Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
 /** One placement per object of a world of `leaves` objects per instance at `offsets` along the
  *  strip: object `u` of instance `k`, one unit-wide page at `offsets[k] + u`. */
@@ -34,7 +31,7 @@ export function objectPlacements(leaves: number, offsets: readonly number[] = [0
       const pages = [{ ...page, url: `object${k}-${u}` }]
       const structure = structureIndex({ version: 1, roots: [0], groups: [] }, 1)
       return {
-        world: { elements: translated(offset + u) },
+        world: { elements: translation(offset + u) },
         pages,
         culling: cullingInPlace(pages),
         structure,
@@ -80,7 +77,10 @@ export function followedScene(
   for (let u = 0; u < s.world.leaves; u++) follower.placeInCell(u, u, 0, u, true)
   follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
   follower.sync()
-  return { ...s, placed: world, follower }
+  const leaves = s.world.leaves
+  /** The cells' words, then the files' words. */
+  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  return { ...s, placed: world, follower, drawn }
 }
 
 /** Per object of `s`, how much of it the `drawn` pages cover: a placement all of it, a world page

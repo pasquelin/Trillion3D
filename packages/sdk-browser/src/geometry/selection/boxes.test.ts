@@ -3,14 +3,12 @@
 // declaration is a contract; these three tests hold both ends — who writes it, who reads it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from './collect.ts'
 import type { PageRec, ClusterRoot } from './types.ts'
 import { selectVisiblePages } from '../cut/cut.fixture.ts'
-import { wideCamera } from './dag.fixture.ts'
+import { wideCamera, collectFixture } from './dag.fixture.ts'
 import { culledDagRoots, HELD_EXACT_ASK } from './helpers.fixture.ts'
 import { blendFixture } from './blend.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
-import { graphDraws } from './drawSource.ts'
 
 // The wide camera sees the whole root of `culledDagRoots`: the descent sets `inside` from the
 // first node, and that is the only case where the declaration changes anything.
@@ -21,12 +19,7 @@ const montres = (roots: ReadonlyArray<ClusterRoot<PageRec>>) =>
 
 test('collection declares boxes, which is true of all its pages', () => {
   const fixture = blendFixture()
-  const { roots, allPages } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
+  const { roots, allPages } = collectFixture(fixture)
   assert.ok(roots.length > 0)
   for (const root of roots) assert.equal(root.boxes, true)
   for (const page of allPages) {

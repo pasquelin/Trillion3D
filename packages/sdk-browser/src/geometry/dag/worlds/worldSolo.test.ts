@@ -12,13 +12,11 @@ import { standInDraw } from '../../hlod/hlodSolo.ts'
 /** The world of three HLOD 0 cells followed (`followedScene`): the distance rule draws the first
  *  cell's placements and the two others' actors. */
 function followed() {
-  const { placed: world, follower, ...s } = followedScene()
-  const leaves = s.world.leaves
+  const { placed: world, follower, drawn, ...s } = followedScene()
   /** The cells' words, the files' words, and whether each placement draws. */
   const words = () => [
-    [...world.states.slice(0, leaves)],
-    [...world.files.slice(0, leaves)],
-    Array.from({ length: leaves }, (_, w) => placementDraws(world, w)),
+    ...drawn(),
+    Array.from({ length: s.world.leaves }, (_, w) => placementDraws(world, w)),
   ]
   return { follower, words }
 }

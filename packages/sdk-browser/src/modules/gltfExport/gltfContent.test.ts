@@ -13,9 +13,9 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { sceneWithLoads } from '../../session/saved/savedScene.fixture.ts'
 import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
-const close = (a: number[], b: number[], what: string) =>
-  a.forEach((value, i) => assert.ok(Math.abs(value - b[i]) < 1e-6, `${what}: ${a} against ${b}`))
+const close = (a: number[], b: number[], what: string) => near(a, b, what, 1e-6)
 
 test('an instanced mesh writes each drawn placement as EXT_mesh_gpu_instancing', async () => {
   const scene = new Scene()

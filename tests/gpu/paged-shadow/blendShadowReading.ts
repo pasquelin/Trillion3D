@@ -46,11 +46,13 @@ type Tone = {
 }
 
 /** How an image departs from another: its mean less the other's; its pixels by their gap, within
- *  each of `STEPS` and past them; its blocks of 8 x 8 pixels more than two steps apart and the worst;
+ *  each of `STEPS` and past them, and those more than two steps apart (`apart`); its blocks of 8 x 8 pixels more than two steps apart and the worst;
  *  its profile against the other's — the most a column departs, the root mean square of the columns'
  *  gaps, the shift of its profile that matches the other's best and the gaps left there. */
 type Pair = {
   meanGap: number
+  /** The pixels more than two steps apart: where a dithered share (a fragment's own trace) parts from an undithered one. */
+  apart: number
   steps: number[]
   blocks: number
   worstBlock: number
@@ -58,15 +60,30 @@ type Pair = {
 }
 
 /** The images read: the receiver opaque, blended, and opaque with no slats (`open`), the opaque one
- *  with its mask not denoised (`raw`), and the blended one with no slats (`openBlend`). */
-type Images = Record<'opaque' | 'blend' | 'open' | 'raw' | 'openBlend', Uint8Array>
+ *  with its mask not denoised (`raw`, and again from another open: `rawAgain`), the blended one with
+ *  no slats (`openBlend`) and with its front mask not denoised (`rawBlend`). */
+type Images = Record<
+  'opaque' | 'blend' | 'open' | 'raw' | 'openBlend' | 'rawBlend' | 'rawAgain',
+  Uint8Array
+>
 
 /** The readings of `Images`: each image's tone, four pairs, and the blended image's black pixels —
  *  how many, the first eight's places, and the opaque and the undenoised images there. */
 export type Readings = {
   tones: Record<keyof Images, Tone>
-  pairs: Record<'opaque/blend' | 'raw/blend' | 'opaque/raw' | 'open/openBlend', Pair>
+  pairs: Record<
+    | 'opaque/blend'
+    | 'raw/blend'
+    | 'opaque/raw'
+    | 'open/openBlend'
+    | 'raw/rawBlend'
+    | 'raw/rawAgain',
+    Pair
+  >
   zeros: { count: number; at: number[][]; opaque: number[]; raw: number[] }
+  /** The pixels the undenoised front mask parts from the opaque one's by more than two steps (`raw/rawBlend`'s `apart`), the first
+   *  sixteen: where they lie and their luminance in `raw`, `rawBlend` and `rawAgain`. */
+  parted: { count: number; at: number[][]; raw: number[]; rawBlend: number[]; rawAgain: number[] }
 }
 
 const sideOf = (p: Uint8Array) => Math.round(Math.sqrt(p.length / 4))
@@ -190,16 +207,19 @@ function profileMatch(a: readonly number[], b: readonly number[]) {
 /** How `b` departs from `a` (`Pair`). */
 function pair(a: Uint8Array, b: Uint8Array): Pair {
   const steps = STEPS.map(() => 0).concat(0)
-  let gap = 0
+  let gap = 0,
+    apart = 0
   for (let i = 0; i < a.length / 4; i++) {
     const d = pixelLuminance(b, i) - pixelLuminance(a, i)
     gap += d
+    if (Math.abs(d) > 2) apart++
     const within = STEPS.findIndex((step) => Math.abs(d) <= step)
     steps[within < 0 ? STEPS.length : within]++
   }
   const gaps = blockGaps(a, b)
   return {
     meanGap: tenth(gap / (a.length / 4)),
+    apart,
     steps,
     blocks: gaps.filter((m) => m > 2).length,
     worstBlock: tenth(maxOf(gaps)),
@@ -221,6 +241,21 @@ function zerosOf({ blend, opaque, raw }: Images): Readings['zeros'] {
   }
 }
 
+/** The pixels the undenoised front mask parts from the opaque one's (`Readings.parted`). */
+function partedOf({ raw, rawBlend, rawAgain }: Images): Readings['parted'] {
+  const side = sideOf(raw),
+    at: number[] = []
+  for (let i = 0; i < raw.length / 4; i++)
+    if (Math.abs(pixelLuminance(rawBlend, i) - pixelLuminance(raw, i)) > 2) at.push(i)
+  const first = at.slice(0, 16)
+  const of = (p: Uint8Array) => first.map((i) => tenth(pixelLuminance(p, i)))
+  return {
+    count: at.length,
+    at: first.map((i) => [i % side, Math.floor(i / side)]),
+    ...{ raw: of(raw), rawBlend: of(rawBlend), rawAgain: of(rawAgain) },
+  }
+}
+
 export function readings(images: Images): Readings {
   const quarters = quartersOf(images.opaque)
   const tones = Object.fromEntries(
@@ -233,7 +268,14 @@ export function readings(images: Images): Readings {
       'raw/blend': pair(images.raw, images.blend),
       'opaque/raw': pair(images.opaque, images.raw),
       'open/openBlend': pair(images.open, images.openBlend),
+      // Both undenoised: the opaque mask against the front layer's (#1679). Where the blended fragment read the front layer's band, its
+      // pixel is the projection's own share, undithered, and the pair's first step counts it; where it traced its own, it is dithered.
+      'raw/rawBlend': pair(images.raw, images.rawBlend),
+      // The opaque receiver undenoised twice, two opens of one scene: what two images of the same estimator differ by — the noise
+      // \`raw/rawBlend\` is read against.
+      'raw/rawAgain': pair(images.raw, images.rawAgain),
     },
     zeros: zerosOf(images),
+    parted: partedOf(images),
   }
 }

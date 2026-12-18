@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 import { forgetCapturedImage } from '../backend/state/capture.ts'
 import { dropShownDisplay, keepShownDisplay } from '../io/displayRead.ts'
@@ -5,6 +6,7 @@ import { wantsPhysicalLobes } from './lobesTarget.ts'
 import {
   DEPTH_FORMAT,
   DISPLAY_FORMAT,
+  DISPLAY_LIGHT_FORMAT,
   FEEDBACK_FORMAT,
   hdrTargetDescriptor,
 } from '../../scene/targetFormats.ts'
@@ -46,6 +48,7 @@ import {
 } from './targetAllocation.ts'
 import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** True when the drawn view's frame targets in place are those of `size`, both sizes alike, the
  *  layers' motion target among them exactly where their plan counts it (`programsMoved`): a need that
@@ -115,16 +118,17 @@ export function makeFeedbackTarget(
   width: number,
   height: number,
 ) {
-  rt.gpu.feedbackTexture = device.createTexture({
-    label: 'Trillion3D texture feedback target',
-    size: { width, height },
-    format: FEEDBACK_FORMAT,
-    usage:
-      GPUTextureUsage.RENDER_ATTACHMENT |
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.TEXTURE_BINDING |
-      (rt.context.feedbackTargetAB ? GPUTextureUsage.COPY_SRC : 0),
-  })
+  rt.gpu.feedbackTexture = storageTexture(
+    device,
+    'Trillion3D texture feedback target',
+    { width, height },
+    FEEDBACK_FORMAT,
+    {
+      also:
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        (rt.context.feedbackTargetAB ? GPUTextureUsage.COPY_SRC : 0),
+    },
+  )
   rt.gpu.feedbackView = rt.gpu.feedbackTexture.createView()
 }
 
@@ -176,7 +180,14 @@ const targetMaker =
     targetUsage = usage,
     extent: GPUExtent3DDict = { width, height },
   ) =>
-    device.createTexture({ label, size: extent, format, usage: targetUsage })
+    device.createTexture({
+      label,
+      size: extent,
+      format,
+      usage: targetUsage,
+      // The display seen as light too, for what blends over it in light (`DISPLAY_LIGHT_FORMAT`).
+      ...(format === DISPLAY_FORMAT ? { viewFormats: [DISPLAY_LIGHT_FORMAT] } : {}),
+    })
 
 type TargetMaker = ReturnType<typeof targetMaker>
 
@@ -228,6 +239,7 @@ function makeDisplayTargets(
       })
     : gpu.colorTexture!
   gpu.displayView = gpu.displayTexture.createView()
+  gpu.displayLightView = gpu.displayTexture.createView({ format: DISPLAY_LIGHT_FORMAT })
   // The display colour's view, the display's own: apart, none is made (`makesDisplayColor`).
   gpu.colorView = gpu.colorTexture
     ? size.apart
@@ -368,7 +380,7 @@ export function buildTargets(
 ) {
   const { gpu, vis } = rt,
     { renderWidth: width, renderHeight: height } = size
-  const sampled = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  const sampled = attachmentUsage(),
     usage = sampled | GPUTextureUsage.COPY_SRC
   const target = targetMaker(device, width, height, usage)
   makeRenderTargets(rt, device, size, target, usage)

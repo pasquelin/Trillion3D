@@ -20,25 +20,21 @@ import { createStreamingSource, type StreamingSource } from '../partition/source
 import { createLoadSlots } from '../partition/loadSlots.ts'
 import type { LoadingCell } from '../partition/loadOrder.ts'
 import type { LeafWish, Ranker } from '../partition/plan.ts'
+import { looseGrid } from '../partition/sourceSet.fixture.ts'
 import { packDagSelection } from '../dag/pack/pack.ts'
 import { createLinkFollower } from '../dag/worlds/worldFollow.ts'
 import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
 import type { DagRoot } from '../dag/types.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
-/** A flat loose grid of `cell` metres at HLOD level `level` (-1: the main grid) streamed within
- *  `range` metres, as the simple form lays the city's out. */
-const grid = (cell: number, range: number, level: number) => ({
-  ...{ cell, range, priority: 0, level, blocks: false },
-  ...{ files: level < 0, main: level < 0, flat: true },
-})
 /** The main grid, then HLOD 0 to HLOD 4: each twice as coarse, drawn twice as far. */
 const GRIDS = [
-  grid(128, 384, -1),
-  grid(256, 768, 0),
-  grid(512, 1536, 1),
-  grid(1024, 3072, 2),
-  grid(2048, 6144, 3),
-  grid(4096, 12288, 4),
+  looseGrid(128, 384, -1),
+  looseGrid(256, 768, 0),
+  looseGrid(512, 1536, 1),
+  looseGrid(1024, 3072, 2),
+  looseGrid(2048, 6144, 3),
+  looseGrid(4096, 12288, 4),
 ]
 
 /** The chain, cell by cell — HLOD 0 cells first, each layer after the one below —: its bounds
@@ -210,7 +206,7 @@ export function followed(reach: Reach = {}) {
     follower.residency(residency)
     follower.sync()
     now++
-    await new Promise((resolve) => setImmediate(resolve))
+    await turns(1)
   }
   /** Per point of the tile, how many drawn actors carry its ground, and how many its trees: an
    *  actor counts where its word says it draws and its root page was resident at the last frame. */

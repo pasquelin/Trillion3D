@@ -26,13 +26,14 @@ import {
 } from './ragdollBehaviour.fixture.ts'
 import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
 import { at, frames, n, reader } from './ragdollBehaviourBody.fixture.ts'
-import { flatGap, massOf, solesOf, stepsOf, tiltOf } from './ragdollBehaviourStand.fixture.ts'
+import { flatGap, solesOf, stepsOf, tiltOf } from './ragdollBehaviourStand.fixture.ts'
 import { ON_FEET, shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { capsuleEnds } from './ragdollEdgeBody.fixture.ts'
 import { FOOTED } from './ragdollFeet.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 import { closerOf } from './ragdollStumbleSteps.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 
 /** Seconds it stands; seconds its feet are given to settle before they are read. */
 const STAND = 3

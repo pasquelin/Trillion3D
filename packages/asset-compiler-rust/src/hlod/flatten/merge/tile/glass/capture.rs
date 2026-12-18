@@ -1,13 +1,13 @@
 //! The approximation's capture of the pane before its core, beside the merge's bake of them
 //! (`bake::seen`): the shell above the two, read through the approximation's views, holds the
 //! surface and the emission the merged texel holds, and a frosted pane's share alike.
+use super::super::square::INDICES;
 use super::super::Baked;
-use super::{assert_frosted, curtain_wall, frosted_pane, linear, merged, square, INDICES, SIZE};
+use super::{assert_frosted, curtain_wall, frosted_pane, linear, merged, square, SIZE};
 use crate::hlod::flatten::bake::sources::Library;
 use crate::hlod::flatten::bake::{Atlas, Maps};
 use crate::hlod::flatten::{layers, Object};
 use serde_json::json;
-use std::fs;
 
 /// The shell over the pane before the core, a square a quarter of a metre above the pane facing
 /// up, its atlas `side` texels square baking every map the merge's test reads, read through the
@@ -126,7 +126,6 @@ fn the_capture_and_the_merge_bake_a_curtain_wall_alike() {
         );
     }
     assert_same_surface(&atlas, texel, entry, at);
-    fs::remove_dir_all(&dir).expect("cleanup");
 }
 
 // Behaviour: the capture bakes the frosted pane at the share the merge does: read through the
@@ -147,5 +146,4 @@ fn the_capture_bakes_a_frosted_pane_at_the_share_its_roughness_covers() {
         .as_ref()
         .expect("the capture's metal-roughness map");
     assert_frosted(colour, f32::from(metal_rough[texel * 4 + 1]) / 255.0);
-    fs::remove_dir_all(&dir).expect("cleanup");
 }

@@ -11,9 +11,9 @@ import { cameraAt } from './inspection.fixture.ts'
 import { inspectedClusters, type ClusterSnapshot } from './clusters.ts'
 import { decodeShadowMap, shadowTableRows, snapshotShadowMaps } from './shadows.ts'
 import { CLUSTER_STATE } from './types.ts'
+import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 
-const close = (a: number, b: number, eps = 1e-6) =>
-  assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} ≉ ${b}`)
+const close = (a: number, b: number, eps = 1e-6) => nearRelative(a, b, `${a} ≉ ${b}`, eps)
 
 test('the inspected frustum: its near corners at the near distance, its edges leave them outward', () => {
   const camera = inspectedCamera(cameraAt([1, 2, 3]))

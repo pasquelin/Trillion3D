@@ -1,6 +1,5 @@
 use super::*;
-use crate::compiler::source::assembly::plan::Use;
-use trillion3d_math::matrix::IDENTITY;
+use crate::compiler::primitive::carrying::tests::plan as carrier_plan;
 
 /// A compiled primitive that handed on nothing but its roots `cover`.
 fn handing_on(cover: Option<RootCover>) -> CompiledPrimitive {
@@ -30,15 +29,7 @@ fn roots() -> RootCover {
 
 /// The plan where the carrier (1, 0) takes `count` instances of the part (0, 0).
 fn plan(count: usize) -> AssemblyPlan {
-    let uses = (0..count).map(|at| Use {
-        at,
-        part: (0, 0),
-        matrix: IDENTITY,
-    });
-    AssemblyPlan {
-        carriers: BTreeMap::from([((1, 0), uses.collect())]),
-        parts: BTreeSet::from([(0, 0)]),
-    }
+    carrier_plan(&vec![(0, 0); count])
 }
 
 // Behaviour: a carrier is admitted for its own working set and for the climb over the roots of

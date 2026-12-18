@@ -6,6 +6,7 @@
 //! same way.
 use crate::compiler::source::node_transform::Mat4;
 use crate::hlod::chain::Instance;
+use crate::hlod::flatten::bake::Maps;
 use crate::hlod::flatten::merge::{Cut, MeshBounds, Part};
 use crate::hlod::flatten::{screen_size, Sides, SCREEN};
 use crate::hlod::options::{HlodAtlasSizing, HlodBiasFloors, HlodMapSides, HlodTextureSizing};
@@ -74,6 +75,18 @@ pub(in crate::hlod) fn bounded(side: usize, bytes: impl Fn(usize) -> usize) -> u
         side /= 2;
     }
     side
+}
+
+/// The largest side an atlas of `sizing` baking `maps` is baked at — `texture_size` where the
+/// sizing names it, else the largest it may reach —, lowered as its `bytes` at a side lower it
+/// (`bounded`).
+pub(in crate::hlod) fn bounded_side(
+    (sizing, maps): (HlodAtlasSizing, Maps),
+    texture_size: usize,
+    bytes: impl Fn(usize) -> usize,
+) -> usize {
+    let largest = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps).0;
+    bounded(sizing.baked_side(texture_size, largest), bytes)
 }
 
 /// An atlas's sides: the side its layer's sizing asks, the side it is baked at — that side,

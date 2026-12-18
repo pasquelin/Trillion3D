@@ -12,6 +12,7 @@ export const tickModule = (
     events,
     dropped: () => 0,
     refused: () => [],
+    centred: () => null,
     diverged: () => diverged,
     broken: () => [],
     overflow: () => [],

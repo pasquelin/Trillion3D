@@ -19,7 +19,7 @@ import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import {
   NO_LABEL,
   backdropDrawn,
-  picture,
+  floatPicture,
   programsHeld,
   shownParts,
   skySession,
@@ -28,6 +28,7 @@ import {
   traced,
   untilShown,
 } from './session/kit.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 test('turned on after the first image: no part of the sky while its programs compile, then every part in one image, told once', async () => {
   const { served, gate, session } = skySession()
@@ -38,7 +39,7 @@ test('turned on after the first image: no part of the sky while its programs com
     hold()
     start(session, gate)
     session.backend.render(cameraAt(0.1, 5))
-    for (let waited = 0; waited < 2000 && !served.demand.arrived; waited++) await turn()
+    await stepUntil(() => served.demand.arrived, 2000, turn)
     assert.equal(served.demand.arrived, true, 'the code fetched once the module started')
     // The word taken in at the entry of the image after the code arrived.
     session.backend.render(cameraAt(0.11, 5))
@@ -103,26 +104,49 @@ test('stopped, the sky is not shown; started again, it lands again', async () =>
   }
 })
 
-test('a program of the sky refused keeps it hidden no longer: the sky lands without that part, the rest drawn', async () => {
-  const { served, gate, session } = skySession()
-  const { hold, land } = programsHeld(session, NO_LABEL, /cloud view tracing/)
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    hold()
-    start(session, gate)
-    await untilShown(session)
-    assert.equal(skyShown(session.rt), true, "landed though the clouds' tracing is refused")
-    await draw(session.backend, 1)
-    const parts = shownParts(session)
-    assert.equal(parts.clouds, false, 'no cloud drawn without its tracing')
-    assert.equal(parts.light && parts.held, true, 'the rest of the sky drawn')
-  } finally {
-    land()
-    await session.close()
-    served.restore()
-  }
-})
+// A program of the sky refused keeps it hidden no longer: the sky lands without the part it draws,
+// the rest drawn.
+for (const [title, refused, landed, part, without, rest] of [
+  [
+    'a program of the sky refused keeps it hidden no longer: the sky lands without that part, the rest drawn',
+    /cloud view tracing/,
+    "landed though the clouds' tracing is refused",
+    'clouds',
+    'no cloud drawn without its tracing',
+    ['light', 'held'],
+  ],
+  [
+    "a stage of the clouds' shadow maps refused keeps the sky hidden no longer: it lands without their shade",
+    /cloud shadow trace/,
+    "landed though the maps' trace is refused",
+    'shade',
+    'no shade without its trace',
+    ['clouds', 'light', 'held'],
+  ],
+] as const)
+  test(title, async () => {
+    const { served, gate, session } = skySession()
+    const { hold, land } = programsHeld(session, NO_LABEL, refused)
+    try {
+      await session.backend.prepare()
+      await draw(session.backend, 2)
+      hold()
+      start(session, gate)
+      await untilShown(session)
+      assert.equal(skyShown(session.rt), true, landed)
+      await draw(session.backend, 1)
+      const parts = shownParts(session)
+      assert.equal(parts[part], false, without)
+      assert.ok(
+        rest.every((other) => parts[other]),
+        'the rest of the sky drawn',
+      )
+    } finally {
+      land()
+      await session.close()
+      served.restore()
+    }
+  })
 
 test("hidden, the sky's readers show nothing of a part already ready: the sky light's cube, the clouds' shade and the backdrop wait for the clouds", async () => {
   // The sun casting the clouds' shade: a map asked, which the maps build while the sky is hidden.
@@ -137,7 +161,7 @@ test("hidden, the sky's readers show nothing of a part already ready: the sky li
     await session.backend.prepare()
     await draw(session.backend, 2)
     hold()
-    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: picture() } })
+    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: floatPicture() } })
     for (let image = 0; image < 200 && !ready(); image++) {
       session.backend.render(cameraAt(0.2 + image * 0.01, 5))
       await turn()
@@ -169,7 +193,7 @@ test("a barrier over clouds that drift across a backdrop ends: the sky light's c
   try {
     await session.backend.prepare()
     await draw(session.backend, 2)
-    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: picture() } })
+    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: floatPicture() } })
     await untilShown(session)
     assert.equal(skyShown(rt), true, 'landed')
     // More images than two cubes take: what the capture was started without landed and its cubes
@@ -196,27 +220,6 @@ test("a barrier over clouds that drift across a backdrop ends: the sky light's c
     }
     assert.ok(images <= 2 * 17, `ended within the cubes of one debt: ${images} images`)
   } finally {
-    await session.close()
-    served.restore()
-  }
-})
-
-test("a stage of the clouds' shadow maps refused keeps the sky hidden no longer: it lands without their shade", async () => {
-  const { served, gate, session } = skySession()
-  const { hold, land } = programsHeld(session, NO_LABEL, /cloud shadow trace/)
-  try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    hold()
-    start(session, gate)
-    await untilShown(session)
-    assert.equal(skyShown(session.rt), true, "landed though the maps' trace is refused")
-    await draw(session.backend, 1)
-    const parts = shownParts(session)
-    assert.equal(parts.shade, false, 'no shade without its trace')
-    assert.equal(parts.clouds && parts.light && parts.held, true, 'the rest of the sky drawn')
-  } finally {
-    land()
     await session.close()
     served.restore()
   }

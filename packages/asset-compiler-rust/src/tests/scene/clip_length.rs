@@ -8,17 +8,15 @@ use crate::tests::scene::motion_tables::push;
 
 /// The tables a compilation of `options` published, and the warnings told on its `tables` step.
 pub(super) fn tables_told(options: &Options) -> (Value, Vec<Value>) {
-    let told = std::sync::Mutex::new(Vec::new());
-    let result = compile(options, |event| {
-        if event["phase"] == "tables" {
-            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
-            told.lock().expect("told").extend(warnings);
-        }
-    })
-    .expect("compile");
+    let (result, events) = announced(options);
+    let told = (events.iter())
+        .filter(|event| event["phase"] == "tables")
+        .flat_map(|event| event["warnings"].as_array().into_iter().flatten())
+        .cloned()
+        .collect();
     let directory = options.key_directory(result["key"].as_str().expect("key"));
     let tables = read_json(&directory.join("scene-tables.json"));
-    (tables, told.into_inner().expect("told"))
+    (tables, told)
 }
 
 /// The channel moving node 0 for a second (sampler 0).
@@ -29,7 +27,7 @@ fn moved() -> Value {
 /// The fixture with a clip `fade` of channels `channels` and events `events`, its samplers reading
 /// keys from 0 to 1 s moving a node (0), from 0 to 5 s (1), from 0 to infinity (2), and one key at
 /// 0 moving a node (3): the tables, and the warnings of their step.
-fn clip_with(channels: Value, events: Value) -> (PathBuf, Value, Vec<Value>) {
+fn clip_with(channels: Value, events: Value) -> (Scratch, Value, Vec<Value>) {
     let (root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
@@ -61,7 +59,7 @@ fn a_channel_an_extension_targets_lengthens_no_clip() {
     let pointer = json!({"sampler": 1, "target": {"path": "pointer",
         "extensions": {"KHR_animation_pointer": {"pointer": "/materials/0/emissiveFactor"}}}});
     let events = json!([{"name": "faded", "time": 3}]);
-    let (root, tables, told) = clip_with(json!([moved(), pointer]), events);
+    let (_root, tables, told) = clip_with(json!([moved(), pointer]), events);
     let fade = &tables["animations"][0];
     assert!(
         fade.get("length").is_none(),
@@ -74,7 +72,6 @@ fn a_channel_an_extension_targets_lengthens_no_clip() {
         "the node's channel"
     );
     assert_eq!(told, Vec::<Value>::new(), "nothing to tell");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // The export's channel of no node holds a clip's length (5 s here); one whose key times do not read
@@ -83,15 +80,14 @@ fn a_channel_an_extension_targets_lengthens_no_clip() {
 fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_length() {
     let held = json!({"sampler": 1, "target": {"path": "translation"}});
     let broken = json!({"sampler": 2, "target": {"path": "translation"}});
-    let (root, tables, told) = clip_with(json!([moved(), held]), json!([]));
+    let (_root, tables, told) = clip_with(json!([moved(), held]), json!([]));
     assert_eq!(
         tables["animations"][0]["length"],
         json!(5.0),
         "the export's length"
     );
     assert!(told.is_empty(), "{told:?}");
-    fs::remove_dir_all(root).expect("cleanup");
-    let (root, tables, told) = clip_with(json!([moved(), broken]), json!([]));
+    let (_root, tables, told) = clip_with(json!([moved(), broken]), json!([]));
     assert!(tables["animations"][0].get("length").is_none());
     let message = told[0]["message"].as_str().unwrap_or_default();
     assert_eq!(
@@ -103,7 +99,6 @@ fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_lengt
         message.starts_with("animation 0 (\"fade\"): channels[1] of no node does not read ("),
         "{message}"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // A channel of no node whose target holds another extension's key than the animation pointer's —
@@ -113,9 +108,8 @@ fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_lengt
 fn a_channel_of_no_node_another_extension_marks_holds_the_length() {
     let other = json!({"sampler": 1, "target": {"path": "translation",
         "extensions": {"EXT_other": {}}}});
-    let (root, tables, told) = clip_with(json!([moved(), other]), json!([]));
+    let (_root, tables, told) = clip_with(json!([moved(), other]), json!([]));
     assert_eq!(tables["animations"][0]["length"], json!(5.0), "{told:?}");
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 // A clip of no length — its keys all at 0, a pose — plays no clock: its events, which no move would
@@ -124,7 +118,7 @@ fn a_channel_of_no_node_another_extension_marks_holds_the_length() {
 fn the_events_of_a_clip_of_no_length_are_told_and_left_out() {
     let still = json!({"sampler": 3, "target": {"node": 0, "path": "translation"}});
     let events = json!([{"name": "land", "time": 1}]);
-    let (root, tables, told) = clip_with(json!([still]), events);
+    let (_root, tables, told) = clip_with(json!([still]), events);
     assert!(
         tables["animations"][0].get("events").is_none(),
         "none tabled"
@@ -136,5 +130,4 @@ fn the_events_of_a_clip_of_no_length_are_told_and_left_out() {
             "animation 0 (\"fade\"): extras.events lies on a clip of no length: left out"
         )]
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

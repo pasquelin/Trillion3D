@@ -2,32 +2,14 @@ import { HALF_PI } from '../../../../../math/src/constants.ts'
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import { floorPhysics } from '../characterSource.fixture.ts'
-import { worldControlsHandle } from './controlsHandle.ts'
+import { controlledWorld } from './controlsOnFloor.fixture.ts'
+import { round } from './controlsStanding.fixture.ts'
 
 /** `world.controls` of `kind` over a fresh camera at `(0, y, 10)`, its frame requests counted. */
-function handle(kind: 'character' | 'orbit', y = 0) {
-  const camera = new Camera('perspective')
-  camera.position.set(0, y, 10)
-  const surface = fixtureSurface(400)
-  let redraws = 0
-  const controls = worldControlsHandle(
-    kind,
-    () => camera,
-    surface.element,
-    () => redraws++,
-    floorPhysics(),
-  )
-  return { camera, surface, controls, redraws: () => redraws }
-}
+const handle = (kind: 'character' | 'orbit', y = 0) => controlledWorld(kind, [0, y, 10])
 
 test('`world.controls.enabled = false` pauses a jump mid-air, and `true` resumes it exactly', () => {
-  const { camera, surface, controls } = handle('character', 1.64)
-  const live = (seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) controls.update(1 / 60)
-  }
+  const { camera, surface, controls, live } = handle('character', 1.64)
   live(0.5)
   surface.key('keydown', { code: 'Space' })
   live(0.1)
@@ -52,10 +34,7 @@ test('`world.controls.autoRotate` turns an orbit on every frame and asks for the
   controls.autoRotate = HALF_PI
   assert.equal(redraws(), 1)
   controls.update(1)
-  assert.deepEqual(
-    [camera.position.x, camera.position.z].map((v) => Math.round(v * 1e6) / 1e6 + 0),
-    [10, 0],
-  )
+  assert.deepEqual(round([camera.position.x, camera.position.z]), [10, 0])
   controls.enabled = false
   controls.update(1) // Paused, the turn waits.
   assert.equal(Math.round(camera.position.x * 1e6) / 1e6, 10)

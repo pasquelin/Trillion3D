@@ -8,6 +8,7 @@ import { BEER_MAP_UNIFORM_BYTES, type DensityVolumeShadowMap } from './beerShado
 import { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 
 /** The words a block of a map takes, the header of the shadow struct included. */
 const blockWords = (map: DensityVolumeShadowMap, precision: number) =>
@@ -28,14 +29,7 @@ export function packResourcesOf(device: GPUDevice): PackResources {
     ],
   })
   const label = 'Trillion3D density volume shadow maps pack'
-  const pipeline = preparedComputePipeline(device, {
-    label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    compute: {
-      module: device.createShaderModule({ label, code: PACK_WGSL }),
-      entryPoint: 'packBeerMap',
-    },
-  })
+  const pipeline = stageOver(device, [layout], PACK_WGSL, 'packBeerMap', label)
   return { layout, pipeline }
 }
 

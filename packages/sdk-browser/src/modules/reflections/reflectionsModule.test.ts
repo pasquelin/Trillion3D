@@ -14,43 +14,24 @@
 // held and the kernels landed — never a view lit from a reflection no ray traced —, then traced.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
-import { createReflectionsGate } from './world/engine.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 
-test('the traced reflections module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = REFLECTIONS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['reflections', true, [], []])
-})
-
-test("the trace's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createReflectionsGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { reflections: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('reflections')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('reflections', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('reflections', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the trace's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'reflections'))
 
 test('an image wants the code only where it would trace: the module on, a lit view holding its reflection, the settings tracing; the kernels are asked for none other', async () => {
   /** The pass slots' stand-in runtime, its view lit or raw, holding a reflection, over `context`. */
@@ -89,9 +70,7 @@ test("the module off resolves the reflections' settings as `reflectionQuality: '
 
 test('on: the kernels made for the first image and the grids kept; off: all given back, nothing traced; on again: kept again', async (t) => {
   const world = tracedWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   assert.equal(held(session).kernels, true, 'the kernels asked at the preparation, awaited')
   await until(session, () => held(session).grids > 0)
   const on = held(session)
@@ -113,22 +92,14 @@ test('on: the kernels made for the first image and the grids kept; off: all give
 
 test('a session opened after the stop is told so, asks no code and traces nothing from its first image', async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedAfterStop(world, 'reflections')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual(held(session), { grids: 0, kernels: false, traces: false })
 })
 
 test("the module on, the setting off: nothing traced, as `reflectionQuality: 'off'` always drew", async (t) => {
   const world = tracedWorld(t, { reflectionQuality: 'off' })
-  const session = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedRunning(world))
   await draw(session.backend, 3)
   assert.equal(held(session).traces, false)
 })
@@ -150,8 +121,7 @@ test('the code is fetched as the preparation starts, and the kernels compile in 
     if (descriptor.label?.includes(TRACE)) madeIn ??= steps.at(-1)
     return make(descriptor)
   }
-  world.served.open()
-  await session.backend.prepare()
+  await prepared(world, session)
   assert.equal(askedAtStart, 1, 'the code asked before the first step of the preparation')
   assert.equal(madeIn, 'visibility programs', 'the kernels compiled with the depth pyramid')
   assert.equal(held(session).kernels, true)
@@ -167,13 +137,11 @@ test("a device that cannot make the trace's kernels refuses the scene at its pre
 
 test("refused after the first image: the trace's program made once and told once, asked again only by the module's next start", async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
+  const session = openedAfterStop(world, 'reflections')
   const made = refusingTrace(session)
   const told: string[] = []
   Object.assign(session.rt.diag, { diagnosticFailure: (code: string) => void told.push(code) })
-  world.served.open()
-  await session.backend.prepare()
+  await prepared(world, session)
   await draw(session.backend, 2)
   world.modules.page.set('reflections', true)
   await settleImages(session, 8)
@@ -187,10 +155,7 @@ test("refused after the first image: the trace's program made once and told once
 
 test('opened with the module off, turned on after its first image: no frame held, the kernels swapped in once landed', async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, openedAfterStop(world, 'reflections'))
   await draw(session.backend, 2)
   world.modules.page.set('reflections', true)
   const waited = await until(session, () => held(session).kernels && held(session).grids > 0)
@@ -200,8 +165,7 @@ test('opened with the module off, turned on after its first image: no frame held
 
 test("turned on after the first image: drawn as `reflectionQuality: 'off'` until the code is held and the kernels landed, no frame held, then traced", async (t) => {
   const world = tracedWorld(t)
-  world.modules.page.set('reflections', false)
-  const session = world.open()
+  const session = openedAfterStop(world, 'reflections')
   const { rt, backend } = session
   await backend.prepare()
   await draw(backend, 2)
@@ -223,10 +187,14 @@ test("turned on after the first image: drawn as `reflectionQuality: 'off'` until
   image()
   image()
   world.served.open()
-  for (let at = 0; at < 50 && !drawn.at(-1)?.[1]; at++) {
-    await turn()
-    image()
-  }
+  await stepUntil(
+    () => drawn.at(-1)?.[1],
+    50,
+    async () => {
+      await turn()
+      image()
+    },
+  )
   assert.deepEqual(waited, [], 'no frame waited for the code nor the kernels')
   assert.ok(
     drawn.some(([ready]) => !ready),

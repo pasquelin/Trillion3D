@@ -15,7 +15,12 @@ import { reprojectShader } from './reprojectWgsl.ts'
 import { analysisBytesPerPixel } from './analysisTargets.ts'
 import { createAnalysisLayouts } from './analysisLayouts.ts'
 import { GUARANTEED_STORAGE_TEXTURES, type StorageForm } from './storageForms.ts'
-import { grantSubgroups, refusePipelines, resolveLabelsOf } from './programVariants.fixture.ts'
+import {
+  grantSubgroups,
+  refusePipelines,
+  resolveLabelsOf,
+  shapeFor,
+} from './programVariants.fixture.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 
 /** A device of subgroups whose driver refuses every pipeline of a wave program, made at once or off the thread. */
@@ -151,13 +156,6 @@ test('a device that refuses the programs of the packed formats keeps the core’
 // `texture-formats-tier1`, whatever its limits and the packed setting; else the packed buffer of
 // atomics. The programs, the layouts and the bytes follow the one choice.
 test('the LDR luma is a texture where the device stores to it, a buffer else', () => {
-  const shapeFor = (options: Parameters<typeof fakeDevice>[0], packed = true) =>
-    createShapeMemo(fakeDevice(options).device)(
-      TAA_LEVEL_KNOBS.max,
-      { frames: 2, interval: 31, packed },
-      8,
-      4,
-    )
   const tier1 = { features: ['texture-formats-tier1' as GPUFeatureName] }
   const texture = shapeFor(tier1)
   assert.equal(texture.formats.luma, 'texture', 'the four storage textures a stage is guaranteed')

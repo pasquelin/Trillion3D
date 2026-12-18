@@ -26,6 +26,7 @@ import {
   VG_TILE_PARAMS_BYTES,
 } from './rasterTilesWgsl.ts'
 import { renderTransmittanceProgram, VG_TRANSMITTANCE_MODES } from './renderTransmittanceWgsl.ts'
+import { assertKernelTexts } from '../kernelBindings.fixture.ts'
 
 test('the pools hold a tile for each top-level cell (64 with the indirection grid), the megabytes asked of bottom-level cells and 64 indirection cells a cell, within a binding', () => {
   const big = 1 << 30
@@ -138,30 +139,15 @@ test("the grids' parameters hold the ortho grid and none for the frustum grid, a
   assert.equal(i[40], 16)
 })
 
-const entries = (text: string) =>
-  [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
-const bindings = (text: string) => [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
-
 test('each kernel declares its entry point over the bindings its layout lists, with no backtick', () => {
-  assert.deepEqual(entries(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), ['allocateLowGrid'])
-  assert.deepEqual(entries(VG_GENERATE_RASTER_TILES_WGSL), ['generateRasterTiles'])
-  assert.deepEqual(entries(VG_RASTER_ARGS_WGSL), ['setRasterizeLowGridArgs'])
-  assert.deepEqual(entries(VG_PREPARE_RASTER_SAMPLES_WGSL), ['prepareRasterSamples'])
-  assert.deepEqual(entries(VG_RASTERIZE_BOTTOM_LEVEL_WGSL), ['rasterizeLowGrid'])
-  assert.deepEqual(bindings(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), [0, 1, 2])
-  assert.deepEqual(bindings(VG_GENERATE_RASTER_TILES_WGSL), [0, 1, 2, 3])
-  assert.deepEqual(bindings(VG_RASTER_ARGS_WGSL), [0, 1, 2])
-  assert.deepEqual(bindings(VG_PREPARE_RASTER_SAMPLES_WGSL).sort(), [0, 1, 2, 3, 4, 5])
-  assert.deepEqual(bindings(VG_RASTERIZE_BOTTOM_LEVEL_WGSL), [0, 1, 2, 3, 4, 5, 6, 7])
-  for (const text of [
-    VG_ALLOCATE_BOTTOM_LEVEL_WGSL,
-    VG_GENERATE_RASTER_TILES_WGSL,
-    VG_RASTER_ARGS_WGSL,
-    VG_PREPARE_RASTER_SAMPLES_WGSL,
-    VG_RASTERIZE_BOTTOM_LEVEL_WGSL,
-    wgslModule(VG_TRAVERSAL_WGSL),
+  assertKernelTexts([
+    [VG_ALLOCATE_BOTTOM_LEVEL_WGSL, ['allocateLowGrid'], [0, 1, 2]],
+    [VG_GENERATE_RASTER_TILES_WGSL, ['generateRasterTiles'], [0, 1, 2, 3]],
+    [VG_RASTER_ARGS_WGSL, ['setRasterizeLowGridArgs'], [0, 1, 2]],
+    [VG_PREPARE_RASTER_SAMPLES_WGSL, ['prepareRasterSamples'], [0, 1, 2, 3, 4, 5]],
+    [VG_RASTERIZE_BOTTOM_LEVEL_WGSL, ['rasterizeLowGrid'], [0, 1, 2, 3, 4, 5, 6, 7]],
   ])
-    assert.equal(text.includes('`'), false)
+  assert.equal(wgslModule(VG_TRAVERSAL_WGSL).includes('`'), false)
 })
 
 test('the barriers of the folding kernel sit outside every branch, the sums are trees, and a full tile stays its cells', () => {
@@ -184,12 +170,9 @@ test('the transmittance program of each way differs by its mode alone, and a way
   assert.equal(new Set(programs).size, 9)
   programs.forEach((text, mode) => {
     assert.match(text, new RegExp(`const TRANSMITTANCE_MODE=${mode};`))
-    assert.deepEqual(entries(text), ['renderTransmittanceThroughGrid'])
-    assert.deepEqual(
-      bindings(text).sort((a, b) => a - b),
-      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    )
-    assert.equal(text.includes('`'), false)
+    assertKernelTexts([
+      [text, ['renderTransmittanceThroughGrid'], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ])
     assert.equal(
       text.replace(/const TRANSMITTANCE_MODE=\d;/, ''),
       programs[0].replace(/const TRANSMITTANCE_MODE=\d;/, ''),

@@ -7,9 +7,12 @@ import type { RagdollPartControl } from '../ragdoll/ragdollTypes.ts'
 import { createSimulatedIds } from '../simulatedIds.ts'
 import { bodyMoves, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Model, Placed } from '../tiles/tilePlace.ts'
+import type { BodyExtent } from './bodyFrame.ts'
 
 /** Who holds a body slot: a page's mesh with the `physics` it was made with and the world `scale`
- *  it was made at, a dynamic one with the reach its tiles are loaded around (`reachOf`); a cooked
+ *  it was made at, a moving one with the reach its shape lies within (`reachOf`), which a dynamic
+ *  one's tiles are loaded around, and the box along its own axes it lies within (`extentOf`), which
+ *  the grass reads it by (`bodiesNear`); a cooked
  *  tile of a model; a cooked soft body of one; a body one declares; or a part of a ragdoll
  *  (`../ragdoll/ragdollSession.ts`), which its contacts and the scene queries name its root by — a
  *  model, or any node holding skinned meshes —, the queries its part too (`partOf`). */
@@ -19,6 +22,7 @@ export type SlotOwner =
       physics: ObjectPhysics
       scale?: readonly [number, number, number]
       reach?: number
+      extent?: BodyExtent
     }
   | { model: Model; tile: Placed }
   | { model: Model; soft: CookedMade }

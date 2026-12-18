@@ -1,11 +1,12 @@
 // Stand-ins of the page and the world a capture runs in, for the capture's tests: Node draws none.
 // The canvas holds an image only in the task that puts it there, as the browser reads a canvas.
 import type { TestContext } from 'node:test'
-import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
+import type { FrameMetrics, FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { canvasRecord, followCanvasImages } from '../../../gpu/core/canvasRecord.ts'
 import { registerWorld } from '../../../session/world/session.ts'
 import type { WorldParts } from '../../../session/world/worldParts.ts'
 import type { StatsSource } from '../collect.ts'
+import { series } from './series.ts'
 
 /** What a stand-in canvas holds in the task under way: the number of the image put on it in that
  *  task, `null` outside it (`shownCanvas`). */
@@ -168,18 +169,22 @@ export function drawnWorld({
     due = null
     shown.ended()
   }
-  const draw = (image: number, atMs: number, goes: Goes = paced ? 'slot' : 'frame') => {
+  /** Image `image` at `atMs` on the world's clock, its frame's verdict `verdict` (`withheld`: drawn
+   *  and not shown, a load blocking), going on the canvas as `goes` says — by default never where
+   *  it is withheld, at its slot where the world is paced, else with its frame. */
+  const draw = (image: number, atMs: number, goes?: Goes, verdict: FrameVerdict = 'drawn') => {
+    goes ??= verdict === 'withheld' ? 'never' : paced ? 'slot' : 'frame'
     tick()
     views[0].gpuFrameMs = image
     Object.assign(metrics, {
       image,
       imageAtMs: atMs,
       frame: image,
-      frameVerdict: 'drawn',
+      frameVerdict: verdict,
       views,
       rafIntervalMs: intervalMs,
     })
-    rows.push({ image, frame: image, verdict: 'drawn', atMs })
+    rows.push({ image, frame: image, verdict, atMs })
     if (goes === 'frame' || goes === 'own') shown.put(image, goes === 'frame')
     else if (goes === 'slot') due = image
     for (const hook of [...hooks]) hook({ metrics })
@@ -194,6 +199,27 @@ export function drawnWorld({
     reader,
     hooks,
   }
+}
+
+/** A frame of a stand-in world, as its `draw` takes it: image, time, where it goes, verdict. */
+type Frame = Readonly<Parameters<ReturnType<typeof drawnWorld>['draw']>>
+
+/** A series at 720 lines every `everyMs` for `forMs` of a world drawn as `drawn` says
+ *  (`drawnWorld`, its pictures stood in for), each of `frames` drawn in a few turns of its own. */
+export async function seriesDrawn(
+  t: TestContext,
+  { everyMs, forMs, ...drawn }: Drawn & { everyMs: number; forMs: number },
+  frames: readonly Frame[],
+) {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld(drawn)
+  const running = series(world, { definition: 720, everyMs, forMs }, () => null)
+  await settle()
+  for (const frame of frames) {
+    draw(...frame)
+    await settle()
+  }
+  return running
 }
 
 /** The page's canvas, its stream and the encoder of a record's video, stood in for with its picture

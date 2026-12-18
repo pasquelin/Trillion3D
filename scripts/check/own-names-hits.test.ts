@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { git as gitIn } from '../git/git-paths.ts'
 import { foreignSymbolHits } from './own-names-hits.ts'
 import { knownNames } from './cited-symbols.ts'
 import { LIBRARY_NAMES } from './own-names-terms.ts'
@@ -52,4 +56,36 @@ test('a name the code uses, or its end from an inner capital, is ours; a word of
   for (const name of ['rayTracedShadowsPointLights', 'PointLights', 'WorldNormal', 'UsdLux'])
     assert.ok(used?.has(name), name)
   for (const name of ['GetFooBar', 'GetBarBaz']) assert.equal(used?.has(name), false, name)
+})
+
+test('a checked-out submodule adds no name of ours: the gate reads the same with it or without it', () => {
+  const root = mkdtempSync(join(tmpdir(), 'own-names-submodule-'))
+  const git = (cwd: string, ...args: string[]) =>
+    gitIn(cwd, '-c', 'protocol.file.allow=always', ...args)
+  const commit = (cwd: string) =>
+    git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'c')
+  try {
+    const library = join(root, 'library')
+    mkdirSync(library)
+    writeFileSync(
+      join(library, 'SpringPart.h'),
+      'class SpringPart { void GetSubmergedVolume(); };\n',
+    )
+    git(library, 'init', '-q')
+    git(library, 'add', '.')
+    commit(library)
+    const tree = join(root, 'tree')
+    mkdirSync(tree)
+    git(tree, 'init', '-q')
+    git(tree, 'submodule', 'add', '-q', library, 'lib')
+    commit(tree)
+    const comment = '// As `SpringPart.h` holds it (`GetSubmergedVolume`).\n'
+    const known = knownNames(tree, ['a.ts'], new Map([['a.ts', comment]]), [])
+    assert.equal(known.basenames.has('SpringPart.h'), false)
+    assert.equal(known.declared.has('SpringPart'), false)
+    assert.equal(known.used?.has('GetSubmergedVolume'), false)
+    assert.equal(foreignSymbolHits('a.ts', comment, known).length, 2)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

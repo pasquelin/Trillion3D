@@ -75,32 +75,40 @@ test('a level the server keeps refusing (403) is asked again three times, then g
   assert.equal(failed.length, 2)
 })
 
-test('a missing file (404) is asked again like any failed read, then given up', async (t) => {
-  const { sent, failed, frames } = serving(t, 404)
-  await frames(2_000)
-  assert.equal(sent.length, 4)
-  assert.equal(failed.length, 2)
-})
-
-test('a negative streamingRetryCount asks a failing level without end', async (t) => {
-  const endless = serving(t, 404, undefined, undefined, () => -1)
-  await endless.frames(2_000)
-  assert.equal(endless.sent.length, 20)
-  assert.equal(endless.failed.length, 1)
-})
-
-test('a zero streamingRetryCount gives a level up at its first failure', async (t) => {
-  const none = serving(t, 404, undefined, undefined, () => 0)
-  await none.frames(2_000)
-  assert.equal(none.sent.length, 1)
-  assert.equal(none.failed.length, 1)
-})
-
-test('a level whose bytes are not those its record implies is a failed read like any other: asked again three times, then given up', async (t) => {
-  const { sent, failed, frames } = serving(t, 200, () => new Uint8Array(1))
-  await frames(2_000)
-  assert.deepEqual([sent.length, failed.length], [4, 2])
-})
+/** Failed reads counted over two seconds of frames: each case's level served as `served` serves
+ *  it, and the requests sent and the failures said. */
+const COUNTED: [string, (t: TestContext) => ReturnType<typeof serving>, number, number][] = [
+  [
+    'a missing file (404) is asked again like any failed read, then given up',
+    (t) => serving(t, 404),
+    4,
+    2,
+  ],
+  [
+    'a negative streamingRetryCount asks a failing level without end',
+    (t) => serving(t, 404, undefined, undefined, () => -1),
+    20,
+    1,
+  ],
+  [
+    'a zero streamingRetryCount gives a level up at its first failure',
+    (t) => serving(t, 404, undefined, undefined, () => 0),
+    1,
+    1,
+  ],
+  [
+    'a level whose bytes are not those its record implies is a failed read like any other: asked again three times, then given up',
+    (t) => serving(t, 200, () => new Uint8Array(1)),
+    4,
+    2,
+  ],
+]
+for (const [name, served, requests, said] of COUNTED)
+  test(name, async (t) => {
+    const { sent, failed, frames } = served(t)
+    await frames(2_000)
+    assert.deepEqual([sent.length, failed.length], [requests, said])
+  })
 
 test('a level failed by a cause that may pass (503) is never given up: asked again after 30 s, then 60 s, said once', async (t) => {
   const { sent, failed, frames } = serving(t, 503, undefined, undefined, () => 0)

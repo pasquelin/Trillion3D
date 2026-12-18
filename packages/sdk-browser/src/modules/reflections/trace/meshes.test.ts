@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../../../gpu/core/wgslNames.fixture.ts'
+import { valid } from '../../../gpu/core/wgslNames.fixture.ts'
 import { reflectionMeshKernel } from './meshes.ts'
 import { REFLECTION_MESH_ANSWERED } from './meshesWgsl.ts'
 import { reflectionTraceShader } from './trace.ts'
@@ -14,15 +14,14 @@ import {
   device as layoutDevice,
   reached,
 } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 for (const compaction of ['native', 'polyfill'] as const) {
   test(`the reflection program with the meshes' fields stage (${compaction}) declares what it uses`, () => {
     const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, compaction)
     assert.match(code, /fn compactReflectionMeshes\(/)
     assert.match(code, /fn traceReflectionMeshes\(/)
-    assert.deepEqual(unresolvedNames(code), [])
-    assert.deepEqual(reservedNames(code), [])
-    assert.equal(unbalanced(code), '')
+    valid(code)
   })
 }
 
@@ -54,8 +53,7 @@ test('the stage’s kernels are ready once compiled, and say so live', async () 
   const device = gpu.device as GPUDevice
   const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
   assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
-  for (let turn = 0; turn < 20 && !kernel.swapped(NO_GATE); turn++)
-    await new Promise((done) => setImmediate(done))
+  await stepUntil(() => kernel.swapped(NO_GATE), 20, turns, 1)
   assert.equal(kernel.compact.swapped(NO_GATE) && kernel.trace.swapped(NO_GATE), true)
   assert.equal(kernel.swapped(NO_GATE), true)
   assert.ok(kernel.compact.pipeline() && kernel.trace.pipeline())

@@ -1,8 +1,8 @@
-import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { readCookedPhysics } from '../../../../sdk-core/src/physics/cooked.ts'
 import type { SharedShape } from '../sharedShapes.ts'
 import { cookedHref, type Model } from '../tiles/tilePlace.ts'
-import { checked, optionalFile, retriableError } from '../../geometry/cluster/checked.ts'
+import { checked, fileOrAbsence, retriableError } from '../../geometry/cluster/checked.ts'
 
 /** The bytes of a cooked object — a tile, a hull, a soft body's settings — read as every cache
  *  file is (`checked`), until `signal` aborts. */
@@ -11,11 +11,30 @@ async function cookedBytes(href: string, signal: AbortSignal) {
   return new Uint8Array(await response.arrayBuffer())
 }
 
-/** The cooked physics beside `model`'s manifest (`physics.json`), until `signal` aborts; `null`
- *  for a model compiled before the cook, which has none. */
+/** The cooked physics beside `model`'s manifest (`physics.json`), until `signal` aborts; its
+ *  `Absence` for a model compiled before the cook, which has none — a 404 —, or where a store
+ *  hides it — a 403, an expired signature among them, which may pass. A file that is no JSON is
+ *  refused by name (`PHYSICS_FORMAT`), naming the status and the type of what came: one said JSON
+ *  is the same read again (`details.lasting`); another — a page served in its place, a site's
+ *  rewrite, a portal — may pass. */
 export async function cookedPhysics(model: Model, signal: AbortSignal) {
-  const response = await optionalFile(cookedHref(model, 'physics.json'), signal)
-  return response && readCookedPhysics(await response.json())
+  const response = await fileOrAbsence(cookedHref(model, 'physics.json'), signal)
+  if ('absent' in response) return response
+  const text = await response.text()
+  let file: unknown
+  try {
+    file = JSON.parse(text)
+  } catch {
+    const type = response.headers.get('content-type') ?? 'none'
+    const json = /\bjson\b/i.test(type)
+    throw new EngineError(
+      'PHYSICS_FORMAT',
+      `physics.json came as no JSON (status ${response.status}, content-type ${type}): ` +
+        (json ? 'recompile the model.' : 'its address served something else; check the server.'),
+      { status: response.status, contentType: type, ...(json && { lasting: true }) },
+    )
+  }
+  return readCookedPhysics(file)
 }
 
 /** What a read of a refused object rejects with: its refusal, reported already. */

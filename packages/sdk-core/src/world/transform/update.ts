@@ -9,6 +9,7 @@ import {
 import type { TransformTree } from './transformTree.ts'
 import { nextStamp, visitSubtree } from './structure.ts'
 import { nextInSubtree } from './links.ts'
+import { createSlotJournal, noteSlot, slotsNotedSince } from './slotJournal.ts'
 
 /**
  * World-matrix update, batched and without allocation, with the semantics of a scene-graph
@@ -21,6 +22,24 @@ import { nextInSubtree } from './links.ts'
  * bits: the matrices are those the plain walk computes, at every instant it computes them. A node its
  * rule does not reach keeps, as with it, a late world matrix.
  */
+
+/**
+ * The slots of the nodes whose world matrix was recalculated (`version` moved), in order, whatever
+ * recalculated it — the frame pass, a subtree's or a node's update, a read of a lazy leaf —: a
+ * reader of the world matrices of some nodes reads those alone (`nodesMovedSince`, the grass's
+ * undersides), never the nodes it watches. Bounded: a ring of 32768 slots (`SlotJournal`), a reader
+ * left more than that behind reading every node it watches once. A slot of any tree: the page's
+ * one tree is the only one a scene's node is a slot of.
+ */
+const moves = /* @__PURE__ */ createSlotJournal(1 << 15)
+
+/** How many world matrices were recalculated since the page loaded. */
+export const worldMoves = () => moves.count
+
+/** The slot of each node whose world matrix was recalculated from count `from` up to `to`
+ *  (`worldMoves`, the count as the visit starts by default): `slotsNotedSince`. */
+export const nodesMovedSince = (from: number, visit: (slot: number) => void, to?: number) =>
+  slotsNotedSince(moves, from, visit, to)
 
 /**
  * the world-needs-update mark. A node whose recomposition is cut carries a local matrix nobody
@@ -69,6 +88,7 @@ export function refreshNode(tree: TransformTree, node: number, fromWorldMatrix: 
       copyMatrix4(tree.worldViews[node], tree.localViews[node])
       tree.seen[node] = 0
       version[node] = (version[node] + 1) >>> 0
+      noteSlot(moves, node)
     }
   } else {
     const parentVersion = version[parent]
@@ -76,6 +96,7 @@ export function refreshNode(tree: TransformTree, node: number, fromWorldMatrix: 
       multiplyMatrix4(tree.worldViews[node], tree.worldViews[parent], tree.localViews[node])
       tree.seen[node] = parentVersion
       version[node] = (version[node] + 1) >>> 0
+      noteSlot(moves, node)
     }
   }
   tree.flags[node] = next & ~NODE_LOCAL_CHANGED

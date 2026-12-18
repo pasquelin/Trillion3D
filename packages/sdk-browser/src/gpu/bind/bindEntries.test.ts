@@ -15,7 +15,7 @@ import { uniformStride } from '../../session/memory/pools.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { orderBlendPasses } from '../../blend/order/order.ts'
 import { createWebgpuBlendState } from '../../blend/state.ts'
-import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/visState.ts'
 import { PAGE_INFO_STRIDE } from '../../visibility/types.ts'
 import { VIS_BINDINGS, SHADE_BINDINGS } from './bindLayout.ts'
 import { BASE_SLOTS } from '../../visibility/bins/contract.ts'
@@ -27,6 +27,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { visGroupFor } from '../../visibility/passes/visGroup.ts'
 import { reflectionFront } from '../../lighting/reflections/frontDepth.fixture.ts'
 import { NO_OVERRIDES } from '../../frame/backend/state/viewOverrides.ts'
+import { layoutEntriesOf } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 type Recorded = { layout: { entries: unknown[] }; entries: unknown[] }
 
@@ -80,9 +81,9 @@ test('each bind-group constructor binds exactly the entries of its layout', asyn
     [],
   )
   const { blendBindGroupLayout, blendPipelines } = await createWebgpuBlendPipelines(device, [])
-  const visCount = (visBindGroupLayout as unknown as { entries: unknown[] }).entries.length,
-    shadeCount = (shadeBindGroupLayout as unknown as { entries: unknown[] }).entries.length,
-    blendCount = (blendBindGroupLayout as unknown as { entries: unknown[] }).entries.length
+  const visCount = layoutEntriesOf(visBindGroupLayout).length,
+    shadeCount = layoutEntriesOf(shadeBindGroupLayout).length,
+    blendCount = layoutEntriesOf(blendBindGroupLayout).length
 
   const layouts = { visBindGroupLayout, shadeBindGroupLayout, blendBindGroupLayout }
   const vis = stubVis({ ...layouts, blendPipelines })

@@ -15,6 +15,7 @@ import { onDemand } from '../../host/onDemand.ts'
 import { frameFamilies } from '../../frameFamilies.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 /** The avatar family on the engine's loader (`onDemand`), its chunk refused while `chunk.fails`, then
  *  the real one: the families' table's for the test, the loader's wait on a mocked timer, each
@@ -84,7 +85,7 @@ test('an avatar family that fails to load keeps the possession, holds no frame, 
   controls.kind = 'none'
   assert.deepEqual([controls.kind, loop.waiting], ['none', false])
   controls.dispose()
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(unhandled, [])
 })
 
@@ -109,24 +110,29 @@ async function askedAgain(t: TestContext, ask: (handle: ReturnType<typeof counte
   return handle
 }
 
-test('asked again by the character set again, the family that came asks one frame, which makes it', async (t) => {
-  const { controls } = await askedAgain(t, ({ controls }) => void (controls.kind = 'character'))
-  assert.equal(controls.avatar, 'character')
-  controls.dispose()
-})
+/** What asks the character again once the family failed: the kind set again, or a new camera it
+ *  follows. */
+const CHARACTER_ASKS: [string, Parameters<typeof askedAgain>[1]][] = [
+  ['the character set again', ({ controls }) => void (controls.kind = 'character')],
+  [
+    'a new camera',
+    (handle) => {
+      handle.view.camera = new Camera('perspective')
+      handle.controls.follow()
+    },
+  ],
+]
+
+for (const [by, ask] of CHARACTER_ASKS)
+  test(`asked again by ${by}, the family that came asks one frame, which makes it`, async (t) => {
+    const { controls } = await askedAgain(t, ask)
+    assert.equal(controls.avatar, 'character')
+    controls.dispose()
+  })
 
 test('asked again by an avatar possessed, the family that came asks one frame, which makes it', async (t) => {
   const avatar = { body: new Object3D() }
   const { controls } = await askedAgain(t, ({ controls }) => controls.possess(avatar))
   assert.deepEqual([controls.kind, controls.avatar], ['avatar', avatar])
-  controls.dispose()
-})
-
-test('asked again by a new camera, the family that came asks one frame, which makes it', async (t) => {
-  const { controls } = await askedAgain(t, (handle) => {
-    handle.view.camera = new Camera('perspective')
-    handle.controls.follow()
-  })
-  assert.equal(controls.avatar, 'character')
   controls.dispose()
 })

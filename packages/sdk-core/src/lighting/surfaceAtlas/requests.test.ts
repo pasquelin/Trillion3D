@@ -10,75 +10,81 @@ import type { Vec3 } from './imprintTypes.ts'
 
 const THRESHOLD = SURFACE_ATLAS_RULES.surfaceAtlasViewOriginDistanceThreshold.default
 
-test('the threshold is a metre by default and two eyes are held at most', () => {
-  assert.equal(THRESHOLD, 100)
-  const held: Vec3[] = [[0, 0, 0]]
-  addStreamingViewOrigins(
-    held,
+test('the threshold is a metre by default', () => assert.equal(THRESHOLD, 100))
+
+for (const [name, held, eyes, kept] of [
+  [
+    'two eyes are held at most',
+    [[0, 0, 0]],
     [
       [200, 0, 0],
       [400, 0, 0],
       [600, 0, 0],
     ],
-    THRESHOLD,
-  )
-  assert.equal(held.length, 2)
-})
-
-test('an eye nearer than the threshold to one held is left out, one at the threshold is kept', () => {
-  const near: Vec3[] = [[0, 0, 0]]
-  addStreamingViewOrigins(near, [[99, 0, 0]], THRESHOLD)
-  assert.deepEqual(near, [[0, 0, 0]])
-  const far: Vec3[] = [[0, 0, 0]]
-  addStreamingViewOrigins(far, [[100, 0, 0]], THRESHOLD)
-  assert.deepEqual(far, [
-    [0, 0, 0],
-    [100, 0, 0],
-  ])
-})
-
-test('an eye is compared with the streaming eyes already kept, and the list stops at the most', () => {
-  const origins: Vec3[] = [[0, 0, 0]]
-  addStreamingViewOrigins(
-    origins,
+    [
+      [0, 0, 0],
+      [200, 0, 0],
+    ],
+  ],
+  [
+    'an eye nearer than the threshold to one held is left out',
+    [[0, 0, 0]],
+    [[99, 0, 0]],
+    [[0, 0, 0]],
+  ],
+  [
+    'an eye at the threshold from one held is kept',
+    [[0, 0, 0]],
+    [[100, 0, 0]],
+    [
+      [0, 0, 0],
+      [100, 0, 0],
+    ],
+  ],
+  [
+    'an eye is compared with the streaming eyes already kept, and the list stops at the most',
+    [[0, 0, 0]],
     [
       [50, 0, 0],
       [500, 0, 0],
       [530, 0, 0],
       [9000, 0, 0],
     ],
-    THRESHOLD,
-  )
-  assert.deepEqual(origins, [
-    [0, 0, 0],
-    [500, 0, 0],
-  ])
-})
-
-test('an eye that is not a point is left out, the eyes after it still kept', () => {
-  const origins: Vec3[] = [[0, 0, 0]]
-  addStreamingViewOrigins(
-    origins,
+    [
+      [0, 0, 0],
+      [500, 0, 0],
+    ],
+  ],
+  [
+    'an eye that is not a point is left out, the eyes after it still kept',
+    [[0, 0, 0]],
     [
       [Number.NaN, 0, 0],
       [300, 0, 0],
     ],
-    THRESHOLD,
-  )
-  assert.deepEqual(origins, [
-    [0, 0, 0],
-    [300, 0, 0],
-  ])
-})
-
-test('a list already full takes nothing', () => {
-  const origins: Vec3[] = [
-    [0, 0, 0],
-    [1000, 0, 0],
-  ]
-  addStreamingViewOrigins(origins, [[5000, 0, 0]], THRESHOLD)
-  assert.equal(origins.length, 2)
-})
+    [
+      [0, 0, 0],
+      [300, 0, 0],
+    ],
+  ],
+  [
+    'a list already full takes nothing',
+    [
+      [0, 0, 0],
+      [1000, 0, 0],
+    ],
+    [[5000, 0, 0]],
+    [
+      [0, 0, 0],
+      [1000, 0, 0],
+    ],
+  ],
+] as [string, Vec3[], Vec3[], Vec3[]][])
+  test(name, () => {
+    const origins = [...held]
+    addStreamingViewOrigins(origins, eyes, THRESHOLD)
+    assert.deepEqual(origins, kept)
+  })
 
 // The clipmap `index` of this field has a half side of 2500 · 2^index centimetres.
 const FIELD = {

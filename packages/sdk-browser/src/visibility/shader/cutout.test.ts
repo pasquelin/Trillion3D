@@ -22,6 +22,16 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 
+/** The material record a masked surface reads: its graph, its cutoff, whether it dithers it. */
+const materialOf = (graph: number, cut: number, dither: boolean) => ({
+  graph,
+  cut,
+  dash: [0, 0],
+  opacity: 1,
+  mapIndex: 0,
+  model: dither ? DITHER_MODEL_BIT : 0,
+})
+
 test('the cutout is the hard threshold: the mask test, with the dash, vertex alpha and opacity', () => {
   // The mask test reads `maskAlpha(...)>=m.cut` after the flag test, its surface's record read
   // once. A dashed line's gaps cut it, the vertex alpha multiplies it and the colour factor's
@@ -113,14 +123,7 @@ function runMask(mask: PixelProgram, cut: number, world: MaskWorld = {}) {
     maskKeepAt: (...args: unknown[]) => boolean
     maskKeep: (...args: unknown[]) => boolean
   }>(keep, ['maskKeepAt', 'maskKeep'], {
-    materialAt: () => ({
-      graph: 1,
-      cut,
-      dash: [0, 0],
-      opacity: 1,
-      mapIndex: 0,
-      model: dither ? DITHER_MODEL_BIT : 0,
-    }),
+    materialAt: () => materialOf(1, cut, dither),
     materialTableRecord: () => [program, flags, 0, 0],
     maskAlpha: () => 1,
     graphFrame: {
@@ -223,14 +226,7 @@ test('a masked surface with no graph dithers its cutout as well, the switch bein
   )
   const world = (dither: boolean) =>
     shaderRun<{ maskKeepAt: (...args: unknown[]) => boolean }>(keep, ['maskKeepAt'], {
-      materialAt: () => ({
-        graph: 0,
-        cut: 0.5,
-        dash: [0, 0],
-        opacity: 1,
-        mapIndex: 0,
-        model: dither ? DITHER_MODEL_BIT : 0,
-      }),
+      materialAt: () => materialOf(0, 0.5, dither),
       maskAlpha: () => 0.5,
       // The wall clock stands at one second: the noise is walked by the view's image number, not by it.
       graphFrame: { clock: [0, 1, 0, 0], eye: [0, 0, 0, 1], before: [0, 0, 0], frame: 7 },

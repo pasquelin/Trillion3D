@@ -3,7 +3,7 @@ import type { GlobalFieldRead } from '../../../lighting/distanceField/view.ts'
 import type { FrontLayer } from '../../../lighting/reflections/frontLayer.ts'
 import type { ReflectionCensus } from '../../../lighting/reflections/census.ts'
 import type { ReflectionGrids } from '../../../lighting/reflections/grids.ts'
-import type { ClosureSides } from '../../../lighting/reflections/closureSides.ts'
+import type { ClosureSide, ClosureSides } from '../../../lighting/reflections/closureSides.ts'
 import {
   surfaceHitImprintsEntries,
   surfaceHitEntries,
@@ -56,6 +56,13 @@ export type TraceInputs = {
   lightProfile: LightProfileResources
   /** The scene trace the image's lighting made for rays through the scene's triangles (`sceneRaysOf`), where the scene stage casts them: none otherwise. */
   rays?: SceneRays
+}
+
+/** The pixels the closure side `side` past the first is traced over: its flags, the normals the frame binds of it and its lobes; none
+ *  where the frame binds no normals of it. */
+export function closurePixelsOf(side: ClosureSide, inputs: TraceInputs) {
+  const normals = inputs.closureNormals?.[side.closure - 1]
+  return normals && { flags: side.flagsView, normals, lobes: side.lobesView }
 }
 
 /** The kernels a surface runs, in their order (`trace.ts`): the ray generation and the screen stage over its tracing tiles
@@ -392,9 +399,16 @@ export function traceGroups(
   layouts: TraceLayouts,
   inputs: TraceInputs,
 ) {
-  const { device, targetView, resolvedView, depthView, grids, trace, front, census } = reflection
+  const { trace } = reflection
   recordGroupInputs(reflection, stages, inputs)
   if (!trace.identity.moved() && trace.groups) return trace.groups
+  return (trace.groups = buildTraceGroups(reflection, layouts, inputs))
+}
+
+/** The bind groups of `reflection`'s trace over `inputs` on `layouts`, made anew: the depth kept,
+ *  the opaque surface's, the front's and each closure's past the first. */
+function buildTraceGroups(reflection: TraceResources, layouts: TraceLayouts, inputs: TraceInputs) {
+  const { device, targetView, resolvedView, depthView, grids, front, census } = reflection
   // What a ray reads of the scene, the scene stage's; the movers' list, the meshes' fields stage's and the accumulation's.
   const scene: Named = {
     lights: { buffer: inputs.lights },
@@ -415,7 +429,7 @@ export function traceGroups(
     layerMotion: inputs.layerMotion,
     depth: depthView,
   }
-  return (trace.groups = {
+  return {
     // The kernel that keeps this image's depth for the next image's hits (`../../../lighting/reflections/past.ts`).
     keepDepth: device.createBindGroup({
       layout: layouts.keepDepth,
@@ -435,15 +449,15 @@ export function traceGroups(
     // A closure past the first is traced as the opaque surface is, the kernels the same, over the textures of its own
     // and its two layers of the reflection target.
     closures: (reflection.closureSides?.sides ?? []).map((side) => {
-      const normals = inputs.closureNormals?.[side.closure - 1]
-      if (!normals) return undefined
-      return surfaceGroups(
-        share,
-        { flags: side.flagsView, normals, lobes: side.lobesView },
-        side.grids,
-        side.resolvedView,
-        { bilateral: layouts.bilateral, clear: layouts.clear, out: { target: side.targetView } },
+      const pixels = closurePixelsOf(side, inputs)
+      return (
+        pixels &&
+        surfaceGroups(share, pixels, side.grids, side.resolvedView, {
+          bilateral: layouts.bilateral,
+          clear: layouts.clear,
+          out: { target: side.targetView },
+        })
       )
     }),
-  })
+  }
 }

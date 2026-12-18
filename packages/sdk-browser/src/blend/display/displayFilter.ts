@@ -5,6 +5,12 @@ import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts
 import { ADD_EQUATIONS, TINT_EQUATIONS } from '../equations.ts'
 import { programOf } from './displayFilterProgram.ts'
 import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedView,
+  loadedAttachment,
+  loadedColourTarget,
+  loadedView,
+} from '../../gpu/core/passTargets.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -13,6 +19,7 @@ import { DISPLAY_FILTER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 /**
  * The display layers: multiplies and subtracts act on a canvas of display values, after the tone curve,
@@ -76,31 +83,24 @@ fn maskAt(pixel:vec4f)->f32{return textureLoad(displayMask,vec2i(pixel.xy),0).r;
 /** The layout of the mask's bind group, the same for every pass that reads it. */
 export const displayMaskLayout = (device: GPUDevice) => programOf(device).mask
 
-const load = (view: GPUTextureView) => ({ view, loadOp: 'load', storeOp: 'store' }) as const
-const clear = (view: GPUTextureView, white = false): GPURenderPassColorAttachment => ({
-  ...load(view),
-  loadOp: 'clear',
-  clearValue: white ? [1, 1, 1, 1] : [0, 0, 0, 0],
-})
-
 /** The display layers of one image size: the tint, the added value and the mask, cleared by the
  *  first pass of the image that writes each, and what composes them. */
 export function createDisplayFilter(device: GPUDevice, width: number, height: number) {
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
-  const textures = [FILTER_FORMAT, FILTER_FORMAT, MASK_FORMAT].map((format, i) =>
-    device.createTexture({
-      label: `Trillion3D display ${['tint', 'added value', 'mask'][i]}`,
-      size: { width, height },
+  const made = [FILTER_FORMAT, FILTER_FORMAT, MASK_FORMAT].map((format, i) =>
+    attachmentTexture(
+      device,
+      `Trillion3D display ${['tint', 'added value', 'mask'][i]}`,
       format,
-      usage,
-    }),
+      width,
+      height,
+    ),
   )
-  const [tint, add, mask] = textures.map((texture) => texture.createView())
+  const [tint, add, mask] = made.map(({ view }) => view)
   const views = [tint, add] as const
   // The layers' attachments, held: the first pass of an image clears them, the others load.
-  const clearing = [clear(tint, true), clear(add)]
-  const loading = views.map(load)
-  const masking = clear(mask)
+  const clearing = [clearedView(tint, [1, 1, 1, 1]), clearedView(add)]
+  const loading = views.map(loadedView)
+  const masking = clearedView(mask)
   const program = programOf(device)
   // The share of the layers the image covers: a frame drawn below its targets fills their top-left.
   const drawn = uniformBuffer(device, `${DISPLAY_FILTER_PASS} drawn share`, 16)
@@ -140,7 +140,7 @@ export function createDisplayFilter(device: GPUDevice, width: number, height: nu
     apply: displayApply(device, program, drawn, share),
     dispose() {
       // This image's commands may still name them: retired, destroyed after the frame's submit.
-      for (const texture of textures) retire(device, texture)
+      for (const { texture } of made) retire(device, texture)
       retire(device, drawn)
     },
   }
@@ -159,14 +159,10 @@ function displayApply(
   const identity = createWebgpuBindIdentity(3),
     groups: GPUBindGroup[] = []
   // The pass over the target alone or with the canvas beside it, its attachments rewritten in place.
-  const onTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const onCanvas = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-  const alone = [onTarget],
+  const { target: onTarget, descriptor } = loadedColourTarget(DISPLAY_FILTER_PASS)
+  const onCanvas = loadedAttachment()
+  const alone = descriptor.colorAttachments,
     both = [onTarget, onCanvas]
-  const descriptor: GPURenderPassDescriptor = {
-    label: DISPLAY_FILTER_PASS,
-    colorAttachments: alone,
-  }
   return (
     encoder: GPUCommandEncoder,
     gate: LandingGate,

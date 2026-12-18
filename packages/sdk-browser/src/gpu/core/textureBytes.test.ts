@@ -36,5 +36,11 @@ test('a texture is counted over all its levels, layers and format', () => {
     textureBytesOf({ size: [4, 4, 4], format: 'r8unorm', mipLevelCount: 2, usage: 0 }),
     64 + 16,
   )
-  assert.equal(textureBytesOf({ size: [1, 1], format: 'r8snorm', usage: 0 }), null)
+  assert.equal(textureBytesOf({ size: [4, 4], format: 'bc2-rgba-unorm', usage: 0 }), null)
+})
+
+test("an r8snorm texel counts one byte, so a budgeted session opens with the undersides' map", () => {
+  // The undersides' edge map is r8snorm: uncounted, the device ledger refused it and the world's
+  // session failed to open (GPU_BUDGET_UNKNOWN_FORMAT).
+  assert.equal(textureBytesOf({ size: [16, 8], format: 'r8snorm', usage: 0 }), 16 * 8)
 })

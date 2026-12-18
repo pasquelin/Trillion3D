@@ -6,10 +6,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { countScans, hostScene } from './hostWrite.fixture.ts'
+import { hostScene, scansAlike } from './hostWrite.fixture.ts'
 import { setWebgpuTransforms } from './transform.ts'
 import { noteNodeWrite } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
-import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { IDENTITY_MATRIX4, copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** Each of `meshes` frozen on storage of its own, its first image read; the storages. */
 function frozenOnOwn(meshes: readonly Object3D[], image: () => void) {
@@ -64,24 +64,24 @@ test('an engine move of a frozen and a free node: the next image reads no write 
 })
 
 test('two thousand one hundred twins moved an image scan the nodes moved alone, at 4·10³ as at 10⁵', () => {
-  const scans = [4e3, 1e5].map((count) => {
-    const { meshes, image } = hostScene(count)
-    const reads = countScans(meshes)
-    const pose = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-    // The twins frozen once, as their first move freezes them; then four moves are counted.
-    for (let k = 0; k < 2100; k++) meshes[k].matrixAutoUpdate = false
-    image()
-    const before = reads()
-    for (let frame = 0; frame < 4; frame++) {
-      pose[12] = frame + 1
-      // What a world twin's move writes (`writeTwin`): its matrix, its update cut once.
-      for (let k = 0; k < 2100; k++) {
-        copyMatrix4(meshes[k].matrix.elements, pose)
-        if (meshes[k].matrixAutoUpdate) meshes[k].matrixAutoUpdate = false
-      }
+  scansAlike(
+    4,
+    ({ meshes, image }) => {
+      const pose = Float64Array.from(IDENTITY_MATRIX4)
+      // The twins frozen once, as their first move freezes them; then four moves are counted.
+      for (let k = 0; k < 2100; k++) meshes[k].matrixAutoUpdate = false
       image()
-    }
-    return reads() - before
-  })
-  assert.equal(scans[0], scans[1], `${scans[0]} reads against ${scans[1]}`)
+      return {
+        write: (frame) => {
+          pose[12] = frame + 1
+          // What a world twin's move writes (`writeTwin`): its matrix, its update cut once.
+          for (let k = 0; k < 2100; k++) {
+            copyMatrix4(meshes[k].matrix.elements, pose)
+            if (meshes[k].matrixAutoUpdate) meshes[k].matrixAutoUpdate = false
+          }
+        },
+      }
+    },
+    [4e3, 1e5],
+  )
 })

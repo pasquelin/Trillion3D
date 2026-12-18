@@ -4,9 +4,14 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { SceneDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
 import { decalBlendOf } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
-import { instanceWorld } from './poses/poseSeat.ts'
-import { isDecalNode, isInstancedNode } from '../../scene/host/graph/kinds.ts'
-import { createMeshRecords, type MeshRefusal } from './meshRecords.ts'
+import { isDecalNode } from '../../scene/host/graph/kinds.ts'
+import {
+  cornerOf,
+  createMeshRecords,
+  geometryBox,
+  placementMatrix,
+  type MeshRefusal,
+} from './meshRecords.ts'
 
 /** The decal calls of a session (`api/decalApi.ts`) the world writes its decal meshes through. */
 type DecalApi = {
@@ -14,9 +19,6 @@ type DecalApi = {
   setDecal(id: string, patch: Partial<Omit<SceneDecal, 'id'>>): void
   removeDecal(id: string): void
 }
-
-/** The world matrix of each placement of an instanced mesh. */
-const composed = new Float64Array(16)
 
 /** The fields of a decal `worn` gives, where it has no graph its plain ones: its colour, its
  *  opacity, its emission (`emissive` times `emissiveIntensity`) and its blend. */
@@ -35,17 +37,14 @@ export function decalFields(worn: Material) {
  *  instanced one it draws (`drawn`, `drawnPlacements` of `meshRecords.ts`), or none while its geometry holds no
  *  vertex. */
 function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[]) {
-  const geometry = mesh.geometry
-  const box = geometry.boundingBox ?? geometry.computeBoundingBox()
-  if (box.min.x > box.max.x) return []
-  mesh.updateWorldMatrix(true, false)
+  const box = geometryBox(mesh)
+  if (!box) return []
   const fields = decalFields(firstMaterial(mesh.material) as Material)
-  const instanced = isInstancedNode(mesh)
   return ids.map((id, at) => ({
     id,
-    matrix: [...(instanced ? instanceWorld(composed, mesh, drawn[at]) : mesh.matrixWorld.elements)],
-    boundsMin: [box.min.x, box.min.y, box.min.z] as const,
-    boundsMax: [box.max.x, box.max.y, box.max.z] as const,
+    matrix: placementMatrix(mesh, drawn[at]),
+    boundsMin: cornerOf(box.min),
+    boundsMax: cornerOf(box.max),
     sortOrder: mesh.renderOrder,
     ...fields,
   }))

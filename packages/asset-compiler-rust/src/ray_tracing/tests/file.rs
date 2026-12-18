@@ -1,6 +1,6 @@
 //! The file holds a head, the records, the nodes, each corner once and the triangles naming them;
 //! a material sets the flags.
-use super::cluster;
+use super::{cluster, triangle_tree};
 use crate::ray_tracing::abi::*;
 use crate::ray_tracing::encode::{encode, report};
 use crate::ray_tracing::tree::{
@@ -129,8 +129,6 @@ fn a_masked_material_past_the_eighth_texture_set_cuts_by_the_first_and_is_told_b
 /// The flags each record of the file of the primitives `named` (mesh, primitive, flags), one
 /// triangle each, is written with.
 fn written(named: &[(u32, u32, u32)]) -> Vec<u32> {
-    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
     let trees: Vec<PrimitiveTree> = (named.iter())
         .map(|&(mesh, primitive, flags)| {
             let traced = Traced {
@@ -139,9 +137,7 @@ fn written(named: &[(u32, u32, u32)]) -> Vec<u32> {
                 flags,
                 cell: 0,
             };
-            primitive_tree(&positions, &[], &dag, traced)
-                .expect("a tree")
-                .expect("a triangle")
+            triangle_tree(&[], traced)
         })
         .collect();
     let bytes = encode(&trees.iter().collect::<Vec<_>>()).expect("a file");

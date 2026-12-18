@@ -308,13 +308,19 @@ export function rowRootParent({ rows, index }: PlacementOf): RootParent | undefi
 
 /** A seat of a mesh: its rows and its row, none while it holds none (`row` below 0). */
 export type StandInSeat = {
+  /** The batch the mesh sits in: its placement rows, `null` or left out while it has none. */
   readonly batch: { readonly rows?: PlacementRows | null }
+  /** The row the mesh holds in its batch's placement rows, below 0 while it holds none. */
   readonly row: number
 }
 
 /** The mesh that stands in for a row's placement (`PlacementRows.standIns`): its seat as it stands
  *  now, none while it holds none — a seat a move replaces is never kept. */
-export type StandIn = { readonly seat: () => StandInSeat | undefined }
+export type StandIn = {
+  /** The mesh's seat as it stands now, `undefined` while it holds none: a seat a move replaces is
+   *  never kept. */
+  readonly seat: () => StandInSeat | undefined
+}
 
 /** The mesh that stands in for `root`'s row, none for a row of a compiled assembly or no group. */
 export const standInOf = (root: { placement?: PlacementOf }) =>

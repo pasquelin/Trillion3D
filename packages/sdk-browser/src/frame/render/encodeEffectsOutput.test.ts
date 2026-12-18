@@ -7,15 +7,22 @@ import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { encodeEffects, encodeOverlayEffects } from './encodeEffects.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { computePasses, drawing, encoder, framed, input, passes } from './encodeEffects.fixture.ts'
+import {
+  computePasses,
+  drawing,
+  encoder,
+  finishUniform,
+  framed,
+  input,
+  passes,
+} from './encodeEffects.fixture.ts'
 import { askLocalPrograms } from '../../post/finish/local.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { swappedAfterFirstImage } from '../../lighting/deferred/swapIn.fixture.ts'
 import { finishAnimated, finishedGroup, finishMoving } from '../../post/finish/frame.ts'
 import { FINISH } from '../../post/finish/finishLayout.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
@@ -23,6 +30,7 @@ import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.
 import type { PostFrame } from '../../post/finish/finish.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { atImage } from '../loop/imageCount.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test('a view left as it is and an empty chain make nothing and hand the input on', () => {
   const { device, textures } = fakeDevice()
@@ -112,12 +120,7 @@ test("the local exposure's programs compiling after the session's first image ho
   askLocalPrograms(device)
   assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
   assert.equal(framed(rt, device)?.local, false, 'compiling: finished without it, as with it off')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for them")
-  await read
-  assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded))
+  await swappedAfterFirstImage(device, told, (read) => read)
   const landings = told.length
   assert.equal(framed(rt, device)?.local, true, 'drawn with it')
   assert.equal(told.length, landings, 'compiled programs are only read')
@@ -127,10 +130,7 @@ test('the finishing’s group is made for an image that shows a film effect, wit
   const { device, buffers, textures } = fakeDevice()
   const rt = drawing(new EffectChain())
   let post = framed(rt, device)
-  const uniform = () => {
-    const { data } = buffers.find(({ label }) => label === 'Trillion3D display finish')!
-    return new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-  }
+  const uniform = () => finishUniform(buffers)
   const grains = () => textures.filter(({ label }) => label?.endsWith('finish grain')).length
   /** The group of the image the settings now written draw: the finishing reads them once, at its
    *  encode (`encodeFinish`). */
@@ -179,7 +179,7 @@ test('an outline draws over the display only with objects, in the beauty view, o
   const outline = effect.outline()
   const rt = drawing(chain.add(outline))
   const node = new Object3D()
-  const world = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+  const world = { elements: Array.from(IDENTITY_MATRIX4) }
   const view = device.createTexture({ size: [8, 4], format: 'r32uint', usage: 0x14 }).createView()
   Object.assign(rt.gpu, { displayView: view })
   Object.assign(rt, { setup: joined(rt.setup, { pixelRatio: () => 1 }) })

@@ -3,7 +3,13 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { FrameBudget } from '../../geometry/integration/frameBudget.ts'
 import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { componentRank } from './grid.ts'
-import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './component.ts'
+import {
+  dropLevel,
+  followCover,
+  holdComponent,
+  measureWritten,
+  type HeldComponent,
+} from './component.ts'
 import { holdsAt } from './streaming.ts'
 import { BOX, COLLISION, LOADED, levelFor, runBuilds } from './builds.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
@@ -62,10 +68,11 @@ function viewsMoved(state: TerrainState, views: readonly TerrainView[]) {
 /** Component `rank` held now, nothing of it built yet: its load is built over the next frames
  *  (`builds.ts`), its collision first. */
 function load(state: TerrainState, x: number, z: number, rank: number) {
-  const mesh = markInternal(new Mesh(undefined, state.material))
+  const mesh = markInternal(new Mesh(undefined, state.worn))
   mesh.name = `terrain component ${x},${z}`
   const from = state.collision ? COLLISION : BOX
-  state.held[rank] = holdComponent(state.data, x, z, mesh, state.material, from)
+  state.held[rank] = holdComponent(state.data, x, z, mesh, state.worn, from)
+  state.held.revision++
 }
 
 /** Component `held` let go: its meshes leave, its resources with them, its neighbours' sides drawn
@@ -77,6 +84,7 @@ export function unload(state: TerrainState, held: HeldComponent) {
   for (let level = 0; level < held.kept.length; level++) dropLevel(held, level)
   state.held[componentRank(state.data.grid, held.x, held.z)] = undefined
   held.level = -1
+  state.held.revision++
   edgesMoved(state, held)
   if (told) tellStreaming(state, { x: held.x, z: held.z, loaded: false })
 }
@@ -183,6 +191,7 @@ export function terrainFrame(
   extra: TerrainSources,
   budget: FrameBudget,
 ) {
+  followCover(state)
   state.root.updateWorldMatrix(true, false)
   inverse.copy(state.root.matrixWorld).invert()
   const looked = viewsMoved(state, views),

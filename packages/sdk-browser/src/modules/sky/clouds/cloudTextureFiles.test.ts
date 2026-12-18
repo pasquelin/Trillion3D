@@ -8,16 +8,13 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { applySkyToRuntime, followSkyModule } from '../frame/encodeCloudsSky.ts'
 import { runtime, SCENE, word } from '../../../frame/render/skyFollow.fixture.ts'
+import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 /** The textures made of the two table files: each is made by the one caller of its file's reader,
  *  right after the read (`createNoiseVolume`, `createLayoutPattern`). The fake device's kit hands
  *  the readers the repository's bytes beforehand (`cloudTextureFiles.fixture.ts`: Node follows no
  *  file URL), so no request is seen here: a table asked is its texture made. */
 const TABLES = ['Trillion3D cloud layout pattern', 'Trillion3D cloud noise volume']
-
-const turns = async (count: number) => {
-  for (let turn = 0; turn < count; turn++) await new Promise((wake) => setImmediate(wake))
-}
 
 test('a world whose sky module is off, or whose clouds part is off, never asks for the cloud tables; the part on asks for both', async () => {
   installGpuGlobals()
@@ -38,6 +35,6 @@ test('a world whose sky module is off, or whose clouds part is off, never asks f
   // The clouds part on: its material made, both tables read, each once.
   applySkyToRuntime(rt, word({ skyLight: true, clouds: true }), SCENE)
   followSkyModule(rt, device)
-  for (let turn = 0; turn < 20 && tables().length < TABLES.length; turn++) await turns(1)
+  await stepUntil(() => tables().length >= TABLES.length, 20, turns, 1)
   assert.deepEqual(tables(), TABLES)
 })

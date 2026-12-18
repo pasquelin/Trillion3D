@@ -33,12 +33,16 @@ pub(super) fn hierarchy(
     Ok((parent_ranks(&children), reached))
 }
 
-/// Per node of the graph `parent` gives, whether it and every node above it lies outside `moved`:
-/// each node is climbed once, a climb stopping at the first node already known.
-pub(super) fn still_nodes(parent: &[Option<usize>], moved: &BTreeSet<usize>) -> Vec<bool> {
-    let mut known: Vec<Option<bool>> = vec![None; parent.len()];
+/// Per node of the graph `parent` gives, `step` folded down from the topmost node above it to it,
+/// from `start`: each node is climbed once, a climb stopping at the first node already known.
+fn folded_down<T: Copy>(
+    parent: &[Option<usize>],
+    start: T,
+    step: impl Fn(T, usize) -> T,
+) -> Vec<T> {
+    let mut known: Vec<Option<T>> = vec![None; parent.len()];
     for id in 0..parent.len() {
-        let (mut path, mut at, mut above) = (Vec::new(), Some(id), true);
+        let (mut path, mut at, mut above) = (Vec::new(), Some(id), start);
         while let Some(node) = at {
             if let Some(held) = known[node] {
                 above = held;
@@ -47,40 +51,29 @@ pub(super) fn still_nodes(parent: &[Option<usize>], moved: &BTreeSet<usize>) -> 
             path.push(node);
             at = parent[node];
         }
-        // Down the climbed path from the top: still while nothing above or at it moves.
         for &node in path.iter().rev() {
-            above &= !moved.contains(&node);
+            above = step(above, node);
             known[node] = Some(above);
         }
     }
-    known.into_iter().map(|held| held == Some(true)).collect()
+    // Every node is known once climbed: none is left `None`.
+    known.into_iter().flatten().collect()
+}
+
+/// Per node of the graph `parent` gives, whether it and every node above it lies outside `moved`:
+/// still while nothing above or at it moves (`folded_down`).
+pub(super) fn still_nodes(parent: &[Option<usize>], moved: &BTreeSet<usize>) -> Vec<bool> {
+    folded_down(parent, true, |above, node| above && !moved.contains(&node))
 }
 
 /// Per node of the graph `parent` gives, the topmost node at or above it that `object` says is an
 /// object, `None` for a node under none: the root of the batch its object streams in
-/// (`candidates.rs`). Each node is climbed once: a climb stops at the first node already known.
+/// (`candidates.rs`). Down the climbed path, the first object met is the topmost (`folded_down`).
 pub(super) fn batch_roots(
     parent: &[Option<usize>],
     object: impl Fn(usize) -> bool,
 ) -> Vec<Option<usize>> {
-    let mut top: Vec<Option<Option<usize>>> = vec![None; parent.len()];
-    for id in 0..parent.len() {
-        let (mut path, mut at, mut above) = (Vec::new(), Some(id), None);
-        while let Some(node) = at {
-            if let Some(known) = top[node] {
-                above = known;
-                break;
-            }
-            path.push(node);
-            at = parent[node];
-        }
-        // Down the climbed path, the first object met is the topmost.
-        for &node in path.iter().rev() {
-            if above.is_none() && object(node) {
-                above = Some(node);
-            }
-            top[node] = Some(above);
-        }
-    }
-    top.into_iter().map(Option::flatten).collect()
+    folded_down(parent, None, |above: Option<usize>, node| {
+        above.or_else(|| object(node).then_some(node))
+    })
 }

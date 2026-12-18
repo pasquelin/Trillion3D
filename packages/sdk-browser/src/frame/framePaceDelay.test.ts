@@ -4,8 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
+import { drifting } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter, type FramePace } from './framePace.ts'
 import { choose, delayOf, FRAME_MARGIN_MS, holds, stay } from './framePaceLaw.ts'
+import { lcgRandom } from '../../../math/src/sequence/random.ts'
 
 /** Images a GPU time is filed after its frame's begin, as the engine's timer files them. */
 const LAG = 2
@@ -82,8 +84,7 @@ function turnsAndCrossings(
 }
 
 /** A cost of `base` ms drifting ±20 % over 20 s from `SETTLE_MS`, as the pace grid's. */
-const gridDrift = (base: number) => (t: number) =>
-  base * (1 + 0.2 * Math.sin((2 * Math.PI * Math.max(0, t - SETTLE_MS)) / 20000))
+const gridDrift = (base: number) => drifting(base, SETTLE_MS)
 
 test('a drift of ±20 % over 20 s turns the delay once a crossing of the law’s bounds, timed one image in twelve and the next: 20 and 37 ms at 120 Hz', () => {
   for (const base of [20, 37]) {
@@ -92,18 +93,9 @@ test('a drift of ±20 % over 20 s turns the delay once a crossing of the law’s
   }
 })
 
-/** Numbers in [0, 1) drawn from `seed`, the same each run (a 32-bit linear congruence). */
-function drawn(seed: number) {
-  let state = seed >>> 0
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 2 ** 32
-  }
-}
-
 test('a drift drawn at random whose costs sway 3 % from image to image turns the delay once a crossing of the law’s bounds by its path: 22 ms at 120 Hz', () => {
   for (const seed of [1, 7, 1339]) {
-    const next = drawn(seed),
+    const next = lcgRandom(seed),
       waves = [0, 1, 2].map(() => ({ ms: 4000 + 11000 * next(), phase: 2 * Math.PI * next() })),
       sways = Array.from({ length: 4096 }, () => 0.03 * (2 * next() - 1))
     const drift = (t: number) => {

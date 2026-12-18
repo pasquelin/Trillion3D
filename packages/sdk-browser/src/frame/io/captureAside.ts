@@ -97,14 +97,14 @@ export async function captureAside<T>(
     // The main view's grant in flight settles before the switch, on the main view.
     await grantPending(answeredTargetGrant(rt.gpu))
     await poolFundingPending(rt)
-    // A session closed meanwhile draws nothing.
-    rt.context.signal?.throwIfAborted()
+    // A session closed meanwhile (`disposeSession` aborts `rt.signal`) draws nothing.
+    rt.signal.throwIfAborted()
     useWebgpuView(rt, view)
     drawn = true
     // The code of the pass slots' rows its view wants, known at its call, arrived — or refused for
     // good, told —, before its first image: its images are drawn with them from the first.
     await passSlotsArrived(rt)
-    rt.context.signal?.throwIfAborted()
+    rt.signal.throwIfAborted()
     return await work()
   } finally {
     // Drawn, the view is released, even after a dispose switched back; never drawn, it made nothing.

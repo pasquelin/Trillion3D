@@ -72,7 +72,6 @@ fn constrained_waves_preserve_mips_and_block_tails_byte_for_byte() {
             );
         }
     }
-    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -89,5 +88,4 @@ fn a_single_oversized_image_is_an_admission_error_not_a_white_texture() {
     );
     assert!(!root.join("cache-1").exists());
     assert_eq!(run(&root, 64, true).err().unwrap().code, "CANCELLED");
-    fs::remove_dir_all(root).unwrap();
 }

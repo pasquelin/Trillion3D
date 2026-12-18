@@ -4,7 +4,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { stageOver } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
@@ -12,7 +12,7 @@ import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../../lighting/deferred/fullscreen.ts'
 import {
   HORIZON_BINDINGS as B,
   HORIZON_FORMAT,
@@ -71,13 +71,8 @@ export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
     label: labelOf('layout'),
     entries: horizonLayoutEntries(),
   })
-  const make = (code: string, entry: string, label: string) => {
-    const module = device.createShaderModule({ label, code })
-    return preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, layout, entry, [{ format: HORIZON_FORMAT }], label),
-    )
-  }
+  const make = (code: string, entry: string, label: string) =>
+    preparedFullscreenCode(device, label, code, layout, entry, [{ format: HORIZON_FORMAT }])
   const searches = preparedPipelines(
     (shape: HorizonShape) =>
       make(
@@ -91,12 +86,11 @@ export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
     label: labelOf('spatial layout'),
     entries: spatialLayoutEntries(),
   })
-  const spatial = preparedComputeStage(
+  const spatial = stageOver(
     device,
-    device.createPipelineLayout({ bindGroupLayouts: [spatialLayout] }),
-    device.createShaderModule({ label: labelOf('spatial'), code: HORIZON_SPATIAL_WGSL }),
+    [spatialLayout],
+    HORIZON_SPATIAL_WGSL,
     'hzSpatialMain',
-    undefined,
     labelOf('spatial'),
   )
   return {

@@ -17,6 +17,7 @@ import { physicsLink } from './physicsLink.ts'
 import { createPhysicsPoses } from './poses.ts'
 import { createSessionHost } from './session/sessionHost.ts'
 import { createPendingPushes } from './session/sessionPushes.ts'
+import { createPendingFields } from './session/sessionFields.ts'
 import { createStepClock } from './step/stepClock.ts'
 
 /** Three numbers, each to `digits` decimals (no negative zero). */
@@ -46,8 +47,9 @@ export function unevenFrames(mean: number) {
  * moves followed by its body (`createNodeFollower`), the frames on the session's clock
  * (`stepClock.ts`), stepped on the committed module in place of the worker — a frame owing no
  * step sends its commands with the next that owes one, as the worker queues them, their
- * kinematic moves over all that frame's steps —, and each step's poses read back, so
- * `physics.velocity` and `angularVelocity` read the last step.
+ * kinematic moves over all that frame's steps —, and each step's poses read back, with the
+ * centres of mass of the kinematic bodies it added, so `physics.velocity` and `angularVelocity`
+ * read the last step.
  */
 export async function pushRig(gravity = 0) {
   const scene = new Group()
@@ -63,6 +65,7 @@ export async function pushRig(gravity = 0) {
     () => {},
     () => {},
     pushes,
+    createPendingFields(),
   )
   const bodies = createPhysicsBodies(writer, budget, host, scene, poses.state, {
     fixedStep: PHYSICS_STEP,
@@ -100,6 +103,7 @@ export async function pushRig(gravity = 0) {
       page()
       bodies.reconcile(new Set(), thrown)
       bodies.kinematic.settle()
+      bodies.kinematic.stepped(steps * PHYSICS_STEP)
       pushes.write(writer, clock.advanced)
       if (writer.length) queued.push(writer.take())
       for (let s = 0; s < steps; s++) {
@@ -107,6 +111,9 @@ export async function pushRig(gravity = 0) {
         // Its kinematic moves over the steps of their frame still owed (`owing`, the worker's).
         const count = jolt.step(words, PHYSICS_STEP, words?.length ?? 0, steps - s)
         poses.receive(jolt.poses(count), count, bodies, 1)
+        // The centres of mass of the kinematic bodies it added, as the worker tells them.
+        const centred = jolt.centred()
+        if (centred) bodies.centred(centred.bodies, centred.centres)
         stepped()
       }
       after()

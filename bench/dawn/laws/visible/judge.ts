@@ -22,7 +22,9 @@
 // antialiasing (`no-temporal-aa`; no multisampled pass draws the main view), and the same
 // pixel-centre, top-left coverage (`reference.ts`): the rasters agree to the pixel.
 // An object required and drawn on no pixel of its footprint is MISSING: the law fails.
+import { countBy } from '../../../../packages/math/src/sequence/counts.ts'
 import { TRANSFERS, idOf, type Transfer } from './palette.ts'
+import { anyWithin } from '../../../../tests/kit/device/imageShift.ts'
 
 /** The pixels an object must cover in the CPU image for its absence to count. */
 export const LEAST_PIXELS = 16
@@ -49,16 +51,8 @@ export function pixelsNear(
   for (let k = 0; k < drawn.length; k++) {
     const id = drawn[k]
     if (!id) continue
-    const r = reach(id),
-      x = k % width,
-      y = (k - x) / width
-    let near = false
-    for (let dy = -r; dy <= r && !near; dy++)
-      for (let dx = -r; dx <= r && !near; dx++) {
-        const [u, v] = [x + dx, y + dy]
-        near = u >= 0 && v >= 0 && u < width && v < height && reference[v * width + u] === id
-      }
-    if (near) counts.set(id, (counts.get(id) ?? 0) + 1)
+    if (anyWithin(k, width, height, reach(id), (near) => reference[near] === id))
+      countBy(counts, id, 1)
   }
   return counts
 }
@@ -66,7 +60,7 @@ export function pixelsNear(
 /** Each identifier's pixels in an image of identifiers. */
 export function pixelsOf(ids: ArrayLike<number>) {
   const counts = new Map<number, number>()
-  for (let k = 0; k < ids.length; k++) if (ids[k]) counts.set(ids[k], (counts.get(ids[k]) ?? 0) + 1)
+  for (let k = 0; k < ids.length; k++) if (ids[k]) countBy(counts, ids[k], 1)
   return counts
 }
 

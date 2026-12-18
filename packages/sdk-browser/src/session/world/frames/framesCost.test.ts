@@ -52,6 +52,22 @@ function sampleOf() {
   return metrics
 }
 
+/** One display frame a period on: `frames` stepped with `controls` over `scene`, then dispatched
+ *  with `metrics`. */
+const periodFrame =
+  (
+    timeline: { currentTime: number },
+    frames: ReturnType<typeof createWorldFrames>,
+    controls: ReturnType<typeof controller>,
+    scene: Object3D,
+    metrics: FrameMetrics,
+  ) =>
+  () => {
+    timeline.currentTime += PERIOD
+    frames.step(controls, scene)
+    frames.dispatch(metrics)
+  }
+
 test('a world that never touches its clock steps its frames allocating nothing, its controller never asked for the real time', async (t) => {
   const timeline = timelineOf(t)
   const frames = createWorldFrames(undefined, 10),
@@ -60,11 +76,7 @@ test('a world that never touches its clock steps its frames allocating nothing, 
     controls = controller(false)
   const real = new Float64Array(1)
   frames.add(({ realDelta }) => void (real[0] += realDelta))
-  const runs = await settledRuns(() => {
-    timeline.currentTime += PERIOD
-    frames.step(controls, scene)
-    frames.dispatch(metrics)
-  })
+  const runs = await settledRuns(periodFrame(timeline, frames, controls, scene, metrics))
   assert.ok(runs.at(-1)!.startsWith('none'), `${FRAMES} frames allocated: ${runs.join('; ')}`)
   assert.equal(controls.asked, 0, 'the controller never asked')
   assert.ok(real[0] > 0, 'the hooks told the real seconds')
@@ -109,11 +121,7 @@ test('a paused or dilated world steps a controller on the real time allocating n
       controls = controller(true)
     if (pace === 'paused') frames.worldClock.paused = true
     else frames.worldClock.timeDilation = 0.25
-    const runs = await settledRuns(() => {
-      timeline.currentTime += PERIOD
-      frames.step(controls, scene)
-      frames.dispatch(metrics)
-    })
+    const runs = await settledRuns(periodFrame(timeline, frames, controls, scene, metrics))
     assert.ok(runs.at(-1)!.startsWith('none'), `${pace}: ${FRAMES} frames: ${runs.join('; ')}`)
     assert.ok(controls.asked > 0, `${pace}: the controller asked`)
     assert.equal(controls.handed, PERIOD / 1000, `${pace}: handed a frame's real seconds`)

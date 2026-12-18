@@ -16,6 +16,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { MeshProbesCase, MeshProbesReading } from './meshProbesPage.ts'
 
 /** The worlds, in the order the header numbers them. */
@@ -27,18 +29,10 @@ const WORLDS: MeshProbesCase[] = [
   { fields: false, trace: true, turn: true, invalidate: true },
 ]
 /** The luminance, in the levels of the capture, of the pixel at byte `i`. */
-const luminance = (p: readonly number[], i: number) =>
-  0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]
+const luminanceAt = (p: readonly number[], i: number) => luminance(p[i], p[i + 1], p[i + 2])
 
 /** Two images differ at a pixel by more than `STEP` levels in some channel: two renderings round to the nearest level each, so a difference of one or two levels is one rounding or two. */
 const STEP = 2
-
-/** The pixels where two images differ at all, in some channel. */
-function changed(a: readonly number[], b: readonly number[]) {
-  let pixels = 0
-  for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].some((c) => a[i + c] !== b[i + c])) pixels++
-  return pixels
-}
 
 /** How two images differ: the pixels that differ by more than `STEP`, and the mean luminance change over them (`b` against `a`). */
 function compare(a: readonly number[], b: readonly number[]) {
@@ -47,7 +41,7 @@ function compare(a: readonly number[], b: readonly number[]) {
   for (let i = 0; i < a.length; i += 4) {
     if (![0, 1, 2].some((c) => Math.abs(a[i + c] - b[i + c]) > STEP)) continue
     differing++
-    change += luminance(b, i) - luminance(a, i)
+    change += luminanceAt(b, i) - luminanceAt(a, i)
   }
   return { differing, change: differing ? change / differing : 0 }
 }
@@ -91,7 +85,7 @@ test('the view probes trace the meshes’ distance fields: the first compaction 
   // No hole.
   let holes = 0
   for (let i = 0; i < plain.pixels.length; i += 4)
-    if (luminance(plain.pixels, i) >= LIT && luminance(traced.pixels, i) < HOLE) holes++
+    if (luminanceAt(plain.pixels, i) >= LIT && luminanceAt(traced.pixels, i) < HOLE) holes++
   assert.equal(holes, 0, `${holes} pixels that world 1 lights are dark in world 0`)
 
   // The light changes where the block is near, and not toward more light. The witness is how much two identical worlds differ; a change must exceed it by `TILE` pixels, a
@@ -112,7 +106,9 @@ test('the view probes trace the meshes’ distance fields: the first compaction 
   // by when it first holds). That the reading sees a change where one is: the same turn in the scene with fields. Before the
   // turn, the settled view drawn again after an invalidate alone holds every pixel bit for bit: a redraw moves nothing by itself,
   // so what the turn moves is the setting's (each line names its path; all three are printed before either is asserted).
-  const invalidated = changed(fieldless.pixels, fieldless.invalidated!)
+  const invalidated = compareImages(fieldless.pixels, fieldless.invalidated!, {
+    alpha: false,
+  }).differentPixels
   const turn = compare(traced2.pixels, traced2.turnedOff!)
   const fieldlessTurn = compare(fieldless.invalidated!, fieldless.turnedOff!)
   console.log(JSON.stringify({ invalidated, fieldlessTurn, turn }))

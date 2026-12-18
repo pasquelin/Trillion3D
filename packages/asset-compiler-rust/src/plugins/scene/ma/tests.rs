@@ -9,22 +9,23 @@ fn read_document(body: &str) -> Document {
 }
 
 // Behaviour: a never-closed string stops the read by a named refusal, instead of swallowing the
-// rest of the file as if it were part of the name.
+// rest of the file as if it were part of the name; a file that does not open on Maya's header is
+// not read.
 #[test]
-fn an_unclosed_string_is_refused_by_name() {
-    let error = document::read(&format!("{HEADER}\ncreateNode transform -n \"Sans fin;\n"))
-        .err()
-        .expect("refusal");
-    assert_eq!(error.code, FILE_INVALID);
-}
-
-// Behaviour: a file that does not open on Maya's header is not read.
-#[test]
-fn a_file_without_the_maya_header_is_refused() {
-    let error = document::read("createNode transform -n \"X\";\n")
-        .err()
-        .expect("refusal");
-    assert_eq!(error.code, FILE_INVALID);
+fn an_unclosed_string_or_a_file_without_the_maya_header_is_refused_by_name() {
+    for (case, text) in [
+        (
+            "an unclosed string",
+            format!("{HEADER}\ncreateNode transform -n \"Sans fin;\n"),
+        ),
+        (
+            "no Maya header",
+            "createNode transform -n \"X\";\n".to_owned(),
+        ),
+    ] {
+        let error = document::read(&text).err().expect(case);
+        assert_eq!(error.code, FILE_INVALID, "{case}");
+    }
 }
 
 // Behaviour: comments of both forms and empty semicolons make no command, and a command outside

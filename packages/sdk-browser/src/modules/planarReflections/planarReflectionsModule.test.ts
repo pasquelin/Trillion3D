@@ -8,77 +8,34 @@
 // draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { PLANAR_REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/planarReflections/descriptor.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, drawnAskingNone, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 import { createPlanarReflectionsGate } from './world/engine.ts'
 import { planarMirrorInView } from './engine.ts'
+import {
+  openedAfterStop,
+  prepared,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
 
-/** The scene holding the floor mirror under a world's gate on its planar reflections, its modules
- *  over their life (`createSlotLife`) told as a world tells its open session — `session`, once
- *  opened: on, its views drawn again; off, what it holds given back —, the family served by the
- *  test behind its gate. */
-function planarWorld(t: TestContext) {
-  const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
-  const gate = createPlanarReflectionsGate()
-  const released: boolean[] = []
-  let session: ReturnType<typeof planarSession> | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('planarReflections'))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { planarReflections: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = planarSession(true, { planarReflectionsGate: gate }))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+/** The scene holding the floor mirror under a world's gate on its planar reflections
+ *  (`slotWorld`), the family served by the test behind its gate. */
+const planarWorld = (t: TestContext) =>
+  slotWorld(
+    t,
+    'planarReflections',
+    servedFamily('planarReflections', loadPlanarReflectionsCode),
+    (gate) => planarSession(true, { planarReflectionsGate: gate }),
+  )
 
-test('the planar reflections module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = PLANAR_REFLECTIONS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['planarReflections', true, [], []])
-})
-
-test("the planar reflections' word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createPlanarReflectionsGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { planarReflections: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('planarReflections')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('planarReflections', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('planarReflections', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the planar reflections' word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'planarReflections'))
 
 test('on: the mirror drawn; off: all it holds given back, none drawn, the plane kept; on again: drawn', async (t) => {
   const world = planarWorld(t)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
+  const session = await prepared(world, world.open())
   await draw(session.backend, 2)
   assert.equal(session.views(), 1, 'its mirrored view held')
   assert.ok(session.alive() > 0, 'its image and blocks held')
@@ -104,13 +61,8 @@ test('on: the mirror drawn; off: all it holds given back, none drawn, the plane 
 
 test('a session opened after the stop is told so, asks no code and draws no mirror', async (t) => {
   const world = planarWorld(t)
-  world.modules.page.set('planarReflections', false)
-  const session = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  const session = openedAfterStop(world, 'planarReflections')
+  await drawnAskingNone(world.served, session)
   assert.deepEqual([session.views(), session.alive(), session.prefiltered()], [0, 0, 0])
 })
 

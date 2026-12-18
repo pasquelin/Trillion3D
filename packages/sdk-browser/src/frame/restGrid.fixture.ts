@@ -30,6 +30,7 @@ import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import { createWhyRecord } from '../diagnostic/why/record.ts'
 import { openWhy } from '../diagnostic/why/window.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** The ticks a second of the real clock holds: a 60 Hz display's frames. */
 export const TICK_RATE = 60
@@ -38,7 +39,9 @@ const STEP_S = 1 / TICK_RATE
 /** The ticks every grid of the process has drawn (`tick`): what a file spent, counted. */
 export const ticked = { count: 0 }
 /** The turns of the event loop a tick leaves the device's answers after its images: what a display
- *  frame's gap holds. */
+ *  frame's gap holds. A turn is the loop's own (`setImmediate`): the kit's device answers by
+ *  promises, which land within it, and a timer's turn would wait a millisecond more each time — a
+ *  third of a grid's run spent idle. */
 const ANSWER_TURNS = 3
 /** The main view's size, and a page view's rectangle of the main canvas: another size. */
 const MAIN_SIZE: [number, number] = [32, 32]
@@ -157,6 +160,21 @@ async function prepared(engine: { prepare(): Promise<void> }, said: readonly Eng
 /** An open grid (`openGrid`). */
 export type Grid = Awaited<ReturnType<typeof openGrid>>
 
+/** The grid of `scene` opened with `options` (`openGrid`), `play` given it, its session disposed
+ *  after, whether `play` passed or threw. */
+export async function onGrid(
+  scene: GridScene,
+  options: GridOptions,
+  play: (grid: Grid) => Promise<void>,
+) {
+  const grid = await openGrid(scene, options)
+  try {
+    await play(grid)
+  } finally {
+    await grid.engine.dispose()
+  }
+}
+
 /** A page view added to `grid` (`world.addView`) looking through `eye`: over `rect` of the main
  *  canvas, or on a canvas of its own (64 × 64) with `canvas`; drawn at each tick unless `drawn` is
  *  false; its temporal antialiasing the default level unless `temporal` says otherwise. */
@@ -203,7 +221,7 @@ export async function tick(grid: Grid) {
   ticked.count++
   drawFrame(grid)
   for (const other of grid.beside) other.draw()
-  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setTimeout(next, 0))
+  await turns(ANSWER_TURNS)
   forgetLogs(grid.device.gpu)
   return grid.why.read()?.images ?? []
 }

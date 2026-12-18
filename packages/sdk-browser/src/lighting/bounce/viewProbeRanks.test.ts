@@ -3,40 +3,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { passRanks } from '../../modules/bounce/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { madeBuffers } from '../../../../../tests/kit/fakeDevice/fakeStandIns.ts'
 
 installGpuGlobals()
 
-/** A device that keeps the buffers it made, and the words written to them. */
+/** A device that keeps the buffers it made (`madeBuffers`), and the words last written to each. */
 function fakeDevice() {
-  const made: { size: number; destroyed: boolean; words?: number[]; destroy(): void }[] = []
-  const device = {
-    createBuffer({ size }: { size: number }) {
-      const buffer = {
-        size,
-        destroyed: false,
-        words: undefined as number[] | undefined,
-        destroy() {
-          buffer.destroyed = true
-        },
-      }
-      made.push(buffer)
-      return buffer
-    },
-    queue: {
-      writeBuffer(buffer: { words?: number[] }, _: number, data: Uint32Array) {
-        buffer.words = Array.from(data)
-      },
-    },
-  } as unknown as GPUDevice
-  return { device, made }
+  const words = new Map<unknown, number[]>()
+  const { device, made } = madeBuffers(
+    (buffer, _, data) => void words.set(buffer, Array.from(data)),
+  )
+  return { device, made, words }
 }
 
 test('a pass of the spatial filter has a uniform of its own that holds its rank', () => {
-  const { device, made } = fakeDevice()
+  const { device, made, words } = fakeDevice()
   const { buffers } = passRanks(device, 3)
   assert.equal(buffers.length, 3)
   assert.deepEqual(
-    made.map((buffer) => [buffer.size, buffer.words]),
+    made.map((buffer) => [buffer.size, words.get(buffer)]),
     [
       [16, [0]],
       [16, [1]],

@@ -8,6 +8,7 @@ import { terrainFrame } from './frame.ts'
 import { hills } from './terrain.fixture.ts'
 import { assertStitched, VIEWS_ONLY } from './terrainFrame.fixture.ts'
 import { createFrameBudget } from '../../geometry/integration/frameBudget.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 const unbounded = createFrameBudget(Infinity)
 
@@ -59,8 +60,11 @@ test('a level switched to is handed over once the world draws it, the sides stit
     'a level switched',
   )
   assertStitched(terrain)
-  for (let k = 0; k < 8 && state.held.some((held) => held!.previous >= 0); k++)
-    await frame([200, 120, 200])
+  await stepUntil(
+    () => !state.held.some((held) => held!.previous >= 0),
+    8,
+    () => frame([200, 120, 200]),
+  )
   world.end()
   assert.ok(
     state.held.every((held) => held!.previous === -1),

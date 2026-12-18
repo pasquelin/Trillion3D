@@ -4,19 +4,16 @@
 // panel's own controls in the document, and the play's state it keeps in `window.__sitePlay`. The
 // page's settings are given by `settings.ts`.
 
+import type { KeptWhy, keptWhy, WhyWindowRead } from './loading.ts'
+
 /** A time window of the panel (`StatsKeptWindows.time`), as far as the page side reads it. */
 interface TimeWindowLike {
   images: { atMs: number }[]
 }
 
-/** A why window of the panel (`StatsKeptWindows.why`), as far as the page side reads it. */
-interface WhyWindowLike {
-  images: { atMs: number; role: string; causes: string[] }[]
-}
-
 /** The instruments the site's kit publishes, as far as the play uses them. */
 interface Workbench {
-  read(): { time: TimeWindowLike | null; why: WhyWindowLike | null } | null
+  read(): { time: TimeWindowLike | null; why: WhyWindowRead | null } | null
   readonly report: {
     schema?: string
     fault: string | null
@@ -33,12 +30,16 @@ interface Workbench {
   }): Promise<{ zip: Blob; index: { count: number; cut: unknown } }>
 }
 
-/** What the play keeps in the page: the time windows landed since the path began, the world's
- *  start on the page's clock as the windows bound it (`startMs`), the path's start and end
- *  (`performance.now()`), and the pictures under way. */
+/** What the play keeps in the page: the time windows and the why windows landed since the path
+ *  began — both emptied at each path's start (`beginPath`) —, the world's start on the page's clock
+ *  as the windows bound it (`startMs`), the path's start and end (`performance.now()`), and the
+ *  pictures under way. */
 interface PlayState {
   windows: TimeWindowLike[]
   last: TimeWindowLike | null
+  /** The why windows (`KeptWhy`), read for the load the path still played (`loading.ts`). */
+  whys: KeptWhy[]
+  lastWhy: WhyWindowRead | null
   startMs: number
   t0: number
   t1: number
@@ -80,12 +81,16 @@ export function panelNotReady(): string | null {
  * `pollMs`; each bounds the world's start on the page's clock from above: a window's last image
  * (`atMs`, ms since the world started, at its frame) was drawn before the poll that saw it, so
  * `now − atMs` is never below the start, and the least of them is within a frame or two of it.
+ * Each why window it keeps as `keep` makes it (`keptWhy`, `loading.ts`, handed in as its text:
+ * `driver.ts`).
  */
-export function keepWindows(pollMs: number) {
+export function keepWindows(pollMs: number, keep: typeof keptWhy) {
   const page = globalThis as Globals
   const state: PlayState = {
     windows: [],
     last: null,
+    whys: [],
+    lastWhy: null,
     startMs: Number.POSITIVE_INFINITY,
     t0: 0,
     t1: 0,
@@ -102,7 +107,13 @@ export function keepWindows(pollMs: number) {
   }
   page.__sitePlay = state
   setInterval(() => {
-    const time = page.__workbench?.read()?.time ?? null
+    const read = page.__workbench?.read()
+    const why = read?.why ?? null
+    if (why && why !== state.lastWhy) {
+      state.lastWhy = why
+      state.whys.push(keep(why))
+    }
+    const time = read?.time ?? null
     if (!time || time === state.last) return
     state.last = time
     state.windows.push(time)
@@ -142,6 +153,7 @@ export function beginPath({ label, series }: { label: string | null; series: Pag
     return `no control "${label}" among ${controls.map((b) => `"${b.textContent}"`).join(', ')}`
   reset.click()
   state.windows = []
+  state.whys = []
   state.t0 = performance.now()
   if (series) {
     const { name, ...options } = series
@@ -187,10 +199,10 @@ export function pathLanded() {
   return image !== undefined && state.startMs + image.atMs >= state.t1 + 50
 }
 
-/** What the path read: its windows, the world's start, the path's start and end. */
+/** What the path read: its time and why windows, the world's start, the path's start and end. */
 export function pathRead() {
-  const { windows, startMs, t0, t1 } = (globalThis as Globals).__sitePlay!
-  return { windows, startMs, t0, t1 }
+  const { windows, whys, startMs, t0, t1 } = (globalThis as Globals).__sitePlay!
+  return { windows, whys, startMs, t0, t1 }
 }
 
 /** The panel's report, as its JSON button saves it. */

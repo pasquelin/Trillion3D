@@ -3,6 +3,7 @@
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { settledRt } from '../loop/hold.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { floats } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
 import { families } from '../../session/host/families.ts'
 import { exposureSettings } from '../../post/exposure/frame.ts'
@@ -58,4 +59,10 @@ export function framed(
   const post = encodeFinish(rt, device, image, scene, exposureSettings(rt))
   commitSubmitted(image)
   return post
+}
+
+/** The finishing's uniform among the buffers `buffers` of a fake device (`Trillion3D display
+ *  finish`), read as floats. */
+export function finishUniform(buffers: ReturnType<typeof fakeDevice>['buffers']) {
+  return floats(buffers.find(({ label }) => label === 'Trillion3D display finish')!.data)
 }

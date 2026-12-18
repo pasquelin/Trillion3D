@@ -6,8 +6,7 @@
 // sees so; one whose descent tests every box page by page, as before that rule — the rule struck from
 // its text in both passes —, its readout counting nothing.
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
-import { COUNTED, patchDevice, play, type DescentPlay } from './descentPagesPage.ts'
+import { COUNTED, playBoth, type DescentPlay } from './descentPagesPage.ts'
 
 /** The descent's rule in its main pass and in its post pass (`traversalWgsl.ts`, `pagedShadowDescentHidden`). */
 const WIDE_MAIN = 'if(pagedShadowBoxPastPageLevel(cull,texels)){return false;}',
@@ -38,17 +37,13 @@ export type DescentWideProof = {
   pages: DescentPlay
 }
 
-/** Both engines, each on a device of its own: a compiled kernel is the device's. */
+/** Both engines, each on a device of its own (`playBoth`). */
 export const run = () =>
   runOnDevice<DescentWideProof>(async (device, events, result) => {
-    const shipped = patchDevice(device, undefined, countWide)
-    const other = await openGpuDevice()
-    if (!other) throw new Error('no second device')
-    try {
-      const before = patchDevice(other.device, undefined, pageByPage)
-      result.wide = await play(device, events, shipped)
-      result.pages = await play(other.device, events, before)
-    } finally {
-      await other.fermer()
-    }
+    ;[result.wide, result.pages] = await playBoth(
+      device,
+      events,
+      [undefined, countWide],
+      [undefined, pageByPage],
+    )
   })

@@ -20,7 +20,7 @@ import { packDagSelection } from '../../../packages/sdk-browser/src/geometry/dag
 import { engineCamera } from '../../../packages/sdk-browser/src/camera/camera.fixture.ts'
 import { packedWorldsToRenderOrigin } from '../../../packages/sdk-browser/src/geometry/dag/pack/pack.fixture.ts'
 import { xorshiftRandom } from '../../../packages/math/src/sequence/random.ts'
-import { draws } from '../../kit/device/randomDraw.ts'
+import { draws } from '../../../packages/math/src/sequence/seeded.fixture.ts'
 import { runSelectionKernel } from './selectionKernel.ts'
 import { cullingInPlace } from '../../../packages/sdk-browser/src/geometry/dag/culling.fixture.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'

@@ -4,7 +4,13 @@ import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import { namedGroups } from '../../gpu/core/encoderUniforms.ts'
 import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
+import {
+  sizedTexture,
+  type SizedTexture,
+  type SizedTextureSpec,
+} from '../../gpu/core/sizedTexture.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import {
   inputDepsInto,
@@ -16,26 +22,52 @@ import { writeCompositeBlock, writePrefilterBlock, type PrefilterView } from './
 import type { PlanarPlane } from './mirror.ts'
 import type { PlanarPipelines } from './pipelines.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import type { TranslucencyTargets } from '../../blend/translucency.ts'
+import { noLayersImage, prefilterLayers } from './layers.ts'
+import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
   PLANAR_COMPOSITE_LAYOUT,
   PLANAR_PREFILTER_LAYOUT,
 } from './wgsl.ts'
+import { clearedAttachment, loadedAttachment } from '../../gpu/core/passTargets.ts'
+
+/** The passes of a planar reflection, each drawing into one view, kept and their views rewritten by each image: written
+ *  out whole, as the passes' label scan reads a descriptor (`passSites.fixture.ts`). */
+const planarPasses = () => ({
+  prefilterPass: {
+    label: 'Trillion3D planar reflection prefilter',
+    colorAttachments: [clearedAttachment()] as [GPURenderPassColorAttachment],
+  },
+  compositePass: {
+    label: 'Trillion3D planar reflection composite',
+    colorAttachments: [loadedAttachment()] as [GPURenderPassColorAttachment],
+  },
+})
+
+/** The entries of the prefilter's group: the mirrored view's lit image, its sampler and depth, the block, the layers composed over the
+ *  image and the late ones (`input`, written by each image). */
+const prefilterEntries = (
+  device: GPUDevice,
+  input: Record<'lit' | 'depth' | 'layers' | 'lateLayers', GPUTextureView>,
+  block: GPUBuffer,
+): GPUBindGroupEntry[] => [
+  { binding: 0, resource: input.lit },
+  { binding: 1, resource: postSamplers(device).clamped },
+  { binding: 2, resource: input.depth },
+  { binding: 3, resource: { buffer: block } },
+  { binding: 4, resource: input.layers },
+  { binding: 5, resource: input.lateLayers },
+]
 
 /**
  * WHAT A PLANAR REFLECTION HOLDS ON THE GPU: the reflection image its mirrored view's lit image is prefiltered into, the blocks of the prefilter and of the
  * composite, and the bind groups over them. The image is `drawn` once the mirrored view has drawn an image and the prefilter has made it from it.
  */
-interface PlanarImage {
-  readonly texture: GPUTexture
-  readonly view: GPUTextureView
-  readonly size: readonly [number, number]
-}
-
 export function createPlanarGpu(device: GPUDevice) {
   const gpu = {
     device,
-    image: undefined as PlanarImage | undefined,
+    image: undefined as SizedTexture | undefined,
     prefilterBlock: uniformBlock(
       device,
       'Trillion3D planar reflection prefilter block',
@@ -47,11 +79,16 @@ export function createPlanarGpu(device: GPUDevice) {
       PLANAR_COMPOSITE_LAYOUT.words * 4,
     ),
     groups: namedGroups(),
-    /** The projection the mirrored view was drawn with, column-major, which the composite projects the reflection direction by. */
+    /** The projection the mirrored view was drawn with, column-major, which the composite projects the reflection direction by, and the
+     *  mirrored camera's world it was drawn from (`drawnFor`). */
     projection: new Float64Array(16),
-    /** The projection of the prefilter last encoded, taken as `projection` once its encoder is submitted (`commit`). */
+    world: new Float64Array(16),
+    /** The projection and the world of the prefilter last encoded, taken as `projection` and `world` once its encoder is submitted (`commit`). */
     encoded: new Float64Array(16),
+    encodedWorld: new Float64Array(16),
     drawn: false,
+    /** The image of no layers the prefilter reads where the mirrored view composed none (`prefilterLayers`). */
+    noLayers: noLayersImage(device),
     /** What each pass's group depends on, written in place by each image. */
     prefilterDeps: [] as unknown[],
     compositeDeps: [] as unknown[],
@@ -59,17 +96,14 @@ export function createPlanarGpu(device: GPUDevice) {
     prefilterInput: {
       lit: undefined as unknown as GPUTextureView,
       depth: undefined as unknown as GPUTextureView,
+      layers: undefined as unknown as GPUTextureView,
+      lateLayers: undefined as unknown as GPUTextureView,
     },
     compositeInput: {
       inputs: undefined as unknown as ScreenSpaceInputs,
       image: undefined as unknown as GPUTextureView,
     },
-    prefilterEntries: (): GPUBindGroupEntry[] => [
-      { binding: 0, resource: gpu.prefilterInput.lit },
-      { binding: 1, resource: postSamplers(device).clamped },
-      { binding: 2, resource: gpu.prefilterInput.depth },
-      { binding: 3, resource: { buffer: gpu.prefilterBlock.buffer } },
-    ],
+    prefilterEntries: () => prefilterEntries(device, gpu.prefilterInput, gpu.prefilterBlock.buffer),
     // The image is read through a bilinear sampler in the place of the inputs' nearest one.
     compositeEntries: (): GPUBindGroupEntry[] => [
       ...inputGroupEntries(gpu.compositeInput.inputs, gpu.compositeInput.image).map((entry) =>
@@ -79,28 +113,11 @@ export function createPlanarGpu(device: GPUDevice) {
       ),
       { binding: PLANAR_COMPOSITE_BINDING, resource: { buffer: gpu.compositeBlock.buffer } },
     ],
-    /** The passes, each drawing into one view, kept and their views rewritten by each image: written
-     *  out whole, as the passes' label scan reads a descriptor (`passSites.fixture.ts`). */
-    prefilterPass: {
-      label: 'Trillion3D planar reflection prefilter',
-      colorAttachments: [
-        {
-          view: undefined as unknown as GPUTextureView,
-          loadOp: 'clear',
-          storeOp: 'store',
-          clearValue: [0, 0, 0, 0],
-        },
-      ] as [GPURenderPassColorAttachment],
-    },
-    compositePass: {
-      label: 'Trillion3D planar reflection composite',
-      colorAttachments: [
-        { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
-      ] as [GPURenderPassColorAttachment],
-    },
-    /** The prefilter's image counted as drawn, with the projection it was drawn with: its encoder submitted. */
+    ...planarPasses(),
+    /** The prefilter's image counted as drawn, with the projection and the world it was drawn with: its encoder submitted. */
     commit() {
       gpu.projection.set(gpu.encoded)
+      gpu.world.set(gpu.encodedWorld)
       gpu.drawn = true
     },
   }
@@ -112,24 +129,27 @@ export type PlanarGpu = ReturnType<typeof createPlanarGpu>
  *  mirror added after the first image holds no frame (`createPlanarPipelines`). */
 const landedOf = <P>(pipeline: PreparedPipeline<P>) => (pipeline.ready ? pipeline.get() : undefined)
 
-/** The reflection image of `gpu` at `size` pixels, made again where it is not that size; a new image holds nothing yet. */
-function imageOf(device: GPUDevice, gpu: PlanarGpu, width: number, height: number) {
-  if (gpu.image?.size[0] === width && gpu.image.size[1] === height) return gpu.image
-  if (gpu.image) retire(device, gpu.image.texture)
-  const texture = device.createTexture({
+/** What the reflection image is made of, built at its first use: `GPUTextureUsage` is the page's. */
+let imageSpec: SizedTextureSpec | undefined
+const planarImageSpec = () =>
+  (imageSpec ??= {
     label: 'Trillion3D planar reflection image',
-    size: [width, height],
     format: HDR_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
-  gpu.drawn = false
-  return (gpu.image = { texture, view: texture.createView(), size: [width, height] })
+
+/** The reflection image of `gpu` at `size` pixels, made again where it is not that size (`sizedTexture`); a new image holds nothing
+ *  yet. None past the device's texture edge. */
+function imageOf(device: GPUDevice, gpu: PlanarGpu, size: readonly [number, number]) {
+  const image = sizedTexture(device, gpu.image, size, planarImageSpec())
+  if (image !== gpu.image) gpu.drawn = false
+  return (gpu.image = image)
 }
 
 /**
  * The prefilter, encoded as the mirrored view hands its lit image over: the reflection image of `drawn` pixels made from `lit` (a target of `allocated`
- * pixels) and `depth` by the program of `pipelines`, over the block of `reflection` for the mirrored camera `view`. Nothing while the pipeline compiles or the view
- * hands no depth.
+ * pixels), `depth` and the layers the view composed over its image (`translucency`, `prefilterLayers`) by the program of `pipelines`, over the block
+ * of `reflection` for the mirrored camera `view`. Nothing while the pipeline compiles or the view hands no depth.
  */
 export function encodePlanarPrefilter(
   device: GPUDevice,
@@ -143,11 +163,22 @@ export function encodePlanarPrefilter(
   depth: GPUTextureView | undefined,
   drawn: readonly number[],
   allocated: readonly number[],
+  translucency: TranslucencyTargets | undefined,
 ) {
   const pipeline = landedOf(pipelines.prefilter)
   if (!pipeline || !depth) return
-  const image = imageOf(device, gpu, drawn[0], drawn[1])
+  const image = imageOf(device, gpu, drawn as readonly [number, number])
+  if (!image) return
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
+  const input = gpu.prefilterInput
+  prefilterLayers(
+    gpu.noLayers.view,
+    gpu.prefilterBlock.words.f,
+    translucency,
+    drawn,
+    allocated,
+    input,
+  )
   gpu.prefilterBlock.send()
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
@@ -155,9 +186,11 @@ export function encodePlanarPrefilter(
   deps[0] = lit
   deps[1] = depth
   deps[2] = gpu.prefilterBlock.buffer
-  if (deps.length !== 3) deps.length = 3
-  gpu.prefilterInput.lit = lit
-  gpu.prefilterInput.depth = depth
+  deps[3] = input.layers
+  deps[4] = input.lateLayers
+  if (deps.length !== 5) deps.length = 5
+  input.lit = lit
+  input.depth = depth
   const group = groupFor(
     device,
     gpu.groups,
@@ -169,9 +202,18 @@ export function encodePlanarPrefilter(
   const pass = gpu.prefilterPass
   pass.colorAttachments[0].view = image.view
   drawFullscreenTriangle(encoder, pass, pipeline, group)
-  // The image counts as drawn, with the projection it was drawn with, once the encoder that writes it is submitted: a dropped encoder leaves the image unwritten and the projection as it was.
+  // The image counts as drawn, with the projection and the world it was drawn with, once the encoder that writes it is submitted: a dropped
+  // encoder leaves the image unwritten and them as they were.
   gpu.encoded.set(view.projection)
+  gpu.encodedWorld.set(view.world)
   commitOnSubmit(encoder, gpu.commit)
+}
+
+/** Whether `gpu` holds an image drawn from the mirrored camera's world `world` (column-major): the composite projects the main view's camera
+ *  reflected, so an image drawn from another — the mirrored view not drawn again this image — would lay the reflection where it is not;
+ *  nothing is laid then. */
+export function drawnFor(gpu: Pick<PlanarGpu, 'drawn' | 'world'>, world: ArrayLike<number>) {
+  return gpu.drawn && sameElements(gpu.world, world)
 }
 
 /**
@@ -222,4 +264,5 @@ export function destroyPlanarGpu(gpu: PlanarGpu, ended = false) {
   if (gpu.image) retire(gpu.device, gpu.image.texture, ended)
   retire(gpu.device, gpu.prefilterBlock.buffer, ended)
   retire(gpu.device, gpu.compositeBlock.buffer, ended)
+  retire(gpu.device, gpu.noLayers.texture, ended)
 }

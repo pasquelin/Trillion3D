@@ -4,7 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
+import { handWorld, linked, respawning } from './controlsHand.fixture.ts'
+import { told } from './avatarTold.fixture.ts'
 
 /** To a nanometre: the orbit given back between a death and its respawn re-reads the camera. */
 const rounded = (v: number[]) => v.map((x) => Math.round(x * 1e9) / 1e9 + 0)

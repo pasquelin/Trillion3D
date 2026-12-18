@@ -2,41 +2,25 @@
 // a headless world dressed by the chart, the meshes and triangles under a node, and — for the
 // district compiled in the page — a compile the page answers with a compiled test scene, the
 // district made by code, the compiled one once the scene holds it, and which of them the scene shows.
+import { setTimeout as pause } from 'node:timers/promises'
 import type { TestContext } from 'node:test'
-import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import type { BrowserSource } from '../../../packages/sdk-browser/src/compiler/index.ts'
 import { decodingImages } from '../../../packages/sdk-browser/src/scene/host/prepared/decodedImages.fixture.ts'
-import { buffer } from '../../../packages/sdk-core/src/world/buffer/index.ts'
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
-import { controls } from '../controls.ts'
 import type { ChartEngine } from './chart.ts'
-import { freshPanels, headlessWorld } from './charts.fixture.ts'
+import { ENGINE, headlessWorld, panelled } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
-
-/** The families a page imports, vertex lists built by hand among them. */
-export const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
+import { pageLocation } from '../../../tests/kit/pageLocation.ts'
+import { compiledInPage } from '../../../packages/sdk-browser/src/session/world/sceneCache.fixture.ts'
+import { turns, stepUntil } from '../../../tests/kit/turns.ts'
 
 /** A headless world dressed by the far district with `engine`, its panel declared; `before` told
  *  the world first, before the chart dresses it. */
-export async function district(
+export const district = async (
   t: TestContext,
   engine: ChartEngine = ENGINE,
-  before?: (world: Awaited<ReturnType<typeof headlessWorld>>) => void,
-) {
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  before?.(world)
-  const chart = farDistrict.dress(world, engine)
-  controls(farDistrict.controls!, chart.onChange)
-  return world
-}
+  before?: (world: World) => void,
+) => (await panelled(t, farDistrict, engine, before)).world
 
 /** Every mesh under `node`, itself included. */
 export function meshesUnder(node: Object3D): Object3D[] {
@@ -56,27 +40,15 @@ export const trianglesUnder = (node: Object3D) =>
  *  `skinned-figure` (which the unit run compiles first, `scripts/native/scene-caches.ts`): a model
  *  the world loads from its files as it loads the district's, told the source it was handed. */
 export async function figureCompile(t: TestContext, handed: (source: BrowserSource) => void) {
-  const root = fileURLToPath(
-    new URL('../../../tests/fixtures/scenes/skinned-figure/cache/', import.meta.url),
-  )
-  const files = new Map<string, Uint8Array>()
-  for (const entry of await readdir(root, { recursive: true, withFileTypes: true }))
-    if (entry.isFile()) {
-      const path = join(entry.parentPath, entry.name)
-      files.set(relative(root, path).split('\\').join('/'), new Uint8Array(await readFile(path)))
-    }
+  const compiled = await compiledInPage('skinned-figure')
   // The images decoded to stand-ins, and a page for the addresses read against it.
   decodingImages(t)
-  Object.defineProperty(globalThis, 'location', {
-    value: new URL(import.meta.url),
-    configurable: true,
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation(new URL(import.meta.url)))
   return {
     ...ENGINE,
     prepareInBrowser: (async (source: BrowserSource) => (
       handed(source),
-      { files, scope: 'full' }
+      compiled
     )) as unknown as ChartEngine['prepareInBrowser'],
   }
 }
@@ -92,10 +64,9 @@ export const madeByCode = (world: World) =>
 /** The compiled district once the scene holds it, waited for. */
 export async function compiledIn(world: World) {
   const loaded = () => world.scene.children.find((child) => child.type === 'LoadedModel')
-  for (let wait = 0; wait < 400 && !loaded(); wait++)
-    await new Promise((done) => setTimeout(done, 25))
+  await stepUntil(loaded, 400, pause, 25)
   // The chart's own turn after the load, before any frame.
-  await new Promise(setImmediate)
+  await turns(1)
   return loaded() as Object3D
 }
 

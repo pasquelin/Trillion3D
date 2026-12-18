@@ -5,7 +5,7 @@ import { graphError, vectorType } from '../../../../sdk-core/src/world/material/
 import { arithmetic } from './arith.ts'
 import { componentwise, COMPONENT_FUNCTIONS, append, dot, mask } from './vector.ts'
 import { constantOf, type Value } from './value.ts'
-import type { State } from './state.ts'
+import type { State, StateOutput } from './state.ts'
 
 type Handler = (s: State, node: GraphNode) => Value
 
@@ -90,12 +90,13 @@ const WORLD_DOMAINS: Record<MaterialDomain, readonly NodeKind[]> = {
   lightPattern: ['objectPosition'],
   volume: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
   postProcess: ['vertexColor'],
-  deferredDecal: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
+  deferredDecal: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector', 'viewFocal'],
   surface: [
     'worldPosition',
     'cameraPosition',
     'objectPosition',
     'cameraVector',
+    'viewFocal',
     'vertexNormal',
     'pixelNormal',
     'vertexColor',
@@ -107,19 +108,35 @@ function assertWorld(s: State, n: GraphNode, kind: NodeKind) {
     throw graphError(`${kind} has no value in the ${s.domain} domain`, { node: n.id })
 }
 
+/** Refuses `kind` read for one of `outputs`, where what it reads is not yet known. */
+function refuseFor(s: State, n: GraphNode, kind: NodeKind, outputs: readonly StateOutput[]) {
+  if (outputs.includes(s.output))
+    throw graphError(`Invalid node ${kind} used for the ${s.output} output.`, { node: n.id })
+}
+
 const world =
   (field: string, kind: NodeKind, normal: boolean): Handler =>
   (s, n) => {
     assertWorld(s, n, kind)
     if (s.domain === 'lightPattern') return constantOf('f3', [0, 0, 0])
     // The pixel's normal is not yet known where the normal is computed, nor where a vertex is placed.
-    if (kind === 'pixelNormal' && (s.output === 'normal' || s.output === 'worldPositionOffset'))
-      throw graphError(`Invalid node pixelNormal used for the ${s.output} output.`, { node: n.id })
+    if (kind === 'pixelNormal') refuseFor(s, n, kind, ['normal', 'worldPositionOffset'])
     s.uses[normal ? 'normal' : 'position'] = true
     return n.props.cameraRelative
       ? s.e.local('f3', `(${s.context}.${field}-${s.context}.eye)`)
       : { type: 'f3', code: `${s.context}.${field}` }
   }
+
+/** The focal length of the view drawing the point, in pixels at a unit depth (`mgViewFocal`): the
+ *  host's, from its view. */
+const viewFocal: Handler = (s, n) => {
+  assertWorld(s, n, 'viewFocal')
+  // A vertex is placed once for every view, the shadow maps' among them: no view's focal length.
+  refuseFor(s, n, 'viewFocal', ['worldPositionOffset'])
+  // The camera's, as the camera's vector: an output a raster reads blind refuses it.
+  s.uses.position = true
+  return { type: 'flex', code: `${s.context}.viewFocal` }
+}
 
 /** The world position of the point, absolute or relative to the camera by the node's flag. */
 export const worldPosition = world('world', 'worldPosition', false)
@@ -185,4 +202,5 @@ export const INPUT_HANDLERS: Partial<Record<NodeKind, Handler>> = {
   pixelNormal,
   vertexColor,
   cameraVector,
+  viewFocal,
 }

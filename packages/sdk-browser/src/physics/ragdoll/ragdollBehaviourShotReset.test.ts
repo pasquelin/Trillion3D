@@ -4,9 +4,9 @@
 // animation's heading, its shot over — no turn left from it, which no shot would ever give back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { centreOf, shoot, STEP, tune } from './ragdollBehaviour.fixture.ts'
+import { centreOf, STEP, tune } from './ragdollBehaviour.fixture.ts'
 import { n, rankOf, wrap, yawOf } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import { after, BULLET, shotBody, shoot } from './ragdollBehaviourShot.fixture.ts'
 import { AHEAD, SPIN, TURN_LEAST } from './ragdollBehaviourShotStance.fixture.ts'
 
 /** With the stance's spin (`SPIN`), turned back after: the seconds it spins before the animation
