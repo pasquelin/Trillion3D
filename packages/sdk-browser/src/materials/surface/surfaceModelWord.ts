@@ -28,6 +28,9 @@ export const AS_IS_FLAG = 3
 /** Surface-buffer flag of an unlit surface: its colour is shown as it is, fogged, and no light
  *  reaches it. */
 export const UNLIT_FLAG = 1
+/** Independent diffuse transmission, disabled by black and restricted to thin double-sided matter
+ *  (`subsurface.ts`). */
+export const SUBSURFACE_FLAG = 32
 /** Low three G-buffer bits identify the surface model; higher bits are independent marks. */
 export const SURFACE_MODEL_MASK = 7
 /** The surface-buffer flag of a lit surface whose row or item flags `flags` carry its model lane
