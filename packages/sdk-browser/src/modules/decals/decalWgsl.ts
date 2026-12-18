@@ -4,7 +4,11 @@ import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFo
 import type { AtlasBindings } from '../../gpu/bind/bindLayout.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
 import { outputCall } from '../../materials/graph/outputsOf.ts'
-import { GRAPH_CONTEXT, VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
+import {
+  GRAPH_CONTEXT,
+  VIEW_FOCAL_WGSL,
+  VIEW_FORWARD_WGSL,
+} from '../../materials/graph/programText.ts'
 import { colorSampleWgsl, tileDeclarations, tilePoolWgsl } from '../../materials/virtual/wgsl.ts'
 
 /**
@@ -131,6 +135,7 @@ ${textures}fn decalContext(p:DecalPoint)->MgContext{
  ctx.uvs=array<vec2f,8>(uv,uv,uv,uv,uv,uv,uv,uv);
  ctx.world=p.world;ctx.eye=decalView.eye.xyz;ctx.origin=(decalGiven.toWorld*vec4f(0.5,0.5,0.5,1.0)).xyz;
  ctx.viewForward=mgViewForward(decalView.viewProj,decalView.eye.xyz,p.world);
+ ctx.viewFocal=mgViewFocal(decalView.viewProj,decalView.viewport.y);
  ctx.time=decalView.clock.x;ctx.realTime=decalView.clock.y;
  return ctx;
 }
@@ -148,6 +153,6 @@ export function decalWgsl(graph: CompiledGraph | undefined, composite: boolean) 
   return wgslProgram(`${SCENE}\n${graph ? graphed(graph) : PLAIN}\n${stages(composite)}`, [
     pixelToNdc,
     unprojectPoint,
-    ...(graph ? [GRAPH_CONTEXT, VIEW_FORWARD_WGSL, graph.wgsl] : []),
+    ...(graph ? [GRAPH_CONTEXT, VIEW_FORWARD_WGSL, VIEW_FOCAL_WGSL, graph.wgsl] : []),
   ])
 }

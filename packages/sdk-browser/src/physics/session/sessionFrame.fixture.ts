@@ -16,7 +16,7 @@ export function frameParts(drawn: { step: number; owed: number }, parts: object)
     pushes: { write() {} },
     character: { flush() {} },
     vehicles: { flush() {} },
-    bodies: { left: [], kinematic: { settle() {} } },
+    bodies: { left: [], kinematic: { settle() {}, stepped() {} } },
     ...{ hooks: createStepHooks(), reads: { follow() {}, reach() {} } },
     ...parts,
   } as unknown as SessionParts

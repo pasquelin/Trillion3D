@@ -1,13 +1,17 @@
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { BODY_INDEX, FLAG, MOTION } from '../../../../sdk-core/src/physics/layout.ts'
+import { BOX_VALUES, boxIsEmpty } from '../../../../math/src/geometry/box.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
+import { BODY_INDEX, FLAG, MOTION, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import { bodyCollision } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import { declaredMass, declaredShape } from '../../../../sdk-core/src/physics/declared.ts'
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
 import type { CookedBody } from '../../../../sdk-core/src/physics/cooked.ts'
+import type { ResolvedShape } from '../../../../sdk-core/src/physics/shape.ts'
 import { TRIANGLE_BYTES } from '../../../../sdk-core/src/physics/options.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
-import { worldPoseOf } from '../bodies/bodyFrame.ts'
+import { extentOf, reachOf, worldPoseOf, type BodyExtent } from '../bodies/bodyFrame.ts'
+import { centreOf } from '../bodies/shapeCentre.ts'
 import { bodyNodes, countNodes, type BodyNodes } from '../bodies/bodyNodes.ts'
 import { carriedFrom, driveCarried, type Carried } from '../bodies/carriedBodies.ts'
 import { createOpenings, Starts } from '../modelOpenings.ts'
@@ -20,11 +24,62 @@ import {
   type HeldObjects,
   type CookedParts,
 } from './cookedObjects.ts'
-import { tilePose, type Model } from '../tiles/tilePlace.ts'
+import { tilePose, type Model, type ModelNode } from '../tiles/tilePlace.ts'
 
 /** The scene node a dynamic body's poses move, how far around it it wants ground, and the world
- *  scale its body was made at: what the poses and the tiles read (`../bodies/bodySlots.ts`). */
-export type NodeMove = { node: Object3D; reach: number; scale: readonly number[] }
+ *  scale its body was made at: what the poses and the tiles read (`../bodies/bodySlots.ts`); the
+ *  box along its node's axes it lies within, at that scale (`BodyExtent`), if known, and the
+ *  radius about its node's origin that box — else its reach — lies within: what the grass reads
+ *  (`../bodies/bodiesNear.ts`). */
+export type NodeMove = {
+  node: Object3D
+  reach: number
+  scale: readonly number[]
+  extent: BodyExtent | undefined
+  within: number
+}
+
+/** `box`, along a node's axes in its own units, at world scale `scale`: each axis' bounds
+ *  stretched, a mirrored one swapped; none for no box or an empty one. */
+function scaledExtent(box: ArrayLike<number> | undefined, scale: readonly number[]) {
+  if (!box || boxIsEmpty(box, 0)) return undefined
+  const extent: BodyExtent = new Float64Array(BOX_VALUES)
+  for (let i = 0; i < 3; i++) {
+    const a = box[i] * scale[i],
+      b = box[i + 3] * scale[i]
+    extent[i] = Math.min(a, b)
+    extent[i + 3] = Math.max(a, b)
+  }
+  return extent
+}
+
+/** The radius about its origin a box `e` lies within: its farthest corner's. */
+const cornerReach = (e: BodyExtent) =>
+  length3(Math.max(-e[0], e[3]), Math.max(-e[1], e[4]), Math.max(-e[2], e[5]))
+
+/**
+ * How a dynamic body moves its node `at`, its shape `resolved` made at world scale `scale` under
+ * a parent of world scale `parent` (`NodeMove`), made once a slot: the ground it wants, its drawn
+ * radius at that scale; its box and the sphere about its origin it lies within, a primitive's own
+ * (`extentOf`, `reachOf`), about its node's origin, a cooked hull's — read by the module alone —
+ * the box its node's subtree draws (`graphSubtree`, `../../session/world/models/modelNodes.ts`),
+ * off its origin where it is drawn: a mast whose origin is at its foot stands over its foot. A
+ * hull under a subtree that draws nothing: no box, its reach.
+ *  @internal */
+export function nodeMove(
+  at: ModelNode,
+  parent: number,
+  resolved: ResolvedShape,
+  scale: readonly number[],
+): NodeMove {
+  const reach = at.radius * parent
+  if (resolved.shape !== SHAPE.cooked) {
+    const extent = extentOf(resolved)
+    return { node: at.node, reach, scale, extent, within: reachOf(resolved) }
+  }
+  const extent = scaledExtent(at.box, scale)
+  return { node: at.node, reach, scale, extent, within: extent ? cornerReach(extent) : reach }
+}
 /** A declared body made: its entry, the world scale it was made at, its id, and — a dynamic one
  *  — the node it moves, or — a kinematic one a dynamic body carries — the node it follows
  *  (`../bodies/carriedBodies.ts`). */
@@ -67,16 +122,18 @@ function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: Co
   const size = [scale.x, scale.y, scale.z]
   // Its radius is in its parent's frame: scaled by that parent's world scale.
   const parent = at && resolveCameraWorld(at.node.parent ?? model).matrixWorld
-  const moves = at
-    ? { node: at.node, reach: at.radius * parent!.getMaxScaleOnAxis(), scale: size }
-    : null
+  const moves = at ? nodeMove(at, parent!.getMaxScaleOnAxis(), resolved, size) : null
   const drawn = at?.node ?? follows
   const { position, quaternion } = drawn ? worldPoseOf(drawn) : placed
   const hull = hullOf(opening.hulls, body)
   const made: CookedMadeBody = { body, scale: size, id: -1, moves }
-  made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, { model, body: made })
-  const matter = physicsMatterOf(body)
   const moving = !!moves
+  const mass = declaredMass(body, scale)
+  // A kinematic one's velocity is its centre of mass's: the one its mass frame names, as the
+  // module turns the shape about it, else its primitive's own (`centreOf`).
+  const centre = moving ? undefined : (mass.massFrame ?? centreOf(resolved))
+  made.id = bodies.claim(resolved.triangles * TRIANGLE_BYTES, 0, { model, body: made }, centre)
+  const matter = physicsMatterOf(body)
   const filter = writer.filter(bodyCollision({ type: moving ? 'dynamic' : 'kinematic' }), false)
   if (follows) made.carried = carriedFrom(follows, position, quaternion)
   writer.add({
@@ -84,7 +141,7 @@ function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: Co
     ...{ filter, shape: resolved.shape, position, quaternion },
     // Held or kinematic, it is added asleep: it stands still until its model moves it.
     flags: moving ? 0 : FLAG.asleep,
-    ...{ size: resolved.size, ...declaredMass(body, scale), density: matter.density },
+    ...{ size: resolved.size, ...mass, density: matter.density },
     ...{ friction: matter.friction, restitution: matter.restitution },
     ...{ gravityScale: body.motion.gravityFactor ?? 1, indices: hull && [hull.handle] },
   })

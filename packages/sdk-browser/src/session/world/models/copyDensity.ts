@@ -19,7 +19,7 @@ const following = new WeakMap<WorldSettings, Set<ModelInstances>>(),
   heldIn = new WeakMap<ModelInstances, Set<ModelInstances>>()
 
 /** The settings of the world whose scene holds `node`, none out of a world. */
-function settingsOf(node: Object3D) {
+export function settingsOf(node: Object3D): WorldSettings | undefined {
   const world = worldOfScene(topOf(node))
   return world && worldPartsOf(world)?.switches.settings
 }

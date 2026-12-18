@@ -22,6 +22,10 @@ export const HAIR_VELOCITY_BINDINGS = {
   nodes: 5,
 } as const
 
+/** The binding of the grass's own vectors, in group 1 (`grassVelocity`; the water's and the strands'
+ *  hold 0 to 5). */
+export const GRASS_VELOCITY_BINDING = 6
+
 /**
  * THE VELOCITY STAGE: the motion of each render texel's own surface, drawn once an image before the lighting for every pass that reads it — the
  * indirect light, the depth of field, the temporal pass, the motion blur — into one target, the velocity of the image: the reprojection vector
@@ -40,6 +44,10 @@ export const HAIR_VELOCITY_BINDINGS = {
  * nearest sample (`hairVelocity`), the mean of the samples' or the largest of them (`HAIR_VELOCITY_MAX`), flagged as the pixel of a surface that
  * moves by itself (`PIXEL_ANIMATED`: a strand's pixel is not one its history follows), and, where any sample's vector is longer than
  * `hairVelocityThreshold`, as one whose history restarts (`PIXEL_RESTARTS`: the resolve is made at once, sharper and noisier, with no smear).
+ * `grassVelocity` is its fourth: where the grass's blades drew their own motion (`group(1)`: the word the raster wrote a pixel,
+ * `encodeOwnVector` of the blade's surface point now less where it stood at the last image, 0 where no blade moved by itself), the
+ * texel's vector is that word, its flags none — the page under the blade is not its surface —, its depth step the camera's at the
+ * blade's depth; elsewhere the stage's own stands — a still blade's, the camera's alone at its depth, as the stage measured it.
  */
 export const surfaceVelocityShader = (wpo: WpoSet = NO_WPO) =>
   wgslProgram(
@@ -107,6 +115,16 @@ fn hairVelocityOfSamples(@builtin(global_invocation_id) gid:vec3u){
  let samples=hairSamples(p);
  if(samples.count==0u){return;}
  storeHairVelocity(p,select(samples.sum/f32(samples.count),samples.peak,HAIR_VELOCITY_MAX),samples.fast);
+}
+@group(1) @binding(${GRASS_VELOCITY_BINDING}) var grassVectors:texture_2d<u32>;
+@compute @workgroup_size(${TEXEL_TILE},${TEXEL_TILE})
+fn grassVelocity(@builtin(global_invocation_id) gid:vec3u){
+ let p=vec2i(gid.xy);
+ if(any(p>=vec2i(view.render.xy))){return;}
+ let word=textureLoad(grassVectors,p,0).r;
+ if(word==0u){return;}
+ let step=cameraMotion(screenOfTexel(p),textureLoad(depth,p,0)).z;
+ textureStore(vectorOut,p,vec4u(word,withDepthStep(0u,step),0u,0u));
 }
 fn storeHairVelocity(p:vec2i,motion:vec3f,fast:bool){
  let flags=withDepthStep(${PIXEL_ANIMATED}u,motion.z)|select(0u,${PIXEL_RESTARTS}u,fast);

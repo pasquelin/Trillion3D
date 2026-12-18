@@ -112,6 +112,12 @@ export const OBJECT_MOBILITIES = ['static', 'stationary', 'movable'] as const
 export type ObjectMobility = (typeof OBJECT_MOBILITIES)[number]
 /** An instanced skinned object is movable unless a setting says otherwise. */
 export const DEFAULT_OBJECT_MOBILITY = 'movable' satisfies ObjectMobility
+/** What an object does to the grass under it (`Object3D.grassUnder`): `auto` clears it where the
+ *  object is fixed and opaque and its grass clears under objects (`clearUnderObjects`), `clear`
+ *  always clears it, `keep` never does — the grass shown under it, even in auto. */
+export const GRASS_UNDER_MODES = ['auto', 'clear', 'keep'] as const
+/** What an object does to the grass under it (`GRASS_UNDER_MODES`). */
+export type GrassUnder = (typeof GRASS_UNDER_MODES)[number]
 /** The frames a second a bank samples a clip at when its duration fits no usual rate (the compiler's
  *  `rate.rs`); a clip that fits one is sampled at it, which its bake
  *  records (`BankBake.rate`). */

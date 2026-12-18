@@ -1,10 +1,13 @@
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import {
+  angularVelocityBetween,
   normalizeQuaternion,
+  rotateByQuaternion,
   slerpArc,
   slerpOnArc,
 } from '../../../../math/src/quaternion/quaternion.ts'
-import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
+import { distanceVector3, subVector3 } from '../../../../math/src/vector/vector.ts'
 import { clamp, lerp } from '../../../../math/src/scalar/reals.ts'
 
 /** Numbers of a pose: a place's three, then a turn's four. */
@@ -22,7 +25,12 @@ const POSE = 7
  *  speed and its arc's rate (`speed`, m/s, `spin`, rad/s, 0 over no known seconds), what each
  *  gained per second of it on the move before, and the speed and arc's rate it went at as measured
  *  (`speedGain`, `spinGain`, `pace`, `turnPace`, `passMove`); that body's generation, and whether
- *  the frames' commands drive it (`listed`). */
+ *  the frames' commands drive it (`listed`). The pose its last move sent drives its body to,
+ *  then where its body stands when the moves sent before it ran out, for the body of generation
+ *  `atBody`, -1 none — two poses of one array (`ends`), their turns' views (`sentTurn`,
+ *  `atTurn`) —; whether a move sent waits for steps to run over (`pending`), and whether it is on
+ *  the list of those, or of those whose last steps ran at a velocity (`told`, `tellVelocities`);
+ *  the centre of mass of its body's shape, metres in its node's frame (`taken`). */
 type FollowedNode = {
   slot: number
   poses: Float64Array
@@ -46,11 +54,19 @@ type FollowedNode = {
   turnPace: number
   generation: number
   listed: boolean
+  ends: Float64Array
+  sentTurn: Float64Array
+  atTurn: Float64Array
+  atBody: number
+  pending: boolean
+  told: boolean
+  centre: Float64Array
 }
 
 /** Slot `slot`'s `FollowedNode`, made the first time a kinematic body in it moves. */
 function followedNode(slot: number): FollowedNode {
-  const poses = new Float64Array(2 * POSE)
+  const poses = new Float64Array(2 * POSE),
+    ends = new Float64Array(2 * POSE)
   return {
     slot,
     poses,
@@ -61,14 +77,125 @@ function followedNode(slot: number): FollowedNode {
     ...{ moved: -1, late: false, span: 0, lag: 0, generation: -1, listed: false },
     ...{ covered: NaN, swept: NaN, speed: 0, spin: 0, speedGain: 0, spinGain: 0 },
     ...{ held: 0, turnHeld: 0, pace: 0, turnPace: 0 },
+    ends,
+    sentTurn: ends.subarray(3, POSE),
+    atTurn: ends.subarray(POSE + 3),
+    ...{ atBody: -1, pending: false, told: false },
+    centre: new Float64Array(3),
   }
 }
 
+/** What the moves write of a kinematic body's state, by slot (`ObjectPhysics._state`). */
+type KinematicState = Pick<NonNullable<ObjectPhysics['_state']>, 'velocity' | 'stamp'>
+
+/** The bodies whose velocity the moves set (`tellVelocities`): what each frame's moves write. */
+type Velocities = {
+  /** The nodes whose move waits for steps, or whose body's last steps ran at a velocity. */
+  readonly told: FollowedNode[]
+  /** Six numbers a slot, linear then angular, and the stamp a read of them follows: what
+   *  `physics.velocity` and the bodies near a point read (`ObjectPhysics._state`), read anew at
+   *  each write — the reads may lag in arrays of their own (`poses.ts`, `lag`). */
+  readonly state: KinematicState
+  readonly generation: Uint8Array
+}
+
+/** `writer.moveKinematic` for `node`'s body, to `place` turned `turn`: the pose its velocity is
+ *  read from as the frame's steps run (`tellVelocities`). */
+function sendMove(
+  writer: Pick<CommandWriter, 'moveKinematic'>,
+  velocities: Velocities,
+  node: FollowedNode,
+  place: ArrayLike<number>,
+  turn: ArrayLike<number>,
+) {
+  writer.moveKinematic(node.slot, place, turn)
+  const ends = node.ends
+  for (let k = 0; k < 3; k++) ends[k] = place[k]
+  for (let k = 0; k < 4; k++) ends[3 + k] = turn[k]
+  node.pending = true
+  if (!node.told) {
+    node.told = true
+    velocities.told.push(node)
+  }
+}
+
+/** Writes into `out` the shift of `node`'s body's centre of mass by its turn from where it stands
+ *  (`atTurn`) to the turn its last move sent (`sentTurn`): `R₁·c − R₀·c`, 0 for a centre on its
+ *  origin. */
+function centreShift(out: Float64Array, node: FollowedNode) {
+  const c = node.centre,
+    x = c[0],
+    y = c[1],
+    z = c[2]
+  if (x === 0 && y === 0 && z === 0) return out.fill(0)
+  rotateByQuaternion(sentCentre, node.sentTurn, x, y, z)
+  rotateByQuaternion(atCentre, node.atTurn, x, y, z)
+  return subVector3(out, sentCentre, atCentre)
+}
+
+/**
+ * The velocities the kinematic bodies run at over steps just sent, `seconds` of them — whole
+ * steps, their count times the fixed step —, written into their slots' state — the worker sends no
+ * pose of a kinematic body, so this is the one place they are known. A body whose last move waits
+ * for steps runs, as the simulation drives it (`Body::MoveKinematic`), from where it stands to the
+ * pose that move sent over those steps: its centre of mass's way between the two — its place's,
+ * plus the turned centre's shift (`centreShift`) — and the shorter turn between them over
+ * `seconds` (`angularVelocityBetween`), as a dynamic body's velocity is its centre of mass's. A
+ * body sent no move since its last steps stands still once they ran out (the module's
+ * `stopKinematic`): zero. A body's first move, from no pose known of it, is read as none. No step
+ * sent tells nothing: the moves wait for the steps that run them.
+ */
+function tellVelocities(velocities: Velocities, seconds: number) {
+  if (!(seconds > 0)) return
+  const { told, generation } = velocities,
+    { velocity, stamp } = velocities.state
+  let kept = 0
+  for (let i = 0; i < told.length; i++) {
+    const node = told[i],
+      ends = node.ends,
+      present = generation[node.slot] === node.generation,
+      moving = present && node.pending && node.atBody === node.generation
+    if (present) {
+      const v = node.slot * 6
+      if (moving) {
+        angularVelocityBetween(spin, 0, ends, POSE + 3, ends, 3, seconds)
+        centreShift(shift, node)
+        for (let k = 0; k < 3; k++) {
+          velocity[v + k] = (ends[k] - ends[POSE + k] + shift[k]) / seconds
+          velocity[v + 3 + k] = spin[k]
+        }
+      } else velocity.fill(0, v, v + 6)
+      // A new stamp: `physics.velocity` reads its slot again.
+      stamp[node.slot]++
+    } else forget(node)
+    if (node.pending) {
+      ends.copyWithin(POSE, 0, POSE)
+      node.atBody = node.generation
+      node.pending = false
+    }
+    if (moving) told[kept++] = node
+    else node.told = false
+  }
+  told.length = kept
+}
+
 /** Where a move carried on from its node's last pose sends its body, its place then its turn, and
- *  that move's arc (`slerpArc`): scratch every world shares, written and read at once. */
+ *  that move's arc (`slerpArc`); a body's spin, its centre's shift and that centre turned at either
+ *  end (`centreShift`): scratch every world shares, written and read at once. */
 const alongPlace = new Float64Array(3),
   alongTurn = new Float64Array(4),
-  alongArc = new Float64Array(3)
+  alongArc = new Float64Array(3),
+  spin = new Float64Array(3),
+  shift = new Float64Array(3),
+  sentCentre = new Float64Array(3),
+  atCentre = new Float64Array(3)
+
+/** `node`'s body left its slot, or another took it: no pose of a body is known, no move waits —
+ *  the next body's first move is read from none, whatever its 7-bit generation (`GENERATIONS`). */
+function forget(node: FollowedNode) {
+  node.atBody = -1
+  node.pending = false
+}
 
 /** The share of its node's last move a body is driven along, `u` of that move past its last pose
  *  (below 0, short of it): `1 + u` between the move's two poses; out of them, `u` scaled by the
@@ -104,17 +231,18 @@ const heldOf = (covered: number, held: number, before: number) => clamp(before, 
  *  pose, ahead of that time by what the clock owes, the move after it covering as much less. */
 function driveAlong(
   writer: Pick<CommandWriter, 'moveKinematic'>,
+  velocities: Velocities,
   node: FollowedNode,
   lead: number,
 ) {
   const span = node.span
   if (!(span > 0)) {
     node.lag = Math.max(lead, 0)
-    writer.moveKinematic(node.slot, node.now, node.turn)
+    sendMove(writer, velocities, node, node.now, node.turn)
     return
   }
   const ahead = lead - node.lag
-  if (ahead === 0) writer.moveKinematic(node.slot, node.now, node.turn)
+  if (ahead === 0) sendMove(writer, velocities, node, node.now, node.turn)
   else {
     const u = ahead / span
     node.covered = distanceVector3(node.now, node.was)
@@ -124,7 +252,7 @@ function driveAlong(
     for (let k = 0; k < 3; k++) alongPlace[k] = lerp(node.was[k], node.now[k], along)
     slerpOnArc(alongTurn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
     normalizeQuaternion(alongTurn)
-    writer.moveKinematic(node.slot, alongPlace, alongTurn)
+    sendMove(writer, velocities, node, alongPlace, alongTurn)
   }
 }
 
@@ -164,6 +292,7 @@ function passMove(node: FollowedNode) {
 function framePose(node: FollowedNode, body: number, frame: number, seconds: number) {
   const renewed = node.generation !== body
   if (!renewed && node.moved === frame) return
+  if (renewed) forget(node)
   passMove(node)
   // eslint-disable-next-line no-restricted-syntax -- the physics' frames, its steps, no view's image
   node.span = !renewed && node.listed && node.moved === frame - 1 ? seconds : 0
@@ -188,16 +317,17 @@ type MovesFrame = { frames: number; sent: boolean; advanced: number; owed: numbe
  *  and keep it, `true`; any other they let go, its body, still there, driven onto its node. */
 function settleNode(
   writer: Pick<CommandWriter, 'moveKinematic'>,
+  velocities: Velocities,
   node: FollowedNode,
   present: boolean,
   current: MovesFrame,
 ) {
   if (present && current.timed && reaches(node, current.frames)) {
-    driveAlong(writer, node, (node.late ? current.advanced : 0) - current.owed)
+    driveAlong(writer, velocities, node, (node.late ? current.advanced : 0) - current.owed)
     return true
   }
   node.listed = false
-  if (present) writer.moveKinematic(node.slot, node.now, node.turn)
+  if (present) sendMove(writer, velocities, node, node.now, node.turn)
   return false
 }
 
@@ -233,17 +363,25 @@ function settleNode(
  * frame left unwritten is driven onto it once and let go: a node that stops leaves its body still
  * on it, and a body at rest costs nothing. Until a frame tells them its time, and while the page's
  * per-step hooks are held, moves go onto their nodes as written, each on its step (`frame`).
+ *
+ * The velocity each body runs at over the steps sent is written into its slot of `state` as they
+ * go (`stepped`, `tellVelocities`): what `physics.velocity` and the bodies near a point read of a
+ * kinematic body, which the worker sends no pose of.
  */
 export function createKinematicMoves(
   writer: Pick<CommandWriter, 'moveKinematic'>,
   generation: Uint8Array,
+  state: KinematicState,
 ) {
-  /** By slot, the node of each kinematic body a frame moved, made once a slot (`followedNode`). */
-  const followed: (FollowedNode | undefined)[] = []
-  /** The nodes whose bodies the frames' commands drive, each listed once. */
-  const driven: FollowedNode[] = []
-  /** The frame they stand in, one a world. */
-  const current: MovesFrame = { frames: 0, sent: false, advanced: 0, owed: 0, timed: false }
+  const moves: Moves = {
+    writer,
+    generation,
+    followed: [],
+    driven: [],
+    current: { frames: 0, sent: false, advanced: 0, owed: 0, timed: false },
+    velocities: { told: [], state, generation },
+  }
+  const { current } = moves
   return {
     /** A frame begins, simulating `seconds`, its steps leaving `left` owed (`advanced`, `left` of
      *  the clock); `held`, the page's per-step hooks held: its moves are written at once. */
@@ -257,31 +395,92 @@ export function createKinematicMoves(
     /** The kinematic body in slot `index`, its node now at `position` turned `quaternion`: driven
      *  after it as the frame's commands go (`settle`), or onto it at once while untimed. */
     move(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
-      const node = (followed[index] ??= followedNode(index))
-      framePose(node, generation[index], current.frames, current.advanced)
-      for (let k = 0; k < 3; k++) node.now[k] = position[k]
-      for (let k = 0; k < 4; k++) node.turn[k] = quaternion[k]
-      node.covered = NaN
-      node.swept = NaN
-      node.late = current.sent
-      if (!current.timed) writer.moveKinematic(index, position, quaternion)
-      else if (!node.listed) {
-        node.listed = true
-        driven.push(node)
-      }
+      moveNode(moves, index, position, quaternion)
     },
     /** The frame's commands go: each body whose node's pose reaches them driven after it, kept;
      *  any other — all while untimed — driven onto its node and let go, or, taken out, let go
      *  (`settleNode`). */
     settle() {
-      current.sent = true
-      let kept = 0
-      for (let i = 0; i < driven.length; i++) {
-        const node = driven[i]
-        if (settleNode(writer, node, node.generation === generation[node.slot], current))
-          driven[kept++] = node
-      }
-      driven.length = kept
+      settleMoves(moves)
     },
+    /** Steps the worker is sent, `seconds` of them — their count times the fixed step, none for
+     *  a frame that sends none, one at a time while the page's per-step hooks are held —: each
+     *  kinematic body's velocity over them, its moves sent since run (`tellVelocities`). */
+    stepped(seconds: number) {
+      tellVelocities(moves.velocities, seconds)
+    },
+    /** Slot `slot` taken by a new body (`claim`), the centre of mass of its shape `centre`, metres
+     *  in its node's frame, at its scale (`centreOf`), its origin's by default: nothing known of
+     *  the body that left it (`forget`), whatever its generation. A slot no body moved yet gets
+     *  its node only for a centre off the origin, the one a new node starts at. */
+    taken(slot: number, centre?: ArrayLike<number>) {
+      const node = centredNode(moves, slot, centre)
+      if (!node) return
+      forget(node)
+      node.generation = -1
+    },
+    /** The body in slot `slot`, as it stands, moved about `centre` from now on, metres in its
+     *  node's frame at its scale: the centre of mass of the shape the module built it on, told
+     *  once it built it (`../joltModule.ts` `centred`). */
+    centred: (slot: number, centre: ArrayLike<number>) => void centredNode(moves, slot, centre),
   }
+}
+
+/** A world's kinematic moves (`createKinematicMoves`): where they are written, each slot's
+ *  generation, by slot the node of each kinematic body a frame moved, made once a slot
+ *  (`followedNode`), the nodes whose bodies the frames' commands drive, each listed once, the
+ *  frame they stand in, one a world, and the velocities told. */
+type Moves = {
+  readonly writer: Pick<CommandWriter, 'moveKinematic'>
+  readonly generation: Uint8Array
+  readonly followed: (FollowedNode | undefined)[]
+  readonly driven: FollowedNode[]
+  readonly current: MovesFrame
+  readonly velocities: Velocities
+}
+
+/** Slot `slot`'s node of `moves`, its centre of mass `centre` (the origin by default); none for a
+ *  slot no body moved yet and a centre on the origin, the one a new node starts at. */
+function centredNode(moves: Moves, slot: number, centre?: ArrayLike<number>) {
+  const { followed } = moves
+  const off = !!centre && (centre[0] !== 0 || centre[1] !== 0 || centre[2] !== 0)
+  const node = followed[slot] ?? (off ? (followed[slot] = followedNode(slot)) : null)
+  if (node) for (let k = 0; k < 3; k++) node.centre[k] = centre?.[k] ?? 0
+  return node
+}
+
+/** The kinematic body in slot `index` of `moves`, its node now at `position` turned
+ *  `quaternion` (`createKinematicMoves`'s `move`). */
+function moveNode(
+  moves: Moves,
+  index: number,
+  position: ArrayLike<number>,
+  quaternion: ArrayLike<number>,
+) {
+  const { current, generation } = moves
+  const node = (moves.followed[index] ??= followedNode(index))
+  framePose(node, generation[index], current.frames, current.advanced)
+  for (let k = 0; k < 3; k++) node.now[k] = position[k]
+  for (let k = 0; k < 4; k++) node.turn[k] = quaternion[k]
+  node.covered = NaN
+  node.swept = NaN
+  node.late = current.sent
+  if (!current.timed) sendMove(moves.writer, moves.velocities, node, position, quaternion)
+  else if (!node.listed) {
+    node.listed = true
+    moves.driven.push(node)
+  }
+}
+
+/** The frame's commands of `moves` go (`createKinematicMoves`'s `settle`). */
+function settleMoves(moves: Moves) {
+  const { current, driven, generation } = moves
+  current.sent = true
+  let kept = 0
+  for (let i = 0; i < driven.length; i++) {
+    const node = driven[i]
+    const present = node.generation === generation[node.slot]
+    if (settleNode(moves.writer, moves.velocities, node, present, current)) driven[kept++] = node
+  }
+  driven.length = kept
 }

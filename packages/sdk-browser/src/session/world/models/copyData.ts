@@ -114,11 +114,12 @@ type KeptCopies = {
 const keptOf = new WeakMap<ModelInstances, KeptCopies>()
 
 /** Whether each copy of `model` is drawn at its world's foliage density, by the rule its rows are
- *  (`CopyData.kept`): what a query of the copies' surface reads apart from a write
- *  (`../../../modules/foliage/copyIndex.ts`). It reads the density and follows nothing — a query writes no
+ *  (`CopyData.kept`), and that density (`scale`): what a query of the copies' surface reads apart
+ *  from a write (`../../../modules/foliage/copyIndex.ts`), and the grass's undersides
+ *  (`../../../modules/terrain/grass/blades/undersideObjects.ts`). It reads the density and follows nothing — a query writes no
  *  row, so a new density has none of it to write again, and a model destroyed unplaced is held by
  *  none —; one record a model, written over at each query. */
-export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
+export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept' | 'scale'> {
   let held = keptOf.get(model)
   if (!held) {
     const made: KeptCopies = {

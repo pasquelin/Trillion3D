@@ -43,8 +43,7 @@ const HEIGHT = 0,
   HOLE = 5,
   /** The first of them a copy's matrix reads: its height and its normal. */
   PLACE = 4
-const at = new Float64Array(6),
-  UP = [0, 1, 0]
+const at = new Float64Array(6)
 
 /** Sample `i` of a row of `count`, held within it. */
 const within = (i: number, count: number) => clamp(i, 0, count - 1)
@@ -72,14 +71,17 @@ function normalOf(ux: number, uy: number, uz: number, vx: number, vy: number, vz
  */
 function sampleAt(data: TerrainSamples, layer: number, x: number, z: number) {
   const { samplesX, samplesZ, quad } = data.grid
+  // The quad the point lies in — a point on a line of the grid in the quad past it, on the last
+  // row or column in the one before —: its two samples a side apart, never one, so that a copy
+  // on a line leans as its triangle, as everywhere else.
   const tx = x / quad,
     tz = z / quad,
-    fx = tx - Math.floor(tx),
-    fz = tz - Math.floor(tz)
-  const i1 = within(Math.floor(tx), samplesX),
-    i2 = within(Math.ceil(tx), samplesX),
-    j1 = within(Math.floor(tz), samplesZ),
-    j2 = within(Math.ceil(tz), samplesZ)
+    i1 = within(Math.floor(tx), samplesX - 1),
+    j1 = within(Math.floor(tz), samplesZ - 1),
+    i2 = i1 + 1,
+    j2 = j1 + 1,
+    fx = clamp(tx - i1, 0, 1),
+    fz = clamp(tz - j1, 0, 1)
   const s11 = j1 * samplesX + i1,
     s21 = j1 * samplesX + i2,
     s12 = j2 * samplesX + i1,
@@ -94,17 +96,10 @@ function sampleAt(data: TerrainSamples, layer: number, x: number, z: number) {
     fx < fz
       ? h[s11] * (1 - fz) + h[s22] * fx + h[s12] * (fz - fx)
       : h[s11] * (1 - fx) + h[s21] * (fx - fz) + h[s22] * fz
-  const across = (i2 - i1) * quad,
-    along = (j2 - j1) * quad
   // The triangle the height was read on, the diagonal's points included.
-  if (across === 0 || along === 0) at.set(UP, NORMAL)
-  else if (fx < fz) normalOf(0, h[s11] - h[s12], -along, across, h[s22] - h[s12], 0)
-  else normalOf(0, h[s22] - h[s21], along, -across, h[s11] - h[s21], 0)
-  at[HOLE] =
-    data.holeCount > 0 &&
-    data.holes[within(j1, samplesZ - 1) * (samplesX - 1) + within(i1, samplesX - 1)] !== 0
-      ? 1
-      : 0
+  if (fx < fz) normalOf(0, h[s11] - h[s12], -quad, quad, h[s22] - h[s12], 0)
+  else normalOf(0, h[s22] - h[s21], quad, -quad, h[s11] - h[s21], 0)
+  at[HOLE] = data.holeCount > 0 && data.holes[j1 * (samplesX - 1) + i1] !== 0 ? 1 : 0
 }
 
 /** Whether a copy grows where `at` was sampled: its weight above the range's least, not above

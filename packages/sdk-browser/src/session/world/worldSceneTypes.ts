@@ -2,6 +2,7 @@ import type { AnimationOptions } from '../../../../sdk-core/src/contracts/animat
 import type { FoliageOptions } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
 import type { MarksOptions } from '../../../../sdk-core/src/contracts/marksOptions.ts'
 import type { VehicleSoundsOptions } from '../../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
+import type { WindOptions } from '../../../../sdk-core/src/contracts/windOptions.ts'
 import type { CutOptions } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { DynamicResolutionOptions } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import type {
@@ -74,4 +75,13 @@ export interface WorldSceneSettings {
    *  does not take is refused. A vehicle's own are `vehicle.set({ sound })`. */
   get vehicleSounds(): FamilyValues<'vehicleSounds'>
   set vehicleSounds(options: VehicleSoundsOptions)
+  /** The world's wind, read by what it moves: the degrees on the ground it blows toward from +X
+   *  toward +Z (`windDirection`), its speed between gusts (`windSpeed`), how much a gust adds to
+   *  it and how many come a second (`windGustStrength`, `windGustFrequency`) and the metres across
+   *  its swirls (`windScale`), each setting by its field (`WorldOptions`), resolved over the page.
+   *  Its gusts and swirls advance by the world's clock. Written, the settings named apply from the
+   *  next frame — one `null` gives it back to its default, one left out stays —; one a setting
+   *  does not take is refused. */
+  get wind(): FamilyValues<'wind'>
+  set wind(options: WindOptions)
 }

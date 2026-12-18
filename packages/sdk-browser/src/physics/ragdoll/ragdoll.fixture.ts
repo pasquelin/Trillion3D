@@ -238,6 +238,7 @@ export function pacedFrame(
   world.bodies.kinematic.frame(clock.advanced, clock.left)
   world.frame(seconds, Math.max(1, steps))
   world.bodies.kinematic.settle()
+  world.bodies.kinematic.stepped(steps * clock.pace.fixedStep)
   for (let owing = steps; owing > 0; owing--) world.step(owing)
   if (steps > 0) world.receive(steps)
 }

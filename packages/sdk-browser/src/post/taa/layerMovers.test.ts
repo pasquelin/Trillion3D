@@ -12,6 +12,7 @@ import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { layerMovers } from './velocityFrame.ts'
 import { runtime } from './frame.fixture.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 
 /** Image 5's verdict: the image an item's pose last moved in, whether an item is deformed or offset,
  *  and whether a deformation moves (a bank's track playing); no offset reads a clock. */
@@ -54,4 +55,29 @@ test('the velocity stage tells a see-through surface’s motion apart from the i
   rt.blendState.posesMovedAt = rt.run.frame + 1
   frame(true)
   assert.deepEqual(told(), [false, false], 'nothing moves')
+})
+
+// A row of the pass slots moves the image by itself only while what it drew moves (`movesBySelf`):
+// a world that grows blades with no wind nor push leaves it still, where the blades held at all
+// once kept every view moving and its history from converging.
+test("a pass slot's row moves the image by itself only while what it drew moves: grass standing leaves it still", async (t) => {
+  let moving = false
+  const served = servedFamily('grassBlades', async () => ({
+    passSlot: { movesBySelf: () => moving },
+  }))
+  served.open()
+  t.after(served.restore)
+  await served.demand.load()
+  const { rt, frame } = runtime()
+  ;(rt.context as { grassBlades?: object }).grassBlades = {
+    entries: [{}],
+    revision: 1,
+    pushers: null,
+  }
+  frame(true)
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, false, 'the blades stand: nothing moves')
+  moving = true
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, true, 'the wind bends them: they move by themselves')
 })

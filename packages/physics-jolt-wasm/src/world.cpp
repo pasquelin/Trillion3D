@@ -244,6 +244,7 @@ uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps) {
   w.eventWords = w.dropped = w.updateError = 0;
   w.refused.clear();
   w.diverged.clear();
+  w.centred.clear();
   // The last run took a step: the kinematic moves it ended stop before this run's commands drive
   // their bodies anew (`stopKinematic`).
   if (w.stepping) trillion::stopKinematic();
@@ -336,6 +337,11 @@ uint32_t jolt_refused(uint32_t i) { return world().refused[i]; }
 /// The last step's bodies whose pose or vertices went non-finite, taken out: count, engine ids.
 uint32_t jolt_diverged_count() { return uint32_t(world().diverged.size()); }
 uint32_t jolt_diverged(uint32_t i) { return world().diverged[i]; }
+/// The last step's kinematic bodies added: their count, then each engine id, and the centre of
+/// mass of its shape along `axis` (0 x, 1 y, 2 z), metres in its frame (`World::centred`).
+uint32_t jolt_centred_count() { return uint32_t(world().centred.size()); }
+uint32_t jolt_centred(uint32_t i) { return world().centred[i].first; }
+float jolt_centre(uint32_t i, uint32_t axis) { return world().centred[i].second[int(axis)]; }
 uint32_t jolt_error() { return world().error; }
 /// Leaves still owed from a step whose event buffer was full: the next step writes them first.
 uint32_t jolt_owed_leaves() { return uint32_t(world().leaving.size()); }

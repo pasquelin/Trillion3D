@@ -212,6 +212,15 @@ export const families = {
    *  records, behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched
    *  by the first image of a session whose scene holds a decal its module draws. */
   decals: family('decals', () => import('../../modules/decals/decalCode.ts')),
+  /** The grass blades' passes (`../../modules/terrain/grass/blades/bladesCode.ts`): the world's
+   *  varieties of blades sown on the GPU and drawn into the surfaces the resolve wrote, before the
+   *  decals, their programs, the world's wind and the views' push fields, lists and clipmaps,
+   *  behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the
+   *  first image of a session whose terrains grow a variety of blades. */
+  grassBlades: family(
+    'grass blades',
+    () => import('../../modules/terrain/grass/blades/bladesCode.ts'),
+  ),
   /** The tyre marks' pass (`../../modules/marks/markCode.ts`): the world's marks laid over the
    *  surfaces the resolve wrote, after the decals, their program and the nodes' copy, behind their
    *  row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of

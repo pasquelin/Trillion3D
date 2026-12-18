@@ -187,6 +187,16 @@ function writeParameter(target: MaterialGraph, name: string, value: ParameterVal
   } else target[HOLD_VALUE](name, ownParameter(value))
 }
 
+/** Whether the `writeGraphValues` running now wrote a value. */
+let wrote = false
+/** One value of the source's written into the graph `writeGraphValues` writes into (`this`) where
+ *  it holds another. */
+function writeValue(this: MaterialGraph, value: ParameterValue, name: string) {
+  if (sameParameter(this.values.get(name), value)) return
+  writeParameter(this, name, value)
+  wrote = true
+}
+
 /** The values written to the parameters of `from`'s graph, written to the graph `into` holds: its
  *  program is the same (`materialKey`), its numbers may not be; those `from`'s holds no more dropped
  *  from it, as `dropsGraphValues` found they can be. A value it holds already — a vector by its
@@ -194,21 +204,26 @@ function writeParameter(target: MaterialGraph, name: string, value: ParameterVal
  *  written, or as it was saved. Whether one was written or dropped. */
 export function writeGraphValues(into: Material, from: Material) {
   const target = into.graph
-  let wrote = false
-  if (!target) return wrote
+  if (!target) return false
   const source = from.graph?.values
-  for (const [name, value] of source ?? [])
-    if (!sameParameter(target.values.get(name), value)) {
-      writeParameter(target, name, value)
-      wrote = true
-    }
+  // Each value read in place (`writeValue`), making nothing: a page that animates a value writes it
+  // at each image. A write told may write again within it: the graph written before is kept.
+  const outerWrote = wrote
+  wrote = false
+  let written: boolean
+  try {
+    source?.forEach(writeValue, target)
+  } finally {
+    written = wrote
+    wrote = outerWrote
+  }
   if (target instanceof GraphInstance)
     for (const name of target.overrides.keys())
       if (!source?.has(name)) {
         target.unset(name)
-        wrote = true
+        written = true
       }
-  return wrote
+  return written
 }
 
 /** Keeps `material` on its entry under its new key, when only values changed, or only the

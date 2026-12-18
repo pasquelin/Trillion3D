@@ -1,6 +1,7 @@
 import { sampledMarkingFrontSamples, sampledMarkingSamples } from '../../../sampledLights/engine.ts'
 import { pagedShadowViewToShifted } from '../froxel/froxelView.ts'
 import { PAGED_SHADOW_POOL_SLICES } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import type { PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   pagedShadowLightGridFor,
   pagedShadowProjectionReserve,
@@ -309,16 +310,31 @@ function encodeRasterWork(
   return pyramid
 }
 
+/** What draws casters of its own into the pages a frame cleared, after the raster and before the
+ *  clears' list is let go and the static layer merged (`encodePagedShadowFrame`'s `castCleared`):
+ *  the pass slots' `shadowPagesCleared` point. */
+export type PagedShadowClearedCasters = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  res: PagedShadowResources,
+) => void
+
 /**
  * The frame's GPU work of the paged shadow maps, after the light lists and before the lighting:
  * invalidation, page management, marking, allocation, raster and post-render; the projection, whose
  * screen rays march the depth pyramid, is held for after it (`encodeHeldPagedShadowProjection`).
+ * Between the raster and the post-render, `castCleared` draws the casters the engine's raster does
+ * not hold — the grass blades' — into the pages the frame cleared, its list still standing: the
+ * occlusion pyramid's last build and the static layer's merge meet them as the raster's own.
  */
 export function encodePagedShadowFrame(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
+  castCleared?: PagedShadowClearedCasters,
 ) {
   const { lights, gpu } = rt,
     pagedShadow = lights.pagedShadow,
@@ -353,6 +369,8 @@ export function encodePagedShadowFrame(
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
   const pyramid = encodeRasterWork(frame, scratch.raster, drawn)
+  // The casters of the pass slots, read off the pages the frame cleared before their list is reset.
+  castCleared?.(rt, device, encoder, cam, res)
   // The build and the post-render follow one another: one compute pass, but on a frame timed per pass.
   resetPagedShadowClearArgs(encoder, res, pmFrame)
   resetPagedShadowFilterable(encoder, res, pmFrame)

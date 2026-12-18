@@ -16,7 +16,7 @@ import {
   outputCall,
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
-import { VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
+import { VIEW_FOCAL_WGSL, VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
 import { PAGE_INFO_COPY_STRUCT_WGSL } from './pageWgsl.ts'
 import {
   INSTANCE_FADE_WGSL,
@@ -28,6 +28,7 @@ import { graphLoadWgsl } from '../../materials/graph/tableValues.ts'
 import { SPECULAR_FLAG_MASK, specularFlag } from '../../materials/surface/surfaceSpecular.ts'
 import { PIXEL_MODEL } from '../../materials/surface/pixelModel.ts'
 import { SUBSURFACE_FLAG } from '../../materials/surface/subsurface.ts'
+import { CANOPY_SHADING_MODEL, canopyNormalWgsl } from '../../materials/surface/canopy.ts'
 import { SUBSURFACE_OPACITY_THRESHOLD } from '../../../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { requestLoopFn } from '../../materials/virtual/requestWgsl.ts'
@@ -84,8 +85,10 @@ const pixelWgsl = (g: CompiledGraph) =>
     [
       graphLoadWgsl(g, SHADE_BINDINGS.material),
       VIEW_FORWARD_WGSL,
+      VIEW_FOCAL_WGSL,
       ...(g.uses.instance ? [PAGE_INFO_COPY_STRUCT_WGSL, INSTANCE_FADE_WGSL] : []),
       ...(g.functions.specular ? [specularFlag] : []),
+      ...(laysCanopy(g) ? [canopyNormalWgsl] : []),
     ],
     `var<private> mgPixel:MgContext;
 var<private> mgGiven:${g.values};`,
@@ -122,6 +125,7 @@ function prologue(g: CompiledGraph, copy: CopyExpressions) {
  mgPixel.vertexNormal=unitOrZero(t.n0*bary.x+t.n1*bary.y+t.n2*bary.z);
  mgPixel.pixelNormal=mgPixel.vertexNormal;
  mgPixel.viewForward=mgViewForward(uni.viewProj,uni.eye,mgPixel.world);
+ mgPixel.viewFocal=mgViewFocal(uni.viewProj,uni.viewport.y);
 ${g.uses.instance ? instanceContext(copy) : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
     neighbours
       ? ` ${near('0', 'ddx', 'bx')}
@@ -287,6 +291,33 @@ ${BOTTOM_FRAME}
 ${clearCoatBottom(g, call)}`
 }
 
+/** Whether the graph `g` may lay a canopy (`canopy`): it picks its model per pixel and gives the
+ *  canopy's values in its `subsurfaceColor` output. */
+const laysCanopy = (g: CompiledGraph) => !!g.functions.shadingModel && !!g.functions.subsurfaceColor
+
+/**
+ * A pixel of the canopy model (`CANOPY_SHADING_MODEL`, `../../materials/surface/canopy.ts`), on a lit
+ * pixel of the physical model: its `subsurfaceColor` output read as the canopy's share of the pixel,
+ * its blades' `transmission` and their `opacity`. Where it covers some of the pixel, the normal
+ * leans toward the eye — the graph's `cameraVector` — by that share (`canopyNormal`) and the pixel is a thin sheet that lets
+ * through its colour times the transmission and the share (`SUBSURFACE_FLAG`), stopping the light
+ * behind it by the opacity: lit as the far blades it stands for, by every light. Where it covers
+ * none, the pixel is the physical one it was, bit for bit.
+ */
+function canopy(g: CompiledGraph, call: OutputCall) {
+  if (!laysCanopy(g)) return ''
+  return `  if(mgModel==${CANOPY_SHADING_MODEL}&&(flag&${SURFACE_MODEL_MASK}u)==${MODEL_FLAG.physical}u){
+   let mgCanopy=saturate(${call('subsurfaceColor')});
+   if(mgCanopy.x>0.0){
+    let mgToEye=select(normalize(mgPixel.eye-mgPixel.world),-mgPixel.viewForward,any(mgPixel.viewForward!=vec3f(0.0)));
+    N=canopyNormal(N,mgToEye,mgCanopy.x);
+    thinOut=saturate(rgb*(mgCanopy.x*mgCanopy.y));thinOpacity=mgCanopy.z;
+    if(any(thinOut>vec3f(0.0))){flag|=${SUBSURFACE_FLAG}u;}
+   }
+  }
+`
+}
+
 /** The frame the bottom normal, in tangent space, is carried to the world by: the page's tangents, or the
  *  one the pixel's coordinates give. */
 const BOTTOM_FRAME = `     var mgBottomT=tangents.T;var mgBottomB=tangents.B;
@@ -338,7 +369,7 @@ export function shadeGraph(g: CompiledGraph, copy = PIXEL_COPY): ShadeGraph {
       !!writer?.first?.normal,
     late: late(g, held, call, writer),
     model: g.functions.shadingModel
-      ? `  if(mgModel==${GRAPH_SHADING_MODELS.unlit}){flag=(flag&~${SURFACE_MODEL_MASK}u)|${UNLIT_FLAG}u;}\n${pixelModels(g, held, call)}`
+      ? `  if(mgModel==${GRAPH_SHADING_MODELS.unlit}){flag=(flag&~${SURFACE_MODEL_MASK}u)|${UNLIT_FLAG}u;}\n${pixelModels(g, held, call)}${canopy(g, call)}`
       : '',
     lobes: lobesHook(g, call),
     specular: g.functions.specular

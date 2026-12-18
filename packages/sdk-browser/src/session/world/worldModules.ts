@@ -794,18 +794,27 @@ export function createWorldModules(host: ModulesHost) {
     /** The stop of the world's ragdoll fits under way (`CompilerLife`), which a fit runs under. */
     compiler,
     /** Stops every running module; the world's animation counted no more. */
-    dispose: modulesDisposal(manager, page, stats, host, () => void (disposed = true)),
+    dispose: modulesDisposal(
+      manager,
+      page,
+      stats,
+      host,
+      context.terrains,
+      () => void (disposed = true),
+    ),
   }
 }
 
 /** What stops every running module of a world (`createWorldModules`' `dispose`), the world's
- *  animation counted no more: told first (`gone`), so its settles apply nothing from then on. */
+ *  animation counted no more: told first (`gone`), so its settles apply nothing from then on; its
+ *  terrains told it ends after (`WorldTerrains.end`), what waits for their collision refused. */
 const modulesDisposal =
   (
     manager: ModuleManager<ModuleName, Context>,
     page: ReturnType<typeof pageWords>,
     stats: StatsHeld,
     host: ModulesHost,
+    terrains: WorldTerrains,
     gone: () => void,
   ) =>
   () => {
@@ -816,6 +825,7 @@ const modulesDisposal =
     // modules stop: a word written as they stop opens none again.
     stats.asked = undefined
     manager.dispose()
+    terrains.end()
     host.animation?.dispose()
   }
 

@@ -24,12 +24,14 @@ import {
 
 type Send = (message: FromPhysics, transfer?: Transferable[]) => void
 
-/** A step's refused shapes, diverged bodies, broken joints and exhausted budgets reach the page
- *  as they happen; the world runs. Returns the budgets named exhausted, `overflow` the last
- *  time. */
+/** A step's refused shapes, diverged bodies, broken joints, exhausted budgets and the centres of
+ *  mass of the kinematic bodies it added reach the page as they happen; the world runs. Returns
+ *  the budgets named exhausted, `overflow` the last time. */
 function reportStep(jolt: JoltModule, send: Send, overflow: string) {
   const joints = jolt.broken()
   if (joints.length) send({ type: 'broken', joints })
+  const centred = jolt.centred()
+  if (centred) send({ type: 'centred', ...centred })
   // Bodies the module took out alone: the page hears their ids and retires them.
   const leave = (code: EngineErrorCode, bodies: number[], what: string) => {
     if (bodies.length)

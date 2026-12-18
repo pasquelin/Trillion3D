@@ -23,7 +23,7 @@ import { constantOf, wgslType } from './value.ts'
 export const GRAPH_CONTEXT = wgslStruct(
   'MgContext',
   [],
-  'struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,}',
+  'struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,viewFocal:f32,time:f32,realTime:f32,}',
 )
 
 /**
@@ -42,6 +42,19 @@ export const VIEW_FORWARD_WGSL = wgslFn(
  let length2=dot(axis,axis);
  if(length2<=0.0){return vec3f(0.0);}
  return axis*(select(-1.0,1.0,dot(axis,world-eye)>=0.0)*inverseSqrt(length2));
+}`,
+)
+
+/** The focal length of a view, in pixels at a unit depth, from its view-projection matrix `viewProj`
+ *  and the height in pixels it is drawn at, for the context's `viewFocal`: the length of its clip y
+ *  row — `projection[5]`, the view's rotation keeping lengths — times half the height, as the
+ *  blades' seeding reads a view's (`bladesFrame.ts`), for a perspective view and an orthographic
+ *  one alike. */
+export const VIEW_FOCAL_WGSL = wgslFn(
+  'mgViewFocal',
+  [],
+  `fn mgViewFocal(viewProj:mat4x4f,height:f32)->f32{
+ return length(vec3f(viewProj[0][1],viewProj[1][1],viewProj[2][1]))*0.5*height;
 }`,
 )
 

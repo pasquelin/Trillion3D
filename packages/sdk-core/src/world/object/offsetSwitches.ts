@@ -15,8 +15,10 @@ import { defineStore, fieldKind, nodeChecker } from '../fields/fieldCheck.ts'
 import { currentKeys } from '../../contracts/renamedNames.ts'
 import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
 import {
+  GRASS_UNDER_MODES,
   OBJECT_MOBILITIES,
   OBJECT_SWITCH_RULES,
+  type GrassUnder,
   type ObjectMobility,
 } from '../../contracts/objectAbi.ts'
 import {
@@ -82,6 +84,11 @@ import {
  * its light and shows in what the rays read of the scene;
  * `maxDrawDistance` (0, none) is the distance in metres from the eye past which it is not drawn,
  * cast nor traced, as a compiled object's `drawDistance.max`.
+ * `grassUnder` (`auto`) says what the object does to a terrain's blades of grass under it
+ * (`GRASS_UNDER_MODES`): `auto` clears them where the object is fixed — no `movable` mobility, no
+ * dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —,
+ * and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears
+ * them, `keep` never does. A blade is cleared only where the object comes lower than its tip.
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object
@@ -131,6 +138,7 @@ export interface OffsetSwitches {
   visibleInRayTracing: boolean
   affectIndirectLighting: boolean
   maxDrawDistance: number
+  grassUnder: GrassUnder
   revision: number
 }
 
@@ -163,6 +171,7 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   visibleInRayTracing: true,
   affectIndirectLighting: true,
   maxDrawDistance: 0,
+  grassUnder: 'auto',
   revision: 0,
 }
 
@@ -251,6 +260,8 @@ const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
 const isShadowCache = (value: unknown): value is ShadowCacheInvalidation =>
   SHADOW_CACHE_INVALIDATIONS.some((one) => one === value)
+const isGrassUnder = (value: unknown): value is GrassUnder =>
+  GRASS_UNDER_MODES.some((one) => one === value)
 const isMobility = (value: unknown): value is ObjectMobility | undefined =>
   value === undefined || OBJECT_MOBILITIES.some((one) => one === value)
 
@@ -321,6 +332,7 @@ const SWITCHES = {
   visibleInRayTracing: switchRule('visibleInRayTracing', isBoolean, 'true or false'),
   affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
   maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
+  grassUnder: switchRule('grassUnder', isGrassUnder, `one of ${GRASS_UNDER_MODES.join(', ')}`),
 }
 
 /** The name of a switch as a node's property. */

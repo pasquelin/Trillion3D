@@ -71,6 +71,8 @@ export function wearLevel(state: TerrainState, held: HeldComponent, level: numbe
   const first = held.level < 0
   held.previous = first ? -1 : held.level
   held.level = level
+  // Drawn from now on: what a reader of which are drawn hears (`HeldComponents.revision`).
+  if (first) state.held.revision++
   for (let l = 0; l < level - 1; l++) if (l !== held.previous) dropLevel(held, l)
   held.mesh.geometry = held.kept[level]!.geometry
   if (first) {

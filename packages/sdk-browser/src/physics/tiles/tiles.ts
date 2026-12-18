@@ -56,7 +56,7 @@ function openModel(
   cookedPhysics(model, signal)
     .then((cooked) => {
       // A model compiled before the cook collides nowhere.
-      if (!cooked || signal.aborted) return
+      if ('absent' in cooked || signal.aborted) return
       opening.placed = placedOf(model, cooked, parts.shapes)
       parts.declared.open(model, cooked, signal)
       invalidate()

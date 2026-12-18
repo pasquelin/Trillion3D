@@ -5,6 +5,7 @@
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
+import type { PagedShadowResources } from '../../lighting/shadows/pagedShadow/resources.ts'
 import type { PublishedMetrics } from '../io/metrics.ts'
 import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names.ts'
 import type { FamilyName, families } from '../../session/host/families.ts'
@@ -25,8 +26,10 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  debug views (`encodeOverImage`); `lightingHead`: at the head of the lighting, before the
  *  shadow maps' layers are marked and the direct lights drawn (`prepareLighting`);
  *  `beforeMarking`: the light lists made, before the shadow maps' pages are marked
- *  (`../render/encodeLights.ts`); `beforeFog`: the indirect light composed, before the fog's
- *  volume is built (`../render/preLight.ts`); `litPass`: the lit image's resources resolved,
+ *  (`../render/encodeLights.ts`); `shadowPagesCleared`: the shadow maps' raster drawn into the
+ *  pages the image cleared, before their list is let go and their static layer merged — a row
+ *  casts its own casters into them (`PassFrame.shadowPages`); `beforeFog`: the indirect light
+ *  composed, before the fog's volume is built (`../render/preLight.ts`); `litPass`: the lit image's resources resolved,
  *  before the lit pass is bound to them, its view written and drawn (`lightSurfaces`);
  *  `markedLayers`: among the transparents' layers the sun's page marking reads, their groups bound
  *  over the lights resolved ahead of it, before their front pass
@@ -57,6 +60,7 @@ export type PassPoint =
   | 'overImage'
   | 'lightingHead'
   | 'beforeMarking'
+  | 'shadowPagesCleared'
   | 'beforeFog'
   | 'litPass'
   | 'markedLayers'
@@ -80,6 +84,9 @@ export interface PassFrame {
    *  (`WaterTargets.views.specular`), which what the image held back for it is composed against
    *  (`encodeAfterWater`) —; none where they drew none, their code absent, or at any other point. */
   water: GPUTextureView | undefined
+  /** The shadow maps' set whose pages the image cleared and drew (`PagedShadowResources.pagesToClear`),
+   *  at `shadowPagesCleared` alone; none at any other point. */
+  shadowPages: PagedShadowResources | undefined
 }
 
 /** The frame metrics slots publish, by their public key, in the contract's key order. */
@@ -110,8 +117,17 @@ export interface PassSlotCode {
   /** Whether the image it prepared at its `litImage` point stands in for the lit image
    *  (`slotsReplaceLighting`): the lighting is set up all the same, and not drawn. */
   replacesLighting?(rt: WebgpuPagesRuntime): boolean
+  /** Whether its `writtenSurfaces` passes build the depth's pyramid again over the depth at this
+   *  image, its trace layers with it (`slotsSealPyramid`): asked before the visibility passes, which
+   *  then leave the trace layers to it (`hizTraceOwed`) — built after its point all the same where
+   *  it did not build them. */
+  sealsPyramid?(rt: WebgpuPagesRuntime): boolean
   /** Whether a quiet view is drawn again for it (`PassSlot.term`, `slotDrawsAgain`). */
   drawsAgain?(rt: WebgpuPagesRuntime): boolean
+  /** Whether what it drew into this image moved by itself since the last image, past the camera's
+   *  motion (`slotsMoveBySelf`): read once its points passed, by the velocity stage's judgement of
+   *  the image (`imageMovers`). A row that answers none moves nothing by itself. */
+  movesBySelf?(rt: WebgpuPagesRuntime): boolean
   /** Lets go of what it keeps on `device` for the classes a census let go (`pruneSlots`). */
   prune?(device: GPUDevice): void
   /** Its module stopped (`releasePassSlot`): all it holds of the session `rt`, every view's, given
