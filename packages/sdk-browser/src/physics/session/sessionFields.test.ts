@@ -14,14 +14,14 @@ import { createBodySlots } from '../bodies/bodySlots.ts'
 import { createPendingFields } from './sessionFields.ts'
 
 /** A static height field body of `side` samples a side, flat, simulated in slot 3. */
-function field(side: number) {
+function field(side: number, heights = new Float32Array(side * side)) {
   const body = new ObjectPhysics({
     type: 'static',
     shape: {
       type: 'heightField',
       sampleCount: side,
       quad: 1,
-      heights: new Float32Array(side * side),
+      heights,
     },
   })
   body._host = {} as PhysicsHost
@@ -70,10 +70,10 @@ test('writes that touch go as one region, one that joins two of them merges all 
 })
 
 test('a region the arrays no longer hold as a field can, by the frame, is refused naming its node', () => {
-  const body = field(9),
+  const heights = new Float32Array(9 * 9),
+    body = field(9, heights),
     fields = createPendingFields(),
     writer = new CommandWriter(),
-    heights = (body.shape as { heights: Float32Array }).heights,
     node = Object.assign(new Mesh(box(1, 1, 1), new Material('meshStandard')), { name: 'ground' }),
     slots = createBodySlots(8),
     refused: EngineError[] = []
