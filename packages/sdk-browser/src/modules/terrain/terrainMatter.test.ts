@@ -5,9 +5,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CommandWriter } from '../../../../sdk-core/src/physics/kit.fixture.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { fakePhysicsWorld } from '../../physics/kit.fixture.ts'
+import { fakePhysicsWorld, hasBody, type Bodied } from '../../physics/kit.fixture.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
-import { hasBody, type Bodied } from '../../physics/bodies/bodied.ts'
 
 test("a terrain's new material sends its colliders' matter in place, no body made again", async (t) => {
   const { scene, physics, worker, restore } = await fakePhysicsWorld()
