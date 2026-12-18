@@ -20,13 +20,13 @@ export interface GuideGridLook {
   step: number
   /** The sizes of cells, each ten times the one before, from 1 to 8. @defaultValue 5 */
   levels: number
-  /** A line, read as its sRGB hexadecimal number. @defaultValue 0x45484e */
+  /** A line, read as its sRGB hexadecimal number. Its default is 0x45484e. @defaultValue 4540494 */
   color: number
-  /** A major line: a line while the size under it shows. @defaultValue 0x2c2e33 */
+  /** A major line: a line while the size under it shows. Its default is 0x2c2e33. @defaultValue 2895411 */
   majorColor: number
-  /** The x axis, the line `z = 0`. @defaultValue 0xe03131 */
+  /** The x axis, the line `z = 0`. Its default is 0xe03131. @defaultValue 14692657 */
   axisXColor: number
-  /** The z axis, the line `x = 0`. @defaultValue 0x1971c2 */
+  /** The z axis, the line `x = 0`. Its default is 0x1971c2. @defaultValue 1667522 */
   axisZColor: number
   /** The width of a line on the screen, in pixels of the screen (image pixels), whatever its
    *  density; under a pixel, it is drawn one pixel wide and as much paler. @defaultValue 1 */
@@ -59,13 +59,14 @@ export type GuideGridLookInput = Omit<
   Partial<GuideGridLook>,
   'color' | 'majorColor' | 'axisXColor' | 'axisZColor'
 > & {
-  /** A line's colour, any colour a colour takes. @defaultValue 0x45484e */
+  /** A line's colour, any colour a colour takes. Its default is 0x45484e. @defaultValue 4540494 */
   color?: ColorInput
-  /** A major line's colour: a line while the size under it shows. @defaultValue 0x2c2e33 */
+  /** A major line's colour: a line while the size under it shows. Its default is 0x2c2e33.
+   *  @defaultValue 2895411 */
   majorColor?: ColorInput
-  /** The x axis's colour, the line `z = 0`. @defaultValue 0xe03131 */
+  /** The x axis's colour, the line `z = 0`. Its default is 0xe03131. @defaultValue 14692657 */
   axisXColor?: ColorInput
-  /** The z axis's colour, the line `x = 0`. @defaultValue 0x1971c2 */
+  /** The z axis's colour, the line `x = 0`. Its default is 0x1971c2. @defaultValue 1667522 */
   axisZColor?: ColorInput
 }
 
