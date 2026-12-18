@@ -135,6 +135,7 @@ export type {
 } from '../../sdk-core/src/page/contracts.ts'
 export type { GpuMemoryFrameMetrics } from '../../sdk-core/src/contracts/gpuMemory.ts'
 export type { GraphOutput } from '../../sdk-core/src/world/material/graph/outputs.ts'
+export type { GrassUnder, ObjectMobility } from '../../sdk-core/src/contracts/objectAbi.ts'
 export type { HairEndingPointOption } from '../../sdk-core/src/contracts/hairEndingPointOptions.ts'
 export type {
   HairGroupOption,
@@ -177,7 +178,6 @@ export type { MarkedDepthStencilWriteMask } from '../../sdk-core/src/contracts/m
 export type { MaterialDomain, VolumeMaterial } from '../../sdk-core/src/contracts/volumeMaterial.ts'
 export type { MaterialShadingModel } from '../../sdk-core/src/world/material/shadingModel.ts'
 export type { NoiseFunction } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
-export type { ObjectMobility } from '../../sdk-core/src/contracts/objectAbi.ts'
 export type { Optic } from '../../sdk-core/src/world/camera/camera.ts'
 export type { PartitionStreamBounds } from '../../sdk-core/src/contracts/partitionGridRules.ts'
 export type { Pin } from '../../sdk-core/src/world/material/graph/graph.ts'
