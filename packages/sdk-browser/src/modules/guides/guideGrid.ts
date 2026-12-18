@@ -59,9 +59,13 @@ export type GuideGridLookInput = Omit<
   Partial<GuideGridLook>,
   'color' | 'majorColor' | 'axisXColor' | 'axisZColor'
 > & {
+  /** A line's colour, any colour a colour takes. @defaultValue 0x45484e */
   color?: ColorInput
+  /** A major line's colour: a line while the size under it shows. @defaultValue 0x2c2e33 */
   majorColor?: ColorInput
+  /** The x axis's colour, the line `z = 0`. @defaultValue 0xe03131 */
   axisXColor?: ColorInput
+  /** The z axis's colour, the line `x = 0`. @defaultValue 0x1971c2 */
   axisZColor?: ColorInput
 }
 
@@ -72,12 +76,16 @@ export interface GuideGridHandle
   extends GuideHandle, Omit<GuideGridLook, 'color' | 'majorColor' | 'axisXColor' | 'axisZColor'> {
   setVisible(on: boolean): GuideGridHandle
   setTransform(matrix: ArrayLike<number> | { elements: ArrayLike<number> }): GuideGridHandle
+  /** A line's colour, read as its sRGB hexadecimal number, written as any colour. */
   get color(): number
   set color(color: ColorInput)
+  /** A major line's colour, read as its sRGB hexadecimal number, written as any colour. */
   get majorColor(): number
   set majorColor(color: ColorInput)
+  /** The x axis's colour (`z = 0`), read as its sRGB hexadecimal number, written as any colour. */
   get axisXColor(): number
   set axisXColor(color: ColorInput)
+  /** The z axis's colour (`x = 0`), read as its sRGB hexadecimal number, written as any colour. */
   get axisZColor(): number
   set axisZColor(color: ColorInput)
 }
