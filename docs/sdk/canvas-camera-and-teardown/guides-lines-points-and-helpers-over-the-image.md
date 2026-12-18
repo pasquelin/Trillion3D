@@ -1,7 +1,7 @@
 # Guides: lines, points and helpers over the image
 
 `world.guides` draws what a page shows _about_ its scene (axis, grid, box, measured segment, light
-cone) without adding it to the scene: own pass after the image is composed, quads of fixed CSS-pixel
+cone, ground grid) without adding it to the scene: own pass after the image is composed, quads of fixed CSS-pixel
 width, hidden by what stands in front, outside temporal accumulation.
 
 ```js
@@ -42,6 +42,57 @@ const brush = world.guides.points({ positions: dots, colors: falloff, size: 6 })
 brush.setColors(nextFalloff) // in place: the brush's instances alone go up
 brush.setPositions(movedDots) // same count: in place too
 ```
+
+- `grid(options)` draws a ground grid as one surface over the plane `y = 0` of its pose (the
+  world's ground until `setTransform`), bounded by the screen, not by the ground it covers: one
+  triangle over the image, each pixel's point on the plane and its footprint worked out from the
+  view, no line geometry and no vertex against the ceiling, whatever its extent.
+
+```js
+const grid = world.guides.grid({ step: 0.5 }) // every member below its default where unset
+grid.fadeWays = 1.5 // each member read and written on the handle, drawn at the next image
+grid.setTransform(lifted) // its plane raised or turned; setVisible and remove as every guide
+```
+
+Its lines keep their width on the screen at every distance — their widths are pixels of the screen
+at every density, as the desktop editor draws them —, drawn through a tent two pixels
+wide so that a line falling between pixels keeps its ink, its distance to each pixel exact
+(a line of the plane is straight on the screen), and laid over the image in light, not in its
+encoded numbers, so that a line keeps its brightness wherever it falls. The finest lines are `step` metres
+apart, each size above holds every tenth line of the one below, up to `levels` sizes; a size
+shows whole while its lines stand `fadeWhole` CSS pixels apart, fades smoothly to nothing at
+`fadeGone`, and the size above takes over, a major line while the size under it shows, a line
+once it has gone. Close to the horizon, where the space between lines shrinks fast from one
+row of pixels to the next, a size starts to fade sooner, so that no row stands out. Each way of lines (across x, across z) fades by the space of its own lines on
+the screen, never as if they stood more than `fadeWays` times farther apart than the other way's:
+a band of lines one way alone stays short and soft. The axes x (`z = 0`) and z (`x = 0`) are
+drawn in their colours, faded by the horizon alone. Everything fades towards the horizon evenly
+on the screen, from `hazeWhole` to `hazeGone` heights of the eye above the plane. In the scene,
+hidden where the scene stands in front; `foreground` and `camera` as the other guides. The
+view's numbers are worked out in double precision about the eye, so a grid seen 10 km from the
+origin keeps its lines where they are.
+
+| Member       | Default    | Bounds          | What it is                                                                  |
+| ------------ | ---------- | --------------- | --------------------------------------------------------------------------- |
+| `step`       | 1          | 10⁻⁶ to 10³⁰    | metres between two of the finest lines                                      |
+| `levels`     | 5          | 1 to 8, whole   | sizes of cells, each ten times the one before                               |
+| `color`      | `0x45484e` | a colour        | a line                                                                      |
+| `majorColor` | `0x2c2e33` | a colour        | a major line                                                                |
+| `axisXColor` | `0xe03131` | a colour        | the x axis                                                                  |
+| `axisZColor` | `0x1971c2` | a colour        | the z axis                                                                  |
+| `width`      | 1          | over 0, to 64   | a line, pixels of the screen at every density (under one: one pixel, paler) |
+| `majorWidth` | 2          | over 0, to 64   | a major line, pixels of the screen                                          |
+| `axisWidth`  | 3          | over 0, to 64   | an axis, pixels of the screen                                               |
+| `fadeWhole`  | 4          | over 0, to 4096 | CSS pixels between lines from which a size shows whole                      |
+| `fadeGone`   | 2          | over 0, to 4096 | CSS pixels between lines at which it is gone                                |
+| `fadeWays`   | 1.1        | 1 to 64         | most times one way of lines fades as farther apart than the other           |
+| `hazeWhole`  | 20         | 10⁻³ to 10⁶     | heights of the eye ahead from which the grid fades                          |
+| `hazeGone`   | 1000       | 0 to 10⁶        | heights of the eye ahead at which it is gone                                |
+| `hazeLeast`  | 5          | 10⁻³ to 10⁶     | least eye height the haze counts, metres                                    |
+
+A value of the wrong kind or out of its bounds is a `TypeError`, nothing changed;
+`GUIDE_GRID_LOOK` holds the defaults. Its cost: one triangle and a uniform written an image,
+a fixed count of operations a covered pixel, two sizes a way.
 
 - At most `GUIDE_VERTEX_CEILING` (14,913,080) vertices a world, hidden included: what one vertex
   buffer of the largest size every WebGPU device makes (256 MiB) holds, two vertices a segment of

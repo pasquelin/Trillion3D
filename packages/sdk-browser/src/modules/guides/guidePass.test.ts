@@ -28,7 +28,7 @@ import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { COLOR as color, DEPTH as depth, encodeImage } from './guidePass.fixture.ts'
+import { COLOR as color, DEPTH as depth, LIGHT, encodeImage } from './guidePass.fixture.ts'
 import { IDENTITY_MATRIX4 as unjittered } from '../../../../math/src/matrix/matrix4.ts'
 
 // The guides' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
@@ -177,6 +177,7 @@ test('the pass draws with the camera, not the jittered matrix of temporal accumu
     context: { guides },
     gpu: {
       displayView: color,
+      displayLightView: LIGHT,
       depthView: depth,
       hdrView: hdr,
       displaySize: [8, 4],
