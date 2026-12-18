@@ -141,9 +141,11 @@ export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
 ])
 /** The verdicts of a frame whose image, drawn at its pose, the canvas holds or will at its slot: put on it with the frame
  *  (`SHOWN_FRAME_VERDICTS`), or drawn for a slot the frame pace puts it on at (`drawnOwed`), which a capture sends
- *  before it reads. */
+ *  before it reads. Written out rather than spread, so a bundle that never reads it drops it. */
 export const CANVAS_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
-  ...SHOWN_FRAME_VERDICTS,
+  'drawn',
+  'swapped',
+  'noiseFinal',
   'drawnOwed',
 ])
 /** The verdicts of a frame held empty: it drew nothing, held on an answer the device owes. */
