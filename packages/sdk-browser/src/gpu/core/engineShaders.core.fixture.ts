@@ -54,7 +54,7 @@ import { LIT_PASS_SHADERS } from './engineShaders.lighting.fixture.ts'
 import { BOUNCE_SHADERS } from './engineShaders.bounce.fixture.ts'
 import { OUTLINE_WGSL } from '../../modules/effects/outline/kit.fixture.ts'
 import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.ts'
-import { GUIDE_WGSL } from '../../modules/guides/kit.fixture.ts'
+import { GRID_WGSL, GUIDE_WGSL } from '../../modules/guides/kit.fixture.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
 
@@ -136,6 +136,8 @@ export const ENGINE_SHADERS_CORE: Record<string, string> = {
   OUTLINE_WGSL,
   FRAME_DIFFERENCE_WGSL,
   GUIDE_WGSL,
+  // The guides' ground grid, one triangle over the screen (`modules/guides/guideGridPass.ts`).
+  GRID_WGSL,
   ...LIT_PASS_SHADERS,
   ...compositions('COMPOSE', CONTRACT_COMPOSITIONS.plain),
   ...compositions('UNLIT_COMPOSE', UNLIT_COMPOSITIONS.plain),
