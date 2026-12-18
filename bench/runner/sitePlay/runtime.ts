@@ -38,9 +38,10 @@ const ENGINE_LISTS = {
   built: ['scripts/build/built-resources.ts', 'BUILT_RESOURCES'],
 } as const
 
-/** The folders of an engine's sources its lists import, beside its packages: what an export of a
- *  commit holds for them (`commitEngine`'s `more`, `tree.ts`). */
-export const ENGINE_SCRIPTS = ['scripts/build', 'scripts/git']
+/** The folders of an engine's sources its lists and the site's recipe of its caches import
+ *  (`caches.ts`), beside its packages: what an export of a commit holds for them
+ *  (`commitEngine`'s `more`, `tree.ts`). */
+export const ENGINE_SCRIPTS = ['scripts/build', 'scripts/git', 'scripts/native']
 
 /**
  * The modules a build of the site's (`file`, `text` its source) bundles, as it names them —
