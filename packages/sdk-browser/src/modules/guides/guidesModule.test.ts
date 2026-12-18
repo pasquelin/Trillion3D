@@ -121,7 +121,17 @@ test('the stop gives the guide pass back after the image that may name it; the s
     await pipelinesSettled(gpu.device)
     const before = gpu.buffers.length
     const view = { viewProjection: Float64Array.from({ length: 16 }, (_, i) => +(i % 5 === 0)) }
-    rt.gpu.guides!.encode(encoder, guides, {} as never, {} as never, view, [8, 4], 1, [0, 0])
+    rt.gpu.guides!.encode(
+      encoder,
+      guides,
+      {} as never,
+      {} as never,
+      {} as never,
+      view,
+      [8, 4],
+      1,
+      [0, 0],
+    )
     return { made: gpu.buffers.slice(before), instances: gpu.draws.at(-1)!.instanceCount }
   }
   const first = await drawn()

@@ -273,6 +273,9 @@ export const DIRECT_PRESENT_PASS = 'Trillion3D direct present'
 export const VIEW_PRESENT_PASS = 'Trillion3D view present'
 /** The guides drawn over the image (`../../../modules/guides/guidePass.ts`). */
 export const GUIDE_PASS = 'Trillion3D guides'
+/** The guides' ground grids, each layer's drawn over the display seen as light before its other
+ *  guides (`../../../modules/guides/guideGridPass.ts`). */
+export const GUIDE_GRID_PASS = 'Trillion3D guide grid'
 /** The x-ray view's edges, drawn over the lit image (`../../../visibility/passes/xray.ts`). */
 export const XRAY_PASS = 'Trillion3D x-ray'
 /** The edges of the triangles the image shows — the wireframe view's, the mesh edges laid over a
@@ -519,6 +522,7 @@ export const ENGINE_PASSES = [
   definePass({ label: DIRECT_PRESENT_PASS, stage: 'present', block: 'other' }),
   definePass({ label: VIEW_PRESENT_PASS, stage: 'present', block: 'other' }),
   definePass({ label: GUIDE_PASS, stage: 'present', block: 'other' }),
+  definePass({ label: GUIDE_GRID_PASS, stage: 'present', block: 'other' }),
   // The views that show how the engine works, and the inspection's rays: an instrument's work.
   definePass({ label: XRAY_PASS, stage: 'diagnostic', block: 'other' }),
   definePass({ label: MESH_EDGES_PASS, stage: 'diagnostic', block: 'other' }),

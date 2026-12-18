@@ -7,7 +7,8 @@
 //   image, then drawn on as a still view is drawn for a reader of its times (`drawStill`);
 // - `empty`: one cube turning out of a view of nothing — the camera looks up past the room, which
 //   has no ceiling and draws no sky —, drawn as a still view is.
-// Every world at the `fine` preset (`PRESET`), never `'auto'`.
+// Every world at the `fine` preset (`PRESET`), never `'auto'`, the chart's ground grid shown as it
+// is at first (#1612): its pass is read with the others'.
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -54,7 +55,7 @@ const openCubes = (count: number, still: boolean, empty: boolean) =>
     SIZE,
     STEP_MS,
     (world) => {
-      cube.dress(world, ENGINE).onChange({ count, pause: still })
+      cube.dress(world, ENGINE).onChange({ count, pause: still, groundGrid: true })
       if (!empty) return
       const { x, y, z } = world.camera.position
       world.camera.lookAt(x, y + UP, z - 1)
