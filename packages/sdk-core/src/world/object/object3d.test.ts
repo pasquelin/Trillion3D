@@ -14,7 +14,7 @@ import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
-import { ObjectPhysics, type PhysicsHost } from '../../physics/objectPhysics.ts'
+import { ObjectPhysics, type PhysicsHost } from '../../physics/index.ts'
 import { box } from '../geometry/basic.ts'
 import { Material } from '../material/material.ts'
 
