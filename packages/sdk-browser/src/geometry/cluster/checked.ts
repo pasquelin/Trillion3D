@@ -127,6 +127,16 @@ const blockedByPolicy = ({ named }: Read, refusal: PolicyRefusal) =>
     `${named}: refused by the page's Content-Security-Policy (${refusal.directive} blocks ${refusal.blocked}): allow that origin in ${editedDirective(refusal)}, or serve the engine from an origin it allows`,
   )
 
+/** How a ranged request meets the browser's HTTP cache: not at all. Chrome locks a cache entry per
+ *  address, so the ranges of one file asked together go out one at a time, each after the last
+ *  answered: 128 ranges of 150 KB of one file read at 6.6 MB/s through the cache, 61 MB/s past it,
+ *  on the same server. A browser keeps few ranges anyway; a whole file keeps the cache. */
+const RANGED_CACHE: RequestCache = 'no-store'
+
+/** Whether `headers` ask a range of the file. */
+const rangedRequest = (headers: HeadersInit | undefined) =>
+  !!headers && new Headers(headers).has('range')
+
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
  *  its answer told to the gate; an aborted signal rejects with its reason. A failure is the
  *  activity watch's silence where its signal aborted, the network's where it is a network error (a
@@ -147,7 +157,8 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
   if (known) throw blockedByPolicy(read, known)
   const watch = watchActivity(signal)
   try {
-    const response = await fetch(url, { ...request, headers, signal: watch.signal })
+    const cache = rangedRequest(headers) ? RANGED_CACHE : undefined
+    const response = await fetch(url, { ...request, headers, cache, signal: watch.signal })
     link.answered(origin, url)
     return { response, watch }
   } catch (cause) {
