@@ -1,6 +1,10 @@
 import { slabCut } from '../../../packages/math/src/geometry/slab.ts'
 import type { TriangleTree } from './triangleTree.ts'
-import { rayTriangle } from '../../../packages/math/src/geometry/rayTriangle.ts'
+import {
+  rayTriangle,
+  createTriangleRay,
+  triangleRay,
+} from '../../../packages/math/src/geometry/rayTriangle.ts'
 
 /**
  * THE QUERIES OF A TRIANGLE TREE (`triangleTree.ts`): every triangle whose box meets a box, and
@@ -95,6 +99,9 @@ function enterBox(
   return slabCut(span, bounds, at, bounds, at + 3, o, d) ? span[0] : Infinity
 }
 
+/** Scratch: the ray made ready for the triangle test once a query (`triangleRay`). */
+const sighted = /* @__PURE__ */ createTriangleRay()
+
 /**
  * The nearest triangle of `tree` the ray `o + t·d` crosses: its parameter `t` and `at`, its first
  * number in `tree.triangles`; `null` when it crosses none. Only the nodes the ray enters before
@@ -107,6 +114,7 @@ export function nearestTriangleOnRay(
 ) {
   if (tree.triangleCount === 0) return null
   const { bounds, links, counts, triangles } = tree
+  triangleRay(o, d, sighted)
   let best = Infinity,
     found = -1,
     top = 0
@@ -120,7 +128,7 @@ export function nearestTriangleOnRay(
       continue
     }
     for (let t = links[node], end = t + counts[node]; t < end; t++) {
-      const crossed = rayTriangle(o, d, triangles, 9 * t, -Number.MIN_VALUE, best)
+      const crossed = rayTriangle(sighted, triangles, 9 * t, -Number.MIN_VALUE, best)
       if (crossed < best) [best, found] = [crossed, 9 * t]
     }
   }

@@ -127,6 +127,27 @@ test('a ray carries the cone a pointer’s pixels open, read as written; a node�
   // The world tree's cells by the same rule: `rayQueryWalk.test.ts`.
 })
 
+test('a ray carries the view its sprites face, taken to its origin; none, zeros', () => {
+  const words = new Uint32Array(RAY_RECORD.words),
+    floats = new Float32Array(words.buffer)
+  // A view-projection, column-major, whose translation column moves as the origin is taken off it.
+  const facing = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, -1, 0.5, 0.25, 1, 4]
+  const ray = {
+    ...{ origin: [10, 20, 30] as const, direction: [0, 0, -1] as const, reach: 50 },
+    ...{ lineReach: 0, lineSlope: 0, filterFirst: 0, filterCount: 0, include: false },
+  }
+  writeRay(words, floats, 0, { ...ray, facing })
+  const read = (record: Uint32Array) =>
+    shaderRun<{ rqRay(k: number): { facing: { m: number[] } } }>(RAY_QUERY_WGSL, ['rqRay'], {
+      params: { rayWord: 0 },
+      query: [...record],
+    }).rqRay(0).facing.m
+  // The facing at the origin: its last column the view's of the point (10, 20, 30).
+  assert.deepEqual(read(words), [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, -1, 20.5, 60.25, 1, -26])
+  writeRay(words, floats, 0, ray)
+  assert.deepEqual(read(words), new Array(16).fill(0), 'no view: no sprite is met')
+})
+
 test('of a face and a line drawn over it in one plane, a ray names the line whichever it meets first', () => {
   // Two placements on the deepest layer held, 1: a face's cluster, and a line's, whose record carries
   // its own layer (`LINE_DEPTH_LAYER`) — the rasters draw it one layer over the face. Both are met 8
@@ -139,7 +160,7 @@ test('of a face and a line drawn over it in one plane, a ray names the line whic
     // The most a hit of the batch is lifted by: the line's own layer over its placement's.
     params: { recordWord: 0, liftUnits: lineUnits + depthLayerUnits(1) },
     // Record 0 the face's, record 1 the line's: each in the pool, one quad.
-    query: [1, RECORD_DRAWABLE, 0, 3, 1, lineFlags >>> 0, 0, 3],
+    query: [1, RECORD_DRAWABLE, 0, 3, 0, 1, lineFlags >>> 0, 0, 3, 0],
     rqPlacements: [placed, placed],
     deformedOf: () => [0, 0],
     pageHeaderFor: () => ({}),
@@ -149,13 +170,14 @@ test('of a face and a line drawn over it in one plane, a ray names the line whic
       [1, 0, 0],
       [0, 1, 0],
     ],
-    rayTriangleDistance: () => 8,
+    rayTriangleHit: () => [8, 0, 0, 1],
     raySegmentDistance: () => 8,
     faceNormal: () => [0, 0, 1],
   })
   const none: Hit = { distance: 50, lift: 1, placement: 0, found: false }
   // Placement `w`'s one cluster — page and record `w` — met after `best`.
-  const meet = (w: number, best: Hit) => rqPage([0, 0, 5], [0, 0, -1], 0.5, 0, w, w, w, best)
+  const meet = (w: number, best: Hit) =>
+    rqPage({ origin: [0, 0, 5], direction: [0, 0, -1] }, 0.5, 0, w, w, w, best)
   for (const first of [0, 1]) {
     const hit = meet(1 - first, meet(first, none))
     assert.equal(hit.placement, 1, `the line, the ${first ? 'line' : 'face'} met first`)

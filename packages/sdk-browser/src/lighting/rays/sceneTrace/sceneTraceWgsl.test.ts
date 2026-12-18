@@ -42,7 +42,7 @@ test('it declares the trace, its ray and its hit, and the any-hit flag a shadow 
   )
   assert.match(
     SCENE_TRACE_PROBE,
-    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,frontFace:bool,twoSided:bool,hit:bool,\}/,
+    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,sides:f32,frontFace:bool,twoSided:bool,hit:bool,\}/,
   )
   assert.match(SCENE_TRACE_PROBE, /const ST_ANY_HIT:u32=1u;/)
 })
@@ -200,7 +200,7 @@ test('the trace holds no accumulation of its own: it asks the program’s stAccu
   assert.doesNotMatch(SCENE_TRACE_PROBE, /stVisibility/)
   const triangle = SCENE_TRACE_PROBE.slice(
     SCENE_TRACE_PROBE.indexOf('fn stTriangle'),
-    SCENE_TRACE_PROBE.indexOf('fn stBarycentric'),
+    SCENE_TRACE_PROBE.indexOf('fn stBlas'),
   )
   assert.ok(triangle.indexOf('stMaskKeeps') < triangle.indexOf('stAccumulates'))
   assert.ok(triangle.indexOf('stAccumulates') < triangle.indexOf('stDone=true'))

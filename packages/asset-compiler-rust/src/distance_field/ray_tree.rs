@@ -13,9 +13,11 @@
 //!    leaves it no sooner. So every node above that leaf accepts the ray too, at any reach the walk
 //!    holds, and its reach is never below the nearest meeting.
 //! 3. The ray can enter that leaf just past the meeting, a triangle lying on the box's face and the
-//!    two rounded apart. The scene's walk still reaches it if no other meeting lies at or before that
-//!    entry: nothing else can bring its reach below the entry. Failing that, which of the two it keeps
-//!    depends on the order it enters boxes, and `first_hit` asks that walk itself.
+//!    two rounded apart. The scene's walk enters a box up to `beyond` the meeting it holds, a slack
+//!    past it, so it still reaches that leaf when the entry lies within that slack of the meeting, a
+//!    tie at its `t` among them, or when no other meeting lies at or before the entry: nothing else
+//!    can bring its reach below it. Failing both, which of the two it keeps depends on the order it
+//!    enters boxes, and `first_hit` asks that walk itself (`walk::reached`).
 //!
 //! The first reason needs the rays' directions when the tree is built, to grow the box of a triangle
 //! they run along, so `Scene::hit`'s rays, along any direction, walk the scene's tree.
@@ -98,11 +100,15 @@ impl Node {
 }
 
 /// How far off `triangle` a meeting `ray_triangle` reports may lie for a ray along one of
-/// `directions`, `bound` the largest coordinate of a ray or a triangle. The determinant and the
-/// numerators of `u`, `v` and `t` round by some units of `|e₀||e₁||r|`, or of `|s||e₁||r|` with `s`
-/// from the corner to the origin: once divided by the determinant `r·(e₀×e₁)`, that many units of the
-/// longest of those vectors, times `|e₀||e₁| / |d·(e₀×e₁)|`. A ray along the triangle's plane has no
-/// such bound: what it reports may lie anywhere rays reach, four `bound`s across.
+/// `directions`, `bound` the largest coordinate of a ray or a triangle. The test is watertight (Woop,
+/// Benthin and Wald 2013): it takes the corners from the origin and shears them across the ray, each
+/// rounded by some units of the longest vector it reads. A ray that meets the triangle passes within
+/// it, so across the ray each corner lies within the triangle's edges of it, and the origin's side of
+/// an edge, a product of two such corners, rounds by some units of that vector times the edges. Once
+/// divided by the sum of the three — the triangle's area across the ray, `|d·(e₀×e₁)|` over the
+/// ray's longest component —, that many units of the longest vector, times `|e₀||e₁| / |d·(e₀×e₁)|`.
+/// It holds from far off as near (`tests::bounds`). A ray along the triangle's plane has no such
+/// bound: what it reports may lie anywhere rays reach, four `bound`s across.
 fn stray(triangle: &[f32; 9], directions: &[Vec3], bound: f64) -> f64 {
     let [a, b, c] = RayTree::corners(triangle);
     let cross = triangle_cross(a, b, c);

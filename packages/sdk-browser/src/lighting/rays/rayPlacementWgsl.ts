@@ -1,5 +1,6 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
-import { markReachWgsl } from '../../geometry/dag/placement/rootReach.ts'
+import { markReachWgsl, UNBOUNDED_EXTENT_WGSL } from '../../geometry/dag/placement/rootReach.ts'
+import { SPRITE_UNCULLED } from '../../visibility/shader/spriteWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { placementRay } from '../../geometry/dag/placement/placementRayWgsl.ts'
 import { matrixWindingCw, worldMatrix3 } from '../../../../math/src/wgsl/matrix.ts'
@@ -16,7 +17,7 @@ import { worldAtEyeWgsl } from '../../geometry/dag/shader/worldPoseWgsl.ts'
 import {
   MARK_WORD,
   PAGE_BASE_WORD,
-  RECORD_SHIFT_WORD,
+  INFO_SHIFT_WORD,
   ROOT_WORD,
 } from '../../geometry/dag/frameTable.ts'
 import { RAY_PAGE_WGSL } from './rayPageWgsl.ts'
@@ -119,7 +120,8 @@ fn rqChild(n:u32,slot:u32,reach:f32,cone:vec4f,pageBase:u32)->WideChild{
  * placement `w`'s root and mark words, its world at the eye `eyeXY`, `eyeZ` (three doubles, as a
  * ray holds its origin), and the ray taken into its space by the inverse of that world
  * (`placementRay`) — `offset` the ray's origin from the eye, `direction` its direction. The entry
- * says the ray there, the root, the mark word, whether the world mirrors (`matrixWindingCw`), and whether there is
+ * says the ray there, the root, the mark word, whether the world mirrors (`matrixWindingCw`), that
+ * world (`world`, what a sprite's quad is turned in), and whether there is
  * anything to enter (`found`): a placement parked or hidden (its root none) or a singular world
  * holds nothing a ray meets, and the first is turned back before its world is read.
  */
@@ -137,13 +139,14 @@ export const PLACEMENT_ENTER_WGSL = wgslBlock(
     PE_ROOT_WORD: ROOT_WORD,
     PE_MARK_WORD: MARK_WORD,
   })}
-struct PlacementEntry{origin:vec3f,direction:vec3f,root:u32,mark:u32,mirrored:bool,found:bool,}
+struct PlacementEntry{origin:vec3f,direction:vec3f,root:u32,mark:u32,mirrored:bool,found:bool,world:mat4x4f,}
 fn placementEnter(w:u32,eyeXY:vec4u,eyeZ:vec2u,offset:vec3f,direction:vec3f)->PlacementEntry{
  let root=framesWord(w,PE_ROOT_WORD);
  let mark=framesWord(w,PE_MARK_WORD);
- var entry=PlacementEntry(vec3f(0.0),vec3f(0.0),root,mark,false,false);
+ var entry=PlacementEntry(vec3f(0.0),vec3f(0.0),root,mark,false,false,mat4x4f());
  if(root==NO_INDEX){return entry;}
  let m=worldsWorldAtEye(w,eyeXY,vec4u(eyeZ,0u,0u));
+ entry.world=m;
  let placed=placementRay(worldMatrix3(m),offset-m[3].xyz,direction);
  entry.origin=placed.origin;
  entry.direction=placed.direction;
@@ -168,6 +171,7 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
   'RAY_PLACEMENT_WGSL',
   [
     markReachWgsl,
+    UNBOUNDED_EXTENT_WGSL,
     RAY_TABLES_WGSL,
     worldAtEyeWgsl('worlds'),
     RAY_NODES_WGSL,
@@ -175,7 +179,7 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
     PLACEMENT_ENTER_WGSL,
   ],
   `${wgslConsts({
-    RQ_SHIFT_WORD: RECORD_SHIFT_WORD,
+    RQ_SHIFT_WORD: INFO_SHIFT_WORD,
     RQ_WORLD_ROOT: WORLD_ROOT_MARK,
     RQ_PAGE_BASE_WORD: PAGE_BASE_WORD,
     RQ_FILTER_INCLUDE: FILTER_INCLUDE,
@@ -184,7 +188,7 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
   })}
 /** Whether the walk of a ray was cut short by a bound. */
 var<private> rqCut:bool;
-struct RqRay{eyeXY:vec4u,eyeZ:vec2u,filterFirst:u32,filterWord:u32,direction:vec3f,reach:f32,lineReach:f32,lineSlope:f32,}
+struct RqRay{eyeXY:vec4u,eyeZ:vec2u,filterFirst:u32,filterWord:u32,direction:vec3f,reach:f32,lineReach:f32,lineSlope:f32,facing:mat4x4f,}
 ${wideTraversal({
   name: 'rqDag',
   params: ',root:u32,pageBase:u32,shift:u32,reach:f32,lineReach:f32,lineSlope:f32,w:u32',
@@ -200,7 +204,7 @@ ${wideTraversal({
   stack: DAG_STACK,
   visit: '',
   stop: '',
-  test: 'best=rqPage(origin,direction,lineReach,lineSlope,index,index+shift,w,best);',
+  test: 'best=rqPage(rayFrame,lineReach,lineSlope,index,index+shift,w,best);',
   overflow: 'rqCut=true;',
   answer: 'best',
 })}
@@ -224,15 +228,20 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  // The origin is the eye: at zero, the placement at its translation from it.
  let entry=placementEnter(w,ray.eyeXY,ray.eyeZ,vec3f(0.0),ray.direction);
  if(!entry.found){return best;}
+ // A sprite's quad is turned in the world at the ray's origin (\`rqSprite\`).
+ rqPlace=entry.world;
  // A world length in the placement's space: the unit world direction's length there.
  let lineReach=ray.lineReach*length(entry.direction);
  let pageBase=framesWord(w,RQ_PAGE_BASE_WORD);
  let shift=framesWord(w,RQ_SHIFT_WORD);
  var hit=RqHit(best.distance,1.0,0u,0u,0u,vec3f(0.0),false);
- if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,markReach(entry.mark),lineReach,ray.lineSlope,w);}
+ // A sprite kept on screen grows with its distance: no box bounds it, its boxes grown past all.
+ let reach=select(markReach(entry.mark),UNBOUNDED_EXTENT,(entry.mark&${SPRITE_UNCULLED}u)!=0u);
+ if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,reach,lineReach,ray.lineSlope,w);}
  else{
   let first=pageBase+nodesWord(entry.root,RQ_FIRST_PAGE);
-  for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(entry.origin,entry.direction,lineReach,ray.lineSlope,first+k,first+k+shift,w,hit);}
+  let rayFrame=triangleRay(entry.origin,entry.direction);
+  for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(rayFrame,lineReach,ray.lineSlope,first+k,first+k+shift,w,hit);}
  }
  if(hit.found&&hit.distance<best.distance){return hit;}
  return best;

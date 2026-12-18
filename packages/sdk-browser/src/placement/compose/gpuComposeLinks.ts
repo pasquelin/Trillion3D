@@ -10,6 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { rootRankOfRow } from '../update.ts'
 import { noteRootWorld } from '../roots/rootWorlds.ts'
+import { followTurn } from '../../frame/render/movedRoot.ts'
 import {
   createComposeState,
   growComposeState,
@@ -97,8 +98,9 @@ export function unlinkHeld(
     // Its world is no longer composed: what derives from it is taken again (`worldMoved`).
     const root = rt.layout.selectionRoots[rank]
     if (root) worldMoved(root, rank)
-    // Its world is the CPU's again: sent from it.
+    // Its world is the CPU's again: sent from it, a sprite's turn taken at it.
     noteRootWorld(rt, rank)
+    if (root) followTurn(rt, root, rank)
     state.rankList.remove(rank)
     state.linksMoved.mark(rank)
     mobility.follow(rank, -1)
