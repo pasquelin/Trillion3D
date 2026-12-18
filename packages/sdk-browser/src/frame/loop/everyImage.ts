@@ -71,6 +71,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   densityVolumesPlaying: (rt) => slotDrawsAgain(rt, 'densityVolumesPlaying'),
   decals: (rt) => slotDrawsAgain(rt, 'decals'),
   tyreMarks: (rt) => slotDrawsAgain(rt, 'tyreMarks'),
+  grassBlades: (rt) => slotDrawsAgain(rt, 'grassBlades'),
   // The sky's code's: none while it is absent, which draws no cloud nor cube.
   clouds: (rt) => skyCode()?.cloudsMoved(rt) === true,
   skyCubemaps: (rt) => skyCode()?.skyCubemapsPending(rt) === true,

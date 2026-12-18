@@ -85,6 +85,22 @@ test('a saved terrain is its own kind, never its meshes, and reads back as the s
   for (const land of [terrain, read]) land.dispose()
 })
 
+test('a saved component’s physical material is the terrain’s own: the page writing into it after moves nothing', async () => {
+  const { world, scene } = sceneWorld()
+  const terrain = writtenTerrain(world)
+  const saved = JSON.parse(JSON.stringify(scene.toJSON()))
+  const again = sceneWorld()
+  await again.scene.fromJSON(saved)
+  const read = again.scene.children[0] as Terrain
+  const given = saved.children[0].terrain.componentMaterials[0]
+  given.restitution = 7
+  given.name = 'ice'
+  const own = stateOf(read).data.componentMaterials[0]!
+  assert.deepEqual(own, { name: 'gravel', restitution: 0.2 })
+  assert.ok(Object.isFrozen(own), 'read-only')
+  for (const land of [terrain, read]) land.dispose()
+})
+
 test('an absent component stays absent, and a terrain of no world is refused by name', async () => {
   const { world, scene } = sceneWorld()
   const terrain = writtenTerrain(world)

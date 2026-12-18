@@ -1,4 +1,5 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { TOON_DATA_FORMATS } from './tilePass.ts'
 
 /** The views of the toon data of a lit image: the pre-exposed diffuse light of the toon pixels, and their weights. */
@@ -25,21 +26,14 @@ export function createToonDataTargets(device: GPUDevice) {
       if (held && held.width === width && held.height === height) return held.views
       release()
       const make = (format: GPUTextureFormat, name: string) =>
-        device.createTexture({
-          label: `Trillion3D toon data ${name}`,
-          size: [width, height],
-          format,
-          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-        })
-      const textures = [
-        make(TOON_DATA_FORMATS.diffuse, 'diffuse'),
-        make(TOON_DATA_FORMATS.weights, 'weights'),
-      ]
+        attachmentTexture(device, `Trillion3D toon data ${name}`, format, width, height)
+      const diffuse = make(TOON_DATA_FORMATS.diffuse, 'diffuse'),
+        weights = make(TOON_DATA_FORMATS.weights, 'weights')
       held = {
         width,
         height,
-        textures,
-        views: { diffuse: textures[0].createView(), weights: textures[1].createView() },
+        textures: [diffuse.texture, weights.texture],
+        views: { diffuse: diffuse.view, weights: weights.view },
       }
       return held.views
     },

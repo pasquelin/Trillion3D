@@ -20,6 +20,7 @@ import { VIS_SHADER } from './visShader.fixture.ts'
 import { visVoxelShader } from './visVoxelWgsl.ts'
 import * as F from '../types.ts'
 import { cameraViewProj, pages, stages, VIS_VS_NAMES, VIS_VS_SCOPE } from './pointHeader.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** The raster's module on a device with the 64-bit atomic maximum: the one the model raster runs. */
 const WIDE_SHADER = visShader({ wide: true })
@@ -180,7 +181,7 @@ test('the opaque stage on slots without a cutout row writes the same visibility 
 const clippedStage = (plane: number[], plain = false) => {
   const clipped = {
     ...uni,
-    viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    viewProj: new Mat(Array.from(IDENTITY_MATRIX4)),
     clipPlane: plane,
   }
   return stages(visShader({ clipping: plain ? undefined : 'pixel', wide: true }), names, {

@@ -7,6 +7,8 @@ import { link } from './connectivity.ts'
 import { checked } from './checked.ts'
 import { outcome, platform, server, violation } from './checked.fixture.ts'
 import { forgetPolicy } from './policyRefusals.ts'
+import { hungAddress } from './hungAddress.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test(
   'a read’s address that answers its probe late, after its origin, is judged by it: CORS or refused, never a block',
@@ -24,16 +26,9 @@ test(
 
 test('a judgement decided lets go of the probe it no longer needs: no request left open behind it', async (t) => {
   const url = 'https://losing.example/dist/a.js'
-  const held: AbortSignal[] = []
-  t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) => {
-    if (!String(asked).startsWith(url)) return Promise.resolve(new Response(null))
-    held.push(init.signal!)
-    return new Promise((_, reject) =>
-      init.signal!.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
-    )
-  })
+  const held = hungAddress(t, url)
   assert.equal(await link.judge('https://losing.example', url, undefined, true), 'origin')
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(
     held.map((signal) => signal.aborted),
     [true],
@@ -68,13 +63,7 @@ test(
   { timeout: 10_000 },
   async (t) => {
     const url = 'https://dropped-address.example/data/a.bin'
-    t.mock.method(globalThis, 'fetch', (asked: string, init: RequestInit = {}) =>
-      String(asked).startsWith(url)
-        ? new Promise((_, reject) =>
-            init.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch'))),
-          )
-        : Promise.resolve(new Response(null)),
-    )
+    hungAddress(t, url)
     const began = performance.now()
     assert.equal(await link.judge('https://dropped-address.example', url), 'origin')
     assert.ok(performance.now() - began < 5_000)

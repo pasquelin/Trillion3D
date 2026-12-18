@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
-import { createPlacementRows } from '../rows/rows.ts'
+import { createPlacementRows, type PlacementRows } from '../rows/rows.ts'
 import { composeRuntime } from './composeRuntime.fixture.ts'
 import { composeWebgpuPlacements } from './gpuCompose.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -24,6 +24,14 @@ const local = (x: number, z: number, lean = 0) => {
     s = Math.sin(lean)
   return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x, 0, z, 1]
 }
+
+/** Row `index` of `rows` linked where it stands in the forest (`held`), or written anew: moved
+ *  to `z` 9 and leaning 0.1 rad. */
+const linkOf = (rows: PlacementRows, index: number, held = true) => ({
+  rows,
+  index,
+  local: held ? local(index % 64, index >> 6) : local(index % 64, 9, 0.1),
+})
 
 /** `HELD` blended roots under one parent, every one linked whole, each page an entry of its own,
  *  rows of a partition (`partition`, their cells column made) or a loaded model's; the selection
@@ -65,7 +73,7 @@ function forest(partition = true) {
   })
   const parent = {},
     world = local(5, -3)
-  const links = roots.map((_, index) => ({ rows, index, local: local(index % 64, index >> 6) }))
+  const links = roots.map((_, index) => linkOf(rows, index))
   composeWebgpuPlacements(rt, parent, world, links, true)
   posed.clear()
   heard.touched.length = heard.groups.length = 0
@@ -83,7 +91,7 @@ test('roots linked at new locals under a still parent cost those roots alone', (
   const { rt, rows, roots, posed, heard, parent, world } = forest()
   const versions = roots.map((root) => root.worldAt)
   const from = rootsRevision()
-  const written = WRITTEN.map((index) => ({ rows, index, local: local(index % 64, 9, 0.1) }))
+  const written = WRITTEN.map((index) => linkOf(rows, index, false))
   composeWebgpuPlacements(rt, parent, world, written, false)
   const moved = roots.flatMap((root, rank) => (root.worldAt !== versions[rank] ? [rank] : []))
   assert.deepEqual(moved, WRITTEN, 'the world versions of the roots written alone')
@@ -103,7 +111,7 @@ test('roots linked at new locals under a still parent cost those roots alone', (
 
 test('the same locals written again move nothing; a parent’s move moves every root it composes', () => {
   const { rt, rows, roots, posed, heard, parent, world } = forest()
-  const again = WRITTEN.map((index) => ({ rows, index, local: local(index % 64, index >> 6) }))
+  const again = WRITTEN.map((index) => linkOf(rows, index))
   const from = rootsRevision()
   composeWebgpuPlacements(rt, parent, world, again, false)
   assert.equal(rootsRevision(), from, 'a link that stands as held writes nothing')
@@ -159,7 +167,7 @@ test('the distance fields poll the roots written alone, not the thousands compos
   sync()
   tracker.takeUpload()
   assert.equal(sync(), 0, 'a still frame polls none')
-  const written = WRITTEN.map((index) => ({ rows, index, local: local(index % 64, 9, 0.1) }))
+  const written = WRITTEN.map((index) => linkOf(rows, index, false))
   composeWebgpuPlacements(rt, parent, world, written, false)
   assert.equal(sync(), WRITTEN.length, 'the written roots alone polled')
   assert.deepEqual(tracker.takeUpload(), WRITTEN, 'their records alone written again')

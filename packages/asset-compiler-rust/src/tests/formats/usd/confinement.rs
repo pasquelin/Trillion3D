@@ -12,16 +12,13 @@ fn piece(name: &str) -> String {
 /// Compiles `scene.usda` of `src/`, beside which `neighbour/piece.usda` lies outside the source,
 /// and `src/layers/piece.usda` inside it.
 fn compile_beside(tag: &str, scene: &str) -> GoldenRun {
-    let dir = scratch("usd", tag);
-    for folder in ["src/layers", "neighbour"] {
-        fs::create_dir_all(dir.join(folder)).expect("folder");
-    }
-    fs::write(dir.join("neighbour/piece.usda"), piece("Outside")).expect("outside");
-    fs::write(dir.join("src/layers/piece.usda"), piece("Inside")).expect("inside");
-    fs::write(dir.join("src/scene.usda"), scene).expect("scene");
-    let run = compile_golden_source(&dir.join("src/scene.usda"), tag);
-    fs::remove_dir_all(&dir).ok();
-    run
+    let (outside, inside) = (piece("Outside"), piece("Inside"));
+    let files = [
+        ("src/scene.usda", scene.as_bytes()),
+        ("neighbour/piece.usda", outside.as_bytes()),
+        ("src/layers/piece.usda", inside.as_bytes()),
+    ];
+    throwaway_source(tag, &files, compile_golden_source)
 }
 
 /// The names of the compiled glTF's nodes.
@@ -86,7 +83,6 @@ fn a_source_that_links_elsewhere_opens_with_its_own_layers() {
     std::os::unix::fs::symlink(dir.join("kept/scene.usda"), dir.join("page/scene.usda"))
         .expect("link");
     let run = compile_golden_source(&dir.join("page/scene.usda"), "linked-source");
-    fs::remove_dir_all(&dir).ok();
     let (_, gltf) = run.prepared("usd");
     let names = node_names(&gltf);
     assert!(

@@ -69,6 +69,7 @@ function runShown(): Pick<
   | 'lastCamera'
   | 'gpuSelection'
   | 'hizPyramidFresh'
+  | 'hizTraceOwed'
   | 'depthDrawn'
   | 'gpuMetricsReady'
 > {
@@ -80,6 +81,7 @@ function runShown(): Pick<
     lastCamera: undefined,
     gpuSelection: undefined,
     hizPyramidFresh: false,
+    hizTraceOwed: false,
     depthDrawn: false,
     gpuMetricsReady: false,
   }

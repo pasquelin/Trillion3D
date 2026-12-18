@@ -10,6 +10,7 @@ import { ATLAS_CALLS, cellProbes, oneLevel } from './atlas.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { equalAreaDecode } from '../../../../math/src/wgsl/octahedral.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 const CACHE_FILTER_PROGRAM = cacheFilterProgram(WORD_LIGHT_FORMAT)
 
@@ -153,7 +154,6 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
   const sub = (a: number[], b: number[]) => a.map((v, i) => v - b[i])
   const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i])
   const scale = (a: number[], k: number) => a.map((v) => v * k)
-  const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
   // The arccosine: Eberly's polynomial of degree one.
   const acosFast = (x: number) => {
     const res = (-0.156583 * Math.abs(x) + 0.5 * Math.PI) * Math.sqrt(1 - Math.abs(x))
@@ -172,11 +172,11 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
       const offset = 2 * begin
       let occlusion = 1
       const toNeighbour = sub(add(neighbour, scale(direction, offset)), probe)
-      if (ownDepth * ownDepth < dot(toNeighbour, toNeighbour)) occlusion = 0
+      if (ownDepth * ownDepth < dotVector3(toNeighbour, toNeighbour)) occlusion = 0
       const toProbe = sub(add(probe, scale(direction, offset)), neighbour)
-      if (neighbourDepth * neighbourDepth < dot(toProbe, toProbe)) occlusion = 0
+      if (neighbourDepth * neighbourDepth < dotVector3(toProbe, toProbe)) occlusion = 0
       const toHit = sub(add(neighbour, scale(direction, Math.min(neighbourDepth, ownDepth))), probe)
-      const angle = acosFast(dot(toHit, direction) / Math.hypot(...toHit))
+      const angle = acosFast(dotVector3(toHit, direction) / Math.hypot(...toHit))
       const w = (1 - Math.min(Math.max(angle / 0.2, 0), 1)) * occlusion
       lighting += staleLight * w
       total += w

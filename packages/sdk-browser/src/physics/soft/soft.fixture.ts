@@ -91,7 +91,7 @@ export function addSoft(
 }
 
 /** Steps `seconds` in steps of `step` seconds (the module's unless told), then the soft body's
- *  vertices as the page hears them, per geometry vertex. */
+ *  vertices as the page last heard them, per geometry vertex (`stepped`). */
 export function settle(
   jolt: Module,
   record: { map: Uint32Array },
@@ -99,14 +99,8 @@ export function settle(
   step = jolt.fixedStep,
 ) {
   let last: Float32Array | null = null
-  for (let s = 0; s < Math.round(seconds / step); s++) {
-    jolt.step(null, step)
-    const words = jolt.soft()
-    if (words.length) last = new Float32Array(words.slice(SOFT_STATE_WORDS).buffer)
-  }
-  const out = new Float32Array(record.map.length * 3)
-  record.map.forEach((v, i) => out.set(last!.subarray(v * 3, v * 3 + 3), i * 3))
-  return out
+  for (const { vertices } of stepped(jolt, record, seconds, step)) last = vertices ?? last
+  return last!
 }
 
 /** The gas a volume held at rest when the reference modules recorded their scenes: its default,
@@ -122,6 +116,10 @@ export const ropeLine = (count: number, length: number) =>
     [],
     [],
   )
+
+/** The vertices of row `r` of a cloth of 10 × 10 squares (`plane(1, 1, 10, 10)`): 11 of them, rows
+ *  counted from `y = −0.5`. */
+export const clothRow = (r: number) => Array.from({ length: 11 }, (_, i) => r * 11 + i)
 
 /** The most any vertex of `vertices` strays from `rest` once `offset` is taken off. */
 export const strayed = (vertices: Float32Array, rest: ArrayLike<number>, offset = [0, 0, 0]) =>

@@ -30,6 +30,13 @@ pub(crate) fn of(mesh: &Value) -> Option<usize> {
         .map(|source| source as usize)
 }
 
+/// The fallback meshes of the scene `scene` (input or published), each as its rank and the rank of
+/// the mesh it stands for (`of`), in rank order.
+pub(crate) fn fallbacks(scene: &Value) -> impl Iterator<Item = (usize, usize)> + '_ {
+    let meshes = scene["meshes"].as_array().into_iter().flatten();
+    (meshes.enumerate()).filter_map(|(rank, mesh)| Some((rank, of(mesh)?)))
+}
+
 /// The meshes some node moves or builds by itself — a skin, morph weights, a soft body, an
 /// assembly's instance —, found in one pass over the nodes.
 fn moved_meshes(g: &Value) -> BTreeSet<u64> {

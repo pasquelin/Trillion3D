@@ -75,18 +75,17 @@ function nearest(a: Vector3, b: Vector3, origin: XYZLike, drop?: XYZLike) {
   return from.addScaledVector(way, s).length()
 }
 
-/** How far `point` stands from part `k`'s capsule's surface now, metres; below 0 inside it. */
-export function offEnd(ragdoll: Ragdoll, k: number, point: XYZLike) {
+/** How far `point` stands from part `k`'s capsule's surface now, metres, taken across `drop` — none,
+ *  or a line's way, whose length along it does not count (`nearest`); below 0 inside it. */
+export function offEnd(ragdoll: Ragdoll, k: number, point: XYZLike, drop?: XYZLike) {
   const [a, b] = axisOf(ragdoll, k)
-  return nearest(a, b, point) - ragdoll.asset.parts[k].radius
+  return nearest(a, b, point, drop) - ragdoll.asset.parts[k].radius
 }
 
 /** How far part `k`'s capsule's surface stands from the line through `bar` along `x` now, metres:
  *  for a hand laid on a bar of square section, from half its side to half its diagonal. */
-export function offBar(ragdoll: Ragdoll, k: number, bar: XYZLike) {
-  const [a, b] = axisOf(ragdoll, k)
-  return nearest(a, b, bar, { x: 1, y: 0, z: 0 }) - ragdoll.asset.parts[k].radius
-}
+export const offBar = (ragdoll: Ragdoll, k: number, bar: XYZLike) =>
+  offEnd(ragdoll, k, bar, { x: 1, y: 0, z: 0 })
 
 /** The longest a standing body's hand takes to grip what it reaches for, s. */
 export const GRIP_WAIT = 1.5

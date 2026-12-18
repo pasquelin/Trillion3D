@@ -7,6 +7,7 @@ import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
 import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { firstImageShown, programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { motionWanted } from '../../modules/effects/engine.ts'
+import { slotsMoveBySelf } from '../../frame/slots/run.ts'
 import {
   cameraSeen,
   NEVER_SEEN,
@@ -17,6 +18,7 @@ import { cameraStood, dropTaaHistory, followViewCut, standCamera } from './landi
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
 import {
+  askGrassVelocityProgram,
   askHairVelocityProgram,
   askVelocityProgram,
   createVelocity,
@@ -85,6 +87,13 @@ export function askStrandsVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (drawsVelocity(rt)) askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
 }
 
+/** Asks the grass's patch of the stage's program (`askGrassVelocityProgram`) where the stage's own
+ *  is asked (`askVelocity`), off the frame: called by the blades' code at each frame's entry where
+ *  the image may draw blades (`PassSlotCode.ask`, `modules/terrain/grass/blades/bladesCode.ts`). */
+export function askGrassVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (drawsVelocity(rt)) askGrassVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
+}
+
 /**
  * By each frame entry, and by prepare once the first image's programs landed
  * (`startProgramsAhead`): the temporal pass's steps that read translucency drawn smaller than the
@@ -109,7 +118,8 @@ export function startTaaReach(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /**
  * The image's entry for the velocity stage: whether a pass reads this image's vectors — the
  * temporal pass `taa` where it runs, or another. Read, the stage is made where the view has none;
- * not read, the target it holds is given back.
+ * not read, the target it holds is given back. The grass's vectors an image drew and no measure
+ * followed are forgotten (`Velocity.drawGrass`).
  */
 export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
   const { gpu } = rt,
@@ -123,6 +133,8 @@ export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
   if (velocity.active && !wanted) velocity.release()
   velocity.active = wanted
   velocity.measured = false
+  // No vector of the grass's drawn yet this image (`Velocity.drawGrass`).
+  velocity.drawGrass(undefined)
 }
 
 /** Whether a deformation may have moved this image's vertices: a placement whose record moved (`DeformationFrame.moving`,
@@ -136,10 +148,11 @@ function deformationMoving({ vis }: WebgpuPagesRuntime) {
 }
 
 /** @internal Whether something in the image moves by itself: a placement moved (`moved`), a
- *  deformation or an offset that reads a clock (`offsetsMoving`). Where nothing does, every point of
- *  the image moves by the camera alone. */
+ *  deformation or an offset that reads a clock (`offsetsMoving`), what a pass slot's row drew that
+ *  moved since the last image (`slotsMoveBySelf`: the grass's blades while the wind blows or a push
+ *  relaxes). Where nothing does, every point of the image moves by the camera alone. */
 export const imageMovers = (rt: WebgpuPagesRuntime, moved: boolean) =>
-  moved || deformationMoving(rt) || offsetsMoving(rt)
+  moved || deformationMoving(rt) || offsetsMoving(rt) || slotsMoveBySelf(rt)
 
 /** @internal Whether a see-through surface moves by itself this image: a transparent item whose
  *  world this image's walk of the poses found moved, or whose records were written whole

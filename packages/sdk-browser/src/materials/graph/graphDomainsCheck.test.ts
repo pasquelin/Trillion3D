@@ -8,13 +8,11 @@ import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { compileGraph } from './compile.ts'
 import { checkGraph, costOfGraph } from './graphCode.ts'
 import { graphCost } from './graphCost.ts'
+import { mismatchedGraph } from './graphBody.fixture.ts'
 
 /** A graph of `domain` whose node 2 is a type error wired into `output`. */
-function wrongInto(domain: 'surface' | 'deferredDecal', output: 'baseColor' | 'normal') {
-  const g = material.graph(domain)
-  g.output(output, g.add(g.constant(1, 2, 3), g.constant(1, 2)))
-  return g
-}
+const wrongInto = (domain: 'surface' | 'deferredDecal', output: 'baseColor' | 'normal') =>
+  mismatchedGraph(domain, output)
 
 test('a holdout reads its opacity alone, a composited surface what a blended one reads', () => {
   const colour = wrongInto('surface', 'baseColor')

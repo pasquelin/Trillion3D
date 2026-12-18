@@ -110,14 +110,14 @@ test('trajectories are bit-identical on one thread and on eight', async () => {
 })
 
 test('water set or removed wakes every dynamic body, so one asleep floats or falls', async () => {
-  const { workers, restore } = fakeWorkers()
+  const { workers, ready, restore } = fakeWorkers()
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
     const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     await loaded()
     const [worker] = workers
-    worker.onmessage({ data: { type: 'ready' } })
+    ready()
     const floor = new Mesh(box(), new Material('meshStandard'))
     floor.physics = 'static'
     const crate = new Mesh(box(), new Material('meshStandard'))

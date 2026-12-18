@@ -4,20 +4,12 @@
 // splices it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
 import { unresolvedNames } from './wgslNames.fixture.ts'
 import { CLUSTER_DECODING_SHADER } from '../../../../../tests/gpu/cluster/decodingKernel.ts'
 import { WGSL_LIBRARY } from '../../../../math/src/wgsl/library.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-
-/** Every source of the engine, test and fixture files aside, by its path under `src/`. */
-function sources() {
-  const root = new URL('../../', import.meta.url)
-  return readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.ts') && !/\.(test|fixture)\.ts$/.test(file))
-    .map((file) => [file, readFileSync(new URL(file, root), 'utf8')] as const)
-}
+import { engineSources } from './engineSources.fixture.ts'
 
 test('every program holds each library declaration once, as the library writes it', () => {
   // No source of the tree writes a library declaration (`scripts/check/check-wgsl-library.ts`, a gate of
@@ -48,7 +40,7 @@ test('a shared fragment is a declaration its hosts list, never text spliced into
   // A fragment spliced as text is written again by every host that splices it, and two hosts in
   // one program write it twice; a `wgslBlock` refuses the splice (`decl.ts`), a plain string
   // would not: the source holds none.
-  const spliced = sources().flatMap(([file, text]) =>
+  const spliced = engineSources().flatMap(([file, text]) =>
     [...text.matchAll(SPLICE)].map((match) => `${file}: ${match[1] ?? match[2] ?? match[3]}`),
   )
   assert.deepEqual(spliced, [])

@@ -18,6 +18,7 @@ import {
   sortedTranslucencyArrived,
 } from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+import { loggedStages } from '../../blend/blendItems.fixture.ts'
 
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
 // which the image draws from then on (`tessellationArrived`).
@@ -32,10 +33,7 @@ function aheadScene() {
   const gpu = gatedDevice({ features: ['subgroups'] }),
     rt = settledRt()
   const started: string[] = []
-  const stage = (name: string) => ({
-    start: () => void started.push(name),
-    ask: () => void started.push(`${name} asked`),
-  })
+  const stage = loggedStages(started)
   const classes = {
     imprints: () => ({ of: (key: number) => stage(`imprint ${key}`) }),
     withEmissiveAo: () => classes,

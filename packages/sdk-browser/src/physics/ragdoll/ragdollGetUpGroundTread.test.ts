@@ -5,13 +5,12 @@
 // committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import {
   alongArm,
   boxAt,
   KERB,
   laidArm,
-  sendPose,
+  sendCarried,
   setOnGround,
   watchArm,
 } from './ragdollGetUpGroundArm.fixture.ts'
@@ -61,12 +60,7 @@ async function intoTread(thick: number) {
   }
   const watched = watchArm(world, ragdoll, targets, laid, STEPS + 1, (f) => {
     if (f > 1) read()
-    const along = INTO + ON * (f - 1)
-    for (let o = 0; o < targets.length; o += PART_POSE_WORDS) {
-      targets[o] = pose[o] + way.x * along
-      targets[o + 2] = pose[o + 2] + way.z * along
-    }
-    sendPose(world, arm, targets)
+    sendCarried(world, arm, targets, pose, way, INTO + ON * (f - 1))
   })
   read()
   return { ...watched, over: -minOf(stood), frames: stood.length }

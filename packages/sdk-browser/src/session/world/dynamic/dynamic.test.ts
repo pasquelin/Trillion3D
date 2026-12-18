@@ -12,6 +12,7 @@ import { dynamicWorld } from './dynamic.fixture.ts'
 import { memoryCutStore, withCutStore } from '../../../geometry/runtime/cutStore.fixture.ts'
 import { Box3 } from '../../../../../sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 
 test('a geometry rewritten 300 frames is never cut again nor reopened, and uploads its changed bytes alone', async () => {
   const world = dynamicWorld()
@@ -71,7 +72,7 @@ test('a geometry changed on consecutive frames turns dynamic by itself, and says
     cuts.push(world.served.count - before)
   }
   world.end()
-  await new Promise(setImmediate)
+  await turns(1)
   stop()
   assert.deepEqual(heard, [{ kind: 'lifecycle', mesh: 'sea', declared: false }])
   assert.deepEqual(cuts.slice(2), Array(8).fill(0), 'cut on its first changes, never after')
@@ -111,7 +112,7 @@ test("the session's own loop hands its frame hooks the upload bytes, and still d
     bytes.push((await world.loop()).dynamicUploadBytes)
   }
   world.end()
-  await new Promise(setImmediate)
+  await turns(1)
   assert.ok(
     bytes.every((b) => typeof b === 'number'),
     `every frame told: ${bytes}`,

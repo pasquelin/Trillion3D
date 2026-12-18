@@ -247,6 +247,5 @@ mod tests {
             assert_eq!(fs::read(&elsewhere).expect("elsewhere"), b"kept");
             assert_eq!(fs::read(&path).expect("product"), b"second");
         }
-        fs::remove_dir_all(&dir).ok();
     }
 }

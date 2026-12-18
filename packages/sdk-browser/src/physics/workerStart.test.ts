@@ -4,11 +4,12 @@
 // thread has reported loaded; a thread that fails to load stops the start, named.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate, setTimeout } from 'node:timers/promises'
+import { setTimeout } from 'node:timers/promises'
 import type { Worker as NodeWorker } from 'node:worker_threads'
 import { JOLT_THREAD_LOADED, type JoltThreadStart } from './joltThreads.ts'
 import { nodeThread } from './module.fixture.ts'
 import { fakeWorkers, launchedWorker } from './worker.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 const THREADS = 4
 
@@ -38,7 +39,7 @@ test('a threaded worker steps only once every pool thread has loaded', async (t)
   receive({ type: 'commands', words: new Uint32Array(0) })
   receive({ type: 'advance', to: 2, steps: 2 })
   // Turns enough for a start that does not wait to post its ready and take its first step.
-  for (let turn = 0; turn < 20; turn++) await setImmediate()
+  await turns(20)
   // The module is started and its threads spawned, not loaded: the first step waits for them.
   assert.equal(sent.length, 0, 'no ready and no step before the threads loaded')
   for (const thread of held) thread.onmessage({ data: JOLT_THREAD_LOADED })
@@ -90,7 +91,7 @@ test('a loaded pool thread that fails before the others load stops the start, on
   held[0].onerror({ message: 'out of stack', preventDefault() {} })
   await until(() => sent.length > 0)
   for (const thread of held.slice(1)) thread.onmessage({ data: JOLT_THREAD_LOADED })
-  for (let turn = 0; turn < 20; turn++) await setImmediate()
+  await turns(20)
   assert.deepEqual(sent, [
     {
       type: 'error',

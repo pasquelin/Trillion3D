@@ -1,6 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { standInView } from '../../gpu/core/standIns.ts'
+import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { keptTexture } from './keptTexture.ts'
@@ -165,22 +166,18 @@ function createTextureMaker(
 ) {
   /** A target of `format` at the size, `layers` of them. */
   const texture = (label: string, format: GPUTextureFormat, layers = 1) => {
-    return keptTexture(device, textures, {
-      label,
-      size: { ...size, depthOrArrayLayers: layers },
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    return keptTexture(
+      device,
+      textures,
+      storageTextureDescriptor(label, { ...size, depthOrArrayLayers: layers }, format),
+    )
   }
   return {
     target: (label: string, format: GPUTextureFormat) => texture(label, format).createView(),
     /** What stands in for a target of `format` that is not made: a texel bound, never read, written
      *  where a program's store is folded away. */
-    standIn(label: string, format: GPUTextureFormat) {
-      const made = standInTexture(device, label, format, { storage: true })
-      textures.push(made)
-      return made.createView()
-    },
+    standIn: (label: string, format: GPUTextureFormat) =>
+      standInView(device, label, format, { storage: true }, textures),
     /** A target of `layers` layers of `format`: the view of all of them, and one of each. */
     layered(label: string, format: GPUTextureFormat, layers: number) {
       const made = texture(label, format, layers)

@@ -8,7 +8,7 @@ import { Matrix3 } from '../../../packages/sdk-core/src/world/math/matrix3.ts'
 import type { Vec3 } from '../../kit/device/vecTypes.ts'
 import { DROPOUT_DEG, normalVerdict } from './inverseTransposeF32.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
-import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
+import { luminanceOf } from '../../../packages/math/src/color/luminance.fixture.ts'
 
 /** The `scale ∘ rotation` pose `worldPose` and `lightingCase` take. */
 export interface PoseParams {
@@ -41,9 +41,6 @@ export interface GpuRow {
   litRendered: number[]
   litTrue: number[]
 }
-
-/** Rec. 709 luminance: a lit colour compared by a single number. */
-const luminanceOf = ([r, g, b]: number[]): number => luminance(r, g, b)
 
 /** The light and material every case is lit with. */
 export const LIT_MATERIAL = { light: [0.3, 0.8, 0.5, 3], metal: 0.1, roughness: 0.4 }
@@ -117,14 +114,21 @@ const LIGHTS = [
   [-0.7, 0.2, 0.6, 2],
 ]
 
-/** The full campaign: every scale crossed with orientations, normals and lights. */
-export function campaign(): CampaignCase[] {
-  return SCALES.flatMap((s) =>
+/** The cases of every scale of `scales`, both kinds of scale, every axis of `axes`, angle of `angles`,
+ *  normal of `normals` and light of `lights` (the lit material's alone by default), crossed. */
+export const crossedCases = (
+  scales: readonly number[],
+  axes: readonly Vec3[],
+  angles: readonly number[],
+  normals: readonly Vec3[],
+  lights: readonly number[][] = [LIT_MATERIAL.light],
+): CampaignCase[] =>
+  scales.flatMap((s) =>
     (['uniform', 'anisotropic'] as const).flatMap((kind) =>
-      AXES.flatMap((axis) =>
-        ANGLES.flatMap((angleDeg) =>
-          NORMALS.flatMap((normal) =>
-            LIGHTS.map((light) =>
+      axes.flatMap((axis) =>
+        angles.flatMap((angleDeg) =>
+          normals.flatMap((normal) =>
+            lights.map((light) =>
               lightingCase({ s, kind, axis, angleDeg, normal, ...LIT_MATERIAL, light }),
             ),
           ),
@@ -132,4 +136,6 @@ export function campaign(): CampaignCase[] {
       ),
     ),
   )
-}
+
+/** The full campaign: every scale crossed with orientations, normals and lights. */
+export const campaign = () => crossedCases(SCALES, AXES, ANGLES, NORMALS, LIGHTS)

@@ -2,7 +2,7 @@ import type { Primitive } from '../contracts/geometry.ts'
 import type { VoxelFile, VoxelGroup } from '../contracts/voxel.ts'
 import { VOXEL_BRICK_BYTES } from '../contracts/writtenFormats.ts'
 import { sphereUnion } from '../../../math/src/geometry/sphere.ts'
-import { length3 } from '../../../math/src/vector/vector.ts'
+import { distanceVector3, length3 } from '../../../math/src/vector/vector.ts'
 
 /**
  * THE BALLS A SKIN'S BRICKS ARE HELD IN: a brick of voxels a joint carries moves its box's corners
@@ -31,10 +31,7 @@ const cornerOf = (group: VoxelGroup, a: number, cells: number) =>
 
 /** The farthest of `corners` from `centre`. */
 const farthest = (centre: ArrayLike<number>, corners: readonly number[][]) =>
-  corners.reduce(
-    (most, p) => Math.max(most, length3(p[0] - centre[0], p[1] - centre[1], p[2] - centre[2])),
-    0,
-  )
+  corners.reduce((most, p) => Math.max(most, distanceVector3(p, centre)), 0)
 
 /**
  * Ball `joint` of `joints` — four numbers a joint, its centre then its radius — grown to hold the
@@ -55,7 +52,7 @@ function holdBox(joints: number[], joint: number, lo: number[], hi: number[]) {
   if (at < joints.length) {
     const was = joints.slice(at, at + 4)
     sphereUnion(ball, 0, box, 0)
-    const moved = length3(was[0] - ball[0], was[1] - ball[1], was[2] - ball[2])
+    const moved = distanceVector3(was, ball)
     radius = Math.max(moved + was[3], farthest(ball, corners))
   }
   radius += CORNER_ROUNDING * (length3(ball[0], ball[1], ball[2]) + radius)

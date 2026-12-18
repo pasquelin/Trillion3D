@@ -1,4 +1,4 @@
-import { definePassStores, EffectPass } from './chain.ts'
+import { definePassStores, EffectPass, mergedByRank } from './chain.ts'
 import { FIELD_KINDS } from '../fields/fieldTables.ts'
 import {
   depthOfFieldIdle,
@@ -40,7 +40,7 @@ export class DepthOfField extends EffectPass {
   /** Holds `fields`, each checked already — no rule reads two of them —, as a new value: the engine
    *  tells a written one by its identity (`values`). */
   private put(fields: Partial<ResolvedDepthOfField>) {
-    this.held = Object.freeze({ ...this.held, ...fields })
+    this.held = this.merged(this.held, fields)
     this.changed()
   }
   // Each field's unchecked store (`definePassStores`) but the swirl box's, held as its two numbers:
@@ -183,7 +183,7 @@ export class DepthOfField extends EffectPass {
   }
   set matteBox(value: readonly MatteBoxFlag[]) {
     this.put({
-      matteBox: resolveMatteBox(this.held.matteBox.map((flag, at) => ({ ...flag, ...value[at] }))),
+      matteBox: resolveMatteBox(mergedByRank(this.held.matteBox, value)),
     })
   }
   /** Nothing to draw while it is switched off or has neither a focus distance nor a depth blur

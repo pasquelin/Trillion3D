@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { queued, start } from './interactive.fixture.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /** The loop on a clock and timers in the test's hands, its `n`th image throwing what `thrown`
  *  gives, if anything (the first is drawn at start): `at(ms)` draws the next frame at `ms` and lets
@@ -29,7 +30,7 @@ function failingLoop(t: TestContext, thrown: (n: number) => Error | undefined) {
     async at(ms: number) {
       now = ms
       assert.ok(frames.run())
-      await new Promise(setImmediate)
+      await turns(1)
     },
   }
 }

@@ -13,7 +13,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
-import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { tinted } from '../../materials/graph/tinted.fixture.ts'
 import { blendWorldLanding } from '../../blend/growth.ts'
@@ -24,6 +24,7 @@ import { addWebgpuWorldRoots } from './webgpuAppendWorld.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { SESSION_CLOSED } from '../engineSceneUpdates.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('../../materials/graph/graphCode.ts')
@@ -51,7 +52,7 @@ test('a glass wearing a graph joins once the compiler arrived: its blend program
       joined = true
       return made
     })
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal(served.asked(), 1, 'its round started by the join')
     assert.equal(joined, false, 'the join waits for it')
     assert.equal(blendGraphs(opened.rt), 0, 'no blend program built before it')
@@ -126,7 +127,7 @@ test('a session closed while a join waits for the compiler: the join answers it 
   try {
     const source = rowSource(G.standardSurface({ graph: tinted(), map }))
     const joining = addWebgpuPlacements(rt, source, primitive(7, 'held'))
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal(served.asked(), 1, 'the join waits for the compiler')
     rt.closer.abort()
     served.open()
@@ -160,7 +161,7 @@ test('a world DAG’s roots whose actor wears a graph wait for the compiler befo
   try {
     let ended = false
     const joining = addWebgpuWorldRoots(rt, hold).finally(() => void (ended = true))
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal(served.asked(), 1, 'its round started by the join')
     assert.equal(ended, false, 'the join waits for it')
     closer.abort()
@@ -188,7 +189,7 @@ test('two world DAGs that join together: the second waits for the first’s join
     let ended = false
     const firstJoin = addWebgpuWorldRoots(rt, first)
     const secondJoin = addWebgpuWorldRoots(rt, second).finally(() => void (ended = true))
-    for (let waited = 0; waited < 50; waited++) await turn()
+    await turns(50)
     assert.equal(served.asked(), 1, "the first's round started by its join")
     assert.equal(ended, false, 'the second waits for the join in flight')
     closer.abort()

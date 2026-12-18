@@ -16,7 +16,7 @@ import {
   noteRowField,
   type ShadowCacheInvalidation,
 } from './offsetSwitches.ts'
-import type { ObjectMobility } from '../../contracts/objectAbi.ts'
+import type { GrassUnder, ObjectMobility } from '../../contracts/objectAbi.ts'
 import { defineRenamedFields } from '../../contracts/renamedNames.ts'
 import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { MarkedDepthStencilWriteMask } from '../../contracts/markedDepthAbi.ts'
@@ -271,6 +271,14 @@ export class Object3D extends TransformNode {
    *  as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An
    *  instanced mesh's instances are each tested at their centre. @defaultValue 0 @unit metres */
   declare maxDrawDistance: number
+  /** What the object does to a terrain's blades of grass under it: `auto` clears them where it is
+   *  fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque —
+   *  no see-through nor cut-out surface —, and the grass clears under objects
+   *  (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass
+   *  shown under it even in auto. A blade is cleared only where the object comes lower than its
+   *  tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled
+   *  model clears by its collision surface (`model.surface()`). @defaultValue "auto" */
+  declare grassUnder: GrassUnder
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
   }
@@ -496,15 +504,28 @@ defineRenamedFields(Object3D.prototype)
 export const bodyMoves = (body: ObjectPhysics | null | undefined) =>
   !!body && body.type !== 'static'
 
-/** `node`'s body set, `before` the one it held: its rows and its children's carry whether a body
- *  that moves carries them (no tyre mark), so where that turns (`bodyMoves`) their readers hear it
- *  as they hear a switch's write. */
+let bodiesTurned = 0
+
+/** How many times a node's body set turned whether a body that moves carries it and its children
+ *  (`noteBodySet`): a reader that holds what carries a node under a count reads it again when the
+ *  count moves — no other write moves it, where the count of switch edits moves at any. */
+export const bodyTurns = () => bodiesTurned
+
+/** `node`'s body set — a mesh's or a group's —, `before` the one it held. Set to the one it held,
+ *  the body is made again of it as it stands (`PhysicsHost.rebuild`), never only its matter sent:
+ *  what the page changed in place (its shape's arrays, `quad`, its materials) reaches the
+ *  simulation. Its rows and its children's carry whether a body that moves carries them (no tyre
+ *  mark), so where that turns (`bodyMoves`) their readers hear it as they hear a switch's write,
+ *  and the count of turns moves (`bodyTurns`). */
 export function noteBodySet(
   node: Object3D,
   before: ObjectPhysics | null | undefined,
   after: ObjectPhysics | null | undefined,
 ) {
-  if (bodyMoves(after) !== bodyMoves(before)) noteRowField(node)
+  if (before && before === after) before._host?.rebuild(before)
+  if (bodyMoves(after) === bodyMoves(before)) return
+  bodiesTurned++
+  noteRowField(node)
 }
 
 /** A node that groups others: one body of the physics, its children moving with it, when its
@@ -520,7 +541,8 @@ export class Group extends Object3D {
    * —: a group has no geometry to take one from. Set without one, with one read from vertices
    * (`'hull'`, `'triangles'`) or as a soft body, it is refused at the write, `PHYSICS_FAILED`
    * naming the group; a sphere, capsule or cylinder its scale stretches is refused, named, by the
-   * frame that would make it. A clone holds none, as a mesh's.
+   * frame that would make it. Set to the one it holds, made again of it as it stands, as a mesh's.
+   * A clone holds none, as a mesh's.
    * @defaultValue null
    * @example pistol.physics = { type: 'dynamic', mass: 0.9, shape: { type: 'box', halfExtents: [0.02, 0.07, 0.1] } }
    */
@@ -530,8 +552,9 @@ export class Group extends Object3D {
   set physics(option: PhysicsOption | ObjectPhysics | null) {
     const before = this._physics
     this._physics = groupBodyOf(option, this)
-    // Nothing drawn changes: the physics reads it again at its next frame; its children's rows
-    // hear whether a body that moves carries them (`noteBodySet`).
+    // Nothing drawn changes: the physics reads it again at its next frame — the same body set
+    // again, made again —; its children's rows hear whether a body that moves carries them
+    // (`noteBodySet`).
     this._link?.collision?.(this)
     noteBodySet(this, before, this._physics)
   }

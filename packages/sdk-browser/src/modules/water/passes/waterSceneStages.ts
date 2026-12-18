@@ -1,7 +1,7 @@
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { moduleStageOver } from '../../../gpu/core/computeStages.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
   STAGE,
@@ -16,7 +16,9 @@ import {
 } from '../waterLayout.ts'
 import { waterCopyShader, waterMaskShader } from './waterPassWgsl.ts'
 import { waterTileKernels } from './waterTileWgsl.ts'
-import { sunShadowStage } from './waterSunShadow.ts'
+import { SUN_SHADOW_WGSL } from './waterSunShadow.ts'
+import { BLEND_EQUATIONS } from '../../../materials/surface/materialBlending.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 
 /** One full-screen (or tile-listed) pipeline of the water pass, with the layout of its group 0. */
 interface SceneStage {
@@ -95,7 +97,8 @@ function kernelLayouts(device: GPUDevice) {
   return { kernelLayout, idsLayout }
 }
 
-/** One render pipeline of the water pass, drawing `vertex` and `fragment` of `module` into `format`. */
+/** One render pipeline of the water pass, drawing `vertex` and `fragment` of `module` into `format`,
+ *  blended by `blend` where given. */
 const sceneStage = (
   device: GPUDevice,
   module: GPUShaderModule,
@@ -104,13 +107,14 @@ const sceneStage = (
   fragment: string,
   format: GPUTextureFormat,
   label: string,
+  blend?: GPUBlendState,
 ): SceneStage => ({
   layout,
   pipeline: preparedPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: vertex },
-    fragment: { module, entryPoint: fragment, targets: [{ format }] },
+    fragment: { module, entryPoint: fragment, targets: [{ format, ...(blend && { blend }) }] },
     primitive: { topology: 'triangle-list' },
   }),
 })
@@ -168,6 +172,22 @@ const maskStage = (device: GPUDevice) =>
     'Trillion3D water refraction mask',
   )
 
+/** The sun's shadow over the listed tiles (`SUN_SHADOW_WGSL`), multiplied into the separated sun. */
+const sunShadowStage = (device: GPUDevice) =>
+  sceneStage(
+    device,
+    device.createShaderModule({
+      label: 'Trillion3D water sun shadow',
+      code: wgslModule(SUN_SHADOW_WGSL),
+    }),
+    sunShadowLayout(device),
+    'waterTileVertex',
+    'fsWaterSunShadow',
+    WATER_SUN_FORMAT,
+    'Trillion3D water sun shadow',
+    BLEND_EQUATIONS.multiply,
+  )
+
 /** The tiles' kernels module, with subgroup operations or without. */
 const kernelModule = (device: GPUDevice, waves: boolean) =>
   device.createShaderModule({ label: 'Trillion3D water tiles', code: waterTileKernels(waves) })
@@ -178,15 +198,7 @@ const kernelStage = (
   module: GPUShaderModule,
   name: string,
   layout: GPUBindGroupLayout,
-) =>
-  preparedComputeStage(
-    device,
-    device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    module,
-    name,
-    undefined,
-    'Trillion3D water tiles',
-  )
+) => moduleStageOver(device, [layout], module, name, 'Trillion3D water tiles')
 
 /**
  * The water pass's own programs, one set a device (`waterScenePipelines`): the copies of the scene without
@@ -204,7 +216,7 @@ export const waterScenePipelines = oncePerDevice((device) => {
   const stages = {
     ...copyStages(device),
     mask: maskStage(device),
-    sunShadow: sunShadowStage(device, sunShadowLayout(device), WATER_SUN_FORMAT),
+    sunShadow: sunShadowStage(device),
     kernelLayout,
     idsLayout,
     ids: kernelStage(device, plain, 'csWaterIds', idsLayout),

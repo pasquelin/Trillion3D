@@ -1,3 +1,4 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import {
@@ -411,12 +412,12 @@ function encodeFromIds(
   let { masks } = b
   if (masks?.width !== width || masks.height !== height) {
     if (masks) retire(b.device, masks.texture)
-    const texture = b.device.createTexture({
-      label: 'Trillion3D shading bins masks',
-      size: [width, height],
-      format: 'r32uint',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const texture = storageTexture(
+      b.device,
+      'Trillion3D shading bins masks',
+      [width, height],
+      'r32uint',
+    )
     masks = b.masks = { texture, view: texture.createView(), width, height }
   }
   const { next } = b.maskBound

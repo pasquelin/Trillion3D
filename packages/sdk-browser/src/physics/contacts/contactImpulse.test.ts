@@ -1,15 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  BODY_INDEX,
-  EVENT,
-  FLAG,
-  POSE_WORDS,
-  SHAPE,
-} from '../../../../sdk-core/src/physics/layout.ts'
-import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import { events, startModule } from '../module.fixture.ts'
+import { EVENT, FLAG, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
+import { events, poseOf, startModule } from '../module.fixture.ts'
 import { body, id } from '../records.fixture.ts'
+import { losslessFloor } from './landing.fixture.ts'
 import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 
 const MASS = 10,
@@ -28,26 +22,16 @@ async function landing(
   restitution: number,
 ) {
   const jolt = await startModule()
-  const writer = new CommandWriter()
-  writer.gravity([0, 0, 0])
-  writer.add({ ...body(id(0), 0, -0.5, 0.5), size: [20, 0.5, 20], restitution })
-  const falling = {
+  const writer = losslessFloor(jolt, restitution, {
     ...body(id(1), 2, low - 0.0005, 0.5, FLAG.events),
-    ...{ shape, size, quaternion, mass: MASS, friction: 0, restitution, damping: [0, 0] as const },
-  }
-  writer.add(falling)
-  jolt.step(writer.take(), 0)
+    ...{ shape, size, quaternion, mass: MASS },
+  })
   writer.velocity(1, [0, -SPEED, 0])
-  const count = jolt.step(writer.take(), 1 / 60)
-  const words = jolt.poses(count),
-    floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-  const at = Array.from({ length: count }, (_, r) => r * POSE_WORDS).find(
-    (r) => (words[r] & BODY_INDEX) === 1,
-  )
-  assert.ok(at !== undefined, 'the body is posed')
+  const pose = poseOf(jolt, jolt.step(writer.take(), 1 / 60), 1)
+  assert.ok(pose, 'the body is posed')
   const enter = events(jolt).find(([type]) => type === EVENT.begin)
   assert.ok(enter, 'the landing is heard')
-  return { reported: enter[3], solver: MASS * (floats[at + 9] + SPEED) }
+  return { reported: enter[3], solver: MASS * (pose[9] + SPEED) }
 }
 
 test('a box landing flat reports its mass times its speed, and half again when it bounces at 0.5', async () => {

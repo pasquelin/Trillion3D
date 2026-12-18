@@ -55,11 +55,6 @@ function shaft(motion: Mat, cut: boolean) {
   return run[LIGHT_SHAFT_TEMPORAL_ENTRY.temporal]!([PIXEL[0]! + 0.5, PIXEL[1]! + 0.5, 0, 1])
 }
 
-test('the light shafts take the new image alone for a point behind the last eye, as after a cut; in front of it, the history', () => {
-  assert.ok(sameLanes(shaft(BEHIND, false), shaft(BEHIND, true)))
-  assert.ok(!sameLanes(shaft(STILL, false), shaft(STILL, true)))
-})
-
 /** The camera's motion that carries every point ten screens to the right: off the last screen, the most blur. */
 const AWAY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1])
 
@@ -100,7 +95,17 @@ function fog(motion: Mat, cut: boolean) {
   return stored[0]!
 }
 
-test('the fog takes the new image alone for a point behind the last eye, as after a cut; in front of it, the history', () => {
-  assert.ok(sameLanes(fog(BEHIND, false), fog(BEHIND, true)))
-  assert.ok(!sameLanes(fog(STILL, false), fog(STILL, true)))
-})
+for (const [name, run] of [
+  [
+    'the light shafts take the new image alone for a point behind the last eye, as after a cut; in front of it, the history',
+    shaft,
+  ],
+  [
+    'the fog takes the new image alone for a point behind the last eye, as after a cut; in front of it, the history',
+    fog,
+  ],
+] as const)
+  test(name, () => {
+    assert.ok(sameLanes(run(BEHIND, false), run(BEHIND, true)))
+    assert.ok(!sameLanes(run(STILL, false), run(STILL, true)))
+  })

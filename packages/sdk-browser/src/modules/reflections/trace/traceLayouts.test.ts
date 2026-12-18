@@ -16,6 +16,7 @@ import {
   device,
   reached,
 } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
+import { layoutEntriesOf } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 for (const statistics of [false, true]) {
   test(`every kernel's layout holds the bindings its code reaches${statistics ? ', counting' : ''}`, () => {
@@ -67,8 +68,7 @@ test('the scene stage reads the cache’s depth, direct, indirect and final laye
   )
   for (const [, binding, name] of layers)
     assert.equal(names.includes(name), reads.includes(Number(binding)), name)
-  const layout = traceLayouts(device, false).scene as unknown as { entries: { binding: number }[] }
-  const held = layout.entries.map(({ binding }) => binding)
+  const held = layoutEntriesOf(traceLayouts(device, false).scene).map(({ binding }) => binding)
   assert.ok(
     reads.every((binding) => held.includes(binding)),
     'what a hit reads is bound',
@@ -103,9 +103,9 @@ test('the ray generation alone draws a ray’s direction, from the blue noise at
       !layouts[kernel].entries.some(({ binding }) => binding === B.blue),
       `${kernel} binds no noise`,
     )
-  const hardware = hardwareSceneLayout(device) as unknown as { entries: { binding: number }[] }
+  const hardware = layoutEntriesOf(hardwareSceneLayout(device))
   assert.ok(
-    !hardware.entries.some(({ binding }) => binding === B.blue),
+    !hardware.some(({ binding }) => binding === B.blue),
     'nor does the scene stage through the scene’s triangles',
   )
 })
@@ -131,8 +131,7 @@ test('the tile jitter of a block of two across and one down alternates by row an
 test('the scene stage through the scene’s triangles holds the bindings its code reaches and no other (not the cut’s tables, which the trace of the triangles alone reads), and neither the field nor its grid', () => {
   const program = reflectionTraceShader(false, true)
   const reachedHere = reached(program, 'traceScene')
-  const layout = hardwareSceneLayout(device) as unknown as { entries: { binding: number }[] }
-  const held = new Set(layout.entries.map(({ binding }) => binding))
+  const held = new Set(layoutEntriesOf(hardwareSceneLayout(device)).map(({ binding }) => binding))
   for (const [binding, name] of reachedHere)
     assert.ok(held.has(binding), `traceScene reaches ${name} (${binding}), its layout holds none`)
   // Only reachable bindings: the answer reads the triangles the trace kept, so the cut's tables (the culling's bindings 1, 6, 7 and 9,

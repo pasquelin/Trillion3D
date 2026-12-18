@@ -2,6 +2,7 @@ import type { TransmissionBackdrop, WebgpuGpuState } from '../../frame/backend/s
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { DISTORTION_BYTES_PER_PIXEL } from './distortionBytes.ts'
 import { DISTORTION_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { attachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 
 /** Whether the session's targets hold the distortion's: a refracting item is in the plan
  *  (`refracts`), or a source that brings one waits for them (`blendState.refractGranted`). A
@@ -35,17 +36,18 @@ export function createBackdrop(
     format: HDR_FORMAT,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   })
-  const distortion = device.createTexture({
-    label: 'Trillion3D distortion offsets',
-    size,
-    format: DISTORTION_FORMAT,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  })
+  const distortion = attachmentTexture(
+    device,
+    'Trillion3D distortion offsets',
+    DISTORTION_FORMAT,
+    size.width,
+    size.height,
+  )
   return {
     color,
     colorView: color.createView(),
-    distortion,
-    distortionView: distortion.createView(),
+    distortion: distortion.texture,
+    distortionView: distortion.view,
     active,
   }
 }

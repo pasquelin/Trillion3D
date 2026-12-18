@@ -14,6 +14,7 @@ import {
   mixedBinScene,
   quadBackend,
   flushedGpuScene,
+  disposeQuadRun,
 } from '../backend/testScenes.fixture.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { MANIFEST_IDENTITY } from '../../session/engine/pagesEngine.fixture.ts'
@@ -117,7 +118,5 @@ test('a page cap under root coverage keeps the cover beside it, and the image pr
   assert.equal(metrics.geometryPoolClamp, 'scene')
   assert.ok((metrics.geometryPoolSlots ?? 0) > 1, 'the slots hold root coverage')
   assert.equal(metrics.coverageReady, true)
-  backend.dispose()
-  fixture.geometry.dispose()
-  fixture.material.dispose()
+  disposeQuadRun(backend, fixture)
 })

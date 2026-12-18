@@ -15,6 +15,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { families, familyRefusals } from '../../host/families.ts'
 import { onDemand } from '../../host/onDemand.ts'
 import { canvasOf } from '../engineWorld.fixture.ts'
+import { framed as worldFramed } from '../drawingWorld.fixture.ts'
 import { createWorld, type World } from '../world.ts'
 import { controlsLoop } from './controlsHandle.ts'
 import { avatarComing } from './avatarComing.fixture.ts'
@@ -37,11 +38,8 @@ async function drawingWorld(t: TestContext) {
 /** One frame as a page leads it — its controls stepped, then drawn —, which must be lived: a frame
  *  held for a family never is. */
 async function framed(world: World, lived: readonly number[]) {
-  const heard = lived.length
   world.controls.update(1 / 60)
-  world.render()
-  for (let turn = 0; lived.length === heard && turn < 500; turn++) await new Promise(setImmediate)
-  assert.ok(lived.length > heard, 'the frame was lived, none held')
+  await worldFramed(world, lived, 'the frame was lived, none held')
 }
 
 test('an avatar family that fails holds no frame: told once on the world’s error, asked again by no frame', async (t) => {

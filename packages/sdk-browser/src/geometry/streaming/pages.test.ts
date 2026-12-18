@@ -10,18 +10,12 @@ import { retained } from './retained.fixture.ts'
 
 const TRANSFER = 64,
   PAGE = 12
+const ALL = ['a.bin', 'b.bin', 'c.bin']
 
 /** Three verified pages served whole, two workers, room for two resident pages: the cache's bytes
  *  less the manifest tables and the transfer queue. */
 async function twoOfThreeStreamer(onEvict?: (url: string) => void) {
-  const bytes = new Uint8Array([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0])
-  const sha = await sha256Hex(bytes.buffer)
-  globalThis.fetch = async () => new Response(bytes, { status: 200 })
-  const pages = ['a.bin', 'b.bin', 'c.bin'].map((url) => ({
-    url,
-    bytes: bytes.byteLength,
-    sha256: sha,
-  }))
+  const { pages } = await servedPages(ALL)
   return createPageStreamer(pages, 'http://cache/', {
     cache: createPageCache(manifestTableBytes(pages) + TRANSFER + 2 * PAGE),
     workerCount: 2,
@@ -29,8 +23,6 @@ async function twoOfThreeStreamer(onEvict?: (url: string) => void) {
     onEvict,
   })
 }
-
-const ALL = ['a.bin', 'b.bin', 'c.bin']
 
 test('streamer fetches only requested pages and counts hits', async () => {
   const { pages, fetched } = await servedPages(['a.bin', 'b.bin'])

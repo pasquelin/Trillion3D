@@ -18,12 +18,20 @@ pub(in crate::tests) fn plugin(name: &str) -> &'static dyn plugins::scene::Scene
 /// folder is erased once compilation is done: everything the golden rereads is
 /// already in its cache.
 pub(in crate::tests) fn compile_layer(tag: &str, body: &str) -> GoldenRun {
-    let dir = scratch("usd", tag);
-    let source = dir.join("scene.usda");
-    fs::write(&source, body).expect("layer");
-    let run = compile_golden_source(&source, tag);
-    fs::remove_dir_all(&dir).ok();
-    run
+    throwaway_source(
+        tag,
+        &[("scene.usda", body.as_bytes())],
+        compile_golden_source,
+    )
+}
+
+/// The refusal code of a throwaway layer of `body`, by the common harness.
+pub(in crate::tests) fn refused_layer(tag: &str, body: &str) -> String {
+    throwaway_source(
+        tag,
+        &[("scene.usda", body.as_bytes())],
+        refused_golden_source,
+    )
 }
 
 /// A layer that carries `body` between the braces of its root prim.

@@ -7,13 +7,12 @@ import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { createPageStreamer } from '../geometry/streaming/pageStreamer.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import { frameWaits } from './familyUse.ts'
-import { startInteractiveExplorer } from './interactive.ts'
+import { queued, start } from './interactive.fixture.ts'
 import { createExplorerLifecycle } from './lifecycle.ts'
 import { createPageBarrier } from './pageBarrier.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 type Inputs = Parameters<typeof createExplorerLifecycle>[1]
-
-const turn = () => new Promise((wake) => setImmediate(wake))
 /** The images a flush draws at most before it gives up converging (the barrier's own bounds). */
 const BOUND = 64
 const NO_RANKS = { urls: [], held: [], heldCount: 0, entered: [], enteredCount: 0 }
@@ -37,7 +36,7 @@ function movingSession(t: { after: (done: () => void) => void }) {
         last = seen.pose
         // The display ticks while the device draws the image.
         frames.run()
-        await turn()
+        await turns(1)
       }
       seen.images.push(images)
       flushing = false
@@ -66,36 +65,19 @@ function movingSession(t: { after: (done: () => void) => void }) {
   return { frames, lifecycle, seen }
 }
 
-/** The session's own loop on a stub window: `waits` what its frame waits for, `step` its host's
- *  prologue — the world's frame —, `draw` its image. */
-function loop(
+/** The session's own loop on a stub window (`start`): `waits` what its frame waits for, `step` its
+ *  host's prologue — the world's frame —, `draw` its image. */
+const loop = (
   frames: ReturnType<typeof frameQueue>,
   waits: () => Promise<void> | undefined,
   step: () => void,
   draw: () => void,
-) {
-  const listeners = { addEventListener() {}, removeEventListener() {} }
-  const view = {
-    ...listeners,
-    requestAnimationFrame: frames.request,
-    cancelAnimationFrame: frames.cancel,
-    matchMedia: () => listeners,
-    devicePixelRatio: 1,
-  }
-  const runtime = {
-    canvas: { clientWidth: 4, clientHeight: 4, ownerDocument: { defaultView: view } },
-    options: { width: 4, height: 4, pixelRatio: 1 },
-    ownedControls: [],
-    state: { disposed: false, drawing: true },
+) =>
+  start({ render: () => (draw(), {}), resize() {} }, queued(frames), {
+    config: { manifestUrl: '', pixelRatio: 1, beforeFrame: step },
     frameWaits: waits,
-    engine: { holdsFrame: () => false, skipsFrame: () => false, drawsApart: () => false },
     pendingFrame: async () => true,
-  }
-  const explorer = { render: () => (draw(), {}), resize() {} }
-  const config = { manifestUrl: '', pixelRatio: 1, beforeFrame: step }
-  const events = { emit() {}, diagnose() {} }
-  startInteractiveExplorer(explorer as never, runtime as never, config, events)
-}
+  })
 
 test('a wait for pages ends while the world moves: no frame steps it while the wait draws', async (t) => {
   const { frames, lifecycle, seen } = movingSession(t)
@@ -127,11 +109,11 @@ test("a frame asked while a wait draws waits for it; the barrier's end, or its f
   void held.then(() => (freed = true))
   fail(new Error('a flush that failed'))
   await assert.rejects(failing, /a flush that failed/)
-  await turn()
+  await turns(1)
   assert.equal(freed, false, 'another wait still draws')
   finish()
   await finishing
-  await turn()
+  await turns(1)
   assert.ok(freed, 'the last wait through frees the frame')
   assert.equal(barrier.running, undefined)
 })

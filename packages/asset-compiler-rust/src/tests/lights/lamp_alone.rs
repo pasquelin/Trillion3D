@@ -48,5 +48,4 @@ fn a_lamp_alone_lists_and_is_refused_for_showing_no_mesh() {
             assert_eq!(told, expected, "{scope}");
         }
     }
-    fs::remove_dir_all(root).expect("cleanup");
 }

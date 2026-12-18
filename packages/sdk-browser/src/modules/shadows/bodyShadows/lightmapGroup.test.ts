@@ -25,11 +25,17 @@ const names = (view: CapsuleView, lightmap: object) =>
     .flat()
     .some((kept) => kept.over.includes(lightmap))
 
-test('the lightmap a view stops reading is let go by the next image; the same one keeps its group', () => {
+/** A view whose group was made over a lightmap, on a device that lists the groups it makes. */
+function readingLightmap() {
   const view = { groups: createCapsuleGroups() } as unknown as CapsuleView
   const { device, made } = labelledDevice()
   const lightmap = { entries: () => [] } as unknown as BakedLightVolumeGpu
   const first = lightmapGroupOf(view, device, LAYOUT, PROGRAMS, lightmap)
+  return { view, device, made, lightmap, first }
+}
+
+test('the lightmap a view stops reading is let go by the next image; the same one keeps its group', () => {
+  const { view, device, made, lightmap, first } = readingLightmap()
   assert.equal(lightmapGroupOf(view, device, LAYOUT, PROGRAMS, lightmap), first, 'kept')
   assert.ok(names(view, lightmap), 'the lightmap read is named')
   lightmapGroupOf(view, device, LAYOUT, PROGRAMS, undefined)
@@ -46,10 +52,7 @@ test('the lightmap a view stops reading is let go by the next image; the same on
 })
 
 test('a lightmap group no pass of the image bound is let go at its end; one bound stays', () => {
-  const view = { groups: createCapsuleGroups() } as unknown as CapsuleView
-  const { device, made } = labelledDevice()
-  const lightmap = { entries: () => [] } as unknown as BakedLightVolumeGpu
-  const first = lightmapGroupOf(view, device, LAYOUT, PROGRAMS, lightmap)
+  const { view, made, lightmap, first } = readingLightmap()
   letGoUnusedReads(view)
   assert.equal(view.groups.lightmap.group, first, 'bound this image: kept')
   // The baked light stopped: the next image derives no direction from it.

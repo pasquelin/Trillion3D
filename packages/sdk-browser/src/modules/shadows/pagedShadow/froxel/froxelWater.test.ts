@@ -5,12 +5,11 @@
 // are held while the marking is from the froxels and the view keeps its size.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { writtenBytes } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
-import { createPagedShadowMarking, type PagedShadowMarkingFrame } from '../markingPass.ts'
-import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import type { PagedShadowMarkingFrame } from '../markingPass.ts'
+import { markingView, oneBinFrame, recordingMarking } from '../markingRecorder.fixture.ts'
 import { FROXEL_ARGS_ENTRY, FROXEL_BUILD_ENTRY, FROXEL_SCENE_BINDING } from './froxelBuildWgsl.ts'
 import { FROXEL_MARK_ENTRY } from './froxelMarkWgsl.ts'
 
@@ -20,14 +19,7 @@ const FROXEL_STEPS = [FROXEL_BUILD_ENTRY, FROXEL_ARGS_ENTRY, FROXEL_MARK_ENTRY]
 const MARK_LOCAL_LIGHTS_WORD = 36
 
 async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
-  const fake = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const { device } = fake
-  const res = createPagedShadowResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    poolPages: 256,
-  })
-  const marked = createPagedShadowMarking(device, res)
+  const { fake, device, marking: marked, steps, passWith } = recordingMarking()
   const depth = () =>
     device
       .createTexture({
@@ -43,8 +35,6 @@ async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
   const storage = () => device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE })
   const scene = depth(),
     water = depth()
-  const bin = { offset: 0, count: 1 },
-    none = { offset: 0, count: 0 }
   const frame = (
     withWater: boolean,
     size: number,
@@ -52,38 +42,16 @@ async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
     mapCount: number,
   ) =>
     ({
-      mapCount,
-      claimed: mapCount,
-      singleMaps: mapCount,
-      perspective: true,
-      perPage: {
-        ids: new Uint32Array(2),
-        all: [bin, none, none, none],
-        directionalOnly: [bin, none, none, none],
-      },
+      ...oneBinFrame(mapCount),
       settings: { ...PAGED_SHADOW_DEFAULT_SHADOWS, ...settings, ...override },
       view: {
+        ...markingView(size, storage),
         depth: scene,
         water: withWater ? water : undefined,
         view: uniform,
-        gridCells: 0,
-        viewRectMin: [0, 0],
-        viewSize: [size, size],
-        sunMapCount: 1,
-        viewToClip: new Float32Array(16),
-        viewToShifted: new Float32Array(16),
-        originShift: [0, 0, 0],
-        ...{ directLights: storage(), tileLights: storage(), lightGrid: storage() },
-        ...{ lightPagedShadowIds: storage(), sunMapIds: storage() },
       },
     }) as unknown as PagedShadowMarkingFrame
-  const steps: string[] = []
-  const pass = {
-    setPipeline: (p: { entryPoint: string }) => steps.push(p.entryPoint),
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-  } as unknown as GPUComputePassEncoder
+  const pass = passWith({ dispatchWorkgroups() {}, dispatchWorkgroupsIndirect() {} })
   /** The froxel kernels one encoding of the marking runs, after the pipelines had their turn to compile. */
   const encode = async (
     withWater: boolean,

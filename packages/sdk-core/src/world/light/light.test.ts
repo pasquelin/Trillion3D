@@ -9,16 +9,14 @@ import assert from 'node:assert/strict'
 import { Light, light } from './light.ts'
 import { lampRecord, lightFromRecord } from './lightRecord.ts'
 import { Group, Object3D } from '../object/object3d.ts'
-import { countingLink } from '../object/sceneLink.fixture.ts'
+import { countingLink, ownKeys } from '../object/sceneLink.fixture.ts'
 import { nodeWrites, nodesWrittenSince } from '../../scene/core/nodeEdits.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 
 test('a light holds its kind, colours, target, coefficients and numbers, nothing more', () => {
   const light = new Light('spot')
-  const own = Object.keys(new Group())
-  const added = Object.keys(light).filter((key) => !own.includes(key))
-  assert.deepEqual(added.sort(), ['_values', 'color', 'groundColor', 'kind', 'sh', 'target'])
+  assert.deepEqual(ownKeys(light), ['_values', 'color', 'groundColor', 'kind', 'sh', 'target'])
   assert.equal(light.isLight, true, 'the flag reads from the class')
 })
 

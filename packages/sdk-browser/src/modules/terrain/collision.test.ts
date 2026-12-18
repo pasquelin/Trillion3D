@@ -14,7 +14,7 @@ import { HEIGHT_FIELD_HOLE, OP } from '../../../../sdk-core/src/physics/engine.t
 import { fakePhysicsWorld } from '../../physics/kit.fixture.ts'
 import type { PhysicsHeightField, PhysicsHost } from '../../../../sdk-core/src/physics/index.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { createSessionHost } from '../../physics/session/kit.fixture.ts'
+import { createPendingFields, createSessionHost } from '../../physics/session/kit.fixture.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { hills } from './terrain.fixture.ts'
 import type { TerrainOptions } from './terrain.ts'
@@ -188,29 +188,75 @@ test('a component let go takes its collider with it; loaded again, a new one', (
   assert.ok(colliderOf(state, 1, 0).parent === terrain, 'under the terrain')
 })
 
-test("the session sends a written region from the body's field, and asks a frame", () => {
-  const writer = new CommandWriter()
-  let frames = 0
+/** A writer, the session's host over it and the regions it keeps (`fields`), and the frames it
+ *  asked for. */
+function sessionHost() {
+  const writer = new CommandWriter(),
+    fields = createPendingFields(),
+    asked = { frames: 0 }
   const host = createSessionHost(
     writer,
     () => [],
     () => {},
-    () => frames++,
+    () => asked.frames++,
     {} as never,
+    fields,
   )
+  return { writer, fields, host, asked }
+}
+
+test("the session sends a written region from the body's field, and asks a frame", () => {
+  const { writer, fields, host, asked } = sessionHost()
   const { state } = heldTerrain()
   const body = colliderOf(state, 0, 0).physics!
   body._host = host
   body._index = 5
   body.writeHeightField('heights', { x: 2, z: 1, width: 1, depth: 1 })
+  assert.equal(writer.length, 0, 'kept for the frame')
+  fields.write(writer)
   const words = writer.take()
   assert.deepEqual([...words.subarray(0, 7)], [32, 5, 0, 2, 1, 1, 1])
   assert.equal(new Float32Array(words.buffer)[7], Math.fround(heights[1 * 33 + 2]))
   const ranks = (body.shape as PhysicsHeightField).quadMaterials as Uint8Array
   ranks[3 * 16 + 2] = HEIGHT_FIELD_HOLE
   body.writeHeightField('materials', { x: 2, z: 3, width: 1, depth: 1 })
+  fields.write(writer)
   assert.deepEqual([...writer.take()], [32, 5, 1, 2, 3, 1, 1, HEIGHT_FIELD_HOLE])
-  assert.equal(frames, 2)
+  assert.equal(asked.frames, 2)
+})
+
+test('a terrain painted in many pieces in one frame sends each collider once, the least region over them', () => {
+  const { writer, fields, host } = sessionHost()
+  const { terrain, state } = heldTerrain()
+  state.held.forEach((held, slot) =>
+    Object.assign(held!.collider!.physics!, { _host: host, _index: slot }),
+  )
+  // Every layer painted in bands of four rows, as a page paints a large terrain.
+  for (let layer = 0; layer < 3; layer++)
+    for (let z = 0; z < 33; z += 4) {
+      const depth = Math.min(4, 33 - z)
+      terrain.writeWeights(
+        layer,
+        { x: 0, z, width: 33, depth },
+        new Float32Array(33 * depth).fill(1),
+      )
+    }
+  assert.equal(writer.length, 0, 'nothing sent before the frame')
+  fields.write(writer)
+  const words = writer.take(),
+    sent: number[][] = []
+  for (let p = 0; p < words.length; p += 7 + words[p + 5] * words[p + 6]) {
+    assert.equal(words[p], OP.heightFieldWrite)
+    sent.push([...words.subarray(p + 1, p + 7)])
+  }
+  const whole = [HEIGHT_FIELD_WRITTEN.materials, 0, 0, 16, 16]
+  assert.deepEqual(
+    sent,
+    [0, 1, 2, 3].map((slot) => [slot, ...whole]),
+    'one write a collider, its quads all',
+  )
+  fields.write(writer)
+  assert.equal(writer.length, 0, 'sent once')
 })
 
 test('in a world, each held component adds a height field body, and a write reaches it', async () => {

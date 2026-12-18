@@ -7,7 +7,8 @@ import { isProgram, programOf } from '../graph/surfaceProgram.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { closureWriter } from '../../visibility/shader/shadeClosuresWgsl.ts'
 import { closureCountOf, closureSlotsOf } from '../closures/viewClosures.ts'
-import { treeProgram, valid } from './surfaceClosures.fixture.ts'
+import { emittingMix, treeProgram } from './surfaceClosures.fixture.ts'
+import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 
 test("the pixel's occlusion is its first closure's alone: one material occlusion is kept for the pixel, no closure past the first stores its own", () => {
   const g = material.graph('surface')
@@ -79,13 +80,7 @@ test('the fused vertical layering shows the base only where the top is absent, a
 })
 
 test("the first closure's emission is weighed by its coverage as every closure's", () => {
-  const g = material.graph('surface')
-  const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
-  const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
-  g.closures(g.horizontalMix(lit, dark, 0.25))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  const writer = closureWriter(program.compiled)!
+  const writer = closureWriter(emittingMix())!
   assert.match(writer.emission, /^ \{\n {2}emissive\*=saturate\(/)
   assert.match(writer.after, /emissive\*=saturate\(/)
   assert.match(writer.choice, /emissive\*=saturate\(/)

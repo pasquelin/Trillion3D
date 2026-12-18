@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
-import { stillMirrorImage } from './temporalRun.fixture.ts'
+import { stillImages } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
 /** The wall's light the pixel's own ray meets, the block's a neighbour's meets, and the setting's images (`runScope`'s `denoise.x`). */
@@ -18,22 +18,14 @@ const SETTING = 12
 
 /** The leftover and the counts a still true mirror stores over `images` images from the history the eye's motion left it: the wall's
  *  light and `left` of the block's over it, the setting's images, none of them settled yet. */
-function stopped(left: number, images: number) {
-  let [light, moment, count, settled] = [WALL + left, (WALL + left) ** 2, SETTING, 0]
-  const counts: number[] = []
-  for (let k = 0; k < images; k++) {
-    const texel = [light, 1, moment, count, DEPTH, false, settled]
-    const stored = stillMirrorImage(texel, DEPTH, WALL, BLOCK)
-    ;[light, moment, count, settled] = [
-      stored.light[0]!,
-      stored.moment,
-      stored.count,
-      stored.settled,
-    ]
-    counts.push(count)
-  }
-  return { left: light - WALL, counts }
-}
+const stopped = (left: number, images: number) =>
+  stillImages(
+    { light: WALL + left, moment: (WALL + left) ** 2, count: SETTING, depth: DEPTH },
+    images,
+    WALL,
+    BLOCK,
+    { settles: true },
+  )
 
 test('a leftover the eye’s motion left within an edge’s box is forgotten by the setting’s law before the history grows past it, under one display step of it at the forget count, whatever its size', () => {
   const images = imagesToForget(SETTING)

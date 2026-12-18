@@ -4,8 +4,15 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { HeldComponent } from './component.ts'
 import type { TerrainSamples } from './samples.ts'
+import type { SolidWaiter } from './ground.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import { reportUncaught } from '../../session/thrown.ts'
+
+/** A terrain's components by rank, each held or not (`undefined`), and how many times one was held
+ *  or let go, or began drawing a level (`revision`): a reader of which are drawn — held at a level,
+ *  `HeldComponent.level` from -1 to 0 or more — reads them again only once it moved
+ *  (`grass/blades/groundClipmap.ts`, `GroundHeld`). */
+type HeldComponents = (HeldComponent | undefined)[] & { revision: number }
 
 /** What a page's streaming listener threw, which the terrain goes past (`reportUncaught`). */
 const reportStreamingThrown = (error: unknown) =>
@@ -37,6 +44,14 @@ export type TerrainView = {
   readonly perspective: boolean
 }
 
+/** What lays a grass's ground cover on a terrain's material (`TerrainState.cover`). */
+export interface TerrainCover {
+  /** What the components wear for the page's `material`: a copy of it that covers, or itself. */
+  wear(material: Material): Material
+  /** Lets go of the copy and of the page's material: the terrain lets its components go. */
+  end(): void
+}
+
 /**
  * WHAT A TERRAIN HOLDS BETWEEN FRAMES: its samples, the components it holds and the views it last
  * chose their levels for; `pending` keeps the frames choosing while a write or a hand-over has
@@ -44,10 +59,21 @@ export type TerrainView = {
  */
 export type TerrainState = {
   readonly data: TerrainSamples
+  /** The page's material (`Terrain.material`): what it gave, what its collision wears. */
   material: Material
+  /** What its components wear: `material`, or the copy of it its grass's ground cover lays the
+   *  bottom of the blades' canopy on (`cover`); made again by `wearCover`. */
+  worn: Material
+  /** What lays the grass's ground cover on `material` (`grass/groundCover.ts`), none while no
+   *  blades grow on it. */
+  cover: TerrainCover | null
+  /** Whether what its components wear is to be made again (`followCover`): a grass that starts
+   *  or stops covering, or a change of the page's material its copy cannot follow in place — done
+   *  at its next frame, none once it leaves its world. */
+  coverMoved: boolean
   /** The node its meshes hang under: the terrain itself. */
   readonly root: Object3D
-  readonly held: (HeldComponent | undefined)[]
+  readonly held: HeldComponents
   loadingRange: number
   /** Whether its held components are solid (`collision.ts`). */
   readonly collision: boolean
@@ -82,6 +108,12 @@ export type TerrainState = {
   clock: FrameClock | null
   /** What grows on it (`grass/grassCode.ts`): its end is theirs, whatever runs. */
   readonly grasses: Set<{ dispose(): void }>
+  /** What waits for a component's collision, by its rank (`Terrain.solidAt`, `ground.ts`): none
+   *  while nothing waits, so a load costs one test. */
+  solid: Map<number, SolidWaiter[]> | null
+  /** Whether it left its world for good (`solidAbandoned`): never solid again, so what would wait
+   *  for its collision is refused at once. */
+  left: boolean
 }
 
 /** The state of a terrain of `data`, under `root`, drawn in `material`, solid if `collision`. */
@@ -96,8 +128,11 @@ export function terrainState(
   return {
     data,
     material,
+    worn: material,
+    cover: null,
+    coverMoved: false,
     root,
-    held: new Array<HeldComponent | undefined>(count),
+    held: Object.assign(new Array<HeldComponent | undefined>(count), { revision: 0 }),
     loadingRange: Infinity,
     collision,
     views: new Float64Array(5),
@@ -113,5 +148,7 @@ export function terrainState(
     forget: null,
     clock: null,
     grasses: new Set(),
+    solid: null,
+    left: false,
   }
 }

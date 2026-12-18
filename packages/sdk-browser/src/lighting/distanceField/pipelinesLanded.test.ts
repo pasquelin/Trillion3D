@@ -9,7 +9,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../deferred/compileLedger.ts'
+import { noteFirstImage } from '../deferred/compileLedger.ts'
+import { swappedAfterFirstImage } from '../deferred/swapIn.fixture.ts'
 import { disposeDistanceFields, encodeDistanceFields } from './frame.ts'
 import { rig } from './frameRig.fixture.ts'
 import { globalPipelinesOf } from './globalPipelines.ts'
@@ -27,13 +28,12 @@ test("the global field's passes landing draw the view again, once; no frame wait
   }
   assert.equal(globalPipelinesOf(device).ready, false, 'the passes compile')
   assert.equal(seen.rt.distanceFields?.scene.meshes.count, 0, 'nothing placed meanwhile')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const landing = swapsSettled(device)
-  assert.ok(landing, "a page's read waits for them")
-  assert.deepEqual(seen.told, [], 'not landed yet')
-  await landing
-  assert.equal(globalPipelinesOf(device).ready, true)
-  assert.deepEqual(seen.told, [CAUSE.programLanded], 'their landing draws the view again, once')
+  const landed = async (read: Promise<undefined>) => {
+    assert.deepEqual(seen.told, [], 'not landed yet')
+    await read
+    assert.equal(globalPipelinesOf(device).ready, true)
+  }
+  await swappedAfterFirstImage(device, seen.told, landed, 1)
   await seen.image()
   assert.equal(seen.rt.distanceFields?.scene.meshes.count, 1, 'the image it draws places the field')
   assert.deepEqual(seen.told, [CAUSE.programLanded], 'nothing more told')

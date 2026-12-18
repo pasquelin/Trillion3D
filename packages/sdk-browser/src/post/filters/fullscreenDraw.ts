@@ -1,4 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 
 /**
  * A fullscreen draw over one colour target, as the post chain's passes make it: the one
@@ -8,8 +9,7 @@ import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
  * `label` names the passes in the profile (`../../diagnostic/time/stage/passLabels.ts`).
  */
 export function fullscreenDraw(label: string) {
-  const attachment = { loadOp: 'clear', storeOp: 'store' } as GPURenderPassColorAttachment
-  const descriptor: GPURenderPassDescriptor = { label, colorAttachments: [attachment] }
+  const { target: attachment, descriptor } = clearedColourTarget(label)
   const groups: GPUBindGroup[] = []
   return (
     encoder: GPUCommandEncoder,

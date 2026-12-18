@@ -5,6 +5,7 @@ import { CUBE_CAPTURE_RULES, cubeCaptureSide } from '../../contracts/cubeCapture
 import { resolveSettings } from '../../contracts/settingRules.ts'
 import { cubeCaptureRadius, resolveCubeCapture } from './contracts.ts'
 import { createSceneCubeCaptureStore } from './store.ts'
+import { provesNamedStore } from '../namedStore.fixture.ts'
 
 test('a cube capture: the defaults in metres, each field held to its range, a wrong field refused', () => {
   const bare = resolveCubeCapture({ id: 'a' })
@@ -54,14 +55,14 @@ test('the radius that orders captures: a sphere its radius, a box the length of 
 
 test('the store: names unique, a change bumps the revision, the same value changes nothing', () => {
   const store = createSceneCubeCaptureStore()
-  store.add({ id: 'a', brightness: 2 })
-  assert.throws(() => store.add({ id: 'a' }), { code: 'DUPLICATE_SCENE_CUBE_CAPTURE' })
-  const revision = store.revision
-  store.set('a', { brightness: 2 })
-  assert.equal(store.revision, revision)
-  store.set('a', { brightness: 3 })
+  provesNamedStore(
+    store,
+    { id: 'a', brightness: 2 },
+    { brightness: 2 },
+    { brightness: 3 },
+    { duplicate: 'DUPLICATE_SCENE_CUBE_CAPTURE', unknown: 'UNKNOWN_SCENE_CUBE_CAPTURE' },
+  )
   assert.equal(store.get('a')!.brightness, 3)
-  assert.throws(() => store.set('zz', {}), { code: 'UNKNOWN_SCENE_CUBE_CAPTURE' })
 })
 
 test('the settings: the defaults, the cube side the power of two at or below the resolution', () => {

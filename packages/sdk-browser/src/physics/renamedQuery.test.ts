@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../math/src/constants.ts'
-import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { refusedAs } from '../../../../tests/kit/assert/refused.ts'
 import { HIT_WORDS } from '../../../sdk-core/src/physics/layout.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
@@ -95,13 +95,10 @@ test('an overlap mode a page does not name is refused, never written as the word
   // The layout's table holds the module's own modes of channels sought, and every object's words:
   // a typo was written 0, all bodies listed, and `multiSought` with no channels found none.
   for (const mode of ['stoping', 'toString', 'multiSought', 'anySought', '__proto__', 2])
-    await assert.rejects(overlapWords({ mode }), (error: unknown) => {
-      assert.ok(error instanceof EngineError, String(mode))
-      assert.equal(error.code, 'OVERLAP_MODE')
-      assert.match(error.message, /does not exist: multi, any, stopping\./)
-      assert.deepEqual(error.details, { mode })
-      return true
-    })
+    await assert.rejects(
+      overlapWords({ mode }),
+      refusedAs('OVERLAP_MODE', /does not exist: multi, any, stopping\./, { mode }, String(mode)),
+    )
   assert.deepEqual(await overlapWords({}), await overlapWords({ mode: 'multi' }), 'multi for none')
 })
 
@@ -127,13 +124,14 @@ test("a query's collision written as a channel alone is the collision on that ch
 test("a query's collision that is neither a channel nor an object is refused, never read as its fallback", async () => {
   for (const collision of [true, ['camera'], () => 'camera'])
     for (const words of [castWords, overlapWords])
-      await assert.rejects(words({ collision }), (error: unknown) => {
-        assert.ok(error instanceof EngineError)
-        assert.equal(error.code, 'COLLISION_CHANNEL')
-        assert.match(error.message, /is a channel, by name or by number, or a collision/)
-        assert.equal((error.details as { collision: unknown }).collision, collision)
-        return true
-      })
+      await assert.rejects(
+        words({ collision }),
+        refusedAs(
+          'COLLISION_CHANNEL',
+          /is a channel, by name or by number, or a collision/,
+          (details) => assert.equal(details.collision, collision),
+        ),
+      )
   // A name of no channel is refused by the channel's own refusal.
   await assert.rejects(castWords({ collision: 'nowhere' }), { code: 'COLLISION_CHANNEL' })
 })

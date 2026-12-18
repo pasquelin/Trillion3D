@@ -4,7 +4,7 @@
  * then, where the screen cannot answer, in the scene: the meshes' distance fields and the world
  * field lit by the surface atlas, a sharp ray sent whole to the scene's triangles where the image
  * traces them; and each pixel's reflected light accumulates over the images
- * (`docs/engine/light-that-bounces.md`, "Reflection rays"). What the screen never drew — what
+ * (`docs/engine/light-that-bounces/reflection-rays-classification.md`, "Reflection rays"). What the screen never drew — what
  * left the frame, what hides behind something, the side the eye never faces — must still be
  * reflected: a reflection that vanishes when what it shows leaves the screen is the defect this
  * chart is built around. The mirror and rough metal charts judge one block's trail with every

@@ -90,43 +90,71 @@ test('a sibling with no tile there is asked of nobody: only the places that were
   assert.equal(moved.length, 1)
 })
 
-test('a sibling of half the size is stamped one level finer down, at the same tile of the image', () => {
-  const { hold, stamp, clockOf } = scene()
-  // 4096² level 2 is 1024²: 4 tiles a side; 2048² level 1 is 1024² too, the same 4 tiles a side.
-  hold('color', { slot: 1, level: 2, tx: 3, ty: 1 }, 10)
-  hold('color', { slot: 3, level: 1, tx: 3, ty: 1 }, 40)
-  hold('color', { slot: 3, level: 2, tx: 3, ty: 1 }, 41)
-  stamp({ slot: 1, level: 2, tx: 3, ty: 1 }, 6)
-  assert.equal(clockOf('color', 40), 6, 'the level its size puts it at')
-  assert.equal(clockOf('color', 41), 0, 'not the same level number')
-})
-
-test('a sibling of half the size, read at its finest, is stamped at the tile that covers the same image', () => {
-  const { hold, stamp, clockOf } = scene()
-  // 4096² level 0 has no level of 2048² to match: the finest of it, whose tile covers 2 x 2 of the pixel's.
-  hold('color', { slot: 1, level: 0, tx: 5, ty: 3 }, 10)
-  hold('color', { slot: 3, level: 0, tx: 2, ty: 1 }, 40)
-  hold('color', { slot: 3, level: 0, tx: 5, ty: 3 }, 41)
-  stamp({ slot: 1, level: 0, tx: 5, ty: 3 }, 8)
-  assert.equal(clockOf('color', 40), 8, 'its tile of the same region')
-  assert.equal(clockOf('color', 41), 0, 'not the tile of the same index')
-})
-
-test('a sibling of twice the size is stamped at its coarser level, the same tile', () => {
-  const { hold, stamp, clockOf } = scene()
-  // Texture 3 (2048²) lists colour 1 (4096²): its level 1 is read at level 2 of the large one.
-  hold('color', { slot: 3, level: 1, tx: 2, ty: 1 }, 40)
-  hold('color', { slot: 1, level: 2, tx: 2, ty: 1 }, 10)
-  stamp({ slot: 3, level: 1, tx: 2, ty: 1 }, 4)
-  assert.equal(clockOf('color', 40), 4)
-})
-
-test('the siblings of a tile of a coarser level are the tiles of that level', () => {
-  const { hold, stamp, clockOf } = scene()
-  hold('color', { slot: 1, level: 2, tx: 1, ty: 1 }, 10)
-  hold('color', { slot: 2, level: 2, tx: 1, ty: 1 }, 20)
-  hold('color', { slot: 2, level: 0, tx: 1, ty: 1 }, 21)
-  stamp({ slot: 1, level: 2, tx: 1, ty: 1 }, 5)
-  assert.equal(clockOf('color', 20), 5, 'its tile of that level')
-  assert.equal(clockOf('color', 21), 0, 'not its tile of another level')
-})
+/** A colour sibling of another size, stamped at the tile that covers the same image: each case
+ *  holds the colour places `held` (slot, level, tile, place), stamps the first at `clock`, and reads
+ *  each place `read` at the clock it must hold. */
+const OTHER_SIZES: {
+  name: string
+  held: [TileKey, number][]
+  clock: number
+  read: [number, number, string][]
+}[] = [
+  {
+    // 4096² level 2 is 1024²: 4 tiles a side; 2048² level 1 is 1024² too, the same 4 tiles a side.
+    name: 'a sibling of half the size is stamped one level finer down, at the same tile of the image',
+    held: [
+      [{ slot: 1, level: 2, tx: 3, ty: 1 }, 10],
+      [{ slot: 3, level: 1, tx: 3, ty: 1 }, 40],
+      [{ slot: 3, level: 2, tx: 3, ty: 1 }, 41],
+    ],
+    clock: 6,
+    read: [
+      [40, 6, 'the level its size puts it at'],
+      [41, 0, 'not the same level number'],
+    ],
+  },
+  {
+    // 4096² level 0 has no level of 2048² to match: the finest of it, whose tile covers 2 x 2 of the pixel's.
+    name: 'a sibling of half the size, read at its finest, is stamped at the tile that covers the same image',
+    held: [
+      [{ slot: 1, level: 0, tx: 5, ty: 3 }, 10],
+      [{ slot: 3, level: 0, tx: 2, ty: 1 }, 40],
+      [{ slot: 3, level: 0, tx: 5, ty: 3 }, 41],
+    ],
+    clock: 8,
+    read: [
+      [40, 8, 'its tile of the same region'],
+      [41, 0, 'not the tile of the same index'],
+    ],
+  },
+  {
+    // Texture 3 (2048²) lists colour 1 (4096²): its level 1 is read at level 2 of the large one.
+    name: 'a sibling of twice the size is stamped at its coarser level, the same tile',
+    held: [
+      [{ slot: 3, level: 1, tx: 2, ty: 1 }, 40],
+      [{ slot: 1, level: 2, tx: 2, ty: 1 }, 10],
+    ],
+    clock: 4,
+    read: [[40, 4, 'its coarser level']],
+  },
+  {
+    name: 'the siblings of a tile of a coarser level are the tiles of that level',
+    held: [
+      [{ slot: 1, level: 2, tx: 1, ty: 1 }, 10],
+      [{ slot: 2, level: 2, tx: 1, ty: 1 }, 20],
+      [{ slot: 2, level: 0, tx: 1, ty: 1 }, 21],
+    ],
+    clock: 5,
+    read: [
+      [20, 5, 'its tile of that level'],
+      [21, 0, 'not its tile of another level'],
+    ],
+  },
+]
+for (const { name, held, clock, read } of OTHER_SIZES)
+  test(name, () => {
+    const { hold, stamp, clockOf } = scene()
+    for (const [key, index] of held) hold('color', key, index)
+    stamp(held[0][0], clock)
+    for (const [index, at, what] of read) assert.equal(clockOf('color', index), at, what)
+  })

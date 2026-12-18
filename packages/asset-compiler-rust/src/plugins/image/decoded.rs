@@ -61,6 +61,37 @@ pub struct ImageDecoded {
     pub wide: Option<Vec<u16>>,
 }
 
+/// A codec whose blocks the engine samples as the file stores them: the stored family's layouts
+/// (BC7 colour, BC5 normal map, BC4 one channel). Every other block codec reaches the bake as
+/// pixels only.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BlockCodec {
+    Bc4,
+    Bc5,
+    Bc7,
+}
+
+impl BlockCodec {
+    /// The codec's name: the extension the bake gives its level files (`BlockFormat::file_name`).
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Bc4 => "bc4",
+            Self::Bc5 => "bc5",
+            Self::Bc7 => "bc7",
+        }
+    }
+}
+
+/// The 4 × 4 blocks a file stores, row-major, level 0 first then — a DDS's — each level it stores
+/// below it; a KTX2 hands its level 0 alone, the level its driver reads:
+/// the bytes the bake keeps where they read back exactly as the chain it would otherwise encode,
+/// so that a texture received compressed for the GPU is not compressed a second time (#51).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SourceBlocks {
+    pub codec: BlockCodec,
+    pub levels: Vec<Vec<u8>>,
+}
+
 impl ImageDecoded {
     /// A decoded image and its transfer function — read from the file, or lent by the format's
     /// convention (sRGB for bytes, linear for floats) — nothing to report.

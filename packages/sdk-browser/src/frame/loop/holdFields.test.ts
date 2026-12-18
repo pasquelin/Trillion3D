@@ -6,24 +6,14 @@
 // !runtime.pace.loading()` dropped (a view drawn for a build before the first image).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame } from './hold.ts'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { drawFinalImage, settledRt } from './hold.fixture.ts'
+import { drawFinalImage } from './hold.fixture.ts'
+import { quietRt } from './holdFrame.fixture.ts'
 
 installGpuGlobals()
-
-/** A quiet view, two identical frames kept. */
-function quietRt() {
-  const rt = settledRt()
-  Object.assign(rt.run, { diagnostic: 'beauty', textureConverging: false })
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
-  return rt
-}
 
 test('a quiet view is drawn while a run-time mesh has its field built, and held once the build ended', () => {
   const rt = quietRt()

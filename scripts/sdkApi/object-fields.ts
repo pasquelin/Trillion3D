@@ -10,7 +10,7 @@
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
-import { namesOf } from './declared-names.ts'
+import { declaredName, namesOf } from './declared-names.ts'
 import type { SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
 import {
   brandOf,
@@ -173,20 +173,9 @@ function holdsNothing(symbol: ts.Symbol) {
 
 /** The class, interface or type alias `name` declared in `source`. */
 function declared(source: ts.SourceFile, name: string) {
-  let found: ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration | undefined
-  const visit = (node: ts.Node) => {
-    if (
-      (ts.isClassDeclaration(node) ||
-        ts.isInterfaceDeclaration(node) ||
-        ts.isTypeAliasDeclaration(node)) &&
-      node.name?.text === name
-    )
-      found = node
-    else ts.forEachChild(node, visit)
-  }
-  visit(source)
-  if (!found?.name) throw new Error(`No ${name} declared in ${source.fileName}`)
-  return found.name
+  const found = declaredName(source, name)
+  if (!found) throw new Error(`No ${name} declared in ${source.fileName}`)
+  return found
 }
 
 /** The field `symbol` declares, where a form draws it. */

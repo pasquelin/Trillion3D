@@ -29,7 +29,7 @@ export type {
 } from './contracts/hlodAbi.ts'
 export type { HlodShapePreservation } from './contracts/meshBuildAbi.ts'
 export type { MaterialDomain } from './contracts/volumeMaterial.ts'
-export type { ObjectMobility } from './contracts/objectAbi.ts'
+export type { GrassUnder, ObjectMobility } from './contracts/objectAbi.ts'
 export type { PartitionStreamBounds } from './contracts/partitionGridRules.ts'
 export type { ResponsiveLevel } from './contracts/materialAbi.ts'
 export type { Simplification } from './contracts/compilerAbi.ts'

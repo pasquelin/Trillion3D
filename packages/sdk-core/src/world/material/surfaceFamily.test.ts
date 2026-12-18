@@ -3,7 +3,7 @@
 // is made or written, unchanged, so a world never meets it at draw time and no image stops.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../../contracts/cache.ts'
+import { materialRefusal } from './graph/graphRefusal.fixture.ts'
 import { Texture } from '../texture/texture.ts'
 import { material } from './index.ts'
 import { litFamily, unreadMapRefusal, type SurfaceFamily } from './surfaceFamily.ts'
@@ -43,14 +43,7 @@ test('a colour map is refused on a matcap alone, whose picture is its `matcap`',
 
 /** Whether `make` throws the material refusal, naming `parameter`. */
 const refusedFor = (make: () => unknown, parameter: string) =>
-  assert.throws(
-    make,
-    (error: unknown) =>
-      error instanceof EngineError &&
-      error.code === 'INVALID_MATERIAL' &&
-      error.details.parameter === parameter &&
-      new RegExp(parameter).test(error.message),
-  )
+  assert.throws(make, materialRefusal('parameter', parameter, new RegExp(parameter)))
 
 test('a matcap that declares a map is refused at its creation, not at its first image', () => {
   const picture = new Texture()

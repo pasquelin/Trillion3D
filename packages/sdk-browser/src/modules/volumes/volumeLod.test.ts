@@ -7,8 +7,9 @@ import { DENSITY_VOLUME_PRESHADING_MIPS_WGSL, mipDispatchOf } from './preshading
 import { dropHeld, type State } from './liveShadingState.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { lightingCacheResolution, volumeResolutionOf } from './liveShadingGpu.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const identity = Array.from(IDENTITY_MATRIX4)
 // A projection whose sides contain the points in front of the eye on -z.
 const viewProjection = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0]
 const view = {

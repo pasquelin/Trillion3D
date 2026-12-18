@@ -65,6 +65,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   gpuSelection: GpuSelection | undefined
   /** Hi-Z pyramid built this submission: the transparent test never strips another image's. */
   hizPyramidFresh: boolean
+  /** The image's trace layers left to the seal of the depth after the surfaces are written
+   *  (`PassSlotCode.sealsPyramid`), not built yet: built by the seal, else after its point
+   *  (`../../../visibility/passes/passes.ts`). */
+  hizTraceOwed: boolean
   /** Level 0 of the Hi-Z holds this image's whole opaque depth: the pyramid's nearest layer,
    *  which the reflections march, can be built from it (`../../../lighting/reflections/frame.ts`). */
   depthDrawn: boolean

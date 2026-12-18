@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { airBlock, airLight, blockRows } from '../../materials/texture/airBlock.fixture.ts'
+import { airBlock, airLight } from '../../materials/texture/airBlock.fixture.ts'
+import { quadsOf } from '../../../../math/src/sequence/lists.fixture.ts'
 import { airProgram, type AirBindings } from './programs.ts'
 import { capture360Program } from './capture360Wgsl.ts'
 import { hazeProgram } from './hazeWgsl.ts'
@@ -21,6 +22,7 @@ import {
 import { AIR_CLOUD_SHADOW } from './binding.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { cloudHazeProgram, skyFaceProgram } from '../../modules/sky/kit.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** A map's texel the lookups below read: the front depth, the mean extinction, the greatest optical depth. */
 const TEXEL = [0, 1, Math.LN2, 1]
@@ -81,7 +83,7 @@ fn marchedUp()->vec3f{
 }`,
   )
   const { marchedUp } = shaderRun<{ marchedUp: () => number[] }>(program.code, ['marchedUp'], {
-    directLights: { atmosphere: blockRows(airBlock(...lights)) },
+    directLights: { atmosphere: quadsOf(airBlock(...lights)) },
     transmittanceAt: () => [1, 1, 1],
     multiScatterAt: () => [multi, multi, multi],
     ...scopeOf(far),
@@ -158,7 +160,7 @@ test('the block holds the sky occlusion map’s matrix and far depth, an identit
   writeCloudShadowBlock(words, [undefined, undefined], [1, 2, 3])
   assert.deepEqual(
     Array.from(words.subarray(at.clipSky, at.clipSky + 16)),
-    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    Array.from(IDENTITY_MATRIX4),
   )
   assert.equal(words[at.far + 2], 0)
 })

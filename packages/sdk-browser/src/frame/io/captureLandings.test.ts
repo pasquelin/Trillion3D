@@ -10,6 +10,7 @@ import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { captureColorView } from './colorCapture.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks. */
 const GRANTS = {
@@ -45,7 +46,7 @@ test('a capture of one image asked as the sorted switch is written reads the ima
     () => void (ended = true),
   )
   for (let tries = 0; tries < 40 && !ended; tries++) {
-    await new Promise((next) => setImmediate(next))
+    await turns(1)
     await land()
   }
   await capturing

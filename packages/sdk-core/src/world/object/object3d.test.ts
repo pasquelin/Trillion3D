@@ -14,6 +14,9 @@ import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
+import { ObjectPhysics, type PhysicsHost } from '../../physics/index.ts'
+import { box } from '../geometry/basic.ts'
+import { Material } from '../material/material.ts'
 
 const nearVector = (actual: Vector3, expected: number[]) =>
   near(actual.toArray(), expected, 'the vector', 1e-12)
@@ -191,4 +194,22 @@ test('applyMatrix4 uses the current pose in automatic mode and the authored matr
   manual.position.set(100, 100, 100)
   manual.applyMatrix4(new Matrix4().makeTranslation(1, 2, 3))
   nearVector(manual.position, [6, 8, 10])
+})
+
+// A page changes a height field's arrays in place, then sets the body again to have it made of them:
+// a group, which holds one as a mesh does, makes it again the same way.
+test('a group or a mesh set again to the body it holds has it made again; another body, never', () => {
+  for (const node of [new Group(), new Mesh(box(1, 1, 1), new Material('meshStandard'))]) {
+    const rebuilt: ObjectPhysics[] = []
+    const body = new ObjectPhysics({
+      type: 'static',
+      shape: { type: 'heightField', sampleCount: 3, quad: 1, heights: new Float32Array(9) },
+    })
+    node.physics = body
+    body._host = { rebuild: (made: ObjectPhysics) => rebuilt.push(made) } as unknown as PhysicsHost
+    node.physics = body
+    assert.deepEqual(rebuilt, [body], `${node.type}: the same body made again`)
+    node.physics = { type: 'static', shape: { type: 'box', halfExtents: [1, 1, 1] } }
+    assert.equal(rebuilt.length, 1, `${node.type}: another body is made as any new one is`)
+  }
 })

@@ -13,8 +13,6 @@ import {
   flagSetting,
   readAtOpen,
   rulesOf,
-  settingFits,
-  type SettingRule,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   memberOf,
@@ -25,6 +23,7 @@ import {
 import { settingRuleProperties } from '../../../../sdk-core/src/llm/settingProperties.ts'
 import { familyWriters } from '../../api/familyWriters.ts'
 import { worldSwitches } from './switches.ts'
+import { another } from '../../api/anotherSetting.fixture.ts'
 
 const FAMILIES = SETTING_FAMILIES as unknown as Readonly<Record<string, { rules: FamilyRules }>>
 
@@ -35,15 +34,6 @@ const DECIDED = Object.entries(FAMILIES).flatMap(([name, { rules }]) =>
     return decided ? [{ name, field, rule, decided }] : []
   }),
 )
-
-/** A value `rule` takes that is not its default. */
-function another(rule: SettingRule): unknown {
-  if (rule.kind === 'flag') return !rule.default
-  if (rule.kind === 'choice') return rule.choices.find((name) => name !== rule.default)
-  if (rule.kind === 'int' || rule.kind === 'float')
-    return [rule.default + 1, rule.default - 1].find((value) => settingFits(rule, value))
-  return undefined
-}
 
 /** What the console was warned of while `run` ran. */
 function warned(run: () => void) {
@@ -95,7 +85,7 @@ for (const { name, field, rule, decided } of DECIDED)
     const { families, reached } = world(true),
       family = families[name]!
     const before = family.get(field),
-      value = another(rule)
+      value = another(rule, rule.default)
     assert.notEqual(value, undefined, 'a value besides the default')
     assert.deepEqual(
       warned(() => family.set({ [field]: before })),
@@ -133,7 +123,7 @@ for (const { name, field, rule, decided } of DECIDED)
 test('a switch decided when the world opens, written before any session, is the page’s: applied, nothing said', () => {
   const { families } = world(false)
   for (const { name, field, rule } of DECIDED) {
-    const value = another(rule)
+    const value = another(rule, rule.default)
     assert.deepEqual(
       warned(() => families[name]!.set({ [field]: value })),
       [],
@@ -152,8 +142,8 @@ test("the session's own setters refuse the same way: by the field's name, once, 
     >
     const write = writers[setterOf(name)]!
     const said = warned(() => {
-      write(field, another(rule))
-      write(field, another(rule))
+      write(field, another(rule, rule.default))
+      write(field, another(rule, rule.default))
     })
     assert.equal(said.length, 1, `${field}: said once`)
     if (decided === true) {
@@ -164,7 +154,7 @@ test("the session's own setters refuse the same way: by the field's name, once, 
         said[0],
         `[trillion3d] ${field}: applied, but ${decided} keep the verdict the world opened with`,
       )
-      assert.equal(context[field], another(rule), `${field}: applied`)
+      assert.equal(context[field], another(rule, rule.default), `${field}: applied`)
     }
   }
 })

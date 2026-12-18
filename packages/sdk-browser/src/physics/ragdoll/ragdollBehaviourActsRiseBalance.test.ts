@@ -26,13 +26,21 @@ import { RAGDOLL_TUNING } from '../../../../sdk-core/src/physics/ragdoll/ragdoll
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { centreOf, G, lowestOf, made, once, tipOf, withPerson } from './ragdollBehaviour.fixture.ts'
+import {
+  centreOf,
+  G,
+  lowestOf,
+  lowestPoint,
+  made,
+  once,
+  tipOf,
+  withPerson,
+} from './ragdollBehaviour.fixture.ts'
 import { DEG, frames, n, rankOf, seconds, trunkOf, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { slope } from './ragdollBehaviourGround.fixture.ts'
 import { withFeet } from './ragdollFeet.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The most its trunk leans off up and stands upright, radians: a person standing. */
 const UPRIGHT = 15 * DEG
@@ -45,9 +53,6 @@ const UP = new Vector3(0, 1, 0)
 
 /** The row's humanoid, its hands and a person's joints (`withPerson`), on a person's feet. */
 const footed = (asset: RagdollAsset) => withFeet(withPerson(asset))
-
-/** The ground under `ragdoll`: the lowest of its parts' lowest points. */
-const groundOf = (ragdoll: Ragdoll) => minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
 
 /** One frame from its balance's taking it on: its pelvis's height over the ground it stood on, its
  *  trunk's cosine to up, and how far its lower sole's lowest point stands over that ground. */
@@ -94,7 +99,7 @@ const stoodUp = once(async () => {
   for (let f = 0; f < frames(row.within); f++) {
     world.run(1)
     if (f === 0) {
-      floor = groundOf(ragdoll)
+      floor = lowestPoint(ragdoll)
       stand = centreOf(ragdoll, 0).y - floor
       before = ankles()
     }
@@ -104,7 +109,7 @@ const stoodUp = once(async () => {
     if (fell >= 0 && stood < 0 && ragdoll.is('standing')) {
       stood = f
       heardTo = told.length
-      const ground = groundOf(ragdoll)
+      const ground = lowestPoint(ragdoll)
       const pelvis = centreOf(ragdoll, 0).y - ground
       const higher = maxOf(soles.map((k) => lowestOf(ragdoll, k) - ground))
       then = { hips: pelvis, trunk: Math.acos(Math.min(upright, 1)), soles: higher }
@@ -253,7 +258,7 @@ for (const { way, angle, turn } of SLOPES)
       if (fell < 0 && ragdoll.is('fallen')) fell = f
       if (fell < 0 || !ragdoll.is('standing')) continue
       stood = f
-      const ground = groundOf(ragdoll)
+      const ground = lowestPoint(ragdoll)
       trunk = Math.acos(Math.min(trunkOf(ragdoll).normalize().y, 1))
       pelvis = centreOf(ragdoll, 0).y - ground
       over = soles.map((k) => lowestOf(ragdoll, k) - ground)

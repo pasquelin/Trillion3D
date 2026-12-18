@@ -1,3 +1,4 @@
+import { copyVector3 } from '../../../../../math/src/vector/vector.ts'
 import type { ResolvedAtmosphere } from '../../../../../sdk-core/src/scene/core/atmosphere.ts'
 import type {
   SkyLightPart,
@@ -126,9 +127,6 @@ export const writeBlock = (
  *  into `floats` at `at`, nothing allocated: what the copy's and the faces' blocks mix the
  *  directions under the horizon with. */
 export function writeLowerHemisphere(floats: Float32Array, at: number, light: SkyLightSettings) {
-  const lower = light.lowerHemisphereColor
-  floats[at] = lower[0]
-  floats[at + 1] = lower[1]
-  floats[at + 2] = lower[2]
+  copyVector3(floats, light.lowerHemisphereColor, at)
   floats[at + 3] = light.lowerHemisphereCoverage
 }

@@ -35,6 +35,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { drawnDecals } from './wanted.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 
 /**
  * THE DECALS IN THE FRAME (`../../../../sdk-core/src/scene/decal/contracts.ts`): once the opaque
@@ -59,7 +60,7 @@ const DECAL_TEXTURE_REFUSAL = {
 }
 
 /** The decals' GPU state of each device, by the store it draws. */
-const states = new WeakMap<GPUDevice, WeakMap<object, DecalGpu>>()
+const gpuOf = oncePerDeviceKey<object, DecalGpu>(createDecalGpu)
 
 /** A draw an image writes in place (`image.draws`). */
 type HeldDraw = { -readonly [K in keyof DecalDraw]: DecalDraw[K] }
@@ -120,14 +121,6 @@ function leftOf(rt: WebgpuPagesRuntime) {
 
 /** `last` told a decal waits: none is drawn of it this image. */
 const wait = (last: Left) => void (last.waiting = true)
-
-function gpuOf(device: GPUDevice, store: object) {
-  let byStore = states.get(device)
-  if (!byStore) states.set(device, (byStore = new WeakMap()))
-  let gpu = byStore.get(store)
-  if (!gpu) byStore.set(store, (gpu = createDecalGpu(device)))
-  return gpu
-}
 
 function layersOf(colours: GPUTexture) {
   let views = layerViews.get(colours)
@@ -392,7 +385,7 @@ export function encodeDecals(
   }
   const { surfaces, depthView } = rt.gpu
   // A scene that held decals and holds none lets their uniforms and programs go.
-  if (store && !store.count) states.get(device)?.get(store)?.keep(NOTHING, NOTHING)
+  if (store && !store.count) gpuOf.known(device, store)?.keep(NOTHING, NOTHING)
   if (!store?.count || !surfaces || !depthView || !drawsLit(rt.run.diagnostic)) {
     // Nothing laid: the lists cut once to nothing, as the decals went.
     if (laid.length) laid.length = 0
@@ -462,11 +455,12 @@ export function releaseDecals(rt: WebgpuPagesRuntime) {
   image.textures.length = 0
   image.scene.depth = undefined as unknown as GPUTextureView
   releaseEveryView(rt, left.release)
-  const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
-  const store = rt.context.sceneDecals
-  const gpu = store && byStore?.get(store)
-  if (!store || !byStore || !gpu) return false
-  byStore.delete(store)
+  const device = rt.gpu.device,
+    store = rt.context.sceneDecals
+  if (!store || !device) return false
+  const gpu = gpuOf.known(device, store)
+  if (!gpu) return false
+  gpuOf.forget(device, store)
   gpu.release()
   return true
 }

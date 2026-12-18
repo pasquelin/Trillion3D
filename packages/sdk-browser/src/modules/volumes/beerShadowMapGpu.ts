@@ -3,6 +3,7 @@ import { LIGHT_KIND } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { BEER_MAP_FACES } from './beerShadowMapWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { transformAffinePoint } from '../../../../math/src/vector/vector.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The bytes of the map uniform (`DvShadow`): the info words, the bounding sphere, the near distance. */
@@ -56,9 +57,7 @@ export function boundingSphere(
   for (const { toWorld: m, centre, extent } of boxes)
     for (let k = 0; k < 8; k++) {
       const p = [0, 1, 2].map((i) => centre[i] + extent[i] * (k & (1 << i) ? 1 : -1))
-      corners.push(
-        [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]),
-      )
+      corners.push(transformAffinePoint([0, 0, 0], m, p[0], p[1], p[2]))
     }
   const centre = [0, 1, 2].map(
     (i) => (minOf(corners.map((c) => c[i])) + maxOf(corners.map((c) => c[i]))) / 2,

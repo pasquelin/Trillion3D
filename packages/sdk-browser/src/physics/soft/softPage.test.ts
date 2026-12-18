@@ -21,6 +21,7 @@ import { createPhysicsBodies } from '../bodies/bodies.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import { createSessionHost } from '../session/sessionHost.ts'
 import { createPendingPushes } from '../session/sessionPushes.ts'
+import { createPendingFields } from '../session/sessionFields.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { drawnCloth, softRecords } from './softDrawn.fixture.ts'
 import { createSoftTick } from '../recordTick.ts'
@@ -187,6 +188,7 @@ test('a soft body with a contact handler asks for its events when made, and as h
     () => {},
     () => {},
     createPendingPushes(),
+    createPendingFields(),
   )
   const mesh = cloth(1)
   const stop = mesh.physics.on('enter', () => {})

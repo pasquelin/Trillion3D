@@ -21,6 +21,7 @@ import { giSampler, type GiResources } from '../../../lighting/translucentBounce
 import { traceGroupOf, type GiTraceInputs } from './traceGroup.ts'
 import type { trianglesBinder, TrianglesStage } from './trianglesStage.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
+import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 
 /** What a view keeps of the volume between two images: its resources at the size of the grid, the turn the two volumes take, whether the
  *  volume of the image before is a history to read and what it was made at, and what the surfaces read of this image's. */
@@ -118,14 +119,6 @@ export const LAW_HISTORY_WORDS = 10
 const FRAME_IMAGE = new ArrayBuffer(TRANSLUCENT_BOUNCE_FRAME.words * 4)
 const FRAME_VIEWS = wordViews(FRAME_IMAGE)
 
-/** Four floats at the word `at` of the frame. */
-function put(f: Float32Array, at: number, x: number, y: number, z: number, w: number) {
-  f[at] = x
-  f[at + 1] = y
-  f[at + 2] = z
-  f[at + 3] = w
-}
-
 /** How an image reads the probe cache: whether it does, the cascades it reads and marks coarser than the one that covers a cell (none in the
  *  volume's own cache), and the shape of the maps. */
 export interface GiCacheRead {
@@ -149,10 +142,10 @@ function writeGiFrameTrace(
   u[at.grid + 1] = grid.y
   u[at.grid + 2] = grid.z
   u[at.grid + 3] = grid.shift
-  put(f, at.extent, image.width, image.height, 1 / image.width, 1 / image.height)
-  put(f, at.zParams, grid.logZScale, grid.logZOffset, grid.zScale, image.near)
+  putVec4(f, at.extent, image.width, image.height, 1 / image.width, 1 / image.height)
+  putVec4(f, at.zParams, grid.logZScale, grid.logZOffset, grid.zScale, image.near)
   translucentBounceJitter(v, image.frame, f, at.jitter)
-  put(
+  putVec4(
     f,
     at.trace,
     v.translucentBounceTracingResolution,
@@ -160,7 +153,7 @@ function writeGiFrameTrace(
     image.preExposure,
     1 / image.preExposure,
   )
-  put(
+  putVec4(
     f,
     at.depth,
     v.translucentBounceGridCenterOffsetFromDepthBuffer,
@@ -168,7 +161,7 @@ function writeGiFrameTrace(
     translucentBounceFootprintLevel(grid.shift),
     v.translucentBounceTraceFromVolume && !image.rays ? 1 : 0,
   )
-  put(
+  putVec4(
     f,
     at.rays,
     image.rays?.depthBias ?? 0,
@@ -186,7 +179,7 @@ function writeGiFrameFilter(
   image: GiImage,
   read: GiCacheRead,
 ) {
-  put(
+  putVec4(
     f,
     at.temporal,
     v.translucentBounceTemporalHistoryWeight,
@@ -195,7 +188,7 @@ function writeGiFrameFilter(
     read.bias,
   )
   const sigma = v.translucentBounceSpatialFilterStandardDeviation
-  put(
+  putVec4(
     f,
     at.spatial,
     v.translucentBounceSpatialFilterSampleCount,
@@ -203,7 +196,7 @@ function writeGiFrameFilter(
     1 / (sigma * Math.sqrt(TAU)),
     read.cached ? 1 : 0,
   )
-  put(
+  putVec4(
     f,
     at.cache,
     read.cache.radiusScale,
@@ -229,7 +222,7 @@ export function writeGiFrame(
   writeGiFrameFilter(f, at, v, image, read)
   f.set(state.previous, at.previous)
   // The eye's travel since the image before, subtracted in double precision.
-  put(
+  putVec4(
     f,
     at.eyeMoved,
     image.eye[0] - state.previousEye[0],

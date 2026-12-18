@@ -22,6 +22,12 @@ pub fn scale<T: Real, const N: usize>(a: [T; N], k: T) -> [T; N] {
 pub fn dot<T: Real, const N: usize>(a: [T; N], b: [T; N]) -> T {
     (0..N).fold(T::NEG_ZERO, |sum, i| sum + a[i] * b[i])
 }
+/// The products of two slices summed in index order from `+0.0`, up to the shorter: an empty or
+/// all negative-zero sum is `+0.0`, as the conjugate-gradient solvers' residuals take it.
+#[inline]
+pub fn dot_slice(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).fold(0.0, |sum, (x, y)| sum + x * y)
+}
 /// `dot(a, a)`.
 #[inline]
 pub fn squared_length<T: Real, const N: usize>(a: [T; N]) -> T {

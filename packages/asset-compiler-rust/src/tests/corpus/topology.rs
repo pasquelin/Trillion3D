@@ -66,9 +66,7 @@ fn t_junctions(seed: u64) -> Case {
 
 /// Every quad its own four vertices, nothing else to tell them apart.
 fn unwelded_duplicates(seed: u64) -> Case {
-    let mut rng = seeded(seed);
-    let amplitude = shapes::amplitude(&mut rng);
-    let quads = Exploded::new(&mut rng, shapes::NX, shapes::NY, amplitude);
+    let quads = Exploded::new(&mut seeded(seed));
     Case::new(
         "topology-unwelded-duplicates",
         quads.positions,

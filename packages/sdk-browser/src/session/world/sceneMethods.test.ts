@@ -11,6 +11,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { createGuideSet } from '../../modules/guides/engine.ts'
+import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 test('a move by name asks a frame only when the node moved', () => {
   const scene = new Object3D(),
@@ -21,10 +22,9 @@ test('a move by name asks a frame only when the node moved', () => {
   const moved: Object3D[] = []
   let frames = 0
   const move = namedMove(scene, { moved: (n) => moved.push(n) }, () => frames++)
-  const at = (x: number) => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1])
-  move('door', at(2))
+  move('door', Float32Array.from(translationList(2)))
   assert.deepEqual([moved, frames], [[node], 1], 'a real move marks the node and asks a frame')
-  move('door', at(2))
+  move('door', Float32Array.from(translationList(2)))
   assert.deepEqual([moved.length, frames], [1, 1], 'the same pose again asks nothing')
 })
 

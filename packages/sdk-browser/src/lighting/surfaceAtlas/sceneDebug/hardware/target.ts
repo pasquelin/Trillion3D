@@ -1,9 +1,11 @@
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../../gpu/core/passTargets.ts'
 import type { TileRect } from '../../visualizeModes.ts'
 import { HARDWARE_RADIANCE_FORMAT } from './answerWgsl.ts'
 import { HARDWARE_PARAMS } from './layout.ts'
@@ -22,20 +24,11 @@ const blitOf = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(1, 'float', '2d', FRAGMENT),
     ],
   })
-  const module = device.createShaderModule({ label: LABEL, code: TARGET_BLIT_WGSL })
   return {
     layout,
-    draw: preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        'hardwareBlit',
-        [{ format: DISPLAY_FORMAT }],
-        LABEL,
-      ),
-    ).ask(),
+    draw: preparedFullscreenCode(device, LABEL, TARGET_BLIT_WGSL, layout, 'hardwareBlit', [
+      { format: DISPLAY_FORMAT },
+    ]).ask(),
   }
 })
 
@@ -45,21 +38,10 @@ const targetTexture = (
   label: string,
   format: GPUTextureFormat,
   [width, height]: readonly [number, number],
-) =>
-  device.createTexture({
-    label: `${LABEL} ${label}`,
-    size: [width, height],
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+) => storageTexture(device, `${LABEL} ${label}`, [width, height], format)
 
 /** The blit's render pass, its one attachment rewritten at each blit: no descriptor made at a draw. */
-const blitAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const blitPass: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [blitAttachment] }
+const { target: blitAttachment, descriptor: blitPass } = loadedColourTarget(LABEL)
 
 /** Lays the radiance `group` binds over `rect` of `target`, in a pass of its own: nothing while the
  *  blit compiles. */

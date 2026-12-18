@@ -14,6 +14,7 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { heardOn } from '../../diagnostic/world/worldNotices.fixture.ts'
 import { createWorldCuts } from './cuts.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A mesh named `name` of one quad, its four vertices weighing joints 0 to 3, one each, drawn
  *  through a skeleton of `bones` bones where one is given. */
@@ -43,7 +44,7 @@ test('a mesh weighing joints past its skeleton is told by name, once a cut', asy
   const twin = object.mesh(arm.geometry, material.meshStandard())
   twin.skeleton = arm.skeleton
   await cuts.of(twin)
-  await new Promise(setImmediate)
+  await turns(1)
   stop()
   cuts.dispose()
   notices.close()

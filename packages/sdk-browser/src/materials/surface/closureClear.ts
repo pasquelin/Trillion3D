@@ -1,6 +1,7 @@
 import { layerView } from '../../gpu/core/textureViews.ts'
 import type { SurfaceBuffer } from './surfaceBuffer.ts'
 import { SURFACE_WORD_LAYERS, closureWordLayers } from './surfaceOutputs.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 
 /** The most bytes of colour attachments one render pass holds a sample (the default limit of every device). */
 const ATTACHMENT_BYTES = 32
@@ -19,12 +20,7 @@ function clears(views: readonly GPUTextureView[], bytes: number, label: string) 
   for (let at = 0; at < views.length; at += each)
     passes.push({
       label,
-      colorAttachments: views.slice(at, at + each).map((view) => ({
-        view,
-        loadOp: 'clear' as const,
-        storeOp: 'store' as const,
-        clearValue: [0, 0, 0, 0],
-      })),
+      colorAttachments: views.slice(at, at + each).map((view) => clearedView(view)),
     })
   return passes
 }

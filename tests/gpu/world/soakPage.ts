@@ -10,6 +10,7 @@
 // cycle is told from a growth once. A mutant
 // (`TRILLION3D_SOAK_MUTANT`) adds a leak or a slowdown to every frame of the play, for the proof
 // to catch; a folder (`TRILLION3D_SOAK_SNAPSHOTS`) takes each phase's snapshots.
+import { showPage } from '../../../bench/dawn/page/dom.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../packages/sdk-browser/src/session/world/pageLeave.ts'
 import { openEncoder } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
@@ -142,21 +143,15 @@ async function frameAt(soaked: Soaked, at: number, play = false) {
   return performance.now() - start
 }
 
-/** The page shown or hidden, as a browser tells it. */
-function shown(visible: boolean) {
-  Object.assign(document, { visibilityState: visible ? 'visible' : 'hidden', hidden: !visible })
-  document.dispatchEvent(new Event('visibilitychange'))
-}
-
 /** The page hidden past its delay — the live resources then kept in `hidden` —, then shown: the
  *  session opened again and drawn. */
 async function hideAndShow(soaked: Soaked, hidden: number[]) {
-  shown(false)
+  showPage(false)
   await new Promise((done) => setTimeout(done, HIDDEN_RELEASE_MS + RELEASE_GRACE_MS))
   await soaked.counter.settled()
   const kinds = soaked.counter.kinds()
   hidden.push(kinds.buffer + kinds.texture + kinds.querySet)
-  shown(true)
+  showPage(true)
   await soaked.world.awaitPages()
   for (let at = 0; at < SHOWN_FRAMES; at++) await frameAt(soaked, at)
 }

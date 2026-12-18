@@ -9,7 +9,7 @@ import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
 
 test("a tick's slowest step shows in world.physics.stats.stepMaxMs, beside the mean", async () => {
-  const { workers, restore } = fakeWorkers()
+  const { workers, ready, restore } = fakeWorkers()
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
@@ -19,7 +19,7 @@ test("a tick's slowest step shows in world.physics.stats.stepMaxMs, beside the m
     scene.add(crate)
     await loaded()
     const [worker] = workers
-    worker.onmessage({ data: { type: 'ready' } })
+    ready()
     physics.frame()
     const tick = { ...idleTick, steps: 3, step: 3, stepMs: 12, stepMaxMs: 7.5, active: 1 }
     worker.onmessage({ data: tick })

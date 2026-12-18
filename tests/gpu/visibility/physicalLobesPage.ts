@@ -151,7 +151,7 @@ type ReadOptions = PlaneOptions & {
 
 /** Each case's plane read into `result.readings` as it goes, so what ran before a failure is
  *  still reported. */
-export async function readCases(
+async function readCases(
   device: GPUDevice,
   events: unknown[],
   result: { readings?: Record<string, LobeReading> },
@@ -186,28 +186,28 @@ export const ANISOTROPY_CASES: Record<string, G.SurfaceParameters> = {
   strengthMapZero: { ...METAL, anisotropy: 0.8, anisotropyMap: texel(255, 128, 0, 255) },
 }
 
-/** Each case's opaque plane, read. */
-const opaque = (cases: Record<string, G.SurfaceParameters>, options?: PlaneOptions) =>
+/** Each case's plane, read: opaque, or blended where `options` say so. */
+export const planes = (cases: Record<string, G.SurfaceParameters>, options?: PlaneOptions) =>
   runOnDevice<{ readings: Record<string, LobeReading> }>((device, events, result) =>
     readCases(device, events, result, cases, options),
   )
 
 /** The anisotropic lobe's cases, and a direction map that turns it a quarter. */
 export const anisotropy = () =>
-  opaque({
+  planes({
     ...ANISOTROPY_CASES,
     directionMap: { ...METAL, anisotropy: 0.8, anisotropyMap: texel(128, 255, 255, 255) },
   })
 
 /** The clear coat's cases over the opaque matte base. */
-export const clearcoat = () => opaque(CLEARCOAT_CASES)
+export const clearcoat = () => planes(CLEARCOAT_CASES)
 
 /** The coat's roughness map, sharp and rough, and its normal map, flat and tilted along x — read
  *  with the coat keeping a normal of its own (`coatLayerNormal`), the only setting its normal map bends it under. */
 export const coatMaps = () => {
   const coat = { ...MATTE, clearcoat: 1, clearcoatRoughness: 1 }
   const sharp = { ...coat, clearcoatRoughnessMap: texel(0, 20, 0, 255) }
-  return opaque(
+  return planes(
     {
       sharp,
       rough: { ...coat, clearcoatRoughnessMap: texel(0, 255, 0, 255) },

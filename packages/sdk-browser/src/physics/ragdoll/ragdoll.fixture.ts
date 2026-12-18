@@ -1,4 +1,5 @@
 import '../../wasm/sdkWasm.fixture.ts'
+import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
   DEFAULT_PHYSICS_BUDGET,
@@ -7,6 +8,7 @@ import {
 } from '../../../../sdk-core/src/physics/options.ts'
 import { createSessionHost } from '../session/sessionHost.ts'
 import { createPendingPushes } from '../session/sessionPushes.ts'
+import { createPendingFields } from '../session/sessionFields.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_STATE_WORDS,
@@ -62,6 +64,7 @@ export function ragdollPage(
     () => void (dirty = true),
     () => {},
     createPendingPushes(),
+    createPendingFields(),
   )
   const bodies = createPhysicsBodies(writer, full, host, scene, state, {
     fixedStep: PHYSICS_STEP,
@@ -237,6 +240,7 @@ export function pacedFrame(
   world.bodies.kinematic.frame(clock.advanced, clock.left)
   world.frame(seconds, Math.max(1, steps))
   world.bodies.kinematic.settle()
+  world.bodies.kinematic.stepped(steps * clock.pace.fixedStep)
   for (let owing = steps; owing > 0; owing--) world.step(owing)
   if (steps > 0) world.receive(steps)
 }
@@ -244,9 +248,25 @@ export function pacedFrame(
 /** The local place and turn of `node`, as numbers. */
 export const localOf = (node: Object3D) => [...node.position.elements, ...node.quaternion.elements]
 
-/** The distance between two points. */
-export const gap = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+/** Asserts each of `ragdoll`'s bones on `model` stands where the animation set it: as `animated`,
+ *  part by part (`localOf`). */
+export const assertAnimated = (
+  model: LoadedModel,
+  ragdoll: Ragdoll,
+  animated: readonly (readonly number[])[],
+) =>
+  ragdoll.parts.forEach(({ bone }, k) =>
+    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
+  )
+
+/** Asserts each mark of `guides` stands on its part of `ragdoll`, part by part. */
+export const assertMarksOnParts = (guides: Object3D, ragdoll: Ragdoll) =>
+  guides.children.forEach((mark, k) =>
+    assert.deepEqual([...mark.position.elements], [...ragdoll.parts[k].position.elements]),
+  )
+
+/** The distance between two points: the maths' own (`distanceVector3`). */
+export { distanceVector3 as gap } from '../../../../math/src/vector/vector.ts'
 
 /** Whether every part of `ragdoll` stands at finite numbers. */
 export const finite = (ragdoll: Ragdoll) =>

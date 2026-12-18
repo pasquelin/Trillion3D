@@ -14,6 +14,7 @@ import {
   fillsBoxes,
   remplitMatrices,
 } from '../../../../../bench/perf/browser/support/wasmBatchCases.ts'
+import { translation } from '../../../../math/src/matrix/matrix4.fixture.ts'
 
 // Small batch: exactly 9 hostile matrices × 7 hostile boxes, full Cartesian product of
 // `wasmBatchCases.ts` once each — zero ordinary pseudo-random element. A shorter batch
@@ -73,8 +74,8 @@ test('a run covers the first elements it is told, never the rest', async () => {
   assert.ok(lot)
   const unit = [0, 0, 0, 1, 1, 1]
   lot.boxes.set([...unit, ...unit])
-  const moved = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
-  lot.mats.set([...moved(1), ...moved(2)])
+  lot.mats.set(translation(1))
+  lot.mats.set(translation(2), 16)
   lot.out.fill(7)
   lot.run(1)
   assertBits(lot.out.subarray(0, BOX_VALUES), boxesByLoop(lot.boxes, lot.mats, 1), 'the first')

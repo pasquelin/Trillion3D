@@ -46,16 +46,42 @@ fn declared(driver: &str, name: &str, max_alloc: u64) -> (image::Transfer, Vec<&
     (decoded.transfer, decoded.notes)
 }
 
+/// What a container a test wrote declared around its pixels: its transfer function, the named
+/// reasons it recorded, and the bytes of its RGBA8 image.
+fn declared_bytes(
+    case: &str,
+    file: &[u8],
+    max_alloc: u64,
+) -> (image::Transfer, Vec<&'static str>, Vec<u8>) {
+    let decoded =
+        image::decode(file, max_alloc).unwrap_or_else(|reason| panic!("{case} : {reason}"));
+    let (transfer, notes) = (decoded.transfer, decoded.notes.clone());
+    (transfer, notes, rgba8(decoded).into_raw())
+}
+
+/// The same file, a thirty-two-bit little-endian word replaced at `at`. Refusals are written that
+/// way: a valid container, then exactly the field the case puts in fault.
+fn patched(mut file: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
+    file[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    file
+}
+
 /// RGBA8 image the registry yields for a fixture of `tests/fixtures/formats/<pilote>/`: this driver claims it
 /// by its bytes, and it has the expected dimensions.
 fn decoded_rgba8(driver: &str, name: &str, max_alloc: u64, size: (u32, u32)) -> ::image::RgbaImage {
-    let bytes = fixture(driver, name);
-    let claimed = image::by_head(&bytes).expect("a driver claims these bytes");
-    assert_eq!(claimed.name(), driver, "{name}");
+    let bytes = claimed(driver, name);
     let decoded =
         rgba8(image::decode(&bytes, max_alloc).unwrap_or_else(|error| panic!("{name}: {error}")));
     assert_eq!(decoded.dimensions(), size, "{name}");
     decoded
+}
+
+/// The bytes of a fixture of `tests/fixtures/formats/<driver>/`, which this driver claims by them.
+fn claimed(driver: &str, name: &str) -> Vec<u8> {
+    let bytes = fixture(driver, name);
+    let claimed = image::by_head(&bytes).expect("a driver claims these bytes");
+    assert_eq!(claimed.name(), driver, "{name}");
+    bytes
 }
 
 /// The pixels `decoded_rgba8` yields, in read order of the decoded image.
@@ -67,9 +93,7 @@ fn rgba8_pixels(driver: &str, name: &str, max_alloc: u64, size: (u32, u32)) -> V
 /// The float pixels the registry yields for a fixture, in read order of the decoded image: this
 /// driver claims it by its bytes, and it has the expected dimensions.
 fn f32_pixels(driver: &str, name: &str, max_alloc: u64, size: (u32, u32)) -> Vec<[f32; 4]> {
-    let bytes = fixture(driver, name);
-    let claimed = image::by_head(&bytes).expect("a driver claims these bytes");
-    assert_eq!(claimed.name(), driver, "{name}");
+    let bytes = claimed(driver, name);
     let (width, height, data) =
         rgba_f32(image::decode(&bytes, max_alloc).unwrap_or_else(|e| panic!("{name}: {e}")));
     assert_eq!((width, height), size, "{name}");
@@ -102,6 +126,21 @@ fn assert_refusals(driver: &str, max_alloc: u64, cases: &[(&str, &str)]) {
             "{name}"
         );
     }
+}
+
+/// The allocation ceiling of a driver on a fixture: `room` bytes decode it, one byte less is the
+/// named refusal `reason`, never an allocation attempted.
+fn assert_ceiling(driver: &str, name: &str, room: u64, reason: &str) {
+    let bytes = fixture(driver, name);
+    assert_eq!(
+        image::decode(&bytes, room - 1).err(),
+        Some(reason),
+        "{name}: one byte short"
+    );
+    assert!(
+        image::decode(&bytes, room).is_ok(),
+        "{name}: just enough room"
+    );
 }
 
 /// Values of a driver that yields float, with the dimensions it announces.

@@ -1,14 +1,16 @@
+import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
+import { attachmentDescriptor } from '../../gpu/core/attachmentTexture.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { GaussianBlurValues } from '../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import {
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
-  sequentialEntries,
+  sequentialGroup,
 } from '../../gpu/core/computeBindings.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
   programSwapped,
@@ -52,29 +54,18 @@ const localPrograms = oncePerDevice((device: GPUDevice) => {
     label: lightLabel,
     entries: [computeTextureEntry(0, 'unfilterable-float', '2d', fragment)],
   })
-  const lightModule = device.createShaderModule({ label: lightLabel, code: LOG_LIGHT_WGSL })
   return {
     gridFormat,
     gridLayout,
     lightLayout,
-    grid: preparedComputeStage(
+    grid: stageOver(device, [gridLayout], gridWgsl(gridFormat), 'grid', gridLabel),
+    light: preparedFullscreenCode(
       device,
-      device.createPipelineLayout({ bindGroupLayouts: [gridLayout] }),
-      device.createShaderModule({ label: gridLabel, code: gridWgsl(gridFormat) }),
-      'grid',
-      undefined,
-      gridLabel,
-    ),
-    light: preparedPipeline(
-      device,
-      fullscreenDescriptor(
-        device,
-        lightModule,
-        [lightLayout, finishLayout(device)],
-        'logLight',
-        [{ format: 'r16float' }],
-        lightLabel,
-      ),
+      lightLabel,
+      LOG_LIGHT_WGSL,
+      [lightLayout, finishLayout(device)],
+      'logLight',
+      [{ format: 'r16float' }],
     ),
   }
 })
@@ -112,21 +103,17 @@ export function localProgramsSwapped(device: GPUDevice, gate: LandingGate) {
 /** The grid's texture over `tilesX × tilesY` tiles: `GRID_DEPTH` bands deep. */
 const gridTexture =
   (format: GridFormat) =>
-  (width: number, height: number): GPUTextureDescriptor => ({
-    label: LOCAL_EXPOSURE_PASS,
-    size: { width, height, depthOrArrayLayers: GRID_DEPTH },
-    dimension: '3d',
-    format,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  (width: number, height: number): GPUTextureDescriptor =>
+    storageTextureDescriptor(
+      LOCAL_EXPOSURE_PASS,
+      { width, height, depthOrArrayLayers: GRID_DEPTH },
+      format,
+      { dimension: '3d' },
+    )
 
 /** The texture of the log luminance, one channel, `width × height` texels. */
-const lightTexture = (width: number, height: number): GPUTextureDescriptor => ({
-  label: LOCAL_EXPOSURE_PASS,
-  size: { width, height },
-  format: 'r16float',
-  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-})
+const lightTexture = (width: number, height: number) =>
+  attachmentDescriptor(LOCAL_EXPOSURE_PASS, { width, height }, 'r16float')
 
 type LocalPrograms = ReturnType<typeof localPrograms>
 
@@ -135,10 +122,11 @@ function createGridPass(device: GPUDevice, uniform: GPUBuffer, programs: LocalPr
   const layer = createLayer(device, gridTexture(programs.gridFormat), '3d')
   const computing = { label: `${LOCAL_EXPOSURE_PASS} grid` }
   const group = (first: GPUTextureView, grid: GPUTextureView) =>
-    device.createBindGroup({
-      layout: programs.gridLayout,
-      entries: sequentialEntries([first, { buffer: uniform, size: FINISH_BYTES }, grid]),
-    })
+    sequentialGroup(device, programs.gridLayout, [
+      first,
+      { buffer: uniform, size: FINISH_BYTES },
+      grid,
+    ])
   return joined({
     get view() {
       return layer.view
@@ -170,8 +158,7 @@ function createBlurredLight(device: GPUDevice, programs: LocalPrograms, bare: GP
   const targets = createGaussianTargets(device, 'r16float', LOCAL_EXPOSURE_PASS)
   const blur = createGaussianStage(device, { edge: 'mirror', targets })
   const draw = fullscreenDraw(LOCAL_EXPOSURE_PASS)
-  const group = (source: GPUTextureView) =>
-    device.createBindGroup({ layout: programs.lightLayout, entries: sequentialEntries([source]) })
+  const group = (source: GPUTextureView) => sequentialGroup(device, programs.lightLayout, [source])
   return joined({
     /** The blur, at the level's size. */
     get view() {

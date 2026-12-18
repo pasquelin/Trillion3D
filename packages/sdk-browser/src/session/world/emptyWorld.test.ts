@@ -10,6 +10,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { Scene } from './scene.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** What each opening was handed: the sources it draws and the primitives of its manifest. */
 type Opened = { draws: number; primitives: number }
@@ -47,7 +48,7 @@ test('a world that holds nothing opens its session on the frame the page asks, a
   assert.deepEqual(seen.opened, [], 'nothing opens before a frame is asked')
   assert.equal(runtime.render(), null, 'the frame waits for the session it opens')
   await runtime.settled()
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(seen.opened, [NOTHING], 'one session, on a scene of nothing')
   assert.equal(seen.drawn, 1, 'the frame asked is drawn once the session is open')
   runtime.dispose()

@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { uniformSubgroupLanes } from '../../gpu/core/subgroups.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -36,21 +36,19 @@ function tileBinds() {
     classify: boundGroups<GPUBuffer, GPUTextureView, HairTiles>(
       1,
       (device, pipeline, image, transmittance, tiles) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: sequentialEntries([
-            { buffer: image },
-            transmittance,
-            { buffer: tiles.counts },
-            { buffer: tiles.data },
-          ]),
-        }),
+        pipelineGroup(device, pipeline, [
+          { buffer: image },
+          transmittance,
+          { buffer: tiles.counts },
+          { buffer: tiles.data },
+        ]),
     ),
     args: boundGroups<HairTiles, undefined, undefined>(1, (device, pipeline, tiles) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: bufferEntries([tiles.counts, tiles.drawArgs, tiles.dispatchArgs]),
-      }),
+      pipelineGroup(device, pipeline, [
+        { buffer: tiles.counts },
+        { buffer: tiles.drawArgs },
+        { buffer: tiles.dispatchArgs },
+      ]),
     ),
   }
 }
@@ -68,6 +66,13 @@ export interface HairTiles {
   readonly dispatchArgs: GPUBuffer
   readonly binds: ReturnType<typeof tileBinds>
 }
+
+/** The entries of a pass over the tiles with strands from binding 0: the image block `image`, then the
+ *  lists' counts and words (`HAIR_TILE_LISTS_WGSL`). */
+export const tileListHeadEntries = (
+  image: GPUBuffer,
+  tiles: Pick<HairTiles, 'counts' | 'data'>,
+): GPUBindingResource[] => [{ buffer: image }, { buffer: tiles.counts }, { buffer: tiles.data }]
 
 /** The buffers of tiles with room for `capacity` in a list, named to `allocator`: the counts (also a
  *  uniform, the shadow maps' marking reading them as one, `pagedShadowHairPageMarkingWgsl`) and the lists, and the

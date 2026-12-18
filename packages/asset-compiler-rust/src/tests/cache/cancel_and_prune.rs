@@ -2,13 +2,12 @@ use super::*;
 
 #[test]
 fn cancelled_import_reports_cancelled() {
-    let (root, options) = obj_fixture("quad.obj", false);
+    let (_root, options) = obj_fixture("quad.obj", false);
     options.cancelled.store(true, Ordering::Relaxed);
     assert_eq!(
         compile(&options, |_| {}).expect_err("cancelled").code,
         "CANCELLED"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }
 
 fn objects_on_disk(cache: &Path) -> BTreeSet<String> {
@@ -22,7 +21,7 @@ fn objects_on_disk(cache: &Path) -> BTreeSet<String> {
 /// referenced" nor delete anything: it fails and leaves the cache intact.
 #[test]
 fn a_sidecar_of_another_version_stops_the_prune_without_removing_anything() {
-    let (root, options, full) = two_mesh_folder();
+    let (_root, options, full) = two_mesh_folder();
     let directory = options
         .cache
         .join("native/full")
@@ -46,5 +45,4 @@ fn a_sidecar_of_another_version_stops_the_prune_without_removing_anything() {
         objects_on_disk(&options.cache).is_superset(&before),
         "an incompatible sidecar removes nothing"
     );
-    fs::remove_dir_all(root).expect("cleanup");
 }

@@ -4,8 +4,7 @@
 // the engine's browser sources, every comparison with a neighbour on a number named a frame or an
 // image is refused too, once; one on a number named otherwise passes there.
 import test from 'node:test'
-import assert from 'node:assert/strict'
-import { findings } from './lintText.fixture.ts'
+import { assertFound } from './lintText.fixture.ts'
 
 /** The counts a planted module compares, a runtime's run's. */
 const RUN = 'type R = { frame: number; images: number; viewFrames: number; viewImages: number }\n'
@@ -20,13 +19,15 @@ const BY_HAND: Record<string, string> = {
 }
 
 test('a comparison with the image before by hand on a runtime’s count is refused in a package, a test and a tool', async () => {
-  for (const [form, code] of Object.entries(BY_HAND))
-    for (const path of [
+  await assertFound(
+    BY_HAND,
+    [
       'packages/sdk-browser/src/planted.ts',
       'packages/sdk-browser/src/planted.test.ts',
       'scripts/planted.ts',
-    ])
-      assert.equal((await findings(code, path)).length, 1, `${form} in ${path}`)
+    ],
+    true,
+  )
 })
 
 /** One planted module per neighbour test on a number named a frame or an image, in each form. */
@@ -39,15 +40,12 @@ const NAMED: Record<string, string> = {
 }
 
 test('a neighbour test on a number named a frame or an image is refused once in the engine’s browser sources, a test there too, and passes elsewhere', async () => {
-  for (const [form, code] of Object.entries(NAMED)) {
-    for (const path of [
-      'packages/sdk-browser/src/planted.ts',
-      'packages/sdk-browser/src/planted.test.ts',
-    ])
-      assert.equal((await findings(code, path)).length, 1, `${form} in ${path}`)
-    for (const path of ['packages/sdk-core/src/planted.ts', 'scripts/planted.ts'])
-      assert.deepEqual(await findings(code, path), [], `${form} in ${path}`)
-  }
+  await assertFound(
+    NAMED,
+    ['packages/sdk-browser/src/planted.ts', 'packages/sdk-browser/src/planted.test.ts'],
+    true,
+  )
+  await assertFound(NAMED, ['packages/sdk-core/src/planted.ts', 'scripts/planted.ts'], false)
 })
 
 test('the common test, a count read otherwise, another number before and a neighbour named otherwise pass', async () => {
@@ -61,5 +59,5 @@ test('the common test, a count read otherwise, another number before and a neigh
     'export const e = (s: { stamp: number; next: number }) => s.stamp !== s.next - 1',
     'export const g = (images: number[], at: number) => at + 1 === images.length',
   ].join('\n')
-  assert.deepEqual(await findings(code, 'packages/sdk-browser/src/planted.ts'), [])
+  await assertFound({ passing: code }, ['packages/sdk-browser/src/planted.ts'], false)
 })

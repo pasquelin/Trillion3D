@@ -2,12 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCurve } from './curve.ts'
 import type { CurveKey } from './keys.ts'
+import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 
 const close = (actual: number | null, expected: number, at = '') =>
-  assert.ok(
-    actual !== null && Math.abs(actual - expected) <= 1e-9 * Math.max(1, Math.abs(expected)),
-    `${at}: ${actual} ≠ ${expected}`,
-  )
+  nearRelative(actual ?? NaN, expected, `${at}: ${actual} ≠ ${expected}`)
 const user = (time: number, value: number, keys: Partial<CurveKey> = {}): CurveKey => ({
   time,
   value,

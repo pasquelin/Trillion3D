@@ -1,4 +1,5 @@
 import type { ReferenceOptions } from '../frame/reference/referenceMode.ts'
+import type { GrassBladesStore } from '../modules/terrain/grass/engine.ts'
 import type { WhyRecord } from '../diagnostic/why/record.ts'
 import type { PlacedTargets } from '../api/query/types.ts'
 import type { TimeRecord } from '../diagnostic/time/record.ts'
@@ -44,6 +45,11 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** @internal The nodes a page names as the engine's roots name them, a loaded model one
    *  placement at a time (`PlacedTargets`): set by the world. */
   placedTargets?: PlacedTargets
+  /** @internal Whether the world still has content on its way to the session: a change of its
+   *  scene not seated yet, a pass of its resolution, a batch, a model or a variant handed to the
+   *  session and not taken or refused yet. Set by the world; the session's first image waits while
+   *  it answers `true` (`EngineContext.arriving`). */
+  arriving?: () => boolean
   /** Draws the views beside the main one, after each frame's main image (`world.addView`). */
   drawViews?: (refreshMs: number | null) => void
   /** @internal The world's streaming sources and what hears its cells (`world.partition()`), the
@@ -171,6 +177,10 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** What the world's animation module lets its frames do, read live (`world.modules`): off, no
    *  frame waits for the mixers' rich update (`frameFamilies.ts`). None: they wait, as ever. */
   animation?: import('../modules/animation/engine.ts').AnimationRuns
+  /** The varieties of blades the world's growing grass holds (`WorldTerrains.blades`), read live
+   *  by the frame and by the code it asks. None: no blade is drawn (a measurement's session, whose
+   *  world grows none). */
+  grassBlades?: GrassBladesStore
   /** The world's controls (`world.controls`), read live: while they wait for the avatar family — the
    *  character or an avatar asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */

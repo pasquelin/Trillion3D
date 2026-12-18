@@ -6,7 +6,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnQuad } from '../frame/backend/drawnQuad.fixture.ts'
-import { quadScene } from '../frame/backend/testScenes.fixture.ts'
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import { heldCubeCaptures } from '../frame/render/cubeCaptureState.ts'
 import type { CubeCaptures } from '../modules/cubeCaptures/engine.ts'
@@ -15,15 +14,7 @@ import { askBlendReach } from './askReach.ts'
 import { prepareBlendGrowth } from './growth.ts'
 import { createBlendCopyRecord } from '../geometry/cluster/blendCopyRecord.ts'
 import { IDENTITY_WORLD } from '../session/host/matrixElements.ts'
-
-/** The blend-only quad: one translucent layer (as `oitProjectSwitch.test.ts` makes it). */
-function paneScene() {
-  const scene = quadScene()
-  scene.metadata.primitives[0].pass = 'clustered-blend'
-  scene.material.transparent = true
-  scene.material.opacity = 0.5
-  return scene
-}
+import { paneScene } from './blendItems.fixture.ts'
 
 /** The set of cuts a program of `key` is picked on by the layers' programs (`createForwardVariants`). */
 const setOf = (key: Partial<ContractKey>, lobed: boolean) => withoutContactSet(cutsIn(key, lobed))

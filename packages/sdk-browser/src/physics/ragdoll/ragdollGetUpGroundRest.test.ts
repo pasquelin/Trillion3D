@@ -7,8 +7,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { block, centreOf, lowestOf, type World } from './ragdollBehaviour.fixture.ts'
-import { HAND, laidArm, runOn, setOnGround } from './ragdollGetUpGroundArm.fixture.ts'
-import { capsuleNow, castsOf, microns, mm } from './ragdollGetUpGround.fixture.ts'
+import { boxUnder, HAND, laidArm, runOn, setOnGround } from './ragdollGetUpGroundArm.fixture.ts'
+import { castsOf, microns, mm } from './ragdollGetUpGround.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -48,12 +48,7 @@ const slab =
 
 /** A board `BOARD` thick under the whole of the hand as it lies, reaching past it every way as far
  *  as it is thick: the hand comes down on its top, not on its edge. */
-const board: Lay = (world, ragdoll) => {
-  const { centre, line, halfHeight, radius } = capsuleNow(ragdoll, HAND)
-  const side = (along: number) => 2 * (Math.abs(along) * halfHeight + radius + BOARD)
-  block(world, [side(line.x), BOARD, side(line.z)], [centre.x, BOARD / 2, centre.z])
-  return BOARD
-}
+const board: Lay = (world, ragdoll) => (boxUnder(world, ragdoll, HAND, BOARD), BOARD)
 
 /** Runs `world` `frames` frames of one step each on from `bodies`: the casts its module made over
  *  them (`castsOf`), and the lowest and highest its root stood at, m (`runOn`). */

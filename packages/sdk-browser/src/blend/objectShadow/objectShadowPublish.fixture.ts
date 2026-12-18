@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import type { ObjectShadowAtlasRead } from '../../gpu/core/objectShadowRead.ts'
 import { publishObjectShadowRead } from './objectShadowSelf.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The light profiles' texture the tests fold: one object, so that a copy of it is told from a new texture. */
 export const PROFILES = {}
@@ -10,6 +11,10 @@ interface Written {
   rows: number
   words: Uint32Array
 }
+
+/** The packed tables the device of `s` (`setup`) was asked to make. */
+export const tablesMade = (s: { created: unknown[] }) =>
+  (s.created as { label?: string }[]).filter(({ label }) => label?.endsWith('packed table'))
 
 export function setup(
   read: ObjectShadowAtlasRead,
@@ -100,7 +105,7 @@ export function castingScene(s: Setup, casting: boolean, context: Record<string,
 }
 export const nextFrame = (s: Setup) =>
   ((s.rt as unknown as { run: { frame: number } }).run.frame += 1)
-export const settle = () => new Promise((resolve) => setImmediate(resolve))
+export const settle = () => turns(1)
 
 /** The table is made aside, never used before the device grants it: asked once, the grant let to settle, the next image adopts it. */
 export async function adopt(s: Setup, items: ReturnType<typeof input>) {

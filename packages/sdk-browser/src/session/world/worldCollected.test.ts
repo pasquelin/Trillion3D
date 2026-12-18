@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { families, familyNotices, familyRefusals } from '../host/families.ts'
 import { createWorld } from './world.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A canvas in no document, and a page's device that is never lost: no session opens on them, as
  *  none is asked — the world is made and let go of. */
@@ -49,11 +50,6 @@ function countedGpu(t: TestContext) {
   return asked
 }
 
-/** A few turns of the event loop: what a world asks once made, asked. */
-async function turns() {
-  for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate)
-}
-
 /** The delays of the timers armed while `make` runs. */
 function timersArmedBy(make: () => void) {
   const armed: number[] = []
@@ -87,20 +83,20 @@ test('a world refused as it is made holds nothing: refused before its device is 
       'nothing armed',
     )
   }
-  await turns()
+  await turns(3)
   assert.deepEqual(asked, { reads: 0, adapters: 0 }, 'refused before its device is asked')
   // A preset of its own: an `auto` world would read its kept benchmark on a device never granted.
   const made = { interactive: false, quality: { preset: 'fine' } } as const
   const resolution = { ...made.quality, resolution: { mode: 'nope' as never } }
   assert.throws(() => createWorld(canvas(), { ...made, physics: { step: 0 } }), /physics\.step/)
   assert.throws(() => createWorld(canvas(), { ...made, quality: resolution }), /QUALITY_RESOLUTION/)
-  await turns()
+  await turns(3)
   assert.equal(asked.adapters, 2, 'each refused once its device was asked, and gave it back')
   assert.equal(familyRefusals.size, hearing, 'neither hears the families’ refusals still')
   assert.equal(familyNotices.size, noticing, 'nor those told as notices')
   for (const adapters of [3, 4]) {
     createWorld(canvas(), made).dispose()
-    await turns()
+    await turns(3)
     assert.equal(asked.adapters, adapters, 'the device asked anew: no world kept it')
   }
 })
@@ -112,7 +108,7 @@ test("a world refused for its 'avatar' controls, none in hand before it exists, 
   const make = () =>
     createWorld(canvas(), { interactive: false, controls: 'avatar', physics: true })
   assert.throws(make, { code: 'NO_AVATAR' })
-  await turns()
+  await turns(3)
   assert.deepEqual(asked, { reads: 0, adapters: 0 }, 'refused before its device is asked')
   assert.equal(physics.mock.callCount(), 0, 'and before its physics starts')
 })
@@ -130,6 +126,6 @@ test('a world refused once its loading exists gives it back: no indicator is mou
   })
   const made = { interactive: false, quality: { preset: 'fine' }, physics: { step: 0 } } as const
   assert.throws(() => createWorld(shown, made), /physics\.step/)
-  await turns()
+  await turns(3)
   assert.equal(mounted.length, 0, 'no indicator mounted')
 })

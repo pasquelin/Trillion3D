@@ -15,6 +15,7 @@ import {
 import { device, reached } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { ownRaysRun } from './ownRaysWgsl.ts'
+import { layoutEntriesOf } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 const HARDWARE = reflectionTraceShader(false, true)
 type Pair = [number, number]
@@ -227,7 +228,7 @@ const OWN_LAYOUTS = [
 // Mutant: the marking's list left out of the trace's layout (the marking runs over that group).
 test('the marking and the own rays’ trace run over the trace’s layout, reading the rays as its storage; their answer over the answer’s', () => {
   for (const [layout, entry] of OWN_LAYOUTS) {
-    const { entries } = layout as unknown as { entries: { binding: number }[] }
+    const entries = layoutEntriesOf(layout)
     const held = new Set(entries.map(({ binding }) => binding))
     for (const [binding, name] of reached(HARDWARE, entry))
       assert.ok(held.has(binding), `${entry} reaches ${name} (${binding}), its layout holds none`)

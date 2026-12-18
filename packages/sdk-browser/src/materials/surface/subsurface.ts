@@ -5,10 +5,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { loadOnlyTarget } from '../../gpu/core/loadOnlyTarget.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
 import { SURFACE_COLOURS_FORMAT } from './surfaceOutputs.ts'
+import { SUBSURFACE_FLAG } from './surfaceModelWord.ts'
 import { holdsPixelModels, isPixelModel, pixelModelOf } from './pixelModel.ts'
+import { grassBladesWanted } from '../../modules/terrain/grass/engine.ts'
 
-/** Independent diffuse transmission, disabled by black and restricted to thin double-sided matter. */
-export const SUBSURFACE_FLAG = 32
+export { SUBSURFACE_FLAG }
 /** Whether a pixel of surface flags `flags` is of a subsurface model: a thin transmitting sheet
  *  (`SUBSURFACE_FLAG`) or a pixel of one of the shading models it carries (`PIXEL_MODEL`: subsurface,
  *  preintegrated skin, subsurface profile, hair, eye). The one rule the shadows share: the virtual maps
@@ -44,9 +45,11 @@ export const writesSubsurfaceTarget = (
 
 const sheetRows = someRowSurface(writesSubsurfaceTarget)
 
-/** Whether a resident cluster's surface writes the thin transmission's target (`writesSubsurfaceTarget`):
+/** Whether a resident cluster's surface writes the thin transmission's target (`writesSubsurfaceTarget`),
+ *  or the world's terrains grow blades, thin sheets that let the light through (`grassBladesWanted`):
  *  the target is made. O(1) while the clusters and their materials hold (`someRowSurface`). */
-export const wantsSubsurface = (rt: WebgpuPagesRuntime) => sheetRows(rt.layout.clusters)
+export const wantsSubsurface = (rt: WebgpuPagesRuntime) =>
+  sheetRows(rt.layout.clusters) || grassBladesWanted(rt)
 
 const modelRows = someRowSurface(holdsPixelModels)
 

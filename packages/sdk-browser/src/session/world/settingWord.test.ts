@@ -16,7 +16,6 @@ for (const name of Object.keys(GATES) as SettingWordModule[]) {
   test(`the ${name} setting a world is made with is the page's word on its module`, (t) => {
     const options = name === 'pathTracing' ? { pathTracing: true } : { sampledLights: true }
     const { world } = standInWorld(t, { options })
-    t.after(() => world.dispose())
     const { enabled, by } = world.modules.state(name)
     assert.deepEqual([enabled, by], [true, 'page'])
     const held = worldPartsOf(world)!.switches.held
@@ -25,7 +24,6 @@ for (const name of Object.keys(GATES) as SettingWordModule[]) {
 
   test(`a world made without the ${name} setting leaves its module at its default`, (t) => {
     const { world } = standInWorld(t)
-    t.after(() => world.dispose())
     const { enabled, by } = world.modules.state(name)
     assert.deepEqual([enabled, by], [false, 'default'])
   })

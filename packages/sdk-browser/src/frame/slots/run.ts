@@ -12,6 +12,7 @@ import { runAll } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
+import type { PagedShadowResources } from '../../lighting/shadows/pagedShadow/resources.ts'
 import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
@@ -49,7 +50,7 @@ const CODE_LABELS = PASS_SLOTS.map((slot) => `${slot.family} code`)
 const PASSED = PASS_SLOTS.map(() => new WeakSet<object>())
 
 /** What a point hands its passes and they hand back, refilled at each call. */
-const passFrame = frameRecord({ water: undefined } as PassFrame)
+const passFrame = frameRecord({ water: undefined, shadowPages: undefined } as PassFrame)
 
 /** The ranks of the rows standing at each point, in the table's order: found once, never at a
  *  frame, so a point walks its own rows alone. */
@@ -65,18 +66,21 @@ PASS_SLOTS.forEach((slot, at) => {
 /** The passes of the rows standing at `point`, in the table's order, whose code arrived: each
  *  encoded where the renderer called it before it moved. A row whose code is absent draws nothing:
  *  the image is drawn without it while it is on its way (`askPassSlots`). Returns what the passes
- *  handed back at this point alone (`PassFrame.water`), read before the next point. */
+ *  handed back at this point alone (`PassFrame.water`), read before the next point; `shadowPages`
+ *  the shadow maps' set the point hands its passes (`shadowPagesCleared`), none elsewhere. */
 export function encodePoint(
   rt: WebgpuPagesRuntime,
   point: PassPoint,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
+  shadowPages?: PagedShadowResources,
 ): Readonly<PassFrame> {
   passFrame.device = device
   passFrame.encoder = encoder
   passFrame.cam = cam
   passFrame.water = undefined
+  passFrame.shadowPages = shadowPages
   const rows = POINT_ROWS.get(point)
   if (!rows) return passFrame
   for (let i = 0; i < rows.length; i++) {
@@ -157,11 +161,12 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
  *  ended — the code arrived or refused —; none where none is on its way (`familiesArriving`, the
  *  families' one wait). What a capture waits for before its first image: it knows its view at its
  *  call, and draws its images with the rows its view wants, or without them where the code was
- *  refused within its pause, or once the refusal is told; the wait ends with the session's signal. */
+ *  refused within its pause, or once the refusal is told; the wait ends with the session closed or
+ *  let go (`rt.signal`, which `disposeSession` aborts). */
 export const passSlotsArrived = (rt: WebgpuPagesRuntime) =>
   familiesArriving(
     PASS_SLOTS.filter((slot) => wantedAbsent(slot, rt)).map(({ family }) => family),
-    { signal: rt.context.signal },
+    { signal: rt.signal },
   )
 
 /** The lit program's resources the rows fill (`PassSlot.fills`): each none, then filled by the
@@ -205,8 +210,15 @@ export function slotsSettling(rt: WebgpuPagesRuntime, bits: Record<UnsettledReas
 /** Whether a row whose code arrived stands in for the lit image of the image being encoded
  *  (`PassSlotCode.replacesLighting`), read once its `litImage` point passed: the lighting is then
  *  set up and not drawn. */
-export function slotsReplaceLighting(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) if (slotCode(slot)?.replacesLighting?.(rt)) return true
+export const slotsReplaceLighting = (rt: WebgpuPagesRuntime) => anySlot(rt, 'replacesLighting')
+
+/** The questions of a row's arrived code answered yes or no for the image (`anySlot`). */
+type SlotQuestion = 'replacesLighting' | 'movesBySelf' | 'sealsPyramid'
+
+/** Whether a row whose code arrived answers yes to `question` for the image: none while its code
+ *  is absent. Read every image: allocation-free. */
+function anySlot(rt: WebgpuPagesRuntime, question: SlotQuestion) {
+  for (const slot of PASS_SLOTS) if (slotCode(slot)?.[question]?.(rt)) return true
   return false
 }
 
@@ -220,6 +232,17 @@ export function slotDrawsAgain(rt: WebgpuPagesRuntime, term: EveryImageTerm) {
   const slot = TERM_ROWS.get(term)
   return !!(slot && slotCode(slot)?.drawsAgain?.(rt))
 }
+
+/** Whether a row whose code arrived drew something into the image being encoded that moved by
+ *  itself (`PassSlotCode.movesBySelf`): none while its code is absent, which drew nothing. Read
+ *  every image: allocation-free. */
+export const slotsMoveBySelf = (rt: WebgpuPagesRuntime) => anySlot(rt, 'movesBySelf')
+
+/** Whether a row whose code arrived builds the depth's pyramid again over the depth at its
+ *  `writtenSurfaces` point of the image about to be encoded, trace layers included
+ *  (`PassSlotCode.sealsPyramid`): none while its code is absent. Read every image:
+ *  allocation-free. */
+export const slotsSealPyramid = (rt: WebgpuPagesRuntime) => anySlot(rt, 'sealsPyramid')
 
 /** What each arrived code keeps on `device` for the classes a census let go, pruned
  *  (`PassSlotCode.prune`), beside the classes' own prune (`../loop/framePipelines.ts`). */

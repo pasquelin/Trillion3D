@@ -12,6 +12,8 @@ import {
   lastViewAt,
   viewProjectionAt,
 } from '../../lighting/reflections/lastView.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import { subtract, unit } from '../../../../math/src/vector/vectorTuple.ts'
 
 type Curved = { past: number[]; valid: boolean; images: number }
 type Mirror = { bend: number[]; normal: number[] }
@@ -20,8 +22,6 @@ type Mirror = { bend: number[]; normal: number[] }
 const SIZE = [1920, 960]
 const LAST = viewProjectionAt([0, 0, 0])
 const along = (a: number[], b: number[], t: number) => a.map((x, k) => x + t * b[k]!)
-const minus = (a: number[], b: number[]) => a.map((x, k) => x - b[k]!)
-const unit = (a: number[]) => a.map((x) => x / Math.hypot(...a))
 
 const read = (camera: number[], image: number[], bend: number[], facing: number) =>
   shaderRun<{ temporalCurvedRead: (...args: unknown[]) => Curved }>(
@@ -35,17 +35,15 @@ const read = (camera: number[], image: number[], bend: number[], facing: number)
 /** A mirror's point 8 m down the last view, seen now from an eye 23 mm right of the last one (a walking image at 60 Hz), its hit 30 m
  *  on: the flat image across its plane, and both clip positions through the last view. */
 const P = [0.3, -0.2, -8]
-const V = unit(minus([0.023, 0, 0], P))
+const V = unit(subtract([0.023, 0, 0], P))
 const F = along(P, V, -30)
 const camera = clipOf(LAST, P)
 const image = clipOf(LAST, F)
 /** The device position of the image a mirror of power `g` shows: 1 / (1 + g) of the way from the point to the flat image. */
 const deviceOf = (g: number) => {
-  const c = clipOf(LAST, along(P, minus(F, P), 1 / (1 + g)))
+  const c = clipOf(LAST, along(P, subtract(F, P), 1 / (1 + g)))
   return [c[0]! / c[3]!, c[1]! / c[3]!]
 }
-const near = (a: number, b: number, what: string, tolerance = 1e-9) =>
-  assert.ok(Math.abs(a - b) < tolerance, `${what}: ${a} against ${b}`)
 
 test('a flat mirror is read at its flat image, bit for bit, its count unbound; a curved one at the image of its own power along each axis', () => {
   const flat = read(camera, image, [0, 0], 0.342)
@@ -95,6 +93,9 @@ test('a curved mirror’s read holds the images that keep it within half a pixel
   assert.equal(read(camera, image, [-2, -2], 0.3).images, 1)
 })
 
+/** The point of a flat panel 2 m down at the pixel `at`, its pixels 1 cm apart round (32, 16). */
+const panelAt = (at: number[]) => [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2]
+
 /** The mirror's neighbours as the tests write them: its point `P0` at the pixel (32, 16) seen from `V0`, and, for each neighbour,
  *  its point and its lobe's normal (`side`), the base normal `base` beside it. */
 function mirrorOf(
@@ -130,7 +131,7 @@ test('a mirror’s power along each axis is 2 · its curvature · the hit, its l
   near(mirrorOf(half).bend[0]!, 0, 'the side nearer flat')
   // A coated flat panel whose base normal lies 3e-4 rad off its coat's: its coats agree, flat, though the base would read a power.
   const coated = (at: number[]) => ({
-    point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2],
+    point: panelAt(at),
     normal: [0, 0, 1],
   })
   assert.deepEqual(mirrorOf(coated, 20, unit([3e-4, 0, 1])).bend.map(Math.abs), [0, 0])
@@ -140,7 +141,7 @@ test('the plane a mirror’s hit’s texels are held to is its geometry’s, the
   // A floor's points, its lobe's normal 10° off by a ripple: the plane's normal is the floor's.
   const tilt = unit([Math.sin(0.17), 0, Math.cos(0.17)])
   const rippled = (at: number[]) => ({
-    point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2],
+    point: panelAt(at),
     normal: tilt,
   })
   const { normal } = mirrorOf(rippled)

@@ -76,18 +76,21 @@ test('a wall lying on the box’s face, seen at a grazing angle, is kept though 
   close(specular, [1, 0, 0, 0], 'the corridor’s own wall, no patch of the next corridor')
 })
 
-test('a window’s sky is kept, not handed to a box the ray meets far beyond it', () => {
-  // The near room alone but for another wing's box, thirty metres on along the ray.
-  const wing = box('wing', [32, 32 / 3, 0], [2, 2, 2])
-  const { specular } = read([near, wing], 65504)
-  close(specular, [1, 0, 0, 0], 'the near room’s texel, its sky')
-})
-
-test('what a capture saw past a few of its box’s sizes takes no box: a far hill through the window keeps its texel', () => {
-  const wing = box('wing', [32, 32 / 3, 0], [2, 2, 2])
-  const { specular } = read([near, wing], 500)
-  close(specular, [1, 0, 0, 0], 'the near room’s texel, the hill')
-})
+// The near room alone but for another wing's box, thirty metres on along the ray: what the window
+// saw — its sky at the farthest distance kept, a far hill at 500 m — keeps the near room's texel.
+for (const [name, seen, what] of [
+  ['a window’s sky is kept, not handed to a box the ray meets far beyond it', 65504, 'its sky'],
+  [
+    'what a capture saw past a few of its box’s sizes takes no box: a far hill through the window keeps its texel',
+    500,
+    'the hill',
+  ],
+] as const)
+  test(name, () => {
+    const wing = box('wing', [32, 32 / 3, 0], [2, 2, 2])
+    const { specular } = read([near, wing], seen)
+    close(specular, [1, 0, 0, 0], `the near room’s texel, ${what}`)
+  })
 
 test('a second capture seeing past its box looks again for the next one in its own reach, where the first found none', () => {
   // A small box about the point, faded, seeing a wall half a metre past its exit, short of the far room; the near room's, the far room.

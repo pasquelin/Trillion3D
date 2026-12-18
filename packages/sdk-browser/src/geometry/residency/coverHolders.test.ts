@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import { byRank } from './coverHolders.ts'
 import { rec, world } from './sets.fixture.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 // No place at open is no failure: a page of the cover the opening's pool could not place stays in
 // the cover, missing, and the streaming's next updates load it as a later holder's
@@ -63,8 +64,7 @@ const formerOrder = (ranks: readonly number[]) => [
 ]
 
 test('byRank sorts thousands of pages as the built-in sort of their places did, with no built-in sort and no view of its own', () => {
-  let seed = 11
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  const random = lcgRandom(11)
   /** Ranks as the pool's queue gives them (whole, -1 for the cover, a page's streaming page's start
    *  shared by its pages) and as the cover's holders do (any float, the largest for none). */
   const shapes = {

@@ -7,6 +7,7 @@
 import { WORD_RANGE } from '../../../packages/math/src/constants.ts'
 import { mixWord } from '../../../packages/math/src/scalar/integers.ts'
 import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
+import { placed } from './room.ts'
 
 /** A light of the hall. */
 export type ManyLightsLamp = ReturnType<ChartEngine['light']['point']>
@@ -71,12 +72,7 @@ export function manyLightsKit(world: ChartWorld, engine: ChartEngine): ManyLight
       made(`glow ${emissive}/${emissiveIntensity}`, () =>
         material.meshStandard({ color: '#000000', emissive, emissiveIntensity, roughness: 1 }),
       ),
-    put(shape, paint, at, parent = world.scene) {
-      const node = object.mesh(shape, paint)
-      node.position.set(...at)
-      parent.add(node)
-      return node
-    },
+    put: (shape, paint, at, parent = world.scene) => placed(parent, object.mesh(shape, paint), at),
     slab([x0, x1, y0, y1, z0, z1], paint) {
       return kit.put(geometry.box(x1! - x0!, y1! - y0!, z1! - z0!), paint, [
         (x0! + x1!) / 2,

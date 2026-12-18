@@ -6,8 +6,8 @@
 // lamp reaching into the glowing room; every lamp that moves `movable`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { controls, pressControl } from '../controls.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { pressControl } from '../controls.ts'
+import { panelled } from './charts.fixture.ts'
 import type { ChartWorld } from './chart.ts'
 import { MANY_LIGHTS_STATIONS, manyLights } from './many-lights.ts'
 import {
@@ -16,7 +16,13 @@ import {
   manyLightsCrowdPlace,
 } from './manyLightsCrowd.ts'
 import { MANY_LIGHTS_ROOM } from './manyLightsWest.ts'
-import { cutsOf, onScreen, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
+import {
+  cutsOf,
+  onScreen,
+  stillLampsThatMove,
+  straightDownAt,
+  tourThroughSolids,
+} from './tourCheck.fixture.ts'
 import { worldBox } from './tourSolids.fixture.ts'
 import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -33,10 +39,8 @@ function lightsOf(world: ChartWorld) {
 }
 
 /** The hall dressed, its controls told, the tour off at its first station. */
-async function hall(t: Parameters<typeof dressed>[0]) {
-  freshPanels(t)
-  const { world, dressed: chart } = await dressed(t, manyLights)
-  controls(manyLights.controls!, chart.onChange)
+async function hall(t: Parameters<typeof panelled>[0]) {
+  const { world } = await panelled(t, manyLights)
   pressControl('tour', false)
   return world
 }
@@ -110,15 +114,13 @@ test('what moves moves on the world’s clock and stands on a paused one', async
   assert.deepEqual(runnerAt(world), stood, 'paused, it stands')
 })
 
-/** The station of the view straight down: its eye over its aim. */
-const downAt = (stations: typeof MANY_LIGHTS_STATIONS) =>
-  stations.findIndex(({ eye, target }) => Math.hypot(eye[0] - target[0], eye[2] - target[2]) < 0.1)
-
 // Mutant: the cut set on the station it arrives at (`glide: 0` on the view straight down, as it
 // stood), red: the tour glided down to it and cut away from it.
 test('the tour cuts to the view straight down, and nowhere else', () => {
   const stations = MANY_LIGHTS_STATIONS
-  assert.deepEqual(cutsOf(stations), [(downAt(stations) + stations.length - 1) % stations.length])
+  assert.deepEqual(cutsOf(stations), [
+    (straightDownAt(stations) + stations.length - 1) % stations.length,
+  ])
 })
 
 // Mutant: the stations as they stood, gliding through the crowd's clutter, the four plates, the
@@ -135,7 +137,7 @@ test('no glide of the tour carries the eye into a solid or a mover, at any load 
 
 // Mutant: the view straight down at its old field, 90°, red: the crowd's ends out of the frame.
 test('the view straight down holds every lamp of the crowd at the greatest load', () => {
-  const down = MANY_LIGHTS_STATIONS[downAt(MANY_LIGHTS_STATIONS)]!
+  const down = MANY_LIGHTS_STATIONS[straightDownAt(MANY_LIGHTS_STATIONS)]!
   const count = manyLightsCrowdCount(10)
   for (let k = 0; k < count; k++) {
     // On a square screen, the narrowest a page has.
@@ -159,7 +161,7 @@ type Lit = ChartWorld['scene']['children'][number] & {
 const boxOf = (node: Lit) => worldBox(node.geometry!, node.matrixWorld)
 
 /** The hall's shapes and their boxes, its first station's load laid. */
-async function shapesOf(t: Parameters<typeof dressed>[0]) {
+async function shapesOf(t: Parameters<typeof panelled>[0]) {
   const world = await hall(t)
   world.render()
   world.scene.updateMatrixWorld(true)

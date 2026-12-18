@@ -19,6 +19,7 @@ import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 test("the debug views' panels and the marked depth's rule are retired with the image that may name them", () => {
   installGpuGlobals()
@@ -64,7 +65,7 @@ async function drawnImage(device: GPUDevice, curves: CurveDrawing) {
     hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
   )
   const scene = createHairScene(device, strands)
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const identity = Array.from(IDENTITY_MATRIX4)
   const source = {
     scene,
     viewProjection: identity,
@@ -113,11 +114,17 @@ test('the curve raster given back holds none of what its groups named', async ()
   assert.equal(curves.output, undefined, 'the raster still held, drawing nothing')
 })
 
-test('the debug lines pass every instrument draws its text with is retired with the image that may name it', () => {
+/** The debug lines' pass made on a fake device. */
+function debugLines() {
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
   const lines = createDebugLinesGpu(device, NO_GATE)
+  return { gpu, device, lines }
+}
+
+test('the debug lines pass every instrument draws its text with is retired with the image that may name it', () => {
+  const { gpu, device, lines } = debugLines()
   const made = gpu.buffers.length
   assert.ok(made > 0, 'its buffers made with it')
   openEncoder(device, () => device.createCommandEncoder())
@@ -128,10 +135,7 @@ test('the debug lines pass every instrument draws its text with is retired with 
 })
 
 test('the debug lines and panels given back where the owner holds no device go at once', () => {
-  installGpuGlobals()
-  const gpu = fakeDevice()
-  const device = gpu.device as unknown as GPUDevice
-  const lines = createDebugLinesGpu(device, NO_GATE)
+  const { gpu, device, lines } = debugLines()
   const panels = createDebugPanelsGpu(device, NO_GATE)
   const made = gpu.buffers.length
   openEncoder(device, () => device.createCommandEncoder())

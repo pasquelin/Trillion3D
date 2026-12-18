@@ -15,6 +15,7 @@ import {
   openOutside,
   outside,
   sampledImage as image,
+  timedImage,
   timedSession,
 } from './imageTimer.fixture.ts'
 import { openTime } from '../window.ts'
@@ -40,10 +41,7 @@ test('open, the work outside the images is timed through the door, under its fra
   frameOf(rt, () => {
     openOutside(session, 9, 9.2, 'Trillion3D tree refit').submit()
     // The image: two passes over 16.9 ms on a 100 µs grid, through the raw door.
-    const timer = rt.timing.gpuTiming!
-    const image = timer.createEncoder(rt.run.frame)
-    finishTimed(f, image, [10_000_000n, 10_300_000n, 10_300_000n, 26_900_000n])
-    timer.submitted(image, {})
+    timedImage(session, [10_000_000n, 10_300_000n, 10_300_000n, 26_900_000n])
   })
   frameOf(rt) // its round closes as the next frame begins
   await reader.flush()
@@ -187,25 +185,19 @@ test('the primed pyramid takes the raw door: untimed as on develop, never work o
   const main = createSelectionUniforms()
   const draw = () =>
     drawPrime(rt, { device, prime, cam: createEngineCamera(), main, error: 1 } as never)
-  frameOf(rt, () => {
-    const held = heldPairs(rt)
-    draw()
-    assert.equal(
-      rt.timing.gpuTiming!.isSampled(primed),
-      false,
-      'no image part: the controller fed as on develop',
-    )
-    primed.beginComputePass().end()
-    assert.equal(heldPairs(rt), held, 'no pair: never outside work')
-  })
-  capture.capturing = true
-  frameOf(rt, () => {
-    const held = heldPairs(rt)
-    draw()
-    assert.equal(rt.timing.gpuTiming!.isSampled(primed), false, "a capture's: no image opened")
-    primed.beginComputePass().end()
-    assert.equal(heldPairs(rt), held, 'the raw door: no pair either')
-  })
+  for (const [capturing, unsampled, unpaired] of [
+    [false, 'no image part: the controller fed as on develop', 'no pair: never outside work'],
+    [true, "a capture's: no image opened", 'the raw door: no pair either'],
+  ] as const) {
+    capture.capturing = capturing
+    frameOf(rt, () => {
+      const held = heldPairs(rt)
+      draw()
+      assert.equal(rt.timing.gpuTiming!.isSampled(primed), false, unsampled)
+      primed.beginComputePass().end()
+      assert.equal(heldPairs(rt), held, unpaired)
+    })
+  }
   reader.close()
 })
 

@@ -7,7 +7,7 @@ import {
   computeUniformEntry,
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { SEED_ENTRY, SEED_SIDE, depthSeedSource } from './depthSeedWgsl.ts'
 import type { GpuRasterInput } from './types.ts'
@@ -27,16 +27,7 @@ const seedStage = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(2, 'depth'),
     ],
   })
-  const module = device.createShaderModule({ label: DEPTH_SEED_LABEL, code: depthSeedSource() })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  const stage = preparedComputeStage(
-    device,
-    pipelineLayout,
-    module,
-    SEED_ENTRY,
-    undefined,
-    DEPTH_SEED_LABEL,
-  )
+  const stage = stageOver(device, [layout], depthSeedSource(), SEED_ENTRY, DEPTH_SEED_LABEL)
   return { layout, stage: stage.start() }
 })
 

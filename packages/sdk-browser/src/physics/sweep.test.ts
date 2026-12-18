@@ -61,13 +61,13 @@ async function sweepFromInside(ignored: number) {
 
 test('the character’s camera names its capsule: a sweep passes through it', async () => {
   // The page's side: the camera the frames draw through names the capsule once a body exists.
-  const { workers, restore } = fakeWorkers()
+  const { ready, restore } = fakeWorkers()
   try {
     const camera = new Camera('perspective')
     const runtime = { invalidate() {}, explorer: null }
     const physics = worldPhysicsAlone(runtime, new Group(), () => camera, true)
     await loaded()
-    workers[0].onmessage({ data: { type: 'ready' } })
+    ready()
     physics.frame()
     const session = physics.session()!
     assert.equal(session.engineIdOf(camera), -1, 'no character: the camera is no body')

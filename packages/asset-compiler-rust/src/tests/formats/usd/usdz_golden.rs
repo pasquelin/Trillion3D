@@ -31,36 +31,27 @@ fn a_packaged_scene_compiles_to_the_same_thing_as_the_layer_outside_the_package(
         hash(&outside.binary),
         "the package and the bare layer do not compile the same sidecar"
     );
-    assert_eq!(
-        digest(&dir, &inside),
-        golden_expected(&dir),
-        "fixture usdz: compiled output diverges from expected.json"
-    );
+    assert_golden(&dir, digest(&dir, &inside));
 }
 
 #[test]
 #[ignore = "writes into tests/fixtures/formats/; rerun by hand, and its diff is re-read"]
 fn regenerate_the_usdz_fixture() {
-    let dir = golden_dir("usdz");
-    let run = compile_golden_source(&dir.join("scene.usdz"), "usdz-paquet");
-    write_expected(&dir, digest(&dir, &run), CASE, RULE);
+    write_container_expected("usdz", "scene.usdz", digest, CASE, RULE);
 }
 
 /// Golden fixes: retained driver, published report chain, refusal codes of
 /// trapped packages, scene itself. Cache key omitted: carries fingerprint
 /// of entire compiler implementation, unrelated change would shift.
 fn digest(dir: &Path, run: &GoldenRun) -> Value {
-    json!({
-          "scenePlugin": run.result["scenePlugin"],
-          "chain": chain_report(run),
-          "refus": {
-            "compressed": refused_golden_source(&dir.join("compressed.usdz"), "usdz-compressed"),
-            "noScene": refused_golden_source(&dir.join("no-scene.usdz"), "usdz-no-scene"),
-          },
+    let refusals = json!({
+      "compressed": refused_golden_source(&dir.join("compressed.usdz"), "usdz-compressed"),
+      "noScene": refused_golden_source(&dir.join("no-scene.usdz"), "usdz-no-scene"),
+    });
+    let mut digest = container_digest(run, refusals, compiled_identity(run, json!({})));
     // Two layers at root: first carries triangle, second quad.
     // Triangle count tells which package delivered, without guessing.
-          "twoLayersTriangles":
-            compile_golden_source(&dir.join("two-scenes.usdz"), "usdz-two-scenes").result["sourceTriangles"],
-          "scene": compiled_identity(run, json!({})),
-        })
+    let two_scenes = compile_golden_source(&dir.join("two-scenes.usdz"), "usdz-two-scenes");
+    digest["twoLayersTriangles"] = two_scenes.result["sourceTriangles"].clone();
+    digest
 }

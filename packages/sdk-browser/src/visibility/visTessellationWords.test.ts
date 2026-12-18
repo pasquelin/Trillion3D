@@ -1,6 +1,7 @@
 // The tessellation's WGSL (patches, edge factors, displacement fade, dicing) run on the shader kit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { near } from '../../../math/src/float/near.fixture.ts'
 import { PATTERN_FLIP } from './tessellation/contract.ts'
 import { patchRun } from './patchRun.fixture.ts'
 import { patternIndex } from './tessellation/patternIndex.fixture.ts'
@@ -84,16 +85,14 @@ test('an edge is cut by its length over the depth of its nearer end, a quarter a
   ]
   const factors = (perspective: boolean, far: number) =>
     run.edgeFactors(corners, [5, 5, 8], 0.1, perspective, 3, 0.5, far, 0)
-  const near = (a: number[], b: number[]) =>
-    a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${a} against ${b}`))
   // The edges are 10, 10√2 and 10 long; their nearer ends are at depths 5, 5 and 5 (the last edge
   // runs from the corner at 8 to the one at 5); the pixels a unit subtends, 3, over the rate, 2.
-  near(factors(true, 0), [3, 3 * Math.SQRT2, 3])
+  near(factors(true, 0), [3, 3 * Math.SQRT2, 3], 'the edge factors')
   // Orthographic: no division by depth.
-  near(factors(false, 0), [15, 15 * Math.SQRT2, 15])
+  near(factors(false, 0), [15, 15 * Math.SQRT2, 15], 'the edge factors')
   // The edges that lie farther than 4 are cut a quarter as finely.
-  near(factors(true, 4), [0.75, 0.75 * Math.SQRT2, 0.75])
-  near(factors(true, 6), [3, 3 * Math.SQRT2, 3])
+  near(factors(true, 4), [0.75, 0.75 * Math.SQRT2, 0.75], 'the edge factors')
+  near(factors(true, 6), [3, 3 * Math.SQRT2, 3], 'the edge factors')
   // Where the displacement fades: the largest displacement over the pixels it fades out at.
   assert.equal(run.quarterRateDepth(0.5, 2, 100, 5), 20)
   assert.equal(run.quarterRateDepth(0.5, 2, 100, 0), 0)

@@ -10,18 +10,29 @@
 // drawn at rest.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { HAIR_MODULE } from '../../../../sdk-core/src/modules/hair/descriptor.ts'
-import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { draw, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
+import {
+  draw,
+  drawnAskingNone,
+  drawnUntil,
+  servedFamily,
+  turn,
+} from '../../frame/slots/passSlot.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { HAIR_SLOT } from './engine.ts'
 import { createHairGate } from './world/engine.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
+import {
+  openedAfterStop,
+  openedRunning,
+  prepared,
+  slotWorld,
+  wordTurnsGate,
+} from '../../session/world/slotWorld.fixture.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** One group of one strand of three points along y, about the lit quad's middle. */
 const STRANDS = parseHairStrands(
@@ -46,10 +57,7 @@ const heldLabel = (label: string | undefined) =>
   !/coverage table|no sampled draws|debug lines/.test(label)
 
 /** The strands' buffers and textures `groom`'s device made and has not destroyed. */
-const alive = ({ session: { gpu } }: Groom) =>
-  [...gpu.buffers, ...gpu.textures].filter(
-    (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
-  ).length
+const alive = ({ session: { gpu } }: Groom) => madeAlive(gpu, heldLabel).length
 
 /** The commands of the strands' passes `groom` recorded. */
 const strandPasses = ({ session }: Groom) => session.passes('Trillion3D hair strands')
@@ -57,67 +65,35 @@ const strandPasses = ({ session }: Groom) => session.passes('Trillion3D hair str
 /** Images drawn a turn apart, so the programs the strands ask land, until one more of the strands'
  *  passes is recorded than `before`, or fifty. */
 async function drawStrands(groom: Groom, before = strandPasses(groom)) {
-  for (let image = 0; image < 50 && strandPasses(groom) <= before; image++) {
-    await draw(groom.session.backend, 1)
-    await turn()
-  }
+  await drawnUntil(groom.session, () => strandPasses(groom) > before, 50, turn)
 }
 
 /** A groom of `strands` (`STRANDS`, or the read that gives them), `on` as its setting says, opened
- *  under a world's gate on the strands, its modules over the strands' life (`createSlotLife`) told
- *  as a world tells its open session — on, its views drawn again; off, what it holds given back —,
- *  the family served by the test behind its gate. */
-function hairWorld(
+ *  under a world's gate on the strands (`slotWorld`), the family served by the test behind its
+ *  gate. */
+const hairWorld = (
   t: TestContext,
   on = true,
   context: Partial<EngineContext> = {},
   strands: Parameters<typeof groomSession>[2] = STRANDS,
-) {
-  const served = servedFamily('hair', loadHairCode)
-  const gate = createHairGate()
-  const released: boolean[] = []
-  let groom: Groom | undefined
-  // As the world tells it (`slotTurned`): a session told as it opens while off is given no mark.
-  const life = createSlotLife(gate, (drawn, opened) => {
-    if (drawn) groom?.session.backend.passSlotStarted()
-    else if (groom) released.push(groom.session.backend.releasePassSlot('hair', !opened))
-  })
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { hair: life },
-  })
-  t.after(async () => {
-    modules.dispose()
-    await groom?.session.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (groom = groomSession(on, { ...context, hairGate: gate }, strands, ROOM))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
+) =>
+  slotWorld(t, 'hair', servedFamily('hair', loadHairCode), (gate) =>
+    groomSession(on, { ...context, hairGate: gate }, strands, ROOM),
+  )
 
 type HairWorld = ReturnType<typeof hairWorld>
 
-/** The session `world` opens now, its family served and its preparation ended. */
+/** The session `world` opens now, its family served and its preparation ended (`prepared`). */
 async function preparedGroom(world: HairWorld) {
   const groom = world.open()
-  world.served.open()
-  await groom.session.backend.prepare()
+  await prepared(world, groom.session)
   return groom
 }
 
 /** `groom`, opened by `world` and drawn three images once its family is served and its
  *  preparation ended, asks no code of the strands, reads no file of them and draws none. */
 async function drawsNoStrand(world: HairWorld, groom: Groom) {
-  world.served.open()
-  await groom.session.backend.prepare()
-  await draw(groom.session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
+  await drawnAskingNone(world.served, groom.session)
   assert.equal(groom.reads(), 0, 'their file never read')
   assert.deepEqual([strandPasses(groom), alive(groom)], [0, 0])
 }
@@ -128,31 +104,8 @@ const rowRuntime = (gate: { drawn: boolean }) =>
     context: { hairGate: gate, hairStrandsFile: () => Promise.resolve(STRANDS), hairStrands: true },
   }) as unknown as WebgpuPagesRuntime
 
-test('the hair module is on by default, with no part; the strands settings are its own', () => {
-  const { name, enabledByDefault, requires, parts } = HAIR_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['hair', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.hairStrands, 'hair')
-})
-
-test("the module's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
-  const gate = createHairGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { hair: life },
-  })
-  t.after(() => modules.dispose())
-  const { enabled, by } = modules.page.state('hair')
-  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
-  modules.opened()
-  modules.page.set('hair', false)
-  modules.opened()
-  assert.deepEqual([gate.drawn, told], [false, [false, false]])
-  modules.page.set('hair', true)
-  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
-})
+test("the module's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'hair'))
 
 test('off, the row wants no image whatever the setting says', () => {
   const gate = createHairGate()
@@ -196,7 +149,7 @@ test('a stop while their file is read tells no failure of the read it let go, an
   const pending = () => new Promise<never>((_, reject) => (abandon = reject))
   const world = hairWorld(t, true, {}, pending)
   const groom = await preparedGroom(world)
-  for (let image = 0; image < 50 && !groom.reads(); image++) await draw(groom.session.backend, 1)
+  await stepUntil(groom.reads, 50, draw, groom.session.backend, 1)
   assert.equal(groom.reads(), 1, 'their file asked')
   const failed = t.mock.method(groom.session.rt.diag, 'diagnosticFailure', () => {})
   world.modules.page.set('hair', false)
@@ -210,16 +163,13 @@ test('a stop while their file is read tells no failure of the read it let go, an
 
 test('a session opened after the stop is told so, asks no code, reads no file and draws no strand', async (t) => {
   const world = hairWorld(t)
-  world.modules.page.set('hair', false)
-  const groom = world.open()
-  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
+  const groom = openedAfterStop(world, 'hair')
   await drawsNoStrand(world, groom)
 })
 
 test('the module on, the strands switched off by their setting — as a saved scene or the page writes it: none asked, read nor drawn, as before the module', async (t) => {
   const world = hairWorld(t, false)
-  const groom = world.open()
-  assert.equal(world.gate.drawn, true, 'the module runs')
+  const groom = openedRunning(world)
   await drawsNoStrand(world, groom)
 })
 

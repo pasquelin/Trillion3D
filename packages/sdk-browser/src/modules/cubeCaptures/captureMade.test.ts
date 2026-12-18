@@ -6,16 +6,9 @@
 // none due after it, or one that waits for the capture slot, asks nothing: the still view rests.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import { resolveCubeCapture } from '../../../../sdk-core/src/scene/cubeCapture/contracts.ts'
 import type { SceneCaptureHost } from '../sky/kit.fixture.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { createCubeCaptures } from './capture.ts'
-
-const settings = resolveSettings(CUBE_CAPTURE_RULES, {})
-const run = { revision: 1, captures: [resolveCubeCapture({ id: 'hall' })], settings }
+import { landedCaptures, oneHall as run } from './captureRedo.fixture.ts'
 
 /** A host that draws the faces at once, or refuses them with `refusal`. */
 const host = (refusal?: string): SceneCaptureHost => ({
@@ -24,23 +17,8 @@ const host = (refusal?: string): SceneCaptureHost => ({
   },
 })
 
-/** Captures on a gated device, their programs landed, what they tell written down in order. */
-async function capturesTold() {
-  const { device, land } = gatedDevice()
-  const told: string[] = []
-  const failures: unknown[] = []
-  const captures = createCubeCaptures(device, {
-    failed: (error) => failures.push(error),
-    landed: () => {},
-    captured: () => void told.push('captured'),
-    due: () => void told.push('due'),
-  })
-  for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
-  return { captures, told, failures }
-}
-
 test('a capture made between two images draws the views again once, lit with it; one refused draws nothing', async () => {
-  const { captures, told, failures } = await capturesTold()
+  const { captures, told, failures } = await landedCaptures()
   assert.equal(captures.due(run), true, 'due once its programs are compiled')
   assert.deepEqual(told, [], 'nothing made yet')
   await captures.run(host())
@@ -57,7 +35,7 @@ test('a capture made between two images draws the views again once, lit with it;
 })
 
 test('a capture refused for good while another is due asks the look that starts it, once; the second made, the view rests', async () => {
-  const { captures, told, failures } = await capturesTold()
+  const { captures, told, failures } = await landedCaptures()
   const two = { ...run, captures: [...run.captures, resolveCubeCapture({ id: 'porch' })] }
   assert.equal(captures.due(two), true)
   await captures.run(host('SURFACE_GPU_COVERAGE_INCOMPLETE'))
@@ -76,7 +54,7 @@ test('a capture refused for good while another is due asks the look that starts 
 })
 
 test('a capture refused while the slot is held asks nothing itself: it waits, due at the next look', async () => {
-  const { captures, told, failures } = await capturesTold()
+  const { captures, told, failures } = await landedCaptures()
   assert.equal(captures.due(run), true)
   await captures.run(host('SURFACE_CAPTURE_BUSY: dispose the previous capture first'))
   assert.deepEqual(failures, [], 'not a failure')
@@ -91,7 +69,7 @@ test('a capture refused while the slot is held asks nothing itself: it waits, du
 // drawing takes the slot at its call (`captureHdrViews`): an await between the two would leave the
 // slot free for another capture started with it.
 test('a run asks its host to draw in the step that starts it, before any await', async () => {
-  const { captures } = await capturesTold()
+  const { captures } = await landedCaptures()
   assert.equal(captures.due(run), true)
   let asked = 0
   const drawing = captures.run({ captureHdrViews: async () => void asked++ })

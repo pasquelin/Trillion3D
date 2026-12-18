@@ -7,15 +7,16 @@ import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
-import { createShapeMemo, historyBytesPerPixel } from './historyShape.ts'
+import { historyBytesPerPixel } from './historyShape.ts'
 import { TAA_LEVEL_KNOBS } from './levels.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
-import { grantSubgroups, resolveLabelsOf } from './programVariants.fixture.ts'
+import { grantSubgroups, resolveLabelsOf, shapeFor } from './programVariants.fixture.ts'
 import { taaExecutionOf, type Wave } from './waveOps.ts'
 import { updateTileOf } from './updateTile.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A device that grants `features`, with the subgroup sizes its adapter states where given. */
 const featuresDevice = (features: string[], min?: number, max?: number) =>
@@ -25,13 +26,7 @@ const featuresDevice = (features: string[], min?: number, max?: number) =>
   }) as unknown as GPUDevice
 
 /** The history of an 8 × 4 display at the finest level on a device that grants `granted`. */
-const shapeOn = (...granted: GPUFeatureName[]) =>
-  createShapeMemo(fakeDevice({ features: granted }).device)(
-    TAA_LEVEL_KNOBS.max,
-    { frames: 2, interval: 31, packed: true },
-    8,
-    4,
-  )
+const shapeOn = (...granted: GPUFeatureName[]) => shapeFor({ features: granted })
 
 // A compute pass stores to the 11-11-10 format, the one- and two-channel 8-bit ones and the 16-bit
 // ones only under `texture-formats-tier1` (§ 25.19 and § 26.1.1 of the specification): with it the
@@ -175,7 +170,7 @@ test('another execution compiles off the frame, the pass’s own serving meanwhi
     plain,
   )
   assert.deepEqual(modules(), ['TAA_UPDATE false true wave 32'], 'the base serves')
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   temporal.encode(
     encoder,
     taaInputs(),

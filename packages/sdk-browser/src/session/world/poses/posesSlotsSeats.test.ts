@@ -30,15 +30,23 @@ test('a cut packed frames before it replaces the running one: each box follows t
   assert.deepEqual([0, 1, 2].map(lit.previousAt), [drawn[1], drawn[2], drawn[3]])
 })
 
-test('a cut replacing the running one after a held frame keeps the follows that frame copied', () => {
-  const { lit, drawn } = litFour()
-  lit.show([box(2), box(3), box(4)], 3)
-  // Held: the follows are copied as it opens, nothing drawn. The next frame writes nothing, and the
-  // scene's grown cut replaces the running one in it.
-  lit.frame(false)
-  lit.frame(true, true)
-  assert.deepEqual([0, 1, 2].map(lit.previousAt), [drawn[1], drawn[2], drawn[3]])
-})
+for (const [name, held] of [
+  [
+    'a cut grown in the frame a list was compacted: each box still follows its own former pose',
+    false,
+  ],
+  ['a cut replacing the running one after a held frame keeps the follows that frame copied', true],
+] as const)
+  test(name, () => {
+    const { lit, drawn } = litFour()
+    // Box 1 leaves the list: boxes 2, 3 and 4 move up a slot, in the image the scene's cut grows.
+    lit.show([box(2), box(3), box(4)], 3)
+    // Held: the follows are copied as it opens, nothing drawn. The next frame writes nothing, and
+    // the scene's grown cut replaces the running one in it.
+    if (held) lit.frame(false)
+    lit.frame(true, true)
+    assert.deepEqual([0, 1, 2].map(lit.previousAt), [drawn[1], drawn[2], drawn[3]])
+  })
 
 test('a list compacted in the frame its mesh is handed over to the rows it moved to: each box follows its own slot there', () => {
   const lit = lookout(6, true)

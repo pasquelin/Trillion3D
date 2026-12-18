@@ -5,7 +5,7 @@
  * and loaded from the compiled files as they came back (`scene.load(compiled)`, the world holding
  * them: no server, no request), standing in place of the district made by code, which leaves the
  * scene as the compiled one joins it — the engine keeps the leaving one drawn till the new one
- * draws, never both (docs/sdk/create-a-world.md). The compiled world is the district at the load
+ * draws, never both (docs/sdk/create-a-world/the-world-and-its-loads.md). The compiled world is the district at the load
  * the export read: another load puts the district made by code back, and that load again the
  * compiled one, each change a hand-over of the engine's — the one leaving taken out of the scene in
  * the frame the other joins it, a model taken out keeping its files to be added back. Anything
@@ -13,7 +13,7 @@
  * fails — leaves the district made by code standing, told once on the console with its code: never
  * a throw. A model loaded whose content the session then refuses is the engine's to tell (its
  * `content-refused` notice) and ends the hand-over by the engine's own rule
- * (docs/sdk/create-a-world.md): no page hears of it for one model.
+ * (docs/sdk/create-a-world/the-world-and-its-loads.md): no page hears of it for one model.
  */
 import type { HlodExpert } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import type { PartitionGridSettings } from '../../../packages/sdk-core/src/contracts/partitionGridOptions.ts'

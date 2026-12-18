@@ -7,7 +7,6 @@
 // never flicked over and back in a frame.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import {
   angleOf,
@@ -15,7 +14,6 @@ import {
   FRONT,
   minus,
   once,
-  personJoints,
   STEP,
   tipOf,
   turnAbout,
@@ -23,7 +21,14 @@ import {
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { at, frames, jointOf, n, rankOf, wrap } from './ragdollBehaviourBody.fixture.ts'
-import { FAR, settledAfter, SPEED, twistOf } from './ragdollBehaviourAim.fixture.ts'
+import {
+  FAR,
+  settledAfter,
+  SPEED,
+  trunkTurning,
+  twistOf,
+  withRightShoulder,
+} from './ragdollBehaviourAim.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { AHEAD } from './ragdollBehaviourShotStance.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -51,31 +56,19 @@ const SMOOTH = SPEED * STEP
 type Shoulder = 'near' | 'whole'
 
 /** `asset` with a person's joints, its right shoulder's twist range `shoulder`'s. */
-function withShoulder(shoulder: Shoulder) {
-  return (asset: RagdollAsset): RagdollAsset => ({
-    parts: personJoints(asset).parts.map((part) => {
-      if (part.role !== 'upperArm' || part.side < 0) return part
-      const near = shoulder === 'near'
-      const twistMin = near ? part.joint.twistMin + SHIFT : -Math.PI
-      const twistMax = near ? part.joint.twistMax + SHIFT : Math.PI
-      return { ...part, joint: { ...part.joint, twistMin, twistMax } }
-    }),
-  })
-}
+const withShoulder = (shoulder: Shoulder) =>
+  withRightShoulder((min, max) =>
+    shoulder === 'near' ? [min + SHIFT, max + SHIFT] : [-Math.PI, Math.PI],
+  )
 
 /** `ragdoll`'s trunk turned about up by `TURN` a sine over `PERIOD` s from the reader's frame
  *  `from`, none before, its spine and its chest each half of it, written on `model`'s bones as a
  *  clip writes them (`armsForward`). */
-function turning(model: LoadedModel, ragdoll: Ragdoll, from: number) {
-  const bones = (['spine', 'chest'] as const).map((role) =>
-    model.bone(ragdoll.asset.parts[rankOf(ragdoll, role)].bone)!,
-  )
-  return (frame: number) => {
+const turning = (model: LoadedModel, ragdoll: Ragdoll, from: number) =>
+  trunkTurning(model, ragdoll, (frame) => {
     const time = (frame - from) * STEP
-    const share = time < 0 ? 0 : Math.sin((2 * Math.PI * time) / PERIOD)
-    for (const bone of bones) bone.quaternion.setFromAxisAngle(UP, (share * TURN) / bones.length)
-  }
-}
+    return (time < 0 ? 0 : Math.sin((2 * Math.PI * time) / PERIOD)) * TURN
+  })
 
 /** A frame's reads: its chest's turn about up from its rest front, its aiming shoulder's twist
  *  (`twistOf`), rad. */

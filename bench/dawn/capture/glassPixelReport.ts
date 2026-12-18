@@ -4,7 +4,7 @@
 // writes for each surface decoded (`glassOf`), and the lines: what the CPU told the image's view,
 // then for the opaque surface and the transparents' front one, which gates decided the pixel's
 // history and the history itself — the last image's texel, the replay's, the one the image wrote.
-import { f32 } from './vanProbesReport.ts'
+import { f32, numberText, yes } from './vanProbesReport.ts'
 
 /** The gates the notes set, a bit each, in the order `temporalPixel` meets them. */
 export const GATES = [
@@ -174,8 +174,7 @@ export function frontStill(word: number, motion: readonly number[] | null, apart
   return motion.every((v) => Math.abs(v) <= apart) ? 'the pixel' : 'no'
 }
 
-const n = (v: number, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : String(v))
-const yes = (on: boolean, said: string, not: string) => (on ? said : not)
+const n = numberText(2)
 /** A count of images, none bound past 1e20 (the accumulation's 1e30 where the hit's read holds any). */
 const images = (v: number) => (v >= 1e20 ? 'unbound' : n(v))
 const texelLine = ({ valid, mover, count, depth, luminance }: Texel) =>

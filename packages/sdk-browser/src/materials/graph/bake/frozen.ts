@@ -23,6 +23,7 @@ const FROZEN: Partial<Record<NodeKind, (node: GraphNode) => string | undefined>>
   panner: (node) => (node.inputs.time ? undefined : 'time'),
   rotator: (node) => (node.inputs.time ? undefined : 'time'),
   cameraPosition: () => 'camera position',
+  viewFocal: () => 'view focal length',
   cameraVector: () => 'camera vector',
   fresnel: () => 'camera vector',
   worldPosition: (node) => (node.props.cameraRelative ? 'camera position' : undefined),

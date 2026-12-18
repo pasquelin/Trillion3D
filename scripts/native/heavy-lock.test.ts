@@ -1,11 +1,12 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type SpawnOptionsWithoutStdio } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { acquireHeavyLock, heavyLockPath, heavyStep } from './heavy-lock.ts'
 import { git } from '../git/git-paths.ts'
+import { lockPath } from './lock.fixture.ts'
 
 const lockModule = join(import.meta.dirname, 'heavy-lock.ts')
 
@@ -35,6 +36,19 @@ function checkouts(): { main: string; worktree: string; remove: () => void } {
   }
 }
 
+/** Runs the module `code` in a Node of its own; resolves with the JSON its last line printed, fails
+ *  where it exits in error. */
+function moduleRun<T>(code: string, options: SpawnOptionsWithoutStdio = {}): Promise<T> {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], options)
+  let out = ''
+  child.stdout.on('data', (chunk) => (out += chunk))
+  return new Promise((done, fail) =>
+    child.on('close', (status) =>
+      status ? fail(new Error(`exit ${status}`)) : done(JSON.parse(out.trim().split('\n').at(-1)!)),
+    ),
+  )
+}
+
 /** Runs a 300 ms heavy step in `cwd`, as a local run; resolves with its start, end and niceness. */
 function step(cwd: string): Promise<{ start: number; end: number; nice: number }> {
   const code = `import { heavyStep } from ${JSON.stringify(lockModule)};
@@ -47,14 +61,7 @@ heavyStep('test', () => {
   const env = { ...process.env }
   delete env.CI
   delete env.TRILLION3D_HEAVY_LOCK
-  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { cwd, env })
-  let out = ''
-  child.stdout.on('data', (chunk) => (out += chunk))
-  return new Promise((done, fail) =>
-    child.on('close', (status) =>
-      status ? fail(new Error(`exit ${status}`)) : done(JSON.parse(out.trim().split('\n').at(-1)!)),
-    ),
-  )
+  return moduleRun(code, { cwd, env })
 }
 
 test('two heavy steps started from two worktrees run one after the other, at low priority', async () => {
@@ -80,9 +87,7 @@ const deadPid = (): number =>
 
 /** A lock path in a throwaway folder removed when test `t` ends, its lock held by `pid`. */
 function heldLock(t: TestContext, pid: number) {
-  const root = mkdtempSync(join(tmpdir(), 'heavy-lock-'))
-  t.after(() => rmSync(root, { recursive: true }))
-  const path = join(root, 'heavy-step.lock')
+  const path = lockPath(t, 'heavy-step.lock')
   hold(path, pid)
   return path
 }
@@ -107,17 +112,7 @@ const start = Date.now();
 Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
 console.log(JSON.stringify({ start, end: Date.now() }));
 release();`
-  const waiter = (): Promise<{ start: number; end: number }> =>
-    new Promise((done, fail) => {
-      const child = spawn(process.execPath, ['--input-type=module', '-e', code])
-      let out = ''
-      child.stdout.on('data', (chunk) => (out += chunk))
-      child.on('close', (status) =>
-        status
-          ? fail(new Error(`exit ${status}`))
-          : done(JSON.parse(out.trim().split('\n').at(-1)!)),
-      )
-    })
+  const waiter = () => moduleRun<{ start: number; end: number }>(code)
   const runs = (await Promise.all([waiter(), waiter(), waiter()])).sort((a, b) => a.start - b.start)
   for (let i = 1; i < runs.length; i++)
     assert.ok(runs[i].start >= runs[i - 1].end, `${JSON.stringify(runs)} overlap`)

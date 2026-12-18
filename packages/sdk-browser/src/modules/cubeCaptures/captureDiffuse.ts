@@ -1,3 +1,4 @@
+import { dispatchOn, type ComputeStage } from '../../gpu/core/computeStages.ts'
 import { groupsOver, CUBE_FACES } from '../sky/read/engine.ts'
 import type { CubeCapturePipelines } from './pipelines.ts'
 import type { CaptureTargets } from './targets.ts'
@@ -16,17 +17,11 @@ export function encodeCaptureDiffuse(
   reference: boolean,
 ) {
   const pass = encoder.beginComputePass({ label: 'Trillion3D cube capture diffuse' })
-  const run = (pipeline: GPUComputePipeline | undefined, group: GPUBindGroup, side: number) => {
-    if (!pipeline) return
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, group)
-    pass.dispatchWorkgroups(groupsOver(side), groupsOver(side), CUBE_FACES)
-  }
+  const run = (stage: ComputeStage, group: GPUBindGroup, side: number) =>
+    dispatchOn(pass, stage, group, groupsOver(side), groupsOver(side), CUBE_FACES)
   if (reference) {
-    run(own.reference.get(), t.groups.reference, 1 << (t.resultMips.length - 1))
-    t.groups.halve.forEach((group, k) =>
-      run(own.halve.get(), group, 1 << (t.resultMips.length - 2 - k)),
-    )
+    run(own.reference, t.groups.reference, 1 << (t.resultMips.length - 1))
+    t.groups.halve.forEach((group, k) => run(own.halve, group, 1 << (t.resultMips.length - 2 - k)))
     pass.end()
     for (const l of t.resultMips) {
       // Temporary mip `m` is the cube of 8 >> m texels, the capture's mip `mips - 4 + m` when it has four small ones.
@@ -43,12 +38,7 @@ export function encodeCaptureDiffuse(
     }
     return
   }
-  const sums = own.cube.pipelines.capturedIrradiance.get()
-  if (sums) {
-    pass.setPipeline(sums)
-    pass.setBindGroup(0, t.groups.harmonics)
-    pass.dispatchWorkgroups(1)
-  }
-  t.resultMips.forEach((l) => run(own.sh.get(), t.groups.sh[layer][l], 1 << l))
+  dispatchOn(pass, own.cube.pipelines.capturedIrradiance, t.groups.harmonics, 1)
+  t.resultMips.forEach((l) => run(own.sh, t.groups.sh[layer][l], 1 << l))
   pass.end()
 }

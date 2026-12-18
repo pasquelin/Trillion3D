@@ -25,6 +25,14 @@ export function validateRuledNumber(light: SceneLight, validated: SceneLight, ru
   if (value !== undefined) into[rule.field] = ruledValue(rule, value, light.id)
 }
 
+/** The fields of `fields` that `light` names, by name. */
+export function givenFields(light: SceneLight, fields: readonly string[]) {
+  const from = light as unknown as Record<string, unknown>,
+    given: Record<string, unknown> = {}
+  for (const field of fields) if (from[field] !== undefined) given[field] = from[field]
+  return given
+}
+
 const shared = /* @__PURE__ */ new WeakMap<object, object>()
 /** What a group's `resolve` gives for `given`; for none of its fields, the defaults, made once and frozen with the
  *  vectors they hold: the one object every light that names none shares. */
@@ -99,12 +107,7 @@ export function ruledLightFields<V extends object>(
   directionalOnly?: readonly string[],
 ) {
   const fields = ruleFields(rules) as readonly (keyof V & string)[]
-  const givenOf = (light: SceneLight) => {
-    const from = light as unknown as Record<string, unknown>,
-      given: Record<string, unknown> = {}
-    for (const field of fields) if (from[field] !== undefined) given[field] = from[field]
-    return given
-  }
+  const givenOf = (light: SceneLight) => givenFields(light, fields)
   const held = new WeakMap<SceneLight, V>()
 
   /** The group's settings of a held record, each its default where the record names none. The

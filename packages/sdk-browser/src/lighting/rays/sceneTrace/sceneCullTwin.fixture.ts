@@ -24,6 +24,7 @@ import {
   SCENE_CULL_WGSL,
 } from './sceneCullWgsl.ts'
 import { SCENE_CULL_MOVED, SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
+import { dotN } from '../../../../../math/src/vector/vectorTuple.fixture.ts'
 
 /** What a culling is asked: the mode, the radius in metres, the angle in degrees, the switches, the view's direction, the
  *  scale of the instances' draw distances and whether they are tested. */
@@ -88,7 +89,7 @@ export function twin(p: Placed, c: Culling) {
   {
     const radius = referenceSphereRadius(p.m, p.low, p.high)
     const length = Math.hypot(...centre)
-    const behind = c.direction.reduce((sum, d, a) => sum + d * centre[a], 0) < -radius
+    const behind = dotN(c.direction, centre) < -radius
     const near = c.minDraw && length < least
     const considered = c.mode >= SCENE_CULL_MODE.distanceAndSolidAngle || behind || near
     if (considered) {

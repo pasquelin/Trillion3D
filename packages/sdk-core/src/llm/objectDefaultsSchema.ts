@@ -330,6 +330,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'visibleInReflections', default: true },
     { type: 'Light', field: 'visibleInRayTracing', default: true },
     { type: 'Light', field: 'affectIndirectLighting', default: true },
+    { type: 'Light', field: 'grassUnder', default: 'auto' },
     { type: 'Light', field: 'editorHelper', default: false },
     { type: 'Light', field: 'name', default: '' },
     { type: 'Light', kind: 'ambient', field: 'intensity', default: 1 },
@@ -386,6 +387,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', field: 'visibleInRayTracing', default: true },
     { type: 'Camera', field: 'affectIndirectLighting', default: true },
     { type: 'Camera', field: 'maxDrawDistance', default: 0 },
+    { type: 'Camera', field: 'grassUnder', default: 'auto' },
     { type: 'Camera', field: 'editorHelper', default: false },
     { type: 'Camera', field: 'name', default: '' },
     { type: 'Camera', kind: 'orthographic', field: 'type', default: 'OrthographicCamera' },
@@ -423,6 +425,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Mesh', field: 'visibleInRayTracing', default: true },
     { type: 'Mesh', field: 'affectIndirectLighting', default: true },
     { type: 'Mesh', field: 'maxDrawDistance', default: 0 },
+    { type: 'Mesh', field: 'grassUnder', default: 'auto' },
     { type: 'Mesh', field: 'editorHelper', default: false },
     { type: 'Mesh', field: 'name', default: '' },
     { type: 'SplineMesh', field: 'type', default: 'SplineMesh' },
@@ -464,6 +467,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SplineMesh', field: 'visibleInRayTracing', default: true },
     { type: 'SplineMesh', field: 'affectIndirectLighting', default: true },
     { type: 'SplineMesh', field: 'maxDrawDistance', default: 0 },
+    { type: 'SplineMesh', field: 'grassUnder', default: 'auto' },
     { type: 'SplineMesh', field: 'editorHelper', default: false },
     { type: 'SplineMesh', field: 'name', default: '' },
     { type: 'PhysicsBodyOptions', field: 'type', default: 'dynamic' },
@@ -572,6 +576,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'visibleInRayTracing', default: true },
     { type: 'Sound', field: 'affectIndirectLighting', default: true },
     { type: 'Sound', field: 'maxDrawDistance', default: 0 },
+    { type: 'Sound', field: 'grassUnder', default: 'auto' },
     { type: 'Sound', field: 'editorHelper', default: false },
     { type: 'Sound', field: 'name', default: '' },
     { type: 'SoundAttenuation', field: 'attenuate', default: true },
@@ -675,6 +680,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'AudioVolume', field: 'visibleInRayTracing', default: true },
     { type: 'AudioVolume', field: 'affectIndirectLighting', default: true },
     { type: 'AudioVolume', field: 'maxDrawDistance', default: 0 },
+    { type: 'AudioVolume', field: 'grassUnder', default: 'auto' },
     { type: 'AudioVolume', field: 'editorHelper', default: false },
     { type: 'AudioVolume', field: 'name', default: '' },
     { type: 'WorldListener', field: 'volume', default: 1 },
@@ -1986,6 +1992,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
+      grassUnder: {
+        type: 'string',
+        enum: ['auto', 'clear', 'keep'],
+        description:
+          "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
       editorHelper: {
         type: 'boolean',
         description:
@@ -2204,6 +2216,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
         unit: 'metres',
       },
+      grassUnder: {
+        type: 'string',
+        enum: ['auto', 'clear', 'keep'],
+        description:
+          "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
       editorHelper: {
         type: 'boolean',
         description:
@@ -2374,6 +2392,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
         minimum: 0,
         unit: 'metres',
+      },
+      grassUnder: {
+        type: 'string',
+        enum: ['auto', 'clear', 'keep'],
+        description:
+          "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       editorHelper: {
         type: 'boolean',
@@ -2566,6 +2590,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
         unit: 'metres',
+      },
+      grassUnder: {
+        type: 'string',
+        enum: ['auto', 'clear', 'keep'],
+        description:
+          "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       editorHelper: {
         type: 'boolean',
@@ -3138,6 +3168,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
         unit: 'metres',
       },
+      grassUnder: {
+        type: 'string',
+        enum: ['auto', 'clear', 'keep'],
+        description:
+          "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
       editorHelper: {
         type: 'boolean',
         description:
@@ -3701,6 +3737,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
         unit: 'metres',
+      },
+      grassUnder: {
+        type: 'string',
+        enum: ['auto', 'clear', 'keep'],
+        description:
+          "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       editorHelper: {
         type: 'boolean',

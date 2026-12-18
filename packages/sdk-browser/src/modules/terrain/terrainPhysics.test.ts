@@ -8,7 +8,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { jointRig, type Rig } from '../../physics/joint/kit.fixture.ts'
-import { createSessionHost } from '../../physics/session/kit.fixture.ts'
+import { createPendingFields, createSessionHost } from '../../physics/session/kit.fixture.ts'
 import { standCharacter, startModule, body } from '../../physics/kit.fixture.ts'
 import {
   CommandWriter,
@@ -37,16 +37,20 @@ function groundIn(rig: Rig) {
   return terrain
 }
 
-/** Each collider of `terrain` told by the session, as a world's are: its writes reach the module. */
+/** Each collider of `terrain` told by the session, as a world's are; returns what sends the
+ *  regions written since, as a frame does: its writes reach the module. */
 function sessionWrites(rig: Rig, terrain: Terrain) {
+  const fields = createPendingFields()
   const host = createSessionHost(
     rig.writer,
     () => [],
     () => {},
     () => {},
     {} as never,
+    fields,
   )
   for (const held of stateOf(terrain).held) if (held?.collider) held.collider.physics!._host = host
+  return () => fields.write(rig.writer)
 }
 
 const height = (rig: Rig, mesh: Mesh) => rig.at(mesh)[1]
@@ -94,39 +98,42 @@ test("a cube slides on the ice layer's quads, stops on the grass", async () => {
   assert.ok(grassed < 1.2, `on grass it slid ${grassed} m`)
 })
 
-test('heights lowered under a resting cube wake it: it falls to the new ground', async () => {
+/** A cube resting on the ground of a joint rig, then `write` written under it by the session: its
+ *  height at rest before, and where it rests after. */
+async function restingCubeUnder(write: (terrain: ReturnType<typeof groundIn>) => void) {
   const rig = await jointRig()
   const terrain = groundIn(rig)
   const cube = rig.cube(24, 4, 24)
   rig.run(200)
-  assert.ok(Math.abs(height(rig, cube) - 2) < 0.05)
-  sessionWrites(rig, terrain)
-  terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(0.5))
+  const before = height(rig, cube)
+  const send = sessionWrites(rig, terrain)
+  write(terrain)
+  send()
   rig.run(120)
-  assert.ok(Math.abs(height(rig, cube) - 1) < 0.05, `rests at ${height(rig, cube)}`)
+  return { before, after: height(rig, cube) }
+}
+
+test('heights lowered under a resting cube wake it: it falls to the new ground', async () => {
+  const { before, after } = await restingCubeUnder((terrain) =>
+    terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(0.5)),
+  )
+  assert.ok(Math.abs(before - 2) < 0.05)
+  assert.ok(Math.abs(after - 1) < 0.05, `rests at ${after}`)
 })
 
 test('heights raised under a resting cube lift it: it rests on the new ground', async () => {
-  const rig = await jointRig()
-  const terrain = groundIn(rig)
-  const cube = rig.cube(24, 4, 24)
-  rig.run(200)
-  sessionWrites(rig, terrain)
   // A metre and a half up: the cube, half a metre high, would lie wholly under it.
-  terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(3))
-  rig.run(120)
-  assert.ok(Math.abs(height(rig, cube) - 3.5) < 0.05, `rests at ${height(rig, cube)}`)
+  const { after } = await restingCubeUnder((terrain) =>
+    terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, new Array(81).fill(3)),
+  )
+  assert.ok(Math.abs(after - 3.5) < 0.05, `rests at ${after}`)
 })
 
 test('a hole written under a resting cube lets it fall', async () => {
-  const rig = await jointRig()
-  const terrain = groundIn(rig)
-  const cube = rig.cube(24, 4, 24)
-  rig.run(200)
-  sessionWrites(rig, terrain)
-  terrain.writeHoles({ x: 21, z: 21, width: 6, depth: 6 }, new Array(36).fill(1))
-  rig.run(120)
-  assert.ok(height(rig, cube) < 0, `fell to ${height(rig, cube)}`)
+  const { after } = await restingCubeUnder((terrain) =>
+    terrain.writeHoles({ x: 21, z: 21, width: 6, depth: 6 }, new Array(36).fill(1)),
+  )
+  assert.ok(after < 0, `fell to ${after}`)
 })
 
 test("heights written past a flat field's range land where written, by its scale", async () => {
@@ -134,13 +141,14 @@ test("heights written past a flat field's range land where written, by its scale
   const terrain = groundIn(rig)
   terrain.scale.set(1, 2, 1)
   rig.run(1)
-  sessionWrites(rig, terrain)
+  const send = sessionWrites(rig, terrain)
   const down = async (x: number, z: number) =>
     (await rig.raycast(new Ray(new Vector3(x, 50, z), new Vector3(0, -1, 0)), { exact: true }))
       ?.point.y ?? NaN
   // Up past the flat field's one height, and a slope its first bits could not resolve.
   const slope = Array.from({ length: 81 }, (_, k) => 2 + 0.25 * (k % 9))
   terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, slope)
+  send()
   rig.run(1)
   for (const [i, j] of [
     [0, 0],
@@ -153,6 +161,7 @@ test("heights written past a flat field's range land where written, by its scale
   }
   // Within what the field holds now, a write stays in place: by its scale too.
   terrain.writeHeights({ x: 22, z: 22, width: 3, depth: 3 }, new Array(9).fill(3))
+  send()
   rig.run(1)
   const at = await down(23, 23)
   assert.ok(Math.abs(at - 6) < 0.01, `in place at ${at}, not 6`)

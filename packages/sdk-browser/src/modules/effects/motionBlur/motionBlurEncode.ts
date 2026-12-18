@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { heldColour } from '../../../gpu/core/heldAttachment.ts'
+import { clearedAttachment } from '../../../gpu/core/passTargets.ts'
 import { LazyComputePass } from '../../../gpu/core/lazyComputePass.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
 import { SCATTER_QUADS, SCATTER_VERTICES } from './dilateWgsl.ts'
@@ -65,7 +65,7 @@ function gather(pass: GPUComputePassEncoder, { kit, grid }: MotionBlurDraw, grou
   )
 }
 
-const scatterTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] })
+const scatterTarget = clearedAttachment()
 const scatterDepth = {
   depthLoadOp: 'clear',
   depthStoreOp: 'discard',

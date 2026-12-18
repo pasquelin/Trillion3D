@@ -24,6 +24,7 @@ import { buildWorldSource } from './source.ts'
 import type { Cut } from './cuts.ts'
 import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import type { PageMaterials, PageMesh } from '../../geometry/pages/pageMesh.ts'
+import { tableNode } from '../../scene/host/graph/graph.fixture.ts'
 
 /**
  * What every pass reads of the faces a host surface draws: the side the WebGPU pipelines cull by,
@@ -124,11 +125,7 @@ const tableMaterial = {
 
 /** A compiled scene of two nodes wearing material 0: a cloth's (mesh 0) and a pole's (mesh 1). */
 async function cookedScene() {
-  const node = (mesh: number) => ({
-    ...{ name: `node_${mesh}`, children: [], mesh, camera: null, skin: null },
-    ...{ weights: null, matrix: null, translation: null, rotation: null, scale: null },
-    visible: true,
-  })
+  const node = (mesh: number) => tableNode({ name: `node_${mesh}`, mesh })
   const tables = {
     scene: { name: '', nodes: [0, 1] },
     nodes: [node(0), node(1)],

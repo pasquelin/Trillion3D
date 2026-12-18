@@ -13,6 +13,8 @@ import { texture } from '../../live/index.ts'
 import { PREVIEW_TEXTURES, previewProgram } from './previewProgram.ts'
 import { displayBytes, previewGraphNode } from './previewRun.ts'
 import { pipelinesKept } from '../../../gpu/core/pipelineCache.ts'
+import { dropCaptureRing } from '../../../gpu/core/heldReadback.ts'
+import { ReadbackRefused } from '../../../gpu/core/readbackRing.ts'
 
 /** The colour the preview of `pin` gives at pixel (`x`, `y`) of a `width` × `height` image. */
 function pixel(graph: CallGraph, pin: Pin, x: number, y: number, width = 4, height = 2) {
@@ -86,6 +88,29 @@ test('a preview runs on the device it is given, its pipeline once a program, its
   await assert.rejects(previewGraphNode(g, uv, { device, width: 0 }), /1 to 2048 pixels/)
 })
 
+// The session's device let its capture ring go while the preview's read mapped: nothing was read,
+// and the preview says so by name, never as a field of nothing.
+test('a preview whose read its device’s capture ring let go mid-flight is refused by name', async () => {
+  const { device } = fakeDevice()
+  const make = device.createBuffer.bind(device)
+  device.createBuffer = (descriptor) => {
+    const made = make(descriptor)
+    if (!(descriptor.usage & GPUBufferUsage.MAP_READ)) return made
+    const map = made.mapAsync.bind(made)
+    made.mapAsync = async (...args) => {
+      const mapped = await map(...args)
+      dropCaptureRing(device)
+      return mapped
+    }
+    return made
+  }
+  const g = material.graph('surface')
+  await assert.rejects(
+    previewGraphNode(g, g.texCoord(0), { device, width: 2, height: 2 }),
+    (error) => error instanceof ReadbackRefused && /^READBACK_CUT_SHORT: /.test(error.message),
+  )
+})
+
 // An editor previews a node at each edit, each edit a program: a preview's pipeline is its program's,
 // never the device's for its life (`cachedBuild`'s owner), and is let go once the program is, kept a
 // while for the next ask (`lingerPipelines`).
@@ -129,4 +154,11 @@ test('a preview that reads a texture binds it with its mips at its rank, a blank
     'both let go',
   )
   assert.deepEqual(previewProgram(g, g.textureObject(map)).textures, [map], 'an object is read')
+})
+
+test('a preview’s view is the unit square a unit away, its height its pixels: its focal length', () => {
+  const g = material.graph('surface')
+  const focal = g.viewFocal()
+  assert.deepEqual(pixel(g, focal, 0, 0, 4, 2).slice(0, 3), [2, 2, 2])
+  assert.deepEqual(pixel(g, focal, 1, 1, 8, 6).slice(0, 3), [6, 6, 6])
 })

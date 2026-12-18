@@ -9,6 +9,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyAllRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { ensureSkyAo, releaseHairSkyAo } from './skyAoPass.ts'
 import type { HairViewGpu } from './viewGpu.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 test("the strands' sky occlusion of a view is given back, retired with the image that may name it", () => {
   installGpuGlobals()
@@ -17,10 +18,7 @@ test("the strands' sky occlusion of a view is given back, retired with the image
   const hair = { inputs: { size: [64, 32] } } as unknown as HairViewGpu
   assert.ok(ensureSkyAo(hair, device, [64, 32]), 'made')
   /** The sky occlusion's buffers and textures the device made and has not destroyed. */
-  const alive = () =>
-    [...gpu.buffers, ...gpu.textures].filter(
-      (made) => made.label?.includes('sky occlusion') && !gpu.destroyed.includes(made),
-    ).length
+  const alive = () => madeAlive(gpu, (label) => !!label?.includes('sky occlusion')).length
   assert.equal(alive(), 2, 'its texture and its parameters')
   // An image being encoded, which may name them.
   openEncoder(device, () => device.createCommandEncoder())

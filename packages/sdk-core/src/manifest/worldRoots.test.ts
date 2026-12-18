@@ -3,7 +3,7 @@
 // table's records are read in `worldRootsTable.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../contracts/cache.ts'
+import { coded } from '../contracts/cache.fixture.ts'
 import { bundlePageRanges } from './worldRoots.ts'
 import {
   worldPage,
@@ -12,7 +12,7 @@ import {
 import { encodeWorldRoots } from './worldRootsRecords.fixture.ts'
 import { readWorldRoots } from './worldRootsTable.ts'
 
-const refused = (error: unknown) => error instanceof EngineError && error.code === 'INVALID_CACHE'
+const refused = coded('INVALID_CACHE')
 
 test('each HLOD 0 cell names the bundles it holds, ascending', () => {
   const { table } = worldRootsFixture()

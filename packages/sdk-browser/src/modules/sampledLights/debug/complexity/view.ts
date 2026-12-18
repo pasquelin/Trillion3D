@@ -3,11 +3,11 @@
  * heat map of the cost of sampling. The list is written as text and as lines from the pixel to each light (`symbols.ts`), the light the cursor selects in orange (`list.ts`), through the text
  * and lines the sampled lighting's other debug views draw (`../frame.ts`). The heat map is a screen pass over a copy of the image. The state is made when the view first asks.
  */
+import { pipelineGroup } from '../../../../gpu/core/computeBindings.ts'
 import { hypot3 } from '../../../../../../math/src/float/hypot.ts'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import {
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
   drawScreenPass,
@@ -315,7 +315,7 @@ function heatmapPass(device: GPUDevice) {
       'Trillion3D light complexity heat map',
       wgslModule(HEATMAP_WGSL),
       HEATMAP_ENTRY,
-      device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      [layout],
     ),
     block: uniformBuffer(
       device,
@@ -362,7 +362,7 @@ function drawHeatmap(
     gpu.displaySize[1],
   ])
   drawScreenPass(encoder, 'Trillion3D light complexity heat map', pipeline, target, [
-    screenPassGroup(device, pipeline, [{ buffer: heat.block }, scene.view, cost.view]),
+    pipelineGroup(device, pipeline, [{ buffer: heat.block }, scene.view, cost.view]),
   ])
 }
 

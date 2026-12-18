@@ -52,6 +52,10 @@ pub(crate) fn write_levels(
     for level in 0..count as usize {
         let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::TextureWrite);
         let path = native.join(level_path(sha256, kind, level as u32, format));
+        #[cfg(test)]
+        if FAILED_LEVEL.with(std::cell::Cell::get) == Some(level) {
+            return Err(std::io::Error::other("a level write the test fails").into());
+        }
         if !path.exists() {
             let bytes = encode(level, preview_level_size(width, height, level as u32))?;
             if let Some(parent) = path.parent() {
@@ -61,4 +65,17 @@ pub(crate) fn write_levels(
         }
     }
     Ok(count)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The level whose file `write_levels` fails to write on this thread (`fail_level`).
+    static FAILED_LEVEL: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Makes `write_levels` fail at `level` on this thread, or no more with `None`: what proves a cook
+/// cut short leaves no verdict.
+#[cfg(test)]
+pub(crate) fn fail_level(level: Option<usize>) {
+    FAILED_LEVEL.with(|failed| failed.set(level));
 }

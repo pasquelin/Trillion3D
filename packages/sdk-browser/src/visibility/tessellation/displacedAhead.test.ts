@@ -5,22 +5,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startDisplacedClasses } from './prismFrame.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+import { loggedStages } from '../../blend/blendItems.fixture.ts'
 
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
 // which the image draws from then on (`tessellationArrived`).
 await loadDisplacementCode()
 
 test('the displaced classes of the scene’s displaced surfaces are started ahead where the view tessellates, never asked', () => {
-  const started: number[] = [],
-    asked: number[] = []
+  const started: string[] = []
+  const stage = loggedStages(started)
   const rt = {
     vis: {
-      shadeClasses: {
-        displaced: (key: number) => ({
-          start: () => void started.push(key),
-          ask: () => void asked.push(key),
-        }),
-      },
+      shadeClasses: { displaced: (key: number) => stage(String(key)) },
       shadeCensus: { displaced: new Set([4, 9]) },
       materialTable: { displaced: { count: 0 } },
     },
@@ -30,7 +26,7 @@ test('the displaced classes of the scene’s displaced surfaces are started ahea
   assert.deepEqual(started, [], 'a view that tessellates nothing: none')
   rt.vis.materialTable.displaced.count = 1
   startDisplacedClasses(rt)
-  assert.deepEqual([started, asked], [[4, 9], []], 'every displaced class of the census, started')
+  assert.deepEqual(started, ['4', '9'], 'every displaced class of the census, started, none asked')
 })
 
 test('the displaced classes are started once a revision of the census and a class set: an entry that finds neither moved walks none', () => {

@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { ledgerAdmitted } from './deviceLedger.ts'
 import { retire } from './frameRetire.ts'
 import { countingAllocator, gpuAllocator, type ResourceAllocator } from './resourceAllocator.ts'
@@ -11,7 +12,7 @@ export type AllocatedTextures<List extends object> = List & {
 
 /** The textures `list` names, made on `device` under `label`, with their allocator and their bytes. A
  *  refusal midway leaves nothing behind. */
-export function allocatedTextures<List extends object>(
+function allocatedTextures<List extends object>(
   device: GPUDevice,
   label: string,
   list: (allocator: ResourceAllocator) => List,
@@ -27,10 +28,26 @@ export function allocatedTextures<List extends object>(
 
 /** The bytes the textures `list` names would take, counted and not made: what a view asks the device's
  *  budget for (`ledgerAdmitted`), the same list as the one it makes them from. */
-export function listedBytes(list: (allocator: ResourceAllocator) => unknown) {
+function listedBytes(list: (allocator: ResourceAllocator) => unknown) {
   const counting = countingAllocator()
   list(counting)
   return counting.bytes()
+}
+
+/** What held textures ask to make the textures `list` names (`createHeldTextures`' request): their
+ *  bytes, counted and not made; `what` they are, named where the device's budget refuses them; and
+ *  their making on `device` under `label`. */
+export function textureRequest<List extends object>(
+  device: GPUDevice,
+  label: string,
+  what: string,
+  list: (allocator: ResourceAllocator) => List,
+) {
+  return {
+    asked: listedBytes(list),
+    what,
+    make: () => allocatedTextures(device, label, list),
+  }
 }
 
 /** What a set of resources is, beside its buffers and textures: the key it was made for (the values it depends on, compared one by
@@ -49,10 +66,9 @@ const answers = new WeakMap<HeldSet, { readonly resources: HeldSet }>()
  *  the parts of its key with `held.key` in place hands back where they are the same, its ask — the key, the options, the
  *  closures that would make the set — not made. */
 export function heldAnswer<T extends HeldSet>(held: T): { resources?: T; why?: string } {
-  let answer = answers.get(held)
-  if (!answer) answers.set(held, (answer = { resources: held }))
-  return answer as { resources: T }
+  return entryOf(answers, held, answerOf) as { resources: T }
 }
+const answerOf = (resources: HeldSet) => ({ resources })
 
 /** Whether the key `held` was made for is `key`, part by part, compared in place. */
 function sameKey(held: readonly unknown[], key: readonly unknown[]) {

@@ -112,11 +112,12 @@ mod tests {
     /// A cube of `side` metres whose low corner is `origin`: its eight corners, x fastest, and its
     /// twelve triangles.
     fn cube(origin: [f32; 3], side: f32) -> (Vec<f32>, Vec<u32>) {
-        let positions = (0..8u32)
-            .flat_map(|c| [0, 1, 2].map(|k| origin[k] + side * ((c >> k) & 1) as f32))
+        let high = origin.map(|o| o + side);
+        let positions = (0..8)
+            .flat_map(|c| crate::distance_field::box_corner(origin, high, c))
             .collect();
-        let indices = (crate::distance_field::BOX_FACES.iter())
-            .flat_map(|&[a, b, c, d]| [a, b, c, a, c, d].map(|corner| corner as u32))
+        let indices = crate::distance_field::box_triangle_corners()
+            .flat_map(|t| t.map(|corner| corner as u32))
             .collect();
         (positions, indices)
     }

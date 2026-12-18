@@ -14,6 +14,17 @@ import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
 const red = () => material.meshStandard({ color: 0xff0000 })
 const URL = 'file:///cache/manifest.json'
 
+/** `world`'s session running, its placements posed, then its first one dressed in red on its trim,
+ *  the dress's join awaited. */
+async function trimmedRunning(world: Awaited<ReturnType<typeof dressedWorld>>) {
+  world.joins.opened(world.members)
+  world.dressing.opened(world.members)
+  world.pose()
+  world.wear(world.first, 'trim', red())
+  world.dressing.seat(world.members, world.session)
+  await world.dressing.flying
+}
+
 test('a compiled model lists its material slots, and each placement what it wears in them', async () => {
   const { first, second } = await dressedWorld()
   const coat = red()
@@ -128,12 +139,7 @@ test('a running session takes the variant, and the placement keeps its file’s 
 test('a variant the session refuses is said by name, the placement left in its file’s material', async () => {
   const world = await dressedWorld()
   world.session.addPlacements = () => Promise.resolve('a catalogue past its keys')
-  world.joins.opened(world.members)
-  world.dressing.opened(world.members)
-  world.pose()
-  world.wear(world.first, 'trim', red())
-  world.dressing.seat(world.members, world.session)
-  await world.dressing.flying
+  await trimmedRunning(world)
   assert.equal(world.dressing.handOver(world.session), false, 'no frame waits on it')
   assert.deepEqual(world.said, [
     [`a material of a placement of ${URL}`, 'a catalogue past its keys'],
@@ -149,12 +155,7 @@ test('a variant whose join a closing session ended is said by no one: the next o
     const world = await dressedWorld()
     world.session.addPlacements = ends
     world.session.stopped = () => stopped
-    world.joins.opened(world.members)
-    world.dressing.opened(world.members)
-    world.pose()
-    world.wear(world.first, 'trim', red())
-    world.dressing.seat(world.members, world.session)
-    await world.dressing.flying
+    await trimmedRunning(world)
     assert.deepEqual(world.said, [], what)
   }
 })
@@ -215,12 +216,7 @@ test('a material written after the dress repaints its variant in place: no new v
 
 test('a dress whose pages never all land is worn once it waited `LIVE_MS` of steps', async () => {
   const world = await dressedWorld()
-  world.joins.opened(world.members)
-  world.dressing.opened(world.members)
-  world.pose()
-  world.wear(world.first, 'trim', red())
-  world.dressing.seat(world.members, world.session)
-  await world.dressing.flying
+  await trimmedRunning(world)
   world.resident.now = false
   assert.equal(world.dressing.handOver(world.session, LIVE_MS - 1), true, 'it waits on its pages')
   assert.ok(world.dressing.waiting)

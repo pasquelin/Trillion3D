@@ -63,12 +63,18 @@ export interface Queued {
   queue: CacheTemp & { full: boolean }
 }
 
-/** What the tiles' pass and the spread read alike: the grid, the table, the queue, the parameters and the tiles. */
-const tileInputs = (wiring: CacheWiring, s: CacheStorage) => ({
+/** The cache's grid, table, queue and parameters, which every pass over its probes binds: the tiles' pass, the spread, the filter, the
+ *  fixup, the trace and the hit shading. */
+export const cacheProbeInputs = (wiring: CacheWiring, s: CacheStorage) => ({
   grid: wholeBuffer(wiring.grid),
   table: wiring.table,
   queue: wholeBuffer(wiring.queue),
   params: wholeBuffer(s.params),
+})
+
+/** What the tiles' pass and the spread read alike: the cache's probes and the tiles. */
+const tileInputs = (wiring: CacheWiring, s: CacheStorage) => ({
+  ...cacheProbeInputs(wiring, s),
   tiles: wholeBuffer(s.tiles),
 })
 
@@ -106,13 +112,10 @@ function groupBinder<A extends unknown[]>(
   }
 }
 
-/** The bindings the filter and the fixup share: the grid, the table and the queue, the raw radiance, and the filtered one with its sky. */
+/** The bindings the filter and the fixup share: the cache's probes, the raw radiance, and the filtered one with its sky. */
 function filterInputs(wiring: CacheWiring, s: CacheStorage, t: CacheTempStorage) {
   return {
-    grid: wholeBuffer(wiring.grid),
-    table: wiring.table,
-    queue: wholeBuffer(wiring.queue),
-    params: wholeBuffer(s.params),
+    ...cacheProbeInputs(wiring, s),
     raw: s.views.raw,
     filtered: t.views.filtered,
     filteredSky: t.views.filteredSky,
@@ -199,13 +202,9 @@ function traceEntries(
 ): GPUBindGroupEntry[] {
   return [
     ...namedEntries(CACHE_TRACE_BINDINGS, {
-      grid: wholeBuffer(wiring.grid),
+      ...tileInputs(wiring, s),
       lights: wholeBuffer(q.lights),
-      queue: wholeBuffer(wiring.queue),
-      table: wiring.table,
-      tiles: wholeBuffer(s.tiles),
       raw: out,
-      params: wholeBuffer(s.params),
     }),
     ...skyLightReadBindEntries(CACHE_TRACE_SKY_LIGHT, q.sky),
   ]

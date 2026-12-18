@@ -1,6 +1,7 @@
 import { fieldLayout, vec4Array } from '../../gpu/core/fieldLayout.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
+import { historyImages } from '../translucency/history.ts'
 
 /**
  * THE FOG VOLUME'S GRID AND ITS FRAME: the cells the volume is cut into, how their depth is
@@ -22,9 +23,6 @@ const FIRST_SLICE_MARGIN = 0.095
  *  centimetre, so that a pixel no surface drew (depth 0, reversed) converts to `1 / FOG_DEPTH_FUDGE`
  *  metres — 10¹¹ — and not to a division by zero. */
 export const FOG_DEPTH_FUDGE = 1e-11
-/** The error the history of a still view settles to, as a share of what a display tells apart: one
- *  step of eight bits. */
-const SETTLED_ERROR = 1 / 256
 
 /** How much more light the volume's glow gives where the fog is made to match the volume
  *  (`fogMatchesVolume`): the glow is then read in the unit of the fog's own colour, 10 000 times what
@@ -32,18 +30,14 @@ const SETTLED_ERROR = 1 / 256
  *  per centimetre of the fog's colour times the density per centimetre. */
 export const FOG_MATCH_GLOW_SCALE = 10000
 
-/** The images a still view takes to make its volume whole: each blends the history in by the share
- *  `volumetricFogHistoryShare`, so the error of the first image is that share to the power of the
- *  images — whole once it is under `SETTLED_ERROR`; one image where there is no history to blend,
- *  or a share that never lets it go. */
+/** The images a still view takes to make its volume whole, each blending the history in by the share
+ *  `volumetricFogHistoryShare` (`historyImages`); one image where there is no history to blend. */
 export function historyHorizon(settings: {
   volumetricFogUsesHistory: boolean
   volumetricFogHistoryShare: number
 }) {
-  const share = Math.abs(settings.volumetricFogHistoryShare)
-  if (!settings.volumetricFogUsesHistory || share === 0 || share >= 1) return 1
-  const images = Math.log(SETTLED_ERROR) / Math.log(share)
-  return Math.ceil(images)
+  if (!settings.volumetricFogUsesHistory) return 1
+  return historyImages(Math.abs(settings.volumetricFogHistoryShare))
 }
 /** The most cells a volume texture may have along an axis the grid is cut into: what the device
  *  grants a 3D texture (`maxTextureDimension3D`), 2048 by default. */
