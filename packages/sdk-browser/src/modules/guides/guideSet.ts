@@ -22,8 +22,16 @@ import {
 } from './guideShape.ts'
 import { families } from '../../session/host/families.ts'
 import { createWeakList, type WeakList } from './weakList.ts'
+import {
+  gridHandle,
+  gridLook,
+  type GuideGridHandle,
+  type GuideGridLook,
+  type GuideGridLookInput,
+} from './guideGrid.ts'
 
 export type { GuideShapeHandle } from './guideShape.ts'
+export type { GuideGridHandle, GuideGridLook, GuideGridLookInput } from './guideGrid.ts'
 
 /**
  * Most vertices the guides of one world hold together: two per segment and two per point — a dot
@@ -52,7 +60,7 @@ export interface GuideHandle {
 /** Where a guide is drawn: in the scene, hidden by what stands in front of it, or in the
  *  foreground — over the whole image —, the guides of the foreground hiding one another only; by
  *  every view of the world, or only by those that look through one camera. */
-interface GuideLayer {
+export interface GuideLayer {
   /** Over the whole image, hidden by no part of the scene. @defaultValue false */
   foreground?: boolean
   /** The camera of the only views that draw it — the world's own for its main view, a view's
@@ -85,6 +93,8 @@ export interface GuidePoints extends GuideLayer {
   /** Side of each square dot on the screen, in CSS pixels. @defaultValue 4 */
   size?: number
 }
+/** A ground grid to draw (`Guides.grid`): its look, and the layer it is drawn in. */
+export type GuideGridOptions = GuideGridLookInput & GuideLayer
 /** How `Guides.add` reads an object. */
 export interface GuideAddOptions extends GuideLayer {
   /** Width of its lines, in CSS pixels. @defaultValue 1 */
@@ -115,6 +125,14 @@ export interface Guides {
    *   whether it is drawn in the `foreground`.
    */
   add(object: Object3D, options?: GuideAddOptions): GuideHandle
+  /**
+   * Draws a ground grid over the plane `y = 0` of its pose (`setTransform`; the world's ground
+   * plane until then), as one surface the screen bounds: its lines computed pixel by pixel, of a
+   * constant width on the screen, faded as they close up and towards the horizon
+   * (`GuideGridLook`). It holds no vertex against the ceiling, whatever the ground it covers.
+   * @param options - its look, each member its default where unset, and its layer.
+   */
+  grid(options?: GuideGridOptions): GuideGridHandle
   /** Removes every guide the page drew; a transform control's handles (`controls.transform`) and an
    *  arm camera's lag markers (`armDrawLagMarkers`) stay, the engine's own to draw and take away. */
   clear(): void
@@ -242,6 +260,8 @@ function guideHandle(
  */
 export type GuideGroup = {
   entries: Set<HeldEntry>
+  /** Its grids (`Guides.grid`), shown or not: drawn each by a surface of its own, never packed. */
+  grids: Set<HeldEntry>
   stamp: number
   shaped: number
   patched: Set<HeldEntry>
@@ -251,14 +271,16 @@ export type GuideGroup = {
   camera?: object
 }
 /** A guide with the group it is packed in, the handle the page holds of it, and whether the engine
- *  drew it for itself (`engineGuide`). */
+ *  drew it for itself (`engineGuide`); a grid's look (`Guides.grid`), whose entry holds no piece. */
 export type HeldEntry = FollowedEntry & {
   group: GuideGroup
   handle?: GuideHandle
   engine: boolean
+  grid?: GuideGridLook
 }
 const newGroup = (camera?: object): GuideGroup => ({
   entries: new Set(),
+  grids: new Set(),
   stamp: 0,
   shaped: 0,
   patched: new Set(),
@@ -267,14 +289,15 @@ const newGroup = (camera?: object): GuideGroup => ({
   camera,
 })
 
-/** The instances and face corners `group`'s visible guides draw: zero for no group. */
+/** The instances and face corners `group`'s visible guides draw, a grid one: zero for no group. */
 function drawnOf(group: GuideGroup | undefined) {
   if (!group) return 0
   if (group.counted !== group.shaped) {
     group.counted = group.shaped
     group.drawn = 0
     for (const entry of group.entries)
-      if (entry.visible)
+      if (entry.visible && entry.grid) group.drawn++
+      else if (entry.visible)
         for (const piece of entry.pieces)
           group.drawn += piece.ends.length / (piece.faces || piece.dots ? 3 : 6)
   }
@@ -345,6 +368,9 @@ function createGuideGroups() {
     pack(foreground = false, camera?: object): GuidePacking {
       return families.guides.get()!.packGroup(of(camera)?.[Number(foreground)])
     },
+    /** The grids of the scene, or of the `foreground`, every view's or those of `camera` alone,
+     *  shown or not: none for a camera that holds no guide. */
+    grids: (foreground: boolean, camera?: object) => of(camera)?.[Number(foreground)].grids,
     /** The instances and corners the scene's layer, or the `foreground`'s, draws in the views
      *  through `camera`: every view's guides and that camera's own. */
     drawn: (foreground: boolean, camera?: object) =>
@@ -357,7 +383,7 @@ function createGuideGroups() {
  *  change is stamped on a guide's group and told to `onChange` (`changed`; `stamp` alone stamps,
  *  telling no one), with what its handles tell it (`on`). */
 function createGuideCounts(onChange: () => void) {
-  const count = { vertices: 0, shown: 0, revision: 0 }
+  const count = { vertices: 0, shown: 0, revision: 0, grids: 0, layerGrids: [0, 0] }
   const stamp = (entry: HeldEntry) =>
     void (entry.group.stamp = entry.group.shaped = ++count.revision)
   const changed = (entry: FollowedEntry) => {
@@ -370,13 +396,27 @@ function createGuideCounts(onChange: () => void) {
       count.shown += entry.visible ? 1 : -1
       changed(entry)
     },
-    left(entry) {
+    left(followed) {
+      const entry = followed as HeldEntry
       count.vertices -= entry.vertices
       if (entry.visible) count.shown--
-      ;(entry as HeldEntry).group.entries.delete(entry as HeldEntry)
+      if (entry.grid) {
+        count.grids--
+        count.layerGrids[Number(entry.foreground)]!--
+      }
+      entry.group.entries.delete(entry)
+      entry.group.grids.delete(entry)
     },
   }
-  return { count, stamp, changed, on }
+  /** `entry` drawn otherwise, its pieces as they were — a grid's look written, a piece rewritten
+   *  in place —: its group's change moves, nothing packed again; a hidden or removed one asks
+   *  nothing. */
+  const restyled = (entry: HeldEntry) => {
+    if (!entry.visible || !entry.group.entries.has(entry)) return
+    entry.group.stamp = ++count.revision
+    onChange()
+  }
+  return { count, stamp, changed, restyled, on }
 }
 
 /** The entries a set holds in `groups`, counted (`createGuideCounts`): what admits a guide against
@@ -384,15 +424,25 @@ function createGuideCounts(onChange: () => void) {
  *  told to `onChange`. */
 function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChange: () => void) {
   const entries = new Set<HeldEntry>()
-  const { count, stamp, changed, on } = createGuideCounts(onChange)
+  const { count, stamp, changed, restyled, on } = createGuideCounts(onChange)
   /** A guide of `pieces` held and counted in its layer's group, placed where its node stands. */
-  const admit = (pieces: GuidePiece[], layer: GuideLayer, node?: Object3D) => {
+  const admit = (
+    pieces: GuidePiece[],
+    layer: GuideLayer,
+    node?: Object3D,
+    grid?: GuideGridLook,
+  ) => {
     const foreground = layer.foreground === true
     const group = groups.of(layer.camera, true)![Number(foreground)]
     const entry = newEntry(pieces, foreground, group, node)
     assertRoom(count.vertices, entry.vertices)
     entries.add(entry)
     group.entries.add(entry)
+    if (grid) {
+      group.grids.add(Object.assign(entry, { grid }))
+      count.grids++
+      count.layerGrids[Number(foreground)]!++
+    }
     count.vertices += entry.vertices
     count.shown++
     followNode(entry)
@@ -412,12 +462,14 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     if (!entry.visible) return
     if (!inPlace) return changed(entry)
     entry.group.patched.add(entry)
-    entry.group.stamp = ++count.revision
-    onChange()
+    restyled(entry)
   }
   return {
     entries,
     vertices: () => count.vertices,
+    grids: () => count.grids,
+    /** The grids held in the scene's layer, or the `foreground`'s, whatever their camera. */
+    layerGrids: (foreground: boolean) => count.layerGrids[Number(foreground)]!,
     shown: () => count.shown,
     revision: () => count.revision,
     /** The set's revision moved with no guide changed: what a turn of the module's word stamps. */
@@ -426,6 +478,7 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     on,
     admit,
     rewrite,
+    restyled,
   }
 }
 
@@ -433,14 +486,17 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
  *  group's packing: the guides a page opens, those that follow a node moved with it. */
 function createGuideStore(onChange: () => void) {
   const groups = createGuideGroups()
-  const { entries, vertices, shown, revision, turn, stamp, on, admit, rewrite } =
-    createGuideEntries(groups, onChange)
+  const counted = createGuideEntries(groups, onChange)
+  const { entries, vertices, grids, stamp, on, admit, rewrite, restyled } = counted
   return {
     entries,
     vertices,
-    shown,
-    revision,
-    turn,
+    held: () => vertices() + grids(),
+    gridCount: grids,
+    layerGrids: counted.layerGrids,
+    shown: counted.shown,
+    revision: counted.revision,
+    turn: counted.turn,
     drop: groups.drop,
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
@@ -462,6 +518,12 @@ function createGuideStore(onChange: () => void) {
         (next) => rewrite(entry, next),
       )
     },
+    /** A ground grid of `options` (`Guides.grid`): an entry of no piece, its look written in place. */
+    openGrid(options: GuideGridOptions): GuideGridHandle {
+      const look = gridLook(options)
+      const entry = admit([], options, undefined, look)
+      return gridHandle(guideHandle(entry, entries, on), look, () => restyled(entry))
+    },
     /**
      * Moves each shown guide that follows a node to where the node stands now: called once per
      * frame, before it draws (`../../frame/schedule/render.ts`). A node that stood still moves nothing;
@@ -472,6 +534,7 @@ function createGuideStore(onChange: () => void) {
       for (const entry of entries) if (entry.visible && followNode(entry)) stamp(entry)
     },
     pack: groups.pack,
+    grids: groups.grids,
     drawn: groups.drawn,
   }
 }
@@ -534,7 +597,7 @@ function createGuideGate(store: ReturnType<typeof createGuideStore>, onChange: (
 export function createGuideSet(onChange: () => void = () => {}) {
   const store = createGuideStore(() => void (gate.drawn && onChange()))
   const { gate, revisionFor } = createGuideGate(store, onChange)
-  const { open, openShape } = store
+  const { open, openShape, openGrid } = store
   const set = joined({
     ceiling: GUIDE_VERTEX_CEILING,
     get vertexCount() {
@@ -555,6 +618,7 @@ export function createGuideSet(onChange: () => void = () => {}) {
       const pieces = objectPieces(object, width, size, faces)
       return open(pieces, options, poseSourceOf(object))
     },
+    grid: (options: GuideGridOptions = {}) => openGrid(options),
     /** Every guide the page drew removed, each as its own `remove` does; the engine's own
      *  (`engineGuide`) left to what drew them. */
     clear() {
@@ -568,6 +632,18 @@ export function createGuideSet(onChange: () => void = () => {}) {
     visibleInstances: (camera?: object) =>
       gate.drawn ? store.drawn(false, camera) + store.drawn(true, camera) : 0,
     pack: store.pack,
+    grids: store.grids,
+    /** How many grids it holds, shown or not: their program is started once it holds one. */
+    get gridCount() {
+      return store.gridCount()
+    },
+    /** How many grids the scene's layer, or the `foreground`'s, holds, shown or not, through any
+     *  camera: its program is started once it holds one. */
+    gridsIn: (foreground: boolean) => store.layerGrids(foreground),
+    /** Vertices it holds, shown or not, a grid counted one: none, and no pass is made. */
+    get held() {
+      return store.held()
+    },
   })
   heldBy.set(set, { entries: store.entries, shown: () => (gate.drawn ? store.shown() : 0), gate })
   return set

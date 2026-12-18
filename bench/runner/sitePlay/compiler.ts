@@ -7,28 +7,16 @@
 // a module, a crate or an embedded file comes in through a listed file that names it. Where none
 // is, none is served, as the site's own build serves none it does not hold: never one of another
 // engine. The page that compiles then gets the engine's named refusal, kept with its console;
-// every page plays.
+// every page plays. The native compiler program the play compiles the page's scene caches with
+// (`caches.ts`) is told the engine's own the same way (`nativeCompilerOf`).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  closeSync,
-  existsSync,
-  mkdtempSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { WASI } from 'node:wasi'
-import {
-  memoryLimits,
-  type MemoryPages,
-} from '../../../packages/sdk-browser/src/wasm/wasmMemory.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { errorText } from '../../../packages/sdk-core/src/runtime/errorText.ts'
 import { gitSays } from '../../dawn/page/engineRoot.ts'
+import { moduleIdentity, programIdentity } from './compilerIdentity.ts'
 
 /** The compiler's crate, which its inputs are named from, and the physics engine whose commit
  *  enters its hash, both from an engine's root. */
@@ -113,59 +101,6 @@ export function engineSources(
   }
 }
 
-/** What the compiler module `module`, its shared memory of `limits`, writes out for `flag`: run
- *  under Node's WASI on one thread, every import it does not call a stub. Refused where it ends
- *  with an exit code other than 0: a module that does not know the flag (an older build). */
-function ask(module: WebAssembly.Module, limits: MemoryPages, flag: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'site-play-compiler-'))
-  const out = join(dir, 'out')
-  try {
-    const fd = openSync(out, 'w')
-    try {
-      const wasi = new WASI({
-        version: 'preview1',
-        args: ['compiler', flag],
-        stdout: fd,
-        returnOnExit: true,
-      })
-      const imports: Record<string, Record<string, unknown>> = {
-        ...(wasi.getImportObject() as Record<string, Record<string, unknown>>),
-        env: { memory: new WebAssembly.Memory({ ...limits, shared: true }) },
-      }
-      for (const { module: from, name, kind } of WebAssembly.Module.imports(module))
-        if (kind === 'function')
-          (imports[from] ??= {})[name] ??= () => {
-            throw new Error(`the compiler called ${from}.${name}`)
-          }
-      const code = wasi.start(new WebAssembly.Instance(module, imports as WebAssembly.Imports))
-      if (code) throw new Error(`it does not answer ${flag} (exit ${code})`)
-    } finally {
-      closeSync(fd)
-    }
-    return readFileSync(out, 'utf8')
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
-/** The implementation hash the module at `file` embeds, the inputs it was hashed over, and its
- *  bytes as read: the ones served. Refused for a module that names no hash. */
-async function moduleIdentity(file: string) {
-  const bytes = readFileSync(file)
-  const module = await WebAssembly.compile(bytes)
-  const limits = memoryLimits(new Uint8Array(bytes).buffer)
-  const { implementationHash } = JSON.parse(ask(module, limits, '--version')) as {
-    implementationHash?: unknown
-  }
-  if (typeof implementationHash !== 'string' || !/^[0-9a-f]{64}$/.test(implementationHash))
-    throw new Error('it names no implementation hash')
-  const lines = ask(module, limits, '--build-inputs')
-    .split('\n')
-    .map((line) => line.trim())
-  const inputs = lines.filter((line) => line && !line.endsWith('/'))
-  return { hash: implementationHash, inputs, bytes }
-}
-
 /** The hash of `inputs`, named from the compiler's crate, in `sources`, as `build.rs` makes it:
  *  each input's name, a zero, its bytes, then the physics engine's commit; or why it cannot. */
 function sourcesHash(inputs: readonly string[], sources: EngineSources) {
@@ -205,6 +140,31 @@ export const compilerWords = (answer: CompilerAnswer) =>
     ? `${answer.name} not served (${answer.withheld})`
     : `${answer.name} ${answer.hash} from ${answer.from}`
 
+/** Of `candidates`, the first `identify` reads as the build of `sources`, with what it read;
+ *  else why none is (`WithheldCompiler`). */
+async function firstBuildOf<T extends { hash: string; inputs: string[] }>(
+  name: string,
+  candidates: readonly { from: string; file: string }[],
+  sources: EngineSources,
+  identify: (file: string) => Promise<T>,
+): Promise<({ name: string; from: string; file: string } & T) | WithheldCompiler> {
+  const reasons: string[] = []
+  for (const { from, file } of candidates.filter(({ file }) => existsSync(file))) {
+    const identity = await identify(file).catch((error: unknown) => {
+      reasons.push(`${from}'s: it cannot be read as a compiler (${errorText(error)})`)
+      return null
+    })
+    if (!identity) continue
+    const ours = sourcesHash(identity.inputs, sources)
+    if (ours.hash === identity.hash) return { name, from, file, ...identity }
+    reasons.push(`${from}'s (${identity.hash}): ${ours.why ?? `the sources hash to ${ours.hash}`}`)
+  }
+  const why = reasons.length
+    ? reasons.join('; ')
+    : `neither ${candidates.map(({ from }) => from).join(' nor ')} holds one`
+  return { name, withheld: `no ${name} built from the engine at ${sources.where}: ${why}` }
+}
+
 /**
  * Of `candidates` (each a module's file and where it lies), the first that is the build of
  * `sources`, with the bytes checked; none where none is (`WithheldCompiler`), by each candidate's
@@ -216,25 +176,37 @@ export async function compilerOf(
   candidates: readonly { from: string; file: string }[],
   sources: EngineSources,
 ): Promise<(ServedCompiler & { bytes: Buffer }) | WithheldCompiler> {
-  const reasons: string[] = []
-  for (const { from, file } of candidates.filter(({ file }) => existsSync(file))) {
-    const identity = await moduleIdentity(file).catch((error: unknown) => {
-      reasons.push(`${from}'s: it cannot be read as a compiler (${errorText(error)})`)
-      return null
-    })
-    if (!identity) continue
-    const { hash, inputs, bytes } = identity
-    const ours = sourcesHash(inputs, sources)
-    if (ours.hash === hash) return { name, from, hash, bytes }
-    reasons.push(`${from}'s (${hash}): ${ours.why ?? `the sources hash to ${ours.hash}`}`)
-  }
-  const why = reasons.length
-    ? reasons.join('; ')
-    : `neither ${candidates.map(({ from }) => from).join(' nor ')} holds one`
-  return {
-    name,
-    withheld:
-      `no ${name} built from the engine at ${sources.where}: ${why}; ` +
-      'build it in the engine played (pnpm run build:compiler-wasm)',
-  }
+  const found = await firstBuildOf(name, candidates, sources, moduleIdentity)
+  if ('withheld' in found)
+    return {
+      name,
+      withheld: `${found.withheld}; build it in the engine played (pnpm run build:compiler-wasm)`,
+    }
+  const { from, hash, bytes } = found
+  return { name, from, hash, bytes }
+}
+
+/** The native compiler program played: its file, where it was taken, its implementation hash. */
+export type NativeCompiler = ServedCompiler & { file: string }
+
+/**
+ * Of `candidates` (each a native compiler program's file and where it lies), the first that is the
+ * build of `sources` (`--version`, `--build-inputs`, as `compilerOf` reads a module); none where
+ * none is, and why, with the command that builds it.
+ */
+export async function nativeCompilerOf(
+  name: string,
+  candidates: readonly { from: string; file: string }[],
+  sources: EngineSources,
+): Promise<NativeCompiler | WithheldCompiler> {
+  const found = await firstBuildOf(name, candidates, sources, programIdentity)
+  if ('withheld' in found)
+    return {
+      name,
+      withheld:
+        `${found.withheld}; build it in a checkout of the engine played ` +
+        '(pnpm run build:native)',
+    }
+  const { from, file, hash } = found
+  return { name, from, file, hash }
 }
