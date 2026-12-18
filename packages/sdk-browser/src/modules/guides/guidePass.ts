@@ -1,5 +1,6 @@
 import { OVER, STRAIGHT_OVER } from '../../materials/surface/materialBlending.ts'
 import type { GuideSet } from './guideSet.ts'
+import { createGridLayer } from './guideGridPass.ts'
 import {
   GUIDE_CORNER_FLOATS,
   GUIDE_INSTANCE_FLOATS,
@@ -512,6 +513,7 @@ function createGuideLayers(
   device: GPUDevice,
   gate: LandingGate,
   refused: (reason: string) => void,
+  grids: ReturnType<typeof createGridLayer>,
 ) {
   const programs = createGuidePrograms(device, gate)
   const packings = createPackings(device, programs.layout, refused),
@@ -541,9 +543,11 @@ function createGuideLayers(
       held[1] = packings.upload(packs[1])
       const shows = drawsAny(held[0]) || drawsAny(held[1])
       const ready = shows && programsOf(programs, held, front, drawn)
+      // The grids first, under the layer's other guides, in a pass of their own (`createGridLayer`).
+      const gridDrawn = grids.encode(encoder, guides, viewer.camera, front, reads)
       // The foreground's depth while it shows, released once it shows none.
       const own = front ? fronts.of(viewer.key, reads[1].size, shows) : undefined
-      if (!ready || (front && !own)) return false
+      if (!ready || (front && !own)) return gridDrawn
       packings.drawLayer(encoder, packs, held, reads, own)
       return true
     },
@@ -593,21 +597,21 @@ export function createWebgpuGuidePass(
   gate: LandingGate,
   refused: (reason: string) => void = () => {},
 ) {
-  const layers = createGuideLayers(device, gate, refused)
+  const grids = createGridLayer(device, gate)
+  const layers = createGuideLayers(device, gate, refused, grids)
   return {
-    /**
-     * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
-     * own view-projection — never the jittered one — at the host's `pixelRatio`; `jitter` is the
-     * pixel offset `depth` was drawn with, `scene` the size it was drawn at, the display's by
-     * default; then those of the foreground over everything. Every view's guides, and those of the
-     * camera `viewer` looks through. Returns false, and encodes nothing, when none is shown, or none
-     * of its layers' programs is compiled yet (swapped in: `createGuidePrograms`); a layer whose
-     * program compiles is left out meanwhile, the other drawn.
-     */
+    /** Draws the visible guides over `color` — the grids through `light`, its view as light —,
+     *  tested against `depth`, seen through the camera's own view-projection — never the jittered
+     *  one — at the host's `pixelRatio`; `jitter` is the pixel offset `depth` was drawn with,
+     *  `scene` the size it was drawn at, the display's by default; then those of the foreground over
+     *  everything. Every view's guides, and those of the camera `viewer` looks through. Returns
+     *  false, and encodes nothing, when none is shown, or none of its layers' programs is compiled
+     *  yet (`createGuidePrograms`); a layer whose program compiles is left out, the other drawn. */
     encode(
       encoder: GPUCommandEncoder,
       guides: GuideSet,
       color: GPUTextureView,
+      light: GPUTextureView,
       depth: GPUTextureView,
       camera: { viewProjection: ArrayLike<number> },
       size: readonly number[],
@@ -617,10 +621,13 @@ export function createWebgpuGuidePass(
       viewer: GuideViewer = ANY_VIEW,
     ) {
       guideTarget.view = color
+      grids.begin(light)
       layers.reads[0] = depth
       writeView(layers.reads[1], camera, size, pixelRatio, jitter, scene)
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
-      return layers.layer(encoder, guides, viewer, true) || sceneDrawn
+      const frontDrawn = layers.layer(encoder, guides, viewer, true)
+      grids.end()
+      return frontDrawn || sceneDrawn
     },
     /** The program of the scene's segments, started since the world held a guide, once one is
      *  shown: asked while the session has not shown its first image, which waits for it — known
@@ -629,12 +636,20 @@ export function createWebgpuGuidePass(
     askShown: () => {
       if (!layers.segments.ready) askedWhileLoading(device, layers.segments)
     },
+    /** The grids' program of the layer `front`, started once it holds a grid through any camera,
+     *  waited for by the first image where one is `shown` to its view (`createGridLayer`). */
+    askGrid: grids.ask,
+    /** The buffers of the grids no set holds any more given back, an image drawn or not. */
+    sweepGrids: grids.sweep,
     releaseView: layers.releaseView,
     /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
     get bytes() {
-      return layers.bytes
+      return layers.bytes + grids.bytes
     },
-    dispose: layers.dispose,
+    dispose() {
+      layers.dispose()
+      grids.dispose()
+    },
   }
 }
 

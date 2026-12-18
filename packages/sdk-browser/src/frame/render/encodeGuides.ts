@@ -59,7 +59,9 @@ function madeAhead(rt: WebgpuPagesRuntime) {
  *  memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
-  if (!context.guides?.vertexCount || guidesGate(context.guides)?.drawn === false) return
+  // A grid gone gives its buffers back though no image draws the guides again, nor any is held.
+  gpu.guides?.sweepGrids()
+  if (!context.guides?.held || guidesGate(context.guides)?.drawn === false) return
   // Their code, fetched here, which only a frame that shows one waits for (`../../session/host/families.ts`).
   gpu.guides ??= families.guides
     .get()
@@ -70,7 +72,34 @@ export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
     awaitingCode.add(rt)
     families.guides.waitArrival(rt, madeAhead)
   }
-  if (gpu.guides && context.guides.visibleInstances(viewerCamera(rt))) gpu.guides.askShown()
+  if (!gpu.guides) return
+  const camera = viewerCamera(rt)
+  let gridsShown = 0
+  for (const front of LAYERS) {
+    if (!context.guides.gridsIn(front)) continue
+    // Made ahead wherever the layer holds a grid; waited for where one is shown to this view.
+    const shown = shownGrids(
+      context.guides.grids(front),
+      camera && context.guides.grids(front, camera),
+    )
+    gpu.guides.askGrid(front, shown > 0)
+    gridsShown += shown
+  }
+  // A guide other than a grid shown: the lines' program.
+  if (context.guides.visibleInstances(camera) > gridsShown) gpu.guides.askShown()
+}
+
+/** The scene's layer, then the foreground's. */
+const LAYERS = [false, true] as const
+/** How many grids of `every` (every view's) and of `own` (the view's camera's) are shown. */
+function shownGrids(
+  every: ReadonlySet<{ visible: boolean }> | undefined,
+  own: ReadonlySet<{ visible: boolean }> | undefined,
+) {
+  let shown = 0
+  if (every) for (const grid of every) if (grid.visible) shown++
+  if (own) for (const grid of own) if (grid.visible) shown++
+  return shown
 }
 
 /** The guide pass over the composed image (`createWebgpuGuidePass`). */
@@ -80,9 +109,10 @@ export function encodeWebgpuGuides(
   cam: EngineCamera,
 ) {
   const { gpu, context } = rt
-  if (!context.guides || !gpu.displayView || !gpu.depthView || !gpu.guides) return
+  if (!context.guides || !gpu.displayView || !gpu.displayLightView || !gpu.depthView || !gpu.guides)
+    return
   // Over the display colour, at its size; the scene depth is the render one (`GUIDE_WGSL`).
-  const { displayView, depthView, displaySize } = gpu
+  const { displayView, displayLightView, depthView, displaySize } = gpu
   // The jitter the scene depth was drawn with, in its target's pixels: the render matrix's own.
   const jitter = taaRenderJitter(rt, drawnJitter)
   viewer.camera = viewerCamera(rt)
@@ -91,6 +121,7 @@ export function encodeWebgpuGuides(
     encoder,
     context.guides,
     displayView,
+    displayLightView,
     depthView,
     cam,
     displaySize,
